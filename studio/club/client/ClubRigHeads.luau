@@ -1,9 +1,8 @@
 --!strict
 -- ECLIPSE's light rig: the moving heads, their lights and lenses, and their burst beams.
 --   ClubRigHeads.step(s)   -- each head's aim, ease and slew, its light and lens, then one BulkMoveTo of every head
---   ClubRigHeads.beams(s)  -- each head's Core and Glow beams, and its landing light
---   ClubRigHeads.release(s)  -- the landing lights off (the rig is out of sight)
---   ClubRigHeads.close(s)  -- the landing lights destroyed (the rig is going)
+--   ClubRigHeads.beams(s)  -- each head's Core and Glow beams
+--   ClubRigHeads.land(s, sink)  -- each lit head's landing spot given to sink (the landing light's feed)
 -- The heads scan the dance pit (its box PitBox and PitSize, in the box's own axes, so the scan turns with the Building)
 -- across the motion's spread and keep scanning through a drop and under "Strobe": they flash where they are. The VIP
 -- heads (each with the part of the VIP ledge it can light as its VipBox and VipSize attributes) sweep that part the same
@@ -27,16 +26,14 @@
 -- there, widening up to BeamCapLength and then thinning as BeamCapLength over its length, fading out at its end, so no
 -- shaft reaches eye level; its level moves in BeamFadeSteps steps, the transparency sequences rebuilt only when it
 -- moves a step.
--- The landing light (Kit.ShowCoord.Landing, brief 85 item 6; nothing is made while Enabled is false): where a lit head's
--- aim meets the floor (its lens's own line, as far as HeadRange) beams puts the spot to LandingRig, its pool's radius that
--- cone's at the floor (the light's current Angle, wash or burst) and its level and colour the light's; the nearest
--- up to the budget get a real light on the aim's line, following the head every frame.
+-- The landing light's feed (Kit.ShowCoord.Landing, brief 85 item 6; ClubRig calls land only while it is on): where a lit
+-- head's aim meets the floor (its lens's own line, as far as HeadRange) land gives sink the spot: the hit, the unit aim, a
+-- pool radius that of the light's cone at the floor (its current Angle, wash or burst), and the light's level and colour.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigHeads. Mirror of studio/club/client/ClubRigHeads.luau in the
 -- project folder.
 local ClubRave = require("./ClubRave")
 local ClubRigFixtures = require("./ClubRigFixtures")
 local ClubRigState = require("./ClubRigState")
-local LandingRig = require("./LandingRig")
 
 type State = ClubRigState.State
 type Head = ClubRigFixtures.Head
@@ -267,58 +264,42 @@ local function beam(s: State, e: Head, beamsOn: boolean, coneSpread: number, sha
 	return shaft
 end
 
--- each state's landing light, made at its first frame (nil in landings while it is off, which asked records)
-local landings: { [State]: LandingRig.Rig? } = setmetatable({}, { __mode = "k" }) :: any
-local asked: { [State]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+-- a landing spot's receiver: the head's index, the hit, the unit aim from the head, the pool's radius, its level, colour
+export type Sink = (
+	key: number,
+	hit: Vector3,
+	direction: Vector3,
+	radius: number,
+	level: number,
+	r: number,
+	g: number,
+	b: number
+) -> ()
 
-local function landingOf(s: State): LandingRig.Rig?
-	if not asked[s] then
-		asked[s] = true
-		landings[s] = LandingRig.new()
-	end
-	return landings[s]
-end
-
--- head e's lit spot on its floor, fed to the landing light: its aim from the lens to the floor, in reach
-local function land(s: State, e: Head, landing: LandingRig.Rig)
-	local c, spot, lens, beamFrom, aimAt = s.cfg, e.light, e.lens, e.beamFrom, e.aim
-	if spot == nil or lens == nil or beamFrom == nil or aimAt == nil or c.headBright <= 0 then
-		return
-	end
-	local cf = lens.CFrame
-	local from, aim = cf * beamFrom.Position, cf:VectorToWorldSpace(aimAt)
-	if aim.Y >= 0 then
-		return
-	end
-	local floor = e.floorY - c.beamClear
-	local len = math.clamp((from.Y - floor) / -aim.Y, 0, c.headRange)
-	local colour = spot.Color
-	local radius = len * math.tan(math.rad(spot.Angle) / 2)
-	LandingRig.add(
-		landing,
-		e.index,
-		from + aim * len,
-		aim,
-		radius,
-		spot.Brightness / c.headBright,
-		colour.R,
-		colour.G,
-		colour.B
-	)
-end
-
-function ClubRigHeads.release(s: State)
-	local landing = landingOf(s)
-	if landing ~= nil then
-		LandingRig.begin(landing)
-		LandingRig.commit(landing)
-	end
-end
-
-function ClubRigHeads.close(s: State)
-	local landing = landingOf(s)
-	if landing ~= nil then
-		LandingRig.destroy(landing)
+function ClubRigHeads.land(s: State, sink: Sink)
+	local c = s.cfg
+	for _, e in s.fx.heads do
+		local spot, lens, beamFrom, aimAt = e.light, e.lens, e.beamFrom, e.aim
+		if spot ~= nil and lens ~= nil and beamFrom ~= nil and aimAt ~= nil and c.headBright > 0 then
+			local cf = lens.CFrame
+			local from, aim = cf * beamFrom.Position, cf:VectorToWorldSpace(aimAt)
+			if aim.Y < 0 then
+				-- the floor itself, under the beams' own end (BeamClear over it)
+				local len = math.clamp((from.Y - (e.floorY - c.beamClear)) / -aim.Y, 0, c.headRange)
+				local colour = spot.Color
+				local radius = len * math.tan(math.rad(spot.Angle) / 2)
+				sink(
+					e.index,
+					from + aim * len,
+					aim,
+					radius,
+					spot.Brightness / c.headBright,
+					colour.R,
+					colour.G,
+					colour.B
+				)
+			end
+		end
 	end
 end
 
@@ -329,14 +310,6 @@ function ClubRigHeads.beams(s: State)
 	local shaft = s.shaft
 	for _, e in s.fx.heads do
 		shaft = beam(s, e, beamsOn, coneSpread, shaft)
-	end
-	local landing = landingOf(s)
-	if landing ~= nil then
-		LandingRig.begin(landing)
-		for _, e in s.fx.heads do
-			land(s, e, landing)
-		end
-		LandingRig.commit(landing)
 	end
 end
 
