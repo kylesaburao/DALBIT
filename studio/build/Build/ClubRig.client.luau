@@ -90,6 +90,7 @@ type ClubRigLed = typeof(require(ReplicatedStorage.DalbitClub.ClubRigLed))
 type ClubRigLasers = typeof(require(ReplicatedStorage.DalbitClub.ClubRigLasers))
 type ClubRigHalo = typeof(require(ReplicatedStorage.DalbitClub.ClubRigHalo))
 type ClubRigInlay = typeof(require(ReplicatedStorage.DalbitClub.ClubRigInlay))
+type LandingRig = typeof(require(ReplicatedStorage.DalbitClub.LandingRig))
 local club = ReplicatedStorage:WaitForChild(ClubNames.Inst.DalbitClub)
 local M = ClubRigNames.Module
 local ClubCues = require(club:WaitForChild(M.ClubCues)) :: ClubCues
@@ -135,6 +136,21 @@ local analyzer = Levels.analyzer(script, music)
 local s = State.new(rig, script, clubLife, music, analyzer, cfg, fx, Bus.of(rig), ClubCues.new(warn))
 local inlay = Inlay.new(ref(R.VipDance))
 
+-- the landing light (brief 85 item 6): none, and its module not loaded, while Kit.ShowCoord.Landing.Enabled is false
+local Landing: LandingRig? = nil
+local landing: typeof(require(ReplicatedStorage.DalbitClub.LandingRig).new()) = nil
+local feedLanding: ((number, Vector3, Vector3, number, number, number, number, number) -> ())? = nil
+if Kit.ShowCoord.Landing.Enabled then
+	local module = require(club:WaitForChild(M.LandingRig)) :: LandingRig
+	local made = module.new()
+	Landing, landing = module, made
+	if made ~= nil then
+		feedLanding = function(key, hit, direction, radius, level, r, g, b)
+			module.add(made, key, hit, direction, radius, level, r, g, b)
+		end
+	end
+end
+
 -- one frame, its parts in the order their writes land
 local function frame(dt: number)
 	s.dt = dt
@@ -154,6 +170,11 @@ local function frame(dt: number)
 	Look.wash(s)
 	Heads.step(s)
 	Heads.beams(s)
+	if Landing ~= nil and landing ~= nil and feedLanding ~= nil then
+		Landing.begin(landing)
+		Heads.land(s, feedLanding)
+		Landing.commit(landing)
+	end
 	Haze.step(s)
 	Pars.pars(s)
 	Pars.strobes(s)
@@ -198,6 +219,10 @@ local connections = {
 				Levels.resume(s)
 			else
 				Levels.rest(s)
+				if Landing ~= nil and landing ~= nil then
+					Landing.begin(landing)
+					Landing.commit(landing)
+				end
 			end
 		end
 		if active then
@@ -214,6 +239,9 @@ local connections = {
 local stopping: RBXScriptConnection
 stopping = script.Destroying:Connect(function()
 	stopping:Disconnect()
+	if Landing ~= nil and landing ~= nil then
+		Landing.destroy(landing)
+	end
 	for _, conn in connections do
 		conn:Disconnect()
 	end

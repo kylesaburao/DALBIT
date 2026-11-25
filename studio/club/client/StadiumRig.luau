@@ -62,7 +62,10 @@
 --     and its lens as built, every ring part at its built frame and size (the carry's rest): the rig as built
 --   StadiumRig.close(rig)
 --     the cones' instances destroyed (StadiumCones.close), each carrier taken off its head; nothing for a rig with no
---     cones. RigStadium's scope runs it at stop
+--     cones. RigStadium's scope runs it at stop. The landing light's lights are destroyed too
+-- The landing light (Kit.ShowCoord.Landing, brief 85 item 6; off while Enabled is false, then nothing here runs): after each
+-- frame's heads (lit, dark or none) the cones feed their landed spots to LandingRig, which places a real light on each
+-- of the budget's nearest, and a cone with a real light draws no pool while one without keeps a toned-down pool
 --   StadiumRig.counts(rig) -> (heads, lasers)
 --     the heads and lasers bound
 -- Allocation per frame: none but the moved parts' frames (CFrames), a NumberSequence per new level step and full
@@ -74,6 +77,7 @@ local ConeShape = require("./ConeShape")
 local ClubWarn = require("./ClubWarn")
 local EngineLaserPass = require("./EngineLaserPass")
 local LaserFan = require("./LaserFan")
+local LandingRig = require("./LandingRig")
 local LaserScan = require("./LaserScan")
 local RingRipple = require("./RingRipple")
 local StadiumCones = require("./StadiumCones")
@@ -120,6 +124,8 @@ export type Rig = {
 	heads: { [number]: Head },
 	lasers: { [string]: Laser },
 	cones: StadiumCones.Cones?,
+	-- the landing light, nil while it is off
+	landing: LandingRig.Rig?,
 	cap: StadiumHeadCap.Cap?,
 	stops: StadiumLaserStops.Stops,
 	fan: LaserFan.Fan,
@@ -219,6 +225,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		heads = {},
 		lasers = {},
 		cones = cones,
+		landing = if cones ~= nil then LandingRig.new() else nil,
 		cap = nil,
 		stops = stops,
 		fan = fan,
@@ -379,6 +386,19 @@ local function darkHeads(rig: Rig)
 	end
 end
 
+-- the frame's landing spots from the cones' casts: the real lights placed, the pools' drawn share set (none fed: every light
+-- off and every pool as it is)
+local function landing(rig: Rig)
+	local light, cones = rig.landing, rig.cones
+	if light == nil or cones == nil then
+		return
+	end
+	LandingRig.begin(light)
+	StadiumCones.feed(cones, light)
+	LandingRig.commit(light)
+	StadiumCones.landed(cones, light, rig.seq)
+end
+
 -- a staff cue's dark: every head dark, moving on with its intent
 local function headsDark(rig: Rig, frame: VenueShow.Frame, dt: number)
 	if rig.headsLit then
@@ -393,6 +413,7 @@ local function headsDark(rig: Rig, frame: VenueShow.Frame, dt: number)
 			StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
 		end
 	end
+	landing(rig)
 end
 
 local function heads(
@@ -416,6 +437,7 @@ local function heads(
 			rig.headsLit = false
 			darkHeads(rig)
 		end
+		landing(rig)
 		return
 	end
 	rig.headsLit = true
@@ -447,6 +469,7 @@ local function heads(
 			)
 		end
 	end
+	landing(rig)
 end
 
 -- the engine's frame on the lasers its emitters name, every cast before any beam shows; every other bound laser dark
@@ -527,6 +550,7 @@ end
 function StadiumRig.rest(rig: Rig)
 	refresh(rig)
 	darkHeads(rig)
+	landing(rig)
 	for _, h in rig.heads do
 		StadiumHeads.rest(h, rig.parts, rig.frames)
 	end
@@ -543,6 +567,11 @@ function StadiumRig.rest(rig: Rig)
 end
 
 function StadiumRig.close(rig: Rig)
+	local light = rig.landing
+	if light ~= nil then
+		rig.landing = nil
+		LandingRig.destroy(light)
+	end
 	local cones = rig.cones
 	if cones ~= nil then
 		rig.cones = nil
