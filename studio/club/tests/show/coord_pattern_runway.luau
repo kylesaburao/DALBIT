@@ -1,0 +1,342 @@
+--!strict
+-- Offline tests for the RUNWAY pattern's data (brief 85 item 13, studio/club/client/Show/Coord/Patterns/Runway.luau):
+-- the pattern is the spec's (docs/detail-notes/85-coordinated-firing/runway/README.md): an intro and a reversed outro
+-- entry at both venues, and, read through PhaseRule.step on the real venues' built orders (CoordPatternSites), how many
+-- heads, laser beams and LED elements are lit on each of the 8 bars (README "What each fixture does"; the peaks are
+-- spec/check.json's beams_max, 12 and 24), the pars' and washes' rise, the REDUCE MOTION form with no flash, strobe or
+-- white and each fade at least ReduceFadeBeats, the beam counts within Kit.LaserEngine.Engine.BeamCap and the landing
+-- brightness within its cap. PatternSlot.check runs when the slot is built; its stub skips it. Each check names the
+-- failure it catches. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_pattern_runway.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and the Roblox stubs' host in as `...`. It prints one line per check and the totals; it
+-- exits with an error when a check fails.
+local kitSrc, stubsSrc = ...
+local CoordNames = require("../../client/Show/Coord/CoordNames")
+local CoordPatternSites = require("./CoordPatternSites")
+local CoordStub = require("../../client/Show/Coord/CoordStub")
+local CoordTypes = require("../../client/Show/Coord/CoordTypes")
+local FixtureOrders = require("../../client/Show/Coord/FixtureOrders")
+local PatternSlot = require("../../client/Show/Coord/PatternSlot")
+local PhaseRule = require("../../client/Show/Coord/PhaseRule")
+local Runway = require("../../client/Show/Coord/Patterns/Runway")
+local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
+
+type LayerPlan = CoordTypes.LayerPlan
+
+local LAYER = CoordNames.Layer
+local ROUNDING = 1e-9
+local BARS = 8
+
+local passed, failed = 0, 0
+local function check(ok: boolean, what: string)
+	if ok then
+		passed += 1
+		print("PASS " .. what)
+	else
+		failed += 1
+		print("FAIL " .. what)
+	end
+end
+
+local function near(a: number, b: number, tolerance: number?): boolean
+	return math.abs(a - b) <= (tolerance or ROUNDING)
+end
+
+local values = CoordPatternSites.values(Kit)
+local pattern = Runway.build(values)
+local sites = CoordPatternSites.build(Kit, Plan)
+local ECLIPSE = values.venues.eclipse
+local STADIUM = values.venues.hanmadang
+local BEAM_CAP: { [string]: number } = Kit.LaserEngine.Engine.BeamCap
+local bar = values.barBeats
+
+local function plansOf(venue: string, reduced: boolean, layer: string): { LayerPlan }
+	local venuePlan = pattern.entries[1].venues[venue]
+	local out: { LayerPlan } = {}
+	local stages: { CoordTypes.Stage } = if reduced then venuePlan.reduced else venuePlan.stages
+	for _, stage in stages do
+		for _, plan in stage.plans do
+			if plan.layer == layer then
+				table.insert(out, plan)
+			end
+		end
+	end
+	return out
+end
+
+-- the fixtures of a plan's layer lit on the 1-based bar, each counted by its figure's beams where perBeam is given
+local function litAt(
+	plan: LayerPlan,
+	orders: CoordTypes.Orders,
+	barNumber: number,
+	perGroup: ((number) -> number)?
+): number
+	local own = FixtureOrders.groupsOf(orders, plan.order :: string, plan.layer)
+	local grid = plan.grid :: CoordTypes.Grid
+	local steps = grid.lapBeats / grid.stepBeats
+	local count = 0
+	local groups = plan.groups
+	local ranks = plan.rankSteps :: { number }
+	for i = 1, if groups ~= nil then #groups else #own do
+		local n = if groups ~= nil then groups[i] else i
+		local place = ranks[i] / steps
+		-- a beat inside the bar, off its line
+		local fires = PhaseRule.step(grid, place, (barNumber - 1) * bar + bar / 2)
+		if fires then
+			count += if perGroup ~= nil then perGroup(n) else #own[n]
+		end
+	end
+	return count
+end
+
+local function litBars(plans: { LayerPlan }, orders: CoordTypes.Orders, perGroup: ((number) -> number)?): { number }
+	local out: { number } = {}
+	for b = 1, BARS do
+		local total = 0
+		for _, plan in plans do
+			total += litAt(plan, orders, b, perGroup)
+		end
+		out[b] = total
+	end
+	return out
+end
+
+local function same(a: { number }?, b: { number }?): boolean
+	if a == nil or b == nil then
+		return a == b
+	end
+	if #a ~= #b then
+		return false
+	end
+	for i, v in a do
+		if v ~= b[i] then
+			return false
+		end
+	end
+	return true
+end
+
+-- the pattern -----------------------------------------------------------------------------------------------------
+
+check(
+	pattern.name == "runway"
+		and #pattern.entries == 2
+		and pattern.entries[1].section == CoordNames.Section.Intro
+		and pattern.entries[1].reversed == nil
+		and pattern.entries[2].section == CoordNames.Section.Outro
+		and pattern.entries[2].reversed == true
+		and pattern.entries[1].parity == nil
+		and pattern.entries[2].venues == pattern.entries[1].venues,
+	"RUNWAY is the intro forward and the outro reversed over the same plans (bar for bar backwards)"
+)
+check(pattern.variants == nil, "RUNWAY has no variants (the spec gives none)")
+check(
+	pattern.landing.base == values.landing.base
+		and pattern.landing.hot == pattern.landing.base
+		and pattern.landing.base <= Kit.ShowCoord.Landing.BrightnessMax,
+	"the landing light is steady at the pattern's brightness within the Kit cap (a brighter pool blows faces out)"
+)
+do
+	local ok, outcome = pcall(PatternSlot.check, pattern)
+	if not ok and string.find(tostring(outcome), CoordStub.Message, 1, true) ~= nil then
+		print("SKIP PatternSlot.check: the slot is not built in this tree")
+	else
+		check(
+			ok and (outcome :: any).ok == true,
+			"PatternSlot.check accepts RUNWAY (every name, At, grid and level in range)"
+		)
+	end
+end
+do
+	local led = true
+	for _, venue in { ECLIPSE, STADIUM } do
+		local venuePlan = pattern.entries[1].venues[venue]
+		led = led and #venuePlan.stages == 1 and #venuePlan.reduced == 1 and venuePlan.stages[1].lead[1] == LAYER.Heads
+		for _, stage in venuePlan.stages do
+			for _, plan in stage.plans do
+				local grid = plan.grid
+				if grid ~= nil then
+					led = led
+						and grid.latch == true
+						and grid.once == true
+						and near(grid.stepBeats, bar)
+						and near(grid.lapBeats, values.phraseBeats)
+				end
+			end
+		end
+	end
+	check(
+		led,
+		"each venue has one stage the heads lead; every plan steps a bar, laps a phrase once and holds what it lit"
+	)
+end
+
+-- ECLIPSE: what is lit on each bar --------------------------------------------------------------------------------------
+
+do
+	local orders = sites.eclipse
+	local heads = plansOf(ECLIPSE, false, LAYER.Heads)
+	check(
+		same(litBars(heads, orders), { 3, 5, 9, 12, 12, 12, 12, 12 }),
+		"ECLIPSE heads light by rows, 3, 2, 4 and 3 heads on bars 1 to 4, and hold (a row on the wrong bar breaks the order)"
+	)
+	check(
+		heads[1].levels.hot == 0.7
+			and heads[1].colours.base == "hero"
+			and heads[1].heads ~= nil
+			and (heads[1].heads :: CoordTypes.HeadPlan).looks[1] == CoordNames.HeadLook.Columns,
+		"ECLIPSE heads are COLUMNS in the first colour at 0.7"
+	)
+	local lasers = plansOf(ECLIPSE, false, LAYER.Lasers)
+	local beams = litBars(lasers, orders, function()
+		return 1
+	end)
+	check(
+		same(beams, { 0, 0, 0, 0, 2, 4, 6, 12 }),
+		"ECLIPSE lasers: dark for bars 1 to 4, then Booth2 and 3, Booth1 and 4, the Stacks, and every laser's second beam on bar 8 (12 beams)"
+	)
+	local peak = 0
+	for _, n in beams do
+		peak = math.max(peak, n)
+	end
+	check(
+		peak == 12 and peak <= BEAM_CAP[ECLIPSE],
+		"ECLIPSE peaks at 12 beams of the cap (spec/check.json beams_max 12)"
+	)
+	check(
+		same(lasers[1].beams, { 1 })
+			and same(lasers[2].beams, { 2 })
+			and lasers[1].look == CoordNames.LaserLook.RunwaySheet,
+		"the first plan lights each laser's beam 1 and the second its beam 2, of the RunwaySheet figure"
+	)
+	local led = plansOf(ECLIPSE, false, LAYER.Led)
+	check(
+		same(litBars(led, orders), { 2, 4, 5, 6, 7, 7, 7, 8 }),
+		"ECLIPSE LED: DJ light and east arc on bar 1, north and south arcs on 2, inner on 3, west on 4, wall on 5, corona on 8"
+	)
+	check(near(led[1].levels.hot :: number, 0.49), "ECLIPSE LED lights at 0.49 (spec/patterns.py: 0.7 x 0.7)")
+	local pars = plansOf(ECLIPSE, false, LAYER.Wash)
+	local front, back = pars[1], pars[2]
+	check(
+		#pars == 2
+			and front.start == nil
+			and back.start ~= nil
+			and near((back.start :: CoordTypes.At).beats, 4 * bar)
+			and front.levels.risePerBar == 0.15
+			and near(front.levels.hot :: number, 0.6),
+		"the front pars rise 0.15 a bar from bar 1 to 0.6, the back pars from bar 5"
+	)
+	local rowSizes: { string } = {}
+	for _, p in pars do
+		local own = FixtureOrders.groupsOf(orders, p.order :: string, p.layer)
+		table.insert(rowSizes, tostring(#own[(p.groups :: { number })[1]]))
+	end
+	check(table.concat(rowSizes, ",") == "2,2", "the pars' two row groups are the front pair and the back pair")
+	local strobes = plansOf(ECLIPSE, false, LAYER.Strobes)
+	check(#strobes == 1 and strobes[1].role == CoordNames.Role.Dark, "ECLIPSE strobes are dark")
+	check(#plansOf(ECLIPSE, false, LAYER.Lasers) == 2, "the ECLIPSE Walls are in no plan: they stay dark")
+end
+
+-- the stadium: what is lit on each bar -----------------------------------------------------------------------------------
+
+do
+	local orders = sites.stadium
+	local heads = plansOf(STADIUM, false, LAYER.Heads)
+	local rings: { number } = {}
+	for _, group in FixtureOrders.groupsOf(orders, heads[1].order :: string, LAYER.Heads) do
+		table.insert(rings, #group)
+	end
+	local lit = litBars(heads, orders)
+	check(
+		#rings == 4 and lit[1] == rings[1] and lit[2] == rings[1] + rings[2] and lit[4] == 72 and lit[8] == 72,
+		"stadium heads light by rings (r 89, 115, 139, the pylons), one a bar, all 72 by bar 4"
+	)
+	check(
+		(heads[1].heads :: CoordTypes.HeadPlan).looks[1] == CoordNames.HeadLook.Rings and heads[1].levels.hot == 0.7,
+		"stadium heads are RINGS in the first colour at 0.7"
+	)
+	local deck = plansOf(STADIUM, false, LAYER.Lasers)
+	local beams = litBars(deck, orders, function()
+		return 3
+	end)
+	check(
+		same(beams, { 0, 0, 0, 0, 6, 12, 18, 24 }),
+		"stadium deck lasers open in mirrored pairs from the stage front on bars 5 to 8, 3 beams each (24 beams)"
+	)
+	check(
+		24 <= BEAM_CAP[STADIUM] and deck[1].look == CoordNames.LaserLook.DeckFanWide,
+		"the stadium's 24 beams are within the venue's cap"
+	)
+	local blocks = FixtureOrders.groupsOf(orders, deck[1].order :: string, LAYER.Lasers)
+	check(#blocks == 8, "the stadium lasers have eight blocks, so the deck's eight lasers go a block each")
+	local led = plansOf(STADIUM, false, LAYER.Led)
+	local ledGroups = FixtureOrders.groupsOf(orders, led[1].order :: string, LAYER.Led)
+	local ledLit = litBars(led, orders)
+	check(
+		#ledGroups == 5 and ledLit[1] == #ledGroups[1] + #ledGroups[2] and ledLit[4] == 30,
+		"stadium LED rings light r 53 and 68 on bar 1, r 98 on 2, r 122 on 3, r 146 on 4 (all 30 strips)"
+	)
+	check(
+		#plansOf(STADIUM, false, LAYER.LedBars) == 1
+			and plansOf(STADIUM, false, LAYER.LedBars)[1].role == CoordNames.Role.Dark,
+		"the stadium's LED bars (its strobes) are dark"
+	)
+	local washes = plansOf(STADIUM, false, LAYER.Wash)
+	local halves = FixtureOrders.groupsOf(orders, washes[1].order :: string, LAYER.Wash)
+	check(
+		#washes == 2
+			and #halves == 2
+			and #halves[1] == 13
+			and washes[2].start ~= nil
+			and near((washes[2].start :: CoordTypes.At).beats, 4 * bar),
+		"the stadium washes rise by half: the front blocks over bars 1 to 4, the back over bars 5 to 8"
+	)
+end
+
+-- REDUCE MOTION ----------------------------------------------------------------------------------------------------------
+
+do
+	for _, venue in { ECLIPSE, STADIUM } do
+		local flaws = CoordPatternSites.reducedFlaws(pattern.entries[1].venues[venue].reduced, values.reduceFadeBeats)
+		check(
+			#flaws == 0,
+			"REDUCE MOTION has no flash, strobe or white at " .. venue .. " " .. table.concat(flaws, ", ")
+		)
+		local normal = pattern.entries[1].venues[venue].stages[1]
+		local reduced = pattern.entries[1].venues[venue].reduced[1]
+		local counts = true
+		for i, plan in normal.plans do
+			local r = reduced.plans[i]
+			counts = counts
+				and r.layer == plan.layer
+				and r.look == plan.look
+				and r.order == plan.order
+				and same(r.groups, plan.groups)
+				and same(r.rankSteps, plan.rankSteps)
+				and same(r.beams, plan.beams)
+		end
+		check(
+			counts and #normal.plans == #reduced.plans,
+			"REDUCE MOTION is the same order, looks and beams at " .. venue
+		)
+	end
+	local reducedHeads = plansOf(ECLIPSE, true, LAYER.Heads)[1]
+	check(
+		reducedHeads.levels.fadeBeats ~= nil and reducedHeads.levels.fadeBeats >= values.reduceFadeBeats,
+		"REDUCE MOTION heads fade in over at least ReduceFadeBeats instead of snapping on"
+	)
+	local reducedPars = plansOf(ECLIPSE, true, LAYER.Wash)[1]
+	check(
+		reducedPars.levels.rampOver ~= nil and near((reducedPars.levels.rampOver :: CoordTypes.At).beats, 4 * bar),
+		"REDUCE MOTION pars rise linearly over the four bars"
+	)
+	check(
+		#CoordPatternSites.reducedFlaws(pattern.entries[1].venues[ECLIPSE].stages, values.reduceFadeBeats) > 0,
+		"the flaw check sees the normal form's snapping rows (the check can fail)"
+	)
+end
+
+print(string.format("%d passed, %d failed", passed, failed))
+if failed > 0 then
+	error("coord_pattern_runway: " .. failed .. " failed")
+end
