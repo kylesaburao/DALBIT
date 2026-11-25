@@ -6,7 +6,7 @@
 --     the hook for the venue venueId, ECLIPSE when it is eclipseId and the stadium when stadiumId (Kit.ShowVenues' Ids); nil for a venue with no sites (warned), or a stadium plan with no main
 --     DJ set (LaserVenueInput.stageFront warns)
 --   Hook = (emitters) -> Outcome<CoordSites.VenueSites>
--- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_sites.luau (CoordSites itself).
+-- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_venue_orders.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.CoordVenueSites. Mirror of studio/club/client/CoordVenueSites.luau.
 local CoordSites = require("./Show/Coord/CoordSites")
 local LaserVenueInput = require("./Show/Laser/LaserVenueInput")

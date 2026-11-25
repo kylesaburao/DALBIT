@@ -15,6 +15,7 @@ local CoordPatternSites = require("./CoordPatternSites")
 local CoordPatterns = require("../../client/Show/Coord/CoordPatterns")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local CoordVenueOrders = require("../../client/CoordVenueOrders")
+local CoordVenueSites = require("../../client/CoordVenueSites")
 local EclipseManifest = require("../../client/EclipseManifest")
 local PatternChecks = require("./PatternChecks")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
@@ -182,7 +183,7 @@ do
 	check(not anyRing, "ECLIPSE's heads carry no ring (its looks are a room's)")
 end
 
--- failure and the no-sites order ----------------------------------------------------------------------------------------
+-- the sites hook, failure and the no-sites order ----------------------------------------------------------------------------------------
 
 do
 	local doubled = table.clone(venues.eclipse.sites)
@@ -201,6 +202,43 @@ do
 	check(
 		#all[ORDER.All].groups == 1 and #all[ORDER.All].groups[1] == 5,
 		"allOrder is one group of every fixture of every layer"
+	)
+end
+
+-- the sites hook: each venue's gives its sites over the rig's emitters (the ids the runtime addresses), an unknown venue
+-- none, with a warning
+do
+	local warned = 0
+	local function warn(_: string)
+		warned += 1
+	end
+	local eclipseId, stadiumId = values.eclipse, values.hanmadang
+	local eclipseHook =
+		CoordVenueSites.hook(eclipseId, eclipseId, stadiumId, Plan, EclipseManifest.build(Plan, Kit), warn)
+	local stadiumHook = CoordVenueSites.hook(
+		stadiumId,
+		eclipseId,
+		stadiumId,
+		SeoulShowPlan,
+		SeoulManifest.build(SeoulShowPlan, Kit),
+		warn
+	)
+	local eclipseOut = if eclipseHook ~= nil then eclipseHook(venues.eclipse.layout.emitters) else nil
+	local stadiumOut = if stadiumHook ~= nil then stadiumHook(venues.stadium.layout.emitters) else nil
+	check(
+		eclipseOut ~= nil
+			and eclipseOut.ok
+			and stadiumOut ~= nil
+			and stadiumOut.ok
+			and #eclipseOut.value.sites == #venues.eclipse.sites.sites
+			and #stadiumOut.value.sites == #venues.stadium.sites.sites
+			and warned == 0,
+		"each venue's sites hook gives its CoordSites over the rig's emitters, with no warning"
+	)
+	check(
+		CoordVenueSites.hook("nowhere", eclipseId, stadiumId, Plan, EclipseManifest.build(Plan, Kit), warn) == nil
+			and warned == 1,
+		"a venue with no sites gets no hook, warned once"
 	)
 end
 

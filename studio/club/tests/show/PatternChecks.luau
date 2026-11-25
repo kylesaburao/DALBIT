@@ -157,14 +157,21 @@ function PatternChecks.peakBeams(
 ): number
 	local peak = 0
 	local beat = 0
+	local everyLaser: { CoordTypes.FixtureRef } = {}
+	for _, i in layout.order do
+		table.insert(everyLaser, { layer = CoordNames.Layer.Lasers, index = i, id = "" })
+	end
 	while beat < run.endBeat - run.startBeat do
 		local lit: { [string]: boolean } = {}
 		local count = 0
 		for _, plan in stage.plans do
-			if plan.layer ~= CoordNames.Layer.Lasers or plan.look == nil or plan.order == nil then
+			if plan.layer ~= CoordNames.Layer.Lasers or plan.look == nil then
 				continue
 			end
-			local groups = FixtureOrders.groupsOf(orders, plan.order, plan.layer)
+			-- a plan with no order addresses every laser as one group
+			local groups: { { CoordTypes.FixtureRef } } = if plan.order ~= nil
+				then FixtureOrders.groupsOf(orders, plan.order, plan.layer)
+				else { everyLaser }
 			for k = 1, if plan.groups ~= nil then #plan.groups else #groups do
 				local group = groups[if plan.groups ~= nil then plan.groups[k] else k]
 				if group == nil or #group == 0 or not litAt(plan, orders, group, k, run, beat) then

@@ -8,7 +8,7 @@
 --   CoordPatterns.build(values, warn) -> { Pattern }
 --     every builder's pattern over values (PatternValues.fromKit's), frozen, the ones that pass PatternSlot.check with
 --     values.reduceFadeBeats, in BUILDERS' order
--- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_patterns.luau. ModuleScript at
+-- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_venue_orders.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.CoordPatterns. Mirror of studio/club/client/Show/Coord/CoordPatterns.luau.
 local Burst = require("./Patterns/Burst")
 local Canopy = require("./Patterns/Canopy")

@@ -17,6 +17,7 @@ local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local FixtureOrders = require("../../client/Show/Coord/FixtureOrders")
 local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
 local LaserCoordFigures = require("../../client/Show/Laser/LaserCoordFigures")
+local LaserNames = require("../../client/Show/Laser/LaserNames")
 local PatternChecks = require("./PatternChecks")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
 local PhaseRule = require("../../client/Show/Coord/PhaseRule")
@@ -207,8 +208,18 @@ do
 		"ECLIPSE heads are COLUMNS in the first colour at 0.7"
 	)
 	local lasers = plansOf(ECLIPSE, false, LAYER.Lasers)
-	local beams = litBars(lasers, orders, function()
-		return 1
+	-- each sheet laser's lit beam in the figure (the plan lights its beam 1), counted on ECLIPSE's built layout
+	local eclipseLayout = CoordPatternSites.venues(Kit, Plan).eclipse.layout
+	local sheetGroups = FixtureOrders.groupsOf(orders, lasers[1].order :: string, LAYER.Lasers)
+	local beams = litBars(lasers, orders, function(n: number): number
+		local total = 0
+		for _, ref in sheetGroups[n] do
+			total += math.min(
+				1,
+				LaserCoordFigures.perLaser(lasers[1].look :: LaserNames.Shape, eclipseLayout, ref.index)
+			)
+		end
+		return total
 	end)
 	check(
 		same(beams, { 0, 0, 0, 0, 2, 4, 6, 12 }),
