@@ -83,3 +83,8 @@ this brief builds only the generic layer they plug into.
 13. **The six patterns and the layer are the spec** (the user: "Accepted"): `docs/detail-notes/85-coordinated-firing/`
     (RUNWAY, CAROUSEL with ROUND/MIRROR/OPPOSITES, KICK WAVE with OUT/BOUNCE/SIDES, RISER, BURST, CANOPY). The build
     matches them; the generic layer (items 1 to 9) is built first, then the patterns are fitted as data.
+14. **Values the spec leaves open** (lasers' proposal, the director's yes): the drawn pool beyond the 64-light budget
+    at 0.5 of today's level; the landing SpotLight's Range ends 2 studs past the hit (RangeMargin).
+15. **Fitting order** (the director): the three pattern data packages (BURST and RISER; KICK WAVE and CAROUSEL with
+    variants; CANOPY and RUNWAY with the outro) are written in parallel once PatternSlot's types are fixed, beside the
+    engine's figure adapters; one Play covers all six at both venues, one case per pattern.
