@@ -1,5 +1,48 @@
 # lasers: the laser and show engine, and the stadium's interior lighting zone
 
+## Closeout (2026-11-25, brief 85: the final TestPlace2 Play FAILED; the user ordered closeout)
+
+The user, on a FAIL: "Step back from the issues and stop attempting patches on observed issues, and focus on the wider
+picture." The next director's first action is a complete code review through Fable agents to find the faults. No
+further patches on lasers-85 until that review reports.
+
+- **Branches (pushed, not landed):** `lasers-85` at 4deb9b032 (brief 85 plus five fix branches merged: fix-pat,
+  fix-hriser, fix-motion, fix-landing, fix-stream; 32 suites PASS, prepared_freshness PASS, gate ALL PASS);
+  `lasers-85-play` at 0eb986b00 (lasers-85 + the Play-only flags commit 435ef7787; never lands). Recipe fixes on the way:
+  bbe9e588e (Pick_ hook in Sound.server, `Kit.Sound.Staff.PickAttribute`), 7ac489edd (server rigOf Workspace only).
+- **TestPlace2** (Rojo 34873) is at 0eb986b00, Building rebuilt from it (gates passed), stadium from 435ef7787;
+  ServerStorage's Building_look66_* leftovers deleted (unsaved place).
+- **Rulings recorded in brief 85:** item 23 (MOONLIGHT turn on a passing Play), 24 (the pattern owns the heads through
+  RISER's black beat and BURST's hit; the peak-drop moment takes them from the next stage), 25 (a lit laser may cut to
+  its new aim at a pattern handover); the director: static LedFace panels are out of REDUCE MOTION's white count; option
+  B, a settings panel test hook (`SettingsNames.Inst.Hook`).
+- **Final Play (playtest opus, 0eb986b00), 15 recipes:** PASS eclipse_runway, eclipse_carousel, eclipse_canopy,
+  hanmadang_carousel, hanmadang_riser_burst, hanmadang_canopy, hanmadang_reduce_motion, hanmadang_landing, console.
+  FAIL / NOT RUN:
+  - eclipse_kick_wave.aims_still: 1 lit beam end moved inside a pattern (2 at the handover);
+  - hanmadang_kick_wave.aims_still: 12 moved inside a pattern;
+  - eclipse_riser_burst.black_beat: 12 fixtures lit in the last beat before the downbeat (0 just before);
+  - eclipse_landing.landing_lights: "0 pools and 12 lights for 0 heads lit with a pool at 71.914 s";
+  - eclipse_reduce_motion NOT RUN: "no pattern showed" in its window, and the client's Setting_ReduceMotion read
+    false before and after both reduce_motion cases (so the hook path did not visibly take; hanmadang's PASS is
+    therefore unproven);
+  - hanmadang_runway.lasers_after_rows NOT RUN: no lasers lit in 1.2 to 8 s.
+  - Stadium LED strips: the 30 led_strip runs are on the client (30 of 30), but during CANOPY LedStrip001..005 held
+    Transparency 0.60, colour 140,80,255 over 3 s (not driven). StadiumStrips warns 212, 31, 32, 30 "of 293 LED fixtures
+    have no part yet" and "no ring underside line yet" at successive sessions. CoordVenueHeads warns lit moves that don't
+    fit the caps (one_ring to tight_ring, 0.938 s) and goes dark.
+- **History of this round:** three Plays failed on recipe faults before the engine was reached (a fresh Playlists
+  require; a ServerStorage backup rig; a server-side settings write the panel reverts), then five Opus fix branches,
+  two pre-Play reviews (`$MOONLIGHT_ROOT/k-bbq-roblox-lasers/85-preplay-review.md`), and this Play. Briefs and drafts
+  beside the repo: `85-fix-common.md`, `tp2-85-play-brief-final.md`, `tp2-85b-writer-brief.md`, `85-turn-expected.md`,
+  `85-writer-brief.md` (the ECLIPSE turn is NOT run; its expected diff must add the ClubRig.client changes 9948cd1c2,
+  a1f401216, f6d02d3a4).
+- **Open low notes from the second review:** overMoment decides by "Heads lead this stage"; the sampler drops all
+  samples on any backward TimePosition step; the recipe rule could name the pure-module exception; a stadium head outside
+  the Heads layer shows the session colour. `LIGHT_RANGE_MAX` 60 is named in both VenueBeams and LandingLights.
+- **Worktrees** beside the repo: `85`, `85-play`, `85-recipe`, `85-fix-{motion,landing,hriser,pat,stream}` (all merged
+  into lasers-85), plus the earlier package worktrees listed below.
+
 ## State (2026-11-24, brief 85: coordinated firing; handed over at about 425k tokens)
 
 - **Branch `lasers-85`** (worktree `$MOONLIGHT_ROOT/k-bbq-roblox-lasers/85`, tip 4adbddb66 + this record) holds
