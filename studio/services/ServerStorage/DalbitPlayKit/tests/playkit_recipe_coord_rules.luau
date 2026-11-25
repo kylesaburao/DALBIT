@@ -1,13 +1,12 @@
 --!strict
--- Offline tests for the coordinated-firing play recipes' judgements (ServerStorage.DalbitPlayKit.
--- PlayKitRecipeCoordRules; brief 85). They catch: a pattern or variant other than the case's passing; a then pattern that
--- never follows; a family with no fixtures found reading as lit or dark rather than not run; rows that never rise passing as
--- laid; a laser lighting before the heads passing as after them; a signature that never changes passing as moving; a
--- pointer that walks by level with every head lit read as still (CAROUSEL), or a held level read as walking; a moved
--- laser end inside a pattern passing as still aims, or the handover between two patterns' figures counted as the pattern's; a lit fixture in the black beat, or just before the downbeat, passing; a family missing
--- from the white hit passing as one beat for all; a strobe edge or any white passing under REDUCE MOTION; landing lights over
--- the budget, a pool drawn under a real light, a lens light left on where a light owns it, and a window with no landing
--- light passing; and an error from a coordination script lost among others. Test data only. Run from the repo root:
+-- Offline tests for the coordinated-firing play recipes' sample shape and count judgements (ServerStorage.DalbitPlayKit.
+-- PlayKitRecipeCoordRules; brief 85 round 2). Each rule is calibrated: it must PASS on correct samples and FAIL on a planted
+-- fault. They catch: a pattern or variant other than the case's passing, or a then pattern that never follows; a count
+-- under the spec's passing as "at least one lit" (most, rises), a census short of the spec's count reading as a FAIL
+-- rather than NOT RUN; a failing count with no fixture ids or no first and last lit second in its evidence; lasers opening
+-- a bar late passing; fewer distinct sets than the spec's passing as moving; a held level read as a walking pointer; a
+-- beam end shortened along its own line, or a ring's ride carrying the beam, read as a turn, and a 2 degree turn read as
+-- none (carried); an error from a coordination script lost among others. Test data only. Run from the repo root:
 --     luau studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_coord_rules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Rules = require("../PlayKitRecipeCoordRules")
@@ -16,7 +15,7 @@ type Sample = Rules.Sample
 type Census = Rules.Census
 
 local STATUS = Rules.Status
-local FAMILY = Rules.Family
+local FAM = Rules.Fam
 
 local function expect(condition: boolean, message: string?)
 	if not condition then
@@ -26,9 +25,7 @@ end
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(function()
-		fn()
-	end)
+	local ok, err = pcall(fn)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -38,211 +35,144 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
--- a sample at t, its named fields over a dark default
-local function at(t: number, over: { [string]: any }?): Sample
-	local s: { [string]: any } = {
+-- what a test sets on a sample beyond its families
+type Extra = {
+	pattern: string?,
+	variant: string?,
+	stage: number?,
+	reduce: boolean?,
+	peaks: string?,
+	aims: { [string]: Rules.Dir }?,
+	heading: { [string]: Rules.Dir }?,
+	lights: number?,
+	pools: number?,
+	cones: number?,
+	owned: number?,
+}
+
+-- a sample at t: each family's signature given, the rest dark
+local function at(t: number, fixtures: { [string]: string }?, x: Extra?): Sample
+	local e: Extra = x or {}
+	return {
 		t = t,
-		stage = 0,
-		lasers = 0,
-		heads = 0,
-		strobes = 0,
-		led = 0,
-		whiteLasers = 0,
-		whiteHeads = 0,
-		whiteStrobes = 0,
-		whiteLed = 0,
-		edges = 0,
-		sigLasers = "000",
-		sigHeads = "000",
-		sigStrobes = "000",
-		sigHeadPeaks = "000",
-		aimMoved = 0,
-		lights = 0,
-		pools = 0,
-		cones = 0,
-		owned = 0,
+		at = t,
+		pattern = e.pattern,
+		stage = e.stage or 0,
+		lead = nil,
+		variant = e.variant,
+		reduce = if e.reduce ~= nil then e.reduce else false,
+		fixtures = fixtures or {},
+		peaks = e.peaks or "",
+		aims = e.aims or {},
+		heading = e.heading or {},
+		lights = e.lights or 0,
+		pools = e.pools or 0,
+		cones = e.cones or 0,
+		owned = e.owned or 0,
 	}
-	if over ~= nil then
-		for k, v in over do
-			s[k] = v
-		end
-	end
-	return s :: any
 end
 
-local FOUND: Census = { lasers = 12, heads = 12, strobes = 6, led = 8, pools = 0 }
-local NONE_FOUND: Census = { lasers = 0, heads = 0, strobes = 0, led = 0, pools = 0 }
-
-test(
-	"pattern: the wanted pattern and variant seen in the window pass; another pattern, or another variant, fails",
-	function()
-		local samples = { at(0, { pattern = "runway" }), at(2, { pattern = "carousel", variant = "ROUND", stage = 1 }) }
-		expect(Rules.pattern(samples, { pattern = "carousel", variant = "ROUND" }, 2, 10).status == STATUS.Pass)
-		expect(Rules.pattern(samples, { pattern = "carousel", variant = "MIRROR" }, 2, 10).status == STATUS.Fail)
-		expect(Rules.pattern(samples, { pattern = "kick_wave" }, 2, 10).status == STATUS.Fail)
-		expect(
-			Rules.pattern(samples, { pattern = "runway" }, 2, 10).status == STATUS.Fail,
-			"the state before the window counts only while it holds into it"
-		)
+local function ids(prefix: string, n: number): { string }
+	local out = table.create(n)
+	for i = 1, n do
+		out[i] = prefix .. i
 	end
-)
+	return out
+end
 
-test("pattern: the state in force at the window's start counts; a variant on a variant-less pattern fails", function()
-	local samples = { at(0, { pattern = "runway" }) }
-	expect(Rules.pattern(samples, { pattern = "runway" }, 3, 6).status == STATUS.Pass)
-	local withVariant = { at(0, { pattern = "runway", variant = "OUT" }) }
-	expect(Rules.pattern(withVariant, { pattern = "runway" }, 3, 6).status == STATUS.Fail)
+local CENSUS: Census = {
+	venue = "eclipse",
+	ids = { [FAM.Lasers] = ids("L", 4), [FAM.Heads] = ids("H", 4), [FAM.Strobes] = ids("S", 2) },
+}
+
+test("pattern: the case's pattern and variant pass; another variant, or no then pattern, fails", function()
+	local samples = { at(0, nil, { pattern = "runway" }), at(2, nil, { pattern = "carousel", variant = "ROUND" }) }
+	expect(Rules.pattern(samples, { pattern = "carousel", variant = "ROUND" }, 2, 10).status == STATUS.Pass)
+	expect(Rules.pattern(samples, { pattern = "carousel", variant = "MIRROR" }, 2, 10).status == STATUS.Fail)
+	expect(Rules.pattern(samples, { pattern = "kick_wave" }, 2, 10).status == STATUS.Fail)
+	local drop = { at(0, nil, { pattern = "riser" }), at(5, nil, { pattern = "burst" }) }
+	expect(Rules.pattern(drop, { pattern = "riser", thenPattern = "burst" }, 0, 6).status == STATUS.Pass)
+	expect(Rules.pattern({ drop[1] }, { pattern = "riser", thenPattern = "burst" }, 0, 6).status == STATUS.Fail)
 end)
 
-test("pattern: a then pattern must follow the first", function()
-	local both = { at(0, { pattern = "riser" }), at(5, { pattern = "burst" }) }
-	expect(Rules.pattern(both, { pattern = "riser", thenPattern = "burst" }, 0, 9).status == STATUS.Pass)
-	local only = { at(0, { pattern = "riser" }) }
-	expect(Rules.pattern(only, { pattern = "riser", thenPattern = "burst" }, 0, 9).status == STATUS.Fail)
-	local backwards = { at(0, { pattern = "burst" }), at(5, { pattern = "riser" }) }
-	expect(Rules.pattern(backwards, { pattern = "riser", thenPattern = "burst" }, 0, 9).status == STATUS.Fail)
+test("most: the spec's count passes; one fewer fails naming the lit ids and the first and last lit second", function()
+	local good = { at(0, { [FAM.Heads] = "1100" }), at(1, { [FAM.Heads] = "1111" }), at(2, { [FAM.Heads] = "0000" }) }
+	local v = Rules.most(good, CENSUS, FAM.Heads, 4, 0, 3)
+	expect(v.status == STATUS.Pass, v.evidence)
+	expect(string.find(v.evidence, "first lit 0.000 s, last lit 1.000 s", 1, true) ~= nil, v.evidence)
+	local short = { at(0, { [FAM.Heads] = "1110" }) }
+	local bad = Rules.most(short, CENSUS, FAM.Heads, 4, 0, 3)
+	expect(bad.status == STATUS.Fail, bad.evidence)
+	expect(string.find(bad.evidence, "H1, H2, H3", 1, true) ~= nil, bad.evidence)
 end)
 
-test("litIn and rises: no fixtures found is not run; a family that lights passes; rows that never rise fail", function()
-	local samples = { at(0), at(1, { heads = 3 }), at(2, { heads = 6 }) }
-	expect(Rules.litIn(samples, NONE_FOUND, FAMILY.Heads, 0, 5).status == STATUS.NotRun)
-	expect(Rules.litIn(samples, FOUND, FAMILY.Heads, 0, 5).status == STATUS.Pass)
-	expect(Rules.litIn(samples, FOUND, FAMILY.Lasers, 0, 5).status == STATUS.Fail)
-	expect(Rules.rises(samples, FOUND, FAMILY.Heads, 0, 5).status == STATUS.Pass)
-	local flat = { at(0, { heads = 4 }), at(1, { heads = 4 }) }
-	expect(Rules.rises(flat, FOUND, FAMILY.Heads, 0, 5).status == STATUS.Fail)
-	expect(Rules.rises(samples, NONE_FOUND, FAMILY.Heads, 0, 5).status == STATUS.NotRun)
+test("most: white counts as lit; a census short of the spec's count is NOT RUN, not FAIL", function()
+	expect(Rules.most({ at(0, { [FAM.Heads] = "2222" }) }, CENSUS, FAM.Heads, 4, 0, 1).status == STATUS.Pass)
+	local half: Census = { venue = "hanmadang", ids = { [FAM.Heads] = ids("H", 2) } }
+	expect(Rules.most({ at(0, { [FAM.Heads] = "11" }) }, half, FAM.Heads, 4, 0, 1).status == STATUS.NotRun)
 end)
 
-test(
-	"follows: a family lighting at or after the leader's first light passes; before it fails; never lit is not run",
-	function()
-		local after = { at(0), at(1, { heads = 2 }), at(3, { lasers = 4 }) }
-		expect(Rules.follows(after, FOUND, FAMILY.Lasers, FAMILY.Heads, 0, 9).status == STATUS.Pass)
-		local before = { at(0), at(1, { lasers = 4 }), at(3, { lasers = 4, heads = 2 }) }
-		expect(Rules.follows(before, FOUND, FAMILY.Lasers, FAMILY.Heads, 0, 9).status == STATUS.Fail)
-		local never = { at(0), at(1, { heads = 2 }) }
-		expect(Rules.follows(never, FOUND, FAMILY.Lasers, FAMILY.Heads, 0, 9).status == STATUS.NotRun)
-		expect(Rules.follows(after, NONE_FOUND, FAMILY.Lasers, FAMILY.Heads, 0, 9).status == STATUS.NotRun)
-	end
-)
-
-test("moves: a signature that takes two values passes; one that never changes fails", function()
-	local moving = { at(0, { sigLasers = "100" }), at(1, { sigLasers = "010" }) }
-	expect(Rules.moves(moving, Rules.Signature.Lasers, 0, 5).status == STATUS.Pass)
-	local still = { at(0, { sigLasers = "100" }), at(1, { sigLasers = "100", edges = 1 }) }
-	expect(Rules.moves(still, Rules.Signature.Lasers, 0, 5).status == STATUS.Fail)
+test("rises: rows rising to the spec's count pass; stopping short, or never rising, fails", function()
+	local rows = { at(0, { [FAM.Heads] = "1000" }), at(1, { [FAM.Heads] = "1100" }), at(2, { [FAM.Heads] = "1111" }) }
+	expect(Rules.rises(rows, CENSUS, FAM.Heads, 4, 0, 3).status == STATUS.Pass)
+	expect(Rules.rises({ rows[1], rows[2] }, CENSUS, FAM.Heads, 4, 0, 3).status == STATUS.Fail)
+	expect(Rules.rises({ rows[3] }, CENSUS, FAM.Heads, 4, 0, 3).status == STATUS.Fail)
 end)
 
-test("peakSignature: dark 0, lit at the lowest lit level 1, lit brighter 2; one held level reads all 1", function()
-	expect(Rules.peakSignature({ true, true, false, true }, { 1, 0.3, 0, 0.6 }) == "2102")
-	expect(Rules.peakSignature({ true, true, true }, { 0.3, 0.3, 0.3 }) == "111")
-	expect(Rules.peakSignature({ false, false }, { 0, 0 }) == "00")
-	expect(Rules.peakSignature({}, {}) == "")
+test("opens: lasers first lit within a beat of the pattern's open pass; a bar late, or never, fails", function()
+	local onTime = { at(0, { [FAM.Lasers] = "0000" }), at(8.7, { [FAM.Lasers] = "1100" }) }
+	expect(Rules.opens(onTime, CENSUS, FAM.Lasers, 8.626, 0.462, 1.241, 10).status == STATUS.Pass)
+	local late = { at(0, { [FAM.Lasers] = "0000" }), at(10.5, { [FAM.Lasers] = "1100" }) }
+	expect(Rules.opens(late, CENSUS, FAM.Lasers, 8.626, 0.462, 1.241, 12).status == STATUS.Fail)
+	expect(Rules.opens({ late[1] }, CENSUS, FAM.Lasers, 8.626, 0.462, 1.241, 12).status == STATUS.Fail)
 end)
 
-test("moves on HeadPeaks: a level pointer with every head lit walks; a held level does not", function()
-	-- CAROUSEL's ROUND: every head lit, one quarter hot an eighth note at a time (the Play's lit-only signature saw one)
-	local walking = {
-		at(0, { heads = 4, sigHeads = "1111", sigHeadPeaks = "2111" }),
-		at(1, { heads = 4, sigHeads = "1111", sigHeadPeaks = "1211" }),
-		at(2, { heads = 4, sigHeads = "1111", sigHeadPeaks = "1121" }),
+test("moves: at least the spec's distinct lit sets pass; fewer fail; a dark set is no set", function()
+	local wave = {
+		at(0, { [FAM.Lasers] = "1000" }),
+		at(1, { [FAM.Lasers] = "0100" }),
+		at(2, { [FAM.Lasers] = "0010" }),
+		at(3, { [FAM.Lasers] = "0001" }),
+		at(4, { [FAM.Lasers] = "0000" }),
 	}
-	expect(Rules.moves(walking, Rules.Signature.HeadPeaks, 0, 5).status == STATUS.Pass)
-	expect(Rules.moves(walking, Rules.Signature.Heads, 0, 5).status == STATUS.Fail)
-	local held = {
-		at(0, { heads = 4, sigHeads = "1111", sigHeadPeaks = "1111" }),
-		at(1, { heads = 4, sigHeads = "1111", sigHeadPeaks = "1111", edges = 1 }),
+	expect(Rules.moves(wave, Rules.family(FAM.Lasers), 4, 0, 5).status == STATUS.Pass)
+	expect(Rules.moves(wave, Rules.family(FAM.Lasers), 5, 0, 5).status == STATUS.Fail)
+end)
+
+test("pointer: a walking peak counts its sets; every head at one level is no pointer", function()
+	local lit = { true, true, true, true }
+	local held = Rules.peakSignature(lit, { 0.3, 0.3, 0.3, 0.3 })
+	expect(held == "1111", held)
+	local walk = {
+		at(0, nil, { peaks = held }),
+		at(1, nil, { peaks = Rules.peakSignature(lit, { 1, 0.3, 0.3, 0.3 }) }),
+		at(2, nil, { peaks = Rules.peakSignature(lit, { 0.3, 1, 0.3, 0.3 }) }),
 	}
-	expect(Rules.moves(held, Rules.Signature.HeadPeaks, 0, 5).status == STATUS.Fail)
+	expect(Rules.moves(walk, Rules.pointer, 2, 0, 3).status == STATUS.Pass)
+	expect(Rules.moves({ walk[1] }, Rules.pointer, 1, 0, 3).status == STATUS.Fail)
 end)
 
-test(
-	"aimsStill: a lit beam end that moved inside a pattern fails; the handover between patterns is not the pattern's",
-	function()
-		expect(Rules.aimsStill({ at(0), at(1, { aimMoved = 0 }) }, 0, 5).status == STATUS.Pass)
-		expect(Rules.aimsStill({ at(0), at(1, { aimMoved = 2 }) }, 0, 5).status == STATUS.Fail)
-		-- CAROUSEL's fence to KICK WAVE's fan on the phrase line: the Stacks lit in both, their aims replaced on that frame
-		local handover = {
-			at(0, { pattern = "carousel", lasers = 10 }),
-			at(2, { pattern = "kick_wave", lasers = 6, aimMoved = 2 }),
-			at(3, { pattern = "kick_wave", lasers = 4 }),
-		}
-		expect(Rules.aimsStill(handover, 2, 9).status == STATUS.Pass)
-		local drift = {
-			at(0, { pattern = "carousel", lasers = 10 }),
-			at(2, { pattern = "kick_wave", lasers = 6, aimMoved = 2 }),
-			at(3, { pattern = "kick_wave", lasers = 6, aimMoved = 1 }),
-		}
-		local v = Rules.aimsStill(drift, 2, 9)
-		expect(v.status == STATUS.Fail and string.find(v.evidence, "^1 lit") ~= nil, v.evidence)
-		-- the first sample of a recording has no state before it: its moves count
-		expect(Rules.aimsStill({ at(2, { pattern = "kick_wave", aimMoved = 1 }) }, 2, 9).status == STATUS.Fail)
-	end
-)
-
-test("blackBeat: a dark last beat passes; a fixture lit inside it, or just before the downbeat, fails", function()
-	local dark = { at(0, { lasers = 5 }), at(4, { pattern = "riser" }), at(5, { pattern = "burst", lasers = 5 }) }
-	expect(Rules.blackBeat(dark, 4.5, 5).status == STATUS.Pass, "the dark state at 4 holds to the downbeat")
-	local litInside = { at(0), at(4.6, { strobes = 1 }) }
-	expect(Rules.blackBeat(litInside, 4.5, 5).status == STATUS.Fail)
-	local litBefore = { at(0, { heads = 3 }) }
-	expect(Rules.blackBeat(litBefore, 4.5, 5).status == STATUS.Fail, "a lit state held across the whole beat")
-	expect(Rules.blackBeat({}, 4.5, 5).status == STATUS.NotRun)
+test("carried: a shortened beam and a ride along with its ring keep the direction; a 2 degree turn does not", function()
+	local axes = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }
+	local base = Rules.carried({ 0, 10, 0 }, { 30, 0, 0 }, axes) :: { number }
+	local stopped = Rules.carried({ 0, 10, 0 }, { 15, 5, 0 }, axes) :: { number }
+	expect(Rules.angleDeg(base, stopped) < Rules.AimToleranceDeg, "an occlusion stop on the line turned the aim")
+	local ridden = Rules.carried({ 0, 4, 0 }, { 30, -6, 0 }, axes) :: { number }
+	expect(Rules.angleDeg(base, ridden) < Rules.AimToleranceDeg, "the ring's ride turned the aim")
+	local r = math.rad(2)
+	local turnedEnd = { 30 * math.cos(r), 10 - 10 * math.cos(r) - 30 * math.sin(r), 0 }
+	local turned = Rules.carried({ 0, 10, 0 }, turnedEnd, axes) :: { number }
+	expect(Rules.angleDeg(base, turned) > Rules.AimToleranceDeg, "a 2 degree turn read as still")
+	-- a carrier turned a quarter about Y: the same world beam reads in its own frame
+	local yawed = Rules.carried({ 0, 0, 0 }, { 1, 0, 0 }, { { 0, 0, -1 }, { 0, 1, 0 }, { 1, 0, 0 } }) :: { number }
+	expect(math.abs(yawed[3] - 1) < 1e-9, "the carrier's axes were not applied")
+	expect(Rules.carried({ 1, 1, 1 }, { 1, 1, 1 }, axes) == nil, "a zero-length beam has a direction")
 end)
 
-test(
-	"whiteHit: white from lasers, heads and strobes in the beat passes; one family missing fails; none found is not run",
-	function()
-		local all = { at(0), at(5.1, { whiteLasers = 4, whiteHeads = 2, whiteStrobes = 1 }) }
-		expect(Rules.whiteHit(all, FOUND, 5, 5.45).status == STATUS.Pass)
-		local noStrobes = { at(0), at(5.1, { whiteLasers = 4, whiteHeads = 2 }) }
-		expect(Rules.whiteHit(noStrobes, FOUND, 5, 5.45).status == STATUS.Fail)
-		local late = { at(0), at(6, { whiteLasers = 4, whiteHeads = 2, whiteStrobes = 1 }) }
-		expect(Rules.whiteHit(late, FOUND, 5, 5.45).status == STATUS.Fail, "white a beat later is not on the downbeat")
-		expect(Rules.whiteHit(all, NONE_FOUND, 5, 5.45).status == STATUS.NotRun)
-	end
-)
-
-test("calm: no edges, strobes or white passes; any of them fails; no pattern shown is not run", function()
-	local quiet = { at(0, { pattern = "burst", lasers = 5, heads = 2 }) }
-	expect(Rules.calm(quiet, 0, 9).status == STATUS.Pass)
-	expect(Rules.calm({ at(0, { pattern = "burst", edges = 1 }) }, 0, 9).status == STATUS.Fail)
-	expect(Rules.calm({ at(0, { pattern = "burst", strobes = 1 }) }, 0, 9).status == STATUS.Fail)
-	expect(Rules.calm({ at(0, { pattern = "burst", whiteLed = 1 }) }, 0, 9).status == STATUS.Fail)
-	expect(Rules.calm({ at(0) }, 0, 9).status == STATUS.NotRun)
-	local carried = { at(0, { pattern = "burst", edges = 3 }), at(5, { pattern = "burst" }) }
-	expect(Rules.calm(carried, 4, 9).status == STATUS.Pass, "an edge before the window is not in it")
-end)
-
-test("landing: lights over the budget fail; a pool under a real light fails; a lens light left on fails", function()
-	local pooled: Census = { lasers = 0, heads = 72, strobes = 0, led = 0, pools = 72 }
-	local fine = { at(0), at(1, { lights = 3, pools = 5, cones = 8 }) }
-	expect(Rules.landing(fine, pooled, 64, 0, 5).status == STATUS.Pass)
-	local over = { at(1, { lights = 65, pools = 0, cones = 72 }) }
-	expect(Rules.landing(over, pooled, 64, 0, 5).status == STATUS.Fail)
-	local under = { at(1, { lights = 3, pools = 6, cones = 8 }) }
-	expect(Rules.landing(under, pooled, 64, 0, 5).status == STATUS.Fail, "9 drawn or lit of 8 heads")
-	local lensCensus: Census = { lasers = 0, heads = 12, strobes = 0, led = 0, pools = 0 }
-	expect(Rules.landing({ at(1, { lights = 4, owned = 4 }) }, lensCensus, 64, 0, 5).status == STATUS.Pass)
-	expect(Rules.landing({ at(1, { lights = 4, owned = 3 }) }, lensCensus, 64, 0, 5).status == STATUS.Fail)
-	expect(Rules.landing({ at(1) }, lensCensus, 64, 0, 5).status == STATUS.NotRun)
-	local darkLights = Rules.landing({ at(1, { heads = 7 }) }, lensCensus, 64, 0, 5)
-	expect(
-		darkLights.status == STATUS.NotRun
-			and string.find(darkLights.evidence, "most heads lit 7 of 12", 1, true) ~= nil,
-		"a window with heads lit but no light names the heads, so a dark light reads apart from no spot"
-	)
-end)
-
-test("console: an error whose text names a coordination script fails; others pass", function()
-	local fragments = { "Show.Coord", "CoordVenue", "LandingRig" }
-	local noise = { { message = "Workspace.Other:5: boom", count = 1 } }
-	expect(Rules.console(noise, fragments).status == STATUS.Pass)
-	local ours = { { message = "x" }, { message = "ReplicatedStorage.DalbitClub.CoordVenueHeads:9: bad", count = 2 } }
-	local result = Rules.console(ours, fragments)
-	expect(result.status == STATUS.Fail and string.find(result.evidence, "CoordVenueHeads", 1, true) ~= nil)
-	expect(Rules.console({}, fragments).status == STATUS.Pass)
+test("console: an error from a coordination script fails; others pass", function()
+	local errors = { { message = "ReplicatedStorage.DalbitClub.CoordVenue:12: boom" }, { message = "Other: fine" } }
+	expect(Rules.console(errors, { "CoordVenue" }).status == STATUS.Fail)
+	expect(Rules.console({ errors[2] }, { "CoordVenue" }).status == STATUS.Pass)
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

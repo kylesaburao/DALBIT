@@ -1,117 +1,108 @@
 --!strict
--- The coordinated-firing recipes of the PlayKit's play recipes (PlayKitRecipe; brief 85 item 13, the one 13-case Play,
--- docs/detail-notes/85-coordinated-firing/ and the Play checklist): one recipe per checklist row, both venues. Each takes the
--- player to the venue, plays the venue's committed track (PlayKitRecipeCoordData) from one bar before its case's section,
--- samples the venue's rig on the client for a few seconds (PlayKitRecipeCoordClient) and judges the samples
--- (PlayKitRecipeCoordRules) from what a player would see: the rig's coordination attributes and the fixtures' own lights and
--- beams. Registered by recipes(), under the group PlayKitRecipeNames.Group.Coord ("coord"); VENUE is a Kit.ShowVenues Id
--- ("eclipse", "hanmadang"):
---   coord.VENUE_runway       rows 1 and 6: RUNWAY at the intro (heads lay rows, then the lasers open)
---   coord.VENUE_carousel     rows 2 and 7: CAROUSEL on a main's first phrase, the variant the track's playlist place gives;
---                            the pointer walks as the heads lit brighter than the base change (every head stays lit;
---                            read from the heads' owners' rendered lights: ClubRigHeads' lens SpotLight Brightness in
---                            ECLIPSE, StadiumCones' cone beams at the stadium)
---   coord.VENUE_kick_wave    rows 3 and 8: KICK WAVE on its second phrase, the lasers' aims still while the firing travels
---                            (read from the engine lasers' drawn Beams, LaserFan's Attachment1; the handover from
---                            CAROUSEL's figure on the phrase line is not KICK WAVE's move)
---   coord.VENUE_riser_burst  rows 4 and 9: RISER then BURST: strobes lit, the build's last beat black, one white hit on the
---                            drop's downbeat from the lasers, heads and strobes in the one beat
---   coord.VENUE_canopy       rows 5 and 10: CANOPY on a calm section (the sheet lit, the strobes popping round the ring:
---                            the strobes' lens lights as their owners render them, ClubRigLook's in ECLIPSE and
---                            StadiumStrobes' on the LED bars at the stadium)
---   coord.VENUE_reduce_motion  row 11: REDUCE MOTION on as the player turns it on (the settings panel's own change, through its
---                            test entry, asked of the client: Coord.Setting), sampled only once the client reads it on, and
---                            put back after; the riser_burst case again: no strobe on-edge, no strobe lit, no white
---   coord.VENUE_landing      row 12: during the calm section's held pools, at most Kit.ShowCoord.Landing.Budget landing lights,
---                            no drawn pool under a real light (the stadium) and the lens light off where a light owns it (ECLIPSE),
---                            read on the client from the venue's own landing light Folder (LandingRig's, named by
---                            LandingLights.folderName) and the rig's live lights; the same arrive, play and sample steps as
---                            every case
---   coord.console            row 13: no error from Show.Coord, CoordVenue*, LandingRig, StadiumRig or ClubRig in the server's or
+-- The coordinated-firing recipes of the PlayKit's play recipes (PlayKitRecipe; brief 85 items 13 and 26 to 28, the round 2
+-- Play, docs/detail-notes/85-coordinated-firing/): one recipe per changed behaviour, both venues. Each takes the player to the
+-- venue, plays the venue's committed track (PlayKitRecipeCoordData) from its case's seek, samples the venue's own rig on the
+-- client until the case's window ends (PlayKitRecipeCoordClient, through PlayKitRecipeCoordSteps) and judges the samples
+-- from what a player would see. Every count a recipe asserts is the spec's, committed in Data's want and checked against the
+-- pattern data, with each window, by studio/club/tests/show/coord_recipe_windows.luau. Every verdict's evidence names the
+-- family, its count, the first and last lit second, the fixtures on a FAIL and the client's REDUCE MOTION setting as the
+-- samples read it. Registered by recipes(), under the group PlayKitRecipeNames.Group.Coord ("coord"); VENUE is a
+-- Kit.ShowVenues Id ("eclipse", "hanmadang"):
+--   coord.limits             the precondition: the client's SeoulShowPlan HeadLimits page against what the server's Kit gives
+--                            (PlayKitRecipeCoordLimits.stadium, to the page's rounding), and the client's Kit head inputs
+--                            against the server's (ECLIPSE's caps are made from them)
+--   coord.VENUE_no_pattern   today's head motion with no pattern playing: Data's noPattern track from 0 s to the first
+--                            pattern (a live track's opening the slot holds none in): the rig shows no pattern, its heads
+--                            turn and none holds one direction throughout (PlayKitRecipeCoordAims.heads), and the client
+--                            logs no head move made dark (CoordVenueHeads' warning)
+--   coord.VENUE_runway       RUNWAY: the heads lit rise to want.heads (every head, item 27); the lasers open at opensS
+--   coord.VENUE_carousel     CAROUSEL: every head lit, want.lasers beams lit (the fence), the pointer on at least
+--                            want.peakSets head sets (the heads lit brighter than the rest)
+--   coord.VENUE_kick_wave    KICK WAVE: want.lasers beams at the peak, at least want.laserSets lit sets (the firing
+--                            travels), and every lit beam's aim still in its carrier's frame (a ring laser's ring: item 28)
+--   coord.VENUE_riser_burst  RISER then BURST: want.strobes strobes lit before the black beat, the black beat dark per family,
+--                            the hit white per family on want's white counts, and no white head after the hit to the drop's
+--                            first bar's end (no second show's drop flash while the Heads layer leads)
+--   coord.VENUE_canopy       CANOPY: want.lasers beams (the sheet) and at least want.strobeSets strobe sets (the pops)
+--   coord.VENUE_reduce_motion  REDUCE MOTION on as the player turns it on (the settings panel's own change), sampled only
+--                            once the client reads it on, put back after; the riser_burst case: the pattern still shows,
+--                            no strobe on-edge, no strobe lit and no white in any family
+--   coord.VENUE_landing      the canopy window: landing lights equal the heads lit up to Kit.ShowCoord.Landing.Budget,
+--                            no drawn pool under a light (the stadium) and the lens light off where a light owns it (ECLIPSE)
+--   coord.console            no error from Show.Coord, CoordVenue*, LandingRig, StadiumRig or ClubRig in the server's or
 --                            the client's log since the run's mark
--- Setup, as the Play's checklist has it: PlayKit.open(), PlayKit.stageClient(), PlayKitRecipeClient.arm() in the Client data
--- model and PlayKitSky (rain off, the clock held) before any look reads. The branch carries Kit.ShowCoord.Pattern.Enabled and
--- Landing.Enabled true (a Play-only commit); a recipe reads them and never sets them, and a flag off is NOT RUN naming it.
--- Each step, its owner and the path it goes through (docs/BUILDER.md "Play recipes follow the architecture"):
---   arrive    the player's character (PlayKitGo, the PlayKit's move; not undone) to the floor under the venue's live rig
---             (the tagged rig under Workspace, never a stored copy) or the stadium's stop
---   music     the sound area's zone music: the music Script's test hooks on SoundSync (Kit.Sound.Staff.PickAttribute and
---             SeekAttribute .. <zone>), never a require of Playlists (a copy that never started); not undone
---   setting   the player area's settings panel: its test entry (SettingsNames.Inst.Hook, asked of the client through
---             Coord.Setting), the panel's own change, sent to the server as a player's is; sampled only once the client
---             reads it, then put back to the client's value before
---   sample    reads only: the venue's live rig on the client (PlayKitRecipeCoordClient's header) and its log
--- Not read by a Play: that CAROUSEL's pointer walks the 8 stations in eighths, KICK WAVE's rank order, the strobes' stage rates,
--- the stadium's block and ring structure and CANOPY's off-beat pops are the pattern data's and PatternChecks' (offline,
--- tests/show/coord_pattern_*.luau and coord_resolve.luau); a Play reads that each layer lights, moves and flashes as the row says.
--- Pass marks come from the rows and Kit; a family with no fixture found on the client, or a window that never lit one, is
--- NOT RUN, never a FAIL. Each recipe waits in its call for the track and the rig (bounded) and samples at most
--- NAMES.MaxWindowS seconds. Server only, Play only.
--- Values: Kit.ShowVenues (Id, Lists.Club), Kit.ShowCoord (Pattern.Enabled, Landing.Enabled, Landing.Budget), Kit.House
--- .ReduceMotion, Kit.ClubLife.BarBeats, Kit.Sound (Sync, Staff.PickAttribute, Staff.SeekAttribute), SoundNames, VenueNames, PlayKitGo's keys.
--- Test: the judgements are tests/playkit_recipe_coord_rules.luau's and the committed times
--- studio/club/tests/show/coord_play_recipe.luau's; the steps are proved by a Play run. ModuleScript at
--- ServerStorage.DalbitPlayKit.PlayKitRecipesCoord. Mirror of
--- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipesCoord.luau.
+-- Not built from Instances here: the stadium walls the Led layer doesn't hold taking the drop hits (which strip lines the
+-- layer holds is CoordVenueLamps' writer's, not on the parts). Setup, as the Play brief has it: PlayKit.open(),
+-- PlayKit.stageClient(), PlayKitRecipeClient.arm() in the Client data model and PlayKitSky before any look reads. The served
+-- commit carries Kit.ShowCoord.Pattern.Enabled and Landing.Enabled true; a recipe reads them and never sets them, and a flag
+-- off is NOT RUN naming it. A family whose census is short of the spec's count, or a window that never lit one, is NOT RUN.
+-- Values: Kit.ShowVenues, Kit.ShowCoord (Landing.Budget), Kit.ClubLife.BarBeats, Kit.ClubLife (head inputs).
+-- Test: the judgements are tests/playkit_recipe_coord_*.luau's, the committed data studio/club/tests/show/coord_play_recipe
+-- .luau's and coord_recipe_windows.luau's; the steps are proved by a Play run. ModuleScript at
+-- ServerStorage.DalbitPlayKit.PlayKitRecipesCoord. Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipesCoord.luau.
 
-local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
-local PlayKitGo = require("./PlayKitGo")
 local PlayKitLog = require("./PlayKitLog")
-local PlayKitRecipeAsk = require("./PlayKitRecipeAsk")
+local PlayKitRecipeCoordAims = require("./PlayKitRecipeCoordAims")
+local PlayKitRecipeCoordBeat = require("./PlayKitRecipeCoordBeat")
 local PlayKitRecipeCoordData = require("./PlayKitRecipeCoordData")
+local PlayKitRecipeCoordLanding = require("./PlayKitRecipeCoordLanding")
+local PlayKitRecipeCoordLimits = require("./PlayKitRecipeCoordLimits")
 local PlayKitRecipeCoordRules = require("./PlayKitRecipeCoordRules")
+local PlayKitRecipeCoordSteps = require("./PlayKitRecipeCoordSteps")
 local PlayKitRecipeCtx = require("./PlayKitRecipeCtx")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 local PlayKitRun = require("./PlayKitRun")
 
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
-local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
-local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
-local VenueNames = require(ReplicatedStorage.DalbitClub.VenueNames)
 
 type Ctx = PlayKitRecipeCtx.Ctx
 type Case = PlayKitRecipeCoordData.Case
 type Sample = PlayKitRecipeCoordRules.Sample
-type Verdict = PlayKitRecipeCoordRules.Verdict
--- a case played: the samples the client took, the census of fixtures it found, and whether the venue's landing light
--- Folder was in the client's workspace at the end
-type Played = { samples: { Sample }, census: PlayKitRecipeCoordRules.Census, landingFolder: boolean }
+type Census = PlayKitRecipeCoordRules.Census
+type Played = PlayKitRecipeCoordSteps.Played
+type ErrorEntry = PlayKitRecipeCoordRules.ErrorEntry
 
-local Names = PlayKitRecipeNames
 local Rules = PlayKitRecipeCoordRules
+local Steps = PlayKitRecipeCoordSteps
+local Beat = PlayKitRecipeCoordBeat
+local Aims = PlayKitRecipeCoordAims
+local Limits = PlayKitRecipeCoordLimits
 local CASE = PlayKitRecipeCoordData.Case
-local FAMILY = Rules.Family
+local FAM = Rules.Fam
 
--- the recipes' names beyond the case keys, the stadium's floor stop, the staff pick's wait and the bounds on a call
 local NAMES = table.freeze({
-	Recipe = table.freeze({ ReduceMotion = "reduce_motion", Landing = "landing", Console = "console" }),
-	Join = "_",
-	StadiumStop = "Hanmadang_FLOOR",
-	MaxWindowS = 8, -- the longest a case samples: a recipe's call stays near ten seconds
-	StartWaitS = 3, -- seconds past the track's load the pick waits for the track to start
+	Recipe = table.freeze({
+		ReduceMotion = "reduce_motion",
+		Landing = "landing",
+		NoPattern = "no_pattern",
+		Limits = "limits",
+		Console = "console",
+	}),
 	-- the places the console check looks for in an error's text: ReplicatedStorage.DalbitClub.Show.Coord.*, CoordVenue*
 	Fragments = table.freeze({ "Show.Coord", "CoordVenue", "LandingRig", "StadiumRig", "ClubRig" }),
+	-- CoordVenueHeads' warning when a lit head move doesn't fit its window
+	MadeDark = table.freeze({ "made dark" }),
 	Check = table.freeze({
-		Flags = "flags",
-		Arrive = "arrive",
-		Music = "music",
-		Sample = "samples",
+		StadiumPage = "stadium_head_limits",
+		HeadInputs = "head_inputs",
+		NoPattern = "no_pattern",
+		HeadsMove = "heads_move",
+		NoMadeDark = "no_made_dark",
 		Pattern = "pattern",
 		HeadsLayRows = "heads_lay_rows",
-		LasersAfterRows = "lasers_after_rows",
-		HeadsLead = "heads_lead",
+		LasersOpen = "lasers_open",
+		HeadsLit = "heads_lit",
 		FenceLit = "fence_lit",
 		PointerWalks = "pointer_walks",
-		LasersLit = "lasers_lit",
+		LasersPeak = "lasers_peak",
 		FiringTravels = "firing_travels",
 		AimsStill = "aims_still",
 		StrobesLit = "strobes_lit",
 		BlackBeat = "black_beat",
 		WhiteHit = "white_hit",
+		NoDropFlash = "no_drop_flash",
 		SheetLit = "sheet_lit",
 		StrobesPop = "strobes_pop",
 		NoFlashNoWhite = "no_flash_no_white",
@@ -124,462 +115,300 @@ local CHECK = NAMES.Check
 
 local PlayKitRecipesCoord = {}
 
--- ---------------------------------------------------------------- shared steps
-
-local function qualified(name: string): string
-	return Names.Group.Coord .. Names.GroupSep .. name
+local function wantOf(case: Case): PlayKitRecipeCoordData.Want
+	return assert(case.want, "PlayKitRecipesCoord: a case with no want")
 end
 
-local function recipeName(venue: string, case: string): string
-	return qualified(venue .. NAMES.Join .. case)
-end
-
-local function apply(ctx: Ctx, check: string, verdict: Verdict)
-	if verdict.status == Rules.Status.Pass then
-		ctx.check(check, true, verdict.evidence)
-	elseif verdict.status == Rules.Status.Fail then
-		ctx.check(check, false, verdict.evidence)
-	else
-		ctx.notRun(check, verdict.evidence)
+-- every family the census found, sorted
+local function familiesOf(census: Census): { string }
+	local out: { string } = {}
+	for fam in census.ids do
+		table.insert(out, fam)
 	end
+	table.sort(out)
+	return out
 end
 
-local function playerOf(): Player
-	return assert(Players:GetPlayers()[1], "PlayKitRecipesCoord: no player in Play")
-end
-
--- whether the flag the recipe needs is on in Kit, else NOT RUN naming it
-local function flagOn(ctx: Ctx, on: boolean, flag: string): boolean
-	if not on then
-		ctx.notRun(CHECK.Flags, flag .. " is false: the Play-only commit turns it on")
-	end
-	return on
-end
-
-local function patternFlag(ctx: Ctx): boolean
-	return flagOn(ctx, Kit.ShowCoord.Pattern.Enabled, "Kit.ShowCoord.Pattern.Enabled")
-end
-
-local function landingFlag(ctx: Ctx): boolean
-	return flagOn(ctx, Kit.ShowCoord.Landing.Enabled, "Kit.ShowCoord.Landing.Enabled")
-end
-
--- the venue's rig on the server (the Atomic ECLIPSE rig is whole here): its tagged model in the Workspace (a stored copy is never chosen)
-local function rigOf(venue: string): Model?
-	for _, tagged in CollectionService:GetTagged(VenueNames.Tag.Rig) do
-		local named = tagged:GetAttribute(VenueNames.Attr.Venue)
-		if
-			tagged:IsA("Model")
-			and tagged:IsDescendantOf(Workspace)
-			and (if named == nil then VenueNames.Default else named) == venue
-		then
-			return tagged
-		end
-	end
-	return nil
-end
-
--- the floor under a rig's middle: where the player stands to see it
-local function floorUnder(rig: Model, player: Player): Vector3?
-	local centre = rig:GetBoundingBox().Position
-	local params = RaycastParams.new()
-	local skipped: { Instance } = { rig }
-	if player.Character ~= nil then
-		table.insert(skipped, player.Character)
-	end
-	params.FilterDescendantsInstances = skipped
-	local hit = Workspace:Raycast(centre, Vector3.new(0, Workspace.FallenPartsDestroyHeight - centre.Y, 0), params)
-	return if hit ~= nil then hit.Position else nil
-end
-
--- the sample request's answer from the client, or nil and why
-local function ask(player: Player, request: { [string]: any }): ({ [string]: any }?, string?)
-	request.kind = Names.Kind.Coord
-	return PlayKitRecipeAsk.ask(player, request)
-end
-
-local function sampleOf(player: Player, venue: string, durationS: number): ({ [string]: any }?, string?)
-	return ask(player, {
-		what = Names.Coord.Sample,
-		venue = venue,
-		zone = Kit.ShowVenues[venue].Lists.Club,
-		durationS = durationS,
-		timeoutS = durationS,
-	})
-end
-
--- the player at the venue with its rig in the client's world; false (NOT RUN written) when not
-local function arrive(ctx: Ctx, player: Player, venue: string): boolean
-	if venue == Kit.ShowVenues.hanmadang.Id then
-		PlayKitGo.go(NAMES.StadiumStop, player)
-	else
-		local rig = rigOf(venue)
-		local floor = if rig ~= nil then floorUnder(rig, player) else nil
-		if floor == nil then
-			ctx.notRun(CHECK.Arrive, "no show rig of venue " .. venue .. " on the server, or no floor under it")
-			return false
-		end
-		PlayKitGo.to(floor.X, floor.Y, floor.Z, player)
-	end
-	local deadline = os.clock() + PlayKitGo.NAMES.StreamWaitS
-	local reply, why = sampleOf(player, venue, 0)
-	while (reply == nil or reply.found ~= true) and os.clock() < deadline do
-		task.wait(Names.Timeout.Poll)
-		reply, why = sampleOf(player, venue, 0)
-	end
-	if reply == nil or reply.found ~= true then
-		ctx.notRun(CHECK.Arrive, tostring(if reply ~= nil then reply.why else why))
-		return false
-	end
-	return true
-end
-
-local function config(): Instance
-	return ReplicatedStorage:WaitForChild(SoundNames.Inst.SoundSync)
-end
-
-local function waitFor(cond: () -> boolean, seconds: number): boolean
-	local deadline = os.clock() + seconds
-	while not cond() do
-		if os.clock() > deadline then
-			return false
-		end
-		task.wait(Names.Timeout.Poll)
-	end
-	return true
-end
-
--- the zone's track has begun to play: its start has passed on the server's clock
-local function started(zone: string): boolean
-	local music = MusicState.find(zone)
-	local read = if music ~= nil then MusicState.read(music, Workspace:GetServerTimeNow(), nil) else nil
-	return read ~= nil and read.seconds ~= nil and read.seconds >= 0
-end
-
--- the venue's committed track playing in its zone and seeked to seekS; false (NOT RUN written) when it didn't
-local function play(ctx: Ctx, venue: string, track: string, seekS: number): boolean
-	local zone = Kit.ShowVenues[venue].Lists.Club
-	local sync = config()
-	local trackAttr = SoundNames.Prefix.Track .. zone
-	if sync:GetAttribute(trackAttr) ~= track then
-		local pickAttr = Kit.Sound.Staff.PickAttribute .. zone
-		sync:SetAttribute(pickAttr, track)
-		if not waitFor(function()
-			return sync:GetAttribute(pickAttr) == nil
-		end, Names.Timeout.Model) then
-			ctx.notRun(CHECK.Music, string.format("the zone's pick of %s was not taken (no music Script hook)", track))
-			return false
-		end
-		local loadS = Kit.Sound.Sync.loadTimeout + Kit.Sound.Sync.PressLead + NAMES.StartWaitS
-		if not waitFor(function()
-			return sync:GetAttribute(trackAttr) == track and started(zone)
-		end, loadS) then
-			ctx.notRun(CHECK.Music, string.format("%s did not start in zone %s in %ds", track, zone, loadS))
-			return false
-		end
-	end
-	local seekAttr = Kit.Sound.Staff.SeekAttribute .. zone
-	sync:SetAttribute(seekAttr, seekS)
-	if not waitFor(function()
-		return sync:GetAttribute(seekAttr) == nil
-	end, Names.Timeout.Model) then
-		ctx.notRun(CHECK.Music, string.format("the zone's seek to %.3f s was not taken", seekS))
-		return false
-	end
-	task.wait(Names.Timeout.Poll)
-	return true
-end
-
--- a reply's samples and census as the rules read them
-local function samplesOf(reply: { [string]: any }): { Sample }
-	return (reply.samples or {}) :: { Sample }
-end
-
--- the case played and sampled for windowS seconds: its samples and census, or nil (NOT RUN written)
-local function run(ctx: Ctx, venue: string, case: Case, track: string, windowS: number): Played?
-	local player = playerOf()
-	if not arrive(ctx, player, venue) or not play(ctx, venue, track, case.seekS) then
+-- a case played over [seekS, toS), or nil (NOT RUN written)
+local function played(ctx: Ctx, venue: string, case: Case): Played?
+	if not Steps.patternFlag(ctx) then
 		return nil
 	end
-	local reply, why = sampleOf(player, venue, windowS)
-	if reply == nil or reply.found ~= true then
-		ctx.notRun(CHECK.Sample, tostring(if reply ~= nil then reply.why else why))
-		return nil
-	end
-	local samples = samplesOf(reply)
-	if #samples == 0 then
-		ctx.notRun(
-			CHECK.Sample,
-			string.format(
-				"no frame was sampled in %.1f s (%s frames had no music clock)",
-				windowS,
-				tostring(reply.unread)
-			)
-		)
-		return nil
-	end
-	return {
-		samples = samples,
-		census = reply.census :: PlayKitRecipeCoordRules.Census,
-		landingFolder = reply.landingFolder == true,
-	}
+	local data = PlayKitRecipeCoordData.Venues[venue]
+	local toS: number = assert(case.toS, "PlayKitRecipesCoord: a case with no toS")
+	return Steps.run(ctx, venue, data.track, case.seekS, toS)
 end
 
--- the song seconds a case's pattern is read over: from its first beat to the sampling's end
-local function windowOf(case: Case): (number, number, number)
-	local to = math.min(case.endS, case.seekS + NAMES.MaxWindowS)
-	return case.startS, to, to - case.seekS
+local function patternCheck(ctx: Ctx, case: Case, p: Played)
+	local want = { pattern = case.pattern, variant = case.variant, thenPattern = case.thenPattern }
+	Steps.apply(ctx, CHECK.Pattern, Rules.pattern(p.samples, want, case.startS, p.toS), p.samples)
 end
-
--- the riser_burst case's windows: the seek to the end of the drop's first bar, and its sampling length
-local function dropWindow(case: Case): (number, number)
-	local to = (case.dropS :: number) + Kit.ClubLife.BarBeats * case.beatS
-	return to, to - case.seekS
-end
-
--- ---------------------------------------------------------------- the cases
 
 local function runway(venue: string): (Ctx) -> ()
 	return function(ctx)
-		if not patternFlag(ctx) then
+		local case = PlayKitRecipeCoordData.Venues[venue].cases[CASE.Runway]
+		local p = played(ctx, venue, case)
+		if p == nil then
 			return
 		end
-		local data = PlayKitRecipeCoordData.Venues[venue]
-		local case = data.cases[CASE.Runway]
-		local from, to, windowS = windowOf(case)
-		local played = run(ctx, venue, case, data.track, windowS)
-		if played == nil then
-			return
-		end
-		local got, census = played.samples, played.census
-		apply(ctx, CHECK.Pattern, Rules.pattern(got, { pattern = case.pattern, variant = case.variant }, from, to))
-		apply(ctx, CHECK.HeadsLayRows, Rules.rises(got, census, FAMILY.Heads, from, to))
-		apply(ctx, CHECK.LasersAfterRows, Rules.follows(got, census, FAMILY.Lasers, FAMILY.Heads, from, to))
+		local want, got, census = wantOf(case), p.samples, p.census
+		patternCheck(ctx, case, p)
+		local heads = Rules.rises(got, census, FAM.Heads, want.heads, case.startS, p.toS)
+		Steps.apply(ctx, CHECK.HeadsLayRows, heads, got)
+		local opens = want.opensS
+		Steps.apply(
+			ctx,
+			CHECK.LasersOpen,
+			Rules.opens(got, census, FAM.Lasers, opens, case.beatS, case.startS, p.toS),
+			got
+		)
 	end
 end
 
 local function carousel(venue: string): (Ctx) -> ()
 	return function(ctx)
-		if not patternFlag(ctx) then
+		local case = PlayKitRecipeCoordData.Venues[venue].cases[CASE.Carousel]
+		local p = played(ctx, venue, case)
+		if p == nil then
 			return
 		end
-		local data = PlayKitRecipeCoordData.Venues[venue]
-		local case = data.cases[CASE.Carousel]
-		local from, to, windowS = windowOf(case)
-		local played = run(ctx, venue, case, data.track, windowS)
-		if played == nil then
-			return
-		end
-		local got, census = played.samples, played.census
-		apply(ctx, CHECK.Pattern, Rules.pattern(got, { pattern = case.pattern, variant = case.variant }, from, to))
-		apply(ctx, CHECK.HeadsLead, Rules.litIn(got, census, FAMILY.Heads, from, to))
-		apply(ctx, CHECK.FenceLit, Rules.litIn(got, census, FAMILY.Lasers, from, to))
-		apply(ctx, CHECK.PointerWalks, Rules.moves(got, Rules.Signature.HeadPeaks, from, to))
+		local want, got, census = wantOf(case), p.samples, p.census
+		patternCheck(ctx, case, p)
+		Steps.apply(ctx, CHECK.HeadsLit, Rules.most(got, census, FAM.Heads, want.heads, case.startS, p.toS), got)
+		Steps.apply(ctx, CHECK.FenceLit, Rules.most(got, census, FAM.Lasers, want.lasers, case.startS, p.toS), got)
+		local walks = Rules.moves(got, Rules.pointer, want.peakSets, case.startS, p.toS)
+		Steps.apply(ctx, CHECK.PointerWalks, walks, got)
 	end
 end
 
 local function kickWave(venue: string): (Ctx) -> ()
 	return function(ctx)
-		if not patternFlag(ctx) then
+		local case = PlayKitRecipeCoordData.Venues[venue].cases[CASE.KickWave]
+		local p = played(ctx, venue, case)
+		if p == nil then
 			return
 		end
-		local data = PlayKitRecipeCoordData.Venues[venue]
-		local case = data.cases[CASE.KickWave]
-		local from, to, windowS = windowOf(case)
-		local played = run(ctx, venue, case, data.track, windowS)
-		if played == nil then
-			return
-		end
-		local got, census = played.samples, played.census
-		apply(ctx, CHECK.Pattern, Rules.pattern(got, { pattern = case.pattern, variant = case.variant }, from, to))
-		apply(ctx, CHECK.LasersLit, Rules.litIn(got, census, FAMILY.Lasers, from, to))
-		apply(ctx, CHECK.FiringTravels, Rules.moves(got, Rules.Signature.Lasers, from, to))
-		apply(ctx, CHECK.AimsStill, Rules.aimsStill(got, from, to))
+		local want, got, census = wantOf(case), p.samples, p.census
+		patternCheck(ctx, case, p)
+		local peak = Rules.most(got, census, FAM.Lasers, want.lasers, case.startS, p.toS)
+		Steps.apply(ctx, CHECK.LasersPeak, peak, got)
+		local travels = Rules.moves(got, Rules.family(FAM.Lasers), want.laserSets, case.startS, p.toS)
+		Steps.apply(ctx, CHECK.FiringTravels, travels, got)
+		Steps.apply(ctx, CHECK.AimsStill, Aims.still(got, census, case.startS, p.toS), got)
 	end
 end
 
--- the riser_burst case's judgements over its samples
-local function riserBurst(ctx: Ctx, got: { Sample }, census: PlayKitRecipeCoordRules.Census, case: Case)
-	local dropS = case.dropS :: number
-	local to = dropWindow(case)
-	apply(
-		ctx,
-		CHECK.Pattern,
-		Rules.pattern(got, { pattern = case.pattern, thenPattern = case.thenPattern }, case.seekS, to)
-	)
-	apply(ctx, CHECK.StrobesLit, Rules.litIn(got, census, FAMILY.Strobes, case.seekS, dropS - case.beatS))
-	apply(ctx, CHECK.BlackBeat, Rules.blackBeat(got, dropS - case.beatS, dropS))
-	apply(ctx, CHECK.WhiteHit, Rules.whiteHit(got, census, dropS, dropS + case.beatS))
+-- the riser_burst case's sampling end: the drop's first bar's end
+local function dropEnd(case: Case): number
+	return (case.dropS :: number) + Kit.ClubLife.BarBeats * case.beatS
 end
 
-local function riserBurstCase(venue: string): (Ctx) -> ()
+local function riserBurst(venue: string): (Ctx) -> ()
 	return function(ctx)
-		if not patternFlag(ctx) then
+		if not Steps.patternFlag(ctx) then
 			return
 		end
 		local data = PlayKitRecipeCoordData.Venues[venue]
 		local case = data.cases[CASE.RiserBurst]
-		local _, windowS = dropWindow(case)
-		local played = run(ctx, venue, case, data.track, windowS)
-		if played ~= nil then
-			riserBurst(ctx, played.samples, played.census, case)
+		local toS = dropEnd(case)
+		local p = Steps.run(ctx, venue, data.track, case.seekS, toS)
+		if p == nil then
+			return
 		end
+		local got, census, want = p.samples, p.census, wantOf(case)
+		local dropS, beatS = case.dropS :: number, case.beatS
+		local pattern = { pattern = case.pattern, thenPattern = case.thenPattern }
+		Steps.apply(ctx, CHECK.Pattern, Rules.pattern(got, pattern, case.seekS, toS), got)
+		local strobes = Rules.most(got, census, FAM.Strobes, want.strobes, case.seekS, dropS - beatS)
+		Steps.apply(ctx, CHECK.StrobesLit, strobes, got)
+		Steps.apply(ctx, CHECK.BlackBeat, Beat.blackBeat(got, census, familiesOf(census), dropS - beatS, dropS), got)
+		local white: { [string]: number } = assert(case.white, "PlayKitRecipesCoord: riser_burst with no white counts")
+		Steps.apply(ctx, CHECK.WhiteHit, Beat.whiteHit(got, census, white, dropS, dropS + beatS), got)
+		local hitEnd: number = assert(case.hitEndS, "PlayKitRecipesCoord: riser_burst with no hitEndS")
+		Steps.apply(ctx, CHECK.NoDropFlash, Beat.noWhite(got, census, FAM.Heads, hitEnd, toS), got)
 	end
 end
 
 local function canopy(venue: string): (Ctx) -> ()
 	return function(ctx)
-		if not patternFlag(ctx) then
+		local case = PlayKitRecipeCoordData.Venues[venue].cases[CASE.Canopy]
+		local p = played(ctx, venue, case)
+		if p == nil then
 			return
 		end
-		local data = PlayKitRecipeCoordData.Venues[venue]
-		local case = data.cases[CASE.Canopy]
-		local from, to, windowS = windowOf(case)
-		local played = run(ctx, venue, case, data.track, windowS)
-		if played == nil then
-			return
-		end
-		local got, census = played.samples, played.census
-		apply(ctx, CHECK.Pattern, Rules.pattern(got, { pattern = case.pattern, variant = case.variant }, from, to))
-		apply(ctx, CHECK.SheetLit, Rules.litIn(got, census, FAMILY.Lasers, from, to))
-		apply(ctx, CHECK.StrobesPop, Rules.moves(got, Rules.Signature.Strobes, from, to))
+		local want, got, census = wantOf(case), p.samples, p.census
+		patternCheck(ctx, case, p)
+		Steps.apply(ctx, CHECK.SheetLit, Rules.most(got, census, FAM.Lasers, want.lasers, case.startS, p.toS), got)
+		local pops = Rules.moves(got, Rules.family(FAM.Strobes), want.strobeSets, case.startS, p.toS)
+		Steps.apply(ctx, CHECK.StrobesPop, pops, got)
 	end
 end
 
--- REDUCE MOTION's setting name: Kit.House.ReduceMotion's player attribute without the settings' prefix
-local function reduceSetting(): string?
-	local prefix, attr = Kit.Settings.Client.Prefix, Kit.House.ReduceMotion
-	return if string.sub(attr, 1, #prefix) == prefix then string.sub(attr, #prefix + 1) else nil
-end
-
--- the client's value of a setting after asking the panel to make it value (nil: only read); nil and why when not asked
-local function settingOn(player: Player, setting: string, value: boolean?): (any, string?)
-	local reply, why = ask(player, { what = Names.Coord.Setting, name = setting, value = value })
-	if reply == nil then
-		return nil, why
-	elseif reply.found ~= true then
-		return nil, tostring(reply.why)
-	elseif value ~= nil and reply.taken ~= true then
-		return nil, "the settings panel refused the change (its values not yet arrived)"
-	end
-	return reply.value, nil
-end
-
--- the setting made value through the panel and read back on the client within Names.Timeout.Model; nil, or why not
-local function settingTo(player: Player, setting: string, value: boolean): string?
-	local _, why = settingOn(player, setting, value)
-	if why ~= nil then
-		return why
-	end
-	local read: any = nil
-	if
-		waitFor(function()
-			read, why = settingOn(player, setting, nil)
-			return read == value
-		end, Names.Timeout.Model)
-	then
+-- the riser_burst case sampled with REDUCE MOTION on, the setting put back after; nil (NOT RUN written) when not
+local function reducedRun(ctx: Ctx, venue: string, case: Case, toS: number): Played?
+	local player = Steps.playerOf()
+	local setting = Steps.reduceSetting()
+	if setting == nil then
+		ctx.notRun(CHECK.NoFlashNoWhite, "Kit.House.ReduceMotion is not a setting's attribute (no settings prefix)")
 		return nil
 	end
-	return string.format("the client read %s, not %s (%s)", tostring(read), tostring(value), tostring(why))
+	local before, readWhy = Steps.settingOn(player, setting, nil)
+	if type(before) ~= "boolean" then
+		ctx.notRun(CHECK.NoFlashNoWhite, "the client's REDUCE MOTION could not be read: " .. tostring(readWhy))
+		return nil
+	end
+	local onWhy = Steps.settingTo(player, setting, true)
+	if onWhy ~= nil then
+		Steps.settingTo(player, setting, before)
+		ctx.notRun(CHECK.NoFlashNoWhite, "REDUCE MOTION did not turn on in the client: " .. onWhy)
+		return nil
+	end
+	local p: Played? = nil
+	local ok, err = pcall(function()
+		p = Steps.run(ctx, venue, PlayKitRecipeCoordData.Venues[venue].track, case.seekS, toS)
+	end)
+	local backWhy = Steps.settingTo(player, setting, before)
+	if not ok then
+		error(err, 0)
+	end
+	if backWhy ~= nil then
+		warn(
+			Steps.qualified(NAMES.Recipe.ReduceMotion) .. ": REDUCE MOTION was not put back in the client: " .. backWhy
+		)
+	end
+	return p
 end
 
 local function reduceMotion(venue: string): (Ctx) -> ()
 	return function(ctx)
-		if not patternFlag(ctx) then
+		if not Steps.patternFlag(ctx) then
 			return
 		end
-		local data = PlayKitRecipeCoordData.Venues[venue]
-		local case = data.cases[CASE.RiserBurst]
-		local player = playerOf()
-		local setting = reduceSetting()
-		if setting == nil then
-			ctx.notRun(CHECK.NoFlashNoWhite, "Kit.House.ReduceMotion is not a setting's attribute (no settings prefix)")
-			return
-		end
-		local before, readWhy = settingOn(player, setting, nil)
-		if type(before) ~= "boolean" then
-			ctx.notRun(CHECK.NoFlashNoWhite, "the client's REDUCE MOTION could not be read: " .. tostring(readWhy))
-			return
-		end
-		local onWhy = settingTo(player, setting, true)
-		if onWhy ~= nil then
-			settingTo(player, setting, before)
-			ctx.notRun(CHECK.NoFlashNoWhite, "REDUCE MOTION did not turn on in the client: " .. onWhy)
-			return
-		end
-		local to, windowS = dropWindow(case)
-		local played: Played? = nil
-		local ok, err = pcall(function()
-			played = run(ctx, venue, case, data.track, windowS)
-		end)
-		local backWhy = settingTo(player, setting, before)
-		if not ok then
-			error(err, 0)
-		end
-		if backWhy ~= nil then
-			warn(qualified(NAMES.Recipe.ReduceMotion) .. ": REDUCE MOTION was not put back in the client: " .. backWhy)
-		end
-		if played ~= nil then
-			apply(ctx, CHECK.NoFlashNoWhite, Rules.calm(played.samples, case.seekS, to))
+		local case = PlayKitRecipeCoordData.Venues[venue].cases[CASE.RiserBurst]
+		local toS = dropEnd(case)
+		local p = reducedRun(ctx, venue, case, toS)
+		if p ~= nil then
+			local calm = Beat.calm(p.samples, p.census, familiesOf(p.census), case.seekS, toS)
+			Steps.apply(ctx, CHECK.NoFlashNoWhite, calm, p.samples)
 		end
 	end
 end
 
 local function landing(venue: string): (Ctx) -> ()
 	return function(ctx)
-		if not patternFlag(ctx) or not landingFlag(ctx) then
+		if not Steps.landingFlag(ctx) then
 			return
 		end
-		local data = PlayKitRecipeCoordData.Venues[venue]
-		local case = data.cases[CASE.Canopy]
-		local from, to, windowS = windowOf(case)
-		local played = run(ctx, venue, case, data.track, windowS)
-		if played == nil then
+		local case = PlayKitRecipeCoordData.Venues[venue].cases[CASE.Canopy]
+		local p = played(ctx, venue, case)
+		if p == nil then
 			return
 		end
-		if not played.landingFolder then
+		if not p.landingFolder then
 			ctx.notRun(
 				CHECK.Landing,
 				"no landing light Folder of venue " .. venue .. " in the client's workspace (its rig made no light)"
 			)
 			return
 		end
-		apply(ctx, CHECK.Landing, Rules.landing(played.samples, played.census, Kit.ShowCoord.Landing.Budget, from, to))
+		local drawsPools = venue == Kit.ShowVenues.hanmadang.Id
+		local budget = Kit.ShowCoord.Landing.Budget
+		local verdict = PlayKitRecipeCoordLanding.judge(p.samples, p.census, drawsPools, budget, case.startS, p.toS)
+		Steps.apply(ctx, CHECK.Landing, verdict, p.samples)
 	end
+end
+
+-- the client's log since the run's mark, or nil and why
+local function clientLog(): ({ [string]: any }?, string?)
+	return Steps.ask(Steps.playerOf(), { what = PlayKitRecipeNames.Coord.Log })
+end
+
+local function noPattern(venue: string): (Ctx) -> ()
+	return function(ctx)
+		if not Steps.patternFlag(ctx) then
+			return
+		end
+		local quiet = PlayKitRecipeCoordData.Venues[venue].noPattern
+		local p = Steps.run(ctx, venue, quiet.track, 0, quiet.toS)
+		if p == nil then
+			return
+		end
+		Steps.apply(ctx, CHECK.NoPattern, Aims.slotOff(p.samples, 0, quiet.toS), p.samples)
+		Steps.apply(ctx, CHECK.HeadsMove, Aims.heads(p.samples, p.census, 0, quiet.toS), p.samples)
+		local reply, why = clientLog()
+		if reply == nil then
+			ctx.notRun(CHECK.NoMadeDark, tostring(why))
+			return
+		end
+		local warnings = (reply.warnings or {}) :: { ErrorEntry }
+		Steps.apply(ctx, CHECK.NoMadeDark, Rules.console(warnings, NAMES.MadeDark))
+	end
+end
+
+local function limits(ctx: Ctx)
+	local reply, why = Steps.sample(Steps.playerOf(), Kit.ShowVenues.hanmadang.Id, 0)
+	local got = if reply ~= nil then reply.limits else nil
+	if type(got) ~= "table" then
+		ctx.notRun(CHECK.StadiumPage, "the client sent no head limits: " .. tostring(why))
+		return
+	end
+	local cones = Kit.ClubLife.Rave.Cones
+	local inputs: PlayKitRecipeCoordLimits.Inputs = {
+		panHalfTurns = Kit.ClubLife.Show.PanHalfTurns,
+		panSpeed = cones.MomentPanSpeed,
+		tiltSpeed = cones.MomentTiltSpeed,
+		accel = cones.MomentAccel,
+		tiltPastDown = cones.HeadTiltPastDown,
+		headPanSpeed = Kit.Detail.HEAD_PAN_SPEED,
+		headTiltSpeed = Kit.Detail.HEAD_TILT_SPEED,
+		headTiltMax = Kit.Detail.HEAD_TILT_MAX,
+		momentSpeed = cones.MomentSpeed,
+	}
+	local page = Limits.compare(
+		"the client's SeoulShowPlan HeadLimits",
+		got.stadium or {},
+		Limits.stadium(inputs),
+		Limits.PageRound
+	)
+	Steps.apply(ctx, CHECK.StadiumPage, page)
+	local clientInputs = Limits.eclipse((got.inputs or {}) :: PlayKitRecipeCoordLimits.Inputs)
+	Steps.apply(
+		ctx,
+		CHECK.HeadInputs,
+		Limits.compare("the client's Kit head inputs", clientInputs, Limits.eclipse(inputs), 0)
+	)
 end
 
 local function console(ctx: Ctx)
 	local runFolder = PlayKitRun.get()
 	local since = if runFolder ~= nil then PlayKitRun.openedAt(runFolder) else 0
-	local server: { PlayKitRecipeCoordRules.ErrorEntry } = {}
+	local server: { ErrorEntry } = {}
 	for _, e in PlayKitLog.read(since).errors do
 		table.insert(server, { message = e.message, count = e.count })
 	end
-	apply(ctx, CHECK.Server, Rules.console(server, NAMES.Fragments))
-	local reply, why = ask(playerOf(), { what = Names.Coord.Log })
+	Steps.apply(ctx, CHECK.Server, Rules.console(server, NAMES.Fragments))
+	local reply, why = clientLog()
 	if reply == nil then
 		ctx.notRun(CHECK.Client, tostring(why))
 		return
 	end
-	apply(
-		ctx,
-		CHECK.Client,
-		Rules.console((reply.errors or {}) :: { PlayKitRecipeCoordRules.ErrorEntry }, NAMES.Fragments)
-	)
+	Steps.apply(ctx, CHECK.Client, Rules.console((reply.errors or {}) :: { ErrorEntry }, NAMES.Fragments))
 end
 
 function PlayKitRecipesCoord.recipes(): { PlayKitRecipeCtx.Recipe }
-	local out: { PlayKitRecipeCtx.Recipe } = {}
+	local out: { PlayKitRecipeCtx.Recipe } = { { name = Steps.qualified(NAMES.Recipe.Limits), run = limits } }
 	local builders: { [string]: (venue: string) -> (Ctx) -> () } = {
+		[NAMES.Recipe.NoPattern] = noPattern,
 		[CASE.Runway] = runway,
 		[CASE.Carousel] = carousel,
 		[CASE.KickWave] = kickWave,
-		[CASE.RiserBurst] = riserBurstCase,
+		[CASE.RiserBurst] = riserBurst,
 		[CASE.Canopy] = canopy,
 		[NAMES.Recipe.ReduceMotion] = reduceMotion,
 		[NAMES.Recipe.Landing] = landing,
 	}
 	local order = {
+		NAMES.Recipe.NoPattern,
 		CASE.Runway,
 		CASE.Carousel,
 		CASE.KickWave,
@@ -590,10 +419,10 @@ function PlayKitRecipesCoord.recipes(): { PlayKitRecipeCtx.Recipe }
 	}
 	for _, venue in { Kit.ShowVenues.eclipse.Id, Kit.ShowVenues.hanmadang.Id } do
 		for _, case in order do
-			table.insert(out, { name = recipeName(venue, case), run = builders[case](venue) })
+			table.insert(out, { name = Steps.recipeName(venue, case), run = builders[case](venue) })
 		end
 	end
-	table.insert(out, { name = qualified(NAMES.Recipe.Console), run = console })
+	table.insert(out, { name = Steps.qualified(NAMES.Recipe.Console), run = console })
 	return out
 end
 
