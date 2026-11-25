@@ -10710,7 +10710,7 @@ Kit.ShowCoord = table.freeze({
 		}),
 	}),
 	Landing = table.freeze({
-		Enabled = false,
+		Enabled = true, -- PLAY ONLY (brief 85): never lands on main with this on
 		Angle = 60,
 		Shadows = true,
 		Budget = 64, -- the user: "bump limit to 64 shadowed lights"
@@ -10720,7 +10720,7 @@ Kit.ShowCoord = table.freeze({
 		DrawnPoolTone = 0.5, -- starting value
 	}),
 	Pattern = table.freeze({
-		Enabled = false,
+		Enabled = true, -- PLAY ONLY (brief 85): never lands on main with this on
 	}),
 })
 -- The haze's swell into each drop in both venues (brief 51 items 28 and 71, studio/club/client/HazeSwell.luau, on
