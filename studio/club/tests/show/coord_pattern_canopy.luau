@@ -4,7 +4,7 @@
 -- venues, the 32-step table's spot values (README "The step table"), each group's lag, the strobes' off-beat chase read
 -- through PhaseRule.step, the plans' groups against the built orders of the real venues (CoordPatternSites), the
 -- REDUCE MOTION form with no flash, strobe or white, the beam counts within Kit.LaserEngine.Engine.BeamCap and the landing
--- brightness within its cap. PatternSlot.check runs when the slot is built; its stub skips it. Each check names the
+-- brightness within its cap. PatternSlot.check accepts the pattern. Each check names the
 -- failure it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_pattern_canopy.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and the Roblox stubs' host in as `...`. It prints one line per check and the totals; it
@@ -106,15 +106,8 @@ check(
 	"the landing light is steady at the pattern's brightness within the Kit cap (a brighter pool blows faces out)"
 )
 do
-	local ok, outcome = pcall(PatternSlot.check, pattern)
-	if not ok and string.find(tostring(outcome), "not built yet", 1, true) ~= nil then
-		print("SKIP PatternSlot.check: the slot is not built in this tree")
-	else
-		check(
-			ok and (outcome :: any).ok == true,
-			"PatternSlot.check accepts CANOPY (every name, At, grid and level in range)"
-		)
-	end
+	local outcome = PatternSlot.check(pattern)
+	check(outcome.ok, "PatternSlot.check accepts CANOPY (every name, At, grid and level in range)")
 end
 do
 	local both = true

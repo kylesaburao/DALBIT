@@ -11,7 +11,7 @@
 -- The step table: one wave value per grid step, held for the whole step, so every change falls on the step grid: a
 -- sixteenth for the ECLIPSE sheet, an eighth for the stadium tent and for the pars and washes. A group reads it
 -- LAG_STEPS behind the group before it. Level = base + (hot - base) * value; the pars' accent share is 1 - value.
--- Orders (plans' groups are the layer's own groups of the order): ECLIPSE lasers by Lanes (south to north; the Booth
+-- The strobes flash white (white is for hits and strobes only). Orders (plans' groups are the layer's own groups of the order): ECLIPSE lasers by Lanes (south to north; the Booth
 -- lasers are LANES_BOOTH), strobes by RingSites (the four outer strobes, then the inner two), pars by Rows (front, back);
 -- the stadium by Blocks (lasers, strobes) and Halves (washes, front then back).
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_pattern_canopy.luau. ModuleScript at
@@ -45,6 +45,7 @@ local ORDER = CoordNames.Order
 local RULE = CoordNames.Rule
 local SECTION = CoordNames.Section
 local HERO: LaserNames.Colour = LaserNames.Colour.Hero
+local WHITE: LaserNames.Colour = LaserNames.Colour.White
 
 local NAME = "canopy"
 local LOOK_SHEET = CoordNames.LaserLook.CanopySheet
@@ -218,7 +219,7 @@ function Canopy.build(values: Values, far: FarEnd): Pattern
 			rankSteps = rankSteps,
 			grid = { stepBeats = BEAT, lapBeats = count, offsetBeats = BEAT / 2, fireBeats = tick },
 			levels = { base = 0, hot = STROBE_LEVEL },
-			colours = { base = HERO },
+			colours = { base = WHITE },
 		}
 	end
 
@@ -235,7 +236,7 @@ function Canopy.build(values: Values, far: FarEnd): Pattern
 			rule = { kind = RULE.Unison },
 			grid = { stepBeats = 2 * values.barBeats, lapBeats = 2 * values.barBeats, fireBeats = tick },
 			levels = { base = 0, hot = STROBE_LEVEL },
-			colours = { base = HERO },
+			colours = { base = WHITE },
 		},
 		colourSweep(LAYER.Wash, ORDER.Rows, { 1, 2 }),
 		hold(LAYER.Led, LED_LEVEL, ORDER.Depth, LED_OTHER_GROUPS),

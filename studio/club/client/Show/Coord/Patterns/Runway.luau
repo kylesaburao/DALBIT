@@ -11,6 +11,8 @@
 -- (ECLIPSE) or Rings (stadium); ECLIPSE lasers by Lanes (the six of LANES_SHEET, Stacks1 to Stacks2); stadium deck lasers by
 -- Blocks (pairs from the stage front); pars and washes by Rows and Halves (front pair or half, back); LED by
 -- Depth (ECLIPSE's eight elements, one group each) and Rings (the stadium's five strip rings).
+-- The outro entry shares the intro's plans, so its REDUCE MOTION form is the fade-in played backwards, a fade-out: REDUCE MOTION
+-- never flashes (the spec's outro(red) draws the normal form, whose rows snap off).
 -- Its REDUCE MOTION form is the same order with each row, pair and ring fading in over ReduceFadeBeats instead of
 -- snapping on, and the pars and washes rising linearly over the four bars.
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_pattern_runway.luau. ModuleScript at
