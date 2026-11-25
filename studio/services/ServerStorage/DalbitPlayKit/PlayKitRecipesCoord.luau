@@ -23,8 +23,8 @@
 -- Landing.Enabled true (a Play-only commit); a recipe reads them and never sets them, and a flag off is NOT RUN naming it.
 -- What a recipe does to the place: it teleports the player (PlayKitGo; not undone), picks and seeks the venue's zone music
 -- (not undone: the track and its position stay), and sets the player's REDUCE MOTION attribute (undone by PlayKit.close()
--- and put back by the recipe). The pick is Playlists.pick, the staff panel's own call (the Studio test player's panel
--- requests are ignored), the seek the staff test hook, Kit.Sound.Staff.SeekAttribute .. <zone> on SoundSync.
+-- and put back by the recipe). The pick and the seek go through the music Script's test hook on SoundSync
+-- (Kit.Sound.Staff.PickAttribute and SeekAttribute .. <zone>; a require of Playlists here would be a copy that never started).
 -- Not read by a Play: that CAROUSEL's pointer walks the 8 stations in eighths, KICK WAVE's rank order, the strobes' stage rates,
 -- the stadium's block and ring structure and CANOPY's off-beat pops are the pattern data's and PatternChecks' (offline,
 -- tests/show/coord_pattern_*.luau and coord_resolve.luau); a Play reads that each layer lights, moves and flashes as the row says.
@@ -32,7 +32,7 @@
 -- NOT RUN, never a FAIL. Each recipe waits in its call for the track and the rig (bounded) and samples at most
 -- NAMES.MaxWindowS seconds. Server only, Play only.
 -- Values: Kit.ShowVenues (Id, Lists.Club), Kit.ShowCoord (Pattern.Enabled, Landing.Enabled, Landing.Budget), Kit.House
--- .ReduceMotion, Kit.ClubLife.BarBeats, Kit.Sound (Sync, Staff.SeekAttribute), SoundNames, VenueNames, PlayKitGo's keys.
+-- .ReduceMotion, Kit.ClubLife.BarBeats, Kit.Sound (Sync, Staff.PickAttribute, Staff.SeekAttribute), SoundNames, VenueNames, PlayKitGo's keys.
 -- Test: the judgements are tests/playkit_recipe_coord_rules.luau's and the committed times
 -- studio/club/tests/show/coord_play_recipe.luau's; the steps are proved by a Play run. ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitRecipesCoord. Mirror of
@@ -41,7 +41,6 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local PlayKitGo = require("./PlayKitGo")
@@ -60,8 +59,6 @@ local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
 local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
 local VenueNames = require(ReplicatedStorage.DalbitClub.VenueNames)
 
--- the zone playlists' module, whose pick the staff panel calls (a type from its fixed place; the module is found by name)
-type PlaylistsApi = typeof(require(ServerScriptService.DalbitSound.Playlists))
 type Ctx = PlayKitRecipeCtx.Ctx
 type Case = PlayKitRecipeCoordData.Case
 type Sample = PlayKitRecipeCoordRules.Sample
@@ -246,14 +243,14 @@ local function play(ctx: Ctx, venue: string, track: string, seekS: number): bool
 	local sync = config()
 	local trackAttr = SoundNames.Prefix.Track .. zone
 	if sync:GetAttribute(trackAttr) ~= track then
-		local playlists = ServerScriptService:FindFirstChild(SoundNames.Module.Folder)
-		local module = if playlists ~= nil then playlists:FindFirstChild(SoundNames.Module.Playlists) else nil
-		if module == nil then
-			ctx.notRun(CHECK.Music, "no ServerScriptService.DalbitSound.Playlists to pick the track")
+		local pickAttr = Kit.Sound.Staff.PickAttribute .. zone
+		sync:SetAttribute(pickAttr, track)
+		if not waitFor(function()
+			return sync:GetAttribute(pickAttr) == nil
+		end, Names.Timeout.Model) then
+			ctx.notRun(CHECK.Music, string.format("the zone's pick of %s was not taken (no music Script hook)", track))
 			return false
 		end
-		local playlistsApi = require(module :: ModuleScript) :: PlaylistsApi
-		playlistsApi.pick(zone, track)
 		local loadS = Kit.Sound.Sync.loadTimeout + Kit.Sound.Sync.PressLead + NAMES.StartWaitS
 		if not waitFor(function()
 			return sync:GetAttribute(trackAttr) == track and started(zone)

@@ -21,26 +21,42 @@ type StreetAmbienceT = typeof(require(script.Parent.StreetAmbience))
 
 local Playlists = require(folder:WaitForChild(N.Module.Playlists)) :: PlaylistsT
 Playlists.start()
--- A Studio and staff test hook, on the server only: setting ReplicatedStorage.SoundSync's attribute
--- Kit.Sound.Staff.SeekAttribute .. <zone> (a number of seconds) from the Server command bar seeks that zone's track
--- (Playlists.seek: seconds in, or from the end when negative), and the attribute is cleared; one holding anything but a
--- number is left as it is, with a warning
+-- A Studio and staff test hook, on the server only: ReplicatedStorage.SoundSync's attributes, set from the Server command
+-- bar, act on the live Playlists and are then cleared:
+--   Kit.Sound.Staff.SeekAttribute .. <zone> (a number of seconds) seeks that zone's track (Playlists.seek: seconds in,
+--   or from the end when negative);
+--   Kit.Sound.Staff.PickAttribute .. <zone> (a track key string) plays that track in the zone (Playlists.pick).
+-- One holding anything else is left as it is, with a warning
 do
 	local build = ServerStorage:WaitForChild(BOOT.Build)
 	local P = require(build:WaitForChild(BOOT.PlaceNames)) :: PlaceNamesT
-	local prefix = (require(build:WaitForChild(P.Kit)) :: KitT).Sound.Staff.SeekAttribute
+	local staff = (require(build:WaitForChild(P.Kit)) :: KitT).Sound.Staff
+	local seekPrefix, pickPrefix = staff.SeekAttribute, staff.PickAttribute
 	local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync)
 	-- the server's lifetime: the hook stays as long as SoundSync does
 	config.AttributeChanged:Connect(function(name: string)
-		if string.sub(name, 1, #prefix) ~= prefix then
+		local isSeek = string.sub(name, 1, #seekPrefix) == seekPrefix
+		if not isSeek and string.sub(name, 1, #pickPrefix) ~= pickPrefix then
 			return
 		end
-		local seconds = config:GetAttribute(name)
-		if type(seconds) == "number" then
+		local value = config:GetAttribute(name)
+		if value == nil then
+			return
+		end
+		if isSeek then
+			if type(value) == "number" then
+				config:SetAttribute(name, nil)
+				Playlists.seek(string.sub(name, #seekPrefix + 1), value)
+			else
+				warn(
+					"DalbitSound.Sound: " .. name .. " needs a number of seconds, not " .. typeof(value) .. "; no seek"
+				)
+			end
+		elseif type(value) == "string" then
 			config:SetAttribute(name, nil)
-			Playlists.seek(string.sub(name, #prefix + 1), seconds)
-		elseif seconds ~= nil then
-			warn("DalbitSound.Sound: " .. name .. " needs a number of seconds, not " .. typeof(seconds) .. "; no seek")
+			Playlists.pick(string.sub(name, #pickPrefix + 1), value)
+		else
+			warn("DalbitSound.Sound: " .. name .. " needs a track key string, not " .. typeof(value) .. "; no pick")
 		end
 	end)
 end
