@@ -18,8 +18,8 @@
 --     values (the heads' velocity and acceleration caps read from the manifests), the caps the user set (item 10);
 --   - ONE RING <-> TIGHT RING (one beat) and RINGS <-> SPIRAL (two beats, the user's brief 85 item 17) not lit at the
 --     raised caps once the stadium's tilt passes straight down (the user's choice, brief 85 item 16): until the regen
---     lands that limit in SeoulShowPlan, the test plans with the tilt limit the looks need (each ring head's farther
---     pool past straight down, derived from the looks), or the source's when it already reaches further;
+--     lands that limit in SeoulShowPlan, the planner checks pose with HeadLooks.tiltPastDownNeeded's requirement, or
+--     the source's limit when it already reaches further;
 --   - output that differs between two runs.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_heads.luau kit studio/npc/tests/kit.luau
@@ -500,25 +500,16 @@ do
 end
 
 do
-	-- tilt through straight down (item 16): the planned stadium tilt limit is the far side of straight down each ring
-	-- head's ONE RING and TIGHT RING pools reach when they lie either side of it (the farther, so either
-	-- branch is inside), or the source's
-	local depth = 0
-	for i, f in stadium.fixtures do
-		local p = f.position
-		local function off(look: string): (number, number)
-			local t = S_LOOKS[look].targets[i]
-			return t.x - p.x, t.z - p.z
-		end
-		local ax, az = off(LOOK.OneRing)
-		local bx, bz = off(LOOK.TightRing)
-		if ax * bx + az * bz < 0 then
-			local h = p.y - S_ANCHORS.centre.y
-			local need =
-				math.max(math.atan2(math.sqrt(ax * ax + az * az), h), math.atan2(math.sqrt(bx * bx + bz * bz), h))
-			depth = math.max(depth, need)
-		end
-	end
+	-- tilt through straight down (item 16): HeadLooks' requirement for ONE RING <-> TIGHT RING, whose pools cross under
+	-- their heads. The planner checks below pose with it (or the source's limit where deeper) only to plan the through-nadir
+	-- move; the source limit's own check against the requirement is the regen's
+	local depth = HeadLooks.tiltPastDownNeeded(S_LOOKS[LOOK.OneRing], S_LOOKS[LOOK.TightRing], S_SITES)
+	check(
+		depth > 0
+			and HeadLooks.tiltPastDownNeeded(S_LOOKS[LOOK.Rings], S_LOOKS[LOOK.Rings], S_SITES) == 0
+			and HeadLooks.tiltPastDownNeeded(E_LOOKS[LOOK.Columns], E_LOOKS[LOOK.Crown], E_SITES) == 0,
+		"the tilt past straight down a move needs: positive where pools cross under their heads, 0 where none does"
+	)
 	local function through(f: Fixture): Limits
 		local l = raised(f.limits :: Limits)
 		l.tiltMin = math.min(l.tiltMin, -math.pi / 2 - depth)

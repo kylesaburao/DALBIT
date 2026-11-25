@@ -27,6 +27,11 @@
 --   HeadLooks.ends(from, to, i, fixture, previous?) -> (RestPose?, RestPose?)
 --     head i's two ends of a move between looks: from posed near previous, to near that, then from again near to, so
 --     the pan turns the short way and a straight-down end takes the other end's pan; nil for an end out of reach
+--   HeadLooks.tiltPastDownNeeded(from, to, heads) -> number
+--     radians past straight down the heads' tilt must reach for a move between looks from and to with no pan flip:
+--     over the heads whose two pools lie either side of straight down (plan offsets from the pivot pointing apart),
+--     the smaller of each head's two pools' angles from straight down (the head holds its nearer pool past down);
+--     0 when no pool crosses. A venue's tilt limit is at least this deep for the move to stay a short tilt
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_heads.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.HeadLooks. Mirror of studio/club/client/Show/Coord/HeadLooks.luau.
 local Aim = require("../Aim")
@@ -283,6 +288,21 @@ function HeadLooks.ends(
 		return start, finish
 	end
 	return HeadLooks.pose(from, i, fixture, finish), finish
+end
+
+function HeadLooks.tiltPastDownNeeded(from: HeadLook, to: HeadLook, heads: { HeadSite }): number
+	local deepest = 0
+	for i, h in heads do
+		local a, b = from.targets[i], to.targets[i]
+		local p = h.pivot
+		local ax, az, bx, bz = a.x - p.x, a.z - p.z, b.x - p.x, b.z - p.z
+		if ax * bx + az * bz < 0 then
+			local angleA = math.atan2(math.sqrt(ax * ax + az * az), p.y - a.y)
+			local angleB = math.atan2(math.sqrt(bx * bx + bz * bz), p.y - b.y)
+			deepest = math.max(deepest, math.min(angleA, angleB))
+		end
+	end
+	return deepest
 end
 
 return table.freeze(HeadLooks)
