@@ -3,6 +3,8 @@
 Open this to set up a fresh machine for this repository: what to install, which version, and how to check it. These
 steps are the user's own. Agents never install tools, edit shell profiles or change global settings
 ([rules.md](rules.md) "Never change the machine's global configuration"); a missing tool is a request to the user.
+With Claude, `/moonlight-developer-install` walks you through it: it checks each tool against its pin and hands you
+the install commands to run.
 
 ## Where the versions live
 
