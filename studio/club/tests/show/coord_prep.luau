@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the coordination layer on the shipped show path (brief 85, package prep), on one real track per
--- venue with the real patterns (CoordPatterns over Kit.ShowCoord) and the resolver built as CoordVenue builds it (the
--- All order, its Lasers, Heads and Landing counts):
+-- venue with the real patterns (CoordPatterns over PatternValues.fromKit) and the resolver built as CoordVenue builds it
+-- (CoordVenueSites' sites, CoordVenueOrders' orders, counts and resolver):
 --   - the shipped path: VenueTrack.compileNumerics over the track's shipped PreparedNumerics module, with deps.coord a
 --     feed doing CoordVenue.feed's work, compiles the room at runtime (no prepared room), so its flash plan holds every
 --     coordination onset and its laser gate accepts every fire the frames show (catches coord fires refused on a
@@ -22,14 +22,16 @@ local BeatMap = require("../../client/Show/BeatMap")
 local ClubWarn = require("../../client/ClubWarn")
 local CoordNames = require("../../client/Show/Coord/CoordNames")
 local CoordPatterns = require("../../client/Show/Coord/CoordPatterns")
+local CoordVenueOrders = require("../../client/CoordVenueOrders")
+local CoordVenueSites = require("../../client/CoordVenueSites")
 local CoordResolve = require("../../client/Show/Coord/CoordResolve")
-local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local EclipseManifest = require("../../client/EclipseManifest")
 local EclipseRoom = require("../../client/EclipseRoom")
 local LaserCoordEpoch = require("../../client/Show/Laser/LaserCoordEpoch")
 local LaserEngine = require("../../client/Show/Laser/LaserEngine")
 local LaserHost = require("../../client/Show/Laser/LaserHost")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
 local PreparedSceneData = require("../../client/PreparedSceneData")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomTypes = require("../../client/Show/RoomTypes")
@@ -54,6 +56,10 @@ local LAYER = CoordNames.Layer
 local LASERS: RoomNames.RoomFamily = RoomNames.RoomFamily.Lasers
 local STADIUM = Kit.ShowVenues.hanmadang
 local ECLIPSE = Kit.ShowVenues.eclipse
+-- the patterns the slot plays (CoordVenue's)
+local PATTERNS = CoordPatterns.build(PatternValues.fromKit(Kit), function(message: string)
+	error("coord_prep: " .. message)
+end)
 local GRID: SongGrid.Params = {
 	BarBeats = Kit.ClubLife.BarBeats,
 	PhraseBeats = Kit.ClubLife.PhraseBeats,
@@ -117,6 +123,8 @@ type VenueCase = {
 	entry: any,
 	numerics: PreparedSceneData.TrackNumerics,
 	manifest: ShowTypes.Manifest,
+	-- the venue's plan its fixture sites read (CoordVenueSites.hook)
+	plan: any,
 	room: VenueTrack.RoomVenue,
 	speedScale: number,
 }
@@ -153,18 +161,6 @@ local function depsOf(case: VenueCase, feed: VenueTrack.CoordFeed?): VenueTrack.
 	}
 end
 
--- the All order over every layer's fixtures (CoordVenue's, with no deps.orders)
-local function allOrder(counts: { [string]: number }): CoordTypes.Orders
-	local all: { CoordTypes.FixtureRef } = {}
-	for layer, count in counts do
-		for i = 1, count do
-			table.insert(all, { layer = layer, index = i, id = layer .. i })
-		end
-	end
-	local name = CoordNames.Order.All
-	return { [name] = { name = name, groups = { all } } }
-end
-
 -- the track's 0-based place in its venue's Kit playlist (CoordVenue's)
 local function playlistIndex(venue: any, key: string): number
 	local lists: { { string }? } = { Kit.Sound.Playlists[venue.Lists.Club], Kit.Sound.Party[venue.Lists.Hard] }
@@ -180,26 +176,28 @@ local function playlistIndex(venue: any, key: string): number
 end
 
 local function resolverOf(case: VenueCase, engine: LaserEngine.Engine, key: string): CoordResolve.Resolver
-	local counts: { [string]: number } = {
-		[LAYER.Lasers] = #engine.rig.layout.emitters,
-		[LAYER.Heads] = #case.manifest.fixtures,
-		[LAYER.Landing] = 1,
-	}
-	local orders = allOrder(counts)
-	local groups = {}
-	for layer, count in counts do
-		groups[layer] = CoordResolve.groupsFrom(orders, layer, count)
-	end
-	local r = CoordResolve.new({
-		venue = case.entry.Id,
-		patterns = CoordPatterns.build({ case.entry.Id }, Kit.ShowCoord, warnLine),
-		counts = counts,
-		groups = groups,
+	local venue = case.entry.Id
+	local hook = CoordVenueSites.hook(venue, ECLIPSE.Id, STADIUM.Id, case.plan, case.manifest, warnLine)
+	assert(hook ~= nil, case.name .. ": the venue has a sites hook")
+	local sites = hook(engine.rig.layout.emitters)
+	assert(sites.ok, case.name .. ": the venue's fixture sites")
+	local bound = CoordVenueOrders.sites({
+		venue = venue,
+		sites = sites.value,
+		manifest = case.manifest,
+		rules = Kit.ShowCoord.Orders[venue],
+		heads = Kit.ShowCoord.Heads,
+	})
+	assert(bound.ok, case.name .. ": the venue's orders")
+	return CoordVenueOrders.resolver({
+		venue = venue,
+		patterns = PATTERNS,
+		orders = bound.value.orders,
+		counts = bound.value.counts,
 		barBeats = Kit.ClubLife.BarBeats,
 		stepBeats = Kit.ShowCoord.Grid.StepBeats,
+		trackIndex = playlistIndex(case.entry, key),
 	})
-	CoordResolve.track(r, playlistIndex(case.entry, key))
-	return r
 end
 
 -- a feed doing CoordVenue.feed's work on a bound resolver and grid
@@ -373,6 +371,7 @@ runVenue({
 	entry = STADIUM,
 	numerics = STADIUM_NUMERICS,
 	manifest = SeoulManifest.build(SeoulPlan, Kit),
+	plan = SeoulPlan,
 	room = SeoulRoom.build(SeoulPlan, Kit, warnTwo),
 	speedScale = 1,
 })
@@ -381,6 +380,7 @@ runVenue({
 	entry = ECLIPSE,
 	numerics = ECLIPSE_NUMERICS,
 	manifest = EclipseManifest.build(Plan, Kit),
+	plan = Plan,
 	room = EclipseRoom.build(Plan, Kit, warnTwo),
 	speedScale = EclipseManifest.speedScale(Kit.ClubLife.Rave.Cones),
 })
