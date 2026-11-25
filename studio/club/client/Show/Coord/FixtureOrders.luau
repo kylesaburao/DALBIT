@@ -14,7 +14,7 @@
 --             gaps (a tie of gaps cuts the nearer one), so a layer with fewer levels than rows fills the first rows
 --   Quarters  Rules.Quarters arcs round the room from the DJ's: the heads cut into equal counts by angle with the first
 --             arc centred on the DJ (the halo's arcs), every other layer's site in the arc whose centre angle is
---             nearest (a tie to the earlier arc)
+--             nearest (a tie to the earlier arc; a site on the centre has no angle and is in none)
 --   Mirror    pairs across the mirror line (anchors.mirrorNormal through anchors.centre) from the line outward: a
 --             layer's sites on opposite sides pair by the least distance between one's reflection and the other, the
 --             sites nearest the line first; a site on the line, or with no partner, is a group of its own
@@ -33,14 +33,23 @@
 --             laser of no list is in none); the strobes, which CAROUSEL leaves dark, are in none
 -- Mirror's pairing (Mirror.mirrorPairs) isn't used: it needs a centre tolerance and a maximum mismatch no rule gives, and
 -- it leaves a site beside the line solo, where these orders also need the rank from the line outward.
+-- Three per-site orders hold one site of a layer in each group, a layer's k-th site in group k (so a group mixes the
+-- layers' k-th sites; address one layer through groupsOf). Sites within Rules.Tie of the extent are tied and go by id:
+--   Lanes     a layer's sites by place across the mirror line, from the negative side (ECLIPSE: south) to the positive
+--   Depth     a layer's sites by distance from the DJ along the room axis, nearest first
+--   RingSites a layer's sites by ring, the outer ring first (the rings of Rings, by Rules.RingEdges or Rules.Rings), each
+--             ring by Rules.RingSort's keys; built only where the rules cut rings
 -- No per-fixture randomness: every order is a function of the sites, anchors and rules, ties by id.
 -- API:
 --   FixtureOrders.build(venue, sites, anchors, rules) -> Outcome<Orders>
---     every order the rules name, over sites (every layer's fixtures), plus All, Mirror and Halves; InvalidInput for a
+--     every order the rules name, over sites (every layer's fixtures), plus All, Mirror, Halves, Lanes and Depth; InvalidInput for a
 --     site with no id, a ref twice, anchors with no room axis, rules naming no order, Blocks with no pylon site, or
 --     Stations with no Quarters to divide it
 --   FixtureOrders.rankOf(order, ref) -> number?
 --     the first group (0-based rank) holding ref; nil when the order doesn't hold it
+--   FixtureOrders.groupsOf(orders, orderName, layer) -> { { FixtureRef } }
+--     one layer's own groups of an order, numbered 1.. in the order's rank: each group's members of that layer, a group
+--     with none left out (a plan's `groups` index these); empty when the order isn't built
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_orders.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.FixtureOrders. Mirror of studio/club/client/Show/Coord/FixtureOrders.luau.
 local CoordNames = require("./CoordNames")
@@ -151,6 +160,12 @@ end
 -- the place along the room axis from the centre
 local function alongOf(f: Frame, site: Site): number
 	return (site.position.x - f.cx) * f.axisX + (site.position.y - f.cy) * f.axisY
+end
+
+-- distance from the centre in the plan
+local function radiusOf(f: Frame, site: Site): number
+	local dx, dy = site.position.x - f.cx, site.position.y - f.cy
+	return math.sqrt(dx * dx + dy * dy)
 end
 
 -- counter-clockwise angle about the centre from the DJ's direction, in [-pi, pi)
@@ -325,6 +340,9 @@ local function nearestArcs(f: Frame, list: { Site }, count: number): Groups
 		arcs[k] = {}
 	end
 	for _, site in list do
+		if radiusOf(f, site) <= f.tie then
+			continue
+		end
 		local angle = angleOf(f, site)
 		local best, bestGap = 1, math.huge
 		for k = 1, count do
@@ -483,11 +501,6 @@ end
 
 -- rings -----------------------------------------------------------------------------------------------------------
 
-local function radiusOf(f: Frame, site: Site): number
-	local dx, dy = site.position.x - f.cx, site.position.y - f.cy
-	return math.sqrt(dx * dx + dy * dy)
-end
-
 -- whether a sorts before b by one key (its radius, its bearing or its id), nil when they tie on it
 local function keyBefore(f: Frame, a: Site, b: Site, key: string): boolean?
 	if key == SORT.Id then
@@ -547,6 +560,19 @@ local function ringsByEdges(f: Frame, sites: { Site }, edges: { number }, keys: 
 	return rings
 end
 
+-- one layer's rings cut at its largest radius gaps, inner first
+local function layerRingsByCount(f: Frame, list: { Site }, count: number, keys: { CoordNames.SortKey }): Groups
+	local rings: Groups = {}
+	for _, band in
+		cutLevels(f, list, count, function(site: Site): number
+			return radiusOf(f, site)
+		end)
+	do
+		table.insert(rings, sortedRing(f, band, keys))
+	end
+	return rings
+end
+
 -- each layer's rings cut at its largest radius gaps, the k-th rings of the layers joined
 local function ringsByCount(
 	f: Frame,
@@ -557,17 +583,54 @@ local function ringsByCount(
 ): Groups
 	local parts: { Groups } = {}
 	for _, name in names do
-		local part: Groups = {}
-		for _, band in
-			cutLevels(f, layers[name], count, function(site: Site): number
-				return radiusOf(f, site)
-			end)
-		do
-			table.insert(part, sortedRing(f, band, keys))
-		end
-		table.insert(parts, part)
+		table.insert(parts, layerRingsByCount(f, layers[name], count, keys))
 	end
 	return join(parts)
+end
+
+-- per-site orders ---------------------------------------------------------------------------------------------------
+
+-- a value on the tie's grid, so sites within a tie of each other compare equal and go by id
+local function onGrid(f: Frame, value: number): number
+	if f.tie > 0 then
+		return math.floor(value / f.tie + 0.5)
+	end
+	return value
+end
+
+-- one layer's sites, one to a group, ordered by a measure then id
+local function perSite(f: Frame, list: { Site }, measure: (Frame, Site) -> number): Groups
+	local sorted = table.clone(list)
+	local value: { [Site]: number } = {}
+	for _, site in sorted do
+		value[site] = onGrid(f, measure(f, site))
+	end
+	table.sort(sorted, function(a: Site, b: Site): boolean
+		if value[a] ~= value[b] then
+			return value[a] < value[b]
+		end
+		return a.ref.id < b.ref.id
+	end)
+	local groups: Groups = {}
+	for k, site in sorted do
+		groups[k] = { site.ref }
+	end
+	return groups
+end
+
+-- one layer's sites, one to a group, by ring from the outer ring in
+local function ringSitesOf(f: Frame, list: { Site }, rules: Rules): Groups
+	local keys = rules.RingSort or {}
+	local rings = if rules.RingEdges ~= nil
+		then ringsByEdges(f, list, rules.RingEdges, keys)
+		else layerRingsByCount(f, list, rules.Rings or 1, keys)
+	local groups: Groups = {}
+	for k = #rings, 1, -1 do
+		for _, ref in rings[k] do
+			table.insert(groups, { ref })
+		end
+	end
+	return groups
 end
 
 -- stations --------------------------------------------------------------------------------------------------------
@@ -678,6 +741,14 @@ function FixtureOrders.build(_venue: string, sites: { Site }, anchors: Anchors, 
 		table.insert(mirror, mirrorOf(f, layers[name]))
 	end
 	put(ORDER.Mirror, join(mirror))
+	local lanes: { Groups } = {}
+	local depths: { Groups } = {}
+	for _, name in names do
+		table.insert(lanes, perSite(f, layers[name], lateralOf))
+		table.insert(depths, perSite(f, layers[name], depthOf))
+	end
+	put(ORDER.Lanes, join(lanes))
+	put(ORDER.Depth, join(depths))
 	if rules.Rows ~= nil then
 		named = true
 		local rows: { Groups } = {}
@@ -706,6 +777,13 @@ function FixtureOrders.build(_venue: string, sites: { Site }, anchors: Anchors, 
 		named = true
 		put(ORDER.Rings, ringsByCount(f, layers, names, rules.Rings, rules.RingSort or {}))
 	end
+	if rules.RingEdges ~= nil or rules.Rings ~= nil then
+		local ringSites: { Groups } = {}
+		for _, name in names do
+			table.insert(ringSites, ringSitesOf(f, layers[name], rules))
+		end
+		put(ORDER.RingSites, join(ringSites))
+	end
 	if rules.Stations ~= nil then
 		named = true
 		local stations = stationsOf(f, sites, rules)
@@ -718,6 +796,26 @@ function FixtureOrders.build(_venue: string, sites: { Site }, anchors: Anchors, 
 		return invalid()
 	end
 	return { ok = true, value = orders }
+end
+
+function FixtureOrders.groupsOf(orders: Orders, orderName: string, layer: string): Groups
+	local out: Groups = {}
+	local order = orders[orderName]
+	if order == nil then
+		return out
+	end
+	for _, group in order.groups do
+		local own: { FixtureRef } = {}
+		for _, ref in group do
+			if ref.layer == layer then
+				table.insert(own, ref)
+			end
+		end
+		if #own > 0 then
+			table.insert(out, own)
+		end
+	end
+	return out
 end
 
 function FixtureOrders.rankOf(order: Order, ref: FixtureRef): number?
