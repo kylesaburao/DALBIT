@@ -1,6 +1,73 @@
 # lasers: the laser and show engine, and the stadium's interior lighting zone
 
-## State (2026-11-19, director session dir6)
+## State (2026-11-24, brief 85: coordinated firing; handed over at about 425k tokens)
+
+- **Branch `lasers-85`** (worktree `$MOONLIGHT_ROOT/k-bbq-roblox-lasers/85`, tip 4adbddb66 + this record) holds
+  brief 85 whole: items 1 to 9 (the generic layer) and item 13 (the six accepted patterns as data), with the user's
+  answers in items 10 to 21 built as recorded. Not landed. Gate ALL PASS on 4adbddb66; the regen branch ran 255 of
+  255 `which_suites` suites green; `numerics check` PASS; with the flags off the proofs and golden are SAME against
+  95aabf603.
+- **Play-only commit** 435ef7787 (branch `lasers-85-play`, pushed): lasers-85 plus `Kit.ShowCoord.Pattern.Enabled`
+  and `Landing.Enabled` on. It never lands. TestPlace2 (34873) is served at it and rebuilt from it (Building and the
+  Hanmadang stadium; gates passed; backups removed).
+- **The Play** (TestPlace2, recipe `PlayKitRecipe.report("coord.*")`, brief
+  `$MOONLIGHT_ROOT/k-bbq-roblox-lasers/tp2-85-play-brief.md`): run 2026-11-24 by a
+  playtest (sonnet): 1 of 13 cases PASS (13, console: 0 errors from Show.Coord, CoordVenue, LandingRig, StadiumRig,
+  ClubRig, server and client). Cases 1 to 12 NOT RUN: every recipe stopped at its music gate ("EclipseIndustrialHeartbeat
+  did not start in zone Eclipse in 13s"; Hanmadang the same with StadiumPeakTimeTechno). The zones kept playing their
+  own tracks (MusicEclipse, StadiumRave), so the recipe's track pick (`Playlists.pick` in PlayKitRecipesCoord) did not
+  take. The console also shows many "ContentId rbxassetid://... Asset type does not match" lines, the zones' playing
+  ids among them, so asset access in TestPlace2 may also matter. No capture taken. **First next step:** diagnose the
+  pick (a studio-reader or a sonnet implementer on lasers-85-recipe: how the STAFF panel picks a song, and whether
+  the recipe's server call reaches it), fix the recipe, then rerun the 15 recipes in TestPlace2 (still at 435ef7787,
+  rebuilt; the user's advance release, item 21, covers the rerun).
+- **What is where** (all new code in `studio/club/client/Show/Coord/` unless named):
+  - SongGrid (one song read, one drop downbeat), FixtureOrders (rows, quarters, mirror, halves, blocks, rings,
+    stations; per-site Lanes, Depth, RingSites; layer-local `groupsOf`), PhaseRule, HeadLooks and MovePlan,
+    LandingLights, PatternSlot and CoordResolve (the slot), CoordSites (real sites; anchors in plan and world frames),
+    CoordPatterns (the registry), `Patterns/` (Runway, Carousel, KickWave, Riser, Burst, Canopy, PatternParts,
+    PatternValues), CoordTestPattern (tests only).
+  - Runtime glue: `studio/club/client/CoordVenue*.luau` (Heads, Lamps, Orders, Sites), `LandingRig.luau`; laser
+    figures `Show/Laser/LaserCoordFigures.luau` (+ Eclipse, Stadium parts) and `LaserCoordEpoch.luau`.
+  - Kit: `Kit.ShowCoord` (Grid, Orders, Phase, Heads, Landing, Pattern), `Kit.LaserEngine.Shapes.Room.Coord`, the
+    head caps x1.5 and `Kit.ClubLife.Rave.Cones.HeadTiltPastDown` 47.7 (item 18 said 47.6; the need is 47.64 and the
+    page rounds to 3 places).
+  - Regen commit dad6d2c58: PreparedNumerics, the manifest, SeoulShowPlan's HeadLimits block only (with
+    `studio/context/tests/seoul_head_limits_test.py`), joints_test CHANGED rows and their DECISIONS rows, the
+    seoul-production kit_inputs guard.
+- **Other owners' files touched** (no builder held them; the director said proceed): StadiumRig, StadiumCones,
+  StadiumStrips, StadiumStrobes, StadiumFixtures, RigStadium, RigStadiumSetup, RigClub, ClubRigHeads, ClubRigLook,
+  ClubRigPars, ClubRigLed, ClubRigState, ClubRigHook, ClubRigFixtures, ClubRigNames, RaveBus(es), RaveRigLoop,
+  RaveRigCones, RaveRigVenue, RaveRigDj, DjLight, StadiumLasers, EclipseLasers, VenueTrack, LaserDraw/Frame/Engine,
+  `studio/build/Build/ClubRig.client.luau`; the PlayKit recipe registry (PlayKitRecipe, PlayKitRecipeNames,
+  PlayKitRecipeClient, PlayKitNames).
+- **Next, in order:**
+  1. If the Play passed: land lasers-85 (not lasers-85-play): `tools/land.sh --dry-run lasers-85` from its worktree,
+     then hand the director the sha (builders don't push main). land.sh prints "needs the director" for SeoulShowPlan
+     (a generated page; the director lands it, item 19). Run the folder check first (it printed nothing at 4adbddb66).
+  2. The ECLIPSE MOONLIGHT turn, once the director relays the user's release: expected diff
+     `$MOONLIGHT_ROOT/k-bbq-roblox-lasers/85-turn-expected.md` (base c1c70a6f6: the Building's diff is the ClubRig
+     script's Source plus PanSpeed 120->180 and TiltSpeed 90->135; three studio/build or context commits since,
+     f1b5be032, aee69e0ef, 20e8c8c09, change no Building row), writer brief draft
+     `$MOONLIGHT_ROOT/k-bbq-roblox-lasers/85-writer-brief.md` (fill in the landed sha and the release). Hanmadang
+     needs no build turn: SeoulShowPlan and PreparedNumerics are Rojo-synced runtime data.
+  3. The flags stay off on main until the user says turn them on (after the turn).
+- **Open items:**
+  - LaserSync keeps its own lag code: delegating it to PhaseRule was not bit-identical (n=22, rank=15 first) and
+    would change the numerics. A deliberate separation, recorded here.
+  - Spec differences ruled by the user or the director: ECLIPSE wall faces from Plan (beam ends up to 2 studs off);
+    CANOPY rescaled into the headroom (top 14.51); BURST rungs and Stacks fans clipped by clearance; HoopInner
+    slopes 1.4 deg; stadium strobes on/off only; RUNWAY's REDUCE MOTION outro is a fade-out; the DJ light reads the
+    previous frame's lamps.
+  - The Play recipe reads RISER only from 2 bars before the drop (ECLIPSE builds are 8 bars), so the quarter to
+    sixteenth climb is proven offline only.
+- **Worktrees** beside the repo, `$MOONLIGHT_ROOT/k-bbq-roblox-lasers/`: `85` (lasers-85, the integration),
+  `85-play`, and the package worktrees `85-{grid,orders,phase,phase2,heads,landing,slot,fig,pat-drop,pat-main,
+  pat-calm,sites,int,lamps,prep,looks,tests,fix,regen,recipe,trialregen}`, all merged into lasers-85 (trialregen is
+  throwaway). Remove clean ones with plain `git worktree remove`. Drafts: `85-common.md`, `85-patterns.md`,
+  `85-play-draft.md`, `tp2-85-writer-brief.md`, `tp2-85-play-brief.md`.
+
+## Earlier state (2026-11-19, director session dir6)
 
 - **Live on main:** the flash hold and stadium drop fix (brief 76 items 24 and 25) as f01823851; the scene data
   regenerated at 642bd5099; Rust `numerics generate` replacing generate_numerics.py (079640889..6445f4530).
