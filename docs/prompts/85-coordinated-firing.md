@@ -77,3 +77,9 @@ this brief builds only the generic layer they plug into.
 11. **Item 1's scope:** the shared song read only. Today's head scenes, cone looks, strobes and halo stay on their own
     cue paths until each pattern takes its section over (no change to today's look without a Play).
 12. **Landing light** lands switched off by a Kit flag and is turned on at the released Play.
+
+## Round 3 (2026-11-24): the designs accepted
+
+13. **The six patterns and the layer are the spec** (the user: "Accepted"): `docs/detail-notes/85-coordinated-firing/`
+    (RUNWAY, CAROUSEL with ROUND/MIRROR/OPPOSITES, KICK WAVE with OUT/BOUNCE/SIDES, RISER, BURST, CANOPY). The build
+    matches them; the generic layer (items 1 to 9) is built first, then the patterns are fitted as data.

@@ -1,0 +1,587 @@
+{
+ "runway/eclipse": {
+  "venue": "eclipse",
+  "key": "runway",
+  "bpm": 150.98,
+  "beams_max": 12,
+  "beams_max_red": 12,
+  "zmin": 12,
+  "clear": 12,
+  "pan_max": 40.091269422483606,
+  "tilt_bad": 0,
+  "groups": [
+   "Booth",
+   "Stacks"
+  ],
+  "flash": {
+   "L": 1,
+   "H": 1,
+   "S": 0,
+   "P": 0,
+   "E": 1
+  },
+  "flash_max": 1,
+  "step_hz": 10.065333333333333,
+  "red_rise": 0.02187500000000009,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 16,
+  "lit_heads_max": 12,
+  "moves": {
+   "ok": true,
+   "n": 0,
+   "worst": null,
+   "kinds": []
+  },
+  "ok": true
+ },
+ "runway/hanmadang": {
+  "venue": "hanmadang",
+  "key": "runway",
+  "bpm": 194.43,
+  "beams_max": 24,
+  "beams_max_red": 24,
+  "zmin": 19.346047971475038,
+  "clear": 16.5,
+  "pan_max": 14.018554323257035,
+  "tilt_bad": 0,
+  "groups": [
+   "deck"
+  ],
+  "flash": {
+   "L": 1,
+   "H": 1,
+   "S": 0,
+   "P": 0,
+   "E": 1
+  },
+  "flash_max": 1,
+  "step_hz": 12.962,
+  "red_rise": 0.02187500000000009,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 64,
+  "lit_heads_max": 72,
+  "moves": {
+   "ok": true,
+   "n": 0,
+   "worst": null,
+   "kinds": []
+  },
+  "ok": true
+ },
+ "carousel/eclipse": {
+  "venue": "eclipse",
+  "key": "carousel",
+  "bpm": 150.98,
+  "beams_max": 10,
+  "beams_max_red": 10,
+  "zmin": 12,
+  "clear": 12,
+  "pan_max": 64.0912694224836,
+  "tilt_bad": 0,
+  "groups": [
+   "Stacks",
+   "Walls"
+  ],
+  "flash": {
+   "L": 1,
+   "H": 1,
+   "S": 0,
+   "P": 1,
+   "E": 1
+  },
+  "flash_max": 1,
+  "step_hz": 10.065333333333333,
+  "red_rise": 0.0,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 16,
+  "lit_heads_max": 12,
+  "moves": {
+   "ok": true,
+   "n": 36,
+   "worst": {
+    "tilt": 32.96111038628684,
+    "pan": 0.0,
+    "need": 0.29415637323175436,
+    "have": 0.39740362961981723,
+    "lit": true,
+    "beats": 1.0
+   },
+   "kinds": [
+    {
+     "tilt": 32.96111038628684,
+     "pan": 0.0,
+     "need": 0.29415637323175436,
+     "have": 0.39740362961981723,
+     "lit": true,
+     "beats": 1.0
+    }
+   ]
+  },
+  "ok": true
+ },
+ "carousel/hanmadang": {
+  "venue": "hanmadang",
+  "key": "carousel",
+  "bpm": 194.43,
+  "beams_max": 32,
+  "beams_max_red": 32,
+  "zmin": 17.833,
+  "clear": 16.5,
+  "pan_max": 77.10459935793725,
+  "tilt_bad": 0,
+  "groups": [
+   "down",
+   "pyl66",
+   "rim"
+  ],
+  "flash": {
+   "L": 2,
+   "H": 1,
+   "S": 0,
+   "P": 1,
+   "E": 0
+  },
+  "flash_max": 2,
+  "step_hz": 12.962,
+  "red_rise": 0.0,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 64,
+  "lit_heads_max": 72,
+  "moves": {
+   "ok": true,
+   "n": 144,
+   "worst": {
+    "tilt": 9.329609751443572,
+    "pan": 24.889706228195593,
+    "need": 0.20494281237886441,
+    "have": 0.3085943527233452,
+    "lit": true,
+    "beats": 1.0
+   },
+   "kinds": [
+    {
+     "tilt": 9.329609751443572,
+     "pan": 24.889706228195593,
+     "need": 0.20494281237886441,
+     "have": 0.3085943527233452,
+     "lit": true,
+     "beats": 1.0
+    }
+   ]
+  },
+  "ok": true
+ },
+ "kickwave/eclipse": {
+  "venue": "eclipse",
+  "key": "kickwave",
+  "bpm": 150.98,
+  "beams_max": 16,
+  "beams_max_red": 22,
+  "zmin": 12,
+  "clear": 12,
+  "pan_max": 65.63095370672141,
+  "tilt_bad": 0,
+  "groups": [
+   "Booth",
+   "Stacks",
+   "Walls"
+  ],
+  "flash": {
+   "L": 2,
+   "H": 0,
+   "S": 0,
+   "P": 2,
+   "E": 2
+  },
+  "flash_max": 2,
+  "step_hz": 10.065333333333333,
+  "red_rise": 0.0,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 16,
+  "lit_heads_max": 12,
+  "moves": {
+   "ok": true,
+   "n": 36,
+   "worst": {
+    "tilt": 32.96111038628684,
+    "pan": 0.0,
+    "need": 0.29415637323175436,
+    "have": 0.39740362961981723,
+    "lit": true,
+    "beats": 1.0
+   },
+   "kinds": [
+    {
+     "tilt": 32.96111038628684,
+     "pan": 0.0,
+     "need": 0.29415637323175436,
+     "have": 0.39740362961981723,
+     "lit": true,
+     "beats": 1.0
+    }
+   ]
+  },
+  "ok": true
+ },
+ "kickwave/hanmadang": {
+  "venue": "hanmadang",
+  "key": "kickwave",
+  "bpm": 194.43,
+  "beams_max": 28,
+  "beams_max_red": 32,
+  "zmin": 17.833,
+  "clear": 16.5,
+  "pan_max": 77.10459935793725,
+  "tilt_bad": 0,
+  "groups": [
+   "deck",
+   "down",
+   "pyl66",
+   "pyl72",
+   "rim",
+   "rout"
+  ],
+  "flash": {
+   "L": 2,
+   "H": 0,
+   "S": 0,
+   "P": 2,
+   "E": 2
+  },
+  "flash_max": 2,
+  "step_hz": 12.962,
+  "red_rise": 0.0,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 64,
+  "lit_heads_max": 72,
+  "moves": {
+   "ok": true,
+   "n": 96,
+   "worst": {
+    "tilt": 1.4551324287493754,
+    "pan": 34.89817145301532,
+    "need": 0.2605453969611962,
+    "have": 0.3085943527233452,
+    "lit": true,
+    "beats": 1.0
+   },
+   "kinds": [
+    {
+     "tilt": 1.4551324287493754,
+     "pan": 34.89817145301532,
+     "need": 0.2605453969611962,
+     "have": 0.3085943527233452,
+     "lit": true,
+     "beats": 1.0
+    }
+   ]
+  },
+  "ok": true
+ },
+ "riser/eclipse": {
+  "venue": "eclipse",
+  "key": "riser",
+  "bpm": 150.98,
+  "beams_max": 12,
+  "beams_max_red": 12,
+  "zmin": 12,
+  "clear": 12,
+  "pan_max": 54.30621783140913,
+  "tilt_bad": 0,
+  "groups": [
+   "Booth",
+   "Stacks",
+   "Walls"
+  ],
+  "flash": {
+   "L": 1,
+   "H": 1,
+   "S": 10,
+   "P": 1,
+   "E": 1
+  },
+  "flash_max": 10,
+  "step_hz": 10.065333333333333,
+  "red_rise": 0.0031250000000000444,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 16,
+  "lit_heads_max": 12,
+  "moves": {
+   "ok": true,
+   "n": 12,
+   "worst": {
+    "tilt": 68.07458047857375,
+    "pan": 0.0,
+    "need": 0.5542561516931389,
+    "have": 4.768843555437806,
+    "lit": true,
+    "beats": 12.0
+   },
+   "kinds": [
+    {
+     "tilt": 68.07458047857375,
+     "pan": 0.0,
+     "need": 0.5542561516931389,
+     "have": 4.768843555437806,
+     "lit": true,
+     "beats": 12.0
+    }
+   ]
+  },
+  "ok": true
+ },
+ "riser/hanmadang": {
+  "venue": "hanmadang",
+  "key": "riser",
+  "bpm": 194.43,
+  "beams_max": 28,
+  "beams_max_red": 28,
+  "zmin": 26.149994780268486,
+  "clear": 16.5,
+  "pan_max": 37.15317623118676,
+  "tilt_bad": 0,
+  "groups": [
+   "down",
+   "pyl66",
+   "pyl72"
+  ],
+  "flash": {
+   "L": 1,
+   "H": 1,
+   "S": 13,
+   "P": 1,
+   "E": 1
+  },
+  "flash_max": 13,
+  "step_hz": 12.962,
+  "red_rise": 0.0031250000000000444,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 64,
+  "lit_heads_max": 72,
+  "moves": {
+   "ok": true,
+   "n": 48,
+   "worst": {
+    "tilt": 47.069265152688175,
+    "pan": 0.0,
+    "need": 0.3986612233532457,
+    "have": 3.703132232680142,
+    "lit": true,
+    "beats": 12.0
+   },
+   "kinds": [
+    {
+     "tilt": 47.069265152688175,
+     "pan": 0.0,
+     "need": 0.3986612233532457,
+     "have": 3.703132232680142,
+     "lit": true,
+     "beats": 12.0
+    }
+   ]
+  },
+  "ok": true
+ },
+ "burst/eclipse": {
+  "venue": "eclipse",
+  "key": "burst",
+  "bpm": 150.98,
+  "beams_max": 24,
+  "beams_max_red": 24,
+  "zmin": 12,
+  "clear": 12,
+  "pan_max": 64.63095370672141,
+  "tilt_bad": 0,
+  "groups": [
+   "Booth",
+   "Stacks",
+   "Walls"
+  ],
+  "flash": {
+   "L": 3,
+   "H": 2,
+   "S": 1,
+   "P": 1,
+   "E": 2
+  },
+  "flash_max": 3,
+  "step_hz": 10.065333333333333,
+  "red_rise": 0.02187500000000009,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 16,
+  "lit_heads_max": 12,
+  "moves": {
+   "ok": true,
+   "n": 24,
+   "worst": {
+    "tilt": 32.96111038628684,
+    "pan": 0.0,
+    "need": 0.29415637323175436,
+    "have": 0.39740362961981723,
+    "lit": true,
+    "beats": 1.0
+   },
+   "kinds": [
+    {
+     "tilt": 32.96111038628684,
+     "pan": 0.0,
+     "need": 0.29415637323175436,
+     "have": 0.39740362961981723,
+     "lit": true,
+     "beats": 1.0
+    },
+    {
+     "tilt": 68.07458047857375,
+     "pan": 0.0,
+     "need": 0.5542561516931389,
+     "have": 0.9935090740495431,
+     "lit": true,
+     "beats": 2.5
+    }
+   ]
+  },
+  "ok": true
+ },
+ "burst/hanmadang": {
+  "venue": "hanmadang",
+  "key": "burst",
+  "bpm": 194.43,
+  "beams_max": 40,
+  "beams_max_red": 40,
+  "zmin": 17.833,
+  "clear": 16.5,
+  "pan_max": 77.10459935793725,
+  "tilt_bad": 0,
+  "groups": [
+   "deck",
+   "down",
+   "pyl66",
+   "rim",
+   "rout"
+  ],
+  "flash": {
+   "L": 4,
+   "H": 3,
+   "S": 1,
+   "P": 1,
+   "E": 2
+  },
+  "flash_max": 4,
+  "step_hz": 12.962,
+  "red_rise": 0.02187500000000009,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 64,
+  "lit_heads_max": 72,
+  "moves": {
+   "ok": true,
+   "n": 80,
+   "worst": {
+    "tilt": 1.4551324287493754,
+    "pan": 34.89817145301532,
+    "need": 0.2605453969611962,
+    "have": 0.3085943527233452,
+    "lit": true,
+    "beats": 1.0
+   },
+   "kinds": [
+    {
+     "tilt": 1.4551324287493754,
+     "pan": 34.89817145301532,
+     "need": 0.2605453969611962,
+     "have": 0.3085943527233452,
+     "lit": true,
+     "beats": 1.0
+    },
+    {
+     "tilt": 47.069265152688175,
+     "pan": 0.0,
+     "need": 0.3986612233532457,
+     "have": 0.771485881808363,
+     "lit": true,
+     "beats": 2.5
+    }
+   ]
+  },
+  "ok": true
+ },
+ "canopy/eclipse": {
+  "venue": "eclipse",
+  "key": "canopy",
+  "bpm": 150.98,
+  "beams_max": 20,
+  "beams_max_red": 20,
+  "zmin": 12,
+  "clear": 12,
+  "pan_max": 55.00042091829941,
+  "tilt_bad": 0,
+  "groups": [
+   "Booth"
+  ],
+  "flash": {
+   "L": 0,
+   "H": 0,
+   "S": 1,
+   "P": 0,
+   "E": 0
+  },
+  "flash_max": 1,
+  "step_hz": 10.065333333333333,
+  "red_rise": 0.03400000000000003,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 16,
+  "lit_heads_max": 12,
+  "moves": {
+   "ok": true,
+   "n": 0,
+   "worst": null,
+   "kinds": []
+  },
+  "ok": true
+ },
+ "canopy/hanmadang": {
+  "venue": "hanmadang",
+  "key": "canopy",
+  "bpm": 194.43,
+  "beams_max": 24,
+  "beams_max_red": 24,
+  "zmin": 27.53923914095698,
+  "clear": 16.5,
+  "pan_max": 45.01246167585077,
+  "tilt_bad": 0,
+  "groups": [
+   "down"
+  ],
+  "flash": {
+   "L": 0,
+   "H": 0,
+   "S": 1,
+   "P": 0,
+   "E": 0
+  },
+  "flash_max": 1,
+  "step_hz": 12.962,
+  "red_rise": 0.03400000000000003,
+  "red_white": false,
+  "red_strobe": 0.0,
+  "real_max": 64,
+  "lit_heads_max": 72,
+  "moves": {
+   "ok": true,
+   "n": 0,
+   "worst": null,
+   "kinds": []
+  },
+  "ok": true
+ }
+}
