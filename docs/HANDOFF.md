@@ -4,6 +4,8 @@ This file lets a new session (human or Claude) pick up Moonlight (달빛) with n
 memory of the sessions that produced it. Read it first, then open what your
 task needs.
 
+New to the project? Start with [`ops/onboarding.md`](ops/onboarding.md).
+
 ## What the project is
 
 A Roblox experience: a Korean BBQ restaurant on a two-floor structural "sky

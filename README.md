@@ -16,6 +16,8 @@ Everything a fresh machine needs, with each tool's pinned version and where the 
 - **Guided:** in Claude Code, run `/moonlight-developer-install`: it checks each tool against its pin and hands you
   the install commands to run.
 - **Check:** the guide's "Verify" section (version checks, one suite, a first gate run).
+- **Onboarding:** from setup to your first change (roles and their skills, the places, Rojo):
+  [`docs/ops/onboarding.md`](docs/ops/onboarding.md), or `/moonlight-onboarding` in Claude Code.
 
 ## Layout
 
