@@ -88,6 +88,13 @@ local function plan(fields: { [string]: any }): Plan
 	return p
 end
 
+-- a plan with no grid: it holds its shaped base level
+local function ungridded(fields: { [string]: any }): Plan
+	local p = plan(fields)
+	p.grid = nil
+	return p
+end
+
 local function stageOf(start: CoordTypes.At, lead: { CoordNames.Layer }, plans: { Plan }): CoordTypes.Stage
 	return { start = start, lead = lead, plans = plans }
 end
@@ -100,7 +107,9 @@ local function patternOf(
 ): Pattern
 	return {
 		name = "semantics",
-		entries = { { section = section, reversed = reversed, venues = { [VENUE] = { stages = stages, reduced = stages } } } },
+		entries = {
+			{ section = section, reversed = reversed, venues = { [VENUE] = { stages = stages, reduced = stages } } },
+		},
 		variants = variants,
 		landing = { base = 0, hot = 0 },
 	}
@@ -124,7 +133,11 @@ local function ordersOf(counts: { [string]: number }, extra: CoordTypes.Orders?)
 	return built
 end
 
-local function resolverFor(pattern: Pattern, counts: { [string]: number }, built: CoordTypes.Orders): CoordResolve.Resolver
+local function resolverFor(
+	pattern: Pattern,
+	counts: { [string]: number },
+	built: CoordTypes.Orders
+): CoordResolve.Resolver
 	local groups = {}
 	for layer, count in counts do
 		groups[layer] = CoordResolve.groupsFrom(built, layer, count)
@@ -177,18 +190,18 @@ do
 	local counts = LASERS4
 	local variants: CoordTypes.Variants = {
 		offset = 0,
-		list = { { name = "plain", patch = {} }, { name = "patched", patch = { lapScale = 1 / 2, skipCycles = { 1 } } } },
+		list = {
+			{ name = "plain", patch = {} },
+			{ name = "patched", patch = { lapScale = 1 / 2, skipCycles = { 1 } } },
+		},
 	}
 	local p = plan({
 		rule = { kind = RULE.Unison },
 		grid = { stepBeats = 1, lapBeats = 4, skipEvery = 2, skipCycles = { 0 } },
 		varies = true,
 	})
-	local r = resolverFor(
-		patternOf(MAIN, { stageOf(START, { LAYER.Lasers }, { p }) }, variants),
-		counts,
-		ordersOf(counts)
-	)
+	local r =
+		resolverFor(patternOf(MAIN, { stageOf(START, { LAYER.Lasers }, { p }) }, variants), counts, ordersOf(counts))
 	local main = runOf(MAIN, 0)
 	-- unpatched: a 4-beat lap, cycle 0 of each 2 left out, so the first fire is cycle 1's, on beat 4
 	local plainOk = firing(r, main, 0, LAYER.Lasers) == "0000" and firing(r, main, 4, LAYER.Lasers) == "1111"
@@ -225,7 +238,9 @@ do
 	)
 	local main = runOf(MAIN, 0)
 	local into = frameAt(r, main, 2 * BAR + 1)
-	local carriedOn = into.layers[LAYER.Lasers].active and near(into.layers[LAYER.Lasers].level[1], 0.7) and into.stage == 2
+	local carriedOn = into.layers[LAYER.Lasers].active
+		and near(into.layers[LAYER.Lasers].level[1], 0.7)
+		and into.stage == 2
 	local past = frameAt(r, main, 3 * BAR)
 	check(
 		carriedOn and not past.layers[LAYER.Lasers].active,
@@ -253,17 +268,19 @@ do
 		return frameAt(r, section, beat).layers[LAYER.Lasers].level[1]
 	end
 	local main = runOf(MAIN, 0)
-	local rise = plan({ grid = nil, levels = { base = 0.1, hot = 0.9, risePerBar = 0.2 } })
+	local rise = ungridded({ levels = { base = 0.1, hot = 0.9, risePerBar = 0.2 } })
 	check(
-		near(levelOf(rise, 0, main), 0.3) and near(levelOf(rise, BAR, main), 0.5) and near(levelOf(rise, 5 * BAR, main), 0.9),
+		near(levelOf(rise, 0, main), 0.3)
+			and near(levelOf(rise, BAR, main), 0.5)
+			and near(levelOf(rise, 5 * BAR, main), 0.9),
 		"risePerBar: the first bar already takes one rise, each bar one more, capped at hot"
 	)
-	local ramp = plan({ grid = nil, levels = { base = 0.2, hot = 1, rampOver = { share = 0, beats = 8 } } })
+	local ramp = ungridded({ levels = { base = 0.2, hot = 1, rampOver = { share = 0, beats = 8 } } })
 	check(
 		near(levelOf(ramp, 0, main), 0.2) and near(levelOf(ramp, 4, main), 0.6) and near(levelOf(ramp, 12, main), 1),
 		"rampOver moves base to hot evenly over its span from the plan's start, then holds hot"
 	)
-	local shareRamp = plan({ grid = nil, levels = { base = 0, hot = 1, rampOver = { share = 1 / 2, beats = 0 } } })
+	local shareRamp = ungridded({ levels = { base = 0, hot = 1, rampOver = { share = 1 / 2, beats = 0 } } })
 	check(
 		near(levelOf(shareRamp, PHRASE / 4, main), 0.5),
 		"rampOver's span counts its share of the section (catches a span read as beats alone)"
@@ -298,7 +315,12 @@ do
 	-- group k lags k steps behind group 0 (place k / 3 of a 3-step table)
 	local at0, at1 = values(0), values(1)
 	check(
-		near(at0[1], 0) and near(at0[2], 1) and near(at0[3], 0.5) and near(at1[1], 0.5) and near(at1[2], 0) and near(at1[3], 1),
+		near(at0[1], 0)
+			and near(at0[2], 1)
+			and near(at0[3], 0.5)
+			and near(at1[1], 0.5)
+			and near(at1[2], 0)
+			and near(at1[3], 1),
 		"lookSteps are read per group at its own lag (each group the table one step later than the one before)"
 	)
 end
@@ -306,7 +328,8 @@ end
 -- latch ------------------------------------------------------------------------------------------------------------------------
 do
 	local latched = plan({ grid = { stepBeats = 1, lapBeats = 4, latch = true } })
-	local r = resolverFor(patternOf(MAIN, { stageOf(START, { LAYER.Lasers }, { latched }) }), LASERS4, ordersOf(LASERS4))
+	local r =
+		resolverFor(patternOf(MAIN, { stageOf(START, { LAYER.Lasers }, { latched }) }), LASERS4, ordersOf(LASERS4))
 	local main = runOf(MAIN, 0)
 	local out = frameAt(r, main, 2).layers[LAYER.Lasers]
 	local beatOfThird = out.fireBeat[3]
@@ -316,7 +339,10 @@ do
 			and firing(r, main, 5, LAYER.Lasers) == "1111",
 		"a latched member stays lit from its step to the plan's end, across laps (catches a latch that fires once)"
 	)
-	check(near(beatOfThird, 2), "a latched member's fire began on its own step (catches the current step as the fire's beat)")
+	check(
+		near(beatOfThird, 2),
+		"a latched member's fire began on its own step (catches the current step as the fire's beat)"
+	)
 end
 
 -- time from the run's start ----------------------------------------------------------------------------------------------
@@ -347,10 +373,14 @@ do
 	local held = true
 	for k = 0, BAR - 1 do
 		local beat = bar * BAR + k
-		held = held and firing(r, outro, beat, LAYER.Lasers) == "1000"
+		held = held
+			and firing(r, outro, beat, LAYER.Lasers) == "1000"
 			and near(frameAt(r, outro, beat).layers[LAYER.Lasers].fireBeat[1], bar * BAR)
 	end
-	check(held, "a reversed entry holds each bar still: its first station fires all bar, its fire begun on the bar's line")
+	check(
+		held,
+		"a reversed entry holds each bar still: its first station fires all bar, its fire begun on the bar's line"
+	)
 end
 
 -- bothHalves against a variant's halves ---------------------------------------------------------------------------------
@@ -367,7 +397,8 @@ do
 		{ offset = 0, list = { { name = "sides", patch = { halves = ORDER.Halves } } } }
 	local grid: CoordTypes.Grid = { stepBeats = 1, lapBeats = 1 }
 	local sided = plan({ rule = { kind = RULE.Unison }, grid = grid, varies = true })
-	local both = plan({ layer = LAYER.Wash, rule = { kind = RULE.Unison }, grid = grid, varies = true, bothHalves = true })
+	local both =
+		plan({ layer = LAYER.Wash, rule = { kind = RULE.Unison }, grid = grid, varies = true, bothHalves = true })
 	local r = resolverFor(
 		patternOf(MAIN, { stageOf(START, { LAYER.Lasers }, { sided, both }) }, variants),
 		counts,
