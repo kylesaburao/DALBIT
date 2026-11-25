@@ -213,6 +213,8 @@ export type Force = { level: Level, shape: Shape?, atBeat: number, untilBeat: nu
 -- dark); colour: each laser's colour role; fire: whether the laser is in a fire (a flash, shown only where the flash
 -- gate accepts fireTime, the song time its fire began); value: the look's moving value by laser, which the figure
 -- modules read
+-- the record LaserFrame sets as the frame's coord around each look's draw: coord's value and the look's beams
+export type CoordInput = { value: { number }, beams: { number }? }
 export type CoordLook = { shape: string, beams: { number }? }
 export type Coord = {
 	looks: { CoordLook },
@@ -284,6 +286,9 @@ export type Engine = {
 	-- brief 85: the layer records LaserFrame draws a ctx.coord look with, by its key (made on its first draw; its members
 	-- rewritten each draw: the rig's members for the shape that the frame's lookOf names it)
 	coordLayers: { [string]: Layer }?,
+	-- brief 85: the one record LaserFrame sets as engine.frame.coord around each look's draw (made on the first look drawn;
+	-- its value and beams rewritten per look)
+	coordInput: CoordInput?,
 }
 local LEVEL = LaserNames.Level
 local KEY = "%s:%s"

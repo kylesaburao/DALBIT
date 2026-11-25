@@ -57,7 +57,8 @@
 -- bright 1, in its coord colour); a laser in a coord fire shows only where the gate accepts its fireTime (the room's
 -- flash plan holds the layer's fires: LaserEngine.coordOnsets), as a flash, and never under reduce motion. A look
 -- the rig has no members for (an unknown or unready shape) is warned (Reason.CoordLook) and not drawn; with none drawn
--- the stretch's layers are.
+-- the stretch's layers are. Each look's draw sees engine.frame.coord as the one engine record (Engine.coordInput) holding
+-- ctx.coord.value and the look's beams, nil again after it.
 -- API:
 --   LaserFrame.evaluate(engine, ctx, gate) -> Out     the frame, in engine.out (the same tables every frame)
 --   LaserFrame.hitAt(engine, beat, emitters?) -> boolean   whether any drawn beam that shows (in a burst, or not
@@ -75,7 +76,7 @@
 --   LaserFrame.Reason                                  the warnings' reasons: Fallback (a layer's shape lit nothing and
 --                                                      a fallback is drawn), Dark (nor did any fallback: it stays dark)
 -- Pure: no Roblox API, no Kit, and no random source anywhere it requires (the engine's suite scans that). Allocation:
--- none but hitAt's and litAt's emitters and a coordination look's layer record on its first draw. State: the engine's buffers, rewritten every frame, and Engine.lastBeat and lastBurst. ModuleScript at
+-- none but hitAt's and litAt's emitters and, on a coordination look's first draw, its layer record and the engine's one coordInput. State: the engine's buffers, rewritten every frame, and Engine.lastBeat and lastBurst. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserFrame. Mirror of studio/club/client/Show/Laser/LaserFrame.luau. Test:
 -- studio/club/tests/show/laser_engine.luau.
 local BeatMap = require("../BeatMap")
@@ -580,6 +581,8 @@ local function drawLooks(engine: Engine, coord: LaserDraw.Coord, step: Step?, be
 		time(engine, beat, 1, 1, engine.rig.layout.tuning.TurnBars.Calm, true, false)
 	end
 	local drew = false
+	local scratch: LaserDraw.CoordInput = engine.coordInput or { value = coord.value, beams = nil }
+	engine.coordInput = scratch
 	for k = 1, coord.lookCount do
 		local look = coord.looks[k]
 		local layer, members = coordLayer(engine, look.shape)
@@ -593,7 +596,10 @@ local function drawLooks(engine: Engine, coord: LaserDraw.Coord, step: Step?, be
 				end
 			end
 			-- the look's figure reads coord's value and the look's beams here (the figure modules' frame field)
+			scratch.value, scratch.beams = coord.value, look.beams
+			engine.frame.coord = scratch
 			drawLayer(engine, layer)
+			engine.frame.coord = nil
 			engine.out.hero = look.shape
 			drew = true
 		end
