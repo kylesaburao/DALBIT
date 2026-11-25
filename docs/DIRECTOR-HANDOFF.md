@@ -1,6 +1,76 @@
 # Director handoff
 
+## Live: brief 85 fix session (2026-11-25)
+
+The user: "Begin work on the fixes for lighting and lasers. Current scope is only to resolve those issues, and deploy
+the new set of lighting and lasers to MOONLIGHT." Places open and connected: MOONLIGHT (34872), TestPlace2 (34873,
+0eb986b00), TestPlace (34874, lent to lasers as a second Play place); serves and the main auto-pull started.
+- Fable reviews done (9660ca26e): docs/reviews/85-review-{eclipse,hanmadang,verification}.md. They refute close-out
+  leads 3 and 6 in part: the settings hook took, RUNWAY lasers and ECLIPSE's 0 pools were recipe faults, the LED strips
+  were driven (CANOPY's 0.3 hold). Proven engine faults: one look per laser by plan order (CAROUSEL 12 of 32 beams),
+  REDUCE MOTION's reduced forms never drawn (ECLIPSE gets no pattern), the ring-head cap under patterns.
+- The user's rulings: items 26 (live with both flags on), 27 (patterns own all ring heads), 28 (ring lasers ride).
+- Fix plan sent to lasers (one branch: flags-on offline harness red first, recipes calibrated on it, frame resolved
+  once in the session step, looks by membership, a per-renderer contract; no fix for unproven causes). Then parallel
+  Plays (ECLIPSE on TestPlace, HANMADANG on TestPlace2), then the MOONLIGHT turn (85-turn-expected.md beside the repo).
+- To tell the user before landing: the regenerated head numerics change today's non-pattern head motion (verification
+  finding 12); the Play covers one stretch of it.
+
+## Close-out (2026-11-25, director session; brief 85's final Play FAILED)
+
+The user's standing order, relayed by the lasers builder and confirmed by the user ("I have given a standing request
+to lasers regarding close-out. Please follow it"): "If the playtest reports as FAIL, report back to main session to
+request closeout. First action of next director is complete code review through Fable agents to identify faults.
+"Step back from the issues and stop attempting patches on observed issues, and focus on the wider picture.""
+
+- **Next director, first action:** a complete code review of brief 85 (branch `lasers-85` at 4ff37e394, against
+  `docs/prompts/85-coordinated-firing.md` items 1 to 25 and the accepted spec `docs/detail-notes/85-coordinated-firing/`)
+  through Fable agents, to find faults. No patching of observed Play failures first; look at the wider picture (the
+  lasers builder's reading: the coord layer's live wiring (rig scripts, settings, streaming, sampling) is weakly covered
+  offline).
+- **The final Play** (TestPlace2 at 0eb986b00, playtest on Opus, 15 recipes): 9 PASS; FAIL eclipse/hanmadang
+  kick_wave aims_still, eclipse riser_burst black_beat, eclipse_landing; NOT RUN eclipse_reduce_motion (the client's
+  Setting_ReduceMotion stayed false: the settings hook didn't take, so hanmadang's REDUCE MOTION pass is unproven) and
+  hanmadang_runway; the stadium LED strips are on the client but not driven. Every line is in `docs/builders/lasers.md`
+  "Closeout (2026-11-25 ...)".
+- **Nothing landed; MOONLIGHT unchanged** (no studio/ change on main since 2026-11-21; no write turn ran; no save due).
+  `lasers-85` 4ff37e394 and `lasers-85-play` 0eb986b00 are pushed. The drafted ECLIPSE turn (`k-bbq-roblox-lasers/
+  85-turn-expected.md`, `85-writer-brief.md`) must add ClubRig.client commits 9948cd1c2, a1f401216, f6d02d3a4.
+- **Session rules in force:** every subagent at least Opus ("All subagents for this session at minimum are Opus 5.5");
+  BUILDER.md "A pre-Play review" and "Play recipes follow the architecture" (both new).
+- **Landed this session (docs and tooling only):** brief 85 and its spec; docs/ops/setup.md, onboarding.md and the
+  `/moonlight-developer-install` and `/moonlight-onboarding` skills; the README's Developer setup; playtest rules (still
+  the sky, the 4000-character cut); rojo.md's narrower size compare; accepted users in studio-mcp.md.
+- TestPlace2 is at 0eb986b00, rebuilt, unsaved, in Edit. Rojo serves and the auto-pull are stopped at this close-out.
+- **Possible leads for the Fable review** (the director's reading at close-out, unverified; the user asked them
+  recorded as leads, not findings):
+  1. *Intent produced, not applied.* Most live faults sit where the coord layer hands off to the existing renderers
+     (REDUCE MOTION not reaching ECLIPSE's rig, strobes read from the wrong layer, heads in the session colour,
+     moments taking the heads, LED strip rings present but undriven, landing lights with no pool, stadium RUNWAY lasers
+     dark). No contract says, per renderer and venue, what the layer writes, what the renderer reads, and who wins
+     against moments, staff cues, REDUCE MOTION and streaming. ECLIPSE is hit hardest: its ClubRig is a Building
+     template, one more path.
+  2. *Tests proved "nothing broke", not "it works".* Package suites ran on mocks; proofs and golden were SAME with the
+     flags off. No offline run drives the real rig modules with the flags on and asserts the spec's observables per beat
+     (black beat dark, 72 heads white), so each Play found only the next fault.
+  3. *Recipes written against an imagined game.* Four recipe faults each cost a Play (fresh Playlists copy, backup rig by
+     tag, server-written client setting, wrong clock); recipes were never first run against known-good behaviour, so a
+     broken recipe looked like a broken engine. The settings hook not taking in the final Play suggests it persists.
+  4. *The spec was checked against an idealised rig.* The designer's checker missed head speeds, tilt, headroom and the
+     strip rings, giving about 15 mid-build rulings (brief 85 items 10 to 25).
+  5. *Process amplified it:* Sonnet integration early, five parallel fix branches merged, a builder handover mid-build,
+     and a patch per observed failure.
+  6. *The open failures fit:* ECLIPSE's 12 lit in the black beat (12 heads, 12 lasers: one family ignoring it);
+     12 landing lights with 0 pools; KICK WAVE beam ends moving (engine clearance clipping or smoothing the spec never
+     modelled); REDUCE MOTION and RUNWAY not running (intent never applied).
+  Suggested review order: the hand-off contract per renderer and venue; an offline flags-on harness over the real rig
+  modules with recipes calibrated on known behaviour; one integration owner; the spec rechecked against the real
+  manifests and Kit before more build work.
+
 ## Live: firing-pattern research (2026-11-24, director session)
+
+Session rule (the user, 2026-11-24): "All subagents for this session at minimum are Opus 5.5": every agent, playtest
+and studio-reader included, is started with model opus.
 
 The user: "elaborate more visual improvements to the light lamp and laser firing patterns in ECLIPSE and HANMADANG";
 "The idea is coordination over seemingly random visual spam"; picked all four directions (heads choreographed all night,

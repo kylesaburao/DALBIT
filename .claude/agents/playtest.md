@@ -42,6 +42,8 @@ Don't work around it or carry on with the other items.
 
 **During the run**
 - Every `execute_luau` call stays short, a few seconds at most. Never put a long `task.wait` inside a call.
+- The MCP cuts a call's returned text at about 4000 characters: pass a report's `opts.maxChars` or read one check per
+  call, so no FAIL line is lost (brief 85, 2026-11-24: case 4's lines were cut).
 - Any look, light or capture measurement first stills the sky (the user, 2026-11-24: thunder flashes interfere): in
   Play, on the Server, set `ReplicatedStorage.SkySync`'s attribute `RainCue` to `Rain.Cues.off` ("Off": dry, no
   storm flashes once a running storm has faded, so wait until its `Storm` attribute reads false) and `Cue` to one of

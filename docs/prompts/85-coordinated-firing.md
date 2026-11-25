@@ -97,8 +97,8 @@ this brief builds only the generic layer they plug into.
     r139 heads still need 0.436 s of pan against a 0.309 s beat at 194 bpm): for that change only, the stadium heads
     start a beat earlier and land on the bar line, all lit (0.619 s window). ONE<->TIGHT RING fits one beat lit after
     item 16 (tilt limit about 8.3 degrees past straight down).
-18. **Tilt depth** (lasers' decision under item 16, the director's yes): the stadium heads may tilt 47.6 degrees past
-    straight down (TiltMin about -2.40 rad), the deepest any planned move needs (RISER's glide to the meeting point and
+18. **Tilt depth** (lasers' decision under item 16, the director's yes): the stadium heads may tilt 47.7 degrees past
+    straight down (TiltMin about -2.40 rad; the need is 47.64 and the page rounds TiltMin to 3 places), the deepest any planned move needs (RISER's glide to the meeting point and
     BURST's fly-out for the r139 heads; RINGS<->SPIRAL needs 11.1, ONE<->TIGHT 8.7), so every move takes its shortest
     travel. The regeneration test asserts the source covers what HeadLooks derives.
 19. **The regeneration's route** (the director, on lasers' trial): SeoulShowPlan's committed pages differ from today's
@@ -116,3 +116,24 @@ this brief builds only the generic layer they plug into.
 21. **The Play is released in advance** (the user, 2026-11-24: "I grant release for play test when it comes"): the
     one 13-case Play in TestPlace2 runs as soon as the patterns, the regeneration and the landing are ready, with no
     further ask. The ECLIPSE MOONLIGHT turn still needs the user's release.
+22. **Two differences from the drawings, accepted** (the user, 2026-11-24: "Accept both (Rec)"): RUNWAY's REDUCE
+    MOTION outro fades out (the drawn version would flash); ECLIPSE's beam ends land on the floor plan's real wall
+    faces, up to 2 studs from the drawings.
+23. **The ECLIPSE MOONLIGHT turn is released in advance** (the user, 2026-11-24: "MOONLIGHT write is approved if test
+    passes"): once the rerun Play passes and lasers-85 lands, the moonlight-writer runs the drafted turn with no further
+    ask; the director then notifies the user to save.
+24. **Peak-drop moments under the slot** (the director's reading of the spec: BURST's "all heads white on the hit" and
+    INDEX.md's moments "started on the same downbeat as BURST's hit"): the pattern owns the heads through RISER's
+    black beat and BURST's hit; the moment starts on that downbeat for every fixture but the heads and takes the heads
+    from the next stage on, at both venues. Outside the slot the moments are unchanged.
+25. **Lasers at a pattern change** (the director's reading: the spec's dark-change rule names heads only): a lit laser
+    may cut straight to its new aim at a pattern handover, which falls on a phrase line; inside a pattern, aims hold
+    as the spec draws them.
+26. **Live in MOONLIGHT** (the user, 2026-11-25: "Begin work on the fixes for lighting and lasers. Current scope is only
+    to resolve those issues, and deploy the new set of lighting and lasers to MOONLIGHT."): once the fixes pass their
+    Play, the MOONLIGHT turn ships with `Kit.ShowCoord.Pattern.Enabled` and `Landing.Enabled` on, merged with main.
+27. **Ring heads under patterns** (the user, 2026-11-25, "Patterns own all heads"): while a pattern plays, every head
+    it lights is lit as drawn; the brief 46 ring-head dimming rule (`HeadLitShare`) applies only outside patterns.
+28. **Ring lasers ride the rings** (the user, 2026-11-25, "Ride with the rings"): in still-aim patterns, a ring laser's
+    aim stays fixed relative to its ring, so its beam moves with the ring's ride; still-aim checks compare aim
+    directions in the ring's frame, not beam ends.
