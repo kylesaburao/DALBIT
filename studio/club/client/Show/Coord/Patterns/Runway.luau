@@ -5,7 +5,7 @@
 -- out over bars 5 to 8. The outro entry plays the same stage bar for bar backwards (SectionEntry.reversed). A longer
 -- intro holds the full look after bar 8: every member latches lit to the stage's end.
 --   Runway.build(values) -> Pattern
---     values: the Values below; the landing light's levels are values.landing (steady)
+--     values: the Values below; the landing light is steady at values.landing.Brightness
 -- Every plan has one grid: a bar a step, a phrase a lap, once, latched; each group's own bar is the plan's rankSteps
 -- (0-based bars), in the order of the plan's groups (the layer's own groups of the order). Orders: heads by Rows
 -- (ECLIPSE) or Rings (stadium); ECLIPSE lasers by Lanes (the six of LANES_SHEET, Stacks1 to Stacks2); stadium deck lasers by
@@ -24,16 +24,16 @@ type Stage = CoordTypes.Stage
 type LayerPlan = CoordTypes.LayerPlan
 type VenuePlan = CoordTypes.VenuePlan
 
--- the build's values, read from Kit by the caller (the same shape as PatternValues): the venue ids
--- (Kit.ShowVenues), the finest step, bar and phrase in beats (Kit.ShowCoord.Grid.StepBeats, Kit.ClubLife), REDUCE
--- MOTION's shortest fade (Kit.ShowCoord.Grid.ReduceFadeBeats) and the landing light's levels
+-- the build's values, read from Kit by the caller: PatternValues' fields, and stepBeats (Kit.ShowCoord.Grid.StepBeats,
+-- the finest step, a sixteenth)
 export type Values = {
-	venues: { eclipse: string, hanmadang: string },
+	eclipse: string,
+	hanmadang: string,
 	stepBeats: number,
 	barBeats: number,
 	phraseBeats: number,
 	reduceFadeBeats: number,
-	landing: CoordTypes.LandingLevels,
+	landing: { Brightness: number, BrightnessMax: number },
 }
 
 local LAYER = CoordNames.Layer
@@ -191,8 +191,8 @@ function Runway.build(values: Values): Pattern
 	end
 
 	local byVenue: { [string]: VenuePlan } = {
-		[values.venues.eclipse] = { stages = { eclipse(false) }, reduced = { eclipse(true) } },
-		[values.venues.hanmadang] = { stages = { stadium(false) }, reduced = { stadium(true) } },
+		[values.eclipse] = { stages = { eclipse(false) }, reduced = { eclipse(true) } },
+		[values.hanmadang] = { stages = { stadium(false) }, reduced = { stadium(true) } },
 	}
 	return {
 		name = NAME,
@@ -200,7 +200,7 @@ function Runway.build(values: Values): Pattern
 			{ section = SECTION.Intro, venues = byVenue },
 			{ section = SECTION.Outro, reversed = true, venues = byVenue },
 		},
-		landing = values.landing,
+		landing = { base = values.landing.Brightness, hot = values.landing.Brightness },
 	}
 end
 

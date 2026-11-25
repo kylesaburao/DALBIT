@@ -13,12 +13,12 @@
 local kitSrc, stubsSrc = ...
 local CoordNames = require("../../client/Show/Coord/CoordNames")
 local CoordPatternSites = require("./CoordPatternSites")
-local CoordStub = require("../../client/Show/Coord/CoordStub")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local FixtureOrders = require("../../client/Show/Coord/FixtureOrders")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
 local PhaseRule = require("../../client/Show/Coord/PhaseRule")
 local Runway = require("../../client/Show/Coord/Patterns/Runway")
+local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 
 type LayerPlan = CoordTypes.LayerPlan
@@ -45,8 +45,8 @@ end
 local values = CoordPatternSites.values(Kit)
 local pattern = Runway.build(values)
 local sites = CoordPatternSites.build(Kit, Plan)
-local ECLIPSE = values.venues.eclipse
-local STADIUM = values.venues.hanmadang
+local ECLIPSE = values.eclipse
+local STADIUM = values.hanmadang
 local BEAM_CAP: { [string]: number } = Kit.LaserEngine.Engine.BeamCap
 local bar = values.barBeats
 
@@ -87,6 +87,30 @@ local function litAt(
 		end
 	end
 	return count
+end
+
+-- the ids of a plan's layer lit on the 1-based bar, sorted
+local function litIds(plan: LayerPlan, orders: CoordTypes.Orders, barNumber: number): { string }
+	local own = FixtureOrders.groupsOf(orders, plan.order :: string, plan.layer)
+	local grid = plan.grid :: CoordTypes.Grid
+	local steps = grid.lapBeats / grid.stepBeats
+	local ranks = plan.rankSteps :: { number }
+	local groups = plan.groups
+	local out: { string } = {}
+	for i = 1, if groups ~= nil then #groups else #own do
+		local n = if groups ~= nil then groups[i] else i
+		if PhaseRule.step(grid, ranks[i] / steps, (barNumber - 1) * bar + bar / 2) then
+			for _, ref in own[n] do
+				table.insert(out, ref.id)
+			end
+		end
+	end
+	table.sort(out)
+	return out
+end
+
+local function joined(ids: { string }): string
+	return table.concat(ids, ",")
 end
 
 local function litBars(plans: { LayerPlan }, orders: CoordTypes.Orders, perGroup: ((number) -> number)?): { number }
@@ -131,14 +155,14 @@ check(
 )
 check(pattern.variants == nil, "RUNWAY has no variants (the spec gives none)")
 check(
-	pattern.landing.base == values.landing.base
+	pattern.landing.base == values.landing.Brightness
 		and pattern.landing.hot == pattern.landing.base
-		and pattern.landing.base <= Kit.ShowCoord.Landing.BrightnessMax,
+		and pattern.landing.base <= values.landing.BrightnessMax,
 	"the landing light is steady at the pattern's brightness within the Kit cap (a brighter pool blows faces out)"
 )
 do
 	local ok, outcome = pcall(PatternSlot.check, pattern)
-	if not ok and string.find(tostring(outcome), CoordStub.Message, 1, true) ~= nil then
+	if not ok and string.find(tostring(outcome), "not built yet", 1, true) ~= nil then
 		print("SKIP PatternSlot.check: the slot is not built in this tree")
 	else
 		check(
@@ -209,7 +233,36 @@ do
 			and lasers[1].look == CoordNames.LaserLook.RunwaySheet,
 		"the first plan lights each laser's beam 1 and the second its beam 2, of the RunwaySheet figure"
 	)
+	local sheetIds = joined(litIds(lasers[1], orders, 4))
+		.. "|"
+		.. joined(litIds(lasers[1], orders, 5))
+		.. "|"
+		.. joined(litIds(lasers[1], orders, 6))
+		.. "|"
+		.. joined(litIds(lasers[1], orders, 7))
+	check(
+		sheetIds == "|Booth2,Booth3|Booth1,Booth2,Booth3,Booth4|Booth1,Booth2,Booth3,Booth4,Stacks1,Stacks2",
+		"ECLIPSE beam 1 opens Booth2 and Booth3 on bar 5, Booth1 and Booth4 on 6, Stacks1 and Stacks2 on 7"
+	)
+	check(
+		joined(litIds(lasers[2], orders, 7)) == "" and #litIds(lasers[2], orders, 8) == 6,
+		"every one of the six lasers adds its second beam on bar 8, and none before"
+	)
 	local led = plansOf(ECLIPSE, false, LAYER.Led)
+	local ledIds: { string } = {}
+	for b = 1, BARS do
+		ledIds[b] = joined(litIds(led[1], orders, b))
+	end
+	check(
+		ledIds[1] == "dj,haloE"
+			and ledIds[2] == "dj,haloE,haloN,haloS"
+			and ledIds[3] == "dj,haloE,haloN,haloS,inner"
+			and ledIds[4] == "dj,haloE,haloN,haloS,haloW,inner"
+			and ledIds[5] == "dj,haloE,haloN,haloS,haloW,inner,wall"
+			and ledIds[7] == ledIds[5]
+			and ledIds[8] == "corona,dj,haloE,haloN,haloS,haloW,inner,wall",
+		"ECLIPSE LED elements by name: dj and haloE, then haloN and haloS, inner, haloW, wall, corona on bar 8"
+	)
 	check(
 		same(litBars(led, orders), { 2, 4, 5, 6, 7, 7, 7, 8 }),
 		"ECLIPSE LED: DJ light and east arc on bar 1, north and south arcs on 2, inner on 3, west on 4, wall on 5, corona on 8"
@@ -266,6 +319,40 @@ do
 	check(
 		24 <= BEAM_CAP[STADIUM] and deck[1].look == CoordNames.LaserLook.DeckFanWide,
 		"the stadium's 24 beams are within the venue's cap"
+	)
+	-- the deck lasers (the stadium's inner ring, r under the head ring's) by their azimuth, lit on each bar
+	local P = SeoulShowPlan.Production
+	local centre = P.Anchors.FloorCentre
+	local azimuthOf: { [string]: number } = {}
+	for _, row in P.Fixtures do
+		if row.Family == P.Names.Family.Laser then
+			local r = math.sqrt((row.Position.x - centre.x) ^ 2 + (row.Position.y - centre.y) ^ 2)
+			if r < Kit.ShowCoord.Orders[STADIUM].RingEdges[1] then
+				azimuthOf[row.Id] = row.Azimuth
+			end
+		end
+	end
+	local azimuthsByBar: { string } = {}
+	for b = 5, 8 do
+		local azimuths: { number } = {}
+		for _, id in litIds(deck[1], orders, b) do
+			if azimuthOf[id] ~= nil then
+				table.insert(azimuths, azimuthOf[id])
+			end
+		end
+		table.sort(azimuths)
+		local names: { string } = {}
+		for _, a in azimuths do
+			table.insert(names, tostring(a))
+		end
+		azimuthsByBar[b - 4] = joined(names)
+	end
+	check(
+		azimuthsByBar[1] == "144,216"
+			and azimuthsByBar[2] == "108,144,216,252"
+			and azimuthsByBar[3] == "72,108,144,216,252,288"
+			and azimuthsByBar[4] == "36,72,108,144,216,252,288,324",
+		"stadium deck lasers open by their bearings: 144 and 216 (the pair at the stage front) on bar 5, then 108 and 252, 72 and 288, 36 and 324"
 	)
 	local blocks = FixtureOrders.groupsOf(orders, deck[1].order :: string, LAYER.Lasers)
 	check(#blocks == 8, "the stadium lasers have eight blocks, so the deck's eight lasers go a block each")

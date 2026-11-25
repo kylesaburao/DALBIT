@@ -13,7 +13,6 @@ local kitSrc, stubsSrc = ...
 local Canopy = require("../../client/Show/Coord/Patterns/Canopy")
 local CoordNames = require("../../client/Show/Coord/CoordNames")
 local CoordPatternSites = require("./CoordPatternSites")
-local CoordStub = require("../../client/Show/Coord/CoordStub")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local FixtureOrders = require("../../client/Show/Coord/FixtureOrders")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
@@ -47,8 +46,8 @@ local FAR = { FarLow = 12.5, FarHigh = 15.5, FarHeld = 13 }
 local values = CoordPatternSites.values(Kit)
 local pattern = Canopy.build(values, FAR)
 local sites = CoordPatternSites.build(Kit, Plan)
-local ECLIPSE = values.venues.eclipse
-local STADIUM = values.venues.hanmadang
+local ECLIPSE = values.eclipse
+local STADIUM = values.hanmadang
 local BEAM_CAP: { [string]: number } = Kit.LaserEngine.Engine.BeamCap
 
 local function planOf(venue: string, reduced: boolean, layer: string, pick: (LayerPlan) -> boolean): LayerPlan
@@ -101,14 +100,14 @@ check(
 )
 check(pattern.variants == nil, "CANOPY has no variants (the spec gives none; a variant would change a track's look)")
 check(
-	pattern.landing.base == values.landing.base
+	pattern.landing.base == values.landing.Brightness
 		and pattern.landing.hot == pattern.landing.base
-		and pattern.landing.base <= Kit.ShowCoord.Landing.BrightnessMax,
+		and pattern.landing.base <= values.landing.BrightnessMax,
 	"the landing light is steady at the pattern's brightness within the Kit cap (a brighter pool blows faces out)"
 )
 do
 	local ok, outcome = pcall(PatternSlot.check, pattern)
-	if not ok and string.find(tostring(outcome), CoordStub.Message, 1, true) ~= nil then
+	if not ok and string.find(tostring(outcome), "not built yet", 1, true) ~= nil then
 		print("SKIP PatternSlot.check: the slot is not built in this tree")
 	else
 		check(

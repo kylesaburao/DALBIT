@@ -11,7 +11,7 @@
 --     not faded, ramped, risen or stepped by a table whose steps stay under it
 --   CoordPatternSites.values(Kit) -> Values
 --     the pattern builds' values from Kit: the venue ids, Kit.ShowCoord.Grid.StepBeats and ReduceFadeBeats,
---     Kit.ClubLife.BarBeats and PhraseBeats, and the landing brightness (Kit.ShowCoord.Landing.Brightness) steady
+--     Kit.ClubLife.BarBeats and PhraseBeats, and Kit.ShowCoord.Landing's Brightness and BrightnessMax
 local CoordNames = require("../../client/Show/Coord/CoordNames")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local EclipseManifest = require("../../client/EclipseManifest")
@@ -181,23 +181,24 @@ end
 
 -- the field set of both patterns' Values
 export type Values = {
-	venues: { eclipse: string, hanmadang: string },
+	eclipse: string,
+	hanmadang: string,
 	stepBeats: number,
 	barBeats: number,
 	phraseBeats: number,
 	reduceFadeBeats: number,
-	landing: CoordTypes.LandingLevels,
+	landing: { Brightness: number, BrightnessMax: number },
 }
 
 function CoordPatternSites.values(Kit: any): Values
-	local brightness: number = Kit.ShowCoord.Landing.Brightness
 	return {
-		venues = { eclipse = Kit.ShowVenues.eclipse.Id, hanmadang = Kit.ShowVenues.hanmadang.Id },
+		eclipse = Kit.ShowVenues.eclipse.Id,
+		hanmadang = Kit.ShowVenues.hanmadang.Id,
 		stepBeats = Kit.ShowCoord.Grid.StepBeats,
 		barBeats = Kit.ClubLife.BarBeats,
 		phraseBeats = Kit.ClubLife.PhraseBeats,
 		reduceFadeBeats = Kit.ShowCoord.Grid.ReduceFadeBeats,
-		landing = { base = brightness, hot = brightness },
+		landing = { Brightness = Kit.ShowCoord.Landing.Brightness, BrightnessMax = Kit.ShowCoord.Landing.BrightnessMax },
 	}
 end
 

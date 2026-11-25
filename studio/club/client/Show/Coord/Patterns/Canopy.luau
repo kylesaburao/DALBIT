@@ -7,7 +7,7 @@
 -- washes held in the first colour.
 --   Canopy.build(values, far) -> Pattern
 --     values: the Values below; far: the sheet's far-end heights in studs (the figure's FarLow and FarHigh, and
---     FarHeld, REDUCE MOTION's height); the landing light's levels are values.landing (steady)
+--     FarHeld, REDUCE MOTION's height); the landing light is steady at values.landing.Brightness
 -- The step table: one wave value per grid step, held for the whole step, so every change falls on the step grid: a
 -- sixteenth for the ECLIPSE sheet, an eighth for the stadium tent and for the pars and washes. A group reads it
 -- LAG_STEPS behind the group before it. Level = base + (hot - base) * value; the pars' accent share is 1 - value.
@@ -27,16 +27,16 @@ type Grid = CoordTypes.Grid
 type VenuePlan = CoordTypes.VenuePlan
 
 export type FarEnd = { FarLow: number, FarHigh: number, FarHeld: number }
--- the build's values, read from Kit by the caller (the same shape as PatternValues): the venue ids
--- (Kit.ShowVenues), the finest step, bar and phrase in beats (Kit.ShowCoord.Grid.StepBeats, Kit.ClubLife), REDUCE
--- MOTION's shortest fade (Kit.ShowCoord.Grid.ReduceFadeBeats) and the landing light's levels
+-- the build's values, read from Kit by the caller: PatternValues' fields, and stepBeats (Kit.ShowCoord.Grid.StepBeats,
+-- the finest step, a sixteenth)
 export type Values = {
-	venues: { eclipse: string, hanmadang: string },
+	eclipse: string,
+	hanmadang: string,
 	stepBeats: number,
 	barBeats: number,
 	phraseBeats: number,
 	reduceFadeBeats: number,
-	landing: CoordTypes.LandingLevels,
+	landing: { Brightness: number, BrightnessMax: number },
 }
 
 local LAYER = CoordNames.Layer
@@ -163,13 +163,13 @@ function Canopy.build(values: Values, far: FarEnd): Pattern
 		if reduced then
 			lo, hi = LEVEL_LOW_REDUCED, LEVEL_HIGH_REDUCED
 		end
-		-- the tent's eight blocks, LAG_STEPS apart: one full turn of the table
+		-- the tent's blocks, a full turn of the table over them (LAG_STEPS steps apart at eight blocks)
 		return {
 			layer = LAYER.Lasers,
 			role = ROLE.Lead,
 			look = LOOK_TENT,
 			order = ORDER.Blocks,
-			rule = { kind = RULE.Blocks, span = LAG_STEPS * 8 / #WAVE },
+			rule = { kind = RULE.Blocks, span = 1 },
 			grid = { stepBeats = eighth, lapBeats = colourBeats },
 			levels = { base = lo, hot = hi, steps = WAVE },
 			colours = { base = HERO },
@@ -252,7 +252,7 @@ function Canopy.build(values: Values, far: FarEnd): Pattern
 	local stadiumPlans: { LayerPlan } = {
 		tent(false),
 		headsHold(CoordNames.HeadLook.OneRing),
-		strobeChase(LAYER.LedBars, ORDER.Blocks, nil, nil, 8),
+		strobeChase(LAYER.LedBars, ORDER.Blocks, nil, nil, 2 * values.barBeats),
 		colourSweep(LAYER.Wash, ORDER.Halves, nil),
 		hold(LAYER.Led, LED_LEVEL),
 	}
@@ -265,8 +265,8 @@ function Canopy.build(values: Values, far: FarEnd): Pattern
 	}
 
 	local byVenue: { [string]: VenuePlan } = {
-		[values.venues.eclipse] = { stages = { stage(eclipsePlans) }, reduced = { stage(eclipseReduced) } },
-		[values.venues.hanmadang] = { stages = { stage(stadiumPlans) }, reduced = { stage(stadiumReduced) } },
+		[values.eclipse] = { stages = { stage(eclipsePlans) }, reduced = { stage(eclipseReduced) } },
+		[values.hanmadang] = { stages = { stage(stadiumPlans) }, reduced = { stage(stadiumReduced) } },
 	}
 	return {
 		name = NAME,
@@ -274,7 +274,7 @@ function Canopy.build(values: Values, far: FarEnd): Pattern
 			{ section = SECTION.Calm, venues = byVenue },
 			{ section = SECTION.Rest, venues = byVenue },
 		},
-		landing = values.landing,
+		landing = { base = values.landing.Brightness, hot = values.landing.Brightness },
 	}
 end
 
