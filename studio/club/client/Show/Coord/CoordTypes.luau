@@ -131,6 +131,8 @@ export type RulePatch = {
 	reverseEachRun: boolean?,
 	bounce: boolean?,
 	halves: OrderName?,
+	-- replaces the plan grid's skipCycles (KICK WAVE SIDES' rest cycles)
+	skipCycles: { number }?,
 }
 
 export type Grid = {
@@ -146,6 +148,8 @@ export type Grid = {
 	fireBeats: number?,
 	-- every this-many cycles the last is left out (KICK WAVE's laser-free half bar)
 	skipEvery: number?,
+	-- the 0-based cycles left out of each skipEvery-long block (all of skipEvery's last cycle when nil)
+	skipCycles: { number }?,
 	-- a member that lights holds lit to the plan's end (RUNWAY's rows)
 	latch: boolean?,
 }
