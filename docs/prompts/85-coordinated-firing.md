@@ -93,3 +93,7 @@ this brief builds only the generic layer they plug into.
     should go; answer "Tilt through straight down", against the rec "those heads go dark"): the stadium heads' tilt limit
     lets a beam swing through straight down instead of panning round, a fixture-limit change in SeoulShowPlan with its
     regeneration. A move that still can't fit lit after this is reported to the director, not darkened silently.
+17. **RINGS<->SPIRAL at the stadium takes two beats** (the user, 2026-11-24: "Two-beat sweep (Rec)"; after item 16 the
+    r139 heads still need 0.436 s of pan against a 0.309 s beat at 194 bpm): for that change only, the stadium heads
+    start a beat earlier and land on the bar line, all lit (0.619 s window). ONE<->TIGHT RING fits one beat lit after
+    item 16 (tilt limit about 8.3 degrees past straight down).
