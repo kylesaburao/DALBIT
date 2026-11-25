@@ -38,7 +38,8 @@
 --   white    a lit fixture whose colour is CoordVenueLamps.colours' white (Kit.LightColorLed) as its owner renders it:
 --            the stadium's cones take StadiumHeads' colour, each channel kept in Kit.Detail.BEAM_FADE_STEPS steps
 --            (FixturePose.level, RigStadiumSetup's head steps), so their white is that quantised white
---   landing  lights: the SpotLights lit (Enabled, Brightness over 0) in the landing light's Folder (LandingRig's Names.Folder);
+--   landing  lights: the SpotLights lit (Enabled, Brightness over 0) in the venue's own landing light Folder
+--            (LandingLights.folderName of the venue, the name LandingRig gives it; the other venue's is never read);
 --            pools: the stadium cones' pool parts (StadiumRigNames.Pool) whose beam is Enabled; cones: the stadium's lit
 --            heads (each may draw a pool); owned: ECLIPSE heads lit with their own lens light off
 -- Reads only; nothing in the place changes. Test: the judgements are tests/playkit_recipe_coord_rules.luau's; this glue is
@@ -64,7 +65,7 @@ local CoordVenue = require(ReplicatedStorage.DalbitClub.CoordVenue)
 local CoordVenueLamps = require(ReplicatedStorage.DalbitClub.CoordVenueLamps)
 local FixturePose = require(ReplicatedStorage.DalbitClub.FixturePose)
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
-local LandingRig = require(ReplicatedStorage.DalbitClub.LandingRig)
+local LandingLights = require(ReplicatedStorage.DalbitClub.Show.Coord.LandingLights)
 local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
 local SeoulShowPlan = require(ReplicatedStorage.DalbitShared.SeoulShowPlan)
 local StadiumRigNames = require(ReplicatedStorage.DalbitClub.StadiumRigNames)
@@ -239,13 +240,9 @@ local function poolsNow(): { Beam }
 	return out
 end
 
--- what LandingRig exports of its names: its Folder, once it exports them
-type LandingRigNames = { Names: { Folder: string }? }
-
-local function landingFolder(): Instance?
-	local exported = LandingRig :: unknown
-	local names = (exported :: LandingRigNames).Names
-	return if names ~= nil then Workspace:FindFirstChild(names.Folder) else nil
+-- the venue's landing light Folder, once its rig has made a light
+local function landingFolder(venue: string): Instance?
+	return Workspace:FindFirstChild(LandingLights.folderName(venue))
 end
 
 local function stateOf(e: Emitter, white: Color3)
@@ -296,7 +293,7 @@ local function stringOf(attr: any): string?
 	return if type(attr) == "string" then attr else nil
 end
 
-local function sampleOf(rig: Model, fx: Fixtures, white: Color3, song: number): Sample
+local function sampleOf(rig: Model, venue: string, fx: Fixtures, white: Color3, song: number): Sample
 	local lasers, whiteLasers, sigLasers = tally(fx.lasers, white, false)
 	local aimMoved = 0
 	for _, e in fx.lasers do
@@ -320,7 +317,7 @@ local function sampleOf(rig: Model, fx: Fixtures, white: Color3, song: number): 
 	local strobes, whiteStrobes, sigStrobes, edges = tally(fx.strobes, white, true)
 	local led, whiteLed = tally(fx.led, white, false)
 	local lights, owned = 0, 0
-	local folder = landingFolder()
+	local folder = landingFolder(venue)
 	for _, d in childrenOf(folder) do
 		for _, light in d:GetChildren() do
 			if light:IsA("SpotLight") and light.Enabled and light.Brightness > 0 then
@@ -439,7 +436,7 @@ local function sampleRig(req: { [string]: any }): { [string]: any }
 				table.clear(samples)
 				last = nil
 			end
-			local now = sampleOf(rig, fx, white, seconds)
+			local now = sampleOf(rig, venue, fx, white, seconds)
 			if last == nil or not same(last, now) then
 				table.insert(samples, now)
 			end
@@ -448,7 +445,7 @@ local function sampleRig(req: { [string]: any }): { [string]: any }
 		RunService.Heartbeat:Wait()
 	end
 	watch.destroy()
-	local landing = landingFolder()
+	local landing = landingFolder(venue)
 	return { found = true, census = census, samples = samples, unread = unread, landingFolder = landing ~= nil }
 end
 

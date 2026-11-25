@@ -23,7 +23,10 @@
 --                            test entry, asked of the client: Coord.Setting), sampled only once the client reads it on, and
 --                            put back after; the riser_burst case again: no strobe on-edge, no strobe lit, no white
 --   coord.VENUE_landing      row 12: during the calm section's held pools, at most Kit.ShowCoord.Landing.Budget landing lights,
---                            no drawn pool under a real light (the stadium) and the lens light off where a light owns it (ECLIPSE)
+--                            no drawn pool under a real light (the stadium) and the lens light off where a light owns it (ECLIPSE),
+--                            read on the client from the venue's own landing light Folder (LandingRig's, named by
+--                            LandingLights.folderName) and the rig's live lights; the same arrive, play and sample steps as
+--                            every case
 --   coord.console            row 13: no error from Show.Coord, CoordVenue*, LandingRig, StadiumRig or ClubRig in the server's or
 --                            the client's log since the run's mark
 -- Setup, as the Play's checklist has it: PlayKit.open(), PlayKit.stageClient(), PlayKitRecipeClient.arm() in the Client data
@@ -74,8 +77,9 @@ type Ctx = PlayKitRecipeCtx.Ctx
 type Case = PlayKitRecipeCoordData.Case
 type Sample = PlayKitRecipeCoordRules.Sample
 type Verdict = PlayKitRecipeCoordRules.Verdict
--- a case played: the samples the client took and the census of fixtures it found
-type Played = { samples: { Sample }, census: PlayKitRecipeCoordRules.Census }
+-- a case played: the samples the client took, the census of fixtures it found, and whether the venue's landing light
+-- Folder was in the client's workspace at the end
+type Played = { samples: { Sample }, census: PlayKitRecipeCoordRules.Census, landingFolder: boolean }
 
 local Names = PlayKitRecipeNames
 local Rules = PlayKitRecipeCoordRules
@@ -314,7 +318,11 @@ local function run(ctx: Ctx, venue: string, case: Case, track: string, windowS: 
 		)
 		return nil
 	end
-	return { samples = samples, census = reply.census :: PlayKitRecipeCoordRules.Census }
+	return {
+		samples = samples,
+		census = reply.census :: PlayKitRecipeCoordRules.Census,
+		landingFolder = reply.landingFolder == true,
+	}
 end
 
 -- the song seconds a case's pattern is read over: from its first beat to the sampling's end
@@ -525,33 +533,18 @@ local function landing(venue: string): (Ctx) -> ()
 		local data = PlayKitRecipeCoordData.Venues[venue]
 		local case = data.cases[CASE.Canopy]
 		local from, to, windowS = windowOf(case)
-		local player = playerOf()
-		if not arrive(ctx, player, venue) or not play(ctx, venue, data.track, case.seekS) then
+		local played = run(ctx, venue, case, data.track, windowS)
+		if played == nil then
 			return
 		end
-		local reply, why = sampleOf(player, venue, windowS)
-		if reply == nil or reply.found ~= true then
-			ctx.notRun(CHECK.Sample, tostring(if reply ~= nil then reply.why else why))
-			return
-		end
-		if reply.landingFolder ~= true then
+		if not played.landingFolder then
 			ctx.notRun(
 				CHECK.Landing,
-				"no landing light Folder in the client's workspace (LandingRig exports no Names.Folder, or no light was made)"
+				"no landing light Folder of venue " .. venue .. " in the client's workspace (its rig made no light)"
 			)
 			return
 		end
-		apply(
-			ctx,
-			CHECK.Landing,
-			Rules.landing(
-				samplesOf(reply),
-				reply.census :: PlayKitRecipeCoordRules.Census,
-				Kit.ShowCoord.Landing.Budget,
-				from,
-				to
-			)
-		)
+		apply(ctx, CHECK.Landing, Rules.landing(played.samples, played.census, Kit.ShowCoord.Landing.Budget, from, to))
 	end
 end
 

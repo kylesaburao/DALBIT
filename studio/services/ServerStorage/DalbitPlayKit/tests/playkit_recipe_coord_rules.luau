@@ -227,6 +227,12 @@ test("landing: lights over the budget fail; a pool under a real light fails; a l
 	expect(Rules.landing({ at(1, { lights = 4, owned = 4 }) }, lensCensus, 64, 0, 5).status == STATUS.Pass)
 	expect(Rules.landing({ at(1, { lights = 4, owned = 3 }) }, lensCensus, 64, 0, 5).status == STATUS.Fail)
 	expect(Rules.landing({ at(1) }, lensCensus, 64, 0, 5).status == STATUS.NotRun)
+	local darkLights = Rules.landing({ at(1, { heads = 7 }) }, lensCensus, 64, 0, 5)
+	expect(
+		darkLights.status == STATUS.NotRun
+			and string.find(darkLights.evidence, "most heads lit 7 of 12", 1, true) ~= nil,
+		"a window with heads lit but no light names the heads, so a dark light reads apart from no spot"
+	)
 end)
 
 test("console: an error whose text names a coordination script fails; others pass", function()

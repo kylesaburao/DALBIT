@@ -64,7 +64,8 @@
 --     head follows it. With no look the pool is the ordinary one again
 --   StadiumCones.feed(cones, landing)
 --     every lit cone that landed on an upward face fed to the landing light (LandingRig.add, keyed by its head's index):
---     the hit and radius of its last cast (the pool's rim radius), its axis, level and colour
+--     the hit of its last cast, the cone's own radius there (its pool's halo is wider), the axis's start at the lens,
+--     its level and colour
 --   StadiumCones.landed(cones, landing, seq)
 --     after LandingRig.commit: a cone whose spot holds a real light draws no pool (its quad off); a lit cone without one
 --     keeps its pool at LandingRig.tone of its strength; written only when either changes. Never called with the landing
@@ -170,7 +171,8 @@ export type Cone = {
 	tanHalf: number,
 	-- nil when the venue has no image
 	pool: Pool?,
-	-- the last landed cast's hit and the pool's rim radius there (the landing light's spot)
+	-- the last landed cast's hit and the cone's own radius there (the landing light's spot; the drawn pool's halo is
+	-- wider)
 	at: Vector3,
 	radius: number,
 	-- the landing light's say on the pool: a real light owns the spot (no pool), else the share of its strength it keeps
@@ -616,7 +618,7 @@ local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames:
 	local pool = c.pool
 	c.hit = landed
 	if result ~= nil and landed then
-		c.at, c.radius = result.Position, ConeShape.farRadius(c.r0, v.angle, result.Distance) * v.haloScale
+		c.at, c.radius = result.Position, ConeShape.farRadius(c.r0, v.angle, result.Distance)
 	end
 	if result ~= nil and landed and pool ~= nil then
 		patch(c, pool, result, dir, parts, frames, v, look)
@@ -660,7 +662,7 @@ end
 function StadiumCones.feed(cones: Cones, landing: LandingRig.Rig)
 	for index, c in cones.byIndex do
 		if c.hit and c.level > 0 then
-			LandingRig.add(landing, index, c.at, c.along, c.radius, peak(c.level), c.r, c.g, c.b)
+			LandingRig.add(landing, index, c.at, c.from, c.radius, peak(c.level), c.r, c.g, c.b)
 		end
 	end
 end
