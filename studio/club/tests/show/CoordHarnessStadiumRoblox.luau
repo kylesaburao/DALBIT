@@ -5,8 +5,8 @@
 --     env.globals     the globals a loaded source runs with: Instance.new, Vector3 (RaveRoblox's, with Dot, Cross,
 --                     unary minus and a vector product), a turning CFrame (new, Angles, fromMatrix, lookAt; products,
 --                     Inverse, ToObjectSpace, PointToObjectSpace, VectorToWorldSpace, VectorToObjectSpace, Position,
---                     Rotation, LookVector, UpVector, RightVector), Color3 (new, fromRGB, Lerp), NumberSequence,
---                     ColorSequence, NumberRange, Vector2, RaycastParams, an Enum whose items are their own names,
+--                     Rotation, LookVector, UpVector, RightVector), Color3 (new, fromRGB, Lerp), NumberSequence and
+--                     ColorSequence (each its Keypoints), NumberRange, Vector2, RaycastParams, an Enum whose items are their own names,
 --                     task (spawn and defer run at once), typeof (the fakes' Roblox names), warn (into env.warns), game,
 --                     workspace and the Luau built-ins
 --     env.load(src, name, modules) -> the module src returns, run in env.globals: `require("./X")` answered by
@@ -255,6 +255,16 @@ local Color3 = table.freeze({
 	end,
 })
 
+-- a NumberSequence or ColorSequence: its Keypoints, from a list of them or from one or two values at its ends
+local Sequence = table.freeze({
+	new = function(a: any, b: any?): { Keypoints: { { Time: number, Value: any } } }
+		if type(a) == "table" and getmetatable(a) == nil then
+			return { Keypoints = a }
+		end
+		return { Keypoints = { { Time = 0, Value = a }, { Time = 1, Value = if b ~= nil then b else a } } }
+	end,
+})
+
 -- an Enum whose every item is its own dotted name
 local function enumOf(path: string): any
 	return setmetatable({ Name = path }, {
@@ -456,8 +466,8 @@ function CoordHarnessStadiumRoblox.new(): Env
 		}),
 		CFrame = CFrame,
 		Color3 = Color3,
-		NumberSequence = RaveRoblox.NumberSequence,
-		ColorSequence = RaveRoblox.ColorSequence,
+		NumberSequence = Sequence,
+		ColorSequence = Sequence,
 		NumberSequenceKeypoint = table.freeze({
 			new = function(time: number, value: number, envelope: number?): { [string]: number }
 				return { Time = time, Value = value, Envelope = envelope or 0 }
