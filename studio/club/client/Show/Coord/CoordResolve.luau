@@ -7,25 +7,32 @@
 -- frame gives nil when no pattern plays, and the caller then runs every path as it would with no coordination layer.
 --
 -- The rules (PatternSlot's, with the lasers builder's settled semantics):
---   - one time origin: the run's start (the section's first bar in the run). Grids, step tables, HeadPlan.holdBars and
+--   - one time origin: the run's start (the section's first bar in the run), or a plan's own start when it has one
+--     (RISER's iris and glide count from the section's start in every stage). Grids, step tables, HeadPlan.holdBars and
 --     hot colour laps count from it; a reversed entry reads PatternSlot.sectionBeat's mirrored beat
---   - a plan plays from its start (At from the section's start; its stage's start when nil) to its stop (the next
---     stage's start, or the section's end, when nil). A plan whose stop is past its stage's end keeps playing in later
---     stages that have no plan for its layer. A plan with afterBuild set plays only when the run's afterBuild matches
---   - roles: Dark is off; Hold is levels.base, still; Lead and Support fire on their grid (a Support plan with no order,
+--   - a plan plays from its stage's start, or its own start (an At from the section's start) when that is later, to its
+--     stop (the next stage's start, or the section's end, when nil). A plan whose stop is past its stage's end keeps
+--     playing in later stages that have no plan for its layer. A plan with afterBuild set plays only when the run's
+--     afterBuild matches
+--   - roles: Dark is off, though a dark heads plan with a look keeps aiming at it (RISER's black beat at Meet); Hold is
+--     levels.base, still; Lead and Support fire on their grid (a Support plan with no order,
 --     rule or grid takes the stage's lead plan's, PatternSlot.leadOf); a plan with no grid holds its base level
 --   - the phase rule's rank and count are the order's own (a fixture's first group's 0-based rank among all the order's
 --     groups, every layer's); plan.groups picks among the plan layer's own groups of the order (groupsFrom, numbered
 --     1.. as FixtureOrders.groupsOf numbers them; all when nil), and rankSteps runs parallel to the picked groups (each
---     one's 0-based firing step in a lap, in place of the rule's place)
+--     one's 0-based firing step in a lap, in place of the rule's place; the grid, fire length, latch and skips still
+--     apply)
 --   - a step table (levels.steps) reads steps[(step - place * #steps) mod #steps] for the member's place; the level is
 --     base + (hot - base) * value, or with colours.mixBySteps the level stays base and the value is the accent's share.
---     lookSteps gives the look's value the same way, or stretched over lookSpan from the plan's start, the last held
+--     lookSteps gives the look's value the same way, at the member's own place (each group its own lag), or stretched
+--     over lookSpan from the plan's start, the last held
 --   - a fire: PhaseRule.step's (bounce and the mirror pointer's return leg by the rule, skipCycles by the grid), and
 --     with the rule's halves only the half the cycle's parity names (bothHalves: every half). A member in a fire shows hot (its
 --     colour hot[cycle mod #hot + 1]); the step after shows tail; else base. A fire's beat is the step it began on,
---     snapped to the finest grid (Kit.ShowCoord.Grid.StepBeats) from the run's start. Under REDUCE MOTION nothing fires
---   - level shaping from the plan's start: risePerBar adds a rise a bar up to hot, rampOver moves base to hot evenly,
+--     snapped to the finest grid (Kit.ShowCoord.Grid.StepBeats) from its origin (a reversed entry's: its bar's line).
+--     Under REDUCE MOTION nothing fires
+--   - level shaping from the plan's start: risePerBar gives min(hot, base + risePerBar * bars started), so the first
+--     bar already takes one rise, rampOver moves base to hot evenly,
 --     fadeBeats fades in; colours.swapBeats swaps the base between hero and accent
 --   - two plans on one fixture: the higher level shows, the later plan's colour on a tie
 --   - a held run (a short section) and between hold the last frame shown, its fires off; nil when none was shown
@@ -130,14 +137,29 @@ type Resolved = {
 	grid: Grid?,
 }
 
+-- the frame's time for a plan
+type Clock = {
+	t: number,
+	sinceStart: number,
+	sectionBeats: number,
+	-- the run's start in section beats, and the track beat t counts from
+	runOffset: number,
+	origin: number,
+	-- a reversed entry, and the track beat of the bar holding the frame (a reversed fire's beat)
+	reversed: boolean,
+	barStart: number,
+	reduceMotion: boolean,
+}
+
 export type Resolver = {
 	input: Input,
 	out: Frame,
 	shown: boolean,
 	variants: { [Pattern]: CoordTypes.Variant? },
 	resolved: { [LayerPlan]: Resolved },
-	-- a frame's record for laserFires' scan
+	-- a frame's record for laserFires' scan, and the frame's clock
 	scan: SongPos,
+	clock: Clock,
 }
 
 local CoordResolve = {}
@@ -204,6 +226,16 @@ function CoordResolve.new(input: Input): Resolver
 		variants = {},
 		resolved = {},
 		scan = SongGrid.newPos(),
+		clock = {
+			t = 0,
+			sinceStart = 0,
+			sectionBeats = 0,
+			runOffset = 0,
+			origin = 0,
+			reversed = false,
+			barStart = 0,
+			reduceMotion = false,
+		},
 	}
 	CoordResolve.track(r, 0)
 	return r
@@ -455,16 +487,6 @@ local function lookValue(
 	return stepValue(steps, place, math.floor(t / stepBeats))
 end
 
--- the frame's time for a plan
-type Clock = {
-	t: number,
-	sinceStart: number,
-	sectionBeats: number,
-	runStart: number,
-	beat: number,
-	reduceMotion: boolean,
-}
-
 -- one plan on its layer's fixtures
 local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock, run: SongRun)
 	local res = r.resolved[plan]
@@ -507,7 +529,8 @@ local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock
 					level, fire = hot, true
 					local start = fireStart(res, place, half, clock.t)
 					local snapped = math.floor(start / r.input.stepBeats + HALF) * r.input.stepBeats
-					fireBeat = clock.runStart + snapped
+					-- a reversed entry holds each bar still: its fires begin on the bar's line
+					fireBeat = if clock.reversed then clock.barStart else clock.origin + snapped
 					if hotColours ~= nil and #hotColours > 0 then
 						c = hotColours[PhaseRule.cycle(grid, clock.t) % #hotColours + 1]
 					end
@@ -530,11 +553,18 @@ local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock
 	end
 end
 
--- the plan's window in section beats, given its stage's and the next stage's starts
-local function window(plan: LayerPlan, stageStart: number, nextStart: number, sectionBeats: number): (number, number)
-	local from = if plan.start ~= nil then PatternSlot.atBeats(plan.start, sectionBeats) else stageStart
+-- the plan's window in section beats, given its stage's and the next stage's starts, and its own start
+-- (the plan's own start, nil with none: its stage's), clipped to its stage's start
+local function window(
+	plan: LayerPlan,
+	stageStart: number,
+	nextStart: number,
+	sectionBeats: number
+): (number, number, number?)
+	local own = if plan.start ~= nil then PatternSlot.atBeats(plan.start, sectionBeats) else nil
+	local from = if own ~= nil then math.max(stageStart, own) else stageStart
 	local to = if plan.stop ~= nil then PatternSlot.atBeats(plan.stop, sectionBeats) else nextStart
-	return from, to
+	return from, to, own
 end
 
 -- whether a plan plays at a section beat on run
@@ -591,10 +621,13 @@ local function playLayer(
 		for _, plan in stage.plans do
 			if plan.layer == layerName and (j == k or plan.stop ~= nil) then
 				any = any or j == k
-				local from, to = window(plan, stageStart, nextStart, clock.sectionBeats)
+				local from, to, own = window(plan, stageStart, nextStart, clock.sectionBeats)
 				if plays(plan, run, sb, from, to) then
 					layer.active = true
-					clock.sinceStart = sb - from
+					-- a plan with its own start counts its grid and shaping from it, else from the run's and stage's
+					local origin = if own ~= nil then own else clock.runOffset
+					clock.t, clock.origin = sb - origin, run.sectionStartBeat + origin
+					clock.sinceStart = sb - (if own ~= nil then own else stageStart)
 					apply(r, plan, layer, clock, run)
 				end
 			end
@@ -625,15 +658,12 @@ function CoordResolve.frame(r: Resolver, pos: SongPos, reduceMotion: boolean): F
 	local stage = stages[k]
 	local sectionBeats = run.sectionEndBeat - run.sectionStartBeat
 	local sb = PatternSlot.sectionBeat(run, pos.beat, reduceMotion, r.input.barBeats, entry.reversed == true)
-	local runOffset = run.startBeat - run.sectionStartBeat
-	local clock: Clock = {
-		t = sb - runOffset,
-		sinceStart = 0,
-		sectionBeats = sectionBeats,
-		runStart = run.startBeat,
-		beat = pos.beat,
-		reduceMotion = reduceMotion,
-	}
+	local clock = r.clock
+	clock.runOffset = run.startBeat - run.sectionStartBeat
+	clock.t, clock.origin, clock.sinceStart = sb - clock.runOffset, run.startBeat, 0
+	clock.sectionBeats, clock.reduceMotion, clock.reversed = sectionBeats, reduceMotion, entry.reversed == true
+	local bar = r.input.barBeats
+	clock.barStart = pos.beat - ((pos.beat - run.sectionStartBeat) % bar)
 	local out = r.out
 	clearLayers(out)
 	for layerName, layer in out.layers do

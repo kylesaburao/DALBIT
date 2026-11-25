@@ -3,7 +3,8 @@
 -- new code; it is no show design. It plays every section but between, at every venue it is built for: one stage from
 -- the section's start in which the lasers lead, every laser firing together on each beat in the first colour, and every
 -- other layer holds a still base level in the first colour (the heads keep their own aims: no look). Its REDUCE MOTION
--- form holds every layer still, the lasers included. It plays only under Kit.ShowCoord.Pattern.Enabled.
+-- form holds every layer still, the lasers included, but the strobes, which it leaves to their own path (no strobes under
+-- REDUCE MOTION). It plays only under Kit.ShowCoord.Pattern.Enabled.
 --   CoordTestPattern.build(venues, brightness) -> Pattern
 --     the pattern with the same plan for each venue id in venues (Kit.ShowVenues entries' Id), its landing light at
 --     brightness on held and fired pools alike (Kit.ShowCoord.Landing.Brightness)
@@ -65,7 +66,10 @@ local function stage(reduced: boolean): Stage
 		})
 	end
 	for _, layer in HELD_LAYERS do
-		table.insert(plans, hold(layer))
+		-- no strobes under REDUCE MOTION (PatternSlot.check): the form leaves them to their own path
+		if not (reduced and layer == LAYER.Strobes) then
+			table.insert(plans, hold(layer))
+		end
 	end
 	return { start = AT_START, lead = { LAYER.Lasers }, plans = plans }
 end

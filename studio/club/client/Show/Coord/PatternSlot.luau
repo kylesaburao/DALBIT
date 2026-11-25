@@ -15,13 +15,16 @@
 -- bar; under REDUCE MOTION it plays continuously backwards (sectionBeat). A reversed stage plays where the mirrored
 -- beat lies strictly after its start, so it holds whole bars.
 -- API:
---   PatternSlot.check(pattern) -> Outcome<Pattern>
+--   PatternSlot.check(pattern, fadeBeats) -> Outcome<Pattern>
 --     the pattern when every name it uses is CoordNames' (and its colours LaserNames.Colour's) and every At, grid and
 --     level is in range: an At's share in [0, 1] and beats finite; a grid's step positive, its lap a whole number of
 --     steps, its offset and fire length non-negative, skipEvery a whole number and skipCycles each a cycle of it; every
---     level, tail and step value in [0, 1]; every venue plan with stages and a REDUCE MOTION form whose plans fire on
---     no grid (no hot level with a grid) and show no white; landing levels finite and non-negative; a variant list,
---     when given, non-empty. InvalidInput else
+--     level, tail and step value in [0, 1]; landing levels finite and non-negative; a variant list, when given,
+--     non-empty; and every venue plan with stages and a REDUCE MOTION form held to the spec's rule (INDEX: "no strobe,
+--     no white and no level rise faster than a 4-beat fade", fadeBeats Kit.ShowCoord.Grid.ReduceFadeBeats): no lit
+--     strobe plan, no white, and no level rising faster than dark to full over fadeBeats: no fire (a grid with a hot
+--     above base), no rise a bar, no step-table step, ramp, or (after the section's start) snap on or fade in steeper.
+--     InvalidInput else
 --   PatternSlot.pick(patterns, run) -> Pattern?
 --     the first pattern whose entry plays run's section (and phrase parity: odd phrases 1, 3, 5 ...); nil when none
 --     does, and for a held run (the look before it holds: the resolver's) and between
@@ -205,15 +208,70 @@ local function validHeads(heads: CoordTypes.HeadPlan?): boolean
 	return named(CoordNames.Move, heads.move.kind) and validAt(heads.move.window) and validAt(heads.move.land)
 end
 
-local function validPlan(plan: LayerPlan, reduced: boolean): boolean
+-- the most a plan's level may rise a beat under REDUCE MOTION: a fade from dark to full over fadeBeats (the spec's "no
+-- level rise faster than a 4-beat fade", Kit.ShowCoord.Grid.ReduceFadeBeats)
+local function riseLimit(fadeBeats: number): number
+	return 1 / fadeBeats
+end
+
+-- the steepest rise a beat of a step table read one value a step (the wrap from the last value to the first included)
+local function steepest(steps: { number }, scale: number, stepBeats: number): number
+	local most = 0
+	for k, v in steps do
+		local nextValue = steps[k % #steps + 1]
+		most = math.max(most, (nextValue - v) * scale / stepBeats)
+	end
+	return most
+end
+
+-- whether a REDUCE MOTION plan is still enough (the header): not a strobe that lights, no white, and no level rise faster
+-- than riseLimit: no fire (a jump from base to a higher hot on a grid), no rise a bar, no step from one step-table value to
+-- the next, no ramp, and for a plan that starts after its section's start (its own start, or a later stage's) no snap
+-- on or fade in steeper than the limit
+local function stillEnough(plan: LayerPlan, fadeBeats: number, opening: boolean): boolean
+	local levels = plan.levels
+	local base = levels.base
+	local hot = if levels.hot ~= nil then levels.hot else base
+	local top = math.max(base, hot)
+	local limit = riseLimit(fadeBeats)
+	if plan.layer == CoordNames.Layer.Strobes and plan.role ~= CoordNames.Role.Dark and top > 0 then
+		return false
+	end
+	if plan.role == CoordNames.Role.Dark or top <= 0 then
+		return true
+	end
+	if levels.risePerBar ~= nil and levels.risePerBar > 0 then
+		return false
+	end
+	local grid, steps = plan.grid, levels.steps
+	if grid ~= nil and steps ~= nil then
+		if steepest(steps, hot - base, grid.stepBeats) > limit then
+			return false
+		end
+	elseif grid ~= nil and hot > base then
+		return false
+	end
+	local ramp = levels.rampOver
+	if ramp ~= nil and ramp.share == 0 and hot > base and (ramp.beats <= 0 or (hot - base) / ramp.beats > limit) then
+		return false
+	end
+	local own = plan.start
+	if opening and (own == nil or (own.share == 0 and own.beats <= 0)) then
+		return true
+	end
+	local fade = levels.fadeBeats
+	local start = if ramp ~= nil then base else top
+	return start <= 0 or (fade ~= nil and fade > 0 and start / fade <= limit)
+end
+
+local function validPlan(plan: LayerPlan, reduced: boolean, fadeBeats: number, opening: boolean): boolean
 	if not (named(CoordNames.Layer, plan.layer) and named(CoordNames.Role, plan.role)) then
 		return false
 	end
 	if plan.order ~= nil and not named(CoordNames.Order, plan.order) then
 		return false
 	end
-	if reduced and plan.grid ~= nil and plan.levels.hot ~= nil then
-		-- a grid firing a hot level is a flash: none under REDUCE MOTION
+	if reduced and not stillEnough(plan, fadeBeats, opening) then
 		return false
 	end
 	return validRule(plan.rule)
@@ -226,7 +284,7 @@ local function validPlan(plan: LayerPlan, reduced: boolean): boolean
 		and validHeads(plan.heads)
 end
 
-local function validStages(stages: { Stage }, reduced: boolean): boolean
+local function validStages(stages: { Stage }, reduced: boolean, fadeBeats: number): boolean
 	if #stages == 0 then
 		return false
 	end
@@ -240,7 +298,8 @@ local function validStages(stages: { Stage }, reduced: boolean): boolean
 			end
 		end
 		for _, plan in stage.plans do
-			if not validPlan(plan, reduced) then
+			local opening = stage.start.share == 0 and stage.start.beats <= 0
+			if not validPlan(plan, reduced, fadeBeats, opening) then
 				return false
 			end
 		end
@@ -270,21 +329,22 @@ local function validVariants(variants: CoordTypes.Variants?): boolean
 	return true
 end
 
-local function validEntry(entry: SectionEntry): boolean
+local function validEntry(entry: SectionEntry, fadeBeats: number): boolean
 	if not named(CoordNames.Section, entry.section) or (entry.parity ~= nil and not named(PARITY, entry.parity)) then
 		return false
 	end
 	for _, plan in entry.venues do
-		if not (validStages(plan.stages, false) and validStages(plan.reduced, true)) then
+		if not (validStages(plan.stages, false, fadeBeats) and validStages(plan.reduced, true, fadeBeats)) then
 			return false
 		end
 	end
 	return true
 end
 
-function PatternSlot.check(pattern: Pattern): Outcome<Pattern>
+function PatternSlot.check(pattern: Pattern, fadeBeats: number): Outcome<Pattern>
 	local landing = pattern.landing
-	local ok = pattern.name ~= ""
+	local ok = positive(fadeBeats)
+		and pattern.name ~= ""
 		and #pattern.entries > 0
 		and finite(landing.base)
 		and landing.base >= 0
@@ -292,7 +352,7 @@ function PatternSlot.check(pattern: Pattern): Outcome<Pattern>
 		and landing.hot >= 0
 		and validVariants(pattern.variants)
 	for _, entry in pattern.entries do
-		ok = ok and validEntry(entry)
+		ok = ok and validEntry(entry, fadeBeats)
 	end
 	if not ok then
 		return { ok = false, reason = ShowNames.Reason.InvalidInput }

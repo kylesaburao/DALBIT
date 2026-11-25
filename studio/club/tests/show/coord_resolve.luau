@@ -273,6 +273,71 @@ do
 	)
 end
 
+-- a plan's own start, and a dark heads plan's look ---------------------------------------------------------------------
+
+do
+	local counts: { [string]: number } = { [LAYER.Lasers] = 1, [LAYER.Heads] = 1 }
+	local lap = 3
+	local second: CoordTypes.At = { share = 0, beats = 2 * BAR }
+	local fromSection: CoordTypes.LayerPlan = {
+		layer = LAYER.Lasers,
+		role = ROLE.Lead,
+		order = ORDER.All,
+		rule = { kind = CoordNames.Rule.Unison },
+		grid = { stepBeats = 1, lapBeats = lap },
+		levels = { base = 0, hot = 1 },
+		colours = { base = LaserNames.Colour.Hero },
+		start = { share = 0, beats = 0 },
+	}
+	local darkHeads: CoordTypes.LayerPlan = {
+		layer = LAYER.Heads,
+		role = ROLE.Dark,
+		levels = { base = 0 },
+		colours = { base = LaserNames.Colour.Hero },
+		heads = {
+			looks = { CoordNames.HeadLook.Meet },
+			holdBars = 1,
+			move = { kind = CoordNames.Move.Snap, window = { share = 0, beats = 0 } },
+		},
+	}
+	local idle: CoordTypes.LayerPlan = {
+		layer = LAYER.Heads,
+		role = ROLE.Hold,
+		levels = { base = 0.5 },
+		colours = { base = LaserNames.Colour.Hero },
+	}
+	local stages: { CoordTypes.Stage } = {
+		{ start = { share = 0, beats = 0 }, lead = { LAYER.Heads }, plans = { idle } },
+		{ start = second, lead = { LAYER.Lasers }, plans = { fromSection, darkHeads } },
+	}
+	local pattern: Pattern = {
+		name = "own_start",
+		entries = { { section = SECTION.Build, venues = { [ECLIPSE.Id] = { stages = stages, reduced = stages } } } },
+		landing = { base = 0, hot = 0 },
+	}
+	local r = resolverFor(ECLIPSE.Id, { pattern }, counts, orders(counts, ORDER.Rows))
+	local build = runOf(SECTION.Build, 1)
+	local before = CoordResolve.frame(r, posAt(build, 1), false) :: CoordResolve.Frame
+	check(
+		not before.layers[LAYER.Lasers].active,
+		"a plan whose start lies before its stage's plays only from its stage's start"
+	)
+	-- the frame's tables are reused: read each frame's fire before the next
+	local function firesAt(beat: number): boolean
+		return (CoordResolve.frame(r, posAt(build, beat), false) :: CoordResolve.Frame).layers[LAYER.Lasers].fire[1]
+	end
+	local onSection, onStage = firesAt(3 * lap), firesAt(2 * BAR)
+	check(
+		onSection and (2 * BAR % lap == 0 or not onStage),
+		"a plan with its own start counts its grid from it, not from its stage's start (RISER's iris)"
+	)
+	local heads = (CoordResolve.frame(r, posAt(build, 2 * BAR), false) :: CoordResolve.Frame).layers[LAYER.Heads]
+	check(
+		heads.level[1] == 0 and heads.headLook == CoordNames.HeadLook.Meet,
+		"a dark heads plan with a look keeps aiming at it, unlit (RISER's black beat at Meet)"
+	)
+end
+
 -- a real stadium track: item 4's limits --------------------------------------------------------------------------------
 
 do

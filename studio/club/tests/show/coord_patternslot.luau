@@ -27,6 +27,7 @@ local ECLIPSE = Kit.ShowVenues.eclipse.Id
 local STADIUM = Kit.ShowVenues.hanmadang.Id
 local BAR = Kit.ClubLife.BarBeats
 local PHRASE = Kit.ClubLife.PhraseBeats
+local FADE = Kit.ShowCoord.Grid.ReduceFadeBeats
 
 local passed, failed = 0, 0
 local function check(ok: boolean, what: string)
@@ -77,7 +78,7 @@ end
 local function refused(edit: (p: Pattern) -> ()): boolean
 	local p = test()
 	edit(p)
-	return not PatternSlot.check(p).ok
+	return not PatternSlot.check(p, FADE).ok
 end
 
 -- a value of a name type that the name table doesn't hold, as a pattern written with a typo would carry
@@ -139,8 +140,8 @@ end
 
 -- check -------------------------------------------------------------------------------------------------------------
 
-check(PatternSlot.check(test()).ok, "check accepts the test pattern (catches a check refusing valid data)")
-check(PatternSlot.check(twoStage()).ok, "check accepts a two-stage pattern with variants and a reversed entry")
+check(PatternSlot.check(test(), FADE).ok, "check accepts the test pattern (catches a check refusing valid data)")
+check(PatternSlot.check(twoStage(), FADE).ok, "check accepts a two-stage pattern with variants and a reversed entry")
 check(
 	refused(function(p)
 		p.entries[1].section = unnamed("nowhere")
@@ -186,6 +187,57 @@ check(
 	end),
 	"check refuses a REDUCE MOTION plan that fires a hot level on a grid (catches a flash under REDUCE MOTION)"
 )
+
+-- the spec's REDUCE MOTION rule on its own reduced forms (INDEX: "no strobe, no white and no level rise faster than a
+-- 4-beat fade"), each a one-plan reduced stage on a copy of the test pattern
+do
+	-- spec CANOPY's step table: 32 steps of a cosine wave, crest 1 and trough 0, read a sixteenth a step in ECLIPSE
+	local canopySteps = 32
+	local wave: { number } = {}
+	for k = 0, canopySteps - 1 do
+		wave[k + 1] = 0.5 + 0.5 * math.cos(2 * math.pi * k / canopySteps)
+	end
+	local function reducedWith(plan: CoordTypes.LayerPlan, start: CoordTypes.At?): boolean
+		local p = test()
+		p.entries[1].venues[ECLIPSE].reduced = {
+			{ start = start or { share = 0, beats = 0 }, lead = { plan.layer }, plans = { plan } },
+		}
+		return PatternSlot.check(p, FADE).ok
+	end
+	local hero: LaserNames.Colour = LaserNames.Colour.Hero
+	-- CANOPY's reduced sheet: the half-depth wave (spec CANOPY_LEVEL_RED) on the sixteenth grid
+	local canopy: CoordTypes.LayerPlan = {
+		layer = LAYER.Lasers,
+		role = ROLE.Lead,
+		order = CoordNames.Order.All,
+		rule = { kind = CoordNames.Rule.Wave },
+		grid = { stepBeats = Kit.ShowCoord.Grid.StepBeats, lapBeats = canopySteps * Kit.ShowCoord.Grid.StepBeats },
+		levels = { base = 0.43, hot = 0.77, steps = wave },
+		colours = { base = hero },
+	}
+	check(reducedWith(canopy), "the spec's CANOPY REDUCE MOTION wave passes the rule")
+	-- RUNWAY's reduced rows: a row from its bar, fading in over the fade (spec runway()'s red branch)
+	local row: CoordTypes.LayerPlan = {
+		layer = LAYER.Heads,
+		role = ROLE.Hold,
+		levels = { base = 0.7, fadeBeats = FADE },
+		colours = { base = hero },
+		start = { share = 0, beats = 2 * BAR },
+	}
+	check(reducedWith(row), "the spec's RUNWAY REDUCE MOTION rows, fading in from their bar, pass the rule")
+	local snapRow = table.clone(row)
+	snapRow.levels = { base = 0.7 }
+	check(not reducedWith(snapRow), "a reduced row that snaps on mid-section fails the rule")
+	local fired = table.clone(canopy)
+	fired.levels = { base = 0, hot = 1 }
+	check(not reducedWith(fired), "a reduced plan that fires (snaps base to hot on its grid) fails the rule")
+	local steep = table.clone(canopy)
+	steep.levels = { base = 0, hot = 1, steps = wave }
+	check(not reducedWith(steep), "a reduced step table rising faster than dark to full over the fade fails")
+	local strobe: CoordTypes.LayerPlan =
+		{ layer = LAYER.Strobes, role = ROLE.Hold, levels = { base = 0.3 }, colours = { base = hero } }
+	check(not reducedWith(strobe), "a lit strobe in a REDUCE MOTION form fails the rule (no strobes)")
+end
 check(
 	refused(function(p)
 		p.entries[1].venues[ECLIPSE].reduced[1].plans[1].colours.base = LaserNames.Colour.White
