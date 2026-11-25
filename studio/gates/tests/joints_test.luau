@@ -981,6 +981,8 @@ local CHANGED = {
 	["Kit.Detail.INLAY_STEP"] = "COPLANAR_SET: an inlay or a top's ring stands past COPLANAR_TOL (DECISIONS 5j-40)",
 	["Kit.Detail.FLASH_MAX_RATE"] = "removed: no reader once ECLIPSE's lasers run on the engine (brief 55 item 28)",
 	["Kit.Detail.FLASH_CAP_RATE"] = "20 a second for every laser and lamp (brief 76 items 5, 8, 18; DECISIONS brief 76)",
+	["Kit.Detail.HEAD_PAN_SPEED"] = "180 degrees a second, 1.5 times the heads' pan (brief 85 item 10; DECISIONS brief 85)",
+	["Kit.Detail.HEAD_TILT_SPEED"] = "135 degrees a second, 1.5 times the heads' tilt (brief 85 item 10; DECISIONS brief 85)",
 }
 -- A table key (a Palette entry keying Kit.Food.Models.Banchan.Kind, say) is a different object in each load, so it
 -- matches the other Kit's one key whose contents are deep-equal; none or several is a difference, named by content.

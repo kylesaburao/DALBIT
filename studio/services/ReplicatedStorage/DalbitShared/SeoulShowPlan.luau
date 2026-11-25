@@ -9502,12 +9502,12 @@ local plan: SeoulShowPlan = {
 		HeadLimits = {
 			PanMin = -9.425,
 			PanMax = 9.425,
-			TiltMin = -1.571,
+			TiltMin = -2.403,
 			TiltMax = 0.524,
-			PanVelocity = 6.283,
-			TiltVelocity = 4.712,
-			PanAcceleration = 31.416,
-			TiltAcceleration = 31.416,
+			PanVelocity = 9.425,
+			TiltVelocity = 7.069,
+			PanAcceleration = 47.124,
+			TiltAcceleration = 47.124,
 		},
 		HeadRest = {
 			Pan = 0,
