@@ -8,7 +8,8 @@
 -- one) is NotRun, never Fail.
 --   Sample    { t, pattern?, stage, lead?, variant?, lasers, heads, strobes, led, whiteLasers, whiteHeads, whiteStrobes,
 --               whiteLed, edges (strobe on-edges since the last sample), sigLasers, sigHeads, sigStrobes (a character a
---               fixture, 1 lit, 0 dark), aimMoved (lit beams whose end moved since they lit), lights (landing lights on),
+--               fixture, 1 lit, 0 dark), sigHeadPeaks (a character a head: 0 dark, 1 lit at the heads' lowest lit level, 2
+--               lit brighter, Rules.peakSignature), aimMoved (lit beams whose end moved since they lit), lights (landing lights on),
 --               pools (drawn pools visible), cones (heads lit that can draw a pool: the stadium's lit cones),
 --               owned (heads whose own lens light is off with the head lit) }
 --   Census    { lasers, heads, strobes, led, pools }: how many fixtures of each family the client found
@@ -17,13 +18,18 @@
 --                                          and its variant on every sample showing that pattern; with want.thenPattern
 --                                          the then pattern seen after it
 --   Rules.Family.<f>, Rules.Signature.<f>  Lasers, Heads and Strobes: a family's readings (name, lit, white, found) and the
---                                          signature of the fixtures it has lit, for moves
+--                                          signature of the fixtures it has lit, for moves; Signature.HeadPeaks the heads
+--                                          lit brighter than the rest (a pointer that walks by level, every head lit)
+--   Rules.peakSignature(lit, levels)       one character a fixture: 0 dark, 1 lit at the lowest level any lit one shows, 2
+--                                          lit brighter; all lit at one level reads all 1, so a held level never moves
 --   Rules.litIn(samples, census, family, from, to)   the family's fixtures lit in [from, to): its count's most, NotRun when
 --                                          the census found none
 --   Rules.rises(samples, census, family, from, to)   the family's lit count in [from, to) goes up from its fewest (rows laid)
 --   Rules.follows(samples, census, family, after, from, to)  the family first lights no earlier than `after`'s first light
 --   Rules.moves(samples, signature, from, to)  the signature (Rules.Signature.Lasers ...) takes two or more values in [from, to)
---   Rules.aimsStill(samples, from, to)     no lit laser's end moved in [from, to)
+--   Rules.aimsStill(samples, from, to)     no lit laser's end moved in [from, to) inside a pattern: a sample showing another
+--                                          pattern than the one before it is the handover between patterns (one look
+--                                          replacing another on the phrase line), and its moves are not the pattern's
 --   Rules.blackBeat(samples, from, to)     lasers, heads and strobes are all dark in the last beat [from, to): every sample in
 --                                          it, and the state just before `to`
 --   Rules.whiteHit(samples, census, from, to)  lasers, heads and strobes each show white in [from, to), the one beat
@@ -57,6 +63,7 @@ export type Sample = {
 	sigLasers: string,
 	sigHeads: string,
 	sigStrobes: string,
+	sigHeadPeaks: string,
 	aimMoved: number,
 	lights: number,
 	pools: number,
@@ -127,7 +134,12 @@ local SIGNATURE = table.freeze({
 	Strobes = function(s: Sample): string
 		return s.sigStrobes
 	end,
+	HeadPeaks = function(s: Sample): string
+		return s.sigHeadPeaks
+	end,
 })
+-- peakSignature's characters
+local PEAK = table.freeze({ Dark = "0", Low = "1", High = "2" })
 
 local Rules = {}
 Rules.Status = STATUS
@@ -319,12 +331,42 @@ function Rules.moves(samples: { Sample }, signature: Signature, from: number, to
 	return verdict(count >= 2, string.format("the lit fixtures took %d patterns in %s", count, window(from, to)))
 end
 
-function Rules.aimsStill(samples: { Sample }, from: number, to: number): Verdict
-	local moved = 0
-	for _, s in within(samples, from, to) do
-		moved += s.aimMoved
+function Rules.peakSignature(lit: { boolean }, levels: { number }): string
+	local lowest = math.huge
+	for i, on in lit do
+		if on then
+			lowest = math.min(lowest, levels[i])
+		end
 	end
-	return verdict(moved == 0, string.format("%d lit beam ends moved in %s", moved, window(from, to)))
+	local out = table.create(#lit)
+	for i, on in lit do
+		out[i] = if not on then PEAK.Dark elseif levels[i] > lowest then PEAK.High else PEAK.Low
+	end
+	return table.concat(out)
+end
+
+function Rules.aimsStill(samples: { Sample }, from: number, to: number): Verdict
+	local moved, handover = 0, 0
+	local before: Sample? = nil
+	for _, s in samples do
+		if s.t >= from and s.t < to then
+			if before ~= nil and before.pattern ~= s.pattern then
+				handover += s.aimMoved
+			else
+				moved += s.aimMoved
+			end
+		end
+		before = s
+	end
+	return verdict(
+		moved == 0,
+		string.format(
+			"%d lit beam ends moved inside a pattern in %s (%d at a pattern handover, not the pattern's)",
+			moved,
+			window(from, to),
+			handover
+		)
+	)
 end
 
 function Rules.blackBeat(samples: { Sample }, from: number, to: number): Verdict

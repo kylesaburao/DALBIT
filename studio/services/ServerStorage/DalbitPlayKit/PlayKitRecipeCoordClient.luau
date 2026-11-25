@@ -22,6 +22,8 @@
 --            Family attribute is the plan's LedBar: lit while Enabled with Brightness over 0
 --   led      ECLIPSE's LedWall and LedFace panels (the parts with a Col attribute): lit while their Transparency is under
 --            Kit.Detail.LED_DIM; the stadium's LED is not read here
+--   peaks    the heads lit brighter than the rest (PlayKitRecipeCoordRules.peakSignature over each head's level: an
+--            ECLIPSE lens light's Brightness, a stadium cone beam's opacity), for a pointer that walks by level
 --   white    a lit fixture whose colour is CoordVenueLamps.colours' white (Kit.LightColorLed)
 --   landing  lights: the SpotLights lit (Enabled, Brightness over 0) in the landing light's Folder (LandingRig's Names.Folder);
 --            pools: the stadium cones' pool parts (StadiumRigNames.Pool) whose beam is Enabled; cones: the stadium's lit
@@ -63,7 +65,17 @@ local ATTR = CoordVenue.Attr
 local LIT, DARK = "1", "0"
 
 -- one fixture's reader: whether it is lit, and whether it shows white
-type Emitter = { inst: Instance, lit: boolean, white: boolean, end0: Vector3?, was: boolean, ownsEnabled: boolean }
+-- level: how bright it shows (a Light's Brightness, a Beam's 1 less its least transparency, a part's 1 less its
+-- Transparency), compared only within one family for the heads' peaks
+type Emitter = {
+	inst: Instance,
+	lit: boolean,
+	white: boolean,
+	level: number,
+	end0: Vector3?,
+	was: boolean,
+	ownsEnabled: boolean,
+}
 
 local PlayKitRecipeCoordClient = {}
 
@@ -93,7 +105,15 @@ end
 -- ownsEnabled: whether the light's Enabled is its fixture's own (false for a head's lens light, which the landing light
 -- switches off while it lights the floor itself)
 local function emitter(inst: Instance, ownsEnabled: boolean?): Emitter
-	return { inst = inst, lit = false, white = false, end0 = nil, was = false, ownsEnabled = ownsEnabled ~= false }
+	return {
+		inst = inst,
+		lit = false,
+		white = false,
+		level = 0,
+		end0 = nil,
+		was = false,
+		ownsEnabled = ownsEnabled ~= false,
+	}
 end
 
 type Fixtures = {
@@ -204,12 +224,15 @@ end
 local function stateOf(e: Emitter, white: Color3)
 	local inst = e.inst
 	if inst:IsA("Beam") then
-		e.lit = inst.Enabled and leastTransparency(inst.Transparency) < 1
+		e.level = 1 - leastTransparency(inst.Transparency)
+		e.lit = inst.Enabled and e.level > 0
 		e.white = e.lit and firstColour(inst.Color) == white
 	elseif inst:IsA("Light") then
+		e.level = inst.Brightness
 		e.lit = inst.Brightness > 0 and (inst.Enabled or not e.ownsEnabled)
 		e.white = e.lit and inst.Color == white
 	elseif inst:IsA("BasePart") then
+		e.level = 1 - inst.Transparency
 		e.lit = inst.Transparency < Kit.Detail.LED_DIM
 		e.white = e.lit and inst.Color == white
 	end
@@ -261,8 +284,12 @@ local function sampleOf(rig: Model, fx: Fixtures, white: Color3, song: number): 
 			e.end0 = nil
 		end
 	end
-	local headList = if fx.ecl then fx.heads else conesNow()
+	local headList: { Emitter } = if fx.ecl then fx.heads else conesNow()
 	local heads, whiteHeads, sigHeads = tally(headList, white, false)
+	local headLit, headLevels = table.create(#headList), table.create(#headList)
+	for i, e in headList do
+		headLit[i], headLevels[i] = e.lit, e.level
+	end
 	local strobes, whiteStrobes, sigStrobes, edges = tally(fx.strobes, white, true)
 	local led, whiteLed = tally(fx.led, white, false)
 	local lights, owned = 0, 0
@@ -306,6 +333,7 @@ local function sampleOf(rig: Model, fx: Fixtures, white: Color3, song: number): 
 		sigLasers = sigLasers,
 		sigHeads = sigHeads,
 		sigStrobes = sigStrobes,
+		sigHeadPeaks = PlayKitRecipeCoordRules.peakSignature(headLit, headLevels),
 		aimMoved = aimMoved,
 		lights = lights,
 		pools = pools,
@@ -332,6 +360,7 @@ local function same(a: Sample, b: Sample): boolean
 		and a.sigLasers == b.sigLasers
 		and a.sigHeads == b.sigHeads
 		and a.sigStrobes == b.sigStrobes
+		and a.sigHeadPeaks == b.sigHeadPeaks
 		and a.aimMoved == 0
 		and b.aimMoved == 0
 		and a.lights == b.lights
