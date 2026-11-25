@@ -1,5 +1,18 @@
 # Director handoff
 
+## Live: firing-pattern research (2026-11-24, director session)
+
+The user: "elaborate more visual improvements to the light lamp and laser firing patterns in ECLIPSE and HANMADANG";
+"The idea is coordination over seemingly random visual spam"; picked all four directions (heads choreographed all night,
+heads + lasers as one, strobes and washes, more laser shapes); wants real 3D landing light; "bump limit to 64 shadowed
+lights. don't bother with playtest for performance"; the director drives the research unasked. No brief written yet
+("elaborate": chat only). Work files in the session scratchpad `firing/` (survey/, research/, roblox-research/,
+proposals/, JUDGE.md). Done: survey (47 diagrams), real-world and Roblox research, TestPlace light benches (SpotLight
+floor patches step on a grid; PointLight smooth; shadows dim to ~2/3; discs read as stickers). Running: a Fable designer
+(new patterns), pool-look-3 (SurfaceLight, wide spot, hovering PointLight look). Next: Sonnet judge loop on the proposals
+(new judge per round; flag at 6 rounds). Stale docs noted, not fixed: brief 55 says 10 flashes/s (code 20); README 33.3
+says 72 stadium lasers (92); Kit ClubHead comment says Range cap 60 (now 120).
+
 ## Live: session dir6 (2026-11-19)
 
 Places open and connected: MOONLIGHT (34872), TestPlace (34874), TestPlace2 (34873), TestPlace3 (34875); serves and the
