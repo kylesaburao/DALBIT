@@ -51,12 +51,13 @@
 -- LaserDraw's contract).
 --
 -- The coordination layer (brief 85 items 4 and 7; ctx.coord, LaserDraw.Coord): with no force holding, a frame with
--- ctx.coord draws its look (a shape on the rig's members for it, so the beam cap holds) or, with none, the stretch's
--- own layers as above (REDUCE MOTION's still ceiling under reduce motion), with no shared hit, no flare and no burst
+-- ctx.coord draws its looks (each a shape on the rig's members for it that ctx.coord.lookOf gives it, so figures on
+-- disjoint lasers compose) or, with none, the stretch's own layers as above (REDUCE MOTION's still ceiling under reduce motion), with no shared hit, no flare and no burst
 -- chop: the pattern fires them. Each laser then shows its drawn beams only at its coord level above 0 (its BeamOut.level,
 -- bright 1, in its coord colour); a laser in a coord fire shows only where the gate accepts its fireTime (the room's
 -- flash plan holds the layer's fires: LaserEngine.coordOnsets), as a flash, and never under reduce motion. A look
--- no member draws (an unknown or unready shape) draws the stretch's layers instead, warned (Reason.CoordLook).
+-- the rig has no members for (an unknown or unready shape) is warned (Reason.CoordLook) and not drawn; with none drawn
+-- the stretch's layers are.
 -- API:
 --   LaserFrame.evaluate(engine, ctx, gate) -> Out     the frame, in engine.out (the same tables every frame)
 --   LaserFrame.hitAt(engine, beat, emitters?) -> boolean   whether any drawn beam that shows (in a burst, or not
@@ -96,6 +97,8 @@ local COLOUR = LaserNames.Colour
 local LAYERS = LaserDraw.Layers
 -- no fallbacks (the build's narrowing sweep)
 local NONE: { Layer } = table.freeze({})
+-- a shape with no members on the rig (a coordination look it can't draw)
+local NO_MEMBERS: { number } = table.freeze({})
 -- the shapes that fire their own beams, so their layers take no chop (the header): the Chase family's (each switches its
 -- beams on and off by its own steps), the strobe lattice (its own flashes) and the shockwave (lit only after each
 -- downbeat)
@@ -535,45 +538,40 @@ local function emit(engine: Engine, i: number, k: number, shared: boolean, flash
 	engine.out.lit += 1
 end
 
--- the coordination look's layer record on the engine (made on its first draw), nil when the rig has no members for it
-local function coordLayer(engine: Engine, look: string): Layer?
+-- the coordination look's layer record on the engine (made on its first draw, its members rewritten each draw) and the
+-- rig's members for the shape; nil when the rig has none for it
+local function coordLayer(engine: Engine, look: string): (Layer?, { number })
 	local level = LaserDraw.levelOf(look)
 	if level == nil then
-		return nil
+		return nil, NO_MEMBERS
 	end
 	local key = LaserDraw.key(level, look)
+	local members = engine.rig.members[key]
+	if members == nil then
+		return nil, NO_MEMBERS
+	end
 	local layers: { [string]: Layer } = engine.coordLayers or {}
 	engine.coordLayers = layers
 	local made = layers[key]
-	if made ~= nil then
-		return made
+	if made == nil then
+		made = {
+			level = level,
+			shape = look,
+			members = {},
+			colour = COLOUR.Hero,
+			bright = 1,
+			index = LAYERS.Hero,
+			oneBeam = LaserDraw.oneBeam(look),
+		}
+		layers[key] = made
 	end
-	local members = engine.rig.members[key]
-	if members == nil then
-		return nil
-	end
-	local layer: Layer = {
-		level = level,
-		shape = look,
-		members = members.members,
-		colour = COLOUR.Hero,
-		bright = 1,
-		index = LAYERS.Hero,
-		oneBeam = LaserDraw.oneBeam(look),
-	}
-	layers[key] = layer
-	return layer
+	return made, members.members
 end
 
--- the coordination look drawn on its members at the beat; whether it drew (the header)
-local function drawLook(engine: Engine, coord: LaserDraw.Coord, step: Step?, beat: number): boolean
-	local look = coord.look
-	if look == nil then
-		return false
-	end
-	local layer = coordLayer(engine, look)
-	if layer == nil then
-		engine.rig.warn(LaserFrame.Reason.CoordLook, look)
+-- the coordination looks drawn at the beat, each on the rig's members for its shape that the frame's lookOf names it;
+-- whether any drew (the header)
+local function drawLooks(engine: Engine, coord: LaserDraw.Coord, step: Step?, beat: number): boolean
+	if coord.lookCount <= 0 then
 		return false
 	end
 	if step ~= nil then
@@ -581,10 +579,26 @@ local function drawLook(engine: Engine, coord: LaserDraw.Coord, step: Step?, bea
 	else
 		time(engine, beat, 1, 1, engine.rig.layout.tuning.TurnBars.Calm, true, false)
 	end
-	-- the look's figure reads coord's value and beams here (the figure modules' frame field)
-	drawLayer(engine, layer)
-	engine.out.hero = look
-	return true
+	local drew = false
+	for k = 1, coord.lookCount do
+		local look = coord.looks[k]
+		local layer, members = coordLayer(engine, look.shape)
+		if layer == nil then
+			engine.rig.warn(LaserFrame.Reason.CoordLook, look.shape)
+		else
+			table.clear(layer.members)
+			for _, i in members do
+				if coord.lookOf[i] == k then
+					table.insert(layer.members, i)
+				end
+			end
+			-- the look's figure reads coord's value and the look's beams here (the figure modules' frame field)
+			drawLayer(engine, layer)
+			engine.out.hero = look.shape
+			drew = true
+		end
+	end
+	return drew
 end
 
 -- one lit beam of a coordination frame into the output: level and colour the laser's coord, a flash when fire
@@ -613,7 +627,7 @@ local function evaluateCoord(
 	local beat = ctx.beat
 	engine.lastBeat, engine.lastBurst = beat, nil
 	local step = stepAt(engine, beat)
-	if ctx.reduceMotion or not drawLook(engine, coord, step, beat) then
+	if ctx.reduceMotion or not drawLooks(engine, coord, step, beat) then
 		drawAll(engine, ctx, step, false)
 	end
 	local layout = engine.rig.layout

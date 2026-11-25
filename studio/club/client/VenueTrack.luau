@@ -68,7 +68,6 @@ local EclipseShow = require("./EclipseShow")
 local PreparedTrackTypes = require("./PreparedTrackTypes")
 local PreparedShow = require("./Show/PreparedShow")
 local PreparedSceneData = require("./PreparedSceneData")
-local LaserEngine = require("./Show/Laser/LaserEngine")
 local LaserHost = require("./Show/Laser/LaserHost")
 
 type Show = ShowTypes.Show
@@ -142,10 +141,18 @@ export type Deps = {
 	coord: CoordFeed?,
 }
 
--- the coordination layer's laser fires over a track (LaserEngine.coordOnsets' input) and the beat spans it drives the
--- lasers in; nil when no pattern plays the track
-export type CoordFires = { fires: { LaserEngine.CoordFire }, spans: { LaserEngine.CoordSpan } }
-export type CoordFeed = (trackKey: string, engine: LaserEngine.Engine, reduceMotion: boolean) -> CoordFires?
+-- the coordination layer's laser fires over a track as flash onsets (LaserEngine.coordOnsets') and the beat spans it
+-- drives the lasers in, from the venue's laser host's engine for the track, under REDUCE MOTION or not, its onsets'
+-- times by beatTime at priority; nil when no pattern plays the track
+export type CoordFires = { onsets: { Onset }, spans: { { startBeat: number, endBeat: number } } }
+export type CoordFeed = (
+	trackKey: string,
+	host: LaserHost.Host,
+	analysis: TrackAnalysis,
+	reduceMotion: boolean,
+	beatTime: (beat: number) -> number,
+	priority: number
+) -> CoordFires?
 
 -- one list's cursor (nil when its events make none) and its events by id
 export type Cursor = { cursor: EventCursor.EventCursor?, byId: { [string]: RoomEvent } }
@@ -270,7 +277,7 @@ end
 
 -- the coordination layer's fires in place of the engine's onsets inside the spans it drives the lasers in (brief 85):
 -- the engine's onsets there dropped, so they take no laser's flash turn, and the layer's fires appended
--- (LaserEngine.coordOnsets); a raise of the feed is warned once and keeps the engine's onsets alone
+-- (the feed's, LaserEngine.coordOnsets'); a raise of the feed is warned once and keeps the engine's onsets alone
 local function withCoord(
 	deps: Deps,
 	host: LaserHost.Host,
@@ -286,11 +293,16 @@ local function withCoord(
 	if feed == nil then
 		return listed
 	end
-	local engine, map = LaserHost.engine(host, key, analysis)
-	if engine == nil or map == nil then
+	local _, map = LaserHost.engine(host, key, analysis)
+	if map == nil then
 		return listed
 	end
-	local ok, result = pcall(feed, key, engine, reduceMotion)
+	local beats: BeatMap.BeatMap = map
+	local function beatTime(beat: number): number
+		local t = BeatMap.timeAt(beats, beat)
+		return if t ~= nil then t else math.huge
+	end
+	local ok, result = pcall(feed, key, host, analysis, reduceMotion, beatTime, priority)
 	if not ok then
 		warnOnce(
 			"the coordination layer's laser fires raised; the room plans the engine's",
@@ -301,11 +313,6 @@ local function withCoord(
 	local fires: CoordFires? = result
 	if fires == nil then
 		return listed
-	end
-	local beats: BeatMap.BeatMap = map
-	local function beatTime(beat: number): number
-		local t = BeatMap.timeAt(beats, beat)
-		return if t ~= nil then t else math.huge
 	end
 	local kept: { Onset } = {}
 	for _, onset in listed do
@@ -320,7 +327,9 @@ local function withCoord(
 			table.insert(kept, onset)
 		end
 	end
-	LaserEngine.coordOnsets(engine.rig, fires.fires, beatTime, priority, kept)
+	for _, onset in fires.onsets do
+		table.insert(kept, onset)
+	end
 	return kept
 end
 

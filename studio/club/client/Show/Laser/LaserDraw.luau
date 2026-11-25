@@ -204,19 +204,23 @@ export type Force = { level: Level, shape: Shape?, atBeat: number, untilBeat: nu
 -- a beam (Step.fire is ignored), no white hit and no flare; nil or false fires by the stretch's record
 -- ctx.coord (brief 85 items 4 and 7): the coordination layer's lasers this frame, by emitter index (the rig's order),
 -- filled from Show/Coord/CoordResolve's Lasers layer by the venue's glue; nil (Kit.ShowCoord.Pattern.Enabled off, or no
--- pattern playing) keeps every frame as it is without it. look: a shape (its text) drawn on the rig's members for it in
--- place of the stretch's layers (nil: the stretch's own layers are drawn); level: each laser's level (0: dark); colour:
--- each laser's colour role; fire: whether the laser is in a fire (a flash, shown only where the flash gate accepts
--- fireTime, the song time its fire began); value and beams: the look's moving value by laser and the figure's beams
--- (1-based) it lights, which the figure modules read
+-- pattern playing) keeps every frame as it is without it. looks[1 .. lookCount]: the figures drawn this frame in place
+-- of the stretch's layers (none: the stretch's own layers are drawn), each a shape (its text) and the figure's beams it
+-- lights (1-based; nil: every beam), each drawn on the rig's members for its shape that lookOf names it (lookOf: each
+-- laser's look, an index into looks, 0 for none), so figures on disjoint lasers compose; level: each laser's level (0:
+-- dark); colour: each laser's colour role; fire: whether the laser is in a fire (a flash, shown only where the flash
+-- gate accepts fireTime, the song time its fire began); value: the look's moving value by laser, which the figure
+-- modules read
+export type CoordLook = { shape: string, beams: { number }? }
 export type Coord = {
-	look: string?,
+	looks: { CoordLook },
+	lookCount: number,
+	lookOf: { number },
 	level: { number },
 	colour: { LaserNames.Colour },
 	fire: { boolean },
 	fireTime: { number },
 	value: { number },
-	beams: { number }?,
 }
 -- one coordination-layer laser fire over a track (LaserEngine.coordOnsets): its beat and the emitters (indices in the
 -- rig's order) whose fire begins there; and a beat span in which the coordination layer drives the lasers
@@ -275,7 +279,8 @@ export type Engine = {
 	owner: { Layer? },
 	-- the context LaserFrame.hitAt evaluates with
 	scan: Context,
-	-- brief 85: the layer records LaserFrame draws a ctx.coord look with, by its key (made on its first draw)
+	-- brief 85: the layer records LaserFrame draws a ctx.coord look with, by its key (made on its first draw; its members
+	-- rewritten each draw: the rig's members for the shape that the frame's lookOf names it)
 	coordLayers: { [string]: Layer }?,
 }
 local LEVEL = LaserNames.Level
