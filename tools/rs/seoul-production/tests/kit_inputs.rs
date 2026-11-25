@@ -6,7 +6,8 @@
 //! The reads, by the Python's own files:
 //! - `_fixtures.py`: `Kit.Detail`'s beam, laser and bar-unit sizes (`KIT_BEAM_*`, `KIT_LASER_*`, `KIT_UNIT`) and
 //!   `Kit.Light` `ClubHead`, `ClubPar` and `ClubStrobe` (`Angle`, `Range`, `Shadows`; `absent` when the spec has none).
-//! - `seoul_production.py` `_kit_number`: `Detail.LASER_HEAD_CLEAR` and the `Show`/`Cones` pan, tilt and acceleration.
+//! - `seoul_production.py` `_kit_number`: `Detail.LASER_HEAD_CLEAR` and the `Show`/`Cones` pan, tilt and acceleration and the
+//!   tilt past straight down (`HeadTiltPastDown`).
 //! - `_rams.py`: `ShowVenues.hanmadang.Ripple.Travel`.
 //! - `_kitrig.py`: `ShowVenues.hanmadang.Rig` (every leaf) and `LaserRigNames` (every leaf).
 //! - `_checks.py`: the names of `Kit.Palette`'s entries (whole: the Palette is frozen, so growth is a real event) and,
@@ -55,6 +56,7 @@ const NUMBERS: &[&[&str]] = &[
     &["ClubLife", "Rave", "Cones", "MomentPanSpeed"],
     &["ClubLife", "Rave", "Cones", "MomentTiltSpeed"],
     &["ClubLife", "Rave", "Cones", "MomentAccel"],
+    &["ClubLife", "Rave", "Cones", "HeadTiltPastDown"],
     &["ShowVenues", "hanmadang", "Ripple", "Travel"],
 ];
 const LEAF_TABLES: &[&[&str]] = &[&["ShowVenues", "hanmadang", "Rig"], &["LaserRigNames"]];

@@ -12,14 +12,12 @@
 --     count that doesn't match);
 --   - a lit sweep that doesn't end on its landing beat, a lit move made dark although every head fits, a move not made
 --     dark when asked (unrelated looks), an Infeasible move squeezed instead of surfaced, and a Snap that travels;
---   - "lit exactly when Motion's need fits the window" broken on the real looks' changes, at the source caps and at
---     1.5 times them;
---   - each pattern README's head-move table not feasible lit at the raised caps, computed here as 1.5 times the source
---     values (the heads' velocity and acceleration caps read from the manifests), the caps the user set (item 10);
---   - ONE RING <-> TIGHT RING (one beat) and RINGS <-> SPIRAL (two beats, the user's brief 85 item 17) not lit at the
---     raised caps once the stadium's tilt passes straight down (the user's choice, brief 85 item 16): until the regen
---     lands that limit in SeoulShowPlan, the planner checks pose with HeadLooks.tiltPastDownNeeded's requirement, or
---     the source's limit when it already reaches further;
+--   - "lit exactly when Motion's need fits the window" broken on the real looks' changes, at the source caps (the
+--     heads' velocity and acceleration caps read from the manifests: the user's 1.5 times, item 10);
+--   - each pattern README's head-move table not feasible lit at the source caps;
+--   - the stadium's source tilt limit shallower than HeadLooks.tiltPastDownNeeded over any crossing move (the user's
+--     choice, brief 85 item 16), or ONE RING <-> TIGHT RING (one beat) or RINGS <-> SPIRAL (two beats, the user's
+--     brief 85 item 17) not lit at the source caps;
 --   - output that differs between two runs.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_heads.luau kit studio/npc/tests/kit.luau
@@ -53,8 +51,6 @@ local HEADS: HeadLooks.Values = Kit.ShowCoord.Heads
 local ECLIPSE: string = Kit.ShowVenues.eclipse.Id
 local STADIUM: string = Kit.ShowVenues.hanmadang.Id
 local PYLON_GROUP = SeoulShowPlan.Production.Names.Group.Pylon
--- the user's raised head caps (brief 85 item 10): 1.5 times the source's velocity and acceleration caps
-local RAISE = 1.5
 -- the agreement of two computed floor points or angles: float rounding, far under anything a player sees
 local EPS = 1e-6
 -- a landing beat for the move tests (any beat: the plan only measures back from it)
@@ -339,16 +335,6 @@ end
 
 -- moves ---------------------------------------------------------------------------------------------------------------
 
--- limits raised: velocity and acceleration times RAISE (the user's 1.5 times), ranges kept
-local function raised(l: Limits): Limits
-	local out = table.clone(l)
-	out.panVelocity *= RAISE
-	out.tiltVelocity *= RAISE
-	out.panAcceleration *= RAISE
-	out.tiltAcceleration *= RAISE
-	return out
-end
-
 -- a head's fixture with other limits
 local function withLimits(f: Fixture, l: Limits): Fixture
 	local out = table.clone(f)
@@ -387,14 +373,10 @@ local function sourceLimits(f: Fixture): Limits
 	return f.limits :: Limits
 end
 
-local function raisedLimits(f: Fixture): Limits
-	return raised(f.limits :: Limits)
-end
-
 do
 	-- a lit sweep lands on its beat, and starts at its window's start
 	local period = SECONDS_PER_MINUTE / README_ROWS[1].bpm
-	local ch = change(eclipse, E_LOOKS, LOOK.Columns, LOOK.Crown, raisedLimits) :: Change
+	local ch = change(eclipse, E_LOOKS, LOOK.Columns, LOOK.Crown, sourceLimits) :: Change
 	local window = 2 * slowest(ch) / period
 	local d = MovePlan.decide(ch.from, ch.to, ch.limits, MOVE.Sweep, window, LAND_BEAT, period)
 	check(
@@ -458,25 +440,23 @@ local function decideSpec(sp: Spec, limitsOf: (Fixture) -> Limits): (boolean, Co
 end
 
 do
-	-- lit exactly when Motion's need fits the window, at both caps, on every real change
-	for _, caps in { { name = "source caps", of = sourceLimits }, { name = "1.5x caps", of = raisedLimits } } do
-		local ok = true
-		for _, sp in CHANGES do
-			local reached, d, worst = decideSpec(sp, caps.of)
-			local window = sp.beats * SECONDS_PER_MINUTE / sp.bpm
-			local fits = worst <= window + Motion.FIT_SLACK
-			ok = ok and reached and d ~= nil and ((d.kind == MOVE.Sweep) == fits) and near(d.seconds, worst)
-		end
-		check(ok, "every real look change is lit exactly when its slowest head fits the window, at " .. caps.name)
+	-- lit exactly when Motion's need fits the window, at the source caps, on every real change
+	local ok = true
+	for _, sp in CHANGES do
+		local reached, d, worst = decideSpec(sp, sourceLimits)
+		local window = sp.beats * SECONDS_PER_MINUTE / sp.bpm
+		local fits = worst <= window + Motion.FIT_SLACK
+		ok = ok and reached and d ~= nil and ((d.kind == MOVE.Sweep) == fits) and near(d.seconds, worst)
 	end
+	check(ok, "every real look change is lit exactly when its slowest head fits the window, at the source caps")
 end
 
 do
-	-- each README's head-move table, at the raised caps (1.5 times the venue's source caps)
+	-- each README's head-move table, at the venue's source caps
 	local ok = true
 	for _, row in README_ROWS do
 		local m = if row.venue == ECLIPSE then eclipse else stadium
-		local l = raised(m.fixtures[1].limits :: Limits)
+		local l = m.fixtures[1].limits :: Limits
 		local from = { pan = 0, tilt = 0 }
 		local to = { pan = math.rad(row.pan), tilt = math.rad(row.tilt) }
 		local period = SECONDS_PER_MINUTE / row.bpm
@@ -496,13 +476,12 @@ do
 			)
 		end
 	end
-	check(ok, "every README head-move table row is a lit sweep at 1.5 times the source caps")
+	check(ok, "every README head-move table row is a lit sweep at the source caps")
 end
 
 do
 	-- tilt through straight down (item 16): HeadLooks' either-branch requirement over the stadium's crossing moves
-	-- (every change the patterns make). The planner checks below pose with it (or the source's limit where deeper)
-	-- only to plan the through-nadir moves; the source limit's own check against the requirement is the regen's
+	-- (every change the patterns make) against the source's tilt limit, which SeoulShowPlan's regeneration sets
 	local depth = HeadLooks.tiltPastDownNeeded(S_LOOKS[LOOK.OneRing], S_LOOKS[LOOK.TightRing], S_SITES)
 	local deepest = 0
 	for _, sp in CHANGES do
@@ -518,20 +497,29 @@ do
 			and HeadLooks.tiltPastDownNeeded(E_LOOKS[LOOK.Columns], E_LOOKS[LOOK.Crown], E_SITES) == 0,
 		"the tilt past straight down a move needs: positive where pools cross under their heads, 0 where none does"
 	)
-	local function through(f: Fixture): Limits
-		local l = raised(f.limits :: Limits)
-		l.tiltMin = math.min(l.tiltMin, -math.pi / 2 - deepest)
-		return l
+	local sourceDepth = math.huge
+	for _, f in stadium.fixtures do
+		sourceDepth = math.min(sourceDepth, -math.pi / 2 - (f.limits :: Limits).tiltMin)
 	end
-	print(string.format("  the stadium's tilt passes straight down by %.2f degrees", math.deg(deepest)))
+	print(
+		string.format(
+			"  the stadium's source tilt passes straight down by %.2f degrees; the deepest move needs %.2f",
+			math.deg(sourceDepth),
+			math.deg(deepest)
+		)
+	)
+	check(
+		deepest > 0 and sourceDepth >= deepest,
+		"the stadium's source tilt limit is at least as deep past straight down as every crossing move needs"
+	)
 	for _, k in { 5, 6 } do
 		local spec = CHANGES[k]
-		local reached, d, worst = decideSpec(spec, through)
+		local reached, d, worst = decideSpec(spec, sourceLimits)
 		print(string.format("  %s <-> %s in %g beats needs %.3f s", spec.a, spec.b, spec.beats, worst))
 		check(
 			reached and d ~= nil and d.kind == MOVE.Sweep,
 			string.format(
-				"the stadium's %s <-> %s in %g beats is a lit sweep at 1.5x caps, tilt through straight down",
+				"the stadium's %s <-> %s in %g beats is a lit sweep at the source caps, tilt through straight down",
 				spec.a,
 				spec.b,
 				spec.beats

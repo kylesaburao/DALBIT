@@ -2881,8 +2881,8 @@ Kit.Detail = {
 	HEAD_DISPLAY_W = 0.35, -- base's display panel width
 	HEAD_DISPLAY_H = 0.15, -- display height
 	-- head motion (Build.ClubRig, on each client)
-	HEAD_PAN_SPEED = 120, -- degrees per second, pan, at the set's loudest; pan turns either way without a stop
-	HEAD_TILT_SPEED = 90, -- degrees per second, tilt, at the set's loudest
+	HEAD_PAN_SPEED = 180, -- degrees per second, pan, at the set's loudest; pan turns either way without a stop
+	HEAD_TILT_SPEED = 135, -- degrees per second, tilt, at the set's loudest
 	HEAD_SPEED_MIN = 0.3, -- fraction of the scan speeds at the set's quietest (its level far under its running peak)
 	HEAD_TILT_MAX = 85, -- degrees from straight down: a head on the halo's south half reaches the VIP ledge's middle
 	HEAD_SCAN_PERIOD = 7, -- seconds: one sweep of a head's scan across the pit (its other axis sweeps 1.5 times slower)
@@ -8087,10 +8087,12 @@ Kit.ClubLife.Rave = {
 		MomentChain = 0.25,
 		MomentBase = 0.6,
 		MomentPulse = 1,
-		MomentPanSpeed = 360, -- a real fast moving head's pan (the user)
-		MomentTiltSpeed = 270, -- a little less on tilt: the heads' own pan-to-tilt ratio, so one speed share
+		MomentPanSpeed = 540, -- a real fast moving head's pan (the user)
+		MomentTiltSpeed = 405, -- a little less on tilt: the heads' own pan-to-tilt ratio, so one speed share
 		-- (MomentSpeed, below) caps both
-		MomentAccel = 1800, -- to full pan speed in a fifth of a second: the speed-ups and slow-downs read
+		MomentAccel = 2700, -- to full pan speed in a fifth of a second: the speed-ups and slow-downs read
+		-- degrees: stadium heads tilt through straight down so a pool crossing under its head is a short move (brief 85 items 16, 18)
+		HeadTiltPastDown = 47.7,
 		MomentBlackBeats = 0.5, -- a drop with no dark gap: the heads move in black over its last half beat
 		MomentForce = "RaveMoment",
 		-- each level: Looks in turn, one each LookBars bars (whole phrases, so the lasers' look periods are whole cone
