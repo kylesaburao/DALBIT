@@ -10,9 +10,10 @@
 -- move the checker finds (a run of ticks whose pose changes, lit or with dark ticks in it) is timed by Motion.planMove
 -- from its start posed again near its end (HeadLooks.ends' rule: a straight-down start takes the end's pan) against the
 -- ticks the pattern gives it, at the venue's fastest track (TrackData's BeatMap.meanBpm over its own keys).
--- The one re-timing the user ruled (item 17: the stadium's RINGS <-> SPIRAL in two beats) is applied; without it those
--- moves need 0.437 s against a 0.309 s beat.
+-- The one re-timing the user ruled (item 17: the stadium's RINGS <-> SPIRAL over PatternParts.SweepBeats.Stadium) is
+-- applied, since those moves can't make the spec's one beat lit at the caps.
 -- What each test catches, per pattern, variant, venue and REDUCE MOTION state:
+--   - a spec head that isn't the real head it stands for (its plan point off the real pivot's by POOL_SLACK or more);
 --   - a spec pool a head can't reach inside its limits (the tilt limit, the pan range);
 --   - a spec move the head can't make in its window at the real caps.
 -- Run from the repo root:
@@ -31,6 +32,7 @@ local SeoulManifest = require("../../client/SeoulManifest")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local Motion = require("../../client/Show/Motion")
+local PatternParts = require("../../client/Show/Coord/Patterns/PatternParts")
 local TrackData = require("../../client/Show/TrackData")
 local VenueHeadLimits = require("../../client/VenueHeadLimits")
 local VenueLists = require("../../client/VenueLists")
@@ -66,9 +68,12 @@ local VARIANTS: { [string]: { CoordOracle.Variant } } = {
 }
 local PLAIN: { CoordOracle.Variant } = { { mode = 0, reverse = false } }
 -- the user's re-timing of a spec move (brief 85 item 17, "Two-beat sweep"): at the stadium RINGS <-> SPIRAL (KICK WAVE's
--- and BURST's one-beat sweeps) starts a beat earlier and lands on the same bar line, so those one-beat moves get two
+-- and BURST's one-beat sweeps) starts earlier and lands on the same bar line, over the live patterns' stadium sweep
 local RETIMED: { [string]: { [string]: number } } = {
-	[STADIUM] = { [PATTERN.KickWave] = 2, [PATTERN.Burst] = 2 },
+	[STADIUM] = {
+		[PATTERN.KickWave] = PatternParts.SweepBeats.Stadium,
+		[PATTERN.Burst] = PatternParts.SweepBeats.Stadium,
+	},
 }
 
 local passed, failed = 0, 0
@@ -253,6 +258,25 @@ local function moves(v: Venue, pattern: string, variant: CoordOracle.Variant, re
 end
 
 local venues = { eclipseVenue(), stadiumVenue() }
+for _, v in venues do
+	local worst, worstId = 0, ""
+	for _, s in v.rig.heads do
+		local p, w = v.heads[s.id].position, v.world(s.x, s.y)
+		local d = math.sqrt((p.x - w.x) ^ 2 + (p.z - w.z) ^ 2)
+		if d > worst then
+			worst, worstId = d, s.id
+		end
+	end
+	check(
+		worst < POOL_SLACK,
+		string.format(
+			"%s: every spec head sits on its real head in plan (furthest %s, %.4f studs)",
+			v.id,
+			worstId,
+			worst
+		)
+	)
+end
 for _, v in venues do
 	local l = v.heads[v.rig.heads[1].id].limits :: Limits
 	print(
