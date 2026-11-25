@@ -23,9 +23,9 @@ behaves oddly. The rules for using the place are in [place.md](place.md).
     rojo running and could be used for parallel checks"): builds, gates and
     Play checks run here, in parallel with MOONLIGHT. Nothing in them ships, and
     they hold no place slot. Each has a director-owned worktree that Rojo
-    serves live. The builder using the place checks out its own commit there,
-    with `git -C <worktree> checkout -q --detach <commit>`, and Rojo syncs it
-    with no reconnect. It never starts or stops Rojo, and never commits in
+    serves live. The director moves it to a builder's commit with
+    `tools/director/places.sh move` ([rojo.md](rojo.md) "Rojo quirks"); the
+    builder never checks out, starts or stops Rojo there, and never commits in
     that worktree. Two builders sharing a place coordinate directly (one
     writer or Play at a time), and the director assigns who uses which.
     - **TestPlace2, placeId `72231162201649`**: the full world (Building,

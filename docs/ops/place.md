@@ -36,8 +36,8 @@ quirks are in [studio-mcp.md](studio-mcp.md); build recipes in
   is correct.
 - Only the user can save the place: Studio's file is not saved by any tool,
   and until it is saved a Studio crash loses the work. Even so, nothing waits
-  on a save and nobody asks for one (`DIRECTOR.md` "No save gates"); the
-  close-up summary mentions it once ([`PAUSE.md`](../PAUSE.md)).
+  on a save (`DIRECTOR.md` "No save gates"): once a turn's Play passes and has
+  stopped, the director pushes one notification asking the user to save.
 - Palette, finishes and the Lighting service are frozen: change them only
   with the user's yes.
 
@@ -126,7 +126,7 @@ These add to the rules above for the director:
 - **Approval of place changes is the user's.** When the user answers the
   director about the place, relay the answer; outside the brief's standing
   yes, the builder still gets the user's yes, through the director, before it writes.
-- **Saving** is the user's, with no reminders ("Approval and saving" above).
+- **Saving** is the user's; the director pushes one save notification once a turn's Play passes ("Approval and saving" above).
   Check that the snapshot recorded in the report matches the live place
   before the next phase starts.
 - **Briefs** say which builder holds the place. When two builders run at
