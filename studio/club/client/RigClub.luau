@@ -89,7 +89,7 @@
 --   - the blasts: ClubBlastsWire reads the session through VenueShows (its blastsSource);
 --   - the pattern slot (brief 85, deps.show's coord; Kit.ShowCoord.Pattern.Enabled): after the engine's lasers resolve its
 --     frame, its lamps on the bus (CoordVenueLamps.fill into bus.lamps, with the track's colour pair and the landing base;
---     nil with no pattern, under the staff's Off lease and on release) and its attributes on the rig (CoordVenue.mark);
+--     nil with no pattern, under the staff's Off cue or its lease (CoordVenueLamps.shown) and on release) and its attributes on the rig (CoordVenue.mark);
 --     while its Led layer plays, the loop shows its halo, inner and corona elements (CoordVenueLamps.halo in place of the
 --     room's loop, tinting toward their accent in the lasers' colours, CoordVenueLamps.colours), and the DJ front light
 --     its DJ element's level and colour (RaveRigDj.drive's lamp, read from the last frame's lamps).
@@ -477,7 +477,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	end
 
 	-- the pattern slot's lamps on the bus and its attributes on the rig, after the engine's lasers resolved its frame
-	-- (the header's); none under the staff's Off lease
+	-- (the header's); none under the staff's Off cue or its lease, when the lasers don't step and the frame is stale
 	local function lampsStep()
 		if CoordVenue == nil or coord == nil or lampWriter == nil then
 			return
@@ -485,7 +485,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 		local laserEngine = coord.engine
 		local pair = if laserEngine ~= nil then laserEngine.colourPair else nil
 		local lamps = CoordVenueLamps.fill(lampWriter, coord.frame, pair, CoordVenue.landing(coord))
-		bus.lamps = if ctx.lease == ClubRave.LEASE.OFF then nil else lamps
+		bus.lamps = CoordVenueLamps.shown(lamps, engineOff or ctx.lease == ClubRave.LEASE.OFF)
 		CoordVenue.mark(coord, rigModel)
 	end
 

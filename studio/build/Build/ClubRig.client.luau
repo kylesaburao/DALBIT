@@ -42,6 +42,8 @@
 -- and Beat are 0 and Burst false (ClubRigLevels.rest), and the rig's BuildNames.Rig.Dormant attribute is true. Running
 -- again, ClubRigLevels.resume re-anchors the clock and the drop averages as joining mid-set does, so the time away is
 -- no drop. No camera yet counts as near; a rig that is not a Model has no box, runs everywhere and says so once.
+-- Stopped for good when destroyed or once out of the game (a streamed-out rig is parented to nil, not destroyed): its
+-- handlers off and its landing lights destroyed.
 -- Nothing it sets replicates. Values are attributes the build wrote on this script (Kit.Detail, Kit.Light, the colours,
 -- and the pit's box on the Building's frame). Template (RunContext Client, disabled): Build clones it into the Eclipse
 -- zone's Rig model. Mirror of studio/build/Build/ClubRig.client.luau in the project folder.
@@ -142,7 +144,7 @@ s.lampAccents, s.lampWhite = Lamps.colours(Kit)
 
 -- the landing light (brief 85 item 6): none, and its module not loaded, while Kit.ShowCoord.Landing.Enabled is false
 local Landing: LandingRig? = nil
-local landing: typeof(require(ReplicatedStorage.DalbitClub.LandingRig).new()) = nil
+local landing: typeof(require(ReplicatedStorage.DalbitClub.LandingRig).new(rig)) = nil
 local feedLanding: ((number, Vector3, Vector3, number, number, number, number, number) -> ())? = nil
 -- whether a real landing light owns a head's floor (its own SpotLight is then off), and the answer of none owning
 local owning: ((number) -> boolean)? = nil
@@ -151,11 +153,11 @@ local function owningNone(_: number): boolean
 end
 if Kit.ShowCoord.Landing.Enabled then
 	local module = require(club:WaitForChild(M.LandingRig)) :: LandingRig
-	local made = module.new()
+	local made = module.new(rig)
 	Landing, landing = module, made
 	if made ~= nil then
-		feedLanding = function(key, hit, direction, radius, level, r, g, b)
-			module.add(made, key, hit, direction, radius, level, r, g, b)
+		feedLanding = function(key, hit, from, radius, level, r, g, b)
+			module.add(made, key, hit, from, radius, level, r, g, b)
 		end
 		owning = function(key)
 			return module.owns(made, key)
@@ -187,7 +189,7 @@ local function frame(dt: number)
 		local lamps = s.lamps
 		Landing.setBase(landing, if lamps ~= nil then lamps.landing else nil)
 		Landing.begin(landing)
-		Heads.land(s, feedLanding)
+		Heads.land(s, Kit.ShowCoord.Landing.EclipseRadius, feedLanding)
 		Landing.commit(landing)
 		if owning ~= nil then
 			Heads.landed(s, owning)
@@ -254,15 +256,30 @@ local connections = {
 		end
 	end),
 }
--- destroyed (a rebuild): its handlers off
-local stopping: RBXScriptConnection
-stopping = script.Destroying:Connect(function()
-	stopping:Disconnect()
+-- stopped once, when destroyed (a rebuild) or out of the game (the rig streamed out, which parents it to nil and never
+-- destroys it): its handlers off and the landing light's lights gone, so a streamed-out rig feeds nothing and the copy
+-- that runs when it streams back in is the only one
+local destroying: RBXScriptConnection
+local leaving: RBXScriptConnection
+local stopped = false
+local function stop()
+	if stopped then
+		return
+	end
+	stopped = true
+	destroying:Disconnect()
+	leaving:Disconnect()
 	if Landing ~= nil and landing ~= nil then
 		Landing.destroy(landing)
 		Heads.landed(s, owningNone)
 	end
 	for _, conn in connections do
 		conn:Disconnect()
+	end
+end
+destroying = script.Destroying:Connect(stop)
+leaving = script.AncestryChanged:Connect(function()
+	if not script:IsDescendantOf(game) then
+		stop()
 	end
 end)

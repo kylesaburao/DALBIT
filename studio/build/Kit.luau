@@ -10652,7 +10652,10 @@ Kit.LaserEngine = table.freeze({
 --            on the beam's line r / tan(Angle / 2) back from its hit; at most Budget a player, the spots nearest the
 --            player's character; Brightness its default, BrightnessMax the most any pattern sets; Range reaches the
 --            pool's rim (distance / cos(Angle / 2)) plus RangeMargin studs; a spot beyond the budget keeps the drawn
---            pool at DrawnPoolTone of its strength
+--            pool at DrawnPoolTone of its strength; ECLIPSE's heads land a pool of EclipseRadius studs whatever their
+--            own cone (the design's held pool, which the real light lights in place of the lens light's wash); a light
+--            never stands behind its fixture: it keeps LensClear studs in front of the lens, opening wider than Angle
+--            to cover its pool from there
 --   Pattern  PatternSlot: Enabled, the test flag that lets the slot play a pattern (off: every show path as today)
 Kit.ShowCoord = table.freeze({
 	Grid = table.freeze({
@@ -10721,6 +10724,8 @@ Kit.ShowCoord = table.freeze({
 		BrightnessMax = 10, -- faces never blow out
 		RangeMargin = 2,
 		DrawnPoolTone = 0.5, -- starting value
+		EclipseRadius = 8, -- the design's ECLIPSE pool (docs/detail-notes/85-coordinated-firing/INDEX.md "Landing light")
+		LensClear = 1, -- studs: clear of the lens's own front, so the fixture's body never shadows its landing light
 	}),
 	Pattern = table.freeze({
 		Enabled = true, -- PLAY ONLY (brief 85): never lands on main with this on

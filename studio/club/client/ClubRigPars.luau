@@ -4,7 +4,7 @@
 --       the rave's cones (ClubRigHook's s.cones) each par's level comes from the bus (the room's breath where it leaves
 --       one out), white where the bus says so; while the pattern slot's Wash layer plays (s.lamps, CoordVenueLamps), a par
 --       it addresses (its model's number the layer's index) takes the layer's level in its role's colour, the lasers'
---       (s.lampAccents, s.lampWhite), on its light and lens. s.breath is left at the last par's level, as the halo reads it.
+--       (s.lampAccents, s.lampWhite), on its light and lens, except under "Off", where every par is dark. s.breath is left at the last par's level, as the halo reads it.
 --   ClubRigPars.strobes(s)  -- each strobe fires straight down on its own flash (s.strobeLit), at StrobeBrightness
 --       (times the rave's beat flash boost, s.raveBoost, and a pattern flash's level, s.strobeLevel); dark under "Off". With reduce motion on they stay dark, and
 --       under "Strobe" glow steadily at ClubLife's CalmFlash of their brightness.
@@ -41,7 +41,7 @@ function ClubRigPars.pars(s: State)
 		local n = q.number
 		local level = if layer ~= nil then CoordVenueLamps.level(layer, n) else nil
 		local shown = breath
-		if lamps ~= nil and layer ~= nil and n ~= nil and level ~= nil then
+		if lamps ~= nil and layer ~= nil and n ~= nil and level ~= nil and not s.off then
 			shown = level
 			washColor = CoordVenueLamps.colourOf(lamps, layer.colour[n], s.lampAccents, s.lampWhite)
 			lensColor = washColor

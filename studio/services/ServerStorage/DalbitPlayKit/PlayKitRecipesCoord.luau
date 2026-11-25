@@ -7,24 +7,40 @@
 -- beams. Registered by recipes(), under the group PlayKitRecipeNames.Group.Coord ("coord"); VENUE is a Kit.ShowVenues Id
 -- ("eclipse", "hanmadang"):
 --   coord.VENUE_runway       rows 1 and 6: RUNWAY at the intro (heads lay rows, then the lasers open)
---   coord.VENUE_carousel     rows 2 and 7: CAROUSEL on a main's first phrase, the variant the track's playlist place gives
+--   coord.VENUE_carousel     rows 2 and 7: CAROUSEL on a main's first phrase, the variant the track's playlist place gives;
+--                            the pointer walks as the heads lit brighter than the base change (every head stays lit;
+--                            read from the heads' owners' rendered lights: ClubRigHeads' lens SpotLight Brightness in
+--                            ECLIPSE, StadiumCones' cone beams at the stadium)
 --   coord.VENUE_kick_wave    rows 3 and 8: KICK WAVE on its second phrase, the lasers' aims still while the firing travels
+--                            (read from the engine lasers' drawn Beams, LaserFan's Attachment1; the handover from
+--                            CAROUSEL's figure on the phrase line is not KICK WAVE's move)
 --   coord.VENUE_riser_burst  rows 4 and 9: RISER then BURST: strobes lit, the build's last beat black, one white hit on the
 --                            drop's downbeat from the lasers, heads and strobes in the one beat
---   coord.VENUE_canopy       rows 5 and 10: CANOPY on a calm section (the sheet lit, the strobes popping round the ring)
---   coord.VENUE_reduce_motion  row 11: REDUCE MOTION on (the player's attribute Kit.House.ReduceMotion, put back after), the
---                            riser_burst case again: no strobe on-edge, no strobe lit, no white
+--   coord.VENUE_canopy       rows 5 and 10: CANOPY on a calm section (the sheet lit, the strobes popping round the ring:
+--                            the strobes' lens lights as their owners render them, ClubRigLook's in ECLIPSE and
+--                            StadiumStrobes' on the LED bars at the stadium)
+--   coord.VENUE_reduce_motion  row 11: REDUCE MOTION on as the player turns it on (the settings panel's own change, through its
+--                            test entry, asked of the client: Coord.Setting), sampled only once the client reads it on, and
+--                            put back after; the riser_burst case again: no strobe on-edge, no strobe lit, no white
 --   coord.VENUE_landing      row 12: during the calm section's held pools, at most Kit.ShowCoord.Landing.Budget landing lights,
---                            no drawn pool under a real light (the stadium) and the lens light off where a light owns it (ECLIPSE)
+--                            no drawn pool under a real light (the stadium) and the lens light off where a light owns it (ECLIPSE),
+--                            read on the client from the venue's own landing light Folder (LandingRig's, named by
+--                            LandingLights.folderName) and the rig's live lights; the same arrive, play and sample steps as
+--                            every case
 --   coord.console            row 13: no error from Show.Coord, CoordVenue*, LandingRig, StadiumRig or ClubRig in the server's or
 --                            the client's log since the run's mark
 -- Setup, as the Play's checklist has it: PlayKit.open(), PlayKit.stageClient(), PlayKitRecipeClient.arm() in the Client data
 -- model and PlayKitSky (rain off, the clock held) before any look reads. The branch carries Kit.ShowCoord.Pattern.Enabled and
 -- Landing.Enabled true (a Play-only commit); a recipe reads them and never sets them, and a flag off is NOT RUN naming it.
--- What a recipe does to the place: it teleports the player (PlayKitGo; not undone), picks and seeks the venue's zone music
--- (not undone: the track and its position stay), and sets the player's REDUCE MOTION attribute (undone by PlayKit.close()
--- and put back by the recipe). The pick and the seek go through the music Script's test hook on SoundSync
--- (Kit.Sound.Staff.PickAttribute and SeekAttribute .. <zone>; a require of Playlists here would be a copy that never started).
+-- Each step, its owner and the path it goes through (docs/BUILDER.md "Play recipes follow the architecture"):
+--   arrive    the player's character (PlayKitGo, the PlayKit's move; not undone) to the floor under the venue's live rig
+--             (the tagged rig under Workspace, never a stored copy) or the stadium's stop
+--   music     the sound area's zone music: the music Script's test hooks on SoundSync (Kit.Sound.Staff.PickAttribute and
+--             SeekAttribute .. <zone>), never a require of Playlists (a copy that never started); not undone
+--   setting   the player area's settings panel: its test entry (SettingsNames.Inst.Hook, asked of the client through
+--             Coord.Setting), the panel's own change, sent to the server as a player's is; sampled only once the client
+--             reads it, then put back to the client's value before
+--   sample    reads only: the venue's live rig on the client (PlayKitRecipeCoordClient's header) and its log
 -- Not read by a Play: that CAROUSEL's pointer walks the 8 stations in eighths, KICK WAVE's rank order, the strobes' stage rates,
 -- the stadium's block and ring structure and CANOPY's off-beat pops are the pattern data's and PatternChecks' (offline,
 -- tests/show/coord_pattern_*.luau and coord_resolve.luau); a Play reads that each layer lights, moves and flashes as the row says.
@@ -45,14 +61,12 @@ local Workspace = game:GetService("Workspace")
 
 local PlayKitGo = require("./PlayKitGo")
 local PlayKitLog = require("./PlayKitLog")
-local PlayKitNames = require("./PlayKitNames")
 local PlayKitRecipeAsk = require("./PlayKitRecipeAsk")
 local PlayKitRecipeCoordData = require("./PlayKitRecipeCoordData")
 local PlayKitRecipeCoordRules = require("./PlayKitRecipeCoordRules")
 local PlayKitRecipeCtx = require("./PlayKitRecipeCtx")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 local PlayKitRun = require("./PlayKitRun")
-local PlayKitUndo = require("./PlayKitUndo")
 
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
@@ -63,8 +77,9 @@ type Ctx = PlayKitRecipeCtx.Ctx
 type Case = PlayKitRecipeCoordData.Case
 type Sample = PlayKitRecipeCoordRules.Sample
 type Verdict = PlayKitRecipeCoordRules.Verdict
--- a case played: the samples the client took and the census of fixtures it found
-type Played = { samples: { Sample }, census: PlayKitRecipeCoordRules.Census }
+-- a case played: the samples the client took, the census of fixtures it found, and whether the venue's landing light
+-- Folder was in the client's workspace at the end
+type Played = { samples: { Sample }, census: PlayKitRecipeCoordRules.Census, landingFolder: boolean }
 
 local Names = PlayKitRecipeNames
 local Rules = PlayKitRecipeCoordRules
@@ -303,7 +318,11 @@ local function run(ctx: Ctx, venue: string, case: Case, track: string, windowS: 
 		)
 		return nil
 	end
-	return { samples = samples, census = reply.census :: PlayKitRecipeCoordRules.Census }
+	return {
+		samples = samples,
+		census = reply.census :: PlayKitRecipeCoordRules.Census,
+		landingFolder = reply.landingFolder == true,
+	}
 end
 
 -- the song seconds a case's pattern is read over: from its first beat to the sampling's end
@@ -355,7 +374,7 @@ local function carousel(venue: string): (Ctx) -> ()
 		apply(ctx, CHECK.Pattern, Rules.pattern(got, { pattern = case.pattern, variant = case.variant }, from, to))
 		apply(ctx, CHECK.HeadsLead, Rules.litIn(got, census, FAMILY.Heads, from, to))
 		apply(ctx, CHECK.FenceLit, Rules.litIn(got, census, FAMILY.Lasers, from, to))
-		apply(ctx, CHECK.PointerWalks, Rules.moves(got, Rules.Signature.Heads, from, to))
+		apply(ctx, CHECK.PointerWalks, Rules.moves(got, Rules.Signature.HeadPeaks, from, to))
 	end
 end
 
@@ -427,6 +446,43 @@ local function canopy(venue: string): (Ctx) -> ()
 	end
 end
 
+-- REDUCE MOTION's setting name: Kit.House.ReduceMotion's player attribute without the settings' prefix
+local function reduceSetting(): string?
+	local prefix, attr = Kit.Settings.Client.Prefix, Kit.House.ReduceMotion
+	return if string.sub(attr, 1, #prefix) == prefix then string.sub(attr, #prefix + 1) else nil
+end
+
+-- the client's value of a setting after asking the panel to make it value (nil: only read); nil and why when not asked
+local function settingOn(player: Player, setting: string, value: boolean?): (any, string?)
+	local reply, why = ask(player, { what = Names.Coord.Setting, name = setting, value = value })
+	if reply == nil then
+		return nil, why
+	elseif reply.found ~= true then
+		return nil, tostring(reply.why)
+	elseif value ~= nil and reply.taken ~= true then
+		return nil, "the settings panel refused the change (its values not yet arrived)"
+	end
+	return reply.value, nil
+end
+
+-- the setting made value through the panel and read back on the client within Names.Timeout.Model; nil, or why not
+local function settingTo(player: Player, setting: string, value: boolean): string?
+	local _, why = settingOn(player, setting, value)
+	if why ~= nil then
+		return why
+	end
+	local read: any = nil
+	if
+		waitFor(function()
+			read, why = settingOn(player, setting, nil)
+			return read == value
+		end, Names.Timeout.Model)
+	then
+		return nil
+	end
+	return string.format("the client read %s, not %s (%s)", tostring(read), tostring(value), tostring(why))
+end
+
 local function reduceMotion(venue: string): (Ctx) -> ()
 	return function(ctx)
 		if not patternFlag(ctx) then
@@ -435,18 +491,33 @@ local function reduceMotion(venue: string): (Ctx) -> ()
 		local data = PlayKitRecipeCoordData.Venues[venue]
 		local case = data.cases[CASE.RiserBurst]
 		local player = playerOf()
-		local name = Kit.House.ReduceMotion
-		local before = player:GetAttribute(name)
-		PlayKitUndo.record(PlayKitNames.UndoKind.Attribute, { target = player, field = name })
-		player:SetAttribute(name, true)
+		local setting = reduceSetting()
+		if setting == nil then
+			ctx.notRun(CHECK.NoFlashNoWhite, "Kit.House.ReduceMotion is not a setting's attribute (no settings prefix)")
+			return
+		end
+		local before, readWhy = settingOn(player, setting, nil)
+		if type(before) ~= "boolean" then
+			ctx.notRun(CHECK.NoFlashNoWhite, "the client's REDUCE MOTION could not be read: " .. tostring(readWhy))
+			return
+		end
+		local onWhy = settingTo(player, setting, true)
+		if onWhy ~= nil then
+			settingTo(player, setting, before)
+			ctx.notRun(CHECK.NoFlashNoWhite, "REDUCE MOTION did not turn on in the client: " .. onWhy)
+			return
+		end
 		local to, windowS = dropWindow(case)
 		local played: Played? = nil
 		local ok, err = pcall(function()
 			played = run(ctx, venue, case, data.track, windowS)
 		end)
-		player:SetAttribute(name, before)
+		local backWhy = settingTo(player, setting, before)
 		if not ok then
 			error(err, 0)
+		end
+		if backWhy ~= nil then
+			warn(qualified(NAMES.Recipe.ReduceMotion) .. ": REDUCE MOTION was not put back in the client: " .. backWhy)
 		end
 		if played ~= nil then
 			apply(ctx, CHECK.NoFlashNoWhite, Rules.calm(played.samples, case.seekS, to))
@@ -462,33 +533,18 @@ local function landing(venue: string): (Ctx) -> ()
 		local data = PlayKitRecipeCoordData.Venues[venue]
 		local case = data.cases[CASE.Canopy]
 		local from, to, windowS = windowOf(case)
-		local player = playerOf()
-		if not arrive(ctx, player, venue) or not play(ctx, venue, data.track, case.seekS) then
+		local played = run(ctx, venue, case, data.track, windowS)
+		if played == nil then
 			return
 		end
-		local reply, why = sampleOf(player, venue, windowS)
-		if reply == nil or reply.found ~= true then
-			ctx.notRun(CHECK.Sample, tostring(if reply ~= nil then reply.why else why))
-			return
-		end
-		if reply.landingFolder ~= true then
+		if not played.landingFolder then
 			ctx.notRun(
 				CHECK.Landing,
-				"no landing light Folder in the client's workspace (LandingRig exports no Names.Folder, or no light was made)"
+				"no landing light Folder of venue " .. venue .. " in the client's workspace (its rig made no light)"
 			)
 			return
 		end
-		apply(
-			ctx,
-			CHECK.Landing,
-			Rules.landing(
-				samplesOf(reply),
-				reply.census :: PlayKitRecipeCoordRules.Census,
-				Kit.ShowCoord.Landing.Budget,
-				from,
-				to
-			)
-		)
+		apply(ctx, CHECK.Landing, Rules.landing(played.samples, played.census, Kit.ShowCoord.Landing.Budget, from, to))
 	end
 end
 

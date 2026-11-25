@@ -4,7 +4,9 @@
 -- client. ClubRave re-exports it as ClubRave.bus (the same table).
 -- The cones' values this frame, from RaveRig to ClubRig's hook (one table for both): active while RaveRig drives them
 -- (ClubRig reads them only while it answers RaveRig's ask); by head number the heads' levels, aims and whether each is
--- white (else the room's colour), by lens the pars' levels and whether each is white; shaft the beams' share of a
+-- white (else the room's colour) and, while a coordination pattern's Heads layer holds it (brief 85, CoordVenue.busHeads its
+-- one writer), its colour role (headRole, a LaserNames.Colour shown in the lasers' colours, over headWhite), by lens the
+-- pars' levels and whether each is white; shaft the beams' share of a
 -- head's level, speed the heads' share of their pan and tilt caps, open and openRange their cones' opening (0 the wash
 -- .. 1 the burst cone), each nil while ClubRig uses its own (RaveRig's cones with Aim off); through a special moment and its ease (ClubRave.moment) accel the heads' acceleration limit in
 -- radians a second a second (ClubRig moves them by ClubRave.slew), and blend the share of each head's aim that is the

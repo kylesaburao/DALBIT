@@ -13,12 +13,15 @@
 --     without a Led layer;
 --   the stadium: stadiumIndex maps the real plan's LED strip runs to their Led index, ledLevels lays each run's level
 --     on its columns and each bar's on its column, passes the bus's other walls through, and gives nil without a layer;
+--   barStrobes: the bars' lens lights take the LedBars layer's fires while no Strobes layer plays (every stadium
+--     pattern fires its strobes as LedBars), the Strobes layer's while it plays, and none with neither;
 --   the LED wall's colour (ClubRigLed: the Wall element's, its built colour back once the pattern lets go), the DJ front
 --     light (RaveRigDj: the DJ element's level and colour), the stadium's per-run and per-bar tints (ledTints);
 --   the halo's tint: RaveRigLoop tints toward the lasers' colour while the slot's tints are given, the rave's own without;
 --   the renderers: ClubRigLook's strobes flash once per fire at its level (ClubRigPars), the pars and the LED wall take
 --     the layer's level and colour, StadiumStrobes.writeLamps lights the addressed bar and StadiumFixtures.write the
---     addressed wash; with no lamps each runs as before; under reduce motion no strobe flashes; and fires far faster
+--     addressed wash; with no lamps each runs as before; under reduce motion no strobe flashes; under the staff's Off
+--     cue every par is dark and shown gives the renderers no lamps (a stale frame lights nothing); and fires far faster
 --     than the flash rate still flash each lamp at most once a gap (the per-lamp limiter stays in the path).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_lamps.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigPars.luau studio/club/client/ClubRigLed.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumFixtures.luau studio/club/client/RaveRigLoop.luau studio/club/client/DjLight.luau studio/club/client/RaveRigDj.luau
@@ -473,6 +476,41 @@ do
 			"ledTints: no layer gives nil (the frame's tint)"
 		)
 	end
+	-- the bars' lens strobes: the LedBars layer's fires with no Strobes layer (every stadium pattern), the Strobes
+	-- layer's when it plays, none with neither
+	local barLayer, barIndex = CoordVenueLamps.barStrobes(lamps, index)
+	check(
+		barLayer ~= nil and barLayer == CoordVenueLamps.layerOf(lamps, LAYER.LedBars) and barIndex == index.bars,
+		"barStrobes: with no Strobes layer the bars' lens lights take the LedBars layer, by bar name"
+	)
+	local both = CoordVenueLamps.fill(
+		CoordVenueLamps.new(),
+		frameOf({
+			[LAYER.Strobes] = layerOut(
+				barLevels,
+				table.create(#bars, COLOUR.White),
+				table.create(#bars, false),
+				table.create(#bars, 0)
+			),
+			[LAYER.LedBars] = layerOut(
+				barLevels,
+				table.create(#bars, COLOUR.Hero),
+				table.create(#bars, false),
+				table.create(#bars, 0)
+			),
+		}),
+		PAIR,
+		nil
+	)
+	local ownLayer, ownIndex = CoordVenueLamps.barStrobes(both, index)
+	check(
+		ownLayer ~= nil and ownLayer == CoordVenueLamps.layerOf(both, LAYER.Strobes) and ownIndex == index.strobes,
+		"barStrobes: a playing Strobes layer drives the lens lights"
+	)
+	local neither = CoordVenueLamps.fill(CoordVenueLamps.new(), frameOf({}), PAIR, nil)
+	local noLayer, noIndex = CoordVenueLamps.barStrobes(neither, index)
+	check(noLayer == nil and noIndex == nil, "barStrobes: neither layer gives none (the strobes' own path)")
+	check(CoordVenueLamps.barStrobes(nil, index) == nil, "barStrobes: no lamps gives none")
 end
 
 -- ClubRigLook and ClubRigPars: the strobes ---------------------------------------------------------------------------------
@@ -618,6 +656,22 @@ do
 	)
 	check(p2.light.Brightness == 2 * 0.7 and p2.light.Color == white, "ClubRigPars: par 2 its level in white")
 	check(p3.light.Brightness == 2 * 0.9 and p3.light.Color == "own", "ClubRigPars: a par past the layer keeps its own")
+	-- catches the Wash path lighting the pars under the staff's Off cue (ClubRigLook puts breath at 0 there)
+	s.off, s.breath = true, 0
+	ClubRigPars.pars(s)
+	check(
+		p1.light.Brightness == 0 and p2.light.Brightness == 0 and p3.light.Brightness == 0,
+		"ClubRigPars: under Off every par is dark, the Wash layer's too"
+	)
+end
+
+-- CoordVenueLamps.shown: the lamps the renderers take ------------------------------------------------------------------
+do
+	-- catches a stale pattern frame (the lasers don't step under the Off cue) lighting the pars, halo and DJ light while
+	-- the rig is held dark with no Off lease (REDUCE MOTION, or the show switch off)
+	local lamps = CoordVenueLamps.fill(CoordVenueLamps.new(), frameOf({}), PAIR, nil)
+	check(CoordVenueLamps.shown(lamps, true) == nil, "shown: none while the rig is dark")
+	check(CoordVenueLamps.shown(lamps, false) == lamps, "shown: the lamps otherwise")
 end
 
 -- ClubRigLed: the LED wall ------------------------------------------------------------------------------------------------

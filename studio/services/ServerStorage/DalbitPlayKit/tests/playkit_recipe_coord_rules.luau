@@ -2,8 +2,9 @@
 -- Offline tests for the coordinated-firing play recipes' judgements (ServerStorage.DalbitPlayKit.
 -- PlayKitRecipeCoordRules; brief 85). They catch: a pattern or variant other than the case's passing; a then pattern that
 -- never follows; a family with no fixtures found reading as lit or dark rather than not run; rows that never rise passing as
--- laid; a laser lighting before the heads passing as after them; a signature that never changes passing as moving; a moved
--- laser end passing as still aims; a lit fixture in the black beat, or just before the downbeat, passing; a family missing
+-- laid; a laser lighting before the heads passing as after them; a signature that never changes passing as moving; a
+-- pointer that walks by level with every head lit read as still (CAROUSEL), or a held level read as walking; a moved
+-- laser end inside a pattern passing as still aims, or the handover between two patterns' figures counted as the pattern's; a lit fixture in the black beat, or just before the downbeat, passing; a family missing
 -- from the white hit passing as one beat for all; a strobe edge or any white passing under REDUCE MOTION; landing lights over
 -- the budget, a pool drawn under a real light, a lens light left on where a light owns it, and a window with no landing
 -- light passing; and an error from a coordination script lost among others. Test data only. Run from the repo root:
@@ -54,6 +55,7 @@ local function at(t: number, over: { [string]: any }?): Sample
 		sigLasers = "000",
 		sigHeads = "000",
 		sigStrobes = "000",
+		sigHeadPeaks = "000",
 		aimMoved = 0,
 		lights = 0,
 		pools = 0,
@@ -132,10 +134,52 @@ test("moves: a signature that takes two values passes; one that never changes fa
 	expect(Rules.moves(still, Rules.Signature.Lasers, 0, 5).status == STATUS.Fail)
 end)
 
-test("aimsStill: a lit beam end that moved fails", function()
-	expect(Rules.aimsStill({ at(0), at(1, { aimMoved = 0 }) }, 0, 5).status == STATUS.Pass)
-	expect(Rules.aimsStill({ at(0), at(1, { aimMoved = 2 }) }, 0, 5).status == STATUS.Fail)
+test("peakSignature: dark 0, lit at the lowest lit level 1, lit brighter 2; one held level reads all 1", function()
+	expect(Rules.peakSignature({ true, true, false, true }, { 1, 0.3, 0, 0.6 }) == "2102")
+	expect(Rules.peakSignature({ true, true, true }, { 0.3, 0.3, 0.3 }) == "111")
+	expect(Rules.peakSignature({ false, false }, { 0, 0 }) == "00")
+	expect(Rules.peakSignature({}, {}) == "")
 end)
+
+test("moves on HeadPeaks: a level pointer with every head lit walks; a held level does not", function()
+	-- CAROUSEL's ROUND: every head lit, one quarter hot an eighth note at a time (the Play's lit-only signature saw one)
+	local walking = {
+		at(0, { heads = 4, sigHeads = "1111", sigHeadPeaks = "2111" }),
+		at(1, { heads = 4, sigHeads = "1111", sigHeadPeaks = "1211" }),
+		at(2, { heads = 4, sigHeads = "1111", sigHeadPeaks = "1121" }),
+	}
+	expect(Rules.moves(walking, Rules.Signature.HeadPeaks, 0, 5).status == STATUS.Pass)
+	expect(Rules.moves(walking, Rules.Signature.Heads, 0, 5).status == STATUS.Fail)
+	local held = {
+		at(0, { heads = 4, sigHeads = "1111", sigHeadPeaks = "1111" }),
+		at(1, { heads = 4, sigHeads = "1111", sigHeadPeaks = "1111", edges = 1 }),
+	}
+	expect(Rules.moves(held, Rules.Signature.HeadPeaks, 0, 5).status == STATUS.Fail)
+end)
+
+test(
+	"aimsStill: a lit beam end that moved inside a pattern fails; the handover between patterns is not the pattern's",
+	function()
+		expect(Rules.aimsStill({ at(0), at(1, { aimMoved = 0 }) }, 0, 5).status == STATUS.Pass)
+		expect(Rules.aimsStill({ at(0), at(1, { aimMoved = 2 }) }, 0, 5).status == STATUS.Fail)
+		-- CAROUSEL's fence to KICK WAVE's fan on the phrase line: the Stacks lit in both, their aims replaced on that frame
+		local handover = {
+			at(0, { pattern = "carousel", lasers = 10 }),
+			at(2, { pattern = "kick_wave", lasers = 6, aimMoved = 2 }),
+			at(3, { pattern = "kick_wave", lasers = 4 }),
+		}
+		expect(Rules.aimsStill(handover, 2, 9).status == STATUS.Pass)
+		local drift = {
+			at(0, { pattern = "carousel", lasers = 10 }),
+			at(2, { pattern = "kick_wave", lasers = 6, aimMoved = 2 }),
+			at(3, { pattern = "kick_wave", lasers = 6, aimMoved = 1 }),
+		}
+		local v = Rules.aimsStill(drift, 2, 9)
+		expect(v.status == STATUS.Fail and string.find(v.evidence, "^1 lit") ~= nil, v.evidence)
+		-- the first sample of a recording has no state before it: its moves count
+		expect(Rules.aimsStill({ at(2, { pattern = "kick_wave", aimMoved = 1 }) }, 2, 9).status == STATUS.Fail)
+	end
+)
 
 test("blackBeat: a dark last beat passes; a fixture lit inside it, or just before the downbeat, fails", function()
 	local dark = { at(0, { lasers = 5 }), at(4, { pattern = "riser" }), at(5, { pattern = "burst", lasers = 5 }) }
@@ -183,6 +227,12 @@ test("landing: lights over the budget fail; a pool under a real light fails; a l
 	expect(Rules.landing({ at(1, { lights = 4, owned = 4 }) }, lensCensus, 64, 0, 5).status == STATUS.Pass)
 	expect(Rules.landing({ at(1, { lights = 4, owned = 3 }) }, lensCensus, 64, 0, 5).status == STATUS.Fail)
 	expect(Rules.landing({ at(1) }, lensCensus, 64, 0, 5).status == STATUS.NotRun)
+	local darkLights = Rules.landing({ at(1, { heads = 7 }) }, lensCensus, 64, 0, 5)
+	expect(
+		darkLights.status == STATUS.NotRun
+			and string.find(darkLights.evidence, "most heads lit 7 of 12", 1, true) ~= nil,
+		"a window with heads lit but no light names the heads, so a dark light reads apart from no spot"
+	)
 end)
 
 test("console: an error whose text names a coordination script fails; others pass", function()

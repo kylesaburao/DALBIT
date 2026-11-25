@@ -2,7 +2,8 @@
 -- ECLIPSE's light rig: the moving heads, their lights and lenses, and their burst beams.
 --   ClubRigHeads.step(s)   -- each head's aim, ease and slew, its light and lens, then one BulkMoveTo of every head
 --   ClubRigHeads.beams(s)  -- each head's Core and Glow beams
---   ClubRigHeads.land(s, sink)  -- each lit head's landing spot given to sink (the landing light's feed)
+--   ClubRigHeads.land(s, radius, sink)  -- each lit head's landing spot (a pool of radius studs) given to sink (the
+--                                          landing light's feed)
 --   ClubRigHeads.landed(s, owns)  -- each head's own SpotLight off where owns(its index) (a real landing light lights its floor)
 -- The heads scan the dance pit (its box PitBox and PitSize, in the box's own axes, so the scan turns with the Building)
 -- across the motion's spread and keep scanning through a drop and under "Strobe": they flash where they are. The VIP
@@ -17,7 +18,8 @@
 -- going round it every CoreTurn seconds; with the burst's opening they close to their ClubHead cone (BurstAngle,
 -- HeadRange, HeadBrightness on the level). Drop flashes are white; each head flashes on its own (s.headOn, s.headLit).
 -- The rave's cones (ClubRigHook's s.cones): the heads' levels (but their flashes), their lenses and beams come from the
--- bus, each head white where the bus says so; the heads aim where RaveRig aims them at its speed, their cones open as it
+-- bus, each head white where the bus says so, or in the lasers' colour of its role where a coordination pattern's Heads
+-- layer gives one (the bus's headRole, CoordVenueLamps.colourOf over s.lamps; brief 85); the heads aim where RaveRig aims them at its speed, their cones open as it
 -- says; through a special moment and its ease (ClubRave.moment) the aim is the bus's blend of the way from this script's
 -- own scan target to the bus's, and each head moves by ClubRave.slew (at the bus's speed share of its caps, its speed
 -- changing at most the bus's accel), its speed kept every frame so a moment starts from the head's own motion; with
@@ -28,11 +30,13 @@
 -- shaft reaches eye level; its level moves in BeamFadeSteps steps, the transparency sequences rebuilt only when it
 -- moves a step.
 -- The landing light's feed (Kit.ShowCoord.Landing, brief 85 item 6; ClubRig calls land only while it is on): where a lit
--- head's aim meets the floor (its lens's own line, as far as HeadRange) land gives sink the spot: the hit, the unit aim, a
--- pool radius that of the light's cone at the floor (its current Angle, wash or burst), and the light's level and colour.
+-- head's aim meets the floor (its lens's own line, as far as HeadRange) land gives sink the spot: the hit, the beam's start,
+-- the pool radius ClubRig passes (the design's held pool, Kit.ShowCoord.Landing.EclipseRadius, whatever the light's own
+-- cone: the real light lights the floor in place of the wash), and the light's level and colour.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigHeads. Mirror of studio/club/client/ClubRigHeads.luau in the
 -- project folder.
 local ClubRave = require("./ClubRave")
+local CoordVenueLamps = require("./CoordVenueLamps")
 local ClubRigFixtures = require("./ClubRigFixtures")
 local ClubRigState = require("./ClubRigState")
 
@@ -44,6 +48,23 @@ local TURN = 2 * math.pi -- a full turn, in radians
 local raveSlew = ClubRave.slew
 
 local ClubRigHeads = {}
+
+-- head e's light and lens colours from the bus: its slot role's (white with the white lens), else white where the bus
+-- says so, else the wash's own
+local function busColours(s: State, e: Head, washColor: Color3, lensColor: Color3): (Color3, Color3)
+	local c, cones, lamps = s.cfg, s.cones, s.lamps
+	if cones == nil then
+		return washColor, lensColor
+	end
+	local role = cones.headRole[e.index]
+	if role ~= nil and lamps ~= nil then
+		local colour = CoordVenueLamps.colourOf(lamps, role, s.lampAccents, s.lampWhite)
+		return colour, if colour == s.lampWhite then c.lensWhite else colour
+	elseif cones.headWhite[e.index] then
+		return c.white, c.lensWhite
+	end
+	return washColor, lensColor
+end
 
 -- an angle wrapped into -half turn .. half turn
 local function wrap(x: number): number
@@ -154,10 +175,7 @@ end
 local function light(s: State, e: Head, i: number, open: number, headFlash: number): number
 	local c, cones, t = s.cfg, s.cones, s.t
 	local strobing, flashing, off, breath, glow = s.headOn[i] == true, s.headLit[i] == true, s.off, s.breath, s.glow
-	local washColor, lensColor = s.washColor, s.lensColor
-	if cones ~= nil and cones.headWhite[e.index] then
-		washColor, lensColor = c.white, c.lensWhite
-	end
+	local washColor, lensColor = busColours(s, e, s.washColor, s.lensColor)
 	local busLevel = if cones ~= nil then cones.heads[e.index] else nil
 	local full = c.headMin + (1 - c.headMin) * glow
 	local rest = c.washLevel * breath
@@ -227,9 +245,9 @@ local function beam(s: State, e: Head, beamsOn: boolean, coneSpread: number, sha
 	if core == nil or glowBeam == nil or beamFrom == nil or beamTo == nil or lens == nil or aimAt == nil then
 		return shaft
 	end
-	local washColor, washSeq = s.washColor, s.washSeq
-	if cones ~= nil and cones.headWhite[e.index] then
-		washColor, washSeq = c.white, nil
+	local washColor, washSeq = busColours(s, e, s.washColor, s.lensColor), s.washSeq
+	if washColor ~= s.washColor then
+		washSeq = nil
 	end
 	core.Enabled, glowBeam.Enabled = beamsOn, beamsOn
 	if not beamsOn then
@@ -265,11 +283,11 @@ local function beam(s: State, e: Head, beamsOn: boolean, coneSpread: number, sha
 	return shaft
 end
 
--- a landing spot's receiver: the head's index, the hit, the unit aim from the head, the pool's radius, its level, colour
+-- a landing spot's receiver: the head's index, the hit, the beam's start at the head, the pool's radius, its level, colour
 export type Sink = (
 	key: number,
 	hit: Vector3,
-	direction: Vector3,
+	from: Vector3,
 	radius: number,
 	level: number,
 	r: number,
@@ -277,7 +295,7 @@ export type Sink = (
 	b: number
 ) -> ()
 
-function ClubRigHeads.land(s: State, sink: Sink)
+function ClubRigHeads.land(s: State, radius: number, sink: Sink)
 	local c = s.cfg
 	for _, e in s.fx.heads do
 		local spot, lens, beamFrom, aimAt = e.light, e.lens, e.beamFrom, e.aim
@@ -288,11 +306,10 @@ function ClubRigHeads.land(s: State, sink: Sink)
 				-- the floor itself, under the beams' own end (BeamClear over it)
 				local len = math.clamp((from.Y - (e.floorY - c.beamClear)) / -aim.Y, 0, c.headRange)
 				local colour = spot.Color
-				local radius = len * math.tan(math.rad(spot.Angle) / 2)
 				sink(
 					e.index,
 					from + aim * len,
-					aim,
+					from,
 					radius,
 					spot.Brightness / c.headBright,
 					colour.R,
