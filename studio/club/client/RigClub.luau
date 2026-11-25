@@ -91,7 +91,8 @@
 --     frame, its lamps on the bus (CoordVenueLamps.fill into bus.lamps, with the track's colour pair and the landing base;
 --     nil with no pattern, under the staff's Off lease and on release) and its attributes on the rig (CoordVenue.mark);
 --     while its Led layer plays, the loop shows its halo, inner and corona elements (CoordVenueLamps.halo in place of the
---     room's loop, tinting toward their accent in the lasers' colours, CoordVenueLamps.colours).
+--     room's loop, tinting toward their accent in the lasers' colours, CoordVenueLamps.colours), and the DJ front light
+--     its DJ element's level and colour (RaveRigDj.drive's lamp, read from the last frame's lamps).
 -- The rig's place: one VenueFrame place per session on the Building's frame (Kit.Building), the frame the Build sets
 -- the rig on, handed to the engine's lasers and the heads' aim points (RaveRigCones.new; the saved show data stays in
 -- construction terms, SavedFrame).
@@ -142,6 +143,8 @@ local Kit = require("../DalbitShared/Kit")
 local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
 -- the pattern slot's lamps (brief 85): its writer, made only while the venue has a pattern slot
 local CoordVenueLamps = require("./CoordVenueLamps")
+local CoordNames = require("./Show/Coord/CoordNames")
+local CoordSites = require("./Show/Coord/CoordSites")
 type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 local Plan = require("../DalbitShared/Plan")
 local BuildingFrame = require("../DalbitShared/BuildingFrame")
@@ -271,6 +274,27 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	-- the pattern slot's handle and its lamps' writer (nil with the slot off)
 	local coord: CoordHandle = if venueShow ~= nil then venueShow.coord else nil
 	local lampWriter = if coord ~= nil then CoordVenueLamps.new() else nil
+	-- the pattern slot's colours: the lasers' accents and white (nil with no slot)
+	local lampColours: { accents: { [string]: Color3 }, white: Color3 }? = nil
+	if lampWriter ~= nil then
+		local accents, white = CoordVenueLamps.colours(Kit)
+		lampColours = { accents = accents, white = white }
+	end
+	local lampTints = if lampColours ~= nil then lampColours.accents else nil
+	-- the DJ front light's level and colour from the pattern slot's Led layer (its DJ element, in the lasers' colours),
+	-- nil while no pattern addresses it (the bus's lamps, written last frame: the cones run before the lasers resolve)
+	local djLamp = CoordVenueLamps.EclipseLed[CoordSites.LedId.Dj]
+	local function djLampOf(): (number?, Color3?)
+		local lamps = bus.lamps
+		local layer = CoordVenueLamps.layerOf(lamps, CoordNames.Layer.Led)
+		local level = if layer ~= nil then CoordVenueLamps.level(layer, djLamp) else nil
+		if lamps == nil or layer == nil or level == nil or lampColours == nil then
+			return nil, nil
+		end
+		local colour = CoordVenueLamps.colourOf(lamps, layer.colour[djLamp], lampColours.accents, lampColours.white)
+		return level, colour
+	end
+
 	local room = RaveRigRoom.new({
 		show = venue.Show,
 		-- the venue session's RoomShow drives the room when the session has the venue's room values (its Room
@@ -430,7 +454,8 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 			RoomBus.off(roomBus)
 		end
 		if on and not off and cache ~= nil and params ~= nil and C ~= nil then
-			RaveRigDj.drive(djLight, ctx, cache, params, C)
+			local djLevel, djColour = djLampOf()
+			RaveRigDj.drive(djLight, ctx, cache, params, C, djLevel, djColour)
 		else
 			RaveRigDj.back(djLight)
 		end
@@ -467,7 +492,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	-- the loop's frames, its accent, whether it tints and the colours its accent names: the pattern slot's halo while
 	-- its Led layer plays, toward its room accent in the lasers' colours (lampTints), else the room's loop (nil:
 	-- HaloShow) with the frame's accent in the rave's own (nil tints)
-	local lampTints = if lampWriter ~= nil then CoordVenueLamps.colours(Kit) else nil
+
 	local function loopOf(
 		c: Cache,
 		accent: string?,

@@ -32,7 +32,7 @@
 --                   attributes (per part name or domain); a bars or reveals key with no fixture; a rig with no section,
 --                   for the lines; and, at the first write, the fixtures with no part yet (no Stadium section is one such
 --                   case) and no underside line yet (not streamed in, or the generator's chunk name changed)
---   StadiumStrips.write(s, led, share, accent, t, steady, level, hits?, pattern?)
+--   StadiumStrips.write(s, led, share, accent, t, steady, level, hits?, pattern?, tints?)
 --     ClubRigLed.show over the walls: pattern, StadiumLedPatterns' ring runs' levels by key, on the walls it holds, led the
 --     room's levels by key on the rest (RigStadium passes pattern with led only when led is flat over the ring runs); a
 --     wall neither holds shows its own pattern and lift. t the song
@@ -44,7 +44,9 @@
 --     every wall in ClubRigLed, through VenueLevel.lifted at look.ledKnee by the largest hit (VenueLevel.most). pattern's levels are shown as given: the
 --     ring patterns take a drop's hit themselves, through their flash limit. The two are joined in a map the handle reuses,
 --     never in led's lists. No allocation but a colour's first making and the joined map's first keys
---     A wall held by breathe is left out of the levels and the colours: the breath has it
+--     A wall held by breathe is left out of the levels and the colours: the breath has it. tints (the pattern slot's,
+--     CoordVenueLamps.ledTints: a colour key by wall key and column) take a panel of a wall they hold, at its column, all
+--     the way toward that key in place of accent and share; a column they leave out takes accent and share
 --   StadiumStrips.breathe(s, keys, level): between shows (brief 56 item 57) every wall whose key is in keys is held out of
 --     write and its panels shown at level, a share of their built light (0 dark to 1 as built): Transparency built +
 --     (1 - built) * (1 - level), their Color left as it stands (a white wall's is its built one). The caller passes a
@@ -79,6 +81,8 @@ type Wall = ClubRigLed.Wall
 
 local MODULE = "StadiumStrips"
 local WALL_ROWS = 1
+-- a tint's whole way toward its colour (the pattern slot's own tints)
+local TINT_FULL = 1
 local LENS = BuildNames.Rig.Lens
 local LINES_CHUNK = StadiumRigNames.RingLinesChunk
 local LINES_OVERFLOW = LINES_CHUNK .. StadiumRigNames.ChunkSep
@@ -486,12 +490,16 @@ local function keepsColour(s: Strips, key: string): boolean
 end
 
 -- every panel's colour this frame (the header's)
-local function writeColours(s: Strips, share: number?, accent: string?)
+local function writeColours(s: Strips, share: number?, accent: string?, tints: { [string]: { string } }?)
 	local bound, steps, colours = s.bound, s.deps.colorSteps, s.deps.accents
 	for _, wall in s.walls do
 		if not keepsColour(s, wall.key) then
+			local own = if tints ~= nil then tints[wall.key] else nil
 			for _, q in wall.panels do
-				local col = StepTint.next(bound[q.part].tint, accent, share, steps, colours)
+				local key = if own ~= nil then own[q.col] else nil
+				local col = if key ~= nil
+					then StepTint.next(bound[q.part].tint, key, TINT_FULL, steps, colours)
+					else StepTint.next(bound[q.part].tint, accent, share, steps, colours)
 				if col ~= nil then
 					q.part.Color = col
 				end
@@ -544,7 +552,8 @@ function StadiumStrips.write(
 	steady: boolean,
 	level: number,
 	hits: { [string]: number }?,
-	pattern: { [string]: { number } }?
+	pattern: { [string]: { number } }?,
+	tints: { [string]: { string } }?
 )
 	if not s.written then
 		s.written = true
@@ -559,7 +568,7 @@ function StadiumStrips.write(
 		end
 	end
 	ClubRigLed.show(s.shown, look, t, false, steady, shown, levelsShown(s, led, pattern))
-	writeColours(s, share, accent)
+	writeColours(s, share, accent, tints)
 end
 
 -- the walls write shows while keys are held: every wall but theirs, made again only for other keys

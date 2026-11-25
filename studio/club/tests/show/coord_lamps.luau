@@ -13,16 +13,18 @@
 --     without a Led layer;
 --   the stadium: stadiumIndex maps the real plan's LED strip runs to their Led index, ledLevels lays each run's level
 --     on its columns and each bar's on its column, passes the bus's other walls through, and gives nil without a layer;
+--   the LED wall's colour (ClubRigLed: the Wall element's, its built colour back once the pattern lets go), the DJ front
+--     light (RaveRigDj: the DJ element's level and colour), the stadium's per-run and per-bar tints (ledTints);
 --   the halo's tint: RaveRigLoop tints toward the lasers' colour while the slot's tints are given, the rave's own without;
 --   the renderers: ClubRigLook's strobes flash once per fire at its level (ClubRigPars), the pars and the LED wall take
 --     the layer's level and colour, StadiumStrobes.writeLamps lights the addressed bar and StadiumFixtures.write the
 --     addressed wash; with no lamps each runs as before; under reduce motion no strobe flashes; and fires far faster
 --     than the flash rate still flash each lamp at most once a gap (the per-lamp limiter stays in the path).
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_lamps.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigPars.luau studio/club/client/ClubRigLed.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumFixtures.luau studio/club/client/RaveRigLoop.luau
--- The runner passes Kit's source, the Roblox stubs' host and the seven renderers' sources in as `...`; the renderers load
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_lamps.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigPars.luau studio/club/client/ClubRigLed.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumFixtures.luau studio/club/client/RaveRigLoop.luau studio/club/client/DjLight.luau studio/club/client/RaveRigDj.luau
+-- The runner passes Kit's source, the Roblox stubs' host and the nine renderers' sources in as `...`; the renderers load
 -- here behind their requires. It prints one line per check and the totals; it exits with an error when a check fails.
-local kitSrc, stubsSrc, lookSrc, configSrc, parsSrc, ledSrc, strobesSrc, fixturesSrc, loopSrc = ...
+local kitSrc, stubsSrc, lookSrc, configSrc, parsSrc, ledSrc, strobesSrc, fixturesSrc, loopSrc, djLightSrc, djSrc = ...
 local BuildNames = require("../../../build/BuildNames")
 local ClubNames = require("../../client/ClubNames")
 local ClubRave = require("../../client/ClubRave")
@@ -84,6 +86,7 @@ local GLOBALS = table.freeze({
 	error = error,
 	math = math,
 	next = next,
+	rawequal = rawequal,
 	string = string,
 	table = table,
 	tonumber = tonumber,
@@ -192,6 +195,8 @@ local function layerOut(
 		lookOf = table.create(count, 0),
 		heads = nil,
 		headLook = nil,
+		headLandBeat = 0,
+		headWindow = 0,
 	}
 end
 
@@ -452,6 +457,21 @@ do
 		local barList = out[barsFixture.key]
 		check(barList ~= nil and barList[barsFixture.samples[bars[2]]] == 0.6, "ledLevels: a bar's level on its column")
 		check(out.OtherWall == other, "ledLevels: the bus's other walls pass through")
+		local tints = CoordVenueLamps.ledTints(w, lamps, index, st.walls, barsFixture, "white")
+		local runTints = if tints ~= nil then tints[runs[3]] else nil
+		check(
+			runTints ~= nil and runTints[1] == PAIR.hero and #runTints == st.walls[runs[3]],
+			"ledTints: a strip run's own tint (its role's accent) on every column"
+		)
+		local barTints = if tints ~= nil then tints[barsFixture.key] else nil
+		check(
+			barTints ~= nil and barTints[barsFixture.samples[bars[2]]] == PAIR.hero,
+			"ledTints: a bar's own tint on its column"
+		)
+		check(
+			CoordVenueLamps.ledTints(w, nil, index, st.walls, barsFixture, "white") == nil,
+			"ledTints: no layer gives nil (the frame's tint)"
+		)
 	end
 end
 
@@ -604,8 +624,9 @@ end
 do
 	local LED = { Wall = "LedWall", Face = "LedFace", Glass = "GlassLines", Leak = "DoorLeak" }
 	local function panel(col: number): any
-		return { part = {}, col = col, row = 1 }
+		return { part = { Color = "built" }, col = col, row = 1 }
 	end
+	local accents, white = CoordVenueLamps.colours(Kit)
 	local wall = { key = LED.Wall, cols = 2, rows = 1, panels = { panel(1), panel(2) }, light = nil }
 	local face = { key = LED.Face, cols = 1, rows = 1, panels = { panel(1) }, light = nil }
 	local cfg = { dim = 1, ledMode = 1, ledWave = 1, ledBright = 1, ledBase = 0, ledPeak = 1, ledKnee = 0 }
@@ -620,9 +641,14 @@ do
 		bus = { LED = LED },
 		lamps = nil,
 		lampLed = {},
+		lampAccents = accents,
+		lampWhite = white,
+		lampWallColour = nil,
+		lampWallBuilt = {},
 	}
 	ClubRigLed.walls(s)
 	check(wall.panels[1].part.Transparency == 1, "ClubRigLed: no lamps, the wall its own (dark at level 0)")
+	check(wall.panels[1].part.Color == "built", "ClubRigLed: no lamps, the wall's colour untouched")
 	local led = table.create(8, 0)
 	led[CoordVenueLamps.EclipseLed[LED_ID.Wall]] = 0.75
 	s.lamps = CoordVenueLamps.fill(
@@ -639,6 +665,60 @@ do
 		"ClubRigLed: the LED wall takes the Wall element's level on every panel"
 	)
 	check(face.panels[1].part.Transparency == 1, "ClubRigLed: the LED face keeps its own")
+	check(
+		wall.panels[1].part.Color == accents[PAIR.hero] and wall.panels[2].part.Color == accents[PAIR.hero],
+		"ClubRigLed: the LED wall takes the Wall element's colour (hero: the lasers' first colour)"
+	)
+	check(face.panels[1].part.Color == "built", "ClubRigLed: the LED face keeps its colour")
+	s.lamps = nil
+	ClubRigLed.walls(s)
+	check(
+		wall.panels[1].part.Color == "built",
+		"ClubRigLed: the pattern letting go gives the wall its built colour back"
+	)
+end
+
+-- RaveRigDj and DjLight: the DJ front light ---------------------------------------------------------------------------------
+do
+	local DjLight = loaded(djLightSrc, "DjLight", { ["./ClubRave"] = ClubRave })
+	local RaveRigDj = loaded(djSrc, "RaveRigDj", {
+		["./ClubRave"] = ClubRave,
+		["./DjLight"] = DjLight,
+		["./RigCache"] = {},
+		["./RaveRigNames"] = { Rig = { DjLight = "DjLight" } },
+		["./RaveRigState"] = {},
+	})
+	local light: any = {
+		Brightness = 3,
+		Color = "built",
+		IsA = function(_: any, class: string): boolean
+			return class == "Light"
+		end,
+	}
+	local ref: any = {
+		Value = light,
+		IsA = function(_: any, class: string): boolean
+			return class == "ObjectValue"
+		end,
+	}
+	local c: any = {
+		white = "white",
+		script = {
+			FindFirstChild = function(_: any, _name: string): any
+				return ref
+			end,
+		},
+	}
+	local C: any = { DjBrightness = 4 }
+	local h = RaveRigDj.new()
+	local accents = CoordVenueLamps.colours(Kit)
+	RaveRigDj.drive(h, { state = {}, accentLight = {} }, c, {}, C, 0.5, accents[PAIR.hero])
+	check(
+		light.Brightness == 4 * 0.5 and light.Color == accents[PAIR.hero],
+		"RaveRigDj: the pattern's DJ element at its level in its colour"
+	)
+	RaveRigDj.back(h)
+	check(light.Brightness == 3 and light.Color == "built", "RaveRigDj: handed back as built")
 end
 
 -- StadiumStrobes: the bars' strobes ---------------------------------------------------------------------------------------

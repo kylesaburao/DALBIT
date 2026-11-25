@@ -62,8 +62,10 @@
 --     limiter's answer (the strips' FlashGuard.emitter, RigStadium's), a refused fire holding the run's or bar's last
 --     level and asking again next frame; the bars ask once a frame for all their fires (one wall, one limiter key).
 --     Reuses w's tables
---   CoordVenueLamps.ledAccent(lamps) -> string?
---     the room accent the stadium's strips tint toward: the first lit Led or LedBars lamp's (nil: white)
+--   CoordVenueLamps.ledTints(w, lamps, index, walls, bars, white) -> { [string]: { string } }?
+--     the stadium's LED tints by wall key and column for StadiumStrips.write: each strip run the Led layer holds at its
+--     lamp's role (its room accent, or white, the strips' white key), each bar the LedBars layer holds at its own (a bar
+--     the layer leaves out none: the frame's tint); nil while neither layer is active. Reuses w's tables
 -- Pure: no Roblox API but Color3 values passed through, no Kit. Allocation per frame: none once warm. State: each Writer's own. ModuleScript at ReplicatedStorage.DalbitClub.CoordVenueLamps.
 -- Mirror of studio/club/client/CoordVenueLamps.luau. Test: studio/club/tests/show/coord_lamps.luau.
 local CoordNames = require("./Show/Coord/CoordNames")
@@ -132,6 +134,9 @@ export type Writer = {
 	-- the fire beat each Led and LedBars lamp last flashed (wish), by its index
 	stripDone: { [number]: number },
 	barDone: { [number]: number },
+	-- the LED tints handed out (ledTints), and the lists this writer owns in it, by wall key
+	tints: { [string]: { string } },
+	tintRuns: { [string]: { string } },
 }
 
 local eclipseLed: { [string]: number } = {}
@@ -160,6 +165,8 @@ function CoordVenueLamps.new(): Writer
 		runs = {},
 		stripDone = {},
 		barDone = {},
+		tints = {},
+		tintRuns = {},
 	}
 end
 
@@ -514,9 +521,63 @@ function CoordVenueLamps.stadiumFrame(
 	return lamps, index
 end
 
-function CoordVenueLamps.ledAccent(lamps: Lamps): string?
-	local strips = firstAccent(lamps, lamps.layers[LAYER.Led], 1, math.huge)
-	return if strips ~= nil then strips else firstAccent(lamps, lamps.layers[LAYER.LedBars], 1, math.huge)
+-- the writer's tint list for a wall key
+local function tintsOf(w: Writer, key: string): { string }
+	local list = w.tintRuns[key]
+	if list == nil then
+		list = {}
+		w.tintRuns[key] = list
+	end
+	return list
+end
+
+-- a role's tint key: its room accent, or white for white
+local function tintOf(lamps: Lamps, role: string, white: string): string
+	local accent = CoordVenueLamps.accentOf(lamps, role)
+	return if accent ~= nil then accent else white
+end
+
+function CoordVenueLamps.ledTints(
+	w: Writer,
+	lamps: Lamps?,
+	index: StadiumIndex,
+	walls: { [string]: number },
+	bars: RoomBus.Bars?,
+	white: string
+): { [string]: { string } }?
+	local strips = CoordVenueLamps.layerOf(lamps, LAYER.Led)
+	local barLayer = CoordVenueLamps.layerOf(lamps, LAYER.LedBars)
+	if lamps == nil or (strips == nil and barLayer == nil) then
+		return nil
+	end
+	local out = w.tints
+	for key in out do
+		out[key] = nil
+	end
+	if strips ~= nil then
+		for key, n in index.strips do
+			local cols = walls[key]
+			if CoordVenueLamps.level(strips, n) ~= nil and cols ~= nil then
+				local list = tintsOf(w, key)
+				local tint = tintOf(lamps, strips.colour[n], white)
+				for col = 1, cols do
+					list[col] = tint
+				end
+				out[key] = list
+			end
+		end
+	end
+	if barLayer ~= nil and bars ~= nil then
+		local list: { [number]: string? } = tintsOf(w, bars.key)
+		for name, col in bars.samples do
+			local n = index.bars[name]
+			list[col] = if CoordVenueLamps.level(barLayer, n) ~= nil and n ~= nil
+				then tintOf(lamps, barLayer.colour[n], white)
+				else nil
+		end
+		out[bars.key] = tintsOf(w, bars.key)
+	end
+	return out
 end
 
 return table.freeze(CoordVenueLamps)

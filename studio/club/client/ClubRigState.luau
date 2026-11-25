@@ -27,7 +27,9 @@
 --   strobeFire, strobeLevel
 --                        each strobe's last flashed fire beat by its number (CoordVenueLamps.flashed) and the level of its
 --                        pattern flash by place, nil outside one (ClubRigLook.flashes)
---   lampLed              the LED walls' pattern levels by wall key (ClubRigLed.walls)
+--   lampLed, lampWallColour, lampWallBuilt
+--                        the LED walls' pattern levels by wall key, the LED wall's pattern colour written last (nil: its
+--                        built colours) and each of its panels' built colour (ClubRigLed.walls)
 --   dropUntil, peakUntil, rampUntil, drops, cuePos, holdDrops, holdPeaks, burst
 --                        the drops, peaks and the cue map's ramps (ClubRigDrops)
 --   emitters, strobeKeys, headKeys
@@ -129,6 +131,8 @@ export type State = {
 	strobeFire: { [number]: number },
 	strobeLevel: { [number]: number? },
 	lampLed: { [string]: { number } },
+	lampWallColour: Color3?,
+	lampWallBuilt: { [BasePart]: Color3 },
 	dropUntil: number,
 	peakUntil: number,
 	rampUntil: number,
@@ -266,6 +270,8 @@ function ClubRigState.new(
 		strobeFire = {},
 		strobeLevel = {},
 		lampLed = {},
+		lampWallColour = nil,
+		lampWallBuilt = {},
 		dropUntil = -math.huge,
 		peakUntil = -math.huge,
 		rampUntil = -math.huge,
