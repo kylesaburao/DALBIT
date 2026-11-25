@@ -535,6 +535,9 @@ function methods.IsA(o: any, class: any)
 	local c = data[o].class
 	return c == class or (ISA[c] and ISA[c][class]) == true or class == "Instance"
 end
+function methods.GetFullName(o: any)
+	return path(o)
+end
 function methods.IsDescendantOf(o: any, a: any)
 	local p = data[o].parent
 	while p do

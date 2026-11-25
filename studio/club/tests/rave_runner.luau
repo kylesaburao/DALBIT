@@ -8,6 +8,7 @@
 --     render; with no input, rest alone;
 --   each rig writes only its venue's bus, and resting or releasing one leaves the other's writes going;
 --   stopping either rig's session (its tag removed) clears its bus and its VenueShows entry and leaves the other running;
+--   a tagged rig outside the Workspace (a stored copy) runs no session and warns once;
 --   a family no writer covers warns once, naming it, through RigSession at its start, and only then;
 --   out of sight (F7-04): RigSight's gate over the rig's box (in sight with no camera, out beyond Margin plus Hysteresis,
 --     held between); RigSession hands a session back once as its sight turns false and runs no hook until it is true; a
@@ -49,6 +50,8 @@ local put = RaveRoblox.put
 local methods = RaveRoblox.methods
 
 local VENUE_S = "runner_second"
+-- RaveRig's warning for a tagged rig outside the Workspace (its text, as the script gives it)
+local STORED_WARN = "outside the Workspace carries the show rig tag"
 -- no such Kit.Sound list: no track is the second venue's shipped one, so its test track compiles (RaveRigVenue's hard list warns)
 local NO_LIST = "runner_no_list"
 local TRACK_E, TRACK_S = mock.TRACK_HARD, mock.TRACK_CLUB
@@ -291,6 +294,28 @@ test("stopping ECLIPSE leaves the second rig", function()
 	truthy(not busE.active, "nothing writes ECLIPSE's bus after its stop")
 	truthy(log.frames == frames + 60 and VenueShows.of(VENUE_S) ~= nil, "the second rig runs on")
 	truthy(log.releases == 0, "the second rig isn't released")
+end)
+
+test("a tagged rig outside the Workspace (a stored copy) runs no session, warned once", function()
+	local w, rig, log = sideBySide()
+	local stored = new("Model", "Rig", new("Folder", "Stored"))
+	data[stored].attrs[VenueNames.Attr.Venue] = VENUE_S
+	local warned = #w.warns
+	for _, h in w.tagAdded.handlers do
+		if not h.off then
+			h.fn(stored)
+			h.fn(stored)
+		end
+	end
+	mock.play(w, FROM, 60)
+	truthy(#log.started == 1 and log.started[1] == rig, "only the Workspace rig's session started")
+	local said = 0
+	for i = warned + 1, #w.warns do
+		if string.find(w.warns[i], STORED_WARN, 1, true) ~= nil then
+			said += 1
+		end
+	end
+	truthy(said == 1, "the stored copy warned once: " .. said)
 end)
 
 -- the camera at x on the world's axis (the rigs' unit boxes stand at the origin), or none
