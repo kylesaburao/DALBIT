@@ -83,3 +83,36 @@ this brief builds only the generic layer they plug into.
 13. **The six patterns and the layer are the spec** (the user: "Accepted"): `docs/detail-notes/85-coordinated-firing/`
     (RUNWAY, CAROUSEL with ROUND/MIRROR/OPPOSITES, KICK WAVE with OUT/BOUNCE/SIDES, RISER, BURST, CANOPY). The build
     matches them; the generic layer (items 1 to 9) is built first, then the patterns are fitted as data.
+14. **Values the spec leaves open** (lasers' proposal, the director's yes): the drawn pool beyond the 64-light budget
+    at 0.5 of today's level; the landing SpotLight's Range ends 2 studs past the hit (RangeMargin).
+15. **Fitting order** (the director): the three pattern data packages (BURST and RISER; KICK WAVE and CAROUSEL with
+    variants; CANOPY and RUNWAY with the outro) are written in parallel once PatternSlot's types are fixed, beside the
+    engine's figure adapters; one Play covers all six at both venues, one case per pattern.
+16. **Stadium heads tilt through straight down** (the user, 2026-11-24, asked how the two stadium 1-beat moves the
+    accepted design can't make lit at 1.5x (RINGS<->SPIRAL for the r139 heads, ONE<->TIGHT RING for the r115 heads)
+    should go; answer "Tilt through straight down", against the rec "those heads go dark"): the stadium heads' tilt limit
+    lets a beam swing through straight down instead of panning round, a fixture-limit change in SeoulShowPlan with its
+    regeneration. A move that still can't fit lit after this is reported to the director, not darkened silently.
+17. **RINGS<->SPIRAL at the stadium takes two beats** (the user, 2026-11-24: "Two-beat sweep (Rec)"; after item 16 the
+    r139 heads still need 0.436 s of pan against a 0.309 s beat at 194 bpm): for that change only, the stadium heads
+    start a beat earlier and land on the bar line, all lit (0.619 s window). ONE<->TIGHT RING fits one beat lit after
+    item 16 (tilt limit about 8.3 degrees past straight down).
+18. **Tilt depth** (lasers' decision under item 16, the director's yes): the stadium heads may tilt 47.6 degrees past
+    straight down (TiltMin about -2.40 rad), the deepest any planned move needs (RISER's glide to the meeting point and
+    BURST's fly-out for the r139 heads; RINGS<->SPIRAL needs 11.1, ONE<->TIGHT 8.7), so every move takes its shortest
+    travel. The regeneration test asserts the source covers what HeadLooks derives.
+19. **The regeneration's route** (the director, on lasers' trial): SeoulShowPlan's committed pages differ from today's
+    full `seoul_plan.py` output (35 pages, 9 Roof FAILs), so no full run is committed. The change lands as the two
+    HeadLimits blocks exactly as the generator emits them from the changed `seoul_production_client.py` and Kit inputs,
+    with a test that the page's HeadLimits equal the generator's; the rest of the page is untouched. The 18
+    PreparedNumerics SharedFamilyScene renames keep their folder, so they are safe for every served checkout (Rojo
+    quirks: a file rename crashes nothing); approved as the procedure's migration. The joints_test CHANGED rows for
+    HEAD_PAN_SPEED and HEAD_TILT_SPEED cite item 10 in DECISIONS; the seoul-production kit_inputs guard takes the
+    HeadTiltPastDown key (item 18).
+20. **Headroom** (the user, 2026-11-24: "Rescale to fit (Rec)"; the accepted spec's checker tested only the lowest
+    beam): in ECLIPSE, CANOPY's wave is rescaled into the halo's Under headroom (its peak about 1 stud lower, the shape
+    kept); BURST's upper rungs and the Stacks' fans keep their aims, clipped to the clearance as today. At the stadium,
+    HoopInner's level chords slope down about 1.4 degrees to clear the ring rig.
+21. **The Play is released in advance** (the user, 2026-11-24: "I grant release for play test when it comes"): the
+    one 13-case Play in TestPlace2 runs as soon as the patterns, the regeneration and the landing are ready, with no
+    further ask. The ECLIPSE MOONLIGHT turn still needs the user's release.
