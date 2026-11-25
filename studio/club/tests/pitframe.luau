@@ -29,9 +29,13 @@ local OnFrame = Mock.load(onFrameSrc, "OnFrame", {
 	["../Kit"] = Kit,
 	["../BuildingFrame"] = BuildingFrame,
 })
--- ClubRigFixtures and ClubRigState give ClubRigHeads its types alone
-local ClubRigHeads =
-	Mock.load(headsSrc, "ClubRigHeads", { ClubRave = ClubRave, ClubRigFixtures = {}, ClubRigState = {} })
+-- ClubRigFixtures and ClubRigState give ClubRigHeads its types alone; CoordVenueLamps (a slot role's colour, read only
+-- with a rave bus) is never reached here
+local ClubRigHeads = Mock.load(
+	headsSrc,
+	"ClubRigHeads",
+	{ ClubRave = ClubRave, ClubRigFixtures = {}, ClubRigState = {}, CoordVenueLamps = {} }
+)
 -- the stand-ins' own constructors, as the loaded modules see them
 local Vector3New = Mock.load("return Vector3.new", "Vector3", {})
 local CFrameNew = Mock.load("return CFrame.new", "CFrame", {})
