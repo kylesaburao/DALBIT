@@ -338,6 +338,87 @@ do
 	)
 end
 
+-- halves by the order's ranks, and a step table under REDUCE MOTION ------------------------------------------------
+
+do
+	local counts: { [string]: number } = { [LAYER.Lasers] = 3, [LAYER.Wash] = 1 }
+	local function ref(layer: string, i: number): CoordTypes.FixtureRef
+		return { layer = layer, index = i, id = layer .. i }
+	end
+	-- the first side holds lasers 1 and 3, the second lasers 2 and 3 (3 on the line) and the one wash
+	local halvesOrder: CoordTypes.Order = {
+		name = ORDER.Halves,
+		groups = {
+			{ ref(LAYER.Lasers, 1), ref(LAYER.Lasers, 3) },
+			{ ref(LAYER.Lasers, 2), ref(LAYER.Lasers, 3), ref(LAYER.Wash, 1) },
+		},
+	}
+	local built = orders(counts, ORDER.Rows)
+	built[ORDER.Halves] = halvesOrder
+	local sides: CoordTypes.LayerPlan = {
+		layer = LAYER.Lasers,
+		role = ROLE.Lead,
+		order = ORDER.All,
+		rule = { kind = CoordNames.Rule.Unison, halves = ORDER.Halves },
+		grid = { stepBeats = 1, lapBeats = 1 },
+		levels = { base = 0, hot = 1 },
+		colours = { base = LaserNames.Colour.Hero },
+	}
+	local washSupport: CoordTypes.LayerPlan = {
+		layer = LAYER.Wash,
+		role = ROLE.Support,
+		levels = { base = 0, hot = 1 },
+		colours = { base = LaserNames.Colour.Hero },
+	}
+	local wave: { number } = { 0, 0.5, 1, 0.5 }
+	local stepped: CoordTypes.LayerPlan = {
+		layer = LAYER.Lasers,
+		role = ROLE.Lead,
+		order = ORDER.All,
+		rule = { kind = CoordNames.Rule.Unison },
+		grid = { stepBeats = 1, lapBeats = #wave },
+		levels = { base = 0.4, hot = 0.6, steps = wave },
+		colours = { base = LaserNames.Colour.Hero },
+	}
+	local stage: CoordTypes.Stage =
+		{ start = { share = 0, beats = 0 }, lead = { LAYER.Lasers }, plans = { sides, washSupport } }
+	local still: CoordTypes.Stage = { start = { share = 0, beats = 0 }, lead = { LAYER.Lasers }, plans = { stepped } }
+	local pattern: Pattern = {
+		name = "halves",
+		entries = {
+			{ section = SECTION.Main, venues = { [ECLIPSE.Id] = { stages = { stage }, reduced = { still } } } },
+		},
+		landing = { base = 0, hot = 0 },
+	}
+	local r = resolverFor(ECLIPSE.Id, { pattern }, counts, built)
+	local main = runOf(SECTION.Main, 1)
+	local sideOk = true
+	for beat = 0, 3 do
+		local f = CoordResolve.frame(r, posAt(main, beat), false) :: CoordResolve.Frame
+		local lasers, wash = f.layers[LAYER.Lasers], f.layers[LAYER.Wash]
+		local first = beat % 2 == 0
+		sideOk = sideOk
+			and lasers.fire[1] == first
+			and lasers.fire[2] == not first
+			and lasers.fire[3]
+			and wash.fire[1] == not first
+	end
+	check(
+		sideOk,
+		"halves fire by the halves order's ranks: a layer on one side alone keeps its side, a site on the line fires in both"
+	)
+	local levels: { number } = {}
+	for beat = 0, #wave - 1 do
+		local f = CoordResolve.frame(r, posAt(main, beat), true) :: CoordResolve.Frame
+		local lasers = f.layers[LAYER.Lasers]
+		levels[beat + 1] = if lasers.fire[1] then -1 else lasers.level[1]
+	end
+	check(
+		levels[1] ~= levels[3] and levels[1] >= stepped.levels.base and levels[3] <= (stepped.levels.hot :: number),
+		"under REDUCE MOTION a step table still steps (CANOPY's slow wave), and nothing fires"
+	)
+end
+
 -- a real stadium track: item 4's limits --------------------------------------------------------------------------------
 
 do

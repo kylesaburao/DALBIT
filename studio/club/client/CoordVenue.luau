@@ -22,7 +22,8 @@
 --     (counts) -> CoordTypes.Orders), deps.warn Roblox's warn. nil with the pattern slot off
 --   CoordVenue.feed(h) -> VenueTrack.CoordFeed
 --   CoordVenue.lasers(h, key, engine, map, beat, calm) -> LaserEngine.Coord?
---     this frame's lasers (the frame is resolved here, once a frame, for the other paths to read)
+--     this frame's lasers (the frame is resolved here, once a frame, for the other paths to read); with no key, engine
+--     or map (no track playing on the engine) the frame is cleared and nil given, so no path keeps a stale one
 --   CoordVenue.lasersFor(h) -> StadiumLasers.CoordLasers
 --     lasers bound to h, the callback StadiumLasers.new takes
 --   CoordVenue.NoHandle: nil typed Handle?, the handle type's name for a module that loads this one only with the slot on
@@ -76,6 +77,7 @@ export type Deps = {
 
 export type Handle = {
 	deps: Deps,
+	venue: string,
 	patterns: { CoordTypes.Pattern },
 	-- the engine the resolver and grid were built on, and the track's key
 	engine: LaserEngine.Engine?,
@@ -116,9 +118,12 @@ function CoordVenue.new(deps: Deps): Handle?
 	if not tuning.Pattern.Enabled then
 		return nil
 	end
+	-- the one venue id the patterns are built for and the resolver plays (Kit.ShowVenues entries' Id)
+	local venue = Kit.ShowVenues[deps.venueId].Id
 	return {
 		deps = deps,
-		patterns = CoordPatterns.build({ deps.venueId }, tuning, deps.warn),
+		venue = venue,
+		patterns = CoordPatterns.build({ venue }, tuning, deps.warn),
 		engine = nil,
 		key = nil,
 		resolver = nil,
@@ -196,7 +201,7 @@ local function bind(h: Handle, key: string, engine: LaserEngine.Engine): CoordRe
 		groups[layer] = CoordResolve.groupsFrom(orders, layer, count)
 	end
 	local r = CoordResolve.new({
-		venue = Kit.ShowVenues[h.deps.venueId].Id,
+		venue = h.venue,
 		patterns = h.patterns,
 		counts = counts,
 		groups = groups,
@@ -235,9 +240,9 @@ end
 
 function CoordVenue.lasersFor(h: Handle): StadiumLasers.CoordLasers
 	return function(
-		key: string,
-		engine: LaserEngine.Engine,
-		map: BeatMap.BeatMap,
+		key: string?,
+		engine: LaserEngine.Engine?,
+		map: BeatMap.BeatMap?,
 		beat: number,
 		calm: boolean
 	): LaserEngine.Coord?
@@ -247,13 +252,16 @@ end
 
 function CoordVenue.lasers(
 	h: Handle,
-	key: string,
-	engine: LaserEngine.Engine,
-	map: BeatMap.BeatMap,
+	key: string?,
+	engine: LaserEngine.Engine?,
+	map: BeatMap.BeatMap?,
 	beat: number,
 	calm: boolean
 ): LaserEngine.Coord?
 	h.frame = nil
+	if key == nil or engine == nil or map == nil then
+		return nil
+	end
 	local r = bind(h, key, engine)
 	local grid = h.grid
 	if r == nil or grid == nil then

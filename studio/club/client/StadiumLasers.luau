@@ -46,11 +46,12 @@ local MODULE = "StadiumLasers"
 local FORCE_ATTR = ClubLightsNames.Player.LaserForce
 
 -- the pattern slot's lasers at a beat (CoordVenue.lasersFor): the track's key, its engine and beat map, the beat and
--- reduce motion; nil while no pattern drives the lasers
+-- reduce motion; nil while no pattern drives the lasers. step calls it with no key, engine or map on a frame with no
+-- engine frame, so the slot drops its frame
 export type CoordLasers = (
-	key: string,
-	engine: LaserEngine.Engine,
-	map: BeatMap.BeatMap,
+	key: string?,
+	engine: LaserEngine.Engine?,
+	map: BeatMap.BeatMap?,
 	beat: number,
 	calm: boolean
 ) -> LaserEngine.Coord?
@@ -152,6 +153,15 @@ local function show(s: Lasers, level: string?)
 	end
 end
 
+-- no engine frame this frame: the pattern slot drops its frame too, so no path keeps a stale one
+local function noFrame(s: Lasers, calm: boolean): EngineLaserPass.Frame?
+	local coord = s.coord
+	if coord ~= nil then
+		coord(nil, nil, nil, 0, calm)
+	end
+	return nil
+end
+
 function StadiumLasers.step(
 	s: Lasers,
 	key: string?,
@@ -164,18 +174,18 @@ function StadiumLasers.step(
 	if key == nil or analysis == nil then
 		s.engine = nil
 		show(s, nil)
-		return nil
+		return noFrame(s, calm)
 	end
 	local engine, map = LaserHost.engine(s.host, key, analysis)
 	s.engine, s.map = engine, map
 	if engine == nil or map == nil then
 		show(s, nil)
-		return nil
+		return noFrame(s, calm)
 	end
 	local beat = BeatMap.beatAt(map, pos)
 	if beat == nil then
 		s.warnOnce("the song's place has no beat on the track's beat map; the lasers stay dark", key)
-		return nil
+		return noFrame(s, calm)
 	end
 	s.pos, s.now = pos, ListenerClock.now()
 	local ctx = s.ctx

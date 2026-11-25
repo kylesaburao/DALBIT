@@ -27,10 +27,11 @@
 --     lookSteps gives the look's value the same way, at the member's own place (each group its own lag), or stretched
 --     over lookSpan from the plan's start, the last held
 --   - a fire: PhaseRule.step's (bounce and the mirror pointer's return leg by the rule, skipCycles by the grid), and
---     with the rule's halves only the half the cycle's parity names (bothHalves: every half). A member in a fire shows hot (its
+--     with the rule's halves only the half the cycle's parity names, by the halves order's ranks (a site in both halves
+--     fires in both; bothHalves: every half). A member in a fire shows hot (its
 --     colour hot[cycle mod #hot + 1]); the step after shows tail; else base. A fire's beat is the step it began on,
 --     snapped to the finest grid (Kit.ShowCoord.Grid.StepBeats) from its origin (a reversed entry's: its bar's line).
---     Under REDUCE MOTION nothing fires
+--     Under REDUCE MOTION nothing fires (a step table still steps)
 --   - level shaping from the plan's start: risePerBar gives min(hot, base + risePerBar * bars started), so the first
 --     bar already takes one rise, rampOver moves base to hot evenly,
 --     fadeBeats fades in; colours.swapBeats swaps the base between hero and accent
@@ -133,8 +134,8 @@ export type Fire = { beat: number, emitters: { number } }
 export type Span = { startBeat: number, endBeat: number }
 
 -- a plan's resolved addressing and timing for one track: each addressed fixture's order rank (0-based; nil: not
--- addressed) and its slot in the plan's covered groups (rankSteps' index), the order's count, the halves order's group
--- of each fixture (1-based), and the effective rule and grid
+-- addressed) and its slot in the plan's covered groups (rankSteps' index), the order's count, each fixture's sides of
+-- the halves order (a mask: bit 1 the order's rank 0 group, bit 2 its rank 1 group), and the effective rule and grid
 type Resolved = {
 	rank: { [number]: number },
 	slot: { [number]: number },
@@ -355,12 +356,13 @@ local function resolve(r: Resolver, plan: LayerPlan, lead: LayerPlan?, variant: 
 	if rule ~= nil and rule.halves ~= nil then
 		local halves = byOrder[rule.halves]
 		if halves ~= nil then
+			-- each fixture's sides as a mask, by its groups' ranks in the whole halves order (rank 0 the first side's
+			-- bit, rank 1 the second's): a site on the line, in both groups, fires in both halves
 			local map: { [number]: number } = {}
-			for g, group in halves.groups do
+			for _, group in halves.groups do
+				local bit = bit32.lshift(1, group.rank % 2)
 				for _, i in group.members do
-					if map[i] == nil then
-						map[i] = g
-					end
+					map[i] = bit32.bor(map[i] or 0, bit)
 				end
 			end
 			halfOf = map
@@ -414,7 +416,7 @@ local function firesAt(res: Resolved, place: number, half: number?, t: number): 
 	local bounce = rule ~= nil and rule.bounce == true
 	local mirror = rule ~= nil and rule.pointerMode == POINTER_MODE.Mirror
 	local fires, since = PhaseRule.step(grid, place, t, bounce, mirror)
-	if fires and half ~= nil and (PhaseRule.cycle(grid, t) % 2) + 1 ~= half then
+	if fires and half ~= nil and bit32.band(half, bit32.lshift(1, PhaseRule.cycle(grid, t) % 2)) == 0 then
 		return false, math.huge
 	end
 	return fires, since
@@ -523,7 +525,9 @@ local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock
 	local dark = plan.role == ROLE.Dark
 	local base, hot = shaped(plan, clock.sinceStart, clock.sectionBeats, r.input.barBeats)
 	local grid = res.grid
-	local firing = not dark and plan.role ~= ROLE.Hold and grid ~= nil and not clock.reduceMotion
+	-- a step table moves under REDUCE MOTION too (its slow wave); only fires stop there
+	local stepping = not dark and plan.role ~= ROLE.Hold and grid ~= nil
+	local firing = stepping and not clock.reduceMotion
 	local stepped = plan.levels.steps
 	local hotColours = plan.colours.hot
 	local colour: Colour = baseColour(plan.colours, clock.t)
@@ -539,7 +543,7 @@ local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock
 			local c: Colour = colour
 			local share, fire, fireBeat = 0, false, 0
 			local place = if dark then 0 else placeOf(plan, res, i, run)
-			if firing and grid ~= nil and stepped ~= nil then
+			if stepping and grid ~= nil and stepped ~= nil then
 				local value =
 					stepValue(stepped, place, math.floor((clock.t - (grid.offsetBeats or 0)) / grid.stepBeats))
 				if mix then
