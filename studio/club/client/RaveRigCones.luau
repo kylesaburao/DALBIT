@@ -53,7 +53,6 @@ local ClubRave = require("./ClubRave")
 local ClubMusic = require("./ClubMusic")
 local RigCache = require("./RigCache")
 local ClubWarn = require("./ClubWarn")
-local CoordVenue = require("./CoordVenue")
 local RaveShow = require("./RaveShow")
 local RaveHeadCues = require("./RaveHeadCues")
 local RaveRigState = require("./RaveRigState")
@@ -62,6 +61,9 @@ local VenueStep = require("./VenueStep")
 local SavedFrame = require("./SavedFrame")
 local BuildingFrame = require("../DalbitShared/BuildingFrame")
 local Kit = require("../DalbitShared/Kit")
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
+local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
+type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 local Players = game:GetService("Players")
 
 type Cache = RigCache.Cache
@@ -80,7 +82,7 @@ export type Cones = {
 	show: Show?,
 	stepper: VenueStep.Stepper?,
 	-- the venue's pattern slot (brief 85; nil: off), whose heads' levels go on the bus after the core's
-	coord: CoordVenue.Handle?,
+	coord: CoordHandle,
 	comfort: Comfort,
 	warnShow: ClubWarn.Warner,
 	headCues: RaveHeadCues.HeadCues,
@@ -205,7 +207,7 @@ local function headsShown(h: Cones, hs: ClubRave.State, music: AudioPlayer?, tra
 		return false
 	end
 	local coord = h.coord
-	if coord ~= nil then
+	if CoordVenue ~= nil and coord ~= nil then
 		CoordVenue.busHeads(coord, h.bus.heads)
 	end
 	return true

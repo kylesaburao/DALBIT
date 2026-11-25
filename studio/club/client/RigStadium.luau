@@ -163,11 +163,13 @@ local VenueShow = require("./VenueShow")
 local VenueStep = require("./VenueStep")
 local VenueFrame = require("./VenueFrame")
 local ClubWarn = require("./ClubWarn")
-local CoordVenue = require("./CoordVenue")
 local ShowTypes = require("./Show/ShowTypes")
 local Comfort = require("./Show/Comfort")
 local FlashGuard = require("./Show/FlashGuard")
 local Kit = require("../DalbitShared/Kit")
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
+local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
+type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 local BuildingFrame = require("../DalbitShared/BuildingFrame")
 local Scope = require("../DalbitShared/Scope")
 
@@ -516,7 +518,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			else nil
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
 		local look = if moment ~= nil and moments ~= nil then moments.look else nil
-		if coord ~= nil then
+		if CoordVenue ~= nil and coord ~= nil then
 			-- the pattern slot: its heads' levels where no special moment runs (with no moment look), its landing
 			-- light's brightness and the rig's attributes
 			if moment == nil then
@@ -590,7 +592,13 @@ local function lasersOf(deps: Deps, show: RaveRigVenue.Handle): StadiumLasers.La
 		deps.warn(MODULE .. " (" .. deps.venueId .. "): the venue's room has no laser engine; its lasers stay dark")
 		return nil
 	end
-	return StadiumLasers.new(host, show.tracks, deps.warn, show.coord)
+	local coord = show.coord
+	return StadiumLasers.new(
+		host,
+		show.tracks,
+		deps.warn,
+		if CoordVenue ~= nil and coord ~= nil then CoordVenue.lasersFor(coord) else nil
+	)
 end
 
 -- the venue's Djs.IdleFront: its DJ front lights' share at the set the stage isn't at (nil: none)

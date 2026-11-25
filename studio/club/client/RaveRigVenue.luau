@@ -48,7 +48,6 @@
 -- studio/club/client/RaveRigVenue.luau.
 local ClubRave = require("./ClubRave")
 local ClubWarn = require("./ClubWarn")
-local CoordVenue = require("./CoordVenue")
 local EclipseShow = require("./EclipseShow")
 local EclipseShowNames = require("./EclipseShowNames")
 local RaveBuses = require("./RaveBuses")
@@ -62,6 +61,9 @@ local VenueStep = require("./VenueStep")
 local VenueTrack = require("./VenueTrack")
 local PreparedTracks = require("./PreparedTracks")
 local Kit = require("../DalbitShared/Kit")
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
+local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
+type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 
 -- a venue's manifest builder module, typed by ECLIPSE's from its fixed place beside this module (a type only, never
 -- run; P5): the module found by the venue's Manifest name is cast to it. Its build, and its BASELINE speed share scale
@@ -107,7 +109,7 @@ export type Handle = {
 	fixtures: RoomBus.Fixtures?,
 	comfort: ShowTypes.ComfortPolicy,
 	-- the venue's pattern slot (brief 85; nil with Kit.ShowCoord.Pattern.Enabled off)
-	coord: CoordVenue.Handle?,
+	coord: CoordHandle,
 	stop: () -> (),
 }
 
@@ -207,7 +209,9 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		deps.warn(withheld)
 	end
 	local hard = hardOf(venue, warnOnce)
-	local coord = CoordVenue.new({ venueId = deps.venueId, manifest = manifest, orders = nil, warn = deps.warn })
+	local coord = if CoordVenue ~= nil
+		then CoordVenue.new({ venueId = deps.venueId, manifest = manifest, orders = nil, warn = deps.warn })
+		else nil
 	local session = VenueShow.new({
 		venueId = deps.venueId,
 		show = venue.Show,
@@ -224,7 +228,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		numerics = function(key: string)
 			return PreparedTracks.get(deps.venueId, key)
 		end,
-		coord = if coord ~= nil then CoordVenue.feed(coord) else nil,
+		coord = if CoordVenue ~= nil and coord ~= nil then CoordVenue.feed(coord) else nil,
 	})
 	return {
 		session = session,

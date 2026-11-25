@@ -132,6 +132,9 @@ local StadiumLightsCues = require("./StadiumLightsCues")
 local VenueAt = require("./VenueAt")
 local VenueFrame = require("./VenueFrame")
 local Kit = require("../DalbitShared/Kit")
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
+local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
+type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 local Plan = require("../DalbitShared/Plan")
 local BuildingFrame = require("../DalbitShared/BuildingFrame")
 local BuildNames = require("../DalbitShared/BuildNames")
@@ -193,7 +196,7 @@ local function engineOf(deps: Deps, parts: RigSession.Parts, place: VenueFrame.P
 		roles = deps.bus.ROLE,
 		place = place,
 		cues = cues,
-		coord = show.coord,
+		coord = if CoordVenue ~= nil and show.coord ~= nil then CoordVenue.lasersFor(show.coord) else nil,
 		warn = deps.warn,
 	})
 	EclipseLasers.watch(l, parts.scope)

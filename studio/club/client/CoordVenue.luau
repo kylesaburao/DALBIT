@@ -3,7 +3,8 @@
 -- with Kit.ShowCoord.Pattern.Enabled false: new gives nil and every caller keeps today's paths. On, it holds the venue's
 -- patterns (CoordPatterns) and its resolver (CoordResolve), built on the laser engine of the playing track (its section
 -- map is the song read: SongGrid.fromEngine), and hands each delivery path's owner its layer:
---   - the room's flash plan: feed is VenueTrack's deps.coord (the Lasers layer's fires, CoordResolve.laserFires);
+--   - the room's flash plan: feed is VenueTrack's deps.coord (the Lasers layer's fires, CoordResolve.laserFires, as
+--     LaserEngine.coordOnsets' onsets);
 --   - the lasers: lasers fills a LaserEngine.Coord for ctx.coord (StadiumLasers.step, both venues), nil while the Lasers
 --     layer has no plan, so the engine's own frame plays;
 --   - the heads: heads gives intents in the session's order with each head's level the Heads layer's (aims and colours
@@ -22,6 +23,9 @@
 --   CoordVenue.feed(h) -> VenueTrack.CoordFeed
 --   CoordVenue.lasers(h, key, engine, map, beat, calm) -> LaserEngine.Coord?
 --     this frame's lasers (the frame is resolved here, once a frame, for the other paths to read)
+--   CoordVenue.lasersFor(h) -> StadiumLasers.CoordLasers
+--     lasers bound to h, the callback StadiumLasers.new takes
+--   CoordVenue.NoHandle: nil typed Handle?, the handle type's name for a module that loads this one only with the slot on
 --   CoordVenue.heads(h, heads, headCount) -> { FixtureIntent }?
 --   CoordVenue.busHeads(h, levels)
 --     ECLIPSE's heads on its bus (RaveRigCones, after RaveShow.fill): each head the session lit (levels[n] set, head n
@@ -39,9 +43,11 @@ local CoordResolve = require("./Show/Coord/CoordResolve")
 local CoordTypes = require("./Show/Coord/CoordTypes")
 local Kit = require("../DalbitShared/Kit")
 local LaserEngine = require("./Show/Laser/LaserEngine")
+local LaserHost = require("./Show/Laser/LaserHost")
 local RoomTypes = require("./Show/RoomTypes")
 local ShowTypes = require("./Show/ShowTypes")
 local SongGrid = require("./Show/Coord/SongGrid")
+local StadiumLasers = require("./StadiumLasers")
 local VenueTrack = require("./VenueTrack")
 
 type Frame = CoordResolve.Frame
@@ -92,6 +98,10 @@ export type Handle = {
 local CoordVenue = {}
 
 CoordVenue.Attr = ATTR
+-- never a handle: its type is Handle?, for a module that loads this one only with the slot on and so names the type by
+-- typeof(require("./CoordVenue").NoHandle) (nothing new loads with the slot off)
+local noHandle: Handle? = nil
+CoordVenue.NoHandle = noHandle
 
 local function headIndexOf(manifest: ShowTypes.Manifest): { [string]: number }
 	local out: { [string]: number } = {}
@@ -117,13 +127,14 @@ function CoordVenue.new(deps: Deps): Handle?
 		sample = { beat = 0, beatIndex = 0, phase = 0, bar = 0, beatInBar = 0, barPhase = 0, period = 0, phrase = 0 },
 		frame = nil,
 		coord = {
-			look = nil,
+			looks = {},
+			lookCount = 0,
+			lookOf = {},
 			level = {},
 			colour = {},
 			fire = {},
 			fireTime = {},
 			value = {},
-			beams = nil,
 		},
 		intents = {},
 		headIndex = headIndexOf(deps.manifest),
@@ -198,14 +209,39 @@ local function bind(h: Handle, key: string, engine: LaserEngine.Engine): CoordRe
 end
 
 function CoordVenue.feed(h: Handle): VenueTrack.CoordFeed
-	return function(key: string, engine: LaserEngine.Engine, reduceMotion: boolean): VenueTrack.CoordFires?
+	return function(
+		key: string,
+		host: LaserHost.Host,
+		analysis: ShowTypes.TrackAnalysis,
+		reduceMotion: boolean,
+		beatTime: (beat: number) -> number,
+		priority: number
+	): VenueTrack.CoordFires?
+		local engine = LaserHost.engine(host, key, analysis)
+		if engine == nil then
+			return nil
+		end
 		local r = bind(h, key, engine)
 		local grid = h.grid
 		if r == nil or grid == nil then
 			return nil
 		end
 		local fires, spans = CoordResolve.laserFires(r, grid, reduceMotion)
-		return { fires = fires, spans = spans }
+		local onsets: { ShowTypes.Onset } = {}
+		LaserEngine.coordOnsets(engine.rig, fires, beatTime, priority, onsets)
+		return { onsets = onsets, spans = spans }
+	end
+end
+
+function CoordVenue.lasersFor(h: Handle): StadiumLasers.CoordLasers
+	return function(
+		key: string,
+		engine: LaserEngine.Engine,
+		map: BeatMap.BeatMap,
+		beat: number,
+		calm: boolean
+	): LaserEngine.Coord?
+		return CoordVenue.lasers(h, key, engine, map, beat, calm)
 	end
 end
 
@@ -233,10 +269,10 @@ function CoordVenue.lasers(
 		return nil
 	end
 	local coord = h.coord
-	coord.look, coord.beams = layer.look, layer.beams
+	coord.looks, coord.lookCount = layer.looks, layer.lookCount
 	for i = 1, layer.count do
 		coord.level[i], coord.colour[i], coord.fire[i] = layer.level[i], layer.colour[i], layer.fire[i]
-		coord.value[i] = layer.value[i]
+		coord.value[i], coord.lookOf[i] = layer.value[i], layer.lookOf[i]
 		local t = if layer.fire[i] then BeatMap.timeAt(map, layer.fireBeat[i]) else nil
 		coord.fireTime[i] = if t ~= nil then t else math.huge
 	end
