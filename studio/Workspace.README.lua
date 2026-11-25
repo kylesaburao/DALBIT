@@ -2516,7 +2516,8 @@ doesn't step ECLIPSE's cue reader while PausedAt is set, so no cue fires in
 a pause and the map carries on from the same place. A seek (a Studio and
 staff test hook, server only: a number set on ReplicatedStorage.SoundSync
 as Kit.Sound.Staff.SeekAttribute and the zone, Seek_Eclipse, from the
-Server command bar; the music Script clears it) moves the zone's track to
+Server command bar; the music Script clears it; the pick hook is the same with Kit.Sound.Staff.PickAttribute,
+Pick_Eclipse, holding a track key the music Script plays through Playlists.pick) moves the zone's track to
 that many seconds in, or from its end when negative (Playlists.seek,
 Transport.seek): TrackStart that far before now, the player's
 TimePosition, NextStart and the next track's preload as a resume sets
