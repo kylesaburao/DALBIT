@@ -101,3 +101,11 @@ this brief builds only the generic layer they plug into.
     straight down (TiltMin about -2.40 rad), the deepest any planned move needs (RISER's glide to the meeting point and
     BURST's fly-out for the r139 heads; RINGS<->SPIRAL needs 11.1, ONE<->TIGHT 8.7), so every move takes its shortest
     travel. The regeneration test asserts the source covers what HeadLooks derives.
+19. **The regeneration's route** (the director, on lasers' trial): SeoulShowPlan's committed pages differ from today's
+    full `seoul_plan.py` output (35 pages, 9 Roof FAILs), so no full run is committed. The change lands as the two
+    HeadLimits blocks exactly as the generator emits them from the changed `seoul_production_client.py` and Kit inputs,
+    with a test that the page's HeadLimits equal the generator's; the rest of the page is untouched. The 18
+    PreparedNumerics SharedFamilyScene renames keep their folder, so they are safe for every served checkout (Rojo
+    quirks: a file rename crashes nothing); approved as the procedure's migration. The joints_test CHANGED rows for
+    HEAD_PAN_SPEED and HEAD_TILT_SPEED cite item 10 in DECISIONS; the seoul-production kit_inputs guard takes the
+    HeadTiltPastDown key (item 18).
