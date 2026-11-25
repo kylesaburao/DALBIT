@@ -26,7 +26,7 @@ type Values = PatternValues.Values
 
 local ROLE = CoordNames.Role
 local MOVE = CoordNames.Move
-local HERO = LaserNames.Colour.Hero
+local HERO: LaserNames.Colour = LaserNames.Colour.Hero
 
 local AT_START: CoordTypes.At = table.freeze({ share = 0, beats = 0 })
 -- a look held with no change: one bar, and no travel
