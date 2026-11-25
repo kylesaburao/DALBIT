@@ -10511,7 +10511,24 @@ Kit.ShowCoord = table.freeze({
 		}),
 	}),
 	Phase = table.freeze({}),
-	Heads = table.freeze({}),
+	-- the named head looks by venue (HeadLooks; brief 85 item 6): ECLIPSE's Room (the share of the way its crown and
+	-- spread move pools in and out from the floor centre); the stadium's Bowl, figures round the stage, radii in studs and
+	-- turns in degrees, by ring from the stage out
+	Heads = table.freeze({
+		[Kit.ShowVenues.eclipse.Id] = table.freeze({ Room = table.freeze({ Share = 0.3 }) }),
+		[Kit.ShowVenues.hanmadang.Id] = table.freeze({
+			Bowl = table.freeze({
+				Rings = table.freeze({ 70, 105, 140 }),
+				Pylon = 190,
+				PylonTurn = 6,
+				One = 120,
+				OneTurns = table.freeze({ -7.5, 0, 7.5 }),
+				Tight = 100,
+				SpiralTurns = table.freeze({ 0, 4, 8 }),
+				Meet = 30,
+			}),
+		}),
+	}),
 	Landing = table.freeze({
 		Enabled = false,
 		Angle = 60,
