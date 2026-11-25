@@ -1,5 +1,32 @@
 # Director handoff
 
+## Close-out (2026-11-25, director session; brief 85's final Play FAILED)
+
+The user's standing order, relayed by the lasers builder and confirmed by the user ("I have given a standing request
+to lasers regarding close-out. Please follow it"): "If the playtest reports as FAIL, report back to main session to
+request closeout. First action of next director is complete code review through Fable agents to identify faults.
+"Step back from the issues and stop attempting patches on observed issues, and focus on the wider picture.""
+
+- **Next director, first action:** a complete code review of brief 85 (branch `lasers-85` at 4ff37e394, against
+  `docs/prompts/85-coordinated-firing.md` items 1 to 25 and the accepted spec `docs/detail-notes/85-coordinated-firing/`)
+  through Fable agents, to find faults. No patching of observed Play failures first; look at the wider picture (the
+  lasers builder's reading: the coord layer's live wiring (rig scripts, settings, streaming, sampling) is weakly covered
+  offline).
+- **The final Play** (TestPlace2 at 0eb986b00, playtest on Opus, 15 recipes): 9 PASS; FAIL eclipse/hanmadang
+  kick_wave aims_still, eclipse riser_burst black_beat, eclipse_landing; NOT RUN eclipse_reduce_motion (the client's
+  Setting_ReduceMotion stayed false: the settings hook didn't take, so hanmadang's REDUCE MOTION pass is unproven) and
+  hanmadang_runway; the stadium LED strips are on the client but not driven. Every line is in `docs/builders/lasers.md`
+  "Closeout (2026-11-25 ...)".
+- **Nothing landed; MOONLIGHT unchanged** (no studio/ change on main since 2026-11-21; no write turn ran; no save due).
+  `lasers-85` 4ff37e394 and `lasers-85-play` 0eb986b00 are pushed. The drafted ECLIPSE turn (`k-bbq-roblox-lasers/
+  85-turn-expected.md`, `85-writer-brief.md`) must add ClubRig.client commits 9948cd1c2, a1f401216, f6d02d3a4.
+- **Session rules in force:** every subagent at least Opus ("All subagents for this session at minimum are Opus 5.5");
+  BUILDER.md "A pre-Play review" and "Play recipes follow the architecture" (both new).
+- **Landed this session (docs and tooling only):** brief 85 and its spec; docs/ops/setup.md, onboarding.md and the
+  `/moonlight-developer-install` and `/moonlight-onboarding` skills; the README's Developer setup; playtest rules (still
+  the sky, the 4000-character cut); rojo.md's narrower size compare; accepted users in studio-mcp.md.
+- TestPlace2 is at 0eb986b00, rebuilt, unsaved, in Edit. Rojo serves and the auto-pull are stopped at this close-out.
+
 ## Live: firing-pattern research (2026-11-24, director session)
 
 Session rule (the user, 2026-11-24): "All subagents for this session at minimum are Opus 5.5": every agent, playtest
