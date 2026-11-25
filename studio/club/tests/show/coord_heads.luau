@@ -501,8 +501,8 @@ end
 
 do
 	-- tilt through straight down (item 16): HeadLooks' requirement for ONE RING <-> TIGHT RING, whose pools cross under
-	-- their heads. The planner checks below pose with it (or the source's limit where deeper) only to plan the through-nadir
-	-- move; the source limit's own check against the requirement is the regen's
+	-- their heads. The planner checks below pose with it (or the source's limit where deeper) only to plan the
+	-- through-nadir move; the source limit's own check against the requirement is the regen's
 	local depth = HeadLooks.tiltPastDownNeeded(S_LOOKS[LOOK.OneRing], S_LOOKS[LOOK.TightRing], S_SITES)
 	check(
 		depth > 0
