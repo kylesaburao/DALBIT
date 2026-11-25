@@ -11,6 +11,7 @@
 -- each fed spot, to drop its drawn pool under a real light, and tone() for the strength of the pool of a spot with none.
 -- Off with Kit.ShowCoord.Landing.Enabled false: new answers nil and nothing is created.
 -- API:
+--   LandingRig.Names -> { Folder, Carrier }, the names of the client Folder and carrier parts it makes
 --   LandingRig.new() -> Rig?
 --     nil while Kit.ShowCoord.Landing.Enabled is false; else a rig that has made nothing yet (its Folder and lights are
 --     made when first needed, and kept)
@@ -77,6 +78,8 @@ export type Rig = {
 }
 
 local LandingRig = {}
+-- the names of the client Folder and carrier parts it makes (read by the brief 85 Play recipe)
+LandingRig.Names = NAMES
 
 function LandingRig.new(): Rig?
 	local tuning = Kit.ShowCoord.Landing
