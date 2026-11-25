@@ -26,6 +26,30 @@ request closeout. First action of next director is complete code review through 
   `/moonlight-developer-install` and `/moonlight-onboarding` skills; the README's Developer setup; playtest rules (still
   the sky, the 4000-character cut); rojo.md's narrower size compare; accepted users in studio-mcp.md.
 - TestPlace2 is at 0eb986b00, rebuilt, unsaved, in Edit. Rojo serves and the auto-pull are stopped at this close-out.
+- **Possible leads for the Fable review** (the director's reading at close-out, unverified; the user asked them
+  recorded as leads, not findings):
+  1. *Intent produced, not applied.* Most live faults sit where the coord layer hands off to the existing renderers
+     (REDUCE MOTION not reaching ECLIPSE's rig, strobes read from the wrong layer, heads in the session colour,
+     moments taking the heads, LED strip rings present but undriven, landing lights with no pool, stadium RUNWAY lasers
+     dark). No contract says, per renderer and venue, what the layer writes, what the renderer reads, and who wins
+     against moments, staff cues, REDUCE MOTION and streaming. ECLIPSE is hit hardest: its ClubRig is a Building
+     template, one more path.
+  2. *Tests proved "nothing broke", not "it works".* Package suites ran on mocks; proofs and golden were SAME with the
+     flags off. No offline run drives the real rig modules with the flags on and asserts the spec's observables per beat
+     (black beat dark, 72 heads white), so each Play found only the next fault.
+  3. *Recipes written against an imagined game.* Four recipe faults each cost a Play (fresh Playlists copy, backup rig by
+     tag, server-written client setting, wrong clock); recipes were never first run against known-good behaviour, so a
+     broken recipe looked like a broken engine. The settings hook not taking in the final Play suggests it persists.
+  4. *The spec was checked against an idealised rig.* The designer's checker missed head speeds, tilt, headroom and the
+     strip rings, giving about 15 mid-build rulings (brief 85 items 10 to 25).
+  5. *Process amplified it:* Sonnet integration early, five parallel fix branches merged, a builder handover mid-build,
+     and a patch per observed failure.
+  6. *The open failures fit:* ECLIPSE's 12 lit in the black beat (12 heads, 12 lasers: one family ignoring it);
+     12 landing lights with 0 pools; KICK WAVE beam ends moving (engine clearance clipping or smoothing the spec never
+     modelled); REDUCE MOTION and RUNWAY not running (intent never applied).
+  Suggested review order: the hand-off contract per renderer and venue; an offline flags-on harness over the real rig
+  modules with recipes calibrated on known behaviour; one integration owner; the spec rechecked against the real
+  manifests and Kit before more build work.
 
 ## Live: firing-pattern research (2026-11-24, director session)
 
