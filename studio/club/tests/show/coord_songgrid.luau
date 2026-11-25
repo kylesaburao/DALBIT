@@ -59,10 +59,21 @@ local function check(cond: boolean, what: string)
 	end
 end
 
-local function gridOf(map: Map): Grid
-	local outcome = SongGrid.build(map, PARAMS)
-	check(outcome.ok, map.trackKey .. ": build refused")
+local function unwrap<T>(outcome: ShowTypes.Outcome<T>, what: string): T
+	if not outcome.ok then
+		error(what .. ": refused with " .. outcome.reason)
+	end
 	return outcome.value
+end
+local function must<T>(value: T?, what: string): T
+	if value == nil then
+		error(what)
+	end
+	return value
+end
+
+local function gridOf(map: Map): Grid
+	return unwrap(SongGrid.build(map, PARAMS), map.trackKey .. ": build")
 end
 
 -- every real track's key, sorted, its map and grid
@@ -165,9 +176,7 @@ local function analysisOf(layout: { Part }, shift: number): TrackAnalysis
 end
 
 local function compileOf(analysis: TrackAnalysis): Map
-	local outcome = SectionMap.compile(analysis, SECTIONS)
-	check(outcome.ok, "the hand-made analysis compiles")
-	return outcome.value
+	return unwrap(SectionMap.compile(analysis, SECTIONS), "the hand-made analysis")
 end
 
 -- an expected run: its section, bars, phrase, run number and flags
@@ -187,7 +196,10 @@ local function expect(grid: Grid, wants: { Want }, label: string)
 		local what = string.format("%s run %d (%s)", label, i, want.section)
 		check(run.section == want.section, what .. ": section " .. run.section)
 		check(barsIn(grid.map, run) == want.bars, what .. ": " .. barsIn(grid.map, run) .. " bars")
-		check(run.phrase == want.phrase and run.run == want.run, what .. ": phrase " .. run.phrase .. " run " .. run.run)
+		check(
+			run.phrase == want.phrase and run.run == want.run,
+			what .. ": phrase " .. run.phrase .. " run " .. run.run
+		)
 		check(run.held == (want.held == true), what .. ": held " .. tostring(run.held))
 		check(run.afterBuild == (want.afterBuild == true), what .. ": afterBuild " .. tostring(run.afterBuild))
 		check(run.reversed == (want.reversed == true), what .. ": reversed " .. tostring(run.reversed))
@@ -245,7 +257,7 @@ end)
 
 test("a build or drop that would start inside the outro does not play (catches the exception lost)", function()
 	local tail: { Part } = {
-		{ label = LABEL.Main, bars = PB + 2 },
+		{ label = LABEL.Main, bars = 2 * PB - 6 },
 		{ label = LABEL.Build, bars = 2 },
 		{ label = LABEL.Drop, bars = 3 },
 	}
@@ -253,17 +265,19 @@ test("a build or drop that would start inside the outro does not play (catches t
 	check(#map.dropBeats == 1, "the drop is in the map")
 	local grid = gridOf(map)
 	expect(grid, {
-		{ section = SECTION.Main, bars = PB + 2 - (PB - 5), phrase = 1, run = 1, held = true },
+		{ section = SECTION.Main, bars = SHORT, phrase = 1, run = 1, held = true },
 		{ section = SECTION.Outro, bars = PB, phrase = 1, run = 1, reversed = true },
 	}, "build and drop in the outro")
 	-- a build or drop the line falls inside plays up to it
 	local across = gridOf(compileOf(analysisOf({
 		{ label = LABEL.Main, bars = PB },
 		{ label = LABEL.Build, bars = 1 },
-		{ label = LABEL.Drop, bars = PB },
+		{ label = LABEL.Drop, bars = PB + LEFT },
 	}, 0)))
 	check(across.runs[2].section == SECTION.Build and across.runs[3].section == SECTION.Drop, "build and drop play")
+	check(across.runs[4].section == SECTION.Outro, "the outro follows the cut drop")
 	check(across.runs[3].endBeat == across.runs[4].startBeat, "the drop is cut on the outro line")
+	check(barsIn(across.map, across.runs[3]) == LEFT, "the drop plays up to the line")
 end)
 
 test("a track shorter than a phrase is all outro (catches an outro that needs a phrase before it)", function()
@@ -291,7 +305,10 @@ test("every track's runs tile its bars on bar lines (catches a gap, an overlap o
 			check(i == #grid.runs or run.endBeat == grid.runs[i + 1].startBeat, key .. ": gap after run " .. i)
 			local bar = SectionMap.barAt(map, run.startBeat)
 			check(bar ~= nil and bar.startBeat == run.startBeat, key .. ": run " .. i .. " off a bar line")
-			check(run.sectionStartBeat <= run.startBeat and run.sectionEndBeat >= run.endBeat, key .. ": section bounds")
+			check(
+				run.sectionStartBeat <= run.startBeat and run.sectionEndBeat >= run.endBeat,
+				key .. ": section bounds"
+			)
 		end
 	end)
 end)
@@ -347,7 +364,10 @@ test("builds, drops and rests always play, one run each (catches a held or split
 			local phase = LaserScore.phaseOf(bar)
 			if phase == SECTION.Build or phase == SECTION.Drop or phase == SECTION.Rest then
 				local run = runAt(grid, bar.startBeat)
-				check(run ~= nil and run.section == phase and not run.held, key .. ": bar " .. bar.index .. " " .. phase)
+				check(
+					run ~= nil and run.section == phase and not run.held,
+					key .. ": bar " .. bar.index .. " " .. phase
+				)
 			end
 		end
 		for _, run in grid.runs do
@@ -367,7 +387,9 @@ test("phrases count from a section's first bar (catches phrases counted from the
 			end
 			local first = SectionMap.barAt(map, run.sectionStartBeat)
 			local here = SectionMap.barAt(map, run.startBeat)
-			check(first ~= nil and here ~= nil, key .. ": bars")
+			if first == nil or here == nil then
+				error(key .. ": no bar at a run's start")
+			end
 			if run.held then
 				check(run.phrase == 1 and run.startBeat == run.sectionStartBeat, key .. ": a held run is its section")
 				check(barsIn(map, run) < PB, key .. ": a held run is under a phrase")
@@ -386,24 +408,30 @@ test("phrases count from a section's first bar (catches phrases counted from the
 	end)
 end)
 
-test("a held run follows a section of its own kind's short rule only (catches a held main of a phrase or more)", function()
-	eachTrack(function(key, map, grid)
-		for _, run in grid.runs do
-			if run.held then
-				check(run.section == SECTION.Intro or run.section == SECTION.Main or run.section == SECTION.Calm, key .. ": held kind")
-				check(barsIn(map, run) < PB, key .. ": held under a phrase")
+test(
+	"a held run follows a section of its own kind's short rule only (catches a held main of a phrase or more)",
+	function()
+		eachTrack(function(key, map, grid)
+			for _, run in grid.runs do
+				if run.held then
+					check(
+						run.section == SECTION.Intro or run.section == SECTION.Main or run.section == SECTION.Calm,
+						key .. ": held kind"
+					)
+					check(barsIn(map, run) < PB, key .. ": held under a phrase")
+				end
 			end
-		end
-	end)
-end)
+		end)
+	end
+)
 
 test("a quiet main bar stays in its main (StadiumOverdriveRave: one 26-bar main, not pieces)", function()
 	local map, grid = MAPS.StadiumOverdriveRave, GRIDS.StadiumOverdriveRave
 	check(map ~= nil and grid ~= nil, "track missing")
 	-- the main section after the first drop: the bars the map labels main in its analysis section
-	local drop = runsOf(grid, SECTION.Drop)[1]
-	local after = runAt(grid, drop.endBeat)
-	check(after ~= nil and after.section == SECTION.Main, "a main follows the first drop")
+	local drop = must(runsOf(grid, SECTION.Drop)[1], "no drop run")
+	local after = must(runAt(grid, drop.endBeat), "no run after the first drop")
+	check(after.section == SECTION.Main, "a main follows the first drop")
 	local sectionBars = 0
 	for _, bar in map.bars do
 		if bar.section == after.sectionIndex and bar.label == LABEL.Main then
@@ -448,74 +476,93 @@ test("ECLIPSE: EclipseIndustrialHeartbeat's runs (catches a stage layout that do
 	for _, run in runsOf(grid, SECTION.Drop) do
 		check(run.afterBuild, "a drop follows its build directly")
 	end
-	for _, run in grid.runs do
-		check(run.afterBuild == (run.startBeat == run.sectionStartBeat and run.phrase == 1 and (function(): boolean
-			local before = runAt(grid, run.startBeat - 1e-6)
-			return before ~= nil and before.section == SECTION.Build
-		end)()), "afterBuild marks the run right after a build")
+	for i, run in grid.runs do
+		local before = grid.runs[i - 1]
+		local follows = before ~= nil and before.section == SECTION.Build
+		check(run.afterBuild == (follows and run.phrase == 1), "afterBuild marks the run right after a build")
 	end
 end)
 
-test("at fills the run and the place in it from a Beat.sample (catches a wrong run, step or off-track answer)", function()
-	local analysis = analysisOf(TRACK, BAR // 2)
-	local grid = gridOf(compileOf(analysis))
-	local clock = Beat.build(analysis, BAR)
-	check(clock.ok, "clock")
-	local sample, pos = Beat.newSample(), SongGrid.newPos()
-	local drop = runsOf(grid, SECTION.Drop)[1]
-	local function sampleAt(beat: number)
-		check(Beat.sample(clock.value, beat * SPB, sample), "sample")
+test(
+	"at fills the run and the place in it from a Beat.sample (catches a wrong run, step or off-track answer)",
+	function()
+		local analysis = analysisOf(TRACK, BAR // 2)
+		local grid = gridOf(compileOf(analysis))
+		local clock = unwrap(Beat.build(analysis, BAR), "clock")
+		local sample, pos = Beat.newSample(), SongGrid.newPos()
+		local drop = runsOf(grid, SECTION.Drop)[1]
+		if drop == nil then
+			error("no drop run")
+		end
+		local function sampleAt(beat: number)
+			check(Beat.sample(clock, beat * SPB, sample), "sample")
+		end
+		sampleAt(drop.startBeat + 1.25)
+		check(SongGrid.at(grid, sample, pos) and pos.run == drop, "inside the drop")
+		check(pos.beatsIn == 1.25 and pos.step == math.floor(1.25 / PARAMS.StepBeats), "beats and steps into the run")
+		check(
+			pos.beat == sample.beat and pos.bar == sample.bar and pos.beatInBar == sample.beatInBar,
+			"the sample's bar"
+		)
+		check(pos.period == sample.period, "the sample's period")
+		sampleAt(drop.startBeat)
+		check(SongGrid.at(grid, sample, pos) and pos.run == drop and pos.step == 0, "on the run's first beat")
+		sampleAt(drop.startBeat - 1e-3)
+		check(SongGrid.at(grid, sample, pos) and pos.run ~= drop, "just before the drop is the run before")
+		sampleAt(0)
+		check(SongGrid.at(grid, sample, pos) and pos.run == grid.runs[1] and pos.bar == 0, "the pickup")
+		sampleAt(grid.map.endBeat)
+		check(not SongGrid.at(grid, sample, pos) and pos.run == nil, "the track's end is off the bars")
+		sample.beat = 0 / 0
+		check(not SongGrid.at(grid, sample, pos) and pos.run == nil, "a non-finite beat is off the bars")
 	end
-	sampleAt(drop.startBeat + 1.25)
-	check(SongGrid.at(grid, sample, pos) and pos.run == drop, "inside the drop")
-	check(pos.beatsIn == 1.25 and pos.step == math.floor(1.25 / PARAMS.StepBeats), "beats and steps into the run")
-	check(pos.beat == sample.beat and pos.bar == sample.bar and pos.beatInBar == sample.beatInBar, "the sample's bar")
-	check(pos.period == sample.period, "the sample's period")
-	sampleAt(drop.startBeat)
-	check(SongGrid.at(grid, sample, pos) and pos.run == drop and pos.step == 0, "on the run's first beat")
-	sampleAt(drop.startBeat - 1e-3)
-	check(SongGrid.at(grid, sample, pos) and pos.run ~= drop, "just before the drop is the run before")
-	sampleAt(0)
-	check(SongGrid.at(grid, sample, pos) and pos.run == grid.runs[1] and pos.bar == 0, "the pickup")
-	sampleAt(grid.map.endBeat)
-	check(not SongGrid.at(grid, sample, pos) and pos.run == nil, "the track's end is off the bars")
-	sample.beat = 0 / 0
-	check(not SongGrid.at(grid, sample, pos) and pos.run == nil, "a non-finite beat is off the bars")
-end)
+)
 
 test("at allocates nothing and hands out the grid's own runs (catches a copy per frame)", function()
 	local analysis = analysisOf(TRACK, 0)
 	local grid = gridOf(compileOf(analysis))
-	local clock = Beat.build(analysis, BAR)
-	check(clock.ok, "clock")
+	local clock = unwrap(Beat.build(analysis, BAR), "clock")
 	local sample, pos = Beat.newSample(), SongGrid.newPos()
 	local total = grid.map.endBeat
-	collectgarbage("collect")
-	local before = collectgarbage("count")
-	for i = 0, 999 do
-		Beat.sample(clock.value, (i / 1000) * total * SPB, sample)
+	local frames = 1000
+	local before = gcinfo()
+	for i = 0, frames - 1 do
+		Beat.sample(clock, (i / frames) * total * SPB, sample)
 		SongGrid.at(grid, sample, pos)
 	end
-	local after = collectgarbage("count")
-	check(after <= before, string.format("memory grew %.3f KB", after - before))
+	local grew = gcinfo() - before
+	-- the probe sees allocation: a table a frame grows the heap
+	local kept: { { number } } = {}
+	local controlBefore = gcinfo()
+	for i = 1, frames do
+		kept[i] = { i }
+	end
+	check(gcinfo() - controlBefore > 0, "the probe sees a table a frame")
+	check(grew <= 0, string.format("the heap grew %d KB over %d frames", grew, frames))
 	check(table.find(grid.runs, pos.run :: SongRun) ~= nil, "the run is the grid's own")
 end)
 
-test("fromEngine reads the engine's own bars and builds the same runs (catches a recompiled or diverging map)", function()
-	local map = MAPS.StadiumOverdriveRave
-	local grid = GRIDS.StadiumOverdriveRave
-	check(map ~= nil and grid ~= nil, "track missing")
-	local parts: SongGrid.MapParts = { trackKey = map.trackKey, bars = map.bars, barStarts = map.starts, endBeat = map.endBeat }
-	local outcome = SongGrid.fromEngine(parts, PARAMS)
-	check(outcome.ok, "fromEngine refused")
-	check(outcome.value.map.bars == map.bars, "the grid holds the engine's bar table")
-	check(#outcome.value.map.dropBeats == #map.dropBeats, "the drop downbeats match the map's")
-	check(#outcome.value.runs == #grid.runs, "same run count")
-	for i, run in grid.runs do
-		local other = outcome.value.runs[i]
-		check(other.section == run.section and other.startBeat == run.startBeat and other.endBeat == run.endBeat, "run " .. i)
+test(
+	"fromEngine reads the engine's own bars and builds the same runs (catches a recompiled or diverging map)",
+	function()
+		local map = MAPS.StadiumOverdriveRave
+		local grid = GRIDS.StadiumOverdriveRave
+		check(map ~= nil and grid ~= nil, "track missing")
+		local parts: SongGrid.MapParts =
+			{ trackKey = map.trackKey, bars = map.bars, barStarts = map.starts, endBeat = map.endBeat }
+		local made = unwrap(SongGrid.fromEngine(parts, PARAMS), "fromEngine")
+		check(made.map.bars == map.bars, "the grid holds the engine's bar table")
+		check(#made.map.dropBeats == #map.dropBeats, "the drop downbeats match the map's")
+		check(#made.runs == #grid.runs, "same run count")
+		for i, run in grid.runs do
+			local other = made.runs[i]
+			check(
+				other.section == run.section and other.startBeat == run.startBeat and other.endBeat == run.endBeat,
+				"run " .. i
+			)
+		end
 	end
-end)
+)
 
 test("build refuses bad input without raising (catches a raise or a grid from nonsense)", function()
 	local map = MAPS[KEYS[1]]

@@ -128,6 +128,11 @@ local function newRun(
 	}
 end
 
+-- whether a section of this kind is cut into phrases (and held when shorter than one)
+local function isPhrased(kind: Section): boolean
+	return kind == SECTION.Intro or kind == SECTION.Main or kind == SECTION.Calm
+end
+
 -- bars a .. b, one section of kind, as runs
 local function sectionRuns(
 	bars: { Bar },
@@ -137,8 +142,8 @@ local function sectionRuns(
 	phraseBars: number,
 	out: { SongRun }
 )
-	local kind = kinds[a]
-	local phrased = kind == SECTION.Intro or kind == SECTION.Main or kind == SECTION.Calm
+	local kind: Section = kinds[a]
+	local phrased = isPhrased(kind)
 	local afterBuild = a > 1 and kinds[a - 1] == SECTION.Build
 	local phrases = (b - a + 1) // phraseBars
 	if not phrased or phrases == 0 then
