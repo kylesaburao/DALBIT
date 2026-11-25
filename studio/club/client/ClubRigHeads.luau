@@ -3,6 +3,7 @@
 --   ClubRigHeads.step(s)   -- each head's aim, ease and slew, its light and lens, then one BulkMoveTo of every head
 --   ClubRigHeads.beams(s)  -- each head's Core and Glow beams
 --   ClubRigHeads.land(s, sink)  -- each lit head's landing spot given to sink (the landing light's feed)
+--   ClubRigHeads.landed(s, owns)  -- each head's own SpotLight off where owns(its index) (a real landing light lights its floor)
 -- The heads scan the dance pit (its box PitBox and PitSize, in the box's own axes, so the scan turns with the Building)
 -- across the motion's spread and keep scanning through a drop and under "Strobe": they flash where they are. The VIP
 -- heads (each with the part of the VIP ledge it can light as its VipBox and VipSize attributes) sweep that part the same
@@ -299,6 +300,15 @@ function ClubRigHeads.land(s: State, sink: Sink)
 					colour.B
 				)
 			end
+		end
+	end
+end
+
+function ClubRigHeads.landed(s: State, owns: (key: number) -> boolean)
+	for _, e in s.fx.heads do
+		local spot = e.light
+		if spot ~= nil then
+			spot.Enabled = not owns(e.index)
 		end
 	end
 end

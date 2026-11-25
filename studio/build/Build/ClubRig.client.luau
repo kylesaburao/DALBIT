@@ -140,6 +140,11 @@ local inlay = Inlay.new(ref(R.VipDance))
 local Landing: LandingRig? = nil
 local landing: typeof(require(ReplicatedStorage.DalbitClub.LandingRig).new()) = nil
 local feedLanding: ((number, Vector3, Vector3, number, number, number, number, number) -> ())? = nil
+-- whether a real landing light owns a head's floor (its own SpotLight is then off), and the answer of none owning
+local owning: ((number) -> boolean)? = nil
+local function owningNone(_: number): boolean
+	return false
+end
 if Kit.ShowCoord.Landing.Enabled then
 	local module = require(club:WaitForChild(M.LandingRig)) :: LandingRig
 	local made = module.new()
@@ -147,6 +152,9 @@ if Kit.ShowCoord.Landing.Enabled then
 	if made ~= nil then
 		feedLanding = function(key, hit, direction, radius, level, r, g, b)
 			module.add(made, key, hit, direction, radius, level, r, g, b)
+		end
+		owning = function(key)
+			return module.owns(made, key)
 		end
 	end
 end
@@ -174,6 +182,9 @@ local function frame(dt: number)
 		Landing.begin(landing)
 		Heads.land(s, feedLanding)
 		Landing.commit(landing)
+		if owning ~= nil then
+			Heads.landed(s, owning)
+		end
 	end
 	Haze.step(s)
 	Pars.pars(s)
@@ -222,6 +233,7 @@ local connections = {
 				if Landing ~= nil and landing ~= nil then
 					Landing.begin(landing)
 					Landing.commit(landing)
+					Heads.landed(s, owningNone)
 				end
 			end
 		end
@@ -241,6 +253,7 @@ stopping = script.Destroying:Connect(function()
 	stopping:Disconnect()
 	if Landing ~= nil and landing ~= nil then
 		Landing.destroy(landing)
+		Heads.landed(s, owningNone)
 	end
 	for _, conn in connections do
 		conn:Disconnect()

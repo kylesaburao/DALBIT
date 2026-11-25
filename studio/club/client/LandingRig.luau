@@ -3,8 +3,9 @@
 -- A host (StadiumRig, ClubRigHeads) feeds it each frame the lit landing spots of its heads and commits once; it keeps one
 -- pooled, anchored, see-through carrier Part holding a SpotLight per real light, in one client Folder under workspace (no
 -- collision, query, touch or shadow of its own; nothing replicates). A SpotLight stands on its beam's line r / tan(Angle / 2)
--- back from the hit (LandingLights.distance), Angle, Shadows and Brightness Kit.ShowCoord.Landing's, Range the distance plus
--- Landing.RangeMargin, its colour the head's and its Brightness the default times the head's level (at most a full one);
+-- back from the hit (LandingLights.distance), Angle, Shadows and Brightness Kit.ShowCoord.Landing's, Range the cone's edge
+-- to the pool's rim (the distance over cos(Angle / 2)) plus Landing.RangeMargin, its colour the head's and its Brightness
+-- the default times the head's level (at most a full one);
 -- the carrier is moved every commit, so the light follows the head. The lit spots nearest the local player's character
 -- (the camera with no character) up to Landing.Budget take a light (LandingLights.pick); the host asks owns(key) of
 -- each fed spot, to drop its drawn pool under a real light, and tone() for the strength of the pool of a spot with none.
@@ -194,7 +195,8 @@ local function place(rig: Rig, j: number, spot: LandingSpot)
 		l.brightness = brightness
 		l.light.Brightness = brightness
 	end
-	local range = distance + tuning.RangeMargin
+	-- the pool's rim is the cone's edge, further than the distance along the axis
+	local range = distance / math.cos(math.rad(tuning.Angle) / 2) + tuning.RangeMargin
 	if range ~= l.range then
 		l.range = range
 		l.light.Range = range
