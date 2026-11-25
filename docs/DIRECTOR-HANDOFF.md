@@ -12,7 +12,8 @@ floor patches step on a grid; PointLight smooth; shadows dim to ~2/3; discs read
 (new patterns), pool-look-3 (SurfaceLight, wide spot, hovering PointLight look). Next: Sonnet judge loop on the proposals
 (new judge per round; flag at 6 rounds). Proposals: RUNWAY, CAROUSEL, KICK WAVE, RISER, BURST, CANOPY on one
 shared layer; round 1: BURST PASS, four MINOR, CANOPY FAIL; head look changes get dark windows at today's head speeds.
-Main looks: the user chose "Add variants" (2 or 3 per main pattern, picked per track). Stale docs noted, not fixed: brief 55 says 10 flashes/s (code 20); README 33.3
+Main looks: the user chose "Add variants" (2 or 3 per main pattern, picked per track).
+Head speed: the user, "make max head movement speed 1.5x" (designs use 1.5x the Kit caps; acceleration unchanged). Stale docs noted, not fixed: brief 55 says 10 flashes/s (code 20); README 33.3
 says 72 stadium lasers (92); Kit ClubHead comment says Range cap 60 (now 120).
 
 ## Live: session dir6 (2026-11-19)
