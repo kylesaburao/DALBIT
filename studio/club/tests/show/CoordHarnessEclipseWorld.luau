@@ -41,6 +41,7 @@ local CoordVenueOrders = require("../../client/CoordVenueOrders")
 local CoordVenueSites = require("../../client/CoordVenueSites")
 local CueMaps = require("../../client/CueMaps")
 local EclipseManifest = require("../../client/EclipseManifest")
+local EclipseShowNames = require("../../client/EclipseShowNames")
 local EngineLaserPass = require("../../client/EngineLaserPass")
 local FixturePose = require("../../client/FixturePose")
 local LandingLights = require("../../client/Show/Coord/LandingLights")
@@ -80,9 +81,11 @@ local PlaceNames = require("../../../build/PlaceNames")
 
 local CoordHarnessEclipseWorld = {}
 
+-- the pattern slot's glue, whose Attr names the rig's pattern attributes
+local COORD_VENUE = "CoordVenue"
 -- the extra modules run from source, by their path under DalbitClub: the sources after RaveSuite's, in this order
 local EXTRAS: { string } = table.freeze({
-	"CoordVenue",
+	COORD_VENUE,
 	"LandingRig",
 	"LaserFan",
 	"EclipseLaserStops",
@@ -195,6 +198,8 @@ export type World = {
 	ledPanels: { any },
 	taps: Taps,
 	kit: any,
+	-- the rig's pattern attributes' names (the loaded CoordVenue's Attr)
+	attr: any,
 }
 
 -- Kit with both pattern-slot flags on and the house Building on Kit.Site, every other value the repo's
@@ -457,8 +462,17 @@ local function emptied(rig: any, name: string): any
 	return folder
 end
 
+-- a fixture's light as Kit.light builds it (the preset's class, colour and brightness), in part
+local function builtLight(part: any, preset: any): any
+	local light = new(preset.class, preset.class, part, {
+		Color = colourOf(preset.Color),
+		Brightness = preset.Brightness,
+	})
+	return light
+end
+
 -- the 12 heads at the manifest's tilt axes, each named its bindingKey
-local function buildHeads(rig: any, manifest: any): { any }
+local function buildHeads(rig: any, manifest: any, Kit: any): { any }
 	local folder = emptied(rig, BuildNames.Rig.Heads)
 	local R = BuildNames.Rig
 	local heads = {}
@@ -470,7 +484,7 @@ local function buildHeads(rig: any, manifest: any): { any }
 		data[pan].attrs[BuildNames.Motion.Pivot] = cframe(v3(p.x, p.y + PAN_ABOVE, p.z))
 		data[tilt].attrs[BuildNames.Motion.Pivot] = cframe(v3(p.x, p.y, p.z))
 		local lens = new(CLASS.Part, R.Lens, tilt, { CFrame = cframe(v3(p.x, p.y - LENS_BELOW, p.z)), Transparency = 0 })
-		new(CLASS.Spot, CLASS.Spot, lens, { Brightness = 0 })
+		builtLight(lens, Kit.Light.ClubHead)
 		new(CLASS.Attachment, R.Origin, lens, { Position = v3(0, 0, 0) })
 		new(CLASS.Attachment, R.End, lens, { Position = v3(0, 0, 0) })
 		new(CLASS.Beam, R.Core, lens, { Enabled = false })
@@ -488,13 +502,13 @@ local function onOval(oval: { number }, degrees: number, y: number): any
 end
 
 -- one lamp per place, named prefix .. k in place order, in the rig's folder: a lens there with its light
-local function buildLamps(rig: any, folderName: string, prefix: string, places: { any }, light: string): { any }
+local function buildLamps(rig: any, folderName: string, prefix: string, places: { any }, preset: any): { any }
 	local folder = emptied(rig, folderName)
 	local out = {}
 	for k, at in places do
 		local model = new(CLASS.Model, prefix .. k, folder)
 		local lens = new(CLASS.Part, BuildNames.Rig.Lens, model, { Transparency = 0.85, Position = at, CFrame = cframe(at) })
-		new(light, light, lens, { Brightness = 0 })
+		builtLight(lens, preset)
 		out[k] = lens
 	end
 	return out
@@ -602,15 +616,23 @@ function CoordHarnessEclipseWorld.world(h: Harness, opts: Opts): World
 	for k, v in tuning(Kit) do
 		data[cs].attrs[k] = v
 	end
+	-- the pit's box as the Build writes it (the manifest's pit zone: the same Plan box)
+	for _, zone in h.manifest.zones do
+		if zone.id == EclipseShowNames.Zone.Pit then
+			local c, e = zone.center, zone.halfExtents
+			data[cs].attrs[BuildNames.Rig.PitBox] = cframe(v3(c.x, c.y, c.z))
+			data[cs].attrs[BuildNames.Rig.PitSize] = v3(2 * e.x, 2 * e.y, 2 * e.z)
+		end
+	end
 	local rig = w.rig
-	local heads = buildHeads(rig, h.manifest)
+	local heads = buildHeads(rig, h.manifest, Kit)
 	-- the strobes and pars hang at the heads' height (their pose is never read)
 	local haloY = h.manifest.fixtures[1].position.y
 	local strobePlaces = placesOn(Plan.HALO_OUTER, Plan.HALO_OUTER_STROBES, haloY, {})
 	placesOn(Plan.HALO_INNER, Plan.HALO_INNER_STROBES, haloY, strobePlaces)
-	local strobes = buildLamps(rig, BuildNames.Rig.Strobes, STROBE_PREFIX, strobePlaces, CLASS.Spot)
+	local strobes = buildLamps(rig, BuildNames.Rig.Strobes, STROBE_PREFIX, strobePlaces, Kit.Light.ClubStrobe)
 	local parPlaces = placesOn(Plan.HALO_OUTER, Plan.WASH_PARS, haloY, {})
-	local pars = buildLamps(rig, BuildNames.Rig.Pars, PAR_PREFIX, parPlaces, CLASS.Spot)
+	local pars = buildLamps(rig, BuildNames.Rig.Pars, PAR_PREFIX, parPlaces, Kit.Light.ClubPar)
 	local input = assert(LaserVenueInput.eclipse(Plan, h.kit, Kit.ShowVenues.eclipse.Id, warn), "ECLIPSE's laser input")
 	local engineRig = LaserEngine.rig(input)
 	assert(engineRig.ok, "ECLIPSE's laser engine rig")
@@ -633,6 +655,7 @@ function CoordHarnessEclipseWorld.world(h: Harness, opts: Opts): World
 		ledPanels = ledPanels,
 		taps = taps,
 		kit = h.kit,
+		attr = nil,
 	}
 	-- the scripts, ClubRig then RaveRig, in one environment each
 	for _, name in SCRIPT_ORDER do
@@ -643,6 +666,7 @@ function CoordHarnessEclipseWorld.world(h: Harness, opts: Opts): World
 		f()
 		RaveRoblox.state.writer = "-"
 	end
+	world.attr = assert(data[moduleAt(club, COORD_VENUE)].module, "RigClub loaded CoordVenue").Attr
 	return world
 end
 
