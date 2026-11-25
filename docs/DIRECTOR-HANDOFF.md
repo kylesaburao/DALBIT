@@ -1,5 +1,15 @@
 # Director handoff
 
+## Live: brief 85 fix session (2026-11-25)
+
+The user: "Begin work on the fixes for lighting and lasers. Current scope is only to resolve those issues, and deploy
+the new set of lighting and lasers to MOONLIGHT." Places open and connected: MOONLIGHT (34872), TestPlace2 (34873,
+0eb986b00), TestPlace (34874, lent to lasers as a second Play place); serves and the main auto-pull started.
+- Fable review running (three reviewers): reports at docs/reviews/85-review-{eclipse,hanmadang,verification}.md.
+- Builder **lasers** restarted from its area file: offline prep only (no code change until the reviews and fix plan).
+- Next: read the reviews, set one fix plan (wider picture first), release it to lasers; Plays on both test places;
+  then the MOONLIGHT turn and the user's save.
+
 ## Close-out (2026-11-25, director session; brief 85's final Play FAILED)
 
 The user's standing order, relayed by the lasers builder and confirmed by the user ("I have given a standing request
