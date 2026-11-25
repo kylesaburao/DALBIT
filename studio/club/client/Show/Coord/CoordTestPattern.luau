@@ -4,8 +4,9 @@
 -- the section's start in which the lasers lead, every laser firing together on each beat in the first colour, and every
 -- other layer holds a still base level in the first colour (the heads keep their own aims: no look). Its REDUCE MOTION
 -- form holds every layer still, the lasers included. It plays only under Kit.ShowCoord.Pattern.Enabled.
---   CoordTestPattern.build(venues) -> Pattern
---     the pattern with the same plan for each venue id in venues (Kit.ShowVenues entries' Id)
+--   CoordTestPattern.build(venues, brightness) -> Pattern
+--     the pattern with the same plan for each venue id in venues (Kit.ShowVenues entries' Id), its landing light at
+--     brightness on held and fired pools alike (Kit.ShowCoord.Landing.Brightness)
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_skeleton.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.CoordTestPattern. Mirror of studio/club/client/Show/Coord/CoordTestPattern.luau.
 local CoordNames = require("./CoordNames")
@@ -30,7 +31,7 @@ local STEP_BEATS = 1
 local LAP_BEATS = 4
 local FIRE_BEATS = 0.5
 local AT_START: CoordTypes.At = table.freeze({ share = 0, beats = 0 })
-local HELD_LAYERS = table.freeze({ LAYER.Heads, LAYER.Strobes, LAYER.Wash, LAYER.Led, LAYER.Landing })
+local HELD_LAYERS = table.freeze({ LAYER.Heads, LAYER.Strobes, LAYER.Wash, LAYER.Led })
 -- the sections it plays: all but between, which holds the outro's last frame
 local PLAYS: { CoordNames.Section } = table.freeze({
 	SECTION.Intro,
@@ -69,7 +70,7 @@ local function stage(reduced: boolean): Stage
 	return { start = AT_START, lead = { LAYER.Lasers }, plans = plans }
 end
 
-function CoordTestPattern.build(venues: { string }): Pattern
+function CoordTestPattern.build(venues: { string }, brightness: number): Pattern
 	local byVenue: { [string]: CoordTypes.VenuePlan } = {}
 	for _, venue in venues do
 		byVenue[venue] = { stages = { stage(false) }, reduced = { stage(true) } }
@@ -78,7 +79,7 @@ function CoordTestPattern.build(venues: { string }): Pattern
 	for _, section: CoordNames.Section in PLAYS do
 		table.insert(entries, { section = section, venues = byVenue })
 	end
-	return { name = NAME, entries = entries, landing = { base = BASE_LEVEL, hot = FIRE_LEVEL } }
+	return { name = NAME, entries = entries, landing = { base = brightness, hot = brightness } }
 end
 
 return table.freeze(CoordTestPattern)

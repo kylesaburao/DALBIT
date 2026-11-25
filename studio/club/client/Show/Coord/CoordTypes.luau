@@ -23,9 +23,11 @@
 --               how long a fire lasts, a skipped cycle and a latch (lit members hold)
 -- The pattern (PatternSlot, items 4 and 7):
 --   At          a point in a section: share of the section's length plus beats (share 1, beats -1 is its last beat)
---   Levels, Colours  a layer plan's levels (base, hot, tail, a rise per bar, a step table) and colours
---   LayerPlan   one layer's job in a stage: role, look, order and the groups of it covered, phase rule, grid, levels,
---               colours, its own start, whether it needs a build before it, and for heads the look sequence and move
+--   Levels, Colours  a layer plan's levels (base, hot, tail, a rise per bar, a ramp, a fade-in, a step table) and
+--               colours (a swap)
+--   LayerPlan   one layer's job in a stage: role, look (its beams and step table), order and the groups of it
+--               covered, phase rule or rank map, grid, levels, colours, its own start and stop, whether it needs a
+--               build before it, and for heads the look sequence and move
 --   Stage       a stretch of a section from At: which layers lead, and every layer's plans
 --   VenuePlan   a section's stages at one venue and its REDUCE MOTION form (no flashes, no strobes, no white)
 --   SectionEntry when a pattern plays (a section kind, a phrase parity, reversed for the outro) and its venue plans
@@ -134,8 +136,10 @@ export type RulePatch = {
 export type Grid = {
 	-- one step, as a fraction of a beat (a sixteenth 0.25, an eighth 0.5)
 	stepBeats: number,
-	-- one cycle in whole beats
+	-- one cycle in beats (a whole number of steps)
 	lapBeats: number,
+	-- one cycle only, then the members hold their last state (BURST's wave out)
+	once: boolean?,
 	-- beats this layer's cycle runs behind its order's (the stadium hoops half a beat after the heads)
 	offsetBeats: number?,
 	-- beats a fire lasts (one step when nil)
@@ -157,6 +161,12 @@ export type Levels = {
 	tail: number?,
 	-- the level rises this much a bar from the plan's start, up to hot (RUNWAY's pars)
 	risePerBar: number?,
+	-- the level moves from base to hot evenly over this span from the plan's start (RISER's REDUCE MOTION rise over a
+	-- build of any length)
+	rampOver: At?,
+	-- the plan fades in over this many beats instead of snapping on (REDUCE MOTION; Kit.ShowCoord.Grid.ReduceFadeBeats
+	-- at least)
+	fadeBeats: number?,
 	-- a step table of wave values in [0, 1]: the level is base + (hot - base) * value, one value a grid step
 	steps: { number }?,
 }
@@ -167,10 +177,14 @@ export type Colours = {
 	hot: { Colour }?,
 	-- the step table gives the share of the accent colour (CANOPY's pars)
 	mixBySteps: boolean?,
+	-- the base colour swaps between hero and accent every this many beats, crossfading over Levels.fadeBeats
+	-- (REDUCE MOTION's swap on phrase lines)
+	swapBeats: number?,
 }
 
--- a look change: its kind and its window's length (share of the section plus beats), ending on the line it lands on
-export type HeadMove = { kind: CoordNames.MoveKind, window: At }
+-- a look change: its kind and its window's length (share of the section plus beats), ending where it lands: land
+-- (from the plan's start) for a one-off move such as BURST's fly-out on beat 4, else the bar line of the next look
+export type HeadMove = { kind: CoordNames.MoveKind, window: At, land: At? }
 
 export type HeadPlan = {
 	-- the looks in turn, each held holdBars bars (one look: no change)
@@ -185,15 +199,26 @@ export type LayerPlan = {
 	role: CoordNames.Role,
 	-- the layer's figure by name: a key of the look table the layer's adapter owns (a laser fan, a fence, an iris)
 	look: string?,
+	-- a step table (one value a grid step, in [0, 1]) the look reads for its own moving value: RISER's iris radius,
+	-- CANOPY's far-end height. The look's geometry is its adapter's code
+	lookSteps: { number }?,
+	-- which beams of each fixture's figure the plan lights (1-based); every beam when nil (BURST's interleaved halves,
+	-- REDUCE MOTION's thinned fan, RUNWAY's second beam)
+	beams: { number }?,
 	-- the order the plan addresses, and which of its groups (1-based) it covers; every group when nil
 	order: OrderName?,
 	groups: { number }?,
 	rule: PhaseRule?,
+	-- the step each group of the order fires on, in place of the rule's place, by group (0-based steps): a
+	-- pattern's own rank map (RUNWAY's LED on bars 1, 1, 2, 3, 4, 5, 8)
+	rankSteps: { number }?,
 	grid: Grid?,
 	levels: Levels,
 	colours: Colours,
-	-- the plan starts this far into its stage (at its stage's start when nil)
+	-- the plan starts this far into its stage (at its stage's start when nil) and stops this far in (at its stage's end
+	-- when nil). Two plans on one fixture both play: the higher level shows, the later plan's colour on a tie
 	start: At?,
+	stop: At?,
 	-- heads only: the look sequence and the move
 	heads: HeadPlan?,
 	-- a variant's patch applies to this plan's rule

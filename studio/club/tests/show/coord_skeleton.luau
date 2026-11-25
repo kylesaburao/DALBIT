@@ -130,7 +130,7 @@ do
 			LandingLights.pick({}, 0, origin, 0, LandingLights.newPick(0))
 		end,
 		function()
-			PatternSlot.variant(CoordTestPattern.build({}), 0)
+			PatternSlot.variant(CoordTestPattern.build({}, 0), 0)
 		end,
 	}
 	local all = true
@@ -179,7 +179,7 @@ end
 
 do
 	local venues = { Kit.ShowVenues.eclipse.Id, Kit.ShowVenues.hanmadang.Id }
-	local pattern = CoordTestPattern.build(venues)
+	local pattern = CoordTestPattern.build(venues, tuning.Landing.Brightness)
 	local named, between, stillReduced, everyVenue = true, false, true, true
 	for _, entry in pattern.entries do
 		named = named and has(CoordNames.Section, entry.section)
