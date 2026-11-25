@@ -8,7 +8,8 @@
 --   LaserNames.Level      fan (one emitter's 5-beam fan), group (a neighbour group), venue (the whole venue), room
 --                         (brief 76's coordinated shapes round the whole venue, each drawn by its own shape module:
 --                         LaserDraw's dispatch by shape)
---   LaserNames.Shape      every shape, by its menu name
+--   LaserNames.Shape      every shape, by its menu name, and brief 85's pattern figures (room level, each drawn by
+--                         LaserCoordFigures; CoordNames.LaserLook names them for the patterns' data)
 --   LaserNames.LevelOf    each shape's level
 --   LaserNames.Sync       how a shape's lasers move together (brief 76 item 1): together, mirrored left and right, a
 --                         wave rolling round the room; and kaleidoscope (item 14), four mirrored quarters round the
@@ -69,6 +70,26 @@ export type Shape =
 	| "zigzag"
 	| "waterfall"
 	| "starfield"
+	-- brief 85's pattern figures (LaserCoordFigures): ECLIPSE's, then the stadium's
+	| "runway_sheet"
+	| "carousel_fence"
+	| "kick_fan"
+	| "kick_fan_thin"
+	| "kick_cross"
+	| "kick_cross_thin"
+	| "burst_fan"
+	| "burst_rungs"
+	| "eclipse_iris"
+	| "canopy_sheet"
+	| "deck_fan"
+	| "deck_fan_wide"
+	| "hoop_rim"
+	| "hoop_inner"
+	| "hoop_outer"
+	| "hoop_pylon_low"
+	| "hoop_pylon_high"
+	| "stadium_iris"
+	| "canopy_tent"
 export type Sync = "together" | "mirrored" | "wave" | "kaleidoscope"
 export type Family = "fan_sweep" | "chase" | "snap" | "sheet" | "radial"
 export type Genre = "techno" | "edm"
@@ -116,6 +137,25 @@ local SHAPE: {
 	Zigzag: Shape,
 	Waterfall: Shape,
 	Starfield: Shape,
+	RunwaySheet: Shape,
+	CarouselFence: Shape,
+	KickFan: Shape,
+	KickFanThin: Shape,
+	KickCross: Shape,
+	KickCrossThin: Shape,
+	BurstFan: Shape,
+	BurstRungs: Shape,
+	EclipseIris: Shape,
+	CanopySheet: Shape,
+	DeckFan: Shape,
+	DeckFanWide: Shape,
+	HoopRim: Shape,
+	HoopInner: Shape,
+	HoopOuter: Shape,
+	HoopPylonLow: Shape,
+	HoopPylonHigh: Shape,
+	StadiumIris: Shape,
+	CanopyTent: Shape,
 } =
 	{
 		OpenClose = "open_close",
@@ -154,6 +194,25 @@ local SHAPE: {
 		Zigzag = "zigzag",
 		Waterfall = "waterfall",
 		Starfield = "starfield",
+		RunwaySheet = "runway_sheet",
+		CarouselFence = "carousel_fence",
+		KickFan = "kick_fan",
+		KickFanThin = "kick_fan_thin",
+		KickCross = "kick_cross",
+		KickCrossThin = "kick_cross_thin",
+		BurstFan = "burst_fan",
+		BurstRungs = "burst_rungs",
+		EclipseIris = "eclipse_iris",
+		CanopySheet = "canopy_sheet",
+		DeckFan = "deck_fan",
+		DeckFanWide = "deck_fan_wide",
+		HoopRim = "hoop_rim",
+		HoopInner = "hoop_inner",
+		HoopOuter = "hoop_outer",
+		HoopPylonLow = "hoop_pylon_low",
+		HoopPylonHigh = "hoop_pylon_high",
+		StadiumIris = "stadium_iris",
+		CanopyTent = "canopy_tent",
 	}
 
 local LEVEL_OF: { [Shape]: Level } = {
@@ -193,6 +252,25 @@ local LEVEL_OF: { [Shape]: Level } = {
 	[SHAPE.Zigzag] = LEVEL.Room,
 	[SHAPE.Waterfall] = LEVEL.Room,
 	[SHAPE.Starfield] = LEVEL.Room,
+	[SHAPE.RunwaySheet] = LEVEL.Room,
+	[SHAPE.CarouselFence] = LEVEL.Room,
+	[SHAPE.KickFan] = LEVEL.Room,
+	[SHAPE.KickFanThin] = LEVEL.Room,
+	[SHAPE.KickCross] = LEVEL.Room,
+	[SHAPE.KickCrossThin] = LEVEL.Room,
+	[SHAPE.BurstFan] = LEVEL.Room,
+	[SHAPE.BurstRungs] = LEVEL.Room,
+	[SHAPE.EclipseIris] = LEVEL.Room,
+	[SHAPE.CanopySheet] = LEVEL.Room,
+	[SHAPE.DeckFan] = LEVEL.Room,
+	[SHAPE.DeckFanWide] = LEVEL.Room,
+	[SHAPE.HoopRim] = LEVEL.Room,
+	[SHAPE.HoopInner] = LEVEL.Room,
+	[SHAPE.HoopOuter] = LEVEL.Room,
+	[SHAPE.HoopPylonLow] = LEVEL.Room,
+	[SHAPE.HoopPylonHigh] = LEVEL.Room,
+	[SHAPE.StadiumIris] = LEVEL.Room,
+	[SHAPE.CanopyTent] = LEVEL.Room,
 }
 
 local SYNC: { Together: Sync, Mirrored: Sync, Wave: Sync, Kaleidoscope: Sync } =
@@ -240,6 +318,25 @@ local FAMILY_OF: { [Shape]: Family } = {
 	[SHAPE.Vortex] = FAMILY.Radial,
 	[SHAPE.Shockwave] = FAMILY.Radial,
 	[SHAPE.Pinwheel] = FAMILY.Radial,
+	[SHAPE.RunwaySheet] = FAMILY.Sheet,
+	[SHAPE.CarouselFence] = FAMILY.Radial,
+	[SHAPE.KickFan] = FAMILY.FanSweep,
+	[SHAPE.KickFanThin] = FAMILY.FanSweep,
+	[SHAPE.KickCross] = FAMILY.Snap,
+	[SHAPE.KickCrossThin] = FAMILY.Snap,
+	[SHAPE.BurstFan] = FAMILY.FanSweep,
+	[SHAPE.BurstRungs] = FAMILY.Snap,
+	[SHAPE.EclipseIris] = FAMILY.Radial,
+	[SHAPE.CanopySheet] = FAMILY.Sheet,
+	[SHAPE.DeckFan] = FAMILY.FanSweep,
+	[SHAPE.DeckFanWide] = FAMILY.FanSweep,
+	[SHAPE.HoopRim] = FAMILY.Radial,
+	[SHAPE.HoopInner] = FAMILY.Radial,
+	[SHAPE.HoopOuter] = FAMILY.Radial,
+	[SHAPE.HoopPylonLow] = FAMILY.Radial,
+	[SHAPE.HoopPylonHigh] = FAMILY.Radial,
+	[SHAPE.StadiumIris] = FAMILY.Radial,
+	[SHAPE.CanopyTent] = FAMILY.Sheet,
 }
 
 local GENRE: { Techno: Genre, Edm: Genre } = { Techno = "techno", Edm = "edm" }
