@@ -48,7 +48,8 @@
 -- is the drawn beam's own level (LaserField's Beam.level: a calm fade, the starfield's flicker), 1 when unset. A lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark (item 92), warned with the
 -- emitter's id (the caller's warn says each reason and detail once). Each lit beam carries its layer's index
 -- (BeamOut.layer) and every frame its shapes' epoch (Out.epoch, the stretch part's, REDUCE MOTION stretch's, force's or between's;
--- LaserDraw's contract).
+-- LaserDraw's contract; a coordination frame whose looks draw takes their epoch, LaserCoordEpoch's on Engine.coordEpoch, a
+-- record made on the first such frame, moving exactly when the looks drawn change).
 --
 -- The coordination layer (brief 85 items 4 and 7; ctx.coord, LaserDraw.Coord): with no force holding, a frame with
 -- ctx.coord draws its looks (each a shape on the rig's members for it that ctx.coord.lookOf gives it, so figures on
@@ -79,6 +80,7 @@
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserFrame. Mirror of studio/club/client/Show/Laser/LaserFrame.luau. Test:
 -- studio/club/tests/show/laser_engine.luau.
 local BeatMap = require("../BeatMap")
+local LaserCoordEpoch = require("./LaserCoordEpoch")
 local LaserDraw = require("./LaserDraw")
 local LaserField = require("./LaserField")
 local LaserFire = require("./LaserFire")
@@ -629,6 +631,11 @@ local function evaluateCoord(
 	local step = stepAt(engine, beat)
 	if ctx.reduceMotion or not drawLooks(engine, coord, step, beat) then
 		drawAll(engine, ctx, step, false)
+	else
+		local epochs: LaserCoordEpoch.State = engine.coordEpoch
+			or LaserCoordEpoch.new(engine.betweenEpoch, #engine.rig.layout.emitters)
+		engine.coordEpoch = epochs
+		engine.out.epoch = LaserCoordEpoch.at(epochs, coord.looks, coord.lookCount, coord.lookOf)
 	end
 	local layout = engine.rig.layout
 	for _, i in layout.order do

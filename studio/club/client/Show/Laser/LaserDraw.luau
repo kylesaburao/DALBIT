@@ -12,7 +12,8 @@
 --   Out.epoch      -- a number that changes exactly when any layer's shape changes: a new stretch or step shape (a
 --                  -- build's last-bar sweep included), a peak burst's star and its sunburst on the burst's second
 --                  -- beat (item 41), the start or end of a STAFF force, a REDUCE MOTION stretch change, entering or
---                  -- leaving between tracks. It is constant within a shape (a build's dark beat and a frame drawn by
+--                  -- leaving between tracks, a change of the coordination looks a ctx.coord frame draws
+--                  -- (LaserCoordEpoch: below every other epoch). It is constant within a shape (a build's dark beat and a frame drawn by
 --                  -- a layer's fallback, LaserFrame, don't move it). A beam whose cast meets the rig's frame steel or a
 --                  -- pylon ends there and stays lit (brief 55 item 8); a renderer darkens a laser and its mirror partner
 --                  -- only when its cast dips under item 69's clearance, until epoch changes: the dark flag belongs to
@@ -49,6 +50,7 @@
 -- studio/club/client/Show/Laser/LaserDraw.luau. Test: studio/club/tests/show/laser_engine.luau.
 local LaserAimWorld = require("./LaserAimWorld")
 local LaserChaseShapes = require("./LaserChaseShapes")
+local LaserCoordEpoch = require("./LaserCoordEpoch")
 local LaserCoordFigures = require("./LaserCoordFigures")
 local LaserFanMoves = require("./LaserFanMoves")
 local LaserField = require("./LaserField")
@@ -272,6 +274,8 @@ export type Engine = {
 	-- brief 76 item 24: the beat the burst shown by the last frame LaserFrame evaluated started at (nil: that frame
 	-- showed none, or none yet), so an off frame lies between any two bursts shown
 	lastBurst: number?,
+	-- brief 85: the epoch record of the frames a ctx.coord look draws (LaserCoordEpoch; made on the first such frame)
+	coordEpoch: LaserCoordEpoch.State?,
 	onsetTimes: { number },
 	onsetShapes: { string },
 	-- each onset's lasers with a lit beam in its hit, by emitter id (the flash limit's keys)
