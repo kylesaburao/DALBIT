@@ -122,3 +122,7 @@ this brief builds only the generic layer they plug into.
 23. **The ECLIPSE MOONLIGHT turn is released in advance** (the user, 2026-11-24: "MOONLIGHT write is approved if test
     passes"): once the rerun Play passes and lasers-85 lands, the moonlight-writer runs the drafted turn with no further
     ask; the director then notifies the user to save.
+24. **Peak-drop moments under the slot** (the director's reading of the spec: BURST's "all heads white on the hit" and
+    INDEX.md's moments "started on the same downbeat as BURST's hit"): the pattern owns the heads through RISER's
+    black beat and BURST's hit; the moment starts on that downbeat for every fixture but the heads and takes the heads
+    from the next stage on, at both venues. Outside the slot the moments are unchanged.
