@@ -37,7 +37,8 @@
 -- Heads (HeadLooks and MovePlan, item 5):
 --   HeadSite    a head as the looks read it: id, pivot, ring rank and whether it is a pylon head
 --   HeadLook    a named look's floor target per head, in the head list's order
---   MoveDecision how a change between looks is made: its kind and its window
+--   HeadMoveTime one head's part of a change: dark or lit, the seconds it needs and the beat it starts on
+--   MoveDecision how a change between looks is made: its kind, its window and each head's part
 -- Landing light (LandingLights, item 6):
 --   LandingSpot one lit head's landing: where the beam hits, its unit direction, the pool's radius, level and colour
 --   LandingPick which spots take a real light and which keep a drawn pool, as indices into the spots
@@ -261,11 +262,22 @@ export type HeadSite = { id: string, pivot: Vec3, ring: number?, pylon: boolean?
 
 export type HeadLook = { name: CoordNames.HeadLookName, targets: { Vec3 } }
 
-export type MoveDecision = {
-	kind: CoordNames.MoveKind,
-	-- seconds the move needs at the caps, and the beat it starts on so it lands on its line
+-- one head's part of a change: a lit head moves over the change's window; a dark head (every head of a Dark change, or
+-- one whose own move can't fit a lit change's window) is unlit from startBeat while it moves, revealed on the line
+export type HeadMoveTime = {
+	dark: boolean,
+	-- seconds this head's move needs at its caps, and the beat it starts on so it lands on the line
 	seconds: number,
 	startBeat: number,
+}
+
+export type MoveDecision = {
+	kind: CoordNames.MoveKind,
+	-- seconds the slowest head needs at the caps, and the beat the change starts on so it lands on its line
+	seconds: number,
+	startBeat: number,
+	-- each head's part, in the heads' order
+	heads: { HeadMoveTime },
 }
 
 -- landing light ----------------------------------------------------------------------------------------------------
