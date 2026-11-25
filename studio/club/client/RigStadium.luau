@@ -45,7 +45,7 @@
 --     level's lasers take the accent (VenueColours.frame, VenueHeadLevels.lasersTakeAccent; true with no levels) and the
 --     frame's hits (VenueColours.engineHits: a lit engine beam in a flash and the room's strobe strength; none under a
 --     staff cue), and
---     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost), in a special moment's aims (StadiumMoments, over VenueHeadLevels.state; a staff cue wins) and under the Beams' cap on the ring heads (VenueBeams.headCap, stepped on VenueHeadLevels.beat); with the venue's pattern slot (deps.show.coord, CoordVenue; brief 85) and no special moment, the slot's heads' levels in the moment's place, its landing brightness (StadiumRig.landingBase) and its attributes on the rig model (CoordVenue.mark), and its lamps (CoordVenueLamps.stadiumFrame over its bound ids: with no staff cue's lit, the Led and LedBars layers' levels on the strips and bars in place of the ring patterns, each run and bar tinted by its own role (CoordVenueLamps.ledTints); the Strobes layer's fires on the bars' strobes, StadiumStrobes.writeLamps; the Wash layer's levels and colours on the washes); then the LED strips and bars, and the washes and cabinets (below); then the
+--     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost), in a special moment's aims (StadiumMoments, over VenueHeadLevels.state; a staff cue wins) and under the Beams' cap on the ring heads (VenueBeams.headCap, stepped on VenueHeadLevels.beat); with the venue's pattern slot (deps.show.coord, CoordVenue; brief 85) and no special moment, the slot's heads' levels in the moment's place, its landing brightness (StadiumRig.landingBase) and its attributes on the rig model (CoordVenue.mark), and its lamps (CoordVenueLamps.stadiumFrame over its bound ids: with no staff cue's lit, the Led and LedBars layers' levels on the strips and bars in place of the ring patterns, each run and bar tinted by its own role (CoordVenueLamps.ledTints); the Strobes layer's fires, else the LedBars layer's, on the bars' strobes (CoordVenueLamps.barStrobes, StadiumStrobes.writeLamps); the Wash layer's levels and colours on the washes); then the LED strips and bars, and the washes and cabinets (below); then the
 --     rig model's Swell (ClubNames.Signal.Swell, as ClubRig's: the DANCE disc's breath reads it): the frame's energy
 --     as a level (VenueLevel.step) over Kit.Detail.HALO_SWELL_TAU. With no music
 --     player the rig rests dark, its head levels and room fields cleared, its Swell unset and the strips, bars, reveals, washes
@@ -170,7 +170,6 @@ local Kit = require("../DalbitShared/Kit")
 -- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on (its lamps' rules,
 -- CoordVenueLamps, load either way: the renderers read them)
 local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
-local CoordNames = require("./Show/Coord/CoordNames")
 -- the pattern slot's lamps (brief 85): its renderers' rules, used only while the venue has a pattern slot
 local CoordVenueLamps = require("./CoordVenueLamps")
 type CoordHandle = typeof(require("./CoordVenue").NoHandle)
@@ -183,7 +182,6 @@ local SWELL = ClubNames.Signal.Swell
 local STILL_TIME = 0
 -- the strips' share of their tint while there is a room: all of it
 local TINT_FULL = 1
-local STROBES = CoordNames.Layer.Strobes
 -- the strobe strength with no room or under a staff cue: no flash
 local NO_FLASH = 0
 
@@ -603,9 +601,12 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		if strobes ~= nil then
 			local strobe = deps.bus.strobe
 			local own = ownFlash(strobes, levels, venue.Show.Families.Strobes == true, strobe, dt)
-			local layer = if over == nil or over.lit == nil then CoordVenueLamps.layerOf(lamps, STROBES) else nil
-			if layer ~= nil and lampIndex ~= nil then
-				StadiumStrobes.writeLamps(strobes, layer, lampIndex.strobes, calm)
+			local layer, barIndex = nil, nil
+			if (over == nil or over.lit == nil) and lampIndex ~= nil then
+				layer, barIndex = CoordVenueLamps.barStrobes(lamps, lampIndex)
+			end
+			if layer ~= nil and barIndex ~= nil then
+				StadiumStrobes.writeLamps(strobes, layer, barIndex, calm)
 			else
 				StadiumStrobes.write(
 					strobes,

@@ -13,6 +13,8 @@
 --     without a Led layer;
 --   the stadium: stadiumIndex maps the real plan's LED strip runs to their Led index, ledLevels lays each run's level
 --     on its columns and each bar's on its column, passes the bus's other walls through, and gives nil without a layer;
+--   barStrobes: the bars' lens lights take the LedBars layer's fires while no Strobes layer plays (every stadium
+--     pattern fires its strobes as LedBars), the Strobes layer's while it plays, and none with neither;
 --   the LED wall's colour (ClubRigLed: the Wall element's, its built colour back once the pattern lets go), the DJ front
 --     light (RaveRigDj: the DJ element's level and colour), the stadium's per-run and per-bar tints (ledTints);
 --   the halo's tint: RaveRigLoop tints toward the lasers' colour while the slot's tints are given, the rave's own without;
@@ -473,6 +475,41 @@ do
 			"ledTints: no layer gives nil (the frame's tint)"
 		)
 	end
+	-- the bars' lens strobes: the LedBars layer's fires with no Strobes layer (every stadium pattern), the Strobes
+	-- layer's when it plays, none with neither
+	local barLayer, barIndex = CoordVenueLamps.barStrobes(lamps, index)
+	check(
+		barLayer ~= nil and barLayer == CoordVenueLamps.layerOf(lamps, LAYER.LedBars) and barIndex == index.bars,
+		"barStrobes: with no Strobes layer the bars' lens lights take the LedBars layer, by bar name"
+	)
+	local both = CoordVenueLamps.fill(
+		CoordVenueLamps.new(),
+		frameOf({
+			[LAYER.Strobes] = layerOut(
+				barLevels,
+				table.create(#bars, COLOUR.White),
+				table.create(#bars, false),
+				table.create(#bars, 0)
+			),
+			[LAYER.LedBars] = layerOut(
+				barLevels,
+				table.create(#bars, COLOUR.Hero),
+				table.create(#bars, false),
+				table.create(#bars, 0)
+			),
+		}),
+		PAIR,
+		nil
+	)
+	local ownLayer, ownIndex = CoordVenueLamps.barStrobes(both, index)
+	check(
+		ownLayer ~= nil and ownLayer == CoordVenueLamps.layerOf(both, LAYER.Strobes) and ownIndex == index.strobes,
+		"barStrobes: a playing Strobes layer drives the lens lights"
+	)
+	local neither = CoordVenueLamps.fill(CoordVenueLamps.new(), frameOf({}), PAIR, nil)
+	local noLayer, noIndex = CoordVenueLamps.barStrobes(neither, index)
+	check(noLayer == nil and noIndex == nil, "barStrobes: neither layer gives none (the strobes' own path)")
+	check(CoordVenueLamps.barStrobes(nil, index) == nil, "barStrobes: no lamps gives none")
 end
 
 -- ClubRigLook and ClubRigPars: the strobes ---------------------------------------------------------------------------------
