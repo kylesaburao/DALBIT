@@ -14,6 +14,7 @@ are about which role does what and which doc or skill it reads.
   You run them yourself: agents never install tools or change the machine's global configuration
   ([rules.md](rules.md) "Never change the machine's global configuration").
 - Done when every "Verify" step in setup.md passes, including `claude mcp get Roblox_Studio` reporting `Connected`.
+  Its last check, the Rojo plugin connecting to a serve, needs a running serve: finish it in section 5.
 
 ## 2. Learn what the project is
 
@@ -53,7 +54,7 @@ The subagent roles live in `.claude/agents/`, and each file holds its own rules:
 |---|---|---|
 | `builder` | the director | owns a topic area across phases ([`docs/builders/README.md`](../builders/README.md)) and delegates the rest of this table |
 | `implementer` | a builder | every code change, one per sub-task, under the code-quality rules and gate |
-| `playtest` | a builder | one Play run, a new one each time |
+| `playtest` | a builder, for every Play run | one Play run, a new one each time |
 | `studio-reader` | the director or a builder | read-only Studio questions outside Play |
 | `moonlight-writer` | a builder, once the director releases the turn | one MOONLIGHT write turn |
 | `reviewer` | the director | read-only reviews, one report each |
@@ -111,7 +112,7 @@ The director owns every serve, keeps them on while the session runs and stops th
 ### Connecting the plugin
 
 Only the user presses Connect. In each place's Studio window: the Plugins tab, the Rojo plugin, address `localhost`
-and that place's port from the table above, Two-Way Sync off, then Connect and accept the patch
+and that place's port (from `places.sh` or [rojo.md](rojo.md) "Ports"), Two-Way Sync off, then Connect and accept the patch
 ([container.md](container.md) "Windows from scratch" step 5; the first-connect checks are in
 [`rojo-setup.md`](../detail-notes/rojo-setup.md) "First connect"). After every serve start the director asks you to
 connect and waits for your answer before any other step ([rojo.md](rojo.md) "Connected, and reconnecting"). A console
@@ -139,7 +140,8 @@ All in [rojo.md](rojo.md) "Rojo quirks":
 - **The size compare before a Play.** After a merge or checkout move like that, compare every mapped script's Source
   size in the place with the disk (`msizes` on the disk side, `PlayKitSizes` in the place). Play and publishing wait
   until every size matches.
-- New symlinks and edits to a symlink's target don't sync under a running serve; use regular files.
+- **Symlinks.** A new symlink under a mapped path doesn't sync under a running serve: use a regular file. An edit to a
+  symlink's target needs the probe file in the link's folder.
 
 ### Never write into the main checkout
 
@@ -176,8 +178,8 @@ rules for writing to and playing in a place are in [place.md](place.md).
 6. **MOONLIGHT write turn.** Build code (`studio/build`, `studio/context`) on main is not live until its root is
    rebuilt in MOONLIGHT. The director releases the turn; a `moonlight-writer` runs the expected diff, the sibling
    build, the trial diff, the swap and the gates ([place.md](place.md), [build.md](build.md)).
-7. **The user saves.** Only the user saves MOONLIGHT; the director notifies the user when a save is due, and nothing
-   waits on it. What else only the user can do (uploads, badges, ids) is in
+7. **The user saves.** Only the user saves MOONLIGHT. Nothing waits on a save; once a turn's Play passes, the
+   director sends a notification asking for one ([`DIRECTOR.md`](../DIRECTOR.md) "No save gates"). What else only the user can do (uploads, badges, ids) is in
    [`USER_REQUIRED_ACTIONS.md`](../../USER_REQUIRED_ACTIONS.md).
 
 Questions for the user and how the user works: [questions.md](questions.md).
@@ -206,8 +208,8 @@ The full set is [rules.md](rules.md), read by section; these catch most newcomer
 ## First-day checklist
 
 - [ ] Every "Verify" step in [setup.md](setup.md) passes (`/moonlight-developer-install`).
-- [ ] Read README.md, HANDOFF.md, CLAUDE.md's "Architecture map", and `Workspace.README`'s opening and sections 1 to 4
-      and 17.
+- [ ] Read README.md, HANDOFF.md, CLAUDE.md's "Architecture map", and the `Workspace.README` sections CLAUDE.md "For
+      everyone" names.
 - [ ] Studio is open on MOONLIGHT, and `list_roblox_studios` shows it with placeId `104997607967276`.
 - [ ] You know which test places are open, and each shows in `list_roblox_studios` with the placeId from
       `places.sh`.

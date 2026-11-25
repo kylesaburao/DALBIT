@@ -13,7 +13,8 @@ is the order of work and its limits.
 `/moonlight-developer-install`, serves are the director's (`/moonlight-director`).
 
 1. **Setup.** Ask whether the machine is set up. If not, or unsure, hand over to `/moonlight-developer-install`, which
-   checks every tool against its pin in `docs/ops/setup.md`. Continue once setup.md's "Verify" passes.
+   checks every tool against its pin in `docs/ops/setup.md`. Continue once setup.md's "Verify" passes, apart from its
+   Rojo plugin check, which needs a running serve and is finished at step 5.
 2. **What the project is.** Give the reading order from onboarding.md section 2. For `Workspace.README` (mirror
    `studio/Workspace.README.lua`) give CLAUDE.md's section list command and the sections to read first; never read
    or ask anyone to read the whole file.
@@ -26,9 +27,10 @@ is the order of work and its limits.
    its placeId from the table. Report any place that is missing or unexpected; never pick by name or position.
 5. **Rojo.** Explain onboarding.md section 5: the director serves with `tools/director/places.sh`; the developer
    connects the Rojo plugin in each open place to `localhost` and that place's port, with Two-Way Sync off. If no
-   director is running, the next step is `/moonlight-director`, which starts the serves and asks for the connect. The
-   read-only `places.sh status` shows what is served. Name the quirks (a vanishing folder, the probe file, the size
-   compare) and why the main checkout is never written to.
+   director is running, the next step is `/moonlight-director`, which starts the serves and asks for the connect. Once
+   the plugin connects, setup.md's last "Verify" check is done. The read-only `places.sh status` shows what is served.
+   Name the quirks (a vanishing folder, the probe file, the size compare) and why the main checkout is never written
+   to.
 6. **How work flows and the rules.** Summarize onboarding.md sections 7 and 8 in a few lines, with their links.
 7. **Next.** Go through the first-day checklist, mark what is done, and name the role skill to invoke next:
    `/moonlight-director` to run the project, `/moonlight-designer` to design with the user, `/moonlight-reviewer` for
