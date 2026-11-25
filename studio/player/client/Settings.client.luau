@@ -26,6 +26,9 @@
 -- RemoteEvent Remote, at most once each ChangeGap seconds per setting and always ending on the last value. The panel is
 -- the truth for its own settings from then on: an attribute the server sets to an older value on its way to the latest
 -- is set back locally.
+-- Test entry: the BindableFunction Hook (SettingsNames.Inst.Hook) under the panel's ScreenGui, Invoke(name, value) ->
+-- boolean, makes the change the panel's own control makes (shown, applied locally, sent) when SettingsRules.hookChange
+-- takes it, so the play recipes (PlayKitRecipeCoordClient's REDUCE MOTION) turn a setting on as a player does.
 -- Names: SettingsNames (Attr the Configuration's attributes), Kit.Display's HudLook.Name.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Settings. Mirror of
 -- studio/player/client/Settings.client.luau in the project folder.
@@ -387,3 +390,15 @@ end
 for name in rules.kinds do
 	follow(name)
 end
+
+-- the test entry (the header's): a change asked through it goes the panel's own way
+local hook = Instance.new("BindableFunction")
+hook.Name = Names.Inst.Hook
+hook.OnInvoke = function(name: any, value: any): boolean
+	local ok, v = SettingsRules.hookChange(rules, ready, name, value)
+	if ok then
+		set(name, v)
+	end
+	return ok
+end
+hook.Parent = gui

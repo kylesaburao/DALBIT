@@ -11,6 +11,11 @@
 --       clock the lights follow); unread the frames skipped for want of a playing track
 --   { kind = Kind.Coord, what = Coord.Log, since }   the client's errors since `since` (PlayKitLog, noise dropped):
 --       { errors = { { message, count } } }
+--   { kind = Kind.Coord, what = Coord.Setting, name, value }   a player setting (its name, SettingsNames') changed as the
+--       panel's own control changes it, through the panel's test entry (SettingsNames.Inst.Hook under its ScreenGui), when
+--       value is given (nil: only read): { found, taken, value }: found false (and why) with no entry, taken whether the
+--       panel took the change, value the setting's player attribute as this client reads it (Kit.Settings.Client.Prefix ..
+--       name)
 -- What a fixture of each family is, and when it is lit:
 --   lasers   every Beam under the rig that ends on an attachment named StadiumRigNames.TargetPrefix .. k: lit while Enabled
 --            and its Transparency's least keypoint is under 1; white by its colour. aimMoved counts lit beams whose end
@@ -33,6 +38,7 @@
 -- PlayerGui.DalbitPlayKitClient). Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordClient.luau.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -54,6 +60,7 @@ local ListenerClock = require(ReplicatedStorage.DalbitMix.ListenerClock)
 local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
 local SeoulShowPlan = require(ReplicatedStorage.DalbitShared.SeoulShowPlan)
 local StadiumRigNames = require(ReplicatedStorage.DalbitClub.StadiumRigNames)
+local SettingsNames = require(ReplicatedStorage.DalbitPlayer.SettingsNames)
 local VenueNames = require(ReplicatedStorage.DalbitClub.VenueNames)
 
 type Sample = PlayKitRecipeCoordRules.Sample
@@ -395,11 +402,33 @@ local function readLog(req: { [string]: any }): { [string]: any }
 	return { errors = errors }
 end
 
+-- a Coord.Setting request's answer (the header's)
+local function setting(req: { [string]: any }): { [string]: any }
+	local player = Players.LocalPlayer
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	local panel = if gui ~= nil then gui:FindFirstChild(SettingsNames.Inst.Gui) else nil
+	local hook = if panel ~= nil then panel:FindFirstChild(SettingsNames.Inst.Hook) else nil
+	if hook == nil or not hook:IsA("BindableFunction") then
+		return { found = false, why = "no settings panel test entry on the client" }
+	end
+	local name = req.name
+	if type(name) ~= "string" then
+		return { found = false, why = "a setting request with no name" }
+	end
+	local taken = false
+	if req.value ~= nil then
+		taken = hook:Invoke(name, req.value) == true
+	end
+	return { found = true, taken = taken, value = player:GetAttribute(Kit.Settings.Client.Prefix .. name) }
+end
+
 -- the answer to a Kind.Coord request (PlayKitRecipeClient's); what the request is for is its `what`
 function PlayKitRecipeCoordClient.answer(req: { [string]: any }): { [string]: any }
 	local folder = PlayKitStaged.of(script)
 	if req.what == Coord.Sample then
 		return sampleRig(req)
+	elseif req.what == Coord.Setting then
+		return setting(req)
 	elseif req.what == Coord.Log then
 		local since = req.since
 		if since == nil then
