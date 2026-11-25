@@ -166,7 +166,7 @@ local function firing(r: CoordResolve.Resolver, run: SongRun, beat: number, laye
 	return s
 end
 
-local MAIN = SECTION.Main
+local MAIN: CoordNames.Section = SECTION.Main
 local LASERS4: { [string]: number } = { [LAYER.Lasers] = 4 }
 
 -- rankSteps ---------------------------------------------------------------------------------------------------------
