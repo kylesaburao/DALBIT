@@ -5,6 +5,8 @@
 -- (CoordPatternSites, CoordVenueOrders), resolved frame by frame as CoordVenue resolves them, and the stadium's own
 -- peak-drop moment (VenueHeadLevels on the track's cue list, ClubRave's moment State) as RigStadium reads it.
 -- What each check catches:
+--   - RISER's strobes not firing (ECLIPSE's Strobes layer, the stadium's LedBars: a strobe with no fire from the recipe's
+--     seek to the black beat), or the last flash's hold (Kit.ClubLife.Show.Flash.OnSeconds) running into the black beat;
 --   - RISER's black beat not black: a head, a laser or a strobe lit in the build's last beat;
 --   - BURST's hit not white: a head the Heads layer leaves out, below full or in a colour role other than white, or a
 --     strobe (ECLIPSE's Strobes layer, the stadium's LedBars) not in a fire on the downbeat;
@@ -12,7 +14,10 @@
 --     hit (CoordVenueHeads.overMoment), or holding them past the hit's stage, so the moment never takes them back;
 --   - the drop's moment missing from the track, so the precedence above is never exercised (the stadium only: ECLIPSE's
 --     heads' moment runs on the same rule in RaveRigCones);
+--   - CAROUSEL's hot station not in the second colour role (or a lit head out of the hot station not in the first);
 --   - a white colour role on the heads under REDUCE MOTION.
+-- The renderers show each role in the lasers' colours (CoordVenue.heads' colourOf at the stadium, the bus's headRole
+-- through ClubRigHeads in ECLIPSE); that glue is proved by a Play.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_drop_heads.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
@@ -73,7 +78,7 @@ type Venue = {
 }
 
 -- the venue's resolver, its track's grid and beat map, as CoordVenue binds them
-local function bind(v: Venue): (CoordResolve.Resolver, SongGrid.Grid, BeatMap.BeatMap, Data.Case)
+local function bind(v: Venue): (CoordResolve.Resolver, SongGrid.Grid, BeatMap.BeatMap, Data.Venue)
 	local made = CoordVenueOrders.sites({
 		venue = v.id,
 		sites = v.sites.sites,
@@ -101,7 +106,7 @@ local function bind(v: Venue): (CoordResolve.Resolver, SongGrid.Grid, BeatMap.Be
 		stepBeats = values.stepBeats,
 		trackIndex = data.index,
 	})
-	return r, grid.value, map, data.cases[Data.Case.RiserBurst]
+	return r, grid.value, map, data
 end
 
 -- the frame at track beat `beat`, as CoordVenue.lasers resolves it
@@ -146,7 +151,8 @@ local cases: { Venue } = {
 local strobeLayer = { [Kit.ShowVenues.eclipse.Id] = LAYER.Strobes, [Kit.ShowVenues.hanmadang.Id] = LAYER.LedBars }
 
 for _, v in cases do
-	local r, grid, map, case = bind(v)
+	local r, grid, map, data = bind(v)
+	local case = data.cases[Data.Case.RiserBurst]
 	local drop = BeatMap.beatAt(map, case.dropS) :: number
 	local downbeat = math.floor(drop + 0.5)
 	local heads = #v.manifest.fixtures
@@ -157,15 +163,50 @@ for _, v in cases do
 		local f = frameAt(r, grid, downbeat - 1 + k / PER_BEAT, false)
 		black = black
 			and f ~= nil
-			and f.pattern == "riser"
+			and f.pattern == case.pattern
 			and litOf(f, LAYER.Heads) + litOf(f, LAYER.Lasers) + litOf(f, strobeLayer[v.id]) == 0
 	end
 	check(black, `{v.id}: RISER's last beat is black on the heads, the lasers and the strobes`)
 
+	-- the build's strobes from the recipe's seek to the black beat: every strobe fires, and the last fire's flash
+	-- (Kit.ClubLife.Show.Flash.OnSeconds from its start, the renderers' hold) ends before the black beat
+	local from = BeatMap.beatAt(map, case.seekS) :: number
+	local firedOnce: { [number]: boolean } = {}
+	local lastFire = -math.huge
+	local members = 0
+	for k = 0, math.floor((downbeat - 1 - from) * PER_BEAT) do
+		local f = frameAt(r, grid, from + k / PER_BEAT, false)
+		local out = if f ~= nil then f.layers[strobeLayer[v.id]] else nil
+		if out ~= nil and out.active then
+			members = out.count
+			for i = 1, out.count do
+				if out.fire[i] then
+					firedOnce[i] = true
+					lastFire = math.max(lastFire, out.fireBeat[i])
+				end
+			end
+		end
+	end
+	local all = members > 0
+	for i = 1, members do
+		all = all and firedOnce[i] == true
+	end
+	local blackAt = BeatMap.timeAt(map, downbeat - 1) :: number
+	local flashEnds = (BeatMap.timeAt(map, lastFire) or math.huge) + Kit.ClubLife.Show.Flash.OnSeconds
+	check(
+		all and flashEnds <= blackAt,
+		string.format(
+			"%s: every one of the %d strobes fires in the build, the last flash ending %.3f s before the black beat",
+			v.id,
+			members,
+			blackAt - flashEnds
+		)
+	)
+
 	-- the hit: the downbeat's first sample
 	local hit = frameAt(r, grid, downbeat, false)
 	local headsOut = if hit ~= nil then hit.layers[LAYER.Heads] else nil
-	local allWhite = hit ~= nil and hit.pattern == "burst" and headsOut ~= nil and headsOut.count == heads
+	local allWhite = hit ~= nil and hit.pattern == case.thenPattern and headsOut ~= nil and headsOut.count == heads
 	if allWhite and headsOut ~= nil then
 		for i = 1, headsOut.count do
 			allWhite = allWhite and headsOut.level[i] == 1 and headsOut.colour[i] == WHITE
@@ -193,6 +234,32 @@ for _, v in cases do
 	check(
 		inLead and onHit and not afterHit and not CoordVenueHeads.overMoment(nil, false, 0),
 		`{v.id}: the slot holds the heads over a moment's lead and the hit, the moment from the next stage and its ease`
+	)
+
+	-- CAROUSEL: the pointer's hot station in the second colour, the rest in the first (never white), over its case's
+	-- first bar
+	local carousel = data.cases[Data.Case.Carousel]
+	local start = BeatMap.beatAt(map, carousel.startS) :: number
+	local hot, roles = 0, true
+	for k = 0, Kit.ClubLife.BarBeats * PER_BEAT - 1 do
+		-- mid-sample, clear of the committed start's millisecond rounding
+		local f = frameAt(r, grid, start + (k + 1 / 2) / PER_BEAT, false)
+		local out = if f ~= nil and f.pattern == carousel.pattern then f.layers[LAYER.Heads] else nil
+		roles = roles and out ~= nil
+		if out ~= nil then
+			for i = 1, out.count do
+				if out.fire[i] then
+					hot += 1
+					roles = roles and out.colour[i] == LaserNames.Colour.Accent
+				elseif out.level[i] > 0 then
+					roles = roles and out.colour[i] == LaserNames.Colour.Hero
+				end
+			end
+		end
+	end
+	check(
+		roles and hot > 0,
+		`{v.id}: CAROUSEL's hot heads take the second colour role and the others the first ({hot} hot head-samples)`
 	)
 
 	-- REDUCE MOTION: no white role on the heads over the build and the drop's first bar

@@ -6,11 +6,13 @@
 -- by PlayKitRecipeClient:
 --   { kind = Kind.Coord, what = Coord.Sample, venue, zone, durationS }   samples the venue's rig every frame for durationS
 --       seconds and replies { found, census, samples, unread }: found false (and why) when no rig of that venue is in the
---       client's Workspace (a tagged copy elsewhere is never read); the census of fixtures found; samples (PlayKitRecipeCoordRules.Sample) only for a frame whose state
---       differs from the last one, t the zone's song second on the clock the lights follow: the zone player's own
+--       client's Workspace (a tagged copy elsewhere is never read); the census of fixtures found; samples
+--       (PlayKitRecipeCoordRules.Sample) only for a frame whose state differs from the last one, t the zone's song second
+--       on the clock the lights follow: the zone player's own
 --       TimePosition (MusicState.watch's player, the AudioPlayer each rig reads: RigStadium's and RigClub's input, which
 --       MusicSync keeps within its tolerance of the published stamps, so the stamps over ListenerClock are not the rig's
---       clock); unread the frames skipped for want of a playing track
+--       clock); a backward jump (the recipe's seek reaching this client after sampling began) drops the samples before
+--       it, so they stay in time order; unread the frames skipped for want of a playing track
 --   { kind = Kind.Coord, what = Coord.Log, since }   the client's errors since `since` (PlayKitLog, noise dropped):
 --       { errors = { { message, count } } }
 -- What a fixture of each family is, and when it is lit:
@@ -388,6 +390,12 @@ local function sampleRig(req: { [string]: any }): { [string]: any }
 		if seconds == nil then
 			unread += 1
 		else
+			if last ~= nil and seconds < last.t then
+				-- the recipe's seek reaching this client's copy (MusicSync) after sampling began: the samples before it
+				-- are the old position's, so the run starts again here and the samples stay in time order
+				table.clear(samples)
+				last = nil
+			end
 			local now = sampleOf(rig, fx, white, seconds)
 			if last == nil or not same(last, now) then
 				table.insert(samples, now)
