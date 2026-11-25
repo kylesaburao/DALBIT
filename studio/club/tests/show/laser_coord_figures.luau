@@ -210,7 +210,7 @@ for _, case in cases do
 		check(a == 12 and lit(layout) == 12 and odd, "ECLIPSE burst fan: each half lights its own 12 beams")
 		-- the iris (the spec's construction): at value 1 each beam through the point Radius (at most Reach of the laser's
 		-- distance) to the left of the meeting point, square to the line from the laser; at 0 through the point itself
-		local mx, my = LaserCoordEclipse.meetPoint(layout.anchors, COORD)
+		local mx, my = LaserCoordEclipse.meetPoint(COORD.Dance, COORD.DanceStep)
 		local iris = COORD.EclipseIris
 		local through, count = true, 0
 		for _, v in { 0, 1 } do

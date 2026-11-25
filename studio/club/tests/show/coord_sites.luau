@@ -13,6 +13,7 @@ local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local EclipseManifest = require("../../client/EclipseManifest")
 local EclipseShowNames = require("../../client/EclipseShowNames")
 local FixtureOrders = require("../../client/Show/Coord/FixtureOrders")
+local LaserCoordEclipse = require("../../client/Show/Laser/LaserCoordEclipse")
 local LaserEngine = require("../../client/Show/Laser/LaserEngine")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local SeoulManifest = require("../../client/SeoulManifest")
@@ -171,6 +172,13 @@ do
 			and centre.x == Plan.CLUB_LASER_FLOOR[1]
 			and centre.y == Plan.CLUB_LASER_FLOOR[2],
 		"ECLIPSE's dj is the dance floor's edge on the DJ's side at the room axis row, its centre Plan.CLUB_LASER_FLOOR"
+	)
+	-- one meeting point for heads and lasers: the lasers' figures read the same Plan values through Kit
+	local coord = Kit.LaserEngine.Shapes.Room.Coord
+	local mx, my = LaserCoordEclipse.meetPoint(coord.Dance, coord.DanceStep)
+	check(
+		dj.x == mx and dj.y == my,
+		"ECLIPSE's dj is the lasers' meeting point (LaserCoordEclipse.meetPoint on Kit's Dance)"
 	)
 	local world = eclipse.worldAnchors
 	check(

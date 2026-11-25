@@ -9,13 +9,16 @@
 --   Z, else the figure's; CANOPY's from FarLow at value 0 to its top at 1, canopyTop)
 --   EclipseIris (RISER): every laser's one beam passes the meeting point at value times Radius to its left (at most Reach
 --   of its own distance from the point; value 0 on it), on to the walls at Z
--- The meeting point is the floor point MeetAhead in front of the stage point toward the floor's centre (meetPoint).
--- Frame: the venue's plan frame (RigTypes); angles in Kit are plan degrees, counter-clockwise from +x.
+-- The meeting point is the dance floor's edge in front of the DJ on the room axis (meetPoint: Plan.DANCE's east edge inset
+-- by Plan.DANCE_STEP, at its middle row), the one point CoordSites gives the heads as their anchors.dj.
+-- Frame: the venue's plan frame (RigTypes, x east and y north); angles in Kit are plan degrees, counter-clockwise from +x.
 -- API:
 --   LaserCoordEclipse.Shapes: { Shape }   the figures this part draws
 --   LaserCoordEclipse.count(shape, tuning, layout, i) -> number      beams emitter i has in the figure (0: none)
 --   LaserCoordEclipse.target(shape, tuning, layout, i, k, value) -> (x, y, z)   beam k's target (k <= count)
---   LaserCoordEclipse.meetPoint(anchors, tuning) -> (x, y)          the meeting point in plan
+--   LaserCoordEclipse.meetPoint(dance, step) -> (x, y)              the meeting point in plan, from Plan.DANCE (x0, y0,
+--                                                                   x1, y1) and Plan.DANCE_STEP (Kit's Dance and
+--                                                                   DanceStep carry them to the figures)
 --   LaserCoordEclipse.canopyTop(tuning, layout) -> number           CANOPY's far-end height at value 1: FarHigh, lowered
 --                                                                   to the highest every sheet beam keeps under the
 --                                                                   clearance (the overhead rig's underside)
@@ -27,7 +30,6 @@ local LaserField = require("./LaserField")
 local LaserHeadroom = require("./LaserHeadroom")
 local LaserNames = require("./LaserNames")
 local RigRows = require("../../RigRows")
-local RigTypes = require("../../RigTypes")
 
 type Shape = LaserNames.Shape
 type Layout = LaserField.Layout
@@ -39,7 +41,8 @@ export type Beam = { End: { number }?, Angle: number?, Cross: number?, Turn: num
 export type Fixed = { Z: number?, Lasers: { [string]: { { Beam } } } }
 export type Tuning = {
 	Room: { X0: number, X1: number, Y0: number, Y1: number },
-	MeetAhead: number,
+	Dance: { number },
+	DanceStep: number,
 	RunwaySheet: Fixed,
 	CarouselFence: Fixed,
 	KickFan: Fixed,
@@ -56,6 +59,8 @@ local SHAPE = LaserNames.Shape
 -- a ray's parameter under this is parallel to a wall, or behind the lens
 local RAY_EPS = 1e-9
 -- a Kit beam with neither an End nor a far-end height (its own Z, its figure's, CANOPY's range): Kit's data error
+-- Plan.DANCE's fields: { x0, y0, x1, y1 }
+local DANCE_Y0, DANCE_X1, DANCE_Y1 = 2, 3, 4
 local NO_HEIGHT = "LaserCoordEclipse: a figure's beam has no far-end height in Kit"
 
 local FIXED: { [Shape]: (tuning: Tuning) -> Fixed } = {
@@ -98,11 +103,8 @@ local LaserCoordEclipse = {}
 
 LaserCoordEclipse.Shapes = table.freeze(SHAPES)
 
-function LaserCoordEclipse.meetPoint(anchors: RigTypes.Anchors, tuning: Tuning): (number, number)
-	local s, c = anchors.stage, anchors.floorCentre
-	local dx, dy = c.x - s.x, c.y - s.y
-	local n = math.sqrt(dx * dx + dy * dy)
-	return s.x + dx / n * tuning.MeetAhead, s.y + dy / n * tuning.MeetAhead
+function LaserCoordEclipse.meetPoint(dance: { number }, step: number): (number, number)
+	return dance[DANCE_X1] - step, (dance[DANCE_Y0] + dance[DANCE_Y1]) / 2
 end
 
 -- emitter i's beams in a fixed figure: its set's list at its place; nil when the figure has none for it
@@ -156,7 +158,7 @@ end
 local function irisTarget(tuning: Tuning, layout: Layout, i: number, value: number): (number, number, number)
 	local iris = tuning.EclipseIris
 	local p = layout.emitters[i].position
-	local mx, my = LaserCoordEclipse.meetPoint(layout.anchors, tuning)
+	local mx, my = LaserCoordEclipse.meetPoint(tuning.Dance, tuning.DanceStep)
 	local dx, dy = mx - p.x, my - p.y
 	local n = math.sqrt(dx * dx + dy * dy)
 	local r = math.min(iris.Radius * value, iris.Reach * n)
@@ -172,7 +174,7 @@ local function yawOf(tuning: Tuning, layout: Layout, i: number, b: Beam): number
 	end
 	if b.Cross ~= nil then
 		local a = layout.anchors
-		local mx, my = LaserCoordEclipse.meetPoint(a, tuning)
+		local mx, my = LaserCoordEclipse.meetPoint(tuning.Dance, tuning.DanceStep)
 		local ux, uy = a.floorCentre.x - mx, a.floorCentre.y - my
 		local n = math.sqrt(ux * ux + uy * uy)
 		local cx, cy = mx + ux / n * b.Cross, my + uy / n * b.Cross

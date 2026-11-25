@@ -22,7 +22,7 @@
 --            LedBar rows; Strobes one per LedBar row (the bars' own lens lights, StadiumStrobes: the stadium has no other
 --            strobe), the bar's id and place. A laser or head carries the azimuth and pylon of its row too
 -- Anchors: ECLIPSE's dj is the dance floor's edge in front of the DJ on the room axis (Plan.DANCE inset by Plan.DANCE_STEP
--- on the DJ's side, at the room's axis row), at floor height (Plan.CLUB_LASER_FLOOR's z); centre is Plan.CLUB_LASER_FLOOR;
+-- on the DJ's side, at the room's axis row: LaserCoordEclipse.meetPoint, the lasers' meeting point), at floor height (Plan.CLUB_LASER_FLOOR's z); centre is Plan.CLUB_LASER_FLOOR;
 -- the mirror line is the room axis, its normal the axis turned a quarter turn clockwise (north in the plan). The stadium's
 -- centre is Production.Anchors.FloorCentre and its front the main DJ set's facing (LaserVenueInput.stageFront, passed in as
 -- radians): dj is the point AXIS_STEP studs ahead of the centre on the front (it only gives the room axis) and the mirror
@@ -37,6 +37,7 @@
 -- ReplicatedStorage.DalbitClub.Show.Coord.CoordSites. Mirror of studio/club/client/Show/Coord/CoordSites.luau.
 local CoordNames = require("./CoordNames")
 local CoordTypes = require("./CoordTypes")
+local LaserCoordEclipse = require("../Laser/LaserCoordEclipse")
 local LaserVenueInput = require("../Laser/LaserVenueInput")
 local RigTypes = require("../../RigTypes")
 local ShowNames = require("../ShowNames")
@@ -207,9 +208,9 @@ function CoordSites.eclipse(plan: EclipsePlan, emitters: { Emitter }, manifest: 
 	end
 
 	local floor = plan.CLUB_LASER_FLOOR
-	local dance = plan.DANCE
-	-- the dance floor's DJ-side edge (DANCE's east edge inset), on the room axis row; the room axis runs from it to the centre
-	local djX, djY = dance[X1] - plan.DANCE_STEP, (dance[Y0] + dance[Y1]) / 2
+	-- the dance floor's DJ-side edge on the room axis row, the lasers' meeting point (LaserCoordEclipse.meetPoint, its one
+	-- derivation); the room axis runs from it to the centre
+	local djX, djY = LaserCoordEclipse.meetPoint(plan.DANCE, plan.DANCE_STEP)
 	local axisX, axisY = floor[X] - djX, floor[Y] - djY
 	local length = math.sqrt(axisX * axisX + axisY * axisY)
 	if length == 0 then

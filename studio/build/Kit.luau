@@ -10478,9 +10478,10 @@ Kit.LaserEngine = table.freeze({
 				end
 				return table.freeze({
 					Room = ROOM,
-					-- ECLIPSE's meeting point (RISER's iris, KICK WAVE's crossings): on the floor this far in front of
-					-- the stage point toward the floor's centre
-					MeetAhead = 13,
+					-- ECLIPSE's meeting point (RISER's iris, KICK WAVE's crossings), the dance floor's edge in front of
+					-- the DJ: the plan's dance floor and its step (LaserCoordEclipse.meetPoint)
+					Dance = Plan.DANCE,
+					DanceStep = Plan.DANCE_STEP,
 					-- RUNWAY: the DJ's sheet, each laser's pair beam (bars 5 to 7) then its bar 8 beam
 					RunwaySheet = table.freeze({
 						Z = 14,
