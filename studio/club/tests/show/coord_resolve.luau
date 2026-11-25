@@ -1,0 +1,427 @@
+--!strict
+-- Offline tests for CoordResolve (brief 85 items 4 and 7, studio/club/client/Show/Coord/CoordResolve.luau) and the
+-- lasers' coordination path (ctx.coord through LaserEngine, LaserFrame and LaserEngine.coordOnsets). On small runs: the
+-- test pattern's lead lasers fire together on each beat and the other layers hold their base; REDUCE MOTION fires
+-- nothing; a held run and between hold the last frame with its fires off; a Support plan with no order or grid fires in
+-- the lead's order; two plans on one fixture show the higher level; the variant follows the playlist index. On a real
+-- stadium track, the test pattern's output against item 4's limits, each read from Kit: the flash gate (every fire is
+-- an onset the room's flash plan accepts, no emitter flashes faster than Kit.Detail.FLASH_CAP_RATE, and a gate that
+-- refuses everything shows no fire), the beam cap (Out.lit never past the rig's cap), clearance and aim spans (every
+-- beam the coordination frame lights is one the engine's own frame draws at that beat), and REDUCE MOTION (no onset,
+-- no flash). Each check names the failure it catches.
+-- Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_resolve.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
+-- Kit from them. It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local BeatMap = require("../../client/Show/BeatMap")
+local CoordNames = require("../../client/Show/Coord/CoordNames")
+local CoordResolve = require("../../client/Show/Coord/CoordResolve")
+local CoordTestPattern = require("../../client/Show/Coord/CoordTestPattern")
+local CoordTypes = require("../../client/Show/Coord/CoordTypes")
+local FlashGuard = require("../../client/Show/FlashGuard")
+local LaserEngine = require("../../client/Show/Laser/LaserEngine")
+local LaserHost = require("../../client/Show/Laser/LaserHost")
+local LaserNames = require("../../client/Show/Laser/LaserNames")
+local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
+local RoomNames = require("../../client/Show/RoomNames")
+local RoomTypes = require("../../client/Show/RoomTypes")
+local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
+local ShowTypes = require("../../client/Show/ShowTypes")
+local SongGrid = require("../../client/Show/Coord/SongGrid")
+local TrackData = require("../../client/Show/TrackData")
+local kitSrc, stubsHostSrc = ...
+local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
+
+type Pattern = CoordTypes.Pattern
+type SongRun = CoordTypes.SongRun
+type SongPos = CoordTypes.SongPos
+
+local SECTION = CoordNames.Section
+local LAYER = CoordNames.Layer
+local ROLE = CoordNames.Role
+local ORDER = CoordNames.Order
+local STADIUM = Kit.ShowVenues.hanmadang
+local ECLIPSE = Kit.ShowVenues.eclipse
+local BAR = Kit.ClubLife.BarBeats
+local PHRASE = Kit.ClubLife.PhraseBeats
+local STEP = Kit.ShowCoord.Grid.StepBeats
+local HELD = { LAYER.Heads, LAYER.Strobes, LAYER.Wash, LAYER.Led }
+
+local passed, failed = 0, 0
+local function check(ok: boolean, what: string)
+	if ok then
+		passed += 1
+		print("PASS " .. what)
+	else
+		failed += 1
+		print("FAIL " .. what)
+	end
+end
+local warnings: { string } = {}
+local function warn(reason: string, detail: string?)
+	table.insert(warnings, if detail ~= nil then reason .. " " .. detail else reason)
+end
+
+local function runOf(section: CoordNames.Section, phrase: number): SongRun
+	return {
+		section = section,
+		sectionIndex = 1,
+		phrase = phrase,
+		run = phrase,
+		startBeat = 0,
+		endBeat = PHRASE,
+		sectionStartBeat = 0,
+		sectionEndBeat = PHRASE,
+		reversed = false,
+		held = false,
+		afterBuild = false,
+	}
+end
+
+local function posAt(run: SongRun?, beat: number): SongPos
+	local pos = SongGrid.newPos()
+	pos.beat, pos.run = beat, run
+	if run ~= nil then
+		pos.beatsIn = beat - run.startBeat
+	end
+	return pos
+end
+
+-- the run of a grid holding a beat
+local function runAt(grid: SongGrid.Grid, beat: number): SongRun?
+	for _, run in grid.runs do
+		if beat >= run.startBeat and beat < run.endBeat then
+			return run
+		end
+	end
+	return nil
+end
+
+-- the plans of a pattern's first stage at a venue, normal or REDUCE MOTION
+local function planOf(pattern: Pattern, venue: string, layer: CoordNames.Layer, reduced: boolean): CoordTypes.LayerPlan
+	local plan = pattern.entries[1].venues[venue]
+	for _, p in (if reduced then plan.reduced else plan.stages)[1].plans do
+		if p.layer == layer then
+			return p
+		end
+	end
+	error("no plan for " .. layer)
+end
+
+-- an order whose group k holds fixture k of every layer (an order mixing layers, as Rows does), and the All order
+local function orders(counts: { [string]: number }, perFixture: string): CoordTypes.Orders
+	local all: { CoordTypes.FixtureRef } = {}
+	local each: { { CoordTypes.FixtureRef } } = {}
+	for layer, count in counts do
+		for i = 1, count do
+			local ref: CoordTypes.FixtureRef = { layer = layer, index = i, id = layer .. i }
+			table.insert(all, ref)
+			each[i] = each[i] or {}
+			table.insert(each[i], ref)
+		end
+	end
+	return { [ORDER.All] = { name = ORDER.All, groups = { all } }, [perFixture] = { name = perFixture, groups = each } }
+end
+
+local function resolverFor(
+	venue: string,
+	patterns: { Pattern },
+	counts: { [string]: number },
+	built: CoordTypes.Orders
+): CoordResolve.Resolver
+	local groups = {}
+	for layer, count in counts do
+		groups[layer] = CoordResolve.groupsFrom(built, layer, count)
+	end
+	return CoordResolve.new({
+		venue = venue,
+		patterns = patterns,
+		counts = counts,
+		groups = groups,
+		barBeats = BAR,
+		stepBeats = STEP,
+	})
+end
+
+-- the test pattern on small runs ---------------------------------------------------------------------------------------
+
+local SMALL: { [string]: number } = { [LAYER.Lasers] = 4, [LAYER.Heads] = 3, [LAYER.Strobes] = 2 }
+local testPattern = CoordTestPattern.build({ ECLIPSE.Id, STADIUM.Id }, Kit.ShowCoord.Landing.Brightness)
+
+do
+	local r = resolverFor(ECLIPSE.Id, { testPattern }, SMALL, orders(SMALL, ORDER.Rows))
+	local lead = planOf(testPattern, ECLIPSE.Id, LAYER.Lasers, false)
+	local held = planOf(testPattern, ECLIPSE.Id, LAYER.Heads, false)
+	local main = runOf(SECTION.Main, 1)
+	local onBeat, offBeat, heldOk, fireBeats = true, true, true, true
+	for beat = 0, 2 * BAR - 1 do
+		local f = CoordResolve.frame(r, posAt(main, beat), false) :: CoordResolve.Frame
+		local lasers = f.layers[LAYER.Lasers]
+		for i = 1, lasers.count do
+			onBeat = onBeat and lasers.fire[i] and lasers.level[i] == lead.levels.hot
+			fireBeats = fireBeats and lasers.fireBeat[i] == beat
+		end
+		local heads = f.layers[LAYER.Heads]
+		for i = 1, heads.count do
+			heldOk = heldOk and heads.active and heads.level[i] == held.levels.base and not heads.fire[i]
+		end
+		local half =
+			CoordResolve.frame(r, posAt(main, beat + (lead.grid :: CoordTypes.Grid).fireBeats :: number), false)
+		local after = (half :: CoordResolve.Frame).layers[LAYER.Lasers]
+		for i = 1, after.count do
+			offBeat = offBeat and not after.fire[i] and after.level[i] == lead.levels.base
+		end
+	end
+	check(onBeat, "the test pattern's lead lasers fire together on each beat at its hot level")
+	check(fireBeats, "a fire's beat is the beat it began on (catches a fire time the flash plan can't match)")
+	check(offBeat, "the lasers fall to their base after the fire's length (catches a fire that never ends)")
+	check(heldOk, "every held layer holds its base level, still (catches a Hold plan that fires)")
+	local frame = CoordResolve.frame(r, posAt(main, 0), false) :: CoordResolve.Frame
+	check(
+		frame.pattern == testPattern.name and frame.stage == 1 and frame.lead[1] == LAYER.Lasers,
+		"the frame names its pattern, stage and lead layer (the rig's Play attributes read them)"
+	)
+
+	local reduced = CoordResolve.frame(r, posAt(main, 0), true) :: CoordResolve.Frame
+	local still = planOf(testPattern, ECLIPSE.Id, LAYER.Lasers, true)
+	local none = true
+	for _, layer in reduced.layers do
+		for i = 1, layer.count do
+			none = none and not layer.fire[i]
+		end
+	end
+	check(none, "REDUCE MOTION fires nothing on any layer")
+	check(reduced.layers[LAYER.Lasers].level[1] == still.levels.base, "REDUCE MOTION plays the still form's level")
+
+	CoordResolve.frame(r, posAt(main, 0), false)
+	local shortRun = runOf(SECTION.Intro, 1)
+	shortRun.held = true
+	local kept = CoordResolve.frame(r, posAt(shortRun, 1), false)
+	local between = CoordResolve.frame(r, posAt(runOf(SECTION.Between, 1), 1), false)
+	check(
+		kept ~= nil and kept.held and kept.pattern == testPattern.name and not kept.layers[LAYER.Lasers].fire[1],
+		"a held run holds the last frame with its fires off (catches a short section restarting a pattern)"
+	)
+	check(between ~= nil and between.held, "between holds the last frame (the outro's)")
+	local fresh = resolverFor(ECLIPSE.Id, { testPattern }, SMALL, orders(SMALL, ORDER.Rows))
+	check(CoordResolve.frame(fresh, posAt(shortRun, 1), false) == nil, "a held run with no frame before plays nothing")
+	check(
+		CoordResolve.frame(r, posAt(main, PHRASE + 1), false) == nil,
+		"a beat off its run plays nothing (every path today's)"
+	)
+end
+
+-- support, overlap and variants -------------------------------------------------------------------------------------
+
+do
+	local counts: { [string]: number } = { [LAYER.Lasers] = 4, [LAYER.Wash] = 4 }
+	local chase: CoordTypes.LayerPlan = {
+		layer = LAYER.Lasers,
+		role = ROLE.Lead,
+		order = ORDER.Rows,
+		rule = { kind = CoordNames.Rule.Chase },
+		grid = { stepBeats = 1, lapBeats = BAR },
+		levels = { base = 0, hot = 1 },
+		colours = { base = LaserNames.Colour.Hero },
+		varies = true,
+	}
+	local support: CoordTypes.LayerPlan = {
+		layer = LAYER.Wash,
+		role = ROLE.Support,
+		levels = { base = 0.2, hot = 0.9 },
+		colours = { base = LaserNames.Colour.Accent },
+	}
+	local under: CoordTypes.LayerPlan = {
+		layer = LAYER.Lasers,
+		role = ROLE.Hold,
+		levels = { base = 0.5 },
+		colours = { base = LaserNames.Colour.Accent },
+	}
+	local stage: CoordTypes.Stage =
+		{ start = { share = 0, beats = 0 }, lead = { LAYER.Lasers }, plans = { chase, support, under } }
+	local pattern: Pattern = {
+		name = "support",
+		entries = {
+			{ section = SECTION.Main, venues = { [ECLIPSE.Id] = { stages = { stage }, reduced = { stage } } } },
+		},
+		variants = {
+			offset = 0,
+			list = { { name = "one", patch = {} }, { name = "two", patch = { pointers = 2 } } },
+		},
+		landing = { base = 0, hot = 0 },
+	}
+	local r = resolverFor(ECLIPSE.Id, { pattern }, counts, orders(counts, ORDER.Rows))
+	local main = runOf(SECTION.Main, 1)
+	local inStep, overlap = true, true
+	for beat = 0, BAR - 1 do
+		local f = CoordResolve.frame(r, posAt(main, beat), false) :: CoordResolve.Frame
+		local lasers, wash = f.layers[LAYER.Lasers], f.layers[LAYER.Wash]
+		for i = 1, 4 do
+			inStep = inStep and wash.fire[i] == lasers.fire[i] and wash.fire[i] == (i - 1 == beat)
+			local want = if lasers.fire[i] then chase.levels.hot else under.levels.base
+			overlap = overlap and lasers.level[i] == want
+		end
+	end
+	check(inStep, "a Support plan with no order, rule or grid fires in its lead's order and grid (item 4)")
+	check(overlap, "two plans on one fixture: the higher level shows (the chase over the held base)")
+	CoordResolve.track(r, 1)
+	local f = CoordResolve.frame(r, posAt(main, 0), false) :: CoordResolve.Frame
+	local lasers = f.layers[LAYER.Lasers]
+	check(
+		f.variant == "two" and lasers.fire[1] and lasers.fire[3] and not lasers.fire[2],
+		"the track's variant patches the plan marked varies (two pointers: ranks 1 and 3 together)"
+	)
+end
+
+-- a real stadium track: item 4's limits --------------------------------------------------------------------------------
+
+do
+	local input = LaserVenueInput.stadium(SeoulShowPlan, Kit, STADIUM.Id, warn)
+	local host = LaserHost.new(input, Kit, warn)
+	local rig = LaserHost.rig(host) :: LaserEngine.Rig
+	local key = Kit.Sound.Playlists[STADIUM.Lists.Club][1]
+	local analysis: ShowTypes.TrackAnalysis = TrackData[key]
+	local engine, map = LaserHost.engine(host, key, analysis)
+	assert(engine ~= nil and map ~= nil, "the stadium's first track has an engine")
+	local beats: BeatMap.BeatMap = map
+	local function timeOf(beat: number): number
+		return BeatMap.timeAt(beats, beat) :: number
+	end
+	local made = SongGrid.fromEngine(engine, {
+		BarBeats = BAR,
+		PhraseBeats = PHRASE,
+		StepBeats = STEP,
+	})
+	assert(made.ok, "the track's grid")
+	local grid = made.value
+	local n = #rig.layout.emitters
+	local counts: { [string]: number } = { [LAYER.Lasers] = n }
+	for _, layer in HELD do
+		counts[layer] = 1
+	end
+	local r = resolverFor(STADIUM.Id, { testPattern }, counts, orders(counts, ORDER.Rows))
+	local fires, spans = CoordResolve.laserFires(r, grid, false)
+	local quiet = CoordResolve.laserFires(r, grid, true)
+	check(#fires > 0 and #spans > 0, `the test pattern fires the lasers over the track ({#fires} onsets)`)
+	check(#quiet == 0, "REDUCE MOTION registers no laser onset (item 4: no flashes)")
+
+	local last: { [number]: number } = {}
+	local gap = math.huge
+	for _, fire in fires do
+		local t = timeOf(fire.beat)
+		for _, i in fire.emitters do
+			if last[i] ~= nil then
+				gap = math.min(gap, t - last[i])
+			end
+			last[i] = t
+		end
+	end
+	check(
+		gap >= 1 / Kit.Detail.FLASH_CAP_RATE,
+		`no laser fires faster than Kit.Detail.FLASH_CAP_RATE a second (closest {gap} s)`
+	)
+
+	local onsets: { ShowTypes.Onset } = {}
+	LaserEngine.coordOnsets(rig, fires, timeOf, 1, onsets)
+	local requests: { RoomTypes.FlashRequest } = {}
+	for _, onset in onsets do
+		table.insert(requests, {
+			time = onset.time,
+			family = RoomNames.RoomFamily.Lasers,
+			priority = onset.priority,
+			id = onset.id,
+			emitters = onset.emitters,
+		})
+	end
+	local plan = FlashGuard.compile(requests, { maxRate = STADIUM.Show.Flash.MaxRate }, false)
+	assert(plan.ok, "the flash plan compiles")
+	local gate = FlashGuard.gate(plan.value, RoomNames.RoomFamily.Lasers, STADIUM.Show.Flash.Tolerance)
+	local refuse = function(_: number): boolean
+		return false
+	end
+
+	local coord: LaserEngine.Coord = {
+		look = nil,
+		level = table.create(n, 0),
+		colour = table.create(n, LaserNames.Colour.Hero),
+		fire = table.create(n, false),
+		fireTime = table.create(n, 0),
+		value = table.create(n, 0),
+		beams = nil,
+	}
+	local function fill(frame: CoordResolve.Frame)
+		local lasers = frame.layers[LAYER.Lasers]
+		for i = 1, n do
+			coord.level[i], coord.colour[i], coord.fire[i] = lasers.level[i], lasers.colour[i], lasers.fire[i]
+			coord.fireTime[i] = if lasers.fire[i] then timeOf(lasers.fireBeat[i]) else 0
+		end
+	end
+	local ctx: LaserEngine.Context =
+		{ beat = 0, songTime = 0, reduceMotion = false, force = nil, steady = true, coord = nil }
+	local drawn: { [string]: boolean } = {}
+	local capped, subset, accepted, refused, sampled, firing = true, true, true, true, 0, 0
+	local reducedFlash = false
+	for _, fire in fires do
+		local beat = fire.beat
+		local pos = posAt(runAt(grid, beat), beat)
+		local frame = CoordResolve.frame(r, pos, false)
+		if frame ~= nil then
+			sampled += 1
+			ctx.beat, ctx.songTime, ctx.coord, ctx.steady = beat, timeOf(beat), nil, true
+			table.clear(drawn)
+			local own = LaserEngine.evaluate(engine, ctx, nil)
+			for i, list in own.beams do
+				for k, b in list do
+					if b.lit then
+						drawn[i .. ":" .. k] = true
+					end
+				end
+			end
+			fill(frame)
+			ctx.coord, ctx.steady = coord, false
+			local out = LaserEngine.evaluate(engine, ctx, gate)
+			capped = capped and out.lit <= rig.cap
+			local shown = 0
+			for i, list in out.beams do
+				for k, b in list do
+					if b.lit then
+						subset = subset and drawn[i .. ":" .. k] == true
+						shown += if b.flash then 1 else 0
+					end
+				end
+			end
+			firing += shown
+			accepted = accepted and (out.lit == 0 or shown > 0)
+			refused = refused and LaserEngine.evaluate(engine, ctx, refuse).lit == 0
+			local still = CoordResolve.frame(r, pos, true)
+			if still ~= nil then
+				fill(still)
+				ctx.reduceMotion = true
+				for _, list in LaserEngine.evaluate(engine, ctx, gate).beams do
+					for _, b in list do
+						reducedFlash = reducedFlash or (b.lit and b.flash)
+					end
+				end
+				ctx.reduceMotion = false
+			end
+		end
+		if sampled >= 64 then
+			break
+		end
+	end
+	check(sampled > 0 and firing > 0, `the coordination frames light fired beams ({firing} over {sampled} fires)`)
+	check(accepted, "every fire the frames show is an onset the flash plan accepts (LaserEngine.coordOnsets)")
+	check(refused, "a gate that accepts no onset shows no fired laser (catches a fire past the flash gate)")
+	check(capped, `the coordination frames never light past the rig's beam cap ({rig.cap})`)
+	check(
+		subset,
+		"every beam the coordination layer lights is one the engine's own frame draws (clearance and aim spans held)"
+	)
+	check(not reducedFlash, "REDUCE MOTION shows no flash on any laser")
+end
+
+print(`INFO warnings: {#warnings}`)
+print(string.format("%d passed, %d failed", passed, failed))
+if failed > 0 then
+	error("coord_resolve: " .. failed .. " failed")
+end
