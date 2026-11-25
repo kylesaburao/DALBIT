@@ -129,3 +129,6 @@ this brief builds only the generic layer they plug into.
 25. **Lasers at a pattern change** (the director's reading: the spec's dark-change rule names heads only): a lit laser
     may cut straight to its new aim at a pattern handover, which falls on a phrase line; inside a pattern, aims hold
     as the spec draws them.
+26. **Live in MOONLIGHT** (the user, 2026-11-25: "Begin work on the fixes for lighting and lasers. Current scope is only
+    to resolve those issues, and deploy the new set of lighting and lasers to MOONLIGHT."): once the fixes pass their
+    Play, the MOONLIGHT turn ships with `Kit.ShowCoord.Pattern.Enabled` and `Landing.Enabled` on, merged with main.
