@@ -475,7 +475,7 @@ local function keyValue(f: Frame, site: Site, key: string): number | string
 	return site.ref.id
 end
 
-local function ringsOf(f: Frame, sites: { Site }, edges: { number }, keys: { string }): Groups
+local function ringsOf(f: Frame, sites: { Site }, edges: { number }, keys: { CoordNames.SortKey }): Groups
 	local bands: { { Site } } = {}
 	for k = 1, #edges + 1 do
 		bands[k] = {}

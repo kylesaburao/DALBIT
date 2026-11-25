@@ -223,7 +223,8 @@ do
 		"the halo's LED arcs take the heads' quarters"
 	)
 	check(
-		groupIs(quarters[2], LAYER.Wash, { "Par67.5", "Par112.5" }) and groupIs(quarters[4], LAYER.Wash, { "Par247.5", "Par292.5" }),
+		groupIs(quarters[2], LAYER.Wash, { "Par67.5", "Par112.5" })
+			and groupIs(quarters[4], LAYER.Wash, { "Par247.5", "Par292.5" }),
 		"the north pars are with quarter N and the south pars with quarter S"
 	)
 end
@@ -243,9 +244,13 @@ do
 			pairsOk = pairsOk and group[1].layer == group[2].layer and lateral(group[1]) * lateral(group[2]) < 0
 		end
 	end
-	check(partitions(eclipse[ORDER.Mirror], eclipseSites) and pairsOk, "every mirror pair is two fixtures of one layer on opposite sides of the line")
 	check(
-		groupIs(mirror[1], LAYER.Lasers, { "Booth2", "Booth3" }) and groupIs(mirror[2], LAYER.Lasers, { "Booth1", "Booth4" }),
+		partitions(eclipse[ORDER.Mirror], eclipseSites) and pairsOk,
+		"every mirror pair is two fixtures of one layer on opposite sides of the line"
+	)
+	check(
+		groupIs(mirror[1], LAYER.Lasers, { "Booth2", "Booth3" })
+			and groupIs(mirror[2], LAYER.Lasers, { "Booth1", "Booth4" }),
 		"the booth lasers pair from the line outward: Booth2 and 3, then Booth1 and 4"
 	)
 	-- a heads pair is symmetric: the same place along the room, equal distance either side
@@ -261,7 +266,8 @@ do
 	check(symmetric, "the heads' mirror pairs are symmetric about the line")
 	local halves = eclipse[ORDER.Halves].groups
 	check(
-		#halves == 2 and groupIs(halves[1], LAYER.Lasers, { "Booth3", "Booth4", "Stacks2", "Walls2", "Walls3", "Walls4" }),
+		#halves == 2
+			and groupIs(halves[1], LAYER.Lasers, { "Booth3", "Booth4", "Stacks2", "Walls2", "Walls3", "Walls4" }),
 		"Halves is the north side then the south (Booth3, Booth4, Stacks2 and the north walls first)"
 	)
 end
@@ -357,8 +363,14 @@ check(
 
 do
 	local blocks = stadium[ORDER.Blocks]
-	check(#blocks.groups == #P.Pylons, `the stadium's blocks are counted from its pylons ({#blocks.groups} of {#P.Pylons})`)
-	check(partitions(blocks, stadiumSites), "every stadium fixture is in exactly one block (catches a site in no slice or two)")
+	check(
+		#blocks.groups == #P.Pylons,
+		`the stadium's blocks are counted from its pylons ({#blocks.groups} of {#P.Pylons})`
+	)
+	check(
+		partitions(blocks, stadiumSites),
+		"every stadium fixture is in exactly one block (catches a site in no slice or two)"
+	)
 	-- the pylon heads of one pylon are in one block, and the eight pylons in eight blocks
 	local blockOfPylon: { [number]: number } = {}
 	local consistent = true
@@ -383,7 +395,10 @@ do
 	for _ in distinct do
 		blocksUsed += 1
 	end
-	check(consistent and pylons == #P.Pylons and blocksUsed == pylons, "each pylon's fixtures are in a block of their own")
+	check(
+		consistent and pylons == #P.Pylons and blocksUsed == pylons,
+		"each pylon's fixtures are in a block of their own"
+	)
 	-- numbered from the stage front by rising bearing: the first block's pylon is nearest the front and the offsets rise
 	local frontBearing = math.deg(stageFront) % TURN_DEGREES
 	local mean: { number } = {}
@@ -429,7 +444,10 @@ end
 do
 	local rings = stadium[ORDER.Rings]
 	check(partitions(rings, stadiumSites), "every stadium fixture is in exactly one ring")
-	check(#rings.groups == #(STADIUM_RULES.RingEdges :: { number }) + 1, "the rings are the bands between Rules.RingEdges")
+	check(
+		#rings.groups == #(STADIUM_RULES.RingEdges :: { number }) + 1,
+		"the rings are the bands between Rules.RingEdges"
+	)
 	local ordered, sorted = true, true
 	local previousFarthest = -math.huge
 	for _, group in rings.groups do
@@ -449,7 +467,7 @@ do
 	check(ordered, "the rings run by radius from the stage (catches a ring out of order)")
 	check(sorted, "each ring is sorted by RingSort's first key, radius")
 	local function ringOf(id: string): number
-		return (FixtureOrders.rankOf(rings, { layer = stadiumById[id].ref.layer, index = 0, id = id }) :: number)
+		return FixtureOrders.rankOf(rings, { layer = stadiumById[id].ref.layer, index = 0, id = id }) :: number
 	end
 	local deck, rim, headRing, outerLaser, ledStrip = nil, nil, nil, nil, nil
 	for _, s in stadiumSites do
@@ -483,20 +501,30 @@ do
 	local twice = { eclipseSites[1], eclipseSites[1] }
 	check(reason(twice, eclipseAnchors, ECLIPSE_RULES) == ShowNames.Reason.InvalidInput, "a ref twice is InvalidInput")
 	check(
-		reason({ site(LAYER.Heads, 1, "", point(0, 0)) }, eclipseAnchors, ECLIPSE_RULES) == ShowNames.Reason.InvalidInput,
+		reason({ site(LAYER.Heads, 1, "", point(0, 0)) }, eclipseAnchors, ECLIPSE_RULES)
+			== ShowNames.Reason.InvalidInput,
 		"a site with no id is InvalidInput"
 	)
-	check(reason(eclipseSites, eclipseAnchors, {}) == ShowNames.Reason.InvalidInput, "rules naming no order are InvalidInput")
+	check(
+		reason(eclipseSites, eclipseAnchors, {}) == ShowNames.Reason.InvalidInput,
+		"rules naming no order are InvalidInput"
+	)
 	check(
 		reason(eclipseSites, eclipseAnchors, { Stations = ECLIPSE_RULES.Stations }) == ShowNames.Reason.InvalidInput,
 		"Stations with no Quarters is InvalidInput"
 	)
 	check(
-		reason(eclipseSites, { dj = eclipseAnchors.centre, centre = eclipseAnchors.centre, mirrorNormal = point(0, 1) }, ECLIPSE_RULES)
-			== ShowNames.Reason.InvalidInput,
+		reason(
+			eclipseSites,
+			{ dj = eclipseAnchors.centre, centre = eclipseAnchors.centre, mirrorNormal = point(0, 1) },
+			ECLIPSE_RULES
+		) == ShowNames.Reason.InvalidInput,
 		"anchors with the DJ on the centre have no room axis: InvalidInput"
 	)
-	check(reason(eclipseSites, eclipseAnchors, { Blocks = true }) == ShowNames.Reason.InvalidInput, "Blocks with no pylon site is InvalidInput")
+	check(
+		reason(eclipseSites, eclipseAnchors, { Blocks = true }) == ShowNames.Reason.InvalidInput,
+		"Blocks with no pylon site is InvalidInput"
+	)
 	local again = build(ECLIPSE_ID, eclipseSites, eclipseAnchors, ECLIPSE_RULES)
 	local same = true
 	for name, order in eclipse do

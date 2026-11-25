@@ -13,7 +13,6 @@ local CoordNames = require("../../client/Show/Coord/CoordNames")
 local CoordStub = require("../../client/Show/Coord/CoordStub")
 local CoordTestPattern = require("../../client/Show/Coord/CoordTestPattern")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
-local FixtureOrders = require("../../client/Show/Coord/FixtureOrders")
 local HeadLooks = require("../../client/Show/Coord/HeadLooks")
 local LandingLights = require("../../client/Show/Coord/LandingLights")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
@@ -113,9 +112,6 @@ do
 	local calls: { () -> () } = {
 		function()
 			SongGrid.build(map, { BarBeats = 1, PhraseBeats = 1, StepBeats = 1 })
-		end,
-		function()
-			FixtureOrders.build("", {}, anchors, {})
 		end,
 		function()
 			PhaseRule.place({ kind = CoordNames.Rule.Unison }, 0, 1, 1)
