@@ -18,7 +18,9 @@
 --   Mirror    pairs across the mirror line (anchors.mirrorNormal through anchors.centre) from the line outward: a
 --             layer's sites on opposite sides pair by the least distance between one's reflection and the other, the
 --             sites nearest the line first; a site on the line, or with no partner, is a group of its own
---   Halves    the positive side of the mirror line, then the negative; a site on the line (within Rules.Tie) is in both
+--   Halves    the positive side of the mirror line, then the negative; a site on the line (within Rules.Tie) is in both.
+--             With Rules.Blocks each block is whole in the half its pylon's bearing is on, so no fixture of a block is
+--             split from it and none is in both
 --   Blocks    Rules.Blocks: one slice per pylon, counted from the sites' pylon numbers; a site is in the slice whose
 --             pylon's bearing is nearest its own, the slices numbered from the pylon nearest the stage front (the
 --             direction of anchors.dj) by rising bearing. A bearing is the site's azimuth (degrees) or its place's
@@ -465,14 +467,20 @@ local function radiusOf(f: Frame, site: Site): number
 	return math.sqrt(dx * dx + dy * dy)
 end
 
--- a site's value for one sort key: its radius, its bearing or its id
-local function keyValue(f: Frame, site: Site, key: string): number | string
-	if key == SORT.Radius then
-		return radiusOf(f, site)
-	elseif key == SORT.Azimuth then
-		return bearingOf(f, site)
+-- whether a sorts before b by one key (its radius, its bearing or its id), nil when they tie on it
+local function keyBefore(f: Frame, a: Site, b: Site, key: string): boolean?
+	if key == SORT.Id then
+		if a.ref.id == b.ref.id then
+			return nil
+		end
+		return a.ref.id < b.ref.id
 	end
-	return site.ref.id
+	local va = if key == SORT.Radius then radiusOf(f, a) else bearingOf(f, a)
+	local vb = if key == SORT.Radius then radiusOf(f, b) else bearingOf(f, b)
+	if va == vb then
+		return nil
+	end
+	return va < vb
 end
 
 local function ringsOf(f: Frame, sites: { Site }, edges: { number }, keys: { CoordNames.SortKey }): Groups
@@ -495,9 +503,9 @@ local function ringsOf(f: Frame, sites: { Site }, edges: { number }, keys: { Coo
 		if #band > 0 then
 			table.sort(band, function(a: Site, b: Site): boolean
 				for _, key in keys do
-					local va, vb = keyValue(f, a, key), keyValue(f, b, key)
-					if va ~= vb then
-						return (va :: any) < (vb :: any)
+					local before = keyBefore(f, a, b, key)
+					if before ~= nil then
+						return before
 					end
 				end
 				return refLess(a.ref, b.ref)
@@ -575,6 +583,21 @@ local function halvesOf(f: Frame, sites: { Site }): Groups
 	return { first, second }
 end
 
+-- the halves of a venue with blocks: each block whole, in the first half when its pylon's bearing is on the mirror
+-- normal's positive side
+local function halvesByBlocks(f: Frame, sites: { Site }, bearings: { number }): Groups
+	local first: { FixtureRef } = {}
+	local second: { FixtureRef } = {}
+	for k, members in blocksOf(f, sites, bearings) do
+		local bearing = math.rad(bearings[k])
+		local side = math.cos(bearing) * f.normalX + math.sin(bearing) * f.normalY
+		for _, ref in members do
+			table.insert(if side >= 0 then first else second, ref)
+		end
+	end
+	return { first, second }
+end
+
 function FixtureOrders.build(_venue: string, sites: { Site }, anchors: Anchors, rules: Rules): Outcome<Orders>
 	local seen: { [string]: boolean } = {}
 	for _, site in sites do
@@ -595,7 +618,11 @@ function FixtureOrders.build(_venue: string, sites: { Site }, anchors: Anchors, 
 	end
 	local named = false
 	put(ORDER.All, allOf(sites))
-	put(ORDER.Halves, halvesOf(f, sites))
+	local bearings = if rules.Blocks == true then pylonBearings(f, sites) else nil
+	if rules.Blocks == true and bearings == nil then
+		return invalid()
+	end
+	put(ORDER.Halves, if bearings ~= nil then halvesByBlocks(f, sites, bearings) else halvesOf(f, sites))
 	local mirror: { Groups } = {}
 	for _, name in names do
 		table.insert(mirror, mirrorOf(f, layers[name]))
@@ -618,12 +645,8 @@ function FixtureOrders.build(_venue: string, sites: { Site }, anchors: Anchors, 
 		end
 		put(ORDER.Quarters, join(parts))
 	end
-	if rules.Blocks == true then
+	if bearings ~= nil then
 		named = true
-		local bearings = pylonBearings(f, sites)
-		if bearings == nil then
-			return invalid()
-		end
 		put(ORDER.Blocks, blocksOf(f, sites, bearings))
 	end
 	if rules.RingEdges ~= nil then

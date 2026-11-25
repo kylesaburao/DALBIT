@@ -138,6 +138,8 @@ end
 for _, degrees in Plan.HALO_OUTER_HEADS do
 	addEclipse(LAYER.Led, string.format("Arc%g", degrees), onOval(Plan.HALO_OUTER, degrees))
 end
+-- the DJ point only gives the room axis and the depths' zero here: the stage point is on the axis, and rows and
+-- quarters are the same wherever on it the DJ's floor point sits
 local eclipseAnchors: Anchors = {
 	dj = point(Plan.CLUB_LASER_STAGE[1], Plan.CLUB_LASER_STAGE[2]),
 	centre = point(Plan.CLUB_LASER_FLOOR[1], Plan.CLUB_LASER_FLOOR[2]),
@@ -175,6 +177,11 @@ do
 			and groupIs(rows[3], LAYER.Heads, { "outer_90", "outer_270", "inner_135", "inner_225" })
 			and groupIs(rows[4], LAYER.Heads, { "outer_180", "flood_157.5", "flood_202.5" }),
 		"the heads' rows are the spec's: H1 H9 H12, H5 H8, H2 H4 H6 H7, H3 H10 H11"
+	)
+	check(
+		groupIs(rows[1], LAYER.Wash, { "Par67.5", "Par292.5" })
+			and groupIs(rows[2], LAYER.Wash, { "Par112.5", "Par247.5" }),
+		"the pars' two depths are rows 1 and 2 of their layer: the front pair (67.5, 292.5), then the back pair"
 	)
 	-- rows run front to back: no site of a later row is nearer the DJ than one of an earlier row, per layer
 	local byId: { [string]: Site } = {}
@@ -426,19 +433,24 @@ do
 	end
 	check(nearestFront, "block 1 is the pylon nearest the stage front")
 	check(rising, "the blocks are numbered by rising bearing from the stage front")
-	local frontHalf = true
+	-- the spec's front half is blocks 7, 8, 1 and 2: each block is whole in one half and none is in both
 	local halves = stadium[ORDER.Halves].groups
-	local extent = 0
-	for _, s in stadiumSites do
-		extent = math.max(extent, math.sqrt((s.position.x - centre.x) ^ 2 + (s.position.y - centre.y) ^ 2))
+	local inHalf: { [string]: number } = {}
+	for half, group in halves do
+		for _, ref in group do
+			inHalf[ref.id] = if inHalf[ref.id] == nil then half else 0
+		end
 	end
-	local tie = (STADIUM_RULES.Tie :: number) * extent
-	for _, ref in halves[1] do
-		local s = stadiumSites[ref.index]
-		local dot = (s.position.x - centre.x) * math.cos(stageFront) + (s.position.y - centre.y) * math.sin(stageFront)
-		frontHalf = frontHalf and dot >= -tie
+	local whole, spec = true, true
+	local front: { [number]: boolean } = { [1] = true, [2] = true, [7] = true, [8] = true }
+	for k, group in blocks.groups do
+		for _, ref in group do
+			whole = whole and inHalf[ref.id] ~= nil and inHalf[ref.id] ~= 0 and inHalf[ref.id] == inHalf[group[1].id]
+			spec = spec and (inHalf[ref.id] == 1) == (front[k] == true)
+		end
 	end
-	check(#halves == 2 and frontHalf, "Halves' first group is the stage-front side")
+	check(#halves == 2 and whole, "no stadium block is split across the halves or sits in both")
+	check(spec, "the stadium's front half is blocks 7, 8, 1 and 2")
 end
 
 do
