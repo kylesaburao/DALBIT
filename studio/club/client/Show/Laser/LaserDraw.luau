@@ -202,7 +202,34 @@ export type Out = {
 export type Force = { level: Level, shape: Shape?, atBeat: number, untilBeat: number }
 -- ctx.steady (brief 76 item 22): true when no room show plays, so the frame is as it was before brief 76: no burst chops
 -- a beam (Step.fire is ignored), no white hit and no flare; nil or false fires by the stretch's record
-export type Context = { beat: number, songTime: number, reduceMotion: boolean, force: Force?, steady: boolean? }
+-- ctx.coord (brief 85 items 4 and 7): the coordination layer's lasers this frame, by emitter index (the rig's order),
+-- filled from Show/Coord/CoordResolve's Lasers layer by the venue's glue; nil (Kit.ShowCoord.Pattern.Enabled off, or no
+-- pattern playing) keeps every frame as it is without it. look: a shape (its text) drawn on the rig's members for it in
+-- place of the stretch's layers (nil: the stretch's own layers are drawn); level: each laser's level (0: dark); colour:
+-- each laser's colour role; fire: whether the laser is in a fire (a flash, shown only where the flash gate accepts
+-- fireTime, the song time its fire began); value and beams: the look's moving value by laser and the figure's beams
+-- (1-based) it lights, which the figure modules read
+export type Coord = {
+	look: string?,
+	level: { number },
+	colour: { LaserNames.Colour },
+	fire: { boolean },
+	fireTime: { number },
+	value: { number },
+	beams: { number }?,
+}
+-- one coordination-layer laser fire over a track (LaserEngine.coordOnsets): its beat and the emitters (indices in the
+-- rig's order) whose fire begins there; and a beat span in which the coordination layer drives the lasers
+export type CoordFire = { beat: number, emitters: { number } }
+export type CoordSpan = { startBeat: number, endBeat: number }
+export type Context = {
+	beat: number,
+	songTime: number,
+	reduceMotion: boolean,
+	force: Force?,
+	steady: boolean?,
+	coord: Coord?,
+}
 -- a track's compiled engine (LaserPlan.compile): the venue's record, its colour pair, the section map, the plan, the
 -- beats' times, the flash onsets, every forceable layer by key with its epoch, between's epoch, and the frame's
 -- buffers
@@ -248,6 +275,8 @@ export type Engine = {
 	owner: { Layer? },
 	-- the context LaserFrame.hitAt evaluates with
 	scan: Context,
+	-- brief 85: the layer records LaserFrame draws a ctx.coord look with, by its key (made on its first draw)
+	coordLayers: { [string]: Layer }?,
 }
 local LEVEL = LaserNames.Level
 local KEY = "%s:%s"
