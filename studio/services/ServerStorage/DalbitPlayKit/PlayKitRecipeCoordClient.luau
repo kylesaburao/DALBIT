@@ -15,6 +15,11 @@
 --       it, so they stay in time order; unread the frames skipped for want of a playing track
 --   { kind = Kind.Coord, what = Coord.Log, since }   the client's errors since `since` (PlayKitLog, noise dropped):
 --       { errors = { { message, count } } }
+--   { kind = Kind.Coord, what = Coord.Setting, name, value }   a player setting (its name, SettingsNames') changed as the
+--       panel's own control changes it, through the panel's test entry (SettingsNames.Inst.Hook under its ScreenGui), when
+--       value is given (nil: only read): { found, taken, value }: found false (and why) with no entry, taken whether the
+--       panel took the change, value the setting's player attribute as this client reads it (Kit.Settings.Client.Prefix ..
+--       name)
 -- What a fixture of each family is, and when it is lit:
 --   lasers   every Beam under the rig that ends on an attachment named StadiumRigNames.TargetPrefix .. k: lit while Enabled
 --            and its Transparency's least keypoint is under 1; white by its colour. aimMoved counts lit beams whose end
@@ -24,8 +29,10 @@
 --            StadiumRigNames.ConesFolder, lit while a Beam directly under it is Enabled
 --   strobes  ECLIPSE: the Light on each lens under rig.Strobes; the stadium: the Light on the lens of each model whose
 --            Family attribute is the plan's LedBar: lit while Enabled with Brightness over 0
---   led      ECLIPSE's LedWall and LedFace panels (the parts with a Col attribute): lit while their Transparency is under
---            Kit.Detail.LED_DIM; the stadium's LED is not read here
+--   led      ECLIPSE's LED panels a pattern drives (PATTERN_PANELS: each Led element's wall, its parts with a Col
+--            attribute): lit while their Transparency is under Kit.Detail.LED_DIM. The console's LedFace is steady decor no
+--            Led element addresses, so it is not read (the director's ruling on REDUCE MOTION's "no white": the pattern's
+--            white hits and flashes); the stadium's LED is not read here
 --   peaks    the heads lit brighter than the rest (PlayKitRecipeCoordRules.peakSignature over each head's level: an
 --            ECLIPSE lens light's Brightness, a stadium cone beam's opacity), for a pointer that walks by level
 --   white    a lit fixture whose colour is CoordVenueLamps.colours' white (Kit.LightColorLed) as its owner renders it:
@@ -39,6 +46,7 @@
 -- PlayerGui.DalbitPlayKitClient). Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordClient.luau.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -51,6 +59,7 @@ local PlayKitStaged = require("./PlayKitStaged")
 
 local BuildNames = require(ReplicatedStorage.DalbitShared.BuildNames)
 local ClubRigNames = require(ReplicatedStorage.DalbitClub.ClubRigNames)
+local CoordSites = require(ReplicatedStorage.DalbitClub.Show.Coord.CoordSites)
 local CoordVenue = require(ReplicatedStorage.DalbitClub.CoordVenue)
 local CoordVenueLamps = require(ReplicatedStorage.DalbitClub.CoordVenueLamps)
 local FixturePose = require(ReplicatedStorage.DalbitClub.FixturePose)
@@ -59,6 +68,7 @@ local LandingRig = require(ReplicatedStorage.DalbitClub.LandingRig)
 local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
 local SeoulShowPlan = require(ReplicatedStorage.DalbitShared.SeoulShowPlan)
 local StadiumRigNames = require(ReplicatedStorage.DalbitClub.StadiumRigNames)
+local SettingsNames = require(ReplicatedStorage.DalbitPlayer.SettingsNames)
 local VenueNames = require(ReplicatedStorage.DalbitClub.VenueNames)
 
 type Sample = PlayKitRecipeCoordRules.Sample
@@ -69,6 +79,9 @@ local Coord = PlayKitRecipeNames.Coord
 local FAMILY = SeoulShowPlan.Production.Names.Family
 local ATTR = CoordVenue.Attr
 local LIT, DARK = "1", "0"
+-- ECLIPSE's LED panel walls by the pattern slot's Led element (CoordSites.LedId) that drives them: the Wall element
+-- shows on the LedWall (ClubRigLed); the other elements are lights, the halo and the corona, not panels
+local PATTERN_PANELS: { [string]: string } = table.freeze({ [CoordSites.LedId.Wall] = ClubRigNames.Rig.LedWall })
 
 -- one fixture's reader: whether it is lit, and whether it shows white
 -- level: how bright it shows (a Light's Brightness, a Beam's 1 less its least transparency, a part's 1 less its
@@ -97,7 +110,8 @@ local function firstColour(sequence: ColorSequence): Color3
 	return sequence.Keypoints[1].Value
 end
 
--- the venue's rig model: the tagged model whose venue attribute (VenueNames.Default when it has none) is `venue`
+-- the venue's live rig model: the tagged model under Workspace (never a stored copy) whose venue attribute
+-- (VenueNames.Default when it has none) is `venue`
 local function rigOf(venue: string): Model?
 	for _, tagged in CollectionService:GetTagged(VenueNames.Tag.Rig) do
 		local named = tagged:GetAttribute(VenueNames.Attr.Venue)
@@ -176,8 +190,8 @@ local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
 				table.insert(out.strobes, emitter(light))
 			end
 		end
-		for _, wall in { rig:FindFirstChild(ClubRigNames.Rig.LedWall), rig:FindFirstChild(ClubRigNames.Rig.LedFace) } do
-			for _, panel in childrenOf(wall) do
+		for _, wallName in PATTERN_PANELS do
+			for _, panel in childrenOf(rig:FindFirstChild(wallName)) do
 				if panel:IsA("BasePart") and panel:GetAttribute(R.Col) ~= nil then
 					table.insert(out.led, emitter(panel))
 				end
@@ -446,11 +460,33 @@ local function readLog(req: { [string]: any }): { [string]: any }
 	return { errors = errors }
 end
 
+-- a Coord.Setting request's answer (the header's)
+local function setting(req: { [string]: any }): { [string]: any }
+	local player = Players.LocalPlayer
+	local gui = player:FindFirstChild(SettingsNames.Roblox.PlayerGui)
+	local panel = if gui ~= nil then gui:FindFirstChild(SettingsNames.Inst.Gui) else nil
+	local hook = if panel ~= nil then panel:FindFirstChild(SettingsNames.Inst.Hook) else nil
+	if hook == nil or not hook:IsA("BindableFunction") then
+		return { found = false, why = "no settings panel test entry on the client" }
+	end
+	local name = req.name
+	if type(name) ~= "string" then
+		return { found = false, why = "a setting request with no name" }
+	end
+	local taken = false
+	if req.value ~= nil then
+		taken = hook:Invoke(name, req.value) == true
+	end
+	return { found = true, taken = taken, value = player:GetAttribute(Kit.Settings.Client.Prefix .. name) }
+end
+
 -- the answer to a Kind.Coord request (PlayKitRecipeClient's); what the request is for is its `what`
 function PlayKitRecipeCoordClient.answer(req: { [string]: any }): { [string]: any }
 	local folder = PlayKitStaged.of(script)
 	if req.what == Coord.Sample then
 		return sampleRig(req)
+	elseif req.what == Coord.Setting then
+		return setting(req)
 	elseif req.what == Coord.Log then
 		local since = req.since
 		if since == nil then

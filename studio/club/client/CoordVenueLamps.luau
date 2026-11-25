@@ -23,6 +23,9 @@
 --     this frame's lamps from frame (nil: no pattern, nil back), pair the track's LaserNames.ColourPair (the engine's;
 --     nil keeps the last) and landing the landing base (CoordVenue.landing). Reuses w's tables: no allocation once each
 --     layer has been seen
+--   CoordVenueLamps.shown(lamps, dark) -> Lamps?
+--     the lamps a venue's renderers take this frame: none while the rig is dark (dark: the staff's Off cue, whatever its
+--     lease; the lasers don't step then, so the frame is the last one and must not light anything), else lamps
 --   CoordVenueLamps.layerOf(lamps, layer) -> LampLayer?     the layer while active (lamps nil: nil)
 --   CoordVenueLamps.barStrobes(lamps, index) -> (LampLayer?, { [string]: number }?)
 --     the stadium's bar strobes (each LED bar's lens light, StadiumStrobes.writeLamps) and their index by bar name: the
@@ -208,6 +211,10 @@ function CoordVenueLamps.fill(w: Writer, frame: Frame?, pair: LaserNames.ColourP
 	end
 	lamps.landing = landing
 	return lamps
+end
+
+function CoordVenueLamps.shown(lamps: Lamps?, dark: boolean): Lamps?
+	return if dark then nil else lamps
 end
 
 function CoordVenueLamps.layerOf(lamps: Lamps?, layer: string): LampLayer?

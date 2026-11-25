@@ -19,8 +19,9 @@
 --   coord.VENUE_canopy       rows 5 and 10: CANOPY on a calm section (the sheet lit, the strobes popping round the ring:
 --                            the strobes' lens lights as their owners render them, ClubRigLook's in ECLIPSE and
 --                            StadiumStrobes' on the LED bars at the stadium)
---   coord.VENUE_reduce_motion  row 11: REDUCE MOTION on (the player's attribute Kit.House.ReduceMotion, put back after), the
---                            riser_burst case again: no strobe on-edge, no strobe lit, no white
+--   coord.VENUE_reduce_motion  row 11: REDUCE MOTION on as the player turns it on (the settings panel's own change, through its
+--                            test entry, asked of the client: Coord.Setting), sampled only once the client reads it on, and
+--                            put back after; the riser_burst case again: no strobe on-edge, no strobe lit, no white
 --   coord.VENUE_landing      row 12: during the calm section's held pools, at most Kit.ShowCoord.Landing.Budget landing lights,
 --                            no drawn pool under a real light (the stadium) and the lens light off where a light owns it (ECLIPSE)
 --   coord.console            row 13: no error from Show.Coord, CoordVenue*, LandingRig, StadiumRig or ClubRig in the server's or
@@ -28,10 +29,15 @@
 -- Setup, as the Play's checklist has it: PlayKit.open(), PlayKit.stageClient(), PlayKitRecipeClient.arm() in the Client data
 -- model and PlayKitSky (rain off, the clock held) before any look reads. The branch carries Kit.ShowCoord.Pattern.Enabled and
 -- Landing.Enabled true (a Play-only commit); a recipe reads them and never sets them, and a flag off is NOT RUN naming it.
--- What a recipe does to the place: it teleports the player (PlayKitGo; not undone), picks and seeks the venue's zone music
--- (not undone: the track and its position stay), and sets the player's REDUCE MOTION attribute (undone by PlayKit.close()
--- and put back by the recipe). The pick and the seek go through the music Script's test hook on SoundSync
--- (Kit.Sound.Staff.PickAttribute and SeekAttribute .. <zone>; a require of Playlists here would be a copy that never started).
+-- Each step, its owner and the path it goes through (docs/BUILDER.md "Play recipes follow the architecture"):
+--   arrive    the player's character (PlayKitGo, the PlayKit's move; not undone) to the floor under the venue's live rig
+--             (the tagged rig under Workspace, never a stored copy) or the stadium's stop
+--   music     the sound area's zone music: the music Script's test hooks on SoundSync (Kit.Sound.Staff.PickAttribute and
+--             SeekAttribute .. <zone>), never a require of Playlists (a copy that never started); not undone
+--   setting   the player area's settings panel: its test entry (SettingsNames.Inst.Hook, asked of the client through
+--             Coord.Setting), the panel's own change, sent to the server as a player's is; sampled only once the client
+--             reads it, then put back to the client's value before
+--   sample    reads only: the venue's live rig on the client (PlayKitRecipeCoordClient's header) and its log
 -- Not read by a Play: that CAROUSEL's pointer walks the 8 stations in eighths, KICK WAVE's rank order, the strobes' stage rates,
 -- the stadium's block and ring structure and CANOPY's off-beat pops are the pattern data's and PatternChecks' (offline,
 -- tests/show/coord_pattern_*.luau and coord_resolve.luau); a Play reads that each layer lights, moves and flashes as the row says.
@@ -52,14 +58,12 @@ local Workspace = game:GetService("Workspace")
 
 local PlayKitGo = require("./PlayKitGo")
 local PlayKitLog = require("./PlayKitLog")
-local PlayKitNames = require("./PlayKitNames")
 local PlayKitRecipeAsk = require("./PlayKitRecipeAsk")
 local PlayKitRecipeCoordData = require("./PlayKitRecipeCoordData")
 local PlayKitRecipeCoordRules = require("./PlayKitRecipeCoordRules")
 local PlayKitRecipeCtx = require("./PlayKitRecipeCtx")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 local PlayKitRun = require("./PlayKitRun")
-local PlayKitUndo = require("./PlayKitUndo")
 
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
@@ -434,6 +438,43 @@ local function canopy(venue: string): (Ctx) -> ()
 	end
 end
 
+-- REDUCE MOTION's setting name: Kit.House.ReduceMotion's player attribute without the settings' prefix
+local function reduceSetting(): string?
+	local prefix, attr = Kit.Settings.Client.Prefix, Kit.House.ReduceMotion
+	return if string.sub(attr, 1, #prefix) == prefix then string.sub(attr, #prefix + 1) else nil
+end
+
+-- the client's value of a setting after asking the panel to make it value (nil: only read); nil and why when not asked
+local function settingOn(player: Player, setting: string, value: boolean?): (any, string?)
+	local reply, why = ask(player, { what = Names.Coord.Setting, name = setting, value = value })
+	if reply == nil then
+		return nil, why
+	elseif reply.found ~= true then
+		return nil, tostring(reply.why)
+	elseif value ~= nil and reply.taken ~= true then
+		return nil, "the settings panel refused the change (its values not yet arrived)"
+	end
+	return reply.value, nil
+end
+
+-- the setting made value through the panel and read back on the client within Names.Timeout.Model; nil, or why not
+local function settingTo(player: Player, setting: string, value: boolean): string?
+	local _, why = settingOn(player, setting, value)
+	if why ~= nil then
+		return why
+	end
+	local read: any = nil
+	if
+		waitFor(function()
+			read, why = settingOn(player, setting, nil)
+			return read == value
+		end, Names.Timeout.Model)
+	then
+		return nil
+	end
+	return string.format("the client read %s, not %s (%s)", tostring(read), tostring(value), tostring(why))
+end
+
 local function reduceMotion(venue: string): (Ctx) -> ()
 	return function(ctx)
 		if not patternFlag(ctx) then
@@ -442,18 +483,33 @@ local function reduceMotion(venue: string): (Ctx) -> ()
 		local data = PlayKitRecipeCoordData.Venues[venue]
 		local case = data.cases[CASE.RiserBurst]
 		local player = playerOf()
-		local name = Kit.House.ReduceMotion
-		local before = player:GetAttribute(name)
-		PlayKitUndo.record(PlayKitNames.UndoKind.Attribute, { target = player, field = name })
-		player:SetAttribute(name, true)
+		local setting = reduceSetting()
+		if setting == nil then
+			ctx.notRun(CHECK.NoFlashNoWhite, "Kit.House.ReduceMotion is not a setting's attribute (no settings prefix)")
+			return
+		end
+		local before, readWhy = settingOn(player, setting, nil)
+		if type(before) ~= "boolean" then
+			ctx.notRun(CHECK.NoFlashNoWhite, "the client's REDUCE MOTION could not be read: " .. tostring(readWhy))
+			return
+		end
+		local onWhy = settingTo(player, setting, true)
+		if onWhy ~= nil then
+			settingTo(player, setting, before)
+			ctx.notRun(CHECK.NoFlashNoWhite, "REDUCE MOTION did not turn on in the client: " .. onWhy)
+			return
+		end
 		local to, windowS = dropWindow(case)
 		local played: Played? = nil
 		local ok, err = pcall(function()
 			played = run(ctx, venue, case, data.track, windowS)
 		end)
-		player:SetAttribute(name, before)
+		local backWhy = settingTo(player, setting, before)
 		if not ok then
 			error(err, 0)
+		end
+		if backWhy ~= nil then
+			warn(qualified(NAMES.Recipe.ReduceMotion) .. ": REDUCE MOTION was not put back in the client: " .. backWhy)
 		end
 		if played ~= nil then
 			apply(ctx, CHECK.NoFlashNoWhite, Rules.calm(played.samples, case.seekS, to))
