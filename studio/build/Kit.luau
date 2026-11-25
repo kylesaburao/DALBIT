@@ -10478,7 +10478,7 @@ Kit.ShowCoord = table.freeze({
 	Orders = table.freeze({
 		[Kit.ShowVenues.eclipse.Id] = table.freeze({ Rows = 4, Quarters = 4 }),
 		[Kit.ShowVenues.hanmadang.Id] = table.freeze({
-			Blocks = 8,
+			Blocks = true,
 			RingSort = table.freeze({ "radius", "azimuth", "id" }),
 		}),
 	}),
