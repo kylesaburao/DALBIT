@@ -59,9 +59,9 @@
 --   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound, and the breath ended. A
 --     part that leaves goes back too, so one that returns is bound at its built values
 --   StadiumStrips.counts(s) -> (parts, runs): the parts bound and the tagged runs held
---   StadiumStrips.Names: the part attributes' names, mirroring SeoulNames.Attr (server-only; stadium_render_leds checks them)
+--   StadiumStrips.Names: the part attributes' names, mirroring SeoulNames.Attr (server-only)
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumStrips. Mirror of studio/club/client/StadiumStrips.luau.
--- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_leds.luau (its header has the sources).
+-- Test: studio/club/tests/stadium_strips_stream.luau (binding as runs and bars stream in and out; its header has the run).
 local CollectionService = game:GetService("CollectionService")
 
 local ClubRigLed = require("./ClubRigLed")
