@@ -75,3 +75,6 @@ other sections:
 - each suite's `PASS`/`FAIL` line and the per-file check results for the files you changed;
 - anything you needed from another owner's file, any rule you couldn't meet and why, and any open question for the
   builder.
+
+A Play recipe follows `docs/BUILDER.md` "Play recipes follow the architecture": act only through the owner's real path or
+a named test hook, read the owner's contract first, sample on the runtime's own clock and values.
