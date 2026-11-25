@@ -10460,7 +10460,8 @@ Kit.LaserEngine = table.freeze({
 --   Grid     SongGrid: StepBeats, the finest step any rate takes (a sixteenth note); ReduceFadeBeats, the shortest
 --            level fade REDUCE MOTION allows
 --   Orders   FixtureOrders, by venue id: Rows (ECLIPSE's rows by distance from the DJ), Quarters (its four arcs round the
---            room), Stations (CAROUSEL's stops: each Quarters' arc takes Stations / Quarters stations) with Fence (its
+--            room), Stations (CAROUSEL's stops: each Quarters' arc takes Stations / Quarters stations) with StationsLeave
+--            (site ids in none) and Fence (its
 --            laser ids by station), Blocks (the stadium's slices, one per pylon), RingEdges (the stadium's rings'
 --            upper radii; ECLIPSE's Rings count cuts a layer's rings at its radius gaps instead) and
 --            RingSort (a ring's order: CoordNames.SortKey values, the first key deciding), and Tie
@@ -10498,6 +10499,9 @@ Kit.ShowCoord = table.freeze({
 				table.freeze({}),
 				table.freeze({ "Walls6" }),
 			}),
+			-- site ids in no station: the DJ light and the LED wall only hold in CAROUSEL (the inner ring and the corona
+			-- stand on the centre and are in none)
+			StationsLeave = table.freeze({ "dj", "wall" }),
 			Tie = 1e-6, -- plan rounding, as LaserFieldLayout's tie share
 		}),
 		[Kit.ShowVenues.hanmadang.Id] = table.freeze({

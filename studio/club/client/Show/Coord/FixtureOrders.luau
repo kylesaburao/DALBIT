@@ -30,7 +30,8 @@
 --             so ECLIPSE's two strobe rings are the inner pair, then the outer four by azimuth
 --   Stations  Rules.Stations stops round the room: each Quarters arc is Stations / Quarters stops on from the one before,
 --             the first stop holding the first arc; the lasers are in the stops Rules.Fence names them in (by id; a
---             laser of no list is in none); the strobes, which CAROUSEL leaves dark, are in none
+--             laser of no list is in none); the strobes, which CAROUSEL leaves dark, and the sites
+--             Rules.StationsLeave names are in none
 -- Mirror's pairing (Mirror.mirrorPairs) isn't used: it needs a centre tolerance and a maximum mismatch no rule gives, and
 -- it leaves a site beside the line solo, where these orders also need the rank from the line outward.
 -- Three per-site orders hold one site of a layer in each group, a layer's k-th site in group k (so a group mixes the
@@ -648,6 +649,13 @@ local function stationsOf(f: Frame, sites: { Site }, rules: Rules): Groups?
 	end
 	local names, layers = byLayer(sites)
 	local arcs = quartersOf(f, sites, quarters)
+	local leave: { [string]: boolean } = {}
+	local leaving = rules.StationsLeave
+	if leaving ~= nil then
+		for _, id in leaving do
+			leave[id] = true
+		end
+	end
 	for _, name in names do
 		if name == LAYER.Lasers then
 			local fence = rules.Fence or {}
@@ -663,7 +671,9 @@ local function stationsOf(f: Frame, sites: { Site }, rules: Rules): Groups?
 		elseif name ~= LAYER.Strobes then
 			for q, members in arcs[name] do
 				for _, ref in members do
-					table.insert(groups[(q - 1) * spacing + 1], ref)
+					if not leave[ref.id] then
+						table.insert(groups[(q - 1) * spacing + 1], ref)
+					end
 				end
 			end
 		end
