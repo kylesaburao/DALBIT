@@ -134,9 +134,26 @@ end
 for _, degrees in Plan.HALO_INNER_STROBES do
 	addEclipse(LAYER.Strobes, string.format("Strobe%g", degrees), onOval(Plan.HALO_INNER, degrees))
 end
--- the halo's LED arcs sit on the outer oval at the outer heads' angles
-for _, degrees in Plan.HALO_OUTER_HEADS do
-	addEclipse(LAYER.Led, string.format("Arc%g", degrees), onOval(Plan.HALO_OUTER, degrees))
+-- the LED's eight elements (the spec's keys), each at its centre: the DJ light at the stage point, the wall, the halo's
+-- four arcs on the outer oval at plan angles 0, 90, 180 and 270, the inner ring and the corona at their ovals' centres
+local LED_ELEMENTS: { { id: string, at: CoordTypes.Vec3 } } = {
+	{ id = "dj", at = point(Plan.CLUB_LASER_STAGE[1], Plan.CLUB_LASER_STAGE[2]) },
+	{
+		id = "wall",
+		at = point(
+			(Plan.CLUB_LED_WALL[1] + Plan.CLUB_LED_WALL[3]) / 2,
+			(Plan.CLUB_LED_WALL[2] + Plan.CLUB_LED_WALL[4]) / 2
+		),
+	},
+	{ id = "haloE", at = onOval(Plan.HALO_OUTER, 0) },
+	{ id = "haloN", at = onOval(Plan.HALO_OUTER, 90) },
+	{ id = "haloW", at = onOval(Plan.HALO_OUTER, 180) },
+	{ id = "haloS", at = onOval(Plan.HALO_OUTER, 270) },
+	{ id = "inner", at = point(Plan.HALO_INNER[1], Plan.HALO_INNER[2]) },
+	{ id = "corona", at = point(Plan.CORONA[1], Plan.CORONA[2]) },
+}
+for _, element in LED_ELEMENTS do
+	addEclipse(LAYER.Led, element.id, element.at)
 end
 -- the DJ point only gives the room axis and the depths' zero here: the stage point is on the axis, and rows and
 -- quarters are the same wherever on it the DJ's floor point sits
@@ -148,16 +165,28 @@ local eclipseAnchors: Anchors = {
 local eclipse = build(ECLIPSE_ID, eclipseSites, eclipseAnchors, ECLIPSE_RULES)
 
 check(
-	#eclipseSites == 12 + 12 + 4 + 6 + 4,
-	`ECLIPSE's sites are its 12 lasers, 12 heads, 4 pars, 6 strobes and 4 LED arcs ({#eclipseSites})`
+	#eclipseSites == 12 + 12 + 4 + 6 + 8,
+	`ECLIPSE's sites are its 12 lasers, 12 heads, 4 pars, 6 strobes and 8 LED elements ({#eclipseSites})`
 )
 check(
 	partitions(eclipse[ORDER.Rows], eclipseSites) and #eclipse[ORDER.Rows].groups == ECLIPSE_RULES.Rows,
 	"every ECLIPSE fixture is in exactly one of Rows' groups (catches a site lost or counted twice)"
 )
+-- the inner ring and the corona stand on the centre, which has no angle: they are in no quarter
+local offCentre: { Site } = {}
+for _, s in eclipseSites do
+	if s.ref.id ~= "inner" and s.ref.id ~= "corona" then
+		table.insert(offCentre, s)
+	end
+end
 check(
-	partitions(eclipse[ORDER.Quarters], eclipseSites) and #eclipse[ORDER.Quarters].groups == ECLIPSE_RULES.Quarters,
-	"every ECLIPSE fixture is in exactly one of Quarters' groups"
+	partitions(eclipse[ORDER.Quarters], offCentre) and #eclipse[ORDER.Quarters].groups == ECLIPSE_RULES.Quarters,
+	"every ECLIPSE fixture off the centre is in exactly one of Quarters' groups"
+)
+check(
+	FixtureOrders.rankOf(eclipse[ORDER.Quarters], { layer = LAYER.Led, index = 0, id = "inner" }) == nil
+		and FixtureOrders.rankOf(eclipse[ORDER.Quarters], { layer = LAYER.Led, index = 0, id = "corona" }) == nil,
+	"a site on the centre (the inner ring, the corona) is in no quarter"
 )
 check(#eclipse[ORDER.All].groups == 1 and partitions(eclipse[ORDER.All], eclipseSites), "All holds every site once")
 check(eclipse[ORDER.Blocks] == nil, "ECLIPSE builds only the orders its rules name (no blocks)")
@@ -223,11 +252,11 @@ do
 		"the heads' quarters E, N, W, S are the spec's: H1 H9 H12, H2 H5 H6, H3 H10 H11, H4 H7 H8"
 	)
 	check(
-		groupIs(quarters[1], LAYER.Led, { "Arc0" })
-			and groupIs(quarters[2], LAYER.Led, { "Arc90" })
-			and groupIs(quarters[3], LAYER.Led, { "Arc180" })
-			and groupIs(quarters[4], LAYER.Led, { "Arc270" }),
-		"the halo's LED arcs take the heads' quarters"
+		groupIs(quarters[1], LAYER.Led, { "dj", "wall", "haloE" })
+			and groupIs(quarters[2], LAYER.Led, { "haloN" })
+			and groupIs(quarters[3], LAYER.Led, { "haloW" })
+			and groupIs(quarters[4], LAYER.Led, { "haloS" }),
+		"the halo's LED arcs take the heads' quarters (the DJ light and the wall lie on the east axis)"
 	)
 	check(
 		groupIs(quarters[2], LAYER.Wash, { "Par67.5", "Par112.5" })
@@ -330,7 +359,7 @@ do
 	check(
 		groupIs(stations[3], LAYER.Wash, { "Par67.5", "Par112.5" })
 			and groupIs(stations[7], LAYER.Wash, { "Par247.5", "Par292.5" })
-			and groupIs(stations[1], LAYER.Led, { "Arc0" })
+			and groupIs(stations[1], LAYER.Led, { "dj", "wall", "haloE" })
 			and groupIs(stations[1], LAYER.Strobes, {}),
 		"the pars and LED arcs follow the heads' stations and the strobes are in none"
 	)
@@ -347,6 +376,107 @@ do
 		FixtureOrders.rankOf(eclipse[ORDER.Stations], { layer = LAYER.Lasers, index = 0, id = "Booth1" }) == nil,
 		"a laser of no fence side (a booth laser) is in no station"
 	)
+end
+
+-- the ids of a layer's groups of an order, each group's ids joined: the layer-local view a plan's `groups` index
+local function localIds(orders: Orders, name: string, layer: string): { string }
+	local out: { string } = {}
+	for _, group in FixtureOrders.groupsOf(orders, name, layer) do
+		local ids: { string } = {}
+		for _, ref in group do
+			table.insert(ids, ref.id)
+		end
+		table.sort(ids)
+		table.insert(out, table.concat(ids, ","))
+	end
+	return out
+end
+
+-- the layer-local groups, numbered 1.. in rank, with a group of no member of the layer left out
+do
+	check(
+		table.concat(localIds(eclipse, ORDER.Rows, LAYER.Lasers), ";")
+			== "Booth1,Booth2,Booth3,Booth4,Stacks1,Stacks2;Walls4,Walls6;Walls3,Walls5;Walls1,Walls2",
+		"groupsOf: the lasers' rows are groups 1 to 4 of their layer"
+	)
+	check(
+		table.concat(localIds(eclipse, ORDER.Rows, LAYER.Wash), ";") == "Par292.5,Par67.5;Par112.5,Par247.5",
+		"groupsOf: the pars, with two depths, have two row groups (1 front, 2 back), not four"
+	)
+	check(
+		table.concat(localIds(eclipse, ORDER.Stations, LAYER.Lasers), ";")
+			== "Stacks1,Stacks2;Walls4;Walls2,Walls3;Walls1,Walls5;Walls6",
+		"groupsOf: the lasers' stations are FRONT, NE, NW, SW, SE as groups 1 to 5 (the empty stations left out)"
+	)
+	check(
+		#FixtureOrders.groupsOf(eclipse, ORDER.Stations, LAYER.Heads) == 4,
+		"groupsOf: the heads have the four quarter stations"
+	)
+	check(
+		#FixtureOrders.groupsOf(eclipse, ORDER.Blocks, LAYER.Heads) == 0,
+		"groupsOf: an order not built has no groups"
+	)
+end
+
+-- the per-site orders: one site to a group
+do
+	local function ids(name: string, layer: string): string
+		local out: { string } = {}
+		for _, group in FixtureOrders.groupsOf(eclipse, name, layer) do
+			assert(#group == 1, name .. ": a group of a layer holds one site")
+			table.insert(out, group[1].id)
+		end
+		return table.concat(out, ",")
+	end
+	-- Lanes: south first; the spec's CANOPY booth lasers and RUNWAY's [Stacks1, Booth1 to Booth4, Stacks2]
+	local lanes = ids(ORDER.Lanes, LAYER.Lasers)
+	check(
+		string.find(lanes, "Stacks1,Booth1,Booth2,Booth3,Booth4,Stacks2", 1, true) ~= nil,
+		"Lanes runs the lasers south to north: Stacks1, Booth1 to Booth4, Stacks2 (CANOPY's booths, RUNWAY's six)"
+	)
+	check(
+		ids(ORDER.Lanes, LAYER.Heads):sub(1, 8) == "outer_27",
+		"Lanes gives the heads from the south (outer_270 first)"
+	)
+	-- Depth: nearest the DJ first
+	check(
+		ids(ORDER.Depth, LAYER.Led) == "wall,dj,haloE,corona,haloN,haloS,inner,haloW",
+		"Depth orders the LED elements by distance from the DJ: wall, dj, the east arc, the north-south tie by id, the west arc"
+	)
+	local nearestFirst = true
+	for _, name in { LAYER.Lasers, LAYER.Heads } do
+		local previous = -math.huge
+		for _, group in FixtureOrders.groupsOf(eclipse, ORDER.Depth, name) do
+			for _, s in eclipseSites do
+				if s.ref.layer == name and s.ref.id == group[1].id then
+					local depth = eclipseAnchors.dj.x - s.position.x
+					nearestFirst = nearestFirst and depth >= previous - 1e-9
+					previous = depth
+				end
+			end
+		end
+	end
+	check(nearestFirst, "Depth runs the lasers and heads from the DJ outward")
+	-- RingSites: the strobes outer first then inner, each by azimuth
+	check(
+		ids(ORDER.RingSites, LAYER.Strobes) == "Strobe45,Strobe135,Strobe225,Strobe315,Strobe90,Strobe270",
+		"RingSites gives the strobes the spec's order: outer 45, 135, 225, 315 then inner 90, 270"
+	)
+	local everySite = true
+	for _, name in { ORDER.Lanes, ORDER.Depth, ORDER.RingSites } do
+		for _, layer in { LAYER.Lasers, LAYER.Heads, LAYER.Wash, LAYER.Strobes, LAYER.Led } do
+			local count = 0
+			for _, group in FixtureOrders.groupsOf(eclipse, name, layer) do
+				count += #group
+			end
+			local want = 0
+			for _, s in eclipseSites do
+				want += if s.ref.layer == layer then 1 else 0
+			end
+			everySite = everySite and count == want
+		end
+	end
+	check(everySite, "each per-site order holds every site of every layer exactly once")
 end
 
 -- the stadium -----------------------------------------------------------------------------------------------------
@@ -526,6 +656,16 @@ do
 			ledStrip = ringOf(s.ref.id)
 		end
 	end
+	local first = stadium[ORDER.RingSites].groups[1][1]
+	local lastLaser: Site? = nil
+	for _, group in FixtureOrders.groupsOf(stadium, ORDER.RingSites, LAYER.Lasers) do
+		lastLaser = stadiumById[group[1].id]
+	end
+	local firstLaser = stadiumById[FixtureOrders.groupsOf(stadium, ORDER.RingSites, LAYER.Lasers)[1][1].id]
+	check(
+		first ~= nil and lastLaser ~= nil and radius(firstLaser) > radius(lastLaser :: Site),
+		"RingSites starts at the outer ring and ends at the inner (the stadium's lasers, rim first, deck last)"
+	)
 	check(deck == 0 and rim == #rings.groups - 1, "the deck lasers are the first ring and the rim lasers the last")
 	check(
 		headRing ~= nil and headRing == outerLaser and outerLaser == ledStrip,
