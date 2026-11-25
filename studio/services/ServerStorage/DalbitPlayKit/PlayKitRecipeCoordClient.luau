@@ -1,0 +1,386 @@
+--!strict
+-- The coordinated-firing play recipes' client half (brief 85, PlayKitRecipesCoord). What a player sees of a venue's rig
+-- exists only in the Client data model: the rig's coordination attributes (CoordVenue.mark), the lights and beams its scripts
+-- write, the landing light's client Folder and the stadium heads' drawn cones, so the server recipe asks for them through
+-- PlayKitRecipeClient's remote. Staged with the rest of the client (PlayKit.stageClient) and handed each Kind.Coord request
+-- by PlayKitRecipeClient:
+--   { kind = Kind.Coord, what = Coord.Sample, venue, zone, durationS }   samples the venue's rig every frame for durationS
+--       seconds and replies { found, census, samples, unread }: found false (and why) when no rig of that venue is in the
+--       client's world; the census of fixtures found; samples (PlayKitRecipeCoordRules.Sample) only for a frame whose state
+--       differs from the last one, t the zone's song second on the listener's clock (MusicState over ListenerClock, the
+--       clock the lights follow); unread the frames skipped for want of a playing track
+--   { kind = Kind.Coord, what = Coord.Log, since }   the client's errors since `since` (PlayKitLog, noise dropped):
+--       { errors = { { message, count } } }
+-- What a fixture of each family is, and when it is lit:
+--   lasers   every Beam under the rig that ends on an attachment named StadiumRigNames.TargetPrefix .. k: lit while Enabled
+--            and its Transparency's least keypoint is under 1; white by its colour. aimMoved counts lit beams whose end
+--            (Attachment1.WorldPosition) moved since the last frame they were lit
+--   heads    ECLIPSE: the SpotLight of each lens under rig.Heads.<head>.Pan.Tilt: lit while its Brightness is over 0 (its
+--            own Enabled is the landing light's, ClubRigHeads.landed); the stadium: each cone carrier in the client's
+--            StadiumRigNames.ConesFolder, lit while a Beam directly under it is Enabled
+--   strobes  ECLIPSE: the Light on each lens under rig.Strobes; the stadium: the Light on the lens of each model whose
+--            Family attribute is the plan's LedBar: lit while Enabled with Brightness over 0
+--   led      ECLIPSE's LedWall and LedFace panels (the parts with a Col attribute): lit while their Transparency is under
+--            Kit.Detail.LED_DIM; the stadium's LED is not read here
+--   white    a lit fixture whose colour is CoordVenueLamps.colours' white (Kit.LightColorLed)
+--   landing  lights: the SpotLights lit (Enabled, Brightness over 0) in the landing light's Folder (LandingRig's Names.Folder);
+--            pools: the stadium cones' pool parts (StadiumRigNames.Pool) whose beam is Enabled; cones: the stadium's lit
+--            heads (each may draw a pool); owned: ECLIPSE heads lit with their own lens light off
+-- Reads only; nothing in the place changes. Test: the judgements are tests/playkit_recipe_coord_rules.luau's; this glue is
+-- proved by a Play run. ModuleScript at ServerStorage.DalbitPlayKit.PlayKitRecipeCoordClient (staged to
+-- PlayerGui.DalbitPlayKitClient). Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordClient.luau.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local PlayKitLog = require("./PlayKitLog")
+local PlayKitNames = require("./PlayKitNames")
+local PlayKitRecipeCoordRules = require("./PlayKitRecipeCoordRules")
+local PlayKitRecipeNames = require("./PlayKitRecipeNames")
+local PlayKitStaged = require("./PlayKitStaged")
+
+local BuildNames = require(ReplicatedStorage.DalbitShared.BuildNames)
+local CoordVenue = require(ReplicatedStorage.DalbitClub.CoordVenue)
+local CoordVenueLamps = require(ReplicatedStorage.DalbitClub.CoordVenueLamps)
+local Kit = require(ReplicatedStorage.DalbitShared.Kit)
+local LandingRig = require(ReplicatedStorage.DalbitClub.LandingRig)
+local ListenerClock = require(ReplicatedStorage.DalbitMix.ListenerClock)
+local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
+local SeoulShowPlan = require(ReplicatedStorage.DalbitShared.SeoulShowPlan)
+local StadiumRigNames = require(ReplicatedStorage.DalbitClub.StadiumRigNames)
+local VenueNames = require(ReplicatedStorage.DalbitClub.VenueNames)
+
+type Sample = PlayKitRecipeCoordRules.Sample
+type Census = PlayKitRecipeCoordRules.Census
+
+local R = BuildNames.Rig
+local Coord = PlayKitRecipeNames.Coord
+local FAMILY = SeoulShowPlan.Production.Names.Family
+local ATTR = CoordVenue.Attr
+local LIT, DARK = "1", "0"
+
+-- one fixture's reader: whether it is lit, and whether it shows white
+type Emitter = { inst: Instance, lit: boolean, white: boolean, end0: Vector3?, was: boolean, ownsEnabled: boolean }
+
+local PlayKitRecipeCoordClient = {}
+
+local function leastTransparency(sequence: NumberSequence): number
+	local least = 1
+	for _, key in sequence.Keypoints do
+		least = math.min(least, key.Value)
+	end
+	return least
+end
+
+local function firstColour(sequence: ColorSequence): Color3
+	return sequence.Keypoints[1].Value
+end
+
+-- the venue's rig model: the tagged model whose venue attribute (VenueNames.Default when it has none) is `venue`
+local function rigOf(venue: string): Model?
+	for _, tagged in CollectionService:GetTagged(VenueNames.Tag.Rig) do
+		local named = tagged:GetAttribute(VenueNames.Attr.Venue)
+		if tagged:IsA("Model") and (if named == nil then VenueNames.Default else named) == venue then
+			return tagged
+		end
+	end
+	return nil
+end
+
+-- ownsEnabled: whether the light's Enabled is its fixture's own (false for a head's lens light, which the landing light
+-- switches off while it lights the floor itself)
+local function emitter(inst: Instance, ownsEnabled: boolean?): Emitter
+	return { inst = inst, lit = false, white = false, end0 = nil, was = false, ownsEnabled = ownsEnabled ~= false }
+end
+
+type Fixtures = {
+	lasers: { Emitter },
+	heads: { Emitter },
+	strobes: { Emitter },
+	led: { Emitter },
+	pools: { Beam },
+	ecl: boolean,
+}
+
+local function lampOf(lens: Instance?): Light?
+	return if lens ~= nil then lens:FindFirstChildWhichIsA("Light") else nil
+end
+
+local function childrenOf(parent: Instance?): { Instance }
+	return if parent ~= nil then parent:GetChildren() else {}
+end
+
+-- the laser beams under the rig, and the ECLIPSE families by the rig's own folders
+local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
+	local out: Fixtures = { lasers = {}, heads = {}, strobes = {}, led = {}, pools = {}, ecl = isEclipse }
+	for _, d in rig:GetDescendants() do
+		if d:IsA("Beam") then
+			local target = d.Attachment1
+			if
+				target ~= nil
+				and string.sub(target.Name, 1, #StadiumRigNames.TargetPrefix) == StadiumRigNames.TargetPrefix
+			then
+				table.insert(out.lasers, emitter(d))
+			end
+		end
+	end
+	if isEclipse then
+		for _, head in childrenOf(rig:FindFirstChild(R.Heads)) do
+			local pan = head:FindFirstChild(R.Pan)
+			local tilt = if pan ~= nil then pan:FindFirstChild(R.Tilt) else nil
+			local spot = if tilt ~= nil then tilt:FindFirstChild(R.Lens) else nil
+			local light = if spot ~= nil then spot:FindFirstChildOfClass("SpotLight") else nil
+			if light ~= nil then
+				table.insert(out.heads, emitter(light, false))
+			end
+		end
+		for _, strobe in childrenOf(rig:FindFirstChild(R.Strobes)) do
+			local light = lampOf(strobe:FindFirstChild(R.Lens))
+			if light ~= nil then
+				table.insert(out.strobes, emitter(light))
+			end
+		end
+		for _, wall in { rig:FindFirstChild("LedWall"), rig:FindFirstChild("LedFace") } do
+			for _, panel in childrenOf(wall) do
+				if panel:IsA("BasePart") and panel:GetAttribute(R.Col) ~= nil then
+					table.insert(out.led, emitter(panel))
+				end
+			end
+		end
+	else
+		for _, d in rig:GetDescendants() do
+			if d:IsA("Model") and d:GetAttribute(StadiumRigNames.Attr.Family) == FAMILY.LedBar then
+				local light = lampOf(d:FindFirstChild(R.Lens, true))
+				if light ~= nil then
+					table.insert(out.strobes, emitter(light))
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- the stadium's cones now: the folder's carriers, lit by a Beam directly under one; pools their pool parts' beams
+local function conesNow(): { Emitter }
+	local out: { Emitter } = {}
+	local folder = Workspace:FindFirstChild(StadiumRigNames.ConesFolder)
+	for _, carrier in childrenOf(folder) do
+		local beam = carrier:FindFirstChildOfClass("Beam")
+		if beam ~= nil then
+			table.insert(out, emitter(beam))
+		end
+	end
+	return out
+end
+
+local function poolsNow(): { Beam }
+	local out: { Beam } = {}
+	local folder = Workspace:FindFirstChild(StadiumRigNames.ConesFolder)
+	if folder ~= nil then
+		for _, d in folder:GetDescendants() do
+			if d.Name == StadiumRigNames.Pool and d:IsA("BasePart") then
+				local quad = d:FindFirstChildOfClass("Beam")
+				if quad ~= nil then
+					table.insert(out, quad)
+				end
+			end
+		end
+	end
+	return out
+end
+
+local function landingFolder(): Instance?
+	local names = (LandingRig :: any).Names
+	return if names ~= nil then Workspace:FindFirstChild(names.Folder) else nil
+end
+
+local function stateOf(e: Emitter, white: Color3)
+	local inst = e.inst
+	if inst:IsA("Beam") then
+		e.lit = inst.Enabled and leastTransparency(inst.Transparency) < 1
+		e.white = e.lit and firstColour(inst.Color) == white
+	elseif inst:IsA("Light") then
+		e.lit = inst.Brightness > 0 and (inst.Enabled or not e.ownsEnabled)
+		e.white = e.lit and inst.Color == white
+	elseif inst:IsA("BasePart") then
+		e.lit = inst.Transparency < Kit.Detail.LED_DIM
+		e.white = e.lit and inst.Color == white
+	end
+end
+
+-- counts and the signature over a family's emitters, their state read now
+local function tally(list: { Emitter }, white: Color3, edges: boolean): (number, number, string, number)
+	local lit, shown, onEdges = 0, 0, 0
+	local sig = table.create(#list)
+	for i, e in list do
+		stateOf(e, white)
+		if e.lit then
+			lit += 1
+			sig[i] = LIT
+			if edges and not e.was then
+				onEdges += 1
+			end
+		else
+			sig[i] = DARK
+		end
+		if e.white then
+			shown += 1
+		end
+		e.was = e.lit
+	end
+	return lit, shown, table.concat(sig), onEdges
+end
+
+local function numberOf(attr: any): number
+	return if type(attr) == "number" then attr else 0
+end
+
+local function stringOf(attr: any): string?
+	return if type(attr) == "string" then attr else nil
+end
+
+local function sampleOf(rig: Model, fx: Fixtures, white: Color3, song: number): Sample
+	local lasers, whiteLasers, sigLasers = tally(fx.lasers, white, false)
+	local aimMoved = 0
+	for _, e in fx.lasers do
+		local beam = e.inst :: Beam
+		local end1 = if beam.Attachment1 ~= nil then beam.Attachment1.WorldPosition else nil
+		if e.lit and end1 ~= nil then
+			if e.end0 ~= nil and e.end0 ~= end1 then
+				aimMoved += 1
+			end
+			e.end0 = end1
+		else
+			e.end0 = nil
+		end
+	end
+	local headList = if fx.ecl then fx.heads else conesNow()
+	local heads, whiteHeads, sigHeads = tally(headList, white, false)
+	local strobes, whiteStrobes, sigStrobes, edges = tally(fx.strobes, white, true)
+	local led, whiteLed = tally(fx.led, white, false)
+	local lights, owned = 0, 0
+	local folder = landingFolder()
+	for _, d in childrenOf(folder) do
+		for _, light in d:GetChildren() do
+			if light:IsA("SpotLight") and light.Enabled and light.Brightness > 0 then
+				lights += 1
+			end
+		end
+	end
+	if fx.ecl then
+		for _, e in fx.heads do
+			local spot = e.inst :: SpotLight
+			if e.lit and not spot.Enabled then
+				owned += 1
+			end
+		end
+	end
+	local pools = 0
+	for _, quad in poolsNow() do
+		if quad.Enabled then
+			pools += 1
+		end
+	end
+	return {
+		t = song,
+		pattern = stringOf(rig:GetAttribute(ATTR.Pattern)),
+		stage = numberOf(rig:GetAttribute(ATTR.Stage)),
+		lead = stringOf(rig:GetAttribute(ATTR.Lead)),
+		variant = stringOf(rig:GetAttribute(ATTR.Variant)),
+		lasers = lasers,
+		heads = heads,
+		strobes = strobes,
+		led = led,
+		whiteLasers = whiteLasers,
+		whiteHeads = whiteHeads,
+		whiteStrobes = whiteStrobes,
+		whiteLed = whiteLed,
+		edges = edges,
+		sigLasers = sigLasers,
+		sigHeads = sigHeads,
+		sigStrobes = sigStrobes,
+		aimMoved = aimMoved,
+		lights = lights,
+		pools = pools,
+		cones = if fx.ecl then 0 else heads,
+		owned = owned,
+	}
+end
+
+-- whether two samples differ in anything but their song second
+local function same(a: Sample, b: Sample): boolean
+	for key, value in a :: any do
+		if key ~= "t" and (b :: any)[key] ~= value then
+			return false
+		end
+	end
+	return a.aimMoved == 0 and b.aimMoved == 0
+end
+
+local function sampleRig(req: { [string]: any }): { [string]: any }
+	local venue = req.venue
+	local rig = if type(venue) == "string" then rigOf(venue) else nil
+	if rig == nil then
+		return { found = false, why = "no show rig of venue " .. tostring(venue) .. " in the client's world" }
+	end
+	local isEclipse = venue == Kit.ShowVenues.eclipse.Id
+	local fx = fixturesOf(rig, isEclipse)
+	local _, white = CoordVenueLamps.colours(Kit)
+	local watch = MusicState.watch(req.zone)
+	local census: Census = {
+		lasers = #fx.lasers,
+		heads = if isEclipse then #fx.heads else #conesNow(),
+		strobes = #fx.strobes,
+		led = #fx.led,
+		pools = #poolsNow(),
+	}
+	local samples: { Sample } = {}
+	local unread = 0
+	local last: Sample? = nil
+	local music: MusicState.Music? = nil
+	local started = os.clock()
+	while os.clock() - started < req.durationS and rig.Parent ~= nil do
+		music = watch.read(ListenerClock.now(), music)
+		local seconds = if music ~= nil then music.seconds else nil
+		if seconds == nil then
+			unread += 1
+		else
+			local now = sampleOf(rig, fx, white, seconds)
+			if last == nil or not same(last, now) then
+				table.insert(samples, now)
+			end
+			last = now
+		end
+		RunService.Heartbeat:Wait()
+	end
+	watch.destroy()
+	local landing = landingFolder()
+	return { found = true, census = census, samples = samples, unread = unread, landingFolder = landing ~= nil }
+end
+
+local function readLog(req: { [string]: any }): { [string]: any }
+	local errors = {}
+	for _, e in PlayKitLog.read(if type(req.since) == "number" then req.since else 0).errors do
+		table.insert(errors, { message = e.message, count = e.count })
+	end
+	return { errors = errors }
+end
+
+-- the answer to a Kind.Coord request (PlayKitRecipeClient's); what the request is for is its `what`
+function PlayKitRecipeCoordClient.answer(req: { [string]: any }): { [string]: any }
+	local folder = PlayKitStaged.of(script)
+	if req.what == Coord.Sample then
+		return sampleRig(req)
+	elseif req.what == Coord.Log then
+		local since = req.since
+		if since == nil then
+			since = folder:GetAttribute(PlayKitNames.Attr.OpenedAt)
+		end
+		return readLog({ since = since })
+	end
+	return { found = false, why = "unknown coord request " .. tostring(req.what) }
+end
+
+return table.freeze(PlayKitRecipeCoordClient)

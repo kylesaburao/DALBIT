@@ -47,6 +47,8 @@ return table.freeze({
 		"PlayKitStream",
 		"PlayKitStreamRules",
 		"PlayKitRecipeClient",
+		"PlayKitRecipeCoordClient",
+		"PlayKitRecipeCoordRules",
 		"PlayKitRecipeNames",
 		"PlayKitRecipeRules",
 		"PlayKitRecipeSnap",
