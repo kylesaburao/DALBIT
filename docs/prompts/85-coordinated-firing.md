@@ -116,3 +116,6 @@ this brief builds only the generic layer they plug into.
 21. **The Play is released in advance** (the user, 2026-11-24: "I grant release for play test when it comes"): the
     one 13-case Play in TestPlace2 runs as soon as the patterns, the regeneration and the landing are ready, with no
     further ask. The ECLIPSE MOONLIGHT turn still needs the user's release.
+22. **Two differences from the drawings, accepted** (the user, 2026-11-24: "Accept both (Rec)"): RUNWAY's REDUCE
+    MOTION outro fades out (the drawn version would flash); ECLIPSE's beam ends land on the floor plan's real wall
+    faces, up to 2 studs from the drawings.
