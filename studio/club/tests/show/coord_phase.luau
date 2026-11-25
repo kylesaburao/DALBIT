@@ -166,9 +166,11 @@ do
 	local back = places(rule, N, 2)
 	local reversed = true
 	for r = 1, N do
-		reversed = reversed and near(back[r], forward[N - r + 1])
+		-- rank k reads as (n - k) % n: 0-based rank r - 1 takes the place of rank (n - r + 1) % n
+		reversed = reversed and near(back[r], forward[(N - (r - 1)) % N + 1])
 	end
-	check(reversed, "reverseEachRun turns the chase on the slot's even runs")
+	check(reversed, "reverseEachRun turns the chase on the slot's even runs, rank 0 staying first")
+	check(near(back[1], 0), "a reversed chase starts on the same first rank (the reversed CAROUSEL phrase's station 1)")
 	check(sameList(forward, places(rule, N, 3)), "reverseEachRun leaves odd runs forward")
 	check(
 		sameList(places({ kind = RULE.Chase }, N, 2), places({ kind = RULE.Chase }, N, 1)),
@@ -182,6 +184,71 @@ do
 	check(
 		patched.kind == RULE.Chase and patched.span == 1 / 2 and patched.reverseEachRun == false,
 		"a patch replaces each field it sets, a false included, and keeps the rest"
+	)
+end
+
+-- mirror pointers over a lap -----------------------------------------------------------------------------------------
+do
+	-- CAROUSEL MIRROR: step j fires stations {p, 8 - p}, p = j when j <= 4, else 8 - j
+	local grid: Grid = { stepBeats = 1 / 4, lapBeats = 2 }
+	local rule: Rule = { kind = RULE.Chase, pointerMode = POINTER_MODE.Mirror }
+	local steps = N
+	local ok = true
+	local twice = true
+	for j = 0, steps - 1 do
+		local p = if j <= steps / 2 then j else steps - j
+		for station = 0, N - 1 do
+			local place = PhaseRule.place(rule, station, N, RUN)
+			local fires = PhaseRule.step(grid, place, j / 4, false, true)
+			ok = ok and fires == (station == p or station == (steps - p) % steps)
+		end
+	end
+	check(ok, "a mirror pointer's lap fires stations {p, 8 - p} at step j, out to the back and back again")
+	for station = 0, N - 1 do
+		local place = PhaseRule.place(rule, station, N, RUN)
+		local count = 0
+		for j = 0, steps - 1 do
+			if PhaseRule.step(grid, place, j / 4, false, true) then
+				count += 1
+			end
+		end
+		twice = twice and count == (if station == 0 or station == N / 2 then 1 else 2)
+	end
+	check(twice, "every mirror station but 0 and the back fires twice a lap; those two once")
+	check(
+		not PhaseRule.step(grid, PhaseRule.place(rule, 1, N, RUN), 2 / 4, false, true)
+			and not PhaseRule.step(grid, PhaseRule.place(rule, 1, N, RUN), 2 / 4),
+		"without the mirror flag a member fires once a lap"
+	)
+	-- the tail counts from the latest fire, the return leg included
+	local _, since = PhaseRule.step(grid, PhaseRule.place(rule, 2, N, RUN), 2, false, true)
+	check(since == 2, "a mirror member's tail counts from its return fire")
+	local ten: Grid = { stepBeats = 1 / 4, lapBeats = 2, skipEvery = 4, skipCycles = { 1, 2 } }
+	check(
+		PhaseRule.step(ten, 0, 0)
+			and not PhaseRule.step(ten, 0, 2)
+			and not PhaseRule.step(ten, 0, 4)
+			and PhaseRule.step(ten, 0, 6),
+		"skipCycles names the cycles of each skipEvery block left out"
+	)
+end
+
+-- a fire shorter than a step ----------------------------------------------------------------------------------------
+do
+	local strobe: Grid = { stepBeats = 1 / 4, lapBeats = 2, fireBeats = 1 / 8 }
+	check(
+		PhaseRule.step(strobe, 0, 0)
+			and PhaseRule.step(strobe, 0, 1 / 8 - ROUNDING)
+			and not PhaseRule.step(strobe, 0, 1 / 8)
+			and not PhaseRule.step(strobe, 0, 1 / 4 - ROUNDING),
+		"a fire of half a step lasts exactly that long, not a whole step"
+	)
+	local _, tail = PhaseRule.step(strobe, 0, 1 / 4)
+	check(tail == 1, "the step after a half-step fire reads tail 1")
+	local longer: Grid = { stepBeats = 1 / 4, lapBeats = 2, fireBeats = 3 / 8 }
+	check(
+		PhaseRule.step(longer, 0, 3 / 8 - ROUNDING) and not PhaseRule.step(longer, 0, 3 / 8),
+		"a fire of one and a half steps ends at its exact beat"
 	)
 end
 

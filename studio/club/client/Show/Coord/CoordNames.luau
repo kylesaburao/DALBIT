@@ -14,7 +14,9 @@
 --                         distance from the DJ), Quarters (round the room), Mirror (pairs across the room's centre
 --                         line, from the line outward), Halves (the two sides of the mirror line), Blocks (the
 --                         stadium's slices, one per pylon), Rings (by radius from the stage), Stations (a chase's
---                         stops, which may mix layers)
+--                         stops, which may mix layers); and the three per-site orders, one group a site of a layer:
+--                         Lanes (across the mirror line, south first), Depth (by distance from the DJ, nearest first)
+--                         and RingSites (by ring, the outer ring first, then azimuth)
 --   CoordNames.Rule       a phase rule's kind (PhaseRule): Unison, Chase (one turn over the order), Wave (a share of
 --                         a turn over the order), Mirror (from the centre out), OddEven, Blocks
 --   CoordNames.PointerMode how a chase's pointers travel: Same (each the same way, spread evenly), Mirror (two leave
@@ -71,14 +73,18 @@ local SECTION: {
 		Outro = "outro",
 	}
 
-local LAYER: { Lasers: Layer, Heads: Layer, Strobes: Layer, Wash: Layer, Led: Layer, Landing: Layer } = {
-	Lasers = FAMILY.Lasers,
-	Heads = FAMILY.Heads,
-	Strobes = FAMILY.Strobes,
-	Wash = FAMILY.Wash,
-	Led = FAMILY.LedWalls,
-	Landing = "Landing",
-}
+local LAYER: { Lasers: Layer, Heads: Layer, Strobes: Layer, Wash: Layer, Led: Layer, LedBars: Layer, Landing: Layer } =
+	{
+		Lasers = FAMILY.Lasers,
+		Heads = FAMILY.Heads,
+		Strobes = FAMILY.Strobes,
+		Wash = FAMILY.Wash,
+		Led = FAMILY.LedWalls,
+		-- the stadium's LED bars (r 67), apart from its LED strip rings (Led), so a pattern can hold one dark while the
+		-- other fires (KICK WAVE, CAROUSEL)
+		LedBars = "LedBars",
+		Landing = "Landing",
+	}
 
 local ROLE: { Lead: Role, Support: Role, Hold: Role, Dark: Role } =
 	{ Lead = "lead", Support = "support", Hold = "hold", Dark = "dark" }
@@ -92,6 +98,9 @@ local ORDER: {
 	Blocks: OrderName,
 	Rings: OrderName,
 	Stations: OrderName,
+	Lanes: OrderName,
+	Depth: OrderName,
+	RingSites: OrderName,
 } =
 	{
 		All = "all",
@@ -102,6 +111,9 @@ local ORDER: {
 		Blocks = "blocks",
 		Rings = "rings",
 		Stations = "stations",
+		Lanes = "lanes",
+		Depth = "depth",
+		RingSites = "ring_sites",
 	}
 
 local RULE: { Unison: RuleKind, Chase: RuleKind, Wave: RuleKind, Mirror: RuleKind, OddEven: RuleKind, Blocks: RuleKind } =

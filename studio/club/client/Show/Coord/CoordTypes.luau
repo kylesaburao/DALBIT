@@ -133,6 +133,8 @@ export type RulePatch = {
 	halves: OrderName?,
 	-- replaces the plan grid's skipCycles (KICK WAVE SIDES' rest cycles)
 	skipCycles: { number }?,
+	-- multiplies the plan grid's lapBeats (CAROUSEL OPPOSITES: two pointers on a half-length lap, 1/2 at both venues)
+	lapScale: number?,
 }
 
 export type Grid = {
@@ -206,6 +208,9 @@ export type LayerPlan = {
 	-- a step table (one value a grid step, in [0, 1]) the look reads for its own moving value: RISER's iris radius,
 	-- CANOPY's far-end height. The look's geometry is its adapter's code
 	lookSteps: { number }?,
+	-- lookSteps stretched evenly over this span from the plan's start, the last value held, no wrap (RISER's iris over
+	-- a build of any length); one value a grid step, wrapping, when nil
+	lookSpan: At?,
 	-- which beams of each fixture's figure the plan lights (1-based); every beam when nil (BURST's interleaved halves,
 	-- REDUCE MOTION's thinned fan, RUNWAY's second beam)
 	beams: { number }?,
@@ -227,6 +232,8 @@ export type LayerPlan = {
 	heads: HeadPlan?,
 	-- a variant's patch applies to this plan's rule
 	varies: boolean?,
+	-- the plan fires in both halves whatever the variant's halves patch says (KICK WAVE SIDES' stadium LED rings)
+	bothHalves: boolean?,
 	-- the plan plays only when the run follows a build (true) or only when it doesn't (false); always when nil
 	afterBuild: boolean?,
 }
@@ -290,7 +297,8 @@ export type LandingPick = { real: { number }, realCount: number, drawn: { number
 -- one venue's order rules (by venue id): the counts its orders cut into and the ring order's sort keys, each where the
 -- venue has that order
 -- Blocks true: one block per pylon, counted from the pylon sites. RingEdges: upper radius bounds between the spec's
--- rings (from the stage centre). Fence: CAROUSEL's laser station groups by beam side, one list of laser ids per group
+-- rings (from the stage centre). Rings: a count of rings cut per layer at its largest radius gaps, where RingEdges is
+-- not given. StationsLeave: site ids no station holds (they only hold in CAROUSEL). Fence: CAROUSEL's laser station groups by beam side, one list of laser ids per group
 -- number (the spec's e_fence). Tie: the share of plan depth under which two sites count as the same distance.
 export type OrderRules = {
 	Rows: number?,
@@ -298,8 +306,10 @@ export type OrderRules = {
 	Stations: number?,
 	Blocks: boolean?,
 	RingEdges: { number }?,
+	Rings: number?,
 	RingSort: { CoordNames.SortKey }?,
 	Fence: { { string } }?,
+	StationsLeave: { string }?,
 	Tie: number?,
 }
 
