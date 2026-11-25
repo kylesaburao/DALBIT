@@ -22,10 +22,15 @@
 -- Setup, as the Play's checklist has it: PlayKit.open(), PlayKit.stageClient(), PlayKitRecipeClient.arm() in the Client data
 -- model and PlayKitSky (rain off, the clock held) before any look reads. The branch carries Kit.ShowCoord.Pattern.Enabled and
 -- Landing.Enabled true (a Play-only commit); a recipe reads them and never sets them, and a flag off is NOT RUN naming it.
--- What a recipe does to the place: it teleports the player (PlayKitGo; not undone), picks and seeks the venue's zone music
--- (not undone: the track and its position stay), and turns the player's REDUCE MOTION setting on through the panel (put
--- back by the recipe to the client's value before; the panel sends both changes to the server as a player's would). The pick and the seek go through the music Script's test hook on SoundSync
--- (Kit.Sound.Staff.PickAttribute and SeekAttribute .. <zone>; a require of Playlists here would be a copy that never started).
+-- Each step, its owner and the path it goes through (docs/BUILDER.md "Play recipes follow the architecture"):
+--   arrive    the player's character (PlayKitGo, the PlayKit's move; not undone) to the floor under the venue's live rig
+--             (the tagged rig under Workspace, never a stored copy) or the stadium's stop
+--   music     the sound area's zone music: the music Script's test hooks on SoundSync (Kit.Sound.Staff.PickAttribute and
+--             SeekAttribute .. <zone>), never a require of Playlists (a copy that never started); not undone
+--   setting   the player area's settings panel: its test entry (SettingsNames.Inst.Hook, asked of the client through
+--             Coord.Setting), the panel's own change, sent to the server as a player's is; sampled only once the client
+--             reads it, then put back to the client's value before
+--   sample    reads only: the venue's live rig on the client (PlayKitRecipeCoordClient's header) and its log
 -- Not read by a Play: that CAROUSEL's pointer walks the 8 stations in eighths, KICK WAVE's rank order, the strobes' stage rates,
 -- the stadium's block and ring structure and CANOPY's off-beat pops are the pattern data's and PatternChecks' (offline,
 -- tests/show/coord_pattern_*.luau and coord_resolve.luau); a Play reads that each layer lights, moves and flashes as the row says.

@@ -92,11 +92,16 @@ local function firstColour(sequence: ColorSequence): Color3
 	return sequence.Keypoints[1].Value
 end
 
--- the venue's rig model: the tagged model whose venue attribute (VenueNames.Default when it has none) is `venue`
+-- the venue's live rig model: the tagged model under Workspace (never a stored copy) whose venue attribute
+-- (VenueNames.Default when it has none) is `venue`
 local function rigOf(venue: string): Model?
 	for _, tagged in CollectionService:GetTagged(VenueNames.Tag.Rig) do
 		local named = tagged:GetAttribute(VenueNames.Attr.Venue)
-		if tagged:IsA("Model") and (if named == nil then VenueNames.Default else named) == venue then
+		if
+			tagged:IsA("Model")
+			and tagged:IsDescendantOf(Workspace)
+			and (if named == nil then VenueNames.Default else named) == venue
+		then
 			return tagged
 		end
 	end
