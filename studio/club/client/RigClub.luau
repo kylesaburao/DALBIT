@@ -137,7 +137,8 @@ local StadiumLightsCues = require("./StadiumLightsCues")
 local VenueAt = require("./VenueAt")
 local VenueFrame = require("./VenueFrame")
 local Kit = require("../DalbitShared/Kit")
--- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on (its lamps' rules,
+-- CoordVenueLamps, load either way: the renderers read them)
 local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
 -- the pattern slot's lamps (brief 85): its writer, made only while the venue has a pattern slot
 local CoordVenueLamps = require("./CoordVenueLamps")

@@ -26,7 +26,8 @@
 --   CoordVenueLamps.layerOf(lamps, layer) -> LampLayer?     the layer while active (lamps nil: nil)
 --   CoordVenueLamps.level(layer, n) -> number?              lamp n's level, nil past the layer's count or for no n
 --   CoordVenueLamps.wish(layer, n, done) -> boolean         whether lamp n asks to flash (above); done by n the fire beat
---                                                           each lamp last flashed, the renderer's own table
+--                                                           each lamp last flashed, the renderer's own table, which
+--                                                           forgets lamp n while it is out of a fire
 --   CoordVenueLamps.flashed(layer, n, done)                 lamp n's flash accepted: its fire beat recorded in done
 --   CoordVenueLamps.accentOf(lamps, role) -> string?        a role's room accent (RoomNames.Accent), nil for white
 --   CoordVenueLamps.colourOf(lamps, role, accents, white) -> T
@@ -54,11 +55,14 @@
 --   CoordVenueLamps.stadiumFrame(st, frame, pair, ids) -> (Lamps?, StadiumIndex?)
 --     fill's lamps with no landing (the stadium's goes by StadiumRig.landingBase) and the index over ids (CoordVenue's
 --     bound ids, by layer and index), made again only when ids is another table; both nil with no frame or no ids
---   CoordVenueLamps.ledLevels(w, lamps, index, room, walls, bars) -> { [string]: { number } }?
+--   CoordVenueLamps.ledLevels(w, lamps, index, room, walls, bars, ask) -> { [string]: { number } }?
 --     the stadium's LED levels by wall key for StadiumStrips.write: room's (the bus's led) on every wall the Led layer
 --     doesn't hold, each LED strip run the Led layer holds at its level on every column (walls: each wall's columns), and
 --     the bars' wall (bars, RoomBus.Bars) each bar's column at its LedBars level, else room's; nil while neither layer is
---     active. Reuses w's tables
+--     active. A fire goes through its wall's flash limiter first, as a strobe's does (wish, flashed): ask(wall key) is the
+--     limiter's answer (the strips' FlashGuard.emitter, RigStadium's), a refused fire holding the run's or bar's last
+--     level and asking again next frame; the bars ask once a frame for all their fires (one wall, one limiter key).
+--     Reuses w's tables
 --   CoordVenueLamps.ledAccent(lamps) -> string?
 --     the room accent the stadium's strips tint toward: the first lit Led or LedBars lamp's (nil: white)
 -- Pure: no Roblox API but Color3 values passed through, no Kit. Allocation per frame: none once warm. State: each Writer's own. ModuleScript at ReplicatedStorage.DalbitClub.CoordVenueLamps.
@@ -126,6 +130,9 @@ export type Writer = {
 	-- the LED levels handed out (ledLevels), and the lists this writer owns in it, by wall key
 	led: { [string]: { number } },
 	runs: { [string]: { number } },
+	-- the fire beat each Led and LedBars lamp last flashed (wish), by its index
+	stripDone: { [number]: number },
+	barDone: { [number]: number },
 }
 
 local eclipseLed: { [string]: number } = {}
@@ -152,6 +159,8 @@ function CoordVenueLamps.new(): Writer
 		loop = { byRing = byRing, lightSample = {} },
 		led = {},
 		runs = {},
+		stripDone = {},
+		barDone = {},
 	}
 end
 
@@ -202,7 +211,11 @@ function CoordVenueLamps.level(layer: LampLayer, n: number?): number?
 end
 
 function CoordVenueLamps.wish(layer: LampLayer, n: number?, done: { [number]: number }): boolean
-	if n == nil or n < 1 or n > layer.count or not layer.fire[n] then
+	if n == nil or n < 1 or n > layer.count then
+		return false
+	elseif not layer.fire[n] then
+		-- out of a fire the lamp forgets its last: a later fire on the same beat (a seek back, a new track) flashes
+		done[n] = nil
 		return false
 	end
 	return done[n] ~= layer.fireBeat[n]
@@ -362,39 +375,74 @@ function CoordVenueLamps.stadiumIndex(ids: { [string]: { string } }, plan: Seoul
 end
 
 -- the writer's list for a wall key, filled with level on columns 1 .. cols
-local function fillRun(w: Writer, key: string, cols: number, level: number): { number }
+-- the writer's list for a wall key (made dark the first time)
+local function runOf(w: Writer, key: string): { number }
 	local list = w.runs[key]
 	if list == nil then
 		list = {}
 		w.runs[key] = list
 	end
+	return list
+end
+
+-- a strip run's level on its columns 1 .. cols; a fire its limiter refuses (ask false) holds the run's last level
+local function fillRun(
+	w: Writer,
+	key: string,
+	cols: number,
+	layer: LampLayer,
+	n: number,
+	ask: (wall: string) -> boolean
+): { number }
+	local list = runOf(w, key)
+	if CoordVenueLamps.wish(layer, n, w.stripDone) then
+		if not ask(key) then
+			for col = 1, cols do
+				list[col] = list[col] or 0
+			end
+			return list
+		end
+		CoordVenueLamps.flashed(layer, n, w.stripDone)
+	end
+	local level = layer.level[n]
 	for col = 1, cols do
 		list[col] = level
 	end
 	return list
 end
 
--- the bars' wall: each bar's column at its LedBars level, the room's on a column the layer leaves out
+-- the bars' wall: each bar's column at its LedBars level, the room's on a column the layer leaves out. The bars share
+-- their wall's limiter: the bars whose fires ask this frame flash together when it accepts (ask), and hold their last
+-- level when it refuses, asking again the next frame
 local function fillBars(
 	w: Writer,
 	bars: RoomBus.Bars,
 	layer: LampLayer,
 	index: StadiumIndex,
-	room: { number }?
+	room: { number }?,
+	ask: (wall: string) -> boolean
 ): { number }
-	local list = w.runs[bars.key]
-	if list == nil then
-		list = {}
-		w.runs[bars.key] = list
+	local list = runOf(w, bars.key)
+	local done = w.barDone
+	local asking = false
+	for name in bars.samples do
+		asking = asking or CoordVenueLamps.wish(layer, index.bars[name], done)
 	end
-	table.clear(list)
-	if room ~= nil then
-		table.move(room, 1, #room, 1, list)
-	end
+	local accepted = asking and ask(bars.key)
 	for name, col in bars.samples do
-		local level = CoordVenueLamps.level(layer, index.bars[name])
-		if level ~= nil then
+		local n = index.bars[name]
+		local level = CoordVenueLamps.level(layer, n)
+		if level == nil then
+			-- the room's level, or none (the bar's own pattern)
+			local sparse: { [number]: number? } = list
+			sparse[col] = if room ~= nil then room[col] else nil
+		elseif not CoordVenueLamps.wish(layer, n, done) then
 			list[col] = level
+		elseif accepted then
+			CoordVenueLamps.flashed(layer, n, done)
+			list[col] = level
+		else
+			list[col] = list[col] or 0
 		end
 	end
 	return list
@@ -406,7 +454,8 @@ function CoordVenueLamps.ledLevels(
 	index: StadiumIndex,
 	room: { [string]: { number } }?,
 	walls: { [string]: number },
-	bars: RoomBus.Bars?
+	bars: RoomBus.Bars?,
+	ask: (wall: string) -> boolean
 ): { [string]: { number } }?
 	local strips = CoordVenueLamps.layerOf(lamps, LAYER.Led)
 	local barLayer = CoordVenueLamps.layerOf(lamps, LAYER.LedBars)
@@ -424,16 +473,15 @@ function CoordVenueLamps.ledLevels(
 	end
 	if strips ~= nil then
 		for key, n in index.strips do
-			local level = CoordVenueLamps.level(strips, n)
 			local cols = walls[key]
-			if level ~= nil and cols ~= nil then
-				out[key] = fillRun(w, key, cols, level)
+			if CoordVenueLamps.level(strips, n) ~= nil and cols ~= nil then
+				out[key] = fillRun(w, key, cols, strips, n, ask)
 			end
 		end
 	end
 	if barLayer ~= nil and bars ~= nil then
 		local roomBars = if room ~= nil then room[bars.key] else nil
-		out[bars.key] = fillBars(w, bars, barLayer, index, roomBars)
+		out[bars.key] = fillBars(w, bars, barLayer, index, roomBars, ask)
 	end
 	return out
 end

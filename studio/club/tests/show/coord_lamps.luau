@@ -30,15 +30,22 @@ local ClubWarn = require("../../client/ClubWarn")
 local CoordNames = require("../../client/Show/Coord/CoordNames")
 local CoordResolve = require("../../client/Show/Coord/CoordResolve")
 local CoordSites = require("../../client/Show/Coord/CoordSites")
+local CoordPatternSites = require("./CoordPatternSites")
+local CoordPatterns = require("../../client/Show/Coord/CoordPatterns")
+local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local CoordVenueLamps = require("../../client/CoordVenueLamps")
+local CoordVenueOrders = require("../../client/CoordVenueOrders")
 local EclipseManifest = require("../../client/EclipseManifest")
 local FixturePose = require("../../client/FixturePose")
 local FlashGuard = require("../../client/Show/FlashGuard")
 local HaloShow = require("../../client/HaloShow")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local PatternChecks = require("./PatternChecks")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
 local RaveBuses = require("../../client/RaveBuses")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomSettings = require("../../client/RoomSettings")
+local SeoulManifest = require("../../client/SeoulManifest")
 local SeoulRoom = require("../../client/SeoulRoom")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local StadiumRigNames = require("../../client/StadiumRigNames")
@@ -99,7 +106,7 @@ local function loaded(src: string, name: string, modules: { [string]: any }): an
 	return chunk()
 end
 
-local COORD = {
+local COORD: { [string]: any } = {
 	["./Show/Coord/CoordNames"] = CoordNames,
 	["./Show/Coord/CoordSites"] = CoordSites,
 	["./CoordVenueLamps"] = CoordVenueLamps,
@@ -229,7 +236,7 @@ do
 		check(lamps.landing == 7, "fill: the landing base rides along")
 		local again = CoordVenueLamps.fill(w, frameOf({ [LAYER.Strobes] = strobes }), PAIR, nil)
 		check(
-			again == lamps and again.layers[LAYER.Strobes] == s and again.layers[LAYER.Wash] == nil,
+			again ~= nil and again == lamps and again.layers[LAYER.Strobes] == s and again.layers[LAYER.Wash] == nil,
 			"fill: a later frame reuses the writer's tables and drops a layer that stopped"
 		)
 	end
@@ -254,6 +261,14 @@ do
 	)
 	l.fireBeat[1] = 9
 	check(CoordVenueLamps.wish(l, 1, done), "wish: the next fire beat asks again")
+	CoordVenueLamps.flashed(l, 1, done)
+	l.fire[1] = false
+	check(
+		not CoordVenueLamps.wish(l, 1, done) and done[1] == nil,
+		"wish: out of a fire the lamp forgets its last flash"
+	)
+	l.fire[1] = true
+	check(CoordVenueLamps.wish(l, 1, done), "wish: a fire on the same beat again (a seek back) flashes again")
 end
 
 -- colours -------------------------------------------------------------------------------------------------------------
@@ -315,7 +330,7 @@ end
 -- the halo --------------------------------------------------------------------------------------------------------------
 do
 	local led = table.create(8, 0)
-	local roles = table.create(8, COLOUR.White)
+	local roles: { LaserNames.Colour } = table.create(8, COLOUR.White)
 	led[CoordVenueLamps.EclipseLed[LED_ID.HaloE]] = 0.1
 	led[CoordVenueLamps.EclipseLed[LED_ID.HaloN]] = 0.2
 	led[CoordVenueLamps.EclipseLed[LED_ID.HaloW]] = 0.3
@@ -364,6 +379,11 @@ do
 end
 
 -- the stadium's index and LED levels ----------------------------------------------------------------------------------
+-- a limiter that accepts every fire
+local function acceptAll(_wall: string): boolean
+	return true
+end
+
 do
 	local plan: SeoulRoom.PlanInput = SeoulShowPlan
 	local family = plan.Production.Names.Family
@@ -387,7 +407,7 @@ do
 	local w = st.writer
 	local none = CoordVenueLamps.fill(w, frameOf({}), PAIR, nil)
 	check(
-		CoordVenueLamps.ledLevels(w, none, index, nil, st.walls, st.bars) == nil,
+		CoordVenueLamps.ledLevels(w, none, index, nil, st.walls, st.bars, acceptAll) == nil,
 		"ledLevels: no Led or LedBars layer gives nil (the strips' own)"
 	)
 	local stripLevels = table.create(#strips, 0)
@@ -417,7 +437,7 @@ do
 	assert(barsFixture ~= nil, "the stadium has bars")
 	local other = { 0.25 }
 	local room = { OtherWall = other }
-	local out = CoordVenueLamps.ledLevels(w, lamps, index, room, st.walls, barsFixture)
+	local out = CoordVenueLamps.ledLevels(w, lamps, index, room, st.walls, barsFixture, acceptAll)
 	check(out ~= nil, "ledLevels: a layer gives levels")
 	if out ~= nil then
 		local run = out[runs[3]]
@@ -740,6 +760,161 @@ do
 		wb.lit.light.Brightness == Kit.Light.ClubPar.Brightness * own,
 		"StadiumFixtures: a wash the layer doesn't address keeps its own"
 	)
+end
+
+-- the stadium's LED fires through the strips' limiter --------------------------------------------------------------------
+do
+	local venue = Kit.ShowVenues.hanmadang
+	local rate = venue.Show.Flash.MaxRate
+	local plan: SeoulRoom.PlanInput = SeoulShowPlan
+	local fixtures = SeoulRoom.fixtures(plan, Kit, RaveBuses.new().LED)
+	local st = CoordVenueLamps.stadium(plan, fixtures)
+	local family = plan.Production.Names.Family
+	local strips: { string } = {}
+	local runs: { string } = {}
+	for _, row in plan.Production.Fixtures do
+		if row.Family == family.LedStrip then
+			table.insert(strips, row.BindingKey)
+			table.insert(runs, row.Id)
+		end
+	end
+	local index = CoordVenueLamps.stadiumIndex({ [LAYER.Led] = strips }, plan)
+	local emitters = FlashGuard.emitters()
+	local t = 0
+	local function ask(wall: string): boolean
+		return FlashGuard.emitter(emitters, FlashGuard.emitterKey(RoomNames.RoomFamily.Architecture, wall), t, rate)
+	end
+	-- the first run fires a new beat every frame, hot 1 over a base of 0
+	local levels = table.create(#strips, 0)
+	local fires = table.create(#strips, false)
+	local beats = table.create(#strips, 0)
+	levels[1], fires[1] = 1, true
+	local rises: { number } = {}
+	local key = FlashGuard.emitterKey(RoomNames.RoomFamily.Architecture, runs[1])
+	local shownHot = true
+	for i = 1, SECONDS / FRAME do
+		t = i * FRAME
+		beats[1] = i
+		local lamps = CoordVenueLamps.fill(
+			st.writer,
+			frameOf({ [LAYER.Led] = layerOut(levels, table.create(#strips, COLOUR.Hero), fires, beats) }),
+			PAIR,
+			nil
+		)
+		local out = CoordVenueLamps.ledLevels(st.writer, lamps, index, nil, st.walls, st.bars, ask)
+		local now = if out ~= nil and out[runs[1]] ~= nil then out[runs[1]][1] else 0
+		-- a frame its limiter accepted (the emitter's last flash is now) shows the fire's level
+		if emitters[key] == t then
+			table.insert(rises, t)
+			shownHot = shownHot and now == 1
+		end
+	end
+	check(shownHot, "ledLevels: an accepted fire shows its level")
+	local gap = 1 / rate
+	local spaced = #rises > 1
+	for i = 2, #rises do
+		spaced = spaced and rises[i] - rises[i - 1] >= gap - SLACK
+	end
+	check(spaced, "ledLevels: a strip run's fires every frame are accepted at most once a gap (" .. #rises .. ")")
+end
+
+-- real frames: the resolver over the venues' bound sites --------------------------------------------------------------
+do
+	local values = PatternValues.fromKit(Kit)
+	local patterns = CoordPatterns.build(values, warnLine)
+	local venues = CoordPatternSites.venues(Kit, Plan)
+	local manifests = { eclipse = EclipseManifest.build(Plan, Kit), stadium = SeoulManifest.build(SeoulShowPlan, Kit) }
+	-- the first phrase's run of a section
+	local function runFor(section: CoordNames.Section): CoordTypes.SongRun
+		local run = table.clone(PatternChecks.runOf(values.phraseBeats, 1))
+		run.section = section
+		return run
+	end
+	local runs: { CoordTypes.SongRun } =
+		{ runFor(CoordNames.Section.Build), runFor(CoordNames.Section.Drop), runFor(CoordNames.Section.Calm) }
+	local list: { [string]: CoordPatternSites.Venue } = { eclipse = venues.eclipse, stadium = venues.stadium }
+	for key, venue in list do
+		local made = CoordVenueOrders.sites({
+			venue = venue.id,
+			sites = venue.sites,
+			manifest = manifests[key],
+			rules = Kit.ShowCoord.Orders[venue.id],
+			heads = Kit.ShowCoord.Heads,
+		})
+		assert(made.ok, venue.id .. ": bound")
+		local bound = made.value
+		local r = CoordVenueOrders.resolver({
+			venue = venue.id,
+			patterns = patterns,
+			orders = bound.orders,
+			counts = bound.counts,
+			barBeats = values.barBeats,
+			stepBeats = values.stepBeats,
+			trackIndex = 0,
+		})
+		local w = CoordVenueLamps.new()
+		local countsOk, fired, calmFired, seen = true, false, false, 0
+		for _, run in runs do
+			for _, reduce in { false, true } do
+				for step = 0, values.phraseBeats / values.stepBeats - 1 do
+					local beat = run.startBeat + step * values.stepBeats
+					local pos: CoordTypes.SongPos = {
+						beat = beat,
+						bar = beat // values.barBeats,
+						beatInBar = beat % values.barBeats,
+						step = step,
+						beatsIn = beat - run.startBeat,
+						period = 1,
+						run = run,
+					}
+					local lamps = CoordVenueLamps.fill(w, CoordResolve.frame(r, pos, reduce), PAIR, nil)
+					if lamps ~= nil then
+						for layer, rec in lamps.layers do
+							seen += 1
+							countsOk = countsOk and rec.count == bound.counts[layer]
+							for n = 1, rec.count do
+								if rec.fire[n] then
+									fired = fired or not reduce
+									calmFired = calmFired or reduce
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		check(seen > 0 and countsOk, venue.id .. ": a real frame's lamp layers carry the bound counts (" .. seen .. ")")
+		check(fired, venue.id .. ": a real build, drop or calm phrase fires a lamp")
+		check(not calmFired, venue.id .. ": under REDUCE MOTION no lamp fires")
+		if key == "eclipse" then
+			local ledElements = 0
+			for _ in CoordVenueLamps.EclipseLed do
+				ledElements += 1
+			end
+			check(
+				bound.counts[LAYER.Strobes] == #Plan.HALO_OUTER_STROBES + #Plan.HALO_INNER_STROBES
+					and bound.counts[LAYER.Wash] == #Plan.WASH_PARS
+					and bound.counts[LAYER.Led] == ledElements,
+				"eclipse: the bound counts are the renderers' (Strobe_n, Par_n, the eight LED elements)"
+			)
+		else
+			local index = CoordVenueLamps.stadiumIndex(bound.ids, SeoulShowPlan)
+			local function size(map: { [string]: number }): number
+				local n = 0
+				for _ in map do
+					n += 1
+				end
+				return n
+			end
+			check(
+				size(index.strobes) == bound.counts[LAYER.Strobes]
+					and size(index.washes) == bound.counts[LAYER.Wash]
+					and size(index.strips) == bound.counts[LAYER.Led]
+					and size(index.bars) == bound.counts[LAYER.LedBars],
+				"stadium: the bound ids index every lamp the renderers address"
+			)
+		end
+	end
 end
 
 print(string.format("coord_lamps: %d passed, %d failed", passed, failed))

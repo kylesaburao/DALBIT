@@ -167,7 +167,8 @@ local ShowTypes = require("./Show/ShowTypes")
 local Comfort = require("./Show/Comfort")
 local FlashGuard = require("./Show/FlashGuard")
 local Kit = require("../DalbitShared/Kit")
--- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on (its lamps' rules,
+-- CoordVenueLamps, load either way: the renderers read them)
 local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
 local CoordNames = require("./Show/Coord/CoordNames")
 -- the pattern slot's lamps (brief 85): its renderers' rules, used only while the venue has a pattern slot
@@ -345,18 +346,19 @@ local function lampsOf(
 	)
 end
 
--- the strips' and bars' levels under the slot's Led and LedBars layers (CoordVenueLamps.ledLevels over the bus's), nil
--- while neither plays
+-- the strips' and bars' levels under the slot's Led and LedBars layers (CoordVenueLamps.ledLevels over the bus's, each
+-- fire through its strip's limiter, ask), nil while neither plays
 local function lampLevels(
 	st: CoordVenueLamps.Stadium?,
 	lamps: CoordVenueLamps.Lamps?,
 	index: CoordVenueLamps.StadiumIndex?,
-	led: { [string]: { number } }?
+	led: { [string]: { number } }?,
+	ask: (wall: string) -> boolean
 ): { [string]: { number } }?
 	if st == nil or lamps == nil or index == nil then
 		return nil
 	end
-	return CoordVenueLamps.ledLevels(st.writer, lamps, index, led, st.walls, st.bars)
+	return CoordVenueLamps.ledLevels(st.writer, lamps, index, led, st.walls, st.bars, ask)
 end
 
 -- what the start built, for the hooks
@@ -412,6 +414,11 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	local ledHit = VenueLevel.newHit(built.stripKeys, function(key: string, t: number): boolean
 		return FlashGuard.emitter(emitters, key, t, maxRate)
 	end)
+	-- a pattern fire on a strip's wall through that strip's limiter (the strips' keys, at the venue's rate)
+	local function stripAsk(wall: string): boolean
+		local key = built.stripKeys[wall]
+		return key ~= nil and FlashGuard.emitter(emitters, key, clock.t, maxRate)
+	end
 	-- whether a staff cue's lit shows on the strips: its on-edge through the strips' limiters
 	local cueShown = false
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
@@ -578,9 +585,10 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		local stripsLit = if cueLit == true then cueShown else cueLit
 		breatheFrame(strips, built.breath, false, calm, over ~= nil)
 		local led, lampTint = deps.bus.led, nil
-		local lampLed = if cueLit == nil then lampLevels(stadiumLamps, lamps, lampIndex, led) else nil
+		local lampLed = if cueLit == nil then lampLevels(stadiumLamps, lamps, lampIndex, led, stripAsk) else nil
 		if lamps ~= nil and lampLed ~= nil then
-			led, ring = lampLed, nil
+			-- the slot's levels as they are: no ring pattern and no drop hit lifts them
+			led, ring, hits = lampLed, nil, nil
 			local accent = CoordVenueLamps.ledAccent(lamps)
 			lampTint = if accent ~= nil then accent else VenueColours.HitTint
 		end
