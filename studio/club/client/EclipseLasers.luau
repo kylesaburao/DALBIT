@@ -10,8 +10,8 @@
 --     values (LaserFan.Values, with their levels' looks: RigStadiumSetup.values over the venue), deps.palette and
 --     deps.roles the colours' (VenueColours.new: RigStadiumSetup.paletteOf, the venue bus's ROLE), deps.place ECLIPSE's
 --     frame (VenueFrame.place over the building frame, Kit.Building: RigClub's), deps.cues the venue's staff LIGHTS cues
---     (StadiumLightsCues over ECLIPSE's Configuration, RigClub's; nil: no staff force), deps.warn Roblox's warn (each
---     reason once, ClubWarn)
+--     (StadiumLightsCues over ECLIPSE's Configuration, RigClub's; nil: no staff force), deps.coord the venue's pattern
+--     slot (CoordVenue, the venue session's handle's; nil: off), deps.warn Roblox's warn (each reason once, ClubWarn)
 --   EclipseLasers.bind(l, rig)
 --     the lasers are found again under rig (the rig model) at the next frame: the model named each emitter's id
 --     (LaserFan.bind, which keeps a rebound lens's built values). An id with no laser model under rig stays dark,
@@ -42,6 +42,7 @@
 -- none. ModuleScript at ReplicatedStorage.DalbitClub.EclipseLasers. Mirror of studio/club/client/EclipseLasers.luau.
 -- Test: studio/club/tests/eclipse_lasers.luau (a stubbed raycast).
 local ClubWarn = require("./ClubWarn")
+local CoordVenue = require("./CoordVenue")
 local ConeShape = require("./ConeShape")
 local EclipseLaserStops = require("./EclipseLaserStops")
 local EngineLaserPass = require("./EngineLaserPass")
@@ -70,6 +71,8 @@ export type Deps = {
 	roles: RaveBuses.Roles,
 	place: VenueFrame.Place,
 	cues: StadiumLightsCues.Handle?,
+	-- the venue's pattern slot (brief 85; nil: off), which the engine's frame reads (StadiumLasers' coord)
+	coord: CoordVenue.Handle?,
 	warn: (message: string) -> (),
 }
 -- one frame's input (step's)
@@ -160,7 +163,7 @@ function EclipseLasers.new(deps: Deps): Lasers
 		warnOnce("the lasers have no refresh seconds; a still beam casts only on a change")
 	end
 	return {
-		feed = StadiumLasers.new(deps.host, deps.tracks, deps.warn),
+		feed = StadiumLasers.new(deps.host, deps.tracks, deps.warn, deps.coord),
 		fan = fan,
 		stops = stops,
 		colours = VenueColours.new(deps.palette, deps.roles, deps.warn),

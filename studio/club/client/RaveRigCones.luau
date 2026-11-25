@@ -31,7 +31,9 @@
 -- after it. The lap comes from the circle's fastest-turning beam (ClubRave.momentFactor).
 -- The heads through the show core: outside a special moment and its ease, the heads' aims, levels and speed share come
 -- from the core's BASELINE (RaveShow.fill of the venue session's frame, VenueStep.frame: the session steps there, its
--- light the levels and white put on the bus first) in place of this module's own head aim. A frame the core gives a reason for (or with no track) keeps this module's cone maths, warned
+-- light the levels and white put on the bus first) in place of this module's own head aim; with the venue's pattern slot
+-- (the venue handle's coord, brief 85) each lit head's level then the slot's Heads layer's (CoordVenue.busHeads). A frame
+-- the core gives a reason for (or with no track) keeps this module's cone maths, warned
 -- once per reason and track. The heads' sections, levels and moments come from their own State (RaveHeadCues) on the
 -- logged track's cue list (RaveShow.cuesOf, made by RaveShow.trackCues from the track's analysis with
 -- Kit.ClubLife.Show.Cues); a track with none, and every other fixture, keeps ctx.state (the Kit map).
@@ -51,6 +53,7 @@ local ClubRave = require("./ClubRave")
 local ClubMusic = require("./ClubMusic")
 local RigCache = require("./RigCache")
 local ClubWarn = require("./ClubWarn")
+local CoordVenue = require("./CoordVenue")
 local RaveShow = require("./RaveShow")
 local RaveHeadCues = require("./RaveHeadCues")
 local RaveRigState = require("./RaveRigState")
@@ -76,6 +79,8 @@ export type Cones = {
 	bus: ClubRave.Bus,
 	show: Show?,
 	stepper: VenueStep.Stepper?,
+	-- the venue's pattern slot (brief 85; nil: off), whose heads' levels go on the bus after the core's
+	coord: CoordVenue.Handle?,
 	comfort: Comfort,
 	warnShow: ClubWarn.Warner,
 	headCues: RaveHeadCues.HeadCues,
@@ -128,6 +133,7 @@ function RaveRigCones.new(
 		bus = bus,
 		show = show,
 		stepper = if venue ~= nil then venue.stepper else nil,
+		coord = if venue ~= nil then venue.coord else nil,
 		comfort = if venue ~= nil then venue.comfort else { flashMaxRate = 0, reduceMotion = false },
 		warnShow = warnShow,
 		headCues = RaveHeadCues.new(),
@@ -197,6 +203,10 @@ local function headsShown(h: Cones, hs: ClubRave.State, music: AudioPlayer?, tra
 	if reason ~= nil then
 		h.warnShow(reason, track)
 		return false
+	end
+	local coord = h.coord
+	if coord ~= nil then
+		CoordVenue.busHeads(coord, h.bus.heads)
 	end
 	return true
 end

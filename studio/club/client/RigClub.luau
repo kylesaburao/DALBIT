@@ -193,6 +193,7 @@ local function engineOf(deps: Deps, parts: RigSession.Parts, place: VenueFrame.P
 		roles = deps.bus.ROLE,
 		place = place,
 		cues = cues,
+		coord = show.coord,
 		warn = deps.warn,
 	})
 	EclipseLasers.watch(l, parts.scope)

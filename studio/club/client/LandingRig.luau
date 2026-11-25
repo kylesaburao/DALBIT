@@ -5,7 +5,7 @@
 -- collision, query, touch or shadow of its own; nothing replicates). A SpotLight stands on its beam's line r / tan(Angle / 2)
 -- back from the hit (LandingLights.distance), Angle, Shadows and Brightness Kit.ShowCoord.Landing's, Range the cone's edge
 -- to the pool's rim (the distance over cos(Angle / 2)) plus Landing.RangeMargin, its colour the head's and its Brightness
--- the default times the head's level (at most a full one);
+-- the default (Landing.Brightness, or a pattern's: setBase) times the head's level (at most a full one);
 -- the carrier is moved every commit, so the light follows the head. The lit spots nearest the local player's character
 -- (the camera with no character) up to Landing.Budget take a light (LandingLights.pick); the host asks owns(key) of
 -- each fed spot, to drop its drawn pool under a real light, and tone() for the strength of the pool of a spot with none.
@@ -25,6 +25,9 @@
 --     whether the spot fed under key holds a real light as of the last commit
 --   LandingRig.tone(rig) -> number
 --     Landing.DrawnPoolTone: the share of its strength a pool with no real light keeps
+--   LandingRig.setBase(rig, brightness)
+--     the default Brightness the lights take from the next commit: a playing pattern's (brief 85 item 7: its landing
+--     level, CoordResolve's frame), capped at Landing.BrightnessMax; nil gives back Landing.Brightness
 --   LandingRig.destroy(rig)
 --     the lights and their Folder destroyed; the rig begins again if fed
 -- Allocation per frame: none once the feed's spots and the lights have been made (they grow to the most spots a frame
@@ -69,6 +72,8 @@ export type Rig = {
 	owned: { [number]: boolean },
 	-- the player's place, read every commit
 	player: Vec3,
+	-- the default Brightness a full level takes (setBase; Landing.Brightness by default)
+	base: number,
 }
 
 local LandingRig = {}
@@ -89,7 +94,13 @@ function LandingRig.new(): Rig?
 		pick = LandingLights.newPick(tuning.Budget),
 		owned = {},
 		player = { x = 0, y = 0, z = 0 },
+		base = tuning.Brightness,
 	}
+end
+
+function LandingRig.setBase(rig: Rig, brightness: number?)
+	local tuning = rig.tuning
+	rig.base = if brightness ~= nil then math.min(brightness, tuning.BrightnessMax) else tuning.Brightness
 end
 
 function LandingRig.begin(rig: Rig)
@@ -190,7 +201,7 @@ local function place(rig: Rig, j: number, spot: LandingSpot)
 	local hit, dir = spot.hit, spot.direction
 	local at = Vector3.new(hit.x, hit.y, hit.z)
 	l.part.CFrame = CFrame.lookAt(at - Vector3.new(dir.x, dir.y, dir.z) * distance, at)
-	local brightness = tuning.Brightness * math.min(spot.level, 1)
+	local brightness = rig.base * math.min(spot.level, 1)
 	if brightness ~= l.brightness then
 		l.brightness = brightness
 		l.light.Brightness = brightness

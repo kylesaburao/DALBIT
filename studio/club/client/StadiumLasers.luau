@@ -2,9 +2,9 @@
 -- The stadium's lasers from the laser engine (brief 51 items 1, 39, 53, 61, 64 and 82): RigStadium's per-frame glue over the
 -- venue's LaserHost (SeoulRoom builds it; the room's flash plan holds its onsets). The engine draws the stadium's lasers in
 -- every phase: BASELINE, the room's scenes, between tracks and under REDUCE MOTION.
---   StadiumLasers.new(host, tracks, warn) -> Lasers
+--   StadiumLasers.new(host, tracks, warn, coord?) -> Lasers
 --     host the venue's LaserHost (its RoomVenue's laserHost), tracks each track's analysis by key (the show's), warn
---     Roblox's warn (each reason once, ClubWarn)
+--     Roblox's warn (each reason once, ClubWarn), coord the venue's pattern slot (CoordVenue; nil: off)
 --   StadiumLasers.step(s, key, pos, calm, roomShow, cues) -> EngineLaserPass.Frame?
 --     this frame's engine frame for EngineLaserPass.draw (StadiumRig.render's and EclipseLasers'), nil with no track,
 --     no analysis or no engine for it (LaserHost warns). The beat is the track's beat map's (LaserHost.engine's,
@@ -12,7 +12,8 @@
 --     cues nil: none), its press times placed on the song by the server clock now against pos; the flash gate the
 --     room's laser gate (roomShow.laserGate, the RoomShow playing), or with no room one that accepts no flash, so
 --     nothing flashes outside the room's flash plan, and ctx.steady (brief 76 item 22), so with no room no burst chops
---     a beam dark and no white hit or flare shows: the beams stay steady. The record and its Out are the same tables every frame; the record
+--     a beam dark and no white hit or flare shows: the beams stay steady; ctx.coord the pattern slot's lasers at the beat
+--     (CoordVenue.lasers; nil with no slot or no pattern playing, so the engine's own frame plays). The record and its Out are the same tables every frame; the record
 --     carries the engine's venue and its layout's emitters, mirror partners and clearance bounds, which the hit test
 --     reads (brief 51 item 92)
 --     The local player's ClubLightsNames.Player.LaserForce (client only, never replicated; StadiumLasers' records its only
@@ -29,6 +30,7 @@ local Players = game:GetService("Players")
 local BeatMap = require("./Show/BeatMap")
 local ClubLightsNames = require("./ClubLightsNames")
 local ClubWarn = require("./ClubWarn")
+local CoordVenue = require("./CoordVenue")
 local ListenerClock = require("../DalbitMix/ListenerClock")
 local EngineLaserPass = require("./EngineLaserPass")
 local LaserEngine = require("./Show/Laser/LaserEngine")
@@ -44,6 +46,8 @@ local FORCE_ATTR = ClubLightsNames.Player.LaserForce
 
 export type Lasers = {
 	host: LaserHost.Host,
+	-- the venue's pattern slot (nil: off), whose lasers fill ctx.coord
+	coord: CoordVenue.Handle?,
 	tracks: { [string]: ShowTypes.TrackAnalysis },
 	warnOnce: ClubWarn.Warner,
 	ctx: LaserEngine.Context,
@@ -67,12 +71,14 @@ local StadiumLasers = {}
 function StadiumLasers.new(
 	host: LaserHost.Host,
 	tracks: { [string]: ShowTypes.TrackAnalysis },
-	warn: (string) -> ()
+	warn: (string) -> (),
+	coord: CoordVenue.Handle?
 ): Lasers
 	local s: Lasers
 	s = {
 		host = host,
 		tracks = tracks,
+		coord = coord,
 		warnOnce = ClubWarn.new(MODULE, warn),
 		ctx = { beat = 0, songTime = 0, reduceMotion = false, force = nil, steady = true },
 		frame = nil,
@@ -167,6 +173,8 @@ function StadiumLasers.step(
 	local force = s.force
 	force.nowBeat, force.downbeats, force.beatsPerBar = beat, engine.barStarts, engine.rig.barBeats
 	ctx.force = if cues ~= nil then StadiumLightsCues.laserForce(cues, key, force) else nil
+	local coord = s.coord
+	ctx.coord = if coord ~= nil then CoordVenue.lasers(coord, key, engine, map, beat, calm) else nil
 	show(s, LaserForce.running(ctx.force, beat))
 	LaserEngine.evaluate(engine, ctx, if roomShow ~= nil then roomShow.laserGate else refuse)
 	return framed(s, engine)

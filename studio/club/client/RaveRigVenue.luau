@@ -40,11 +40,15 @@
 --                     the bus's LED names: EclipseRoom.fixtures for ECLIPSE and SeoulRoom.fixtures for the
 --                     stadium, both read by RigSession's RoomBus; nil with no Room builder (or its module missing) or one that exports no fixtures, so the
 --                     LED and VIP writers stay off
+--   handle.coord      the venue's pattern slot (brief 85: CoordVenue.new over the manifest; nil with
+--                     Kit.ShowCoord.Pattern.Enabled off), whose feed is the session's deps.coord (the room's flash plan
+--                     takes the slot's laser fires) and which the rig's lasers, heads and landing light read
 --   handle.stop()     the handle lifecycle hook (no background preparation to stop)
 -- State: each handle's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.RaveRigVenue. Mirror of
 -- studio/club/client/RaveRigVenue.luau.
 local ClubRave = require("./ClubRave")
 local ClubWarn = require("./ClubWarn")
+local CoordVenue = require("./CoordVenue")
 local EclipseShow = require("./EclipseShow")
 local EclipseShowNames = require("./EclipseShowNames")
 local RaveBuses = require("./RaveBuses")
@@ -102,6 +106,8 @@ export type Handle = {
 	room: VenueTrack.RoomVenue?,
 	fixtures: RoomBus.Fixtures?,
 	comfort: ShowTypes.ComfortPolicy,
+	-- the venue's pattern slot (brief 85; nil with Kit.ShowCoord.Pattern.Enabled off)
+	coord: CoordVenue.Handle?,
 	stop: () -> (),
 }
 
@@ -201,6 +207,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		deps.warn(withheld)
 	end
 	local hard = hardOf(venue, warnOnce)
+	local coord = CoordVenue.new({ venueId = deps.venueId, manifest = manifest, orders = nil, warn = deps.warn })
 	local session = VenueShow.new({
 		venueId = deps.venueId,
 		show = venue.Show,
@@ -217,6 +224,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		numerics = function(key: string)
 			return PreparedTracks.get(deps.venueId, key)
 		end,
+		coord = if coord ~= nil then CoordVenue.feed(coord) else nil,
 	})
 	return {
 		session = session,
@@ -227,6 +235,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		room = room,
 		fixtures = fixtures,
 		comfort = comfort,
+		coord = coord,
 		stop = function() end,
 	}
 end
