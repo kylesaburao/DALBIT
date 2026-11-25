@@ -109,3 +109,7 @@ this brief builds only the generic layer they plug into.
     quirks: a file rename crashes nothing); approved as the procedure's migration. The joints_test CHANGED rows for
     HEAD_PAN_SPEED and HEAD_TILT_SPEED cite item 10 in DECISIONS; the seoul-production kit_inputs guard takes the
     HeadTiltPastDown key (item 18).
+20. **Headroom** (the user, 2026-11-24: "Rescale to fit (Rec)"; the accepted spec's checker tested only the lowest
+    beam): in ECLIPSE, CANOPY's wave is rescaled into the halo's Under headroom (its peak about 1 stud lower, the shape
+    kept); BURST's upper rungs and the Stacks' fans keep their aims, clipped to the clearance as today. At the stadium,
+    HoopInner's level chords slope down about 1.4 degrees to clear the ring rig.
