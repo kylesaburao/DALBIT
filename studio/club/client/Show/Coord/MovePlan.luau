@@ -68,7 +68,7 @@ function MovePlan.decide(
 		error(string.format("%s: %d from poses, %d to poses, %d limits", MODULE, #from, #to, #limits))
 	end
 	if not (finite(period) and period > 0 and finite(windowBeats) and windowBeats >= 0 and finite(landBeat)) then
-		error(string.format("%s: window %s beats, land beat %s, period %s s", MODULE, windowBeats, landBeat, period))
+		error(string.format("%s: window %g beats, land beat %g, period %g s", MODULE, windowBeats, landBeat, period))
 	end
 	if kind == MOVE.Snap then
 		return { kind = MOVE.Snap, seconds = 0, startBeat = landBeat }

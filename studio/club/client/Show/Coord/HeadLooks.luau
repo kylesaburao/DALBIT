@@ -60,7 +60,7 @@ export type VenueValues = { Room: RoomValues?, Bowl: BowlValues? }
 export type Values = { [string]: VenueValues }
 
 local LOOK = CoordNames.HeadLook
-local INVALID = ShowNames.Reason.InvalidInput
+local REASON = ShowNames.Reason
 local DOWN: ShowTypes.RestPose = table.freeze({ pan = 0, tilt = -math.pi / 2 })
 
 local HeadLooks = {}
@@ -83,7 +83,7 @@ local function allPass(list: { number }, test: (number) -> boolean): boolean
 end
 
 local function invalid(): Outcome<Looks>
-	return { ok = false, reason = INVALID }
+	return { ok = false, reason = REASON.InvalidInput }
 end
 
 -- a floor point at the centre's height from plan coordinates (px, py): manifest x = px, z = -py
