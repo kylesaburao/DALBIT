@@ -8,10 +8,9 @@ behaves oddly. The rules for using the place are in [place.md](place.md).
 - Studio is reached through the `Roblox_Studio` MCP server. Its tools are
   deferred in Claude Code: load them with ToolSearch first, e.g.
   `select:mcp__Roblox_Studio__list_roblox_studios,mcp__Roblox_Studio__execute_luau`.
-- **The user's Roblox account is `notnorminal`** (the user, 2026-11-24: "This should've been documented already"). A
-  console line `notnorminal joined live editing session` is the user's own Studio joining Team Create, and a
-  `__Rojo_SessionLock` naming Players.notnorminal is the user's Rojo session: neither is another person, and neither
-  is reported or acted on.
+- **`notnorminal` is an accepted user** (the user, 2026-11-24). A console line `notnorminal joined live editing
+  session` (Team Create) and a `__Rojo_SessionLock` naming Players.notnorminal are expected: neither is reported or
+  acted on.
 - **Always call `list_roblox_studios` first.** Instance ids change between
   sessions. Pick the instance by placeId, never by position or name.
 - **Three Studio windows are open** (the user, 2026-10-30):
