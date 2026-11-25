@@ -10,13 +10,16 @@
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit from them. It prints one line per check and ends with the totals; it exits with an error when a check fails.
 local CoordNames = require("../../client/Show/Coord/CoordNames")
+local CoordPatternSites = require("./CoordPatternSites")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
+local PatternChecks = require("./PatternChecks")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
 local PhaseRule = require("../../client/Show/Coord/PhaseRule")
 local Riser = require("../../client/Show/Coord/Patterns/Riser")
 local kitSrc, stubsHostSrc = ...
-local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
+local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
 type LayerPlan = CoordTypes.LayerPlan
 type Stage = CoordTypes.Stage
@@ -47,14 +50,7 @@ local REDUCED_FROM, REDUCED_TO = 0.4, 0.8
 -- the README: the build's four stages, the iris closing over the first three
 local STAGES, CLOSING = 4, 3
 
-local pattern = Riser.build({
-	eclipse = ECLIPSE,
-	stadium = STADIUM,
-	stepBeats = STEP,
-	reduceFadeBeats = Kit.ShowCoord.Grid.ReduceFadeBeats,
-	barBeats = BAR,
-	landing = { base = Kit.ShowCoord.Landing.Brightness, hot = Kit.ShowCoord.Landing.BrightnessMax },
-})
+local pattern = Riser.build(PatternValues.fromKit(Kit))
 local entry = pattern.entries[1]
 local eclipse = entry.venues[ECLIPSE]
 local stadium = entry.venues[STADIUM]
@@ -105,7 +101,10 @@ end
 
 -- the pattern ------------------------------------------------------------------------------------------------------
 
-check(PatternSlot.check(pattern).ok, "PatternSlot accepts RISER (catches a name, group, grid or level out of range)")
+check(
+	PatternSlot.check(pattern, Kit.ShowCoord.Grid.ReduceFadeBeats).ok,
+	"PatternSlot accepts RISER (catches a name, group, grid or level out of range)"
+)
 check(
 	pattern.variants == nil
 		and PatternSlot.variant(pattern, 0) == nil
@@ -357,6 +356,19 @@ check(
 	eclipse.reduced[1].plans[1].look == LOOK.EclipseIris and stadium.reduced[1].plans[1].look == LOOK.StadiumIris,
 	"each venue's iris draws its own figure"
 )
+
+-- every stage's lit beams stay within each venue's beam cap (LaserCoordFigures' counts on the built layouts)
+do
+	local flaws, most =
+		PatternChecks.capFlaws(pattern, CoordPatternSites.venues(Kit, Plan), Kit, PatternValues.fromKit(Kit))
+	check(
+		#flaws == 0 and most > 0,
+		"every stage's lit beams stay within the venue's beam cap (the most lit: "
+			.. most
+			.. ") "
+			.. table.concat(flaws, "; ")
+	)
+end
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then

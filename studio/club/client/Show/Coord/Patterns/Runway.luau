@@ -14,29 +14,22 @@
 -- The outro entry shares the intro's plans, so its REDUCE MOTION form is the fade-in played backwards, a fade-out: REDUCE MOTION
 -- never flashes (the spec's outro(red) draws the normal form, whose rows snap off).
 -- Its REDUCE MOTION form is the same order with each row, pair and ring fading in over ReduceFadeBeats instead of
--- snapping on, and the pars and washes rising linearly over the four bars.
+-- snapping on (one plan a group, starting on its bar: REDUCE MOTION fires on no grid), and the pars and washes rising
+-- linearly over the four bars.
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_pattern_runway.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.Patterns.Runway. Mirror of studio/club/client/Show/Coord/Patterns/Runway.luau.
 local CoordNames = require("../CoordNames")
 local CoordTypes = require("../CoordTypes")
 local LaserNames = require("../../Laser/LaserNames")
+local PatternParts = require("./PatternParts")
+local PatternValues = require("./PatternValues")
 
 type Pattern = CoordTypes.Pattern
 type Stage = CoordTypes.Stage
 type LayerPlan = CoordTypes.LayerPlan
 type VenuePlan = CoordTypes.VenuePlan
 
--- the build's values, read from Kit by the caller: PatternValues' fields, and stepBeats (Kit.ShowCoord.Grid.StepBeats,
--- the finest step, a sixteenth)
-export type Values = {
-	eclipse: string,
-	hanmadang: string,
-	stepBeats: number,
-	barBeats: number,
-	phraseBeats: number,
-	reduceFadeBeats: number,
-	landing: { Brightness: number, BrightnessMax: number },
-}
+type Values = PatternValues.Values
 
 local LAYER = CoordNames.Layer
 local ROLE = CoordNames.Role
@@ -75,8 +68,6 @@ local BAR_DECK = table.freeze({ 4, 5, 6, 7, 7, 6, 5, 4 })
 -- head rows (ECLIPSE) or rings (stadium), one a bar
 local BAR_HEADS = table.freeze({ 0, 1, 2, 3 })
 
-local AT_START: CoordTypes.At = table.freeze({ share = 0, beats = 0 })
-
 local Runway = {}
 
 function Runway.build(values: Values): Pattern
@@ -89,7 +80,8 @@ function Runway.build(values: Values): Pattern
 	local grid: CoordTypes.Grid =
 		table.freeze({ stepBeats = bar, lapBeats = values.phraseBeats, once = true, latch = true })
 
-	-- a plan that lights each group on its own bar and holds it lit
+	-- the plans that light each group on its own bar and hold it lit: one plan on the one grid; in REDUCE MOTION (which
+	-- has no fire on a grid) one plan a group, starting on its bar and fading in over the least fade
 	local function bars(
 		layer: string,
 		role: CoordNames.Role,
@@ -98,28 +90,53 @@ function Runway.build(values: Values): Pattern
 		rankSteps: { number },
 		level: number,
 		reduced: boolean
-	): LayerPlan
-		return {
-			layer = layer,
-			role = role,
-			order = order,
-			groups = groups,
-			rule = { kind = RULE.Unison },
-			rankSteps = rankSteps,
-			grid = grid,
-			levels = { base = 0, hot = level, fadeBeats = if reduced then fade else nil },
-			colours = { base = HERO },
-		}
+	): { LayerPlan }
+		if not reduced then
+			return {
+				{
+					layer = layer,
+					role = role,
+					order = order,
+					groups = groups,
+					rule = { kind = RULE.Unison },
+					rankSteps = rankSteps,
+					grid = grid,
+					levels = { base = 0, hot = level },
+					colours = { base = HERO },
+				},
+			}
+		end
+		local out: { LayerPlan } = {}
+		for k, step in rankSteps do
+			local plan = PatternParts.hold(layer, level)
+			plan.role = role
+			plan.order = order
+			plan.groups = { if groups ~= nil then groups[k] else k }
+			plan.levels = { base = level, fadeBeats = fade }
+			plan.start = if step > 0 then PatternParts.at(step * bar) else nil
+			table.insert(out, plan)
+		end
+		return out
 	end
 
-	local function heads(order: string, look: string, reduced: boolean): LayerPlan
-		local plan = bars(LAYER.Heads, ROLE.Lead, order, nil, BAR_HEADS, LIT_LEVEL, reduced)
-		plan.heads = {
-			looks = { look },
-			holdBars = 1,
-			move = { kind = CoordNames.Move.Snap, window = AT_START },
-		}
-		return plan
+	-- plans' look and beams set
+	local function looked(plans: { LayerPlan }, look: string, beams: { number }?): { LayerPlan }
+		for _, plan in plans do
+			PatternParts.withLook(plan, look, beams)
+		end
+		return plans
+	end
+
+	local function heads(order: string, look: string, reduced: boolean): { LayerPlan }
+		local plans = bars(LAYER.Heads, ROLE.Lead, order, nil, BAR_HEADS, LIT_LEVEL, reduced)
+		for _, plan in plans do
+			plan.heads = {
+				looks = { look },
+				holdBars = 1,
+				move = PatternParts.snap(),
+			}
+		end
+		return plans
 	end
 
 	-- the pars and washes: one group (a pair or a half) rising PAR_RISE a bar for four bars from its own start
@@ -135,8 +152,8 @@ function Runway.build(values: Values): Pattern
 			role = ROLE.Support,
 			order = order,
 			groups = { group },
-			rule = { kind = RULE.Unison },
-			grid = grid,
+			rule = if reduced then nil else { kind = RULE.Unison },
+			grid = if reduced then nil else grid,
 			levels = if reduced
 				then { base = 0, hot = PAR_RISE * RISE_BARS, rampOver = rise }
 				else { base = 0, hot = PAR_RISE * RISE_BARS, risePerBar = PAR_RISE },
@@ -145,18 +162,15 @@ function Runway.build(values: Values): Pattern
 		}
 	end
 
-	local function dark(layer: string): LayerPlan
-		return { layer = layer, role = ROLE.Dark, levels = { base = 0 }, colours = { base = HERO } }
-	end
-
 	local function stage(plans: { LayerPlan }): Stage
-		return { start = AT_START, lead = { LAYER.Heads }, plans = plans }
+		return PatternParts.stage({ LAYER.Heads }, plans)
 	end
 
 	local function eclipse(reduced: boolean): Stage
+		local plans: { LayerPlan } = {}
+		PatternParts.append(plans, heads(ORDER.Rows, CoordNames.HeadLook.Columns, reduced))
 		local sheet = bars(LAYER.Lasers, ROLE.Support, ORDER.Lanes, LANES_SHEET, BAR_SHEET, LIT_LEVEL, reduced)
-		sheet.look = LOOK_ECLIPSE_PAIRS
-		sheet.beams = { 1 }
+		PatternParts.append(plans, looked(sheet, LOOK_ECLIPSE_PAIRS, { 1 }))
 		local second = bars(
 			LAYER.Lasers,
 			ROLE.Support,
@@ -166,30 +180,24 @@ function Runway.build(values: Values): Pattern
 			LIT_LEVEL,
 			reduced
 		)
-		second.look = LOOK_ECLIPSE_PAIRS
-		second.beams = { 2 }
-		return stage({
-			heads(ORDER.Rows, CoordNames.HeadLook.Columns, reduced),
-			sheet,
-			second,
-			dark(LAYER.Strobes),
-			rising(LAYER.Wash, ORDER.Rows, 1, nil, reduced),
-			rising(LAYER.Wash, ORDER.Rows, 2, backStart, reduced),
-			bars(LAYER.Led, ROLE.Support, ORDER.Depth, nil, BAR_LED_ECLIPSE, LED_LEVEL, reduced),
-		})
+		PatternParts.append(plans, looked(second, LOOK_ECLIPSE_PAIRS, { 2 }))
+		table.insert(plans, PatternParts.dark(LAYER.Strobes))
+		table.insert(plans, rising(LAYER.Wash, ORDER.Rows, 1, nil, reduced))
+		table.insert(plans, rising(LAYER.Wash, ORDER.Rows, 2, backStart, reduced))
+		PatternParts.append(plans, bars(LAYER.Led, ROLE.Support, ORDER.Depth, nil, BAR_LED_ECLIPSE, LED_LEVEL, reduced))
+		return stage(plans)
 	end
 
 	local function stadium(reduced: boolean): Stage
+		local plans: { LayerPlan } = {}
+		PatternParts.append(plans, heads(ORDER.Rings, CoordNames.HeadLook.Rings, reduced))
 		local deck = bars(LAYER.Lasers, ROLE.Support, ORDER.Blocks, nil, BAR_DECK, LIT_LEVEL, reduced)
-		deck.look = LOOK_DECK_FAN
-		return stage({
-			heads(ORDER.Rings, CoordNames.HeadLook.Rings, reduced),
-			deck,
-			dark(LAYER.LedBars),
-			rising(LAYER.Wash, ORDER.Halves, 1, nil, reduced),
-			rising(LAYER.Wash, ORDER.Halves, 2, backStart, reduced),
-			bars(LAYER.Led, ROLE.Support, ORDER.Rings, nil, BAR_LED_STADIUM, LED_LEVEL, reduced),
-		})
+		PatternParts.append(plans, looked(deck, LOOK_DECK_FAN, nil))
+		table.insert(plans, PatternParts.dark(LAYER.LedBars))
+		table.insert(plans, rising(LAYER.Wash, ORDER.Halves, 1, nil, reduced))
+		table.insert(plans, rising(LAYER.Wash, ORDER.Halves, 2, backStart, reduced))
+		PatternParts.append(plans, bars(LAYER.Led, ROLE.Support, ORDER.Rings, nil, BAR_LED_STADIUM, LED_LEVEL, reduced))
+		return stage(plans)
 	end
 
 	local byVenue: { [string]: VenuePlan } = {

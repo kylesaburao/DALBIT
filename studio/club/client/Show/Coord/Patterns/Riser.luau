@@ -20,16 +20,14 @@
 -- of the hot.
 -- API:
 --   Riser.Groups  the layer-local group numbers the plans use
---   Riser.build(values) -> Pattern
---     values: the ECLIPSE and stadium venue ids (Kit.ShowVenues' Id), Kit.ShowCoord.Grid's StepBeats and
---     ReduceFadeBeats, Kit.ClubLife.BarBeats and the landing light's brightness range (Kit.ShowCoord.Landing.Brightness
---     and BrightnessMax)
+--   Riser.build(values) -> Pattern    the pattern for values' two venues (PatternValues)
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_pattern_riser.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.Patterns.Riser. Mirror of studio/club/client/Show/Coord/Patterns/Riser.luau.
 local CoordNames = require("../CoordNames")
 local CoordTypes = require("../CoordTypes")
 local LaserNames = require("../../Laser/LaserNames")
-local PlanParts = require("./PlanParts")
+local PatternParts = require("./PatternParts")
+local PatternValues = require("./PatternValues")
 
 type LayerPlan = CoordTypes.LayerPlan
 type Stage = CoordTypes.Stage
@@ -37,15 +35,7 @@ type Grid = CoordTypes.Grid
 type At = CoordTypes.At
 type Colour = LaserNames.Colour
 
-export type Values = {
-	-- the venue ids (Kit.ShowVenues' Id)
-	eclipse: string,
-	stadium: string,
-	stepBeats: number,
-	reduceFadeBeats: number,
-	barBeats: number,
-	landing: CoordTypes.LandingLevels,
-}
+type Values = PatternValues.Values
 
 local LAYER = CoordNames.Layer
 local ROLE = CoordNames.Role
@@ -56,15 +46,15 @@ local HEAD_LOOK = CoordNames.HeadLook
 local MOVE = CoordNames.Move
 local COLOUR = LaserNames.Colour
 
-local at = PlanParts.at
-local steady = PlanParts.steady
-local fired = PlanParts.fired
-local dark = PlanParts.dark
-local withLook = PlanParts.withLook
-local rankSteps = PlanParts.rankSteps
-local aim = PlanParts.aim
-local snap = PlanParts.snap
-local append = PlanParts.append
+local at = PatternParts.at
+local steady = PatternParts.steady
+local fired = PatternParts.fired
+local dark = PatternParts.dark
+local withLook = PatternParts.withLook
+local rankSteps = PatternParts.rankSteps
+local aim = PatternParts.aim
+local snap = PatternParts.snap
+local append = PatternParts.append
 
 local NAME = "riser"
 -- the build is cut into this many equal stages; the iris closes and the heads glide over the first of them but the last
@@ -199,16 +189,16 @@ end
 -- the landing light's brightness at a stage, as a share of the brightest
 local function landingPlan(values: Values, index: number): LayerPlan
 	local land = values.landing
-	local brightness = land.base + (land.hot - land.base) * (index - 1) / (STAGES - 1)
-	return steady(LAYER.Landing, ROLE.Support, ORDER.All, nil, brightness / land.hot, colourOf(index))
+	local brightness = land.Brightness + (land.BrightnessMax - land.Brightness) * (index - 1) / (STAGES - 1)
+	return steady(LAYER.Landing, ROLE.Support, ORDER.All, nil, brightness / land.BrightnessMax, colourOf(index))
 end
 
 local function stageOf(index: number, lead: { string }, plans: { LayerPlan }): Stage
-	return PlanParts.stage(stageStart(index), lead, plans)
+	return PatternParts.stageAt(stageStart(index), lead, plans)
 end
 
 local function blackStage(plans: { LayerPlan }): Stage
-	return PlanParts.stage(blackStart(), {}, plans)
+	return PatternParts.stageAt(blackStart(), {}, plans)
 end
 
 -- ECLIPSE ----------------------------------------------------------------------------------------------------------
@@ -277,7 +267,7 @@ local function eclipseReduced(): Stage
 		rising(steady(LAYER.Led, ROLE.Support, ORDER.All, nil, 0, COLOUR.Hero), COLOUR.Hero),
 		dark(LAYER.Strobes),
 	}
-	return PlanParts.stage(at(0), { LAYER.Lasers }, plans)
+	return PatternParts.stageAt(at(0), { LAYER.Lasers }, plans)
 end
 
 -- the stadium ------------------------------------------------------------------------------------------------------
@@ -335,7 +325,7 @@ local function stadiumReduced(): Stage
 		rising(steady(LAYER.Led, ROLE.Support, ORDER.All, nil, 0, COLOUR.Hero), COLOUR.Hero),
 		dark(LAYER.LedBars),
 	}
-	return PlanParts.stage(at(0), { LAYER.Lasers }, plans)
+	return PatternParts.stageAt(at(0), { LAYER.Lasers }, plans)
 end
 
 function Riser.build(values: Values): CoordTypes.Pattern
@@ -349,12 +339,12 @@ function Riser.build(values: Values): CoordTypes.Pattern
 	table.insert(stadium, stadiumBlack())
 	local byVenue: { [string]: CoordTypes.VenuePlan } = {
 		[values.eclipse] = { stages = eclipse, reduced = { eclipseReduced() } },
-		[values.stadium] = { stages = stadium, reduced = { stadiumReduced() } },
+		[values.hanmadang] = { stages = stadium, reduced = { stadiumReduced() } },
 	}
 	return {
 		name = NAME,
 		entries = { { section = CoordNames.Section.Build, venues = byVenue } },
-		landing = values.landing,
+		landing = { base = values.landing.Brightness, hot = values.landing.BrightnessMax },
 	}
 end
 

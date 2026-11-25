@@ -15,10 +15,12 @@ local CoordNames = require("../../client/Show/Coord/CoordNames")
 local CoordPatternSites = require("./CoordPatternSites")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local FixtureOrders = require("../../client/Show/Coord/FixtureOrders")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
+local LaserCoordFigures = require("../../client/Show/Laser/LaserCoordFigures")
+local PatternChecks = require("./PatternChecks")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
 local PhaseRule = require("../../client/Show/Coord/PhaseRule")
 local Runway = require("../../client/Show/Coord/Patterns/Runway")
-local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 
 type LayerPlan = CoordTypes.LayerPlan
@@ -42,7 +44,7 @@ local function near(a: number, b: number, tolerance: number?): boolean
 	return math.abs(a - b) <= (tolerance or ROUNDING)
 end
 
-local values = CoordPatternSites.values(Kit)
+local values = PatternValues.fromKit(Kit)
 local pattern = Runway.build(values)
 local sites = CoordPatternSites.build(Kit, Plan)
 local ECLIPSE = values.eclipse
@@ -161,7 +163,7 @@ check(
 	"the landing light is steady at the pattern's brightness within the Kit cap (a brighter pool blows faces out)"
 )
 do
-	local outcome = PatternSlot.check(pattern)
+	local outcome = PatternSlot.check(pattern, Kit.ShowCoord.Grid.ReduceFadeBeats)
 	check(outcome.ok, "PatternSlot.check accepts RUNWAY (every name, At, grid and level in range)")
 end
 do
@@ -302,26 +304,32 @@ do
 		"stadium heads are RINGS in the first colour at 0.7"
 	)
 	local deck = plansOf(STADIUM, false, LAYER.Lasers)
-	local beams = litBars(deck, orders, function()
-		return 3
+	-- each deck laser's beams in the DECK FAN WIDE figure, counted on the stadium's built layout
+	local stadiumVenue = CoordPatternSites.venues(Kit, Plan).stadium
+	local deckGroups = FixtureOrders.groupsOf(orders, deck[1].order :: string, LAYER.Lasers)
+	local beams = litBars(deck, orders, function(n: number): number
+		local total = 0
+		for _, ref in deckGroups[n] do
+			total += LaserCoordFigures.perLaser(CoordNames.LaserLook.DeckFanWide, stadiumVenue.layout, ref.index)
+		end
+		return total
 	end)
 	check(
 		same(beams, { 0, 0, 0, 0, 6, 12, 18, 24 }),
 		"stadium deck lasers open in mirrored pairs from the stage front on bars 5 to 8, 3 beams each (24 beams)"
 	)
 	check(
-		24 <= BEAM_CAP[STADIUM] and deck[1].look == CoordNames.LaserLook.DeckFanWide,
-		"the stadium's 24 beams are within the venue's cap"
+		beams[8] <= BEAM_CAP[STADIUM] and deck[1].look == CoordNames.LaserLook.DeckFanWide,
+		"the stadium's " .. beams[8] .. " beams are within the venue's cap"
 	)
 	-- the deck lasers (the stadium's inner ring, r under the head ring's) by their azimuth, lit on each bar
-	local P = SeoulShowPlan.Production
-	local centre = P.Anchors.FloorCentre
+	local centre = CoordPatternSites.venues(Kit, Plan).stadium.sites.planAnchors.centre
 	local azimuthOf: { [string]: number } = {}
-	for _, row in P.Fixtures do
-		if row.Family == P.Names.Family.Laser then
-			local r = math.sqrt((row.Position.x - centre.x) ^ 2 + (row.Position.y - centre.y) ^ 2)
+	for _, site in CoordPatternSites.venues(Kit, Plan).stadium.sites.sites do
+		if site.ref.layer == LAYER.Lasers and site.azimuth ~= nil then
+			local r = math.sqrt((site.position.x - centre.x) ^ 2 + (site.position.y - centre.y) ^ 2)
 			if r < Kit.ShowCoord.Orders[STADIUM].RingEdges[1] then
-				azimuthOf[row.Id] = row.Azimuth
+				azimuthOf[site.ref.id] = site.azimuth
 			end
 		end
 	end
@@ -384,21 +392,36 @@ do
 		)
 		local normal = pattern.entries[1].venues[venue].stages[1]
 		local reduced = pattern.entries[1].venues[venue].reduced[1]
+		-- each normal plan's rows, pairs and rings, each on its bar, are one reduced plan of the same layer, order, look and
+		-- beams: its group, starting on its own bar (none: bar 1), as REDUCE MOTION fires on no grid
 		local counts = true
-		for i, plan in normal.plans do
-			local r = reduced.plans[i]
-			counts = counts
-				and r.layer == plan.layer
-				and r.look == plan.look
-				and r.order == plan.order
-				and same(r.groups, plan.groups)
-				and same(r.rankSteps, plan.rankSteps)
-				and same(r.beams, plan.beams)
+		for _, plan in normal.plans do
+			local steps = plan.rankSteps
+			if steps == nil then
+				continue
+			end
+			for k, step in steps do
+				local group = if plan.groups ~= nil then plan.groups[k] else k
+				local found = false
+				for _, r in reduced.plans do
+					local rStart = if r.start ~= nil then r.start.beats else 0
+					found = found
+						or (
+							r.layer == plan.layer
+							and r.look == plan.look
+							and r.order == plan.order
+							and r.grid == nil
+							and r.groups ~= nil
+							and #r.groups == 1
+							and r.groups[1] == group
+							and same(r.beams, plan.beams)
+							and near(rStart, step * bar)
+						)
+				end
+				counts = counts and found
+			end
 		end
-		check(
-			counts and #normal.plans == #reduced.plans,
-			"REDUCE MOTION is the same order, looks and beams at " .. venue
-		)
+		check(counts, "REDUCE MOTION is the same order, looks and beams at " .. venue)
 	end
 	local reducedHeads = plansOf(ECLIPSE, true, LAYER.Heads)[1]
 	check(
@@ -413,6 +436,19 @@ do
 	check(
 		#CoordPatternSites.reducedFlaws(pattern.entries[1].venues[ECLIPSE].stages, values.reduceFadeBeats) > 0,
 		"the flaw check sees the normal form's snapping rows (the check can fail)"
+	)
+end
+
+-- every stage's lit beams stay within each venue's beam cap (LaserCoordFigures' counts on the built layouts)
+do
+	local flaws, most =
+		PatternChecks.capFlaws(pattern, CoordPatternSites.venues(Kit, Plan), Kit, PatternValues.fromKit(Kit))
+	check(
+		#flaws == 0 and most > 0,
+		"every stage's lit beams stay within the venue's beam cap (the most lit: "
+			.. most
+			.. ") "
+			.. table.concat(flaws, "; ")
 	)
 end
 

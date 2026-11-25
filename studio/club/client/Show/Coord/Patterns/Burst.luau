@@ -16,16 +16,14 @@
 -- ReduceFadeBeats and holds, the heads still.
 -- API:
 --   Burst.Groups  the layer-local group numbers the plans use
---   Burst.build(values) -> Pattern
---     values: the ECLIPSE and stadium venue ids (Kit.ShowVenues' Id), Kit.ShowCoord.Grid's StepBeats and
---     ReduceFadeBeats, Kit.ClubLife.BarBeats and the landing light's base and hot brightness (6 between the bumps and
---     10 on the hit and the bumps: Kit.ShowCoord.Landing.Brightness and BrightnessMax)
+--   Burst.build(values) -> Pattern    the pattern for values' two venues (PatternValues)
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_pattern_burst.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.Patterns.Burst. Mirror of studio/club/client/Show/Coord/Patterns/Burst.luau.
 local CoordNames = require("../CoordNames")
 local CoordTypes = require("../CoordTypes")
 local LaserNames = require("../../Laser/LaserNames")
-local PlanParts = require("./PlanParts")
+local PatternParts = require("./PatternParts")
+local PatternValues = require("./PatternValues")
 
 type LayerPlan = CoordTypes.LayerPlan
 type Stage = CoordTypes.Stage
@@ -33,15 +31,7 @@ type Grid = CoordTypes.Grid
 type At = CoordTypes.At
 type Role = CoordNames.Role
 
-export type Values = {
-	-- the venue ids (Kit.ShowVenues' Id)
-	eclipse: string,
-	stadium: string,
-	stepBeats: number,
-	reduceFadeBeats: number,
-	barBeats: number,
-	landing: CoordTypes.LandingLevels,
-}
+type Values = PatternValues.Values
 
 local LAYER = CoordNames.Layer
 local ROLE = CoordNames.Role
@@ -69,9 +59,8 @@ local FLASH_SHARE = 1 / 2
 -- the pars or washes' first colour turns: on bar 3's line (two bars in) and two beats later for the back
 local TURN_BARS = 2
 local TURN_BACK_BEATS = 2
--- the heads change look every two bars, the sweep taking the last beat
+-- the heads change look every two bars, the sweep taking the last PatternParts.SweepBeats beats
 local LOOK_HOLD_BARS = 2
-local SWEEP_BEATS = 1
 
 -- ECLIPSE's layer-local groups
 local ROWS_FAN = { 1 }
@@ -102,16 +91,16 @@ local WAVE_RANKS_STADIUM = 8
 local BLOCKS_FRONT = { 7, 8, 1, 2 }
 local BLOCKS_BACK = { 3, 4, 5, 6 }
 
-local at = PlanParts.at
-local steady = PlanParts.steady
-local fired = PlanParts.fired
-local dark = PlanParts.dark
-local withLook = PlanParts.withLook
-local rankSteps = PlanParts.rankSteps
-local startsAt = PlanParts.startsAt
-local aim = PlanParts.aim
-local snap = PlanParts.snap
-local append = PlanParts.append
+local at = PatternParts.at
+local steady = PatternParts.steady
+local fired = PatternParts.fired
+local dark = PatternParts.dark
+local withLook = PatternParts.withLook
+local rankSteps = PatternParts.rankSteps
+local startsAt = PatternParts.startsAt
+local aim = PatternParts.aim
+local snap = PatternParts.snap
+local append = PatternParts.append
 
 local Burst = {}
 
@@ -133,7 +122,7 @@ Burst.Groups = table.freeze({
 })
 
 local function stage(startBeats: number, lead: { string }, plans: { LayerPlan }): Stage
-	return PlanParts.stage(at(startBeats), lead, plans)
+	return PatternParts.stageAt(at(startBeats), lead, plans)
 end
 
 -- the heads for the hit and the fly-out: after a build they start on Meet and fly to `home`, else they hold `home`
@@ -264,7 +253,7 @@ local function eclipseHeld(values: Values): Stage
 		),
 		aim(ORDER.All, HEAD_BASE, COLOUR.Hero, { HEAD_LOOK.Columns, HEAD_LOOK.Spread }, LOOK_HOLD_BARS, {
 			kind = MOVE.Sweep,
-			window = at(SWEEP_BEATS),
+			window = at(PatternParts.SweepBeats.Eclipse),
 		}),
 		fired(LAYER.Heads, ROLE.Support, ORDER.Rows, HEAD_ROWS_DJ_SIDE, bumpGrid(values, false), FULL, COLOUR.Hero),
 		fired(LAYER.Heads, ROLE.Support, ORDER.Rows, HEAD_ROWS_ANSWER, bumpGrid(values, true), FULL, COLOUR.Accent),
@@ -404,7 +393,7 @@ local function stadiumHeld(values: Values): Stage
 		hoop(LOOK.HoopOuter, RING_LASERS.Outer, true),
 		aim(ORDER.All, HEAD_BASE, COLOUR.Hero, { HEAD_LOOK.Rings, HEAD_LOOK.Spiral }, LOOK_HOLD_BARS, {
 			kind = MOVE.Sweep,
-			window = at(SWEEP_BEATS),
+			window = at(PatternParts.SweepBeats.Stadium),
 		}),
 		fired(LAYER.Heads, ROLE.Support, ORDER.Rings, RING_HEADS_DJ_SIDE, bumpGrid(values, false), FULL, COLOUR.Hero),
 		fired(LAYER.Heads, ROLE.Support, ORDER.Rings, RING_HEADS_ANSWER, bumpGrid(values, true), FULL, COLOUR.Accent),
@@ -449,7 +438,7 @@ function Burst.build(values: Values): CoordTypes.Pattern
 			stages = { eclipseHit(), eclipseWave(values), eclipseHeld(values) },
 			reduced = { eclipseReduced(values) },
 		},
-		[values.stadium] = {
+		[values.hanmadang] = {
 			stages = { stadiumHit(), stadiumWave(values), stadiumHeld(values) },
 			reduced = { stadiumReduced(values) },
 		},
@@ -457,7 +446,7 @@ function Burst.build(values: Values): CoordTypes.Pattern
 	return {
 		name = NAME,
 		entries = { { section = CoordNames.Section.Drop, venues = byVenue } },
-		landing = values.landing,
+		landing = { base = values.landing.Brightness, hot = values.landing.BrightnessMax },
 	}
 end
 
