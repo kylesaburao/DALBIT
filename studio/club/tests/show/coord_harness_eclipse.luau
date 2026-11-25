@@ -49,6 +49,10 @@ for _, reversed in { false, true } do
 		tally(Cases.report(Checks.flashes(run, dropS, toS, ids, "no head drop flash where BURST's heads aren't white")))
 		tally(Cases.report(Checks.lag(run, h.manifest, "heads follow the planned moves within the frame (RISER, BURST)")))
 		tally(Cases.report(Checks.invariants(run, Kit, "no made-dark move, beams within the cap, flashes within the cap")))
+		tally(Cases.report(Checks.form(run, ids, {
+			{ pattern = case.pattern, startS = Cases.startBefore(dropS, case.pattern), fromS = case.seekS + beatS, toS = dropS },
+			{ pattern = assert(case.thenPattern, "the drop's pattern"), startS = dropS, fromS = dropS, toS = toS },
+		}, Kit, false, "every family in the pattern's form (RISER, BURST)")))
 	end
 end
 

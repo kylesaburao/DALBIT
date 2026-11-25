@@ -16,8 +16,9 @@
 --            is the unit direction Origin to its target in the lens's frame (the target attachment's Position less the
 --            Origin's: the fake's frames carry no turn, so this is the laser's own frame)
 --   heads    each head's lens SpotLight (its Enabled is the landing light's): lit while Brightness is over 0; white when
---            its Color is Kit.LightColorLed; its level the Brightness. beams: its Core or Glow Enabled
---   strobes, pars  each lens's Light: lit while Enabled (unset reads as Roblox's true) with Brightness over 0
+--            its Color is Kit.LightColorLed; its level the Brightness (headLevels). beams: its Core or Glow Enabled
+--   strobes, pars  each lens's Light: lit while Enabled (unset reads as Roblox's true) with Brightness over 0; a par's
+--            level its lit Brightness (parLevels)
 --   led      the LED wall's panels (each part with a Col attribute): lit while Transparency is under Kit.Detail.LED_DIM
 --   landing  the SpotLights lit in ECLIPSE's landing light Folder (LandingLights.folderName) in the workspace; owned the
 --            heads lit with their own light disabled
@@ -73,6 +74,7 @@ export type Shot = {
 	attrs: { pattern: string?, stage: number, lead: string?, variant: string? },
 	chars: { [string]: string },
 	headLevels: { number },
+	parLevels: { number },
 	headBeams: number,
 	aims: { { number } },
 	landing: number,
@@ -246,6 +248,11 @@ function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: numb
 	local strobeChars, parChars, ledChars = {}, {}, {}
 	lampChars(c.strobes, white, strobeChars)
 	lampChars(c.pars, white, parChars)
+	local parLevels = {}
+	for k, light in c.pars do
+		local brightness = prop(light, PROP.Brightness)
+		parLevels[k] = if lightLit(light) and type(brightness) == "number" then brightness else 0
+	end
 	for k, p in c.led do
 		local tr = prop(p, PROP.Transparency)
 		ledChars[k] = if type(tr) ~= "number" or tr >= c.dim
@@ -280,6 +287,7 @@ function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: numb
 			[FAM.Led] = table.concat(ledChars),
 		},
 		headLevels = levels,
+		parLevels = parLevels,
 		headBeams = beams,
 		aims = aims,
 		landing = landingLit(world, c.landing),

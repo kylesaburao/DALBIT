@@ -14,6 +14,8 @@
 --     harness's known traces
 --   CoordHarnessEclipseCases.tick(beats, startS, t) -> number   the 32nd note (CoordOracle's tick) of song second t from
 --     a pattern started at startS, on the track's beat map
+--   CoordHarnessEclipseCases.startBefore(dropS, pattern) -> number   the song second a pattern that ends on the drop
+--     (RISER: its cycle the build's last bars) starts, so its ticks count to the drop's downbeat
 --   CoordHarnessEclipseCases.expected(pattern, tick, reduced, variant?) -> CoordOracle.State   the spec's state (the
 --     rig's pattern attribute and variant names mapped to CoordOracle's)
 --   CoordHarnessEclipseCases.oracleIds(census) -> { [family]: { string? } }   each census fixture's oracle id (lasers:
@@ -82,6 +84,12 @@ function CoordHarnessEclipseCases.tick(startS: number, t: number): number
 	local b0 = assert(BeatMap.beatAt(beats, startS), "a beat at the pattern's start")
 	local b = assert(BeatMap.beatAt(beats, t), "a beat at the frame")
 	return math.floor((b - b0) * CoordOracle.TICKS_PER_BEAT + 1e-6)
+end
+
+function CoordHarnessEclipseCases.startBefore(dropS: number, pattern: string): number
+	local ticks = CoordOracle.cycle(ORACLE_PATTERN[pattern] or pattern, CoordOracleRig[VENUE])
+	local b = assert(BeatMap.beatAt(beats, dropS), "a beat at the drop") - ticks / CoordOracle.TICKS_PER_BEAT
+	return assert(BeatMap.timeAt(beats, b), "a time at the pattern's start")
 end
 
 function CoordHarnessEclipseCases.expected(

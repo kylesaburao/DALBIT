@@ -15,8 +15,10 @@
 --                                       no emitter flashing faster than Kit.Detail.FLASH_CAP_RATE in any second
 --   shown(run, fromS, toS)              the rig's pattern attribute set on every frame in [fromS, toS)
 --   calm(run)                           REDUCE MOTION: no strobe edge and no white on any family
---   reduced(run, ids, phases)           REDUCE MOTION: heads, strobes, pars and lasers (lit lasers and beams per laser)
---                                       take the pattern's reduced form (CoordOracle reduced) on every settled frame
+--   form(run, ids, phases, Kit, reduced)  heads, strobes, pars and lasers (lit lasers and beams per laser) take the
+--                                       pattern's form (CoordOracle, reduced or not) on every settled frame: the
+--                                       lit set, and a lit head's or par's level (Brightness over its Kit.Light preset's)
+--                                       within LEVEL_TOL of the spec's
 --   still(run, fromS, toS)              each lit laser beam's direction constant in its laser's frame from fromS to toS
 --   perEighth(run, fromS, toS)          the lit laser set changes at least once in every eighth of [fromS, toS)
 -- A phase is { pattern, startS, fromS, toS, variant? }: frames in [fromS, toS) are judged against the pattern started at
@@ -49,6 +51,9 @@ local MOVE_EPS = 1e-6
 local LAG_MAX = 1
 -- a laser beam's direction may turn this many degrees and count as still (the recipe's AimRecordDeg)
 local STILL_DEG = 0.1
+-- a lit head's or par's level may differ from the spec's by this share of full (its light's Brightness over its Kit.Light
+-- preset's)
+local LEVEL_TOL = 0.1
 -- the frames either side of a spec change not judged
 local SETTLE = 2
 -- the head-move warning CoordVenueHeads gives a lit move it makes dark
@@ -416,7 +421,27 @@ local function stateKey(state: CoordOracle.State): string
 	return table.concat(parts, "|")
 end
 
-function CoordHarnessEclipseChecks.reduced(run: Run, ids: { [string]: { string? } }, phases: { Phase }, name: string): Check
+-- the lamps' levels against the oracle's: how many lit fixtures stand off their level by more than LEVEL_TOL
+local function levelDiffers(levels: { number }, full: number, ids: { string? }, want: { [string]: CoordOracle.Light }): number
+	local wrong = 0
+	for k, v in levels do
+		local id = ids[k]
+		local light = if id ~= nil then want[id] else nil
+		if light ~= nil and v > 0 and math.abs(v / full - light.level) > LEVEL_TOL then
+			wrong += 1
+		end
+	end
+	return wrong
+end
+
+function CoordHarnessEclipseChecks.form(
+	run: Run,
+	ids: { [string]: { string? } },
+	phases: { Phase },
+	Kit: any,
+	reduced: boolean,
+	name: string
+): Check
 	local layers = {
 		[FAM.Heads] = LAYER.Heads,
 		[FAM.Strobes] = LAYER.Strobes,
@@ -435,7 +460,7 @@ function CoordHarnessEclipseChecks.reduced(run: Run, ids: { [string]: { string? 
 	for i, s in shots do
 		for _, ph in phases do
 			if within(s, ph.fromS, ph.toS) then
-				local state = Cases.expected(ph.pattern, Cases.tick(ph.startS, s.t), true, ph.variant)
+				local state = Cases.expected(ph.pattern, Cases.tick(ph.startS, s.t), reduced, ph.variant)
 				states[i], keys[i] = state, stateKey(state)
 			end
 		end
@@ -455,6 +480,11 @@ function CoordHarnessEclipseChecks.reduced(run: Run, ids: { [string]: { string? 
 				local wrong = if fam == FAM.Lasers
 					then laserDiffers(s.chars[fam], ids[fam], want)
 					else differs(s.chars[fam], ids[fam], want)
+				if fam == FAM.Heads then
+					wrong += levelDiffers(s.headLevels, Kit.Light.ClubHead.Brightness, ids[fam], want)
+				elseif fam == FAM.Pars then
+					wrong += levelDiffers(s.parLevels, Kit.Light.ClubPar.Brightness, ids[fam], want)
+				end
 				if wrong > 0 then
 					table.insert(fails[fam], { s.t, wrong })
 				end
@@ -463,7 +493,7 @@ function CoordHarnessEclipseChecks.reduced(run: Run, ids: { [string]: { string? 
 	end
 	local evidence: { Evidence } = {}
 	for _, fam in order do
-		table.insert(evidence, Cases.evidence(fam, fails[fam], "fixtures off the spec's reduced form (lasers: by beams)"))
+		table.insert(evidence, Cases.evidence(fam, fails[fam], "fixtures off the form's lit set or level (lasers: beams)"))
 	end
 	if judged == 0 then
 		table.insert(evidence, { family = "window", frames = 1, worst = 0, note = "no settled frame" })
