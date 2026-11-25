@@ -35,8 +35,9 @@
 --     its bar's change. A light binding later takes its bar's state, mid-flash too. A light that leaves is turned off first.
 --     Allocation: none
 --   StadiumStrobes.writeLamps(s, layer, index, calm)
---     each bar's lights this frame while the pattern slot's Strobes layer plays (layer, CoordVenueLamps; index each bar's
---     name to the layer's index, CoordVenueLamps.stadiumIndex), in place of write: a dark bar whose fire asks to flash
+--     each bar's lights this frame while the pattern slot fires the bars' strobes (layer and index from
+--     CoordVenueLamps.barStrobes: the Strobes layer, else the LedBars layer, each bar's name to the layer's index), in
+--     place of write: a dark bar whose fire asks to flash
 --     (CoordVenueLamps.wish) lights when its limiter accepts the on-edge, the fire then recorded (CoordVenueLamps.flashed),
 --     and stays lit deps.flashOn from it; a bar the layer doesn't address stays dark; under reduce motion (calm) all dark.
 --     Call StadiumStrobes.own first, as for write (its clock). Allocation: none

@@ -24,6 +24,11 @@
 --     nil keeps the last) and landing the landing base (CoordVenue.landing). Reuses w's tables: no allocation once each
 --     layer has been seen
 --   CoordVenueLamps.layerOf(lamps, layer) -> LampLayer?     the layer while active (lamps nil: nil)
+--   CoordVenueLamps.barStrobes(lamps, index) -> (LampLayer?, { [string]: number }?)
+--     the stadium's bar strobes (each LED bar's lens light, StadiumStrobes.writeLamps) and their index by bar name: the
+--     Strobes layer with index.strobes while it plays, else the LedBars layer with index.bars, since the spec's stadium
+--     strobes are its LED bars and the patterns fire them as LedBars (each bar's lens light fires with its column, on or
+--     off); nil, nil while neither plays
 --   CoordVenueLamps.level(layer, n) -> number?              lamp n's level, nil past the layer's count or for no n
 --   CoordVenueLamps.wish(layer, n, done) -> boolean         whether lamp n asks to flash (above); done by n the fire beat
 --                                                           each lamp last flashed, the renderer's own table, which
@@ -207,6 +212,18 @@ end
 
 function CoordVenueLamps.layerOf(lamps: Lamps?, layer: string): LampLayer?
 	return if lamps ~= nil then lamps.layers[layer] else nil
+end
+
+function CoordVenueLamps.barStrobes(lamps: Lamps?, index: StadiumIndex): (LampLayer?, { [string]: number }?)
+	local strobes = CoordVenueLamps.layerOf(lamps, LAYER.Strobes)
+	if strobes ~= nil then
+		return strobes, index.strobes
+	end
+	local bars = CoordVenueLamps.layerOf(lamps, LAYER.LedBars)
+	if bars ~= nil then
+		return bars, index.bars
+	end
+	return nil, nil
 end
 
 function CoordVenueLamps.level(layer: LampLayer, n: number?): number?

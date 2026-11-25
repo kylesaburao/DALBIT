@@ -7,11 +7,18 @@
 -- beams. Registered by recipes(), under the group PlayKitRecipeNames.Group.Coord ("coord"); VENUE is a Kit.ShowVenues Id
 -- ("eclipse", "hanmadang"):
 --   coord.VENUE_runway       rows 1 and 6: RUNWAY at the intro (heads lay rows, then the lasers open)
---   coord.VENUE_carousel     rows 2 and 7: CAROUSEL on a main's first phrase, the variant the track's playlist place gives
+--   coord.VENUE_carousel     rows 2 and 7: CAROUSEL on a main's first phrase, the variant the track's playlist place gives;
+--                            the pointer walks as the heads lit brighter than the base change (every head stays lit;
+--                            read from the heads' owners' rendered lights: ClubRigHeads' lens SpotLight Brightness in
+--                            ECLIPSE, StadiumCones' cone beams at the stadium)
 --   coord.VENUE_kick_wave    rows 3 and 8: KICK WAVE on its second phrase, the lasers' aims still while the firing travels
+--                            (read from the engine lasers' drawn Beams, LaserFan's Attachment1; the handover from
+--                            CAROUSEL's figure on the phrase line is not KICK WAVE's move)
 --   coord.VENUE_riser_burst  rows 4 and 9: RISER then BURST: strobes lit, the build's last beat black, one white hit on the
 --                            drop's downbeat from the lasers, heads and strobes in the one beat
---   coord.VENUE_canopy       rows 5 and 10: CANOPY on a calm section (the sheet lit, the strobes popping round the ring)
+--   coord.VENUE_canopy       rows 5 and 10: CANOPY on a calm section (the sheet lit, the strobes popping round the ring:
+--                            the strobes' lens lights as their owners render them, ClubRigLook's in ECLIPSE and
+--                            StadiumStrobes' on the LED bars at the stadium)
 --   coord.VENUE_reduce_motion  row 11: REDUCE MOTION on (the player's attribute Kit.House.ReduceMotion, put back after), the
 --                            riser_burst case again: no strobe on-edge, no strobe lit, no white
 --   coord.VENUE_landing      row 12: during the calm section's held pools, at most Kit.ShowCoord.Landing.Budget landing lights,
@@ -355,7 +362,7 @@ local function carousel(venue: string): (Ctx) -> ()
 		apply(ctx, CHECK.Pattern, Rules.pattern(got, { pattern = case.pattern, variant = case.variant }, from, to))
 		apply(ctx, CHECK.HeadsLead, Rules.litIn(got, census, FAMILY.Heads, from, to))
 		apply(ctx, CHECK.FenceLit, Rules.litIn(got, census, FAMILY.Lasers, from, to))
-		apply(ctx, CHECK.PointerWalks, Rules.moves(got, Rules.Signature.Heads, from, to))
+		apply(ctx, CHECK.PointerWalks, Rules.moves(got, Rules.Signature.HeadPeaks, from, to))
 	end
 end
 
