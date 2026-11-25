@@ -126,3 +126,6 @@ this brief builds only the generic layer they plug into.
     INDEX.md's moments "started on the same downbeat as BURST's hit"): the pattern owns the heads through RISER's
     black beat and BURST's hit; the moment starts on that downbeat for every fixture but the heads and takes the heads
     from the next stage on, at both venues. Outside the slot the moments are unchanged.
+25. **Lasers at a pattern change** (the director's reading: the spec's dark-change rule names heads only): a lit laser
+    may cut straight to its new aim at a pattern handover, which falls on a phrase line; inside a pattern, aims hold
+    as the spec draws them.
