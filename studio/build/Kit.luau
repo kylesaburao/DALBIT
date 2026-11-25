@@ -10460,8 +10460,10 @@ Kit.LaserEngine = table.freeze({
 --   Grid     SongGrid: StepBeats, the finest step any rate takes (a sixteenth note); ReduceFadeBeats, the shortest
 --            level fade REDUCE MOTION allows
 --   Orders   FixtureOrders, by venue id: Rows (ECLIPSE's rows by distance from the DJ), Quarters (its four arcs round the
---            room), Blocks (the stadium's slices, one per pylon) and RingSort (the stadium's ring order: CoordNames.SortKey
---            values, the first key deciding)
+--            room), Stations (CAROUSEL's stops: each Quarters' arc takes Stations / Quarters stations) with Fence (its
+--            laser ids by station), Blocks (the stadium's slices, one per pylon), RingEdges (the stadium's rings'
+--            upper radii) and RingSort (its ring order: CoordNames.SortKey values, the first key deciding), and Tie
+--            (the share of plan extent under which two sites count as the same distance)
 --   Phase    PhaseRule's values
 --   Heads    HeadLooks' and MovePlan's values
 --   Landing  LandingLights (item 6; brief 85 item 12: off until the released Play turns Enabled on): a real SpotLight at
@@ -10476,10 +10478,32 @@ Kit.ShowCoord = table.freeze({
 		ReduceFadeBeats = 4,
 	}),
 	Orders = table.freeze({
-		[Kit.ShowVenues.eclipse.Id] = table.freeze({ Rows = 4, Quarters = 4 }),
+		[Kit.ShowVenues.eclipse.Id] = table.freeze({
+			Rows = 4,
+			Quarters = 4,
+			Stations = 8,
+			-- CAROUSEL's laser stations by beam side, one list of laser ids a station (spec e_fence): FRONT with the
+			-- first quarter, then NE, the second quarter's, NW, the third's, SW, the fourth's, SE
+			Fence = table.freeze({
+				table.freeze({ "Stacks1", "Stacks2" }),
+				table.freeze({ "Walls4" }),
+				table.freeze({}),
+				table.freeze({ "Walls3", "Walls2" }),
+				table.freeze({}),
+				table.freeze({ "Walls1", "Walls5" }),
+				table.freeze({}),
+				table.freeze({ "Walls6" }),
+			}),
+			Tie = 1e-6, -- plan rounding, as LaserFieldLayout's tie share
+		}),
 		[Kit.ShowVenues.hanmadang.Id] = table.freeze({
 			Blocks = true,
+			-- upper radius bounds from the stage, between the spec's rings: deck r 32 | inner laser ring r 53 | LED bars
+			-- r 67 | head ring r 89 with LED r 98 | head ring r 115 with LED r 122 | head ring r 139 with the outer
+			-- laser ring r 145 | pylons r 165 to 183 | rim and washes r 220
+			RingEdges = table.freeze({ 42, 60, 77, 105, 130, 155, 200 }),
 			RingSort = table.freeze({ "radius", "azimuth", "id" }),
+			Tie = 1e-6,
 		}),
 	}),
 	Phase = table.freeze({}),
