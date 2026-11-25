@@ -1,0 +1,651 @@
+--!strict
+-- CoordHarnessEclipseWorld: the offline flags-on harness's ECLIPSE world (brief 85 round 2; the verification review's
+-- "Structural"), for the coord_harness_eclipse suites. Not a suite. It runs ECLIPSE's real client scripts, RaveRig.client
+-- (RigSession over RigClub, RaveRigCones, CoordVenue, the laser engine's EclipseLasers) and the Build's
+-- ClubRig.client template (the ClubRig* parts and LandingRig), in RaveMock's fake world, with Kit loaded with both
+-- pattern-slot flags on (Kit.ShowCoord.Pattern.Enabled and Landing.Enabled) and ECLIPSE's laser engine live (the repo's
+-- Kit.ShowVenues), never by editing Kit.luau.
+--   CoordHarnessEclipseWorld.new(...) -> Harness
+--     ... the suite's sources: RaveSuite's (rave.sh's order: Plan, Kit, ClubRig, ClubRig again as RaveSuite's base, RaveRig,
+--     RaveSuite.RAVE_PARTS, RaveSuite.CLUB_PARTS), then one per EXTRAS entry, in that order
+--   CoordHarnessEclipseWorld.world(h, opts) -> World    one world on opts.track, REDUCE MOTION opts.calm, its scripts run
+--   CoordHarnessEclipseWorld.EXTRAS    the extra modules' paths under DalbitClub, in the sources' order
+-- What RaveMock's world gives that this replaces, after RaveMock.world and before any script runs:
+--   - its Kit (the laser engine off, the room's families off) by the repo's Kit with the two flags on, on Kit.Site (the
+--     frame RaveMock lays every world out in: unturned, so its no-turn CFrames are exact);
+--   - its erroring EclipseLasers, RigStadiumSetup and StadiumLightsCues by their real sources, and the modules the engine
+--     and the pattern slot add (EXTRAS from source, PURE preloaded);
+--   - its test cue map by the one the server publishes for the track (VenueConfig.tracks: CueMap and Tempo);
+--   - its toy ClubRig tuning by the Build's (ZonesClub's CLUB_RIG_TUNING, mirrored here name by name from Kit: the Build
+--     module can't load offline);
+--   - its toy rig (2 strobes, 2 sweep lasers, 3 pars) by ECLIPSE's fixtures: the 12 heads at the manifest's tilt axes
+--     (EclipseManifest, named by bindingKey), Plan's 6 halo strobes (Strobe_n: outer ring then inner) and 4 pars (Par_n,
+--     Plan.WASH_PARS), the 12 engine lasers (one model per engine emitter, named its id, under EngineLasers, each beam
+--     a Beam from Origin to TargetPrefix .. k), the DJ front light;
+--   - FindFirstChild with recursive search (EclipseLasers finds its lasers so), and CFrame.lookAt (LandingRig) as the
+--     fake's no-turn frame at the point.
+-- Every source module (RaveSuite's parts and EXTRAS) runs in one environment per module over RaveMock.envFor, its
+-- string requires answered from the fake tree as RaveMock's are. Taps (for traces and the heads' lag, never a verdict on
+-- the layer's frame): World.taps.fixtures, ClubRig's Fixtures record (its heads' rendered pan and tilt, phi and theta,
+-- the values its BulkMoveTo poses carry); World.taps.planned[n], CoordVenueHeads' planned pan and tilt of head n on the
+-- last frame it drove it, with its frame number.
+local BeatMap = require("../../client/Show/BeatMap")
+local BeamLimit = require("../../client/BeamLimit")
+local ClubBeat = require("../../client/ClubBeat")
+local ConeShape = require("../../client/ConeShape")
+local CoordPatterns = require("../../client/Show/Coord/CoordPatterns")
+local CoordResolve = require("../../client/Show/Coord/CoordResolve")
+local CoordTypes = require("../../client/Show/Coord/CoordTypes")
+local CoordVenueHeads = require("../../client/CoordVenueHeads")
+local CoordVenueOrders = require("../../client/CoordVenueOrders")
+local CoordVenueSites = require("../../client/CoordVenueSites")
+local CueMaps = require("../../client/CueMaps")
+local EclipseManifest = require("../../client/EclipseManifest")
+local EngineLaserPass = require("../../client/EngineLaserPass")
+local FixturePose = require("../../client/FixturePose")
+local LandingLights = require("../../client/Show/Coord/LandingLights")
+local LaserDraw = require("../../client/Show/Laser/LaserDraw")
+local LaserEngine = require("../../client/Show/Laser/LaserEngine")
+local LaserForce = require("../../client/Show/Laser/LaserForce")
+local LaserHost = require("../../client/Show/Laser/LaserHost")
+local LaserNames = require("../../client/Show/Laser/LaserNames")
+local LaserScan = require("../../client/LaserScan")
+local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
+local RaveMock = require("../RaveMock")
+local RaveRoblox = require("../RaveRoblox")
+local RaveSuite = require("../RaveSuite")
+local RigTypes = require("../../client/RigTypes")
+local RingRipple = require("../../client/RingRipple")
+local RoomLed = require("../../client/RoomLed")
+local SeoulRoom = require("../../client/SeoulRoom")
+local SongGrid = require("../../client/Show/Coord/SongGrid")
+local StadiumHaze = require("../../client/StadiumHaze")
+local StadiumLedPatterns = require("../../client/StadiumLedPatterns")
+local StadiumLedSeams = require("../../client/StadiumLedSeams")
+local StadiumLightsRules = require("../../client/StadiumLightsRules")
+local StadiumMoments = require("../../client/StadiumMoments")
+local StadiumRigNames = require("../../client/StadiumRigNames")
+local ShowAim = require("../../client/Show/Aim")
+local SkyNames = require("../../../sky/client/SkyNames")
+local TrackData = require("../../client/Show/TrackData")
+local UndersideMap = require("../../client/UndersideMap")
+local VenueColours = require("../../client/VenueColours")
+local VenueHeadLevels = require("../../client/VenueHeadLevels")
+local VenueHereRules = require("../../client/VenueHereRules")
+local VenueLevel = require("../../client/VenueLevel")
+local ClubRigNames = require("../../client/ClubRigNames")
+local BuildNames = require("../../../build/BuildNames")
+local PlaceNames = require("../../../build/PlaceNames")
+
+local CoordHarnessEclipseWorld = {}
+
+-- the extra modules run from source, by their path under DalbitClub: the sources after RaveSuite's, in this order
+local EXTRAS: { string } = table.freeze({
+	"CoordVenue",
+	"LandingRig",
+	"LaserFan",
+	"EclipseLaserStops",
+	"EclipseLasers",
+	"StadiumLasers",
+	"StadiumLightsCues",
+	"RigStadiumSetup",
+	"RigWatch",
+	"StadiumHeads",
+	"StadiumCones",
+	"StadiumFixtures",
+	"StadiumRings",
+	"StadiumStrips",
+	"StadiumStrobes",
+	"ClubBeatPlace",
+	"VenueHere",
+})
+-- the modules RaveMock stubs that run from source here
+local REPLACED: { [string]: boolean } =
+	table.freeze({ EclipseLasers = true, RigStadiumSetup = true, StadiumLightsCues = true })
+-- the pure modules the source modules require that RaveMock's tree lacks, preloaded by their path under DalbitClub
+local PURE: { [string]: any } = table.freeze({
+	BeamLimit = BeamLimit,
+	ClubBeat = ClubBeat,
+	ConeShape = ConeShape,
+	CoordVenueHeads = CoordVenueHeads,
+	CoordVenueOrders = CoordVenueOrders,
+	CoordVenueSites = CoordVenueSites,
+	EngineLaserPass = EngineLaserPass,
+	FixturePose = FixturePose,
+	LaserScan = LaserScan,
+	RigTypes = RigTypes,
+	RingRipple = RingRipple,
+	RoomLed = RoomLed,
+	SeoulRoom = SeoulRoom,
+	StadiumHaze = StadiumHaze,
+	StadiumLedPatterns = StadiumLedPatterns,
+	StadiumLedSeams = StadiumLedSeams,
+	StadiumLightsRules = StadiumLightsRules,
+	StadiumMoments = StadiumMoments,
+	StadiumRigNames = StadiumRigNames,
+	UndersideMap = UndersideMap,
+	VenueColours = VenueColours,
+	VenueHeadLevels = VenueHeadLevels,
+	VenueHereRules = VenueHereRules,
+	VenueLevel = VenueLevel,
+	["Show/Aim"] = ShowAim,
+	["Show/BeatMap"] = BeatMap,
+	["Show/Coord/CoordPatterns"] = CoordPatterns,
+	["Show/Coord/CoordResolve"] = CoordResolve,
+	["Show/Coord/CoordTypes"] = CoordTypes,
+	["Show/Coord/LandingLights"] = LandingLights,
+	["Show/Coord/Patterns/PatternValues"] = PatternValues,
+	["Show/Coord/SongGrid"] = SongGrid,
+	["Show/Laser/LaserDraw"] = LaserDraw,
+	["Show/Laser/LaserEngine"] = LaserEngine,
+	["Show/Laser/LaserForce"] = LaserForce,
+	["Show/Laser/LaserHost"] = LaserHost,
+	["Show/Laser/LaserNames"] = LaserNames,
+})
+-- the pure modules of other systems' client folders the source modules require, by their path under ReplicatedStorage
+local SIBLINGS: { [string]: any } = table.freeze({ ["DalbitSky/SkyNames"] = SkyNames })
+-- the module names the taps wrap
+local TAP = table.freeze({ Fixtures = "ClubRigFixtures", Heads = "CoordVenueHeads" })
+-- the path separator of a module's path under DalbitClub, and the classes the harness makes
+local SEP = "/"
+local CLASS = table.freeze({
+	Folder = "Folder",
+	Module = "ModuleScript",
+	Model = "Model",
+	Part = "Part",
+	Spot = "SpotLight",
+	Surface = "SurfaceLight",
+	Attachment = "Attachment",
+	Beam = "Beam",
+	Lighting = "Lighting",
+})
+-- the Lighting service the stadium's setup asks for at load (RaveMock's world serves four others)
+local LIGHTING = "Lighting"
+-- the Players service's join signal, which RaveMock's world lacks
+local PLAYER_ADDED = "PlayerAdded"
+-- the Build's strobe and par models' names before their number (Build/Club's Strobe_n and Par_n)
+local STROBE_PREFIX, PAR_PREFIX = "Strobe_", "Par_"
+-- RaveMock's world's scripts (its w.scripts keys), in the order the harness runs them
+local SCRIPT = table.freeze({ ClubRig = "ClubRig", RaveRig = "RaveRig" })
+local SCRIPT_ORDER = table.freeze({ SCRIPT.ClubRig, SCRIPT.RaveRig })
+-- the heads' parts above and below the tilt axis (Pan's pivot over it, the lens under it), studs: a pose's offsets only
+local PAN_ABOVE, LENS_BELOW = 1, 1
+
+export type Harness = {
+	suite: RaveSuite.Suite,
+	mock: RaveMock.Mock,
+	extras: { [string]: string },
+	Kit: any,
+	Plan: any,
+	kit: any,
+	manifest: any,
+}
+export type Opts = { track: string, calm: boolean }
+export type Planned = { frame: number, pan: number, tilt: number }
+export type Taps = { fixtures: any?, planned: { [number]: Planned }, frame: number }
+export type Laser = { id: string, lens: any, origin: any, beams: { any }, targets: { any } }
+export type World = {
+	w: any,
+	rig: any,
+	heads: { any },
+	strobes: { any },
+	pars: { any },
+	lasers: { Laser },
+	ledPanels: { any },
+	taps: Taps,
+	kit: any,
+}
+
+-- Kit with both pattern-slot flags on and the house Building on Kit.Site, every other value the repo's
+local function flagsOn(Kit: any): any
+	local coord = table.clone(Kit.ShowCoord)
+	local pattern = table.clone(Kit.ShowCoord.Pattern)
+	pattern.Enabled = true
+	local landing = table.clone(Kit.ShowCoord.Landing)
+	landing.Enabled = true
+	coord.Pattern, coord.Landing = pattern, landing
+	return setmetatable({ ShowCoord = coord, Building = Kit.Site }, { __index = Kit })
+end
+
+function CoordHarnessEclipseWorld.new(...: string): Harness
+	local all = table.pack(...)
+	-- RaveSuite.new checks its own count
+	local suiteSources = all.n - #EXTRAS
+	local suite = RaveSuite.new(table.unpack(all, 1, suiteSources))
+	local extras: { [string]: string } = {}
+	for k, path in EXTRAS do
+		extras[path] = all[suiteSources + k]
+	end
+	local Kit = suite.Kit
+	return {
+		suite = suite,
+		mock = RaveMock.new(suite),
+		extras = extras,
+		Kit = Kit,
+		Plan = suite.Plan,
+		kit = flagsOn(Kit),
+		manifest = EclipseManifest.build(suite.Plan, Kit),
+	}
+end
+
+-- ---------------------------------------------------------------- the fake tree
+local data = RaveRoblox.data
+local methods = RaveRoblox.methods
+local new = RaveRoblox.new
+local v3 = RaveRoblox.v3
+local cframe = RaveRoblox.cframe
+local color = RaveRoblox.color
+
+-- a Kit colour (the loader's plain R, G, B) as the fake's Color3
+local function colourOf(c: any): any
+	return color(c.R, c.G, c.B)
+end
+
+-- the folder at path's parent under root (made where missing) and the path's last name
+local function placeOf(root: any, path: string): (any, string)
+	local at = root
+	local names = string.split(path, SEP)
+	for i = 1, #names - 1 do
+		local child = methods.FindFirstChild(at, names[i])
+		if child == nil then
+			child = new(CLASS.Folder, names[i], at)
+		end
+		at = child
+	end
+	return at, names[#names]
+end
+
+-- the module at path under root: an existing one (RaveMock's), else a new ModuleScript
+local function moduleAt(root: any, path: string): any
+	local folder, name = placeOf(root, path)
+	local found = methods.FindFirstChild(folder, name)
+	if found ~= nil then
+		return found
+	end
+	return new(CLASS.Module, name, folder)
+end
+
+-- FindFirstChild with Roblox's recursive search (the fake's searches children only)
+local plainFind = methods.FindFirstChild
+local function findChild(o: any, name: any, recursive: any): any
+	local hit = plainFind(o, name)
+	if hit ~= nil or recursive ~= true then
+		return hit
+	end
+	for _, c in data[o].children do
+		local deep = findChild(c, name, true)
+		if deep ~= nil then
+			return deep
+		end
+	end
+	return nil
+end
+
+-- ---------------------------------------------------------------- the source modules' environment and taps
+-- the tapped module in place of value (ClubRigFixtures' find kept, CoordVenueHeads' planned aims kept), else value
+local function tapped(name: string, value: any, taps: Taps): any
+	if name == TAP.Fixtures then
+		return setmetatable({
+			find = function(...: any): any
+				local fx = value.find(...)
+				taps.fixtures = fx
+				return fx
+			end,
+		}, { __index = value })
+	end
+	return value
+end
+
+-- CoordVenueHeads with apply kept per head (the planned pan and tilt it puts on the intent, and the frame)
+local function headsTap(taps: Taps): any
+	return setmetatable({
+		apply = function(s: any, n: number, intent: any)
+			CoordVenueHeads.apply(s, n, intent)
+			if s.active then
+				taps.planned[n] = { frame = taps.frame, pan = intent.pan, tilt = intent.tilt }
+			end
+		end,
+	}, { __index = CoordVenueHeads })
+end
+
+-- the environment and require of world w's source modules and scripts
+local function loaderOf(mock: RaveMock.Mock, w: any, taps: Taps): (any) -> any
+	local cframes = {
+		new = cframe,
+		Angles = mock.envFor(w, w.scripts[SCRIPT.ClubRig]).CFrame.Angles,
+		-- the fake's frames carry no turn: a look-at frame is its point
+		lookAt = function(at: any): any
+			return cframe(at)
+		end,
+	}
+	local envOf: (any) -> any
+	local function requireFrom(s: any, m: any): any
+		if type(m) == "string" then
+			local at = data[s].parent
+			for part in string.gmatch(m, "[^/]+") do
+				if part == ".." then
+					at = data[at].parent
+				elseif part ~= "." then
+					at = methods.FindFirstChild(at, part)
+				end
+				assert(at ~= nil, "require " .. m .. " from " .. RaveRoblox.path(s))
+			end
+			m = at
+		end
+		local d = data[m]
+		if d ~= nil and d.module == nil and d.source ~= nil then
+			local f = assert(loadstring(d.source, d.sourceName))
+			setfenv(f, envOf(m))
+			d.module = tapped(d.sourceName, f(), taps)
+		end
+		return assert(d and d.module, "require " .. tostring(m))
+	end
+	envOf = function(s: any): any
+		local base = mock.envFor(w, s)
+		return setmetatable({
+			CFrame = cframes,
+			require = function(m: any): any
+				return requireFrom(s, m)
+			end,
+		}, { __index = base })
+	end
+	return envOf
+end
+
+-- ---------------------------------------------------------------- the Build's ClubRig tuning (ZonesClub.CLUB_RIG_TUNING)
+-- mirrored name by name: the Build module needs Roblox to load
+local function tuning(Kit: any): { [string]: any }
+	local D, L, F = Kit.Detail, Kit.Light, Kit.Finish
+	return {
+		PanSpeed = D.HEAD_PAN_SPEED,
+		TiltSpeed = D.HEAD_TILT_SPEED,
+		SpeedMin = D.HEAD_SPEED_MIN,
+		TiltMax = D.HEAD_TILT_MAX,
+		ScanPeriod = D.HEAD_SCAN_PERIOD,
+		ScanRatio = D.HEAD_SCAN_RATIO,
+		SpreadMin = D.HEAD_SPREAD_MIN,
+		VipPeriod = D.HEAD_VIP_PERIOD,
+		HeadMin = D.HEAD_MIN,
+		HeadFlash = D.HEAD_FLASH,
+		HeadBrightness = L.ClubHead.Brightness,
+		White = colourOf(Kit.LightColorLed),
+		LensWhite = colourOf(F.ClubLens[2]),
+		WashA = colourOf(Kit.LightColorUv),
+		WashB = colourOf(Kit.LightColorBlue),
+		LensA = colourOf(F.ClubUv[2]),
+		LensB = colourOf(F.ClubBlue[2]),
+		WashAngle = D.WASH_ANGLE,
+		WashRange = D.WASH_RANGE,
+		WashLevel = D.WASH_LEVEL,
+		WashLens = D.WASH_LENS,
+		BurstAngle = L.ClubHead.Angle,
+		CoreTurn = D.WASH_CORE_TURN,
+		CoreSharp = D.WASH_CORE_SHARP,
+		PhraseMin = D.WASH_PHRASE_MIN * D.WASH_BAR,
+		PhraseMax = D.WASH_PHRASE_MAX * D.WASH_BAR,
+		WashFade = D.WASH_FADE_BARS * D.WASH_BAR,
+		BeamT = D.BEAM_T,
+		BeamGlowT = D.BEAM_GLOW_T,
+		BeamGlowW = D.BEAM_GLOW_W,
+		BeamClear = D.BEAM_HEAD_CLEAR,
+		LensR = D.HEAD_LENS_R,
+		HazeBrightness = D.HAZE_WASH_BRIGHTNESS,
+		BeamCoreW = D.BEAM_CORE_W,
+		HazeBurst = D.HAZE_WASH_BURST,
+		BeamSoft = D.HEAD_BEAM_SOFT,
+		BeamSwell = D.HEAD_BEAM_SWELL,
+		BeamEase = D.HEAD_BEAM_EASE,
+		ParBrightness = L.ClubPar.Brightness,
+		BeamCapLength = D.BEAM_CAP_LEN,
+		BeamFadeSteps = D.BEAM_FADE_STEPS,
+		FlashOn = D.FLASH_ON,
+		StrobeBrightness = L.ClubStrobe.Brightness,
+		LevelSmooth = D.LEVEL_SMOOTH,
+		PeakFall = D.CLUB_PEAK_FALL,
+		Quiet = D.CLUB_QUIET,
+		DropFast = D.DROP_FAST,
+		DropSlow = D.DROP_SLOW,
+		DropRatio = D.DROP_RATIO,
+		DropTime = D.DROP_TIME,
+		DropCooldown = D.DROP_COOLDOWN,
+		Dim = D.LED_DIM,
+		LedMode = D.LED_MODE,
+		LedWave = D.LED_WAVE,
+		LedBrightness = L.ClubLedWall.Brightness,
+		LaserFan = D.LASER_FAN,
+		LaserTilt = D.LASER_TILT,
+		LaserTiltPeriod = D.LASER_TILT_PERIOD,
+		LaserRise = D.LASER_RISE,
+		LaserMax = D.LASER_MAX_REACH,
+		LaserSweep = D.LASER_SWEEP,
+		LaserPeriod = D.LASER_PERIOD,
+		GlassChase = D.GLASS_LINE_CHASE,
+		MotionSmooth = D.MOTION_SMOOTH,
+		LedSmooth = D.LED_SMOOTH,
+		HeadEase = D.HEAD_EASE,
+		ClockResync = D.CLOCK_RESYNC,
+		LedBase = D.LED_BASE,
+		LedKnee = D.LED_KNEE,
+		LedPeak = D.LED_PEAK,
+		HeadRange = L.ClubHead.Range,
+		LeakBrightness = L.ClubDoorLeak.Brightness,
+		GlowMin = D.HALO_GLOW_MIN,
+		LevelLo = D.HALO_LEVEL_LO,
+		LevelHi = D.HALO_LEVEL_HI,
+		SwellTau = D.HALO_SWELL_TAU,
+		CoronaGlow = D.CORONA_GLOW,
+		CoronaBrightness = L.Corona.Brightness,
+		LaserFade = D.LASER_FADE,
+		LaserT = D.LASER_T,
+		BurstRatio = D.CLUB_BURST_RATIO,
+		BurstSwell = D.CLUB_BURST_SWELL,
+		BurstHold = D.CLUB_BURST_HOLD,
+		BurstCool = D.CLUB_BURST_COOL,
+	}
+end
+
+-- ---------------------------------------------------------------- ECLIPSE's fixtures on the rig
+-- the rig's children of one family, all of them removed (RaveMock's toy fixtures)
+local function emptied(rig: any, name: string): any
+	local folder = methods.FindFirstChild(rig, name)
+	if folder ~= nil then
+		for _, c in methods.GetChildren(folder) do
+			methods.Destroy(c)
+		end
+	end
+	return folder
+end
+
+-- the 12 heads at the manifest's tilt axes, each named its bindingKey
+local function buildHeads(rig: any, manifest: any): { any }
+	local folder = emptied(rig, BuildNames.Rig.Heads)
+	local R = BuildNames.Rig
+	local heads = {}
+	for n, f in manifest.fixtures do
+		local p = f.position
+		local head = new(CLASS.Model, f.bindingKey, folder)
+		local pan = new(CLASS.Model, R.Pan, head)
+		local tilt = new(CLASS.Model, R.Tilt, pan)
+		data[pan].attrs[BuildNames.Motion.Pivot] = cframe(v3(p.x, p.y + PAN_ABOVE, p.z))
+		data[tilt].attrs[BuildNames.Motion.Pivot] = cframe(v3(p.x, p.y, p.z))
+		local lens = new(CLASS.Part, R.Lens, tilt, { CFrame = cframe(v3(p.x, p.y - LENS_BELOW, p.z)), Transparency = 0 })
+		new(CLASS.Spot, CLASS.Spot, lens, { Brightness = 0 })
+		new(CLASS.Attachment, R.Origin, lens, { Position = v3(0, 0, 0) })
+		new(CLASS.Attachment, R.End, lens, { Position = v3(0, 0, 0) })
+		new(CLASS.Beam, R.Core, lens, { Enabled = false })
+		new(CLASS.Beam, R.Glow, lens, { Enabled = false })
+		heads[n] = head
+	end
+	return heads
+end
+
+-- a plan oval's { cx, cy, rx, ry } point at a plan angle in degrees, at world height y, on Kit.Site (world X the plan's x,
+-- world Z its -y)
+local function onOval(oval: { number }, degrees: number, y: number): any
+	local a = math.rad(degrees)
+	return v3(oval[1] + oval[3] * math.cos(a), y, -(oval[2] + oval[4] * math.sin(a)))
+end
+
+-- one lamp per place, named prefix .. k in place order, in the rig's folder: a lens there with its light
+local function buildLamps(rig: any, folderName: string, prefix: string, places: { any }, light: string): { any }
+	local folder = emptied(rig, folderName)
+	local out = {}
+	for k, at in places do
+		local model = new(CLASS.Model, prefix .. k, folder)
+		local lens = new(CLASS.Part, BuildNames.Rig.Lens, model, { Transparency = 0.85, Position = at, CFrame = cframe(at) })
+		new(light, light, lens, { Brightness = 0 })
+		out[k] = lens
+	end
+	return out
+end
+
+-- the halo's places of plan angles round an oval, at height y
+local function placesOn(oval: { number }, angles: { number }, y: number, into: { any }): { any }
+	for _, degrees in angles do
+		table.insert(into, onOval(oval, degrees, y))
+	end
+	return into
+end
+
+-- one model per engine emitter, named its id, under the rig's EngineLasers model: its lens at the emitter, the Origin
+-- and per beam a target and a Beam from Origin to it, built dark
+local function buildLasers(rig: any, emitters: { any }): { Laser }
+	local toy = methods.FindFirstChild(rig, BuildNames.Rig.Lasers)
+	if toy ~= nil then
+		methods.Destroy(toy)
+	end
+	local R = BuildNames.Rig
+	local folder = new(CLASS.Model, R.EngineLasers, rig)
+	local out: { Laser } = {}
+	for _, e in emitters do
+		local model = new(CLASS.Model, e.id, folder)
+		local at = e.position
+		local lens = new(CLASS.Part, R.Lens, model, { CFrame = cframe(v3(at.x, at.y, at.z)), Transparency = 0 })
+		local origin = new(CLASS.Attachment, R.Origin, lens, { Position = v3(0, 0, 0) })
+		local beams, targets = {}, {}
+		for k = 1, e.beams do
+			local target = new(CLASS.Attachment, StadiumRigNames.TargetPrefix .. k, lens, { Position = v3(k, 10, 0) })
+			beams[k] = new(CLASS.Beam, CLASS.Beam, lens, {
+				Attachment0 = origin,
+				Attachment1 = target,
+				Width0 = 1,
+				Width1 = 1,
+				Enabled = false,
+				Brightness = 1,
+			})
+			targets[k] = target
+		end
+		table.insert(out, { id = e.id, lens = lens, origin = origin, beams = beams, targets = targets })
+	end
+	return out
+end
+
+-- the server's published cue map and tempo for track on ClubLife (VenueConfig.tracks' rule: CueMaps.resolve and
+-- BeatMap.meanBpm), in place of RaveMock's test map
+local function publish(Kit: any, life: any, track: string)
+	local C = Kit.ClubLife
+	local attrs = data[life].attrs
+	for name in table.clone(attrs) do
+		if string.sub(name, 1, #C.CueMapAttribute) == C.CueMapAttribute then
+			attrs[name] = nil
+		end
+	end
+	local maps = CueMaps.resolve({ { track } }, C.Cues, TrackData, CueMaps.params(C.Show.Cues))
+	for key, map in maps do
+		attrs[C.CueMapAttribute .. key] = map
+	end
+	local analysis = TrackData[track]
+	if C.Tempo[track] == nil and analysis ~= nil then
+		attrs[C.TempoAttribute .. track] = BeatMap.meanBpm(analysis)
+	end
+end
+
+function CoordHarnessEclipseWorld.world(h: Harness, opts: Opts): World
+	local mock, Kit, Plan = h.mock, h.Kit, h.Plan
+	local w = mock.world({ track = opts.track, calm = opts.calm, room = true })
+	methods.FindFirstChild = findChild
+	-- the services the extras ask for beyond RaveMock's
+	local lighting = new(CLASS.Lighting, LIGHTING, w.game)
+	local served = methods.GetService
+	methods.GetService = function(o: any, name: any): any
+		if name == LIGHTING then
+			return lighting
+		end
+		return served(o, name)
+	end
+	-- the players' joins (the engine's laser stops watch them; no player joins here)
+	RaveRoblox.put(data[w.lp].parent, PLAYER_ADDED, RaveRoblox.signal())
+	local club = w.club
+	local shared = methods.FindFirstChild(data[club].parent, PlaceNames.Shared)
+	data[methods.FindFirstChild(shared, PlaceNames.Kit)].module = h.kit
+	for path, value in PURE do
+		data[moduleAt(club, path)].module = value
+	end
+	for path, value in SIBLINGS do
+		data[moduleAt(data[club].parent, path)].module = value
+	end
+	for _, path in EXTRAS do
+		local ms = moduleAt(club, path)
+		local d = data[ms]
+		if d.module ~= nil then
+			assert(REPLACED[path], "RaveMock already holds " .. path)
+			d.module = nil
+		end
+		d.source, d.sourceName = h.extras[path], path
+	end
+	local taps: Taps = { fixtures = nil, planned = {}, frame = 0 }
+	data[moduleAt(club, TAP.Heads)].module = headsTap(taps)
+	publish(Kit, w.life, opts.track)
+	-- the Build's tuning and the rig's fixtures
+	local cs = w.scripts[SCRIPT.ClubRig]
+	for k, v in tuning(Kit) do
+		data[cs].attrs[k] = v
+	end
+	local rig = w.rig
+	local heads = buildHeads(rig, h.manifest)
+	-- the strobes and pars hang at the heads' height (their pose is never read)
+	local haloY = h.manifest.fixtures[1].position.y
+	local strobePlaces = placesOn(Plan.HALO_OUTER, Plan.HALO_OUTER_STROBES, haloY, {})
+	placesOn(Plan.HALO_INNER, Plan.HALO_INNER_STROBES, haloY, strobePlaces)
+	local strobes = buildLamps(rig, BuildNames.Rig.Strobes, STROBE_PREFIX, strobePlaces, CLASS.Spot)
+	local parPlaces = placesOn(Plan.HALO_OUTER, Plan.WASH_PARS, haloY, {})
+	local pars = buildLamps(rig, BuildNames.Rig.Pars, PAR_PREFIX, parPlaces, CLASS.Spot)
+	local input = assert(LaserVenueInput.eclipse(Plan, h.kit, Kit.ShowVenues.eclipse.Id, warn), "ECLIPSE's laser input")
+	local engineRig = LaserEngine.rig(input)
+	assert(engineRig.ok, "ECLIPSE's laser engine rig")
+	local lasers = buildLasers(rig, engineRig.value.layout.emitters)
+	local wall = methods.FindFirstChild(rig, ClubRigNames.Rig.LedWall)
+	local ledPanels = {}
+	for _, p in methods.GetChildren(wall) do
+		if data[p].attrs[BuildNames.Rig.Col] ~= nil then
+			table.insert(ledPanels, p)
+		end
+	end
+	local envOf = loaderOf(mock, w, taps)
+	local world: World = {
+		w = w,
+		rig = rig,
+		heads = heads,
+		strobes = strobes,
+		pars = pars,
+		lasers = lasers,
+		ledPanels = ledPanels,
+		taps = taps,
+		kit = h.kit,
+	}
+	-- the scripts, ClubRig then RaveRig, in one environment each
+	for _, name in SCRIPT_ORDER do
+		local src = if name == SCRIPT.ClubRig then h.suite.rigSrc else h.suite.raveSrc
+		local f = assert(loadstring(src, name))
+		setfenv(f, envOf(w.scripts[name]))
+		RaveRoblox.state.writer = name
+		f()
+		RaveRoblox.state.writer = "-"
+	end
+	return world
+end
+
+CoordHarnessEclipseWorld.EXTRAS = EXTRAS
+
+return table.freeze(CoordHarnessEclipseWorld)
