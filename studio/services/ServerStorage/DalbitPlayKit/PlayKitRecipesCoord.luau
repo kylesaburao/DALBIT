@@ -149,11 +149,15 @@ local function landingFlag(ctx: Ctx): boolean
 	return flagOn(ctx, Kit.ShowCoord.Landing.Enabled, "Kit.ShowCoord.Landing.Enabled")
 end
 
--- the venue's rig on the server (the Atomic ECLIPSE rig is whole here): its tagged model
+-- the venue's rig on the server (the Atomic ECLIPSE rig is whole here): its tagged model in the Workspace (a stored copy is never chosen)
 local function rigOf(venue: string): Model?
 	for _, tagged in CollectionService:GetTagged(VenueNames.Tag.Rig) do
 		local named = tagged:GetAttribute(VenueNames.Attr.Venue)
-		if tagged:IsA("Model") and (if named == nil then VenueNames.Default else named) == venue then
+		if
+			tagged:IsA("Model")
+			and tagged:IsDescendantOf(Workspace)
+			and (if named == nil then VenueNames.Default else named) == venue
+		then
 			return tagged
 		end
 	end
