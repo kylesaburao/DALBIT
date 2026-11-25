@@ -10467,8 +10467,9 @@ Kit.LaserEngine = table.freeze({
 --   Landing  LandingLights (item 6; brief 85 item 12: off until the released Play turns Enabled on): a real SpotLight at
 --            Angle degrees (60 or more: narrower ones light the floor in grid steps as they move), shadowed when Shadows,
 --            on the beam's line r / tan(Angle / 2) back from its hit; at most Budget a player, the spots nearest the
---            player's character; Brightness its default, BrightnessMax the most any pattern sets; Range the distance
---            plus RangeMargin studs; a spot beyond the budget keeps the drawn pool at DrawnPoolTone of its strength
+--            player's character; Brightness its default, BrightnessMax the most any pattern sets; Range reaches the
+--            pool's rim (distance / cos(Angle / 2)) plus RangeMargin studs; a spot beyond the budget keeps the drawn
+--            pool at DrawnPoolTone of its strength
 --   Pattern  PatternSlot: Enabled, the test flag that lets the slot play a pattern (off: every show path as today)
 Kit.ShowCoord = table.freeze({
 	Grid = table.freeze({
