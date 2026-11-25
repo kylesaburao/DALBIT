@@ -119,3 +119,6 @@ this brief builds only the generic layer they plug into.
 22. **Two differences from the drawings, accepted** (the user, 2026-11-24: "Accept both (Rec)"): RUNWAY's REDUCE
     MOTION outro fades out (the drawn version would flash); ECLIPSE's beam ends land on the floor plan's real wall
     faces, up to 2 studs from the drawings.
+23. **The ECLIPSE MOONLIGHT turn is released in advance** (the user, 2026-11-24: "MOONLIGHT write is approved if test
+    passes"): once the rerun Play passes and lasers-85 lands, the moonlight-writer runs the drafted turn with no further
+    ask; the director then notifies the user to save.
