@@ -5,7 +5,19 @@ a Seoul megatall in 2100, built in Roblox Studio from parts and built-in materia
 
 **Start with [`docs/HANDOFF.md`](docs/HANDOFF.md).**
 
-Setting up a machine (Rojo, Rust, Python through pyenv, luau, Studio's MCP; Docker optional): [`docs/ops/setup.md`](docs/ops/setup.md).
+## Developer setup
+
+Everything a fresh machine needs, with each tool's pinned version and where the pin lives:
+[`docs/ops/setup.md`](docs/ops/setup.md).
+
+- **Required:** Roblox Studio with the Rojo plugin and the Studio MCP, Rojo, Rust (rustup), Python through pyenv,
+  luau and luau-lsp, StyLua and selene, git.
+- **Optional:** Docker, the Windows/WSL route (`docker/wsl-setup.sh`), Blender, ffmpeg, gh and jq.
+- **Guided:** in Claude Code, run `/moonlight-developer-install`: it checks each tool against its pin and hands you
+  the install commands to run.
+- **Check:** the guide's "Verify" section (version checks, one suite, a first gate run).
+
+## Layout
 
 | Path | Contents |
 |---|---|
