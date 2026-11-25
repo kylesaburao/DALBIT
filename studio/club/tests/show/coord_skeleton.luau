@@ -1,7 +1,7 @@
 --!strict
--- Offline tests for brief 85's skeleton of the show coordination layer (studio/club/client/Show/Coord): every module
--- loads and each stub raises CoordStub's one message until its package is built; every names table is frozen with
--- distinct values, the sections hold every laser score phase, and the layers are the rig families' own names;
+-- Offline tests for brief 85's skeleton of the show coordination layer (studio/club/client/Show/Coord): every names
+-- table is frozen with distinct values, the sections hold every laser score phase, and the layers are the rig
+-- families' own names;
 -- Kit.ShowCoord's flags ship off (the landing light and the pattern slot), its landing light is at least 60 degrees
 -- wide on the user's budget of 64, its orders are keyed by Kit.ShowVenues ids and its ring sort keys are CoordNames';
 -- the test pattern uses only CoordNames' names, plays no between, and holds every layer still in REDUCE MOTION.
@@ -10,18 +10,10 @@
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit from them. It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local CoordNames = require("../../client/Show/Coord/CoordNames")
-local CoordStub = require("../../client/Show/Coord/CoordStub")
 local CoordTestPattern = require("../../client/Show/Coord/CoordTestPattern")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
-local FixtureOrders = require("../../client/Show/Coord/FixtureOrders")
-local HeadLooks = require("../../client/Show/Coord/HeadLooks")
-local LandingLights = require("../../client/Show/Coord/LandingLights")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
-local MovePlan = require("../../client/Show/Coord/MovePlan")
-local PatternSlot = require("../../client/Show/Coord/PatternSlot")
-local PhaseRule = require("../../client/Show/Coord/PhaseRule")
 local RigFamilies = require("../../client/RigFamilies")
-local SongGrid = require("../../client/Show/Coord/SongGrid")
 local kitSrc, stubsHostSrc = ...
 local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -38,12 +30,6 @@ local function check(ok: boolean, what: string)
 		failed += 1
 		print("FAIL " .. what)
 	end
-end
-
--- true when calling fn raises CoordStub's message
-local function stubs(fn: () -> ()): boolean
-	local ok: boolean, err: unknown = pcall(fn)
-	return not ok and string.find(tostring(err), CoordStub.Message, 1, true) ~= nil
 end
 
 -- true when t is frozen and its values are distinct
@@ -102,42 +88,6 @@ do
 			and not has(RigFamilies.Name, CoordNames.Layer.Landing),
 		"CoordNames.Layer's fixture layers are RigFamilies' names; Landing is its own"
 	)
-end
-
--- stubs ------------------------------------------------------------------------------------------------------------
-
-do
-	local origin = { x = 0, y = 0, z = 0 }
-	local anchors: CoordTypes.Anchors = { dj = origin, centre = origin, mirrorNormal = origin }
-	local map = { trackKey = "", bars = {}, starts = {}, endBeat = 0, dropBeats = {} }
-	local calls: { () -> () } = {
-		function()
-			SongGrid.build(map, { BarBeats = 1, PhraseBeats = 1, StepBeats = 1 })
-		end,
-		function()
-			FixtureOrders.build("", {}, anchors, {})
-		end,
-		function()
-			PhaseRule.place({ kind = CoordNames.Rule.Unison }, 0, 1, 1)
-		end,
-		function()
-			HeadLooks.build("", {}, anchors, {})
-		end,
-		function()
-			MovePlan.decide({}, {}, {}, CoordNames.Move.Sweep, 1, 0, 1)
-		end,
-		function()
-			LandingLights.pick({}, 0, origin, 0, LandingLights.newPick(0))
-		end,
-		function()
-			PatternSlot.variant(CoordTestPattern.build({}, 0), 0)
-		end,
-	}
-	local all = true
-	for _, fn in calls do
-		all = all and stubs(fn)
-	end
-	check(all, "every package stub raises CoordStub's message")
 end
 
 -- Kit.ShowCoord ----------------------------------------------------------------------------------------------------
