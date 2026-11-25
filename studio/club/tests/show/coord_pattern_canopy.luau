@@ -15,6 +15,10 @@ local CoordNames = require("../../client/Show/Coord/CoordNames")
 local CoordPatternSites = require("./CoordPatternSites")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local FixtureOrders = require("../../client/Show/Coord/FixtureOrders")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
+local LaserCoordFigures = require("../../client/Show/Laser/LaserCoordFigures")
+local LaserNames = require("../../client/Show/Laser/LaserNames")
+local PatternChecks = require("./PatternChecks")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
 local PhaseRule = require("../../client/Show/Coord/PhaseRule")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
@@ -22,6 +26,8 @@ local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 type LayerPlan = CoordTypes.LayerPlan
 
 local LAYER = CoordNames.Layer
+local LOOK_SHEET: LaserNames.Shape = CoordNames.LaserLook.CanopySheet
+local LOOK_TENT: LaserNames.Shape = CoordNames.LaserLook.CanopyTent
 local ORDER = CoordNames.Order
 local ROUNDING = 1e-9
 
@@ -40,11 +46,8 @@ local function near(a: number, b: number, tolerance: number?): boolean
 	return math.abs(a - b) <= (tolerance or ROUNDING)
 end
 
--- the README's figures: the far-end heights the sheet moves between and holds in REDUCE MOTION (the figure adapter's
--- Kit values; the pattern is built over them)
-local FAR = { FarLow = 12.5, FarHigh = 15.5, FarHeld = 13 }
-local values = CoordPatternSites.values(Kit)
-local pattern = Canopy.build(values, FAR)
+local values = PatternValues.fromKit(Kit)
+local pattern = Canopy.build(values)
 local sites = CoordPatternSites.build(Kit, Plan)
 local ECLIPSE = values.eclipse
 local STADIUM = values.hanmadang
@@ -106,7 +109,7 @@ check(
 	"the landing light is steady at the pattern's brightness within the Kit cap (a brighter pool blows faces out)"
 )
 do
-	local outcome = PatternSlot.check(pattern)
+	local outcome = PatternSlot.check(pattern, Kit.ShowCoord.Grid.ReduceFadeBeats)
 	check(outcome.ok, "PatternSlot.check accepts CANOPY (every name, At, grid and level in range)")
 end
 do
@@ -162,13 +165,18 @@ do
 	check(maxStep <= 0.034 + 1e-6, "REDUCE MOTION levels move at most 0.034 a step (the README's)")
 	local far = sheet.lookSteps :: { number }
 	check(
-		near(FAR.FarLow + (FAR.FarHigh - FAR.FarLow) * far[5], 15.05, 1e-6),
+		near(values.canopyFar.FarLow + (values.canopyFar.FarHigh - values.canopyFar.FarLow) * far[5], 15.05, 1e-6),
 		"the far-end height at step 4 is the README's 15.05 studs"
 	)
 	local held = reduced.lookSteps :: { number }
 	local allHeld = true
 	for _, v in held do
-		allHeld = allHeld and near(FAR.FarLow + (FAR.FarHigh - FAR.FarLow) * v, FAR.FarHeld, 1e-6)
+		allHeld = allHeld
+			and near(
+				values.canopyFar.FarLow + (values.canopyFar.FarHigh - values.canopyFar.FarLow) * v,
+				values.canopyFar.FarHeld,
+				1e-6
+			)
 	end
 	check(allHeld and #held == #steps, "REDUCE MOTION holds every far end at 13 studs")
 	local accent = planOf(ECLIPSE, false, LAYER.Wash, any).levels.steps :: { number }
@@ -335,10 +343,18 @@ end
 -- the limits ----------------------------------------------------------------------------------------------------------
 
 do
-	-- the beams the README's worst-case table counts: the sheet's 20 and the tent's 24
-	local SHEET_BEAMS, TENT_BEAMS = 20, 24
-	check(SHEET_BEAMS <= BEAM_CAP[ECLIPSE], "the ECLIPSE sheet's 20 beams are within the venue's beam cap")
-	check(TENT_BEAMS <= BEAM_CAP[STADIUM], "the stadium tent's 24 beams are within the venue's beam cap")
+	-- the sheet's beams on ECLIPSE and the tent's on the stadium, counted on the built layouts, are within the cap
+	local venues = CoordPatternSites.venues(Kit, Plan)
+	local sheet = LaserCoordFigures.count(LOOK_SHEET, venues.eclipse.layout, nil)
+	local tent = LaserCoordFigures.count(LOOK_TENT, venues.stadium.layout, nil)
+	check(
+		sheet > 0 and sheet <= BEAM_CAP[ECLIPSE],
+		"the ECLIPSE sheet's " .. sheet .. " beams are within the venue's beam cap"
+	)
+	check(
+		tent > 0 and tent <= BEAM_CAP[STADIUM],
+		"the stadium tent's " .. tent .. " beams are within the venue's beam cap"
+	)
 	check(
 		planOf(ECLIPSE, false, LAYER.Lasers, any).look == CoordNames.LaserLook.CanopySheet
 			and planOf(STADIUM, false, LAYER.Lasers, any).look == CoordNames.LaserLook.CanopyTent
@@ -365,6 +381,19 @@ do
 	end
 	local normal = CoordPatternSites.reducedFlaws(pattern.entries[1].venues[ECLIPSE].stages, values.reduceFadeBeats)
 	check(#normal > 0, "the flaw check sees the normal form's strobe fire (the check can fail)")
+end
+
+-- every stage's lit beams stay within each venue's beam cap (LaserCoordFigures' counts on the built layouts)
+do
+	local flaws, most =
+		PatternChecks.capFlaws(pattern, CoordPatternSites.venues(Kit, Plan), Kit, PatternValues.fromKit(Kit))
+	check(
+		#flaws == 0 and most > 0,
+		"every stage's lit beams stay within the venue's beam cap (the most lit: "
+			.. most
+			.. ") "
+			.. table.concat(flaws, "; ")
+	)
 end
 
 print(string.format("%d passed, %d failed", passed, failed))

@@ -5,9 +5,9 @@
 -- group, read from one 32-step table; strobes pop one at a time on the off-beats; pars and washes sweep between the two
 -- colours; heads and LED hold. Its REDUCE MOTION form keeps the wave at half depth, with no strobe, and the pars and
 -- washes held in the first colour.
---   Canopy.build(values, far) -> Pattern
---     values: the Values below; far: the sheet's far-end heights in studs (the figure's FarLow and FarHigh, and
---     FarHeld, REDUCE MOTION's height); the landing light is steady at values.landing.Brightness
+--   Canopy.build(values) -> Pattern
+--     values: PatternValues; the sheet's far-end heights in studs are values.canopyFar's (the figure's FarLow and
+--     FarHigh, and FarHeld, REDUCE MOTION's height); the landing light is steady at values.landing.Brightness
 -- The step table: one wave value per grid step, held for the whole step, so every change falls on the step grid: a
 -- sixteenth for the ECLIPSE sheet, an eighth for the stadium tent and for the pars and washes. A group reads it
 -- LAG_STEPS behind the group before it. Level = base + (hot - base) * value; the pars' accent share is 1 - value.
@@ -19,6 +19,8 @@
 local CoordNames = require("../CoordNames")
 local CoordTypes = require("../CoordTypes")
 local LaserNames = require("../../Laser/LaserNames")
+local PatternParts = require("./PatternParts")
+local PatternValues = require("./PatternValues")
 
 type Pattern = CoordTypes.Pattern
 type Stage = CoordTypes.Stage
@@ -26,18 +28,7 @@ type LayerPlan = CoordTypes.LayerPlan
 type Grid = CoordTypes.Grid
 type VenuePlan = CoordTypes.VenuePlan
 
-export type FarEnd = { FarLow: number, FarHigh: number, FarHeld: number }
--- the build's values, read from Kit by the caller: PatternValues' fields, and stepBeats (Kit.ShowCoord.Grid.StepBeats,
--- the finest step, a sixteenth)
-export type Values = {
-	eclipse: string,
-	hanmadang: string,
-	stepBeats: number,
-	barBeats: number,
-	phraseBeats: number,
-	reduceFadeBeats: number,
-	landing: { Brightness: number, BrightnessMax: number },
-}
+type Values = PatternValues.Values
 
 local LAYER = CoordNames.Layer
 local ROLE = CoordNames.Role
@@ -78,7 +69,6 @@ local STROBES_INNER = table.freeze({ 5, 6 })
 local COLOUR_LAG_STEPS = 8
 -- a beat, the unit a grid's step and lap count in
 local BEAT = 1
-local AT_START: CoordTypes.At = table.freeze({ share = 0, beats = 0 })
 
 -- the wave table, all steps
 local function waveTable(): { number }
@@ -114,15 +104,11 @@ local function hold(layer: string, level: number, order: string?, groups: { numb
 	}
 end
 
-local function dark(layer: string): LayerPlan
-	return { layer = layer, role = ROLE.Dark, levels = { base = 0 }, colours = { base = HERO } }
-end
-
 local function stage(plans: { LayerPlan }): Stage
-	return { start = AT_START, lead = { LAYER.Lasers }, plans = plans }
+	return PatternParts.stage({ LAYER.Lasers }, plans)
 end
 
-function Canopy.build(values: Values, far: FarEnd): Pattern
+function Canopy.build(values: Values): Pattern
 	local step = values.stepBeats
 	local eighth = 2 * step
 	local waveBeats = #WAVE * step
@@ -130,6 +116,7 @@ function Canopy.build(values: Values, far: FarEnd): Pattern
 	local accent = accentTable()
 	local tick = step / 2
 	-- the far-end height as a share of the figure's range, per step: the wave itself; REDUCE MOTION holds one height
+	local far = values.canopyFar
 	local reducedFar = table.create(#WAVE, (far.FarHeld - far.FarLow) / (far.FarHigh - far.FarLow))
 
 	-- each Booth laser's group reads the table LAG_STEPS behind the one to its south
@@ -197,7 +184,7 @@ function Canopy.build(values: Values, far: FarEnd): Pattern
 		plan.heads = {
 			looks = { look },
 			holdBars = 1,
-			move = { kind = CoordNames.Move.Snap, window = AT_START },
+			move = PatternParts.snap(),
 		}
 		return plan
 	end
@@ -245,7 +232,7 @@ function Canopy.build(values: Values, far: FarEnd): Pattern
 	local eclipseReduced: { LayerPlan } = {
 		sheet(true),
 		headsHold(CoordNames.HeadLook.Crown),
-		dark(LAYER.Strobes),
+		PatternParts.dark(LAYER.Strobes),
 		hold(LAYER.Wash, PAR_LEVEL),
 		hold(LAYER.Led, LED_LEVEL, ORDER.Depth, LED_OTHER_GROUPS),
 		hold(LAYER.Led, LED_WALL_LEVEL, ORDER.Depth, { LED_WALL_GROUP }),
@@ -260,7 +247,7 @@ function Canopy.build(values: Values, far: FarEnd): Pattern
 	local stadiumReduced: { LayerPlan } = {
 		tent(true),
 		headsHold(CoordNames.HeadLook.OneRing),
-		dark(LAYER.LedBars),
+		PatternParts.dark(LAYER.LedBars),
 		hold(LAYER.Wash, PAR_LEVEL),
 		hold(LAYER.Led, LED_LEVEL),
 	}

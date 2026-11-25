@@ -11,26 +11,31 @@
 --     ER maps);
 --   REDUCE MOTION has no flashes, strobes or white and fades in over Kit.ShowCoord.Grid.ReduceFadeBeats or more;
 --   the beams at once stay within Kit.LaserEngine.Engine.BeamCap and equal the spec's check.json peak (16 and 28) and REDUCE
---     MOTION count (22 and 32), from LaserCoordFigures' per-figure counts (the counts below are theirs);
+--     MOTION count (22 and 32), from LaserCoordFigures' per-figure counts (counted on the venues' built layouts);
 --   the landing light is the spec's 8 steady; the heads' sweep is a beat at ECLIPSE and two at the stadium (item 17).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_pattern_kickwave.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit from them. It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local CoordNames = require("../../client/Show/Coord/CoordNames")
+local CoordPatternSites = require("./CoordPatternSites")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local KickWave = require("../../client/Show/Coord/Patterns/KickWave")
+local LaserCoordFigures = require("../../client/Show/Laser/LaserCoordFigures")
+local LaserNames = require("../../client/Show/Laser/LaserNames")
 local PatternChecks = require("./PatternChecks")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
 local kitSrc, stubsHostSrc = ...
-local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
+local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
 local LAYER = CoordNames.Layer
 local ORDER = CoordNames.Order
 local LOOK = CoordNames.LaserLook
 local VARIANT = KickWave.Variant
 
-local values = PatternChecks.valuesOf(Kit)
+local values = PatternValues.fromKit(Kit)
+local venues = CoordPatternSites.venues(Kit, Plan)
 local pattern = KickWave.build(values)
 local ECLIPSE, STADIUM = values.eclipse, values.hanmadang
 local EIGHTH = values.barBeats / 8
@@ -41,20 +46,6 @@ local RANKS = 4
 -- the crossings' rows (Walls 4 and 6, 3 and 5, 1 and 2), one firing at a time
 local CROSSING_ROWS = 3
 local BLOCK = 8
--- beams a whole figure lights (LaserCoordFigures' counts): ECLIPSE's fan 16, thin fan 10, the three crossings 18 and thin 12
--- (each firing row a third of it); the stadium's deck 16, hoops 12, 12, 12, 8, 8
-local BEAMS: { [string]: number } = {
-	[LOOK.KickFan] = 16,
-	[LOOK.KickFanThin] = 10,
-	[LOOK.KickCross] = 18,
-	[LOOK.KickCrossThin] = 12,
-	[LOOK.DeckFan] = 16,
-	[LOOK.HoopInner] = 12,
-	[LOOK.HoopOuter] = 12,
-	[LOOK.HoopRim] = 12,
-	[LOOK.HoopPylonLow] = 8,
-	[LOOK.HoopPylonHigh] = 8,
-}
 -- spec/check.json: peak beams at once, and REDUCE MOTION's, at each venue
 local SPEC_PEAK = { [ECLIPSE] = 16, [STADIUM] = 28 }
 local SPEC_REDUCED = { [ECLIPSE] = 22, [STADIUM] = 32 }
@@ -81,7 +72,7 @@ end
 
 -- the slot and the pick ---------------------------------------------------------------------------------------------
 
-check(PatternSlot.check(pattern).ok, "PatternSlot accepts KICK WAVE")
+check(PatternSlot.check(pattern, Kit.ShowCoord.Grid.ReduceFadeBeats).ok, "PatternSlot accepts KICK WAVE")
 do
 	local even = PatternChecks.runOf(values.phraseBeats, EVEN_PHRASE)
 	local odd = PatternChecks.runOf(values.phraseBeats, ODD_PHRASE)
@@ -231,18 +222,25 @@ local GROUP_OF_LOOK: { [string]: number } = {
 -- step, the pair of lasers in it), a held plan always; the beams on one step add up
 local function beamsAt(venue: string, reduced: boolean): number
 	local stage = PatternChecks.stageOf(pattern, venue, reduced)
+	local layout = if venue == ECLIPSE then venues.eclipse.layout else venues.stadium.layout
 	local byStep: { [number]: number } = {}
-	local function add(step: number, look: string, share: number)
-		byStep[step] = (byStep[step] or 0) + BEAMS[look] / share
+	-- a whole figure's beams on the venue's built layout, shared by the lasers firing together
+	local function add(step: number, look: string, beams: { number }?, share: number)
+		byStep[step] = (byStep[step] or 0) + LaserCoordFigures.count(look :: LaserNames.Shape, layout, beams) / share
 	end
 	for _, plan in PatternChecks.onLayer(stage, LAYER.Lasers) do
 		local look = plan.look :: string
 		if plan.rankSteps ~= nil and venue == STADIUM then
-			add(plan.rankSteps[GROUP_OF_LOOK[look]], look, 1)
+			add(plan.rankSteps[GROUP_OF_LOOK[look]], look, plan.beams, 1)
 		elseif plan.rankSteps == nil and plan.grid ~= nil then
-			add(if look == LOOK.KickFan then 0 else 1, look, if look == LOOK.KickFan then 1 else CROSSING_ROWS)
+			add(
+				if look == LOOK.KickFan then 0 else 1,
+				look,
+				plan.beams,
+				if look == LOOK.KickFan then 1 else CROSSING_ROWS
+			)
 		else
-			add(-1, look, 1)
+			add(-1, look, plan.beams, 1)
 		end
 	end
 	local held = byStep[-1] or 0
@@ -286,6 +284,19 @@ do
 	check(
 		stadiumHeads ~= nil and stadiumHeads.holdBars == 2 and stadiumHeads.looks[2] == CoordNames.HeadLook.Spiral,
 		"stadium heads hold RINGS two bars, then SPIRAL two bars"
+	)
+end
+
+-- every stage's lit beams stay within each venue's beam cap (LaserCoordFigures' counts on the built layouts)
+do
+	local flaws, most =
+		PatternChecks.capFlaws(pattern, CoordPatternSites.venues(Kit, Plan), Kit, PatternValues.fromKit(Kit))
+	check(
+		#flaws == 0 and most > 0,
+		"every stage's lit beams stay within the venue's beam cap (the most lit: "
+			.. most
+			.. ") "
+			.. table.concat(flaws, "; ")
 	)
 end
 

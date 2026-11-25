@@ -45,6 +45,7 @@ local CoordTypes = require("./Show/Coord/CoordTypes")
 local Kit = require("../DalbitShared/Kit")
 local LaserEngine = require("./Show/Laser/LaserEngine")
 local LaserHost = require("./Show/Laser/LaserHost")
+local PatternValues = require("./Show/Coord/Patterns/PatternValues")
 local RoomTypes = require("./Show/RoomTypes")
 local ShowTypes = require("./Show/ShowTypes")
 local SongGrid = require("./Show/Coord/SongGrid")
@@ -123,7 +124,7 @@ function CoordVenue.new(deps: Deps): Handle?
 	return {
 		deps = deps,
 		venue = venue,
-		patterns = CoordPatterns.build({ venue }, tuning, deps.warn),
+		patterns = CoordPatterns.build(PatternValues.fromKit(Kit), deps.warn),
 		engine = nil,
 		key = nil,
 		resolver = nil,
