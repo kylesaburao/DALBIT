@@ -20,8 +20,10 @@
 --            StadiumRigNames.ConesFolder, lit while a Beam directly under it is Enabled
 --   strobes  ECLIPSE: the Light on each lens under rig.Strobes; the stadium: the Light on the lens of each model whose
 --            Family attribute is the plan's LedBar: lit while Enabled with Brightness over 0
---   led      ECLIPSE's LedWall and LedFace panels (the parts with a Col attribute): lit while their Transparency is under
---            Kit.Detail.LED_DIM; the stadium's LED is not read here
+--   led      ECLIPSE's LED panels a pattern drives (PATTERN_PANELS: each Led element's wall, its parts with a Col
+--            attribute): lit while their Transparency is under Kit.Detail.LED_DIM. The console's LedFace is steady decor no
+--            Led element addresses, so it is not read (the director's ruling on REDUCE MOTION's "no white": the pattern's
+--            white hits and flashes); the stadium's LED is not read here
 --   white    a lit fixture whose colour is CoordVenueLamps.colours' white (Kit.LightColorLed)
 --   landing  lights: the SpotLights lit (Enabled, Brightness over 0) in the landing light's Folder (LandingRig's Names.Folder);
 --            pools: the stadium cones' pool parts (StadiumRigNames.Pool) whose beam is Enabled; cones: the stadium's lit
@@ -43,6 +45,7 @@ local PlayKitStaged = require("./PlayKitStaged")
 
 local BuildNames = require(ReplicatedStorage.DalbitShared.BuildNames)
 local ClubRigNames = require(ReplicatedStorage.DalbitClub.ClubRigNames)
+local CoordSites = require(ReplicatedStorage.DalbitClub.Show.Coord.CoordSites)
 local CoordVenue = require(ReplicatedStorage.DalbitClub.CoordVenue)
 local CoordVenueLamps = require(ReplicatedStorage.DalbitClub.CoordVenueLamps)
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
@@ -61,6 +64,9 @@ local Coord = PlayKitRecipeNames.Coord
 local FAMILY = SeoulShowPlan.Production.Names.Family
 local ATTR = CoordVenue.Attr
 local LIT, DARK = "1", "0"
+-- ECLIPSE's LED panel walls by the pattern slot's Led element (CoordSites.LedId) that drives them: the Wall element
+-- shows on the LedWall (ClubRigLed); the other elements are lights, the halo and the corona, not panels
+local PATTERN_PANELS: { [string]: string } = table.freeze({ [CoordSites.LedId.Wall] = ClubRigNames.Rig.LedWall })
 
 -- one fixture's reader: whether it is lit, and whether it shows white
 type Emitter = { inst: Instance, lit: boolean, white: boolean, end0: Vector3?, was: boolean, ownsEnabled: boolean }
@@ -143,8 +149,8 @@ local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
 				table.insert(out.strobes, emitter(light))
 			end
 		end
-		for _, wall in { rig:FindFirstChild(ClubRigNames.Rig.LedWall), rig:FindFirstChild(ClubRigNames.Rig.LedFace) } do
-			for _, panel in childrenOf(wall) do
+		for _, wallName in PATTERN_PANELS do
+			for _, panel in childrenOf(rig:FindFirstChild(wallName)) do
 				if panel:IsA("BasePart") and panel:GetAttribute(R.Col) ~= nil then
 					table.insert(out.led, emitter(panel))
 				end
