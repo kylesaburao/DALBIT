@@ -40,7 +40,7 @@
 --                     the bus's LED names: EclipseRoom.fixtures for ECLIPSE and SeoulRoom.fixtures for the
 --                     stadium, both read by RigSession's RoomBus; nil with no Room builder (or its module missing) or one that exports no fixtures, so the
 --                     LED and VIP writers stay off
---   handle.coord      the venue's pattern slot (brief 85: CoordVenue.new over the manifest; nil with
+--   handle.coord      the venue's pattern slot (brief 85: CoordVenue.new over the manifest and the venue's CoordVenueSites; nil with
 --                     Kit.ShowCoord.Pattern.Enabled off), whose feed is the session's deps.coord (the room's flash plan
 --                     takes the slot's laser fires) and which the rig's lasers, heads and landing light read
 --   handle.stop()     the handle lifecycle hook (no background preparation to stop)
@@ -63,6 +63,7 @@ local PreparedTracks = require("./PreparedTracks")
 local Kit = require("../DalbitShared/Kit")
 -- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
 local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
+local CoordVenueSites = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenueSites") else nil
 type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 
 -- a venue's manifest builder module, typed by ECLIPSE's from its fixed place beside this module (a type only, never
@@ -209,8 +210,20 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		deps.warn(withheld)
 	end
 	local hard = hardOf(venue, warnOnce)
-	local coord = if CoordVenue ~= nil
-		then CoordVenue.new({ venueId = deps.venueId, manifest = manifest, orders = nil, warn = deps.warn })
+	local coord = if CoordVenue ~= nil and CoordVenueSites ~= nil
+		then CoordVenue.new({
+			venueId = deps.venueId,
+			manifest = manifest,
+			sites = CoordVenueSites.hook(
+				deps.venueId,
+				Kit.ShowVenues.eclipse.Id,
+				Kit.ShowVenues.hanmadang.Id,
+				plan,
+				manifest,
+				deps.warn
+			),
+			warn = deps.warn,
+		})
 		else nil
 	local session = VenueShow.new({
 		venueId = deps.venueId,

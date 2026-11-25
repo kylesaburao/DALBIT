@@ -32,7 +32,8 @@
 -- The heads through the show core: outside a special moment and its ease, the heads' aims, levels and speed share come
 -- from the core's BASELINE (RaveShow.fill of the venue session's frame, VenueStep.frame: the session steps there, its
 -- light the levels and white put on the bus first) in place of this module's own head aim; with the venue's pattern slot
--- (the venue handle's coord, brief 85) each lit head's level then the slot's Heads layer's (CoordVenue.busHeads). A frame
+-- (the venue handle's coord, brief 85) the session frame's heads go through the slot first (CoordVenue.headsFrame: a
+-- heads plan's look aims) and each lit head's level then the slot's Heads layer's (CoordVenue.busHeads). A frame
 -- the core gives a reason for (or with no track) keeps this module's cone maths, warned
 -- once per reason and track. The heads' sections, levels and moments come from their own State (RaveHeadCues) on the
 -- logged track's cue list (RaveShow.cuesOf, made by RaveShow.trackCues from the track's analysis with
@@ -201,12 +202,14 @@ local function headsShown(h: Cones, hs: ClubRave.State, music: AudioPlayer?, tra
 	if stepper == nil then
 		return false
 	end
-	local reason = show.fill(h.bus, VenueStep.frame(stepper), music.TimePosition, h.comfort)
+	local coord = h.coord
+	local frame = VenueStep.frame(stepper)
+	local shown = if CoordVenue ~= nil and coord ~= nil then CoordVenue.headsFrame(coord, frame) else frame
+	local reason = show.fill(h.bus, shown, music.TimePosition, h.comfort)
 	if reason ~= nil then
 		h.warnShow(reason, track)
 		return false
 	end
-	local coord = h.coord
 	if CoordVenue ~= nil and coord ~= nil then
 		CoordVenue.busHeads(coord, h.bus.heads)
 	end

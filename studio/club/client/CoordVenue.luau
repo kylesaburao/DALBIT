@@ -7,19 +7,23 @@
 --     LaserEngine.coordOnsets' onsets);
 --   - the lasers: lasers fills a LaserEngine.Coord for ctx.coord (StadiumLasers.step, both venues), nil while the Lasers
 --     layer has no plan, so the engine's own frame plays;
---   - the heads: heads gives intents in the session's order with each head's level the Heads layer's (aims and colours
---     the session's), nil while the layer has no plan; StadiumRig shows them as it shows a special moment's. ECLIPSE's
---     heads take their levels on the bus target after RaveShow.fill (busHeads). The frame is the one lasers resolved,
---     so a path read before the lasers' step reads the frame before;
+--   - the heads: heads gives intents in the session's order with each head's level the Heads layer's, its colours the
+--     session's and, while a heads plan plays, its aim the look's (CoordVenueHeads; else the session's), nil while the
+--     layer has no plan; StadiumRig shows them as it shows a special moment's. ECLIPSE's heads take the same intents
+--     through RaveShow.fill (headsFrame) and their levels on the bus target after it (busHeads). The frame is the one
+--     lasers resolved, so a path read before the lasers' step reads the frame before;
 --   - the landing light: landing gives the brightness LandingRig.setBase takes: a Landing-layer plan's level as a share of
 --     Kit.ShowCoord.Landing.BrightnessMax, else the pattern's landing base; nil (the Kit default) with no pattern.
--- The fixtures' counts: the lasers the engine's rig's emitters, the heads the manifest's fixtures; orders (nil: every
--- layer's All, one group of all) come from deps.orders over those counts.
+-- The fixtures: deps.sites (nil: no sites) gives the venue's CoordSites over the engine rig's emitters, and bind
+-- (CoordVenueOrders) builds the orders, each layer's count and ids, the head sites and the head looks from them, held on
+-- the handle as Handle.bound; with no sites, or sites that don't build (warned), every layer's order is All (one group of
+-- all) over the lasers (the engine rig's emitters), the heads (the manifest's fixtures) and the landing light.
 -- While a pattern plays, mark writes the rig model's Attr attributes (the pattern, its stage index, its lead layers joined
 -- by Attr.LeadSeparator, its variant), client side, for a Play to read; none are written with nothing playing.
 --   CoordVenue.new(deps) -> Handle?
---     deps.venueId (a Kit.ShowVenues key), deps.manifest (the venue's heads), deps.orders (optional:
---     (counts) -> CoordTypes.Orders), deps.warn Roblox's warn. nil with the pattern slot off
+--     deps.venueId (a Kit.ShowVenues key), deps.manifest (the venue's heads), deps.sites (optional: (emitters) ->
+--     Outcome<CoordSites.VenueSites>, the venue's CoordSites over the laser rig's emitters), deps.warn Roblox's warn. nil
+--     with the pattern slot off
 --   CoordVenue.feed(h) -> VenueTrack.CoordFeed
 --   CoordVenue.lasers(h, key, engine, map, beat, calm) -> LaserEngine.Coord?
 --     this frame's lasers (the frame is resolved here, once a frame, for the other paths to read); with no key, engine
@@ -28,9 +32,14 @@
 --     lasers bound to h, the callback StadiumLasers.new takes
 --   CoordVenue.NoHandle: nil typed Handle?, the handle type's name for a module that loads this one only with the slot on
 --   CoordVenue.heads(h, heads, headCount) -> { FixtureIntent }?
+--     the session's intents with each head's level the Heads layer's, and while a heads plan plays its look's aim and
+--     its move's dark (CoordVenueHeads, stepped in lasers on the frame's Heads layer)
+--   CoordVenue.headsFrame(h, frame) -> HeadsFrame
+--     ECLIPSE's session frame with its heads' intents through heads (frame itself while the layer has no plan), the frame
+--     RaveRigCones passes RaveShow.fill, so the looks' aims reach the bus target as the session's do
 --   CoordVenue.busHeads(h, levels)
 --     ECLIPSE's heads on its bus (RaveRigCones, after RaveShow.fill): each head the session lit (levels[n] set, head n
---     the manifest's fixture n) takes the Heads layer's level; nothing while the layer has no plan
+--     the manifest's fixture n) takes the Heads layer's level (0 through a dark move); nothing while the layer has no plan
 --   CoordVenue.landing(h) -> number?
 --   CoordVenue.mark(h, rig)
 --   CoordVenue.Attr: the rig model's attribute names
@@ -41,10 +50,15 @@ local BeatMap = require("./Show/BeatMap")
 local CoordNames = require("./Show/Coord/CoordNames")
 local CoordPatterns = require("./Show/Coord/CoordPatterns")
 local CoordResolve = require("./Show/Coord/CoordResolve")
+local CoordSites = require("./Show/Coord/CoordSites")
 local CoordTypes = require("./Show/Coord/CoordTypes")
+local CoordVenueHeads = require("./CoordVenueHeads")
+local CoordVenueOrders = require("./CoordVenueOrders")
 local Kit = require("../DalbitShared/Kit")
 local LaserEngine = require("./Show/Laser/LaserEngine")
 local LaserHost = require("./Show/Laser/LaserHost")
+local PatternValues = require("./Show/Coord/Patterns/PatternValues")
+local RigTypes = require("./RigTypes")
 local RoomTypes = require("./Show/RoomTypes")
 local ShowTypes = require("./Show/ShowTypes")
 local SongGrid = require("./Show/Coord/SongGrid")
@@ -57,8 +71,9 @@ type FixtureIntent = ShowTypes.FixtureIntent
 local MODULE = "CoordVenue"
 local LAYER = CoordNames.Layer
 -- the landing light is one layer member: the pattern's brightness for every pool
-local LANDING_COUNT = 1
+local LANDING_COUNT = CoordVenueOrders.LandingCount
 local NO_GRID = "the track's section map gives no song grid; the pattern slot plays nothing on it"
+local NO_SITES = "the venue's fixture sites don't build; every layer is addressed as one group of all"
 
 local ATTR = table.freeze({
 	Pattern = "CoordPattern",
@@ -71,9 +86,12 @@ local ATTR = table.freeze({
 export type Deps = {
 	venueId: string,
 	manifest: ShowTypes.Manifest,
-	orders: ((counts: { [string]: number }) -> CoordTypes.Orders)?,
+	sites: ((emitters: { RigTypes.Emitter }) -> ShowTypes.Outcome<CoordSites.VenueSites>)?,
 	warn: (message: string) -> (),
 }
+
+-- a session frame's heads (VenueShow.Frame has them; RaveShow.fill reads them)
+export type HeadsFrame = { trackKey: string?, heads: { FixtureIntent }, headCount: number }
 
 export type Handle = {
 	deps: Deps,
@@ -92,9 +110,14 @@ export type Handle = {
 	intents: { FixtureIntent },
 	-- each head's index in the manifest (the Heads layer's), by fixture id
 	headIndex: { [string]: number },
+	-- the venue's sites, orders, counts, ids and head looks for the engine bound (nil: none built)
+	bound: CoordVenueOrders.Bound?,
 	-- the attributes last written (mark)
 	shown: string?,
 	shownStage: number,
+	-- the heads' aims from the pattern's looks (CoordVenueHeads), and the frame headsFrame gives
+	heads: CoordVenueHeads.State,
+	headsFrame: HeadsFrame,
 }
 
 local CoordVenue = {}
@@ -123,7 +146,7 @@ function CoordVenue.new(deps: Deps): Handle?
 	return {
 		deps = deps,
 		venue = venue,
-		patterns = CoordPatterns.build({ venue }, tuning, deps.warn),
+		patterns = CoordPatterns.build(PatternValues.fromKit(Kit), deps.warn),
 		engine = nil,
 		key = nil,
 		resolver = nil,
@@ -143,8 +166,11 @@ function CoordVenue.new(deps: Deps): Handle?
 		},
 		intents = {},
 		headIndex = headIndexOf(deps.manifest),
+		bound = nil,
 		shown = nil,
 		shownStage = 0,
+		heads = CoordVenueHeads.new(deps.manifest.fixtures, deps.warn),
+		headsFrame = { trackKey = nil, heads = {}, headCount = 0 },
 	}
 end
 
@@ -163,16 +189,27 @@ local function playlistIndex(venueId: string, key: string): number
 	return 0
 end
 
--- the All order over every layer's fixtures
-local function allOrder(counts: { [string]: number }): CoordTypes.Orders
-	local all: { CoordTypes.FixtureRef } = {}
-	for layer, count in counts do
-		for i = 1, count do
-			table.insert(all, { layer = layer, index = i, id = layer .. i })
+-- the bound sites for the engine's lasers, nil (warned) when the venue has none or they don't build
+local function boundOf(h: Handle, engine: LaserEngine.Engine): CoordVenueOrders.Bound?
+	local sitesOf = h.deps.sites
+	if sitesOf == nil then
+		return nil
+	end
+	local sites = sitesOf(engine.rig.layout.emitters)
+	if sites.ok then
+		local bound = CoordVenueOrders.sites({
+			venue = h.venue,
+			sites = sites.value,
+			manifest = h.deps.manifest,
+			rules = Kit.ShowCoord.Orders[h.venue],
+			heads = Kit.ShowCoord.Heads,
+		})
+		if bound.ok then
+			return bound.value
 		end
 	end
-	local name = CoordNames.Order.All
-	return { [name] = { name = name, groups = { all } } }
+	h.deps.warn(MODULE .. ": " .. NO_SITES .. " (" .. h.venue .. ")")
+	return nil
 end
 
 -- the resolver and grid for an engine (built on a change of engine), nil when its section map gives no grid
@@ -190,25 +227,25 @@ local function bind(h: Handle, key: string, engine: LaserEngine.Engine): CoordRe
 		h.deps.warn(MODULE .. ": " .. NO_GRID .. " (" .. key .. ")")
 		return nil
 	end
-	local counts: { [string]: number } = {
-		[LAYER.Lasers] = #engine.rig.layout.emitters,
-		[LAYER.Heads] = #h.deps.manifest.fixtures,
-		[LAYER.Landing] = LANDING_COUNT,
-	}
-	local orders = if h.deps.orders ~= nil then h.deps.orders(counts) else allOrder(counts)
-	local groups = {}
-	for layer, count in counts do
-		groups[layer] = CoordResolve.groupsFrom(orders, layer, count)
-	end
-	local r = CoordResolve.new({
+	local bound = boundOf(h, engine)
+	h.bound = bound
+	CoordVenueHeads.setLooks(h.heads, if bound ~= nil then bound.headLooks else nil)
+	local counts: { [string]: number } = if bound ~= nil
+		then bound.counts
+		else {
+			[LAYER.Lasers] = #engine.rig.layout.emitters,
+			[LAYER.Heads] = #h.deps.manifest.fixtures,
+			[LAYER.Landing] = LANDING_COUNT,
+		}
+	local r = CoordVenueOrders.resolver({
 		venue = h.venue,
 		patterns = h.patterns,
+		orders = if bound ~= nil then bound.orders else CoordVenueOrders.allOrder(counts),
 		counts = counts,
-		groups = groups,
 		barBeats = Kit.ClubLife.BarBeats,
 		stepBeats = Kit.ShowCoord.Grid.StepBeats,
+		trackIndex = playlistIndex(h.deps.venueId, key),
 	})
-	CoordResolve.track(r, playlistIndex(h.deps.venueId, key))
 	h.resolver, h.grid = r, made.value
 	return r
 end
@@ -259,6 +296,7 @@ function CoordVenue.lasers(
 	calm: boolean
 ): LaserEngine.Coord?
 	h.frame = nil
+	CoordVenueHeads.step(h.heads, nil, nil, beat)
 	if key == nil or engine == nil or map == nil then
 		return nil
 	end
@@ -272,6 +310,7 @@ function CoordVenue.lasers(
 	SongGrid.at(grid, h.sample, pos)
 	local frame = CoordResolve.frame(r, pos, calm)
 	h.frame = frame
+	CoordVenueHeads.step(h.heads, if frame ~= nil then frame.layers[LAYER.Heads] else nil, map, beat)
 	local layer = if frame ~= nil then frame.layers[LAYER.Lasers] else nil
 	if layer == nil or not layer.active then
 		return nil
@@ -305,7 +344,20 @@ function CoordVenue.heads(h: Handle, heads: { FixtureIntent }, headCount: number
 		into.color, into.beamWidth, into.valid, into.reason = from.color, from.beamWidth, from.valid, from.reason
 		local index = h.headIndex[from.fixtureId]
 		into.intensity = if index ~= nil and index <= layer.count then layer.level[index] else from.intensity
+		if index ~= nil then
+			CoordVenueHeads.apply(h.heads, index, into)
+		end
 	end
+	return out
+end
+
+function CoordVenue.headsFrame(h: Handle, frame: HeadsFrame): HeadsFrame
+	local heads = CoordVenue.heads(h, frame.heads, frame.headCount)
+	if heads == nil then
+		return frame
+	end
+	local out = h.headsFrame
+	out.trackKey, out.heads, out.headCount = frame.trackKey, heads, frame.headCount
 	return out
 end
 
@@ -317,7 +369,7 @@ function CoordVenue.busHeads(h: Handle, levels: { [number]: number })
 	end
 	for n = 1, layer.count do
 		if levels[n] ~= nil then
-			levels[n] = layer.level[n]
+			levels[n] = CoordVenueHeads.level(h.heads, layer.level[n])
 		end
 	end
 end

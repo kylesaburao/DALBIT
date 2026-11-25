@@ -36,6 +36,11 @@
 --     bar already takes one rise, rampOver moves base to hot evenly,
 --     fadeBeats fades in; colours.swapBeats swaps the base between hero and accent
 --   - two plans on one fixture: the higher level shows, the later plan's colour on a tie
+--   - the heads' looks: a HeadPlan's looks follow in turn, each held holdBars bars from the time origin, each move
+--     landing on the next look's bar line; with move.land, a one-off move: the first look until land (from the plan's
+--     start), then the last look held. headLook is the current look, headNext the one the next move lands on (nil: no
+--     move to come; a reversed entry holds its current look), headLandBeat the track beat it lands on and headWindow the
+--     move's window in beats (move.window)
 --   - looks: each plan with a look adds its figure and beams to LayerOut.looks once a frame, and each fixture's lookOf
 --     names the look of the plan that shows on it (0: none), so several figures on disjoint lasers compose
 --   - a held run (a short section) and between hold the last frame shown, its fires off; nil when none was shown
@@ -103,6 +108,10 @@ export type LayerOut = {
 	lookOf: { number },
 	heads: CoordTypes.HeadPlan?,
 	headLook: CoordNames.HeadLookName?,
+	-- with heads: the look the next move lands on (nil: none), the track beat it lands on and its window in beats
+	headNext: CoordNames.HeadLookName?,
+	headLandBeat: number,
+	headWindow: number,
 }
 
 export type Frame = {
@@ -230,6 +239,9 @@ local function newLayer(count: number): LayerOut
 		lookOf = table.create(count, 0),
 		heads = nil,
 		headLook = nil,
+		headNext = nil,
+		headLandBeat = 0,
+		headWindow = 0,
 	}
 end
 
@@ -516,6 +528,28 @@ local function lookValue(
 	return stepValue(steps, place, math.floor(t / stepBeats))
 end
 
+-- the heads' look schedule on layer (the header): the current look, and the next one with the track beat its move lands
+-- on and its window; none next for one look, after a one-off move has landed, and in a reversed entry
+local function headSchedule(heads: CoordTypes.HeadPlan, layer: LayerOut, clock: Clock, barBeats: number)
+	local looks, move = heads.looks, heads.move
+	local land = move.land
+	layer.headWindow = PatternSlot.atBeats(move.window, clock.sectionBeats)
+	if land ~= nil then
+		-- a one-off move from the plan's start: the first look until it lands, then the last held
+		local landAt = PatternSlot.atBeats(land, clock.sectionBeats)
+		local landed = clock.sinceStart >= landAt
+		layer.headLook = if landed then looks[#looks] else looks[1]
+		layer.headNext = if landed or clock.reversed then nil else looks[#looks]
+		layer.headLandBeat = clock.origin + clock.t - clock.sinceStart + landAt
+		return
+	end
+	local hold = heads.holdBars * barBeats
+	local k = math.floor(clock.t / hold)
+	layer.headLook = looks[k % #looks + 1]
+	layer.headNext = if #looks > 1 and not clock.reversed then looks[(k + 1) % #looks + 1] else nil
+	layer.headLandBeat = clock.origin + (k + 1) * hold
+end
+
 -- one plan on its layer's fixtures
 local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock, run: SongRun)
 	local res = r.resolved[plan]
@@ -578,8 +612,7 @@ local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock
 	local heads = plan.heads
 	if heads ~= nil then
 		layer.heads = heads
-		local hold = heads.holdBars * r.input.barBeats
-		layer.headLook = heads.looks[math.floor(clock.t / hold) % #heads.looks + 1]
+		headSchedule(heads, layer, clock, r.input.barBeats)
 	end
 end
 
@@ -607,7 +640,7 @@ end
 
 local function clearLayers(out: Frame)
 	for _, layer in out.layers do
-		layer.active, layer.lookCount, layer.heads, layer.headLook = false, 0, nil, nil
+		layer.active, layer.lookCount, layer.heads, layer.headLook, layer.headNext = false, 0, nil, nil, nil
 		for i = 1, layer.count do
 			layer.lookOf[i] = 0
 			layer.level[i], layer.colour[i], layer.accentShare[i] = 0, COLOUR.Hero, 0
