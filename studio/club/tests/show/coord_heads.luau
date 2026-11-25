@@ -500,10 +500,18 @@ do
 end
 
 do
-	-- tilt through straight down (item 16): HeadLooks' requirement for ONE RING <-> TIGHT RING, whose pools cross under
-	-- their heads. The planner checks below pose with it (or the source's limit where deeper) only to plan the
-	-- through-nadir move; the source limit's own check against the requirement is the regen's
+	-- tilt through straight down (item 16): HeadLooks' either-branch requirement over the stadium's crossing moves
+	-- (every change the patterns make). The planner checks below pose with it (or the source's limit where deeper)
+	-- only to plan the through-nadir moves; the source limit's own check against the requirement is the regen's
 	local depth = HeadLooks.tiltPastDownNeeded(S_LOOKS[LOOK.OneRing], S_LOOKS[LOOK.TightRing], S_SITES)
+	local deepest = 0
+	for _, sp in CHANGES do
+		if sp.m == stadium then
+			local need = HeadLooks.tiltPastDownNeeded(S_LOOKS[sp.a], S_LOOKS[sp.b], S_SITES)
+			print(string.format("  %s <-> %s crosses straight down by %.2f degrees", sp.a, sp.b, math.deg(need)))
+			deepest = math.max(deepest, need)
+		end
+	end
 	check(
 		depth > 0
 			and HeadLooks.tiltPastDownNeeded(S_LOOKS[LOOK.Rings], S_LOOKS[LOOK.Rings], S_SITES) == 0
@@ -512,10 +520,10 @@ do
 	)
 	local function through(f: Fixture): Limits
 		local l = raised(f.limits :: Limits)
-		l.tiltMin = math.min(l.tiltMin, -math.pi / 2 - depth)
+		l.tiltMin = math.min(l.tiltMin, -math.pi / 2 - deepest)
 		return l
 	end
-	print(string.format("  the stadium's tilt passes straight down by %.2f degrees", math.deg(depth)))
+	print(string.format("  the stadium's tilt passes straight down by %.2f degrees", math.deg(deepest)))
 	for _, k in { 5, 6 } do
 		local spec = CHANGES[k]
 		local reached, d, worst = decideSpec(spec, through)
