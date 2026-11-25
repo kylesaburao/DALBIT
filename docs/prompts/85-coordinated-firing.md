@@ -97,3 +97,7 @@ this brief builds only the generic layer they plug into.
     r139 heads still need 0.436 s of pan against a 0.309 s beat at 194 bpm): for that change only, the stadium heads
     start a beat earlier and land on the bar line, all lit (0.619 s window). ONE<->TIGHT RING fits one beat lit after
     item 16 (tilt limit about 8.3 degrees past straight down).
+18. **Tilt depth** (lasers' decision under item 16, the director's yes): the stadium heads may tilt 47.6 degrees past
+    straight down (TiltMin about -2.40 rad), the deepest any planned move needs (RISER's glide to the meeting point and
+    BURST's fly-out for the r139 heads; RINGS<->SPIRAL needs 11.1, ONE<->TIGHT 8.7), so every move takes its shortest
+    travel. The regeneration test asserts the source covers what HeadLooks derives.
