@@ -14,7 +14,9 @@
 --                         distance from the DJ), Quarters (round the room), Mirror (pairs across the room's centre
 --                         line, from the line outward), Halves (the two sides of the mirror line), Blocks (the
 --                         stadium's slices, one per pylon), Rings (by radius from the stage), Stations (a chase's
---                         stops, which may mix layers)
+--                         stops, which may mix layers); and the three per-site orders, one group a site of a layer:
+--                         Lanes (across the mirror line, south first), Depth (by distance from the DJ, nearest first)
+--                         and RingSites (by ring, the outer ring first, then azimuth)
 --   CoordNames.Rule       a phase rule's kind (PhaseRule): Unison, Chase (one turn over the order), Wave (a share of
 --                         a turn over the order), Mirror (from the centre out), OddEven, Blocks
 --   CoordNames.PointerMode how a chase's pointers travel: Same (each the same way, spread evenly), Mirror (two leave
@@ -92,6 +94,9 @@ local ORDER: {
 	Blocks: OrderName,
 	Rings: OrderName,
 	Stations: OrderName,
+	Lanes: OrderName,
+	Depth: OrderName,
+	RingSites: OrderName,
 } =
 	{
 		All = "all",
@@ -102,6 +107,9 @@ local ORDER: {
 		Blocks = "blocks",
 		Rings = "rings",
 		Stations = "stations",
+		Lanes = "lanes",
+		Depth = "depth",
+		RingSites = "ring_sites",
 	}
 
 local RULE: { Unison: RuleKind, Chase: RuleKind, Wave: RuleKind, Mirror: RuleKind, OddEven: RuleKind, Blocks: RuleKind } =
