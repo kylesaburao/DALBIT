@@ -1,10 +1,10 @@
 --!strict
 -- Burst: the BURST pattern as data (brief 85 item 13, docs/detail-notes/85-coordinated-firing/burst/README.md and
--- spec/patterns.py): the drop. One white hit from every fixture on the drop's downbeat (an eighth note), a wave out
--- from the DJ a sixteenth a rank with the pools flying out under it (to beat 4), then the held drop look to the
--- section's end: the lasers lead, the fan's two interleaved halves A and B (beams {1, 3} and {2, 4}) and the side
--- lasers' rungs answering on beats 2 and 4, the heads bumping by alternate rows or rings, one strobe flash on each bar
--- line, the pars or washes turning colour on bar 3 (front, then back two beats later). Both venues; no variants.
+-- spec/patterns.py): the drop. One white hit from every fixture on the drop's downbeat (an eighth note; the strobes as
+-- one fire), a wave out from the DJ a sixteenth a rank with the pools flying out under it (to beat 4), then the held drop
+-- look to the section's end: the lasers lead, the fan's two interleaved halves A and B (beams {1, 3} and {2, 4}) and
+-- the side lasers' rungs answering on beats 2 and 4, the heads bumping by alternate rows or rings, one strobe flash on
+-- each bar line, the pars or washes turning colour on bar 3 (front, then back two beats later). Both venues; no variants.
 -- Time: every grid counts from the run's start (the drop's first bar), so beats 1 and 3 are lap-2 steps at offset 0 and
 -- beats 2 and 4 at offset 1. After a build the heads start on the meeting point (Meet) and fly out; with no build before
 -- the drop they hold the look the hit and the fly-out would reach (Columns, Rings).
@@ -164,6 +164,13 @@ local function offBeatGrid(values: Values): Grid
 	return { stepBeats = eighth, lapBeats = 1, offsetBeats = eighth }
 end
 
+-- the hit's one fire: the strobes (ECLIPSE's six, the stadium's bars) fire once on the downbeat for the hit's eighth, so
+-- each flashes once through its own limiter (a strobe flashes only on a fire)
+local function hitGrid(values: Values): Grid
+	local eighth = values.stepBeats * 2
+	return { stepBeats = eighth, lapBeats = eighth, once = true }
+end
+
 local function barFlash(values: Values): Grid
 	return {
 		stepBeats = values.stepBeats,
@@ -184,10 +191,10 @@ end
 
 -- ECLIPSE ----------------------------------------------------------------------------------------------------------
 
-local function eclipseHit(): Stage
+local function eclipseHit(values: Values): Stage
 	local plans: { LayerPlan } = {
 		withLook(steady(LAYER.Lasers, ROLE.Lead, ORDER.Rows, ROWS_FAN, HIT_LEVEL, COLOUR.White), LOOK.BurstFan, nil),
-		steady(LAYER.Strobes, ROLE.Lead, ORDER.All, nil, HIT_LEVEL, COLOUR.White),
+		fired(LAYER.Strobes, ROLE.Lead, ORDER.All, nil, hitGrid(values), HIT_LEVEL, COLOUR.White),
 		steady(LAYER.Wash, ROLE.Lead, ORDER.All, nil, HIT_LEVEL, COLOUR.White),
 		steady(LAYER.Led, ROLE.Lead, ORDER.All, nil, HIT_LEVEL, COLOUR.White),
 	}
@@ -293,7 +300,7 @@ end
 
 -- the stadium ------------------------------------------------------------------------------------------------------
 
-local function stadiumHit(): Stage
+local function stadiumHit(values: Values): Stage
 	local function hoop(look: string, group: number): LayerPlan
 		return withLook(steady(LAYER.Lasers, ROLE.Lead, ORDER.Rings, { group }, HIT_LEVEL, COLOUR.White), look, nil)
 	end
@@ -301,7 +308,7 @@ local function stadiumHit(): Stage
 		hoop(LOOK.DeckFan, RING_LASERS.Deck),
 		hoop(LOOK.HoopRim, RING_LASERS.Rim),
 		hoop(LOOK.HoopInner, RING_LASERS.Inner),
-		steady(LAYER.LedBars, ROLE.Lead, ORDER.All, nil, HIT_LEVEL, COLOUR.White),
+		fired(LAYER.LedBars, ROLE.Lead, ORDER.All, nil, hitGrid(values), HIT_LEVEL, COLOUR.White),
 		steady(LAYER.Wash, ROLE.Lead, ORDER.All, nil, HIT_LEVEL, COLOUR.White),
 		steady(LAYER.Led, ROLE.Lead, ORDER.All, nil, HIT_LEVEL, COLOUR.White),
 	}
@@ -435,11 +442,11 @@ end
 function Burst.build(values: Values): CoordTypes.Pattern
 	local byVenue: { [string]: CoordTypes.VenuePlan } = {
 		[values.eclipse] = {
-			stages = { eclipseHit(), eclipseWave(values), eclipseHeld(values) },
+			stages = { eclipseHit(values), eclipseWave(values), eclipseHeld(values) },
 			reduced = { eclipseReduced(values) },
 		},
 		[values.hanmadang] = {
-			stages = { stadiumHit(), stadiumWave(values), stadiumHeld(values) },
+			stages = { stadiumHit(values), stadiumWave(values), stadiumHeld(values) },
 			reduced = { stadiumReduced(values) },
 		},
 	}
