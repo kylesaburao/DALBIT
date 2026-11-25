@@ -234,14 +234,11 @@ local function lampsOf(container: Instance?): { Lamp }
 		for _, m in container:GetChildren() do
 			local lens = partOf(m:FindFirstChild(R.Lens))
 			if lens ~= nil then
-				table.insert(
-					out,
-					{
-						part = lens,
-						light = lens:FindFirstChildWhichIsA("Light"),
-						number = CoordVenueLamps.numberOf(m.Name),
-					}
-				)
+				table.insert(out, {
+					part = lens,
+					light = lens:FindFirstChildWhichIsA("Light"),
+					number = CoordVenueLamps.numberOf(m.Name),
+				})
 			end
 		end
 	end
