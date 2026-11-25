@@ -139,7 +139,8 @@ local VenueFrame = require("./VenueFrame")
 local Kit = require("../DalbitShared/Kit")
 -- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
 local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
-local CoordVenueLamps = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenueLamps") else nil
+-- the pattern slot's lamps (brief 85): its writer, made only while the venue has a pattern slot
+local CoordVenueLamps = require("./CoordVenueLamps")
 type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 local Plan = require("../DalbitShared/Plan")
 local BuildingFrame = require("../DalbitShared/BuildingFrame")
@@ -268,7 +269,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	local venueShow = deps.show
 	-- the pattern slot's handle and its lamps' writer (nil with the slot off)
 	local coord: CoordHandle = if venueShow ~= nil then venueShow.coord else nil
-	local lampWriter = if CoordVenueLamps ~= nil and coord ~= nil then CoordVenueLamps.new() else nil
+	local lampWriter = if coord ~= nil then CoordVenueLamps.new() else nil
 	local room = RaveRigRoom.new({
 		show = venue.Show,
 		-- the venue session's RoomShow drives the room when the session has the venue's room values (its Room
@@ -452,7 +453,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	-- the pattern slot's lamps on the bus and its attributes on the rig, after the engine's lasers resolved its frame
 	-- (the header's); none under the staff's Off lease
 	local function lampsStep()
-		if CoordVenue == nil or CoordVenueLamps == nil or coord == nil or lampWriter == nil then
+		if CoordVenue == nil or coord == nil or lampWriter == nil then
 			return
 		end
 		local laserEngine = coord.engine
@@ -466,10 +467,10 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	-- room's loop (nil: HaloShow) with the frame's accent
 	local function loopOf(c: Cache, accent: string?, tints: boolean): (RaveRigRoom.Loop?, string?, boolean)
 		local lamps = bus.lamps
-		local pattern = if CoordVenueLamps ~= nil and lampWriter ~= nil
+		local pattern = if lampWriter ~= nil
 			then CoordVenueLamps.halo(lampWriter, lamps, c.loop, segmentPlace, #c.lights)
 			else nil
-		if CoordVenueLamps == nil or lamps == nil or pattern == nil then
+		if lamps == nil or pattern == nil then
 			return RaveRigRoom.loopOf(room), accent, tints
 		end
 		local tint = CoordVenueLamps.haloAccent(lamps)

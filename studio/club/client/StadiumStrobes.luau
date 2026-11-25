@@ -34,12 +34,19 @@
 --     while on stands, so a flash its limiter refuses starts on the first frame its gap allows. Each light is written only on
 --     its bar's change. A light binding later takes its bar's state, mid-flash too. A light that leaves is turned off first.
 --     Allocation: none
+--   StadiumStrobes.writeLamps(s, layer, index, calm)
+--     each bar's lights this frame while the pattern slot's Strobes layer plays (layer, CoordVenueLamps; index each bar's
+--     name to the layer's index, CoordVenueLamps.stadiumIndex), in place of write: a dark bar whose fire asks to flash
+--     (CoordVenueLamps.wish) lights when its limiter accepts the on-edge, the fire then recorded (CoordVenueLamps.flashed),
+--     and stays lit deps.flashOn from it; a bar the layer doesn't address stays dark; under reduce motion (calm) all dark.
+--     Call StadiumStrobes.own first, as for write (its clock). Allocation: none
 --   StadiumStrobes.rest(s): every bound light off (no music, the session's release)
 --   StadiumStrobes.count(s) -> number: the lights bound
 -- State: each handle's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumStrobes. Mirror of studio/club/client/StadiumStrobes.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_fixtures.luau (its header has the sources).
 local ClubWarn = require("./ClubWarn")
+local CoordVenueLamps = require("./CoordVenueLamps")
 local FlashGuard = require("./Show/FlashGuard")
 local RigWatch = require("./RigWatch")
 local RoomBus = require("./RoomBus")
@@ -73,6 +80,8 @@ export type Strobes = {
 	clock: number,
 	warnOnce: ClubWarn.Warner,
 	written: boolean,
+	-- the pattern slot's fire beat each lamp index last flashed (CoordVenueLamps.flashed)
+	fired: { [number]: number },
 }
 
 local StadiumStrobes = {}
@@ -150,6 +159,7 @@ function StadiumStrobes.new(deps: Deps): Strobes
 		clock = 0,
 		warnOnce = ClubWarn.new(MODULE, deps.warn),
 		written = false,
+		fired = {},
 	}
 	RigWatch.add(deps.watch, function(inst: Instance)
 		take(s, inst)
@@ -211,16 +221,55 @@ local function writeChanged(s: Strobes)
 	end
 end
 
-function StadiumStrobes.write(s: Strobes, on: boolean, held: boolean)
+-- the first write's warning: no light bound yet
+local function firstWrite(s: Strobes)
 	if not s.written then
 		s.written = true
 		if next(s.lights) == nil then
 			s.warnOnce("no bar's strobe light yet (not streamed in, or built with none)", s.deps.venueId)
 		end
 	end
+end
+
+function StadiumStrobes.write(s: Strobes, on: boolean, held: boolean)
+	firstWrite(s)
 	local any = false
 	for _, bar in s.bars do
 		any = setBar(bar, barNext(s, bar, on, held)) or any
+	end
+	if any then
+		writeChanged(s)
+	end
+end
+
+-- a bar's state this frame under the pattern slot (the header's writeLamps)
+local function lampNext(s: Strobes, bar: Bar, layer: CoordVenueLamps.LampLayer, n: number?, calm: boolean): boolean
+	if calm then
+		return false
+	elseif bar.on then
+		return s.clock - bar.edge < s.deps.flashOn
+	elseif not CoordVenueLamps.wish(layer, n, s.fired) then
+		return false
+	end
+	local deps = s.deps
+	if FlashGuard.emitter(deps.emitters, bar.key, s.clock, deps.maxRate) then
+		bar.edge = s.clock
+		CoordVenueLamps.flashed(layer, n, s.fired)
+		return true
+	end
+	return false
+end
+
+function StadiumStrobes.writeLamps(
+	s: Strobes,
+	layer: CoordVenueLamps.LampLayer,
+	index: { [string]: number },
+	calm: boolean
+)
+	firstWrite(s)
+	local any = false
+	for name, bar in s.bars do
+		any = setBar(bar, lampNext(s, bar, layer, index[name], calm)) or any
 	end
 	if any then
 		writeChanged(s)

@@ -22,7 +22,8 @@
 --                        the rave's ask and the bus's reads this frame (ClubRigHook.ask; lamps the pattern slot's,
 --                        RaveBus's lamps, nil with no pattern)
 --   lampAccents, lampWhite
---                        the pattern slot's lamp colours, the lasers' (CoordVenueLamps.colours; ClubRig, at start)
+--                        the pattern slot's lamp colours, the lasers' (CoordVenueLamps.colours over Kit; ClubRig, at
+--                        start; none and the rig's white until then)
 --   strobeFire, strobeLevel
 --                        each strobe's last flashed fire beat by its number (CoordVenueLamps.flashed) and the level of its
 --                        pattern flash by place, nil outside one (ClubRigLook.flashes)
@@ -53,7 +54,6 @@ local ClubCues = require("./ClubCues")
 local ClubRigBus = require("./ClubRigBus")
 local ClubRigConfig = require("./ClubRigConfig")
 local ClubRigFixtures = require("./ClubRigFixtures")
-local CoordVenueLamps = require("./CoordVenueLamps")
 local FlashGuard = require("./Show/FlashGuard")
 local RaveBuses = require("./RaveBuses")
 local RoomNames = require("./Show/RoomNames")
@@ -215,7 +215,6 @@ function ClubRigState.new(
 	local rays = RaycastParams.new()
 	rays.FilterType = Enum.RaycastFilterType.Exclude
 	local strobeKeys, headKeys = lampKeys(fx)
-	local lampAccents, lampWhite = CoordVenueLamps.colours()
 	return {
 		rig = rig,
 		script = script,
@@ -262,8 +261,8 @@ function ClubRigState.new(
 		room = nil,
 		vipLevels = nil,
 		lamps = nil,
-		lampAccents = lampAccents,
-		lampWhite = lampWhite,
+		lampAccents = {},
+		lampWhite = cfg.white,
 		strobeFire = {},
 		strobeLevel = {},
 		lampLed = {},

@@ -31,8 +31,8 @@
 --   CoordVenueLamps.accentOf(lamps, role) -> string?        a role's room accent (RoomNames.Accent), nil for white
 --   CoordVenueLamps.colourOf(lamps, role, accents, white) -> T
 --     a role's colour among the caller's: accents by room accent, white for white or an accent accents doesn't hold
---   CoordVenueLamps.colours() -> ({ [string]: Color3 }, Color3)
---     the lasers' colours (RigStadiumSetup.paletteOf's source): each room accent's, and the white
+--   CoordVenueLamps.colours(kit) -> ({ [string]: Color3 }, Color3)
+--     the lasers' colours (RigStadiumSetup.paletteOf's source) from kit (Kit): each room accent's, and the white
 --   CoordVenueLamps.raveAccentOf(accent) -> string?         a room accent's rave accent name (RoomSettings.Accents')
 --   CoordVenueLamps.numberOf(name) -> number?               a built model's number: its name's trailing digits
 --   CoordVenueLamps.EclipseLed: ECLIPSE's Led elements' indices, by CoordSites.LedId's keys (CoordSites' order)
@@ -48,6 +48,12 @@
 --     the stadium's model names to each layer's index (ids: CoordVenue's handle's site ids by layer and index): strobes
 --     and bars by bar name, washes by wash name, the LED strips by their run's key (the LedStrip row's Id, the room's
 --     domain id, from plan's Production rows)
+--   CoordVenueLamps.stadium(plan, fixtures) -> Stadium
+--     the stadium's lamps' context: a writer, the plan, each LED wall's columns (fixtures.led.LedWalls, SeoulRoom.fixtures';
+--     nil fixtures: none) and the bars (fixtures.bars)
+--   CoordVenueLamps.stadiumFrame(st, frame, pair, ids) -> (Lamps?, StadiumIndex?)
+--     fill's lamps with no landing (the stadium's goes by StadiumRig.landingBase) and the index over ids (CoordVenue's
+--     bound ids, by layer and index), made again only when ids is another table; both nil with no frame or no ids
 --   CoordVenueLamps.ledLevels(w, lamps, index, room, walls, bars) -> { [string]: { number } }?
 --     the stadium's LED levels by wall key for StadiumStrips.write: room's (the bus's led) on every wall the Led layer
 --     doesn't hold, each LED strip run the Led layer holds at its level on every column (walls: each wall's columns), and
@@ -55,7 +61,7 @@
 --     active. Reuses w's tables
 --   CoordVenueLamps.ledAccent(lamps) -> string?
 --     the room accent the stadium's strips tint toward: the first lit Led or LedBars lamp's (nil: white)
--- Allocation per frame: none once warm. State: each Writer's own. ModuleScript at ReplicatedStorage.DalbitClub.CoordVenueLamps.
+-- Pure: no Roblox API but Color3 values passed through, no Kit. Allocation per frame: none once warm. State: each Writer's own. ModuleScript at ReplicatedStorage.DalbitClub.CoordVenueLamps.
 -- Mirror of studio/club/client/CoordVenueLamps.luau. Test: studio/club/tests/show/coord_lamps.luau.
 local CoordNames = require("./Show/Coord/CoordNames")
 local CoordResolve = require("./Show/Coord/CoordResolve")
@@ -68,7 +74,6 @@ local RoomBus = require("./RoomBus")
 local RoomSettings = require("./RoomSettings")
 local RoomTypes = require("./Show/RoomTypes")
 local SeoulRoom = require("./SeoulRoom")
-local Kit = require("../DalbitShared/Kit")
 
 type Frame = CoordResolve.Frame
 -- RaveRigRoom.Loop's shape: the room loop RaveRigLoop.write takes
@@ -103,6 +108,8 @@ local SHARE_NONE, SHARE_FULL = 0, 1
 
 export type Lamps = RaveBuses.Lamps
 export type LampLayer = RaveBuses.LampLayer
+-- the Kit values colours reads
+export type ColourKit = { LightColorUv: Color3, LightColorLed: Color3, ClubLife: { Rave: { RedLight: Color3 } } }
 export type StadiumIndex = {
 	strobes: { [string]: number },
 	bars: { [string]: number },
@@ -222,16 +229,16 @@ function CoordVenueLamps.colourOf<T>(lamps: Lamps, role: string, accents: { [str
 	return if own ~= nil then own else white
 end
 
-function CoordVenueLamps.colours(): ({ [string]: Color3 }, Color3)
+function CoordVenueLamps.colours(kit: ColourKit): ({ [string]: Color3 }, Color3)
 	local byName: { [string]: Color3 } = {
-		[ClubRave.VIOLET] = Kit.LightColorUv,
-		[ClubRave.RED] = Kit.ClubLife.Rave.RedLight,
+		[ClubRave.VIOLET] = kit.LightColorUv,
+		[ClubRave.RED] = kit.ClubLife.Rave.RedLight,
 	}
 	local out: { [string]: Color3 } = {}
 	for name, accent in RoomSettings.Accents do
 		out[accent] = byName[name]
 	end
-	return out, Kit.LightColorLed
+	return out, kit.LightColorLed
 end
 
 function CoordVenueLamps.raveAccentOf(accent: string): string?
@@ -307,6 +314,15 @@ end
 function CoordVenueLamps.haloAccent(lamps: Lamps): string?
 	return firstAccent(lamps, lamps.layers[LAYER.Led], eclipseLed[LED_ID.HaloE], eclipseLed[LED_ID.Corona])
 end
+
+export type Stadium = {
+	writer: Writer,
+	plan: SeoulRoom.PlanInput,
+	walls: { [string]: number },
+	bars: RoomBus.Bars?,
+	ids: { [string]: { string } }?,
+	index: StadiumIndex?,
+}
 
 -- names to their index in a list
 local function indexOf(list: { string }?): { [string]: number }
@@ -420,6 +436,44 @@ function CoordVenueLamps.ledLevels(
 		out[bars.key] = fillBars(w, bars, barLayer, index, roomBars)
 	end
 	return out
+end
+
+function CoordVenueLamps.stadium(plan: SeoulRoom.PlanInput, fixtures: RoomBus.Fixtures?): Stadium
+	local walls: { [string]: number } = {}
+	if fixtures ~= nil then
+		for _, wall in fixtures.led.LedWalls do
+			walls[wall.key] = wall.cols * wall.rows
+		end
+	end
+	return {
+		writer = CoordVenueLamps.new(),
+		plan = plan,
+		walls = walls,
+		bars = if fixtures ~= nil then fixtures.bars else nil,
+		ids = nil,
+		index = nil,
+	}
+end
+
+function CoordVenueLamps.stadiumFrame(
+	st: Stadium,
+	frame: Frame?,
+	pair: LaserNames.ColourPair?,
+	ids: { [string]: { string } }?
+): (Lamps?, StadiumIndex?)
+	if ids == nil then
+		return nil, nil
+	end
+	local index = st.index
+	if st.ids ~= ids or index == nil then
+		index = CoordVenueLamps.stadiumIndex(ids, st.plan)
+		st.ids, st.index = ids, index
+	end
+	local lamps = CoordVenueLamps.fill(st.writer, frame, pair, nil)
+	if lamps == nil then
+		return nil, nil
+	end
+	return lamps, index
 end
 
 function CoordVenueLamps.ledAccent(lamps: Lamps): string?
