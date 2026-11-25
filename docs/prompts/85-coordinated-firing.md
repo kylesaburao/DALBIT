@@ -88,3 +88,8 @@ this brief builds only the generic layer they plug into.
 15. **Fitting order** (the director): the three pattern data packages (BURST and RISER; KICK WAVE and CAROUSEL with
     variants; CANOPY and RUNWAY with the outro) are written in parallel once PatternSlot's types are fixed, beside the
     engine's figure adapters; one Play covers all six at both venues, one case per pattern.
+16. **Stadium heads tilt through straight down** (the user, 2026-11-24, asked how the two stadium 1-beat moves the
+    accepted design can't make lit at 1.5x (RINGS<->SPIRAL for the r139 heads, ONE<->TIGHT RING for the r115 heads)
+    should go; answer "Tilt through straight down", against the rec "those heads go dark"): the stadium heads' tilt limit
+    lets a beam swing through straight down instead of panning round, a fixture-limit change in SeoulShowPlan with its
+    regeneration. A move that still can't fit lit after this is reported to the director, not darkened silently.
