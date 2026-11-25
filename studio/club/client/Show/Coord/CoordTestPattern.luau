@@ -26,9 +26,9 @@ local NAME = "coord_test"
 -- the held layers' level and the lasers' fire, as shares of full
 local BASE_LEVEL = 0.3
 local FIRE_LEVEL = 0.8
--- one beat a step, one bar a lap (Kit.ClubLife.BarBeats in 4/4), firing for half a beat
+-- one beat a step and a lap, so every laser fires on each beat, for half a beat
 local STEP_BEATS = 1
-local LAP_BEATS = 4
+local LAP_BEATS = STEP_BEATS
 local FIRE_BEATS = 0.5
 local AT_START: CoordTypes.At = table.freeze({ share = 0, beats = 0 })
 local HELD_LAYERS = table.freeze({ LAYER.Heads, LAYER.Strobes, LAYER.Wash, LAYER.Led })

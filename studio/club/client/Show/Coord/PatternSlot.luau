@@ -69,7 +69,7 @@ local HALF = 1 / 2
 local PatternSlot = {}
 
 -- whether a name is one of a frozen name table's values
-local function named(names: { [string]: string }, value: string?): boolean
+local function named<V>(names: { [string]: V }, value: unknown): boolean
 	if value == nil then
 		return false
 	end
