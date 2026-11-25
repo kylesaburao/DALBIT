@@ -10462,7 +10462,8 @@ Kit.LaserEngine = table.freeze({
 --   Orders   FixtureOrders, by venue id: Rows (ECLIPSE's rows by distance from the DJ), Quarters (its four arcs round the
 --            room), Stations (CAROUSEL's stops: each Quarters' arc takes Stations / Quarters stations) with Fence (its
 --            laser ids by station), Blocks (the stadium's slices, one per pylon), RingEdges (the stadium's rings'
---            upper radii) and RingSort (its ring order: CoordNames.SortKey values, the first key deciding), and Tie
+--            upper radii; ECLIPSE's Rings count cuts a layer's rings at its radius gaps instead) and
+--            RingSort (a ring's order: CoordNames.SortKey values, the first key deciding), and Tie
 --            (the share of plan extent under which two sites count as the same distance)
 --   Phase    PhaseRule's values
 --   Heads    HeadLooks' and MovePlan's values
@@ -10482,6 +10483,8 @@ Kit.ShowCoord = table.freeze({
 			Rows = 4,
 			Quarters = 4,
 			Stations = 8,
+			Rings = 2, -- the strobes' inner and outer rings, each by azimuth
+			RingSort = table.freeze({ "azimuth", "id" }),
 			-- CAROUSEL's laser stations by beam side, one list of laser ids a station (spec e_fence): FRONT with the
 			-- first quarter, then NE, the second quarter's, NW, the third's, SW, the fourth's, SE
 			Fence = table.freeze({

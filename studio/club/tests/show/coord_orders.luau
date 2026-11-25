@@ -160,7 +160,7 @@ check(
 	"every ECLIPSE fixture is in exactly one of Quarters' groups"
 )
 check(#eclipse[ORDER.All].groups == 1 and partitions(eclipse[ORDER.All], eclipseSites), "All holds every site once")
-check(eclipse[ORDER.Blocks] == nil and eclipse[ORDER.Rings] == nil, "ECLIPSE builds only the orders its rules name")
+check(eclipse[ORDER.Blocks] == nil, "ECLIPSE builds only the orders its rules name (no blocks)")
 
 do
 	local rows = eclipse[ORDER.Rows].groups
@@ -277,6 +277,36 @@ do
 			and groupIs(halves[1], LAYER.Lasers, { "Booth3", "Booth4", "Stacks2", "Walls2", "Walls3", "Walls4" }),
 		"Halves is the north side then the south (Booth3, Booth4, Stacks2 and the north walls first)"
 	)
+end
+
+do
+	-- the strobes' ring order (RISER's chase): the inner two, then the outer four in the plan's angle order, in the
+	-- order the group lists them
+	local rings = eclipse[ORDER.Rings].groups
+	local inner, outer = {}, {}
+	for _, ref in rings[1] do
+		if ref.layer == LAYER.Strobes then
+			table.insert(inner, ref.id)
+		end
+	end
+	for _, ref in rings[2] do
+		if ref.layer == LAYER.Strobes then
+			table.insert(outer, ref.id)
+		end
+	end
+	check(#rings == ECLIPSE_RULES.Rings, "ECLIPSE's Rings has Rules.Rings groups")
+	check(
+		table.concat(inner, ",") == "Strobe90,Strobe270"
+			and table.concat(outer, ",") == "Strobe45,Strobe135,Strobe225,Strobe315",
+		"the strobes' rings are the inner 90, 270 then the outer 45, 135, 225, 315, each in azimuth order"
+	)
+	local ringed = true
+	for _, group in rings do
+		for _, ref in group do
+			ringed = ringed and FixtureOrders.rankOf(eclipse[ORDER.Rings], ref) ~= nil
+		end
+	end
+	check(ringed, "every ECLIPSE ring member has a rank")
 end
 
 do

@@ -24,11 +24,15 @@
 --   Blocks    Rules.Blocks: one slice per pylon, counted from the sites' pylon numbers; a site is in the slice whose
 --             pylon's bearing is nearest its own, the slices numbered from the pylon nearest the stage front (the
 --             direction of anchors.dj) by rising bearing. A bearing is the site's azimuth (degrees) or its place's
---   Rings     Rules.RingEdges: the sites by radius from the centre, one group per band between the edges (a band with no
---             site is left out), each sorted by Rules.RingSort's keys
+--   Rings     the sites by radius from the centre, each group sorted by Rules.RingSort's keys: with Rules.RingEdges one
+--             group per band between the edges (a band with no site is left out); else Rules.Rings groups, a layer's
+--             rings cut at its largest radius gaps (a tie of gaps cutting the inner) and the layers' k-th rings joined,
+--             so ECLIPSE's two strobe rings are the inner pair, then the outer four by azimuth
 --   Stations  Rules.Stations stops round the room: each Quarters arc is Stations / Quarters stops on from the one before,
 --             the first stop holding the first arc; the lasers are in the stops Rules.Fence names them in (by id; a
 --             laser of no list is in none); the strobes, which CAROUSEL leaves dark, are in none
+-- Mirror's pairing (Mirror.mirrorPairs) isn't used: it needs a centre tolerance and a maximum mismatch no rule gives, and
+-- it leaves a site beside the line solo, where these orders also need the rank from the line outward.
 -- No per-fixture randomness: every order is a function of the sites, anchors and rules, ties by id.
 -- API:
 --   FixtureOrders.build(venue, sites, anchors, rules) -> Outcome<Orders>
@@ -197,41 +201,40 @@ end
 
 -- rows ------------------------------------------------------------------------------------------------------------
 
--- one layer's sites cut into at most count rows by distance from the DJ
-local function rowsOf(f: Frame, list: { Site }, count: number): Groups
+-- one layer's sites cut into at most count groups by a measure: sites within f.tie of each other are one level and
+-- the levels are cut at the count - 1 largest gaps, a tie of gaps cutting the nearer (the lower measure)
+local function cutLevels(f: Frame, list: { Site }, count: number, measure: (Site) -> number): { { Site } }
 	local sorted = table.clone(list)
-	local depth: { [Site]: number } = {}
+	local value: { [Site]: number } = {}
 	for _, site in sorted do
-		depth[site] = depthOf(f, site)
+		value[site] = measure(site)
 	end
 	table.sort(sorted, function(a: Site, b: Site): boolean
-		if depth[a] ~= depth[b] then
-			return depth[a] < depth[b]
+		if value[a] ~= value[b] then
+			return value[a] < value[b]
 		end
 		return a.ref.id < b.ref.id
 	end)
-	-- levels: runs of sites at one distance
-	local levels: Groups = {}
-	local levelDepth: { number } = {}
+	local levels: { { Site } } = {}
+	local levelValue: { number } = {}
 	for _, site in sorted do
 		local last = #levels
-		if last > 0 and depth[site] - levelDepth[last] <= f.tie then
-			table.insert(levels[last], site.ref)
+		if last > 0 and value[site] - levelValue[last] <= f.tie then
+			table.insert(levels[last], site)
 		else
-			table.insert(levels, { site.ref })
-			table.insert(levelDepth, depth[site])
+			table.insert(levels, { site })
+			table.insert(levelValue, value[site])
 		end
 	end
 	if #levels <= count then
 		return levels
 	end
-	-- the count - 1 largest gaps between levels cut, a tie of gaps cutting the nearer
 	local gaps: { number } = {}
 	for k = 1, #levels - 1 do
 		gaps[k] = k
 	end
 	table.sort(gaps, function(a: number, b: number): boolean
-		local ga, gb = levelDepth[a + 1] - levelDepth[a], levelDepth[b + 1] - levelDepth[b]
+		local ga, gb = levelValue[a + 1] - levelValue[a], levelValue[b + 1] - levelValue[b]
 		if ga ~= gb then
 			return ga > gb
 		end
@@ -241,16 +244,34 @@ local function rowsOf(f: Frame, list: { Site }, count: number): Groups
 	for i = 1, count - 1 do
 		cut[gaps[i]] = true
 	end
-	local rows: Groups = { {} }
+	local groups: { { Site } } = { {} }
 	for k, level in levels do
-		for _, ref in level do
-			table.insert(rows[#rows], ref)
+		for _, site in level do
+			table.insert(groups[#groups], site)
 		end
 		if cut[k] then
-			table.insert(rows, {})
+			table.insert(groups, {})
 		end
 	end
-	return rows
+	return groups
+end
+
+local function refsOf(groups: { { Site } }): Groups
+	local out: Groups = {}
+	for k, group in groups do
+		out[k] = {}
+		for _, site in group do
+			table.insert(out[k], site.ref)
+		end
+	end
+	return out
+end
+
+-- one layer's sites cut into at most count rows by distance from the DJ
+local function rowsOf(f: Frame, list: { Site }, count: number): Groups
+	return refsOf(cutLevels(f, list, count, function(site: Site): number
+		return depthOf(f, site)
+	end))
 end
 
 -- quarters --------------------------------------------------------------------------------------------------------
@@ -483,7 +504,26 @@ local function keyBefore(f: Frame, a: Site, b: Site, key: string): boolean?
 	return va < vb
 end
 
-local function ringsOf(f: Frame, sites: { Site }, edges: { number }, keys: { CoordNames.SortKey }): Groups
+-- a group of sites sorted by the sort keys, as refs
+local function sortedRing(f: Frame, band: { Site }, keys: { CoordNames.SortKey }): { FixtureRef }
+	table.sort(band, function(a: Site, b: Site): boolean
+		for _, key in keys do
+			local before = keyBefore(f, a, b, key)
+			if before ~= nil then
+				return before
+			end
+		end
+		return refLess(a.ref, b.ref)
+	end)
+	local ring: { FixtureRef } = {}
+	for _, site in band do
+		table.insert(ring, site.ref)
+	end
+	return ring
+end
+
+-- the rings between the edges
+local function ringsByEdges(f: Frame, sites: { Site }, edges: { number }, keys: { CoordNames.SortKey }): Groups
 	local bands: { { Site } } = {}
 	for k = 1, #edges + 1 do
 		bands[k] = {}
@@ -501,23 +541,33 @@ local function ringsOf(f: Frame, sites: { Site }, edges: { number }, keys: { Coo
 	local rings: Groups = {}
 	for _, band in bands do
 		if #band > 0 then
-			table.sort(band, function(a: Site, b: Site): boolean
-				for _, key in keys do
-					local before = keyBefore(f, a, b, key)
-					if before ~= nil then
-						return before
-					end
-				end
-				return refLess(a.ref, b.ref)
-			end)
-			local ring: { FixtureRef } = {}
-			for _, site in band do
-				table.insert(ring, site.ref)
-			end
-			table.insert(rings, ring)
+			table.insert(rings, sortedRing(f, band, keys))
 		end
 	end
 	return rings
+end
+
+-- each layer's rings cut at its largest radius gaps, the k-th rings of the layers joined
+local function ringsByCount(
+	f: Frame,
+	layers: { [string]: { Site } },
+	names: { string },
+	count: number,
+	keys: { CoordNames.SortKey }
+): Groups
+	local parts: { Groups } = {}
+	for _, name in names do
+		local part: Groups = {}
+		for _, band in
+			cutLevels(f, layers[name], count, function(site: Site): number
+				return radiusOf(f, site)
+			end)
+		do
+			table.insert(part, sortedRing(f, band, keys))
+		end
+		table.insert(parts, part)
+	end
+	return join(parts)
 end
 
 -- stations --------------------------------------------------------------------------------------------------------
@@ -651,7 +701,10 @@ function FixtureOrders.build(_venue: string, sites: { Site }, anchors: Anchors, 
 	end
 	if rules.RingEdges ~= nil then
 		named = true
-		put(ORDER.Rings, ringsOf(f, sites, rules.RingEdges, rules.RingSort or {}))
+		put(ORDER.Rings, ringsByEdges(f, sites, rules.RingEdges, rules.RingSort or {}))
+	elseif rules.Rings ~= nil then
+		named = true
+		put(ORDER.Rings, ringsByCount(f, layers, names, rules.Rings, rules.RingSort or {}))
 	end
 	if rules.Stations ~= nil then
 		named = true
