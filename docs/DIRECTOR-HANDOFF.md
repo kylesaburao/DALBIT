@@ -16,8 +16,9 @@ Main looks: the user chose "Add variants" (2 or 3 per main pattern, picked per t
 Head speed: the user, "make max head movement speed 1.5x" and "my intent is to permit faster transition and less mandatory dark time" (designs use 1.5x the Kit speed and
 acceleration caps; moves go lit as coordinated sweeps where they can, dark only where needed).
 Implementation (the user: "In parallel, get the roblox implementation started"): brief 85 (generic layer only) to the
-builder lasers, started 2026-11-24, offline. Round 2 judge running on the revised proposals; the designer is at
-~477k tokens, so a later revision goes to a fresh Fable designer from the files. Stale docs noted, not fixed: brief 55 says 10 flashes/s (code 20); README 33.3
+builder lasers, started 2026-11-24, offline. The six proposals and the layer PASSED the judge loop in round 4
+(firing/proposals/, src/patterns.py the single spec); waiting on the user's review and acceptance before they become
+the build spec. Stale docs noted, not fixed: brief 55 says 10 flashes/s (code 20); README 33.3
 says 72 stadium lasers (92); Kit ClubHead comment says Range cap 60 (now 120).
 
 ## Live: session dir6 (2026-11-19)
