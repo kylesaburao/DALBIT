@@ -198,6 +198,7 @@ local connections = {
 				Levels.resume(s)
 			else
 				Levels.rest(s)
+				Heads.release(s)
 			end
 		end
 		if active then
@@ -214,6 +215,7 @@ local connections = {
 local stopping: RBXScriptConnection
 stopping = script.Destroying:Connect(function()
 	stopping:Disconnect()
+	Heads.close(s)
 	for _, conn in connections do
 		conn:Disconnect()
 	end
