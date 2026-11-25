@@ -132,3 +132,8 @@ this brief builds only the generic layer they plug into.
 26. **Live in MOONLIGHT** (the user, 2026-11-25: "Begin work on the fixes for lighting and lasers. Current scope is only
     to resolve those issues, and deploy the new set of lighting and lasers to MOONLIGHT."): once the fixes pass their
     Play, the MOONLIGHT turn ships with `Kit.ShowCoord.Pattern.Enabled` and `Landing.Enabled` on, merged with main.
+27. **Ring heads under patterns** (the user, 2026-11-25, "Patterns own all heads"): while a pattern plays, every head
+    it lights is lit as drawn; the brief 46 ring-head dimming rule (`HeadLitShare`) applies only outside patterns.
+28. **Ring lasers ride the rings** (the user, 2026-11-25, "Ride with the rings"): in still-aim patterns, a ring laser's
+    aim stays fixed relative to its ring, so its beam moves with the ring's ride; still-aim checks compare aim
+    directions in the ring's frame, not beam ends.
