@@ -474,7 +474,7 @@ local function landing(venue: string): (Ctx) -> ()
 		if reply.landingFolder ~= true then
 			ctx.notRun(
 				CHECK.Landing,
-				"no landing light Folder in the client's workspace (LandingRig exports no Names.Folder, or no light was made)"
+				"no landing light Folder of venue " .. venue .. " in the client's workspace (its rig made no light)"
 			)
 			return
 		end

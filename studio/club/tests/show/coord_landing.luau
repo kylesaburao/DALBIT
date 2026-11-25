@@ -7,7 +7,8 @@
 --   with more spots than budget takes exactly the nearest ones (checked against a plain sort), nearest first, the rest
 --     drawn in index order, every index in exactly one list;
 --   breaks a tie of distance by index (the earlier index stays real);
---   counts only the first count spots and reuses its record with no leftover from a larger previous frame.
+--   counts only the first count spots and reuses its record with no leftover from a larger previous frame;
+-- and each venue's lights have their own Folder name (a shared one would read one venue's dark lights as the other's).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_landing.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
@@ -55,6 +56,19 @@ local function listed(list: { number }, count: number): string
 		parts[i] = tostring(list[i])
 	end
 	return table.concat(parts, ",")
+end
+
+-- folders ------------------------------------------------------------------------------------------------------------
+
+do
+	local eclipse = LandingLights.folderName(Kit.ShowVenues.eclipse.Id)
+	local stadium = LandingLights.folderName(Kit.ShowVenues.hanmadang.Id)
+	check(eclipse ~= stadium, "each venue's lights have their own Folder, so one venue's never reads as the other's")
+	check(
+		string.sub(eclipse, 1, #LandingLights.Names.Folder) == LandingLights.Names.Folder
+			and string.find(eclipse, Kit.ShowVenues.eclipse.Id, 1, true) ~= nil,
+		"a venue's Folder is the stem and the venue's id"
+	)
 end
 
 -- placement ---------------------------------------------------------------------------------------------------------

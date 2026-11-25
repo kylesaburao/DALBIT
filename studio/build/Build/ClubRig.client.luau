@@ -142,7 +142,7 @@ s.lampAccents, s.lampWhite = Lamps.colours(Kit)
 
 -- the landing light (brief 85 item 6): none, and its module not loaded, while Kit.ShowCoord.Landing.Enabled is false
 local Landing: LandingRig? = nil
-local landing: typeof(require(ReplicatedStorage.DalbitClub.LandingRig).new()) = nil
+local landing: typeof(require(ReplicatedStorage.DalbitClub.LandingRig).new(rig)) = nil
 local feedLanding: ((number, Vector3, Vector3, number, number, number, number, number) -> ())? = nil
 -- whether a real landing light owns a head's floor (its own SpotLight is then off), and the answer of none owning
 local owning: ((number) -> boolean)? = nil
@@ -151,7 +151,7 @@ local function owningNone(_: number): boolean
 end
 if Kit.ShowCoord.Landing.Enabled then
 	local module = require(club:WaitForChild(M.LandingRig)) :: LandingRig
-	local made = module.new()
+	local made = module.new(rig)
 	Landing, landing = module, made
 	if made ~= nil then
 		feedLanding = function(key, hit, direction, radius, level, r, g, b)

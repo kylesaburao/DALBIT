@@ -23,7 +23,8 @@
 --   led      ECLIPSE's LedWall and LedFace panels (the parts with a Col attribute): lit while their Transparency is under
 --            Kit.Detail.LED_DIM; the stadium's LED is not read here
 --   white    a lit fixture whose colour is CoordVenueLamps.colours' white (Kit.LightColorLed)
---   landing  lights: the SpotLights lit (Enabled, Brightness over 0) in the landing light's Folder (LandingRig's Names.Folder);
+--   landing  lights: the SpotLights lit (Enabled, Brightness over 0) in the venue's own landing light Folder
+--            (LandingRig.folderName of the venue; the other venue's Folder is never read);
 --            pools: the stadium cones' pool parts (StadiumRigNames.Pool) whose beam is Enabled; cones: the stadium's lit
 --            heads (each may draw a pool); owned: ECLIPSE heads lit with their own lens light off
 -- Reads only; nothing in the place changes. Test: the judgements are tests/playkit_recipe_coord_rules.luau's; this glue is
@@ -192,13 +193,9 @@ local function poolsNow(): { Beam }
 	return out
 end
 
--- what LandingRig exports of its names: its Folder, once it exports them
-type LandingRigNames = { Names: { Folder: string }? }
-
-local function landingFolder(): Instance?
-	local exported = LandingRig :: unknown
-	local names = (exported :: LandingRigNames).Names
-	return if names ~= nil then Workspace:FindFirstChild(names.Folder) else nil
+-- the venue's landing light Folder, once its rig has made a light
+local function landingFolder(venue: string): Instance?
+	return Workspace:FindFirstChild(LandingRig.folderName(venue))
 end
 
 local function stateOf(e: Emitter, white: Color3)
@@ -246,7 +243,7 @@ local function stringOf(attr: any): string?
 	return if type(attr) == "string" then attr else nil
 end
 
-local function sampleOf(rig: Model, fx: Fixtures, white: Color3, song: number): Sample
+local function sampleOf(rig: Model, venue: string, fx: Fixtures, white: Color3, song: number): Sample
 	local lasers, whiteLasers, sigLasers = tally(fx.lasers, white, false)
 	local aimMoved = 0
 	for _, e in fx.lasers do
@@ -266,7 +263,7 @@ local function sampleOf(rig: Model, fx: Fixtures, white: Color3, song: number): 
 	local strobes, whiteStrobes, sigStrobes, edges = tally(fx.strobes, white, true)
 	local led, whiteLed = tally(fx.led, white, false)
 	local lights, owned = 0, 0
-	local folder = landingFolder()
+	local folder = landingFolder(venue)
 	for _, d in childrenOf(folder) do
 		for _, light in d:GetChildren() do
 			if light:IsA("SpotLight") and light.Enabled and light.Brightness > 0 then
@@ -368,7 +365,7 @@ local function sampleRig(req: { [string]: any }): { [string]: any }
 		if seconds == nil then
 			unread += 1
 		else
-			local now = sampleOf(rig, fx, white, seconds)
+			local now = sampleOf(rig, venue, fx, white, seconds)
 			if last == nil or not same(last, now) then
 				table.insert(samples, now)
 			end
@@ -377,7 +374,7 @@ local function sampleRig(req: { [string]: any }): { [string]: any }
 		RunService.Heartbeat:Wait()
 	end
 	watch.destroy()
-	local landing = landingFolder()
+	local landing = landingFolder(venue)
 	return { found = true, census = census, samples = samples, unread = unread, landingFolder = landing ~= nil }
 end
 

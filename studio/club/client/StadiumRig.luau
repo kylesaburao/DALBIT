@@ -228,7 +228,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		heads = {},
 		lasers = {},
 		cones = cones,
-		landing = if cones ~= nil then LandingRig.new() else nil,
+		landing = if cones ~= nil then LandingRig.new(root) else nil,
 		cap = nil,
 		stops = stops,
 		fan = fan,

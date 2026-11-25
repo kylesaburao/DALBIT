@@ -30,7 +30,9 @@
 --   Rules.calm(samples, from, to)          no strobe on-edge, no strobe lit and no white of any family in [from, to), the REDUCE
 --                                          MOTION form; NotRun when no pattern was seen
 --   Rules.landing(samples, census, budget, from, to)  landing lights on never above `budget`, some on in [from, to), and
---                                          the drawn pools and the lens lights consistent with them (below)
+--                                          the drawn pools and the lens lights consistent with them (below); NotRun
+--                                          with none on, naming the most heads lit in the window (none lit: no spot to
+--                                          land; some lit: the lights themselves stayed dark)
 --   Rules.console(errors, fragments)       the errors whose text holds one of the fragments (PlayKitNoise's error entries)
 -- Landing, by venue: with drawn pools (`pools` in the census) a lit head has a real light or a pool, never both, so
 -- pools + lights is at most the heads lit (`cones`); without drawn pools (ECLIPSE) a real light takes the head's own
@@ -416,10 +418,11 @@ end
 
 function Rules.landing(samples: { Sample }, census: Census, budget: number, from: number, to: number): Verdict
 	local drawn = census.pools > 0
-	local most, held = 0, 0
+	local most, held, headsLit = 0, 0, 0
 	local broken: string? = nil
 	for _, s in statesIn(samples, from, to) do
 		most = math.max(most, s.lights)
+		headsLit = math.max(headsLit, s.heads)
 		if s.lights > budget then
 			broken = broken
 				or string.format("%d landing lights on at %.3f s, over the budget %d", s.lights, s.t, budget)
@@ -447,7 +450,14 @@ function Rules.landing(samples: { Sample }, census: Census, budget: number, from
 		end
 	end
 	if most == 0 then
-		return notRun(string.format("no landing light was on in %s", window(from, to)))
+		return notRun(
+			string.format(
+				"no landing light was on in %s; most heads lit %d of %d",
+				window(from, to),
+				headsLit,
+				census.heads
+			)
+		)
 	end
 	if broken ~= nil then
 		return verdict(false, broken)

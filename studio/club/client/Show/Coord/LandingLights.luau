@@ -5,7 +5,13 @@
 -- degrees), so the light follows the head every frame and lights dancers from the fixture's side. Up to Budget a player:
 -- the lit spots nearest the player's character take a real light; every other lit spot keeps a toned-down drawn pool
 -- (DrawnPoolTone), and no drawn disc lies under a real one. The client glue that owns the SpotLights calls it.
+-- Each venue's rig keeps its own lights in its own client Folder under workspace, named for the venue, so two venues'
+-- lights are never read as one.
 -- API:
+--   LandingLights.Names -> { Folder, Carrier, Separator }: the Folder names' stem, the carrier parts' name, and what
+--     joins the stem to a venue id
+--   LandingLights.folderName(venue) -> string
+--     the Folder name of the venue's lights: Names.Folder, Names.Separator, then the venue id (a Kit.ShowVenues key)
 --   LandingLights.newPick(capacity) -> LandingPick
 --     a pick record with room for capacity spots, reused every frame
 --   LandingLights.pick(spots, count, player, budget, out) -> number
@@ -25,7 +31,14 @@ type Vec3 = CoordTypes.Vec3
 type LandingSpot = CoordTypes.LandingSpot
 type LandingPick = CoordTypes.LandingPick
 
+local NAMES = table.freeze({ Folder = "LandingLights", Carrier = "LandingLight", Separator = "_" })
+
 local LandingLights = {}
+LandingLights.Names = NAMES
+
+function LandingLights.folderName(venue: string): string
+	return NAMES.Folder .. NAMES.Separator .. venue
+end
 
 function LandingLights.newPick(capacity: number): LandingPick
 	return { real = table.create(capacity), realCount = 0, drawn = table.create(capacity), drawnCount = 0 }

@@ -1,8 +1,9 @@
 --!strict
 -- LandingRig: the Roblox half of the real landing light (brief 85 item 6; the pure half is Show/Coord/LandingLights).
 -- A host (StadiumRig, ClubRigHeads) feeds it each frame the lit landing spots of its heads and commits once; it keeps one
--- pooled, anchored, see-through carrier Part holding a SpotLight per real light, in one client Folder under workspace (no
--- collision, query, touch or shadow of its own; nothing replicates). A SpotLight stands on its beam's line r / tan(Angle / 2)
+-- pooled, anchored, see-through carrier Part holding a SpotLight per real light, in its venue's own client Folder under
+-- workspace (LandingLights.folderName of the host rig's venue; no collision, query, touch or shadow of its own; nothing
+-- replicates). A SpotLight stands on its beam's line r / tan(Angle / 2)
 -- back from the hit (LandingLights.distance), Angle, Shadows and Brightness Kit.ShowCoord.Landing's, Range the cone's edge
 -- to the pool's rim (the distance over cos(Angle / 2)) plus Landing.RangeMargin, its colour the head's and its Brightness
 -- the default (Landing.Brightness, or a pattern's: setBase) times the head's level (at most a full one);
@@ -11,10 +12,12 @@
 -- each fed spot, to drop its drawn pool under a real light, and tone() for the strength of the pool of a spot with none.
 -- Off with Kit.ShowCoord.Landing.Enabled false: new answers nil and nothing is created.
 -- API:
---   LandingRig.Names -> { Folder, Carrier }, the names of the client Folder and carrier parts it makes
---   LandingRig.new() -> Rig?
+--   LandingRig.Names -> LandingLights.Names: the Folder names' stem, the carrier parts' name and the separator
+--   LandingRig.folderName(venue) -> string: LandingLights.folderName, the Folder name of a venue's lights
+--   LandingRig.new(rig) -> Rig?
 --     nil while Kit.ShowCoord.Landing.Enabled is false; else a rig that has made nothing yet (its Folder and lights are
---     made when first needed, and kept)
+--     made when first needed, and kept). rig is the host's show rig model: its venue is its VenueNames.Attr.Venue
+--     attribute, VenueNames.Default with none (the rule the show rigs follow), and names the Folder
 --   LandingRig.begin(rig)
 --     a frame's feed starts: no spots yet
 --   LandingRig.add(rig, key, hit, direction, radius, level, r, g, b)
@@ -38,12 +41,13 @@
 local CoordTypes = require("./Show/Coord/CoordTypes")
 local Kit = require("../DalbitShared/Kit")
 local LandingLights = require("./Show/Coord/LandingLights")
+local VenueNames = require("./VenueNames")
 
 type Vec3 = CoordTypes.Vec3
 type LandingSpot = CoordTypes.LandingSpot
 type LandingPick = CoordTypes.LandingPick
 
-local NAMES = table.freeze({ Folder = "LandingLights", Carrier = "LandingLight" })
+local NAMES = LandingLights.Names
 local CARRIER_SIZE = Vector3.new(0.2, 0.2, 0.2) -- a point of a part: it is never seen, hit or shadowed
 local HIDDEN = 1 -- a part's Transparency when fully see-through (Roblox's top)
 local NEVER = -1 -- a written value no light ever has, so the first write always lands
@@ -61,6 +65,8 @@ type Light = {
 
 export type Rig = {
 	tuning: typeof(Kit.ShowCoord.Landing),
+	-- the name of its venue's Folder, and the Folder once made
+	folderName: string,
 	folder: Folder?,
 	lights: { Light },
 	-- the lights on after the last commit
@@ -78,16 +84,20 @@ export type Rig = {
 }
 
 local LandingRig = {}
--- the names of the client Folder and carrier parts it makes (read by the brief 85 Play recipe)
+-- the names of the client Folders and carrier parts it makes (read by the brief 85 Play recipe)
 LandingRig.Names = NAMES
+LandingRig.folderName = LandingLights.folderName
 
-function LandingRig.new(): Rig?
+function LandingRig.new(rig: Instance): Rig?
 	local tuning = Kit.ShowCoord.Landing
 	if not tuning.Enabled then
 		return nil
 	end
+	local named = rig:GetAttribute(VenueNames.Attr.Venue)
+	local venue = if type(named) == "string" then named else VenueNames.Default
 	return {
 		tuning = tuning,
+		folderName = LandingLights.folderName(venue),
 		folder = nil,
 		lights = {},
 		active = 0,
@@ -166,7 +176,7 @@ local function make(rig: Rig): Light
 	local folder = rig.folder
 	if folder == nil then
 		local made = Instance.new("Folder")
-		made.Name = NAMES.Folder
+		made.Name = rig.folderName
 		made.Parent = workspace
 		rig.folder = made
 		folder = made
