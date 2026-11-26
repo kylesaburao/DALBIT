@@ -181,6 +181,10 @@ source for ports, checkouts and placeIds. The steps it runs:
   `msizes snippet <disk.tsv> --kit-opts` giving the opts. If any differ, add a probe file to each affected folder, recheck, then delete the probes. After a clean full compare, a later move that only edits or adds files in existing folders checks just those folders (`msizes snippet <disk.tsv> --folder <name>`).
   If that doesn't heal it, the user reconnects. Anything that requires the missing or stale modules fails until then, so
   Play and publishing wait until every size matches.
+- **Two Rojo plugins loaded double every add** (MOONLIGHT, 2026-11-25: two "Rojo 7.7.1" widgets in PluginGuiService;
+  brief 85's landing arrived as 61 duplicate scripts with identical Source, edits single). A size compare with extra
+  same-name scripts in the folders a range added points to it. The user restarts the serve and reconnects through one
+  plugin; a single probe file then gives one instance, and one copy of each pair is deleted before the compare.
 - **A stale duplicate can hide beside a synced script** (TestPlace3, 2026-11-09): ServerStorage.DalbitContext held two
   ModuleScripts named StreetKit, the Rojo one and an unmapped older copy left by an earlier build. Rojo keeps unknown
   instances, so the copy survives every sync, and a require by name may get it. When comparing the place with disk,
