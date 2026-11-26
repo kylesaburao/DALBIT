@@ -19,7 +19,12 @@
 --     t < toT, calling each(frame, want, tick) with the spec's State at the frame's tick (run's variant)
 --   Checks, each -> Check { name, ok, detail }:
 --     figures(h, run, fromT, toT, reduced, name)  every frame: the rig names the run's pattern and each laser lights the
---                                                  spec's beams (no more, no fewer)
+--                                                  spec's beams (no more, no fewer). Reduced, a frame within
+--                                                  Kit.ShowCoord.Grid.ReduceFadeBeats of the run's start may instead show
+--                                                  the fade ramp (the director's ruling (a)): the spec's lasers whose level
+--                                                  times sinceStart / ReduceFadeBeats (CoordResolve's fade) the renderer
+--                                                  shows (FixturePose.level at Kit.Detail.BEAM_FADE_STEPS, RigStadiumSetup's
+--                                                  laser steps, above 0); from ReduceFadeBeats on, the spec's beams only
 --     heads(h, run, fromT, toT, name)             on every frame where the spec lights every head: the lit heads are the
 --                                                  spec's, every ring head lit
 --     capped(h, fromT, toT, name)                 a stretch with no pattern: no frame names a pattern and the ring heads
@@ -34,6 +39,7 @@
 --   CoordHarnessStadiumChecks.report(check) -> boolean prints the check's PASS or FAIL line
 --   CoordHarnessStadiumChecks.finish(suite, results) prints the totals and errors when a check failed
 local BeatMap = require("../../client/Show/BeatMap")
+local FixturePose = require("../../client/FixturePose")
 local Carousel = require("../../client/Show/Coord/Patterns/Carousel")
 local CoordNames = require("../../client/Show/Coord/CoordNames")
 local KickWave = require("../../client/Show/Coord/Patterns/KickWave")
@@ -162,6 +168,19 @@ local function wantLasers(want: State): ({ [string]: number }, number)
 	return out, n
 end
 
+-- the spec's lasers the renderer shows on the REDUCE MOTION fade ramp at share of the fade (the header): each whose level
+-- times share is above the renderer's lowest step
+local function rampLasers(want: State, share: number, steps: number): { [string]: number }
+	local out: { [string]: number } = {}
+	local lit: { [string]: CoordOracle.Light } = want[LAYER.Lasers] or {}
+	for id, l in lit do
+		if FixturePose.level(l.level * share, steps) > 0 then
+			out[id] = l.beams
+		end
+	end
+	return out
+end
+
 -- the lasers whose lit beams differ from the spec's
 local function differ(a: { [string]: number }, b: { [string]: number }): number
 	local n = 0
@@ -194,9 +213,23 @@ function CoordHarnessStadiumChecks.figures(
 	reduced: boolean,
 	name: string
 ): Check
-	local frames, bad, attr = 0, 0, 0
+	local frames, bad, attr, ramp = 0, 0, 0, 0
 	local peak, peakWant, firstBad = 0, 0, nil :: number?
 	local seen, seenWant = {} :: { [string]: boolean }, {} :: { [string]: boolean }
+	local fade, steps = h.kit.ShowCoord.Grid.ReduceFadeBeats, h.kit.Detail.BEAM_FADE_STEPS
+	-- whether the frame shows the fade ramp at its share (the header): reduced, inside the fade, the ramp's lasers
+	local function onRamp(f: Frame, want: State, lit: { [string]: number }, n: number): boolean
+		local since = (BeatMap.beatAt(h.schedule.map, f.t) :: number) - run.startBeat
+		if not reduced or since >= fade then
+			return false
+		end
+		local ramped = rampLasers(want, math.clamp(since / fade, 0, 1), steps)
+		local m = 0
+		for _, k in ramped do
+			m += k
+		end
+		return n == m and differ(lit, ramped) == 0
+	end
 	CoordHarnessStadiumChecks.walk(h, run, fromT, toT, reduced, function(f: Frame, want: State)
 		frames += 1
 		local lit, n = litLasers(h.census, f)
@@ -210,7 +243,9 @@ function CoordHarnessStadiumChecks.figures(
 		peak, peakWant = math.max(peak, n), math.max(peakWant, m)
 		local named = f.pattern == run.pattern
 		attr += if named then 0 else 1
-		if not named or n ~= m or differ(lit, spec) > 0 then
+		if named and (n ~= m or differ(lit, spec) > 0) and onRamp(f, want, lit, n) then
+			ramp += 1
+		elseif not named or n ~= m or differ(lit, spec) > 0 then
 			bad += 1
 			firstBad = firstBad or f.t
 		end
@@ -219,13 +254,14 @@ function CoordHarnessStadiumChecks.figures(
 		name = name,
 		ok = frames > 0 and bad == 0,
 		detail = string.format(
-			"%s %s: %d of %d frames off the spec (%d not naming the pattern), first %s; lit beams peak %d (spec %d); lasers lit %d (spec %d)",
+			"%s %s: %d of %d frames off the spec (%d not naming the pattern), first %s; %d on the fade ramp; lit beams peak %d (spec %d); lasers lit %d (spec %d)",
 			run.pattern,
 			window(fromT, toT),
 			bad,
 			frames,
 			attr,
 			if firstBad ~= nil then string.format("%.3f s", firstBad) else "none",
+			ramp,
 			peak,
 			peakWant,
 			size(seen),
