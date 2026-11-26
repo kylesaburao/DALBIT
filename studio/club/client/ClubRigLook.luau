@@ -14,7 +14,9 @@
 --       and beat flashes), the heads flash on it and on the "Strobe" cue in place of this script's drops and RaveRig's
 --       beat flashes: a beat flash (the bus's headBoost set) the head's limit holds back is left out, and lights the
 --       heads headBoost times as bright; the strobes keep this script's drops and RaveRig's beat flashes, or follow the
---       bus's strobe while the room's families are set. While the pattern slot's Strobes layer plays (s.lamps,
+--       bus's strobe while the room's families are set. While the bus's slotHeads says the pattern slot holds the heads
+--       (brief 85 item 24: one drop clock), the heads flash on the "Strobe" cue alone, at no boost: neither this script's
+--       drops, RaveRig's beat flashes nor the bus's headDown flash them. While the pattern slot's Strobes layer plays (s.lamps,
 --       CoordVenueLamps), each strobe flashes once per fire of its own (its model's number the layer's index:
 --       CoordVenueLamps.wish), through the same limiter, an accepted flash recorded (s.strobeFire) and lit at its
 --       fire's level (s.strobeLevel, by place); the "Strobe" cue still flashes them, and none flash with reduce motion on.
@@ -137,6 +139,10 @@ end
 -- back left out) and the Strobe cue, else this script's drops and RaveRig's beat flashes
 local function headDownOf(s: State, key: string, ownDown: boolean, gap: number): boolean
 	local cones = s.cones
+	if cones ~= nil and cones.slotHeads == true then
+		-- the pattern slot holds the heads: one drop clock, the slot's (brief 85 item 24); the staff's Strobe cue outranks it
+		return s.cue == CUE.Strobe
+	end
 	local busDown = if cones ~= nil then cones.headDown else nil
 	if cones == nil or busDown == nil then
 		return ownDown or raveDownOf(s, key, gap)
@@ -166,7 +172,9 @@ function ClubRigLook.flashes(s: State)
 	local raveBoost = if s.raveFlash and not ownDown and boostAt ~= nil then boostAt else 1
 	local cones = s.cones
 	local headBoost = raveBoost
-	if cones ~= nil and cones.headDown ~= nil then
+	if cones ~= nil and cones.slotHeads == true then
+		headBoost = 1
+	elseif cones ~= nil and cones.headDown ~= nil then
 		local busBeat = cones.headBoost
 		headBoost = if busBeat ~= nil and cue ~= CUE.Strobe then busBeat else 1
 	end

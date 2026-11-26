@@ -5,6 +5,7 @@
 --   ClubRigHeads.land(s, radius, sink)  -- each lit head's landing spot (a pool of radius studs) given to sink (the
 --                                          landing light's feed)
 --   ClubRigHeads.landed(s, owns)  -- each head's own SpotLight off where owns(its index) (a real landing light lights its floor)
+--   ClubRigHeads.Follow           -- Head.slotFollow's values: On (following the slot's planned pose), Warned (and warned)
 -- The heads scan the dance pit (its box PitBox and PitSize, in the box's own axes, so the scan turns with the Building)
 -- across the motion's spread and keep scanning through a drop and under "Strobe": they flash where they are. The VIP
 -- heads (each with the part of the VIP ledge it can light as its VipBox and VipSize attributes) sweep that part the same
@@ -23,7 +24,13 @@
 -- says; through a special moment and its ease (ClubRave.moment) the aim is the bus's blend of the way from this script's
 -- own scan target to the bus's, and each head moves by ClubRave.slew (at the bus's speed share of its caps, its speed
 -- changing at most the bus's accel), its speed kept every frame so a moment starts from the head's own motion; with
--- reduce motion they move at most the CalmSpeed of their speeds.
+-- reduce motion they move at most the CalmSpeed of their speeds. While the bus's slotHeads says the pattern slot holds
+-- the heads (brief 85 items 24 and 27), a head the bus aims takes the planned pose straight through every frame, with no
+-- ease, blend, reach pull-in or speed cap (the planner timed the move under the caps; reduce motion's CalmSpeed still
+-- holds), lit at the bus's level and role with no drop or beat flash (ClubRigLook); a head it doesn't aim keeps the scan.
+-- The caps stay as a guard: a planned step over a head's caps (the bus's speed share, else the motion's, of its pan
+-- and tilt speeds) warns once per head per hold, the hold's first frame (the hand-over) left out (Head.slotFollow, a
+-- ClubRigHeads.Follow value).
 -- The beams (item 17): at the beams' level (s.shaft, or the bus's), each runs along its light's aim to BeamClear over the
 -- floor it aims at (the pit's, or the VIP ledge's on a VIP turn; at most its Range), as wide as the head's burst cone
 -- there, widening up to BeamCapLength and then thinning as BeamCapLength over its length, fading out at its end, so no
@@ -46,8 +53,16 @@ type Bus = ClubRigState.Bus
 
 local TURN = 2 * math.pi -- a full turn, in radians
 local raveSlew = ClubRave.slew
+local MODULE = "ClubRigHeads"
+-- a planned step over a head's caps: the head, its pan and tilt steps and caps in degrees
+local OVER_CAP =
+	"%s: head %d's planned pose steps pan %.2f / %.2f, tilt %.2f / %.2f degrees in one frame, over its caps"
 
 local ClubRigHeads = {}
+
+-- a head's following of the slot's planned pose (Head.slotFollow): following, and following with its warning said
+ClubRigHeads.Follow = table.freeze({ On = "On", Warned = "Warned" })
+local FOLLOW = ClubRigHeads.Follow
 
 -- head e's light and lens colours from the bus: its slot role's (white with the white lens), else white where the bus
 -- says so, else the wash's own
@@ -119,19 +134,69 @@ local function target(s: State, e: Head, i: number, cones: Bus?): (Vector3, bool
 	return aim, vip
 end
 
--- head e turned toward its target at the frame's speed, eased, under its caps (the bus's slew with the cones' accel)
-local function turn(s: State, e: Head, i: number, speed: number, ease: number)
-	local c, dt, cones = s.cfg, s.dt, s.cones
-	local aim = target(s, e, i, cones)
+-- head e's pan and tilt toward aim (the tilt within TiltMax): of the two equivalent pairs (pan a half turn round, tilt
+-- mirrored) the one nearer its pose now
+local function poseOf(s: State, e: Head, aim: Vector3): (number, number)
 	local d = e.panRest:VectorToObjectSpace(aim - e.origin)
 	local phi = math.atan2(-d.X, -d.Z)
-	local theta = math.min(math.atan2(math.sqrt(d.X * d.X + d.Z * d.Z), -d.Y), c.tiltMax)
-	-- the same aim with the pan a half turn round and the tilt mirrored: take the nearer
+	local theta = math.min(math.atan2(math.sqrt(d.X * d.X + d.Z * d.Z), -d.Y), s.cfg.tiltMax)
 	local phi2 = wrap(phi + TURN / 2)
 	local mirrored = math.abs(wrap(phi2 - e.phi)) + math.abs(-theta - e.theta)
 	if mirrored < math.abs(wrap(phi - e.phi)) + math.abs(theta - e.theta) then
-		phi, theta = phi2, -theta
+		return phi2, -theta
 	end
+	return phi, theta
+end
+
+-- the caps as a guard (brief 85 item 27): a planned step over the head's caps (share of its pan and tilt speeds) warns
+-- once per head per run of the slot's hold, never on the frame the hold takes the head (a hand-over, not a move)
+local function guard(s: State, e: Head, dPhi: number, dTheta: number, share: number)
+	local c, dt = s.cfg, s.dt
+	if e.slotFollow ~= FOLLOW.On then
+		e.slotFollow = e.slotFollow or FOLLOW.On
+		return
+	end
+	local vp, vt = c.panSpeed * share * dt, c.tiltSpeed * share * dt
+	if math.abs(dPhi) > vp or math.abs(dTheta) > vt then
+		e.slotFollow = FOLLOW.Warned
+		warn(
+			string.format(
+				OVER_CAP,
+				MODULE,
+				e.index,
+				math.deg(math.abs(dPhi)),
+				math.deg(vp),
+				math.deg(math.abs(dTheta)),
+				math.deg(vt)
+			)
+		)
+	end
+end
+
+-- head e at the pattern slot's planned aim (brief 85 items 5 and 27): the pose passes straight through, with no ease and
+-- no speed cap (the planner timed the move under the caps at share of the heads' speeds; guard warns past them), but
+-- reduce motion's calm cap; its speeds kept, so a hand-back to the slew starts from the head's own motion
+local function follow(s: State, e: Head, aim: Vector3, share: number)
+	local c, dt = s.cfg, s.dt
+	e.floorY = floorOf(c.pitBox, c.pitSize) + c.beamClear
+	local phi, theta = poseOf(s, e, aim)
+	local phi0, theta0 = e.phi, e.theta
+	guard(s, e, wrap(phi - phi0), theta - theta0, share)
+	local calmCap = s.calmCap
+	if calmCap ~= nil then
+		local vp, vt = c.panSpeed * calmCap * dt, c.tiltSpeed * calmCap * dt
+		phi, theta = wrap(phi0 + math.clamp(wrap(phi - phi0), -vp, vp)), theta0 + math.clamp(theta - theta0, -vt, vt)
+	end
+	e.phi, e.theta = phi, theta
+	if dt > 0 then
+		e.panVel, e.tiltVel = wrap(phi - phi0) / dt, (theta - theta0) / dt
+	end
+end
+
+-- head e turned toward its target at the frame's speed, eased, under its caps (the bus's slew with the cones' accel)
+local function turn(s: State, e: Head, i: number, speed: number, ease: number)
+	local c, dt, cones = s.cfg, s.dt, s.cones
+	local phi, theta = poseOf(s, e, (target(s, e, i, cones)))
 	local panSpeed, tiltSpeed = c.panSpeed, c.tiltSpeed
 	local vp, vt = panSpeed * speed * dt, tiltSpeed * speed * dt
 	local busSpeed = if cones ~= nil then cones.speed else nil
@@ -228,9 +293,17 @@ function ClubRigHeads.step(s: State)
 	if busOpen ~= nil then
 		open = busOpen
 	end
+	local slotAims = if cones ~= nil and cones.slotHeads == true then cones.aim else nil
+	local share = if cones ~= nil and cones.speed ~= nil then cones.speed else speed
 	for i, e in s.fx.heads do
-		if not hold then
-			turn(s, e, i, speed, ease)
+		local planned = if slotAims ~= nil then slotAims[e.index] else nil
+		if not hold and planned ~= nil then
+			follow(s, e, planned, share)
+		else
+			e.slotFollow = nil
+			if not hold then
+				turn(s, e, i, speed, ease)
+			end
 		end
 		pose(s, e)
 		open = light(s, e, i, open, headFlash)

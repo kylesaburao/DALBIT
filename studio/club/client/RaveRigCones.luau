@@ -47,6 +47,10 @@
 -- beat flash alone is on. ClubRig then flashes the heads on them in place of its own drops and RaveRig's beat flashes,
 -- its strobes and wash cut keeping the Kit map's. Both nil on every other frame (the flag off, a track with no list, a
 -- special moment and its ease, the core's fallback), so ClubRig's own drops and RaveRig's beat flashes flash the heads.
+-- The pattern slot's hold (bus.slotHeads, set by the rig session's resolve while the slot's Heads layer plays): on a
+-- frame the core fills, headDown and headBoost stay nil while it is set (the slot's frame is the heads' one drop clock,
+-- brief 85 item 24); on a frame this module keeps its own cone maths, it clears slotHeads, so ClubRig doesn't pass
+-- this module's aims through as the slot's.
 -- State: the heads' beat flash's last key, drop and end (h.headFlash), written here only.
 -- State: the handle's show, comfort, warner and the heads' own cue State, written here only (the comfort's fields by
 -- RigSession); the bus is the one the rig session passes (its venue's).
@@ -341,10 +345,13 @@ function RaveRigCones.write(
 	-- the heads' aims: the show core's (its speed, accel and blend over the above) and their own drop flash, else this
 	-- module's own aims
 	if headsShown(h, hs, music, track) then
-		if own then
+		-- while the slot holds the heads its frame is their one drop clock (brief 85 item 24): no flash of their own
+		if own and bus.slotHeads ~= true then
 			headDown(bus, c, hs, beat)
 		end
 	else
+		-- this module's own cones hold the heads this frame, so the slot doesn't (ClubRig eases and flashes them)
+		bus.slotHeads = nil
 		aimHeads(h, c, C, ledge, hs)
 	end
 	bus.active = true

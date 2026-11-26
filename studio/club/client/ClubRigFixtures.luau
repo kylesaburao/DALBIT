@@ -66,6 +66,9 @@ export type Head = {
 	tiltVel: number?,
 	beamLevel: number?,
 	beamColor: Color3?,
+	-- the pattern slot's hold (ClubRigHeads, brief 85): nil while the head isn't following the slot's planned pose, else
+	-- a ClubRigHeads.Follow value (following; following with its over-cap step warned this run)
+	slotFollow: string?,
 }
 -- number: its model's number (Build.Club's Strobe_n, Laser_n), the pattern slot's index for a strobe
 export type Lamp = {
