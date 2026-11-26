@@ -132,11 +132,6 @@ test("noWhite: heads in colour after the hit pass; a white head there fails nami
 	local f = Beat.noWhite(flash, CENSUS, FAM.Heads, 11.25, 13)
 	expect(f.status == STATUS.Fail, f.evidence)
 	expect(string.find(f.evidence, "first 12.000 s, last 12.000 s: H2, H3", 1, true) ~= nil, f.evidence)
-	-- the hit's white held past from: within the edge it ended there; past it, it is a flash
-	local late = { at(11, WHITE), at(11.3, LIT) }
-	expect(Beat.noWhite(late, CENSUS, FAM.Heads, 11.25, 13, 0.1).status == STATUS.Pass)
-	expect(Beat.noWhite(late, CENSUS, FAM.Heads, 11.25, 13, 0.01).status == STATUS.Fail)
-	expect(Beat.noWhite({ at(11, WHITE) }, CENSUS, FAM.Heads, 11.25, 13, 0.1).status == STATUS.Fail)
 end)
 
 test(

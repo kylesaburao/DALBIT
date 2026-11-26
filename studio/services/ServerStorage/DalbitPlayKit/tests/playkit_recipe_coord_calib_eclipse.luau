@@ -40,7 +40,6 @@ local CHAR = Rules.Char
 local VALUES: Judge.Values = {
 	barBeats = Kit.ClubLife.BarBeats,
 	landingBudget = Kit.ShowCoord.Landing.Budget,
-	stepBeats = Kit.ShowCoord.Grid.StepBeats,
 	drawsPools = false,
 }
 -- the planted head: its census index; the planted beam turns this many times the still tolerance
