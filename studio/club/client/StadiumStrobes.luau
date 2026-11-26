@@ -39,7 +39,9 @@
 --     CoordVenueLamps.barStrobes: the Strobes layer, else the LedBars layer, each bar's name to the layer's index), in
 --     place of write: a dark bar whose fire asks to flash
 --     (CoordVenueLamps.wish) lights when its limiter accepts the on-edge, the fire then recorded (CoordVenueLamps.flashed),
---     and stays lit deps.flashOn from it; a bar the layer doesn't address stays dark; under reduce motion (calm) all dark.
+--     and stays lit deps.flashOn from it or for as long as the layer holds that fire lit, whichever is longer (BURST's
+--     hit: its eighth note), with one limiter start per fire; a bar the layer doesn't address stays dark; under reduce
+--     motion (calm) all dark.
 --     Call StadiumStrobes.own first, as for write (its clock). Allocation: none
 --   StadiumStrobes.rest(s): every bound light off (no music, the session's release)
 --   StadiumStrobes.count(s) -> number: the lights bound
@@ -243,12 +245,22 @@ function StadiumStrobes.write(s: Strobes, on: boolean, held: boolean)
 	end
 end
 
+-- whether lamp n's fire is one its bar has flashed and the frame still holds lit (BURST's hit, an eighth note): one
+-- limiter start per fire, so the flash cap holds
+local function heldFire(s: Strobes, layer: CoordVenueLamps.LampLayer, n: number?): boolean
+	local level = CoordVenueLamps.level(layer, n)
+	if n == nil or level == nil or level <= 0 then
+		return false
+	end
+	return layer.fire[n] == true and s.fired[n] == layer.fireBeat[n]
+end
+
 -- a bar's state this frame under the pattern slot (the header's writeLamps)
 local function lampNext(s: Strobes, bar: Bar, layer: CoordVenueLamps.LampLayer, n: number?, calm: boolean): boolean
 	if calm then
 		return false
 	elseif bar.on then
-		return s.clock - bar.edge < s.deps.flashOn
+		return heldFire(s, layer, n) or s.clock - bar.edge < s.deps.flashOn
 	elseif not CoordVenueLamps.wish(layer, n, s.fired) then
 		return false
 	end
