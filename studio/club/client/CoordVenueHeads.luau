@@ -12,8 +12,8 @@
 -- darkened silently); a head whose look is out of its reach, or with no limits, keeps the session's aim, warned once.
 -- A move the beat map gives no tempo for (its window past the map's end) holds the current look, warned once.
 -- Handovers (the spec's "only a change between unrelated looks at a section line is made dark, in the time that move
--- needs", docs/detail-notes/85-coordinated-firing/INDEX.md item 6): when a frame's aims leave a head farther from the
--- aim it showed the frame before than its caps allow over the frame's time (a pattern or stage line between looks no
+-- needs", docs/detail-notes/85-coordinated-firing/INDEX.md item 6): when a frame's aims turn a head's beam farther from
+-- the one it showed the frame before than its caps can over the frame's time (a pattern or stage line between looks no
 -- planned move joins), the heads go dark from that frame for the time the move needs at the caps (MovePlan's Dark
 -- decision over every head's two ends) while each aim follows the quintic from the pose it showed to the schedule's,
 -- and come up on the new aim. When the slot takes the heads (a session's start, a join mid-track, the first pattern
@@ -70,8 +70,8 @@ local SAME_LANDING = 1 / 2
 local NO_REACH = "a head can't reach its look's target or has no limits; it keeps the session's aim"
 local DOWNGRADED = "a lit head move doesn't fit its window at the heads' caps; it is made dark"
 local NO_TEMPO = "the beat map gives no tempo at a head move's window; the heads hold their current look"
--- a head's aim may differ from the one it showed by its caps over the frame's time and this much float noise (radians)
--- before the change counts as a handover
+-- a head's beam may turn from the one it showed by what its caps allow over the frame's time and this much float noise
+-- (radians) before the change counts as a handover
 local JUMP_SLACK = 1e-6
 -- the farthest a head's pan is from its aim the short way: half a turn
 local HALF_TURN = math.pi
@@ -262,14 +262,25 @@ local function moving(s: State, c: Change, beat: number)
 	end
 end
 
--- whether head n's aim this frame is farther from the one it showed last than its caps allow over seconds
+-- the angle between the beams of two poses, radians: Aim.direction's (sin pan cos tilt, sin tilt, -cos pan cos tilt)
+-- of each, worked here so a frame allocates nothing
+local function beamAngle(pan0: number, tilt0: number, pan1: number, tilt1: number): number
+	local c0, c1 = math.cos(tilt0), math.cos(tilt1)
+	local dot = math.sin(pan0) * c0 * math.sin(pan1) * c1
+		+ math.sin(tilt0) * math.sin(tilt1)
+		+ math.cos(pan0) * c0 * math.cos(pan1) * c1
+	return math.acos(math.clamp(dot, -1, 1))
+end
+
+-- whether head n's beam this frame is farther from the one it showed last than its caps can turn it over seconds (a
+-- pan that turns a beam straight down, or a pose's other branch, moves no beam and is no handover)
 local function jumped(s: State, n: number, seconds: number): boolean
 	local l = s.fixtures[n].limits
 	if l == nil or not s.shown[n] or not s.lastShown[n] then
 		return false
 	end
-	return math.abs(s.pan[n] - s.lastPan[n]) > l.panVelocity * seconds + JUMP_SLACK
-		or math.abs(s.tilt[n] - s.lastTilt[n]) > l.tiltVelocity * seconds + JUMP_SLACK
+	local turn = beamAngle(s.lastPan[n], s.lastTilt[n], s.pan[n], s.tilt[n])
+	return turn > math.sqrt(l.panVelocity ^ 2 + l.tiltVelocity ^ 2) * seconds + JUMP_SLACK
 end
 
 -- the farthest pose from aim a head can show: the pan half a turn away, the tilt at the end of its range farther off

@@ -7,6 +7,9 @@
 --   - a held look's aim that misses its target: each head's intent (the stadium's) or its beam's floor point (ECLIPSE's
 --     bus target, RaveShow.ontoFloor's projection as RaveShow.fill makes it) off the look's floor target, a head left on
 --     the session's aim, or an aim outside the head's limits;
+--   - the slot taking the heads lit (its first frame isn't dark: the session's pose is unknown), or staying dark after
+--     the cut's landing; a handover between looks no planned move joins made lit, not timed by MovePlan's Dark decision
+--     on the two poses, or not landing on the new look's aim lit; a planned lit move cut dark;
 --   - a move that doesn't land on its bar line: the aim off the from look before the decision's start beat, or off the
 --     to look at the landing beat, or a decision other than MovePlan's on the same ends, limits, window and tempo;
 --   - a dark move dark outside its window (or lit inside it), in the intent's intensity and the bus level alike, and a
@@ -60,6 +63,8 @@ local PYLON_GROUP = SeoulShowPlan.Production.Names.Group.Pylon
 -- each venue's fastest tempo, the pattern READMEs' head-move tables (docs/detail-notes/85-coordinated-firing)
 local FASTEST_BPM = { [ECLIPSE] = 151, [STADIUM] = 194 }
 local SECONDS_PER_MINUTE = 60
+-- a client's frames a second, for a handover a frame apart
+local FRAME_RATE = 60
 -- the beat map's length in beats, and the landing beat of the moves tested (a bar line well inside it)
 local MAP_BEATS = 128
 local LAND_BEAT = 64
@@ -242,8 +247,15 @@ for _, venue in { { id = ECLIPSE, m = eclipse, looks = E_LOOKS }, { id = STADIUM
 	local ok, count = true, 0
 	for name, look in venue.looks do
 		local s = stateOf(venue.m.fixtures, venue.looks)
-		CoordVenueHeads.step(s, layerOf(#venue.m.fixtures, name, nil, MOVE.Snap, 0), map, LAND_BEAT)
-		ok = ok and s.active and not s.dark and aimsOn(s, venue.m.fixtures, look)
+		local layer = layerOf(#venue.m.fixtures, name, nil, MOVE.Snap, 0)
+		-- the slot takes the heads dark, on the look's aim, then shows it lit from the cut's landing
+		CoordVenueHeads.step(s, layer, map, LAND_BEAT)
+		local cut = s.cut
+		ok = ok and s.active and s.dark and cut ~= nil and aimsOn(s, venue.m.fixtures, look)
+		if cut ~= nil then
+			CoordVenueHeads.step(s, layer, map, cut.landBeat)
+			ok = ok and s.active and not s.dark and aimsOn(s, venue.m.fixtures, look)
+		end
 		count += 1
 	end
 	check(
@@ -408,6 +420,36 @@ do
 		d ~= nil and (if d.kind == MOVE.Dark then warnings == 1 else warnings == 0),
 		"a lit move downgraded to dark warns once (item 16), a lit one not at all"
 	)
+end
+
+-- a handover: a held look changed to one no planned move joins goes dark for the move, then lit on the new look -------
+
+do
+	local f = eclipse.fixtures
+	local bpm = FASTEST_BPM[ECLIPSE]
+	local map = mapAt(bpm)
+	local s = stateOf(f, E_LOOKS)
+	local columns, crown = layerOf(#f, LOOK.Columns, nil, MOVE.Snap, 0), layerOf(#f, LOOK.Crown, nil, MOVE.Snap, 0)
+	CoordVenueHeads.step(s, columns, map, 0)
+	local taken = assert(s.cut, "the slot takes the heads dark").landBeat
+	CoordVenueHeads.step(s, columns, map, taken)
+	local held = not s.dark and s.cut == nil
+	local beat = taken + 1
+	CoordVenueHeads.step(s, columns, map, beat)
+	-- the change comes one frame later (FRAME_RATE frames a second), far less time than the move needs at the caps
+	beat += bpm / SECONDS_PER_MINUTE / FRAME_RATE
+	CoordVenueHeads.step(s, crown, map, beat)
+	local cut = s.cut
+	local want = expected(f, E_LOOKS, LOOK.Columns, LOOK.Crown, MOVE.Dark, 0, bpm)
+	local seconds = if cut ~= nil then (cut.landBeat - cut.startBeat) * SECONDS_PER_MINUTE / bpm else -1
+	local ok = held and s.dark and cut ~= nil and cut.startBeat == beat and math.abs(seconds - want.seconds) < 1e-6
+	if cut ~= nil then
+		CoordVenueHeads.step(s, crown, map, (cut.startBeat + cut.landBeat) / 2)
+		ok = ok and s.dark
+		CoordVenueHeads.step(s, crown, map, cut.landBeat)
+		ok = ok and not s.dark and aimsOn(s, f, E_LOOKS[LOOK.Crown])
+	end
+	check(ok, "a change between looks no planned move joins is dark for MovePlan's Dark time from its frame, then lit")
 end
 
 -- a move past the beat map's end holds the current look ---------------------------------------------------------------

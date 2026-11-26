@@ -26,8 +26,9 @@ local CASE = Cases.Case
 local riser = Cases.data(CASE.RiserBurst)
 local dropS = assert(riser.dropS, "RiserBurst has a drop")
 local kick = Cases.data(CASE.KickWave)
--- the beats after a seek before the rig is judged (the session's first frames after it starts)
-local SETTLE_BEATS = 1
+-- the beats after a seek before the rig is judged (the session's first frames after it starts, with the slot taking
+-- the heads dark for the farthest move at their caps, CoordVenueHeads)
+local SETTLE_BEATS = 2
 -- RISER into BURST runs this many beats past the drop
 local PAST_DROP_BEATS = 2
 

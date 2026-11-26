@@ -3,8 +3,9 @@
 -- docs/reviews/85-review-hanmadang.md finding 4): on every frame where the spec (CoordOracle) lights every head, the lit
 -- heads are the spec's (by manifest fixture id), every ring head lit, so the ring-head cap (Kit's HeadLitShare,
 -- StadiumHeadCap) cuts none of them (CoordHarnessStadiumChecks.heads), over the first half of CAROUSEL's and KICK WAVE's
--- first spec cycle on StadiumPeakTimeTechno. The control: outside patterns the cap still applies, in the no-pattern
--- intro of StadiumTribalTechno (from its first beat, before its first run) over one round of the cap's selection
+-- first spec cycle on StadiumPeakTimeTechno, from HANDOVER_BEATS past its line (played from HANDOVER_BEATS before it,
+-- so the slot already holds the heads). The control: outside patterns the cap still applies, in the no-pattern intro of
+-- StadiumTribalTechno (from its first beat, before its first run) over one round of the cap's selection
 -- (HeadRestStepBeats times HeadRestGroups beats): no frame names a pattern, and the ring heads lit reach the cap and
 -- never pass it (CoordHarnessStadiumChecks.capped).
 -- Run from the repo root:
@@ -19,6 +20,9 @@ local TRACK = "StadiumPeakTimeTechno"
 local INTRO_TRACK = "StadiumTribalTechno"
 -- the windows' share of a pattern's first spec cycle: the first half
 local HALF = 1 / 2
+-- the beats after the pattern's line not judged: the heads' change from the look before is made dark there when no rule
+-- joins the two looks (INDEX.md item 6; CoordVenueHeads), RUNWAY's RINGS to CAROUSEL's ONE RING
+local HANDOVER_BEATS = 2
 
 local results: { boolean } = {}
 local h = Checks.new({ track = TRACK }, 0, ...)
@@ -27,7 +31,15 @@ for _, pattern in { P.Carousel, P.KickWave } do
 	local toT = run.startT + (Checks.cycleEnd(h, run) - run.startT) * HALF
 	local name = string.upper((string.gsub(run.pattern, "_", " ")))
 		.. ": every head the spec lights is lit, the ring heads uncut (fault 4, item 27)"
-	table.insert(results, Checks.report(Checks.heads(h, run, run.startT, toT, name)))
+	local fromT = h.schedule.timeAt(run.startBeat + HANDOVER_BEATS)
+	-- the lead-in: the pattern line and its handover played, unjudged, so the window opens on held heads
+	local t = h.schedule.timeAt(run.startBeat - HANDOVER_BEATS)
+	h.world.seek(t - Checks.FRAME_DT)
+	while t < fromT do
+		h.world.frame(t, Checks.FRAME_DT)
+		t += Checks.FRAME_DT
+	end
+	table.insert(results, Checks.report(Checks.heads(h, run, fromT, toT, name)))
 end
 
 local intro = Checks.new({ track = INTRO_TRACK }, 0, ...)
