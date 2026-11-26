@@ -53,7 +53,9 @@
 --     none) is this frame's head flash boost, on every head's light (StadiumHeads.light; VenueHeadLevels.flashBoost). With a
 --     cap, the intents shown (the moment's while there is one) step it and each head's light takes the boost at its gain
 --     (StadiumHeadCap.step and boost, at beat, the heads' whole beat, VenueHeadLevels.beat; nil holds the selection); a dark
---     or held cue moves no gain, and the rig going dark resets them. look (nil: none) is how a
+--     or held cue moves no gain, and the rig going dark resets them. While the pattern slot holds the heads (slotHeads,
+--     brief 85 item 27) the cap doesn't step and no boost lands: every head is lit as its intent draws it, and the cap
+--     resets as the slot hands the heads back, so the next frame's lit heads take their places at once. look (nil: none) is how a
 --     special moment shows its pools (ConeShape.PoolLook; StadiumMoments), read only with moment's intents, on each cone
 --     (StadiumCones.update)
 --   StadiumRig.look(rig, level)
@@ -62,6 +64,10 @@
 --     whether render's heads take each intent's own colour (the pattern slot's heads, in their roles' colours; an intent
 --     with none takes the one colour) or every head the one colour, VenueColours.head (the default, false); held until
 --     set again
+--   StadiumRig.slotHeads(rig, on)
+--     whether the pattern slot holds the heads (the slot's intents shown, no staff cue over them): render then draws
+--     every head as its intent has it, with no ring-head cap (Beams' HeadLitShare applies only outside patterns) and no
+--     flash boost; held until set again, the cap reset as it turns off
 --   StadiumRig.rest(rig)
 --     every head dark (its cone dark) and at its rest, its lens and Display as built, every laser dark with its beams' ends
 --     and its lens as built, every ring part at its built frame and size (the carry's rest): the rig as built
@@ -149,6 +155,8 @@ export type Rig = {
 	headsLit: boolean,
 	-- whether each head takes its intent's own colour this frame (intentColours), else the one colour of all
 	intentColours: boolean,
+	-- whether the pattern slot holds the heads this frame (slotHeads): no cap and no boost on them
+	slotHeads: boolean,
 	warned: { [string]: boolean },
 	seq: StadiumHeads.Seq,
 	warnOnce: StadiumHeads.Warn,
@@ -259,6 +267,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		seqs = seqs,
 		headsLit = false,
 		intentColours = false,
+		slotHeads = false,
 		warned = warned,
 		-- a beam's Transparency at a level step, made once per full transparency and step
 		seq = seq,
@@ -456,9 +465,11 @@ local function heads(
 	local own = rig.intentColours
 	local intents = if moment ~= nil then moment else frame.heads
 	local poolLook = if moment ~= nil then look else nil
-	local cap = rig.cap
+	-- the slot's heads lit as drawn: no cap, no boost (item 27)
+	local cap = if rig.slotHeads then nil else rig.cap
+	local headBoost = if rig.slotHeads then nil else boost
 	if cap ~= nil then
-		StadiumHeadCap.step(cap, intents, frame.headCount, beat, dt, boost)
+		StadiumHeadCap.step(cap, intents, frame.headCount, beat, dt, headBoost)
 	end
 	for i = 1, frame.headCount do
 		local intent = intents[i]
@@ -469,7 +480,7 @@ local function heads(
 				StadiumHeads.shortWay(h, intent.pan)
 			end
 			local moved = StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
-			local shown = if cap ~= nil then StadiumHeadCap.boost(cap, index, boost) else boost
+			local shown = if cap ~= nil then StadiumHeadCap.boost(cap, index, headBoost) else headBoost
 			local tint = if own and intent.color ~= nil then intent.color else colour
 			StadiumHeads.light(h, intent, tint, values, rig.seq, shown)
 			if cones ~= nil then
@@ -562,6 +573,14 @@ end
 
 function StadiumRig.intentColours(rig: Rig, on: boolean)
 	rig.intentColours = on
+end
+
+function StadiumRig.slotHeads(rig: Rig, on: boolean)
+	local cap = rig.cap
+	if rig.slotHeads and not on and cap ~= nil then
+		StadiumHeadCap.reset(cap)
+	end
+	rig.slotHeads = on
 end
 
 function StadiumRig.rest(rig: Rig)
