@@ -10718,7 +10718,7 @@ Kit.ShowCoord = table.freeze({
 		}),
 	}),
 	Landing = table.freeze({
-		Enabled = false,
+		Enabled = true,
 		Angle = 60,
 		Shadows = true,
 		Budget = 64, -- the user: "bump limit to 64 shadowed lights"
@@ -10730,7 +10730,7 @@ Kit.ShowCoord = table.freeze({
 		LensClear = 1, -- studs: clear of the lens's own front, so the fixture's body never shadows its landing light
 	}),
 	Pattern = table.freeze({
-		Enabled = false,
+		Enabled = true,
 	}),
 })
 -- The haze's swell into each drop in both venues (brief 51 items 28 and 71, studio/club/client/HazeSwell.luau, on
