@@ -5,7 +5,8 @@
 -- wall and the console's LED face run their patterns, the lasers fire on bursts and sweep and spread their fan, the
 -- north glass's lines chase and the light under the flush door pulses, all with the music's level; the halo's glow lines
 -- breathe with the set's swell, and the corona with the halo's glow; the VIP dance inlay pulses on the club signal.
--- This script is the rig's facade: its lookups, its two frame handlers and their order. The parts are the ClubRig*
+-- This script is the rig's facade: its lookups, its two frame handlers and their order (render steps bound after the
+-- rig session's, Kit.ClientGate.Render, so each frame renders the bus RaveRig's session wrote in it). The parts are the ClubRig*
 -- ModuleScripts in ReplicatedStorage.DalbitClub (studio/club/client), each with its contract in its header:
 --   ClubRigNames     the names ClubRig reads that no other module exports
 --   ClubRigConfig    the build values, read once from this script's attributes
@@ -236,33 +237,36 @@ end
 local near = Kit.ClientGate.ClubRig
 local gate = ProximityGate.new(near.Margin, near.Hysteresis, near.Interval)
 
-local connections = {
-	RunService.RenderStepped:Connect(function(dt: number)
-		local active, changed = ProximityGate.step(gate, dt, cameraDistance)
-		if changed then
-			rig:SetAttribute(R.Dormant, not active)
-			if active then
-				Levels.resume(s)
-			else
-				Levels.rest(s)
-				if Landing ~= nil and landing ~= nil then
-					Landing.begin(landing)
-					Landing.commit(landing)
-					Heads.landed(s, owningNone)
-					Pars.landed(s, parKeys, owningNone)
-				end
+-- the frame and the inlay as render steps after the rig session's (Kit.ClientGate.Render), so the frame renders the bus
+-- the session wrote this frame
+local render = Kit.ClientGate.Render
+local renderAt = Enum.RenderPriority.Camera.Value + render.RigAfter
+local steps = { render.RigStep, render.InlayStep }
+RunService:BindToRenderStep(render.RigStep, renderAt, function(dt: number)
+	local active, changed = ProximityGate.step(gate, dt, cameraDistance)
+	if changed then
+		rig:SetAttribute(R.Dormant, not active)
+		if active then
+			Levels.resume(s)
+		else
+			Levels.rest(s)
+			if Landing ~= nil and landing ~= nil then
+				Landing.begin(landing)
+				Landing.commit(landing)
+				Heads.landed(s, owningNone)
+				Pars.landed(s, parKeys, owningNone)
 			end
 		end
-		if active then
-			frame(dt)
-		end
-	end),
-	RunService.RenderStepped:Connect(function(dt: number)
-		if gate.active then
-			Inlay.step(inlay, s, dt)
-		end
-	end),
-}
+	end
+	if active then
+		frame(dt)
+	end
+end)
+RunService:BindToRenderStep(render.InlayStep, renderAt, function(dt: number)
+	if gate.active then
+		Inlay.step(inlay, s, dt)
+	end
+end)
 -- stopped once, when destroyed (a rebuild) or out of the game (the rig streamed out, which parents it to nil and never
 -- destroys it): its handlers off and the landing light's lights gone, so a streamed-out rig feeds nothing and the copy
 -- that runs when it streams back in is the only one
@@ -281,8 +285,8 @@ local function stop()
 		Heads.landed(s, owningNone)
 		Pars.landed(s, parKeys, owningNone)
 	end
-	for _, conn in connections do
-		conn:Disconnect()
+	for _, step in steps do
+		RunService:UnbindFromRenderStep(step)
 	end
 end
 destroying = script.Destroying:Connect(stop)

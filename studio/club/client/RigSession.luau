@@ -17,7 +17,9 @@
 --     At the start, in order: the family check (RigFamilies.check, one warn line for every family nothing lights); the
 --     scope; the room writers (RoomBus over the venue's Families with the coverage's absent ones off, RigFamilies.present,
 --     its Arch and the show's fixtures); the session as the venue's VenueShows entry until stop (this module is the
---     entry's one writer, and the handle stops with it); make; the frame on RunService.RenderStepped.
+--     entry's one writer, and the handle stops with it); make; the frame a render step (RunService:BindToRenderStep,
+--     Kit.ClientGate.Render: SessionStep and the venue id, SessionAfter after Enum.RenderPriority.Camera), so a reader
+--     bound after it (ClubRig, RigAfter) renders this frame's bus; unbound at stop.
 --     Each frame, in order:
 --       deps.sight(dt)                a session out of sight does nothing more: it is handed back at once (drive.release,
 --                                     once, as the sight turns false; the room writers' bus and the drive's parts as at
@@ -55,6 +57,7 @@ local VenueBeams = require("./VenueBeams")
 local VenueShow = require("./VenueShow")
 local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
+local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 
 type Frame = VenueShow.Frame
@@ -182,7 +185,16 @@ function RigSession.start(deps: Deps, make: (parts: Parts) -> Drive): Session
 		end)
 	end
 	local drive = make({ scope = scope, roomBus = roomBus })
-	scope:add(RunService.RenderStepped:Connect(frameHandler(show, roomBus, drive, deps.sight)))
+	local render = Kit.ClientGate.Render
+	local step = render.SessionStep .. deps.venueId
+	RunService:BindToRenderStep(
+		step,
+		Enum.RenderPriority.Camera.Value + render.SessionAfter,
+		frameHandler(show, roomBus, drive, deps.sight)
+	)
+	scope:add(function()
+		RunService:UnbindFromRenderStep(step)
+	end)
 	return { scope = scope, release = drive.release }
 end
 
