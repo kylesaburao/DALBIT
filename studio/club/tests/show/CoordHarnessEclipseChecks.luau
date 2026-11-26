@@ -269,19 +269,27 @@ function CoordHarnessEclipseChecks.lag(run: Run, manifest: any, name: string): C
 	for n, f in manifest.fixtures do
 		local number = assert(tonumber(string.match(f.bindingKey, "%d+") or ""), "a head's build number") :: number
 		-- the planned moves' landings: the last frame of each run of frames whose planned pose changed
+		-- and each move's first moving frame
 		local landings: { number } = {}
+		local starts: { number } = {}
 		local moving = false
 		for i = 2, #shots do
 			local p, q = shots[i].planned[n], shots[i - 1].planned[n]
 			local now = p ~= nil and q ~= nil and moved(p, q) > MOVE_EPS
 			if moving and not now then
 				table.insert(landings, i - 1)
+			elseif now and not moving then
+				table.insert(starts, i)
 			end
 			moving = now
 		end
-		for k, land in landings do
-			-- the hold after the landing: to the next move's start or the window's end
-			local holdEnd: number = landings[k + 1] or #shots
+		local nextStart = 1
+		for _, land in landings do
+			-- the hold after the landing: to the frame before the next move's start, or the window's end
+			while starts[nextStart] ~= nil and starts[nextStart] <= land do
+				nextStart += 1
+			end
+			local holdEnd: number = if starts[nextStart] ~= nil then starts[nextStart] - 1 else #shots
 			local rest = shots[holdEnd].rendered[number]
 			local settled: number? = nil
 			if rest ~= nil then
@@ -399,6 +407,7 @@ function CoordHarnessEclipseChecks.playing(
 	local wrong: { { number } } = {}
 	local unshown: { { number } } = {}
 	local judged = 0
+	local notes: { string } = {}
 	local shots = run.shots
 	for _, span in runs do
 		local from, to = math.max(span.startS, fromS), math.min(span.endS, toS)
@@ -406,11 +415,14 @@ function CoordHarnessEclipseChecks.playing(
 			judged += 1
 			local shown = false
 			-- the run's frames past SETTLE frames from its line
-			local seen = 0
+			local seen, unset = 0, 0
 			for _, s in shots do
 				if within(s, from, to) then
 					seen += 1
 					local p = s.attrs.pattern
+					if seen > SETTLE and p == nil then
+						unset += 1
+					end
 					if seen > SETTLE and p ~= nil and p ~= span.pattern then
 						table.insert(wrong, { s.t, 1 })
 					elseif p == span.pattern then
@@ -421,6 +433,10 @@ function CoordHarnessEclipseChecks.playing(
 			if not shown then
 				table.insert(unshown, { from, 1 })
 			end
+			table.insert(
+				notes,
+				string.format("%s %.1f-%.1f s unset %d of %d", span.pattern :: string, from, to, unset, seen)
+			)
 		end
 	end
 	local evidence = {
@@ -430,7 +446,17 @@ function CoordHarnessEclipseChecks.playing(
 	if judged == 0 then
 		table.insert(evidence, { family = "window", frames = 1, worst = 0, note = "no run with a pattern" })
 	end
-	return check(name, evidence, string.format("[%.3f, %.3f), %d runs with a pattern", fromS, toS, judged))
+	return check(
+		name,
+		evidence,
+		string.format(
+			"[%.3f, %.3f), %d runs with a pattern (frames with no attribute: %s)",
+			fromS,
+			toS,
+			judged,
+			table.concat(notes, "; ")
+		)
+	)
 end
 
 function CoordHarnessEclipseChecks.shown(run: Run, fromS: number, toS: number, name: string): Check
