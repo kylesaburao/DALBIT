@@ -186,7 +186,7 @@ function CoordHarnessEclipseRead.census(world: World.World, Kit: any): Census
 		table.insert(heads, {
 			lens = lens,
 			face = world.faceOf(prop(spot, PROP.Face)),
-			number = assert(tonumber(string.match(data[head].name, DIGITS)), "a head's build number"),
+			number = assert(tonumber(string.match(data[head].name, DIGITS) or ""), "a head's build number") :: number,
 			spot = spot,
 			core = methods.FindFirstChild(lens, BuildNames.Rig.Core),
 			glow = methods.FindFirstChild(lens, BuildNames.Rig.Glow),
@@ -240,7 +240,8 @@ end
 -- a lit SpotLight in the landing light's form (the recipe's one definition, PlayKitRecipeCoordLanding.formed)
 local function inForm(c: Census, spot: any): boolean
 	local angle = prop(spot, PROP.Angle)
-	local light = { lit = true, angle = if type(angle) == "number" then angle else 0, shadows = prop(spot, PROP.Shadows) == true }
+	local light =
+		{ lit = true, angle = if type(angle) == "number" then angle else 0, shadows = prop(spot, PROP.Shadows) == true }
 	return Landing.formed(light, c.form) == nil
 end
 
@@ -336,7 +337,12 @@ function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: numb
 	return {
 		frame = frame,
 		t = t,
-		attrs = { pattern = attrs[A.Pattern], stage = attrs[A.Stage] or 0, lead = attrs[A.Lead], variant = attrs[A.Variant] },
+		attrs = {
+			pattern = attrs[A.Pattern],
+			stage = attrs[A.Stage] or 0,
+			lead = attrs[A.Lead],
+			variant = attrs[A.Variant],
+		},
 		chars = {
 			[FAM.Lasers] = table.concat(laserChars),
 			[FAM.Heads] = table.concat(headChars),

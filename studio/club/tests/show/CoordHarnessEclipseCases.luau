@@ -12,6 +12,11 @@
 --     the recipe sampler's samples (CoordHarnessEclipseRead.samples) over the case's window: from its seek (seekS) to its
 --     end (endS; RiserBurst: two beats past the drop's downbeat), for calibrating PlayKitRecipeCoordRules against the
 --     harness's known traces
+--   CoordHarnessEclipseCases.songRuns(Kit) -> { SongSpan }   the track's SongGrid runs in song seconds, each with the
+--     pattern its slot picks (CoordPatterns over PatternValues.fromKit, PatternSlot.pick; nil: none) and held
+--   CoordHarnessEclipseCases.segment(runs, k, Kit) -> Segment   the whole-track pass's segment k of SEGMENTS: from the run
+--     line nearest (k - 1) / SEGMENTS of the track to the one nearest k / SEGMENTS (the track's end for the last), its seek
+--     LEAD_BARS bars before its start (an unjudged lead-in)
 --   CoordHarnessEclipseCases.tick(beats, startS, t) -> number   the 32nd note (CoordOracle's tick) of song second t from
 --     a pattern started at startS, on the track's beat map
 --   CoordHarnessEclipseCases.startBefore(dropS, pattern) -> number   the song second a pattern that ends on the drop
@@ -73,7 +78,11 @@ export type Segment = { seekS: number, fromS: number, toS: number }
 export type Evidence = { family: string, frames: number, worst: number, first: number?, last: number?, note: string? }
 export type Check = { name: string, ok: boolean, evidence: { Evidence }, detail: string? }
 
-local beats = assert(BeatMap.fromAnalysis(TrackData[TRACK]).value, TRACK .. ": its beat map")
+local beatMap = BeatMap.fromAnalysis(TrackData[TRACK])
+if not beatMap.ok then
+	error(TRACK .. ": its beat map")
+end
+local beats = beatMap.value
 
 function CoordHarnessEclipseCases.data(case: string): Data.Case
 	return assert(DATA.cases[case], case)
@@ -111,7 +120,7 @@ function CoordHarnessEclipseCases.songRuns(Kit: any): { SongSpan }
 			endS = BeatMap.timeAt(beats, run.endBeat) or TrackData[TRACK].duration,
 			pattern = if pattern ~= nil then pattern.name else nil,
 			held = run.held,
-			section = run.section,
+			section = run.section :: string,
 		})
 	end
 	return out
@@ -137,7 +146,11 @@ function CoordHarnessEclipseCases.segment(runs: { SongSpan }, k: number, Kit: an
 	return { seekS = math.min(seekS, fromS), fromS = fromS, toS = toS }
 end
 
-function CoordHarnessEclipseCases.window(h: World.Harness, case: string, reduce: boolean): ({ Read.Sample }, Read.RecipeCensus)
+function CoordHarnessEclipseCases.window(
+	h: World.Harness,
+	case: string,
+	reduce: boolean
+): ({ Read.Sample }, Read.RecipeCensus)
 	local c = CoordHarnessEclipseCases.data(case)
 	local to = if c.dropS ~= nil then c.dropS + PAST_DROP_BEATS * c.beatS else c.endS
 	local run = CoordHarnessEclipseCases.run(h, c.seekS, to, { calm = reduce })
@@ -214,7 +227,11 @@ local function timeText(t: number?): string
 end
 
 function CoordHarnessEclipseCases.report(check: Check): boolean
-	print((if check.ok then "PASS " else "FAIL ") .. check.name .. (if check.detail ~= nil then ": " .. check.detail else ""))
+	print(
+		(if check.ok then "PASS " else "FAIL ")
+			.. check.name
+			.. (if check.detail ~= nil then ": " .. check.detail else "")
+	)
 	for _, e in check.evidence do
 		if e.frames > 0 or e.note ~= nil then
 			print(
@@ -236,13 +253,27 @@ end
 
 function CoordHarnessEclipseCases.control(check: Check): boolean
 	print(
-		(if check.ok then "FAIL control, the check passed where it must fail: " else "PASS control, the check fails as it must: ")
+		(
+			if check.ok
+				then "FAIL control, the check passed where it must fail: "
+				else "PASS control, the check fails as it must: "
+		)
 			.. check.name
 			.. (if check.detail ~= nil then ": " .. check.detail else "")
 	)
 	for _, e in check.evidence do
 		if e.frames > 0 or e.note ~= nil then
-			print(string.format("  info family=%s frames=%d worst=%d first=%ss last=%ss%s", e.family, e.frames, e.worst, timeText(e.first), timeText(e.last), if e.note ~= nil then " " .. e.note else ""))
+			print(
+				string.format(
+					"  info family=%s frames=%d worst=%d first=%ss last=%ss%s",
+					e.family,
+					e.frames,
+					e.worst,
+					timeText(e.first),
+					timeText(e.last),
+					if e.note ~= nil then " " .. e.note else ""
+				)
+			)
 		end
 	end
 	return not check.ok

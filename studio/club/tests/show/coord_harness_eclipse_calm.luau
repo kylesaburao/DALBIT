@@ -57,7 +57,13 @@ local windows: { Window } = {
 		seekS = kick.seekS,
 		toS = kick.endS,
 		phases = {
-			{ pattern = kick.pattern, startS = kick.startS, fromS = kick.startS, toS = kick.endS, variant = kick.variant },
+			{
+				pattern = kick.pattern,
+				startS = kick.startS,
+				fromS = kick.startS,
+				toS = kick.endS,
+				variant = kick.variant,
+			},
 		},
 	},
 }
@@ -75,16 +81,51 @@ for _, win in windows do
 	local run = Cases.run(h, win.seekS, win.toS, { calm = true })
 	local ids = Cases.oracleIds(run.census, h.Plan)
 	local first, last = win.phases[1], win.phases[#win.phases]
-	tally(Cases.report(Checks.shown(run, first.fromS, last.toS, "REDUCE MOTION: the rig shows the pattern (" .. win.name .. ")")))
+	tally(
+		Cases.report(
+			Checks.shown(run, first.fromS, last.toS, "REDUCE MOTION: the rig shows the pattern (" .. win.name .. ")")
+		)
+	)
 	tally(Cases.report(Checks.calm(run, "REDUCE MOTION: no strobe edge, no white (" .. win.name .. ")")))
-	tally(Cases.report(Checks.form(run, ids, win.phases, h.Kit, true, "REDUCE MOTION: every family in the reduced form (" .. win.name .. ")")))
+	tally(
+		Cases.report(
+			Checks.form(
+				run,
+				ids,
+				win.phases,
+				h.Kit,
+				true,
+				"REDUCE MOTION: every family in the reduced form (" .. win.name .. ")"
+			)
+		)
+	)
 end
 
 local motion = Cases.run(h, kick.seekS, kick.endS, { calm = false })
 local motionIds = Cases.oracleIds(motion.census, h.Plan)
 local kickPhase = windows[#windows].phases[1]
-tally(Cases.report(Checks.shown(motion, kickPhase.fromS, kickPhase.toS, "control, motion on: the rig shows the pattern (KICK WAVE)")))
-tally(Cases.report(Checks.form(motion, motionIds, { kickPhase }, h.Kit, false, "control, motion on: every family in the full form (KICK WAVE)")))
+tally(
+	Cases.report(
+		Checks.shown(
+			motion,
+			kickPhase.fromS,
+			kickPhase.toS,
+			"control, motion on: the rig shows the pattern (KICK WAVE)"
+		)
+	)
+)
+tally(
+	Cases.report(
+		Checks.form(
+			motion,
+			motionIds,
+			{ kickPhase },
+			h.Kit,
+			false,
+			"control, motion on: every family in the full form (KICK WAVE)"
+		)
+	)
+)
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then

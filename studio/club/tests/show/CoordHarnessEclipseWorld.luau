@@ -331,7 +331,7 @@ end
 
 -- a frame at p with turn m
 local function turned(p: any, m: Turn): any
-	local c = cframe(p)
+	local c: any = cframe(p)
 	if m ~= IDENTITY then
 		rawset(c, "R", m)
 	end
@@ -390,7 +390,7 @@ local FRAME_AXES: { [string]: (Turn) -> any } = table.freeze({
 
 -- RaveRoblox's CFrame metatable given turns (the same operations for every world of the process)
 local function turnFrames()
-	local CF = RaveRoblox.CF
+	local CF: any = RaveRoblox.CF
 	CF.__mul = times
 	CF.__index = function(c: any, k: any): any
 		local axis = FRAME_AXES[k]
@@ -402,7 +402,7 @@ local function turnFrames()
 end
 
 -- Roblox's CFrame.Angles: Rx * Ry * Rz
-local function angles(rx: number, ry: number, rz: number): any
+local function anglesOf(rx: number, ry: number, rz: number): any
 	local cx, sx, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
 	local x: Turn = { 1, 0, 0, 0, cx, -sx, 0, sx, cx }
 	local y: Turn = { cy, 0, sy, 0, 1, 0, -sy, 0, cy }
@@ -450,7 +450,7 @@ local function turnBetween(a: { number }, b: { number }): Turn
 	local s = math.sqrt(axis[1] * axis[1] + axis[2] * axis[2] + axis[3] * axis[3])
 	local c = a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
 	if s < PARALLEL then
-		return if c > 0 then IDENTITY else turnOf(angles(math.pi, 0, 0))
+		return if c > 0 then IDENTITY else turnOf(anglesOf(math.pi, 0, 0))
 	end
 	local x, y, z = axis[1] / s, axis[2] / s, axis[3] / s
 	local t = 1 - c
@@ -512,7 +512,7 @@ end
 
 -- the environment and require of world w's source modules and scripts
 local function loaderOf(mock: RaveMock.Mock, w: any, taps: Taps): (any) -> any
-	local cframes = table.freeze({ new = frameAt, Angles = angles, lookAt = lookAt })
+	local cframes = table.freeze({ new = frameAt, Angles = anglesOf, lookAt = lookAt })
 	local vectors = setmetatable({ FromNormalId = fromNormalId }, { __index = RaveRoblox.Vector3 })
 	local envOf: (any) -> any
 	local function requireFrom(s: any, m: any): any
@@ -682,7 +682,8 @@ local function buildHeads(rig: any, manifest: any, Kit: any): { any }
 		local tilt = new(CLASS.Model, R.Tilt, pan)
 		data[pan].attrs[BuildNames.Motion.Pivot] = cframe(v3(p.x, p.y + PAN_ABOVE, p.z))
 		data[tilt].attrs[BuildNames.Motion.Pivot] = cframe(v3(p.x, p.y, p.z))
-		local lens = new(CLASS.Part, R.Lens, tilt, { CFrame = turned(v3(p.x, p.y - LENS_BELOW, p.z), down), Transparency = 0 })
+		local lens =
+			new(CLASS.Part, R.Lens, tilt, { CFrame = turned(v3(p.x, p.y - LENS_BELOW, p.z), down), Transparency = 0 })
 		builtLight(lens, Kit.Light.ClubHead)
 		new(CLASS.Attachment, R.Origin, lens, { Position = v3(0, 0, 0) })
 		new(CLASS.Attachment, R.End, lens, { Position = v3(0, 0, 0) })
@@ -706,7 +707,8 @@ local function buildLamps(rig: any, folderName: string, prefix: string, places: 
 	local out = {}
 	for k, at in places do
 		local model = new(CLASS.Model, prefix .. k, folder)
-		local lens = new(CLASS.Part, BuildNames.Rig.Lens, model, { Transparency = 0.85, Position = at, CFrame = cframe(at) })
+		local lens =
+			new(CLASS.Part, BuildNames.Rig.Lens, model, { Transparency = 0.85, Position = at, CFrame = cframe(at) })
 		builtLight(lens, preset)
 		out[k] = lens
 	end
@@ -760,7 +762,7 @@ local function publish(Kit: any, life: any, track: string)
 	local C = Kit.ClubLife
 	local attrs = data[life].attrs
 	for name in table.clone(attrs) do
-		if string.sub(name, 1, #C.CueMapAttribute) == C.CueMapAttribute then
+		if string.sub(name :: string, 1, #C.CueMapAttribute) == C.CueMapAttribute then
 			attrs[name] = nil
 		end
 	end

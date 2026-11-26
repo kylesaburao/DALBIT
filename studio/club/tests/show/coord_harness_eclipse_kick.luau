@@ -37,8 +37,9 @@ tally(Cases.report(Checks.still(run, kick.startS, kick.endS, "KICK WAVE: lit las
 tally(Cases.report(Checks.perEighth(run, ids, phase, "KICK WAVE: the lasers' lit set changes on the spec's eighths")))
 tally(Cases.report(Checks.headAims(run, "control: each head's lens light points along its pose (KICK WAVE)")))
 
-local wave = Cases.run(h, canopy.seekS, canopy.toS, { calm = false })
-tally(Cases.control(Checks.still(wave, canopy.startS, canopy.toS, "CANOPY's wave: lit laser aims still")))
+local waveToS = assert(canopy.toS, "the Canopy case's window end")
+local wave = Cases.run(h, canopy.seekS, waveToS, { calm = false })
+tally(Cases.control(Checks.still(wave, canopy.startS, waveToS, "CANOPY's wave: lit laser aims still")))
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then

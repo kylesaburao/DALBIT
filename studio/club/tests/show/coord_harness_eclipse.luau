@@ -43,14 +43,29 @@ for _, reversed in { false, true } do
 	local order = if reversed then "reversed order" else "connection order"
 	local run = Cases.run(h, case.seekS, toS, { calm = false, reversed = reversed })
 	local ids = Cases.oracleIds(run.census, h.Plan)
-	tally(Cases.report(Checks.blackBeat(run, dropS - beatS, dropS, "RISER's black beat dark on every family (" .. order .. ")")))
-	tally(Cases.report(Checks.hit(run, dropS, ids, "BURST's hit white in the downbeat's first frame (" .. order .. ")")))
+	tally(
+		Cases.report(
+			Checks.blackBeat(run, dropS - beatS, dropS, "RISER's black beat dark on every family (" .. order .. ")")
+		)
+	)
+	tally(
+		Cases.report(Checks.hit(run, dropS, ids, "BURST's hit white in the downbeat's first frame (" .. order .. ")"))
+	)
 	if not reversed then
 		tally(Cases.report(Checks.flashes(run, dropS, toS, ids, "no head drop flash where BURST's heads aren't white")))
-		tally(Cases.report(Checks.lag(run, h.manifest, "heads follow the planned moves within the frame (RISER, BURST)")))
-		tally(Cases.report(Checks.invariants(run, Kit, "no made-dark move, beams within the cap, flashes within the cap")))
+		tally(
+			Cases.report(Checks.lag(run, h.manifest, "heads follow the planned moves within the frame (RISER, BURST)"))
+		)
+		tally(
+			Cases.report(Checks.invariants(run, Kit, "no made-dark move, beams within the cap, flashes within the cap"))
+		)
 		tally(Cases.report(Checks.form(run, ids, {
-			{ pattern = case.pattern, startS = Cases.startBefore(dropS, case.pattern), fromS = case.seekS + beatS, toS = dropS },
+			{
+				pattern = case.pattern,
+				startS = Cases.startBefore(dropS, case.pattern),
+				fromS = case.seekS + beatS,
+				toS = dropS,
+			},
 			{ pattern = assert(case.thenPattern, "the drop's pattern"), startS = dropS, fromS = dropS, toS = toS },
 		}, Kit, false, "every family in the pattern's form (RISER, BURST)")))
 	end

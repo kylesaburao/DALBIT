@@ -36,7 +36,17 @@ local function tally(ok: boolean)
 	end
 end
 
-tally(Cases.report(Checks.invariants(run, h.Kit, "no made-dark move, beams within the cap, flashes within the cap (" .. span .. ")", seg.fromS, seg.toS)))
+tally(
+	Cases.report(
+		Checks.invariants(
+			run,
+			h.Kit,
+			"no made-dark move, beams within the cap, flashes within the cap (" .. span .. ")",
+			seg.fromS,
+			seg.toS
+		)
+	)
+)
 tally(Cases.report(Checks.playing(run, runs, seg.fromS, seg.toS, "the rig shows the pattern playing (" .. span .. ")")))
 
 print(string.format("%d passed, %d failed", passed, failed))

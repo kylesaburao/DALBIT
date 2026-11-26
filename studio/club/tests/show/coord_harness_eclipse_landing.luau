@@ -32,7 +32,11 @@ local SETTLE_BEATS = 1
 local run = Cases.run(h, canopy.seekS, canopy.endS, { calm = false })
 local fromS = canopy.seekS + SETTLE_BEATS * canopy.beatS
 tally(Cases.report(Checks.landing(run, fromS, canopy.endS, h.Kit, "a real landing light for every lit head and par")))
-tally(Cases.report(Checks.headLandings(run, fromS, canopy.endS, "control: each lit head's landing a real light in the form")))
+tally(
+	Cases.report(
+		Checks.headLandings(run, fromS, canopy.endS, "control: each lit head's landing a real light in the form")
+	)
+)
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then

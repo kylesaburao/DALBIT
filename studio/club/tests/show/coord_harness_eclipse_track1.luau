@@ -41,7 +41,17 @@ local function tally(ok: boolean)
 	end
 end
 
-tally(Cases.report(Checks.invariants(run, h.Kit, "no made-dark move, beams within the cap, flashes within the cap (" .. span .. ")", seg.fromS, seg.toS)))
+tally(
+	Cases.report(
+		Checks.invariants(
+			run,
+			h.Kit,
+			"no made-dark move, beams within the cap, flashes within the cap (" .. span .. ")",
+			seg.fromS,
+			seg.toS
+		)
+	)
+)
 tally(Cases.report(Checks.playing(run, runs, seg.fromS, seg.toS, "the rig shows the pattern playing (" .. span .. ")")))
 
 -- the planted faults: each run's pattern the next different one's, and the caps at one beam and one flash a second
@@ -60,13 +70,18 @@ for i, r in runs do
 end
 local Kit = h.Kit
 local venue = Kit.ShowVenues.eclipse.Id
-local engine = setmetatable({ BeamCap = setmetatable({ [venue] = PLANTED_CAP }, { __index = Kit.LaserEngine.Engine.BeamCap }) }, { __index = Kit.LaserEngine.Engine })
+local engine = setmetatable(
+	{ BeamCap = setmetatable({ [venue] = PLANTED_CAP }, { __index = Kit.LaserEngine.Engine.BeamCap }) },
+	{ __index = Kit.LaserEngine.Engine }
+)
 local tight = setmetatable({
 	Detail = setmetatable({ FLASH_CAP_RATE = PLANTED_CAP }, { __index = Kit.Detail }),
 	LaserEngine = setmetatable({ Engine = engine }, { __index = Kit.LaserEngine }),
 }, { __index = Kit })
 tally(Cases.control(Checks.playing(run, shifted, seg.fromS, seg.toS, "planted: each run's pattern another's")))
-tally(Cases.control(Checks.invariants(run, tight, "planted: caps of one beam and one flash a second", seg.fromS, seg.toS)))
+tally(
+	Cases.control(Checks.invariants(run, tight, "planted: caps of one beam and one flash a second", seg.fromS, seg.toS))
+)
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
