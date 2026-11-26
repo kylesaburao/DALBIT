@@ -9376,8 +9376,9 @@ Kit.ClubLife.Show = table.freeze({
 		MaxRate = Kit.Detail.FLASH_CAP_RATE,
 		CalmRate = Kit.Detail.FLASH_CALM_RATE, -- comfort's rate under reduce motion, and the fades' and beats' floor
 		Tolerance = 1 / (4 * Kit.Detail.FLASH_CAP_RATE),
-		-- brief 76 (the director's answer to its question 4: "a runtime venue on-time of 0.025 s, no Build turn"): seconds
-		-- a venue lamp's flash stays lit at runtime, inside one emitter's gap (1 / MaxRate; brief 76 items 8 and 18)
+		-- seconds a venue lamp's single flash stays lit at runtime (brief 76 items 8 and 18). A fire the coordinated
+		-- layer holds (BURST's hit, a strobe's bar-line fire) stays lit for as long as the layer holds it (ClubRigLook and
+		-- StadiumStrobes heldFire, brief 85), which may outlast one emitter's gap; flash starts stay capped at MaxRate
 		OnSeconds = 0.025,
 	}),
 	-- the room's semantic stream (Show/Semantic, studio/club/client/EclipseRoom.luau): the energy change that makes an
