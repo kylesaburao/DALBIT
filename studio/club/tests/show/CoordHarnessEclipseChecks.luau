@@ -317,7 +317,16 @@ local function edgesOf(shots: { Shot }, fam: string): { [number]: { number } }
 	return out
 end
 
-function CoordHarnessEclipseChecks.invariants(run: Run, Kit: any, name: string): Check
+function CoordHarnessEclipseChecks.invariants(run: Run, Kit: any, name: string, fromS: number?, toS: number?): Check
+	local shots = run.shots
+	if fromS ~= nil and toS ~= nil then
+		shots = {}
+		for _, s in run.shots do
+			if within(s, fromS, toS) then
+				table.insert(shots, s)
+			end
+		end
+	end
 	local warned: { { number } } = {}
 	for _, m in run.world.w.warns do
 		if string.find(m, MADE_DARK, 1, true) ~= nil then
@@ -326,7 +335,7 @@ function CoordHarnessEclipseChecks.invariants(run: Run, Kit: any, name: string):
 	end
 	local cap = Kit.LaserEngine.Engine.BeamCap[Kit.ShowVenues.eclipse.Id]
 	local over: { { number } } = {}
-	for _, s in run.shots do
+	for _, s in shots do
 		local n = lit(s.chars[FAM.Lasers])
 		if n > cap then
 			table.insert(over, { s.t, n })
@@ -339,7 +348,7 @@ function CoordHarnessEclipseChecks.invariants(run: Run, Kit: any, name: string):
 	local rate = Kit.Detail.FLASH_CAP_RATE
 	for _, fam in Read.Families do
 		local fast: { { number } } = {}
-		for k, times in edgesOf(run.shots, fam) do
+		for k, times in edgesOf(shots, fam) do
 			local j = 1
 			for i = 1, #times do
 				while times[i] - times[j] >= 1 do
@@ -356,6 +365,44 @@ function CoordHarnessEclipseChecks.invariants(run: Run, Kit: any, name: string):
 		table.insert(evidence, Cases.evidence(fam, fast, "flashes over " .. rate .. " a second (worst = emitter)"))
 	end
 	return check(name, evidence)
+end
+
+function CoordHarnessEclipseChecks.playing(run: Run, runs: { Cases.SongSpan }, fromS: number, toS: number, name: string): Check
+	local wrong: { { number } } = {}
+	local unshown: { { number } } = {}
+	local judged = 0
+	local shots = run.shots
+	for _, span in runs do
+		local from, to = math.max(span.startS, fromS), math.min(span.endS, toS)
+		if span.pattern ~= nil and not span.held and to > from then
+			judged += 1
+			local shown = false
+			-- the run's frames past SETTLE frames from its line
+			local seen = 0
+			for _, s in shots do
+				if within(s, from, to) then
+					seen += 1
+					local p = s.attrs.pattern
+					if seen > SETTLE and p ~= nil and p ~= span.pattern then
+						table.insert(wrong, { s.t, 1 })
+					elseif p == span.pattern then
+						shown = true
+					end
+				end
+			end
+			if not shown then
+				table.insert(unshown, { from, 1 })
+			end
+		end
+	end
+	local evidence = {
+		Cases.evidence("rig attribute", wrong, "frames whose CoordPattern isn't the run's pattern"),
+		Cases.evidence("rig attribute", unshown, "runs whose pattern the rig never shows"),
+	}
+	if judged == 0 then
+		table.insert(evidence, { family = "window", frames = 1, worst = 0, note = "no run with a pattern" })
+	end
+	return check(name, evidence, string.format("[%.3f, %.3f), %d runs with a pattern", fromS, toS, judged))
 end
 
 function CoordHarnessEclipseChecks.shown(run: Run, fromS: number, toS: number, name: string): Check

@@ -25,10 +25,15 @@
 --   CoordHarnessEclipseCases.control(check) -> boolean   a control that must fail (the check sees the fault it names
 --     where the spec itself has it): prints PASS when the check failed, with its evidence, and returns whether it failed
 local BeatMap = require("../../client/Show/BeatMap")
+local CoordPatterns = require("../../client/Show/Coord/CoordPatterns")
 local CoordOracle = require("./CoordOracle")
 local CoordOracleRig = require("./CoordOracleRig")
 local Data = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordData")
+local PatternSlot = require("../../client/Show/Coord/PatternSlot")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
 local Read = require("./CoordHarnessEclipseRead")
+local SectionMap = require("../../client/Show/Laser/SectionMap")
+local SongGrid = require("../../client/Show/Coord/SongGrid")
 local TrackData = require("../../client/Show/TrackData")
 local World = require("./CoordHarnessEclipseWorld")
 
@@ -48,6 +53,9 @@ local ANGLE = "%g"
 local DIGITS = "%d+"
 -- RiserBurst's window runs this many beats past the drop's downbeat (the hit and BURST's next stage)
 local PAST_DROP_BEATS = 2
+-- the whole track's pass: its segments (one suite each, under the test budget) and each one's unjudged lead-in, in bars
+local SEGMENTS = 5
+local LEAD_BARS = 1
 -- a frame's report line: at most this many frames listed
 local LIST_MAX = 6
 
@@ -57,6 +65,10 @@ export type Run = {
 	shots: { Read.Shot },
 }
 export type RunOpts = { calm: boolean, reversed: boolean? }
+-- one SongGrid run in song seconds: the pattern its slot picks (nil: none), and whether it holds the look before it
+export type SongSpan = { startS: number, endS: number, pattern: string?, held: boolean, section: string }
+-- one of the track's segments: the seek (a lead-in before its first run line), and its judged span on run lines
+export type Segment = { seekS: number, fromS: number, toS: number }
 -- one family's evidence: how many frames failed, their count of fixtures at worst, the first and last failing times
 export type Evidence = { family: string, frames: number, worst: number, first: number?, last: number?, note: string? }
 export type Check = { name: string, ok: boolean, evidence: { Evidence }, detail: string? }
@@ -73,6 +85,56 @@ function CoordHarnessEclipseCases.run(h: World.Harness, from: number, to: number
 	local dt = h.mock.DT
 	local shots = Read.run(h, world, math.floor(from / dt), math.ceil(to / dt), census, opts.reversed)
 	return { world = world, census = census, shots = shots }
+end
+
+-- the track's SongGrid runs in song seconds, each with its pattern (the rig's real patterns: CoordPatterns over
+-- PatternValues.fromKit, PatternSlot.pick)
+function CoordHarnessEclipseCases.songRuns(Kit: any): { SongSpan }
+	local analysis = TrackData[TRACK]
+	local map = SectionMap.compile(analysis, Kit.LaserEngine.Sections)
+	assert(map.ok, TRACK .. ": its section map")
+	local params = {
+		BarBeats = Kit.ClubLife.BarBeats,
+		PhraseBeats = Kit.ClubLife.PhraseBeats,
+		StepBeats = Kit.ShowCoord.Grid.StepBeats,
+	}
+	local grid = SongGrid.build(map.value, params)
+	assert(grid.ok, TRACK .. ": its song grid")
+	local patterns = CoordPatterns.build(PatternValues.fromKit(Kit), function(message: string)
+		error("a pattern was refused: " .. message)
+	end)
+	local out: { SongSpan } = {}
+	for _, run in grid.value.runs do
+		local pattern = PatternSlot.pick(patterns, run)
+		table.insert(out, {
+			startS = assert(BeatMap.timeAt(beats, run.startBeat), "a run's start"),
+			endS = BeatMap.timeAt(beats, run.endBeat) or TrackData[TRACK].duration,
+			pattern = if pattern ~= nil then pattern.name else nil,
+			held = run.held,
+			section = run.section,
+		})
+	end
+	return out
+end
+
+-- segment k of SEGMENTS: from the run line nearest k - 1 shares of the track to the one nearest k shares (the track's
+-- end for the last), seeking LEAD_BARS bars before its start
+function CoordHarnessEclipseCases.segment(runs: { SongSpan }, k: number, Kit: any): Segment
+	local duration = TrackData[TRACK].duration
+	local function lineNear(t: number): number
+		local best = runs[1].startS
+		for _, r in runs do
+			if math.abs(r.startS - t) < math.abs(best - t) then
+				best = r.startS
+			end
+		end
+		return best
+	end
+	local fromS = if k == 1 then 0 else lineNear(duration * (k - 1) / SEGMENTS)
+	local toS = if k == SEGMENTS then duration else lineNear(duration * k / SEGMENTS)
+	local b = assert(BeatMap.beatAt(beats, fromS), "a beat at the segment's start") - LEAD_BARS * Kit.ClubLife.BarBeats
+	local seekS = if b > 0 then BeatMap.timeAt(beats, b) or 0 else 0
+	return { seekS = math.min(seekS, fromS), fromS = fromS, toS = toS }
 end
 
 function CoordHarnessEclipseCases.window(h: World.Harness, case: string, reduce: boolean): ({ Read.Sample }, Read.RecipeCensus)
@@ -189,5 +251,6 @@ end
 CoordHarnessEclipseCases.TRACK = TRACK
 CoordHarnessEclipseCases.Case = Data.Case
 CoordHarnessEclipseCases.LIST_MAX = LIST_MAX
+CoordHarnessEclipseCases.SEGMENTS = SEGMENTS
 
 return table.freeze(CoordHarnessEclipseCases)

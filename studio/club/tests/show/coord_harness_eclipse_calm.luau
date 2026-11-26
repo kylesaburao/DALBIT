@@ -9,7 +9,9 @@
 --   - a strobe edge or a white fixture on any family under REDUCE MOTION;
 --   - heads, strobes or pars off the pattern's reduced form (CoordOracle with reduced on), on every settled frame;
 --   - lasers not drawing the pattern's reduced figures (each laser's lit beams against CoordOracle's reduced beams; the
---     laser engine's own still ceiling fails here).
+--     laser engine's own still ceiling fails here);
+--   - (control) the same shown and form checks over KICK WAVE with motion on, where the rig shows the pattern and every
+--     family takes its full form: a reader or fake blind to the pattern fails them.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_harness_eclipse_calm.luau studio/build/Plan.luau kit studio/build/Build/ClubRig.client.luau studio/build/Build/ClubRig.client.luau studio/club/client/RaveRig.client.luau studio/club/client/RaveRigState.luau studio/club/client/RaveRigBeat.luau studio/club/client/RaveRigCones.luau studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/club/client/LaserAims.luau studio/club/client/RaveRigLoop.luau studio/club/client/RaveRigHaze.luau studio/club/client/DjLight.luau studio/club/client/RaveRigDj.luau studio/club/client/RigSight.luau studio/club/client/RigSession.luau studio/club/client/RigClub.luau studio/club/client/RaveRigVenue.luau studio/club/client/ClubAir.luau studio/club/client/PlayerOnAir.luau studio/club/client/ClubRigNames.luau studio/club/client/ClubRigBus.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigFixtures.luau studio/club/client/ClubRigState.luau studio/club/client/ClubRigLevels.luau studio/club/client/ClubRigHook.luau studio/club/client/ClubRigDrops.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigHeads.luau studio/club/client/ClubRigHaze.luau studio/club/client/ClubRigPars.luau studio/club/client/ClubRigLed.luau studio/club/client/ClubRigLasers.luau studio/club/client/ClubRigHalo.luau studio/club/client/ClubRigInlay.luau studio/club/client/CoordVenue.luau studio/club/client/LandingRig.luau studio/club/client/LaserFan.luau studio/club/client/EclipseLaserStops.luau studio/club/client/EclipseLasers.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumLightsCues.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigWatch.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumCones.luau studio/club/client/StadiumFixtures.luau studio/club/client/StadiumRings.luau studio/club/client/StadiumStrips.luau studio/club/client/StadiumStrobes.luau studio/club/client/ClubBeatPlace.luau studio/club/client/VenueHere.luau
 -- The runner passes rave.sh's sources (ClubRig's twice: today's as RaveSuite's base) and the harness's extra modules
@@ -77,6 +79,12 @@ for _, win in windows do
 	tally(Cases.report(Checks.calm(run, "REDUCE MOTION: no strobe edge, no white (" .. win.name .. ")")))
 	tally(Cases.report(Checks.form(run, ids, win.phases, h.Kit, true, "REDUCE MOTION: every family in the reduced form (" .. win.name .. ")")))
 end
+
+local motion = Cases.run(h, kick.seekS, kick.endS, { calm = false })
+local motionIds = Cases.oracleIds(motion.census, h.Plan)
+local kickPhase = windows[#windows].phases[1]
+tally(Cases.report(Checks.shown(motion, kickPhase.fromS, kickPhase.toS, "control, motion on: the rig shows the pattern (KICK WAVE)")))
+tally(Cases.report(Checks.form(motion, motionIds, { kickPhase }, h.Kit, false, "control, motion on: every family in the full form (KICK WAVE)")))
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
