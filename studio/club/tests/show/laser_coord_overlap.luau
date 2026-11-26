@@ -6,7 +6,8 @@
 -- and CAROUSEL's three hoops sit on their own lasers); and planted stages catch what it must: two figures sharing
 -- lasers in one stage (a REDUCE MOTION stage too), named with the first shared laser and the count, while two plans of
 -- one figure (BURST's halves), plans that never play together (afterBuild true and false) and plans of other layers
--- pass. Run from the repo root:
+-- pass; two plans of one figure whose beams differ are found when they can be lit at once at different levels (a hold
+-- under another) and pass when their unison grids never fire together (BURST's beat and off-beat eighths). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_coord_overlap.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
@@ -32,6 +33,9 @@ local SHAPE = LaserNames.Shape
 -- the fixture's case names (Shapes.sampled: one case per venue)
 local STADIUM = "stadium"
 local PLANTED = "planted"
+-- a planted level under full, and an eighth note in beats (the planted grids' step)
+local OFFBEAT = 0.6
+local EIGHTH = Kit.ShowCoord.Grid.StepBeats * 2
 
 local passed, failed = 0, 0
 local function check(ok: boolean, what: string)
@@ -157,6 +161,31 @@ for _, case in Shapes.sampled(Shapes.cases(Kit, Plan, function() end)) do
 		layout
 	)
 	check(#halves == 0, `{case.name}: two plans of one figure (its beams split) pass`)
+	-- every beam under the first beam alone: different beams that share every laser holding the figure, whatever its beam count
+	local low = plan(LAYER.Lasers, a, nil)
+	low.levels = { base = OFFBEAT }
+	local clash = LaserCoordOverlap.find(venue, planted(venue, { plan(LAYER.Lasers, a, { 1 }), low }, false), layout)
+	check(
+		#clash == 1 and clash[1].sameFigure and string.find(LaserCoordOverlap.detail(clash[1]), a, 1, true) ~= nil,
+		`{case.name}: two plans of one figure lit at once at different levels are found ({#clash})`
+	)
+	local function fired(beams: { number }?, level: number, offset: number): LayerPlan
+		local p = plan(LAYER.Lasers, a, beams)
+		p.role = ROLE.Lead
+		p.rule = { kind = CoordNames.Rule.Unison }
+		p.grid = { stepBeats = EIGHTH, lapBeats = 1, offsetBeats = offset }
+		p.levels = { base = 0, hot = level }
+		return p
+	end
+	local turns = LaserCoordOverlap.find(
+		venue,
+		planted(venue, { fired({ 1 }, 1, 0), fired(nil, OFFBEAT, EIGHTH) }, false),
+		layout
+	)
+	check(#turns == 0, `{case.name}: one figure's plans on grids that never fire together pass ({#turns})`)
+	local onTop =
+		LaserCoordOverlap.find(venue, planted(venue, { fired({ 1 }, 1, 0), fired(nil, OFFBEAT, 0) }, false), layout)
+	check(#onTop == 1, `{case.name}: one figure's plans on grids that fire together are found ({#onTop})`)
 	local other =
 		LaserCoordOverlap.find(venue, planted(venue, { plan(LAYER.Lasers, a), plan(LAYER.Heads, b) }, false), layout)
 	check(#other == 0, `{case.name}: a plan on another layer is not a laser figure`)

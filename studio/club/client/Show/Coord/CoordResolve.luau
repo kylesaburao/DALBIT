@@ -43,7 +43,10 @@
 --     move to come; a reversed entry holds its current look), headLandBeat the track beat it lands on and headWindow the
 --     move's window in beats (move.window)
 --   - looks: each plan with a look adds its figure and beams to LayerOut.looks once a frame, and each fixture's lookOf
---     names the look of the plan that shows on it (0: none), so several figures on disjoint lasers compose
+--     names the look of the plan that shows on it (0: none), so several figures on disjoint lasers compose; two lit
+--     plans of one figure on one laser (BURST's halves A and B on beats 1 and 3) name a look of that figure with the
+--     union of their beams (one table per pair, kept on the resolver), at the higher level and its colour as above
+--     (LaserCoordOverlap finds such plans whose levels or colours could differ)
 --   - a held run (a short section) and between hold the last frame shown, its fires off; nil when none was shown
 --   - the variant (PatternSlot.variant at track's playlist index) patches each plan marked varies: its rule
 --     (PhaseRule.patch) and its grid: lapBeats times lapScale, and skipCycles
@@ -175,6 +178,45 @@ local function lookIndex(layer: LayerOut, shape: string, beams: { number }?): nu
 	return k
 end
 
+-- the beams two looks of one figure light together (nil: every beam), one table per pair (made on its first use)
+local function unionBeams(r: Resolver, a: { number }?, b: { number }?): { number }?
+	if a == nil or b == nil then
+		return nil
+	end
+	local byA = r.unions[a]
+	if byA == nil then
+		byA = {}
+		r.unions[a] = byA
+	end
+	local made = byA[b]
+	if made == nil then
+		local joined = table.clone(a)
+		for _, k in b do
+			if table.find(joined, k) == nil then
+				table.insert(joined, k)
+			end
+		end
+		table.sort(joined)
+		byA[b] = joined
+		made = joined
+	end
+	return made
+end
+
+-- the look fixture i shows when look (lit at level) joins the look it already shows: the union look of one figure
+-- when both are lit (the header), else 0
+local function joinedLook(r: Resolver, layer: LayerOut, i: number, look: number, level: number): number
+	local was = layer.lookOf[i]
+	if look <= 0 or was <= 0 or was == look or level <= 0 or layer.level[i] <= 0 then
+		return 0
+	end
+	local prev, mine = layer.looks[was], layer.looks[look]
+	if prev.shape ~= mine.shape then
+		return 0
+	end
+	return lookIndex(layer, mine.shape, unionBeams(r, prev.beams, mine.beams))
+end
+
 -- the frame's time for a plan
 type Clock = {
 	t: number,
@@ -195,6 +237,8 @@ export type Resolver = {
 	shown: boolean,
 	variants: { [Pattern]: CoordTypes.Variant? },
 	resolved: { [LayerPlan]: Resolved },
+	-- the union of two looks' beams, by the pair's beam lists (made once)
+	unions: { [{ number }]: { [{ number }]: { number } } },
 	-- a frame's record for laserFires' scan, and the frame's clock
 	scan: SongPos,
 	clock: Clock,
@@ -267,6 +311,7 @@ function CoordResolve.new(input: Input): Resolver
 		shown = false,
 		variants = {},
 		resolved = {},
+		unions = {},
 		scan = SongGrid.newPos(),
 		clock = {
 			t = 0,
@@ -604,11 +649,14 @@ local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock
 					level = plan.levels.tail
 				end
 			end
+			local joined = joinedLook(r, layer, i, look, level)
 			if level >= layer.level[i] then
 				layer.level[i], layer.colour[i], layer.accentShare[i] = level, c, share
 				layer.fire[i], layer.fireBeat[i] = fire, fireBeat
 				layer.value[i] = lookValue(plan, grid, place, clock.t, clock.sinceStart, clock.sectionBeats)
-				layer.lookOf[i] = look
+				layer.lookOf[i] = if joined > 0 then joined else look
+			elseif joined > 0 then
+				layer.lookOf[i] = joined
 			end
 		end
 	end

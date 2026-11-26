@@ -3,7 +3,8 @@
 -- lasers' coordination path (ctx.coord through LaserEngine, LaserFrame and LaserEngine.coordOnsets). On small runs: the
 -- test pattern's lead lasers fire together on each beat and the other layers hold their base; REDUCE MOTION fires
 -- nothing; a held run and between hold the last frame with its fires off; a Support plan with no order or grid fires in
--- the lead's order; two plans on one fixture show the higher level; the variant follows the playlist index. On a real
+-- the lead's order; two plans on one fixture show the higher level, and two lit plans of one laser figure draw the
+-- union of their beams; the variant follows the playlist index. On a real
 -- stadium track, the test pattern's output against item 4's limits, each read from Kit: the flash gate (every fire is
 -- an onset the room's flash plan accepts, no emitter flashes faster than Kit.Detail.FLASH_CAP_RATE, and a gate that
 -- refuses everything shows no fire), the beam cap (Out.lit never past the rig's cap), clearance and aim spans (every
@@ -274,6 +275,57 @@ do
 	check(
 		f.variant == "two" and lasers.fire[1] and lasers.fire[3] and not lasers.fire[2],
 		"the track's variant patches the plan marked varies (two pointers: ranks 1 and 3 together)"
+	)
+end
+
+-- two lit plans of one figure on a laser: the union of their beams --------------------------------------------------
+
+do
+	local counts: { [string]: number } = { [LAYER.Lasers] = 2 }
+	local fan = CoordNames.LaserLook.BurstFan
+	local rungs = CoordNames.LaserLook.BurstRungs
+	-- a hold plan on the lasers with a look, its beams and its level
+	local function hold(look: string, beams: { number }?, level: number): CoordTypes.LayerPlan
+		return {
+			layer = LAYER.Lasers,
+			role = ROLE.Hold,
+			order = ORDER.All,
+			look = look,
+			beams = beams,
+			levels = { base = level },
+			colours = { base = LaserNames.Colour.Hero },
+		}
+	end
+	local function frameOf(plans: { CoordTypes.LayerPlan }): CoordResolve.LayerOut
+		local stage: CoordTypes.Stage = { start = { share = 0, beats = 0 }, lead = { LAYER.Lasers }, plans = plans }
+		local pattern: Pattern = {
+			name = "union",
+			entries = {
+				{ section = SECTION.Main, venues = { [ECLIPSE.Id] = { stages = { stage }, reduced = { stage } } } },
+			},
+			landing = { base = 0, hot = 0 },
+		}
+		local r = resolverFor(ECLIPSE.Id, { pattern }, counts, orders(counts, ORDER.Rows))
+		return (CoordResolve.frame(r, posAt(runOf(SECTION.Main, 1), 0), false) :: CoordResolve.Frame).layers[LAYER.Lasers]
+	end
+	local function beamsOf(layer: CoordResolve.LayerOut, i: number): string
+		local look = layer.looks[layer.lookOf[i]]
+		if look == nil then
+			return "none"
+		end
+		return look.shape .. "/" .. (if look.beams ~= nil then table.concat(look.beams, "") else "all")
+	end
+	local both = frameOf({ hold(fan, { 1, 3 }, 1), hold(fan, { 2, 4 }, 0.6) })
+	check(
+		beamsOf(both, 1) == fan .. "/1234" and both.level[1] == 1,
+		`two lit plans of one figure on a laser draw the union of their beams at the higher level ({beamsOf(both, 1)})`
+	)
+	local dark = frameOf({ hold(fan, { 1, 3 }, 1), hold(fan, { 2, 4 }, 0) })
+	check(beamsOf(dark, 1) == fan .. "/13", `a plan of the figure at level 0 adds no beams ({beamsOf(dark, 1)})`)
+	local apart = frameOf({ hold(fan, { 1, 3 }, 1), hold(rungs, nil, 1) })
+	check(
+		beamsOf(apart, 1) == rungs .. "/all",
+		`two figures are never joined (the later at a tie: {beamsOf(apart, 1)})`
 	)
 end
 
