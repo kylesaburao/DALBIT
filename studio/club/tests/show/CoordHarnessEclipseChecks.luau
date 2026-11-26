@@ -34,6 +34,8 @@
 --                                       pars, up to Kit.ShowCoord.Landing.Budget (INDEX.md "Landing light": ECLIPSE 16)
 --   headLandings(run, fromS, toS)       every lit head owned by a landing Folder light, and every lit Folder light in the
 --                                       landing form
+--   oneLight(run, fromS, toS)           one light a spot: the landing Folder's lit lights equal the lit heads and pars with
+--                                       their own light off, so no fixture keeps its own light under a landing light
 -- A phase is { pattern, startS, fromS, toS, variant? }: frames in [fromS, toS) are judged against the pattern started at
 -- startS. A settled frame is one whose expected state is the same SETTLE frames either side (a change in the spec is
 -- given that long to show).
@@ -780,6 +782,7 @@ local function landingFrames(run: Run, fromS: number, toS: number): { { number }
 				s.owned,
 				s.landing,
 				s.landingForm,
+				s.parsOwned,
 			})
 		end
 	end
@@ -840,6 +843,30 @@ function CoordHarnessEclipseChecks.headLandings(run: Run, fromS: number, toS: nu
 		table.insert(evidence, { family = "window", frames = 1, worst = 0, note = "no lit head" })
 	end
 	return check(name, evidence, string.format("[%.3f, %.3f), most lit heads %d", fromS, toS, most))
+end
+
+function CoordHarnessEclipseChecks.oneLight(run: Run, fromS: number, toS: number, name: string): Check
+	local fails: { { number } } = {}
+	local most = 0
+	for _, f in landingFrames(run, fromS, toS) do
+		most = math.max(most, f[6])
+		-- each lit Folder light stands for one lit head or par whose own light is off
+		local off = math.abs(f[6] - (f[5] + f[8]))
+		if off > 0 then
+			table.insert(fails, { f[1], off })
+		end
+	end
+	local evidence = {
+		Cases.evidence(
+			LANDING,
+			fails,
+			"landing Folder lights not matched by a lit head or par with its own light off (worst = lights)"
+		),
+	}
+	if most == 0 then
+		table.insert(evidence, { family = "window", frames = 1, worst = 0, note = "no landing light lit" })
+	end
+	return check(name, evidence, string.format("[%.3f, %.3f), most landing lights %d", fromS, toS, most))
 end
 
 return table.freeze(CoordHarnessEclipseChecks)

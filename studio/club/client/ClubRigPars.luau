@@ -12,8 +12,11 @@
 --       ClubRig calls it after pars, only while the landing light is on): each lit par's landing spot given to sink, keyed
 --       keyFrom plus its place in the rig's pars (so it never meets a head's key). A par shines straight down (Build.Club's
 --       washPar), so its beam runs from its lens down to the pit's floor (the bottom of s.cfg's pit box); the pool is
---       radius studs, the level its light's Brightness over parBright (at most a full one), the colour its light's. The
---       par's own SpotLight is left as pars set it.
+--       radius studs, the level its light's Brightness over parBright (at most a full one; the level pars set, whether
+--       or not the light is on), the colour its light's.
+--   ClubRigPars.landed(s, keyFrom, owns)  -- after the landing light's commit: each par's own SpotLight off where
+--       owns(its key) (keyed as land keys it), so one light lights each spot; its Brightness and Color stay the par's.
+--       Outside the landing light pars never switch a par's light off.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigPars. Mirror of studio/club/client/ClubRigPars.luau in the
 -- project folder.
 local ClubNames = require("./ClubNames")
@@ -105,7 +108,7 @@ function ClubRigPars.land(s: State, radius: number, keyFrom: number, sink: Sink)
 	local floorY = c.pitBox.Position.Y - c.pitSize.Y / 2
 	for i, q in s.fx.pars do
 		local light = q.light
-		-- pars light a par by its Brightness alone (they never switch its light off)
+		-- a par's level is its Brightness (its Enabled is the landing light's: landed)
 		if light ~= nil and light.Brightness > 0 then
 			local from = q.lens.Position
 			if from.Y > floorY then
@@ -121,6 +124,15 @@ function ClubRigPars.land(s: State, radius: number, keyFrom: number, sink: Sink)
 					colour.B
 				)
 			end
+		end
+	end
+end
+
+function ClubRigPars.landed(s: State, keyFrom: number, owns: (key: number) -> boolean)
+	for i, q in s.fx.pars do
+		local light = q.light
+		if light ~= nil then
+			light.Enabled = not owns(keyFrom + i)
 		end
 	end
 end

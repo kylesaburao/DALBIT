@@ -146,11 +146,13 @@ s.lampAccents, s.lampWhite = Lamps.colours(Kit)
 local Landing: LandingRig? = nil
 local landing: typeof(require(ReplicatedStorage.DalbitClub.LandingRig).new(rig)) = nil
 local feedLanding: ((number, Vector3, Vector3, number, number, number, number, number) -> ())? = nil
--- whether a real landing light owns a head's floor (its own SpotLight is then off), and the answer of none owning
+-- whether a real landing light owns a head's or par's floor (its own SpotLight is then off), and the answer of none owning
 local owning: ((number) -> boolean)? = nil
 local function owningNone(_: number): boolean
 	return false
 end
+-- the pars' landing keys follow every head's (ClubRigPars.land and landed)
+local parKeys = #s.fx.heads
 if Kit.ShowCoord.Landing.Enabled then
 	local module = require(club:WaitForChild(M.LandingRig)) :: LandingRig
 	local made = module.new(rig)
@@ -195,10 +197,11 @@ local function frame(dt: number)
 		Landing.setBase(landing, if lamps ~= nil then lamps.landing else nil)
 		Landing.begin(landing)
 		Heads.land(s, radius, feedLanding)
-		Pars.land(s, radius, #s.fx.heads, feedLanding)
+		Pars.land(s, radius, parKeys, feedLanding)
 		Landing.commit(landing)
 		if owning ~= nil then
 			Heads.landed(s, owning)
+			Pars.landed(s, parKeys, owning)
 		end
 	end
 	Led.walls(s)
@@ -246,6 +249,7 @@ local connections = {
 					Landing.begin(landing)
 					Landing.commit(landing)
 					Heads.landed(s, owningNone)
+					Pars.landed(s, parKeys, owningNone)
 				end
 			end
 		end
@@ -275,6 +279,7 @@ local function stop()
 	if Landing ~= nil and landing ~= nil then
 		Landing.destroy(landing)
 		Heads.landed(s, owningNone)
+		Pars.landed(s, parKeys, owningNone)
 	end
 	for _, conn in connections do
 		conn:Disconnect()

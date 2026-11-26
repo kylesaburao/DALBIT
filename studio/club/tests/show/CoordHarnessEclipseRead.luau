@@ -18,14 +18,15 @@
 --   heads    each head's lens SpotLight (its Enabled is the landing light's): lit while Brightness is over 0; white when
 --            its Color is Kit.LightColorLed; its level the Brightness (headLevels). beams: its Core or Glow seen (as a laser's beam).
 --            headAims: its light's direction in the world, the lens's CFrame turning the light's face
---   strobes, pars  each lens's Light: lit while Enabled (unset reads as Roblox's true) with Brightness over 0; a par's
---            level its lit Brightness (parLevels)
+--   strobes  each lens's Light: lit while Enabled (unset reads as Roblox's true) with Brightness over 0
+--   pars     each lens's Light (its Enabled is the landing light's, ClubRigPars.landed): lit while Brightness is over 0,
+--            the level pars set whichever light carries it; a par's level its Brightness (parLevels)
 --   led      the LED wall's panels (each part with a Col attribute): lit while Transparency is under Kit.Detail.LED_DIM
 --   landing  the SpotLights lit in ECLIPSE's landing light Folder (LandingLights.folderName) in the workspace; landingForm
 --            those of them in the landing form (PlayKitRecipeCoordLanding.formed on Kit.ShowCoord.Landing: shadowed, its Angle or
 --            wider), formLights every lit SpotLight
 --            in that form there or under the rig (a fixture's own light counts once it takes the form); owned the
---            heads lit with their own light disabled
+--            heads lit with their own light disabled, parsOwned the pars lit so
 -- Shot.attrs is the rig's CoordVenue.Attr attributes (the pattern playing as the rig shows it).
 local Landing = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordLanding")
 local LandingLights = require("../../client/Show/Coord/LandingLights")
@@ -98,6 +99,7 @@ export type Shot = {
 	landingForm: number,
 	formLights: number,
 	owned: number,
+	parsOwned: number,
 	-- a trace, never a verdict on the layer: each head's planned pan and tilt this frame, by its manifest index, (CoordVenueHeads' aim on the
 	-- intent; nil while it drives none) and its rendered pan and tilt (ClubRig's phi and theta, which its poses carry), by the head's build number
 	planned: { [number]: { number } },
@@ -305,11 +307,18 @@ function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: numb
 	end
 	local strobeChars, parChars, ledChars = {}, {}, {}
 	lampChars(c.strobes, white, strobeChars)
-	lampChars(c.pars, white, parChars)
-	local parLevels = {}
+	local parLevels, parsOwned = {}, 0
 	for k, light in c.pars do
 		local brightness = prop(light, PROP.Brightness)
-		parLevels[k] = if lightLit(light) and type(brightness) == "number" then brightness else 0
+		local level = if type(brightness) == "number" and brightness > 0 then brightness else 0
+		parLevels[k] = level
+		parChars[k] = if level <= 0
+			then CHAR.Dark
+			elseif isWhite(prop(light, PROP.Color), white) then CHAR.White
+			else CHAR.Lit
+		if level > 0 and prop(light, PROP.Enabled) == false then
+			parsOwned += 1
+		end
 	end
 	for k, p in c.led do
 		local tr = prop(p, PROP.Transparency)
@@ -359,6 +368,7 @@ function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: numb
 		landingForm = landingForm,
 		formLights = formLights,
 		owned = owned,
+		parsOwned = parsOwned,
 		planned = planned,
 		rendered = rendered,
 	}
