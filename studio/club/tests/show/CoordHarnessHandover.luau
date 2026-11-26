@@ -1,7 +1,8 @@
 --!strict
 -- CoordHarnessHandover: the heads' dark-change check at pattern and stage handovers and at a session's start, for the
--- coord_harness_eclipse_handover and coord_harness_stadium_handover suites (brief 85 round 2). Not a suite. Pure: each
--- suite reads its venue's frames (what a player sees) into Samples and passes them in, with the lines to judge.
+-- coord_harness_eclipse_handover suite and the stadium's coord_harness_stadium_*handover suites (brief 85 round 2). Not a
+-- suite. Pure: each suite reads its venue's frames (what a player sees) into Samples and passes them in, with the lines
+-- to judge.
 -- The spec's rule (docs/detail-notes/85-coordinated-firing/INDEX.md item 6, and each pattern README's "Head looks and
 -- head moves"): "Heads hold named positions and change them on bar lines. ... A change every head makes together by one
 -- rule is a lit sweep timed in beats that lands on the bar line, with no dark time ... Only a change between unrelated

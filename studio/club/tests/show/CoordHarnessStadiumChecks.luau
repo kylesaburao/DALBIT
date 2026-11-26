@@ -38,12 +38,30 @@
 --                                                  window; judged beam-frames must be above 0 where the spec lights them
 --   CoordHarnessStadiumChecks.report(check) -> boolean prints the check's PASS or FAIL line
 --   CoordHarnessStadiumChecks.finish(suite, results) prints the totals and errors when a check failed
+-- The coord_harness_stadium_*handover suites' shared world (judged by CoordHarnessHandover, read on what a player sees):
+--   CoordHarnessStadiumChecks.handover(at, ...) -> Handovers: a world over HANDOVER_TRACK joined at song time at (new's
+--     first frame: the session's start). Handovers: { h, tight (Rules.AimToleranceDeg), wave (the heads' caps a frame,
+--     CoordHarnessHandover.rate), bar (Kit.ClubLife.BarBeats), after(t, n) (the song time n beats after t),
+--     startOf(pattern) (the track's first run of the runtime's pattern), play(from, to, seek) (one frame each FRAME_DT
+--     while t < to, after a seek to from unless it continues the session's first frame, each read as a
+--     CoordHarnessHandover.Sample), lines(samples, session) (the session's start when it is inside a pattern, and every
+--     pattern or stage line, each judged to HANDOVER_WINDOW_BEATS beats after it: at the heads' caps from BURST's
+--     second stage, where the drop moment holds the heads and the ring heads' pools fly out lit (item 24), at tight
+--     elsewhere) }
+--   CoordHarnessStadiumChecks.mark(results, ok, line) prints line as a PASS or FAIL and records ok
+--   CoordHarnessStadiumChecks.judged(results, name, samples, lines) marks CoordHarnessHandover.judge's verdict, then
+--     each line's evidence
+--   CoordHarnessStadiumChecks.handoverWindow(o, results, i, line, to) -> { Sample }: window i, played from a seek
+--     HANDOVER_LEAD_BEATS beats before its line (unjudged: a seek is a jump, VenueStep.jumped) to to (0: the line's
+--     HANDOVER_WINDOW_BEATS beats), judged from each line; its samples
 local BeatMap = require("../../client/Show/BeatMap")
 local FixturePose = require("../../client/FixturePose")
 local Carousel = require("../../client/Show/Coord/Patterns/Carousel")
 local CoordNames = require("../../client/Show/Coord/CoordNames")
 local KickWave = require("../../client/Show/Coord/Patterns/KickWave")
 local Rules = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordRules")
+local SeoulManifest = require("../../client/SeoulManifest")
+local CoordHarnessHandover = require("./CoordHarnessHandover")
 local CoordHarnessStadiumRead = require("./CoordHarnessStadiumRead")
 local CoordHarnessStadiumSchedule = require("./CoordHarnessStadiumSchedule")
 local CoordHarnessStadiumWorld = require("./CoordHarnessStadiumWorld")
@@ -61,6 +79,18 @@ export type H = {
 	kit: any,
 }
 export type Check = { name: string, ok: boolean, detail: string }
+type Sample = CoordHarnessHandover.Sample
+type Line = CoordHarnessHandover.Line
+export type Handovers = {
+	h: H,
+	tight: number,
+	wave: number,
+	bar: number,
+	after: (t: number, n: number) -> number,
+	startOf: (pattern: string) -> number,
+	play: (from: number, to: number, seek: boolean) -> { Sample },
+	lines: (samples: { Sample }, session: boolean) -> { Line },
+}
 
 local LAYER = CoordNames.Layer
 local FAM = CoordHarnessStadiumRead.Family
@@ -80,9 +110,18 @@ local MODE: { [string]: number } = {
 	[KickWave.Variant.Sides] = 2,
 }
 local UNDERSCORE = "_"
+-- the handover suites' track
+local HANDOVER_TRACK = "StadiumPeakTimeTechno"
+-- from a line, the beats judged: past the slowest dark move at the caps, before any pattern's first drawn move
+local HANDOVER_WINDOW_BEATS = 2
+-- each seek's unjudged lead-in before its window's first line, in beats (past the heads' settling after the jump)
+local HANDOVER_LEAD_BEATS = 2
+-- BURST's stages after its hit (Burst.luau's first stage), which the drop moment's heads hold (item 24)
+local BURST_HIT_STAGE = 1
 
 local CoordHarnessStadiumChecks = {}
 CoordHarnessStadiumChecks.FRAME_DT = FRAME_DT
+CoordHarnessStadiumChecks.HANDOVER_WINDOW_BEATS = HANDOVER_WINDOW_BEATS
 
 function CoordHarnessStadiumChecks.new(opts: CoordHarnessStadiumWorld.Opts, at: number, ...: string): H
 	local world = CoordHarnessStadiumWorld.new(opts, ...)
@@ -456,6 +495,106 @@ function CoordHarnessStadiumChecks.finish(suite: string, results: { boolean })
 	if failed > 0 then
 		error(suite .. ": " .. failed .. " checks failed")
 	end
+end
+
+function CoordHarnessStadiumChecks.handover(at: number, ...: string): Handovers
+	local h = CoordHarnessStadiumChecks.new({ track = HANDOVER_TRACK }, at, ...)
+	local map = h.schedule.map
+	local function after(t: number, n: number): number
+		return assert(BeatMap.timeAt(map, (BeatMap.beatAt(map, t) :: number) + n), "a beat on the map")
+	end
+	local function play(from: number, to: number, seek: boolean): { Sample }
+		local w = h.world
+		local out: { Sample } = {}
+		if seek then
+			w.seek(from - FRAME_DT)
+		end
+		local t = from
+		while t < to do
+			w.frame(t, FRAME_DT)
+			local f = Read.frame(h.census, w, t)
+			local level: { number }, dir: { [number]: { number } } = {}, {}
+			for k, on in f.lit[FAM.Heads] do
+				level[k] = if on then f.opacity[k] or 0 else 0
+				dir[k] = f.heading[k]
+			end
+			table.insert(out, { t = t, pattern = f.pattern, stage = f.stage, level = level, dir = dir })
+			t += FRAME_DT
+		end
+		return out
+	end
+	local function startOf(pattern: string): number
+		for _, r in h.schedule.runs do
+			if r.pattern == pattern then
+				return r.startT
+			end
+		end
+		error("the track plays no " .. pattern)
+	end
+	local tight = Rules.AimToleranceDeg
+	local limits = SeoulManifest.build(h.world.plan, h.kit).fixtures[1].limits
+	assert(limits ~= nil, "the heads' limits")
+	local wave = CoordHarnessHandover.rate(limits) * FRAME_DT
+	local function lines(samples: { Sample }, session: boolean): { Line }
+		local out: { Line } = {}
+		local function add(t: number, name: string, tol: number)
+			table.insert(out, { t = t, toT = after(t, HANDOVER_WINDOW_BEATS), tolDeg = tol, name = name })
+		end
+		if session and samples[1].pattern ~= nil then
+			add(samples[1].t, "session start", tight)
+		end
+		local byT: { [number]: Sample } = {}
+		for _, s in samples do
+			byT[s.t] = s
+		end
+		for _, t in CoordHarnessHandover.changes(samples) do
+			local s = byT[t]
+			local isWave = s.pattern == CoordOracle.Pattern.Burst and s.stage > BURST_HIT_STAGE
+			add(t, string.format("%s stage %d", tostring(s.pattern), s.stage), if isWave then wave else tight)
+		end
+		return out
+	end
+	return {
+		h = h,
+		tight = tight,
+		wave = wave,
+		bar = h.kit.ClubLife.BarBeats,
+		after = after,
+		startOf = startOf,
+		play = play,
+		lines = lines,
+	}
+end
+
+function CoordHarnessStadiumChecks.mark(results: { boolean }, ok: boolean, line: string)
+	print((if ok then "PASS " else "FAIL ") .. line)
+	table.insert(results, ok)
+end
+
+function CoordHarnessStadiumChecks.judged(results: { boolean }, name: string, samples: { Sample }, lines: { Line })
+	local res = CoordHarnessHandover.judge(samples, lines)
+	CoordHarnessStadiumChecks.mark(results, CoordHarnessHandover.ok(res), name)
+	for _, r in res do
+		print("  " .. (if #r.moves == 0 then "info " else "evidence ") .. CoordHarnessHandover.text(r))
+	end
+end
+
+function CoordHarnessStadiumChecks.handoverWindow(
+	o: Handovers,
+	results: { boolean },
+	i: number,
+	line: number,
+	to: number
+): { Sample }
+	local samples =
+		o.play(o.after(line, -HANDOVER_LEAD_BEATS), if to > 0 then to else o.after(line, HANDOVER_WINDOW_BEATS), true)
+	CoordHarnessStadiumChecks.judged(
+		results,
+		string.format("window %d at %.3f s: lit heads hold from each line", i, line),
+		samples,
+		o.lines(samples, false)
+	)
+	return samples
 end
 
 return table.freeze(CoordHarnessStadiumChecks)
