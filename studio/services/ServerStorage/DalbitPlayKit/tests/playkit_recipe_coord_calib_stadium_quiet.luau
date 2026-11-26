@@ -23,10 +23,7 @@ local Samples = require("../../../../club/tests/show/CoordHarnessStadiumSamples"
 type Sample = Rules.Sample
 
 local VENUE = Data.Venues.hanmadang
-local CASE = Data.Case
 local CHECK = Judge.Check
-local FAM = Rules.Fam
-local CHAR = Rules.Char
 
 local function of(items: { Judge.Item }, name: string): Judge.Item
 	for _, it in items do
