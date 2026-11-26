@@ -119,7 +119,12 @@ move() {
   bad=$(git -C $d diff --name-only --no-renames --diff-filter=D $old $new | while IFS= read -r f; do
     [[ $f == */* ]] || continue  # a top-level file: the repo root never vanishes
     git -C $d cat-file -e "$new:${f:h}" 2>/dev/null || echo "VANISHES ${f:h}"; done | sort -u)
-  [[ -n $bad ]] && { echo "$bad"; echo "NOT MOVED: a folder vanishes; plan a serve stop, move, restart and reconnect"; return 1 }
+  # a vanishing folder crashes only a running serve: with the serve stopped the move goes ahead, then serve and reconnect
+  if [[ -n $bad ]]; then
+    echo "$bad"
+    [[ $(code $p) == 000 ]] || { echo "NOT MOVED: a folder vanishes; stop this port's serve, rerun the move, then serve it and reconnect"; return 1 }
+    echo "serve down: moving; then places.sh serve $p and ask the user to reconnect"
+  fi
   git -C $d diff --quiet $old $new -- default.project.json || { echo "NOT MOVED: default.project.json changes; needs a serve restart and the user's yes"; return 1 }
   [[ -n $(git -C $d status --porcelain --untracked-files=no) ]] && { echo "NOT MOVED: uncommitted changes in $d"; return 1 }
   git -C $d checkout -q --detach $new && sleep 3
