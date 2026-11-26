@@ -36,6 +36,10 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
     values (quantised colours as rendered), the live instances.
   - When no path exists, add a small hook to the owner (its name in that area's names table); never fake the state.
   - Recipes are code: the implementer's gate and the pre-Play review cover them.
+  - It reads a fixture's state at its source (the lens, the light's Enabled and Brightness), never through a look a
+    viewer-dependent layer changes (beam fade near the camera; brief 85 lost a CAROUSEL check to it, 2026-11-25).
+  - The offline harness a recipe is calibrated on also enters mid-run and seeks: a player joining with the music
+    playing is a case, not a Play discovery (brief 85's stale-pattern fault, found in Play 2026-11-25).
 - **A pre-Play review** (the user, 2026-11-24: "Add pre-Play review (Rec)", after agent-introduced bugs cost brief 85
   two Plays): before any Play, a fresh Opus `reviewer` reads the change against its accepted design and brief for
   live-behaviour bugs (a module required as a fresh copy, a tag lookup that can hit a stored backup, REDUCE MOTION
