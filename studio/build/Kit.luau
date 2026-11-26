@@ -1851,6 +1851,9 @@ Kit.Sound.Staff = {
 	-- a Studio and staff test hook (the music Script's watch, server only): a number set on ReplicatedStorage.SoundSync
 	-- as this prefix and the zone ("Seek_Eclipse") seeks that zone's track there (Playlists.seek), then is cleared
 	SeekAttribute = "Seek_",
+	-- the same hook for picking: a string track key set on ReplicatedStorage.SoundSync as this prefix and the zone
+	-- ("Pick_Eclipse") plays that track in the zone (Playlists.pick), then is cleared
+	PickAttribute = "Pick_",
 }
 -- The event mode's party playlists (brief 18 §5 items 1 and 9): per zone, the tracks it plays while the event is on,
 -- in place of its normal-night list (Kit.Sound.Rotation); the user's picks from the audition
@@ -2881,8 +2884,8 @@ Kit.Detail = {
 	HEAD_DISPLAY_W = 0.35, -- base's display panel width
 	HEAD_DISPLAY_H = 0.15, -- display height
 	-- head motion (Build.ClubRig, on each client)
-	HEAD_PAN_SPEED = 120, -- degrees per second, pan, at the set's loudest; pan turns either way without a stop
-	HEAD_TILT_SPEED = 90, -- degrees per second, tilt, at the set's loudest
+	HEAD_PAN_SPEED = 180, -- degrees per second, pan, at the set's loudest; pan turns either way without a stop
+	HEAD_TILT_SPEED = 135, -- degrees per second, tilt, at the set's loudest
 	HEAD_SPEED_MIN = 0.3, -- fraction of the scan speeds at the set's quietest (its level far under its running peak)
 	HEAD_TILT_MAX = 85, -- degrees from straight down: a head on the halo's south half reaches the VIP ledge's middle
 	HEAD_SCAN_PERIOD = 7, -- seconds: one sweep of a head's scan across the pit (its other axis sweeps 1.5 times slower)
@@ -8087,10 +8090,12 @@ Kit.ClubLife.Rave = {
 		MomentChain = 0.25,
 		MomentBase = 0.6,
 		MomentPulse = 1,
-		MomentPanSpeed = 360, -- a real fast moving head's pan (the user)
-		MomentTiltSpeed = 270, -- a little less on tilt: the heads' own pan-to-tilt ratio, so one speed share
+		MomentPanSpeed = 540, -- a real fast moving head's pan (the user)
+		MomentTiltSpeed = 405, -- a little less on tilt: the heads' own pan-to-tilt ratio, so one speed share
 		-- (MomentSpeed, below) caps both
-		MomentAccel = 1800, -- to full pan speed in a fifth of a second: the speed-ups and slow-downs read
+		MomentAccel = 2700, -- to full pan speed in a fifth of a second: the speed-ups and slow-downs read
+		-- degrees: stadium heads tilt through straight down so a pool crossing under its head is a short move (brief 85 items 16, 18)
+		HeadTiltPastDown = 47.7,
 		MomentBlackBeats = 0.5, -- a drop with no dark gap: the heads move in black over its last half beat
 		MomentForce = "RaveMoment",
 		-- each level: Looks in turn, one each LookBars bars (whole phrases, so the lasers' look periods are whole cone
@@ -9371,8 +9376,9 @@ Kit.ClubLife.Show = table.freeze({
 		MaxRate = Kit.Detail.FLASH_CAP_RATE,
 		CalmRate = Kit.Detail.FLASH_CALM_RATE, -- comfort's rate under reduce motion, and the fades' and beats' floor
 		Tolerance = 1 / (4 * Kit.Detail.FLASH_CAP_RATE),
-		-- brief 76 (the director's answer to its question 4: "a runtime venue on-time of 0.025 s, no Build turn"): seconds
-		-- a venue lamp's flash stays lit at runtime, inside one emitter's gap (1 / MaxRate; brief 76 items 8 and 18)
+		-- seconds a venue lamp's single flash stays lit at runtime (brief 76 items 8 and 18). A fire the coordinated
+		-- layer holds (BURST's hit, a strobe's bar-line fire) stays lit for as long as the layer holds it (ClubRigLook and
+		-- StadiumStrobes heldFire, brief 85), which may outlast one emitter's gap; flash starts stay capped at MaxRate
 		OnSeconds = 0.025,
 	}),
 	-- the room's semantic stream (Show/Semantic, studio/club/client/EclipseRoom.luau): the energy change that makes an
@@ -9947,7 +9953,8 @@ do
 				-- degrees: the drawn cone's full opening and the heads' SpotLight Angle: narrow, so the 72 heads'
 				-- cones don't fill the bowl and each reads as a shaft (brief 46 item 63)
 				HeadAngle = 12,
-				-- the share of the overhead ring heads lit at any instant; the pylon heads aren't counted (item 63)
+				-- the share of the overhead ring heads lit at any instant outside patterns (a pattern's heads are lit as
+				-- drawn, StadiumRig.slotHeads); the pylon heads aren't counted (item 63)
 				HeadLitShare = 2 / 3,
 				-- beats between the cap's selection steps: a bar, so which heads stand down moves with the music, far
 				-- under the flash cap
@@ -10020,7 +10027,8 @@ do
 				-- the glow's texture, stretched once along it, so its edges fade
 				ConeGlowTexture = Kit.Detail.HAZE_TEXTURE,
 				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
-				-- soft, so the floor still shows through, since HeadLitShare keeps too many from firing at once (items 34 and 69)
+				-- soft, so the floor still shows through, since outside patterns HeadLitShare keeps too many from firing
+				-- at once (items 34 and 69)
 				PatchT = 0.45,
 				-- the pool's Beam.Brightness, its own since the cone's beams run at ConeBrightness: PatchT and its image set
 				-- its look at this
@@ -10402,6 +10410,180 @@ Kit.LaserEngine = table.freeze({
 				-- crosses Across of it either way of the floor's centre; starting values
 				Wipe = table.freeze({ Across = 0.6, Along = 0.6 }),
 			}),
+			-- brief 85's pattern figures (Show/Laser/LaserCoordFigures; the accepted spec,
+			-- docs/detail-notes/85-coordinated-firing/spec/patterns.py): angles in plan degrees (180 straight down
+			-- ECLIPSE's room from the DJ, west), lengths and heights in studs in each venue's plan frame
+			Coord = (function()
+				local SET = Kit.LaserRigNames.Set
+				-- n angles evenly from a0 to a1, cut into runs of per in place order (the spec's spread)
+				local function runs(a0: number, a1: number, n: number, per: number): { { number } }
+					local out: { { number } } = {}
+					for k = 0, n - 1 do
+						local run = k // per + 1
+						out[run] = out[run] or {}
+						table.insert(out[run], a0 + (a1 - a0) * k / (n - 1))
+					end
+					return out
+				end
+				-- a figure's beams by set and place, each one of: an end point (End), a plan angle (Angle), a turn (Turn)
+				-- off the line to the laser's crossing point (Cross studs down the centre line from the meeting point),
+				-- or the laser's facing; Z its far-end height where it meets the room's walls (the figure's Z when nil)
+				local function angles(list: { number }, z: number?): { { [string]: number } }
+					local out = {}
+					for _, a in list do
+						table.insert(out, table.freeze({ Angle = a, Z = z }))
+					end
+					return table.freeze(out)
+				end
+				local function each(lists: { { number } }): { { { [string]: number } } }
+					local out = {}
+					for _, list in lists do
+						table.insert(out, angles(list))
+					end
+					return table.freeze(out)
+				end
+				local function turns(cross: number, list: { number }): { { [string]: number } }
+					local out = {}
+					for _, t in list do
+						table.insert(out, table.freeze({ Cross = cross, Turn = t }))
+					end
+					return table.freeze(out)
+				end
+				local function facing(list: { number }): { { [string]: number } }
+					local out = {}
+					for _, z in list do
+						table.insert(out, table.freeze({ Z = z }))
+					end
+					return table.freeze(out)
+				end
+				-- KICK WAVE's crossings: each side laser's point on the centre line, studs from the meeting point down
+				-- the room (rows 1, 2 and 3 cross at plan x 185, 165 and 160), by Walls place
+				local CROSS = { 52, 52, 47, 27, 47, 27 }
+				local function crossings(list: { number }): { { { [string]: number } } }
+					local out = {}
+					for place, cross in CROSS do
+						out[place] = turns(cross, list)
+					end
+					return table.freeze(out)
+				end
+				-- KICK WAVE's DJ fan: Booth1 to Booth4 three beams each; its REDUCE MOTION thinning the first two
+				local KICK_BOOTH = runs(220, 140, 12, 3)
+				local KICK_THIN: { { number } } = {}
+				for place, run in KICK_BOOTH do
+					KICK_THIN[place] = { run[1], run[2] }
+				end
+				-- ECLIPSE's room walls, from the plan: the interior glass line, the partition's north face and the
+				-- façade glass
+				local ROOM = table.freeze({
+					X0 = Plan.INT_X,
+					X1 = Plan.PLATE - Plan.GLASS_IN,
+					Y0 = Plan.PARTITION_Y + Plan.PARTITION_T,
+					Y1 = Plan.PLATE - Plan.GLASS_IN,
+				})
+				-- a CAROUSEL fence beam's end: a point on a wall at a height
+				local function fenceEnd(x: number, y: number, z: number): { [string]: { number } }
+					return table.freeze({ End = table.freeze({ x, y, z }) })
+				end
+				return table.freeze({
+					Room = ROOM,
+					-- ECLIPSE's meeting point (RISER's iris, KICK WAVE's crossings), the dance floor's edge in front of
+					-- the DJ: the plan's dance floor and its step (LaserCoordEclipse.meetPoint)
+					Dance = Plan.DANCE,
+					DanceStep = Plan.DANCE_STEP,
+					-- RUNWAY: the DJ's sheet, each laser's pair beam (bars 5 to 7) then its bar 8 beam
+					RunwaySheet = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({
+							[SET.Booth] = each({ { 198, 205 }, { 184, 189 }, { 176, 171 }, { 162, 155 } }),
+							[SET.Stacks] = each({ { 124, 114 }, { 236, 246 } }),
+						}),
+					}),
+					-- CAROUSEL: the fence round the floor, its sides FRONT (the stacks), NE, NW, SW and SE
+					CarouselFence = table.freeze({
+						Lasers = table.freeze({
+							[SET.Stacks] = table.freeze({
+								table.freeze({ fenceEnd(230, ROOM.Y1, 13.4) }),
+								table.freeze({ fenceEnd(230, ROOM.Y0, 13.4) }),
+							}),
+							[SET.Walls] = table.freeze({
+								table.freeze({ fenceEnd(185, ROOM.Y0, 13) }),
+								table.freeze({ fenceEnd(185, ROOM.Y1, 13) }),
+								table.freeze({ fenceEnd(ROOM.X0, 195, 13) }),
+								table.freeze({ fenceEnd(ROOM.X1, 200, 12.6), fenceEnd(ROOM.X1, 200, 15.4) }),
+								table.freeze({ fenceEnd(ROOM.X0, 145, 13) }),
+								table.freeze({ fenceEnd(ROOM.X1, 140, 12.6), fenceEnd(ROOM.X1, 140, 15.4) }),
+							}),
+						}),
+					}),
+					-- KICK WAVE: the DJ's fan (row 0), its REDUCE MOTION thinning, and the side lasers' crossings
+					KickFan = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({
+							[SET.Booth] = each(KICK_BOOTH),
+							[SET.Stacks] = each({ { 124, 110 }, { 236, 250 } }),
+						}),
+					}),
+					KickFanThin = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({
+							[SET.Booth] = each(KICK_THIN),
+							[SET.Stacks] = each({ { 124 }, { 236 } }),
+						}),
+					}),
+					KickCross = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({ [SET.Walls] = crossings({ -4, 0, 4 }) }),
+					}),
+					KickCrossThin = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({ [SET.Walls] = crossings({ -3, 3 }) }),
+					}),
+					-- BURST: the DJ's 24-beam fan, and the side lasers' rungs (rows 1 and 2 straight across, row 3
+					-- crossing by the back wall)
+					BurstFan = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({
+							[SET.Booth] = each(runs(226, 134, 16, 4)),
+							[SET.Stacks] = each({ { 128, 120, 112, 104 }, { 232, 240, 248, 256 } }),
+						}),
+					}),
+					BurstRungs = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({
+							[SET.Walls] = table.freeze({
+								turns(CROSS[1], { -3, 3 }),
+								turns(CROSS[2], { -3, 3 }),
+								facing({ 12.6, 15.4 }),
+								facing({ 12.6, 15.4 }),
+								facing({ 12.6, 15.4 }),
+								facing({ 12.6, 15.4 }),
+							}),
+						}),
+					}),
+					-- CANOPY: the DJ's sheet, five beams a Booth laser, its far ends from FarLow (the figure's value 0)
+					-- to FarHigh (1), FarHigh lowered to the room's headroom under the overhead rig where that binds
+					-- (LaserCoordEclipse.canopyTop); REDUCE MOTION holds them at FarHeld
+					CanopySheet = table.freeze({
+						FarLow = 12.5,
+						FarHigh = 15.5,
+						FarHeld = 13,
+						Lasers = table.freeze({
+							[SET.Booth] = each(runs(235, 125, 20, 5)),
+						}),
+					}),
+					-- RISER: every laser passes the meeting point Radius to one side at the figure's value 1 (0: on it),
+					-- at most Reach of its own distance from the point, ending on the walls at Z
+					EclipseIris = table.freeze({ Radius = 16, Reach = 0.85, Z = 13.5 }),
+					-- the stadium: the deck's fans up and out (each beam Offsets off the laser's bearing, Rise up, its
+					-- target Run out), RISER's iris over the stage (Radius at value 1, passing the stage at height Z) and
+					-- CANOPY's tent (the outer ring's beams Pans to one side of the line to the stage, Dip below level,
+					-- the target Run out)
+					DeckFan = table.freeze({ Offsets = table.freeze({ -10, 10 }), Rise = 40, Run = 110 }),
+					DeckFanWide = table.freeze({ Offsets = table.freeze({ -14, 0, 14 }), Rise = 40, Run = 110 }),
+					StadiumIris = table.freeze({ Radius = 110, Z = 70 }),
+					CanopyTent = table.freeze({ Pans = table.freeze({ 25, 45 }), Dip = 12, Run = 50 }),
+				})
+			end)(),
 		}),
 	}),
 	-- the engine's rules (Show/Laser: LaserPlan, LaserFrame; brief 51 items 1, 22, 29, 51, 52, 56, 57, 61, 66, 79 and
@@ -10451,6 +10633,106 @@ Kit.LaserEngine = table.freeze({
 			WidthScale = 1.5, -- the beam's width at the flare's height, a multiple of its own (item 9: "about 1.5 times thicker")
 			Beats = 1 / 4, -- the flare's length from the downbeat until it settles; starting value
 		}),
+	}),
+})
+-- The show coordination layer's values (brief 85, studio/club/client/Show/Coord): one sub-table per package. Read by
+-- the club clients' Coord modules alone; no Build or context constructor and no show compile reads it (it is not a
+-- numerics Kit read). The bar and the phrase are Kit.ClubLife's BarBeats and PhraseBeats, the beam caps
+-- Kit.LaserEngine's, the flash cap Kit.Detail.FLASH_CAP_RATE: none is copied here.
+--   Grid     SongGrid: StepBeats, the finest step any rate takes (a sixteenth note); ReduceFadeBeats, the shortest
+--            level fade REDUCE MOTION allows
+--   Orders   FixtureOrders, by venue id: Rows (ECLIPSE's rows by distance from the DJ), Quarters (its four arcs round the
+--            room), Stations (CAROUSEL's stops: each Quarters' arc takes Stations / Quarters stations) with StationsLeave
+--            (site ids in none) and Fence (its
+--            laser ids by station), Blocks (the stadium's slices, one per pylon), RingEdges (the stadium's rings'
+--            upper radii; ECLIPSE's Rings count cuts a layer's rings at its radius gaps instead) and
+--            RingSort (a ring's order: CoordNames.SortKey values, the first key deciding), and Tie
+--            (the share of plan extent under which two sites count as the same distance)
+--   Phase    PhaseRule's values
+--   Heads    HeadLooks' and MovePlan's values
+--   Landing  LandingLights (item 6; Enabled switches it, on since brief 85 item 26): a real SpotLight at
+--            Angle degrees (60 or more: narrower ones light the floor in grid steps as they move), shadowed when Shadows,
+--            on the beam's line r / tan(Angle / 2) back from its hit; at most Budget a player, the spots nearest the
+--            player's character; Brightness its default, BrightnessMax the most any pattern sets; Range reaches the
+--            pool's rim (distance / cos(Angle / 2)) plus RangeMargin studs; a spot beyond the budget keeps the drawn
+--            pool at DrawnPoolTone of its strength; ECLIPSE's heads land a pool of EclipseRadius studs whatever their
+--            own cone (the design's held pool, which the real light lights in place of the lens light's wash); a light
+--            never stands behind its fixture: it keeps LensClear studs in front of the lens, opening wider than Angle
+--            to cover its pool from there
+--   Pattern  PatternSlot: Enabled lets the slot play a pattern (on, brief 85 item 26; off, every show path plays
+--            without patterns)
+Kit.ShowCoord = table.freeze({
+	Grid = table.freeze({
+		StepBeats = 1 / 4,
+		ReduceFadeBeats = 4,
+	}),
+	Orders = table.freeze({
+		[Kit.ShowVenues.eclipse.Id] = table.freeze({
+			Rows = 4,
+			Quarters = 4,
+			Stations = 8,
+			Rings = 2, -- the strobes' inner and outer rings, each by azimuth
+			RingSort = table.freeze({ "azimuth", "id" }),
+			-- CAROUSEL's laser stations by beam side, one list of laser ids a station (spec e_fence): FRONT with the
+			-- first quarter, then NE, the second quarter's, NW, the third's, SW, the fourth's, SE
+			Fence = table.freeze({
+				table.freeze({ "Stacks1", "Stacks2" }),
+				table.freeze({ "Walls4" }),
+				table.freeze({}),
+				table.freeze({ "Walls3", "Walls2" }),
+				table.freeze({}),
+				table.freeze({ "Walls1", "Walls5" }),
+				table.freeze({}),
+				table.freeze({ "Walls6" }),
+			}),
+			-- site ids in no station: the DJ light and the LED wall only hold in CAROUSEL (the inner ring and the corona
+			-- stand on the centre and are in none)
+			StationsLeave = table.freeze({ "dj", "wall" }),
+			Tie = 1e-6, -- plan rounding, as LaserFieldLayout's tie share
+		}),
+		[Kit.ShowVenues.hanmadang.Id] = table.freeze({
+			Blocks = true,
+			-- upper radius bounds from the stage, between the spec's rings: deck r 32 | inner laser ring r 53 | LED bars
+			-- r 67 | head ring r 89 with LED r 98 | head ring r 115 with LED r 122 | head ring r 139 with the outer
+			-- laser ring r 145 | pylons r 165 to 183 | rim and washes r 220
+			RingEdges = table.freeze({ 42, 60, 77, 105, 130, 155, 200 }),
+			RingSort = table.freeze({ "radius", "azimuth", "id" }),
+			Tie = 1e-6,
+		}),
+	}),
+	Phase = table.freeze({}),
+	-- the named head looks by venue (HeadLooks; brief 85 item 6): ECLIPSE's Room (the share of the way its crown and
+	-- spread move pools in and out from the floor centre); the stadium's Bowl, figures round the stage, radii in studs and
+	-- turns in degrees, by ring from the stage out
+	Heads = table.freeze({
+		[Kit.ShowVenues.eclipse.Id] = table.freeze({ Room = table.freeze({ Share = 0.3 }) }),
+		[Kit.ShowVenues.hanmadang.Id] = table.freeze({
+			Bowl = table.freeze({
+				Rings = table.freeze({ 70, 105, 140 }),
+				Pylon = 190,
+				PylonTurn = 6,
+				One = 120,
+				OneTurns = table.freeze({ -7.5, 0, 7.5 }),
+				Tight = 100,
+				SpiralTurns = table.freeze({ 0, 4, 8 }),
+				Meet = 30,
+			}),
+		}),
+	}),
+	Landing = table.freeze({
+		Enabled = true,
+		Angle = 60,
+		Shadows = true,
+		Budget = 64, -- the user: "bump limit to 64 shadowed lights"
+		Brightness = 6,
+		BrightnessMax = 10, -- faces never blow out
+		RangeMargin = 2,
+		DrawnPoolTone = 0.5, -- starting value
+		EclipseRadius = 8, -- the design's ECLIPSE pool (docs/detail-notes/85-coordinated-firing/INDEX.md "Landing light")
+		LensClear = 1, -- studs: clear of the lens's own front, so the fixture's body never shadows its landing light
+	}),
+	Pattern = table.freeze({
+		Enabled = true,
 	}),
 })
 -- The haze's swell into each drop in both venues (brief 51 items 28 and 71, studio/club/client/HazeSwell.luau, on

@@ -2,7 +2,10 @@
 -- ECLIPSE's light rig: the LED parts, each shown by the rig's LED rule (Transparency = Dim * (1 - glow)).
 --   ClubRigLed.walls(s)   -- the LED wall and the console's LED face: ClubRigLed.show over the rig's walls, config, time,
 --       level (s.ledLvl, the music over LedSmooth), "Off" and steady ("Hold" and "Scan") and the bus's led levels
---       (RaveBus.led, by the walls' model names)
+--       (RaveBus.led, by the walls' model names); while the pattern slot's Led layer plays (s.lamps, CoordVenueLamps), the
+--       LED wall (the bus's LED.Wall) shows its Wall element's level on every panel (s.lampLed: the bus's levels with
+--       the wall's) in the element's role's colour (the lasers', s.lampAccents and s.lampWhite: each panel's Color,
+--       written on a change and back to its built colour when the pattern lets go, s.lampWallColour and s.lampWallBuilt)
 --   ClubRigLed.show(walls, look, t, off, steady, level, led)  -- every venue's walls (StadiumStrips' too), with no rig
 --       state: they run their patterns in turn, look.ledMode seconds each (level bars, a wave crossing the wall, the whole
 --       wall breathing); they sit at look.ledBase and rise toward look.ledPeak only as level passes look.ledKnee (a peak);
@@ -16,6 +19,9 @@
 -- folder.
 local ClubRigFixtures = require("./ClubRigFixtures")
 local ClubRigState = require("./ClubRigState")
+local CoordNames = require("./Show/Coord/CoordNames")
+local CoordSites = require("./Show/Coord/CoordSites")
+local CoordVenueLamps = require("./CoordVenueLamps")
 
 type State = ClubRigState.State
 export type Wall = ClubRigFixtures.Wall
@@ -31,6 +37,9 @@ export type Look = {
 }
 
 local TURN = 2 * math.pi -- a full turn, in radians
+local LED = CoordNames.Layer.Led
+-- the LED wall's element in ECLIPSE's Led layer
+local WALL_LAMP = CoordVenueLamps.EclipseLed[CoordSites.LedId.Wall]
 
 local ClubRigLed = {}
 
@@ -80,9 +89,75 @@ function ClubRigLed.show(
 	end
 end
 
-function ClubRigLed.walls(s: State)
+-- the walls' levels: the bus's, with the pattern slot's Wall element on the LED wall while its Led layer plays
+local function wallLevels(s: State): { [string]: { number } }?
 	local room = s.room
-	ClubRigLed.show(s.fx.walls, s.cfg, s.t, s.off, s.steady, s.ledLvl, if room ~= nil then room.led else nil)
+	local led = if room ~= nil then room.led else nil
+	local layer = CoordVenueLamps.layerOf(s.lamps, LED)
+	local level = if layer ~= nil then CoordVenueLamps.level(layer, WALL_LAMP) else nil
+	if level == nil then
+		return led
+	end
+	local key, out = s.bus.LED.Wall, s.lampLed
+	for k in out do
+		if k ~= key then
+			out[k] = nil
+		end
+	end
+	if led ~= nil then
+		for k, list in led do
+			if k ~= key then
+				out[k] = list
+			end
+		end
+	end
+	local list = out[key]
+	if list == nil then
+		list = {}
+		out[key] = list
+	end
+	for _, w in s.fx.walls do
+		if w.key == key then
+			for i = 1, w.cols * w.rows do
+				list[i] = level
+			end
+		end
+	end
+	return out
+end
+
+-- the LED wall's panels in colour (nil: their built colours), written only on a change
+local function wallColours(s: State, colour: Color3?)
+	if rawequal(colour, s.lampWallColour) then
+		return
+	end
+	s.lampWallColour = colour
+	local key, built = s.bus.LED.Wall, s.lampWallBuilt
+	for _, w in s.fx.walls do
+		if w.key == key then
+			for _, q in w.panels do
+				local kept: Color3? = built[q.part]
+				local own = if kept ~= nil then kept else q.part.Color
+				built[q.part] = own
+				q.part.Color = if colour ~= nil then colour else own
+			end
+		end
+	end
+end
+
+-- the Wall element's colour while the pattern slot's Led layer addresses it, else nil
+local function wallColour(s: State): Color3?
+	local lamps = s.lamps
+	local layer = CoordVenueLamps.layerOf(lamps, LED)
+	if lamps == nil or layer == nil or CoordVenueLamps.level(layer, WALL_LAMP) == nil then
+		return nil
+	end
+	return CoordVenueLamps.colourOf(lamps, layer.colour[WALL_LAMP], s.lampAccents, s.lampWhite)
+end
+
+function ClubRigLed.walls(s: State)
+	ClubRigLed.show(s.fx.walls, s.cfg, s.t, s.off, s.steady, s.ledLvl, wallLevels(s))
+	wallColours(s, wallColour(s))
 end
 
 function ClubRigLed.glass(s: State)

@@ -22,6 +22,7 @@ local HouseRules = require("../../npc/HouseRules")
 local BuildNames = require("../../build/BuildNames")
 local ClubLifeGeo = require("../ClubLifeGeo")
 local ClubRigNames = require("../client/ClubRigNames")
+local CoordVenueLamps = require("../client/CoordVenueLamps")
 local HaloShow = require("../client/HaloShow")
 local RaveRigNames = require("../client/RaveRigNames")
 local RigCache = require("../client/RigCache")
@@ -85,6 +86,7 @@ local BuildingFrame = loadText(frameSrc, "BuildingFrame", { Vector3 = { new = ve
 local REQUIRES: { [string]: any } = {
 	["./ClubRigNames"] = ClubRigNames,
 	["./ClubRigConfig"] = {},
+	["./CoordVenueLamps"] = CoordVenueLamps,
 	["./LaserAims"] = {},
 	["./LaserSystem"] = {},
 	["../DalbitShared/BuildNames"] = BuildNames,

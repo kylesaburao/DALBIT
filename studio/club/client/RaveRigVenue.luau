@@ -40,6 +40,9 @@
 --                     the bus's LED names: EclipseRoom.fixtures for ECLIPSE and SeoulRoom.fixtures for the
 --                     stadium, both read by RigSession's RoomBus; nil with no Room builder (or its module missing) or one that exports no fixtures, so the
 --                     LED and VIP writers stay off
+--   handle.coord      the venue's pattern slot (brief 85: CoordVenue.new over the manifest and the venue's CoordVenueSites; nil with
+--                     Kit.ShowCoord.Pattern.Enabled off), whose feed is the session's deps.coord (the room's flash plan
+--                     takes the slot's laser fires) and which the rig's lasers, heads and landing light read
 --   handle.stop()     the handle lifecycle hook (no background preparation to stop)
 -- State: each handle's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.RaveRigVenue. Mirror of
 -- studio/club/client/RaveRigVenue.luau.
@@ -58,6 +61,11 @@ local VenueStep = require("./VenueStep")
 local VenueTrack = require("./VenueTrack")
 local PreparedTracks = require("./PreparedTracks")
 local Kit = require("../DalbitShared/Kit")
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on (its lamps' rules,
+-- CoordVenueLamps, load either way: the renderers read them)
+local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
+local CoordVenueSites = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenueSites") else nil
+type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 
 -- a venue's manifest builder module, typed by ECLIPSE's from its fixed place beside this module (a type only, never
 -- run; P5): the module found by the venue's Manifest name is cast to it. Its build, and its BASELINE speed share scale
@@ -102,6 +110,8 @@ export type Handle = {
 	room: VenueTrack.RoomVenue?,
 	fixtures: RoomBus.Fixtures?,
 	comfort: ShowTypes.ComfortPolicy,
+	-- the venue's pattern slot (brief 85; nil with Kit.ShowCoord.Pattern.Enabled off)
+	coord: CoordHandle,
 	stop: () -> (),
 }
 
@@ -201,6 +211,21 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		deps.warn(withheld)
 	end
 	local hard = hardOf(venue, warnOnce)
+	local coord = if CoordVenue ~= nil and CoordVenueSites ~= nil
+		then CoordVenue.new({
+			venueId = deps.venueId,
+			manifest = manifest,
+			sites = CoordVenueSites.hook(
+				deps.venueId,
+				Kit.ShowVenues.eclipse.Id,
+				Kit.ShowVenues.hanmadang.Id,
+				plan,
+				manifest,
+				deps.warn
+			),
+			warn = deps.warn,
+		})
+		else nil
 	local session = VenueShow.new({
 		venueId = deps.venueId,
 		show = venue.Show,
@@ -217,6 +242,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		numerics = function(key: string)
 			return PreparedTracks.get(deps.venueId, key)
 		end,
+		coord = if CoordVenue ~= nil and coord ~= nil then CoordVenue.feed(coord) else nil,
 	})
 	return {
 		session = session,
@@ -227,6 +253,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		room = room,
 		fixtures = fixtures,
 		comfort = comfort,
+		coord = coord,
 		stop = function() end,
 	}
 end

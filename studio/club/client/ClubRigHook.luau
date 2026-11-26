@@ -9,10 +9,12 @@
 --       attributes Rave_AccentAttr and Rave_AccentLensAttr name (the room's accent, brief 18 item 35), s.raveAccent and
 --       s.raveAccentLens are that colour. While it answers RaveRig and the bus is active (RaveRig fills it only while
 --       Kit.ClubLife.Rave.Cones.Enabled), s.cones is the bus (the cones, brief 18 items 39 to 42); with reduce motion on,
---       s.calmCap is ClubLife's RaveCone_CalmSpeed (the heads' speed cap). s.room is the bus while s.cones is and
---       reduce motion is off (the room's families, RaveBus strobe, wash, led, vip, haze; reduce motion hands the room
---       back), and s.vipLevels its VIP tile levels (nil for the inlay's own). Unasked and unset, every look is
---       ClubRig's own.
+--       s.calmCap is ClubLife's RaveCone_CalmSpeed (the heads' speed cap). Unasked, s.cones is the bus while it carries
+--       the pattern slot's heads (RaveBus slotHeads, the rig session's rest path: reduce motion, or a staff cue that rests
+--       it). s.room is the bus while the answered cones are and reduce motion is off (the room's families, RaveBus
+--       strobe, wash, led, vip, haze; reduce motion hands the room back), and s.vipLevels its VIP tile levels (nil for
+--       the inlay's own). s.lamps is the bus's lamps (the pattern slot's, RaveBus) whenever set, asked or not and reduce
+--       motion included. Unasked and unset, every look is ClubRig's own.
 --   ClubRigHook.roleColor(s, role, own, ownLens, accent, accentLens) -> (Color3?, Color3?)
 --       a bus colour role (RaveBus.ROLE) as ClubRig's light and lens colours, by the bus's colour rule (BusColour.pick)
 --       over ECLIPSE's colours: White its white, Blue the wash's blue, Accent the accent given (nil with none), Wash the
@@ -85,13 +87,14 @@ function ClubRigHook.ask(s: State)
 	s.raveAccent = rigValue(rig, nameIn(life, L.AccentAttr))
 	s.raveAccentLens = rigValue(rig, nameIn(life, L.AccentLensAttr))
 	local bus = s.bus
-	local cones = if looping and bus.active then bus else nil
-	s.cones = cones
+	local answered = looping and bus.active
+	s.cones = if answered or (not looping and bus.slotHeads == true) then bus else nil
 	local calmCap = if s.calm and life ~= nil then life:GetAttribute(L.ConeCalmSpeed) else nil
 	s.calmCap = if type(calmCap) == "number" then calmCap else nil
-	local room = if cones ~= nil and not s.calm then cones else nil
+	local room = if answered and not s.calm then bus else nil
 	s.room = room
 	s.vipLevels = if room ~= nil then room.vip else nil
+	s.lamps = bus.lamps
 end
 
 -- an unknown bus colour role's warning, once per role

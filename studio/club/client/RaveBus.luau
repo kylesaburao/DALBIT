@@ -4,7 +4,9 @@
 -- client. ClubRave re-exports it as ClubRave.bus (the same table).
 -- The cones' values this frame, from RaveRig to ClubRig's hook (one table for both): active while RaveRig drives them
 -- (ClubRig reads them only while it answers RaveRig's ask); by head number the heads' levels, aims and whether each is
--- white (else the room's colour), by lens the pars' levels and whether each is white; shaft the beams' share of a
+-- white (else the room's colour) and, while a coordination pattern's Heads layer holds it (brief 85, CoordVenue.busHeads its
+-- one writer), its colour role (headRole, a LaserNames.Colour shown in the lasers' colours, over headWhite), by lens the
+-- pars' levels and whether each is white; shaft the beams' share of a
 -- head's level, speed the heads' share of their pan and tilt caps, open and openRange their cones' opening (0 the wash
 -- .. 1 the burst cone), each nil while ClubRig uses its own (RaveRig's cones with Aim off); through a special moment and its ease (ClubRave.moment) accel the heads' acceleration limit in
 -- radians a second a second (ClubRig moves them by ClubRave.slew), and blend the share of each head's aim that is the
@@ -36,6 +38,16 @@
 --           silhouette field and the accent's patches, of the pit's whole build rate), mist (the white mist's); role its
 --           colour (Accent the accent toned as ClubRig's haze tones it); burst (0..1, nil ClubRig's own) the burst's
 --           lift. Read only while ClubLife carries the RaveHaze_ values
+--   lamps   while a coordination pattern plays (brief 85, CoordVenueLamps its one writer; nil with none, so ClubRig keeps
+--           its own): its active lamp layers by CoordNames.Layer (Strobes, Wash, Led), each lamp by its index (CoordSites':
+--           strobe n is the rig's Strobe_n, par n its Par_n, Led its eight elements) with its level, colour role
+--           (LaserNames.Colour: hero and accent name the pair's room accents, which ClubRig shows in the lasers' colours),
+--           fire and fire beat; the pair; and the landing light's base. Read whenever set, with or without the cones
+--           and under reduce motion too (no flashes: the strobes stay dark by ClubRig's own rule)
+--   slotHeads  true while the pattern slot's Heads layer holds the heads (brief 85; the rig session's resolve, both on
+--           its frame and on its rest path, as under reduce motion): heads, headRole and aim are the layer's level,
+--           colour role and planned aim (an aim the layer gives none of is nil, ClubRig's own), and ClubRig reads the
+--           bus as its cones whether or not it answers RaveRig's ask; nil with no Heads layer playing
 -- This table is ECLIPSE's (VenueNames.Default) entry in RaveBuses (studio/club/client/RaveBuses.luau), the per-venue
 -- registry of buses that owns the Bus type, its field types and the defaults (ROLE and LED included); another venue's
 -- bus is RaveBuses.of(its venue id).

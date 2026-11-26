@@ -15,7 +15,9 @@
 --   SettingsNames.Attr.<a>      the Settings Configuration's attributes the panel reads by name: Kit.Settings.Client's
 --                               keys (with the spacing system Kit.displaySpacing copies in), each under its own name
 --   SettingsNames.Inst.<i>      what the settings scripts make: the panel's ScreenGui and its Panel and List (the
---                               disc is EdgeDisc's, named by its Kit.Display.EdgeButtons name, EdgeSelf)
+--                               disc is EdgeDisc's, named by its Kit.Display.EdgeButtons name, EdgeSelf), and Hook,
+--                               the panel's test entry under its ScreenGui (a BindableFunction: the play recipes change a
+--                               setting through it as the panel's own control does)
 --   SettingsNames.FaderPrefix   a Mixer fader's and SoundGroup's name: FaderPrefix .. its group
 --   SettingsNames.Muffle.<m>    what the tipsy muffle (TipsyMuffle, wired by the Mixer) makes: each output's chain
 --                               (its Filter, Echo and their Wires) and the legacy group's Equalizer and LegacyEcho
@@ -62,6 +64,7 @@ SettingsNames.Inst = table.freeze({
 	Gui = "DalbitSettings",
 	Panel = "Panel",
 	List = "List",
+	Hook = "SettingsHook",
 })
 
 SettingsNames.AssetPrefix = PlayerNames.AssetPrefix

@@ -103,14 +103,20 @@ test(
 			for i = 1, 3 do
 				pars[i] = w.rig.Pars["Par_" .. i].Lens
 			end
-			-- ClubRig runs first each frame, so it shows the bus RaveRig left the frame before: seen the frame before
-			local bus, seen: any, driven, whites, accents = ClubRave.bus, nil, 0, 0, 0
+			-- ClubRig renders after RaveRig's session each frame (renderer-contract.md (a) clause 6), so it shows the bus
+			-- the session wrote that frame: the pars against the bus as the last frame left both
+			local bus, driven, whites, accents = ClubRave.bus, 0, 0, 0
 			play(w, 0, FRAMES, false, function()
-				if seen then
+				if bus.active then
+					-- Par_1 and Par_2 mirror each other across the middle line (Par_3 is on it)
+					truthy(
+						bus.pars[pars[1]] == bus.pars[pars[2]] and bus.parWhite[pars[1]] == bus.parWhite[pars[2]],
+						"the mirrored pars apart"
+					)
 					driven += 1
 					for _, lens in pars do
-						near(lens.Transparency, RIG_ATTRS.Dim * (1 - seen.level[lens]), "a par off its bus level")
-						if seen.white[lens] then
+						near(lens.Transparency, RIG_ATTRS.Dim * (1 - bus.pars[lens]), "a par off its bus level")
+						if bus.parWhite[lens] then
 							whites += 1
 							truthy(rawequal(lens.Color, RIG_ATTRS.LensWhite), "a white par not white")
 						else
@@ -118,15 +124,6 @@ test(
 							truthy(not rawequal(lens.Color, RIG_ATTRS.LensWhite), "an accent par white")
 						end
 					end
-				end
-				seen = nil
-				if bus.active then
-					-- Par_1 and Par_2 mirror each other across the middle line (Par_3 is on it)
-					truthy(
-						bus.pars[pars[1]] == bus.pars[pars[2]] and bus.parWhite[pars[1]] == bus.parWhite[pars[2]],
-						"the mirrored pars apart"
-					)
-					seen = { level = table.clone(bus.pars), white = table.clone(bus.parWhite) }
 				end
 			end)
 			truthy(driven > 0 and whites > 0 and accents > 0, "the cones never driven, or one colour only")

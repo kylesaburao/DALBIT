@@ -12,7 +12,8 @@
 --   Out.epoch      -- a number that changes exactly when any layer's shape changes: a new stretch or step shape (a
 --                  -- build's last-bar sweep included), a peak burst's star and its sunburst on the burst's second
 --                  -- beat (item 41), the start or end of a STAFF force, a REDUCE MOTION stretch change, entering or
---                  -- leaving between tracks. It is constant within a shape (a build's dark beat and a frame drawn by
+--                  -- leaving between tracks, a change of the coordination looks a ctx.coord frame draws
+--                  -- (LaserCoordEpoch: below every other epoch). It is constant within a shape (a build's dark beat and a frame drawn by
 --                  -- a layer's fallback, LaserFrame, don't move it). A beam whose cast meets the rig's frame steel or a
 --                  -- pylon ends there and stays lit (brief 55 item 8); a renderer darkens a laser and its mirror partner
 --                  -- only when its cast dips under item 69's clearance, until epoch changes: the dark flag belongs to
@@ -30,7 +31,8 @@
 --   LaserDraw.key(level, shape) -> string           a shape's key at a level (the venue sweep is the sweep at the venue
 --                                                   level, item 39)
 --   LaserDraw.draw(level, shape, layout, frame, members, oneBeam?) -> boolean
---     the shape's own module draws it when it has one (LaserChaseShapes, LaserSnapShapes: BY_SHAPE below), else the
+--     the shape's own module draws it when it has one (LaserChaseShapes, LaserSnapShapes, brief 85's
+--     LaserCoordFigures: BY_SHAPE below), else the
 --     level's module (LaserFanMoves, LaserGroupShapes, LaserVenueShapes); false when neither draws it or the names aren't
 --     a level and a shape; with oneBeam each member lights its fan's
 --     middle beam alone (LaserField.fanBeams under layout.oneBeam, set for the call only); the frame's hold step goes
@@ -38,6 +40,11 @@
 --   LaserDraw.levelOf(shape) -> string?             the level a shape (by its text) plays at; nil for no shape
 --   LaserDraw.drawsByShape(shape) -> boolean        whether a shape (by its text) has its own module in the dispatch
 --   LaserDraw.oneBeam(shape) -> boolean             whether a shape-dispatched shape lights one beam per laser
+--   LaserDraw.inFigure(shape, layout, i, beams?) -> boolean   whether emitter i lights a beam of the shape (by its
+--                                                   text) as a brief 85 figure (LaserCoordFigures.lights, beams the
+--                                                   plan's list); false for a shape that is no figure
+--   LaserDraw.isStill(shape) -> boolean             whether a shape (by its text) is a figure that holds its targets
+--                                                   (LaserCoordFigures.Still)
 --   LaserDraw.isReady(shape) -> boolean             whether a shape is drawn in full: every level-dispatched shape, and
 --                                                   each shape-dispatched one its module lists in Ready; a venue's record
 --                                                   holds only ready shapes' members (LaserPlanRig)
@@ -48,6 +55,8 @@
 -- studio/club/client/Show/Laser/LaserDraw.luau. Test: studio/club/tests/show/laser_engine.luau.
 local LaserAimWorld = require("./LaserAimWorld")
 local LaserChaseShapes = require("./LaserChaseShapes")
+local LaserCoordEpoch = require("./LaserCoordEpoch")
+local LaserCoordFigures = require("./LaserCoordFigures")
 local LaserFanMoves = require("./LaserFanMoves")
 local LaserField = require("./LaserField")
 local LaserFire = require("./LaserFire")
@@ -183,6 +192,10 @@ export type BeamOut = {
 	flare: number?,
 	-- brief 76 items 9 and 15 (the header's contract): the beam's own intensity, nil reading as 1
 	level: number?,
+	-- brief 85 item 28: true when a coordination look whose figure holds its targets drew the beam
+	-- (LaserCoordFigures.Still), so a ring laser's aim holds in its ring's frame (LaserFan); nil or false: the beam's
+	-- own aim. LaserFrame rewrites it every frame
+	ride: boolean?,
 }
 -- the evaluated frame, the same tables every frame: beams[i][k] emitter i's beam k (the rig's emitters' order), the lit
 -- count, the shapes' epoch (the header's contract), the stretch's phase and shapes, and a REDUCE MOTION fade (blend from
@@ -202,7 +215,41 @@ export type Out = {
 export type Force = { level: Level, shape: Shape?, atBeat: number, untilBeat: number }
 -- ctx.steady (brief 76 item 22): true when no room show plays, so the frame is as it was before brief 76: no burst chops
 -- a beam (Step.fire is ignored), no white hit and no flare; nil or false fires by the stretch's record
-export type Context = { beat: number, songTime: number, reduceMotion: boolean, force: Force?, steady: boolean? }
+-- ctx.coord (brief 85 items 4 and 7): the coordination layer's lasers this frame, by emitter index (the rig's order),
+-- filled from Show/Coord/CoordResolve's Lasers layer by the venue's glue; nil (Kit.ShowCoord.Pattern.Enabled off, or no
+-- pattern playing) keeps every frame as it is without it. looks[1 .. lookCount]: the figures drawn this frame in place
+-- of the stretch's layers (none: the stretch's own layers are drawn), each a shape (its text) and the figure's beams it
+-- lights (1-based; nil: every beam), each drawn on the rig's members for its shape that hold it (lookOf: each laser's
+-- look, the shown plan's, an index into looks, 0 for none; LaserFrame draws a laser with a plan the look whose figure
+-- holds it, lookOf's first, so every figure draws on its own lasers); level: each laser's level (0:
+-- dark); colour: each laser's colour role; fire: whether the laser is in a fire (a flash, shown only where the flash
+-- gate accepts fireTime, the song time its fire began); value: the look's moving value by laser, which the figure
+-- modules read
+-- the record LaserFrame sets as the frame's coord around each look's draw: coord's value and the look's beams
+export type CoordInput = { value: { number }, beams: { number }? }
+export type CoordLook = { shape: string, beams: { number }? }
+export type Coord = {
+	looks: { CoordLook },
+	lookCount: number,
+	lookOf: { number },
+	level: { number },
+	colour: { LaserNames.Colour },
+	fire: { boolean },
+	fireTime: { number },
+	value: { number },
+}
+-- one coordination-layer laser fire over a track (LaserEngine.coordOnsets): its beat and the emitters (indices in the
+-- rig's order) whose fire begins there; and a beat span in which the coordination layer drives the lasers
+export type CoordFire = { beat: number, emitters: { number } }
+export type CoordSpan = { startBeat: number, endBeat: number }
+export type Context = {
+	beat: number,
+	songTime: number,
+	reduceMotion: boolean,
+	force: Force?,
+	steady: boolean?,
+	coord: Coord?,
+}
 -- a track's compiled engine (LaserPlan.compile): the venue's record, its colour pair, the section map, the plan, the
 -- beats' times, the flash onsets, every forceable layer by key with its epoch, between's epoch, and the frame's
 -- buffers
@@ -239,6 +286,8 @@ export type Engine = {
 	-- brief 76 item 24: the beat the burst shown by the last frame LaserFrame evaluated started at (nil: that frame
 	-- showed none, or none yet), so an off frame lies between any two bursts shown
 	lastBurst: number?,
+	-- brief 85: the epoch record of the frames a ctx.coord look draws (LaserCoordEpoch; made on the first such frame)
+	coordEpoch: LaserCoordEpoch.State?,
 	onsetTimes: { number },
 	onsetShapes: { string },
 	-- each onset's lasers with a lit beam in its hit, by emitter id (the flash limit's keys)
@@ -248,6 +297,12 @@ export type Engine = {
 	owner: { Layer? },
 	-- the context LaserFrame.hitAt evaluates with
 	scan: Context,
+	-- brief 85: the layer records LaserFrame draws a ctx.coord look with, by its key (made on its first draw; its members
+	-- rewritten each draw: the rig's members for the shape that draw it, LaserFrame's lookFor)
+	coordLayers: { [string]: Layer }?,
+	-- brief 85: the one record LaserFrame sets as engine.frame.coord around each look's draw (made on the first look drawn;
+	-- its value and beams rewritten per look)
+	coordInput: CoordInput?,
 }
 local LEVEL = LaserNames.Level
 local KEY = "%s:%s"
@@ -267,7 +322,7 @@ table.freeze(DRAW)
 -- them each module draws in full
 -- OneBeam: the shapes the module lights at one beam per laser, so a venue's record budgets them at one
 type ShapeModule = { Shapes: { Shape }, Ready: { [Shape]: true }, OneBeam: { [Shape]: true }, evaluate: Draw }
-local SHAPE_MODULES: { ShapeModule } = { LaserChaseShapes, LaserSnapShapes }
+local SHAPE_MODULES: { ShapeModule } = { LaserChaseShapes, LaserSnapShapes, LaserCoordFigures }
 local BY_SHAPE: { [string]: Draw } = {}
 local READY: { [string]: boolean } = {}
 local ONE_BEAM: { [string]: boolean } = {}
@@ -327,6 +382,16 @@ end
 -- whether a shape-dispatched shape lights one beam per laser (its module's OneBeam)
 function LaserDraw.oneBeam(shape: string): boolean
 	return ONE_BEAM[shape] == true
+end
+
+function LaserDraw.inFigure(shape: string, layout: Layout, i: number, beams: { number }?): boolean
+	local typed = SHAPE_OF[shape]
+	return typed ~= nil and LaserCoordFigures.lights(typed :: Shape, layout, i, beams)
+end
+
+function LaserDraw.isStill(shape: string): boolean
+	local typed = SHAPE_OF[shape]
+	return typed ~= nil and LaserCoordFigures.Still[typed :: Shape] == true
 end
 
 function LaserDraw.isReady(shape: string): boolean

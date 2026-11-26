@@ -62,6 +62,14 @@
 --     (ConeShape.PoolLook; StadiumMoments): the pool's Transparency seq(look.patchT, level) in place of patchT, written also
 --     when that strength moves, and both its diameters times ConeShape.poolScale, a cast due when its blend moves, so a still
 --     head follows it. With no look the pool is the ordinary one again
+--   StadiumCones.feed(cones, landing)
+--     every lit cone that landed on an upward face fed to the landing light (LandingRig.add, keyed by its head's index):
+--     the hit of its last cast, the cone's own radius there (its pool's halo is wider), the axis's start at the lens,
+--     its level and colour
+--   StadiumCones.landed(cones, landing, seq)
+--     after LandingRig.commit: a cone whose spot holds a real light draws no pool (its quad off); a lit cone without one
+--     keeps its pool at LandingRig.tone of its strength; written only when either changes. Never called with the landing
+--     light off, so every pool is then the ordinary one
 --   StadiumCones.dark(cones, index)
 --     both beams and the pool's quad off (the head is dark)
 --   StadiumCones.close(cones, heads)
@@ -74,6 +82,7 @@
 local BeamCast = require("./BeamCast")
 local ConeShape = require("./ConeShape")
 local FixturePose = require("./FixturePose")
+local LandingRig = require("./LandingRig")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumRigNames = require("./StadiumRigNames")
 
@@ -162,6 +171,13 @@ export type Cone = {
 	tanHalf: number,
 	-- nil when the venue has no image
 	pool: Pool?,
+	-- the last landed cast's hit and the cone's own radius there (the landing light's spot; the drawn pool's halo is
+	-- wider)
+	at: Vector3,
+	radius: number,
+	-- the landing light's say on the pool: a real light owns the spot (no pool), else the share of its strength it keeps
+	owned: boolean,
+	tone: number,
 	-- the axis in the world at the last cast, which a moving head makes every frame and a lit one before its first fade
 	from: Vector3,
 	along: Vector3,
@@ -375,6 +391,10 @@ local function make(cones: Cones, h: Head): Cone?
 		r0 = core.Width0 / 2,
 		tanHalf = ConeShape.tanHalf(values.angle),
 		pool = pool,
+		at = frame.Position,
+		radius = 0,
+		owned = false,
+		tone = 1,
 		from = frame.Position,
 		along = dir,
 		length = values.reach,
@@ -429,7 +449,7 @@ end
 -- the pool's quad on while the cone is lit and landed on an upward face, else off; written only when it changes
 local function show(c: Cone)
 	local pool = c.pool
-	local shown = c.hit and c.level > 0
+	local shown = c.hit and c.level > 0 and not c.owned
 	if pool ~= nil and shown ~= c.shown then
 		c.shown = shown
 		pool.quad.Enabled = shown
@@ -517,7 +537,7 @@ local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: Stadium
 	local on = level > 0
 	if on and pool ~= nil and (level ~= c.level or patchT ~= c.patchT) then
 		c.patchT = patchT
-		pool.quad.Transparency = seq(patchT, peak(level))
+		pool.quad.Transparency = seq(patchT, peak(level) * c.tone)
 	end
 	if level ~= c.level then
 		c.level = level
@@ -597,6 +617,9 @@ local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames:
 	local landed = result ~= nil and ConeShape.landsOn(result.Normal.Y, ConeShape.LAND_MIN_NY)
 	local pool = c.pool
 	c.hit = landed
+	if result ~= nil and landed then
+		c.at, c.radius = result.Position, ConeShape.farRadius(c.r0, v.angle, result.Distance)
+	end
 	if result ~= nil and landed and pool ~= nil then
 		patch(c, pool, result, dir, parts, frames, v, look)
 	end
@@ -634,6 +657,29 @@ function StadiumCones.update(
 		c.due = true
 	end
 	show(c)
+end
+
+function StadiumCones.feed(cones: Cones, landing: LandingRig.Rig)
+	for index, c in cones.byIndex do
+		if c.hit and c.level > 0 then
+			LandingRig.add(landing, index, c.at, c.from, c.radius, peak(c.level), c.r, c.g, c.b)
+		end
+	end
+end
+
+function StadiumCones.landed(cones: Cones, landing: LandingRig.Rig, seq: StadiumHeads.Seq)
+	for index, c in cones.byIndex do
+		local owned = LandingRig.owns(landing, index)
+		local tone = if c.level > 0 and not owned then LandingRig.tone(landing) else 1
+		if owned ~= c.owned or tone ~= c.tone then
+			c.owned, c.tone = owned, tone
+			local pool = c.pool
+			if pool ~= nil and c.level > 0 and c.patchT ~= NEVER then
+				pool.quad.Transparency = seq(c.patchT, peak(c.level) * tone)
+			end
+			show(c)
+		end
+	end
 end
 
 function StadiumCones.dark(cones: Cones, index: number)

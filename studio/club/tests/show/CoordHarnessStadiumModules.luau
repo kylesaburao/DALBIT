@@ -1,0 +1,121 @@
+--!strict
+-- The stadium coordination harness's module map (brief 85 round 2; not a suite): the pure modules the stadium's runtime
+-- sources require, each required here directly (no Roblox API or Kit read at load), keyed as those sources write their
+-- requires with the "./" taken off (CoordHarnessStadiumRoblox's loader): "ClubWarn", "Show/Laser/LaserEngine",
+-- "../DalbitShared/BuildNames". The sources that need the fake Roblox or Kit (CoordHarnessStadiumWorld.SOURCES) are
+-- loaded into the same map by the world, so every module, pure or loaded, is one instance shared by all.
+--   CoordHarnessStadiumModules.pure() -> { [string]: any }: a new map holding the pure modules
+--   CoordHarnessStadiumModules.Shared, .Sky, .Mix: the keys of the place's shared, sky and mix folders' modules the
+--     sources require (the world adds Kit and its own clock under them)
+local CoordHarnessStadiumModules = {}
+
+local SHARED = "../DalbitShared/"
+local SKY = "../DalbitSky/"
+local MIX = "../DalbitMix/"
+CoordHarnessStadiumModules.Shared = SHARED
+CoordHarnessStadiumModules.Sky = SKY
+CoordHarnessStadiumModules.Mix = MIX
+
+function CoordHarnessStadiumModules.pure(): { [string]: any }
+	return {
+		BeamLimit = require("../../client/BeamLimit"),
+		BlastsPeakStep = require("../../client/BlastsPeakStep"),
+		ClubBeat = require("../../client/ClubBeat"),
+		ClubBlastsConfig = require("../../client/ClubBlastsConfig"),
+		ClubBlastsJets = require("../../client/ClubBlastsJets"),
+		ClubBlastsLayout = require("../../client/ClubBlastsLayout"),
+		ClubBlastsNames = require("../../client/ClubBlastsNames"),
+		ClubClientNames = require("../../client/ClubClientNames"),
+		ClubCues = require("../../client/ClubCues"),
+		ClubLightsConfig = require("../../client/ClubLightsConfig"),
+		ClubLightsNames = require("../../client/ClubLightsNames"),
+		ClubLightsRules = require("../../client/ClubLightsRules"),
+		ClubNames = require("../../client/ClubNames"),
+		ClubRave = require("../../client/ClubRave"),
+		ClubRigBus = require("../../client/ClubRigBus"),
+		ClubRigNames = require("../../client/ClubRigNames"),
+		ClubSweep = require("../../client/ClubSweep"),
+		ClubWarn = require("../../client/ClubWarn"),
+		ConePlaces = require("../../client/ConePlaces"),
+		ConeShape = require("../../client/ConeShape"),
+		CoordVenueHeads = require("../../client/CoordVenueHeads"),
+		CoordVenueLamps = require("../../client/CoordVenueLamps"),
+		CoordVenueOrders = require("../../client/CoordVenueOrders"),
+		CoordVenueSites = require("../../client/CoordVenueSites"),
+		EclipseShow = require("../../client/EclipseShow"),
+		EclipseShowNames = require("../../client/EclipseShowNames"),
+		EngineLaserPass = require("../../client/EngineLaserPass"),
+		FixturePose = require("../../client/FixturePose"),
+		HaloShow = require("../../client/HaloShow"),
+		HazeSwell = require("../../client/HazeSwell"),
+		LaserScan = require("../../client/LaserScan"),
+		PreparedTracks = require("../../client/PreparedTracks"),
+		RaveBuses = require("../../client/RaveBuses"),
+		RaveRigNames = require("../../client/RaveRigNames"),
+		RaveShow = require("../../client/RaveShow"),
+		RigFamilies = require("../../client/RigFamilies"),
+		RigTypes = require("../../client/RigTypes"),
+		RingRipple = require("../../client/RingRipple"),
+		RoomBlasts = require("../../client/RoomBlasts"),
+		RoomBus = require("../../client/RoomBus"),
+		RoomLed = require("../../client/RoomLed"),
+		RoomLights = require("../../client/RoomLights"),
+		SeoulManifest = require("../../client/SeoulManifest"),
+		SeoulRoom = require("../../client/SeoulRoom"),
+		["Show/Aim"] = require("../../client/Show/Aim"),
+		["Show/BeatMap"] = require("../../client/Show/BeatMap"),
+		["Show/Comfort"] = require("../../client/Show/Comfort"),
+		["Show/Coord/CoordNames"] = require("../../client/Show/Coord/CoordNames"),
+		["Show/Coord/CoordPatterns"] = require("../../client/Show/Coord/CoordPatterns"),
+		["Show/Coord/CoordResolve"] = require("../../client/Show/Coord/CoordResolve"),
+		["Show/Coord/CoordSites"] = require("../../client/Show/Coord/CoordSites"),
+		["Show/Coord/CoordTypes"] = require("../../client/Show/Coord/CoordTypes"),
+		["Show/Coord/LandingLights"] = require("../../client/Show/Coord/LandingLights"),
+		["Show/Coord/Patterns/PatternValues"] = require("../../client/Show/Coord/Patterns/PatternValues"),
+		["Show/Coord/SongGrid"] = require("../../client/Show/Coord/SongGrid"),
+		["Show/FlashGuard"] = require("../../client/Show/FlashGuard"),
+		["Show/Laser/LaserCoordOverlap"] = require("../../client/Show/Laser/LaserCoordOverlap"),
+		["Show/Laser/LaserDraw"] = require("../../client/Show/Laser/LaserDraw"),
+		["Show/Laser/LaserEngine"] = require("../../client/Show/Laser/LaserEngine"),
+		["Show/Laser/LaserForce"] = require("../../client/Show/Laser/LaserForce"),
+		["Show/Laser/LaserHost"] = require("../../client/Show/Laser/LaserHost"),
+		["Show/Laser/LaserNames"] = require("../../client/Show/Laser/LaserNames"),
+		["Show/RoomNames"] = require("../../client/Show/RoomNames"),
+		["Show/RoomShow"] = require("../../client/Show/RoomShow"),
+		["Show/RoomTypes"] = require("../../client/Show/RoomTypes"),
+		["Show/ShowTypes"] = require("../../client/Show/ShowTypes"),
+		["Show/TrackData"] = require("../../client/Show/TrackData"),
+		StadiumBlastsPlan = require("../../client/StadiumBlastsPlan"),
+		StadiumDjStands = require("../../client/StadiumDjStands"),
+		StadiumHazePlan = require("../../client/StadiumHazePlan"),
+		StadiumHeadCap = require("../../client/StadiumHeadCap"),
+		StadiumLedPatterns = require("../../client/StadiumLedPatterns"),
+		StadiumLedSeams = require("../../client/StadiumLedSeams"),
+		StadiumLightsRules = require("../../client/StadiumLightsRules"),
+		StadiumMoments = require("../../client/StadiumMoments"),
+		StadiumRigNames = require("../../client/StadiumRigNames"),
+		StepTint = require("../../client/StepTint"),
+		UndersideMap = require("../../client/UndersideMap"),
+		VenueAt = require("../../client/VenueAt"),
+		VenueBeams = require("../../client/VenueBeams"),
+		VenueColours = require("../../client/VenueColours"),
+		VenueFrame = require("../../client/VenueFrame"),
+		VenueHeadLevels = require("../../client/VenueHeadLevels"),
+		VenueHereRules = require("../../client/VenueHereRules"),
+		VenueLevel = require("../../client/VenueLevel"),
+		VenueNames = require("../../client/VenueNames"),
+		VenueShow = require("../../client/VenueShow"),
+		VenueShows = require("../../client/VenueShows"),
+		VenueStep = require("../../client/VenueStep"),
+		VenueTrack = require("../../client/VenueTrack"),
+		[SHARED .. "BuildNames"] = require("../../../build/BuildNames"),
+		[SHARED .. "BuildingFrame"] = require("../../../build/BuildingFrame"),
+		[SHARED .. "PlaceNames"] = require("../../../build/PlaceNames"),
+		[SHARED .. "Scope"] = require("../../../services/ReplicatedStorage/DalbitShared/Scope"),
+		[SKY .. "SkyNames"] = require("../../../sky/client/SkyNames"),
+		[SKY .. "VenueCrowdRules"] = require("../../../sky/client/VenueCrowdRules"),
+		[MIX .. "MixShowStands"] = require("../../../services/ReplicatedStorage/DalbitMix/MixShowStands"),
+	}
+end
+
+return table.freeze(CoordHarnessStadiumModules)
