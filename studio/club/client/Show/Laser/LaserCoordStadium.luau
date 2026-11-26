@@ -16,6 +16,8 @@
 -- Each beam carries on past its target to its first hit (the renderer's cast; LaserHeadroom holds the line past it).
 -- API:
 --   LaserCoordStadium.Shapes: { Shape }   the figures this part draws
+--   LaserCoordStadium.Moving: { [Shape]: true }   the figures whose targets follow the coord value (StadiumIris); the
+--                                         rest hold their targets
 --   LaserCoordStadium.count(shape, tuning, layout, i) -> number      beams emitter i has in the figure (0: none)
 --   LaserCoordStadium.target(shape, tuning, layout, i, k, value) -> (x, y, z)   beam k's target (k <= count)
 -- Types: Tuning (Kit.LaserEngine.Shapes.Room.Coord, the fields the stadium's figures read).
@@ -54,6 +56,7 @@ table.sort(SHAPES)
 local LaserCoordStadium = {}
 
 LaserCoordStadium.Shapes = table.freeze(SHAPES)
+LaserCoordStadium.Moving = table.freeze({ [SHAPE.StadiumIris] = true } :: { [Shape]: true })
 
 -- emitter i's plan distance from the floor's centre
 local function radius(layout: Layout, i: number): number

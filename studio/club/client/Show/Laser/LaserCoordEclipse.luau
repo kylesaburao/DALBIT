@@ -14,6 +14,8 @@
 -- Frame: the venue's plan frame (RigTypes, x east and y north); angles in Kit are plan degrees, counter-clockwise from +x.
 -- API:
 --   LaserCoordEclipse.Shapes: { Shape }   the figures this part draws
+--   LaserCoordEclipse.Moving: { [Shape]: true }   the figures whose targets follow the coord value (EclipseIris,
+--                                         CanopySheet); the rest hold their targets
 --   LaserCoordEclipse.count(shape, tuning, layout, i) -> number      beams emitter i has in the figure (0: none)
 --   LaserCoordEclipse.target(shape, tuning, layout, i, k, value) -> (x, y, z)   beam k's target (k <= count)
 --   LaserCoordEclipse.meetPoint(dance, step) -> (x, y)              the meeting point in plan, from Plan.DANCE (x0, y0,
@@ -102,6 +104,7 @@ table.sort(SHAPES)
 local LaserCoordEclipse = {}
 
 LaserCoordEclipse.Shapes = table.freeze(SHAPES)
+LaserCoordEclipse.Moving = table.freeze({ [SHAPE.EclipseIris] = true, [SHAPE.CanopySheet] = true } :: { [Shape]: true })
 
 function LaserCoordEclipse.meetPoint(dance: { number }, step: number): (number, number)
 	return dance[DANCE_X1] - step, (dance[DANCE_Y0] + dance[DANCE_Y1]) / 2

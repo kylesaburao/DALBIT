@@ -40,6 +40,11 @@
 --   LaserDraw.levelOf(shape) -> string?             the level a shape (by its text) plays at; nil for no shape
 --   LaserDraw.drawsByShape(shape) -> boolean        whether a shape (by its text) has its own module in the dispatch
 --   LaserDraw.oneBeam(shape) -> boolean             whether a shape-dispatched shape lights one beam per laser
+--   LaserDraw.inFigure(shape, layout, i, beams?) -> boolean   whether emitter i lights a beam of the shape (by its
+--                                                   text) as a brief 85 figure (LaserCoordFigures.lights, beams the
+--                                                   plan's list); false for a shape that is no figure
+--   LaserDraw.isStill(shape) -> boolean             whether a shape (by its text) is a figure that holds its targets
+--                                                   (LaserCoordFigures.Still)
 --   LaserDraw.isReady(shape) -> boolean             whether a shape is drawn in full: every level-dispatched shape, and
 --                                                   each shape-dispatched one its module lists in Ready; a venue's record
 --                                                   holds only ready shapes' members (LaserPlanRig)
@@ -187,6 +192,10 @@ export type BeamOut = {
 	flare: number?,
 	-- brief 76 items 9 and 15 (the header's contract): the beam's own intensity, nil reading as 1
 	level: number?,
+	-- brief 85 item 28: true when a coordination look whose figure holds its targets drew the beam
+	-- (LaserCoordFigures.Still), so a ring laser's aim holds in its ring's frame (LaserFan); nil or false: the beam's
+	-- own aim. LaserFrame rewrites it every frame
+	ride: boolean?,
 }
 -- the evaluated frame, the same tables every frame: beams[i][k] emitter i's beam k (the rig's emitters' order), the lit
 -- count, the shapes' epoch (the header's contract), the stretch's phase and shapes, and a REDUCE MOTION fade (blend from
@@ -210,8 +219,9 @@ export type Force = { level: Level, shape: Shape?, atBeat: number, untilBeat: nu
 -- filled from Show/Coord/CoordResolve's Lasers layer by the venue's glue; nil (Kit.ShowCoord.Pattern.Enabled off, or no
 -- pattern playing) keeps every frame as it is without it. looks[1 .. lookCount]: the figures drawn this frame in place
 -- of the stretch's layers (none: the stretch's own layers are drawn), each a shape (its text) and the figure's beams it
--- lights (1-based; nil: every beam), each drawn on the rig's members for its shape that lookOf names it (lookOf: each
--- laser's look, an index into looks, 0 for none), so figures on disjoint lasers compose; level: each laser's level (0:
+-- lights (1-based; nil: every beam), each drawn on the rig's members for its shape that hold it (lookOf: each laser's
+-- look, the shown plan's, an index into looks, 0 for none; LaserFrame draws a laser with a plan the look whose figure
+-- holds it, lookOf's first, so every figure draws on its own lasers); level: each laser's level (0:
 -- dark); colour: each laser's colour role; fire: whether the laser is in a fire (a flash, shown only where the flash
 -- gate accepts fireTime, the song time its fire began); value: the look's moving value by laser, which the figure
 -- modules read
@@ -288,7 +298,7 @@ export type Engine = {
 	-- the context LaserFrame.hitAt evaluates with
 	scan: Context,
 	-- brief 85: the layer records LaserFrame draws a ctx.coord look with, by its key (made on its first draw; its members
-	-- rewritten each draw: the rig's members for the shape that the frame's lookOf names it)
+	-- rewritten each draw: the rig's members for the shape that draw it, LaserFrame's lookFor)
 	coordLayers: { [string]: Layer }?,
 	-- brief 85: the one record LaserFrame sets as engine.frame.coord around each look's draw (made on the first look drawn;
 	-- its value and beams rewritten per look)
@@ -372,6 +382,16 @@ end
 -- whether a shape-dispatched shape lights one beam per laser (its module's OneBeam)
 function LaserDraw.oneBeam(shape: string): boolean
 	return ONE_BEAM[shape] == true
+end
+
+function LaserDraw.inFigure(shape: string, layout: Layout, i: number, beams: { number }?): boolean
+	local typed = SHAPE_OF[shape]
+	return typed ~= nil and LaserCoordFigures.lights(typed :: Shape, layout, i, beams)
+end
+
+function LaserDraw.isStill(shape: string): boolean
+	local typed = SHAPE_OF[shape]
+	return typed ~= nil and LaserCoordFigures.Still[typed :: Shape] == true
 end
 
 function LaserDraw.isReady(shape: string): boolean

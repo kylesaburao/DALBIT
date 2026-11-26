@@ -20,6 +20,8 @@
 --   LaserCoordFigures.Shapes: { Shape }          the figures (LaserDraw dispatches each here by shape)
 --   LaserCoordFigures.Ready: { [Shape]: true }   every figure: drawn in full
 --   LaserCoordFigures.OneBeam: { [Shape]: true } none (a figure lights its own beam count per laser)
+--   LaserCoordFigures.Still: { [Shape]: true }   the figures whose targets hold (every figure but its part's Moving
+--                                                ones): a ring laser's beam in one rides its ring (BeamOut.ride)
 --   LaserCoordFigures.evaluate(shape, layout, frame, members) -> boolean
 --     writes every member's beams for the frame (members: emitter indices, nil every live one): the figure's beams the
 --     coord lights, the rest dark; false, writing nothing, for a shape it doesn't draw
@@ -27,6 +29,8 @@
 --     the beams the figure lights on the venue's live lasers with beams (nil: every beam): what a pattern's beam-cap
 --     check reads; 0 for a shape it doesn't draw
 --   LaserCoordFigures.perLaser(shape, layout, i) -> number   the beams emitter i has in the figure (0: none)
+--   LaserCoordFigures.lights(shape, layout, i, beams?) -> boolean   whether emitter i is in the figure: it has a beam the
+--     plan's beams list lights (nil: every beam); false for a shape it doesn't draw
 -- Types: Tuning (Kit.LaserEngine.Shapes.Room.Coord).
 -- Pure: no Roblox API, no Kit, no random source. Allocation: none. State: none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserCoordFigures. Mirror of
@@ -45,6 +49,7 @@ export type Tuning = LaserCoordEclipse.Tuning & LaserCoordStadium.Tuning
 -- a part: its figures, each laser's beam count and each beam's target
 type Part = {
 	Shapes: { Shape },
+	Moving: { [Shape]: true },
 	count: (shape: Shape, tuning: Tuning, layout: Layout, i: number) -> number,
 	target: (
 		shape: Shape,
@@ -62,11 +67,15 @@ local OPEN = 1
 local PART: { [Shape]: Part } = {}
 local SHAPES: { Shape } = {}
 local READY: { [Shape]: true } = {}
+local STILL: { [Shape]: true } = {}
 local PARTS: { Part } = { LaserCoordEclipse, LaserCoordStadium }
 for _, part in PARTS do
 	for _, shape: Shape in part.Shapes do
 		PART[shape] = part
 		READY[shape] = true
+		if part.Moving[shape] == nil then
+			STILL[shape] = true
+		end
 		table.insert(SHAPES, shape)
 	end
 end
@@ -98,6 +107,7 @@ local LaserCoordFigures = {}
 LaserCoordFigures.Shapes = table.freeze(SHAPES)
 LaserCoordFigures.Ready = table.freeze(READY)
 LaserCoordFigures.OneBeam = table.freeze({} :: { [Shape]: true })
+LaserCoordFigures.Still = table.freeze(STILL)
 
 function LaserCoordFigures.perLaser(shape: Shape, layout: Layout, i: number): number
 	local part = PART[shape]
@@ -105,6 +115,15 @@ function LaserCoordFigures.perLaser(shape: Shape, layout: Layout, i: number): nu
 		return 0
 	end
 	return math.min(part.count(shape, tuningOf(layout), layout, i), #layout.beams[i])
+end
+
+function LaserCoordFigures.lights(shape: Shape, layout: Layout, i: number, beams: { number }?): boolean
+	for k = 1, LaserCoordFigures.perLaser(shape, layout, i) do
+		if wanted(beams, k) then
+			return true
+		end
+	end
+	return false
 end
 
 function LaserCoordFigures.count(shape: Shape, layout: Layout, beams: { number }?): number

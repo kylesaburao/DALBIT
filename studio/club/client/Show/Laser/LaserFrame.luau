@@ -52,9 +52,12 @@
 -- record made on the first such frame, moving exactly when the looks drawn change).
 --
 -- The coordination layer (brief 85 items 4 and 7; ctx.coord, LaserDraw.Coord): with no force holding, a frame with
--- ctx.coord draws its looks (each a shape on the rig's members for it that ctx.coord.lookOf gives it, so figures on
--- disjoint lasers compose) or, with none, the stretch's own layers as above (REDUCE MOTION's still ceiling under reduce motion), with no shared hit, no flare and no burst
--- chop: the pattern fires them. Each laser then shows its drawn beams only at its coord level above 0 (its BeamOut.level,
+-- ctx.coord draws its looks, REDUCE MOTION's reduced looks included (each a shape on the rig's members for it; a laser
+-- with a plan on it, lookOf above 0, draws the look lookOf names when that look's figure holds it, else the first look
+-- whose figure holds it, so every figure draws on its own lasers whichever plan's level shows there) or, with none, the
+-- stretch's own layers as above (REDUCE MOTION's still ceiling under reduce motion), with no shared hit, no flare and no
+-- burst chop: the pattern fires them. A beam a still figure draws (LaserDraw.isStill) rides its ring (BeamOut.ride true;
+-- false on every other beam). Each laser then shows its drawn beams only at its coord level above 0 (its BeamOut.level,
 -- bright 1, in its coord colour); a laser in a coord fire shows only where the gate accepts its fireTime (the room's
 -- flash plan holds the layer's fires: LaserEngine.coordOnsets), as a flash, and never under reduce motion. A look
 -- the rig has no members for (an unknown or unready shape) is warned (Reason.CoordLook) and not drawn; with none drawn
@@ -481,7 +484,7 @@ local function reset(engine: Engine)
 	for i, beams in out.beams do
 		engine.owner[i] = nil
 		for _, b in beams do
-			b.lit, b.flash, b.bright, b.layer, b.flare, b.level = false, false, 0, LAYERS.None, 0, 1
+			b.lit, b.flash, b.bright, b.layer, b.flare, b.level, b.ride = false, false, 0, LAYERS.None, 0, 1, false
 		end
 	end
 	out.lit, out.hero, out.accent, out.blend = 0, nil, nil, 1
@@ -571,8 +574,28 @@ local function coordLayer(engine: Engine, look: string): (Layer?, { number })
 	return made, members.members
 end
 
--- the coordination looks drawn at the beat, each on the rig's members for its shape that the frame's lookOf names it;
--- whether any drew (the header)
+-- the look laser i draws (an index into coord.looks; 0: none): with a plan on it (lookOf above 0), the look lookOf names
+-- when its figure holds the laser, else the first look whose figure does, else lookOf's (the header)
+local function lookFor(engine: Engine, coord: LaserDraw.Coord, i: number): number
+	local own = coord.lookOf[i]
+	if own == nil or own <= 0 then
+		return 0
+	end
+	local layout = engine.rig.layout
+	local looks = coord.looks
+	if LaserDraw.inFigure(looks[own].shape, layout, i, looks[own].beams) then
+		return own
+	end
+	for k = 1, coord.lookCount do
+		if LaserDraw.inFigure(looks[k].shape, layout, i, looks[k].beams) then
+			return k
+		end
+	end
+	return own
+end
+
+-- the coordination looks drawn at the beat, each on the rig's members for its shape that draw it (lookFor); whether any
+-- drew (the header)
 local function drawLooks(engine: Engine, coord: LaserDraw.Coord, step: Step?, beat: number): boolean
 	if coord.lookCount <= 0 then
 		return false
@@ -593,7 +616,7 @@ local function drawLooks(engine: Engine, coord: LaserDraw.Coord, step: Step?, be
 		else
 			table.clear(layer.members)
 			for _, i in members do
-				if coord.lookOf[i] == k then
+				if lookFor(engine, coord, i) == k then
 					table.insert(layer.members, i)
 				end
 			end
@@ -622,6 +645,8 @@ local function emitCoord(engine: Engine, i: number, k: number, coord: LaserDraw.
 	b.x, b.y, b.z, b.dx, b.dy, b.dz = beam.x, beam.y, beam.z, dx, dy, dz
 	b.lit, b.bright, b.colour, b.layer = true, 1, coord.colour[i], LAYERS.Hero
 	b.flare, b.level, b.flash = 0, coord.level[i], fire
+	local layer = engine.owner[i]
+	b.ride = layer ~= nil and LaserDraw.isStill(layer.shape)
 	engine.out.lit += 1
 end
 
@@ -635,7 +660,7 @@ local function evaluateCoord(
 	local beat = ctx.beat
 	engine.lastBeat, engine.lastBurst = beat, nil
 	local step = stepAt(engine, beat)
-	if ctx.reduceMotion or not drawLooks(engine, coord, step, beat) then
+	if not drawLooks(engine, coord, step, beat) then
 		drawAll(engine, ctx, step, false)
 	else
 		local epochs: LaserCoordEpoch.State = engine.coordEpoch
