@@ -12,7 +12,8 @@ copy. The frame holds the following:
 
 - **Whole frame:** `pattern`, `stage`, `lead`, `variant` and `held`, plus `landing.base`.
 - **Lasers:** a `LayerOut` with, per laser, `level`, `colour`, `fire`, `fireBeat` and `value`. It also holds `looks[1..lookCount]`
-  and `lookOf[i]`, which names the one look laser `i` belongs to this frame (0 for none). See the membership rule in (b).
+  and `lookOf[i]`, which names the look of the plan whose level shows on laser `i` (0 for none). The look the laser draws
+  comes from figure membership (b).
 - **Heads:** per head, `level` and `colour`. Per layer, `headLook`, `headNext`, `headLandBeat` and `headWindow`.
   `CoordVenueHeads` turns these into each head's planned pose and its dark flag.
 - **Strobes and LedBars:** `level`, `fire` and `fireBeat`.
@@ -64,7 +65,7 @@ the flash gate (20 a second), the beam caps (24 and 40), and clearance.
 
 | Renderer | Reads from the frame | Owns | Order in the frame | REDUCE MOTION | Pattern vs outside |
 |---|---|---|---|---|---|
-| Lasers (`StadiumLasers.step`, `LaserFrame.evaluateCoord`, `EngineLaserPass`, `LaserFan`) | Lasers layer through `CoordVenue.lasers(h)` | Beam aims, ends and casts; the gate check of `fireTime` | Engine step, after resolve | Draws the frame's (reduced) looks. Only fires are suppressed. The engine's still ceiling is drawn only when no look draws | **Membership:** each look's members are the plan's order members that the rig's `members[shape]` also holds; `lookOf[i]` is set only for a member. Two figures that play at once on one laser are a data error, warned at bind. **Ring ride (item 28, Q5 ruling B):** in still-aim patterns only, a ring laser holds its aim in its ring's frame: its direction is the engine's, fixed in the ring's frame (its target drops with its ring). Outside still-aim patterns, today's re-aim stays (item 11) |
+| Lasers (`StadiumLasers.step`, `LaserFrame.evaluateCoord`, `EngineLaserPass`, `LaserFan`) | Lasers layer through `CoordVenue.lasers(h)` | Beam aims, ends and casts; the gate check of `fireTime` | Engine step, after resolve | Draws the frame's (reduced) looks. Only fires are suppressed. The engine's still ceiling is drawn only when no look draws | **Membership (draw side):** a laser with a plan on it (`lookOf[i]` above 0) draws the look `lookOf` names when that look's figure holds it, else the first look whose figure holds it (`LaserFrame`'s `lookFor`; a figure holds a laser when it lights one of the laser's beams the plan's `beams` names, `LaserDraw.inFigure` over `LaserCoordFigures.lights`). The rig's `members[shape]` is every live laser for a figure, so it filters nothing. Two figures that play at once on one laser are a data error: `LaserCoordOverlap.find` over the venue's patterns and laser layout, warned once each at bind. A beam a figure with fixed targets draws carries `BeamOut.ride` (`LaserCoordFigures.Still`: every figure but `EclipseIris`, `CanopySheet` and `StadiumIris`). **Ring ride (item 28, Q5 ruling B):** in still-aim patterns only, a ring laser holds its aim in its ring's frame: its direction is the engine's, fixed in the ring's frame (its target drops with its ring). Outside still-aim patterns, today's re-aim stays (item 11) |
 | Heads, ECLIPSE (`RaveRigCones` to `ClubRigHeads`) | Heads layer through `headsFrame` and `busHeads`, plus the bus flag `cones.slotHeads` | Head poses, lens light and the landing feed | `drive.heads`, after resolve. ClubRig after the session (clause 6) | Levels and colours as the reduced stage gives them; no flash | **While `slotHeads`:** the pose passes through exactly as planned, with no ease (the caps are a guard that warns, not a filter); no ClubRig drop flash and no `headDown` flash; the level is the bus level. Outside: today's show |
 | Heads, stadium (`StadiumRig.heads`) | `CoordVenue.heads` intents and roles | Poses, cones and landing spots | Render, after resolve | As ECLIPSE | **While the slot holds the heads:** no `StadiumHeadCap` step or boost and no flash boost; every head is lit as drawn (item 27). Outside: `HeadLitShare` applies. The cap resets when the slot hands the heads back |
 | Strobes (`ClubRigLook.patternStrobe`, `StadiumStrobes.writeLamps`) | Strobes layer, else LedBars at the stadium | The flash limiter | Render | Dark | Slot fires replace the room's |
@@ -100,14 +101,13 @@ These are work units, not a module split. Files are disjoint.
 - `StadiumLasers.locate`.
 - The render priority constant.
 - The bus field `cones.slotHeads: boolean?` (`ClubRigBus` and `RaveBuses` type).
-- `CoordResolve.Input.members: ((shape: string) -> { number }?)?` and its forward in `CoordVenueOrders.resolver`.
 - `ClubRigPars.land(s, radius, feed)` as a stub, plus its call in `ClubRig.client` before `Landing.commit`.
 - `StadiumRig`'s `slotHeads` argument.
 
 | Package | Implementer | Owns | Turns GREEN |
 |---|---|---|---|
-| P1 laser frame (faults 2 and 3) | impl-lasers (started) | `Show/Coord/CoordResolve.luau` (membership in `apply`), `Show/Laser/LaserFrame.luau` (`:638`), `Show/Laser/LaserCoordEpoch.luau` if needed, `CoordVenueOrders.luau` (forwarding `members`), and a members helper on the engine side (`Show/Laser/LaserEngine.luau`) | `coord_harness_stadium_figures`, `coord_harness_stadium_reduce`; the laser part of `coord_harness_eclipse_calm` |
-| P2 session and frame (fault 1, item 27, clauses 1-6) | impl-rig (started) | `RigSession.luau`, `RigClub.luau`, `RigStadium.luau`, `CoordVenue.luau` (including the one line passing the engine's members into bind), `StadiumLasers.luau`, `EclipseLasers.luau`, `StadiumRig.luau` (cap skip), `build/Build/ClubRig.client.luau` (priority) | `coord_harness_eclipse_calm`, `coord_harness_stadium_heads`, the black-beat checks of `coord_harness_eclipse`, `_track1`-`_track5` |
+| P1 laser frame (faults 2 and 3) | impl-lasers (started) | `Show/Laser/LaserFrame.luau` (membership and `:638`), `LaserDraw.luau` (`inFigure`, `isStill`, `BeamOut.ride`), `LaserCoordFigures.luau` and its parts (`lights`, `Still`, `Moving`), `LaserCoordOverlap.luau` (the bind check; `CoordVenue.bind` calls it) | `coord_harness_stadium_figures`, `coord_harness_stadium_reduce`; the laser part of `coord_harness_eclipse_calm` |
+| P2 session and frame (fault 1, item 27, clauses 1-6) | impl-rig (started) | `RigSession.luau`, `RigClub.luau`, `RigStadium.luau`, `CoordVenue.luau` (including the bind's call of `LaserCoordOverlap.find`), `StadiumLasers.luau`, `EclipseLasers.luau`, `StadiumRig.luau` (cap skip), `build/Build/ClubRig.client.luau` (priority) | `coord_harness_eclipse_calm`, `coord_harness_stadium_heads`, the black-beat checks of `coord_harness_eclipse`, `_track1`-`_track5` |
 | P3 ECLIPSE heads as a pure renderer | new | `ClubRigHeads.luau` (pass-through and no strobing override while `slotHeads`), `ClubRigLook.luau` (`headDownOf` off while `slotHeads`), `RaveRigCones.luau` (sets `slotHeads`; no `headDown` while it's set) | `coord_harness_eclipse` (hit white, drop white, lag) |
 | P4 ECLIPSE par landing | new | `ClubRigPars.luau` (`land`; the par's own light off when owned), `LandingRig.luau` only if keys need a namespace | `coord_harness_eclipse_landing` |
 | P5 ring ride (item 28) | new, or impl-lasers after P1 | `LaserFan.luau` (`engineWorld`: in still-aim patterns only, the target drops with the ring) | `coord_harness_stadium_aims`; `coord_harness_eclipse_kick` stays GREEN |
@@ -119,9 +119,9 @@ connection-order variant.
 
 - `RigClub.luau` (914 lines, one large closure near Luau's 200-register limit) is the likeliest super-file. P2 should
   move `lampsStep`, `release` and the resolve hook into a small `RigClubCoord` module rather than grow the closure.
-- `RigStadium.luau` (876) and `CoordResolve.luau` (802) are next. P1's membership is one predicate in `apply`; if it
-  needs more, it goes in a `CoordMembers` helper.
-- `LaserFrame.luau` is 743 lines and the change is one line.
+- `RigStadium.luau` (876) and `CoordResolve.luau` (802) are next. P1's membership is draw side, so `CoordResolve` doesn't
+  grow.
+- `LaserFrame.luau` is about 770 lines after P1.
 - No package needs a gate raise. If one does, it stops and reports.
 
 **Movement data and geometry:** no package changes stage, fixture or repertoire geometry, exported show plans or
