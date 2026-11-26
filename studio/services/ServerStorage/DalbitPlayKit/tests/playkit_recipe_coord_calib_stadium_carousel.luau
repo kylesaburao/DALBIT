@@ -11,7 +11,9 @@
 --     pointer read from the heads' lens opacity walks (known good), and the same frames read from the cones' beam opacity,
 --     which StadiumCones dims by the viewer's closeness to each beam's axis, hold still (planted: pointer_walks FAILs).
 -- Judged over the recipe's window (Data's toS: one beat past the last count reached), sampled from LEAD frames before
--- the run's start rather than from the seek (the test budget).
+-- the run's start rather than from the seek (the test budget). The lead-in plays the case's seek (Data's seekS) up to
+-- the first sample, unsampled, as the Play run does: the session already holds the heads, so CAROUSEL's line is a dark
+-- handover (MovePlan's dark time), not the slot taking the heads at a session's start (the farthest move's time).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_coord_calib_stadium_carousel.luau kit studio/npc/tests/kit.luau studio/club/client/BeamCast.luau studio/club/client/ClubBeatPlace.luau studio/club/client/ClubBlasts.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigFixtures.luau studio/club/client/ClubRigLed.luau studio/club/client/ClubRigState.luau studio/club/client/CoordVenue.luau studio/club/client/DjLight.luau studio/club/client/LandingRig.luau studio/club/client/LaserAims.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/RaveRigState.luau studio/club/client/RaveRigVenue.luau studio/club/client/RigCache.luau studio/club/client/RigSession.luau studio/club/client/RigStadium.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigWatch.luau studio/club/client/StadiumBlasts.luau studio/club/client/StadiumCones.luau studio/club/client/StadiumDjLights.luau studio/club/client/StadiumFixtures.luau studio/club/client/StadiumHaze.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumLaserStops.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumLightsCues.luau studio/club/client/StadiumRig.luau studio/club/client/StadiumRings.luau studio/club/client/StadiumStrips.luau studio/club/client/StadiumStrobes.luau studio/club/client/VenueEvent.luau studio/club/client/VenueHere.luau studio/club/client/VenuePlans.luau studio/club/client/VenueStickWash.luau
 -- The runner passes the stadium harness's sources (coord_harness_stadium_figures.luau's) in as `...`. It prints one line
@@ -55,7 +57,14 @@ local T = Samples.tally("playkit_recipe_coord_calib_stadium_carousel")
 
 -- CAROUSEL
 local carousel = VENUE.cases[CASE.Carousel]
-local cs = Samples.play(h, carousel.startS - LEAD * Checks.FRAME_DT, carousel.toS :: number)
+local fromS = carousel.startS - LEAD * Checks.FRAME_DT
+local lead = carousel.seekS
+h.world.seek(lead - Checks.FRAME_DT)
+while lead < fromS do
+	h.world.frame(lead, Checks.FRAME_DT)
+	lead += Checks.FRAME_DT
+end
+local cs = Samples.play(h, fromS, carousel.toS :: number)
 local citems = Judge.case(CASE.Carousel, carousel, cs, census, VALUES)
 local crun = Checks.run(h, CoordOracle.Pattern.Carousel)
 local cfig = Checks.figures(h, crun, carousel.startS, carousel.toS :: number, false, "CAROUSEL figures")
@@ -76,7 +85,7 @@ T.planted(
 
 for _, r in VIEWER_R do
 	h.world.viewer(r)
-	local seen, beamPeaks = Samples.play(h, carousel.startS - LEAD * Checks.FRAME_DT, carousel.toS :: number)
+	local seen, beamPeaks = Samples.play(h, fromS, carousel.toS :: number)
 	T.known(of(Judge.case(CASE.Carousel, carousel, seen, census, VALUES), CHECK.PointerWalks))
 	T.planted(
 		"beam opacity read by a viewer at " .. r,
