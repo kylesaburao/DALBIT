@@ -160,6 +160,19 @@ test("ECLIPSE: planted faults against the spec's real landing lights fail", func
 	expect(over.status == STATUS.Fail, "a landing light over the heads lit passed: " .. over.evidence)
 end)
 
+test("ECLIPSE: more real landing lights than the spec's (a par too many) fail", function()
+	local extra: Census = {
+		venue = "eclipse",
+		ids = { [FAM.Heads] = ids("H", HEADS), [FAM.Pars] = ids("P", PARS + 1) },
+	}
+	local over = at(0, { [FAM.Heads] = row(HEADS, HEADS), [FAM.Pars] = row(PARS + 1, PARS + 1) }, {
+		lights = HEADS,
+		owned = HEADS,
+	})
+	local v = Landing.judge({ over }, extra, ECL, 0, 1)
+	expect(v.status == STATUS.Fail and string.find(v.evidence, "over the spec's", 1, true) ~= nil, v.evidence)
+end)
+
 test("ECLIPSE: the stadium's pools in the sample never judge ECLIPSE by the stadium's rule", function()
 	local samples = { canopy(0, HEADS, PARS, { lights = HEADS, owned = HEADS, pools = HEADS, cones = 0 }) }
 	local v = Landing.judge(samples, ECLIPSE, ECL, 0, 1)

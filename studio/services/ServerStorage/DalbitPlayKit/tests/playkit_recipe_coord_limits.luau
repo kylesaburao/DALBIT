@@ -46,17 +46,50 @@ local INPUTS = Limits.inputs(Kit)
 local PAGE: { [string]: any } = SeoulShowPlan.Production.HeadLimits
 local WANT = Limits.stadium(INPUTS)
 
-test("Kit's inputs: every field read, each a number", function()
-	local fields = 0
-	for name, value in INPUTS :: any do
-		fields += 1
-		expect(type(value) == "number", name .. " is not a number")
+-- the fields each table must hold, by the module's contract (PlayKitRecipeCoordLimits' header): a Kit key renamed reads
+-- nil, which compare would never see, since it walks only the fields want holds
+local FIELDS = {
+	inputs = {
+		"panHalfTurns",
+		"panSpeed",
+		"tiltSpeed",
+		"accel",
+		"tiltPastDown",
+		"headPanSpeed",
+		"headTiltSpeed",
+		"headTiltMax",
+		"momentSpeed",
+	},
+	stadium = { "PanMin", "PanMax", "TiltMin", "PanVelocity", "TiltVelocity", "PanAcceleration", "TiltAcceleration" },
+	eclipse = { "PanHalfTurns", "HeadPanSpeed", "HeadTiltSpeed", "HeadTiltMax", "MomentSpeed", "MomentAccel" },
+}
+
+-- every named field a number, and no other field
+local function exactly(label: string, t: { [string]: any }, names: { string })
+	for _, name in names do
+		expect(type(t[name]) == "number", string.format("%s %s is %s, not a number", label, name, tostring(t[name])))
 	end
-	local eclipse = Limits.eclipse(INPUTS)
-	for name, value in eclipse do
-		expect(type(value) == "number", "eclipse " .. name .. " is not a number")
+	local count = 0
+	for _ in t do
+		count += 1
 	end
-	expect(fields > 0, "no inputs read")
+	expect(count == #names, string.format("%s holds %d fields, the contract %d", label, count, #names))
+end
+
+test(
+	"Kit's inputs, the stadium limits and ECLIPSE's: every contract field read from the real Kit, each a number",
+	function()
+		exactly("inputs", INPUTS :: any, FIELDS.inputs)
+		exactly("stadium", WANT, FIELDS.stadium)
+		exactly("eclipse", Limits.eclipse(INPUTS), FIELDS.eclipse)
+	end
+)
+
+test("a Kit with a head input renamed fails the field check (the planted fault)", function()
+	local renamed = table.clone(INPUTS) :: any
+	renamed.headTiltMax = nil
+	local ok = pcall(exactly, "inputs", renamed, FIELDS.inputs)
+	expect(not ok, "a missing headTiltMax passed the field check")
 end)
 
 test("the committed page matches Kit's inputs to the page's rounding and passes", function()
