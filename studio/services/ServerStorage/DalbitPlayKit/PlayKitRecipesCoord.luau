@@ -29,8 +29,8 @@
 --                            no strobe on-edge, no strobe lit and no white in any family
 --   coord.VENUE_landing      the canopy window: landing lights equal the heads lit up to Kit.ShowCoord.Landing.Budget,
 --                            no drawn pool under a light (the stadium) and the lens light off where a light owns it; at
---                            ECLIPSE the real landing lights (the head spots and the pars' own lights) reach want.landing
---                            and never pass it
+--                            ECLIPSE a landing light (PlayKitRecipeCoordLanding's form) per head and par lit, reaching
+--                            want.landing and never passing it
 --   coord.console            no error from Show.Coord, CoordVenue*, LandingRig, StadiumRig or ClubRig in the server's or
 --                            the client's log since the run's mark
 -- Not built from Instances here: the stadium walls the Led layer doesn't hold taking the drop hits (which strip lines the

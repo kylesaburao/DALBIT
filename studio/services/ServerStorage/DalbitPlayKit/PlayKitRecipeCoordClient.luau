@@ -42,7 +42,7 @@
 --            Brightness, a stadium cone beam's opacity), for a pointer that walks by level
 --   landing  lights: the lit SpotLights in the landing light's form (PlayKitRecipeCoordLanding.formed: shadowed, Angle
 --            Kit.ShowCoord.Landing's or wider) in the venue's own landing light Folder (LandingLights.folderName of the
---            venue) or anywhere under its rig (a fixture's own light counts once it takes the form);
+--            venue) or, at ECLIPSE, anywhere under its rig (a fixture's own light counts once it takes the form);
 --            pools (the stadium only, the one venue that draws them): its cones' pool parts (StadiumRigNames.Pool) whose
 --            beam is Enabled; cones: the stadium's lit heads; owned: ECLIPSE heads lit with their own lens light off
 --   reduce   the player's REDUCE MOTION attribute (Kit.House.ReduceMotion) on each frame
@@ -110,7 +110,8 @@ type Emitter = {
 type Fixtures = {
 	families: { [string]: { Emitter } },
 	pools: { Beam },
-	-- every SpotLight under the rig: a fixture's own light counts as a landing light once it takes the form
+	-- every SpotLight under ECLIPSE's rig: a fixture's own light counts as a landing light once it takes the form (the
+	-- stadium's landing lights are its Folder's alone)
 	spots: { SpotLight },
 	ecl: boolean,
 	-- the heads' white as rendered (the stadium's cones: quantised; ECLIPSE's: the white itself)
@@ -276,7 +277,7 @@ local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
 		families[FAM.Strobes] = stadiumStrobes(rig)
 	end
 	local spots: { SpotLight } = {}
-	for _, d in rig:GetDescendants() do
+	for _, d in if isEclipse then rig:GetDescendants() else {} do
 		if d:IsA("SpotLight") then
 			table.insert(spots, d)
 		end

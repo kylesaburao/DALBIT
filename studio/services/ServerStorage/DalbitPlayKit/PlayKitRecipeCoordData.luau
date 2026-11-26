@@ -45,8 +45,8 @@ export type Case = {
 -- what a case's recipe asserts, from the pattern data (studio/club/tests/show/coord_recipe_windows.luau): the most heads and
 -- beams lit, the second the beams open, the distinct pointer, beam and strobe sets, the most strobes lit before the black
 -- beat
--- keyed heads, lasers, opensS, peakSets, laserSets, strobeSets, strobes, landing (the real landing lights at the peak: a
--- light per head lit and each par's own light, ECLIPSE's CANOPY)
+-- keyed heads, lasers, opensS, peakSets, laserSets, strobeSets, strobes, landing (the landing lights at the peak: one per
+-- head and par lit, ECLIPSE's CANOPY)
 export type Want = { [string]: number }
 -- a stretch of a live track the slot holds no pattern in, from its first beat to toS (the first pattern's start)
 export type NoPattern = { track: string, index: number, toS: number, beatS: number }

@@ -7,8 +7,8 @@
 -- room's own gate does). From those frames it derives what each case's recipe asserts and must equal what Data commits:
 --   - heads: the most heads the Heads layer lights (every head at the level above 0) in the run;
 --   - lasers: the most beams the engine lights; opensS (RUNWAY): the first second a beam lights;
---   - landing (ECLIPSE's CANOPY): the most real landing lights, a light per head lit up to Kit.ShowCoord.Landing.Budget
---     and each par the Wash layer lights (its own light), at one step;
+--   - landing (ECLIPSE's CANOPY): the most landing lights, one per head lit up to Kit.ShowCoord.Landing.Budget and one
+--     per par the Wash layer lights, at one step;
 --   - peakSets (CAROUSEL's pointer): the distinct signatures of the heads lit brighter than the rest
 --     (PlayKitRecipeCoordRules.peakSignature over the layer's levels); laserSets (KICK WAVE's firing): the distinct sets
 --     of lit beams; strobeSets (CANOPY's pops): the distinct sets of strobes the Strobes layer lights or fires;
@@ -98,7 +98,7 @@ type Step = {
 	pars: number,
 }
 -- strobes: the layer that drives what the recipe reads as strobes (ECLIPSE's strobes; the stadium's LED bars, whose lens
--- lights StadiumStrobes flashes); pars: the layer whose fixtures' own lights count as landing lights (ECLIPSE's Wash, its
+-- lights StadiumStrobes flashes); pars: the layer whose fixtures each take a landing light (ECLIPSE's Wash, its
 -- pars; nil at the stadium, whose washes are no landing light)
 type Track = {
 	engine: LaserEngine.Engine,
