@@ -8,7 +8,7 @@
 - The open item is settled for the builder: ECLIPSE's landing is built to the spec's 16 lights (12 heads + 4 pars).
 - MOONLIGHT turn split (the user, 2026-11-25, "expedite work again, reduce time to moonlight final delivery"; Part 1
   released: "Yes, start Part 1 now"): Part 1 = sibling build + trial diff, no swap/merge/save; Part 2 (merge, ClubRig
-  graft, gates, save) after the reruns pass, asked again.
+  graft, gates, save) after the reruns pass; released in advance (the user: "'your go-ahead for Part 2;' Given").
 - Next: the harnesses show the four proven faults RED, then plan step 3, then the parallel Plays, then the MOONLIGHT turn.
 
 ## Close-up: brief 85 fix session (2026-11-25; the user: "I want to start close-up now.")
