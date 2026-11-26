@@ -49,8 +49,7 @@ local VALUES: Judge.Values = {
 local census = Samples.census(h.census)
 -- frames sampled before the run's start, so its first frame is read as the rig turns
 local LEAD = 2
--- the viewer's distances east of the bowl's centre, studs: the range a Play's player stood at (brief 85 round 2's
--- CAROUSEL pointer_walks FAIL)
+-- the viewer's distances east of the bowl's centre, studs: the range a player stands at on the floor in a Play run
 local VIEWER_R = { 90, 130 }
 local T = Samples.tally("playkit_recipe_coord_calib_stadium_carousel")
 
