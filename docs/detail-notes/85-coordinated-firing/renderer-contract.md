@@ -64,7 +64,7 @@ the flash gate (20 a second), the beam caps (24 and 40), and clearance.
 
 | Renderer | Reads from the frame | Owns | Order in the frame | REDUCE MOTION | Pattern vs outside |
 |---|---|---|---|---|---|
-| Lasers (`StadiumLasers.step`, `LaserFrame.evaluateCoord`, `EngineLaserPass`, `LaserFan`) | Lasers layer through `CoordVenue.lasers(h)` | Beam aims, ends and casts; the gate check of `fireTime` | Engine step, after resolve | Draws the frame's (reduced) looks. Only fires are suppressed. The engine's still ceiling is drawn only when no look draws | **Membership:** each look's members are the plan's order members that the rig's `members[shape]` also holds; `lookOf[i]` is set only for a member. Two figures that play at once on one laser are a data error, warned at bind. **Ring ride (item 28):** under a pattern, a ring laser's direction is the engine's direction, fixed in the ring's frame (its target drops with its ring). Outside patterns, today's re-aim stays |
+| Lasers (`StadiumLasers.step`, `LaserFrame.evaluateCoord`, `EngineLaserPass`, `LaserFan`) | Lasers layer through `CoordVenue.lasers(h)` | Beam aims, ends and casts; the gate check of `fireTime` | Engine step, after resolve | Draws the frame's (reduced) looks. Only fires are suppressed. The engine's still ceiling is drawn only when no look draws | **Membership:** each look's members are the plan's order members that the rig's `members[shape]` also holds; `lookOf[i]` is set only for a member. Two figures that play at once on one laser are a data error, warned at bind. **Ring ride (item 28, Q5 ruling B):** in still-aim patterns only, a ring laser holds its aim in its ring's frame: its direction is the engine's, fixed in the ring's frame (its target drops with its ring). Outside still-aim patterns, today's re-aim stays (item 11) |
 | Heads, ECLIPSE (`RaveRigCones` to `ClubRigHeads`) | Heads layer through `headsFrame` and `busHeads`, plus the bus flag `cones.slotHeads` | Head poses, lens light and the landing feed | `drive.heads`, after resolve. ClubRig after the session (clause 6) | Levels and colours as the reduced stage gives them; no flash | **While `slotHeads`:** the pose passes through exactly as planned, with no ease (the caps are a guard that warns, not a filter); no ClubRig drop flash and no `headDown` flash; the level is the bus level. Outside: today's show |
 | Heads, stadium (`StadiumRig.heads`) | `CoordVenue.heads` intents and roles | Poses, cones and landing spots | Render, after resolve | As ECLIPSE | **While the slot holds the heads:** no `StadiumHeadCap` step or boost and no flash boost; every head is lit as drawn (item 27). Outside: `HeadLitShare` applies. The cap resets when the slot hands the heads back |
 | Strobes (`ClubRigLook.patternStrobe`, `StadiumStrobes.writeLamps`) | Strobes layer, else LedBars at the stadium | The flash limiter | Render | Dark | Slot fires replace the room's |
@@ -110,7 +110,7 @@ These are work units, not a module split. Files are disjoint.
 | P2 session and frame (fault 1, item 27, clauses 1-6) | impl-rig (started) | `RigSession.luau`, `RigClub.luau`, `RigStadium.luau`, `CoordVenue.luau` (including the one line passing the engine's members into bind), `StadiumLasers.luau`, `EclipseLasers.luau`, `StadiumRig.luau` (cap skip), `build/Build/ClubRig.client.luau` (priority) | `coord_harness_eclipse_calm`, `coord_harness_stadium_heads`, the black-beat checks of `coord_harness_eclipse`, `_track1`-`_track5` |
 | P3 ECLIPSE heads as a pure renderer | new | `ClubRigHeads.luau` (pass-through and no strobing override while `slotHeads`), `ClubRigLook.luau` (`headDownOf` off while `slotHeads`), `RaveRigCones.luau` (sets `slotHeads`; no `headDown` while it's set) | `coord_harness_eclipse` (hit white, drop white, lag) |
 | P4 ECLIPSE par landing | new | `ClubRigPars.luau` (`land`; the par's own light off when owned), `LandingRig.luau` only if keys need a namespace | `coord_harness_eclipse_landing` |
-| P5 ring ride (item 28) | new, or impl-lasers after P1 | `LaserFan.luau` (`engineWorld`: under a coord frame the target drops with the ring) | `coord_harness_stadium_aims`; `coord_harness_eclipse_kick` stays GREEN |
+| P5 ring ride (item 28) | new, or impl-lasers after P1 | `LaserFan.luau` (`engineWorld`: in still-aim patterns only, the target drops with the ring) | `coord_harness_stadium_aims`; `coord_harness_eclipse_kick` stays GREEN |
 
 **Ordering:** the skeleton lands first, then P1-P5 run in parallel. P3 depends on P2's clause 6 to be GREEN on the
 connection-order variant.
@@ -156,6 +156,7 @@ generated movement data.
    - (A) Under any coord frame.
    - (B) Under still-aim patterns only.
    - (C) Always.
-   - **Recommendation: A.** Item 28 names patterns, and item 11 keeps today's show without a Play.
+   - **Ruling (the director): B.** Ring lasers hold their aim in the ring's frame in still-aim patterns only (item
+     28's words); outside them, today's re-aim stays (item 11).
 6. **Stadium BURST counts.** Unproven. **Recommendation:** add a BURST window to `coord_harness_stadium_figures`
    before any change, and fix only if it goes RED.
