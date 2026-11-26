@@ -153,7 +153,8 @@ local strobeLayer = { [Kit.ShowVenues.eclipse.Id] = LAYER.Strobes, [Kit.ShowVenu
 for _, v in cases do
 	local r, grid, map, data = bind(v)
 	local case = data.cases[Data.Case.RiserBurst]
-	local drop = BeatMap.beatAt(map, case.dropS) :: number
+	local dropS = assert(case.dropS, "RiserBurst has a drop")
+	local drop = BeatMap.beatAt(map, dropS) :: number
 	local downbeat = math.floor(drop + 0.5)
 	local heads = #v.manifest.fixtures
 
@@ -282,6 +283,7 @@ do
 	local show = Kit.ClubLife.Show
 	local data = Data.Venues[venue.Id]
 	local case = data.cases[Data.Case.RiserBurst]
+	local dropS = assert(case.dropS, "RiserBurst has a drop")
 	local hard: { [string]: boolean } = {}
 	for _, key in Kit.Sound.Party[venue.Lists.Hard] do
 		hard[key] = true
@@ -306,15 +308,15 @@ do
 		return VenueHeadLevels.state(levels)
 	end
 	-- from a bar before, so the cue State runs into the lead as it does in play
-	local t = case.dropS - Kit.ClubLife.BarBeats * case.beatS
-	while t < case.dropS - case.beatS / 2 do
+	local t = dropS - Kit.ClubLife.BarBeats * case.beatS
+	while t < dropS - case.beatS / 2 do
 		stateAt(t)
 		t += case.beatS / PER_BEAT
 	end
 	-- the State is the levels' own record, read as each write leaves it
-	local lead = stateAt(case.dropS - case.beatS / 2)
+	local lead = stateAt(dropS - case.beatS / 2)
 	local inLead = lead ~= nil and lead.momentBlend ~= nil and lead.momentOn ~= true
-	local at = stateAt(case.dropS + case.beatS / 4)
+	local at = stateAt(dropS + case.beatS / 4)
 	check(
 		inLead and at ~= nil and at.momentOn == true,
 		`{venue.Id}: the track's peak-drop moment is in its lead through the black beat and on at the hit`
