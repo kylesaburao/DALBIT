@@ -184,20 +184,23 @@ local function frame(dt: number)
 	Look.wash(s)
 	Heads.step(s)
 	Heads.beams(s)
+	Haze.step(s)
+	Pars.pars(s)
+	Pars.strobes(s)
 	if Landing ~= nil and landing ~= nil and feedLanding ~= nil then
-		-- a playing pattern's landing brightness (the bus's lamps, RaveBus), else the Kit default
+		-- a playing pattern's landing brightness (the bus's lamps, RaveBus), else the Kit default; the heads' spots and
+		-- the pars' (as this frame lit them), the pars keyed after every head
 		local lamps = s.lamps
+		local radius = Kit.ShowCoord.Landing.EclipseRadius
 		Landing.setBase(landing, if lamps ~= nil then lamps.landing else nil)
 		Landing.begin(landing)
-		Heads.land(s, Kit.ShowCoord.Landing.EclipseRadius, feedLanding)
+		Heads.land(s, radius, feedLanding)
+		Pars.land(s, radius, #s.fx.heads, feedLanding)
 		Landing.commit(landing)
 		if owning ~= nil then
 			Heads.landed(s, owning)
 		end
 	end
-	Haze.step(s)
-	Pars.pars(s)
-	Pars.strobes(s)
 	Led.walls(s)
 	Lasers.step(s)
 	Led.glass(s)
