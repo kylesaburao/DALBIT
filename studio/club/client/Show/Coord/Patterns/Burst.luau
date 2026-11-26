@@ -6,7 +6,8 @@
 -- the side lasers' rungs answering on beats 2 and 4, the heads bumping by alternate rows or rings, one strobe flash on
 -- each bar line, the pars or washes turning colour on bar 3 (front, then back two beats later). Both venues; no variants.
 -- Time: every grid counts from the run's start (the drop's first bar), so beats 1 and 3 are lap-2 steps at offset 0 and
--- beats 2 and 4 at offset 1. After a build the heads start on the meeting point (Meet) and fly out; with no build before
+-- beats 2 and 4 at offset 1; the wave's grids are offset by the hit's eighth, so a wave rank's step counts from the
+-- wave's start (rank r on the r-th sixteenth after the hit, as the spec's wave). After a build the heads start on the meeting point (Meet) and fly out; with no build before
 -- the drop they hold the look the hit and the fly-out would reach (Columns, Rings).
 -- Group numbers are layer-local (FixtureOrders.groupsOf): ECLIPSE Rows (lasers: the DJ's six, then Walls4 and 6, Walls3
 -- and 5, Walls1 and 2; heads by row; pars front pair then back pair), Depth for the LED (wall, dj, haloE, corona, haloN,
@@ -56,6 +57,8 @@ local REDUCED_LEVEL = 0.7
 local BEAT_FOUR = 3
 -- a flash is this share of one step
 local FLASH_SHARE = 1 / 2
+-- the hit lasts this many steps (its eighth note); the wave starts after it
+local HIT_STEPS = 2
 -- the pars or washes' first colour turns: on bar 3's line (two bars in) and two beats later for the back
 local TURN_BARS = 2
 local TURN_BACK_BEATS = 2
@@ -179,11 +182,13 @@ local function barFlash(values: Values): Grid
 	}
 end
 
--- a one-off wave: ranks fire a sixteenth apart by their own step, each for `fireSteps` steps
+-- a one-off wave from the hit's end: ranks fire a sixteenth apart by their own step from the wave's start, each for
+-- `fireSteps` steps
 local function waveGrid(values: Values, ranks: number, fireSteps: number): Grid
 	return {
 		stepBeats = values.stepBeats,
 		lapBeats = values.stepBeats * (ranks + fireSteps),
+		offsetBeats = values.stepBeats * HIT_STEPS,
 		once = true,
 		fireBeats = values.stepBeats * fireSteps,
 	}
@@ -203,7 +208,7 @@ local function eclipseHit(values: Values): Stage
 end
 
 local function eclipseWave(values: Values): Stage
-	local hitBeats = values.stepBeats * 2
+	local hitBeats = values.stepBeats * HIT_STEPS
 	local plans: { LayerPlan } = {
 		withLook(steady(LAYER.Lasers, ROLE.Lead, ORDER.Rows, ROWS_FAN, FULL, COLOUR.Hero), LOOK.BurstFan, { 1, 3 }),
 		rankSteps(
@@ -317,7 +322,7 @@ local function stadiumHit(values: Values): Stage
 end
 
 local function stadiumWave(values: Values): Stage
-	local hitBeats = values.stepBeats * 2
+	local hitBeats = values.stepBeats * HIT_STEPS
 	local function hoop(look: string, group: number, rank: number): LayerPlan
 		return rankSteps(
 			withLook(

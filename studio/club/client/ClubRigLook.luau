@@ -19,7 +19,8 @@
 --       drops, RaveRig's beat flashes nor the bus's headDown flash them. While the pattern slot's Strobes layer plays (s.lamps,
 --       CoordVenueLamps), each strobe flashes once per fire of its own (its model's number the layer's index:
 --       CoordVenueLamps.wish), through the same limiter, an accepted flash recorded (s.strobeFire) and lit at its
---       fire's level (s.strobeLevel, by place); the "Strobe" cue still flashes them, and none flash with reduce motion on.
+--       fire's level (s.strobeLevel, by place) for cfg.flashOn or for as long as the frame holds that fire lit, whichever
+--       is longer (BURST's hit: its eighth note); the "Strobe" cue still flashes them, and none flash with reduce motion on.
 --   ClubRigLook.levels(s)   -- the cue's looks: s.off, s.hold, s.steady ("Hold" or "Scan"); s.glow, every light's
 --       brightness (dark under "Off", full under "Hold" and "Scan", else the level); the lasers' fan s.fan (dark under
 --       "Off"; under the default cue full through a burst, else dark; on under the other cues; it rises over a rampGap,
@@ -87,6 +88,16 @@ local function litOf(s: State, key: string): boolean
 	return FlashGuard.emitter(s.emitters, key, s.clock, s.cfg.flashRate) or sinceFlash(s, key) < s.cfg.flashOn
 end
 
+-- whether strobe n's fire is one it has flashed and the frame still holds lit (BURST's hit, an eighth note): one limiter
+-- start per fire, so the flash cap holds; the staff's Strobe cue keeps its own single flashes
+local function heldFire(s: State, layer: CoordVenueLamps.LampLayer, n: number?): boolean
+	local level = CoordVenueLamps.level(layer, n)
+	if s.cue == CUE.Strobe or n == nil or level == nil or level <= 0 then
+		return false
+	end
+	return layer.fire[n] == true and s.strobeFire[n] == layer.fireBeat[n]
+end
+
 -- the strobe at place i under the pattern slot's Strobes layer (the header's): whether it is down, flashing and lit
 local function patternStrobe(
 	s: State,
@@ -105,7 +116,7 @@ local function patternStrobe(
 			CoordVenueLamps.flashed(layer, n, s.strobeFire)
 		end
 	end
-	local lit = not s.calm and (accepted or sinceFlash(s, key) < s.cfg.flashOn)
+	local lit = not s.calm and (accepted or heldFire(s, layer, n) or sinceFlash(s, key) < s.cfg.flashOn)
 	if not lit then
 		s.strobeLevel[i] = nil
 	end
