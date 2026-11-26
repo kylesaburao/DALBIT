@@ -4,7 +4,10 @@
 -- recipe's no-pattern track (PlayKitRecipeCoordData's hanmadang noPattern: a track opening the slot holds no pattern in,
 -- to its toS), its frames sampled into the recipe sampler's shape (CoordHarnessStadiumSamples.play) and judged by
 -- PlayKitRecipeCoordJudge.noPattern, the list the Play recipe applies. Each check names the failure it catches:
---   - (precondition) entering the zone one bar into the track's first pattern (toS), the rig shows a pattern;
+--   - (precondition) entering the zone at the track's first pattern (toS), one bar on the rig shows a pattern;
+--   - the join itself, every frame of that bar from the session's first: a rig attribute naming another pattern (a
+--     stale frame: the slot's whole-track laser scan, CoordResolve.laserFires, run on the session's first prepare, left
+--     in the frame the rig reads);
 --   - after the seek to 0 in that same session, a rig attribute naming a pattern in the stretch (no_pattern), or a lit
 --     head held one direction throughout (heads_move): the resolver's held frame (a pattern's last frame) shown in the
 --     track's held intro;
@@ -18,6 +21,7 @@
 local Checks = require("./CoordHarnessStadiumChecks")
 local Data = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordData")
 local Judge = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordJudge")
+local Read = require("./CoordHarnessStadiumRead")
 local Rules = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordRules")
 local Samples = require("./CoordHarnessStadiumSamples")
 
@@ -44,17 +48,29 @@ local function stretch(h: Checks.H, label: string)
 	end
 end
 
--- the entry: one bar into the track's first pattern, played for one bar
+-- the entry: the session's first frame at the track's first pattern (toS), then that pattern's first bar
 local entered = Checks.new({ track = quiet.track }, quiet.toS, ...)
+local first = Read.frame(entered.census, entered.world, quiet.toS).pattern
 local barS = entered.kit.ClubLife.BarBeats * quiet.beatS
-local entryS = quiet.toS + barS
-local before = Samples.play(entered, entryS, entryS + barS)
+local before = Samples.play(entered, quiet.toS + Checks.FRAME_DT, quiet.toS + barS)
 local shown = before[#before].pattern
 line(
 	shown ~= nil,
 	"precondition: entering mid-track",
-	string.format("%s at %.3f s shows pattern %s", quiet.track, entryS + barS, tostring(shown))
+	string.format("%s at %.3f s shows pattern %s", quiet.track, quiet.toS + barS, tostring(shown))
 )
+-- the join: the bar lies in the track's first run, so every frame of it, the session's first among them, names one
+-- pattern (in turn, repeats as one)
+local NONE = "none"
+local order: { string } = { first or NONE }
+for _, s in before do
+	local name = s.pattern or NONE
+	if order[#order] ~= name then
+		table.insert(order, name)
+	end
+end
+line(#order == 1, "the join: every frame of the first run's bar names one pattern", table.concat(order, ", "))
+
 stretch(entered, "after the seek to 0:")
 
 stretch(Checks.new({ track = quiet.track }, 0, ...), "control, a fresh session from 0:")

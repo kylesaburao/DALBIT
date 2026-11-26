@@ -6,6 +6,11 @@
 -- shape (CoordHarnessEclipseRead.samples) and judged by PlayKitRecipeCoordJudge.noPattern, the list the Play recipe
 -- applies. Each check names the failure it catches:
 --   - (precondition) entering the zone one bar into the track's first pattern (toS), the rig shows a pattern;
+--   - the join itself, every frame of that bar: a rig attribute naming another pattern between frames of one (a stale
+--     frame: the slot's whole-track laser scan, CoordResolve.laserFires, run on the session's first prepare, left in the
+--     frame the rig reads), or a lit head turning further in one frame than its manifest caps allow (pan and tilt
+--     velocity), from the frame after ClubRig's hand-over from its own scan to the slot's heads (the session's second
+--     frame);
 --   - after the seek to 0 in that same session, a rig attribute naming a pattern in 0 to toS (no_pattern), or a lit head
 --     held one direction throughout (heads_move): the resolver's held frame (a pattern's last frame) shown off the
 --     track's runs;
@@ -90,6 +95,62 @@ line(
 	shown ~= nil,
 	"precondition: entering mid-track",
 	string.format("%s at %.3f s shows pattern %s", quiet.track, entryS + barS, tostring(shown))
+)
+
+-- the join: the patterns the bar's frames name, in turn (repeats as one), each once: no frame names another pattern
+-- between frames of one (a stale frame's A, B, A); the bar may cross a run line (RISER into BURST)
+local NONE = "none"
+local order: { string } = {}
+local named: { [string]: boolean } = {}
+local back: string? = nil
+for _, s in before do
+	local name = s.attrs.pattern or NONE
+	if order[#order] ~= name then
+		if named[name] and back == nil then
+			back = string.format("frame +%d (%.3f s)", s.frame - before[1].frame, s.t)
+		end
+		named[name] = true
+		table.insert(order, name)
+	end
+end
+line(
+	back == nil,
+	"the join: no frame names another pattern between frames of one",
+	table.concat(order, ", ") .. (if back ~= nil then "; back at " .. back else "")
+)
+
+-- the join: a lit head turns at most its caps' worth in a frame (pan and tilt each at its manifest velocity), from the
+-- frame after ClubRig's hand-over
+-- the shot of the hand-over: ClubRig takes the slot's heads from its own scan on the session's second frame (+1)
+local HAND_OVER = 2
+local capTurn = 0
+for _, fixture in h.manifest.fixtures do
+	capTurn = math.max(capTurn, (fixture.limits.panVelocity + fixture.limits.tiltVelocity) * dt)
+end
+local worst, worstAt, worstHead = 0, 0, 0
+for i = HAND_OVER + 1, #before do
+	local a, b = before[i - 1], before[i]
+	local ca, cb = a.chars[Read.Fam.Heads], b.chars[Read.Fam.Heads]
+	for k, d in b.headAims do
+		local was = a.headAims[k]
+		if was ~= nil and string.sub(ca, k, k) ~= Read.Char.Dark and string.sub(cb, k, k) ~= Read.Char.Dark then
+			local turn = math.acos(math.clamp(was.X * d.X + was.Y * d.Y + was.Z * d.Z, -1, 1))
+			if turn > worst then
+				worst, worstAt, worstHead = turn, b.frame - before[1].frame, k
+			end
+		end
+	end
+end
+line(
+	worst <= capTurn,
+	"the join: lit heads turn within their caps",
+	string.format(
+		"the most %.2f deg (head %d at frame +%d), the caps' %.2f deg a frame",
+		math.deg(worst),
+		worstHead,
+		worstAt,
+		math.deg(capTurn)
+	)
 )
 stretch(entered, census, "after the seek to 0:")
 

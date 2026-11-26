@@ -68,7 +68,8 @@
 --     the Lasers layer's fire onsets over a whole track (grid: SongGrid's), found by frame itself at every finest step
 --     of every run: every fire a frame shows, at the beat it began on (its fireBeat) with every laser any frame shows in
 --     it, sorted by beat, so the onsets the room's flash plan holds are the very fires the frames show; and the beat spans the
---     Lasers layer plays a pattern in. It leaves the resolver's held frame as it found none
+--     Lasers layer plays a pattern in. It resolves into a record of its own, so the frame the last frame call returned
+--     (r.out, which a caller holds through the frame) and the held frame are as it found them
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_resolve.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.CoordResolve. Mirror of studio/club/client/Show/Coord/CoordResolve.luau.
 local CoordNames = require("./CoordNames")
@@ -236,6 +237,8 @@ type Clock = {
 export type Resolver = {
 	input: Input,
 	out: Frame,
+	-- laserFires' own frame record, so its scan never writes the frame a caller holds (r.out)
+	scanOut: Frame,
 	shown: boolean,
 	-- the run of the frame before (nil: none, or off the track's runs), for a held run's look before it
 	lastRun: SongRun?,
@@ -295,12 +298,13 @@ local function newLayer(count: number): LayerOut
 	}
 end
 
-function CoordResolve.new(input: Input): Resolver
+-- an empty frame record with a layer of each count
+local function newFrame(counts: { [Layer]: number }): Frame
 	local layers: { [Layer]: LayerOut } = {}
-	for layer, count in input.counts do
+	for layer, count in counts do
 		layers[layer] = newLayer(count)
 	end
-	local out: Frame = {
+	return {
 		pattern = "",
 		stage = 0,
 		lead = {},
@@ -309,9 +313,13 @@ function CoordResolve.new(input: Input): Resolver
 		layers = layers,
 		landing = { base = 0, hot = 0 },
 	}
+end
+
+function CoordResolve.new(input: Input): Resolver
 	local r: Resolver = {
 		input = input,
-		out = out,
+		out = newFrame(input.counts),
+		scanOut = newFrame(input.counts),
 		shown = false,
 		lastRun = nil,
 		variants = {},
@@ -803,6 +811,9 @@ function CoordResolve.frame(r: Resolver, pos: SongPos, reduceMotion: boolean): F
 end
 
 function CoordResolve.laserFires(r: Resolver, grid: SongGrid.Grid, reduceMotion: boolean): ({ Fire }, { Span })
+	-- the scan resolves into its own record from no frame shown, and puts the resolver's frame state back after
+	local live, wasShown, wasLast = r.out, r.shown, r.lastRun
+	r.out, r.shown, r.lastRun = r.scanOut, false, nil
 	local fires: { Fire } = {}
 	-- each fire by its beat on the finest grid, and the lasers already in it
 	local byStep: { [number]: Fire } = {}
@@ -852,8 +863,7 @@ function CoordResolve.laserFires(r: Resolver, grid: SongGrid.Grid, reduceMotion:
 	for _, fire in fires do
 		table.sort(fire.emitters)
 	end
-	r.shown, r.lastRun = false, nil
-	clearLayers(r.out)
+	r.out, r.shown, r.lastRun = live, wasShown, wasLast
 	return fires, spans
 end
 
