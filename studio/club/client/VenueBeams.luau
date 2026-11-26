@@ -16,7 +16,9 @@
 --       ConeReach    studs, positive: a cone's length when its axis hits nothing
 --       ConeRefresh  seconds, positive: between a still head's raycasts
 --       ConeStep     studs, positive: the least change in a cone's length that is written
---       HeadLitShare  in (0, 1]: the share of the overhead ring heads lit at any instant (StadiumHeadCap)
+--       HeadLitShare  in (0, 1]: the share of the overhead ring heads lit at any instant outside patterns
+--                    (StadiumHeadCap); while the pattern slot holds the heads, every head is lit as drawn
+--                    (StadiumRig.slotHeads)
 --       HeadRestStepBeats, HeadRestGroups  whole numbers, positive: the beats a selection step lasts and the groups of azimuths
 --                    that step in turn
 --       HeadRestFade  seconds, positive: a head's fade as it stands down or comes back

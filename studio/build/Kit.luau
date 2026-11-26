@@ -9952,7 +9952,8 @@ do
 				-- degrees: the drawn cone's full opening and the heads' SpotLight Angle: narrow, so the 72 heads'
 				-- cones don't fill the bowl and each reads as a shaft (brief 46 item 63)
 				HeadAngle = 12,
-				-- the share of the overhead ring heads lit at any instant; the pylon heads aren't counted (item 63)
+				-- the share of the overhead ring heads lit at any instant outside patterns (a pattern's heads are lit as
+				-- drawn, StadiumRig.slotHeads); the pylon heads aren't counted (item 63)
 				HeadLitShare = 2 / 3,
 				-- beats between the cap's selection steps: a bar, so which heads stand down moves with the music, far
 				-- under the flash cap
@@ -10025,7 +10026,8 @@ do
 				-- the glow's texture, stretched once along it, so its edges fade
 				ConeGlowTexture = Kit.Detail.HAZE_TEXTURE,
 				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
-				-- soft, so the floor still shows through, since HeadLitShare keeps too many from firing at once (items 34 and 69)
+				-- soft, so the floor still shows through, since outside patterns HeadLitShare keeps too many from firing
+				-- at once (items 34 and 69)
 				PatchT = 0.45,
 				-- the pool's Beam.Brightness, its own since the cone's beams run at ConeBrightness: PatchT and its image set
 				-- its look at this
