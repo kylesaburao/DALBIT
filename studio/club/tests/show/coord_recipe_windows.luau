@@ -436,7 +436,9 @@ local function runVenue(case: VenueCase)
 		if key == CASE.RiserBurst then
 			checkDrop(label, track, want)
 		else
-			checkCase(label, want, scan(track, want.startS, want.endS))
+			-- the run's end is rounded to the millisecond (Data.seconds): a step within that rounding of it is the next
+			-- run's first
+			checkCase(label, want, scan(track, want.startS, want.endS - Data.Rounding))
 		end
 	end
 	local quietRun = venue.noPattern

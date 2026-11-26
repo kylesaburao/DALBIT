@@ -144,7 +144,7 @@ local VENUES: { [string]: Venue } = {
 				startS = 32.627,
 				endS = 47.396,
 				beatS = 0.462,
-				toS = 47.396,
+				toS = 34.473,
 				want = { heads = 72, lasers = 32, peakSets = 4 },
 			},
 			[CASE.KickWave] = {
@@ -154,7 +154,7 @@ local VENUES: { [string]: Venue } = {
 				startS = 47.396,
 				endS = 62.166,
 				beatS = 0.462,
-				toS = 62.166,
+				toS = 48.55,
 				want = { lasers = 28, laserSets = 4 },
 			},
 			[CASE.RiserBurst] = {
