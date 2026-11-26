@@ -1,7 +1,7 @@
 --!strict
 -- The stadium coordination harness's fake Roblox (brief 85 round 2; not a suite): RaveRoblox's instances, signals and
 -- datatypes (beside the rave tests, ../RaveRoblox), extended here for the stadium's renderers, which turn their parts:
---   CoordHarnessStadiumRoblox.new() -> Env, one per suite process:
+--   CoordHarnessStadiumRoblox.new() -> Env, one per world (a suite may make several; their instances share RaveRoblox's records, keyed by instance):
 --     env.globals     the globals a loaded source runs with: Instance.new, Vector3 (RaveRoblox's, with Dot, Cross,
 --                     unary minus and a vector product), a turning CFrame (new, Angles, fromMatrix, lookAt; products,
 --                     Inverse, ToObjectSpace, PointToObjectSpace, VectorToWorldSpace, VectorToObjectSpace, Position,
