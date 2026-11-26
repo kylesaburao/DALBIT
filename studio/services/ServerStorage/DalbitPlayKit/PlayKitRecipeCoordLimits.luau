@@ -5,6 +5,7 @@
 --   Limits.Inputs   Kit's head inputs: panHalfTurns (Kit.ClubLife.Show.PanHalfTurns), panSpeed, tiltSpeed, accel and
 --                   tiltPastDown (Kit.ClubLife.Rave.Cones' MomentPanSpeed, MomentTiltSpeed, MomentAccel, HeadTiltPastDown,
 --                   degrees), headPanSpeed, headTiltSpeed, headTiltMax (Kit.Detail's HEAD_*) and momentSpeed (Cones')
+--   Limits.inputs(kit) -> Inputs   those inputs read from a Kit table (the server's, the client's, a test's)
 --   Limits.stadium(inputs) -> { [string]: number }   SeoulShowPlan.Production.HeadLimits as its generator
 --     (studio/context/seoul_production_client.py head_limits) makes it from those inputs: PanMin, PanMax, TiltMin,
 --     PanVelocity, TiltVelocity, PanAcceleration, TiltAcceleration. TiltMax is left out: its source is a generator
@@ -37,6 +38,21 @@ local MISSING = "missing"
 
 local Limits = {}
 Limits.PageRound = 0.0005
+
+function Limits.inputs(kit: any): Inputs
+	local cones, detail = kit.ClubLife.Rave.Cones, kit.Detail
+	return {
+		panHalfTurns = kit.ClubLife.Show.PanHalfTurns,
+		panSpeed = cones.MomentPanSpeed,
+		tiltSpeed = cones.MomentTiltSpeed,
+		accel = cones.MomentAccel,
+		tiltPastDown = cones.HeadTiltPastDown,
+		headPanSpeed = detail.HEAD_PAN_SPEED,
+		headTiltSpeed = detail.HEAD_TILT_SPEED,
+		headTiltMax = detail.HEAD_TILT_MAX,
+		momentSpeed = cones.MomentSpeed,
+	}
+end
 
 function Limits.stadium(k: Inputs): { [string]: number }
 	local pan = k.panHalfTurns * math.pi

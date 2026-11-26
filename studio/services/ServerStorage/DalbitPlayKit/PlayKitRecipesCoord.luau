@@ -358,18 +358,7 @@ local function limits(ctx: Ctx)
 		ctx.notRun(CHECK.StadiumPage, "the client sent no head limits: " .. tostring(why))
 		return
 	end
-	local cones = Kit.ClubLife.Rave.Cones
-	local inputs: PlayKitRecipeCoordLimits.Inputs = {
-		panHalfTurns = Kit.ClubLife.Show.PanHalfTurns,
-		panSpeed = cones.MomentPanSpeed,
-		tiltSpeed = cones.MomentTiltSpeed,
-		accel = cones.MomentAccel,
-		tiltPastDown = cones.HeadTiltPastDown,
-		headPanSpeed = Kit.Detail.HEAD_PAN_SPEED,
-		headTiltSpeed = Kit.Detail.HEAD_TILT_SPEED,
-		headTiltMax = Kit.Detail.HEAD_TILT_MAX,
-		momentSpeed = cones.MomentSpeed,
-	}
+	local inputs = Limits.inputs(Kit)
 	local page = Limits.compare(
 		"the client's SeoulShowPlan HeadLimits",
 		got.stadium or {},
