@@ -42,7 +42,8 @@
 --            Brightness, a stadium cone beam's opacity), for a pointer that walks by level
 --   landing  lights: the SpotLights lit in the venue's own landing light Folder (LandingLights.folderName of the venue);
 --            pools (the stadium only, the one venue that draws them): its cones' pool parts (StadiumRigNames.Pool) whose
---            beam is Enabled; cones: the stadium's lit heads; owned: ECLIPSE heads lit with their own lens light off
+--            beam is Enabled; cones: the stadium's lit heads; owned: ECLIPSE heads lit with their own lens light off. ECLIPSE's
+--            pars' own lights are landing lights too: the judgement reads them from the pars family
 --   reduce   the player's REDUCE MOTION attribute (Kit.House.ReduceMotion) on each frame
 -- Reads only; nothing in the place changes. Test: the judgements are the PlayKitRecipeCoord* modules' tests; this glue is
 -- proved by a Play run against the calibrated rules. ModuleScript at ServerStorage.DalbitPlayKit.PlayKitRecipeCoordClient

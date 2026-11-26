@@ -7,6 +7,8 @@
 -- room's own gate does). From those frames it derives what each case's recipe asserts and must equal what Data commits:
 --   - heads: the most heads the Heads layer lights (every head at the level above 0) in the run;
 --   - lasers: the most beams the engine lights; opensS (RUNWAY): the first second a beam lights;
+--   - landing (ECLIPSE's CANOPY): the most real landing lights, a light per head lit up to Kit.ShowCoord.Landing.Budget
+--     and each par the Wash layer lights (its own light), at one step;
 --   - peakSets (CAROUSEL's pointer): the distinct signatures of the heads lit brighter than the rest
 --     (PlayKitRecipeCoordRules.peakSignature over the layer's levels); laserSets (KICK WAVE's firing): the distinct sets
 --     of lit beams; strobeSets (CANOPY's pops): the distinct sets of strobes the Strobes layer lights or fires;
@@ -93,15 +95,18 @@ type Step = {
 	strobes: number,
 	whiteStrobes: number,
 	strobeSet: string,
+	pars: number,
 }
 -- strobes: the layer that drives what the recipe reads as strobes (ECLIPSE's strobes; the stadium's LED bars, whose lens
--- lights StadiumStrobes flashes)
+-- lights StadiumStrobes flashes); pars: the layer whose fixtures' own lights count as landing lights (ECLIPSE's Wash, its
+-- pars; nil at the stadium, whose washes are no landing light)
 type Track = {
 	engine: LaserEngine.Engine,
 	map: BeatMap.BeatMap,
 	grid: SongGrid.Grid,
 	r: CoordResolve.Resolver,
 	strobes: string,
+	pars: string?,
 }
 
 local function trackOf(case: VenueCase, key: string, index: number): Track
@@ -138,8 +143,10 @@ local function trackOf(case: VenueCase, key: string, index: number): Track
 		stepBeats = STEP,
 		trackIndex = index,
 	})
-	local strobes = if id == Kit.ShowVenues.eclipse.Id then LAYER.Strobes else LAYER.LedBars
-	return { engine = engine, map = map, grid = grid.value, r = r, strobes = strobes }
+	local eclipse = id == Kit.ShowVenues.eclipse.Id
+	local strobes = if eclipse then LAYER.Strobes else LAYER.LedBars
+	local pars = if eclipse then LAYER.Wash else nil
+	return { engine = engine, map = map, grid = grid.value, r = r, strobes = strobes, pars = pars }
 end
 
 -- a layer's lit count, white count and lit set (lit: level above 0, or a fire)
@@ -208,12 +215,14 @@ local function scan(track: Track, from: number, to: number): { Step }
 				strobes = 0,
 				whiteStrobes = 0,
 				strobeSet = "",
+				pars = 0,
 			}
 			if frame ~= nil then
 				local heads = frame.layers[LAYER.Heads]
 				s.heads, s.whiteHeads = layerState(heads)
 				s.peaks = headPeaks(heads)
 				s.strobes, s.whiteStrobes, s.strobeSet = layerState(frame.layers[track.strobes])
+				s.pars = if track.pars ~= nil then layerState(frame.layers[track.pars]) else 0
 				local layer = frame.layers[LAYER.Lasers]
 				if layer ~= nil and layer.active then
 					coord.looks, coord.lookCount = layer.looks, layer.lookCount
@@ -269,9 +278,10 @@ end
 
 -- the case's counts over its run, by the recipe's want keys
 local function countsOf(steps: { Step }): { [string]: Stat }
-	local heads, lasers, opens = stat(), stat(), stat()
+	local heads, lasers, opens, landing = stat(), stat(), stat(), stat()
 	for _, s in steps do
 		most(heads, s.heads, s.t)
+		most(landing, math.min(s.heads, Kit.ShowCoord.Landing.Budget) + s.pars, s.t)
 		most(lasers, s.lasers, s.t)
 		if s.lasers > 0 and opens.value == 0 then
 			opens.value = Data.seconds(s.t)
@@ -282,6 +292,7 @@ local function countsOf(steps: { Step }): { [string]: Stat }
 		heads = heads,
 		lasers = lasers,
 		opensS = opens,
+		landing = landing,
 		peakSets = distinct(steps, function(s)
 			return s.peaks
 		end, PEAK_HIGH),

@@ -28,7 +28,9 @@
 --                            once the client reads it on, put back after; the riser_burst case: the pattern still shows,
 --                            no strobe on-edge, no strobe lit and no white in any family
 --   coord.VENUE_landing      the canopy window: landing lights equal the heads lit up to Kit.ShowCoord.Landing.Budget,
---                            no drawn pool under a light (the stadium) and the lens light off where a light owns it (ECLIPSE)
+--                            no drawn pool under a light (the stadium) and the lens light off where a light owns it; at
+--                            ECLIPSE the real landing lights (the head spots and the pars' own lights) reach want.landing
+--                            and never pass it
 --   coord.console            no error from Show.Coord, CoordVenue*, LandingRig, StadiumRig or ClubRig in the server's or
 --                            the client's log since the run's mark
 -- Not built from Instances here: the stadium walls the Led layer doesn't hold taking the drop hits (which strip lines the
@@ -311,9 +313,13 @@ local function landing(venue: string): (Ctx) -> ()
 			)
 			return
 		end
-		local drawsPools = venue == Kit.ShowVenues.hanmadang.Id
-		local budget = Kit.ShowCoord.Landing.Budget
-		local verdict = PlayKitRecipeCoordLanding.judge(p.samples, p.census, drawsPools, budget, case.startS, p.toS)
+		local want: PlayKitRecipeCoordData.Want = case.want or {}
+		local spec: PlayKitRecipeCoordLanding.Spec = {
+			budget = Kit.ShowCoord.Landing.Budget,
+			drawsPools = venue == Kit.ShowVenues.hanmadang.Id,
+			peak = want.landing,
+		}
+		local verdict = PlayKitRecipeCoordLanding.judge(p.samples, p.census, spec, case.startS, p.toS)
 		Steps.apply(ctx, CHECK.Landing, verdict, p.samples)
 	end
 end
