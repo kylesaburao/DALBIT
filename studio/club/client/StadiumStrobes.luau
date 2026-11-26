@@ -47,7 +47,8 @@
 --   StadiumStrobes.count(s) -> number: the lights bound
 -- State: each handle's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumStrobes. Mirror of studio/club/client/StadiumStrobes.luau.
--- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_fixtures.luau (its header has the sources).
+-- Tests: studio/club/tests/show/coord_lamps.luau, studio/club/tests/show/flash_cap.luau and
+-- studio/club/tests/show/coord_harness_stadium_hit.luau (each header has its run command).
 local ClubWarn = require("./ClubWarn")
 local CoordVenueLamps = require("./CoordVenueLamps")
 local FlashGuard = require("./Show/FlashGuard")
