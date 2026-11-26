@@ -17,13 +17,15 @@
 --       sight: it runs every frame);
 --     - a ring floor: workspace:Raycast hits the plan floor's plane (RigStadiumSetup.floorOf's height) for a ray that
 --       reaches it going down, so the cones land and the lasers end there.
---   world.frame(t, dt): the music at song time t, one RenderStepped of dt seconds (RigSession's frame)
+--   world.frame(t, dt): the music at song time t, one render frame of dt seconds: the render steps bound (RigSession's
+--     frame; RaveRoblox.stepBound), then RenderStepped
 --   world.seek(t): the music moved to t with no frame (the next frame reads it as a jump, VenueStep.jumped)
 -- World fields: env, kit (the flags-on view), modules, rig (CoordHarnessStadiumRig's), show (the show handle), session,
 -- plan, place, floorY, music, clock, venueId, track and trackAttr (the music's track attribute).
 local CoordHarnessStadiumModules = require("./CoordHarnessStadiumModules")
 local CoordHarnessStadiumRig = require("./CoordHarnessStadiumRig")
 local CoordHarnessStadiumRoblox = require("./CoordHarnessStadiumRoblox")
+local RaveRoblox = require("../RaveRoblox")
 local PlaceNames = require("../../../build/PlaceNames")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local BuildingFrame = require("../../../build/BuildingFrame")
@@ -341,6 +343,7 @@ function CoordHarnessStadiumWorld.new(opts: Opts, ...: string): World
 		frame = function(t: number, dt: number)
 			clock.t += dt
 			music.TimePosition = t
+			RaveRoblox.stepBound(env.service(NAMES.RunService), dt)
 			env.fire(rendered, dt)
 		end,
 		seek = function(t: number)

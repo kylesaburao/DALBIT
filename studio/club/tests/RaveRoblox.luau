@@ -8,6 +8,13 @@
 --   RaveRoblox.new(class, name, parent?, props?) an instance; .data[o] its record (class, name, parent, children, attrs,
 --     props, its signals); .methods its methods (RaveMock's world adds the services'); .put(o, k, v) a property the
 --     harness sets, not logged; .path(o) its path; .fmt(v) a value as the log writes it; .linePrefix() a line's start
+--   RaveRoblox.bindToRenderStep(o, name, priority, fn), .unbindFromRenderStep(o, name) and .stepBound(o, dt, reversed?):
+--     a RunService's render steps, as Roblox runs them (Creator Docs, RunService:BindToRenderStep): each frame every
+--     bound function in ascending priority; one bound again under its name is replaced; functions of one priority run in
+--     bind order (Roblox fixes none; reversed? runs them reversed, so a test sees both). Each runs as the script that
+--     bound it (the log's writer). stepBound runs them; a caller fires RenderStepped's handlers after (the docs fix no
+--     order between the two; the scripts judged here use one or the other). .renderPriority(item) the Value of
+--     Enum.RenderPriority's item (the docs' values), for the stand-in Enums
 --   RaveRoblox.signal(), .v3, .Vector3, .cframe, .color, .NumberSequence, .ColorSequence, .NumberRange, .Vector2 and their
 --     metatables (V3, CF, C3, seqMeta)
 --   RaveRoblox.openLog(keep?) and .closeLog() -> its lines: a log that holds each write as its line's parts and makes a
@@ -723,6 +730,61 @@ local Vector2 = {
 	end,
 }
 
+-- Enum.RenderPriority's items' values (Creator Docs, Enum.RenderPriority)
+local RENDER_PRIORITY: { [string]: number } =
+	table.freeze({ First = 0, Input = 100, Camera = 200, Character = 300, Last = 2000 })
+-- the render steps bound on each RunService, by the service: name, priority, function, writer and bind order
+local bound: { [any]: { { name: string, priority: number, fn: (number) -> (), writer: string, order: number } } } = {}
+local bindCount = 0
+
+RaveRoblox.renderPriority = function(item: string): number?
+	return RENDER_PRIORITY[item]
+end
+RaveRoblox.bindToRenderStep = function(o: any, name: string, priority: number, fn: (number) -> ())
+	local list = bound[o] or {}
+	bound[o] = list
+	for i = #list, 1, -1 do
+		if list[i].name == name then
+			table.remove(list, i)
+		end
+	end
+	bindCount += 1
+	table.insert(list, { name = name, priority = priority, fn = fn, writer = state.writer, order = bindCount })
+end
+RaveRoblox.unbindFromRenderStep = function(o: any, name: string)
+	local list = bound[o]
+	if list == nil then
+		return
+	end
+	for i = #list, 1, -1 do
+		if list[i].name == name then
+			table.remove(list, i)
+		end
+	end
+end
+RaveRoblox.stepBound = function(o: any, dt: number, reversed: boolean?)
+	local list = bound[o]
+	if list == nil or #list == 0 then
+		return
+	end
+	local run = table.clone(list)
+	table.sort(run, function(a, b)
+		if a.priority ~= b.priority then
+			return a.priority < b.priority
+		end
+		return if reversed then a.order > b.order else a.order < b.order
+	end)
+	for _, b in run do
+		state.writer = b.writer
+		b.fn(dt)
+	end
+end
+function methods.BindToRenderStep(o: any, name: string, priority: number, fn: (number) -> ())
+	RaveRoblox.bindToRenderStep(o, name, priority, fn)
+end
+function methods.UnbindFromRenderStep(o: any, name: string)
+	RaveRoblox.unbindFromRenderStep(o, name)
+end
 RaveRoblox.data = data
 RaveRoblox.Inst = Inst
 RaveRoblox.ISA = ISA

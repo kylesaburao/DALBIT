@@ -16,6 +16,8 @@
 --     Kit, Plan and CLIENT (Kit.ClubLife.Client), from their sources; enumProxy(path), the stand-in Enum;
 --     GLOBALS, the Luau built-ins a script run in a stand-in environment reads (the mock's and Kit's).
 -- The runner's counts are the Suite's own.
+local RaveRoblox = require("./RaveRoblox")
+
 local RaveSuite = {}
 
 -- a helper over the fake world, whose values are dynamic (RaveRoblox.Fake)
@@ -153,9 +155,15 @@ local function near(a: any, b: any, what: string)
 end
 
 -- ---------------------------------------------------------------- Kit
+-- Enum.RenderPriority's item paths' start, whose Value is RaveRoblox.renderPriority's
+local RENDER_PRIORITY_PATH = "Enum.RenderPriority."
+local VALUE = "Value"
 local function enumProxy(path: string): any
 	return setmetatable({ Name = path }, {
 		__index = function(t: any, k: any)
+			if k == VALUE and string.sub(path, 1, #RENDER_PRIORITY_PATH) == RENDER_PRIORITY_PATH then
+				return RaveRoblox.renderPriority(string.sub(path, #RENDER_PRIORITY_PATH + 1))
+			end
 			local v = enumProxy(path .. "." .. tostring(k))
 			rawset(t, k, v)
 			return v

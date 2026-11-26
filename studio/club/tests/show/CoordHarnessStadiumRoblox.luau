@@ -16,7 +16,7 @@
 --     env.new(class, name, parent?, props?) a fake instance (RaveRoblox.new); env.data its records
 --     env.fire(signal, ...) runs a signal's live handlers in connection order
 --     env.service(name) the DataModel's service of that name, made on first ask (Players with a LocalPlayer, RunService
---                     with RenderStepped and Heartbeat, CollectionService over env.tags, Lighting, ReplicatedStorage)
+--                     with RenderStepped and Heartbeat and the render steps (RaveRoblox.bindToRenderStep), CollectionService over env.tags, Lighting, ReplicatedStorage)
 --     env.tag(instance, tag) tags an instance (CollectionService's GetTagged and HasTag read the tags)
 --     env.workspace   the Workspace: Raycast answers env.raycast (nil: no hit), BulkMoveTo sets each part's CFrame
 --     env.v3, env.cframe, env.color: the constructors
@@ -300,10 +300,16 @@ local Sequence = table.freeze({
 	end,
 })
 
--- an Enum whose every item is its own dotted name
+-- Enum.RenderPriority's item paths' start, whose Value is RaveRoblox.renderPriority's (the render steps' priorities)
+local RENDER_PRIORITY_PATH = "Enum.RenderPriority."
+local VALUE = "Value"
+-- an Enum whose every item is its own dotted name (Enum.RenderPriority's with their Values)
 local function enumOf(path: string): any
 	return setmetatable({ Name = path }, {
 		__index = function(_: any, k: string): any
+			if k == VALUE and string.sub(path, 1, #RENDER_PRIORITY_PATH) == RENDER_PRIORITY_PATH then
+				return RaveRoblox.renderPriority(string.sub(path, #RENDER_PRIORITY_PATH + 1))
+			end
 			return enumOf(path .. "." .. k)
 		end,
 		__tostring = function(): string

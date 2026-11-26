@@ -396,7 +396,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		local runService = new("RunService", "RunService", game)
 		local rendered = signal()
 		put(runService, "RenderStepped", rendered)
-		w.rendered = rendered
+		w.rendered, w.runService = rendered, runService
 		-- CollectionService: the instances by tag (w.tagged, which a test fills before RaveRig runs) and one added and one
 		-- removed signal for every tag (the tests use one tag, VenueNames.Tag.Rig)
 		local collection = new("CollectionService", "CollectionService", game)
@@ -858,7 +858,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	end
 
 	-- plays world w for `seconds` at 60 frames a second, or a frame time dt if given, from frame `from` (the music's
-	-- TimePosition with it), the connected handlers in their connection order (or reversed), then the deferred work;
+	-- TimePosition with it), the render steps bound (RaveRoblox.stepBound: by priority, ties in bind order or reversed),
+	-- then the connected handlers in their connection order (or reversed), then the deferred work;
 	-- `each(frame)` runs before each frame if given
 	local DT = 1 / 60
 	local function play(w: any, from: number, frames: number, reversed: boolean?, each: ((number) -> ())?, dt: number?)
@@ -873,6 +874,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 			if each then
 				each(f)
 			end
+			RaveRoblox.stepBound(w.runService, step, reversed)
 			local hs = w.rendered.handlers
 			local n = #hs
 			for k = 1, n do
