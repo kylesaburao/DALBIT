@@ -38,14 +38,6 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
-local function copy(t: { [string]: any }): { [string]: any }
-	local out = {}
-	for k, v in t do
-		out[k] = v
-	end
-	return out
-end
-
 local function has(evidence: string, text: string): boolean
 	return string.find(evidence, text, 1, true) ~= nil
 end
@@ -77,14 +69,14 @@ end)
 
 test("a value inside the page's last place passes", function()
 	local name = next(WANT) :: string
-	local got = copy(WANT)
+	local got = table.clone(WANT)
 	got[name] = WANT[name] + Limits.PageRound * 0.5
 	expect(Limits.compare(PAGE_LABEL, got, WANT, Limits.PageRound).status == STATUS.Pass)
 end)
 
 test("a stale cap on the page fails, naming the field", function()
 	for name in WANT do
-		local got = copy(PAGE)
+		local got = table.clone(PAGE)
 		got[name] = WANT[name] + Limits.PageRound * 4
 		local v = Limits.compare(PAGE_LABEL, got, WANT, Limits.PageRound)
 		expect(v.status == STATUS.Fail, name .. " stale passed: " .. v.evidence)
@@ -93,7 +85,7 @@ test("a stale cap on the page fails, naming the field", function()
 end)
 
 test("a page made from a stale Kit input fails", function()
-	local stale = copy(INPUTS :: any) :: any
+	local stale = table.clone(INPUTS) :: any
 	stale.panSpeed = INPUTS.panSpeed * 0.5
 	local v = Limits.compare(PAGE_LABEL, Limits.stadium(stale), WANT, Limits.PageRound)
 	expect(v.status == STATUS.Fail, "a page from half the pan speed passed: " .. v.evidence)
@@ -102,11 +94,11 @@ end)
 
 test("a missing field and a field that is not a number fail, naming the field", function()
 	local name = next(WANT) :: string
-	local missing = copy(PAGE)
+	local missing = table.clone(PAGE)
 	missing[name] = nil
 	local m = Limits.compare(PAGE_LABEL, missing, WANT, Limits.PageRound)
 	expect(m.status == STATUS.Fail and has(m.evidence, name .. " missing"), m.evidence)
-	local text = copy(PAGE)
+	local text = table.clone(PAGE)
 	text[name] = tostring(PAGE[name])
 	local t = Limits.compare(PAGE_LABEL, text, WANT, Limits.PageRound)
 	expect(t.status == STATUS.Fail and has(t.evidence, name .. " missing"), t.evidence)
@@ -115,7 +107,7 @@ end)
 test("ECLIPSE: the client's inputs equal to Kit's pass; one changed input fails, naming it", function()
 	local want = Limits.eclipse(INPUTS)
 	expect(Limits.compare(INPUTS_LABEL, Limits.eclipse(INPUTS), want, 0).status == STATUS.Pass)
-	local stale = copy(INPUTS :: any) :: any
+	local stale = table.clone(INPUTS) :: any
 	stale.headTiltMax = INPUTS.headTiltMax + 1
 	local v = Limits.compare(INPUTS_LABEL, Limits.eclipse(stale), want, 0)
 	expect(v.status == STATUS.Fail and has(v.evidence, "HeadTiltMax") and has(v.evidence, "!= Kit's"), v.evidence)
