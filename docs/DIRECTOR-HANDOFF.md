@@ -1,5 +1,13 @@
 # Director handoff
 
+## Live: brief 85 fix session resumed (2026-11-25; the user: "Resume on ECLIPSE and HANMADANG")
+
+- Serves up and connected: MOONLIGHT 34872 (+ auto-pull), TestPlace2 34873 at 0eb986b00, TestPlace 34874 at 4c4fb0f97.
+- One builder, **lasers** (started this session from `docs/builders/lasers.md` on lasers-85-r2), holds both test places
+  (the user chose one builder for both: one owner integrates the fixes). ECLIPSE plays on TestPlace, HANMADANG on TestPlace2.
+- The open item is settled for the builder: ECLIPSE's landing is built to the spec's 16 lights (12 heads + 4 pars).
+- Next: the harnesses show the four proven faults RED, then plan step 3, then the parallel Plays, then the MOONLIGHT turn.
+
 ## Close-up: brief 85 fix session (2026-11-25; the user: "I want to start close-up now.")
 
 The user: "Begin work on the fixes for lighting and lasers. Current scope is only to resolve those issues, and deploy
