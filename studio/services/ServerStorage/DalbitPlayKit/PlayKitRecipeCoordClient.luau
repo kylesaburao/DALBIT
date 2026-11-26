@@ -34,7 +34,8 @@
 --            (each channel in Kit.Detail.BEAM_FADE_STEPS steps, FixturePose.level)
 --   strobes  ECLIPSE: the Light on each lens under rig.Strobes [strobe]; the stadium: the Light on the lens of each model
 --            whose Family attribute is the plan's LedBar [model]: lit while Enabled with Brightness over 0
---   pars     ECLIPSE only: the SpotLight on each lens under rig.Pars [par], lit as a strobe
+--   pars     ECLIPSE only: the SpotLight on each lens under rig.Pars [par], lit while its Brightness is over 0 (its own
+--            Enabled is the landing light's, ClubRigPars.landed)
 --   led      ECLIPSE's LED panels a pattern drives (PATTERN_PANELS: each Led element's wall, its parts with a Col
 --            attribute) [panel]: lit while their Transparency is under Kit.Detail.LED_DIM. The console's LedFace is steady
 --            decor no Led element addresses, so it is not read; the stadium's LED is not read here
@@ -44,7 +45,8 @@
 --            Kit.ShowCoord.Landing's or wider) in the venue's own landing light Folder (LandingLights.folderName of the
 --            venue) or, at ECLIPSE, anywhere under its rig (a fixture's own light counts once it takes the form);
 --            pools (the stadium only, the one venue that draws them): its cones' pool parts (StadiumRigNames.Pool) whose
---            beam is Enabled; cones: the stadium's lit heads; owned: ECLIPSE heads lit with their own lens light off
+--            beam is Enabled; cones: the stadium's lit heads; owned: ECLIPSE heads and pars lit with their own light
+--            off
 --   reduce   the player's REDUCE MOTION attribute (Kit.House.ReduceMotion) on each frame
 -- Reads only; nothing in the place changes. Test: the judgements are the PlayKitRecipeCoord* modules' tests; this glue is
 -- proved by a Play run against the calibrated rules. ModuleScript at ServerStorage.DalbitPlayKit.PlayKitRecipeCoordClient
@@ -184,13 +186,14 @@ local function lasersOf(rig: Model): { Emitter }
 	return out
 end
 
--- each light under a folder's models' lenses, by the model's name
-local function lensLights(folder: Instance?): { Emitter }
+-- each light under a folder's models' lenses, by the model's name; ownsEnabled false where a landing light switches the
+-- light off while it lights the floor itself (ECLIPSE's pars, ClubRigPars.landed)
+local function lensLights(folder: Instance?, ownsEnabled: boolean?): { Emitter }
 	local out: { Emitter } = {}
 	for _, m in childrenOf(folder) do
 		local light = lampOf(m:FindFirstChild(R.Lens))
 		if light ~= nil then
-			table.insert(out, emitter(m.Name, light))
+			table.insert(out, emitter(m.Name, light, ownsEnabled))
 		end
 	end
 	return out
@@ -270,7 +273,7 @@ local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
 	if isEclipse then
 		families[FAM.Heads] = eclipseHeads(rig)
 		families[FAM.Strobes] = lensLights(rig:FindFirstChild(R.Strobes))
-		families[FAM.Pars] = lensLights(rig:FindFirstChild(R.Pars))
+		families[FAM.Pars] = lensLights(rig:FindFirstChild(R.Pars), false)
 		families[FAM.Led] = eclipsePanels(rig)
 	else
 		families[FAM.Heads] = stadiumCones()
@@ -401,10 +404,12 @@ local function landingOf(s: Sample, venue: string, fx: Fixtures)
 		end
 	end
 	if fx.ecl then
-		for _, e in fx.families[FAM.Heads] do
-			local inst = e.inst
-			if e.lit and inst:IsA("Light") and not inst.Enabled then
-				s.owned += 1
+		for _, fam in { FAM.Heads, FAM.Pars } do
+			for _, e in fx.families[fam] do
+				local inst = e.inst
+				if e.lit and inst:IsA("Light") and not inst.Enabled then
+					s.owned += 1
+				end
 			end
 		end
 	end

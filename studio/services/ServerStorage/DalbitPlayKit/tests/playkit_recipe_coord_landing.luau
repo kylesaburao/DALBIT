@@ -5,7 +5,8 @@
 -- real light passing at the stadium; a lens light left on where a light owns it passing at ECLIPSE; ECLIPSE's canopy (a
 -- landing light per head and par lit, PlayKitRecipeCoordData's want.landing) failing, or passing with the pars lit by
 -- their own lights alone, the pars dark, a light missing or one too many; a light not of the form (a par's own Angle 90
--- unshadowed light, a narrow lens light, a dark light) counting; the stadium's pools
+-- unshadowed light, a narrow lens light, a dark light) counting; a par with its own light off and no landing light
+-- passing; the stadium's pools
 -- judging ECLIPSE; a census short of the spec reading as a FAIL; a FAIL with no count of broken states or their longest
 -- run; a window with no light on reading as a FAIL rather than NOT RUN. Test data, except ECLIPSE's spec counts from
 -- PlayKitRecipeCoordData.
@@ -103,7 +104,7 @@ local function row(n: number, lit: number): string
 	return string.rep("1", lit) .. string.rep("0", n - lit)
 end
 local function canopy(t: number, heads: number, pars: number, x: Extra?): Sample
-	local e: Extra = x or { lights = heads + pars, owned = heads }
+	local e: Extra = x or { lights = heads + pars, owned = heads + pars }
 	return at(t, { [FAM.Heads] = row(HEADS, heads), [FAM.Pars] = row(PARS, pars) }, e)
 end
 
@@ -159,10 +160,15 @@ test("ECLIPSE: planted faults against the spec's landing lights fail", function(
 	local parsDark = Landing.judge({ canopy(0, HEADS, 0, { lights = HEADS, owned = HEADS }) }, ECLIPSE, ECL, 0, 1)
 	expect(parsDark.status == STATUS.Fail, "the pars dark all window passed: " .. parsDark.evidence)
 	local spotsShort =
-		Landing.judge({ canopy(0, HEADS, PARS, { lights = PEAK - 1, owned = HEADS }) }, ECLIPSE, ECL, 0, 1)
+		Landing.judge({ canopy(0, HEADS, PARS, { lights = PEAK - 1, owned = PEAK - 1 }) }, ECLIPSE, ECL, 0, 1)
 	expect(spotsShort.status == STATUS.Fail, "a landing light missing passed: " .. spotsShort.evidence)
-	local lensOn = Landing.judge({ canopy(0, HEADS, PARS, { lights = PEAK, owned = HEADS - 1 }) }, ECLIPSE, ECL, 0, 1)
+	local lensOn = Landing.judge({ canopy(0, HEADS, PARS, { lights = PEAK, owned = PEAK - 1 }) }, ECLIPSE, ECL, 0, 1)
 	expect(lensOn.status == STATUS.Fail, "a lens light left on passed: " .. lensOn.evidence)
+end)
+
+test("ECLIPSE: a par whose own light is off with no landing light on its spot fails", function()
+	local v = Landing.judge({ canopy(0, HEADS, PARS, { lights = PEAK - 1, owned = PEAK }) }, ECLIPSE, ECL, 0, 1)
+	expect(v.status == STATUS.Fail and string.find(v.evidence, "landing lights for", 1, true) ~= nil, v.evidence)
 end)
 
 test("ECLIPSE: more landing lights than the spec's (a par too many) fail", function()
@@ -179,7 +185,7 @@ test("ECLIPSE: more landing lights than the spec's (a par too many) fail", funct
 end)
 
 test("ECLIPSE: the stadium's pools in the sample never judge ECLIPSE by the stadium's rule", function()
-	local samples = { canopy(0, HEADS, PARS, { lights = PEAK, owned = HEADS, pools = HEADS, cones = 0 }) }
+	local samples = { canopy(0, HEADS, PARS, { lights = PEAK, owned = PEAK, pools = HEADS, cones = 0 }) }
 	local v = Landing.judge(samples, ECLIPSE, ECL, 0, 1)
 	expect(v.status == STATUS.Pass, v.evidence)
 end)

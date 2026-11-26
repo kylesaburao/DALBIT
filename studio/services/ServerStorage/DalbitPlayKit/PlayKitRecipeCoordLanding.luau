@@ -17,8 +17,8 @@
 --     on every state in [from, to) with a landing light on: at most budget lights; the lights equal the fixtures lit that
 --     take one, up to budget (LandingLights lights the spots nearest the player): the heads lit, and with peak the pars
 --     lit too; with drawsPools a lit head has a real light or a drawn pool, never both, so pools + lights is at most the
---     heads lit (cones); without (ECLIPSE) a light takes its head's own lens light, so the heads lit with theirs off
---     (owned) equal the heads that take a light. With peak: the lights never exceed it on any state and reach it on one.
+--     heads lit (cones); without (ECLIPSE) a light takes its fixture's own light (a head's lens light,
+--     a par's: one light a spot), so the fixtures lit with theirs off (owned) equal the fixtures that take a light. With peak: the lights never exceed it on any state and reach it on one.
 --     NotRun with no light on, naming the most heads lit, or (with peak) when the heads and pars found are short of it.
 --     Evidence: the states held, the most lights and the most pars lit, and on a FAIL the first broken state, how many
 --     broke and the longest run of broken states in seconds
@@ -79,8 +79,8 @@ local function broken(s: Sample, spec: Spec): string?
 			s.lights,
 			s.cones
 		)
-	elseif not spec.drawsPools and s.owned ~= math.min(heads, spec.budget) then
-		return string.format("%d heads lit, %d with their own lens light off", heads, s.owned)
+	elseif not spec.drawsPools and s.owned ~= want then
+		return string.format("%d fixtures lit take a light (want %d), %d with their own light off", want, want, s.owned)
 	end
 	return nil
 end
