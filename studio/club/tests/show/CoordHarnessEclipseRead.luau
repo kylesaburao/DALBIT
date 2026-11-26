@@ -26,7 +26,8 @@
 --            those of them in the landing form (PlayKitRecipeCoordLanding.formed on Kit.ShowCoord.Landing: shadowed, its Angle or
 --            wider), formLights every lit SpotLight
 --            in that form there or under the rig (a fixture's own light counts once it takes the form); owned the
---            heads lit with their own light disabled, parsOwned the pars lit so
+--            heads lit with their own light disabled, parsOwned the pars lit so; a recipe Sample's owned is both
+--            (PlayKitRecipeCoordLanding: one light a spot, heads and pars)
 -- Shot.attrs is the rig's CoordVenue.Attr attributes (the pattern playing as the rig shows it).
 local Landing = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordLanding")
 local LandingLights = require("../../client/Show/Coord/LandingLights")
@@ -442,7 +443,7 @@ function CoordHarnessEclipseRead.samples(c: Census, shots: { Shot }, reduce: boo
 			s.chars[FAM.Pars],
 			peaks,
 			tostring(s.landing),
-			tostring(s.owned),
+			tostring(s.owned + s.parsOwned),
 		}, BEAM_SEP)
 		if key ~= lastKey or next(aims) ~= nil then
 			lastKey = key
@@ -461,7 +462,7 @@ function CoordHarnessEclipseRead.samples(c: Census, shots: { Shot }, reduce: boo
 				lights = s.formLights,
 				pools = 0,
 				cones = 0,
-				owned = s.owned,
+				owned = s.owned + s.parsOwned,
 			})
 		end
 	end
