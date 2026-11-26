@@ -78,7 +78,7 @@ the flash gate (20 a second), the beam caps (24 and 40), and clearance.
 | Fault (RED suite) | Today's cause | Clause |
 |---|---|---|
 | 1. ECLIPSE REDUCE MOTION gets no pattern (`coord_harness_eclipse_calm`) | `RaveLevel.luau:67` gives NORMAL, so `readInput` returns nil. `lampsStep` and `mark` run only in `step` (`RigClub.luau:481-490`, `:839`). `rest` runs `engineIdle` alone (`:875-877`) | (a) 3 and 5 |
-| 2. Lasers ignore reduced figures, both venues (`coord_harness_stadium_reduce`, `_eclipse_calm`) | `Show/Laser/LaserFrame.luau:638` `if ctx.reduceMotion or not drawLooks(...)` | Lasers row: draw looks under REDUCE MOTION; fires are already off at `:649` |
+| 2. Lasers ignore reduced figures, both venues (`coord_harness_stadium_reduce`, `_eclipse_calm`) | `Show/Laser/LaserFrame.luau:638` `if ctx.reduceMotion or not drawLooks(...)` | Lasers row: draw looks under REDUCE MOTION; fires are already off at `:672` |
 | 3. Stadium CAROUSEL 12/32 and KICK WAVE 12/28 (`coord_harness_stadium_figures`) | `Show/Coord/CoordResolve.luau:607-611` sets `lookOf` from the last plan to reach the level tie. `LaserFrame.luau:594-598` draws only `lookOf == k` | Lasers row: membership |
 | 4. `HeadLitShare` cuts ring heads to 32 of 48 under patterns (`coord_harness_stadium_heads`) | `StadiumRig.luau:459-462` and `:472` run `StadiumHeadCap` over the slot's intents; `build/Kit.luau:9956` | Stadium heads row |
 | Black beat: heads lit 2 frames, pars and LED 1 (`coord_harness_eclipse`, both orders) | `RigSession.luau:146-148` runs heads before step, which resolves. ClubRig's own `RenderStepped` (`build/Build/ClubRig.client.luau:234`) runs in either order | (a) 3 and 6 |
