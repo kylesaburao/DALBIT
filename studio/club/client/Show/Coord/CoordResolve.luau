@@ -47,7 +47,9 @@
 --     plans of one figure on one laser (BURST's halves A and B on beats 1 and 3) name a look of that figure with the
 --     union of their beams (one table per pair, kept on the resolver), at the higher level and its colour as above
 --     (LaserCoordOverlap finds such plans whose levels or colours could differ)
---   - a held run (a short section) and between hold the last frame shown, its fires off; nil when none was shown
+--   - a held run (a short section) and between hold the last frame shown, its fires off; nil when none was shown.
+--     A held run holds only the look before it in the song: the frame before resolved this run or the run ending where
+--     it starts (runs tile the track), so a seek or a mid-track join into it shows nothing held from elsewhere
 --   - the variant (PatternSlot.variant at track's playlist index) patches each plan marked varies: its rule
 --     (PhaseRule.patch) and its grid: lapBeats times lapScale, and skipCycles
 -- API:
@@ -235,6 +237,8 @@ export type Resolver = {
 	input: Input,
 	out: Frame,
 	shown: boolean,
+	-- the run of the frame before (nil: none, or off the track's runs), for a held run's look before it
+	lastRun: SongRun?,
 	variants: { [Pattern]: CoordTypes.Variant? },
 	resolved: { [LayerPlan]: Resolved },
 	-- the union of two looks' beams, by the pair's beam lists (made once)
@@ -309,6 +313,7 @@ function CoordResolve.new(input: Input): Resolver
 		input = input,
 		out = out,
 		shown = false,
+		lastRun = nil,
 		variants = {},
 		resolved = {},
 		unions = {},
@@ -457,7 +462,7 @@ function CoordResolve.track(r: Resolver, playlistIndex: number)
 			end
 		end
 	end
-	r.shown = false
+	r.shown, r.lastRun = false, nil
 end
 
 -- a step table's value for a member at place, at step g
@@ -755,11 +760,16 @@ end
 
 function CoordResolve.frame(r: Resolver, pos: SongPos, reduceMotion: boolean): Frame?
 	local run = pos.run
+	local last = r.lastRun
+	r.lastRun = run
 	if run == nil then
 		return held(r)
 	end
 	local pattern = PatternSlot.pick(r.input.patterns, run)
 	if pattern == nil then
+		if run.held and last ~= run and (last == nil or last.endBeat ~= run.startBeat) then
+			r.shown = false
+		end
 		return if run.held or run.section == CoordNames.Section.Between then held(r) else nil
 	end
 	local venue = r.input.venue
@@ -842,7 +852,7 @@ function CoordResolve.laserFires(r: Resolver, grid: SongGrid.Grid, reduceMotion:
 	for _, fire in fires do
 		table.sort(fire.emitters)
 	end
-	r.shown = false
+	r.shown, r.lastRun = false, nil
 	clearLayers(r.out)
 	return fires, spans
 end

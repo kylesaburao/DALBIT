@@ -199,17 +199,30 @@ do
 	check(reduced.layers[LAYER.Lasers].level[1] == still.levels.base, "REDUCE MOTION plays the still form's level")
 
 	CoordResolve.frame(r, posAt(main, 0), false)
+	-- the short run follows main directly (runs tile a track), so the look before it is main's
 	local shortRun = runOf(SECTION.Intro, 1)
 	shortRun.held = true
-	local kept = CoordResolve.frame(r, posAt(shortRun, 1), false)
+	shortRun.startBeat, shortRun.endBeat = main.endBeat, main.endBeat + PHRASE
+	local kept = CoordResolve.frame(r, posAt(shortRun, shortRun.startBeat + 1), false)
 	local between = CoordResolve.frame(r, posAt(runOf(SECTION.Between, 1), 1), false)
 	check(
 		kept ~= nil and kept.held and kept.pattern == testPattern.name and not kept.layers[LAYER.Lasers].fire[1],
 		"a held run holds the last frame with its fires off (catches a short section restarting a pattern)"
 	)
 	check(between ~= nil and between.held, "between holds the last frame (the outro's)")
+	CoordResolve.frame(r, posAt(main, 0), false)
+	local farRun = runOf(SECTION.Intro, 1)
+	farRun.held = true
+	farRun.startBeat, farRun.endBeat = shortRun.endBeat, shortRun.endBeat + PHRASE
+	check(
+		CoordResolve.frame(r, posAt(farRun, farRun.startBeat + 1), false) == nil,
+		"a held run not after the frame before plays nothing (catches a seek holding a pattern from elsewhere)"
+	)
 	local fresh = resolverFor(ECLIPSE.Id, { testPattern }, SMALL, orders(SMALL, ORDER.Rows))
-	check(CoordResolve.frame(fresh, posAt(shortRun, 1), false) == nil, "a held run with no frame before plays nothing")
+	check(
+		CoordResolve.frame(fresh, posAt(shortRun, shortRun.startBeat + 1), false) == nil,
+		"a held run with no frame before plays nothing"
+	)
 	check(
 		CoordResolve.frame(r, posAt(main, PHRASE + 1), false) == nil,
 		"a beat off its run plays nothing (every path today's)"
