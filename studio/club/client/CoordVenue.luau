@@ -5,6 +5,8 @@
 -- map is the song read: SongGrid.fromEngine), and hands each delivery path's owner its layer:
 --   - the room's flash plan: feed is VenueTrack's deps.coord (the Lasers layer's fires, CoordResolve.laserFires, as
 --     LaserEngine.coordOnsets' onsets);
+--   - the frame: resolve resolves it once a frame, in the rig session's resolve step (RigSession's Drive.resolve, before
+--     the session's frame or its rest), and every path below reads that one frame (h.frame), none resolving its own;
 --   - the lasers: lasers fills a LaserEngine.Coord for ctx.coord (StadiumLasers.step, both venues), nil while the Lasers
 --     layer has no plan, so the engine's own frame plays;
 --   - the heads: heads gives intents in the session's order with each head's level the Heads layer's, its colour role
@@ -12,7 +14,7 @@
 --     look's (CoordVenueHeads; else the session's), nil while the layer has no plan; StadiumRig shows them as it shows a
 --     special moment's, and over a moment through its lead and a stage the heads lead (overMoment). ECLIPSE's heads
 --     take the same intents through RaveShow.fill (headsFrame) and their levels and colour roles on the bus target after
---     it (busHeads). The frame is the one lasers resolved, so a path read before the lasers' step reads the frame before;
+--     it (busHeads), and on the session's rest path the bus takes the layer whole (restHeads);
 --   - the landing light: landing gives the brightness LandingRig.setBase takes: a Landing-layer plan's level as a share of
 --     Kit.ShowCoord.Landing.BrightnessMax, else the pattern's landing base; nil (the Kit default) with no pattern.
 -- The fixtures: deps.sites (nil: no sites) gives the venue's CoordSites over the engine rig's emitters, and bind
@@ -26,9 +28,12 @@
 --     Outcome<CoordSites.VenueSites>, the venue's CoordSites over the laser rig's emitters), deps.warn Roblox's warn. nil
 --     with the pattern slot off
 --   CoordVenue.feed(h) -> VenueTrack.CoordFeed
---   CoordVenue.lasers(h, key, engine, map, beat, calm) -> LaserEngine.Coord?
---     this frame's lasers (the frame is resolved here, once a frame, for the other paths to read); with no key, engine
---     or map (no track playing on the engine) the frame is cleared and nil given, so no path keeps a stale one
+--   CoordVenue.resolve(h, key, engine, map, beat, calm)
+--     this frame's frame (h.frame) and the heads' looks stepped on it (CoordVenueHeads), calm the local player's REDUCE
+--     MOTION; with no key, engine or map (no track playing on the engine) the frame is cleared, so no path keeps a stale
+--     one
+--   CoordVenue.lasers(h) -> LaserEngine.Coord?
+--     the resolved frame's lasers, nil while its Lasers layer has no plan; reads only
 --   CoordVenue.lasersFor(h) -> StadiumLasers.CoordLasers
 --     lasers bound to h, the callback StadiumLasers.new takes
 --   CoordVenue.NoHandle: nil typed Handle?, the handle type's name for a module that loads this one only with the slot on
@@ -52,6 +57,23 @@
 --     through the moment's lead and a stage the Heads layer leads; the rig shows the slot's heads then, the moment's after
 --   CoordVenue.landing(h) -> number?
 --   CoordVenue.mark(h, rig)
+-- ECLIPSE's bus (RigClub, brief 85 renderer contract (a) clauses 3 and 5: the frame reaches the rig on the session's
+-- frame and on its rest path alike, so REDUCE MOTION, which rests the session at RaveLevel's Normal, shows the reduced
+-- form on every family):
+--   CoordVenue.slotHeads(h, bus)
+--     bus.slotHeads true while the frame's Heads layer plays, else nil (RaveBus); after resolve, each frame
+--   CoordVenue.busLamps(h, writer, bus, rig, dark)
+--     the frame's lamps on the bus (CoordVenueLamps.fill with the engine's colour pair and landing's base; none while
+--     dark: the staff's Off cue or its lease) and its attributes on the rig (mark)
+--   CoordVenue.restHeads(h, bus, fill, track, songTime, calm, dark)
+--     the rest path's heads (the session's frame writes them through RaveRigCones instead): the bus's heads, aims,
+--     whites and roles cleared; then, while the Heads layer plays and not dark, each head the layer holds takes it whole,
+--     its level (0 through a dark move) and colour role (busHeads) and its look's aim where the layer gives one (fill,
+--     the venue's RaveShow fill, of the slot's intents: the looks' pan and tilt; a head with none has no aim, ClubRig's
+--     own), with ClubRig's own cone opening, range, speed and flashes (those bus fields nil) and the beams at the heads'
+--     levels (shaft full); bus.slotHeads nil with no layer or dark
+--   CoordVenue.release(h, bus, rig)
+--     the frame cleared, the rig's attributes cleared (mark with no frame), no lamps and no slot heads on the bus
 --   CoordVenue.Attr: the rig model's attribute names
 -- Allocation per frame: none (a resolver and grid on a track change). State: each handle's own. ModuleScript at
 -- ReplicatedStorage.DalbitClub.CoordVenue. Mirror of studio/club/client/CoordVenue.luau. No offline test of its own
@@ -63,11 +85,13 @@ local CoordResolve = require("./Show/Coord/CoordResolve")
 local CoordSites = require("./Show/Coord/CoordSites")
 local CoordTypes = require("./Show/Coord/CoordTypes")
 local CoordVenueHeads = require("./CoordVenueHeads")
+local CoordVenueLamps = require("./CoordVenueLamps")
 local CoordVenueOrders = require("./CoordVenueOrders")
 local Kit = require("../DalbitShared/Kit")
 local LaserEngine = require("./Show/Laser/LaserEngine")
 local LaserHost = require("./Show/Laser/LaserHost")
 local PatternValues = require("./Show/Coord/Patterns/PatternValues")
+local RaveBuses = require("./RaveBuses")
 local RigTypes = require("./RigTypes")
 local RoomTypes = require("./Show/RoomTypes")
 local ShowTypes = require("./Show/ShowTypes")
@@ -84,6 +108,8 @@ local LAYER = CoordNames.Layer
 local LANDING_COUNT = CoordVenueOrders.LandingCount
 local NO_GRID = "the track's section map gives no song grid; the pattern slot plays nothing on it"
 local NO_SITES = "the venue's fixture sites don't build; every layer is addressed as one group of all"
+-- the beams' share of a head's level on ECLIPSE's rest path: the head's own level (RaveBus's shaft)
+local FULL_SHAFT = 1
 
 local ATTR = table.freeze({
 	Pattern = "CoordPattern",
@@ -102,6 +128,13 @@ export type Deps = {
 
 -- a session frame's heads (VenueShow.Frame has them; RaveShow.fill reads them)
 export type HeadsFrame = { trackKey: string?, heads: { FixtureIntent }, headCount: number }
+-- the venue's heads' renderer's fill (RaveShow's show.fill, on the venue's bus)
+export type Fill = (
+	target: RaveBuses.Bus,
+	frame: HeadsFrame,
+	songTime: number,
+	comfort: ShowTypes.ComfortPolicy
+) -> ShowTypes.Reason?
 
 export type Handle = {
 	deps: Deps,
@@ -116,6 +149,8 @@ export type Handle = {
 	-- the frame's beat for SongGrid.at (only its beat is read here; its bar fields stay 0)
 	sample: RoomTypes.BeatSample,
 	frame: Frame?,
+	-- the beat map the frame was resolved on (its fires' times)
+	map: BeatMap.BeatMap?,
 	coord: LaserEngine.Coord,
 	intents: { FixtureIntent },
 	-- each intent's colour role this frame (LaserNames.Colour; nil: the layer leaves the head out), by heads' order
@@ -130,6 +165,9 @@ export type Handle = {
 	-- the heads' aims from the pattern's looks (CoordVenueHeads), and the frame headsFrame gives
 	heads: CoordVenueHeads.State,
 	headsFrame: HeadsFrame,
+	-- the rest path's intents (one per head, the manifest's order, no aim of their own) and their frame and comfort
+	restFrame: HeadsFrame,
+	restComfort: ShowTypes.ComfortPolicy,
 }
 
 local CoordVenue = {}
@@ -155,6 +193,10 @@ function CoordVenue.new(deps: Deps): Handle?
 	end
 	-- the one venue id the patterns are built for and the resolver plays (Kit.ShowVenues entries' Id)
 	local venue = Kit.ShowVenues[deps.venueId].Id
+	local restIntents: { FixtureIntent } = {}
+	for i, fixture in deps.manifest.fixtures do
+		restIntents[i] = { fixtureId = fixture.id, intensity = 0, valid = true }
+	end
 	return {
 		deps = deps,
 		venue = venue,
@@ -166,6 +208,7 @@ function CoordVenue.new(deps: Deps): Handle?
 		pos = SongGrid.newPos(),
 		sample = { beat = 0, beatIndex = 0, phase = 0, bar = 0, beatInBar = 0, barPhase = 0, period = 0, phrase = 0 },
 		frame = nil,
+		map = nil,
 		coord = {
 			looks = {},
 			lookCount = 0,
@@ -184,6 +227,8 @@ function CoordVenue.new(deps: Deps): Handle?
 		shownStage = 0,
 		heads = CoordVenueHeads.new(deps.manifest.fixtures, deps.warn),
 		headsFrame = { trackKey = nil, heads = {}, headCount = 0 },
+		restFrame = { trackKey = nil, heads = restIntents, headCount = #restIntents },
+		restComfort = { flashMaxRate = 0, reduceMotion = true },
 	}
 end
 
@@ -289,43 +334,41 @@ function CoordVenue.feed(h: Handle): VenueTrack.CoordFeed
 end
 
 function CoordVenue.lasersFor(h: Handle): StadiumLasers.CoordLasers
-	return function(
-		key: string?,
-		engine: LaserEngine.Engine?,
-		map: BeatMap.BeatMap?,
-		beat: number,
-		calm: boolean
-	): LaserEngine.Coord?
-		return CoordVenue.lasers(h, key, engine, map, beat, calm)
+	return function(): LaserEngine.Coord?
+		return CoordVenue.lasers(h)
 	end
 end
 
-function CoordVenue.lasers(
+function CoordVenue.resolve(
 	h: Handle,
 	key: string?,
 	engine: LaserEngine.Engine?,
 	map: BeatMap.BeatMap?,
 	beat: number,
 	calm: boolean
-): LaserEngine.Coord?
-	h.frame = nil
+)
+	h.frame, h.map = nil, nil
 	CoordVenueHeads.step(h.heads, nil, nil, beat)
 	if key == nil or engine == nil or map == nil then
-		return nil
+		return
 	end
 	local r = bind(h, key, engine)
 	local grid = h.grid
 	if r == nil or grid == nil then
-		return nil
+		return
 	end
 	local pos = h.pos
 	h.sample.beat = beat
 	SongGrid.at(grid, h.sample, pos)
 	local frame = CoordResolve.frame(r, pos, calm)
-	h.frame = frame
+	h.frame, h.map = frame, map
 	CoordVenueHeads.step(h.heads, if frame ~= nil then frame.layers[LAYER.Heads] else nil, map, beat)
+end
+
+function CoordVenue.lasers(h: Handle): LaserEngine.Coord?
+	local frame, map = h.frame, h.map
 	local layer = if frame ~= nil then frame.layers[LAYER.Lasers] else nil
-	if layer == nil or not layer.active then
+	if layer == nil or not layer.active or map == nil then
 		return nil
 	end
 	local coord = h.coord
@@ -434,6 +477,75 @@ function CoordVenue.mark(h: Handle, rig: Instance)
 	rig:SetAttribute(ATTR.Stage, if frame ~= nil then stage else nil)
 	rig:SetAttribute(ATTR.Lead, if frame ~= nil then table.concat(frame.lead, ATTR.LeadSeparator) else nil)
 	rig:SetAttribute(ATTR.Variant, if frame ~= nil then frame.variant else nil)
+end
+
+-- how many heads the frame's Heads layer holds while it plays (0: none)
+local function headsHeld(h: Handle): number
+	local frame = h.frame
+	local layer = if frame ~= nil then frame.layers[LAYER.Heads] else nil
+	return if layer ~= nil and layer.active then layer.count else 0
+end
+
+function CoordVenue.slotHeads(h: Handle, bus: RaveBuses.Bus)
+	bus.slotHeads = if headsHeld(h) > 0 then true else nil
+end
+
+function CoordVenue.busLamps(
+	h: Handle,
+	writer: CoordVenueLamps.Writer,
+	bus: RaveBuses.Bus,
+	rig: Instance,
+	dark: boolean
+)
+	local engine = h.engine
+	local pair = if engine ~= nil then engine.colourPair else nil
+	local lamps = CoordVenueLamps.fill(writer, h.frame, pair, CoordVenue.landing(h))
+	bus.lamps = CoordVenueLamps.shown(lamps, dark)
+	CoordVenue.mark(h, rig)
+end
+
+function CoordVenue.restHeads(
+	h: Handle,
+	bus: RaveBuses.Bus,
+	fill: Fill?,
+	track: string?,
+	songTime: number,
+	calm: boolean,
+	dark: boolean
+)
+	table.clear(bus.heads)
+	table.clear(bus.aim)
+	table.clear(bus.headWhite)
+	table.clear(bus.headRole)
+	local held = headsHeld(h)
+	if dark or held == 0 then
+		bus.slotHeads = nil
+		return
+	end
+	bus.slotHeads = true
+	bus.open, bus.openRange, bus.speed, bus.accel, bus.blend = nil, nil, nil, nil, nil
+	bus.headDown, bus.headBoost, bus.shaft = nil, nil, FULL_SHAFT
+	local base = h.restFrame
+	for _, intent in base.heads do
+		intent.pan, intent.tilt, intent.speed = nil, nil, nil
+	end
+	-- each head the layer holds is known to the fill (its level set), so each look's aim lands on the bus; the others
+	-- keep ClubRig's own
+	for n = 1, math.min(held, base.headCount) do
+		bus.heads[n] = 0
+	end
+	if fill ~= nil and track ~= nil then
+		base.trackKey = track
+		h.restComfort.reduceMotion = calm
+		fill(bus, CoordVenue.headsFrame(h, base), songTime, h.restComfort)
+	end
+	CoordVenue.busHeads(h, bus.heads, bus.headRole)
+end
+
+function CoordVenue.release(h: Handle, bus: RaveBuses.Bus, rig: Instance)
+	CoordVenue.resolve(h, nil, nil, nil, 0, false)
+	CoordVenue.mark(h, rig)
+	bus.lamps, bus.slotHeads = nil, nil
 end
 
 return table.freeze(CoordVenue)

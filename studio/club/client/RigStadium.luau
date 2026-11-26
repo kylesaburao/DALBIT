@@ -441,10 +441,19 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		writesBus = true,
 	}
 
+	-- the slot's attributes on the rig cleared (its frame cleared first)
+	local function unmark()
+		if CoordVenue ~= nil and coord ~= nil then
+			CoordVenue.resolve(coord, nil, nil, nil, 0, input.calm)
+			CoordVenue.mark(coord, deps.rig)
+		end
+	end
+
 	-- no music: the rig rests dark, its haze easing toward thin and its blasts idle
 	local function rest(dt: number)
 		if lit then
 			lit = false
+			unmark()
 			StadiumRig.rest(rig)
 			VenueHeadLevels.clear(deps.bus)
 			roomOff(roomBus, strips, strobes)
@@ -488,6 +497,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	local function readInput(dt: number): Input?
 		local m, key = built.source()
 		if m == nil then
+			playing = nil
 			return nil
 		end
 		local pos = m.TimePosition
@@ -646,7 +656,25 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		lit = true
 	end
 
+	-- the pattern slot's frame, once a frame before the frame or the rest (RigSession's resolve): on the track's engine
+	-- at the music's place (StadiumLasers.locate), cleared with no music, engine or beat
+	local function resolve(_dt: number)
+		if CoordVenue == nil or coord == nil then
+			return
+		end
+		local engine, map, beat = nil, nil, nil
+		if playing ~= nil and lasers ~= nil then
+			engine, map, beat = StadiumLasers.locate(lasers, input.track, input.pos)
+		end
+		if engine == nil or map == nil or beat == nil then
+			CoordVenue.resolve(coord, nil, nil, nil, 0, input.calm)
+		else
+			CoordVenue.resolve(coord, input.track, engine, map, beat, input.calm)
+		end
+	end
+
 	local function release()
+		unmark()
 		StadiumRig.rest(rig)
 		VenueHeadLevels.clear(deps.bus)
 		roomOff(roomBus, strips, strobes)
@@ -660,6 +688,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	return {
 		comfort = built.comfort,
 		input = readInput,
+		resolve = resolve,
 		rest = rest,
 		heads = heads,
 		step = step,

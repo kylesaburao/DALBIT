@@ -56,7 +56,7 @@ export type Bus = {
 	haze: Haze?, -- nil: ClubRig uses its own; written by RoomHaze
 	lamps: Lamps?, -- nil: no pattern plays; written by CoordVenueLamps
 	-- true while the pattern slot's Heads layer holds the heads (heads, headRole and aim are the layer's, on the session's
-	-- frame and its rest path alike); nil: the session's own. Written by the rig session's resolve (RigClubCoord)
+	-- frame and its rest path alike); nil: the session's own. Written by the rig session's resolve and its rest path (CoordVenue.slotHeads, restHeads)
 	slotHeads: boolean?,
 	-- the names the room's families use (constants, never written)
 	ROLE: Roles,

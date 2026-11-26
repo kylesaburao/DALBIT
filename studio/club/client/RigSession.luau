@@ -24,8 +24,10 @@
 --                                     stop) and runs no hook until the sight is true again. Coming back is the join-mid-
 --                                     set path: the music's position has moved on, which the drive's seek check takes
 --                                     as any other jump
---       drive.input(dt) -> Input?     the music, the comfort's values and everything the drive reads for the frame; nil is
---                                     no frame this tick: drive.rest(dt), and nothing below runs
+--       drive.input(dt) -> Input?     the music, the comfort's values and everything the drive reads for the frame
+--       drive.resolve(dt)             the pattern slot's frame (CoordVenue.resolve, brief 85), once, from the drive's own
+--                                     music read, before the frame or the rest, so both read this frame's
+--       (input nil)                   no frame this tick: drive.rest(dt), and nothing below runs
 --       drive.comfort                 the show's comfort record from the Input, with or without a show
 --       VenueStep.begin               with a show
 --       drive.heads(input)            the heads' levels on the bus, which BASELINE reads when the session steps
@@ -102,6 +104,7 @@ export type Input = {
 export type Drive = {
 	comfort: ShowTypes.ComfortPolicy,
 	input: (dt: number) -> Input?,
+	resolve: (dt: number) -> (),
 	rest: (dt: number) -> (),
 	heads: (input: Input) -> (),
 	step: (frame: Frame?, input: Input, dt: number) -> (),
@@ -134,6 +137,7 @@ local function frameHandler(
 			end
 		end
 		local input = drive.input(dt)
+		drive.resolve(dt)
 		if input == nil then
 			drive.rest(dt)
 			return

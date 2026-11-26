@@ -33,6 +33,9 @@
 --     (LaserFan.dark), and a bound laser no emitter names is dark. A layer every laser of which that lit it this shape
 --     is dark warns once (the layer's shape and the venue). With no frame (no track, analysis or engine) every laser is
 --     dark
+--   EclipseLasers.locate(l, key, pos) -> (LaserEngine.Engine?, BeatMap.BeatMap?, number?)
+--     the track's engine, beat map and beat at pos (StadiumLasers.locate over the feed: all three or none), held for
+--     step at the same key and pos; the rig session's resolve step reads it (RigClub)
 --   EclipseLasers.dark(l)
 --     every bound laser dark, the ends kept (LaserFan.dark)
 --   EclipseLasers.rest(l)
@@ -41,10 +44,12 @@
 -- ColorSequence per laser colour, each made once; a bind builds its records. State: each record's own; the module holds
 -- none. ModuleScript at ReplicatedStorage.DalbitClub.EclipseLasers. Mirror of studio/club/client/EclipseLasers.luau.
 -- Test: studio/club/tests/eclipse_lasers.luau (a stubbed raycast).
+local BeatMap = require("./Show/BeatMap")
 local ClubWarn = require("./ClubWarn")
 local ConeShape = require("./ConeShape")
 local EclipseLaserStops = require("./EclipseLaserStops")
 local EngineLaserPass = require("./EngineLaserPass")
+local LaserEngine = require("./Show/Laser/LaserEngine")
 local LaserFan = require("./LaserFan")
 local LaserHost = require("./Show/Laser/LaserHost")
 local RaveBuses = require("./RaveBuses")
@@ -207,6 +212,10 @@ local function bindAll(l: Lasers, frame: EngineLaserPass.Frame)
 	end
 	l.lasers = bound
 	EclipseLaserStops.setLasers(l.stops, models)
+end
+
+function EclipseLasers.locate(l: Lasers, key: string?, pos: number): (LaserEngine.Engine?, BeatMap.BeatMap?, number?)
+	return StadiumLasers.locate(l.feed, key, pos)
 end
 
 function EclipseLasers.dark(l: Lasers)
