@@ -30,7 +30,7 @@
 -- holds), lit at the bus's level and role with no drop or beat flash (ClubRigLook); a head it doesn't aim keeps the scan.
 -- The caps stay as a guard: a planned step over a head's caps (the bus's speed share, else the motion's, of its pan
 -- and tilt speeds) warns once per head per hold, the hold's first frame (the hand-over) left out (Head.slotFollow, a
--- ClubRigHeads.Follow value).
+-- ClubRigHeads.Follow value), the pan step counted as far as it turns the beam (none straight down).
 -- The beams (item 17): at the beams' level (s.shaft, or the bus's), each runs along its light's aim to BeamClear over the
 -- floor it aims at (the pit's, or the VIP ledge's on a VIP turn; at most its Range), as wide as the head's burst cone
 -- there, widening up to BeamCapLength and then thinning as BeamCapLength over its length, fading out at its end, so no
@@ -149,15 +149,18 @@ local function poseOf(s: State, e: Head, aim: Vector3): (number, number)
 end
 
 -- the caps as a guard (brief 85 item 27): a planned step over the head's caps (share of its pan and tilt speeds) warns
--- once per head per run of the slot's hold, never on the frame the hold takes the head (a hand-over, not a move)
-local function guard(s: State, e: Head, dPhi: number, dTheta: number, share: number)
+-- once per head per run of the slot's hold, never on the frame the hold takes the head (a hand-over, not a move). The
+-- pan step counts as far as it turns the beam: times the sine of the larger tilt of its two poses, so near straight
+-- down, where poseOf's pan is the same aim at any value (its pose pair flips there), a pan step moves nothing
+local function guard(s: State, e: Head, dPhi: number, dTheta: number, theta0: number, theta: number, share: number)
 	local c, dt = s.cfg, s.dt
 	if e.slotFollow ~= FOLLOW.On then
 		e.slotFollow = e.slotFollow or FOLLOW.On
 		return
 	end
 	local vp, vt = c.panSpeed * share * dt, c.tiltSpeed * share * dt
-	if math.abs(dPhi) > vp or math.abs(dTheta) > vt then
+	local swing = math.abs(dPhi) * math.sin(math.max(math.abs(theta0), math.abs(theta)))
+	if swing > vp or math.abs(dTheta) > vt then
 		e.slotFollow = FOLLOW.Warned
 		warn(
 			string.format(
@@ -181,7 +184,7 @@ local function follow(s: State, e: Head, aim: Vector3, share: number)
 	e.floorY = floorOf(c.pitBox, c.pitSize) + c.beamClear
 	local phi, theta = poseOf(s, e, aim)
 	local phi0, theta0 = e.phi, e.theta
-	guard(s, e, wrap(phi - phi0), theta - theta0, share)
+	guard(s, e, wrap(phi - phi0), theta - theta0, theta0, theta, share)
 	local calmCap = s.calmCap
 	if calmCap ~= nil then
 		local vp, vt = c.panSpeed * calmCap * dt, c.tiltSpeed * calmCap * dt
