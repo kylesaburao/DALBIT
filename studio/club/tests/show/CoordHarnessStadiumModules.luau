@@ -74,6 +74,7 @@ function CoordHarnessStadiumModules.pure(): { [string]: any }
 		["Show/Coord/Patterns/PatternValues"] = require("../../client/Show/Coord/Patterns/PatternValues"),
 		["Show/Coord/SongGrid"] = require("../../client/Show/Coord/SongGrid"),
 		["Show/FlashGuard"] = require("../../client/Show/FlashGuard"),
+		["Show/Laser/LaserCoordOverlap"] = require("../../client/Show/Laser/LaserCoordOverlap"),
 		["Show/Laser/LaserDraw"] = require("../../client/Show/Laser/LaserDraw"),
 		["Show/Laser/LaserEngine"] = require("../../client/Show/Laser/LaserEngine"),
 		["Show/Laser/LaserForce"] = require("../../client/Show/Laser/LaserForce"),

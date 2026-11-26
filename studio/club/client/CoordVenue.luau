@@ -21,6 +21,8 @@
 -- (CoordVenueOrders) builds the orders, each layer's count and ids, the head sites and the head looks from them, held on
 -- the handle as Handle.bound; with no sites, or sites that don't build (warned), every layer's order is All (one group of
 -- all) over the lasers (the engine rig's emitters), the heads (the manifest's fixtures) and the landing light.
+-- bind also warns each laser two figures that play at once both hold (LaserCoordOverlap.find over the engine's layout, a
+-- data error), once per engine.
 -- While a pattern plays, mark writes the rig model's Attr attributes (the pattern, its stage index, its lead layers joined
 -- by Attr.LeadSeparator, its variant), client side, for a Play to read; none are written with nothing playing.
 --   CoordVenue.new(deps) -> Handle?
@@ -88,6 +90,7 @@ local CoordVenueHeads = require("./CoordVenueHeads")
 local CoordVenueLamps = require("./CoordVenueLamps")
 local CoordVenueOrders = require("./CoordVenueOrders")
 local Kit = require("../DalbitShared/Kit")
+local LaserCoordOverlap = require("./Show/Laser/LaserCoordOverlap")
 local LaserEngine = require("./Show/Laser/LaserEngine")
 local LaserHost = require("./Show/Laser/LaserHost")
 local PatternValues = require("./Show/Coord/Patterns/PatternValues")
@@ -270,7 +273,8 @@ local function boundOf(h: Handle, engine: LaserEngine.Engine): CoordVenueOrders.
 	return nil
 end
 
--- the resolver and grid for an engine (built on a change of engine), nil when its section map gives no grid
+-- the resolver and grid for an engine (built on a change of engine; the patterns' figures checked for overlap on it),
+-- nil when its section map gives no grid
 local function bind(h: Handle, key: string, engine: LaserEngine.Engine): CoordResolve.Resolver?
 	if h.engine == engine and h.key == key then
 		return h.resolver
@@ -284,6 +288,10 @@ local function bind(h: Handle, key: string, engine: LaserEngine.Engine): CoordRe
 	if not made.ok then
 		h.deps.warn(MODULE .. ": " .. NO_GRID .. " (" .. key .. ")")
 		return nil
+	end
+	-- no laser in two figures that play at once (the patterns' data, checked once per engine; LaserCoordOverlap)
+	for _, overlap in LaserCoordOverlap.find(h.venue, h.patterns, engine.rig.layout) do
+		h.deps.warn(MODULE .. ": " .. LaserCoordOverlap.Reason .. " (" .. LaserCoordOverlap.detail(overlap) .. ")")
 	end
 	local bound = boundOf(h, engine)
 	h.bound = bound
