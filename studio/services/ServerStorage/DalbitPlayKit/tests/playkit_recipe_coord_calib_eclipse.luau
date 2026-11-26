@@ -7,12 +7,13 @@
 --   - agree, the same observable as a harness check on the same run: black_beat (blackBeat), landing_lights (landing),
 --     aims_still (still), no_flash_no_white (shown and calm together, REDUCE MOTION on);
 --   - one way, the rule coarser than the harness (a harness PASS needs a rule PASS): the pattern (shown), the count rules
---     (form against the spec every frame), firing_travels (perEighth), white_hit (hit: the drop's first frame),
---     no_drop_flash (flashes);
+--     but RISER's strobes (form against the spec every frame), firing_travels (perEighth), white_hit (hit: the drop's
+--     first frame), no_drop_flash (flashes);
 --   - planted faults on the harness's samples: one fixture fewer lit on every state (heads_lit, fence_lit, lasers_peak,
---     sheet_lit), the lit set or the pointer frozen (pointer_walks, firing_travels, strobes_pop), one landing light gone, the black beat
---     made dark then one head lit in it (named with its second), one lit KICK WAVE beam turned past
---     Rules.AimToleranceDeg (named).
+--     sheet_lit, strobes_lit), the lit set or the pointer frozen (pointer_walks, firing_travels, strobes_pop), one
+--     landing light gone, the pattern renamed, the black beat made dark then one head lit in it (named with its second),
+--     one head not white in the hit (named), one head white two frames past the hit's end (named with its second), one
+--     lit KICK WAVE beam turned past Rules.AimToleranceDeg (named).
 -- The no_pattern recipe is not calibrated here: the harness plays only the recipe track. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_coord_calib_eclipse.luau studio/build/Plan.luau kit studio/build/Build/ClubRig.client.luau studio/build/Build/ClubRig.client.luau studio/club/client/RaveRig.client.luau studio/club/client/RaveRigState.luau studio/club/client/RaveRigBeat.luau studio/club/client/RaveRigCones.luau studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/club/client/LaserAims.luau studio/club/client/RaveRigLoop.luau studio/club/client/RaveRigHaze.luau studio/club/client/DjLight.luau studio/club/client/RaveRigDj.luau studio/club/client/RigSight.luau studio/club/client/RigSession.luau studio/club/client/RigClub.luau studio/club/client/RaveRigVenue.luau studio/club/client/ClubAir.luau studio/club/client/PlayerOnAir.luau studio/club/client/ClubRigNames.luau studio/club/client/ClubRigBus.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigFixtures.luau studio/club/client/ClubRigState.luau studio/club/client/ClubRigLevels.luau studio/club/client/ClubRigHook.luau studio/club/client/ClubRigDrops.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigHeads.luau studio/club/client/ClubRigHaze.luau studio/club/client/ClubRigPars.luau studio/club/client/ClubRigLed.luau studio/club/client/ClubRigLasers.luau studio/club/client/ClubRigHalo.luau studio/club/client/ClubRigInlay.luau studio/club/client/CoordVenue.luau studio/club/client/LandingRig.luau studio/club/client/LaserFan.luau studio/club/client/EclipseLaserStops.luau studio/club/client/EclipseLasers.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumLightsCues.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigWatch.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumCones.luau studio/club/client/StadiumFixtures.luau studio/club/client/StadiumRings.luau studio/club/client/StadiumStrips.luau studio/club/client/StadiumStrobes.luau studio/club/client/ClubBeatPlace.luau studio/club/client/VenueHere.luau
 -- The runner passes the harness's sources (coord_harness_eclipse_kick.luau's) in as `...`. It prints one line per check
@@ -45,6 +46,10 @@ local VALUES: Judge.Values = {
 -- the planted head: its census index; the planted beam turns this many times the still tolerance
 local PLANT_HEAD = 5
 local PLANT_TURNS = 4
+-- a pattern name no case shows; the planted flash's frames past the hit's end, at the harness's frame
+local RENAMED = "planted"
+local PLANT_FRAMES = 2
+local FRAME = h.mock.DT
 
 local T = Samples.tally("playkit_recipe_coord_calib_eclipse")
 
@@ -237,16 +242,6 @@ local rc = riser.case
 local dropS, beatS = rc.dropS :: number, rc.beatS
 local _, riserTo = Judge.window(CASE.RiserBurst, rc, VALUES)
 T.oneWay(of(riser.items, CHECK.Pattern), harness(Checks.shown(riser.run, rc.seekS, dropS, "riser shown")))
-local riserPhase: Checks.Phase = {
-	pattern = rc.pattern,
-	startS = Cases.startBefore(dropS, rc.pattern),
-	fromS = rc.seekS + beatS,
-	toS = dropS - beatS,
-}
-T.oneWay(
-	of(riser.items, CHECK.StrobesLit),
-	harness(Checks.form(riser.run, ids :: any, { riserPhase }, Kit, false, "RISER form"))
-)
 T.agree(
 	of(riser.items, CHECK.BlackBeat),
 	harness(Checks.blackBeat(riser.run, dropS - beatS, dropS, "RISER black beat"))
@@ -255,6 +250,32 @@ T.oneWay(of(riser.items, CHECK.WhiteHit), harness(Checks.hit(riser.run, dropS, i
 T.oneWay(
 	of(riser.items, CHECK.NoDropFlash),
 	harness(Checks.flashes(riser.run, dropS, riserTo, ids :: any, "BURST flashes"))
+)
+local plantHead = riser.census.ids[FAM.Heads][PLANT_HEAD]
+local hitEnd = rc.hitEndS :: number
+T.planted(
+	"a pattern renamed",
+	judged(CASE.RiserBurst, riser, Samples.renamed(riser.samples, RENAMED), CHECK.Pattern),
+	RENAMED
+)
+T.planted(
+	"one strobe fewer",
+	judged(CASE.RiserBurst, riser, Samples.dropOne(riser.samples, FAM.Strobes), CHECK.StrobesLit),
+	"(the pattern's"
+)
+local notWhite = Samples.recolour(riser.samples, FAM.Heads, PLANT_HEAD, CHAR.Lit, dropS, dropS + beatS)
+T.planted(
+	string.format("%s not white in the hit", plantHead),
+	judged(CASE.RiserBurst, riser, notWhite, CHECK.WhiteHit),
+	plantHead
+)
+-- a white head stamped two frames past the hit's end
+local flashT = hitEnd + PLANT_FRAMES * FRAME
+local flash = Samples.plant(riser.samples, flashT, FAM.Heads, PLANT_HEAD, CHAR.White, beatS / 4)
+T.planted(
+	string.format("%s white at %.3f s", plantHead, flashT),
+	judged(CASE.RiserBurst, riser, flash, CHECK.NoDropFlash),
+	string.format("%.3f s", flashT)
 )
 -- the black beat made dark, then one head lit in its middle
 local blackFrom = dropS - beatS

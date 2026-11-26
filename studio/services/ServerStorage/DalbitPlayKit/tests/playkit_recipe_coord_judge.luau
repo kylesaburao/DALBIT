@@ -2,8 +2,8 @@
 -- Offline tests for the coordinated-firing play recipes' case judgement (ServerStorage.DalbitPlayKit.
 -- PlayKitRecipeCoordJudge; brief 85 round 2), on PlayKitRecipeCoordData's ECLIPSE CAROUSEL case. They catch: the
 -- previous pattern's last state (carried in at the run's start) counted; the next pattern's first frame (stamped inside
--- the window's end) counted; a state sampled before the seek holding into the window; the riser_burst window not running
--- to the drop's first bar's end. Test data, except the case's times and counts from PlayKitRecipeCoordData. Run from the
+-- the window's end) counted; a state sampled before the seek holding into the window; the pattern lost mid-window passing,
+-- or the run's scheduled end failing; the riser_burst window not running to the drop's first bar's end. Test data, except the case's times and counts from PlayKitRecipeCoordData. Run from the
 -- repo root:
 --     luau studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_coord_judge.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -143,6 +143,27 @@ test("a state sampled before the seek never holds into the window", function()
 	}
 	local v = check(Judge.case(CASE.Carousel, CAROUSEL, samples, CENSUS, VALUES), CHECK.FenceLit)
 	expect(v.status == STATUS.Pass, v.evidence)
+end)
+
+test("the pattern lost mid-window fails naming when; the run's scheduled end does not", function()
+	local lostT = (CAROUSEL.startS + TO) / 2
+	local lost = {
+		state(CAROUSEL.startS, CAROUSEL.pattern, LASERS),
+		state(lostT, nil, LASERS),
+		state(lostT + FRAME, CAROUSEL.pattern, LASERS),
+	}
+	local v = check(Judge.case(CASE.Carousel, CAROUSEL, lost, CENSUS, VALUES), CHECK.Pattern)
+	expect(v.status == STATUS.Fail, v.evidence)
+	expect(
+		string.find(v.evidence, string.format("left %s at %.3f s", CAROUSEL.pattern, lostT), 1, true) ~= nil,
+		v.evidence
+	)
+	-- a case whose window runs to its run's end: the next run's first frame there is the scheduled end
+	local toEnd = table.clone(CAROUSEL)
+	toEnd.toS = CAROUSEL.endS + 1
+	local ends = { state(CAROUSEL.startS, CAROUSEL.pattern, LASERS), state(CAROUSEL.endS, "kick_wave", LASERS) }
+	local e = check(Judge.case(CASE.Carousel, toEnd, ends, CENSUS, VALUES), CHECK.Pattern)
+	expect(e.status == STATUS.Pass, e.evidence)
 end)
 
 test("riser_burst's window runs to the drop's first bar's end", function()

@@ -11,7 +11,9 @@
 --     NotRun when a family's census is short of its count
 --   Beat.noWhite(samples, census, fam, from, to) -> Verdict
 --     no fixture of fam shows white on any state in [from, to) (BURST after its hit: the heads bump in the track's colours,
---     so a white head there is a second show's drop flash, ClubRig's); evidence: the most white, when and which
+--     so a white head there is a second show's drop flash, ClubRig's), judged on the samples stamped in the window (a
+--     sample stamped before from is the hit's, even a frame before; one stamped in it is a flash, even a frame late),
+--     or the state held from before when none is stamped there; evidence: the most white, when and which
 --   Beat.calm(samples, census, fams, from, to) -> Verdict
 --     the REDUCE MOTION form: no strobe on-edge (a strobe dark on one sample and lit on the next), no strobe lit and no
 --     white of any family in fams; Fail when no pattern showed (the recipe runs it with the pattern flag on, over a window
@@ -151,7 +153,12 @@ function Beat.noWhite(samples: { Sample }, census: Census, fam: string, from: nu
 	end
 	local most, first, last = 0, nil :: number?, nil :: number?
 	local at: Sample? = nil
-	for _, s in Rules.statesIn(samples, from, to) do
+	local states = Rules.within(samples, from, to)
+	local held = Rules.stateAt(samples, from)
+	if #states == 0 and held ~= nil then
+		states = { held }
+	end
+	for _, s in states do
 		local n = Rules.white(s, fam)
 		if n > 0 then
 			local t = math.max(s.t, from)

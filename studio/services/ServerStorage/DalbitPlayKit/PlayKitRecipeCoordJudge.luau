@@ -12,13 +12,17 @@
 --   Judge.case(key, case, samples, census, values) -> { Item }   a case's checks by PlayKitRecipeCoordData.Case key, its
 --     samples from the seek on (a state sampled before it never holds in), its counts from the first sample showing
 --     the case's pattern, not before its start, to the first sample after that showing another (else the window's end;
---     the landing light's too), so neither neighbouring pattern's state counts:
+--     the landing light's too), so neither neighbouring pattern's state counts. The pattern check FAILs when the rig
+--     lost the pattern before the window's end other than at the run's scheduled end, naming when; else its evidence
+--     names the span counted:
 --     runway: pattern, heads_lay_rows (heads rise to want.heads), lasers_open (at want.opensS); carousel: pattern,
 --     heads_lit, fence_lit (want.lasers), pointer_walks (want.peakSets); kick_wave: pattern, lasers_peak, firing_travels
---     (want.laserSets), aims_still; riser_burst: pattern (then thenPattern), strobes_lit (before the black beat),
+--     (want.laserSets), aims_still; riser_burst: pattern (then thenPattern), strobes_lit (from the first sample showing
+--     RISER to the black beat),
 --     black_beat, white_hit (case.white), no_drop_flash (no white head from hitEndS to the window's end); canopy: pattern,
 --     sheet_lit (want.lasers), strobes_pop (want.strobeSets)
---   Judge.reduce(case, samples, census, values) -> { Item }   REDUCE MOTION over the riser_burst case: no_flash_no_white
+--   Judge.reduce(case, samples, census, values) -> { Item }   REDUCE MOTION over the riser_burst case: no_flash_no_white,
+--     from the first sample showing RISER (the seek's first frames show the rig before it turns)
 --   Judge.landing(case, samples, census, values) -> { Item }   the canopy case: landing_lights (PlayKitRecipeCoordLanding,
 --     with want.landing as the peak)
 --   Judge.noPattern(quiet, samples, census) -> { Item }   a venue's no-pattern stretch (Data's noPattern: its track from
@@ -113,7 +117,8 @@ end
 
 -- where a case's counts start: the first sample showing the case's pattern (searched from the seek, so a flip stamped a
 -- frame early still counts), not before the run's start; the state the previous pattern left never counts. The run's
--- start when none shows it (its pattern check fails then)
+-- start when none shows it (its pattern check fails then). riser_burst's run starts before its seek: its first sample
+-- showing RISER
 local function shownFrom(case: Case, got: { Sample }): number
 	for _, s in got do
 		if s.pattern == case.pattern then
@@ -133,41 +138,82 @@ local function shownTo(case: Case, got: { Sample }, from: number, toS: number): 
 	return toS
 end
 
-local function patternOf(case: Case, got: { Sample }, toS: number): Item
+-- the pattern check over [startS, toS), failing when the rig lost the pattern before the window's end (cut, shownTo's)
+-- unless that is the run's scheduled end (endS, to Data's rounding); the evidence names the span counted
+local function patternOf(case: Case, got: { Sample }, from: number, cut: number, toS: number): Item
 	local want = { pattern = case.pattern, variant = case.variant, thenPattern = case.thenPattern }
-	return item(CHECK.Pattern, Rules.pattern(got, want, case.startS, toS))
+	local v = Rules.pattern(got, want, case.startS, toS)
+	if cut < toS and cut < case.endS - Data.Rounding then
+		local s = Rules.stateAt(got, cut)
+		return item(
+			CHECK.Pattern,
+			Rules.verdict(
+				false,
+				string.format(
+					"%s; the rig left %s at %.3f s (showing %s), before the run's end %.3f s",
+					v.evidence,
+					case.pattern,
+					cut,
+					tostring(if s ~= nil then s.pattern else nil),
+					case.endS
+				)
+			)
+		)
+	end
+	return item(CHECK.Pattern, { status = v.status, evidence = v.evidence .. "; counted " .. Rules.window(from, cut) })
 end
 
-local function runway(case: Case, got: { Sample }, census: Census, from: number, toS: number): { Item }
+local function runway(case: Case, got: { Sample }, census: Census, from: number, toS: number, windowS: number): { Item }
 	local want = wantOf(case)
 	return {
-		patternOf(case, got, toS),
+		patternOf(case, got, from, toS, windowS),
 		item(CHECK.HeadsLayRows, Rules.rises(got, census, FAM.Heads, want.heads, from, toS)),
 		item(CHECK.LasersOpen, Rules.opens(got, census, FAM.Lasers, want.opensS, case.beatS, from, toS)),
 	}
 end
 
-local function carousel(case: Case, got: { Sample }, census: Census, from: number, toS: number): { Item }
+local function carousel(
+	case: Case,
+	got: { Sample },
+	census: Census,
+	from: number,
+	toS: number,
+	windowS: number
+): { Item }
 	local want = wantOf(case)
 	return {
-		patternOf(case, got, toS),
+		patternOf(case, got, from, toS, windowS),
 		item(CHECK.HeadsLit, Rules.most(got, census, FAM.Heads, want.heads, from, toS)),
 		item(CHECK.FenceLit, Rules.most(got, census, FAM.Lasers, want.lasers, from, toS)),
 		item(CHECK.PointerWalks, Rules.moves(got, Rules.pointer, want.peakSets, from, toS)),
 	}
 end
 
-local function kickWave(case: Case, got: { Sample }, census: Census, from: number, toS: number): { Item }
+local function kickWave(
+	case: Case,
+	got: { Sample },
+	census: Census,
+	from: number,
+	toS: number,
+	windowS: number
+): { Item }
 	local want = wantOf(case)
 	return {
-		patternOf(case, got, toS),
+		patternOf(case, got, from, toS, windowS),
 		item(CHECK.LasersPeak, Rules.most(got, census, FAM.Lasers, want.lasers, from, toS)),
 		item(CHECK.FiringTravels, Rules.moves(got, Rules.family(FAM.Lasers), want.laserSets, from, toS)),
 		item(CHECK.AimsStill, Aims.still(got, census, from, toS)),
 	}
 end
 
-local function riserBurst(case: Case, got: { Sample }, census: Census, _from: number, toS: number): { Item }
+local function riserBurst(
+	case: Case,
+	got: { Sample },
+	census: Census,
+	from: number,
+	toS: number,
+	_windowS: number
+): { Item }
 	local want = wantOf(case)
 	local dropS, beatS = case.dropS :: number, case.beatS
 	local pattern = { pattern = case.pattern, thenPattern = case.thenPattern }
@@ -175,23 +221,23 @@ local function riserBurst(case: Case, got: { Sample }, census: Census, _from: nu
 	local hitEnd: number = assert(case.hitEndS, "PlayKitRecipeCoordJudge: riser_burst with no hitEndS")
 	return {
 		item(CHECK.Pattern, Rules.pattern(got, pattern, case.seekS, toS)),
-		item(CHECK.StrobesLit, Rules.most(got, census, FAM.Strobes, want.strobes, case.seekS, dropS - beatS)),
+		item(CHECK.StrobesLit, Rules.most(got, census, FAM.Strobes, want.strobes, from, dropS - beatS)),
 		item(CHECK.BlackBeat, Beat.blackBeat(got, census, familiesOf(census), dropS - beatS, dropS)),
 		item(CHECK.WhiteHit, Beat.whiteHit(got, census, white, dropS, dropS + beatS)),
 		item(CHECK.NoDropFlash, Beat.noWhite(got, census, FAM.Heads, hitEnd, toS)),
 	}
 end
 
-local function canopy(case: Case, got: { Sample }, census: Census, from: number, toS: number): { Item }
+local function canopy(case: Case, got: { Sample }, census: Census, from: number, toS: number, windowS: number): { Item }
 	local want = wantOf(case)
 	return {
-		patternOf(case, got, toS),
+		patternOf(case, got, from, toS, windowS),
 		item(CHECK.SheetLit, Rules.most(got, census, FAM.Lasers, want.lasers, from, toS)),
 		item(CHECK.StrobesPop, Rules.moves(got, Rules.family(FAM.Strobes), want.strobeSets, from, toS)),
 	}
 end
 
-local CASES: { [string]: (Case, { Sample }, Census, number, number) -> { Item } } = table.freeze({
+local CASES: { [string]: (Case, { Sample }, Census, number, number, number) -> { Item } } = table.freeze({
 	[CASE.Runway] = runway,
 	[CASE.Carousel] = carousel,
 	[CASE.KickWave] = kickWave,
@@ -204,15 +250,22 @@ function Judge.case(key: string, case: Case, samples: { Sample }, census: Census
 	local _, toS = Judge.window(key, case, values)
 	local got = fromSeek(case, samples)
 	if key == CASE.RiserBurst then
-		return judge(case, got, census, case.seekS, toS)
+		return judge(case, got, census, shownFrom(case, got), toS, toS)
 	end
 	local from = shownFrom(case, got)
-	return judge(case, got, census, from, shownTo(case, got, from, toS))
+	return judge(case, got, census, from, shownTo(case, got, from, toS), toS)
 end
 
 function Judge.reduce(case: Case, samples: { Sample }, census: Census, values: Values): { Item }
 	local fromS, toS = Judge.window(CASE.RiserBurst, case, values)
-	return { item(CHECK.NoFlashNoWhite, Beat.calm(fromSeek(case, samples), census, familiesOf(census), fromS, toS)) }
+	local got = fromSeek(case, samples)
+	local shown = false
+	for _, s in got do
+		shown = shown or s.pattern == case.pattern
+	end
+	-- from the first sample showing the pattern (the seek's first frames show the rig before it turns)
+	local from = if shown then math.max(shownFrom(case, got), fromS) else fromS
+	return { item(CHECK.NoFlashNoWhite, Beat.calm(got, census, familiesOf(census), from, toS)) }
 end
 
 function Judge.landing(case: Case, samples: { Sample }, census: Census, values: Values): { Item }

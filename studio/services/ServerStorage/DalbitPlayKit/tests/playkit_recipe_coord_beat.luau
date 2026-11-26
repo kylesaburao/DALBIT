@@ -132,6 +132,13 @@ test("noWhite: heads in colour after the hit pass; a white head there fails nami
 	local f = Beat.noWhite(flash, CENSUS, FAM.Heads, 11.25, 13)
 	expect(f.status == STATUS.Fail, f.evidence)
 	expect(string.find(f.evidence, "first 12.000 s, last 12.000 s: H2, H3", 1, true) ~= nil, f.evidence)
+	-- judged by each sample's stamp: the hit's white stamped before from is the hit; one stamped a frame after is a flash
+	local hitEnd = { at(11, WHITE), at(11.26, LIT) }
+	expect(Beat.noWhite(hitEnd, CENSUS, FAM.Heads, 11.25, 13).status == STATUS.Pass)
+	local frameLate = { at(11, WHITE), at(11.26, WHITE), at(11.28, LIT) }
+	expect(Beat.noWhite(frameLate, CENSUS, FAM.Heads, 11.25, 13).status == STATUS.Fail)
+	-- the hit's white held with no sample stamped in the window held all of it
+	expect(Beat.noWhite({ at(11, WHITE) }, CENSUS, FAM.Heads, 11.25, 13).status == STATUS.Fail)
 end)
 
 test(

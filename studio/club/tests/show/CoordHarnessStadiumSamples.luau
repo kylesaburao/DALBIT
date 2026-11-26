@@ -29,6 +29,11 @@
 --   CoordHarnessStadiumSamples.freezePeaks(samples) -> { Sample }   every state's heads lit brighter as the first's (no
 --     pointer walking)
 --   CoordHarnessStadiumSamples.fewerLights(samples) -> { Sample }    every state one landing light fewer
+--   CoordHarnessStadiumSamples.renamed(samples, pattern) -> { Sample }   every state showing pattern instead
+--   CoordHarnessStadiumSamples.recolour(samples, fam, index, char, from, to) -> { Sample }   fixture index of fam shown as
+--     char on every sample stamped in [from, to) and on the state held at from
+--   CoordHarnessStadiumSamples.plant(samples, t, fam, index, char, holdS) -> { Sample }   one sample stamped t, the state
+--     held there with fixture index of fam shown as char (Rules.Char), and the state back at t + holdS
 local Checks = require("./CoordHarnessStadiumChecks")
 local Read = require("./CoordHarnessStadiumRead")
 local Judge = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordJudge")
@@ -223,6 +228,58 @@ function CoordHarnessStadiumSamples.fewerLights(samples: { Sample }): { Sample }
 	return copied(samples, function(s)
 		s.lights = math.max(s.lights - 1, 0)
 	end)
+end
+
+function CoordHarnessStadiumSamples.renamed(samples: { Sample }, pattern: string): { Sample }
+	return copied(samples, function(s)
+		s.pattern = pattern
+	end)
+end
+
+local function sorted(samples: { Sample }): { Sample }
+	table.sort(samples, function(a, b)
+		return a.t < b.t
+	end)
+	return samples
+end
+
+function CoordHarnessStadiumSamples.recolour(
+	samples: { Sample },
+	fam: string,
+	index: number,
+	char: string,
+	from: number,
+	to: number
+): { Sample }
+	local held = Rules.stateAt(samples, from)
+	return copied(samples, function(s)
+		if (s.t >= from and s.t < to) or (held ~= nil and s.t == held.t) then
+			local sig = s.fixtures[fam] or ""
+			s.fixtures[fam] = string.sub(sig, 1, index - 1) .. char .. string.sub(sig, index + 1)
+		end
+	end)
+end
+
+function CoordHarnessStadiumSamples.plant(
+	samples: { Sample },
+	t: number,
+	fam: string,
+	index: number,
+	char: string,
+	holdS: number
+): { Sample }
+	local base = assert(Rules.stateAt(samples, t), "CoordHarnessStadiumSamples.plant: a state at the planted time")
+	local one = table.clone(base)
+	one.fixtures = table.clone(base.fixtures)
+	one.t, one.at = t, t
+	local sig = one.fixtures[fam] or ""
+	one.fixtures[fam] = string.sub(sig, 1, index - 1) .. char .. string.sub(sig, index + 1)
+	local back = table.clone(base)
+	back.t, back.at = t + holdS, t + holdS
+	local out: { Sample } = table.clone(samples)
+	table.insert(out, one)
+	table.insert(out, back)
+	return sorted(out)
 end
 
 return table.freeze(CoordHarnessStadiumSamples)

@@ -1,16 +1,16 @@
 --!strict
 -- The coordinated-firing play recipes calibrated on the stadium's offline flags-on harness (brief 85 round 2;
--- docs/reviews/85-review-verification.md "Calibrating recipes on known-good behaviour"): KICK WAVE's first two bars of
--- StadiumPeakTimeTechno, played by the harness (CoordHarnessStadiumChecks over CoordHarnessStadiumWorld), sampled into the recipe sampler's shape
--- (CoordHarnessStadiumSamples.play) and judged by PlayKitRecipeCoordJudge, the list the Play recipes apply. Calibration
--- (CoordHarnessStadiumSamples.tally), whatever the engine does today:
+-- docs/reviews/85-review-verification.md "Calibrating recipes on known-good behaviour"): KICK WAVE's recipe window of
+-- StadiumPeakTimeTechno, played by the harness (CoordHarnessStadiumChecks over CoordHarnessStadiumWorld), sampled into
+-- the recipe sampler's shape (CoordHarnessStadiumSamples.play) and judged by PlayKitRecipeCoordJudge, the list the Play
+-- recipes apply. Calibration (CoordHarnessStadiumSamples.tally), whatever the engine does today:
 --   - agree: aims_still against the harness's still check, ring lasers and the others together;
 --   - one way: lasers_peak and the pattern against the figures check;
 --   - known good, no counterpart: firing_travels;
 --   - planted faults: one beam fewer on every state (lasers_peak), the lasers frozen (firing_travels), one lit beam turned
 --     past Rules.AimToleranceDeg (aims_still names it).
--- Judged over the run's first two bars, sampled from two frames before its start (the test budget); the recipe's own
--- window runs from its seek to the run's end.
+-- Judged over the recipe's window (Data's toS: one beat past the last count reached), sampled from LEAD frames before
+-- the run's start rather than from the seek (the test budget).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_coord_calib_stadium_kick.luau kit studio/npc/tests/kit.luau studio/club/client/BeamCast.luau studio/club/client/ClubBeatPlace.luau studio/club/client/ClubBlasts.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigFixtures.luau studio/club/client/ClubRigLed.luau studio/club/client/ClubRigState.luau studio/club/client/CoordVenue.luau studio/club/client/DjLight.luau studio/club/client/LandingRig.luau studio/club/client/LaserAims.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/RaveRigState.luau studio/club/client/RaveRigVenue.luau studio/club/client/RigCache.luau studio/club/client/RigSession.luau studio/club/client/RigStadium.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigWatch.luau studio/club/client/StadiumBlasts.luau studio/club/client/StadiumCones.luau studio/club/client/StadiumDjLights.luau studio/club/client/StadiumFixtures.luau studio/club/client/StadiumHaze.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumLaserStops.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumLightsCues.luau studio/club/client/StadiumRig.luau studio/club/client/StadiumRings.luau studio/club/client/StadiumStrips.luau studio/club/client/StadiumStrobes.luau studio/club/client/VenueEvent.luau studio/club/client/VenueHere.luau studio/club/client/VenuePlans.luau studio/club/client/VenueStickWash.luau
 -- The runner passes the stadium harness's sources (coord_harness_stadium_figures.luau's) in as `...`. It prints one line
@@ -47,19 +47,12 @@ local VALUES: Judge.Values = {
 	drawsPools = true,
 }
 local census = Samples.census(h.census)
--- a case cut to its run's first two bars (the test budget): the recipe's data with its end there
-local BARS = 2
 -- frames sampled before the run's start, so its first frame is read as the rig turns
 local LEAD = 2
-local function cut(key: string): Data.Case
-	local c = table.clone(VENUE.cases[key])
-	c.toS = c.startS + BARS * Kit.ClubLife.BarBeats * c.beatS
-	return c
-end
 local T = Samples.tally("playkit_recipe_coord_calib_stadium_kick")
 
 -- KICK WAVE
-local kick = cut(CASE.KickWave)
+local kick = VENUE.cases[CASE.KickWave]
 local toS = kick.toS :: number
 local ks = Samples.play(h, kick.startS - LEAD * Checks.FRAME_DT, toS)
 local kitems = Judge.case(CASE.KickWave, kick, ks, census, VALUES)
