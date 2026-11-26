@@ -14,7 +14,13 @@
 --       and beat flashes), the heads flash on it and on the "Strobe" cue in place of this script's drops and RaveRig's
 --       beat flashes: a beat flash (the bus's headBoost set) the head's limit holds back is left out, and lights the
 --       heads headBoost times as bright; the strobes keep this script's drops and RaveRig's beat flashes, or follow the
---       bus's strobe while the room's families are set.
+--       bus's strobe while the room's families are set. While the bus's slotHeads says the pattern slot holds the heads
+--       (brief 85 item 24: one drop clock), the heads flash on the "Strobe" cue alone, at no boost: neither this script's
+--       drops, RaveRig's beat flashes nor the bus's headDown flash them. While the pattern slot's Strobes layer plays (s.lamps,
+--       CoordVenueLamps), each strobe flashes once per fire of its own (its model's number the layer's index:
+--       CoordVenueLamps.wish), through the same limiter, an accepted flash recorded (s.strobeFire) and lit at its
+--       fire's level (s.strobeLevel, by place) for cfg.flashOn or for as long as the frame holds that fire lit, whichever
+--       is longer (BURST's hit: its eighth note); the "Strobe" cue still flashes them, and none flash with reduce motion on.
 --   ClubRigLook.levels(s)   -- the cue's looks: s.off, s.hold, s.steady ("Hold" or "Scan"); s.glow, every light's
 --       brightness (dark under "Off", full under "Hold" and "Scan", else the level); the lasers' fan s.fan (dark under
 --       "Off"; under the default cue full through a burst, else dark; on under the other cues; it rises over a rampGap,
@@ -35,6 +41,8 @@
 local ClubNames = require("./ClubNames")
 local ClubRigHook = require("./ClubRigHook")
 local ClubRigState = require("./ClubRigState")
+local CoordNames = require("./Show/Coord/CoordNames")
+local CoordVenueLamps = require("./CoordVenueLamps")
 local FlashGuard = require("./Show/FlashGuard")
 local BuildNames = require("../DalbitShared/BuildNames")
 
@@ -42,6 +50,7 @@ type State = ClubRigState.State
 
 local TURN = 2 * math.pi -- a full turn, in radians
 local CUE = ClubNames.Cue
+local STROBES = CoordNames.Layer.Strobes
 local DEFAULT = BuildNames.Rig.CueDefault
 
 local ClubRigLook = {}
@@ -79,17 +88,58 @@ local function litOf(s: State, key: string): boolean
 	return FlashGuard.emitter(s.emitters, key, s.clock, s.cfg.flashRate) or sinceFlash(s, key) < s.cfg.flashOn
 end
 
+-- whether strobe n's fire is one it has flashed and the frame still holds lit (BURST's hit, an eighth note): one limiter
+-- start per fire, so the flash cap holds; the staff's Strobe cue keeps its own single flashes
+local function heldFire(s: State, layer: CoordVenueLamps.LampLayer, n: number?): boolean
+	local level = CoordVenueLamps.level(layer, n)
+	if s.cue == CUE.Strobe or n == nil or level == nil or level <= 0 then
+		return false
+	end
+	return layer.fire[n] == true and s.strobeFire[n] == layer.fireBeat[n]
+end
+
+-- the strobe at place i under the pattern slot's Strobes layer (the header's): whether it is down, flashing and lit
+local function patternStrobe(
+	s: State,
+	layer: CoordVenueLamps.LampLayer,
+	i: number,
+	key: string
+): (boolean, boolean, boolean)
+	local n = s.fx.strobes[i].number
+	local wish = CoordVenueLamps.wish(layer, n, s.strobeFire)
+	local down = s.cue == CUE.Strobe or wish
+	local on = down and not s.calm
+	local accepted = on and FlashGuard.emitter(s.emitters, key, s.clock, s.cfg.flashRate)
+	if accepted then
+		s.strobeLevel[i] = if wish then CoordVenueLamps.level(layer, n) else nil
+		if wish then
+			CoordVenueLamps.flashed(layer, n, s.strobeFire)
+		end
+	end
+	local lit = not s.calm and (accepted or heldFire(s, layer, n) or sinceFlash(s, key) < s.cfg.flashOn)
+	if not lit then
+		s.strobeLevel[i] = nil
+	end
+	return down, on, lit
+end
+
 -- each strobe's flash this frame (strobeLit); returns whether any strobe is down, flashing and lit
 local function strobes(s: State, ownDown: boolean, gap: number): (boolean, boolean, boolean)
 	local roomStrobe = if s.room ~= nil then s.room.strobe else nil
+	local layer = CoordVenueLamps.layerOf(s.lamps, STROBES)
 	local anyDown, anyOn, anyLit = false, false, false
 	for i, key in s.strobeKeys do
-		local down = ownDown or raveDownOf(s, key, gap)
-		if roomStrobe ~= nil then
-			down = s.cue == CUE.Strobe or roomStrobe
+		local down, on, lit
+		if layer ~= nil then
+			down, on, lit = patternStrobe(s, layer, i, key)
+		else
+			down = ownDown or raveDownOf(s, key, gap)
+			if roomStrobe ~= nil then
+				down = s.cue == CUE.Strobe or roomStrobe
+			end
+			on = down and not s.calm
+			lit = on and litOf(s, key)
 		end
-		local on = down and not s.calm
-		local lit = on and litOf(s, key)
 		s.strobeLit[i] = lit
 		anyDown, anyOn, anyLit = anyDown or down, anyOn or on, anyLit or lit
 	end
@@ -100,6 +150,10 @@ end
 -- back left out) and the Strobe cue, else this script's drops and RaveRig's beat flashes
 local function headDownOf(s: State, key: string, ownDown: boolean, gap: number): boolean
 	local cones = s.cones
+	if cones ~= nil and cones.slotHeads == true then
+		-- the pattern slot holds the heads: one drop clock, the slot's (brief 85 item 24); the staff's Strobe cue outranks it
+		return s.cue == CUE.Strobe
+	end
 	local busDown = if cones ~= nil then cones.headDown else nil
 	if cones == nil or busDown == nil then
 		return ownDown or raveDownOf(s, key, gap)
@@ -129,7 +183,9 @@ function ClubRigLook.flashes(s: State)
 	local raveBoost = if s.raveFlash and not ownDown and boostAt ~= nil then boostAt else 1
 	local cones = s.cones
 	local headBoost = raveBoost
-	if cones ~= nil and cones.headDown ~= nil then
+	if cones ~= nil and cones.slotHeads == true then
+		headBoost = 1
+	elseif cones ~= nil and cones.headDown ~= nil then
 		local busBeat = cones.headBoost
 		headBoost = if busBeat ~= nil and cue ~= CUE.Strobe then busBeat else 1
 	end

@@ -20,7 +20,8 @@
 --                                  notRun, lines }: the call an execute_luau makes, since the MCP mangles a table
 --   PlayKitRecipe.names() -> string                JSON { recipes }: every registered recipe's name
 -- A recipe is a PlayKitRecipeCtx.Recipe, { name, run }, listed by `recipes()` of a recipe module this one requires
--- (PlayKitRecipesFood); ctx is PlayKitRecipeCtx.Ctx: world() (the player seated at a grill table, made on first use),
+-- (PlayKitRecipesFood, PlayKitRecipesCoord); ctx is PlayKitRecipeCtx.Ctx: world() (the player seated at a grill table, made
+-- on first use),
 -- askModel and askGui (a client's snapshots, PlayKitRecipeAsk; an unanswered ask errors with the reason, and every later
 -- ask in the run fails at once), order (a client fires the real Order remote, the same ask), check and notRun (a line each). The hand is emptied before and after each recipe.
 -- opts.maxChars as the other entries.
@@ -40,6 +41,7 @@ local PlayKitRecipeCtx = require("./PlayKitRecipeCtx")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 local PlayKitRecipeRules = require("./PlayKitRecipeRules")
 local PlayKitRecipeWorld = require("./PlayKitRecipeWorld")
+local PlayKitRecipesCoord = require("./PlayKitRecipesCoord")
 local PlayKitRecipesFood = require("./PlayKitRecipesFood")
 local PlayKitRun = require("./PlayKitRun")
 
@@ -54,8 +56,10 @@ local PlayKitRecipe = {}
 -- every registered recipe: each module's list, in order
 local function registry(): { Recipe }
 	local all: { Recipe } = {}
-	for _, recipe in PlayKitRecipesFood.recipes() do
-		table.insert(all, recipe)
+	for _, list in { PlayKitRecipesFood.recipes(), PlayKitRecipesCoord.recipes() } do
+		for _, recipe in list do
+			table.insert(all, recipe)
+		end
 	end
 	return all
 end

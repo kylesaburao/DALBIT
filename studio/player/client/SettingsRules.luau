@@ -10,6 +10,9 @@
 -- A flag (Kit.Settings.Client.Flags: FlashNotice's per-venue seen marks) is stored and carried as a setting but is no
 -- setting's row: it stays out of kinds and order, so the panel neither draws nor follows it. It starts false and a
 -- change may only turn it on.
+-- The panel's test entry (SettingsNames.Inst.Hook): SettingsRules.hookChange(r, ready, name, value) -> (ok, value),
+-- whether the panel takes a change asked through it (only once the server's values have arrived, ready; only a setting
+-- the panel draws, a name in kinds, never a flag; then check's rule) and the value it becomes.
 -- Exports: KIND (a setting's kind, the type of its value: Slider, Toggle), the types Rules,
 -- Sizes (the HUD sizes scale and panel read), Bar and Gear (gear's answer), and Scheduler.
 -- The server's change and save scheduler, one Scheduler per player, its verbs taking the clock (os.clock) as `now` so
@@ -138,6 +141,13 @@ function SettingsRules.check(r: Rules, name: any, value: any): (boolean, any)
 		return true, SettingsRules.snap(r, value)
 	end
 	return true, value
+end
+
+function SettingsRules.hookChange(r: Rules, ready: boolean, name: any, value: any): (boolean, any)
+	if not ready or type(name) ~= "string" or r.kinds[name] == nil then
+		return false, nil
+	end
+	return SettingsRules.check(r, name, value)
 end
 
 -- a setting's key in the stored table: its name with the first letter lower-cased (Music -> music)

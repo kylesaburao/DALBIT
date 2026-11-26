@@ -14,6 +14,9 @@
 --       TRACK_HARD, TEST_MAP, RIG_ATTRS, LED_WHITE, BUILT_BLUE, BUILT_LENS, ROOM_TILES, tileAt, FLASH_HEADS) and the bus
 --       helpers (clearBus, withPoses).
 -- Its state is RaveRoblox.state and the world each run makes. Each world stands on Kit.Site, whatever Kit.Building is.
+-- Its Kit is RaveSuite's flags-off view (Kit.ShowCoord's Pattern.Enabled and Landing.Enabled off), so DalbitClub holds
+-- no pattern-slot or landing-light module: these parts are the flags-off regression set, and the coord harness suites
+-- (club/tests/show/coord_harness_eclipse*, coord_harness_stadium*) run the same rigs with the flags on.
 local RaveSuite = require("./RaveSuite")
 local RaveRoblox = require("./RaveRoblox")
 local ClubRave = require("../client/ClubRave")
@@ -42,6 +45,9 @@ local EclipseShowNames = require("../client/EclipseShowNames")
 local TrackData = require("../client/Show/TrackData")
 local RoomTypes = require("../client/Show/RoomTypes")
 local FlashGuard = require("../client/Show/FlashGuard")
+local CoordNames = require("../client/Show/Coord/CoordNames")
+local CoordSites = require("../client/Show/Coord/CoordSites")
+local CoordVenueLamps = require("../client/CoordVenueLamps")
 local RoomNames = require("../client/Show/RoomNames")
 local RaveRigRoom = require("../client/RaveRigRoom")
 local RoomLights = require("../client/RoomLights")
@@ -393,7 +399,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		local runService = new("RunService", "RunService", game)
 		local rendered = signal()
 		put(runService, "RenderStepped", rendered)
-		w.rendered = rendered
+		w.rendered, w.runService = rendered, runService
 		-- CollectionService: the instances by tag (w.tagged, which a test fills before RaveRig runs) and one added and one
 		-- removed signal for every tag (the tests use one tag, VenueNames.Tag.Rig)
 		local collection = new("CollectionService", "CollectionService", game)
@@ -495,6 +501,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				RaveBuses = RaveBuses,
 				BusColour = BusColour,
 				StepTint = StepTint,
+				-- the pattern slot's lamps' rules (ClubRig's parts and RigClub read them; no pattern plays here)
+				CoordVenueLamps = CoordVenueLamps,
 				VenueShow = VenueShow,
 				VenueShows = VenueShows,
 				VenueStep = VenueStep,
@@ -550,6 +558,10 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		-- the flash limiter and the room's names (ClubRig keys each lamp's flash limit by them)
 		data[new("ModuleScript", "FlashGuard", showFolder)].module = FlashGuard
 		data[new("ModuleScript", "RoomNames", showFolder)].module = RoomNames
+		-- the coordination layer's names and sites (ClubRig's parts name the lamp layers and LED elements by them)
+		local coordFolder = new("Folder", "Coord", showFolder)
+		data[new("ModuleScript", "CoordNames", coordFolder)].module = CoordNames
+		data[new("ModuleScript", "CoordSites", coordFolder)].module = CoordSites
 		-- the player DJ's on-air module (RaveRig's PlayerOnAir finds DalbitPlayer.MixOnAir by name): opts.onAir (a test's
 		-- stand-in for MixOnAir), else one for a place where no player DJ venue plays ECLIPSE's zone (new gives nil)
 		local playerDj = new("Folder", "DalbitPlayer", rs)
@@ -849,7 +861,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	end
 
 	-- plays world w for `seconds` at 60 frames a second, or a frame time dt if given, from frame `from` (the music's
-	-- TimePosition with it), the connected handlers in their connection order (or reversed), then the deferred work;
+	-- TimePosition with it), the render steps bound (RaveRoblox.stepBound: by priority, ties in bind order or reversed),
+	-- then the connected handlers in their connection order (or reversed), then the deferred work;
 	-- `each(frame)` runs before each frame if given
 	local DT = 1 / 60
 	local function play(w: any, from: number, frames: number, reversed: boolean?, each: ((number) -> ())?, dt: number?)
@@ -864,6 +877,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 			if each then
 				each(f)
 			end
+			RaveRoblox.stepBound(w.runService, step, reversed)
 			local hs = w.rendered.handlers
 			local n = #hs
 			for k = 1, n do

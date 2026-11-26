@@ -76,10 +76,10 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClubRave = require("./ClubRave")
+local CoordVenueLamps = require("./CoordVenueLamps")
 local RigSession = require("./RigSession")
 local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
-local RoomSettings = require("./RoomSettings")
 local RoomNames = require("./Show/RoomNames")
 local RigWatch = require("./RigWatch")
 local RingRipple = require("./RingRipple")
@@ -275,16 +275,10 @@ local function vec(c: Color3): ShowTypes.Vec3
 	return { x = c.R, y = c.G, z = c.B }
 end
 
--- each room accent's colour, ECLIPSE's (the header's), through RoomSettings.Accents' pairing
+-- each room accent's colour, ECLIPSE's (the header's), through RoomSettings.Accents' pairing: the lasers' and the
+-- pattern slot's lamps' one source (CoordVenueLamps.colours)
 local function accentColours(): { [string]: Color3 }
-	local byName: { [string]: Color3 } = {
-		[ClubRave.VIOLET] = Kit.LightColorUv,
-		[ClubRave.RED] = Kit.ClubLife.Rave.RedLight,
-	}
-	local out: { [string]: Color3 } = {}
-	for name, accent in RoomSettings.Accents do
-		out[accent] = byName[name]
-	end
+	local out = CoordVenueLamps.colours(Kit)
 	return out
 end
 

@@ -31,7 +31,12 @@
 -- after it. The lap comes from the circle's fastest-turning beam (ClubRave.momentFactor).
 -- The heads through the show core: outside a special moment and its ease, the heads' aims, levels and speed share come
 -- from the core's BASELINE (RaveShow.fill of the venue session's frame, VenueStep.frame: the session steps there, its
--- light the levels and white put on the bus first) in place of this module's own head aim. A frame the core gives a reason for (or with no track) keeps this module's cone maths, warned
+-- light the levels and white put on the bus first) in place of this module's own head aim; with the venue's pattern slot
+-- (the venue handle's coord, brief 85) the session frame's heads go through the slot first (CoordVenue.headsFrame: a
+-- heads plan's look aims) and each lit head's level and colour role then the slot's Heads layer's (CoordVenue.busHeads);
+-- over a special moment the slot holds the heads through the moment's lead and a stage the heads lead
+-- (CoordVenue.overMoment: RISER's black beat and BURST's hit), the moment from the next stage. A frame
+-- the core gives a reason for (or with no track) keeps this module's cone maths, warned
 -- once per reason and track. The heads' sections, levels and moments come from their own State (RaveHeadCues) on the
 -- logged track's cue list (RaveShow.cuesOf, made by RaveShow.trackCues from the track's analysis with
 -- Kit.ClubLife.Show.Cues); a track with none, and every other fixture, keeps ctx.state (the Kit map).
@@ -42,6 +47,10 @@
 -- beat flash alone is on. ClubRig then flashes the heads on them in place of its own drops and RaveRig's beat flashes,
 -- its strobes and wash cut keeping the Kit map's. Both nil on every other frame (the flag off, a track with no list, a
 -- special moment and its ease, the core's fallback), so ClubRig's own drops and RaveRig's beat flashes flash the heads.
+-- The pattern slot's hold (bus.slotHeads, set by the rig session's resolve while the slot's Heads layer plays): on a
+-- frame the core fills, headDown and headBoost stay nil while it is set (the slot's frame is the heads' one drop clock,
+-- brief 85 item 24); on a frame this module keeps its own cone maths, it clears slotHeads, so ClubRig doesn't pass
+-- this module's aims through as the slot's.
 -- State: the heads' beat flash's last key, drop and end (h.headFlash), written here only.
 -- State: the handle's show, comfort, warner and the heads' own cue State, written here only (the comfort's fields by
 -- RigSession); the bus is the one the rig session passes (its venue's).
@@ -59,6 +68,10 @@ local VenueStep = require("./VenueStep")
 local SavedFrame = require("./SavedFrame")
 local BuildingFrame = require("../DalbitShared/BuildingFrame")
 local Kit = require("../DalbitShared/Kit")
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on (its lamps' rules,
+-- CoordVenueLamps, load either way: the renderers read them)
+local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
+type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 local Players = game:GetService("Players")
 
 type Cache = RigCache.Cache
@@ -76,6 +89,8 @@ export type Cones = {
 	bus: ClubRave.Bus,
 	show: Show?,
 	stepper: VenueStep.Stepper?,
+	-- the venue's pattern slot (brief 85; nil: off), whose heads' levels go on the bus after the core's
+	coord: CoordHandle,
 	comfort: Comfort,
 	warnShow: ClubWarn.Warner,
 	headCues: RaveHeadCues.HeadCues,
@@ -128,6 +143,7 @@ function RaveRigCones.new(
 		bus = bus,
 		show = show,
 		stepper = if venue ~= nil then venue.stepper else nil,
+		coord = if venue ~= nil then venue.coord else nil,
 		comfort = if venue ~= nil then venue.comfort else { flashMaxRate = 0, reduceMotion = false },
 		warnShow = warnShow,
 		headCues = RaveHeadCues.new(),
@@ -144,6 +160,7 @@ function RaveRigCones.off(h: Cones)
 	table.clear(bus.heads)
 	table.clear(bus.aim)
 	table.clear(bus.headWhite)
+	table.clear(bus.headRole)
 	table.clear(bus.pars)
 	table.clear(bus.parWhite)
 end
@@ -177,12 +194,16 @@ local function aimHeads(h: Cones, c: Cache, C: ClubRave.Values, ledge: boolean, 
 	end
 end
 
--- with Kit.ClubLife.Show.Heads, outside a special moment and its ease: the core's aim, levels and speed for every head
--- on the bus (RaveShow.fill, BASELINE lit by the levels just put there); false when RaveRig keeps its own cone maths
--- this frame (the flag off, a moment running, or the core's reason, warned once per reason and track)
+-- with Kit.ClubLife.Show.Heads, outside a special moment and its ease (or over one where the pattern slot holds the
+-- heads: CoordVenue.overMoment): the core's aim, levels and speed for every head on the bus (RaveShow.fill, BASELINE lit
+-- by the levels just put there); false when RaveRig keeps its own cone maths this frame (the flag off, a moment running,
+-- or the core's reason, warned once per reason and track)
 local function headsShown(h: Cones, hs: ClubRave.State, music: AudioPlayer?, track: string?): boolean
-	local show = h.show
-	if show == nil or hs.momentBlend ~= nil then
+	local show, slot = h.show, h.coord
+	local slotHolds = CoordVenue ~= nil
+		and slot ~= nil
+		and CoordVenue.overMoment(slot, hs.momentOn == true, hs.momentAge or 0)
+	if show == nil or (hs.momentBlend ~= nil and not slotHolds) then
 		return false
 	end
 	if music == nil or track == nil then
@@ -193,10 +214,16 @@ local function headsShown(h: Cones, hs: ClubRave.State, music: AudioPlayer?, tra
 	if stepper == nil then
 		return false
 	end
-	local reason = show.fill(h.bus, VenueStep.frame(stepper), music.TimePosition, h.comfort)
+	local coord = h.coord
+	local frame = VenueStep.frame(stepper)
+	local shown = if CoordVenue ~= nil and coord ~= nil then CoordVenue.headsFrame(coord, frame) else frame
+	local reason = show.fill(h.bus, shown, music.TimePosition, h.comfort)
 	if reason ~= nil then
 		h.warnShow(reason, track)
 		return false
+	end
+	if CoordVenue ~= nil and coord ~= nil then
+		CoordVenue.busHeads(coord, h.bus.heads, h.bus.headRole)
 	end
 	return true
 end
@@ -277,6 +304,8 @@ function RaveRigCones.write(
 )
 	local bus, state = h.bus, ctx.state
 	bus.headDown, bus.headBoost = nil, nil
+	-- the slot's colour roles are this frame's only (CoordVenue.busHeads writes them while it holds the heads)
+	table.clear(bus.headRole)
 	local n = if C.Mirror then c.half else c.count
 	local fastest = RaveRigCones.fastest(c, h.comfort.reduceMotion, speed)
 	ClubRave.cones(state, params, n, fastest)
@@ -316,10 +345,13 @@ function RaveRigCones.write(
 	-- the heads' aims: the show core's (its speed, accel and blend over the above) and their own drop flash, else this
 	-- module's own aims
 	if headsShown(h, hs, music, track) then
-		if own then
+		-- while the slot holds the heads its frame is their one drop clock (brief 85 item 24): no flash of their own
+		if own and bus.slotHeads ~= true then
 			headDown(bus, c, hs, beat)
 		end
 	else
+		-- this module's own cones hold the heads this frame, so the slot doesn't (ClubRig eases and flashes them)
+		bus.slotHeads = nil
 		aimHeads(h, c, C, ledge, hs)
 	end
 	bus.active = true

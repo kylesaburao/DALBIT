@@ -320,6 +320,64 @@ do
 	end
 end
 
+-- a coordination look's draw (brief 85 item 4): LaserFrame hands the figure ctx.coord's value and the look's beams through
+-- the frame's coord for that draw alone; catches a figure that reads no value or no beams, and a frame that keeps the
+-- coord after the draw
+do
+	local venue = VENUES[2]
+	local engine = compile(venue, venue.keys[1])
+	local count = #engine.rig.layout.emitters
+	local look = LaserNames.Shape.EclipseIris
+	local drawn: LaserDraw.CoordLook = { shape = look, beams = nil }
+	local coord: LaserEngine.Coord = {
+		looks = { drawn },
+		lookCount = 1,
+		lookOf = {},
+		level = {},
+		colour = {},
+		fire = {},
+		fireTime = {},
+		value = {},
+	}
+	for i = 1, count do
+		coord.lookOf[i], coord.level[i], coord.colour[i] = 1, 1, LaserNames.Colour.Hero
+		coord.fire[i], coord.fireTime[i], coord.value[i] = false, 0, 1
+	end
+	local ctx: LaserEngine.Context =
+		{ beat = engine.barStarts[1], songTime = 0, reduceMotion = false, force = nil, coord = coord }
+	-- the lit beams' summed aim and count under the coord as set
+	local function lit(): (number, number)
+		local out = LaserEngine.evaluate(engine, ctx, nil)
+		local aim, n = 0, 0
+		for _, beams in out.beams do
+			for _, b in beams do
+				if b.lit then
+					aim += b.dx + b.dy + b.dz
+					n += 1
+				end
+			end
+		end
+		return aim, n
+	end
+	local openAim, openCount = lit()
+	for i = 1, count do
+		coord.value[i] = 0
+	end
+	local closedAim, closedCount = lit()
+	check(
+		openCount > 0 and openCount == closedCount,
+		`a coordination look lights its beams ({openCount}, {closedCount})`
+	)
+	check(openAim ~= closedAim, "a coordination look's figure reads coord's value (the iris differs at 0 and 1)")
+	check(engine.frame.coord == nil, "the frame's coord is cleared after a look's draw")
+	drawn.beams = { 2 }
+	local _, secondCount = lit()
+	check(
+		secondCount == 0 and closedCount > 0,
+		`a look's beams limit the figure's beams (the iris has one beam a laser: {secondCount} of {closedCount})`
+	)
+end
+
 for reason, n in warned do
 	print(`INFO warned {n}x: {reason}`)
 end

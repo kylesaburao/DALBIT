@@ -159,6 +159,29 @@ test("a flag alone may only turn on", function()
 	truthy(SettingsRules.check(r, "FlashSeen_Club", true), "a flag turns on")
 end)
 
+test("the panel's test entry takes a change only as its own control would", function()
+	-- catches a hook that applies before the server's values arrive (the panel would then send a default over them), one
+	-- that reaches a setting the panel doesn't draw (a flag), and one that skips check's types and steps
+	local client = table.clone(CLIENT)
+	client.Flags = "FlashSeen_Club"
+	local r = SettingsRules.fromConfig(function(name)
+		return client[name]
+	end)
+	truthy(not SettingsRules.hookChange(r, false, "ReduceMotion", true), "refused before the server's values")
+	truthy(not SettingsRules.hookChange(r, true, "FlashSeen_Club", true), "a flag is no panel setting")
+	truthy(not SettingsRules.hookChange(r, true, "Volume", 0.5), "an unknown name")
+	truthy(not SettingsRules.hookChange(r, true, nil, true), "no name")
+	truthy(not SettingsRules.hookChange(r, true, "ReduceMotion", 1), "a number for a toggle")
+	local ok, v = SettingsRules.hookChange(r, true, "ReduceMotion", true)
+	truthy(ok and v == true, "a toggle turns on")
+	ok, v = SettingsRules.hookChange(r, true, "ReduceMotion", false)
+	truthy(ok and v == false, "and off")
+	ok, v = SettingsRules.hookChange(r, true, "Music", 0.52)
+	truthy(ok, "a volume passes")
+	near(v, 0.5, "on a step, as check gives it")
+	truthy(SettingsNames.Inst.Hook ~= nil, "the hook has its name")
+end)
+
 -- ---------------------------------------------------------------- the slider
 test("slider: pointer to value and back", function()
 	near(SettingsRules.fromPointer(R, 100, 100, 200), 0, "at the rail's left end")

@@ -18,8 +18,18 @@
 --                        the Beat's low band averages (from the first band heard), its last onset and envelope
 --                        (ClubRigLevels.beat; ClubRigLevels.resume clears bandHeard)
 --   said                 the warnings said once, by reason (ClubRigHook.warnOnce)
---   owns, raving, looping, raveFlash, boostAt, raveAccent, raveAccentLens, cones, calmCap, room, vipLevels
---                        the rave's ask and the bus's reads this frame (ClubRigHook.ask)
+--   owns, raving, looping, raveFlash, boostAt, raveAccent, raveAccentLens, cones, calmCap, room, vipLevels, lamps
+--                        the rave's ask and the bus's reads this frame (ClubRigHook.ask; lamps the pattern slot's,
+--                        RaveBus's lamps, nil with no pattern)
+--   lampAccents, lampWhite
+--                        the pattern slot's lamp colours, the lasers' (CoordVenueLamps.colours over Kit; ClubRig, at
+--                        start; none and the rig's white until then)
+--   strobeFire, strobeLevel
+--                        each strobe's last flashed fire beat by its number (CoordVenueLamps.flashed) and the level of its
+--                        pattern flash by place, nil outside one (ClubRigLook.flashes)
+--   lampLed, lampWallColour, lampWallBuilt
+--                        the LED walls' pattern levels by wall key, the LED wall's pattern colour written last (nil: its
+--                        built colours) and each of its panels' built colour (ClubRigLed.walls)
 --   dropUntil, peakUntil, rampUntil, drops, cuePos, holdDrops, holdPeaks, burst
 --                        the drops, peaks and the cue map's ramps (ClubRigDrops)
 --   emitters, strobeKeys, headKeys
@@ -47,6 +57,7 @@ local ClubRigBus = require("./ClubRigBus")
 local ClubRigConfig = require("./ClubRigConfig")
 local ClubRigFixtures = require("./ClubRigFixtures")
 local FlashGuard = require("./Show/FlashGuard")
+local RaveBuses = require("./RaveBuses")
 local RoomNames = require("./Show/RoomNames")
 local BuildNames = require("../DalbitShared/BuildNames")
 
@@ -114,6 +125,14 @@ export type State = {
 	calmCap: number?,
 	room: Bus?,
 	vipLevels: { number }?,
+	lamps: RaveBuses.Lamps?,
+	lampAccents: { [string]: Color3 },
+	lampWhite: Color3,
+	strobeFire: { [number]: number },
+	strobeLevel: { [number]: number? },
+	lampLed: { [string]: { number } },
+	lampWallColour: Color3?,
+	lampWallBuilt: { [BasePart]: Color3 },
 	dropUntil: number,
 	peakUntil: number,
 	rampUntil: number,
@@ -245,6 +264,14 @@ function ClubRigState.new(
 		calmCap = nil,
 		room = nil,
 		vipLevels = nil,
+		lamps = nil,
+		lampAccents = {},
+		lampWhite = cfg.white,
+		strobeFire = {},
+		strobeLevel = {},
+		lampLed = {},
+		lampWallColour = nil,
+		lampWallBuilt = {},
 		dropUntil = -math.huge,
 		peakUntil = -math.huge,
 		rampUntil = -math.huge,

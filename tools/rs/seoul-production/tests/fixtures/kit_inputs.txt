@@ -1,6 +1,7 @@
-Kit.ClubLife.Rave.Cones.MomentAccel = 1800
-Kit.ClubLife.Rave.Cones.MomentPanSpeed = 360
-Kit.ClubLife.Rave.Cones.MomentTiltSpeed = 270
+Kit.ClubLife.Rave.Cones.HeadTiltPastDown = 47.7
+Kit.ClubLife.Rave.Cones.MomentAccel = 2700
+Kit.ClubLife.Rave.Cones.MomentPanSpeed = 540
+Kit.ClubLife.Rave.Cones.MomentTiltSpeed = 405
 Kit.ClubLife.Show.PanHalfTurns = 3
 Kit.Detail.BEAM_CORE_W = 1.5
 Kit.Detail.BEAM_GLOW_T = 0.88

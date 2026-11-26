@@ -17,6 +17,9 @@
 # relative requires (./RaveSuite, ../client/..., ../../sound/client/..., ../../build/BuildNames, ../../build/PlaceNames,
 # ../../build/BuildingFrame, ../../services/.../Scope) resolve as in the repo. luau runs them with native code generation
 # (LUAU_FLAGS).
+# The parts are the flags-off regression set: RaveSuite views Kit with Kit.ShowCoord's Pattern.Enabled and
+# Landing.Enabled off; the coord harness suites (club/tests/show/coord_harness_eclipse*, coord_harness_stadium*) cover
+# the same rigs with the flags on.
 set -e
 BASE=946df14e
 PARTS="rave rave_hook rave_bus rave_room"

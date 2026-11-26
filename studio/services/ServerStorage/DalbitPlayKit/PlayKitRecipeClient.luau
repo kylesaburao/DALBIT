@@ -14,6 +14,7 @@
 --                                  timeoutS (default Timeout.Model) for the model to exist and, when given, to show
 --                                  stage `stage` or any stage but `notStage`; the reply is the snapshot with settled true
 --                                  when they held, and { found = false, why } when no model was built
+--   { kind = Kind.Coord, what, ... }   a show rig's samples or the client's log: PlayKitRecipeCoordClient's header
 --   { kind = Kind.Gui, gui }       the SurfaceGuis named `gui` in PlayerGui: { found, surfaces = { { adornee, enabled,
 --                                  texts, sample } } }, texts the count of TextLabels with words and sample the first
 --                                  Max.Texts of them
@@ -27,6 +28,7 @@ local Workspace = game:GetService("Workspace")
 
 local PlayKitGuard = require("./PlayKitGuard")
 local PlayKitJson = require("./PlayKitJson")
+local PlayKitRecipeCoordClient = require("./PlayKitRecipeCoordClient")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 local PlayKitRecipeRules = require("./PlayKitRecipeRules")
 local PlayKitRecipeSnap = require("./PlayKitRecipeSnap")
@@ -146,7 +148,7 @@ local function readOrder(req: { [string]: any }): OrderReply
 end
 
 local function answer(remote: RemoteEvent, id: any, req: any)
-	local reply: PlayKitRecipeRules.ModelSnap | GuiReply | OrderReply
+	local reply: PlayKitRecipeRules.ModelSnap | GuiReply | OrderReply | { [string]: any }
 	if type(req) ~= "table" then
 		reply = { found = false, why = "bad request", parts = {} }
 	elseif req.kind == Names.Kind.Model then
@@ -155,6 +157,8 @@ local function answer(remote: RemoteEvent, id: any, req: any)
 		reply = readGui(req)
 	elseif req.kind == Names.Kind.Order then
 		reply = readOrder(req)
+	elseif req.kind == Names.Kind.Coord then
+		reply = PlayKitRecipeCoordClient.answer(req)
 	else
 		reply = { found = false, why = "unknown kind " .. tostring(req.kind), parts = {} }
 	end

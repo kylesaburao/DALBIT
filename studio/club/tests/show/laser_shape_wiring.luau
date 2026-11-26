@@ -1,16 +1,17 @@
 --!strict
 -- Offline tests for the laser engine's shared surface for brief 76's coordinated shapes (studio/club/client/Show/Laser:
--- LaserNames, LaserDraw, LaserChaseShapes, LaserSnapShapes, LaserSync, LaserFire) on the shape fixture's venues
--- (studio/club/tests/show/fixtures/lasershapes.luau). Each check names the failure it catches: a shape added without
--- its level, its family or a draw module; a shape two modules claim; a room-level shape no module draws by shape; a
--- shape-dispatched shape the venue's record holds before its module lists it ready; a level-dispatched shape left out
--- of the record; a draw module or a firing rule that changes what the engine draws before its package fills it in; a
--- together sync that moves a laser off the shape's own move. Run from the repo root:
+-- LaserNames, LaserDraw, LaserChaseShapes, LaserSnapShapes, brief 85's LaserCoordFigures, LaserSync, LaserFire) on the
+-- shape fixture's venues (studio/club/tests/show/fixtures/lasershapes.luau). Each check names the failure it catches: a
+-- shape added without its level, its family or a draw module; a shape two modules claim; a room-level shape no module
+-- draws by shape; a shape-dispatched shape the venue's record holds before its module lists it ready; a level-dispatched
+-- shape left out of the record; a draw module or a firing rule that changes what the engine draws before its package
+-- fills it in; a together sync that moves a laser off the shape's own move. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_shape_wiring.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc = ...
 local LaserChaseShapes = require("../../client/Show/Laser/LaserChaseShapes")
+local LaserCoordFigures = require("../../client/Show/Laser/LaserCoordFigures")
 local LaserDraw = require("../../client/Show/Laser/LaserDraw")
 local LaserField = require("../../client/Show/Laser/LaserField")
 local LaserFire = require("../../client/Show/Laser/LaserFire")
@@ -23,7 +24,9 @@ local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 type Shape = LaserNames.Shape
 
 local LEVEL = LaserNames.Level
-local MODULES = { LaserChaseShapes, LaserSnapShapes }
+-- each shape module's dispatch surface (LaserDraw's ShapeModule)
+local MODULES: { { Shapes: { Shape }, Ready: { [Shape]: true } } } =
+	{ LaserChaseShapes, LaserSnapShapes, LaserCoordFigures }
 
 local passed, failed = 0, 0
 local function check(ok: boolean, what: string)

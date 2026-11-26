@@ -88,6 +88,7 @@
 -- ClubFixtures.rigOf), the Building found by its folders' ChildAdded with no yield. Build tags the ECLIPSE rig, so on a
 -- current build that second path only meets a rig already running, which add ignores; it stays so a place whose Building
 -- was built without the tag still runs its show. A
+-- rig outside the Workspace (a stored copy where clients see it) warns once and runs nothing. A
 -- rig's venue is its VenueNames.Attr.Venue (nil: VenueNames.Default); each session writes only RaveBuses.of(its venue
 -- id) and reads its venue's Kit.ShowVenues entry. A rig whose venue id names no venue warns once and runs nothing; a
 -- venue whose rigs run no session (no Rave values: a dormant venue, VenueRigs.idle) warns once per venue and runs
@@ -287,6 +288,13 @@ end
 local function add(rig: Instance)
 	if not rig:IsA("Model") then
 		warnOnce(rig:GetFullName(), "a " .. rig.ClassName .. " carries the show rig tag; only a rig model runs a show")
+		return
+	end
+	if not rig:IsDescendantOf(workspace) then
+		warnOnce(
+			rig:GetFullName(),
+			"a rig outside the Workspace carries the show rig tag (a stored copy); it runs no show"
+		)
 		return
 	end
 	local watching: RBXScriptConnection? = watches[rig]

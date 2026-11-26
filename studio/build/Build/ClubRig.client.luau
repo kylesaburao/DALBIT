@@ -5,7 +5,8 @@
 -- wall and the console's LED face run their patterns, the lasers fire on bursts and sweep and spread their fan, the
 -- north glass's lines chase and the light under the flush door pulses, all with the music's level; the halo's glow lines
 -- breathe with the set's swell, and the corona with the halo's glow; the VIP dance inlay pulses on the club signal.
--- This script is the rig's facade: its lookups, its two frame handlers and their order. The parts are the ClubRig*
+-- This script is the rig's facade: its lookups, its two frame handlers and their order (render steps bound after the
+-- rig session's, Kit.ClientGate.Render, so each frame renders the bus RaveRig's session wrote in it). The parts are the ClubRig*
 -- ModuleScripts in ReplicatedStorage.DalbitClub (studio/club/client), each with its contract in its header:
 --   ClubRigNames     the names ClubRig reads that no other module exports
 --   ClubRigConfig    the build values, read once from this script's attributes
@@ -42,6 +43,8 @@
 -- and Beat are 0 and Burst false (ClubRigLevels.rest), and the rig's BuildNames.Rig.Dormant attribute is true. Running
 -- again, ClubRigLevels.resume re-anchors the clock and the drop averages as joining mid-set does, so the time away is
 -- no drop. No camera yet counts as near; a rig that is not a Model has no box, runs everywhere and says so once.
+-- Stopped for good when destroyed or once out of the game (a streamed-out rig is parented to nil, not destroyed): its
+-- handlers off and its landing lights destroyed.
 -- Nothing it sets replicates. Values are attributes the build wrote on this script (Kit.Detail, Kit.Light, the colours,
 -- and the pit's box on the Building's frame). Template (RunContext Client, disabled): Build clones it into the Eclipse
 -- zone's Rig model. Mirror of studio/build/Build/ClubRig.client.luau in the project folder.
@@ -90,6 +93,8 @@ type ClubRigLed = typeof(require(ReplicatedStorage.DalbitClub.ClubRigLed))
 type ClubRigLasers = typeof(require(ReplicatedStorage.DalbitClub.ClubRigLasers))
 type ClubRigHalo = typeof(require(ReplicatedStorage.DalbitClub.ClubRigHalo))
 type ClubRigInlay = typeof(require(ReplicatedStorage.DalbitClub.ClubRigInlay))
+type LandingRig = typeof(require(ReplicatedStorage.DalbitClub.LandingRig))
+type CoordVenueLamps = typeof(require(ReplicatedStorage.DalbitClub.CoordVenueLamps))
 local club = ReplicatedStorage:WaitForChild(ClubNames.Inst.DalbitClub)
 local M = ClubRigNames.Module
 local ClubCues = require(club:WaitForChild(M.ClubCues)) :: ClubCues
@@ -108,6 +113,7 @@ local Led = require(club:WaitForChild(M.ClubRigLed)) :: ClubRigLed
 local Lasers = require(club:WaitForChild(M.ClubRigLasers)) :: ClubRigLasers
 local Halo = require(club:WaitForChild(M.ClubRigHalo)) :: ClubRigHalo
 local Inlay = require(club:WaitForChild(M.ClubRigInlay)) :: ClubRigInlay
+local Lamps = require(club:WaitForChild(M.CoordVenueLamps)) :: CoordVenueLamps
 
 local R = BuildNames.Rig
 
@@ -134,6 +140,33 @@ local music = if musicValue ~= nil and musicValue:IsA("AudioPlayer") then musicV
 local analyzer = Levels.analyzer(script, music)
 local s = State.new(rig, script, clubLife, music, analyzer, cfg, fx, Bus.of(rig), ClubCues.new(warn))
 local inlay = Inlay.new(ref(R.VipDance))
+-- the pattern slot's lamps in the lasers' colours (brief 85)
+s.lampAccents, s.lampWhite = Lamps.colours(Kit)
+
+-- the landing light (brief 85 item 6): none, and its module not loaded, while Kit.ShowCoord.Landing.Enabled is false
+local Landing: LandingRig? = nil
+local landing: typeof(require(ReplicatedStorage.DalbitClub.LandingRig).new(rig)) = nil
+local feedLanding: ((number, Vector3, Vector3, number, number, number, number, number) -> ())? = nil
+-- whether a real landing light owns a head's or par's floor (its own SpotLight is then off), and the answer of none owning
+local owning: ((number) -> boolean)? = nil
+local function owningNone(_: number): boolean
+	return false
+end
+-- the pars' landing keys follow every head's (ClubRigPars.land and landed)
+local parKeys = #s.fx.heads
+if Kit.ShowCoord.Landing.Enabled then
+	local module = require(club:WaitForChild(M.LandingRig)) :: LandingRig
+	local made = module.new(rig)
+	Landing, landing = module, made
+	if made ~= nil then
+		feedLanding = function(key, hit, from, radius, level, r, g, b)
+			module.add(made, key, hit, from, radius, level, r, g, b)
+		end
+		owning = function(key)
+			return module.owns(made, key)
+		end
+	end
+end
 
 -- one frame, its parts in the order their writes land
 local function frame(dt: number)
@@ -157,6 +190,21 @@ local function frame(dt: number)
 	Haze.step(s)
 	Pars.pars(s)
 	Pars.strobes(s)
+	if Landing ~= nil and landing ~= nil and feedLanding ~= nil then
+		-- a playing pattern's landing brightness (the bus's lamps, RaveBus), else the Kit default; the heads' spots and
+		-- the pars' (as this frame lit them), the pars keyed after every head
+		local lamps = s.lamps
+		local radius = Kit.ShowCoord.Landing.EclipseRadius
+		Landing.setBase(landing, if lamps ~= nil then lamps.landing else nil)
+		Landing.begin(landing)
+		Heads.land(s, radius, feedLanding)
+		Pars.land(s, radius, parKeys, feedLanding)
+		Landing.commit(landing)
+		if owning ~= nil then
+			Heads.landed(s, owning)
+			Pars.landed(s, parKeys, owning)
+		end
+	end
 	Led.walls(s)
 	Lasers.step(s)
 	Led.glass(s)
@@ -189,32 +237,61 @@ end
 local near = Kit.ClientGate.ClubRig
 local gate = ProximityGate.new(near.Margin, near.Hysteresis, near.Interval)
 
-local connections = {
-	RunService.RenderStepped:Connect(function(dt: number)
-		local active, changed = ProximityGate.step(gate, dt, cameraDistance)
-		if changed then
-			rig:SetAttribute(R.Dormant, not active)
-			if active then
-				Levels.resume(s)
-			else
-				Levels.rest(s)
+-- the frame and the inlay as render steps after the rig session's (Kit.ClientGate.Render), so the frame renders the bus
+-- the session wrote this frame
+local render = Kit.ClientGate.Render
+local renderAt = Enum.RenderPriority.Camera.Value + render.RigAfter
+local steps = { render.RigStep, render.InlayStep }
+RunService:BindToRenderStep(render.RigStep, renderAt, function(dt: number)
+	local active, changed = ProximityGate.step(gate, dt, cameraDistance)
+	if changed then
+		rig:SetAttribute(R.Dormant, not active)
+		if active then
+			Levels.resume(s)
+		else
+			Levels.rest(s)
+			if Landing ~= nil and landing ~= nil then
+				Landing.begin(landing)
+				Landing.commit(landing)
+				Heads.landed(s, owningNone)
+				Pars.landed(s, parKeys, owningNone)
 			end
 		end
-		if active then
-			frame(dt)
-		end
-	end),
-	RunService.RenderStepped:Connect(function(dt: number)
-		if gate.active then
-			Inlay.step(inlay, s, dt)
-		end
-	end),
-}
--- destroyed (a rebuild): its handlers off
-local stopping: RBXScriptConnection
-stopping = script.Destroying:Connect(function()
-	stopping:Disconnect()
-	for _, conn in connections do
-		conn:Disconnect()
+	end
+	if active then
+		frame(dt)
+	end
+end)
+RunService:BindToRenderStep(render.InlayStep, renderAt, function(dt: number)
+	if gate.active then
+		Inlay.step(inlay, s, dt)
+	end
+end)
+-- stopped once, when destroyed (a rebuild) or out of the game (the rig streamed out, which parents it to nil and never
+-- destroys it): its handlers off and the landing light's lights gone, so a streamed-out rig feeds nothing and the copy
+-- that runs when it streams back in is the only one
+local destroying: RBXScriptConnection
+local leaving: RBXScriptConnection
+local stopped = false
+local function stop()
+	if stopped then
+		return
+	end
+	stopped = true
+	destroying:Disconnect()
+	leaving:Disconnect()
+	if Landing ~= nil and landing ~= nil then
+		Landing.destroy(landing)
+		Heads.landed(s, owningNone)
+		Pars.landed(s, parKeys, owningNone)
+	end
+	for _, step in steps do
+		RunService:UnbindFromRenderStep(step)
+	end
+end
+destroying = script.Destroying:Connect(stop)
+leaving = script.AncestryChanged:Connect(function()
+	if not script:IsDescendantOf(game) then
+		stop()
 	end
 end)
