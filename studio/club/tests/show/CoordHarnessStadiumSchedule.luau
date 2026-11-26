@@ -90,7 +90,7 @@ function CoordHarnessStadiumSchedule.of(world: CoordHarnessStadiumWorld.World): 
 		local run = pos.run
 		if frame ~= nil and run ~= nil then
 			if current == nil or current.startBeat ~= run.startBeat or current.pattern ~= frame.pattern then
-				current = {
+				local fresh: Run = {
 					pattern = frame.pattern,
 					variant = frame.variant,
 					reversed = run.reversed,
@@ -101,7 +101,8 @@ function CoordHarnessStadiumSchedule.of(world: CoordHarnessStadiumWorld.World): 
 					endT = timeAt(run.endBeat),
 					stages = {},
 				}
-				table.insert(runs, current)
+				table.insert(runs, fresh)
+				current = fresh
 			end
 			local open: Run = current :: Run
 			local last = open.stages[#open.stages]

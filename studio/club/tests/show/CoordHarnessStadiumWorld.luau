@@ -157,7 +157,13 @@ local function colours(t: any, seen: { [any]: boolean }, meta: any)
 	end
 end
 
-local function moduleScript(env: CoordHarnessStadiumRoblox.Env, modules: { [any]: any }, name: string, parent: Fake, m: any)
+local function moduleScript(
+	env: CoordHarnessStadiumRoblox.Env,
+	modules: { [any]: any },
+	name: string,
+	parent: Fake,
+	m: any
+)
 	local inst = env.new(NAMES.ModuleScript, name, parent)
 	modules[inst] = m
 end
@@ -228,7 +234,7 @@ function CoordHarnessStadiumWorld.new(opts: Opts, ...: string): World
 			return clock.t
 		end,
 	}
-	setmetatable(modules, {
+	setmetatable(modules :: any, {
 		__index = function(map: { [any]: any }, key: any): any
 			local src = if type(key) == "string" then sources[key] else nil
 			if src == nil then

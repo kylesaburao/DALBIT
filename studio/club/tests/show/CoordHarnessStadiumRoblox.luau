@@ -28,6 +28,40 @@ local RaveRoblox = require("../RaveRoblox")
 
 local CoordHarnessStadiumRoblox = {}
 
+-- the Luau built-ins a loaded source falls back to after the fakes' globals (RaveSuite's GLOBALS, the rave tests' list)
+local BUILTINS = table.freeze({
+	assert = assert,
+	error = error,
+	getmetatable = getmetatable,
+	setmetatable = setmetatable,
+	ipairs = ipairs,
+	pairs = pairs,
+	next = next,
+	pcall = pcall,
+	xpcall = xpcall,
+	print = print,
+	rawequal = rawequal,
+	rawget = rawget,
+	rawlen = rawlen,
+	rawset = rawset,
+	select = select,
+	tonumber = tonumber,
+	tostring = tostring,
+	type = type,
+	unpack = unpack,
+	newproxy = newproxy,
+	math = math,
+	string = string,
+	table = table,
+	coroutine = coroutine,
+	os = os,
+	utf8 = utf8,
+	bit32 = bit32,
+	buffer = buffer,
+	debug = debug,
+	vector = vector,
+})
+
 -- the fakes are as dynamic as the scripts that read them
 export type Fake = any
 export type Env = {
@@ -113,7 +147,7 @@ V3.__index = function(v: Fake, k: string): any
 	end
 	return baseIndex(v, k)
 end
-V3.__unm = function(a: Fake): Fake
+(V3 :: any).__unm = function(a: Fake): Fake
 	return v3(-a.X, -a.Y, -a.Z)
 end
 V3.__mul = function(a: Fake, b: Fake): Fake
@@ -227,7 +261,8 @@ local CFrame = table.freeze({
 	end,
 	-- Roblox's: X, then Y, then Z, about the frame's own axes (Rx * Ry * Rz)
 	Angles = function(rx: number, ry: number, rz: number): Fake
-		local cx, sx, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
+		local cx, sx, cy, sy, cz, sz =
+			math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
 		local zero = v3(0, 0, 0)
 		local rX = cf(zero, X_AXIS, v3(0, cx, sx), v3(0, -sx, cx))
 		local rY = cf(zero, v3(cy, 0, -sy), Y_AXIS, v3(sy, 0, cy))
@@ -372,7 +407,7 @@ function methods.GetPivot(o: Fake): Fake
 end
 
 local function fire(signal: Fake, ...: any)
-	for _, h in table.clone(signal.handlers) do
+	for _, h: any in table.clone(signal.handlers) do
 		if not h.off then
 			h.fn(...)
 		end
@@ -382,7 +417,7 @@ end
 function CoordHarnessStadiumRoblox.new(): Env
 	local env: Env = {} :: Env
 	env.new = RaveRoblox.new
-	env.data = data
+	env.data = data :: any
 	env.fire = fire
 	env.warns = {}
 	env.tags = {}
@@ -514,17 +549,20 @@ function CoordHarnessStadiumRoblox.new(): Env
 		workspace = ws,
 	}
 	env.globals = globals
-	local base = setmetatable(globals, { __index = getfenv(1) })
+	local base = setmetatable(globals, { __index = BUILTINS })
 	function env.load(src: string, name: string, modules: { [any]: any }): any
 		local function requireFn(x: any): any
 			local key = if type(x) == "string" then (string.match(x, NAMES.Relative) or x) else x
 			local m = modules[key]
-			assert(m ~= nil, `CoordHarnessStadiumRoblox: {name} requires {tostring(x)}, which the harness doesn't provide`)
+			assert(
+				m ~= nil,
+				`CoordHarnessStadiumRoblox: {name} requires {tostring(x)}, which the harness doesn't provide`
+			)
 			return m
 		end
 		local chunk, err = loadstring(src, name)
 		assert(chunk ~= nil, `CoordHarnessStadiumRoblox: {name} does not compile: {tostring(err)}`)
-		setfenv(chunk, setmetatable({ require = requireFn, script = { Name = name } }, { __index = base }))
+		setfenv(chunk, setmetatable({ require = requireFn, script = { Name = name } }, { __index = base }) :: any)
 		return chunk()
 	end
 	return env
