@@ -14,6 +14,9 @@
 --       TRACK_HARD, TEST_MAP, RIG_ATTRS, LED_WHITE, BUILT_BLUE, BUILT_LENS, ROOM_TILES, tileAt, FLASH_HEADS) and the bus
 --       helpers (clearBus, withPoses).
 -- Its state is RaveRoblox.state and the world each run makes. Each world stands on Kit.Site, whatever Kit.Building is.
+-- Its Kit is RaveSuite's flags-off view (Kit.ShowCoord's Pattern.Enabled and Landing.Enabled off), so DalbitClub holds
+-- no pattern-slot or landing-light module: these parts are the flags-off regression set, and the coord harness suites
+-- (club/tests/show/coord_harness_eclipse*, coord_harness_stadium*) run the same rigs with the flags on.
 local RaveSuite = require("./RaveSuite")
 local RaveRoblox = require("./RaveRoblox")
 local ClubRave = require("../client/ClubRave")
