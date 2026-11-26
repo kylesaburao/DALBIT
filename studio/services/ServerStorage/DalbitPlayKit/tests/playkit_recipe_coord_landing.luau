@@ -2,11 +2,13 @@
 -- Offline tests for the coordinated-firing play recipes' landing judgement (ServerStorage.DalbitPlayKit.
 -- PlayKitRecipeCoordLanding; brief 85 item 12), calibrated to PASS on a correct landing light and FAIL on a planted fault.
 -- They catch: fewer lights than heads lit (under the budget) passing; lights over the budget passing; a drawn pool under a
--- real light passing at the stadium; a lens light left on where a light owns it passing at ECLIPSE; ECLIPSE's canopy (its
--- head spots and the pars' own lights, PlayKitRecipeCoordData's want.landing) failing, or passing with the pars dark, a
--- head spot missing or one light too many; the stadium's pools judging ECLIPSE; a census short of the spec reading as a
--- FAIL; a FAIL with no count of broken states or their longest run; a window with no light on reading as a FAIL rather
--- than NOT RUN. Test data, except ECLIPSE's spec counts from PlayKitRecipeCoordData.
+-- real light passing at the stadium; a lens light left on where a light owns it passing at ECLIPSE; ECLIPSE's canopy (a
+-- landing light per head and par lit, PlayKitRecipeCoordData's want.landing) failing, or passing with the pars lit by
+-- their own lights alone, the pars dark, a light missing or one too many; a light not of the form (a par's own Angle 90
+-- unshadowed light, a narrow lens light, a dark light) counting; the stadium's pools
+-- judging ECLIPSE; a census short of the spec reading as a FAIL; a FAIL with no count of broken states or their longest
+-- run; a window with no light on reading as a FAIL rather than NOT RUN. Test data, except ECLIPSE's spec counts from
+-- PlayKitRecipeCoordData.
 -- Run from the repo root:
 --     luau studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_coord_landing.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -89,8 +91,8 @@ local BUDGET = 3
 local ECL4: Landing.Spec = { budget = 4, drawsPools = false }
 local STADIUM: Landing.Spec = { budget = BUDGET, drawsPools = true }
 
--- ECLIPSE's canopy as the spec has it (PlayKitRecipeCoordData): every head lit, each with a landing light, and the pars
--- lit, their own lights making up the spec's real landing lights
+-- ECLIPSE's canopy as the spec has it (PlayKitRecipeCoordData): every head and par lit, each with a landing light of the
+-- form, its lights the spec's count
 local CANOPY = Data.Venues.eclipse.cases[Data.Case.Canopy].want :: Data.Want
 local HEADS = CANOPY.heads
 local PEAK = CANOPY.landing
@@ -101,7 +103,7 @@ local function row(n: number, lit: number): string
 	return string.rep("1", lit) .. string.rep("0", n - lit)
 end
 local function canopy(t: number, heads: number, pars: number, x: Extra?): Sample
-	local e: Extra = x or { lights = heads, owned = heads }
+	local e: Extra = x or { lights = heads + pars, owned = heads }
 	return at(t, { [FAM.Heads] = row(HEADS, heads), [FAM.Pars] = row(PARS, pars) }, e)
 end
 
@@ -138,50 +140,79 @@ test("a broken state's evidence counts the broken states and their longest run",
 	)
 end)
 
-test("ECLIPSE: every head spot lit and the pars lit reach the spec's real landing lights and pass", function()
+test("ECLIPSE: a landing light for every head and par lit reaches the spec's count and passes", function()
 	local samples = { canopy(0, HEADS - 1, PARS), canopy(0.5, HEADS, PARS) }
 	local v = Landing.judge(samples, ECLIPSE, ECL, 0, 1)
 	expect(v.status == STATUS.Pass, v.evidence)
 	expect(
-		string.find(v.evidence, string.format("real landing lights %d of the spec's %d", PEAK, PEAK), 1, true) ~= nil
+		string.find(v.evidence, string.format("lights %d of budget %d and the spec's %d", PEAK, PEAK, PEAK), 1, true)
+			~= nil,
+		v.evidence
 	)
 end)
 
-test("ECLIPSE: planted faults against the spec's real landing lights fail", function()
-	local parsDark = Landing.judge({ canopy(0, HEADS, 0) }, ECLIPSE, ECL, 0, 1)
-	expect(parsDark.status == STATUS.Fail, "the pars dark passed: " .. parsDark.evidence)
+test("ECLIPSE: planted faults against the spec's landing lights fail", function()
+	-- the pars lit with no landing light of the form (today's own par lights): the head spots alone
+	local parsUnformed =
+		Landing.judge({ canopy(0, HEADS, PARS, { lights = HEADS, owned = HEADS }) }, ECLIPSE, ECL, 0, 1)
+	expect(parsUnformed.status == STATUS.Fail, "the pars with no landing light passed: " .. parsUnformed.evidence)
+	local parsDark = Landing.judge({ canopy(0, HEADS, 0, { lights = HEADS, owned = HEADS }) }, ECLIPSE, ECL, 0, 1)
+	expect(parsDark.status == STATUS.Fail, "the pars dark all window passed: " .. parsDark.evidence)
 	local spotsShort =
-		Landing.judge({ canopy(0, HEADS, PARS, { lights = HEADS - 1, owned = HEADS - 1 }) }, ECLIPSE, ECL, 0, 1)
-	expect(spotsShort.status == STATUS.Fail, "a head spot missing passed: " .. spotsShort.evidence)
-	local lensOn = Landing.judge({ canopy(0, HEADS, PARS, { lights = HEADS, owned = HEADS - 1 }) }, ECLIPSE, ECL, 0, 1)
+		Landing.judge({ canopy(0, HEADS, PARS, { lights = PEAK - 1, owned = HEADS }) }, ECLIPSE, ECL, 0, 1)
+	expect(spotsShort.status == STATUS.Fail, "a landing light missing passed: " .. spotsShort.evidence)
+	local lensOn = Landing.judge({ canopy(0, HEADS, PARS, { lights = PEAK, owned = HEADS - 1 }) }, ECLIPSE, ECL, 0, 1)
 	expect(lensOn.status == STATUS.Fail, "a lens light left on passed: " .. lensOn.evidence)
-	local over =
-		Landing.judge({ canopy(0, HEADS, PARS, { lights = HEADS + 1, owned = HEADS + 1 }) }, ECLIPSE, ECL, 0, 1)
-	expect(over.status == STATUS.Fail, "a landing light over the heads lit passed: " .. over.evidence)
 end)
 
-test("ECLIPSE: more real landing lights than the spec's (a par too many) fail", function()
+test("ECLIPSE: more landing lights than the spec's (a par too many) fail", function()
 	local extra: Census = {
 		venue = "eclipse",
 		ids = { [FAM.Heads] = ids("H", HEADS), [FAM.Pars] = ids("P", PARS + 1) },
 	}
 	local over = at(0, { [FAM.Heads] = row(HEADS, HEADS), [FAM.Pars] = row(PARS + 1, PARS + 1) }, {
-		lights = HEADS,
+		lights = PEAK + 1,
 		owned = HEADS,
 	})
-	local v = Landing.judge({ over }, extra, ECL, 0, 1)
+	local v = Landing.judge({ over }, extra, { budget = PEAK + 1, drawsPools = false, peak = PEAK }, 0, 1)
 	expect(v.status == STATUS.Fail and string.find(v.evidence, "over the spec's", 1, true) ~= nil, v.evidence)
 end)
 
 test("ECLIPSE: the stadium's pools in the sample never judge ECLIPSE by the stadium's rule", function()
-	local samples = { canopy(0, HEADS, PARS, { lights = HEADS, owned = HEADS, pools = HEADS, cones = 0 }) }
+	local samples = { canopy(0, HEADS, PARS, { lights = PEAK, owned = HEADS, pools = HEADS, cones = 0 }) }
 	local v = Landing.judge(samples, ECLIPSE, ECL, 0, 1)
 	expect(v.status == STATUS.Pass, v.evidence)
 end)
 
-test("ECLIPSE: a census short of the spec's real landing lights is NOT RUN", function()
+test("ECLIPSE: a census short of the spec's landing lights is NOT RUN", function()
 	local short: Census = { venue = "eclipse", ids = { [FAM.Heads] = ids("H", HEADS) } }
 	expect(Landing.judge({ canopy(0, HEADS, 0) }, short, ECL, 0, 1).status == STATUS.NotRun)
+end)
+
+-- the landing light's form: test data around a form read from a Kit-shaped table
+local FORM = Landing.form({ Angle = 60, Shadows = true })
+local function light(angle: number, shadows: boolean): Landing.Light
+	return { lit = true, angle = angle, shadows = shadows }
+end
+
+test("form: a shadowed SpotLight at the form's Angle or wider is a landing light", function()
+	expect(Landing.formed(light(FORM.angle, true), FORM) == nil)
+	expect(Landing.formed(light(FORM.angle + 15, true), FORM) == nil, "a light opened wider (LandingLights.stand)")
+end)
+
+test("form: a par's own light at Angle 90 unshadowed is no landing light, so the pars' count FAILs", function()
+	local why = Landing.formed(light(90, false), FORM)
+	expect(why == "unshadowed", tostring(why))
+	-- the sampler counts formed lights only: the pars' own lights add none
+	local parsOwn = Landing.judge({ canopy(0, HEADS, PARS, { lights = HEADS, owned = HEADS }) }, ECLIPSE, ECL, 0, 1)
+	expect(parsOwn.status == STATUS.Fail, parsOwn.evidence)
+end)
+
+test("form: narrow or dark is no landing light", function()
+	expect(Landing.formed(light(FORM.angle - 40, true), FORM) ~= nil, "a narrow lens light passed")
+	local dark = light(FORM.angle, true)
+	dark.lit = false
+	expect(Landing.formed(dark, FORM) == "dark")
 end)
 
 test("no landing light on is NOT RUN", function()

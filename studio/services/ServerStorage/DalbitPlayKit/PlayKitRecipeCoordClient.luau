@@ -40,10 +40,11 @@
 --            decor no Led element addresses, so it is not read; the stadium's LED is not read here
 --   peaks    the heads lit brighter than the rest (PlayKitRecipeCoordRules.peakSignature over an ECLIPSE lens light's
 --            Brightness, a stadium cone beam's opacity), for a pointer that walks by level
---   landing  lights: the SpotLights lit in the venue's own landing light Folder (LandingLights.folderName of the venue);
+--   landing  lights: the lit SpotLights in the landing light's form (PlayKitRecipeCoordLanding.formed: shadowed, Angle
+--            Kit.ShowCoord.Landing's or wider) in the venue's own landing light Folder (LandingLights.folderName of the
+--            venue) or anywhere under its rig (a fixture's own light counts once it takes the form);
 --            pools (the stadium only, the one venue that draws them): its cones' pool parts (StadiumRigNames.Pool) whose
---            beam is Enabled; cones: the stadium's lit heads; owned: ECLIPSE heads lit with their own lens light off. ECLIPSE's
---            pars' own lights are landing lights too: the judgement reads them from the pars family
+--            beam is Enabled; cones: the stadium's lit heads; owned: ECLIPSE heads lit with their own lens light off
 --   reduce   the player's REDUCE MOTION attribute (Kit.House.ReduceMotion) on each frame
 -- Reads only; nothing in the place changes. Test: the judgements are the PlayKitRecipeCoord* modules' tests; this glue is
 -- proved by a Play run against the calibrated rules. ModuleScript at ServerStorage.DalbitPlayKit.PlayKitRecipeCoordClient
@@ -57,6 +58,8 @@ local Workspace = game:GetService("Workspace")
 
 local PlayKitLog = require("./PlayKitLog")
 local PlayKitNames = require("./PlayKitNames")
+local PlayKitRecipeCoordLanding = require("./PlayKitRecipeCoordLanding")
+local PlayKitRecipeCoordLimits = require("./PlayKitRecipeCoordLimits")
 local PlayKitRecipeCoordRules = require("./PlayKitRecipeCoordRules")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 local PlayKitStaged = require("./PlayKitStaged")
@@ -86,6 +89,7 @@ local ATTR = CoordVenue.Attr
 local FAM = PlayKitRecipeCoordRules.Fam
 local CHAR = PlayKitRecipeCoordRules.Char
 local RECORD_COS = math.cos(math.rad(PlayKitRecipeCoordRules.AimRecordDeg))
+local LANDING_FORM = PlayKitRecipeCoordLanding.form(Kit.ShowCoord.Landing)
 local ID_SEP = "/"
 -- ECLIPSE's LED panel walls by the pattern slot's Led element (CoordSites.LedId) that drives them: the Wall element
 -- shows on the LedWall (ClubRigLed); the other elements are lights, the halo and the corona, not panels
@@ -106,6 +110,8 @@ type Emitter = {
 type Fixtures = {
 	families: { [string]: { Emitter } },
 	pools: { Beam },
+	-- every SpotLight under the rig: a fixture's own light counts as a landing light once it takes the form
+	spots: { SpotLight },
 	ecl: boolean,
 	-- the heads' white as rendered (the stadium's cones: quantised; ECLIPSE's: the white itself)
 	headWhite: Color3,
@@ -269,9 +275,16 @@ local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
 		families[FAM.Heads] = stadiumCones()
 		families[FAM.Strobes] = stadiumStrobes(rig)
 	end
+	local spots: { SpotLight } = {}
+	for _, d in rig:GetDescendants() do
+		if d:IsA("SpotLight") then
+			table.insert(spots, d)
+		end
+	end
 	return {
 		families = families,
 		pools = if isEclipse then {} else stadiumPools(),
+		spots = spots,
 		ecl = isEclipse,
 		headWhite = Color3.new(),
 	}
@@ -364,13 +377,25 @@ local function stringOf(attr: any): string?
 	return if type(attr) == "string" then attr else nil
 end
 
+-- a SpotLight in the landing light's form (PlayKitRecipeCoordLanding.formed)
+local function formed(light: SpotLight): boolean
+	local lit = light.Enabled and light.Brightness > 0
+	return PlayKitRecipeCoordLanding.formed({ lit = lit, angle = light.Angle, shadows = light.Shadows }, LANDING_FORM)
+		== nil
+end
+
 local function landingOf(s: Sample, venue: string, fx: Fixtures)
 	local folder = Workspace:FindFirstChild(LandingLights.folderName(venue))
 	for _, d in childrenOf(folder) do
 		for _, light in d:GetChildren() do
-			if light:IsA("SpotLight") and light.Enabled and light.Brightness > 0 then
+			if light:IsA("SpotLight") and formed(light) then
 				s.lights += 1
 			end
+		end
+	end
+	for _, light in fx.spots do
+		if formed(light) then
+			s.lights += 1
 		end
 	end
 	if fx.ecl then
@@ -466,21 +491,7 @@ end
 
 -- the head limits this client runs: the stadium page's and its Kit's head inputs
 local function limitsNow(): { [string]: any }
-	local cones, detail = Kit.ClubLife.Rave.Cones, Kit.Detail
-	return {
-		stadium = SeoulShowPlan.Production.HeadLimits,
-		inputs = {
-			panHalfTurns = Kit.ClubLife.Show.PanHalfTurns,
-			panSpeed = cones.MomentPanSpeed,
-			tiltSpeed = cones.MomentTiltSpeed,
-			accel = cones.MomentAccel,
-			tiltPastDown = cones.HeadTiltPastDown,
-			headPanSpeed = detail.HEAD_PAN_SPEED,
-			headTiltSpeed = detail.HEAD_TILT_SPEED,
-			headTiltMax = detail.HEAD_TILT_MAX,
-			momentSpeed = cones.MomentSpeed,
-		},
-	}
+	return { stadium = SeoulShowPlan.Production.HeadLimits, inputs = PlayKitRecipeCoordLimits.inputs(Kit) }
 end
 
 local function censusOf(venue: string, fx: Fixtures): Census
