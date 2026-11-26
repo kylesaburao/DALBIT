@@ -22,10 +22,12 @@
 --            level its lit Brightness (parLevels)
 --   led      the LED wall's panels (each part with a Col attribute): lit while Transparency is under Kit.Detail.LED_DIM
 --   landing  the SpotLights lit in ECLIPSE's landing light Folder (LandingLights.folderName) in the workspace; landingForm
---            those of them in the landing form (shadowed, Kit.ShowCoord.Landing's Angle or wider), formLights every lit SpotLight
+--            those of them in the landing form (PlayKitRecipeCoordLanding.formed on Kit.ShowCoord.Landing: shadowed, its Angle or
+--            wider), formLights every lit SpotLight
 --            in that form there or under the rig (a fixture's own light counts once it takes the form); owned the
 --            heads lit with their own light disabled
 -- Shot.attrs is the rig's CoordVenue.Attr attributes (the pattern playing as the rig shows it).
+local Landing = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordLanding")
 local LandingLights = require("../../client/Show/Coord/LandingLights")
 local RaveRoblox = require("../RaveRoblox")
 local VenueNames = require("../../client/VenueNames")
@@ -75,8 +77,8 @@ export type Census = {
 	white: any,
 	dim: number,
 	landing: string,
-	-- the landing light's form (Kit.ShowCoord.Landing): a shadowed SpotLight of this Angle or wider
-	form: { angle: number },
+	-- the landing light's form (PlayKitRecipeCoordLanding.form of Kit.ShowCoord.Landing)
+	form: Landing.Form,
 	-- every SpotLight under the rig at the census (a fixture's own light may take the landing form)
 	rigSpots: { any },
 }
@@ -219,7 +221,7 @@ function CoordHarnessEclipseRead.census(world: World.World, Kit: any): Census
 		white = Kit.LightColorLed,
 		dim = Kit.Detail.LED_DIM,
 		landing = LandingLights.folderName(VenueNames.Default),
-		form = { angle = Kit.ShowCoord.Landing.Angle },
+		form = Landing.form(Kit.ShowCoord.Landing),
 		rigSpots = rigSpots,
 	}
 end
@@ -235,11 +237,11 @@ local function lampChars(lights: { any }, white: any, into: { string })
 	end
 end
 
--- a SpotLight in the landing light's form (INDEX.md "Landing light"): shadowed, its Angle Kit.ShowCoord.Landing's or
--- wider (LandingLights.stand widens a spot standing near its fixture so its cone still covers the pool, never narrower)
+-- a lit SpotLight in the landing light's form (the recipe's one definition, PlayKitRecipeCoordLanding.formed)
 local function inForm(c: Census, spot: any): boolean
 	local angle = prop(spot, PROP.Angle)
-	return prop(spot, PROP.Shadows) == true and type(angle) == "number" and angle >= c.form.angle
+	local light = { lit = true, angle = if type(angle) == "number" then angle else 0, shadows = prop(spot, PROP.Shadows) == true }
+	return Landing.formed(light, c.form) == nil
 end
 
 -- the landing Folder's lit SpotLights, those of them in the landing form, and every lit SpotLight in the form under the
@@ -440,7 +442,7 @@ function CoordHarnessEclipseRead.samples(c: Census, shots: { Shot }, reduce: boo
 				peaks = peaks,
 				aims = aims,
 				heading = {},
-				lights = s.landing,
+				lights = s.formLights,
 				pools = 0,
 				cones = 0,
 				owned = s.owned,
