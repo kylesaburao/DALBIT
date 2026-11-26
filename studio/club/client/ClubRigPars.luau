@@ -8,6 +8,12 @@
 --   ClubRigPars.strobes(s)  -- each strobe fires straight down on its own flash (s.strobeLit), at StrobeBrightness
 --       (times the rave's beat flash boost, s.raveBoost, and a pattern flash's level, s.strobeLevel); dark under "Off". With reduce motion on they stay dark, and
 --       under "Strobe" glow steadily at ClubLife's CalmFlash of their brightness.
+--   ClubRigPars.land(s, radius, keyFrom, sink)  -- the landing light's feed (Kit.ShowCoord.Landing, brief 85 item 6;
+--       ClubRig calls it after pars, only while the landing light is on): each lit par's landing spot given to sink, keyed
+--       keyFrom plus its place in the rig's pars (so it never meets a head's key). A par shines straight down (Build.Club's
+--       washPar), so its beam runs from its lens down to the pit's floor (the bottom of s.cfg's pit box); the pool is
+--       radius studs, the level its light's Brightness over parBright (at most a full one), the colour its light's. The
+--       par's own SpotLight is left as pars set it.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigPars. Mirror of studio/club/client/ClubRigPars.luau in the
 -- project folder.
 local ClubNames = require("./ClubNames")
@@ -76,6 +82,46 @@ function ClubRigPars.strobes(s: State)
 			light.Brightness = if lit then bright else strobeBright * glowing
 		end
 		strobe.part.Transparency = if lit then 0 else c.dim * (1 - glowing)
+	end
+end
+
+-- a landing spot's receiver: its key, the hit, the beam's start at the lens, the pool's radius, its level, colour
+export type Sink = (
+	key: number,
+	hit: Vector3,
+	from: Vector3,
+	radius: number,
+	level: number,
+	r: number,
+	g: number,
+	b: number
+) -> ()
+
+function ClubRigPars.land(s: State, radius: number, keyFrom: number, sink: Sink)
+	local c = s.cfg
+	if c.parBright <= 0 then
+		return
+	end
+	local floorY = c.pitBox.Position.Y - c.pitSize.Y / 2
+	for i, q in s.fx.pars do
+		local light = q.light
+		-- pars light a par by its Brightness alone (they never switch its light off)
+		if light ~= nil and light.Brightness > 0 then
+			local from = q.lens.Position
+			if from.Y > floorY then
+				local colour = light.Color
+				sink(
+					keyFrom + i,
+					Vector3.new(from.X, floorY, from.Z),
+					from,
+					radius,
+					math.min(light.Brightness / c.parBright, 1),
+					colour.R,
+					colour.G,
+					colour.B
+				)
+			end
+		end
 	end
 end
 

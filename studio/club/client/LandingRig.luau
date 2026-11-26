@@ -1,7 +1,7 @@
 --!strict
 -- LandingRig: the Roblox half of the real landing light (brief 85 item 6; the pure half is Show/Coord/LandingLights).
--- A host (StadiumRig, ClubRigHeads) feeds it each frame the lit landing spots of its heads and commits once; it keeps one
--- pooled, anchored, see-through carrier Part holding a SpotLight per real light, in its venue's own client Folder under
+-- A host (StadiumRig; ClubRig through ClubRigHeads and ClubRigPars) feeds it each frame the lit landing spots of its
+-- fixtures (ECLIPSE's heads and par cans, the stadium's heads) and commits once; it keeps one pooled, anchored, see-through carrier Part holding a SpotLight per real light, in its venue's own client Folder under
 -- workspace (LandingLights.folderName of the host rig's venue; no collision, query, touch or shadow of its own; nothing
 -- replicates). A SpotLight stands on its beam's line r / tan(Angle / 2) back from the hit, or nearer with its cone opened
 -- wider to cover the pool when that would put it within Landing.LensClear of its fixture (LandingLights.stand: Angle,
