@@ -91,6 +91,8 @@ export type SongPos = {
 	period: number,
 	-- the run playing; nil off the track's bars
 	run: SongRun?,
+	-- the run after it on the track (nil: none, or no run playing)
+	nextRun: SongRun?,
 }
 
 -- orders -----------------------------------------------------------------------------------------------------------

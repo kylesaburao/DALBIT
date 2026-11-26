@@ -7,8 +7,9 @@
 -- looks at a section line is made dark, in the time that move needs." Each check names the failure it catches:
 --   - a head lit on two frames turning more than Rules.AimToleranceDeg between them, from a pattern or stage line (or a
 --     session's start: a fresh join and a mid-track entry) to WINDOW_BEATS beats after it, before the incoming pattern
---     draws any move of its own. BURST's wave stage (Burst.luau's stage 2: the pools fly out lit to beat 4) is drawn
---     lit, so its line is judged at the heads' caps (CoordHarnessHandover.rate) instead;
+--     draws any move of its own. From BURST's second stage the drop moment holds the heads (item 24: the pattern owns
+--     them through the hit, CoordVenueHeads.overMoment) and the pools fly out lit, so those lines are judged at the
+--     heads' caps (CoordHarnessHandover.rate) instead;
 --   - KICK WAVE to CANOPY (its last look COLUMNS to CANOPY's CROWN, whose looks no rule joins from KICK WAVE's SPREAD):
 --     the heads go dark for the move after the line (some head dark within WINDOW_BEATS beats);
 --   - CANOPY to RISER (CROWN to COLUMNS, CAROUSEL's crown opening: one rule): a lit sweep in CANOPY's last beat that
@@ -16,7 +17,7 @@
 --   - (control, must fail) the AimToleranceDeg judge over CAROUSEL's own lit crown sweeps (beat 4 of each bar): a reader
 --     blind to head motion passes it; (control) the same sweeps judged at the caps pass (the drawn lit move is legal).
 -- Run from the repo root:
-----     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_harness_eclipse_handover.luau studio/build/Plan.luau kit studio/build/Build/ClubRig.client.luau studio/build/Build/ClubRig.client.luau studio/club/client/RaveRig.client.luau studio/club/client/RaveRigState.luau studio/club/client/RaveRigBeat.luau studio/club/client/RaveRigCones.luau studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/club/client/LaserAims.luau studio/club/client/RaveRigLoop.luau studio/club/client/RaveRigHaze.luau studio/club/client/DjLight.luau studio/club/client/RaveRigDj.luau studio/club/client/RigSight.luau studio/club/client/RigSession.luau studio/club/client/RigClub.luau studio/club/client/RaveRigVenue.luau studio/club/client/ClubAir.luau studio/club/client/PlayerOnAir.luau studio/club/client/ClubRigNames.luau studio/club/client/ClubRigBus.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigFixtures.luau studio/club/client/ClubRigState.luau studio/club/client/ClubRigLevels.luau studio/club/client/ClubRigHook.luau studio/club/client/ClubRigDrops.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigHeads.luau studio/club/client/ClubRigHaze.luau studio/club/client/ClubRigPars.luau studio/club/client/ClubRigLed.luau studio/club/client/ClubRigLasers.luau studio/club/client/ClubRigHalo.luau studio/club/client/ClubRigInlay.luau studio/club/client/CoordVenue.luau studio/club/client/LandingRig.luau studio/club/client/LaserFan.luau studio/club/client/EclipseLaserStops.luau studio/club/client/EclipseLasers.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumLightsCues.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigWatch.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumCones.luau studio/club/client/StadiumFixtures.luau studio/club/client/StadiumRings.luau studio/club/client/StadiumStrips.luau studio/club/client/StadiumStrobes.luau studio/club/client/ClubBeatPlace.luau studio/club/client/VenueHere.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_harness_eclipse_handover.luau studio/build/Plan.luau kit studio/build/Build/ClubRig.client.luau studio/build/Build/ClubRig.client.luau studio/club/client/RaveRig.client.luau studio/club/client/RaveRigState.luau studio/club/client/RaveRigBeat.luau studio/club/client/RaveRigCones.luau studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/club/client/LaserAims.luau studio/club/client/RaveRigLoop.luau studio/club/client/RaveRigHaze.luau studio/club/client/DjLight.luau studio/club/client/RaveRigDj.luau studio/club/client/RigSight.luau studio/club/client/RigSession.luau studio/club/client/RigClub.luau studio/club/client/RaveRigVenue.luau studio/club/client/ClubAir.luau studio/club/client/PlayerOnAir.luau studio/club/client/ClubRigNames.luau studio/club/client/ClubRigBus.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigFixtures.luau studio/club/client/ClubRigState.luau studio/club/client/ClubRigLevels.luau studio/club/client/ClubRigHook.luau studio/club/client/ClubRigDrops.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigHeads.luau studio/club/client/ClubRigHaze.luau studio/club/client/ClubRigPars.luau studio/club/client/ClubRigLed.luau studio/club/client/ClubRigLasers.luau studio/club/client/ClubRigHalo.luau studio/club/client/ClubRigInlay.luau studio/club/client/CoordVenue.luau studio/club/client/LandingRig.luau studio/club/client/LaserFan.luau studio/club/client/EclipseLaserStops.luau studio/club/client/EclipseLasers.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumLightsCues.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigWatch.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumCones.luau studio/club/client/StadiumFixtures.luau studio/club/client/StadiumRings.luau studio/club/client/StadiumStrips.luau studio/club/client/StadiumStrobes.luau studio/club/client/ClubBeatPlace.luau studio/club/client/VenueHere.luau
 -- The runner passes rave.sh's sources and the harness's extra modules (CoordHarnessEclipseWorld.EXTRAS) in as `...`.
 -- It prints one line per check with its evidence, then the totals; it exits with an error when a check fails.
 local BeatMap = require("../../client/Show/BeatMap")
@@ -35,13 +36,13 @@ local P = CoordOracle.Pattern
 -- from a line, the beats judged: past the slowest dark move the caps give (RISER's 68 degrees need 0.55 s), before any
 -- pattern's first drawn move (CAROUSEL's crown sweep starts on beat 4)
 local WINDOW_BEATS = 2
--- BURST's stage drawn as a lit move (Burst.luau's stages: the hit, the wave out with the pools flying out, the held look)
-local BURST_WAVE_STAGE = 2
+-- BURST's stages after its hit (Burst.luau's first stage), which the drop moment's heads hold (item 24)
+local BURST_HIT_STAGE = 1
 -- the stretches played, song seconds: a fresh join at the track's start through CAROUSEL into KICK WAVE; a mid-track
--- entry inside CAROUSEL (fix-ec's EclipseTechnoPulse case entered at 45.9 s, here on the recipe track); and from inside
--- KICK WAVE through CANOPY, RISER and BURST into CAROUSEL
+-- entry early in a CAROUSEL bar (fix-ec's EclipseTechnoPulse join, here on the recipe track), its judged beats before
+-- the bar's crown sweep; and from inside KICK WAVE through CANOPY, RISER and BURST into CAROUSEL
 local FRESH = { 0, 31 }
-local ENTRY = { 45.9, 48 }
+local ENTRY = { 45.3, 47 }
 local LATER = { 70, 118.5 }
 -- the line names of the two judged kinds of handover (the rig's pattern names)
 local KICK_WAVE, CANOPY, RISER, CAROUSEL = "kick_wave", "canopy", "riser", "carousel"
@@ -70,7 +71,10 @@ local function play(span: { number }): { Sample }
 		for k, a in s.headAims do
 			dir[k] = { a.X, a.Y, a.Z }
 		end
-		table.insert(out, { t = s.t, pattern = s.attrs.pattern, stage = s.attrs.stage, level = s.headLevels, dir = dir })
+		table.insert(
+			out,
+			{ t = s.t, pattern = s.attrs.pattern, stage = s.attrs.stage, level = s.headLevels, dir = dir }
+		)
 	end
 	return out
 end
@@ -90,7 +94,7 @@ local function linesOf(samples: { Sample }): { Line }
 	end
 	for _, t in Handover.changes(samples) do
 		local s = at[t]
-		local wave = s.pattern == P.Burst and s.stage == BURST_WAVE_STAGE
+		local wave = s.pattern == P.Burst and s.stage > BURST_HIT_STAGE
 		add(t, string.format("%s stage %d", tostring(s.pattern), s.stage), if wave then capRate * dt else tight)
 	end
 	return out

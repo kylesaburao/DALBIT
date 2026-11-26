@@ -9,15 +9,16 @@
 --     the session's start inside a pattern: a mid-track entry; a fresh join before the first pattern shows the
 --     session's own heads, and its first pattern's line is the slot taking them) to WINDOW_BEATS beats after it, before the incoming
 --     pattern draws any move of its own; the heads slew (FixturePose), so a lit change shows as a lit turn over several
---     frames. BURST's wave stage (Burst.luau's stage 2: the ring heads' pools fly out lit to RINGS by beat 4) is drawn
---     lit, so its line is judged at the heads' caps (CoordHarnessHandover.rate) instead;
+--     frames. From BURST's second stage the drop moment holds the heads (item 24: the pattern owns them through the
+--     hit, CoordVenueHeads.overMoment) and the ring heads' pools fly out lit, so those lines are judged at the heads'
+--     caps (CoordHarnessHandover.rate) instead;
 --   - RUNWAY to CAROUSEL (RINGS to ONE RING, looks no rule of the venue's patterns joins): the heads go dark for the move
 --     after the line (some head dark within WINDOW_BEATS beats);
 --   - (control, must fail) the AimToleranceDeg judge over CAROUSEL's own lit ring sweep (the lap's last beat): a reader
 --     blind to head motion passes it; (control) the same sweep judged at the caps passes (the drawn lit move is legal).
 -- Each window after a seek starts LEAD_BEATS beats before its first line, unjudged (a seek is a jump, VenueStep.jumped).
 -- Run from the repo root:
---     --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_harness_stadium_handover.luau kit studio/npc/tests/kit.luau studio/club/client/BeamCast.luau studio/club/client/ClubBeatPlace.luau studio/club/client/ClubBlasts.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigFixtures.luau studio/club/client/ClubRigLed.luau studio/club/client/ClubRigState.luau studio/club/client/CoordVenue.luau studio/club/client/DjLight.luau studio/club/client/LandingRig.luau studio/club/client/LaserAims.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/RaveRigState.luau studio/club/client/RaveRigVenue.luau studio/club/client/RigCache.luau studio/club/client/RigSession.luau studio/club/client/RigStadium.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigWatch.luau studio/club/client/StadiumBlasts.luau studio/club/client/StadiumCones.luau studio/club/client/StadiumDjLights.luau studio/club/client/StadiumFixtures.luau studio/club/client/StadiumHaze.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumLaserStops.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumLightsCues.luau studio/club/client/StadiumRig.luau studio/club/client/StadiumRings.luau studio/club/client/StadiumStrips.luau studio/club/client/StadiumStrobes.luau studio/club/client/VenueEvent.luau studio/club/client/VenueHere.luau studio/club/client/VenuePlans.luau studio/club/client/VenueStickWash.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_harness_stadium_handover.luau kit studio/npc/tests/kit.luau studio/club/client/BeamCast.luau studio/club/client/ClubBeatPlace.luau studio/club/client/ClubBlasts.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigFixtures.luau studio/club/client/ClubRigLed.luau studio/club/client/ClubRigState.luau studio/club/client/CoordVenue.luau studio/club/client/DjLight.luau studio/club/client/LandingRig.luau studio/club/client/LaserAims.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/RaveRigState.luau studio/club/client/RaveRigVenue.luau studio/club/client/RigCache.luau studio/club/client/RigSession.luau studio/club/client/RigStadium.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigWatch.luau studio/club/client/StadiumBlasts.luau studio/club/client/StadiumCones.luau studio/club/client/StadiumDjLights.luau studio/club/client/StadiumFixtures.luau studio/club/client/StadiumHaze.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumLaserStops.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumLightsCues.luau studio/club/client/StadiumRig.luau studio/club/client/StadiumRings.luau studio/club/client/StadiumStrips.luau studio/club/client/StadiumStrobes.luau studio/club/client/VenueEvent.luau studio/club/client/VenueHere.luau studio/club/client/VenuePlans.luau studio/club/client/VenueStickWash.luau
 local BeatMap = require("../../client/Show/BeatMap")
 local CoordOracle = require("./CoordOracle")
 local Rules = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordRules")
@@ -33,8 +34,8 @@ local P = CoordOracle.Pattern
 local TRACK = "StadiumPeakTimeTechno"
 -- from a line, the beats judged: past the slowest dark move at the caps, before any pattern's first drawn move
 local WINDOW_BEATS = 2
--- BURST's stage drawn as a lit move (Burst.luau's stages: the hit, the wave out with the pools flying out, the held look)
-local BURST_WAVE_STAGE = 2
+-- BURST's stages after its hit (Burst.luau's first stage), which the drop moment's heads hold (item 24)
+local BURST_HIT_STAGE = 1
 -- each seek's unjudged lead-in before its window's first line, in beats (past the heads' settling after the jump)
 local LEAD_BEATS = 2
 -- the mid-track entry: the session joins inside RUNWAY's second run, this many bars before CAROUSEL's line
@@ -64,7 +65,7 @@ local function linesOf(
 	end
 	for _, t in Handover.changes(samples) do
 		local s = at[t]
-		local isWave = s.pattern == P.Burst and s.stage == BURST_WAVE_STAGE
+		local isWave = s.pattern == P.Burst and s.stage > BURST_HIT_STAGE
 		add(t, string.format("%s stage %d", tostring(s.pattern), s.stage), if isWave then wave else tight)
 	end
 	return out
@@ -118,7 +119,9 @@ end
 
 local h, after, play = world(0, ...)
 local tight = Rules.AimToleranceDeg
-local wave = Handover.rate(SeoulManifest.build(h.world.plan, h.kit).fixtures[1].limits) * FRAME_DT
+local limits = SeoulManifest.build(h.world.plan, h.kit).fixtures[1].limits
+assert(limits ~= nil, "the heads' limits")
+local wave = Handover.rate(limits) * FRAME_DT
 local bar = h.kit.ClubLife.BarBeats
 local function startOf(pattern: string): number
 	for _, r in h.schedule.runs do

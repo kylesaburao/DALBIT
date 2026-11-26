@@ -11,6 +11,14 @@
 -- A lit move MovePlan can't fit its window turns dark, warned once per change (brief 85 item 16: reported, never
 -- darkened silently); a head whose look is out of its reach, or with no limits, keeps the session's aim, warned once.
 -- A move the beat map gives no tempo for (its window past the map's end) holds the current look, warned once.
+-- Handovers (the spec's "only a change between unrelated looks at a section line is made dark, in the time that move
+-- needs", docs/detail-notes/85-coordinated-firing/INDEX.md item 6): when a frame's aims leave a head farther from the
+-- aim it showed the frame before than its caps allow over the frame's time (a pattern or stage line between looks no
+-- planned move joins), the heads go dark from that frame for the time the move needs at the caps (MovePlan's Dark
+-- decision over every head's two ends) while each aim follows the quintic from the pose it showed to the schedule's,
+-- and come up on the new aim. When the slot takes the heads (a session's start, a join mid-track, the first pattern
+-- after none) the pose they show is the session's, unknown here: they go dark for the time the farthest move needs
+-- (each head from the pan half a turn away and the tilt end farther from its aim) and aim at the schedule's at once.
 -- With no looks (setLooks not called, or nil), no plan or no heads plan, nothing is driven and the session's aims show;
 -- a planned change stays cached through such a frame (CoordVenue steps with none first each frame).
 -- API:
@@ -31,8 +39,8 @@
 --     Heads layer leads (BURST's hit), so RISER's black beat and BURST's white hit show; from the next stage, and through
 --     the ease after it, the moment takes the heads. frame the slot's (nil: no pattern, false); the moment's own parts
 --     other than the heads run whatever this says
---   s.active, s.dark: whether this frame drives the aims, and whether a move is dark now
--- Allocation: per look change (the ends and the decision), none per frame. State: each State's own.
+--   s.active, s.dark: whether this frame drives the aims, and whether a move or a handover is dark now
+-- Allocation: per look change and per handover (the ends and the decision), none per frame. State: each State's own.
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_venue_heads.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.CoordVenueHeads. Mirror of studio/club/client/CoordVenueHeads.luau.
 local BeatMap = require("./Show/BeatMap")
@@ -62,6 +70,11 @@ local SAME_LANDING = 1 / 2
 local NO_REACH = "a head can't reach its look's target or has no limits; it keeps the session's aim"
 local DOWNGRADED = "a lit head move doesn't fit its window at the heads' caps; it is made dark"
 local NO_TEMPO = "the beat map gives no tempo at a head move's window; the heads hold their current look"
+-- a head's aim may differ from the one it showed by its caps over the frame's time and this much float noise (radians)
+-- before the change counts as a handover
+local JUMP_SLACK = 1e-6
+-- the farthest a head's pan is from its aim the short way: half a turn
+local HALF_TURN = math.pi
 
 -- one look change: the plan and looks it is for, its landing, the decision and each head's two ends (none: not moved)
 type Change = {
@@ -77,6 +90,10 @@ type Change = {
 -- the held look's poses: the plan's look and each head's pose (none: out of reach)
 type Held = { look: LookName, poses: { [number]: RestPose } }
 
+-- a handover made dark: from its start beat to its landing, each head moves from start (nil: the session's pose,
+-- unknown; the head aims at the schedule's at once) to the schedule's aim
+type Cut = { startBeat: number, landBeat: number, start: { [number]: RestPose } }
+
 export type State = {
 	fixtures: { Fixture },
 	warn: (message: string) -> (),
@@ -90,6 +107,16 @@ export type State = {
 	change: Change?,
 	held: Held?,
 	warned: { [string]: boolean },
+	-- the aims the last driven frame showed (lastShown[n] false: none), that frame's beat, and the beat of the frame
+	-- before this one with whether it drove (CoordVenue steps twice a frame, first with no layer, on one beat)
+	lastPan: { number },
+	lastTilt: { number },
+	lastShown: { boolean },
+	frameBeat: number?,
+	driven: boolean,
+	prevBeat: number?,
+	prevDriven: boolean,
+	cut: Cut?,
 }
 
 local CoordVenueHeads = {}
@@ -108,6 +135,14 @@ function CoordVenueHeads.new(fixtures: { Fixture }, warn: (message: string) -> (
 		change = nil,
 		held = nil,
 		warned = {},
+		lastPan = table.create(n, 0),
+		lastTilt = table.create(n, 0),
+		lastShown = table.create(n, false),
+		frameBeat = nil,
+		driven = false,
+		prevBeat = nil,
+		prevDriven = false,
+		cut = nil,
 	}
 end
 
@@ -120,7 +155,7 @@ local function warnOnce(s: State, reason: string, detail: string)
 end
 
 function CoordVenueHeads.setLooks(s: State, looks: Looks?)
-	s.looks, s.change, s.held = looks, nil, nil
+	s.looks, s.change, s.held, s.cut = looks, nil, nil, nil
 end
 
 -- head n's last shown pose, the branch a new pose turns from (nil: none yet)
@@ -190,7 +225,7 @@ local function plan(
 			warnOnce(s, NO_REACH, fixture.id .. " " .. from .. " " .. to)
 		end
 	end
-	local kind: CoordNames.MoveKind = heads.move.kind
+	local kind: CoordNames.MoveKind = layer.headKind or heads.move.kind
 	local decision = MovePlan.decide(a, b, limits, kind, layer.headWindow, layer.headLandBeat, period)
 	if decision.kind == MOVE.Dark and kind ~= MOVE.Dark then
 		warnOnce(s, DOWNGRADED, string.format("%s to %s, %.3f s", from, to, decision.seconds))
@@ -227,7 +262,99 @@ local function moving(s: State, c: Change, beat: number)
 	end
 end
 
+-- whether head n's aim this frame is farther from the one it showed last than its caps allow over seconds
+local function jumped(s: State, n: number, seconds: number): boolean
+	local l = s.fixtures[n].limits
+	if l == nil or not s.shown[n] or not s.lastShown[n] then
+		return false
+	end
+	return math.abs(s.pan[n] - s.lastPan[n]) > l.panVelocity * seconds + JUMP_SLACK
+		or math.abs(s.tilt[n] - s.lastTilt[n]) > l.tiltVelocity * seconds + JUMP_SLACK
+end
+
+-- the farthest pose from aim a head can show: the pan half a turn away, the tilt at the end of its range farther off
+local function farthest(aim: RestPose, l: Limits): RestPose
+	local tilt = if math.abs(l.tiltMax - aim.tilt) > math.abs(aim.tilt - l.tiltMin) then l.tiltMax else l.tiltMin
+	return { pan = aim.pan + HALF_TURN, tilt = tilt }
+end
+
+-- a dark handover from this frame: from each head's start (known: the pose it showed; unknown: the farthest) to its
+-- aim now, landing when the slowest head arrives at the caps (MovePlan's Dark decision)
+local function cutFrom(s: State, map: BeatMap.BeatMap, beat: number, known: boolean): Cut?
+	local now = BeatMap.timeAt(map, beat)
+	local period = periodOf(map, beat + ONE_BEAT, ONE_BEAT)
+	if now == nil or period == nil then
+		return nil
+	end
+	local start: { [number]: RestPose } = {}
+	local a: { RestPose }, b: { RestPose }, limits: { Limits } = {}, {}, {}
+	for n, fixture in s.fixtures do
+		local l = fixture.limits
+		if s.shown[n] and l ~= nil then
+			local aim = { pan = s.pan[n], tilt = s.tilt[n] }
+			local from = if known and s.lastShown[n] then { pan = s.lastPan[n], tilt = s.lastTilt[n] } else nil
+			if from ~= nil then
+				start[n] = from
+			end
+			table.insert(a, from or farthest(aim, l))
+			table.insert(b, aim)
+			table.insert(limits, l)
+		end
+	end
+	if #a == 0 then
+		return nil
+	end
+	local d = MovePlan.decide(a, b, limits, MOVE.Dark, 0, beat, period)
+	local land = BeatMap.beatAt(map, now + d.seconds)
+	if land == nil or not (land > beat) then
+		return nil
+	end
+	return { startBeat = beat, landBeat = land, start = start }
+end
+
+-- the handover this frame (the header): a cut begun, kept or ended, then the aims this frame shows remembered
+local function handover(s: State, map: BeatMap.BeatMap, beat: number)
+	local cut = s.cut
+	if cut ~= nil and not (beat >= cut.startBeat and beat < cut.landBeat) then
+		cut, s.cut = nil, nil
+	end
+	if cut == nil then
+		local prev = s.prevBeat
+		local t0 = if prev ~= nil then BeatMap.timeAt(map, prev) else nil
+		local t1 = BeatMap.timeAt(map, beat)
+		if not s.prevDriven then
+			cut = cutFrom(s, map, beat, false)
+		elseif t0 ~= nil and t1 ~= nil and t1 > t0 then
+			for n in s.fixtures do
+				if jumped(s, n, t1 - t0) then
+					cut = cutFrom(s, map, beat, true)
+					break
+				end
+			end
+		end
+		s.cut = cut
+	end
+	if cut ~= nil then
+		s.dark = true
+		local k = Motion.smooth5((beat - cut.startBeat) / (cut.landBeat - cut.startBeat))
+		for n, p in cut.start do
+			if s.shown[n] then
+				s.pan[n] = p.pan + (s.pan[n] - p.pan) * k
+				s.tilt[n] = p.tilt + (s.tilt[n] - p.tilt) * k
+			end
+		end
+	end
+	s.driven = true
+	for n in s.fixtures do
+		s.lastPan[n], s.lastTilt[n], s.lastShown[n] = s.pan[n], s.tilt[n], s.shown[n]
+	end
+end
+
 function CoordVenueHeads.step(s: State, layer: CoordResolve.LayerOut?, map: BeatMap.BeatMap?, beat: number)
+	if beat ~= s.frameBeat then
+		s.prevBeat, s.prevDriven = s.frameBeat, s.driven
+		s.frameBeat, s.driven = beat, false
+	end
 	s.active, s.dark = false, false
 	local looks = s.looks
 	local heads = if layer ~= nil and layer.active then layer.heads else nil
@@ -250,13 +377,14 @@ function CoordVenueHeads.step(s: State, layer: CoordResolve.LayerOut?, map: Beat
 	end
 	if nextLook ~= nil and c ~= nil then
 		moving(s, c, beat)
-		return
+	else
+		s.change = nil
+		local held = heldOf(s, looks, current)
+		for n in s.fixtures do
+			show(s, n, held.poses[n])
+		end
 	end
-	s.change = nil
-	local held = heldOf(s, looks, current)
-	for n in s.fixtures do
-		show(s, n, held.poses[n])
-	end
+	handover(s, map, beat)
 end
 
 function CoordVenueHeads.apply(s: State, n: number, intent: ShowTypes.FixtureIntent)

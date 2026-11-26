@@ -33,8 +33,9 @@
 --   SongGrid.newPos() -> SongPos
 --     a zeroed frame record for at to fill
 --   SongGrid.at(grid, sample, out) -> boolean
---     fills out at the beat of a Beat.sample (its beat, bar, beat in bar and period): the run holding it, the beats and
---     finest steps since the run's start; false with out.run nil off the track's bars. Allocates nothing
+--     fills out at the beat of a Beat.sample (its beat, bar, beat in bar and period): the run holding it (and the run after
+--     it, nextRun), the beats and finest steps since the run's start; false with out.run nil off the track's bars.
+--     Allocates nothing
 -- Params: Kit.ClubLife.BarBeats and PhraseBeats, Kit.ShowCoord.Grid.StepBeats.
 -- Pure: no Roblox API, no Kit. Test (its package): studio/club/tests/show/coord_songgrid.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.SongGrid. Mirror of studio/club/client/Show/Coord/SongGrid.luau.
@@ -232,7 +233,7 @@ function SongGrid.fromEngine(engine: MapParts, params: Params): Outcome<Grid>
 end
 
 function SongGrid.newPos(): SongPos
-	return { beat = 0, bar = 0, beatInBar = 0, step = 0, beatsIn = 0, period = 0, run = nil }
+	return { beat = 0, bar = 0, beatInBar = 0, step = 0, beatsIn = 0, period = 0, run = nil, nextRun = nil }
 end
 
 function SongGrid.at(grid: Grid, sample: RoomTypes.BeatSample, out: SongPos): boolean
@@ -243,7 +244,7 @@ function SongGrid.at(grid: Grid, sample: RoomTypes.BeatSample, out: SongPos): bo
 	out.period = sample.period
 	out.step = 0
 	out.beatsIn = 0
-	out.run = nil
+	out.run, out.nextRun = nil, nil
 	if not BeatMap.isFinite(beat) or beat >= grid.map.endBeat then
 		return false
 	end
@@ -252,7 +253,7 @@ function SongGrid.at(grid: Grid, sample: RoomTypes.BeatSample, out: SongPos): bo
 		return false
 	end
 	local run = grid.runs[k]
-	out.run = run
+	out.run, out.nextRun = run, grid.runs[k + 1]
 	out.beatsIn = beat - run.startBeat
 	out.step = math.floor(out.beatsIn / grid.params.StepBeats)
 	return true

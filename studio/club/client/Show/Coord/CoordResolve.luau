@@ -40,8 +40,14 @@
 --   - the heads' looks: a HeadPlan's looks follow in turn, each held holdBars bars from the time origin, each move
 --     landing on the next look's bar line; with move.land, a one-off move: the first look until land (from the plan's
 --     start), then the last look held. headLook is the current look, headNext the one the next move lands on (nil: no
---     move to come; a reversed entry holds its current look), headLandBeat the track beat it lands on and headWindow the
---     move's window in beats (move.window)
+--     move to come; a reversed entry holds its current look), headLandBeat the track beat it lands on, headWindow the
+--     move's window in beats (move.window) and headKind its kind (move.kind)
+--   - the heads' handover (brief 85 round 2, the director's ruling on the spec's dark-change rule, INDEX.md item 6): in
+--     the last hold of a run whose next run follows it directly and plays a pattern, when the next run's first look
+--     differs from the look the heads would show on the line and one rule joins the current look to it (some pattern's
+--     HeadPlan at the venue changes between the two with a lit move), the move to come is that move instead: it lands on
+--     the run's end with that plan's window and kind, so the heads sweep lit into the next pattern's look. Looks no
+--     rule joins stay as they are, and CoordVenueHeads makes the change dark after the line
 --   - looks: each plan with a look adds its figure and beams to LayerOut.looks once a frame, and each fixture's lookOf
 --     names the look of the plan that shows on it (0: none), so several figures on disjoint lasers compose; two lit
 --     plans of one figure on one laser (BURST's halves A and B on beats 1 and 3) name a look of that figure with the
@@ -90,6 +96,8 @@ type Layer = CoordNames.Layer
 type Colour = LaserNames.Colour
 
 local ROLE = CoordNames.Role
+local MOVE = CoordNames.Move
+local HEADS = CoordNames.Layer.Heads
 local POINTER_MODE = CoordNames.PointerMode
 local COLOUR = LaserNames.Colour
 local LASERS = CoordNames.Layer.Lasers
@@ -120,6 +128,7 @@ export type LayerOut = {
 	headNext: CoordNames.HeadLookName?,
 	headLandBeat: number,
 	headWindow: number,
+	headKind: CoordNames.MoveKind?,
 }
 
 export type Frame = {
@@ -249,6 +258,10 @@ export type Resolver = {
 	-- a frame's record for laserFires' scan, and the frame's clock
 	scan: SongPos,
 	clock: Clock,
+	-- the looks one rule joins at the venue: each lit HeadPlan move of its patterns, both ways (the header)
+	joins: { [CoordNames.HeadLookName]: { [CoordNames.HeadLookName]: CoordTypes.HeadMove } },
+	-- each run's first heads look (look nil: none), once per run and REDUCE MOTION
+	firstLooks: { [boolean]: { [SongRun]: { look: CoordNames.HeadLookName? } } },
 }
 
 local CoordResolve = {}
@@ -295,7 +308,49 @@ local function newLayer(count: number): LayerOut
 		headNext = nil,
 		headLandBeat = 0,
 		headWindow = 0,
+		headKind = nil,
 	}
+end
+
+-- the looks one rule joins at venue (the header): every pair a lit HeadPlan move of the patterns changes between
+local function joinsOf(
+	patterns: { Pattern },
+	venue: string
+): { [CoordNames.HeadLookName]: { [CoordNames.HeadLookName]: CoordTypes.HeadMove } }
+	local out: { [CoordNames.HeadLookName]: { [CoordNames.HeadLookName]: CoordTypes.HeadMove } } = {}
+	local function join(a: CoordNames.HeadLookName, b: CoordNames.HeadLookName, move: CoordTypes.HeadMove)
+		if a ~= b then
+			out[a] = out[a] or {}
+			out[b] = out[b] or {}
+			out[a][b] = out[a][b] or move
+			out[b][a] = out[b][a] or move
+		end
+	end
+	local function stagesOf(stages: { Stage })
+		for _, stage in stages do
+			for _, p in stage.plans do
+				local heads = p.heads
+				local kind = if heads ~= nil then heads.move.kind else nil
+				if heads ~= nil and kind ~= MOVE.Dark and kind ~= MOVE.Snap then
+					local looks = heads.looks
+					for k = 1, #looks - 1 do
+						join(looks[k], looks[k + 1], heads.move)
+					end
+					join(looks[#looks], looks[1], heads.move)
+				end
+			end
+		end
+	end
+	for _, pattern in patterns do
+		for _, entry in pattern.entries do
+			local plan = entry.venues[venue]
+			if plan ~= nil then
+				stagesOf(plan.stages)
+				stagesOf(plan.reduced)
+			end
+		end
+	end
+	return out
 end
 
 -- an empty frame record with a layer of each count
@@ -326,6 +381,8 @@ function CoordResolve.new(input: Input): Resolver
 		resolved = {},
 		unions = {},
 		scan = SongGrid.newPos(),
+		joins = joinsOf(input.patterns, input.venue),
+		firstLooks = { [true] = {}, [false] = {} },
 		clock = {
 			t = 0,
 			sinceStart = 0,
@@ -453,6 +510,9 @@ end
 function CoordResolve.track(r: Resolver, playlistIndex: number)
 	table.clear(r.resolved)
 	table.clear(r.variants)
+	for _, known in r.firstLooks do
+		table.clear(known)
+	end
 	for _, pattern in r.input.patterns do
 		local variant = PatternSlot.variant(pattern, playlistIndex)
 		r.variants[pattern] = variant
@@ -595,6 +655,7 @@ local function headSchedule(heads: CoordTypes.HeadPlan, layer: LayerOut, clock: 
 	local looks, move = heads.looks, heads.move
 	local land = move.land
 	layer.headWindow = PatternSlot.atBeats(move.window, clock.sectionBeats)
+	layer.headKind = move.kind
 	if land ~= nil then
 		-- a one-off move from the plan's start: the first look until it lands, then the last held
 		local landAt = PatternSlot.atBeats(land, clock.sectionBeats)
@@ -705,6 +766,7 @@ end
 local function clearLayers(out: Frame)
 	for _, layer in out.layers do
 		layer.active, layer.lookCount, layer.heads, layer.headLook, layer.headNext = false, 0, nil, nil, nil
+		layer.headKind = nil
 		for i = 1, layer.count do
 			layer.lookOf[i] = 0
 			layer.level[i], layer.colour[i], layer.accentShare[i] = 0, COLOUR.Hero, 0
@@ -766,6 +828,67 @@ local function playLayer(
 	end
 end
 
+-- the first look the heads show in run (its pattern's first stage's heads plan; nil: no pattern, a held run, no
+-- heads plan, or a reversed entry with more than one look, whose first look depends on where it is entered)
+local function firstLookOf(r: Resolver, run: SongRun, reduceMotion: boolean): CoordNames.HeadLookName?
+	local pattern = if run.held then nil else PatternSlot.pick(r.input.patterns, run)
+	if pattern == nil then
+		return nil
+	end
+	local entry = PatternSlot.entryOf(pattern, run) :: CoordTypes.SectionEntry
+	local plan = entry.venues[r.input.venue]
+	local stages = if plan == nil then nil elseif reduceMotion then plan.reduced else plan.stages
+	local stage = if stages ~= nil then stages[1] else nil
+	if stage == nil then
+		return nil
+	end
+	for _, p in stage.plans do
+		local heads = p.heads
+		if heads ~= nil and (p.afterBuild == nil or p.afterBuild == run.afterBuild) then
+			return if entry.reversed == true and #heads.looks > 1 then nil else heads.looks[1]
+		end
+	end
+	return nil
+end
+
+-- firstLookOf, once per run (the resolver's firstLooks)
+local function firstLook(r: Resolver, run: SongRun, reduceMotion: boolean): CoordNames.HeadLookName?
+	local known = r.firstLooks[reduceMotion]
+	local found = known[run]
+	if found == nil then
+		found = { look = firstLookOf(r, run, reduceMotion) }
+		known[run] = found
+	end
+	return found.look
+end
+
+-- the heads' handover into the next run (the header), on the Heads layer as frame left it
+local function lookAhead(r: Resolver, layer: LayerOut, pos: SongPos, run: SongRun, reduceMotion: boolean)
+	local current, nextRun = layer.headLook, pos.nextRun
+	if layer.heads == nil or current == nil or nextRun == nil or nextRun.startBeat ~= run.endBeat then
+		return
+	end
+	-- only the run's last hold: a move of its own landing before the line plays as it is
+	if layer.headNext ~= nil and layer.headLandBeat < run.endBeat - ROUNDING then
+		return
+	end
+	local want = firstLook(r, nextRun, reduceMotion)
+	if want == nil or want == (layer.headNext or current) then
+		return
+	end
+	if want == current then
+		layer.headNext = nil
+		return
+	end
+	local joined = r.joins[current]
+	local move = if joined ~= nil then joined[want] else nil
+	if move == nil then
+		return
+	end
+	layer.headNext, layer.headLandBeat, layer.headKind = want, run.endBeat, move.kind
+	layer.headWindow = PatternSlot.atBeats(move.window, run.sectionEndBeat - run.sectionStartBeat)
+end
+
 function CoordResolve.frame(r: Resolver, pos: SongPos, reduceMotion: boolean): Frame?
 	local run = pos.run
 	local last = r.lastRun
@@ -801,6 +924,10 @@ function CoordResolve.frame(r: Resolver, pos: SongPos, reduceMotion: boolean): F
 	clearLayers(out)
 	for layerName, layer in out.layers do
 		playLayer(r, layerName, layer, stages, k, clock, run, sb)
+	end
+	local heads = out.layers[HEADS]
+	if heads ~= nil and heads.active then
+		lookAhead(r, heads, pos, run, reduceMotion)
 	end
 	local variant = r.variants[pattern]
 	out.pattern, out.stage, out.lead, out.held = pattern.name, k, stage.lead, false
