@@ -1,11 +1,11 @@
 # Director handoff
 
-## Live: brief 85 round 2 LIVE in MOONLIGHT (2026-11-25), save due
+## Live: brief 85 round 2 LIVE in MOONLIGHT and saved (2026-11-25; the user: "saved")
 
 - Landed on main 1b9bf87ee (squash of lasers-85-r2 at 33dffa2c9; flags on, item 26). Plays: reruns at 18d6d0977 PASS
   at both venues (ECLIPSE TestPlace, HANMADANG TestPlace2), 0 console errors.
 - MOONLIGHT Part 2 by writer-85: ClubRig unit grafted (Pan 180, Tilt 135), rows 58559 / 306959542, locks PASS, counts
-  equal, Building SwapStamp d8572f61-8e47-4809-9070-701b1356b91e, sky mask sums unchanged, backups removed. **Save due.**
+  equal, Building SwapStamp d8572f61-8e47-4809-9070-701b1356b91e, sky mask sums unchanged, backups removed. Saved by the user.
 - Rojo: two Rojo plugins were loaded in MOONLIGHT and doubled every add (61 duplicates, removed); serve 34872 restarted
   on the user's word, reconnected through one plugin (rojo.md quirk added).
 - Builder lasers stopped at 416k tokens; its state and open items: docs/builders/lasers.md. Test place serves stopped;
