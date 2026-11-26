@@ -898,11 +898,14 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 			engineIdle()
 			local music, show = engineMusic, coneBus.show
 			if CoordVenue ~= nil and coord ~= nil and music ~= nil then
-				-- the slot's frame reaches the rig with no session frame too (REDUCE MOTION, a cue that rests it)
+				-- the slot's frame reaches the rig with no session frame too (REDUCE MOTION, a cue that rests it); the
+				-- heads only once the cones are handed back (the room's turn holds them on the bus)
 				lampsStep()
-				local dark = engineOff or ctx.lease == ClubRave.LEASE.OFF
-				local fill = if show ~= nil then show.fill else nil
-				CoordVenue.restHeads(coord, bus, fill, engineTrack, music.TimePosition, input.calm, dark)
+				if not bus.active then
+					local dark = engineOff or ctx.lease == ClubRave.LEASE.OFF
+					local fill = if show ~= nil then show.fill else nil
+					CoordVenue.restHeads(coord, bus, fill, engineTrack, music.TimePosition, input.calm, dark)
+				end
 			end
 		end,
 		heads = heads,
