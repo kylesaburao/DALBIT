@@ -18,6 +18,9 @@
 --   Judge.reduce(case, samples, census, values) -> { Item }   REDUCE MOTION over the riser_burst case: no_flash_no_white
 --   Judge.landing(case, samples, census, values) -> { Item }   the canopy case: landing_lights (PlayKitRecipeCoordLanding,
 --     with want.landing as the peak)
+--   Judge.noPattern(quiet, samples, census) -> { Item }   a venue's no-pattern stretch (Data's noPattern: its track from
+--     0 s to toS): no_pattern (the rig shows none, PlayKitRecipeCoordAims.slotOff) and heads_move (today's head motion,
+--     PlayKitRecipeCoordAims.heads)
 --   Item = { check, verdict }
 -- Test: the judgements' own tests (tests/playkit_recipe_coord_*.luau) and the calibration suites. ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitRecipeCoordJudge. Mirror of
@@ -57,6 +60,8 @@ local CHECK = table.freeze({
 	StrobesPop = "strobes_pop",
 	NoFlashNoWhite = "no_flash_no_white",
 	Landing = "landing_lights",
+	NoPattern = "no_pattern",
+	HeadsMove = "heads_move",
 })
 
 local Judge = {}
@@ -174,6 +179,13 @@ function Judge.landing(case: Case, samples: { Sample }, census: Census, values: 
 	local want: Data.Want = case.want or {}
 	local spec: Landing.Spec = { budget = values.landingBudget, drawsPools = values.drawsPools, peak = want.landing }
 	return { item(CHECK.Landing, Landing.judge(samples, census, spec, case.startS, toS)) }
+end
+
+function Judge.noPattern(quiet: Data.NoPattern, samples: { Sample }, census: Census): { Item }
+	return {
+		item(CHECK.NoPattern, Aims.slotOff(samples, 0, quiet.toS)),
+		item(CHECK.HeadsMove, Aims.heads(samples, census, 0, quiet.toS)),
+	}
 end
 
 return table.freeze(Judge)

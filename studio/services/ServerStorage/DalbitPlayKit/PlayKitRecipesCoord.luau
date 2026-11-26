@@ -47,7 +47,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlayKitLog = require("./PlayKitLog")
-local PlayKitRecipeCoordAims = require("./PlayKitRecipeCoordAims")
 local PlayKitRecipeCoordData = require("./PlayKitRecipeCoordData")
 local PlayKitRecipeCoordJudge = require("./PlayKitRecipeCoordJudge")
 local PlayKitRecipeCoordLimits = require("./PlayKitRecipeCoordLimits")
@@ -69,7 +68,6 @@ type ErrorEntry = PlayKitRecipeCoordRules.ErrorEntry
 local Rules = PlayKitRecipeCoordRules
 local Steps = PlayKitRecipeCoordSteps
 local Judge = PlayKitRecipeCoordJudge
-local Aims = PlayKitRecipeCoordAims
 local Limits = PlayKitRecipeCoordLimits
 local CASE = PlayKitRecipeCoordData.Case
 
@@ -89,8 +87,6 @@ local NAMES = table.freeze({
 	Check = table.freeze({
 		StadiumPage = "stadium_head_limits",
 		HeadInputs = "head_inputs",
-		NoPattern = "no_pattern",
-		HeadsMove = "heads_move",
 		NoMadeDark = "no_made_dark",
 		Server = "server_errors",
 		Client = "client_errors",
@@ -224,8 +220,7 @@ local function noPattern(venue: string): (Ctx) -> ()
 		if p == nil then
 			return
 		end
-		Steps.apply(ctx, CHECK.NoPattern, Aims.slotOff(p.samples, 0, quiet.toS), p.samples)
-		Steps.apply(ctx, CHECK.HeadsMove, Aims.heads(p.samples, p.census, 0, quiet.toS), p.samples)
+		applyAll(ctx, Judge.noPattern(quiet, p.samples, p.census), p.samples)
 		local reply, why = clientLog()
 		if reply == nil then
 			ctx.notRun(CHECK.NoMadeDark, tostring(why))
