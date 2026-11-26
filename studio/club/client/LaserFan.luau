@@ -38,7 +38,9 @@
 --     plan direction (dx, dy, dz) carried into the world by the venue's frame (VenueFrame.toWorldVector; with no place
 --     the world's (dx, dz, -dy)); a laser on a ring (deps.ringOf) with a place aims instead from its built origin lowered
 --     by its ring's drop now (fan.drops) to the beam's target (x, y, z, a plan point: VenueFrame.toWorld), so the beam
---     still meets its shape, held under its ring's band (BeamLimit.under from the built origin, with deps.limit, in the
+--     still meets its shape; a beam that rides (BeamOut.ride, a still-aim figure's: brief 85 item 28) takes its target
+--     down with its ring, so it aims from the built origin and its direction stays fixed in the ring's frame while the
+--     ring drops; either held under its ring's band (BeamLimit.under from the built origin, with deps.limit, in the
 --     world terms of the stadium's site, the one venue with a limit). It casts
 --     from the lens as it stands, at most BeamLimit.reach of deps.limit long (the bowl's longest line; with no limit as
 --     long as built), and stops at its first hit: it casts when the direction changed, values.refresh seconds (dt adds
@@ -181,8 +183,8 @@ local function keyOf(fan: Fan, colour: ShowTypes.Vec3): string
 end
 
 -- the world direction of an engine beam: its own, or on a ring laser from its built origin lowered by its ring's drop this
--- frame (the ripple's live mount, whatever order the ring's parts move in) to the beam's target, held under the band of
--- its ring
+-- frame (the ripple's live mount, whatever order the ring's parts move in) to the beam's target (a beam that rides: from
+-- the built origin, its target dropping with the ring), held under the band of its ring
 local function engineWorld(fan: Fan, l: Laser, b: LaserDraw.BeamOut): Vector3
 	local ring, place = l.ring, fan.place
 	if place == nil then
@@ -192,7 +194,7 @@ local function engineWorld(fan: Fan, l: Laser, b: LaserDraw.BeamOut): Vector3
 		return Vector3.new(VenueFrame.toWorldVector(place, b.dx, b.dy, b.dz))
 	end
 	local drops = fan.drops
-	local drop = if drops ~= nil then drops[ring] else 0
+	local drop = if b.ride == true or drops == nil then 0 else drops[ring]
 	local d = Vector3.new(VenueFrame.toWorld(place, b.x, b.y, b.z)) - (l.from - Vector3.new(0, drop, 0))
 	if d.Magnitude == 0 then
 		return Vector3.new(VenueFrame.toWorldVector(place, b.dx, b.dy, b.dz))
