@@ -1,15 +1,15 @@
 # Director handoff
 
-## Live: brief 85 fix session resumed (2026-11-25; the user: "Resume on ECLIPSE and HANMADANG")
+## Live: brief 85 round 2 LIVE in MOONLIGHT (2026-11-25), save due
 
-- Serves up and connected: MOONLIGHT 34872 (+ auto-pull), TestPlace2 34873 at 0eb986b00, TestPlace 34874 at 4c4fb0f97.
-- One builder, **lasers** (started this session from `docs/builders/lasers.md` on lasers-85-r2), holds both test places
-  (the user chose one builder for both: one owner integrates the fixes). ECLIPSE plays on TestPlace, HANMADANG on TestPlace2.
-- The open item is settled for the builder: ECLIPSE's landing is built to the spec's 16 lights (12 heads + 4 pars).
-- MOONLIGHT turn split (the user, 2026-11-25, "expedite work again, reduce time to moonlight final delivery"; Part 1
-  released: "Yes, start Part 1 now"): Part 1 = sibling build + trial diff, no swap/merge/save; Part 2 (merge, ClubRig
-  graft, gates, save) after the reruns pass; released in advance (the user: "'your go-ahead for Part 2;' Given").
-- Next: the harnesses show the four proven faults RED, then plan step 3, then the parallel Plays, then the MOONLIGHT turn.
+- Landed on main 1b9bf87ee (squash of lasers-85-r2 at 33dffa2c9; flags on, item 26). Plays: reruns at 18d6d0977 PASS
+  at both venues (ECLIPSE TestPlace, HANMADANG TestPlace2), 0 console errors.
+- MOONLIGHT Part 2 by writer-85: ClubRig unit grafted (Pan 180, Tilt 135), rows 58559 / 306959542, locks PASS, counts
+  equal, Building SwapStamp d8572f61-8e47-4809-9070-701b1356b91e, sky mask sums unchanged, backups removed. **Save due.**
+- Rojo: two Rojo plugins were loaded in MOONLIGHT and doubled every add (61 duplicates, removed); serve 34872 restarted
+  on the user's word, reconnected through one plugin (rojo.md quirk added).
+- Builder lasers stopped at 416k tokens; its state and open items: docs/builders/lasers.md. Test place serves stopped;
+  the user was asked to close TestPlace and TestPlace2.
 
 ## Close-up: brief 85 fix session (2026-11-25; the user: "I want to start close-up now.")
 
