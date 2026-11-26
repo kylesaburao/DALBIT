@@ -22,6 +22,8 @@
 --     their laser's emitter id; heads H<n>; strobes Strobe<deg>, pars Par<deg>; LED panels none)
 --   CoordHarnessEclipseCases.report(check) -> boolean   prints a named check's PASS or FAIL line with its per-family
 --     evidence (counts, the first and last frame times) and returns whether it passed
+--   CoordHarnessEclipseCases.control(check) -> boolean   a control that must fail (the check sees the fault it names
+--     where the spec itself has it): prints PASS when the check failed, with its evidence, and returns whether it failed
 local BeatMap = require("../../client/Show/BeatMap")
 local CoordOracle = require("./CoordOracle")
 local CoordOracleRig = require("./CoordOracleRig")
@@ -168,6 +170,20 @@ function CoordHarnessEclipseCases.report(check: Check): boolean
 		end
 	end
 	return check.ok
+end
+
+function CoordHarnessEclipseCases.control(check: Check): boolean
+	print(
+		(if check.ok then "FAIL control, the check passed where it must fail: " else "PASS control, the check fails as it must: ")
+			.. check.name
+			.. (if check.detail ~= nil then ": " .. check.detail else "")
+	)
+	for _, e in check.evidence do
+		if e.frames > 0 or e.note ~= nil then
+			print(string.format("  info family=%s frames=%d worst=%d first=%ss last=%ss%s", e.family, e.frames, e.worst, timeText(e.first), timeText(e.last), if e.note ~= nil then " " .. e.note else ""))
+		end
+	end
+	return not check.ok
 end
 
 CoordHarnessEclipseCases.TRACK = TRACK

@@ -60,6 +60,8 @@ local SETTLE = 2
 local MADE_DARK = "made dark"
 -- an eighth note, in beats
 local EIGHTH = 1 / 2
+-- a head's lens light may point this many degrees off the direction its pose's pan and tilt give
+local AIM_DEG = 0.01
 
 local function count(chars: string, c: string): number
 	local _, n = string.gsub(chars, c, c)
@@ -505,6 +507,7 @@ function CoordHarnessEclipseChecks.still(run: Run, fromS: number, toS: number, n
 	local first: { [number]: { number } } = {}
 	local fails: { { number } } = {}
 	local worstDeg = 0
+	local compared = 0
 	for _, s in run.shots do
 		if within(s, fromS, toS) then
 			local chars = s.chars[FAM.Lasers]
@@ -515,6 +518,7 @@ function CoordHarnessEclipseChecks.still(run: Run, fromS: number, toS: number, n
 					if was == nil then
 						first[k] = dir
 					else
+						compared += 1
 						local dot = math.clamp(was[1] * dir[1] + was[2] * dir[2] + was[3] * dir[3], -1, 1)
 						local deg = math.deg(math.acos(dot))
 						worstDeg = math.max(worstDeg, deg)
@@ -529,45 +533,178 @@ function CoordHarnessEclipseChecks.still(run: Run, fromS: number, toS: number, n
 			end
 		end
 	end
-	return check(
-		name,
-		{ Cases.evidence(FAM.Lasers, fails, string.format("beams turned; worst %.2f degrees", worstDeg)) },
-		string.format("[%.3f, %.3f)", fromS, toS)
-	)
+	local evidence = { Cases.evidence(FAM.Lasers, fails, string.format("beams turned; worst %.2f degrees", worstDeg)) }
+	if compared == 0 then
+		table.insert(evidence, { family = "window", frames = 1, worst = 0, first = fromS, last = toS, note = "no lit beam compared" })
+	end
+	return check(name, evidence, string.format("[%.3f, %.3f), %d lit beam frames compared", fromS, toS, compared))
 end
 
-function CoordHarnessEclipseChecks.perEighth(run: Run, startS: number, fromS: number, toS: number, name: string): Check
-	-- the eighths by their index from the pattern's start, and whether the lit set changed inside each
-	local changed: { [number]: boolean } = {}
+-- the lasers' lit set (lit beams per laser id) as a key, the rig's from a shot's characters and the spec's from a state
+local function riggedSet(chars: string, ids: { string? }): string
+	local beams: { [string]: number } = {}
+	for k = 1, #chars do
+		local id = ids[k]
+		if id ~= nil and string.sub(chars, k, k) ~= CHAR.Dark then
+			beams[id] = (beams[id] or 0) + 1
+		end
+	end
+	local parts = {}
+	for id, n in beams do
+		table.insert(parts, id .. ":" .. n)
+	end
+	table.sort(parts)
+	return table.concat(parts, ",")
+end
+
+local function specSet(state: CoordOracle.State): string
+	local parts = {}
+	for id, light in litIds(state, LAYER.Lasers) do
+		table.insert(parts, id .. ":" .. light.beams)
+	end
+	table.sort(parts)
+	return table.concat(parts, ",")
+end
+
+function CoordHarnessEclipseChecks.perEighth(run: Run, ids: { [string]: { string? } }, ph: Phase, name: string): Check
+	-- per eighth from the pattern's start: whether the spec's lit set changes on its line, and whether the rig's changed
+	-- inside it
+	local eighthTicks = math.floor(CoordOracle.TICKS_PER_BEAT * EIGHTH)
+	local specChanges: { [number]: boolean } = {}
+	local rigChanged: { [number]: boolean } = {}
 	local seen: { [number]: number } = {}
 	local last: string? = nil
 	for _, s in run.shots do
-		if within(s, fromS, toS) then
-			local e = Cases.tick(startS, s.t) // math.floor(CoordOracle.TICKS_PER_BEAT * EIGHTH)
-			seen[e] = s.t
-			local chars = string.gsub(s.chars[FAM.Lasers], CHAR.White, CHAR.Lit)
-			if last ~= nil and chars ~= last then
-				changed[e] = true
+		if within(s, ph.fromS, ph.toS) then
+			local e = Cases.tick(ph.startS, s.t) // eighthTicks
+			-- the pattern's first eighth is its handover (item 25), with no spec eighth before it
+			if e >= 1 and seen[e] == nil then
+				seen[e] = s.t
+				local here = specSet(Cases.expected(ph.pattern, e * eighthTicks, false, ph.variant))
+				local before = specSet(Cases.expected(ph.pattern, (e - 1) * eighthTicks, false, ph.variant))
+				specChanges[e] = here ~= before
 			end
-			last = chars
 		end
+		local set = riggedSet(s.chars[FAM.Lasers], ids[FAM.Lasers])
+		if within(s, ph.fromS, ph.toS) and last ~= nil and set ~= last then
+			rigChanged[Cases.tick(ph.startS, s.t) // eighthTicks] = true
+		end
+		last = set
 	end
-	local fails: { { number } } = {}
-	local eighths = 0
+	local missed: { { number } } = {}
+	local extra: { { number } } = {}
+	local eighths, changing = 0, 0
 	for e, t in seen do
 		eighths += 1
-		if not changed[e] then
-			table.insert(fails, { t, 1 })
+		if specChanges[e] then
+			changing += 1
+			if not rigChanged[e] then
+				table.insert(missed, { t, 1 })
+			end
+		elseif rigChanged[e] then
+			table.insert(extra, { t, 1 })
 		end
 	end
-	table.sort(fails, function(a, b)
+	local byTime = function(a: { number }, b: { number }): boolean
 		return a[1] < b[1]
-	end)
-	return check(
-		name,
-		{ Cases.evidence(FAM.Lasers, fails, "eighths with no change of the lit set") },
-		string.format("%d eighths", eighths)
-	)
+	end
+	table.sort(missed, byTime)
+	table.sort(extra, byTime)
+	local evidence = {
+		Cases.evidence(FAM.Lasers, missed, "eighths the spec's lit set changes on and the rig's doesn't"),
+		Cases.evidence(FAM.Lasers, extra, "eighths the rig's lit set changes in and the spec's doesn't"),
+	}
+	if changing == 0 then
+		table.insert(evidence, { family = "window", frames = 1, worst = 0, note = "no eighth the spec changes on" })
+	end
+	return check(name, evidence, string.format("%d eighths, the spec changes on %d", eighths, changing))
+end
+
+-- a head's light direction at pan phi and tilt theta (ClubRigHeads' pose: theta 0 straight down, phi about world +Y)
+local function poseDir(phi: number, theta: number): { number }
+	return { -math.sin(theta) * math.sin(phi), -math.cos(theta), -math.sin(theta) * math.cos(phi) }
+end
+
+function CoordHarnessEclipseChecks.headAims(run: Run, name: string): Check
+	local fails: { { number } } = {}
+	local compared, worstDeg = 0, 0
+	for _, s in run.shots do
+		local wrong = 0
+		for k, e in run.census.heads do
+			local r, aim = s.rendered[e.number], s.headAims[k]
+			if r ~= nil and aim ~= nil then
+				compared += 1
+				local d = poseDir(r[1], r[2])
+				local dot = math.clamp(d[1] * aim.X + d[2] * aim.Y + d[3] * aim.Z, -1, 1)
+				local deg = math.deg(math.acos(dot))
+				worstDeg = math.max(worstDeg, deg)
+				if deg > AIM_DEG then
+					wrong += 1
+				end
+			end
+		end
+		if wrong > 0 then
+			table.insert(fails, { s.t, wrong })
+		end
+	end
+	local evidence = { Cases.evidence(FAM.Heads, fails, string.format("lens aims off the pose; worst %.3f degrees", worstDeg)) }
+	if compared == 0 then
+		table.insert(evidence, { family = "window", frames = 1, worst = 0, note = "no head pose compared" })
+	end
+	return check(name, evidence, string.format("%d head frames compared", compared))
+end
+
+-- the frames to judge a landing check on: lit heads, lit pars and real lights each
+local function landingFrames(run: Run, fromS: number, toS: number): { { number } }
+	local out = {}
+	for _, s in run.shots do
+		if within(s, fromS, toS) then
+			table.insert(out, { s.t, lit(s.chars[FAM.Heads]), lit(s.chars[FAM.Pars]), s.formLights, s.owned, s.landing, s.landingForm })
+		end
+	end
+	return out
+end
+
+function CoordHarnessEclipseChecks.landing(run: Run, fromS: number, toS: number, Kit: any, name: string): Check
+	local short: { { number } } = {}
+	local over: { { number } } = {}
+	local most, mostWant = 0, 0
+	local budget = Kit.ShowCoord.Landing.Budget
+	for _, f in landingFrames(run, fromS, toS) do
+		local want = math.min(f[2] + f[3], budget)
+		most, mostWant = math.max(most, f[4]), math.max(mostWant, want)
+		if f[4] < want then
+			table.insert(short, { f[1], want - f[4] })
+		elseif f[4] > want then
+			table.insert(over, { f[1], f[4] - want })
+		end
+	end
+	local evidence = {
+		Cases.evidence(LANDING, short, string.format("lit lights in the landing form under lit heads plus lit pars; most %d of %d wanted", most, mostWant)),
+		Cases.evidence(LANDING, over, "lit lights in the landing form over lit heads plus lit pars"),
+	}
+	if mostWant == 0 then
+		table.insert(evidence, { family = "window", frames = 1, worst = 0, note = "no lit head or par" })
+	end
+	return check(name, evidence, string.format("[%.3f, %.3f)", fromS, toS))
+end
+
+function CoordHarnessEclipseChecks.headLandings(run: Run, fromS: number, toS: number, name: string): Check
+	local fails: { { number } } = {}
+	local most = 0
+	for _, f in landingFrames(run, fromS, toS) do
+		most = math.max(most, f[2])
+		-- every lit head owned by a light of the Folder, and every lit light of the Folder in the form
+		local off = math.abs(f[2] - f[5]) + (f[6] - f[7])
+		if off > 0 then
+			table.insert(fails, { f[1], off })
+		end
+	end
+	local evidence = { Cases.evidence(FAM.Heads, fails, "lit heads whose landing isn't a real light in the landing form (worst = heads)") }
+	if most == 0 then
+		table.insert(evidence, { family = "window", frames = 1, worst = 0, note = "no lit head" })
+	end
+	return check(name, evidence, string.format("[%.3f, %.3f), most lit heads %d", fromS, toS, most))
 end
 
 return table.freeze(CoordHarnessEclipseChecks)

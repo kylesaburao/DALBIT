@@ -10,6 +10,9 @@
 --     RaveSuite.RAVE_PARTS, RaveSuite.CLUB_PARTS), then one per EXTRAS entry, in that order
 --   CoordHarnessEclipseWorld.world(h, opts) -> World    one world on opts.track, REDUCE MOTION opts.calm, its scripts run
 --   CoordHarnessEclipseWorld.EXTRAS    the extra modules' paths under DalbitClub, in the sources' order
+-- The fake's frames turn (RaveRoblox's CFrame given a turn in this process; "turning frames" below): each head's lens
+-- rests turned so its light's face (Kit.Light.ClubHead.Face) points straight down, its pose (ClubRigHeads' BulkMoveTo,
+-- which moves the parts here) turns it, so its beams and landing spot follow the head.
 -- What RaveMock's world gives that this replaces, after RaveMock.world and before any script runs:
 --   - its Kit (the laser engine off, the room's families off) by the repo's Kit with the two flags on, on Kit.Site (the
 --     frame RaveMock lays every world out in: unturned, so its no-turn CFrames are exact);
@@ -22,8 +25,8 @@
 --     (EclipseManifest, named by bindingKey), Plan's 6 halo strobes (Strobe_n: outer ring then inner) and 4 pars (Par_n,
 --     Plan.WASH_PARS), the 12 engine lasers (one model per engine emitter, named its id, under EngineLasers, each beam
 --     a Beam from Origin to TargetPrefix .. k), the DJ front light;
---   - FindFirstChild with recursive search (EclipseLasers finds its lasers so), and CFrame.lookAt (LandingRig) as the
---     fake's no-turn frame at the point.
+--   - FindFirstChild with recursive search (EclipseLasers finds its lasers so), turning CFrames (new, Angles, lookAt)
+--     and Vector3.FromNormalId by face, and a BulkMoveTo that moves its parts.
 -- Every source module (RaveSuite's parts and EXTRAS) runs in one environment per module over RaveMock.envFor, its
 -- string requires answered from the fake tree as RaveMock's are. Taps (for traces and the heads' lag, never a verdict on
 -- the layer's frame): World.taps.fixtures, ClubRig's Fixtures record (its heads' rendered pan and tilt, phi and theta,
@@ -200,6 +203,8 @@ export type World = {
 	kit: any,
 	-- the rig's pattern attributes' names (the loaded CoordVenue's Attr)
 	attr: any,
+	-- Vector3.FromNormalId as the scripts see it: a light's Face as its unit vector in its part's frame
+	faceOf: (face: any) -> any,
 }
 
 -- Kit with both pattern-slot flags on and the house Building on Kit.Site, every other value the repo's
@@ -271,6 +276,197 @@ local function moduleAt(root: any, path: string): any
 	return new(CLASS.Module, name, folder)
 end
 
+-- ---------------------------------------------------------------- turning frames
+-- RaveMock's world is built on RaveRoblox's CFrame, a position only (CoordHarnessStadiumRoblox's turning CFrame is its
+-- own type, which RaveMock's frames can't mix with). The harness gives RaveRoblox's a turn, in this process only, by
+-- replacing its metatable's operations (turnFrames), so a head's pose turns its lens and the heads' beams and landing
+-- spots are read: a frame is { Position, R? }, R its 3x3 turn row by row (nil: none), and every operation answers as
+-- Roblox's for a turned frame and as RaveRoblox's for an unturned one. CFrame.Angles is Roblox's (Rx * Ry * Rz),
+-- CFrame.lookAt Roblox's (its LookVector toward the target, its up nearest world +Y), Vector3.FromNormalId Roblox's by
+-- the NormalId's name.
+type Turn = { number }
+local IDENTITY: Turn = table.freeze({ 1, 0, 0, 0, 1, 0, 0, 0, 1 })
+-- Enum.NormalId's unit vectors by name (the stand-in Enum's value prints its path, its last name the NormalId's)
+local NORMALS: { [string]: { number } } = table.freeze({
+	Right = { 1, 0, 0 },
+	Left = { -1, 0, 0 },
+	Top = { 0, 1, 0 },
+	Bottom = { 0, -1, 0 },
+	Back = { 0, 0, 1 },
+	Front = { 0, 0, -1 },
+})
+-- the face of a light with none: +X, the face RaveMock's own fixtures are built to
+local DEFAULT_FACE = "Right"
+local LAST_NAME = "([^%.]+)$"
+-- a turn's axis shorter than this is no turn (a and b parallel)
+local PARALLEL = 1e-9
+
+local function turnOf(c: any): Turn
+	return rawget(c, "R") or IDENTITY
+end
+
+local function rotate(m: Turn, x: number, y: number, z: number): any
+	return v3(m[1] * x + m[2] * y + m[3] * z, m[4] * x + m[5] * y + m[6] * z, m[7] * x + m[8] * y + m[9] * z)
+end
+
+-- the transposed turn (its inverse) applied
+local function unrotate(m: Turn, x: number, y: number, z: number): any
+	return v3(m[1] * x + m[4] * y + m[7] * z, m[2] * x + m[5] * y + m[8] * z, m[3] * x + m[6] * y + m[9] * z)
+end
+
+local function compose(a: Turn, b: Turn): Turn
+	if a == IDENTITY then
+		return b
+	elseif b == IDENTITY then
+		return a
+	end
+	local out = table.create(9, 0)
+	for r = 0, 2 do
+		for c = 1, 3 do
+			out[r * 3 + c] = a[r * 3 + 1] * b[c] + a[r * 3 + 2] * b[3 + c] + a[r * 3 + 3] * b[6 + c]
+		end
+	end
+	return out
+end
+
+-- a frame at p with turn m
+local function turned(p: any, m: Turn): any
+	local c = cframe(p)
+	if m ~= IDENTITY then
+		rawset(c, "R", m)
+	end
+	return c
+end
+
+local function inverse(c: any): any
+	local m = turnOf(c)
+	local t = if m == IDENTITY then m else { m[1], m[4], m[7], m[2], m[5], m[8], m[3], m[6], m[9] }
+	local p = c.Position
+	return turned(rotate(t, -p.X, -p.Y, -p.Z), t)
+end
+
+local function times(a: any, b: any): any
+	local m, p = turnOf(a), a.Position
+	if getmetatable(b) == RaveRoblox.CF then
+		local q = b.Position
+		return turned(p + rotate(m, q.X, q.Y, q.Z), compose(m, turnOf(b)))
+	end
+	return p + rotate(m, b.X, b.Y, b.Z)
+end
+
+local FRAME_METHODS: { [string]: any } = table.freeze({
+	VectorToWorldSpace = function(c: any, v: any): any
+		return rotate(turnOf(c), v.X, v.Y, v.Z)
+	end,
+	VectorToObjectSpace = function(c: any, v: any): any
+		return unrotate(turnOf(c), v.X, v.Y, v.Z)
+	end,
+	PointToWorldSpace = times,
+	PointToObjectSpace = function(c: any, p: any): any
+		local d = p - c.Position
+		return unrotate(turnOf(c), d.X, d.Y, d.Z)
+	end,
+	ToObjectSpace = function(a: any, b: any): any
+		return times(inverse(a), b)
+	end,
+	ToWorldSpace = times,
+	Inverse = inverse,
+})
+-- a frame's turned axes, Roblox's: RightVector and UpVector its first two columns, LookVector minus its third
+local FRAME_AXES: { [string]: (Turn) -> any } = table.freeze({
+	RightVector = function(m: Turn): any
+		return v3(m[1], m[4], m[7])
+	end,
+	UpVector = function(m: Turn): any
+		return v3(m[2], m[5], m[8])
+	end,
+	LookVector = function(m: Turn): any
+		return v3(-m[3], -m[6], -m[9])
+	end,
+	Rotation = function(m: Turn): any
+		return turned(v3(0, 0, 0), m)
+	end,
+})
+
+-- RaveRoblox's CFrame metatable given turns (the same operations for every world of the process)
+local function turnFrames()
+	local CF = RaveRoblox.CF
+	CF.__mul = times
+	CF.__index = function(c: any, k: any): any
+		local axis = FRAME_AXES[k]
+		if axis ~= nil then
+			return axis(turnOf(c))
+		end
+		return FRAME_METHODS[k]
+	end
+end
+
+-- Roblox's CFrame.Angles: Rx * Ry * Rz
+local function angles(rx: number, ry: number, rz: number): any
+	local cx, sx, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
+	local x: Turn = { 1, 0, 0, 0, cx, -sx, 0, sx, cx }
+	local y: Turn = { cy, 0, sy, 0, 1, 0, -sy, 0, cy }
+	local z: Turn = { cz, -sz, 0, sz, cz, 0, 0, 0, 1 }
+	return turned(v3(0, 0, 0), compose(compose(x, y), z))
+end
+
+local function cross(a: { number }, b: { number }): { number }
+	return { a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] }
+end
+
+local function unit(v: { number }): { number }
+	local m = math.sqrt(v[1] * v[1] + v[2] * v[2] + v[3] * v[3])
+	return { v[1] / m, v[2] / m, v[3] / m }
+end
+
+-- Roblox's CFrame.lookAt(at, target): its LookVector toward target, its up nearest world +Y (world +Z looking straight
+-- up or down)
+local function lookAt(at: any, target: any): any
+	local back = unit({ at.X - target.X, at.Y - target.Y, at.Z - target.Z })
+	local up = if math.abs(back[2]) > 1 - PARALLEL then { 0, 0, 1 } else { 0, 1, 0 }
+	local right = unit(cross(up, back))
+	local u = cross(back, right)
+	return turned(at, { right[1], u[1], back[1], right[2], u[2], back[2], right[3], u[3], back[3] })
+end
+
+-- Roblox's CFrame.new: one Vector3, or x, y, z, or none
+local function frameAt(x: any, y: any, z: any): any
+	if type(x) == "number" then
+		return cframe(v3(x, y, z))
+	end
+	return cframe(x or v3(0, 0, 0))
+end
+
+-- Vector3.FromNormalId by the NormalId's name
+local function fromNormalId(id: any): any
+	local name = if id ~= nil then string.match(tostring(id), LAST_NAME) else DEFAULT_FACE
+	local n = assert(NORMALS[name or DEFAULT_FACE], "a NormalId")
+	return v3(n[1], n[2], n[3])
+end
+
+-- the turn taking unit vector a onto unit vector b (Rodrigues' formula; a half turn about X when they are opposite)
+local function turnBetween(a: { number }, b: { number }): Turn
+	local axis = cross(a, b)
+	local s = math.sqrt(axis[1] * axis[1] + axis[2] * axis[2] + axis[3] * axis[3])
+	local c = a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+	if s < PARALLEL then
+		return if c > 0 then IDENTITY else turnOf(angles(math.pi, 0, 0))
+	end
+	local x, y, z = axis[1] / s, axis[2] / s, axis[3] / s
+	local t = 1 - c
+	return {
+		t * x * x + c,
+		t * x * y - s * z,
+		t * x * z + s * y,
+		t * x * y + s * z,
+		t * y * y + c,
+		t * y * z - s * x,
+		t * x * z - s * y,
+		t * y * z + s * x,
+		t * z * z + c,
+	}
+end
+
 -- FindFirstChild with Roblox's recursive search (the fake's searches children only)
 local plainFind = methods.FindFirstChild
 local function findChild(o: any, name: any, recursive: any): any
@@ -316,14 +512,8 @@ end
 
 -- the environment and require of world w's source modules and scripts
 local function loaderOf(mock: RaveMock.Mock, w: any, taps: Taps): (any) -> any
-	local cframes = {
-		new = cframe,
-		Angles = mock.envFor(w, w.scripts[SCRIPT.ClubRig]).CFrame.Angles,
-		-- the fake's frames carry no turn: a look-at frame is its point
-		lookAt = function(at: any): any
-			return cframe(at)
-		end,
-	}
+	local cframes = table.freeze({ new = frameAt, Angles = angles, lookAt = lookAt })
+	local vectors = setmetatable({ FromNormalId = fromNormalId }, { __index = RaveRoblox.Vector3 })
 	local envOf: (any) -> any
 	local function requireFrom(s: any, m: any): any
 		if type(m) == "string" then
@@ -350,6 +540,7 @@ local function loaderOf(mock: RaveMock.Mock, w: any, taps: Taps): (any) -> any
 		local base = mock.envFor(w, s)
 		return setmetatable({
 			CFrame = cframes,
+			Vector3 = vectors,
 			require = function(m: any): any
 				return requireFrom(s, m)
 			end,
@@ -462,11 +653,16 @@ local function emptied(rig: any, name: string): any
 	return folder
 end
 
--- a fixture's light as Kit.light builds it (the preset's class, colour and brightness), in part
+-- a fixture's light as Kit.light builds it (the preset's class, face, colour, brightness, range, angle and shadows), in
+-- part
 local function builtLight(part: any, preset: any): any
 	local light = new(preset.class, preset.class, part, {
+		Face = preset.Face,
 		Color = colourOf(preset.Color),
 		Brightness = preset.Brightness,
+		Range = preset.Range,
+		Angle = preset.Angle,
+		Shadows = preset.Shadows,
 	})
 	return light
 end
@@ -476,6 +672,9 @@ local function buildHeads(rig: any, manifest: any, Kit: any): { any }
 	local folder = emptied(rig, BuildNames.Rig.Heads)
 	local R = BuildNames.Rig
 	local heads = {}
+	-- each lens turned so its light's face points straight down at rest (the head's untilted aim, ClubRigHeads' theta 0)
+	local face = fromNormalId(Kit.Light.ClubHead.Face)
+	local down = turnBetween({ face.X, face.Y, face.Z }, { 0, -1, 0 })
 	for n, f in manifest.fixtures do
 		local p = f.position
 		local head = new(CLASS.Model, f.bindingKey, folder)
@@ -483,7 +682,7 @@ local function buildHeads(rig: any, manifest: any, Kit: any): { any }
 		local tilt = new(CLASS.Model, R.Tilt, pan)
 		data[pan].attrs[BuildNames.Motion.Pivot] = cframe(v3(p.x, p.y + PAN_ABOVE, p.z))
 		data[tilt].attrs[BuildNames.Motion.Pivot] = cframe(v3(p.x, p.y, p.z))
-		local lens = new(CLASS.Part, R.Lens, tilt, { CFrame = cframe(v3(p.x, p.y - LENS_BELOW, p.z)), Transparency = 0 })
+		local lens = new(CLASS.Part, R.Lens, tilt, { CFrame = turned(v3(p.x, p.y - LENS_BELOW, p.z), down), Transparency = 0 })
 		builtLight(lens, Kit.Light.ClubHead)
 		new(CLASS.Attachment, R.Origin, lens, { Position = v3(0, 0, 0) })
 		new(CLASS.Attachment, R.End, lens, { Position = v3(0, 0, 0) })
@@ -578,7 +777,16 @@ end
 function CoordHarnessEclipseWorld.world(h: Harness, opts: Opts): World
 	local mock, Kit, Plan = h.mock, h.Kit, h.Plan
 	local w = mock.world({ track = opts.track, calm = opts.calm, room = true })
+	turnFrames()
 	methods.FindFirstChild = findChild
+	-- BulkMoveTo moves its parts (RaveMock's world only logs it)
+	local logMoves = methods.BulkMoveTo
+	methods.BulkMoveTo = function(o: any, parts: any, frames: any, mode: any)
+		logMoves(o, parts, frames, mode)
+		for i, part in parts do
+			data[part].props.CFrame = frames[i]
+		end
+	end
 	-- the services the extras ask for beyond RaveMock's
 	local lighting = new(CLASS.Lighting, LIGHTING, w.game)
 	local served = methods.GetService
@@ -656,6 +864,7 @@ function CoordHarnessEclipseWorld.world(h: Harness, opts: Opts): World
 		taps = taps,
 		kit = h.kit,
 		attr = nil,
+		faceOf = fromNormalId,
 	}
 	-- the scripts, ClubRig then RaveRig, in one environment each
 	for _, name in SCRIPT_ORDER do

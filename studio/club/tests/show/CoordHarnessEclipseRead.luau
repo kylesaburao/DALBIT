@@ -16,11 +16,14 @@
 --            is the unit direction Origin to its target in the lens's frame (the target attachment's Position less the
 --            Origin's: the fake's frames carry no turn, so this is the laser's own frame)
 --   heads    each head's lens SpotLight (its Enabled is the landing light's): lit while Brightness is over 0; white when
---            its Color is Kit.LightColorLed; its level the Brightness (headLevels). beams: its Core or Glow Enabled
+--            its Color is Kit.LightColorLed; its level the Brightness (headLevels). beams: its Core or Glow seen (as a laser's beam).
+--            headAims: its light's direction in the world, the lens's CFrame turning the light's face
 --   strobes, pars  each lens's Light: lit while Enabled (unset reads as Roblox's true) with Brightness over 0; a par's
 --            level its lit Brightness (parLevels)
 --   led      the LED wall's panels (each part with a Col attribute): lit while Transparency is under Kit.Detail.LED_DIM
---   landing  the SpotLights lit in ECLIPSE's landing light Folder (LandingLights.folderName) in the workspace; owned the
+--   landing  the SpotLights lit in ECLIPSE's landing light Folder (LandingLights.folderName) in the workspace; landingForm
+--            those of them in the landing form (shadowed, Kit.ShowCoord.Landing's Angle or wider), formLights every lit SpotLight
+--            in that form there or under the rig (a fixture's own light counts once it takes the form); owned the
 --            heads lit with their own light disabled
 -- Shot.attrs is the rig's CoordVenue.Attr attributes (the pattern playing as the rig shows it).
 local LandingLights = require("../../client/Show/Coord/LandingLights")
@@ -47,6 +50,10 @@ local PROP = table.freeze({
 	Color = "Color",
 	Transparency = "Transparency",
 	Position = "Position",
+	CFrame = "CFrame",
+	Angle = "Angle",
+	Shadows = "Shadows",
+	Face = "Face",
 })
 -- a colour channel's tolerance for white (the renderers write Kit's colour, or a lerp ending on it)
 local WHITE_EPS = 1e-3
@@ -55,18 +62,23 @@ local AIM_RECORD_DEG = 0.1
 -- a laser beam's id: its laser's id, the separator and its number
 local BEAM_SEP = "/"
 local NUMBER = "[%-%d%.e]+"
+local DIGITS = "%d+"
 
 export type Census = {
 	venue: string,
 	ids: { [string]: { string } },
 	lasers: { { beam: any, origin: any, target: any } },
-	heads: { { spot: any, core: any, glow: any } },
+	heads: { { lens: any, face: any, number: number, spot: any, core: any, glow: any } },
 	strobes: { any },
 	pars: { any },
 	led: { any },
 	white: any,
 	dim: number,
 	landing: string,
+	-- the landing light's form (Kit.ShowCoord.Landing): a shadowed SpotLight of this Angle or wider
+	form: { angle: number },
+	-- every SpotLight under the rig at the census (a fixture's own light may take the landing form)
+	rigSpots: { any },
 }
 export type Shot = {
 	frame: number,
@@ -76,8 +88,13 @@ export type Shot = {
 	headLevels: { number },
 	parLevels: { number },
 	headBeams: number,
+	-- each head's lens light's direction in the world, by census order (its lens's CFrame turning its light's face)
+	headAims: { any },
 	aims: { { number } },
 	landing: number,
+	-- the landing Folder's lit SpotLights in the landing form, and every lit SpotLight in the form under the rig or there
+	landingForm: number,
+	formLights: number,
 	owned: number,
 	-- a trace, never a verdict on the layer: each head's planned pan and tilt this frame, by its manifest index, (CoordVenueHeads' aim on the
 	-- intent; nil while it drives none) and its rendered pan and tilt (ClubRig's phi and theta, which its poses carry), by the head's build number
@@ -140,6 +157,11 @@ local function leastOf(seq: any): number
 	return least
 end
 
+-- a fake Beam is seen: Enabled with some keypoint of its Transparency under 1
+local function beamLit(beam: any): boolean
+	return prop(beam, PROP.Enabled) == true and leastOf(prop(beam, PROP.Transparency)) < 1
+end
+
 function CoordHarnessEclipseRead.census(world: World.World, Kit: any): Census
 	local ids: { [string]: { string } } = {}
 	for _, fam in FAMILIES do
@@ -158,8 +180,12 @@ function CoordHarnessEclipseRead.census(world: World.World, Kit: any): Census
 			methods.FindFirstChild(methods.FindFirstChild(head, BuildNames.Rig.Pan), BuildNames.Rig.Tilt),
 			BuildNames.Rig.Lens
 		)
+		local spot = methods.FindFirstChildOfClass(lens, SPOT)
 		table.insert(heads, {
-			spot = methods.FindFirstChildOfClass(lens, SPOT),
+			lens = lens,
+			face = world.faceOf(prop(spot, PROP.Face)),
+			number = assert(tonumber(string.match(data[head].name, DIGITS)), "a head's build number"),
+			spot = spot,
 			core = methods.FindFirstChild(lens, BuildNames.Rig.Core),
 			glow = methods.FindFirstChild(lens, BuildNames.Rig.Glow),
 		})
@@ -176,6 +202,12 @@ function CoordHarnessEclipseRead.census(world: World.World, Kit: any): Census
 	for _, p in world.ledPanels do
 		table.insert(ids[FAM.Led], data[p].name .. BEAM_SEP .. tostring(#ids[FAM.Led] + 1))
 	end
+	local rigSpots = {}
+	for _, d in methods.GetDescendants(world.rig) do
+		if data[d].class == SPOT then
+			table.insert(rigSpots, d)
+		end
+	end
 	return {
 		venue = Kit.ShowVenues.eclipse.Id,
 		ids = ids,
@@ -187,6 +219,8 @@ function CoordHarnessEclipseRead.census(world: World.World, Kit: any): Census
 		white = Kit.LightColorLed,
 		dim = Kit.Detail.LED_DIM,
 		landing = LandingLights.folderName(VenueNames.Default),
+		form = { angle = Kit.ShowCoord.Landing.Angle },
+		rigSpots = rigSpots,
 	}
 end
 
@@ -201,17 +235,35 @@ local function lampChars(lights: { any }, white: any, into: { string })
 	end
 end
 
-local function landingLit(world: World.World, name: string): number
-	local folder = methods.FindFirstChild(world.w.ws, name)
-	local lit = 0
+-- a SpotLight in the landing light's form (INDEX.md "Landing light"): shadowed, its Angle Kit.ShowCoord.Landing's or
+-- wider (LandingLights.stand widens a spot standing near its fixture so its cone still covers the pool, never narrower)
+local function inForm(c: Census, spot: any): boolean
+	local angle = prop(spot, PROP.Angle)
+	return prop(spot, PROP.Shadows) == true and type(angle) == "number" and angle >= c.form.angle
+end
+
+-- the landing Folder's lit SpotLights, those of them in the landing form, and every lit SpotLight in the form under the
+-- rig or in the Folder (wherever a landing light lives)
+local function landingLit(c: Census, world: World.World): (number, number, number)
+	local folder = methods.FindFirstChild(world.w.ws, c.landing)
+	local lit, litForm, form = 0, 0, 0
 	if folder ~= nil then
 		for _, d in methods.GetDescendants(folder) do
 			if data[d].class == SPOT and lightLit(d) then
 				lit += 1
+				if inForm(c, d) then
+					litForm += 1
+				end
 			end
 		end
 	end
-	return lit
+	form = litForm
+	for _, spot in c.rigSpots do
+		if lightLit(spot) and inForm(c, spot) then
+			form += 1
+		end
+	end
+	return lit, litForm, form
 end
 
 function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: number, t: number): Shot
@@ -219,7 +271,7 @@ function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: numb
 	local laserChars, aims = {}, {}
 	for k, e in c.lasers do
 		local beam = e.beam
-		local lit = prop(beam, PROP.Enabled) == true and leastOf(prop(beam, PROP.Transparency)) < 1
+		local lit = beamLit(beam)
 		local seq = prop(beam, PROP.Color)
 		laserChars[k] = if not lit
 			then CHAR.Dark
@@ -230,6 +282,7 @@ function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: numb
 		aims[k] = if m > 0 then { d.X / m, d.Y / m, d.Z / m } else { 0, 0, 0 }
 	end
 	local headChars, levels, beams, owned = {}, {}, 0, 0
+	local headAims: { any } = {}
 	for k, e in c.heads do
 		local brightness = prop(e.spot, PROP.Brightness)
 		local level = if type(brightness) == "number" then brightness else 0
@@ -238,9 +291,11 @@ function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: numb
 			then CHAR.Dark
 			elseif isWhite(prop(e.spot, PROP.Color), white) then CHAR.White
 			else CHAR.Lit
-		if prop(e.core, PROP.Enabled) == true or prop(e.glow, PROP.Enabled) == true then
+		if beamLit(e.core) or beamLit(e.glow) then
 			beams += 1
 		end
+		local cf = prop(e.lens, PROP.CFrame)
+		headAims[k] = if cf ~= nil then cf:VectorToWorldSpace(e.face) else nil
 		if level > 0 and prop(e.spot, PROP.Enabled) == false then
 			owned += 1
 		end
@@ -273,6 +328,7 @@ function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: numb
 			rendered[e.index] = { e.phi, e.theta }
 		end
 	end
+	local landing, landingForm, formLights = landingLit(c, world)
 	local attrs = data[world.rig].attrs
 	local A = world.attr
 	return {
@@ -289,8 +345,11 @@ function CoordHarnessEclipseRead.read(c: Census, world: World.World, frame: numb
 		headLevels = levels,
 		parLevels = parLevels,
 		headBeams = beams,
+		headAims = headAims,
 		aims = aims,
-		landing = landingLit(world, c.landing),
+		landing = landing,
+		landingForm = landingForm,
+		formLights = formLights,
 		owned = owned,
 		planned = planned,
 		rendered = rendered,
