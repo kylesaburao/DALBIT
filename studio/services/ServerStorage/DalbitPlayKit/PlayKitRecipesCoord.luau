@@ -39,7 +39,7 @@
 -- PlayKit.stageClient(), PlayKitRecipeClient.arm() in the Client data model and PlayKitSky before any look reads. The served
 -- commit carries Kit.ShowCoord.Pattern.Enabled and Landing.Enabled true; a recipe reads them and never sets them, and a flag
 -- off is NOT RUN naming it. A family whose census is short of the spec's count, or a window that never lit one, is NOT RUN.
--- Values: Kit.ShowVenues, Kit.ShowCoord (Landing.Budget), Kit.ClubLife.BarBeats, Kit.ClubLife (head inputs).
+-- Values: Kit.ShowVenues, Kit.ShowCoord (Landing.Budget, Grid.StepBeats), Kit.ClubLife.BarBeats, Kit.ClubLife (head inputs).
 -- Test: the judgements are tests/playkit_recipe_coord_*.luau's, the committed data studio/club/tests/show/coord_play_recipe
 -- .luau's and coord_recipe_windows.luau's; the steps are proved by a Play run. ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitRecipesCoord. Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipesCoord.luau.
@@ -102,6 +102,7 @@ local function valuesOf(venue: string): PlayKitRecipeCoordJudge.Values
 	return {
 		barBeats = Kit.ClubLife.BarBeats,
 		landingBudget = Kit.ShowCoord.Landing.Budget,
+		stepBeats = Kit.ShowCoord.Grid.StepBeats,
 		drawsPools = venue == Kit.ShowVenues.hanmadang.Id,
 	}
 end

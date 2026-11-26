@@ -82,8 +82,8 @@ local function ids(prefix: string, n: number): { string }
 	return out
 end
 
--- test data: a bar of four beats, a budget over every fixture
-local VALUES: Judge.Values = { barBeats = 4, landingBudget = 64, drawsPools = false }
+-- test data: a bar of four beats, a quarter-beat step, a budget over every fixture
+local VALUES: Judge.Values = { barBeats = 4, stepBeats = 0.25, landingBudget = 64, drawsPools = false }
 local CAROUSEL = Data.Venues.eclipse.cases[CASE.Carousel]
 local WANT = CAROUSEL.want :: Data.Want
 local LASERS = WANT.lasers

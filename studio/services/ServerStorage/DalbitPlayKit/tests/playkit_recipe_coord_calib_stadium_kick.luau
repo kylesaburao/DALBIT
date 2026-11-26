@@ -44,6 +44,7 @@ local Kit = h.kit
 local VALUES: Judge.Values = {
 	barBeats = Kit.ClubLife.BarBeats,
 	landingBudget = Kit.ShowCoord.Landing.Budget,
+	stepBeats = Kit.ShowCoord.Grid.StepBeats,
 	drawsPools = true,
 }
 local census = Samples.census(h.census)

@@ -9,9 +9,11 @@
 --   Beat.whiteHit(samples, census, want, from, to) -> Verdict
 --     each family of want ({ [fam]: count }, the pattern's white count) shows that many white in [from, to), the one beat;
 --     NotRun when a family's census is short of its count
---   Beat.noWhite(samples, census, fam, from, to) -> Verdict
+--   Beat.noWhite(samples, census, fam, from, to, edgeS?) -> Verdict
 --     no fixture of fam shows white on any state in [from, to) (BURST after its hit: the heads bump in the track's colours,
---     so a white head there is a second show's drop flash, ClubRig's); evidence: the most white, when and which
+--     so a white head there is a second show's drop flash, ClubRig's); the state held from before from (the hit's last)
+--     is not judged when the next sample comes within edgeS of from (it ended there, a renderer's frame late, not a
+--     flash); evidence: the most white, when and which
 --   Beat.calm(samples, census, fams, from, to) -> Verdict
 --     the REDUCE MOTION form: no strobe on-edge (a strobe dark on one sample and lit on the next), no strobe lit and no
 --     white of any family in fams; Fail when no pattern showed (the recipe runs it with the pattern flag on, over a window
@@ -145,13 +147,25 @@ function Beat.whiteHit(
 	)
 end
 
-function Beat.noWhite(samples: { Sample }, census: Census, fam: string, from: number, to: number): Verdict
+function Beat.noWhite(
+	samples: { Sample },
+	census: Census,
+	fam: string,
+	from: number,
+	to: number,
+	edgeS: number?
+): Verdict
 	if Rules.found(census, fam) == 0 then
 		return Rules.notRun(string.format("no %s fixture was found on the client", fam))
 	end
 	local most, first, last = 0, nil :: number?, nil :: number?
 	local at: Sample? = nil
-	for _, s in Rules.statesIn(samples, from, to) do
+	local states = Rules.statesIn(samples, from, to)
+	local carried, next_ = states[1], states[2]
+	if edgeS ~= nil and carried ~= nil and carried.t < from and next_ ~= nil and next_.t <= from + edgeS then
+		table.remove(states, 1)
+	end
+	for _, s in states do
 		local n = Rules.white(s, fam)
 		if n > 0 then
 			local t = math.max(s.t, from)
