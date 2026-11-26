@@ -6,9 +6,10 @@
 -- emission and colour (its role in the track's pair); casts on the first lit frame, on a moved direction and at the
 -- refresh, none while still or dark; a hit shortens a beam; a length within the step isn't written; the streaming limit
 -- only with no hit, and a beam's longest length the limit's reach (BeamLimit.reach); a ring laser aims from its lens
--- lowered by its ring's drop to the beam's target; the lens follows the beams by ECLIPSE's rule (level and accent), dark
--- dims it, a bind during the show keeps what was built; a level's look (LaserFan.looks); rest puts ends, the lens and
--- colours back. LaserScan's windows, pitch and lowest aim (the engine's spans read them).
+-- lowered by its ring's drop to the beam's target, and a riding beam (BeamOut.ride) from its built origin; the lens
+-- follows the beams by ECLIPSE's rule (level and accent), dark dims it, a bind during the show keeps what was built; a
+-- level's look (LaserFan.looks); rest puts ends, the lens and colours back. LaserScan's windows, pitch and lowest aim
+-- (the engine's spans read them).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_fan.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/BeamCast.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The laser and its
@@ -516,6 +517,21 @@ do
 	check(
 		near(w.X, want.X) and near(w.Y, want.Y) and near(w.Z, want.Z),
 		"a ring laser aims from its origin lowered by its ring's drop at the beam's target, so the beam still meets it"
+	)
+	-- a beam that rides (a still-aim figure's): its target drops with the ring, so its direction holds in the ring's frame
+	local rideModel, rideBeams = laser("RideLaser")
+	local rider = LaserFan.bind(ringFan, rideModel)
+	local rideLens = rideModel:FindFirstChild(R.Lens)
+	local riding = beamOut(1, 30, 0, 0, WHITE_ROLE)
+	riding.dx, riding.ride = 1, true
+	write(ringFan, rider, { riding }, 1 / 60)
+	local before = rideLens.CFrame:VectorToWorldSpace(rideBeams[1].Attachment1.Position).Unit
+	rideLens.CFrame = CFrameMock.new(AT.X, AT.Y - DROP, AT.Z)
+	write(ringFan, rider, { riding }, 1 / 60)
+	local after = rideLens.CFrame:VectorToWorldSpace(rideBeams[1].Attachment1.Position).Unit
+	check(
+		near(before.X, 1) and near(before.Y, 0) and near(after.X, 1) and near(after.Y, 0) and near(after.Z, 0),
+		"a riding beam on a ring laser keeps its direction as the ring drops (its target drops with the ring)"
 	)
 	local plain = newFan(nil)
 	local plainModel, plainBeams = laser("PlainLaser")

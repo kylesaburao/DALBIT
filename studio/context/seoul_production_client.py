@@ -19,6 +19,7 @@ laser set's row (brief 51), which adds its Set and Cluster (RigTypes.StadiumRow)
 and size here is an {x, y, z} dict (the manifest's PlanVec); the server-side tables keep tuples. A strip part finds its
 domain and sample by its ShowDomain and ShowSample attributes, not by a Parts index: SeoulPlan is server-only and a
 built part carries no row index.
+head_limits() -> dict: HeadLimits alone, from Kit's head inputs, so a test compares it with the committed page's block.
 Loaded by seoul_production.py (its client(ctx, tables) calls this file's), which it loads by path in turn for the
 names it shares: the archive roles, the table names, the sentinels and the geometry helpers.
 """
@@ -40,11 +41,13 @@ FOCUS_AT_CENTRE = 0  # a zone's FocusHeight (studs above its Center) when its pa
 HEAD_TILT_MAX_DEG = 30  # the stadium heads tilt up to this far above level (+pi/6), past ECLIPSE's halo limit
 PYLON_ZONE_SPREAD = 1   # a pylon zone's half width per stud of its heads' height: a 45 degree cone's footprint
 # ECLIPSE's head limits (EclipseManifest.limits: pan +-PanHalfTurns half turns, the Rave cones' moment speeds and
-# acceleration); the stadium's heads share them until its Kit.ShowVenues entry names its own.
+# acceleration); the stadium's heads share them until its Kit.ShowVenues entry names its own. Their tilt floor is straight
+# down plus Kit's HeadTiltPastDown, so a pool crossing under its head is a short tilt (brief 85 items 16, 18).
 PAN_HALF_TURNS = SP["_kit_number"]("PanHalfTurns")
 PAN_SPEED_DEG = SP["_kit_number"]("MomentPanSpeed")
 TILT_SPEED_DEG = SP["_kit_number"]("MomentTiltSpeed")
 ACCEL_DEG = SP["_kit_number"]("MomentAccel")
+TILT_PAST_DOWN_DEG = SP["_kit_number"]("HeadTiltPastDown")  # the stadium heads tilt this far through straight down
 FIXTURES = SP["_part"]("seoul_production_rows")["fixtures"]  # the fixture models, as seoul_production loads them
 EM = SP["_part"]("seoul_production_emitters")   # the anchors' geometry
 KR = SP["_part"]("seoul_production_kitrig")     # the venue's Rig and the rig's names, Kit's
@@ -204,19 +207,28 @@ def _anchors(ctx, prod):
     return out
 
 
+def head_limits():
+    """SeoulShowPlan.Production.HeadLimits (radians, radians a second and a second squared) from Kit's inputs: the
+    pan turns PAN_HALF_TURNS half turns either way, the tilt runs from HEAD_TILT_MAX_DEG above level down through
+    straight down by TILT_PAST_DOWN_DEG."""
+    pan = PAN_HALF_TURNS * math.pi
+    quarter = math.pi / 2
+    return dict(PanMin=-pan, PanMax=pan, TiltMin=-(quarter + math.radians(TILT_PAST_DOWN_DEG)),
+                TiltMax=math.radians(HEAD_TILT_MAX_DEG),
+                PanVelocity=math.radians(PAN_SPEED_DEG), TiltVelocity=math.radians(TILT_SPEED_DEG),
+                PanAcceleration=math.radians(ACCEL_DEG), TiltAcceleration=math.radians(ACCEL_DEG))
+
+
 def client(ctx, tables):
     """SeoulShowPlan.Production. Every head's Yaw is its mount yaw in Kit.yaw's convention: mount-local -Z faces
     the stadium centre, so Yaw = Azimuth + 90 (Azimuth the plan angle about the centre, [0, 360)); its rest aim is
     HeadRest and its Tilt (-90 straight down). Ring heads' ringPhase is Azimuth / 360."""
     prod = _tables(tables)
     rows = _client_fixtures(prod)
-    pan = PAN_HALF_TURNS * math.pi
     quarter = math.pi / 2
     return dict(
         Names=NAMES, Fixtures=rows, Zones=_zones(ctx, prod, rows),
-        HeadLimits=dict(PanMin=-pan, PanMax=pan, TiltMin=-quarter, TiltMax=math.radians(HEAD_TILT_MAX_DEG),
-                        PanVelocity=math.radians(PAN_SPEED_DEG), TiltVelocity=math.radians(TILT_SPEED_DEG),
-                        PanAcceleration=math.radians(ACCEL_DEG), TiltAcceleration=math.radians(ACCEL_DEG)),
+        HeadLimits=head_limits(),
         HeadRest=dict(Pan=0, Tilt=-quarter),
         SoundPoints=[dict(p, Position=_xyz(p["Position"])) for p in prod["SoundPoints"]],
         Spots=_client_spots(prod["Spots"]),

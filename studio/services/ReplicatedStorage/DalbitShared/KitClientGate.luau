@@ -30,6 +30,17 @@ return function()
 		-- with no ClubRig script, reads Stadium: Margin is wider, as the wall's LED runs and the cones' shafts are seen from
 		-- the plaza and the street beyond the bowl
 		Stadium = { Margin = 400, Hysteresis = 50, Interval = 0.5 },
+		-- the rigs' render steps (brief 85 renderer contract (a) clause 6): each rig session (RigSession; its step's name
+		-- SessionStep followed by its venue id) runs SessionAfter after Enum.RenderPriority.Camera, and ECLIPSE's ClubRig
+		-- frame (RigStep) and its VIP inlay (InlayStep) RigAfter after it, so ClubRig renders the bus its session wrote
+		-- that frame. Both sit past the camera's own steps (Kit.Tipsy's RenderApply and the shakes' one after it)
+		Render = {
+			SessionStep = "DalbitRigSession",
+			RigStep = "DalbitClubRig",
+			InlayStep = "DalbitClubRigInlay",
+			SessionAfter = 3,
+			RigAfter = 4,
+		},
 	}
 	return Kit.ClientGate
 end

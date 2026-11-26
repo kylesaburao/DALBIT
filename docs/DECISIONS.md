@@ -2577,3 +2577,13 @@ sessions being available on specific computers. The work to enable on my desktop
 compute work as it used to all be on this 1 macbook pro." `docs/ops/two-machines.md` names no machine's role: a
 director lives where it is started, MOONLIGHT's hold and each test place are single wherever they are, and a second
 machine takes heavy runs, Plays and builders.
+
+## Brief 85 (lasers): coordinated firing (2026-11-24)
+
+- **The heads' pan speed is 180 degrees a second** (the user, 2026-11-24, brief 85 item 10: "make max head movement speed
+  1.5x"; "my intent is to permit faster transition and less mandatory dark time"): `Kit.Detail.HEAD_PAN_SPEED` 180, 1.5
+  times the heads' pan; the Rave cones' `MomentPanSpeed` 540 and `MomentAccel` 2700 rise with it. The numerics and
+  SeoulShowPlan regeneration it forces lands as its own commit; `studio/gates/tests/joints_test.luau`'s CHANGED lists it.
+- **The heads' tilt speed is 135 degrees a second** (the user, 2026-11-24, brief 85 item 10: "make max head movement speed
+  1.5x"): `Kit.Detail.HEAD_TILT_SPEED` 135, 1.5 times the heads' tilt; the Rave cones' `MomentTiltSpeed` 405 rises with it,
+  so the derived `MomentSpeed` is unchanged. `studio/gates/tests/joints_test.luau`'s CHANGED lists it.

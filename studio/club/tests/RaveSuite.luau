@@ -13,9 +13,13 @@
 --     IMPORT_CHECK, the name of the one test `rave.sh --imports-only` runs (rave_room's; a last source "imports-only"
 --     asks for it, and test then skips every other name);
 --     finish() prints the totals and ALL PASS, or errors naming the failed tests;
---     Kit, Plan and CLIENT (Kit.ClubLife.Client), from their sources; enumProxy(path), the stand-in Enum;
+--     Kit, Plan and CLIENT (Kit.ClubLife.Client), from their sources, Kit viewed with Kit.ShowCoord's Pattern.Enabled
+--     and Landing.Enabled off (the rave parts are the flags-off regression set; the coord harness suites
+--     coord_harness_eclipse* and coord_harness_stadium* run the same rigs flags on); enumProxy(path), the stand-in Enum;
 --     GLOBALS, the Luau built-ins a script run in a stand-in environment reads (the mock's and Kit's).
 -- The runner's counts are the Suite's own.
+local RaveRoblox = require("./RaveRoblox")
+
 local RaveSuite = {}
 
 -- a helper over the fake world, whose values are dynamic (RaveRoblox.Fake)
@@ -153,9 +157,15 @@ local function near(a: any, b: any, what: string)
 end
 
 -- ---------------------------------------------------------------- Kit
+-- Enum.RenderPriority's item paths' start, whose Value is RaveRoblox.renderPriority's
+local RENDER_PRIORITY_PATH = "Enum.RenderPriority."
+local VALUE = "Value"
 local function enumProxy(path: string): any
 	return setmetatable({ Name = path }, {
 		__index = function(t: any, k: any)
+			if k == VALUE and string.sub(path, 1, #RENDER_PRIORITY_PATH) == RENDER_PRIORITY_PATH then
+				return RaveRoblox.renderPriority(string.sub(path, #RENDER_PRIORITY_PATH + 1))
+			end
 			local v = enumProxy(path .. "." .. tostring(k))
 			rawset(t, k, v)
 			return v
@@ -191,6 +201,18 @@ local function loadKit(src: any, name: any, modules: any)
 	local f = assert(loadstring(src, name))
 	setfenv(f, env)
 	return f()
+end
+-- Kit with both pattern-slot flags off (Kit.ShowCoord.Pattern.Enabled and Landing.Enabled), every other value the
+-- repo's: the rave parts are the flags-off regression set, and the coord harness suites
+-- (club/tests/show/coord_harness_eclipse* and coord_harness_stadium*) cover the same rigs with the flags on
+local function flagsOff(Kit: any): any
+	local coord = table.clone(Kit.ShowCoord)
+	local pattern = table.clone(Kit.ShowCoord.Pattern)
+	pattern.Enabled = false
+	local landing = table.clone(Kit.ShowCoord.Landing)
+	landing.Enabled = false
+	coord.Pattern, coord.Landing = pattern, landing
+	return setmetatable({ ShowCoord = coord }, { __index = Kit })
 end
 
 -- the runner: test, its counts and finish
@@ -240,7 +262,7 @@ function RaveSuite.new(...: string): Suite
 	end
 	local kitModules = {}
 	kitModules.Plan = loadKit(planSrc, "Plan", kitModules)
-	local Kit = loadKit(kitSrc, "Kit", kitModules)
+	local Kit = flagsOff(loadKit(kitSrc, "Kit", kitModules))
 	local test, finish = runner(importsOnly)
 	return table.freeze({
 		planSrc = planSrc,

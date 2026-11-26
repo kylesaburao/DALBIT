@@ -1866,6 +1866,25 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   sh studio/club/tests/prepared_freshness.sh; regeneration
                   and input coverage are documented in
                   docs/detail-notes/45-precomputed-shows/README.md.
+                  The pattern slot (brief 85, Kit.ShowCoord.Pattern.Enabled;
+                  docs/detail-notes/85-coordinated-firing/) is resolved once
+                  a frame in the session's step, after the input and before
+                  the rest or the frame (RigSession's drive.resolve,
+                  CoordVenue.resolve), so every family reads that one frame;
+                  with reduce motion the rest path still takes its lamps,
+                  heads and the rig's marks. The session and ClubRig are
+                  render steps (Kit.ClientGate.Render: the session's
+                  SessionStep first, ClubRig's RigStep and InlayStep after
+                  it), so ClubRig renders the bus written that frame. Each
+                  laser draws the look whose figure holds it (membership:
+                  LaserFrame, LaserDraw.inFigure). While the slot holds the
+                  heads (the bus's slotHeads) they take its poses as planned,
+                  with no drop or headDown flash of ClubRig's. With
+                  Kit.ShowCoord.Landing.Enabled the landing light
+                  (LandingRig) lands 16 spots, the 12 heads' (the eight halo
+                  heads and the four floods) and the four pars', each a real
+                  shadowed SpotLight; a par's own light is off while a
+                  landing light owns its spot (ClubRigPars.land and landed).
                   Rave, a hard track
                   (Kit.Sound.Party.Eclipse) on a normal night, and Event, the
                   staff's event mode (SkySync's Event), hand it the lasers too
@@ -2516,7 +2535,8 @@ doesn't step ECLIPSE's cue reader while PausedAt is set, so no cue fires in
 a pause and the map carries on from the same place. A seek (a Studio and
 staff test hook, server only: a number set on ReplicatedStorage.SoundSync
 as Kit.Sound.Staff.SeekAttribute and the zone, Seek_Eclipse, from the
-Server command bar; the music Script clears it) moves the zone's track to
+Server command bar; the music Script clears it; the pick hook is the same with Kit.Sound.Staff.PickAttribute,
+Pick_Eclipse, holding a track key the music Script plays through Playlists.pick) moves the zone's track to
 that many seconds in, or from its end when negative (Playlists.seek,
 Transport.seek): TrackStart that far before now, the player's
 TimePosition, NextStart and the next track's preload as a resume sets
@@ -8538,12 +8558,16 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                PatchLift over the plan's floor and, with a hit, its stop on the
                plane of what the axis hit. So the far ring never reaches the
                floor's surface at any tilt, streamed in or not, and a leaning
-               cone may fade out above the floor. At most Beams.HeadLitShare of the 48 overhead ring
+               cone may fade out above the floor. Outside patterns, at most
+               Beams.HeadLitShare of the 48 overhead ring
                heads are lit at any instant (StadiumHeadCap): each azimuth
                holds one standing down when the show would light more, on a
                different ring from its neighbour, a few moving each bar on
                the song's beat with a fade (HeadRestFade), so it never pops
                and never reads as a flash. The pylon heads aren't counted.
+               While the pattern slot holds the heads, every head is lit as
+               drawn, with no cap and no flash boost (StadiumRig.slotHeads);
+               the cap resets as the slot hands them back.
                The 30 LED strip runs, the 24 LED bars' lenses, the 10
                platform reveals (every part of a Reveal model, each a child
                of the Stadium section, found by name) and the rings' underside
@@ -8746,7 +8770,9 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                cue, is dark. A beam aims along its world direction; a
                ring laser aims from its built origin lowered by its ring's
                drop to the beam's target, held under its own ring's band
-               (BeamLimit.under). It casts from the lens at most
+               (BeamLimit.under). A beam a still-aim pattern figure draws
+               rides its ring (BeamOut.ride): its target drops with the ring,
+               so its direction holds in the ring's frame (LaserFan). It casts from the lens at most
                BeamLimit.reach long (the dry zone's diameter and the floor to
                ZTop: the bowl's longest line) and stops at its first hit: any
                part outside the rig, the rig's Frame, a Speaker fixture or

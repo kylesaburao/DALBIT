@@ -41,6 +41,8 @@ local ClubRigNames = table.freeze({
 		ClubRigLasers = "ClubRigLasers",
 		ClubRigHalo = "ClubRigHalo",
 		ClubRigInlay = "ClubRigInlay",
+		LandingRig = "LandingRig",
+		CoordVenueLamps = "CoordVenueLamps",
 	}),
 	Attr = table.freeze({
 		PanSpeed = "PanSpeed",

@@ -8,6 +8,9 @@
 --                               -- the held light this frame from ClubRave.dj(state, params): C.DjBrightness times its
 --                               -- level, in accents[state.accent] while it takes the accent, else white. ClubRave.dj
 --                               -- giving no level (Normal) writes nothing
+--   DjLight.show(h, brightness, colour)
+--                               -- the held light at brightness in colour (the pattern slot's, RaveRigDj's), in place of
+--                               -- write
 --   DjLight.back(h)             -- the held light back at its built Brightness and Color, and let go
 -- State: the handle's light and its built values, written here only.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DjLight. Mirror of studio/club/client/DjLight.luau.
@@ -56,6 +59,13 @@ function DjLight.write(
 		dj.Brightness = C.DjBrightness * level
 		local accent = if accented and state.accent ~= nil then accents[state.accent] else nil
 		dj.Color = if accent ~= nil then accent else white
+	end
+end
+
+function DjLight.show(h: Held, brightness: number, colour: Color3)
+	local dj = h.light
+	if dj ~= nil then
+		dj.Brightness, dj.Color = brightness, colour
 	end
 end
 

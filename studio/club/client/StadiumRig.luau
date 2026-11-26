@@ -32,7 +32,8 @@
 --   StadiumRig.render(rig, frame, colours, dt, over, boost, moment, engine, beat, look)
 --     binds what changed, takes the ride, then the frame (VenueShow.Frame) in this frame's colours (VenueColours.Colours): each head
 --     intent (frame.heads, frame.headCount) on the head whose manifest fixture id it names (StadiumHeads.step and light
---     in VenueColours.head's colour, then its cone: StadiumCones.update), every head and cone dark while the frame has
+--     in VenueColours.head's colour, or its intent's own under intentColours, then its cone: StadiumCones.update), every
+--     head and cone dark while the frame has
 --     none. moment (nil: none; StadiumMoments.write) is a special moment's intents, in frame.heads' order, shown in place of
 --     frame.heads' each turning the short way (StadiumHeads.shortWay); a staff cue (over) wins over it. engine (nil: none)
 --     is the laser engine's frame (brief 51; Lasers: its Out, its emitters' ids in its order, the track's colour pair and
@@ -52,17 +53,33 @@
 --     none) is this frame's head flash boost, on every head's light (StadiumHeads.light; VenueHeadLevels.flashBoost). With a
 --     cap, the intents shown (the moment's while there is one) step it and each head's light takes the boost at its gain
 --     (StadiumHeadCap.step and boost, at beat, the heads' whole beat, VenueHeadLevels.beat; nil holds the selection); a dark
---     or held cue moves no gain, and the rig going dark resets them. look (nil: none) is how a
+--     or held cue moves no gain, and the rig going dark resets them. While the pattern slot holds the heads (slotHeads,
+--     brief 85 item 27) the cap doesn't step and no boost lands: every head is lit as its intent draws it, and the cap
+--     resets as the slot hands the heads back, so the next frame's lit heads take their places at once. look (nil: none) is how a
 --     special moment shows its pools (ConeShape.PoolLook; StadiumMoments), read only with moment's intents, on each cone
 --     (StadiumCones.update)
 --   StadiumRig.look(rig, level)
 --     the lasers' look for this frame's level (LaserFan.look: VenueHeadLevels.level's; nil: Club's)
+--   StadiumRig.intentColours(rig, on)
+--     whether render's heads take each intent's own colour (the pattern slot's heads, in their roles' colours; an intent
+--     with none takes the one colour) or every head the one colour, VenueColours.head (the default, false); held until
+--     set again
+--   StadiumRig.slotHeads(rig, on)
+--     whether the pattern slot holds the heads (the slot's intents shown, no staff cue over them): render then draws
+--     every head as its intent has it, with no ring-head cap (Beams' HeadLitShare applies only outside patterns) and no
+--     flash boost; held until set again, the cap reset as it turns off
 --   StadiumRig.rest(rig)
 --     every head dark (its cone dark) and at its rest, its lens and Display as built, every laser dark with its beams' ends
 --     and its lens as built, every ring part at its built frame and size (the carry's rest): the rig as built
 --   StadiumRig.close(rig)
 --     the cones' instances destroyed (StadiumCones.close), each carrier taken off its head; nothing for a rig with no
---     cones. RigStadium's scope runs it at stop
+--     cones. RigStadium's scope runs it at stop. The landing light's lights are destroyed too
+-- The landing light (Kit.ShowCoord.Landing, brief 85 item 6; off while Enabled is false, then nothing here runs): after each
+-- frame's heads (lit, dark or none) the cones feed their landed spots to LandingRig, which places a real light on each
+-- of the budget's nearest, and a cone with a real light draws no pool while one without keeps a toned-down pool
+--   StadiumRig.landingBase(rig, brightness)
+--     the landing light's default brightness (LandingRig.setBase: a playing pattern's, nil the Kit default); nothing
+--     with the landing light off
 --   StadiumRig.counts(rig) -> (heads, lasers)
 --     the heads and lasers bound
 -- Allocation per frame: none but the moved parts' frames (CFrames), a NumberSequence per new level step and full
@@ -74,6 +91,7 @@ local ConeShape = require("./ConeShape")
 local ClubWarn = require("./ClubWarn")
 local EngineLaserPass = require("./EngineLaserPass")
 local LaserFan = require("./LaserFan")
+local LandingRig = require("./LandingRig")
 local LaserScan = require("./LaserScan")
 local RingRipple = require("./RingRipple")
 local StadiumCones = require("./StadiumCones")
@@ -120,6 +138,8 @@ export type Rig = {
 	heads: { [number]: Head },
 	lasers: { [string]: Laser },
 	cones: StadiumCones.Cones?,
+	-- the landing light, nil while it is off
+	landing: LandingRig.Rig?,
 	cap: StadiumHeadCap.Cap?,
 	stops: StadiumLaserStops.Stops,
 	fan: LaserFan.Fan,
@@ -133,6 +153,10 @@ export type Rig = {
 	frames: { CFrame },
 	seqs: { [number]: { [number]: NumberSequence } },
 	headsLit: boolean,
+	-- whether each head takes its intent's own colour this frame (intentColours), else the one colour of all
+	intentColours: boolean,
+	-- whether the pattern slot holds the heads this frame (slotHeads): no cap and no boost on them
+	slotHeads: boolean,
 	warned: { [string]: boolean },
 	seq: StadiumHeads.Seq,
 	warnOnce: StadiumHeads.Warn,
@@ -219,6 +243,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		heads = {},
 		lasers = {},
 		cones = cones,
+		landing = if cones ~= nil then LandingRig.new(root) else nil,
 		cap = nil,
 		stops = stops,
 		fan = fan,
@@ -241,6 +266,8 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		frames = {},
 		seqs = seqs,
 		headsLit = false,
+		intentColours = false,
+		slotHeads = false,
 		warned = warned,
 		-- a beam's Transparency at a level step, made once per full transparency and step
 		seq = seq,
@@ -379,6 +406,19 @@ local function darkHeads(rig: Rig)
 	end
 end
 
+-- the frame's landing spots from the cones' casts: the real lights placed, the pools' drawn share set (none fed: every light
+-- off and every pool as it is)
+local function landing(rig: Rig)
+	local light, cones = rig.landing, rig.cones
+	if light == nil or cones == nil then
+		return
+	end
+	LandingRig.begin(light)
+	StadiumCones.feed(cones, light)
+	LandingRig.commit(light)
+	StadiumCones.landed(cones, light, rig.seq)
+end
+
 -- a staff cue's dark: every head dark, moving on with its intent
 local function headsDark(rig: Rig, frame: VenueShow.Frame, dt: number)
 	if rig.headsLit then
@@ -393,6 +433,7 @@ local function headsDark(rig: Rig, frame: VenueShow.Frame, dt: number)
 			StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
 		end
 	end
+	landing(rig)
 end
 
 local function heads(
@@ -416,15 +457,19 @@ local function heads(
 			rig.headsLit = false
 			darkHeads(rig)
 		end
+		landing(rig)
 		return
 	end
 	rig.headsLit = true
 	local colour = VenueColours.head(colours)
+	local own = rig.intentColours
 	local intents = if moment ~= nil then moment else frame.heads
 	local poolLook = if moment ~= nil then look else nil
-	local cap = rig.cap
+	-- the slot's heads lit as drawn: no cap, no boost (item 27)
+	local cap = if rig.slotHeads then nil else rig.cap
+	local headBoost = if rig.slotHeads then nil else boost
 	if cap ~= nil then
-		StadiumHeadCap.step(cap, intents, frame.headCount, beat, dt, boost)
+		StadiumHeadCap.step(cap, intents, frame.headCount, beat, dt, headBoost)
 	end
 	for i = 1, frame.headCount do
 		local intent = intents[i]
@@ -435,8 +480,9 @@ local function heads(
 				StadiumHeads.shortWay(h, intent.pan)
 			end
 			local moved = StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
-			local shown = if cap ~= nil then StadiumHeadCap.boost(cap, index, boost) else boost
-			StadiumHeads.light(h, intent, colour, values, rig.seq, shown)
+			local shown = if cap ~= nil then StadiumHeadCap.boost(cap, index, headBoost) else headBoost
+			local tint = if own and intent.color ~= nil then intent.color else colour
+			StadiumHeads.light(h, intent, tint, values, rig.seq, shown)
 			if cones ~= nil then
 				StadiumCones.update(cones, index, h, moved, dt, rig.parts, rig.frames, rig.seq, poolLook)
 			end
@@ -447,6 +493,7 @@ local function heads(
 			)
 		end
 	end
+	landing(rig)
 end
 
 -- the engine's frame on the lasers its emitters name, every cast before any beam shows; every other bound laser dark
@@ -524,9 +571,22 @@ function StadiumRig.look(rig: Rig, level: string?)
 	LaserFan.look(rig.fan, level)
 end
 
+function StadiumRig.intentColours(rig: Rig, on: boolean)
+	rig.intentColours = on
+end
+
+function StadiumRig.slotHeads(rig: Rig, on: boolean)
+	local cap = rig.cap
+	if rig.slotHeads and not on and cap ~= nil then
+		StadiumHeadCap.reset(cap)
+	end
+	rig.slotHeads = on
+end
+
 function StadiumRig.rest(rig: Rig)
 	refresh(rig)
 	darkHeads(rig)
+	landing(rig)
 	for _, h in rig.heads do
 		StadiumHeads.rest(h, rig.parts, rig.frames)
 	end
@@ -543,10 +603,22 @@ function StadiumRig.rest(rig: Rig)
 end
 
 function StadiumRig.close(rig: Rig)
+	local light = rig.landing
+	if light ~= nil then
+		rig.landing = nil
+		LandingRig.destroy(light)
+	end
 	local cones = rig.cones
 	if cones ~= nil then
 		rig.cones = nil
 		StadiumCones.close(cones, rig.heads)
+	end
+end
+
+function StadiumRig.landingBase(rig: Rig, brightness: number?)
+	local light = rig.landing
+	if light ~= nil then
+		LandingRig.setBase(light, brightness)
 	end
 end
 

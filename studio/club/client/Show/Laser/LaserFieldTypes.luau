@@ -36,6 +36,10 @@ export type Frame = {
 	-- beat (LaserFire.floors; the gap a halving of a beat); nil: no floor (LaserField.flashFloors reads 0)
 	flashOn: number?,
 	flashGap: number?,
+	-- brief 85: a pattern figure's input for the draw (LaserCoordFigures), set by LaserFrame for that draw alone, nil
+	-- otherwise: its moving value by emitter index (0 to 1: RISER's iris radius, CANOPY's far-end height) and the
+	-- figure's beams the plan lights (1-based per laser; every beam when nil)
+	coord: { value: { number }, beams: { number }? }?,
 }
 -- Kit.LaserEngine.Shapes
 export type Tuning = {
@@ -75,8 +79,8 @@ export type Tuning = {
 	},
 	-- brief 76: LaserSync's tuning
 	Sync: { WaveLagBeats: number },
-	-- brief 76: the room-level shapes' blocks, each read through its own module's typed accessor
-	Room: { Chase: { [string]: any }, Snap: { [string]: any } },
+	-- brief 76 and 85: the room-level shapes' blocks, each read through its own module's typed accessor
+	Room: { Chase: { [string]: any }, Snap: { [string]: any }, Coord: { [string]: any } },
 }
 export type Warn = (reason: string, detail: string?) -> ()
 -- brief 76: each emitter's place for the sync modes and the room shapes, by emitter index, computed once by

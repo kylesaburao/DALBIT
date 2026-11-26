@@ -9,7 +9,7 @@
 --              centre, for the wash's hot cores) and the floor its beams end over (the pit's until it aims elsewhere).
 --              The floods (Kit.Detail.HALO_FLOODS: the last ClubLife RaveCone_Floods heads by number) leave the show
 --              while Kit.ClubLife.Rave.Cones.Enabled is off: dark (no light, no beams, the lens unlit at Dim) and still
---     strobes  each fixture's lens and light
+--     strobes  each fixture's lens, light and number (its model's, Build.Club's Strobe_n: the pattern slot's strobe n)
 --     lasers   each laser's LaserSystem unit: its lens, its Origin and its beams by their Target's Index
 --     laserAim the lasers' sweep (LaserAims.club of cfg)
 --     walls    the LED walls (LedWall, LedFace): their panels with column and row, and the backing's light
@@ -20,7 +20,7 @@
 --              with its build rate, filled at once so joining mid-set needs no wait; the tallest haze box (the column the
 --              accent's patches drift through); the white mist's emitters (Mist) with their build rate, brightness and
 --              colour
---     pars     the wash's par cans: each lens and its light
+--     pars     the wash's par cans: each lens, its light and number (its model's Par_n: the pattern slot's par n)
 --   ClubRigFixtures.around(frame, origin, mid) -> number
 --     origin's plan angle round mid (radians counter-clockwise from plan +x): the world offset in the plate's terms on
 --     frame (BuildingFrame.worldVectorToPlate); find gives each head its angle on the Building's frame (Kit.Building)
@@ -28,6 +28,7 @@
 -- project folder.
 local ClubRigNames = require("./ClubRigNames")
 local ClubRigConfig = require("./ClubRigConfig")
+local CoordVenueLamps = require("./CoordVenueLamps")
 local LaserAims = require("./LaserAims")
 local LaserSystem = require("./LaserSystem")
 local BuildNames = require("../DalbitShared/BuildNames")
@@ -65,10 +66,15 @@ export type Head = {
 	tiltVel: number?,
 	beamLevel: number?,
 	beamColor: Color3?,
+	-- the pattern slot's hold (ClubRigHeads, brief 85): nil while the head isn't following the slot's planned pose, else
+	-- a ClubRigHeads.Follow value (following; following with its over-cap step warned this run)
+	slotFollow: string?,
 }
+-- number: its model's number (Build.Club's Strobe_n, Laser_n), the pattern slot's index for a strobe
 export type Lamp = {
 	part: BasePart,
 	light: Light?,
+	number: number?,
 }
 export type Panel = { part: BasePart, col: number, row: number }
 export type Wall = { key: string, cols: number, rows: number, panels: { Panel }, light: Light? }
@@ -76,7 +82,8 @@ export type Line = { part: BasePart, order: number }
 -- a haze emitter: its rate this frame (ClubRigHaze) and its build rate
 export type Haze = { e: ParticleEmitter, rate: number, built: number }
 export type Mist = { e: ParticleEmitter, rate: number, bright: number, color: ColorSequence }
-export type Par = { lens: BasePart, light: SpotLight? }
+-- number: its model's number (Build.Club's Par_n), the pattern slot's index
+export type Par = { lens: BasePart, light: SpotLight?, number: number? }
 export type Fixtures = {
 	heads: { Head },
 	strobes: { Lamp },
@@ -230,7 +237,11 @@ local function lampsOf(container: Instance?): { Lamp }
 		for _, m in container:GetChildren() do
 			local lens = partOf(m:FindFirstChild(R.Lens))
 			if lens ~= nil then
-				table.insert(out, { part = lens, light = lens:FindFirstChildWhichIsA("Light") })
+				table.insert(out, {
+					part = lens,
+					light = lens:FindFirstChildWhichIsA("Light"),
+					number = CoordVenueLamps.numberOf(m.Name),
+				})
 			end
 		end
 	end
@@ -335,10 +346,11 @@ local function parsOf(rig: Instance, script: Instance): { Par }
 	for _, m in (rig:FindFirstChild(R.Pars) or script):GetChildren() do
 		local lens = partOf(m:FindFirstChild(R.Lens))
 		if lens ~= nil then
-			table.insert(
-				pars,
-				{ lens = lens, light = spotOf(lens:FindFirstChildOfClass(ClubRigNames.Class.SpotLight)) }
-			)
+			table.insert(pars, {
+				lens = lens,
+				light = spotOf(lens:FindFirstChildOfClass(ClubRigNames.Class.SpotLight)),
+				number = CoordVenueLamps.numberOf(m.Name),
+			})
 		end
 	end
 	return pars

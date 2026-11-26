@@ -17,15 +17,20 @@
 --     At the start, in order: the family check (RigFamilies.check, one warn line for every family nothing lights); the
 --     scope; the room writers (RoomBus over the venue's Families with the coverage's absent ones off, RigFamilies.present,
 --     its Arch and the show's fixtures); the session as the venue's VenueShows entry until stop (this module is the
---     entry's one writer, and the handle stops with it); make; the frame on RunService.RenderStepped.
+--     entry's one writer, and the handle stops with it); make; the frame a render step (RunService:BindToRenderStep,
+--     Kit.ClientGate.Render: SessionStep and the venue id, SessionAfter after Enum.RenderPriority.Camera), so a reader
+--     bound after it (ClubRig, RigAfter) renders this frame's bus; unbound at stop.
 --     Each frame, in order:
 --       deps.sight(dt)                a session out of sight does nothing more: it is handed back at once (drive.release,
 --                                     once, as the sight turns false; the room writers' bus and the drive's parts as at
 --                                     stop) and runs no hook until the sight is true again. Coming back is the join-mid-
 --                                     set path: the music's position has moved on, which the drive's seek check takes
 --                                     as any other jump
---       drive.input(dt) -> Input?     the music, the comfort's values and everything the drive reads for the frame; nil is
---                                     no frame this tick: drive.rest(dt), and nothing below runs
+--       drive.input(dt) -> Input?     the music, the comfort's values and everything the drive reads for the frame
+--       drive.resolve(dt)             the pattern slot's frame (CoordVenue.resolve, brief 85), once, from the drive's own
+--                                     music read, before the frame or the rest, so both read this frame's (nil: a drive
+--                                     with no slot)
+--       (input nil)                   no frame this tick: drive.rest(dt), and nothing below runs
 --       drive.comfort                 the show's comfort record from the Input, with or without a show
 --       VenueStep.begin               with a show
 --       drive.heads(input)            the heads' levels on the bus, which BASELINE reads when the session steps
@@ -52,6 +57,7 @@ local VenueBeams = require("./VenueBeams")
 local VenueShow = require("./VenueShow")
 local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
+local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 
 type Frame = VenueShow.Frame
@@ -102,6 +108,7 @@ export type Input = {
 export type Drive = {
 	comfort: ShowTypes.ComfortPolicy,
 	input: (dt: number) -> Input?,
+	resolve: ((dt: number) -> ())?,
 	rest: (dt: number) -> (),
 	heads: (input: Input) -> (),
 	step: (frame: Frame?, input: Input, dt: number) -> (),
@@ -134,6 +141,10 @@ local function frameHandler(
 			end
 		end
 		local input = drive.input(dt)
+		local resolve = drive.resolve
+		if resolve ~= nil then
+			resolve(dt)
+		end
 		if input == nil then
 			drive.rest(dt)
 			return
@@ -174,7 +185,16 @@ function RigSession.start(deps: Deps, make: (parts: Parts) -> Drive): Session
 		end)
 	end
 	local drive = make({ scope = scope, roomBus = roomBus })
-	scope:add(RunService.RenderStepped:Connect(frameHandler(show, roomBus, drive, deps.sight)))
+	local render = Kit.ClientGate.Render
+	local step = render.SessionStep .. deps.venueId
+	RunService:BindToRenderStep(
+		step,
+		Enum.RenderPriority.Camera.Value + render.SessionAfter,
+		frameHandler(show, roomBus, drive, deps.sight)
+	)
+	scope:add(function()
+		RunService:UnbindFromRenderStep(step)
+	end)
 	return { scope = scope, release = drive.release }
 end
 
