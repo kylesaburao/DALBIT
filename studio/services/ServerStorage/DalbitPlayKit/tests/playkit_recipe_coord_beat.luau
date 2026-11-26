@@ -3,7 +3,8 @@
 -- PlayKitRecipeCoordBeat; brief 85 round 2), each calibrated to PASS on correct samples and FAIL on a planted fault. They
 -- catch: one head left lit in the black beat (or a frame stamped just inside it) passing, or its FAIL not naming the family,
 -- the head and when; the white hit passing with one head not white, or a family short of the spec's count; a white head
--- after the hit (a second show's drop flash) passing; a strobe edge, a lit strobe, any white or no pattern at all passing
+-- after the hit (a second show's drop flash) passing, or one excused when it isn't a moment's head, or a moment of the wrong
+-- size taken as one; a strobe edge, a lit strobe, any white or no pattern at all passing
 -- under REDUCE MOTION, and a window the client read REDUCE MOTION off in judged as the reduced form. Test data only. Run from the repo root:
 --     luau studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_coord_beat.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -140,6 +141,33 @@ test("noWhite: heads in colour after the hit pass; a white head there fails nami
 	-- the hit's white held with no sample stamped in the window held all of it
 	expect(Beat.noWhite({ at(11, WHITE) }, CENSUS, FAM.Heads, 11.25, 13).status == STATUS.Fail)
 end)
+
+test("noWhite with a moment's heads excused: their white passes and is named; a slot head's white fails", function()
+	local moment = { at(11, WHITE), at(11.26, with(LIT, FAM.Heads, "020")), at(12, with(LIT, FAM.Heads, "010")) }
+	local excused = { [2] = true }
+	local v = Beat.noWhite(moment, CENSUS, FAM.Heads, 11.25, 13, excused)
+	expect(v.status == STATUS.Pass, v.evidence)
+	expect(string.find(v.evidence, "moment heads excluded: 1 (H2)", 1, true) ~= nil, v.evidence)
+	expect(Beat.noWhite(moment, CENSUS, FAM.Heads, 11.25, 13).status == STATUS.Fail)
+	local slot = { at(11, WHITE), at(11.26, with(LIT, FAM.Heads, "020")), at(12, with(LIT, FAM.Heads, "012")) }
+	local f = Beat.noWhite(slot, CENSUS, FAM.Heads, 11.25, 13, excused)
+	expect(f.status == STATUS.Fail, f.evidence)
+	expect(string.find(f.evidence, ": H3", 1, true) ~= nil, f.evidence)
+end)
+
+test(
+	"momentHeads: the heads lit on the first sample from `from`, which must number want; else FAIL or NOT RUN",
+	function()
+		local samples = { at(11, WHITE), at(11.26, with(LIT, FAM.Heads, "010")), at(12, with(LIT, FAM.Heads, "111")) }
+		local lit, v = Beat.momentHeads(samples, CENSUS, FAM.Heads, 11.25, 1)
+		expect(v == nil and lit ~= nil and lit[2] == true and lit[1] == nil and lit[3] == nil)
+		local none, short = Beat.momentHeads(samples, CENSUS, FAM.Heads, 11.25, 2)
+		expect(none == nil and short ~= nil and short.status == STATUS.Fail)
+		expect(string.find((short :: Rules.Verdict).evidence, "1 lit (its MomentPools 2): H2", 1, true) ~= nil)
+		local _, late = Beat.momentHeads(samples, CENSUS, FAM.Heads, 13, 1)
+		expect(late ~= nil and late.status == STATUS.NotRun)
+	end
+)
 
 test(
 	"calm: the reduced form passes; a strobe edge, a lit strobe, a white or no pattern fails; REDUCE MOTION off is NOT RUN",

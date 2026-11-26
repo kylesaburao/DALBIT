@@ -6,7 +6,8 @@
 -- values are passed in.
 --   Judge.Check.<c>   the check names a recipe reports (the Play brief cites them)
 --   Judge.Values      { barBeats (Kit.ClubLife.BarBeats), landingBudget (Kit.ShowCoord.Landing.Budget), drawsPools (the
---                     venue draws pools: the stadium) }
+--                     venue draws pools: the stadium), momentHeads (the venue's Beams' MomentPools: the heads its peak
+--                     drop's special moment keeps lit; nil, ECLIPSE: no moment heads are excused) }
 --   Judge.window(key, case, values) -> (fromS, toS)   the window a case's recipe samples: from its seek to its toS
 --     (riser_burst: to the drop's first bar's end)
 --   Judge.case(key, case, samples, census, values) -> { Item }   a case's checks by PlayKitRecipeCoordData.Case key, its
@@ -19,7 +20,12 @@
 --     heads_lit, fence_lit (want.lasers), pointer_walks (want.peakSets); kick_wave: pattern, lasers_peak, firing_travels
 --     (want.laserSets), aims_still; riser_burst: pattern (then thenPattern), strobes_lit (from the first sample showing
 --     RISER to the black beat),
---     black_beat, white_hit (case.white), no_drop_flash (no white head from hitEndS to the window's end); canopy: pattern,
+--     black_beat, white_hit (case.white), no_drop_flash (no white head from hitEndS to the window's end; with
+--     values.momentHeads, on the heads the slot owns: brief 85 item 24 gives the peak drop's special moment the heads from
+--     the stage after the hit, so the heads lit on the first sample from hitEndS, which must number momentHeads, are
+--     the moment's and excused (Beat.momentHeads), and the rest must stay non-white. BURST's README "white only for hits
+--     and strobes" describes the pattern's own colours; once the moment takes the heads they show the moment's look,
+--     which item 24 leaves unchanged: "outside the slot the moments are unchanged"); canopy: pattern,
 --     sheet_lit (want.lasers), strobes_pop (want.strobeSets)
 --   Judge.reduce(case, samples, census, values) -> { Item }   REDUCE MOTION over the riser_burst case: no_flash_no_white,
 --     from the first sample showing RISER (the seek's first frames show the rig before it turns)
@@ -43,7 +49,7 @@ type Sample = Rules.Sample
 type Census = Rules.Census
 type Verdict = Rules.Verdict
 
-export type Values = { barBeats: number, landingBudget: number, drawsPools: boolean }
+export type Values = { barBeats: number, landingBudget: number, drawsPools: boolean, momentHeads: number? }
 export type Item = { check: string, verdict: Verdict }
 
 local CASE = Data.Case
@@ -206,13 +212,26 @@ local function kickWave(
 	}
 end
 
+-- no white head from the hit's end, the moment's heads excused where the venue has them (the header's no_drop_flash)
+local function noDropFlash(got: { Sample }, census: Census, hitEnd: number, toS: number, values: Values): Verdict
+	local want = values.momentHeads
+	if want == nil then
+		return Beat.noWhite(got, census, FAM.Heads, hitEnd, toS)
+	end
+	local excused, failed = Beat.momentHeads(got, census, FAM.Heads, hitEnd, want)
+	if failed ~= nil then
+		return failed
+	end
+	return Beat.noWhite(got, census, FAM.Heads, hitEnd, toS, excused)
+end
+
 local function riserBurst(
 	case: Case,
 	got: { Sample },
 	census: Census,
 	from: number,
 	toS: number,
-	_windowS: number
+	values: Values
 ): { Item }
 	local want = wantOf(case)
 	local dropS, beatS = case.dropS :: number, case.beatS
@@ -224,7 +243,7 @@ local function riserBurst(
 		item(CHECK.StrobesLit, Rules.most(got, census, FAM.Strobes, want.strobes, from, dropS - beatS)),
 		item(CHECK.BlackBeat, Beat.blackBeat(got, census, familiesOf(census), dropS - beatS, dropS)),
 		item(CHECK.WhiteHit, Beat.whiteHit(got, census, white, dropS, dropS + beatS)),
-		item(CHECK.NoDropFlash, Beat.noWhite(got, census, FAM.Heads, hitEnd, toS)),
+		item(CHECK.NoDropFlash, noDropFlash(got, census, hitEnd, toS, values)),
 	}
 end
 
@@ -241,16 +260,16 @@ local CASES: { [string]: (Case, { Sample }, Census, number, number, number) -> {
 	[CASE.Runway] = runway,
 	[CASE.Carousel] = carousel,
 	[CASE.KickWave] = kickWave,
-	[CASE.RiserBurst] = riserBurst,
 	[CASE.Canopy] = canopy,
 })
 
 function Judge.case(key: string, case: Case, samples: { Sample }, census: Census, values: Values): { Item }
-	local judge = assert(CASES[key], "PlayKitRecipeCoordJudge: no case " .. key)
+	local judge = CASES[key]
+	assert(judge ~= nil or key == CASE.RiserBurst, "PlayKitRecipeCoordJudge: no case " .. key)
 	local _, toS = Judge.window(key, case, values)
 	local got = fromSeek(case, samples)
-	if key == CASE.RiserBurst then
-		return judge(case, got, census, shownFrom(case, got), toS, toS)
+	if judge == nil then
+		return riserBurst(case, got, census, shownFrom(case, got), toS, values)
 	end
 	local from = shownFrom(case, got)
 	return judge(case, got, census, from, shownTo(case, got, from, toS), toS)

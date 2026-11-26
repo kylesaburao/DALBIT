@@ -20,6 +20,9 @@
 --   world.frame(t, dt): the music at song time t, one render frame of dt seconds: the render steps bound (RigSession's
 --     frame; RaveRoblox.stepBound), then RenderStepped
 --   world.seek(t): the music moved to t with no frame (the next frame reads it as a jump, VenueStep.jumped)
+--   world.viewer(r): workspace.CurrentCamera a camera on the floor, r studs east (+X) of the heads' centre (the mean of
+--     the rig's heads' Display plates) at a standing head's height (Plan.AVATAR_H) over floorY, as a player stands in
+--     Play; nil: no camera (the default: the cones' beams don't dim near a viewer, StadiumCones.dim)
 -- World fields: env, kit (the flags-on view), modules, rig (CoordHarnessStadiumRig's), show (the show handle), session,
 -- plan, place, floorY, music, clock, venueId, track and trackAttr (the music's track attribute).
 local CoordHarnessStadiumModules = require("./CoordHarnessStadiumModules")
@@ -27,6 +30,7 @@ local CoordHarnessStadiumRig = require("./CoordHarnessStadiumRig")
 local CoordHarnessStadiumRoblox = require("./CoordHarnessStadiumRoblox")
 local RaveRoblox = require("../RaveRoblox")
 local PlaceNames = require("../../../build/PlaceNames")
+local Plan = require("../../../build/Plan")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local BuildingFrame = require("../../../build/BuildingFrame")
 local SkyNames = require("../../../sky/client/SkyNames")
@@ -34,6 +38,7 @@ local SoundNames = require("../../../sound/client/SoundNames")
 local BeatMap = require("../../client/Show/BeatMap")
 local ClubClientNames = require("../../client/ClubClientNames")
 local CueMaps = require("../../client/CueMaps")
+local StadiumRigNames = require("../../client/StadiumRigNames")
 local TrackData = require("../../client/Show/TrackData")
 local VenueConfig = require("../../VenueConfig")
 local VenueFrame = require("../../client/VenueFrame")
@@ -88,6 +93,7 @@ local NAMES = table.freeze({
 	ModuleScript = "ModuleScript",
 	AudioPlayer = "AudioPlayer",
 	Part = "Part",
+	Camera = "Camera",
 	Club = "DalbitClub",
 	Zone = "Zone",
 	Floor = "Floor",
@@ -119,6 +125,7 @@ export type World = {
 	trackAttr: string,
 	frame: (t: number, dt: number) -> (),
 	seek: (t: number) -> (),
+	viewer: (r: number?) -> (),
 }
 
 local CoordHarnessStadiumWorld = {}
@@ -348,6 +355,20 @@ function CoordHarnessStadiumWorld.new(opts: Opts, ...: string): World
 		end,
 		seek = function(t: number)
 			music.TimePosition = t
+		end,
+		viewer = function(r: number?)
+			if r == nil then
+				env.workspace.CurrentCamera = nil
+				return
+			end
+			local sum, n = env.v3(0, 0, 0), 0
+			for _, head in rig.heads do
+				sum += head:FindFirstChild(StadiumRigNames.Display).CFrame.Position
+				n += 1
+			end
+			local at = env.v3(sum.X / n + r, floorY + Plan.AVATAR_H, sum.Z / n)
+			env.workspace.CurrentCamera =
+				env.new(NAMES.Camera, NAMES.Camera, env.workspace, { CFrame = env.cframe(at) })
 		end,
 	}
 	return world

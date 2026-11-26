@@ -3,7 +3,8 @@
 -- PlayKitRecipeCoordJudge; brief 85 round 2), on PlayKitRecipeCoordData's ECLIPSE CAROUSEL case. They catch: the
 -- previous pattern's last state (carried in at the run's start) counted; the next pattern's first frame (stamped inside
 -- the window's end) counted; a state sampled before the seek holding into the window; the pattern lost mid-window passing,
--- or the run's scheduled end failing; the riser_burst window not running to the drop's first bar's end. Test data, except the case's times and counts from PlayKitRecipeCoordData. Run from the
+-- or the run's scheduled end failing; the riser_burst window not running to the drop's first bar's end; no_drop_flash not
+-- excusing the stadium's moment heads (Values.momentHeads), or excusing a slot head's white. Test data, except the case's times and counts from PlayKitRecipeCoordData. Run from the
 -- repo root:
 --     luau studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_coord_judge.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -172,6 +173,28 @@ test("riser_burst's window runs to the drop's first bar's end", function()
 	expect(from == riser.seekS, "from " .. from)
 	local want = (riser.dropS :: number) + VALUES.barBeats * riser.beatS
 	expect(math.abs(to - want) < 1e-9, "to " .. to)
+end)
+
+test("no_drop_flash: with momentHeads the moment's heads are excused and a slot head's white still fails", function()
+	local riser = Data.Venues.hanmadang.cases[CASE.RiserBurst]
+	local hitEnd = riser.hitEndS :: number
+	local heads = { venue = "hanmadang", ids = { [FAM.Heads] = ids("H", 4) } }
+	local function burst(t: number, sig: string): Sample
+		return at(t, { [FAM.Heads] = sig }, { pattern = riser.thenPattern, stage = 2 })
+	end
+	local moment =
+		{ burst(riser.dropS :: number, "2222"), burst(hitEnd + FRAME, "0102"), burst(hitEnd + 4 * FRAME, "0201") }
+	local pooled = table.clone(VALUES)
+	pooled.momentHeads = 2
+	local v = check(Judge.case(CASE.RiserBurst, riser, moment, heads, pooled), CHECK.NoDropFlash)
+	expect(v.status == STATUS.Pass, v.evidence)
+	expect(string.find(v.evidence, "moment heads excluded: 2 (H2, H4)", 1, true) ~= nil, v.evidence)
+	local strict = check(Judge.case(CASE.RiserBurst, riser, moment, heads, VALUES), CHECK.NoDropFlash)
+	expect(strict.status == STATUS.Fail, strict.evidence)
+	local slot = table.clone(moment)
+	table.insert(slot, burst(hitEnd + 6 * FRAME, "2101"))
+	local f = check(Judge.case(CASE.RiserBurst, riser, slot, heads, pooled), CHECK.NoDropFlash)
+	expect(f.status == STATUS.Fail and string.find(f.evidence, ": H1", 1, true) ~= nil, f.evidence)
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

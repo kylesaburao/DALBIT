@@ -9,11 +9,17 @@
 --   Beat.whiteHit(samples, census, want, from, to) -> Verdict
 --     each family of want ({ [fam]: count }, the pattern's white count) shows that many white in [from, to), the one beat;
 --     NotRun when a family's census is short of its count
---   Beat.noWhite(samples, census, fam, from, to) -> Verdict
+--   Beat.noWhite(samples, census, fam, from, to, excused?) -> Verdict
 --     no fixture of fam shows white on any state in [from, to) (BURST after its hit: the heads bump in the track's colours,
 --     so a white head there is a second show's drop flash, ClubRig's), judged on the samples stamped in the window (a
 --     sample stamped before from is the hit's, even a frame before; one stamped in it is a flash, even a frame late),
---     or the state held from before when none is stamped there; evidence: the most white, when and which
+--     or the state held from before when none is stamped there; excused ({ [index]: true }, nil: none) the fixtures
+--     not judged (a special moment's heads, Beat.momentHeads); evidence: the most white, when and which, and with
+--     excused "moment heads excluded: N" and their ids
+--   Beat.momentHeads(samples, census, fam, from, want) -> ({ [index]: true }?, Verdict?)
+--     the fixtures of fam lit on the first sample stamped at or after from (the stadium's BURST: a peak drop's special
+--     moment takes the heads from the stage after the hit, brief 85 item 24, lighting its MomentPools heads and darkening
+--     the rest); nil and a Fail verdict when that sample lights other than want of them, or NotRun with none stamped
 --   Beat.calm(samples, census, fams, from, to) -> Verdict
 --     the REDUCE MOTION form: no strobe on-edge (a strobe dark on one sample and lit on the next), no strobe lit and no
 --     white of any family in fams; Fail when no pattern showed (the recipe runs it with the pattern flag on, over a window
@@ -147,37 +153,113 @@ function Beat.whiteHit(
 	)
 end
 
-function Beat.noWhite(samples: { Sample }, census: Census, fam: string, from: number, to: number): Verdict
+-- sig with the excused fixtures shown dark
+local function unexcused(sig: string?, excused: { [number]: boolean }?): string?
+	if sig == nil or excused == nil then
+		return sig
+	end
+	local out = table.create(#sig)
+	for i = 1, #sig do
+		out[i] = if excused[i] then CHAR.Dark else string.sub(sig, i, i)
+	end
+	return table.concat(out)
+end
+
+function Beat.momentHeads(
+	samples: { Sample },
+	census: Census,
+	fam: string,
+	from: number,
+	want: number
+): ({ [number]: boolean }?, Verdict?)
+	local first: Sample? = nil
+	for _, s in samples do
+		if s.t >= from and (first == nil or s.t < first.t) then
+			first = s
+		end
+	end
+	if first == nil then
+		return nil, Rules.notRun(string.format("no sample at or after %.3f s to find the moment's %s", from, fam))
+	end
+	local sig = first.fixtures[fam] or ""
+	local lit: { [number]: boolean } = {}
+	local n = 0
+	for i = 1, #sig do
+		if string.sub(sig, i, i) ~= CHAR.Dark then
+			lit[i] = true
+			n += 1
+		end
+	end
+	if n ~= want then
+		return nil,
+			Rules.verdict(
+				false,
+				string.format(
+					"the moment's %s at %.3f s: %d lit (its MomentPools %d): %s",
+					fam,
+					first.t,
+					n,
+					want,
+					Rules.idsOf(census, fam, sig)
+				)
+			)
+	end
+	return lit, nil
+end
+
+function Beat.noWhite(
+	samples: { Sample },
+	census: Census,
+	fam: string,
+	from: number,
+	to: number,
+	excused: { [number]: boolean }?
+): Verdict
 	if Rules.found(census, fam) == 0 then
 		return Rules.notRun(string.format("no %s fixture was found on the client", fam))
 	end
 	local most, first, last = 0, nil :: number?, nil :: number?
-	local at: Sample? = nil
 	local states = Rules.within(samples, from, to)
 	local held = Rules.stateAt(samples, from)
 	if #states == 0 and held ~= nil then
 		states = { held }
 	end
+	local atSig: string? = nil
 	for _, s in states do
-		local n = Rules.white(s, fam)
+		local sig = unexcused(s.fixtures[fam], excused)
+		local n = 0
+		if sig ~= nil then
+			for i = 1, #sig do
+				n += if string.sub(sig, i, i) == CHAR.White then 1 else 0
+			end
+		end
 		if n > 0 then
 			local t = math.max(s.t, from)
 			first = first or t
 			last = t
 		end
 		if n > most then
-			most, at = n, s
+			most, atSig = n, sig
 		end
 	end
 	local evidence =
 		string.format("%s white in %s: most %d of %d", fam, Rules.window(from, to), most, Rules.found(census, fam))
-	if at ~= nil and first ~= nil and last ~= nil then
+	if atSig ~= nil and first ~= nil and last ~= nil then
 		evidence ..= string.format(
 			", first %.3f s, last %.3f s: %s",
 			first,
 			last,
-			Rules.idsOf(census, fam, at.fixtures[fam], CHAR.White)
+			Rules.idsOf(census, fam, atSig, CHAR.White)
 		)
+	end
+	if excused ~= nil then
+		local names: { string } = {}
+		local ids = census.ids[fam] or {}
+		for i in excused do
+			table.insert(names, ids[i] or tostring(i))
+		end
+		table.sort(names)
+		evidence ..= string.format("; moment heads excluded: %d (%s)", #names, table.concat(names, ", "))
 	end
 	return Rules.verdict(most == 0, evidence .. "; " .. times(samples, from, to))
 end

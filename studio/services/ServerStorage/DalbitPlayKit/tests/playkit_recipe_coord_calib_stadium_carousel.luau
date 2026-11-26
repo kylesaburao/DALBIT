@@ -6,7 +6,10 @@
 -- recipes apply. Calibration (CoordHarnessStadiumSamples.tally), whatever the engine does today:
 --   - one way: heads_lit against the heads check, fence_lit and the pattern against the figures check;
 --   - known good, no counterpart: pointer_walks;
---   - planted faults: one beam fewer on every state (fence_lit), the pointer frozen (pointer_walks).
+--   - planted faults: one beam fewer on every state (fence_lit), the pointer frozen (pointer_walks);
+--   - a viewer on the floor (World.viewer at each of VIEWER_R, the Play's distances from the bowl's centre): the
+--     pointer read from the heads' lens opacity walks (known good), and the same frames read from the cones' beam opacity,
+--     which StadiumCones dims by the viewer's closeness to each beam's axis, hold still (planted: pointer_walks FAILs).
 -- Judged over the recipe's window (Data's toS: one beat past the last count reached), sampled from LEAD frames before
 -- the run's start rather than from the seek (the test budget).
 -- Run from the repo root:
@@ -46,6 +49,9 @@ local VALUES: Judge.Values = {
 local census = Samples.census(h.census)
 -- frames sampled before the run's start, so its first frame is read as the rig turns
 local LEAD = 2
+-- the viewer's distances east of the bowl's centre, studs: the range a Play's player stood at (brief 85 round 2's
+-- CAROUSEL pointer_walks FAIL)
+local VIEWER_R = { 90, 130 }
 local T = Samples.tally("playkit_recipe_coord_calib_stadium_carousel")
 
 -- CAROUSEL
@@ -68,5 +74,17 @@ T.planted(
 	of(Judge.case(CASE.Carousel, carousel, Samples.freezePeaks(cs), census, VALUES), CHECK.PointerWalks),
 	"distinct sets"
 )
+
+for _, r in VIEWER_R do
+	h.world.viewer(r)
+	local seen, beamPeaks = Samples.play(h, carousel.startS - LEAD * Checks.FRAME_DT, carousel.toS :: number)
+	T.known(of(Judge.case(CASE.Carousel, carousel, seen, census, VALUES), CHECK.PointerWalks))
+	T.planted(
+		"beam opacity read by a viewer at " .. r,
+		of(Judge.case(CASE.Carousel, carousel, Samples.repeaked(seen, beamPeaks), census, VALUES), CHECK.PointerWalks),
+		"distinct sets"
+	)
+end
+h.world.viewer(nil)
 
 T.finish()

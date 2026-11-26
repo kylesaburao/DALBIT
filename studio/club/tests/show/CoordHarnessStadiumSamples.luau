@@ -5,14 +5,19 @@
 -- (PlayKitRecipeCoordClient) writes them in Studio:
 --   - fixtures: per family one character a census fixture, in census order: Rules.Char's Dark, Lit or White (the
 --     reader's lit and white lists);
---   - peaks: Rules.peakSignature over the heads lit and their opacity at the lens;
+--   - peaks: Rules.peakSignature over the heads lit and each head's lens opacity (1 less its lens part's Transparency,
+--     the head model's Pan.Tilt.Lens: StadiumHeads writes it from the level alone, where the cone's beams also dim by a
+--     viewer's closeness, StadiumCones.dim), as the sampler reads it;
 --   - aims: a lit laser beam's direction in its lens's frame, by its census index, written when it lit or turned past
 --     Rules.AimRecordDeg from its last written direction; heading the same for each lit head's world direction;
 --   - lights, pools, cones, owned as the reader gives them; t and at the frame's song time; reduce the world's setting.
 --   CoordHarnessStadiumSamples.census(c) -> Rules.Census
---   CoordHarnessStadiumSamples.play(h, fromS, toS) -> { Sample }   the world seeked to fromS, then one frame every
---     CoordHarnessStadiumChecks.FRAME_DT while t < toS, each frame read and mapped (every frame kept: a sample holds until
---     the next, so a repeated state judges as one)
+--   CoordHarnessStadiumSamples.play(h, fromS, toS) -> ({ Sample }, { string })   the world seeked to fromS, then one
+--     frame every CoordHarnessStadiumChecks.FRAME_DT while t < toS, each frame read and mapped (every frame kept: a sample
+--     holds until the next, so a repeated state judges as one); with them, by sample, the same frames' peaks read from
+--     the cones' core beam opacity instead (Read's opacity, the reading a viewer near a beam's axis lowers), for the
+--     calibration's viewer case (World.viewer)
+--   CoordHarnessStadiumSamples.repeaked(samples, peaks) -> { Sample }   copies with sample i's peaks peaks[i]
 -- The calibration suites' tally (DalbitPlayKit tests/playkit_recipe_coord_calib_*.luau, both venues), lasers' contract
 -- for calibrating a recipe check (PlayKitRecipeCoordJudge.Item) against the harness's own check (either harness's Check:
 -- its name, ok and detail):
@@ -38,11 +43,13 @@ local Checks = require("./CoordHarnessStadiumChecks")
 local Read = require("./CoordHarnessStadiumRead")
 local Judge = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordJudge")
 local Rules = require("../../../services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordRules")
+local BuildNames = require("../../../build/BuildNames")
 
 type Sample = Rules.Sample
 type Census = Rules.Census
 type Dir = Rules.Dir
 
+local R = BuildNames.Rig
 local CHAR = Rules.Char
 local FAM = Rules.Fam
 local RECORD_COS = math.cos(math.rad(Rules.AimRecordDeg))
@@ -84,12 +91,20 @@ local function directions(lit: { boolean }, dirs: { [number]: Dir }, last: { [nu
 	return out
 end
 
-function CoordHarnessStadiumSamples.play(h: Checks.H, fromS: number, toS: number): { Sample }
+function CoordHarnessStadiumSamples.play(h: Checks.H, fromS: number, toS: number): ({ Sample }, { string })
 	local w, census = h.world, h.census
 	local dt = Checks.FRAME_DT
 	local lastAim: { [number]: Dir } = {}
 	local lastHead: { [number]: Dir } = {}
 	local out: { Sample } = {}
+	local beamPeaks: { string } = {}
+	local lenses: { [number]: any } = {}
+	for i, head in census.heads do
+		local model = w.rig.heads[head.id]
+		local pan = if model ~= nil then model:FindFirstChild(R.Pan) else nil
+		local tilt = if pan ~= nil then pan:FindFirstChild(R.Tilt) else nil
+		lenses[i] = if tilt ~= nil then tilt:FindFirstChild(R.Lens) else nil
+	end
 	w.seek(fromS - dt)
 	local t = fromS
 	while t < toS do
@@ -100,10 +115,13 @@ function CoordHarnessStadiumSamples.play(h: Checks.H, fromS: number, toS: number
 			fixtures[fam] = chars(f.lit[fam] or {}, f.white[fam] or {})
 		end
 		local headLit: { boolean } = f.lit[FAM.Heads] or {}
-		local levels = table.create(#headLit, 0)
+		local levels, opacities = table.create(#headLit, 0), table.create(#headLit, 0)
 		for i in headLit do
-			levels[i] = f.opacity[i] or 0
+			local lens = lenses[i]
+			levels[i] = if lens ~= nil then 1 - lens.Transparency else 0
+			opacities[i] = f.opacity[i] or 0
 		end
+		table.insert(beamPeaks, Rules.peakSignature(headLit, opacities))
 		table.insert(out, {
 			t = t,
 			at = t,
@@ -123,7 +141,7 @@ function CoordHarnessStadiumSamples.play(h: Checks.H, fromS: number, toS: number
 		})
 		t += dt
 	end
-	return out
+	return out, beamPeaks
 end
 
 -- either harness's check, as the tally reads it
@@ -222,6 +240,16 @@ function CoordHarnessStadiumSamples.freezePeaks(samples: { Sample }): { Sample }
 	return copied(samples, function(s)
 		s.peaks = first
 	end)
+end
+
+function CoordHarnessStadiumSamples.repeaked(samples: { Sample }, peaks: { string }): { Sample }
+	local out: { Sample } = table.create(#samples)
+	for i, s in samples do
+		local c = table.clone(s)
+		c.peaks = peaks[i]
+		out[i] = c
+	end
+	return out
 end
 
 function CoordHarnessStadiumSamples.fewerLights(samples: { Sample }): { Sample }

@@ -30,8 +30,11 @@
 --   heads    ECLIPSE: the SpotLight of each lens under rig.Heads.<head>.Pan.Tilt [head]: lit while its Brightness is over 0
 --            (its own Enabled is the landing light's, ClubRigHeads.landed), its direction the light's face in the world;
 --            the stadium: each cone carrier in its StadiumRigNames.ConesFolder [carrier], lit while a Beam directly under
---            it is Enabled, its direction that beam's. Their white at the stadium is StadiumHeads' quantised white
---            (each channel in Kit.Detail.BEAM_FADE_STEPS steps, FixturePose.level)
+--            it is Enabled, its direction that beam's, its level its head's lens (the head model under the rig named as
+--            the carrier, its Pan.Tilt.Lens part: StadiumHeads writes its Transparency from the head's level alone, where
+--            the cone's beams also dim by the viewer's closeness to their axis, StadiumCones.dim); a head with no lens
+--            reads level 0. Their white at the stadium is StadiumHeads' quantised white (each channel in
+--            Kit.Detail.BEAM_FADE_STEPS steps, FixturePose.level)
 --   strobes  ECLIPSE: the Light on each lens under rig.Strobes [strobe]; the stadium: the Light on the lens of each model
 --            whose Family attribute is the plan's LedBar [model]: lit while Enabled with Brightness over 0
 --   pars     ECLIPSE only: the SpotLight on each lens under rig.Pars [par], lit while its Brightness is over 0 (its own
@@ -40,7 +43,7 @@
 --            attribute) [panel]: lit while their Transparency is under Kit.Detail.LED_DIM. The console's LedFace is steady
 --            decor no Led element addresses, so it is not read; the stadium's LED is not read here
 --   peaks    the heads lit brighter than the rest (PlayKitRecipeCoordRules.peakSignature over an ECLIPSE lens light's
---            Brightness, a stadium cone beam's opacity), for a pointer that walks by level
+--            Brightness, a stadium head's lens opacity), for a pointer that walks by level
 --   landing  lights: the lit SpotLights in the landing light's form (PlayKitRecipeCoordLanding.formed: shadowed, Angle
 --            Kit.ShowCoord.Landing's or wider) in the venue's own landing light Folder (LandingLights.folderName of the
 --            venue) or, at ECLIPSE, anywhere under its rig (a fixture's own light counts once it takes the form);
@@ -98,10 +101,13 @@ local ID_SEP = "/"
 local PATTERN_PANELS: { [string]: string } = table.freeze({ [CoordSites.LedId.Wall] = ClubRigNames.Rig.LedWall })
 
 -- one fixture's reader. level: how bright it shows (a Light's Brightness, a Beam's 1 less its least transparency, a
--- part's 1 less its Transparency), compared only within one family. dir: its last written direction
+-- part's 1 less its Transparency; with byLens, a stadium head's, its lens part's 1 less its Transparency, 0 with no
+-- lens), compared only within one family. dir: its last written direction
 type Emitter = {
 	id: string,
 	inst: Instance,
+	byLens: boolean,
+	lens: BasePart?,
 	lit: boolean,
 	white: boolean,
 	level: number,
@@ -154,6 +160,8 @@ local function emitter(id: string, inst: Instance, ownsEnabled: boolean?): Emitt
 	return {
 		id = id,
 		inst = inst,
+		byLens = false,
+		lens = nil,
 		lit = false,
 		white = false,
 		level = 0,
@@ -225,13 +233,30 @@ local function eclipsePanels(rig: Model): { Emitter }
 	return out
 end
 
--- the stadium's cones: its folder's carriers, lit by a Beam directly under one
-local function stadiumCones(): { Emitter }
+-- the stadium's heads' lens parts by head model name (each model under the rig holding Pan.Tilt.Lens)
+local function stadiumLenses(rig: Model): { [string]: BasePart }
+	local out: { [string]: BasePart } = {}
+	for _, d in rig:GetDescendants() do
+		local pan = if d:IsA("Model") then d:FindFirstChild(R.Pan) else nil
+		local tilt = if pan ~= nil then pan:FindFirstChild(R.Tilt) else nil
+		local lens = if tilt ~= nil then tilt:FindFirstChild(R.Lens) else nil
+		if lens ~= nil and lens:IsA("BasePart") then
+			out[d.Name] = lens
+		end
+	end
+	return out
+end
+
+-- the stadium's cones: its folder's carriers, lit by a Beam directly under one, levelled by their head's lens
+local function stadiumCones(rig: Model): { Emitter }
 	local out: { Emitter } = {}
+	local lenses = stadiumLenses(rig)
 	for _, carrier in childrenOf(Workspace:FindFirstChild(StadiumRigNames.ConesFolder)) do
 		local beam = carrier:FindFirstChildWhichIsA("Beam")
 		if beam ~= nil then
-			table.insert(out, emitter(carrier.Name, beam))
+			local e = emitter(carrier.Name, beam)
+			e.byLens, e.lens = true, lenses[carrier.Name]
+			table.insert(out, e)
 		end
 	end
 	return out
@@ -276,7 +301,7 @@ local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
 		families[FAM.Pars] = lensLights(rig:FindFirstChild(R.Pars), false)
 		families[FAM.Led] = eclipsePanels(rig)
 	else
-		families[FAM.Heads] = stadiumCones()
+		families[FAM.Heads] = stadiumCones(rig)
 		families[FAM.Strobes] = stadiumStrobes(rig)
 	end
 	local spots: { SpotLight } = {}
@@ -298,8 +323,10 @@ end
 local function stateOf(e: Emitter, white: Color3)
 	local inst = e.inst
 	if inst:IsA("Beam") then
-		e.level = 1 - leastTransparency(inst.Transparency)
-		e.lit = inst.Enabled and e.level > 0
+		local opacity = 1 - leastTransparency(inst.Transparency)
+		e.lit = inst.Enabled and opacity > 0
+		local lens = e.lens
+		e.level = if not e.byLens then opacity elseif lens ~= nil then 1 - lens.Transparency else 0
 		e.white = e.lit and inst.Color.Keypoints[1].Value == white
 	elseif inst:IsA("Light") then
 		e.level = inst.Brightness
