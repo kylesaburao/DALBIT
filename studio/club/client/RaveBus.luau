@@ -42,8 +42,12 @@
 --           its own): its active lamp layers by CoordNames.Layer (Strobes, Wash, Led), each lamp by its index (CoordSites':
 --           strobe n is the rig's Strobe_n, par n its Par_n, Led its eight elements) with its level, colour role
 --           (LaserNames.Colour: hero and accent name the pair's room accents, which ClubRig shows in the lasers' colours),
---           fire and fire beat; the pair; and the landing light's base. Read with the cones, under reduce motion too
---           (no flashes: the strobes stay dark by ClubRig's own rule)
+--           fire and fire beat; the pair; and the landing light's base. Read whenever set, with or without the cones
+--           and under reduce motion too (no flashes: the strobes stay dark by ClubRig's own rule)
+--   slotHeads  true while the pattern slot's Heads layer holds the heads (brief 85; the rig session's resolve, both on
+--           its frame and on its rest path, as under reduce motion): heads, headRole and aim are the layer's level,
+--           colour role and planned aim (an aim the layer gives none of is nil, ClubRig's own), and ClubRig reads the
+--           bus as its cones whether or not it answers RaveRig's ask; nil with no Heads layer playing
 -- This table is ECLIPSE's (VenueNames.Default) entry in RaveBuses (studio/club/client/RaveBuses.luau), the per-venue
 -- registry of buses that owns the Bus type, its field types and the defaults (ROLE and LED included); another venue's
 -- bus is RaveBuses.of(its venue id).
