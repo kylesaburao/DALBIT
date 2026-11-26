@@ -2,9 +2,10 @@
 -- Offline tests for brief 85's skeleton of the show coordination layer (studio/club/client/Show/Coord): every names
 -- table is frozen with distinct values, the sections hold every laser score phase, and the layers are the rig
 -- families' own names;
--- Kit.ShowCoord's flags ship off (the landing light and the pattern slot), its landing light is at least 60 degrees
--- wide on the user's budget of 64, its orders are keyed by Kit.ShowVenues ids and its ring sort keys are CoordNames';
--- the test pattern uses only CoordNames' names, plays no between, and holds every layer still in REDUCE MOTION.
+-- Kit.ShowCoord's flags ship on (the landing light and the pattern slot; brief 85 item 26), its landing light is at
+-- least 60 degrees wide on the user's budget of 64, its orders are keyed by Kit.ShowVenues ids and its ring sort keys
+-- are CoordNames'; the test pattern uses only CoordNames' names, plays no between, and holds every layer still in
+-- REDUCE MOTION.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_skeleton.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
@@ -93,8 +94,8 @@ end
 -- Kit.ShowCoord ----------------------------------------------------------------------------------------------------
 
 local tuning: CoordTypes.Tuning = Kit.ShowCoord
-check(tuning.Landing.Enabled == false, "Kit.ShowCoord.Landing.Enabled ships off (brief 85 item 12)")
-check(tuning.Pattern.Enabled == false, "Kit.ShowCoord.Pattern.Enabled ships off")
+check(tuning.Landing.Enabled == true, "Kit.ShowCoord.Landing.Enabled ships on (brief 85 item 26)")
+check(tuning.Pattern.Enabled == true, "Kit.ShowCoord.Pattern.Enabled ships on (brief 85 item 26)")
 check(tuning.Landing.Angle >= LANDING_MIN_ANGLE, "the landing light is at least 60 degrees wide")
 check(tuning.Landing.Budget == LANDING_BUDGET, "the landing light's budget is the user's 64")
 check(
