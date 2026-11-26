@@ -136,12 +136,8 @@ local function laser(deps: Deps, row: any, parent: Fake): Fake
 	local lens = lensPart(env, m, env.cframe(worldOf(deps, row.Position)))
 	local origin = env.new(CLASS.Attachment, R.Origin, lens, { Position = env.v3(0, 0, 0) })
 	for k = 1, deps.plan.Production.LaserBeams do
-		local target = env.new(
-			CLASS.Attachment,
-			StadiumRigNames.TargetPrefix .. k,
-			lens,
-			{ Position = env.v3(0, -LENS_REACH, 0) }
-		)
+		local target =
+			env.new(CLASS.Attachment, StadiumRigNames.TargetPrefix .. k, lens, { Position = env.v3(0, -LENS_REACH, 0) })
 		beam(env, CLASS.Beam .. k, lens, origin, target, CORE_WIDTH)
 	end
 	return m
