@@ -102,7 +102,7 @@ local JCHECK = Judge.Check
 local PlayKitRecipesCoord = {}
 
 -- the venue's Kit values the judgements take
-local function valuesOf(venue: string): Judge.Values
+local function valuesOf(venue: string): PlayKitRecipeCoordJudge.Values
 	return {
 		barBeats = Kit.ClubLife.BarBeats,
 		landingBudget = Kit.ShowCoord.Landing.Budget,
@@ -110,7 +110,7 @@ local function valuesOf(venue: string): Judge.Values
 	}
 end
 
-local function applyAll(ctx: Ctx, items: { Judge.Item }, samples: { Sample })
+local function applyAll(ctx: Ctx, items: { PlayKitRecipeCoordJudge.Item }, samples: { Sample })
 	for _, it in items do
 		Steps.apply(ctx, it.check, it.verdict, samples)
 	end
