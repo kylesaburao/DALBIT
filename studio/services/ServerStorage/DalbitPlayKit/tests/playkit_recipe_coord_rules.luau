@@ -25,7 +25,7 @@ end
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(fn :: () -> unknown)
 	if ok then
 		passed += 1
 		print("ok    " .. name)

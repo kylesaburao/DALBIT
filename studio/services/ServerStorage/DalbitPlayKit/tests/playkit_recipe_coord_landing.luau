@@ -24,7 +24,7 @@ end
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(fn :: () -> unknown)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -69,14 +69,6 @@ local function at(t: number, fixtures: { [string]: string }?, x: Extra?): Sample
 		cones = e.cones or 0,
 		owned = e.owned or 0,
 	}
-end
-
-local function ids(prefix: string, n: number): { string }
-	local out = table.create(n)
-	for i = 1, n do
-		out[i] = prefix .. i
-	end
-	return out
 end
 
 local CENSUS: Census = { venue = "eclipse", ids = { [FAM.Heads] = { "H1", "H2", "H3", "H4" } } }
