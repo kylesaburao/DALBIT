@@ -277,7 +277,8 @@ local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
 		families[FAM.Strobes] = stadiumStrobes(rig)
 	end
 	local spots: { SpotLight } = {}
-	for _, d in if isEclipse then rig:GetDescendants() else {} do
+	local under: { Instance } = if isEclipse then rig:GetDescendants() else {}
+	for _, d in under do
 		if d:IsA("SpotLight") then
 			table.insert(spots, d)
 		end
