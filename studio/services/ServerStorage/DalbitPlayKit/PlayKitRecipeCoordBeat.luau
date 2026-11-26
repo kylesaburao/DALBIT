@@ -14,7 +14,9 @@
 --     so a white head there is a second show's drop flash, ClubRig's); evidence: the most white, when and which
 --   Beat.calm(samples, census, fams, from, to) -> Verdict
 --     the REDUCE MOTION form: no strobe on-edge (a strobe dark on one sample and lit on the next), no strobe lit and no
---     white of any family in fams; NotRun when no pattern showed or the client read REDUCE MOTION off on any sample
+--     white of any family in fams; Fail when no pattern showed (the recipe runs it with the pattern flag on, over a window
+--     the data plays a pattern in, so the slot's reduced form never played); NotRun with no sample, or when the client
+--     read REDUCE MOTION off on any sample
 -- Test: tests/playkit_recipe_coord_beat.luau. ModuleScript at ServerStorage.DalbitPlayKit.PlayKitRecipeCoordBeat. Mirror of
 -- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeCoordBeat.luau.
 local Rules = require("./PlayKitRecipeCoordRules")
@@ -192,6 +194,9 @@ end
 
 function Beat.calm(samples: { Sample }, census: Census, fams: { string }, from: number, to: number): Verdict
 	local states = Rules.statesIn(samples, from, to)
+	if #states == 0 then
+		return Rules.notRun(string.format("no sample in %s", Rules.window(from, to)))
+	end
 	local shown = false
 	for _, s in states do
 		shown = shown or s.pattern ~= nil
@@ -202,8 +207,12 @@ function Beat.calm(samples: { Sample }, census: Census, fams: { string }, from: 
 		end
 	end
 	if not shown then
-		return Rules.notRun(
-			string.format("no pattern showed in %s, so there is no REDUCE MOTION form to read", Rules.window(from, to))
+		return Rules.verdict(
+			false,
+			string.format(
+				"REDUCE MOTION on and no pattern showed in %s: the slot's reduced form never played",
+				Rules.window(from, to)
+			)
 		)
 	end
 	local onEdges, firstEdge = edges(states)

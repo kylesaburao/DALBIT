@@ -3,8 +3,8 @@
 -- PlayKitRecipeCoordBeat; brief 85 round 2), each calibrated to PASS on correct samples and FAIL on a planted fault. They
 -- catch: one head left lit in the black beat (or a frame stamped just inside it) passing, or its FAIL not naming the family,
 -- the head and when; the white hit passing with one head not white, or a family short of the spec's count; a white head
--- after the hit (a second show's drop flash) passing; a strobe edge, a lit strobe or any white passing under REDUCE MOTION,
--- and a window the client read REDUCE MOTION off in judged as the reduced form. Test data only. Run from the repo root:
+-- after the hit (a second show's drop flash) passing; a strobe edge, a lit strobe, any white or no pattern at all passing
+-- under REDUCE MOTION, and a window the client read REDUCE MOTION off in judged as the reduced form. Test data only. Run from the repo root:
 --     luau studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_coord_beat.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Beat = require("../PlayKitRecipeCoordBeat")
@@ -135,7 +135,7 @@ test("noWhite: heads in colour after the hit pass; a white head there fails nami
 end)
 
 test(
-	"calm: the reduced form passes; a strobe edge, a lit strobe or a white fails; REDUCE MOTION off is NOT RUN",
+	"calm: the reduced form passes; a strobe edge, a lit strobe, a white or no pattern fails; REDUCE MOTION off is NOT RUN",
 	function()
 		local x = { pattern = "riser", reduce = true }
 		local calm = { at(0, with(LIT, FAM.Strobes, "00"), x), at(1, with(DARK, FAM.Strobes, "00"), x) }
@@ -149,7 +149,9 @@ test(
 		local off = { at(0, with(LIT, FAM.Strobes, "00"), { pattern = "riser", reduce = false }) }
 		expect(Beat.calm(off, CENSUS, FAMS, 0, 2).status == STATUS.NotRun)
 		local none = { at(0, with(LIT, FAM.Strobes, "00"), { reduce = true }) }
-		expect(Beat.calm(none, CENSUS, FAMS, 0, 2).status == STATUS.NotRun)
+		local noPattern = Beat.calm(none, CENSUS, FAMS, 0, 2)
+		expect(noPattern.status == STATUS.Fail, "no pattern under REDUCE MOTION did not fail: " .. noPattern.evidence)
+		expect(Beat.calm({}, CENSUS, FAMS, 0, 2).status == STATUS.NotRun)
 	end
 )
 
