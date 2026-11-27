@@ -4,7 +4,7 @@
 -- booth's prompt point (MixVenue: the JOIN point, and the decks where the booth has a deck prompt; at a standing player's middle),
 -- one prompt on it named MixLineNames.Console.Prompt, made at run time (the built console is the place's own). The prompt is
 -- shared by every player, so its ActionText is the join words; what a press does is the server's state for the presser
--- (MixLineAct.prompt), and each player's own words are the Player attribute MixLineNames.Mine.Action, which the client's line
+-- (MixLineAct.press), and each player's own words are the Player attribute MixLineNames.Mine.Action, which the client's line
 -- HUD puts on every console prompt it shows that player.
 --   MixLinePrompt.create(parent, name, at, onPress) -> () -> ()   the part named `name` (a MixLineNames.Console part name) at the
 --       world position `at` under `parent`; onPress(player) on a press; returns the destroy

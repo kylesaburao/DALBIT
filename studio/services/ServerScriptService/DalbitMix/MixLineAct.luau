@@ -2,8 +2,11 @@
 -- MixLineAct: which MixLine act a request or a console prompt press is. Pure Luau, no Roblox API; requires MixLineArgs, MixLineNames,
 -- MixNames and the MixLine type. The player is a user id.
 --   MixLineAct.request(line, id, request)   the verb of a checked client request (MixLineArgs.parse) as the line's act
---   MixLineAct.prompt(line, id)             a press of the console prompt: by the server's state, a stranger joins, a waiting player
---                                           leaves the line, a called-up player takes the decks, and anyone on the decks does nothing
+--   MixLineAct.promptVerb(line, id)         the verb a console prompt press is by the server's state: a stranger joins (JoinLine), a
+--                                           waiting player leaves the line (LeaveLine), a called-up player takes the decks (TakeDecks);
+--                                           nil for anyone on the decks
+--   MixLineAct.press(line, id, allow)       a press of the console prompt: runs promptVerb's verb when allow(MixLineArgs.actOf(verb))
+--                                           says the sender's rate limit lets that act through, so a press is limited by the act it does
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineAct. Tested through tests/mix_line.luau.
 local MixLineArgs = require("./MixLineArgs")
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
@@ -41,14 +44,22 @@ function MixLineAct.request(line: MixLine, id: number, request: MixLineArgs.Requ
 	end
 end
 
-function MixLineAct.prompt(line: MixLine, id: number)
+function MixLineAct.promptVerb(line: MixLine, id: number): string?
 	local action = line.actionOf(id)
 	if action == Action.Join then
-		line.join(id)
+		return Verb.JoinLine
 	elseif action == Action.Leave then
-		line.leaveLine(id)
+		return Verb.LeaveLine
 	elseif action == Action.Take then
-		line.takeDecks(id)
+		return Verb.TakeDecks
+	end
+	return nil
+end
+
+function MixLineAct.press(line: MixLine, id: number, allow: (act: string) -> boolean)
+	local verb = MixLineAct.promptVerb(line, id)
+	if verb ~= nil and allow(MixLineArgs.actOf(verb)) then
+		MixLineAct.request(line, id, { verb = verb })
 	end
 end
 
