@@ -88,7 +88,12 @@ local ITEMS: { [string]: Entry } = {
 	["chopsticks_najeon"] = {
 		{
 			name = "NajeonChopsticks",
-			maps = { metalness = "rbxassetid://126406833481416", roughness = "rbxassetid://138771445965687" },
+			mesh = "rbxassetid://136237384777381",
+			maps = {
+				color = "rbxassetid://118336557787844",
+				metalness = "rbxassetid://126406833481416",
+				roughness = "rbxassetid://138771445965687",
+			},
 			want = { "color", "metalness", "roughness" },
 			size = { x = 1, y = 0.036, z = 0.13 },
 			centre = { x = 0, y = 0.018, z = 0 },
@@ -97,6 +102,7 @@ local ITEMS: { [string]: Entry } = {
 	["chopsticks_red_lacquer"] = {
 		{
 			name = "BrassLine",
+			mesh = "rbxassetid://98255087155736",
 			maps = {
 				color = "rbxassetid://84612427773508",
 				metalness = "rbxassetid://135428406443647",
@@ -361,6 +367,7 @@ local ITEMS: { [string]: Entry } = {
 		},
 		{
 			name = "ShieldVisor",
+			mesh = "rbxassetid://78261399703804",
 			maps = {
 				color = "rbxassetid://140609694822769",
 				metalness = "rbxassetid://135428406443647",
@@ -454,14 +461,24 @@ local ITEMS: { [string]: Entry } = {
 	["hand_mugunghwa_bouquet"] = {
 		{
 			name = "BouquetFlowers",
-			maps = { metalness = "rbxassetid://126406833481416", roughness = "rbxassetid://138771445965687" },
+			mesh = "rbxassetid://103668033487139",
+			maps = {
+				color = "rbxassetid://101960283014712",
+				metalness = "rbxassetid://126406833481416",
+				roughness = "rbxassetid://138771445965687",
+			},
 			want = { "color", "metalness", "roughness" },
 			size = { x = 0.645, y = 0.5135, z = 0.4851 },
 			centre = { x = -0.0062, y = 0.2238, z = -0.0004 },
 		},
 		{
 			name = "BouquetWrap",
-			maps = { metalness = "rbxassetid://126406833481416", roughness = "rbxassetid://110965892530337" },
+			mesh = "rbxassetid://123092451241529",
+			maps = {
+				color = "rbxassetid://94667002679045",
+				metalness = "rbxassetid://126406833481416",
+				roughness = "rbxassetid://110965892530337",
+			},
 			want = { "color", "metalness", "roughness" },
 			size = { x = 0.2296, y = 0.364, z = 0.2002 },
 			centre = { x = 0, y = -0.033, z = 0 },
@@ -530,7 +547,11 @@ local ITEMS: { [string]: Entry } = {
 		{
 			name = "UnbrokenSteel",
 			mesh = "rbxassetid://98851743928424",
-			maps = { color = "rbxassetid://125591353662043", metalness = "rbxassetid://135428406443647" },
+			maps = {
+				color = "rbxassetid://125591353662043",
+				metalness = "rbxassetid://135428406443647",
+				roughness = "rbxassetid://100556704175908",
+			},
 			want = { "color", "metalness", "roughness" },
 			size = { x = 0.1564, y = 0.3755, z = 0.7579 },
 			centre = { x = 0, y = 0.0069, z = -0.2111 },
@@ -645,14 +666,24 @@ local ITEMS: { [string]: Entry } = {
 	["head_gat_2100"] = {
 		{
 			name = "GatBand",
-			maps = { metalness = "rbxassetid://135428406443647", roughness = "rbxassetid://94769772204587" },
+			mesh = "rbxassetid://119462997886534",
+			maps = {
+				color = "rbxassetid://89468841519666",
+				metalness = "rbxassetid://135428406443647",
+				roughness = "rbxassetid://94769772204587",
+			},
 			want = { "color", "metalness", "roughness" },
 			size = { x = 1.0984, y = 0.8926, z = 1.0508 },
 			centre = { x = 0, y = -0.5713, z = 0 },
 		},
 		{
 			name = "GatHat",
-			maps = { metalness = "rbxassetid://126406833481416", roughness = "rbxassetid://110965892530337" },
+			mesh = "rbxassetid://102302738630960",
+			maps = {
+				color = "rbxassetid://140094398428269",
+				metalness = "rbxassetid://126406833481416",
+				roughness = "rbxassetid://110965892530337",
+			},
 			want = { "color", "metalness", "roughness" },
 			size = { x = 1.9274, y = 1.371, z = 1.8132 },
 			centre = { x = 0, y = -0.3015, z = 0 },
@@ -795,6 +826,7 @@ local ITEMS: { [string]: Entry } = {
 		},
 		{
 			name = "HaloGlow",
+			mesh = "rbxassetid://109296711472736",
 			maps = {},
 			want = {},
 			size = { x = 0.93, y = 0.1363, z = 0.93 },
@@ -1077,7 +1109,13 @@ local ITEMS: { [string]: Entry } = {
 	["pocket_norigae_charm"] = {
 		{
 			name = "NorigaeCharm",
-			maps = { metalness = "rbxassetid://126406833481416" },
+			mesh = "rbxassetid://87150633579017",
+			maps = {
+				color = "rbxassetid://127867734658768",
+				metalness = "rbxassetid://126406833481416",
+				normal = "rbxassetid://110500148734116",
+				roughness = "rbxassetid://100059485615999",
+			},
 			want = { "color", "metalness", "normal", "roughness" },
 			size = { x = 0.0865, y = 0.3497, z = 0.0548 },
 			centre = { x = 0, y = -0.1494, z = -0.0756 },
@@ -1230,7 +1268,7 @@ local ITEMS: { [string]: Entry } = {
 		},
 		{
 			name = "TongHinge",
-			maps = { metalness = "rbxassetid://135428406443647" },
+			maps = { metalness = "rbxassetid://135428406443647", roughness = "rbxassetid://75838638307649" },
 			want = { "color", "metalness", "roughness" },
 			size = { x = 0.075, y = 0.0485, z = 0.075 },
 			centre = { x = -0.455, y = 0.0242, z = 0 },
