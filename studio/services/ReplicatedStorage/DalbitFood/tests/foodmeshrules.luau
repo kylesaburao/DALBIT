@@ -357,6 +357,24 @@ test("placement: a liquid keeps its runtime name, RelCF and FullH; a rider rides
 	eq(s.model, "Piece1")
 end)
 
+test("unturn: takes the import turn off a placement's rotation, in the mesh's own frame, and keeps its position", function()
+	-- a half turn about y (the import turn) and a quarter turn about z (a liquid's frame), each 9 numbers by row
+	local turn = { -1, 0, 0, 0, 1, 0, 0, 0, -1 }
+	local liquid = { 0, -1, 0, 1, 0, 0, 0, 0, 1 }
+	-- the liquid's rotation times the turn (as written): its x and z columns negated
+	local written = { 1, 2, 3, 0, -1, 0, -1, 0, 0, 0, 0, -1 }
+	local back = Rules.unturn(written, turn)
+	for i = 1, 3 do
+		eq(back[i], written[i], "position " .. i)
+	end
+	for i, v in liquid do
+		eq(back[3 + i], v, "rotation " .. i)
+	end
+	-- the turn taken off on the item's side (turn times the rotation) would give another rotation: this one catches it
+	local wrongSide = { 1, 2, 3, 0, 1, 0, 1, 0, 0, 0, 0, -1 }
+	eq(Rules.unturn(wrongSide, turn)[5] == liquid[2], false, "a turn on the item's side does not come off as the mesh's own")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("foodmeshrules: " .. #failed .. " failed")

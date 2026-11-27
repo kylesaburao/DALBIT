@@ -5,7 +5,8 @@
 -- the item at run time (an entry of a recipe whose attributes equal `attrs` and leave every name in `absent` unset); its stages,
 -- each listing every mesh it shows (`meshes`, one entry per stage instance: the same upload appears in several stages
 -- and places) with its placement in the item's frame (`cf`: the mesh box's centre, `pos`, and frame, `rot`, a 3x3
--- rotation by row; `model`: the nested Model it is parented to, absent for the item's root), the MeshPart asset
+-- rotation by row, the mesh's own rotation times `Turn`; `model`: the nested Model it is parented to, absent for the
+-- item's root), the MeshPart asset
 -- (`mesh`, nil until uploaded), the map assets it needs (`want` lists every map kind the mesh has; `maps` holds the
 -- kinds whose asset id is set), its box (`size`) and its role (`solid`, `tone`, `fat`, `sear`, `liquid`, `rider` or
 -- `glow`) with the role's fields (`side`, `finish`, `look`, `part`, `alpha`, `vessel`). A mesh whose finish has no Kit
@@ -17,11 +18,14 @@
 -- WorldPivot, Roblox axes).
 -- Per cosmetic finish key (typed Finish, FinishMesh): the unit part (`part`), its studs per item unit (`studs`) and
 -- axis (`axis`), and its `meshes` in the manifest's order, each with `name`, `mesh`, `maps`, `want` as above and its box
--- (`size`) and place (`cf`: the box's centre as `pos`, an identity `rot`) in item units in the unit part's frame, its long
+-- (`size`) and place (`cf`: the box's centre as `pos`, `Turn` as `rot`) in item units in the unit part's frame, its long
 -- axis along `axis`; multiply lengths by `studs` for studs.
+-- `Turn`: Roblox's mesh import turns an uploaded file's geometry 180 degrees about the mesh's own vertical (y) axis, so
+-- every `rot` above ends with this turn (9 numbers by row, its own inverse) and the two cancel: the mesh shows as
+-- exported. A runtime step in the item's frame (a liquid's fill) takes it off first.
 -- API: FoodMeshes.Items (frozen), FoodMeshes.complete(id): Item? (the item only when every mesh id and every wanted
 -- map id of every stage is set, else nil), FoodMeshes.Finishes (frozen), FoodMeshes.finishComplete(key): Finish? (the
--- finish only when every mesh id and every wanted map id is set, else nil).
+-- finish only when every mesh id and every wanted map id is set, else nil), FoodMeshes.Turn (frozen).
 -- Requires FoodMeshRules (its types); no Roblox API at load.
 
 local FoodMeshRules = require("./FoodMeshRules")
@@ -54,7 +58,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -70,7 +74,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34801, y = 0.05039, z = 0.33131 },
 						cf = {
 							pos = { x = 0.11677, y = 0.08643, z = -0.1074 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -90,7 +94,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -106,7 +110,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2908, y = 0.09618, z = 0.33697 },
 						cf = {
 							pos = { x = 0.03304, y = 0.10932, z = 0.00315 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -126,7 +130,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -142,7 +146,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.37922, y = 0.11791, z = 0.33697 },
 						cf = {
 							pos = { x = -0.01117, y = 0.12019, z = 0.00315 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -162,7 +166,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -178,7 +182,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.38804, y = 0.14131, z = 0.38454 },
 						cf = {
 							pos = { x = -0.00677, y = 0.13189, z = -0.01895 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -198,7 +202,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -214,7 +218,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.40132, y = 0.17231, z = 0.41161 },
 						cf = {
 							pos = { x = -0.00012, y = 0.14738, z = -0.00541 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -234,7 +238,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -250,7 +254,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4581, y = 0.18193, z = 0.45814 },
 						cf = {
 							pos = { x = 0.00004, y = 0.15219, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -270,7 +274,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -286,7 +290,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4581, y = 0.25794, z = 0.45814 },
 						cf = {
 							pos = { x = 0.00004, y = 0.1902, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -317,7 +321,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -333,7 +337,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.36933, y = 0.06013, z = 0.24696 },
 						cf = {
 							pos = { x = 0.01308, y = 0.09506, z = 0.16827 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -353,7 +357,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -369,7 +373,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.23374, y = 0.06288, z = 0.38689 },
 						cf = {
 							pos = { x = 0.00396, y = 0.09644, z = 0.00475 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -389,7 +393,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -405,7 +409,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34228, y = 0.07442, z = 0.38689 },
 						cf = {
 							pos = { x = -0.03253, y = 0.10221, z = 0.00475 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -425,7 +429,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -441,7 +445,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.37592, y = 0.09983, z = 0.3957 },
 						cf = {
 							pos = { x = -0.01571, y = 0.11492, z = 0.00035 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -461,7 +465,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -477,7 +481,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.40338, y = 0.11552, z = 0.39913 },
 						cf = {
 							pos = { x = -0.00198, y = 0.12276, z = 0.00024 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -497,7 +501,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -513,7 +517,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4581, y = 0.14107, z = 0.45814 },
 						cf = {
 							pos = { x = 0.00004, y = 0.13554, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -533,7 +537,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -549,7 +553,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4581, y = 0.18315, z = 0.45814 },
 						cf = {
 							pos = { x = 0.00004, y = 0.15658, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -581,7 +585,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -597,7 +601,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32292, y = 0.05632, z = 0.38037 },
 						cf = {
 							pos = { x = 0.19039, y = 0.09316, z = 0.03871 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -617,7 +621,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -633,7 +637,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34064, y = 0.05632, z = 0.36143 },
 						cf = {
 							pos = { x = 0.0174, y = 0.09316, z = -0.06647 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -653,7 +657,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -669,7 +673,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.37676, y = 0.08672, z = 0.45214 },
 						cf = {
 							pos = { x = -0.00066, y = 0.10836, z = -0.02112 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -689,7 +693,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -705,7 +709,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.38764, y = 0.09233, z = 0.45214 },
 						cf = {
 							pos = { x = -0.00609, y = 0.11116, z = -0.02112 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -725,7 +729,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -741,7 +745,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.40055, y = 0.10828, z = 0.45214 },
 						cf = {
 							pos = { x = 0.00036, y = 0.11914, z = -0.02112 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -761,7 +765,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -777,7 +781,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4581, y = 0.12661, z = 0.47626 },
 						cf = {
 							pos = { x = 0.00004, y = 0.12831, z = -0.00906 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -797,7 +801,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -813,7 +817,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4581, y = 0.19237, z = 0.47626 },
 						cf = {
 							pos = { x = 0.00004, y = 0.16118, z = -0.00906 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -844,7 +848,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -860,7 +864,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34938, y = 0.06011, z = 0.40239 },
 						cf = {
 							pos = { x = -0.08023, y = 0.09505, z = 0.13217 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -880,7 +884,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -896,7 +900,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.52913, y = 0.10305, z = 0.49084 },
 						cf = {
 							pos = { x = -0.00391, y = 0.11652, z = -0.00253 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -916,7 +920,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -932,7 +936,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.58969, y = 0.11484, z = 0.53265 },
 						cf = {
 							pos = { x = -0.03419, y = 0.12242, z = 0.01837 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -952,7 +956,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -968,7 +972,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.58969, y = 0.13895, z = 0.53265 },
 						cf = {
 							pos = { x = -0.03419, y = 0.13448, z = 0.01837 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -988,7 +992,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1004,7 +1008,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.58969, y = 0.1628, z = 0.53265 },
 						cf = {
 							pos = { x = -0.03419, y = 0.1464, z = 0.01837 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1024,7 +1028,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1040,7 +1044,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70582, y = 0.18122, z = 0.60838 },
 						cf = {
 							pos = { x = 0.02388, y = 0.15561, z = -0.01949 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1060,7 +1064,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1076,7 +1080,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70582, y = 0.21701, z = 0.60838 },
 						cf = {
 							pos = { x = 0.02388, y = 0.17351, z = -0.01949 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1110,7 +1114,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.5075, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.25375, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -1123,7 +1127,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.288, y = 0.31084, z = 0.31084 },
 						cf = {
 							pos = { x = 0, y = 0.204, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -1141,7 +1145,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27021, y = 0.003, z = 0.27021 },
 						cf = {
 							pos = { x = 0, y = 0.0605, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1159,7 +1163,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32962, y = 0.45355, z = 0.32962 },
 						cf = {
 							pos = { x = 0, y = 0.23578, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1182,7 +1186,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.5075, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.25375, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -1195,7 +1199,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.288, y = 0.31084, z = 0.31084 },
 						cf = {
 							pos = { x = 0, y = 0.204, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -1214,7 +1218,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.012, y = 0.29303, z = 0.29303 },
 						cf = {
 							pos = { x = 0, y = 0.35, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "rider",
 						part = "Foam",
@@ -1233,7 +1237,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.33402, y = 0.45355, z = 0.33402 },
 						cf = {
 							pos = { x = 0, y = 0.23578, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1256,7 +1260,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.5075, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.25375, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -1269,7 +1273,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.288, y = 0.31084, z = 0.31084 },
 						cf = {
 							pos = { x = 0, y = 0.204, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -1288,7 +1292,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.056, y = 0.30194, z = 0.30194 },
 						cf = {
 							pos = { x = 0, y = 0.372, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "rider",
 						part = "Foam",
@@ -1306,7 +1310,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34398, y = 0.45355, z = 0.34398 },
 						cf = {
 							pos = { x = 0, y = 0.23578, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1329,7 +1333,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.5075, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.25375, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -1342,7 +1346,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.288, y = 0.31084, z = 0.31084 },
 						cf = {
 							pos = { x = 0, y = 0.204, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -1361,7 +1365,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09697, y = 0.31084, z = 0.31084 },
 						cf = {
 							pos = { x = 0, y = 0.39248, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "rider",
 						part = "Foam",
@@ -1379,7 +1383,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35386, y = 0.429, z = 0.35386 },
 						cf = {
 							pos = { x = 0, y = 0.2235, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1410,7 +1414,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.5075, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.25375, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -1423,7 +1427,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.288, y = 0.31084, z = 0.31084 },
 						cf = {
 							pos = { x = 0, y = 0.204, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Somaek",
@@ -1441,7 +1445,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27021, y = 0.003, z = 0.27021 },
 						cf = {
 							pos = { x = 0, y = 0.0605, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1459,7 +1463,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32962, y = 0.45355, z = 0.32962 },
 						cf = {
 							pos = { x = 0, y = 0.23578, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1482,7 +1486,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.5075, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.25375, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -1495,7 +1499,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.288, y = 0.31084, z = 0.31084 },
 						cf = {
 							pos = { x = 0, y = 0.204, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Somaek",
@@ -1514,7 +1518,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.012, y = 0.29303, z = 0.29303 },
 						cf = {
 							pos = { x = 0, y = 0.35, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "rider",
 						part = "Foam",
@@ -1533,7 +1537,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.33402, y = 0.45355, z = 0.33402 },
 						cf = {
 							pos = { x = 0, y = 0.23578, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1556,7 +1560,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.5075, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.25375, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -1569,7 +1573,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.288, y = 0.31084, z = 0.31084 },
 						cf = {
 							pos = { x = 0, y = 0.204, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Somaek",
@@ -1588,7 +1592,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.056, y = 0.30194, z = 0.30194 },
 						cf = {
 							pos = { x = 0, y = 0.372, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "rider",
 						part = "Foam",
@@ -1606,7 +1610,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34398, y = 0.45355, z = 0.34398 },
 						cf = {
 							pos = { x = 0, y = 0.23578, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1629,7 +1633,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.5075, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.25375, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -1642,7 +1646,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.288, y = 0.31084, z = 0.31084 },
 						cf = {
 							pos = { x = 0, y = 0.204, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Somaek",
@@ -1661,7 +1665,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09697, y = 0.31084, z = 0.31084 },
 						cf = {
 							pos = { x = 0, y = 0.39248, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "rider",
 						part = "Foam",
@@ -1679,7 +1683,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35386, y = 0.429, z = 0.35386 },
 						cf = {
 							pos = { x = 0, y = 0.2235, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1710,7 +1714,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.46329, y = 0.165, z = 0.46329 },
 						cf = {
 							pos = { x = 0, y = 0.0825, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1722,7 +1726,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1, y = 0.40377, z = 0.40377 },
 						cf = {
 							pos = { x = 0, y = 0.097, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -1741,7 +1745,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.42863, y = 0.104, z = 0.42863 },
 						cf = {
 							pos = { x = 0, y = 0.099, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1764,7 +1768,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.46329, y = 0.165, z = 0.46329 },
 						cf = {
 							pos = { x = 0, y = 0.0825, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1776,7 +1780,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1, y = 0.40377, z = 0.40377 },
 						cf = {
 							pos = { x = 0, y = 0.097, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -1795,7 +1799,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.42863, y = 0.054, z = 0.42863 },
 						cf = {
 							pos = { x = 0, y = 0.124, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1818,7 +1822,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.46329, y = 0.165, z = 0.46329 },
 						cf = {
 							pos = { x = 0, y = 0.0825, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1830,7 +1834,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1, y = 0.42661, z = 0.42661 },
 						cf = {
 							pos = { x = 0, y = 0.097, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -1872,7 +1876,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.76035, y = 0.533, z = 0.56 },
 						cf = {
 							pos = { x = 0.10017, y = 0.2665, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1884,7 +1888,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 0.2136, z = 0.2136 },
 						cf = {
 							pos = { x = 0, y = 0.18, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -1903,7 +1907,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.76321, y = 0.38154, z = 0.56419 },
 						cf = {
 							pos = { x = 0.09951, y = 0.20923, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1926,7 +1930,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.76035, y = 0.533, z = 0.56 },
 						cf = {
 							pos = { x = 0.10017, y = 0.2665, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1938,7 +1942,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 0.2136, z = 0.2136 },
 						cf = {
 							pos = { x = 0, y = 0.18, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -1957,7 +1961,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77779, y = 0.38176, z = 0.56464 },
 						cf = {
 							pos = { x = 0.10657, y = 0.20912, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -1980,7 +1984,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.76035, y = 0.533, z = 0.56 },
 						cf = {
 							pos = { x = 0.10017, y = 0.2665, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -1992,7 +1996,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 0.2136, z = 0.2136 },
 						cf = {
 							pos = { x = 0, y = 0.18, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -2011,7 +2015,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77779, y = 0.38, z = 0.56464 },
 						cf = {
 							pos = { x = 0.10657, y = 0.21, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2034,7 +2038,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.76035, y = 0.533, z = 0.56 },
 						cf = {
 							pos = { x = 0.10017, y = 0.2665, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2046,7 +2050,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 0.2136, z = 0.2136 },
 						cf = {
 							pos = { x = 0, y = 0.18, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -2065,7 +2069,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77779, y = 0.38, z = 0.56464 },
 						cf = {
 							pos = { x = 0.10657, y = 0.21, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2088,7 +2092,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.76035, y = 0.533, z = 0.56 },
 						cf = {
 							pos = { x = 0.10017, y = 0.2665, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2100,7 +2104,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 0.2136, z = 0.2136 },
 						cf = {
 							pos = { x = 0, y = 0.18, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -2119,7 +2123,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77779, y = 0.38, z = 0.56464 },
 						cf = {
 							pos = { x = 0.10657, y = 0.21, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2142,7 +2146,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.76035, y = 0.533, z = 0.56 },
 						cf = {
 							pos = { x = 0.10017, y = 0.2665, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2154,7 +2158,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 0.2136, z = 0.2136 },
 						cf = {
 							pos = { x = 0, y = 0.18, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -2173,7 +2177,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77779, y = 0.38, z = 0.56464 },
 						cf = {
 							pos = { x = 0.10657, y = 0.21, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2196,7 +2200,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.76035, y = 0.533, z = 0.56 },
 						cf = {
 							pos = { x = 0.10017, y = 0.2665, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2208,7 +2212,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 0.2136, z = 0.2136 },
 						cf = {
 							pos = { x = 0, y = 0.18, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -2227,7 +2231,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77779, y = 0.38, z = 0.56464 },
 						cf = {
 							pos = { x = 0.10657, y = 0.21, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2250,7 +2254,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.76035, y = 0.533, z = 0.56 },
 						cf = {
 							pos = { x = 0.10017, y = 0.2665, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2262,7 +2266,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 0.2136, z = 0.2136 },
 						cf = {
 							pos = { x = 0, y = 0.18, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -2281,7 +2285,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77779, y = 0.38, z = 0.56464 },
 						cf = {
 							pos = { x = 0.10657, y = 0.21, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2304,7 +2308,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.76035, y = 0.533, z = 0.56 },
 						cf = {
 							pos = { x = 0.10017, y = 0.2665, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2316,7 +2320,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 0.2136, z = 0.2136 },
 						cf = {
 							pos = { x = 0, y = 0.18, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Makgeolli",
@@ -2335,7 +2339,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55922, y = 0.38, z = 0.55922 },
 						cf = {
 							pos = { x = 0, y = 0.21, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2366,7 +2370,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 1.002, z = 0.32 },
 						cf = {
 							pos = { x = 0, y = 0.501, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.BrownGlass",
@@ -2384,7 +2388,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12053, y = 0.3078, z = 0.31605 },
 						cf = {
 							pos = { x = 0.10373, y = 0.29754, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2401,7 +2405,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13272, y = 0.06156, z = 0.13272 },
 						cf = {
 							pos = { x = 0, y = 0.85158, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2418,7 +2422,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15461, y = 0.0304, z = 0.15504 },
 						cf = {
 							pos = { x = 0.00043, y = 1.0108, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2430,7 +2434,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.49616, y = 0.286, z = 0.286 },
 						cf = {
 							pos = { x = 0, y = 0.27308, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -2449,7 +2453,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3224, y = 0.17615, z = 0.3224 },
 						cf = {
 							pos = { x = 0, y = 0.11058, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2472,7 +2476,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 1.002, z = 0.32 },
 						cf = {
 							pos = { x = 0, y = 0.501, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.BrownGlass",
@@ -2490,7 +2494,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12053, y = 0.3078, z = 0.31605 },
 						cf = {
 							pos = { x = 0.10373, y = 0.29754, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2507,7 +2511,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13272, y = 0.06156, z = 0.13272 },
 						cf = {
 							pos = { x = 0, y = 0.85158, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2524,7 +2528,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15461, y = 0.0304, z = 0.15504 },
 						cf = {
 							pos = { x = 0.00043, y = 1.0108, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2536,7 +2540,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.49616, y = 0.286, z = 0.286 },
 						cf = {
 							pos = { x = 0, y = 0.27308, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -2555,7 +2559,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3224, y = 0.07338, z = 0.3224 },
 						cf = {
 							pos = { x = 0, y = 0.05919, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2578,7 +2582,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 1.002, z = 0.32 },
 						cf = {
 							pos = { x = 0, y = 0.501, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.BrownGlass",
@@ -2596,7 +2600,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12053, y = 0.3078, z = 0.31605 },
 						cf = {
 							pos = { x = 0.10373, y = 0.29754, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2613,7 +2617,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13272, y = 0.06156, z = 0.13272 },
 						cf = {
 							pos = { x = 0, y = 0.85158, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2630,7 +2634,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15461, y = 0.0304, z = 0.15504 },
 						cf = {
 							pos = { x = 0.00043, y = 1.0108, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2642,7 +2646,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.49616, y = 0.286, z = 0.286 },
 						cf = {
 							pos = { x = 0, y = 0.27308, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -2661,7 +2665,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3224, y = 0.14426, z = 0.3224 },
 						cf = {
 							pos = { x = 0, y = 0.09463, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2684,7 +2688,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 1.002, z = 0.32 },
 						cf = {
 							pos = { x = 0, y = 0.501, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.BrownGlass",
@@ -2702,7 +2706,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12053, y = 0.3078, z = 0.31605 },
 						cf = {
 							pos = { x = 0.10373, y = 0.29754, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2719,7 +2723,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13272, y = 0.06156, z = 0.13272 },
 						cf = {
 							pos = { x = 0, y = 0.85158, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2736,7 +2740,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15461, y = 0.0304, z = 0.15504 },
 						cf = {
 							pos = { x = 0.00043, y = 1.0108, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2748,7 +2752,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.49616, y = 0.286, z = 0.286 },
 						cf = {
 							pos = { x = 0, y = 0.27308, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -2767,7 +2771,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3224, y = 0.21514, z = 0.3224 },
 						cf = {
 							pos = { x = 0, y = 0.13007, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2790,7 +2794,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 1.002, z = 0.32 },
 						cf = {
 							pos = { x = 0, y = 0.501, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.BrownGlass",
@@ -2808,7 +2812,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12053, y = 0.3078, z = 0.31605 },
 						cf = {
 							pos = { x = 0.10373, y = 0.29754, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2825,7 +2829,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13272, y = 0.06156, z = 0.13272 },
 						cf = {
 							pos = { x = 0, y = 0.85158, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2842,7 +2846,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15461, y = 0.0304, z = 0.15504 },
 						cf = {
 							pos = { x = 0.00043, y = 1.0108, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2854,7 +2858,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.49616, y = 0.286, z = 0.286 },
 						cf = {
 							pos = { x = 0, y = 0.27308, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -2873,7 +2877,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3224, y = 0.28602, z = 0.3224 },
 						cf = {
 							pos = { x = 0, y = 0.16551, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -2896,7 +2900,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 1.002, z = 0.32 },
 						cf = {
 							pos = { x = 0, y = 0.501, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.BrownGlass",
@@ -2914,7 +2918,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12053, y = 0.3078, z = 0.31605 },
 						cf = {
 							pos = { x = 0.10373, y = 0.29754, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2931,7 +2935,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13272, y = 0.06156, z = 0.13272 },
 						cf = {
 							pos = { x = 0, y = 0.85158, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2948,7 +2952,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15461, y = 0.0304, z = 0.15504 },
 						cf = {
 							pos = { x = 0.00043, y = 1.0108, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -2960,7 +2964,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.49616, y = 0.286, z = 0.286 },
 						cf = {
 							pos = { x = 0, y = 0.27308, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -2979,7 +2983,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3224, y = 0.3569, z = 0.3224 },
 						cf = {
 							pos = { x = 0, y = 0.20095, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3002,7 +3006,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 1.002, z = 0.32 },
 						cf = {
 							pos = { x = 0, y = 0.501, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.BrownGlass",
@@ -3020,7 +3024,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12053, y = 0.3078, z = 0.31605 },
 						cf = {
 							pos = { x = 0.10373, y = 0.29754, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3037,7 +3041,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13272, y = 0.06156, z = 0.13272 },
 						cf = {
 							pos = { x = 0, y = 0.85158, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3054,7 +3058,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15461, y = 0.0304, z = 0.15504 },
 						cf = {
 							pos = { x = 0.00043, y = 1.0108, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3066,7 +3070,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.49616, y = 0.286, z = 0.286 },
 						cf = {
 							pos = { x = 0, y = 0.27308, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -3085,7 +3089,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3224, y = 0.42778, z = 0.3224 },
 						cf = {
 							pos = { x = 0, y = 0.23639, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3108,7 +3112,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32, y = 1.002, z = 0.32 },
 						cf = {
 							pos = { x = 0, y = 0.501, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.BrownGlass",
@@ -3126,7 +3130,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12053, y = 0.3078, z = 0.31605 },
 						cf = {
 							pos = { x = 0.10373, y = 0.29754, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3143,7 +3147,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13272, y = 0.06156, z = 0.13272 },
 						cf = {
 							pos = { x = 0, y = 0.85158, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3160,7 +3164,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15461, y = 0.0304, z = 0.15504 },
 						cf = {
 							pos = { x = 0.00043, y = 1.0108, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3172,7 +3176,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.49616, y = 0.286, z = 0.286 },
 						cf = {
 							pos = { x = 0, y = 0.27308, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Beer",
@@ -3191,7 +3195,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3224, y = 0.49866, z = 0.3224 },
 						cf = {
 							pos = { x = 0, y = 0.27183, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3226,7 +3230,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.392, y = 0.41, z = 0.392 },
 						cf = {
 							pos = { x = 0, y = 0.205, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -3239,7 +3243,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13143, y = 0.27694, z = 0.27694 },
 						cf = {
 							pos = { x = 0, y = 0.31768, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Eclipse",
@@ -3258,7 +3262,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3968, y = 0.1813, z = 0.3968 },
 						cf = {
 							pos = { x = 0, y = 0.31335, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3275,7 +3279,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15833, y = 0.006, z = 0.15833 },
 						cf = {
 							pos = { x = 0, y = 0.25497, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3298,7 +3302,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.392, y = 0.41, z = 0.392 },
 						cf = {
 							pos = { x = 0, y = 0.205, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -3311,7 +3315,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13143, y = 0.27694, z = 0.27694 },
 						cf = {
 							pos = { x = 0, y = 0.31768, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Eclipse",
@@ -3330,7 +3334,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3968, y = 0.1813, z = 0.3968 },
 						cf = {
 							pos = { x = 0, y = 0.31335, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3353,7 +3357,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.392, y = 0.41, z = 0.392 },
 						cf = {
 							pos = { x = 0, y = 0.205, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -3366,7 +3370,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13143, y = 0.33648, z = 0.33648 },
 						cf = {
 							pos = { x = 0, y = 0.31768, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Eclipse",
@@ -3385,7 +3389,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3968, y = 0.1813, z = 0.3968 },
 						cf = {
 							pos = { x = 0, y = 0.31335, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3408,7 +3412,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.392, y = 0.41, z = 0.392 },
 						cf = {
 							pos = { x = 0, y = 0.205, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -3421,7 +3425,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13143, y = 0.36126, z = 0.36126 },
 						cf = {
 							pos = { x = 0, y = 0.31768, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Eclipse",
@@ -3440,7 +3444,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.39193, y = 0.1607, z = 0.39193 },
 						cf = {
 							pos = { x = 0, y = 0.30305, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3471,7 +3475,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.392, y = 0.41, z = 0.392 },
 						cf = {
 							pos = { x = 0, y = 0.205, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -3484,7 +3488,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13143, y = 0.27694, z = 0.27694 },
 						cf = {
 							pos = { x = 0, y = 0.31768, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Gramophone",
@@ -3503,7 +3507,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3968, y = 0.1813, z = 0.3968 },
 						cf = {
 							pos = { x = 0, y = 0.31335, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3520,7 +3524,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15833, y = 0.006, z = 0.15833 },
 						cf = {
 							pos = { x = 0, y = 0.25497, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3543,7 +3547,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.392, y = 0.41, z = 0.392 },
 						cf = {
 							pos = { x = 0, y = 0.205, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -3556,7 +3560,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13143, y = 0.27694, z = 0.27694 },
 						cf = {
 							pos = { x = 0, y = 0.31768, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Gramophone",
@@ -3575,7 +3579,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3968, y = 0.1813, z = 0.3968 },
 						cf = {
 							pos = { x = 0, y = 0.31335, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3598,7 +3602,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.392, y = 0.41, z = 0.392 },
 						cf = {
 							pos = { x = 0, y = 0.205, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -3611,7 +3615,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13143, y = 0.33648, z = 0.33648 },
 						cf = {
 							pos = { x = 0, y = 0.31768, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Gramophone",
@@ -3630,7 +3634,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3968, y = 0.1813, z = 0.3968 },
 						cf = {
 							pos = { x = 0, y = 0.31335, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3653,7 +3657,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.392, y = 0.41, z = 0.392 },
 						cf = {
 							pos = { x = 0, y = 0.205, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -3666,7 +3670,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13143, y = 0.36126, z = 0.36126 },
 						cf = {
 							pos = { x = 0, y = 0.31768, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Gramophone",
@@ -3685,7 +3689,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.39193, y = 0.1607, z = 0.39193 },
 						cf = {
 							pos = { x = 0, y = 0.30305, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -3714,7 +3718,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3730,7 +3734,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.37684, y = 0.06948, z = 0.33455 },
 						cf = {
 							pos = { x = -0.15158, y = 0.09974, z = 0.09284 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3750,7 +3754,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3766,7 +3770,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35486, y = 0.03159, z = 0.29912 },
 						cf = {
 							pos = { x = 0.00789, y = 0.08079, z = -0.0044 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3786,7 +3790,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3802,7 +3806,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3725, y = 0.03847, z = 0.33645 },
 						cf = {
 							pos = { x = -0.00094, y = 0.08424, z = 0.01426 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3822,7 +3826,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3838,7 +3842,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3725, y = 0.05639, z = 0.35565 },
 						cf = {
 							pos = { x = -0.00094, y = 0.09319, z = 0.00466 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3858,7 +3862,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3874,7 +3878,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.39965, y = 0.06572, z = 0.39968 },
 						cf = {
 							pos = { x = -0.00062, y = 0.09786, z = -0.00046 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3894,7 +3898,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3910,7 +3914,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4581, y = 0.09327, z = 0.45814 },
 						cf = {
 							pos = { x = 0.00004, y = 0.11163, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3930,7 +3934,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.84, y = 0.15, z = 0.84 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3946,7 +3950,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4581, y = 0.12359, z = 0.45814 },
 						cf = {
 							pos = { x = 0.00004, y = 0.12679, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3979,7 +3983,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1048, y = 0.17155, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.08535, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -3995,7 +3999,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.10128, y = 0.01328, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.006, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -4025,7 +4029,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.95, y = 0.018, z = 0.045 },
 						cf = {
 							pos = { x = 0.475, y = 0.009, z = -0.035 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -4042,7 +4046,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.95, y = 0.018, z = 0.045 },
 						cf = {
 							pos = { x = 0.475, y = 0.009, z = 0.035 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -4071,7 +4075,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.45072, y = 0.0375, z = 0.1056 },
 						cf = {
 							pos = { x = 0.15826, y = 0.01875, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -4087,7 +4091,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27868, y = 0.03, z = 0.27196 },
 						cf = {
 							pos = { x = -0.17487, y = 0.015, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -4121,7 +4125,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.262, y = 0.5, z = 0.262 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -4134,7 +4138,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.324, y = 0.22249, z = 0.22249 },
 						cf = {
 							pos = { x = 0, y = 0.212, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.FullMoon",
@@ -4153,7 +4157,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12441, y = 0.21987, z = 0.11773 },
 						cf = {
 							pos = { x = -0.0069, y = 0.16194, z = -0.00933 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -4171,7 +4175,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2668, y = 0.4832, z = 0.2668 },
 						cf = {
 							pos = { x = 0, y = 0.2514, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4188,7 +4192,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.19426, y = 0.003, z = 0.19426 },
 						cf = {
 							pos = { x = 0, y = 0.0515, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4211,7 +4215,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.262, y = 0.5, z = 0.262 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -4224,7 +4228,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.324, y = 0.22249, z = 0.22249 },
 						cf = {
 							pos = { x = 0, y = 0.212, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.FullMoon",
@@ -4243,7 +4247,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13752, y = 0.25031, z = 0.1295 },
 						cf = {
 							pos = { x = -0.0073, y = 0.17716, z = -0.00847 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -4261,7 +4265,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2668, y = 0.4832, z = 0.2668 },
 						cf = {
 							pos = { x = 0, y = 0.2514, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4284,7 +4288,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.262, y = 0.5, z = 0.262 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -4297,7 +4301,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.324, y = 0.22249, z = 0.22249 },
 						cf = {
 							pos = { x = 0, y = 0.212, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.FullMoon",
@@ -4316,7 +4320,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1504, y = 0.27731, z = 0.13793 },
 						cf = {
 							pos = { x = -0.00827, y = 0.19065, z = -0.00513 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -4334,7 +4338,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2668, y = 0.4832, z = 0.2668 },
 						cf = {
 							pos = { x = 0, y = 0.2514, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4357,7 +4361,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.262, y = 0.5, z = 0.262 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -4370,7 +4374,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.324, y = 0.22249, z = 0.22249 },
 						cf = {
 							pos = { x = 0, y = 0.212, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.FullMoon",
@@ -4389,7 +4393,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.16181, y = 0.30871, z = 0.1511 },
 						cf = {
 							pos = { x = -0.00751, y = 0.20635, z = -0.00588 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -4407,7 +4411,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2668, y = 0.4832, z = 0.2668 },
 						cf = {
 							pos = { x = 0, y = 0.2514, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4430,7 +4434,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.262, y = 0.5, z = 0.262 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -4443,7 +4447,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.324, y = 0.22249, z = 0.22249 },
 						cf = {
 							pos = { x = 0, y = 0.212, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.FullMoon",
@@ -4462,7 +4466,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.17353, y = 0.36963, z = 0.16559 },
 						cf = {
 							pos = { x = -0.00882, y = 0.25439, z = -0.00731 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -4480,7 +4484,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25988, y = 0.3666, z = 0.25988 },
 						cf = {
 							pos = { x = 0, y = 0.1931, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4511,7 +4515,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.262, y = 0.5, z = 0.262 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -4524,7 +4528,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.324, y = 0.22249, z = 0.22249 },
 						cf = {
 							pos = { x = 0, y = 0.212, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BlueHour",
@@ -4543,7 +4547,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12441, y = 0.21987, z = 0.11773 },
 						cf = {
 							pos = { x = -0.0069, y = 0.16194, z = -0.00933 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -4561,7 +4565,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2668, y = 0.4832, z = 0.2668 },
 						cf = {
 							pos = { x = 0, y = 0.2514, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4578,7 +4582,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.19426, y = 0.003, z = 0.19426 },
 						cf = {
 							pos = { x = 0, y = 0.0515, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4601,7 +4605,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.262, y = 0.5, z = 0.262 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -4614,7 +4618,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.324, y = 0.22249, z = 0.22249 },
 						cf = {
 							pos = { x = 0, y = 0.212, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BlueHour",
@@ -4633,7 +4637,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13752, y = 0.25031, z = 0.1295 },
 						cf = {
 							pos = { x = -0.0073, y = 0.17716, z = -0.00847 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -4651,7 +4655,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2668, y = 0.4832, z = 0.2668 },
 						cf = {
 							pos = { x = 0, y = 0.2514, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4674,7 +4678,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.262, y = 0.5, z = 0.262 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -4687,7 +4691,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.324, y = 0.22249, z = 0.22249 },
 						cf = {
 							pos = { x = 0, y = 0.212, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BlueHour",
@@ -4706,7 +4710,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1504, y = 0.27731, z = 0.13793 },
 						cf = {
 							pos = { x = -0.00827, y = 0.19065, z = -0.00513 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -4724,7 +4728,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2668, y = 0.4832, z = 0.2668 },
 						cf = {
 							pos = { x = 0, y = 0.2514, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4747,7 +4751,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.262, y = 0.5, z = 0.262 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -4760,7 +4764,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.324, y = 0.22249, z = 0.22249 },
 						cf = {
 							pos = { x = 0, y = 0.212, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BlueHour",
@@ -4779,7 +4783,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.16181, y = 0.30871, z = 0.1511 },
 						cf = {
 							pos = { x = -0.00751, y = 0.20635, z = -0.00588 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -4797,7 +4801,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2668, y = 0.4832, z = 0.2668 },
 						cf = {
 							pos = { x = 0, y = 0.2514, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4820,7 +4824,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.262, y = 0.5, z = 0.262 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -4833,7 +4837,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.324, y = 0.22249, z = 0.22249 },
 						cf = {
 							pos = { x = 0, y = 0.212, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BlueHour",
@@ -4852,7 +4856,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.17353, y = 0.36963, z = 0.16559 },
 						cf = {
 							pos = { x = -0.00882, y = 0.25439, z = -0.00731 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -4870,7 +4874,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25988, y = 0.3666, z = 0.25988 },
 						cf = {
 							pos = { x = 0, y = 0.1931, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -4901,7 +4905,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.33994, y = 0.01683, z = 0.2802 },
 						cf = {
 							pos = { x = -0.06003, y = 0.00475, z = -0.0006 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -4922,7 +4926,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.39717, y = 0.01683, z = 0.2802 },
 						cf = {
 							pos = { x = -0.03142, y = 0.00475, z = -0.0006 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -4952,7 +4956,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.08726, y = 0.11051, z = 0.10679 },
 						cf = {
 							pos = { x = -0.05631, y = 0.05092, z = -0.00049 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -4968,7 +4972,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.047, y = 0.07995, z = 0.08518 },
 						cf = {
 							pos = { x = -0.0565, y = 0.04924, z = 0.00118 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -4989,7 +4993,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15393, y = 0.11069, z = 0.10879 },
 						cf = {
 							pos = { x = -0.02298, y = 0.05101, z = -0.00149 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -5005,7 +5009,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11367, y = 0.07995, z = 0.08518 },
 						cf = {
 							pos = { x = -0.02317, y = 0.04924, z = 0.00118 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -5026,7 +5030,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.19993, y = 0.12156, z = 0.12283 },
 						cf = {
 							pos = { x = 0.00002, y = 0.05645, z = 0.00017 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -5042,7 +5046,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.17734, y = 0.07995, z = 0.08518 },
 						cf = {
 							pos = { x = 0.00867, y = 0.05668, z = 0.00118 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -5073,7 +5077,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.74, y = 0.12, z = 0.975 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -5088,7 +5092,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71426, y = 0, z = 0.35785 },
 						cf = {
 							pos = { x = -0.40355, y = 0.1008, z = 0.20629 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "solid",
 						alpha = true,
@@ -5104,7 +5108,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71426, y = 0, z = 0.35785 },
 						cf = {
 							pos = { x = 0.38675, y = 0.1008, z = 0.20715 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "solid",
 						alpha = true,
@@ -5120,7 +5124,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71426, y = 0, z = 0.35785 },
 						cf = {
 							pos = { x = -0.40325, y = 0.1008, z = -0.20036 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -5136,7 +5140,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71426, y = 0, z = 0.35785 },
 						cf = {
 							pos = { x = 0.38644, y = 0.1008, z = -0.20123 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -5158,7 +5162,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.74, y = 0.12, z = 0.975 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -5174,7 +5178,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = -0.3976, y = 0.23887, z = 0.23968 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -5192,7 +5196,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = -0.39535, y = 0.24301, z = 0.1956 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -5210,7 +5214,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = -0.39535, y = 0.16323, z = 0.20254 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -5228,7 +5232,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = -0.39475, y = 0.12105, z = 0.19426 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -5245,7 +5249,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71426, y = 0, z = 0.35785 },
 						cf = {
 							pos = { x = 0.38675, y = 0.1008, z = 0.20715 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "solid",
 						alpha = true,
@@ -5261,7 +5265,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71426, y = 0, z = 0.35785 },
 						cf = {
 							pos = { x = -0.40325, y = 0.1008, z = -0.20036 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -5277,7 +5281,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71426, y = 0, z = 0.35785 },
 						cf = {
 							pos = { x = 0.38644, y = 0.1008, z = -0.20123 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -5299,7 +5303,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.74, y = 0.12, z = 0.975 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -5315,7 +5319,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = -0.3976, y = 0.23887, z = 0.23968 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -5333,7 +5337,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = 0.39608, y = 0.23887, z = 0.23976 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 2,
@@ -5351,7 +5355,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = -0.39535, y = 0.24301, z = 0.1956 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -5369,7 +5373,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = 0.39382, y = 0.24301, z = 0.19568 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 2,
@@ -5387,7 +5391,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = -0.39535, y = 0.16323, z = 0.20254 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -5405,7 +5409,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = 0.39453, y = 0.16323, z = 0.20259 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 1,
@@ -5423,7 +5427,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = -0.39475, y = 0.12105, z = 0.19426 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -5441,7 +5445,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = 0.39428, y = 0.12105, z = 0.19428 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 1,
@@ -5458,7 +5462,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71426, y = 0, z = 0.35785 },
 						cf = {
 							pos = { x = -0.40325, y = 0.1008, z = -0.20036 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -5474,7 +5478,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71426, y = 0, z = 0.35785 },
 						cf = {
 							pos = { x = 0.38644, y = 0.1008, z = -0.20123 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -5496,7 +5500,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.74, y = 0.12, z = 0.975 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -5512,7 +5516,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = -0.3976, y = 0.23887, z = 0.23968 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -5530,7 +5534,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = 0.39608, y = 0.23887, z = 0.23976 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 2,
@@ -5548,7 +5552,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = -0.39398, y = 0.23887, z = -0.16774 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 2,
@@ -5566,7 +5570,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = -0.39535, y = 0.24301, z = 0.1956 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -5584,7 +5588,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = 0.39382, y = 0.24301, z = 0.19568 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 2,
@@ -5602,7 +5606,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = -0.39617, y = 0.24301, z = -0.21183 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 2,
@@ -5620,7 +5624,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = -0.39535, y = 0.16323, z = 0.20254 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -5638,7 +5642,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = 0.39453, y = 0.16323, z = 0.20259 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 1,
@@ -5656,7 +5660,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = -0.39546, y = 0.16323, z = -0.20491 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 1,
@@ -5674,7 +5678,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = -0.39475, y = 0.12105, z = 0.19426 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -5692,7 +5696,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = 0.39428, y = 0.12105, z = 0.19428 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 1,
@@ -5710,7 +5714,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = -0.3957, y = 0.12105, z = -0.21322 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 1,
@@ -5727,7 +5731,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71426, y = 0, z = 0.35785 },
 						cf = {
 							pos = { x = 0.38644, y = 0.1008, z = -0.20123 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -5749,7 +5753,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.74, y = 0.12, z = 0.975 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -5765,7 +5769,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = -0.3976, y = 0.23887, z = 0.23968 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -5783,7 +5787,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = 0.39608, y = 0.23887, z = 0.23976 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 2,
@@ -5801,7 +5805,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = -0.39398, y = 0.23887, z = -0.16774 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 2,
@@ -5819,7 +5823,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = 0.39233, y = 0.23887, z = -0.16782 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "tone",
 						side = 2,
@@ -5837,7 +5841,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = -0.39535, y = 0.24301, z = 0.1956 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -5855,7 +5859,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = 0.39382, y = 0.24301, z = 0.19568 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 2,
@@ -5873,7 +5877,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = -0.39617, y = 0.24301, z = -0.21183 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 2,
@@ -5891,7 +5895,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = 0.39466, y = 0.24301, z = -0.2119 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "fat",
 						side = 2,
@@ -5909,7 +5913,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = -0.39535, y = 0.16323, z = 0.20254 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -5927,7 +5931,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = 0.39453, y = 0.16323, z = 0.20259 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 1,
@@ -5945,7 +5949,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = -0.39546, y = 0.16323, z = -0.20491 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 1,
@@ -5963,7 +5967,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = 0.39466, y = 0.16323, z = -0.20496 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "tone",
 						side = 1,
@@ -5981,7 +5985,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = -0.39475, y = 0.12105, z = 0.19426 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -5999,7 +6003,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = 0.39428, y = 0.12105, z = 0.19428 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 1,
@@ -6017,7 +6021,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = -0.3957, y = 0.12105, z = -0.21322 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 1,
@@ -6035,7 +6039,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = 0.39527, y = 0.12105, z = -0.21324 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "fat",
 						side = 1,
@@ -6086,7 +6090,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.74, y = 0.12, z = 0.975 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -6101,7 +6105,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71282, y = 0, z = 0.36961 },
 						cf = {
 							pos = { x = -0.37794, y = 0.1008, z = 0.21296 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "solid",
 						alpha = true,
@@ -6117,7 +6121,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71282, y = 0, z = 0.36961 },
 						cf = {
 							pos = { x = 0.41291, y = 0.1008, z = 0.21117 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "solid",
 						alpha = true,
@@ -6133,7 +6137,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71282, y = 0, z = 0.36961 },
 						cf = {
 							pos = { x = -0.3771, y = 0.1008, z = -0.1963 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -6149,7 +6153,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71282, y = 0, z = 0.36961 },
 						cf = {
 							pos = { x = 0.41204, y = 0.1008, z = -0.1945 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -6171,7 +6175,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.74, y = 0.12, z = 0.975 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -6187,7 +6191,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = -0.40073, y = 0.24869, z = 0.24005 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -6205,7 +6209,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = -0.39795, y = 0.2449, z = 0.20614 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -6223,7 +6227,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = -0.40073, y = 0.15099, z = 0.24005 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -6241,7 +6245,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = -0.39795, y = 0.16316, z = 0.20614 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -6258,7 +6262,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71282, y = 0, z = 0.36961 },
 						cf = {
 							pos = { x = 0.41291, y = 0.1008, z = 0.21117 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "solid",
 						alpha = true,
@@ -6274,7 +6278,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71282, y = 0, z = 0.36961 },
 						cf = {
 							pos = { x = -0.3771, y = 0.1008, z = -0.1963 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -6290,7 +6294,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71282, y = 0, z = 0.36961 },
 						cf = {
 							pos = { x = 0.41204, y = 0.1008, z = -0.1945 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -6312,7 +6316,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.74, y = 0.12, z = 0.975 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -6328,7 +6332,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = -0.40073, y = 0.24869, z = 0.24005 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -6346,7 +6350,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = 0.393, y = 0.24869, z = 0.24044 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 2,
@@ -6364,7 +6368,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = -0.39795, y = 0.2449, z = 0.20614 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -6382,7 +6386,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = 0.39231, y = 0.2449, z = 0.20643 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 2,
@@ -6400,7 +6404,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = -0.40073, y = 0.15099, z = 0.24005 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -6418,7 +6422,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = 0.393, y = 0.15099, z = 0.24044 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 1,
@@ -6436,7 +6440,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = -0.39795, y = 0.16316, z = 0.20614 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -6454,7 +6458,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = 0.39231, y = 0.16316, z = 0.20643 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 1,
@@ -6471,7 +6475,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71282, y = 0, z = 0.36961 },
 						cf = {
 							pos = { x = -0.3771, y = 0.1008, z = -0.1963 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -6487,7 +6491,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71282, y = 0, z = 0.36961 },
 						cf = {
 							pos = { x = 0.41204, y = 0.1008, z = -0.1945 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -6509,7 +6513,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.74, y = 0.12, z = 0.975 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -6525,7 +6529,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = -0.40073, y = 0.24869, z = 0.24005 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -6543,7 +6547,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = 0.393, y = 0.24869, z = 0.24044 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 2,
@@ -6561,7 +6565,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = -0.39706, y = 0.24869, z = -0.16706 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 2,
@@ -6579,7 +6583,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = -0.39795, y = 0.2449, z = 0.20614 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -6597,7 +6601,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = 0.39231, y = 0.2449, z = 0.20643 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 2,
@@ -6615,7 +6619,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = -0.3977, y = 0.2449, z = -0.20108 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 2,
@@ -6633,7 +6637,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = -0.40073, y = 0.15099, z = 0.24005 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -6651,7 +6655,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = 0.393, y = 0.15099, z = 0.24044 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 1,
@@ -6669,7 +6673,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = -0.39706, y = 0.15099, z = -0.16706 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 1,
@@ -6687,7 +6691,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = -0.39795, y = 0.16316, z = 0.20614 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -6705,7 +6709,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = 0.39231, y = 0.16316, z = 0.20643 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 1,
@@ -6723,7 +6727,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = -0.3977, y = 0.16316, z = -0.20108 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 1,
@@ -6740,7 +6744,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.71282, y = 0, z = 0.36961 },
 						cf = {
 							pos = { x = 0.41204, y = 0.1008, z = -0.1945 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -6762,7 +6766,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.74, y = 0.12, z = 0.975 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -6778,7 +6782,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = -0.40073, y = 0.24869, z = 0.24005 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -6796,7 +6800,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = 0.393, y = 0.24869, z = 0.24044 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 2,
@@ -6814,7 +6818,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = -0.39706, y = 0.24869, z = -0.16706 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 2,
@@ -6832,7 +6836,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = 0.38919, y = 0.24869, z = -0.16747 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "tone",
 						side = 2,
@@ -6850,7 +6854,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = -0.39795, y = 0.2449, z = 0.20614 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -6868,7 +6872,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = 0.39231, y = 0.2449, z = 0.20643 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 2,
@@ -6886,7 +6890,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = -0.3977, y = 0.2449, z = -0.20108 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 2,
@@ -6904,7 +6908,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = 0.39204, y = 0.2449, z = -0.20137 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "fat",
 						side = 2,
@@ -6922,7 +6926,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = -0.40073, y = 0.15099, z = 0.24005 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -6940,7 +6944,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = 0.393, y = 0.15099, z = 0.24044 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 1,
@@ -6958,7 +6962,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = -0.39706, y = 0.15099, z = -0.16706 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 1,
@@ -6976,7 +6980,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = 0.38919, y = 0.15099, z = -0.16747 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "tone",
 						side = 1,
@@ -6994,7 +6998,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = -0.39795, y = 0.16316, z = 0.20614 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -7012,7 +7016,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = 0.39231, y = 0.16316, z = 0.20643 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 1,
@@ -7030,7 +7034,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = -0.3977, y = 0.16316, z = -0.20108 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 1,
@@ -7048,7 +7052,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = 0.39204, y = 0.16316, z = -0.20137 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "fat",
 						side = 1,
@@ -7099,7 +7103,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.59, y = 0.12, z = 0.99 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -7114,7 +7118,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63583, y = 0, z = 0.39216 },
 						cf = {
 							pos = { x = -0.36411, y = 0.1008, z = 0.20922 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "solid",
 						alpha = true,
@@ -7130,7 +7134,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63583, y = 0, z = 0.39216 },
 						cf = {
 							pos = { x = 0.3511, y = 0.1008, z = 0.20988 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "solid",
 						alpha = true,
@@ -7146,7 +7150,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63583, y = 0, z = 0.39216 },
 						cf = {
 							pos = { x = -0.36391, y = 0.1008, z = -0.20513 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -7162,7 +7166,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63583, y = 0, z = 0.39216 },
 						cf = {
 							pos = { x = 0.35089, y = 0.1008, z = -0.2058 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -7184,7 +7188,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.59, y = 0.12, z = 0.99 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -7200,7 +7204,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35984, y = 0.14431, z = 0.20625 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -7218,7 +7222,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35044, y = 0.14939, z = 0.20657 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -7236,7 +7240,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35984, y = 0.12701, z = 0.20625 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -7254,7 +7258,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35044, y = 0.12075, z = 0.20657 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -7271,7 +7275,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63583, y = 0, z = 0.39216 },
 						cf = {
 							pos = { x = 0.3511, y = 0.1008, z = 0.20988 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "solid",
 						alpha = true,
@@ -7287,7 +7291,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63583, y = 0, z = 0.39216 },
 						cf = {
 							pos = { x = -0.36391, y = 0.1008, z = -0.20513 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -7303,7 +7307,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63583, y = 0, z = 0.39216 },
 						cf = {
 							pos = { x = 0.35089, y = 0.1008, z = -0.2058 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -7325,7 +7329,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.59, y = 0.12, z = 0.99 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -7341,7 +7345,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35984, y = 0.14431, z = 0.20625 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -7359,7 +7363,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = 0.35505, y = 0.14431, z = 0.2065 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 2,
@@ -7377,7 +7381,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35044, y = 0.14939, z = 0.20657 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -7395,7 +7399,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = 0.36442, y = 0.14939, z = 0.20585 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 2,
@@ -7413,7 +7417,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35984, y = 0.12701, z = 0.20625 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -7431,7 +7435,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = 0.35505, y = 0.12701, z = 0.2065 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 1,
@@ -7449,7 +7453,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35044, y = 0.12075, z = 0.20657 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -7467,7 +7471,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = 0.36442, y = 0.12075, z = 0.20585 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 1,
@@ -7484,7 +7488,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63583, y = 0, z = 0.39216 },
 						cf = {
 							pos = { x = -0.36391, y = 0.1008, z = -0.20513 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -7500,7 +7504,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63583, y = 0, z = 0.39216 },
 						cf = {
 							pos = { x = 0.35089, y = 0.1008, z = -0.2058 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -7522,7 +7526,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.59, y = 0.12, z = 0.99 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -7538,7 +7542,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35984, y = 0.14431, z = 0.20625 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -7556,7 +7560,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = 0.35505, y = 0.14431, z = 0.2065 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 2,
@@ -7574,7 +7578,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35995, y = 0.14431, z = -0.20851 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 2,
@@ -7592,7 +7596,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35044, y = 0.14939, z = 0.20657 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -7610,7 +7614,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = 0.36442, y = 0.14939, z = 0.20585 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 2,
@@ -7628,7 +7632,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35057, y = 0.14939, z = -0.20914 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 2,
@@ -7646,7 +7650,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35984, y = 0.12701, z = 0.20625 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -7664,7 +7668,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = 0.35505, y = 0.12701, z = 0.2065 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 1,
@@ -7682,7 +7686,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35995, y = 0.12701, z = -0.20851 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 1,
@@ -7700,7 +7704,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35044, y = 0.12075, z = 0.20657 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -7718,7 +7722,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = 0.36442, y = 0.12075, z = 0.20585 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 1,
@@ -7736,7 +7740,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35057, y = 0.12075, z = -0.20914 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 1,
@@ -7753,7 +7757,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63583, y = 0, z = 0.39216 },
 						cf = {
 							pos = { x = 0.35089, y = 0.1008, z = -0.2058 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "solid",
 						alpha = true,
@@ -7775,7 +7779,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.59, y = 0.12, z = 0.99 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -7791,7 +7795,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35984, y = 0.14431, z = 0.20625 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 2,
@@ -7809,7 +7813,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = 0.35505, y = 0.14431, z = 0.2065 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 2,
@@ -7827,7 +7831,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35995, y = 0.14431, z = -0.20851 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 2,
@@ -7845,7 +7849,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = 0.35517, y = 0.14431, z = -0.20875 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "tone",
 						side = 2,
@@ -7863,7 +7867,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35044, y = 0.14939, z = 0.20657 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 2,
@@ -7881,7 +7885,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = 0.36442, y = 0.14939, z = 0.20585 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 2,
@@ -7899,7 +7903,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35057, y = 0.14939, z = -0.20914 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 2,
@@ -7917,7 +7921,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = 0.36456, y = 0.14939, z = -0.20842 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "fat",
 						side = 2,
@@ -7935,7 +7939,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35984, y = 0.12701, z = 0.20625 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "tone",
 						side = 1,
@@ -7953,7 +7957,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = 0.35505, y = 0.12701, z = 0.2065 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "tone",
 						side = 1,
@@ -7971,7 +7975,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = -0.35995, y = 0.12701, z = -0.20851 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "tone",
 						side = 1,
@@ -7989,7 +7993,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = 0.35517, y = 0.12701, z = -0.20875 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "tone",
 						side = 1,
@@ -8007,7 +8011,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35044, y = 0.12075, z = 0.20657 },
-							rot = { 0.99708, 0, -0.07638, 0, 1, 0, 0.07638, 0, 0.99708 },
+							rot = { -0.99708, 0, 0.07638, 0, 1, 0, -0.07638, 0, -0.99708 },
 						},
 						role = "fat",
 						side = 1,
@@ -8025,7 +8029,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = 0.36442, y = 0.12075, z = 0.20585 },
-							rot = { 0.99967, 0, 0.02578, 0, 1, 0, -0.02578, 0, 0.99967 },
+							rot = { -0.99967, 0, -0.02578, 0, 1, 0, 0.02578, 0, -0.99967 },
 						},
 						role = "fat",
 						side = 1,
@@ -8043,7 +8047,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = -0.35057, y = 0.12075, z = -0.20914 },
-							rot = { 0.99971, 0, 0.02418, 0, 1, 0, -0.02418, 0, 0.99971 },
+							rot = { -0.99971, 0, -0.02418, 0, 1, 0, 0.02418, 0, -0.99971 },
 						},
 						role = "fat",
 						side = 1,
@@ -8061,7 +8065,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = 0.36456, y = 0.12075, z = -0.20842 },
-							rot = { 0.99692, 0, -0.07839, 0, 1, 0, 0.07839, 0, 0.99692 },
+							rot = { -0.99692, 0, 0.07839, 0, 1, 0, -0.07839, 0, -0.99692 },
 						},
 						role = "fat",
 						side = 1,
@@ -8111,7 +8115,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78085, y = 0.12437, z = 0.33725 },
 						cf = {
 							pos = { x = 0.00015, y = 0.13887, z = 0.03602 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -8128,7 +8132,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78561, y = 0.11482, z = 0.40123 },
 						cf = {
 							pos = { x = -0.00098, y = 0.14301, z = -0.0081 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -8145,7 +8149,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78276, y = 0.12099, z = 0.41165 },
 						cf = {
 							pos = { x = -0.00044, y = 0.06323, z = -0.00118 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -8162,7 +8166,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.77906, y = 0.03606, z = 0.3907 },
 						cf = {
 							pos = { x = -0.00047, y = 0.02105, z = -0.00948 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -8178,7 +8182,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78665, y = 0.03987, z = 0.41686 },
 						cf = {
 							pos = { x = -0.00062, y = 0.18512, z = -0.00008 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -8195,7 +8199,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78674, y = 0.04083, z = 0.4168 },
 						cf = {
 							pos = { x = -0.00059, y = 0.01921, z = -0.00012 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -8229,7 +8233,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.09993, z = 0.32929 },
 						cf = {
 							pos = { x = -0.00294, y = 0.14869, z = 0.03663 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -8246,7 +8250,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.10646, z = 0.39733 },
 						cf = {
 							pos = { x = -0.00276, y = 0.1449, z = 0.00261 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -8263,7 +8267,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78397, y = 0.08508, z = 0.32929 },
 						cf = {
 							pos = { x = -0.00294, y = 0.05099, z = 0.03663 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -8280,7 +8284,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78434, y = 0.11142, z = 0.39733 },
 						cf = {
 							pos = { x = -0.00276, y = 0.06316, z = 0.00261 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -8296,7 +8300,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.79167, y = 0.0341, z = 0.40474 },
 						cf = {
 							pos = { x = -0.00278, y = 0.18546, z = 0.0026 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -8313,7 +8317,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.79175, y = 0.03191, z = 0.40472 },
 						cf = {
 							pos = { x = -0.00276, y = 0.01947, z = 0.00263 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -8347,7 +8351,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04987, z = 0.42812 },
 						cf = {
 							pos = { x = -0.00242, y = 0.04431, z = -0.00106 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -8364,7 +8368,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.0397, z = 0.42421 },
 						cf = {
 							pos = { x = 0.00696, y = 0.04939, z = -0.00147 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -8381,7 +8385,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.72741, y = 0.04874, z = 0.42812 },
 						cf = {
 							pos = { x = -0.00242, y = 0.02701, z = -0.00106 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -8398,7 +8402,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70626, y = 0.03574, z = 0.42421 },
 						cf = {
 							pos = { x = 0.00696, y = 0.02075, z = -0.00147 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -8414,7 +8418,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7293, y = 0.04237, z = 0.4355 },
 						cf = {
 							pos = { x = -0.00251, y = 0.05199, z = -0.00107 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -8431,7 +8435,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.73008, y = 0.0396, z = 0.43544 },
 						cf = {
 							pos = { x = -0.00243, y = 0.01844, z = -0.00107 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -8465,7 +8469,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.05568, y = 0.03793, z = 0.09767 },
 						cf = {
 							pos = { x = 0.02214, y = 0.01299, z = 0.00106 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8486,7 +8490,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09767, y = 0.03793, z = 0.09767 },
 						cf = {
 							pos = { x = 0.00115, y = 0.01299, z = 0.00106 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8518,7 +8522,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.05692, y = 0.03857, z = 0.09767 },
 						cf = {
 							pos = { x = 0.02111, y = 0.01331, z = 0.00106 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8539,7 +8543,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09685, y = 0.04067, z = 0.09767 },
 						cf = {
 							pos = { x = 0.00115, y = 0.01436, z = 0.00106 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8571,7 +8575,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07335, y = 0.04781, z = 0.04551 },
 						cf = {
 							pos = { x = 0, y = 0.02512, z = 0.01388 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8592,7 +8596,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07335, y = 0.04937, z = 0.07326 },
 						cf = {
 							pos = { x = 0, y = 0.0259, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8622,7 +8626,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07318, y = 0.06672, z = 0.04639 },
 						cf = {
 							pos = { x = -0.00009, y = 0.03593, z = 0.01327 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8643,7 +8647,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07335, y = 0.0681, z = 0.07294 },
 						cf = {
 							pos = { x = 0, y = 0.03527, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8676,7 +8680,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07161, y = 0.0738, z = 0.04814 },
 						cf = {
 							pos = { x = 0, y = 0.03812, z = 0.01515 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8697,7 +8701,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07161, y = 0.07537, z = 0.07843 },
 						cf = {
 							pos = { x = 0, y = 0.0389, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8729,7 +8733,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.05858, y = 0.06181, z = 0.03736 },
 						cf = {
 							pos = { x = 0.00311, y = 0.03212, z = 0.02105 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8750,7 +8754,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.0648, y = 0.06181, z = 0.07945 },
 						cf = {
 							pos = { x = 0, y = 0.03212, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8784,7 +8788,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.02757, y = 0.01479, z = 0.03569 },
 						cf = {
 							pos = { x = 0.00981, y = 0.0034, z = 0.0006 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8805,7 +8809,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.0459, y = 0.01912, z = 0.03569 },
 						cf = {
 							pos = { x = 0.00065, y = 0.00557, z = 0.0006 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8835,7 +8839,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.05649, y = 0.04291, z = 0.0904 },
 						cf = {
 							pos = { x = 0.02181, y = 0.01547, z = 0.00105 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8856,7 +8860,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09782, y = 0.04291, z = 0.0904 },
 						cf = {
 							pos = { x = 0.00115, y = 0.01547, z = 0.00105 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8888,7 +8892,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.05631, y = 0.033, z = 0.09515 },
 						cf = {
 							pos = { x = 0.0219, y = 0.01052, z = 0.00095 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8909,7 +8913,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09782, y = 0.033, z = 0.09537 },
 						cf = {
 							pos = { x = 0.00115, y = 0.01052, z = 0.00106 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8939,7 +8943,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1169, y = 0.03312, z = 0.13393 },
 						cf = {
 							pos = { x = 0.06109, y = 0.0438, z = 0.00202 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8960,7 +8964,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.19643, y = 0.06031, z = 0.18049 },
 						cf = {
 							pos = { x = 0.02133, y = 0.03021, z = 0.0143 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -8990,7 +8994,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06953, y = 0.02729, z = 0.08463 },
 						cf = {
 							pos = { x = 0.01188, y = 0.00766, z = 0.00046 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9011,7 +9015,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09099, y = 0.02729, z = 0.09767 },
 						cf = {
 							pos = { x = 0.00115, y = 0.00766, z = 0.00106 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9041,7 +9045,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06609, y = 0.04686, z = 0.11845 },
 						cf = {
 							pos = { x = 0.0017, y = 0.02584, z = 0.05006 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9062,7 +9066,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06862, y = 0.05195, z = 0.21468 },
 						cf = {
 							pos = { x = 0.001, y = 0.02609, z = 0.00195 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9094,7 +9098,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07335, y = 0.06786, z = 0.04157 },
 						cf = {
 							pos = { x = 0, y = 0.03515, z = 0.01278 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9115,7 +9119,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07335, y = 0.07032, z = 0.06712 },
 						cf = {
 							pos = { x = 0, y = 0.03638, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9147,7 +9151,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.04735, y = 0.06813, z = 0.0473 },
 						cf = {
 							pos = { x = -0.00054, y = 0.03528, z = 0.01607 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9168,7 +9172,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.04929, y = 0.06856, z = 0.07945 },
 						cf = {
 							pos = { x = 0, y = 0.0355, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9203,7 +9207,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1392, y = 0.06361, z = 0.22831 },
 						cf = {
 							pos = { x = 0.04254, y = 0.02761, z = -0.00028 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9224,7 +9228,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22427, y = 0.06367, z = 0.22888 },
 						cf = {
 							pos = { x = 0, y = 0.02758, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9256,7 +9260,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06189, y = 0.05009, z = 0.11419 },
 						cf = {
 							pos = { x = 0.00317, y = 0.02516, z = 0.05219 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9277,7 +9281,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06623, y = 0.05009, z = 0.21468 },
 						cf = {
 							pos = { x = 0.001, y = 0.02516, z = 0.00195 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9309,7 +9313,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.0577, y = 0.02868, z = 0.09647 },
 						cf = {
 							pos = { x = 0.02121, y = 0.00836, z = 0.00096 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9330,7 +9334,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09782, y = 0.03029, z = 0.09667 },
 						cf = {
 							pos = { x = 0.00115, y = 0.00916, z = 0.00106 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9360,7 +9364,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06921, y = 0.04814, z = 0.1178 },
 						cf = {
 							pos = { x = 0.00708, y = 0.04418, z = 0.03669 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9381,7 +9385,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07181, y = 0.06794, z = 0.20548 },
 						cf = {
 							pos = { x = 0.00687, y = 0.03428, z = -0.00715 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9413,7 +9417,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07074, y = 0.06999, z = 0.04528 },
 						cf = {
 							pos = { x = 0, y = 0.03625, z = 0.01386 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9434,7 +9438,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07074, y = 0.07266, z = 0.07945 },
 						cf = {
 							pos = { x = 0, y = 0.03755, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9466,7 +9470,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07216, y = 0.07073, z = 0.04548 },
 						cf = {
 							pos = { x = 0, y = 0.03658, z = 0.01698 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9487,7 +9491,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07216, y = 0.07408, z = 0.07945 },
 						cf = {
 							pos = { x = 0, y = 0.03826, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9516,7 +9520,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.18, y = 0.1, z = 0.504 },
 						cf = {
 							pos = { x = 0, y = 0.05, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9531,7 +9535,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = -0.33782, y = 0.1003, z = 0.07959 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9547,7 +9551,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.0024, y = 0.1003, z = 0.09119 },
-							rot = { 0.99773, 0, -0.06737, 0, 1, 0, 0.06737, 0, 0.99773 },
+							rot = { -0.99773, 0, 0.06737, 0, 1, 0, -0.06737, 0, -0.99773 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9563,7 +9567,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.33543, y = 0.1003, z = 0.089 },
-							rot = { 0.99865, 0, -0.05203, 0, 1, 0, 0.05203, 0, 0.99865 },
+							rot = { -0.99865, 0, 0.05203, 0, 1, 0, -0.05203, 0, -0.99865 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9579,7 +9583,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = -0.34143, y = 0.1003, z = -0.08888 },
-							rot = { 0.99999, 0, -0.00511, 0, 1, 0, 0.00511, 0, 0.99999 },
+							rot = { -0.99999, 0, 0.00511, 0, 1, 0, -0.00511, 0, -0.99999 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9595,7 +9599,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = -0.00077, y = 0.1003, z = -0.08964 },
-							rot = { 0.9971, 0, -0.07605, 0, 1, 0, 0.07605, 0, 0.9971 },
+							rot = { -0.9971, 0, 0.07605, 0, 1, 0, -0.07605, 0, -0.9971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9611,7 +9615,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.34057, y = 0.1003, z = -0.08353 },
-							rot = { 0.99981, 0, -0.01936, 0, 1, 0, 0.01936, 0, 0.99981 },
+							rot = { -0.99981, 0, 0.01936, 0, 1, 0, -0.01936, 0, -0.99981 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9627,7 +9631,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.972, y = 0.0006, z = 0.3636 },
 						cf = {
 							pos = { x = 0, y = 0.1009, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9643,7 +9647,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.0344, y = 0.00458, z = 0.00985 },
 						cf = {
 							pos = { x = 0.17031, y = 0.10198, z = 0.0197 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9658,7 +9662,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.0344, y = 0.00458, z = 0.00985 },
 						cf = {
 							pos = { x = -0.20018, y = 0.10198, z = -0.13039 },
-							rot = { 0.34202, 0, 0.93969, 0, 1, 0, -0.93969, 0, 0.34202 },
+							rot = { -0.34202, 0, -0.93969, 0, 1, 0, 0.93969, 0, -0.34202 },
 						},
 						role = "solid",
 					},
@@ -9679,7 +9683,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.18, y = 0.1, z = 0.504 },
 						cf = {
 							pos = { x = 0, y = 0.05, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9695,7 +9699,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.29999, y = 0.033, z = 0.13196 },
 						cf = {
 							pos = { x = -0.33774, y = 0.1165, z = 0.0796 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece1",
@@ -9711,7 +9715,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.0024, y = 0.1003, z = 0.09119 },
-							rot = { 0.99773, 0, -0.06737, 0, 1, 0, 0.06737, 0, 0.99773 },
+							rot = { -0.99773, 0, 0.06737, 0, 1, 0, -0.06737, 0, -0.99773 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9727,7 +9731,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.33543, y = 0.1003, z = 0.089 },
-							rot = { 0.99865, 0, -0.05203, 0, 1, 0, 0.05203, 0, 0.99865 },
+							rot = { -0.99865, 0, 0.05203, 0, 1, 0, -0.05203, 0, -0.99865 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9743,7 +9747,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = -0.34143, y = 0.1003, z = -0.08888 },
-							rot = { 0.99999, 0, -0.00511, 0, 1, 0, 0.00511, 0, 0.99999 },
+							rot = { -0.99999, 0, 0.00511, 0, 1, 0, -0.00511, 0, -0.99999 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9759,7 +9763,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = -0.00077, y = 0.1003, z = -0.08964 },
-							rot = { 0.9971, 0, -0.07605, 0, 1, 0, 0.07605, 0, 0.9971 },
+							rot = { -0.9971, 0, 0.07605, 0, 1, 0, -0.07605, 0, -0.9971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9775,7 +9779,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.34057, y = 0.1003, z = -0.08353 },
-							rot = { 0.99981, 0, -0.01936, 0, 1, 0, 0.01936, 0, 0.99981 },
+							rot = { -0.99981, 0, 0.01936, 0, 1, 0, -0.01936, 0, -0.99981 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9797,7 +9801,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.18, y = 0.1, z = 0.504 },
 						cf = {
 							pos = { x = 0, y = 0.05, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9813,7 +9817,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.29999, y = 0.033, z = 0.13196 },
 						cf = {
 							pos = { x = -0.33774, y = 0.1165, z = 0.0796 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece1",
@@ -9830,7 +9834,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28493, y = 0.03531, z = 0.13104 },
 						cf = {
 							pos = { x = 0.00247, y = 0.11765, z = 0.09702 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece2",
@@ -9846,7 +9850,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.33543, y = 0.1003, z = 0.089 },
-							rot = { 0.99865, 0, -0.05203, 0, 1, 0, 0.05203, 0, 0.99865 },
+							rot = { -0.99865, 0, 0.05203, 0, 1, 0, -0.05203, 0, -0.99865 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9862,7 +9866,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = -0.34143, y = 0.1003, z = -0.08888 },
-							rot = { 0.99999, 0, -0.00511, 0, 1, 0, 0.00511, 0, 0.99999 },
+							rot = { -0.99999, 0, 0.00511, 0, 1, 0, -0.00511, 0, -0.99999 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9878,7 +9882,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = -0.00077, y = 0.1003, z = -0.08964 },
-							rot = { 0.9971, 0, -0.07605, 0, 1, 0, 0.07605, 0, 0.9971 },
+							rot = { -0.9971, 0, 0.07605, 0, 1, 0, -0.07605, 0, -0.9971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9894,7 +9898,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.34057, y = 0.1003, z = -0.08353 },
-							rot = { 0.99981, 0, -0.01936, 0, 1, 0, 0.01936, 0, 0.99981 },
+							rot = { -0.99981, 0, 0.01936, 0, 1, 0, -0.01936, 0, -0.99981 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9916,7 +9920,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.18, y = 0.1, z = 0.504 },
 						cf = {
 							pos = { x = 0, y = 0.05, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -9932,7 +9936,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.29999, y = 0.033, z = 0.13196 },
 						cf = {
 							pos = { x = -0.33774, y = 0.1165, z = 0.0796 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece1",
@@ -9949,7 +9953,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28493, y = 0.03531, z = 0.13104 },
 						cf = {
 							pos = { x = 0.00247, y = 0.11765, z = 0.09702 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece2",
@@ -9966,7 +9970,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31183, y = 0.03036, z = 0.13132 },
 						cf = {
 							pos = { x = 0.3355, y = 0.11518, z = 0.09394 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece3",
@@ -9982,7 +9986,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = -0.34143, y = 0.1003, z = -0.08888 },
-							rot = { 0.99999, 0, -0.00511, 0, 1, 0, 0.00511, 0, 0.99999 },
+							rot = { -0.99999, 0, 0.00511, 0, 1, 0, -0.00511, 0, -0.99999 },
 						},
 						role = "solid",
 						alpha = true,
@@ -9998,7 +10002,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = -0.00077, y = 0.1003, z = -0.08964 },
-							rot = { 0.9971, 0, -0.07605, 0, 1, 0, 0.07605, 0, 0.9971 },
+							rot = { -0.9971, 0, 0.07605, 0, 1, 0, -0.07605, 0, -0.9971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -10014,7 +10018,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.34057, y = 0.1003, z = -0.08353 },
-							rot = { 0.99981, 0, -0.01936, 0, 1, 0, 0.01936, 0, 0.99981 },
+							rot = { -0.99981, 0, 0.01936, 0, 1, 0, -0.01936, 0, -0.99981 },
 						},
 						role = "solid",
 						alpha = true,
@@ -10036,7 +10040,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.18, y = 0.1, z = 0.504 },
 						cf = {
 							pos = { x = 0, y = 0.05, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -10052,7 +10056,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.29999, y = 0.033, z = 0.13196 },
 						cf = {
 							pos = { x = -0.33774, y = 0.1165, z = 0.0796 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece1",
@@ -10069,7 +10073,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28493, y = 0.03531, z = 0.13104 },
 						cf = {
 							pos = { x = 0.00247, y = 0.11765, z = 0.09702 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece2",
@@ -10086,7 +10090,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28493, y = 0.03531, z = 0.13104 },
 						cf = {
 							pos = { x = -0.341, y = 0.11765, z = -0.08306 },
-							rot = { 0.99806, 0, 0.06227, 0, 1, 0, -0.06227, 0, 0.99806 },
+							rot = { -0.99806, 0, -0.06227, 0, 1, 0, 0.06227, 0, -0.99806 },
 						},
 						role = "solid",
 						model = "Piece4",
@@ -10103,7 +10107,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31183, y = 0.03036, z = 0.13132 },
 						cf = {
 							pos = { x = 0.3355, y = 0.11518, z = 0.09394 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece3",
@@ -10119,7 +10123,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = -0.00077, y = 0.1003, z = -0.08964 },
-							rot = { 0.9971, 0, -0.07605, 0, 1, 0, 0.07605, 0, 0.9971 },
+							rot = { -0.9971, 0, 0.07605, 0, 1, 0, -0.07605, 0, -0.9971 },
 						},
 						role = "solid",
 						alpha = true,
@@ -10135,7 +10139,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.34057, y = 0.1003, z = -0.08353 },
-							rot = { 0.99981, 0, -0.01936, 0, 1, 0, 0.01936, 0, 0.99981 },
+							rot = { -0.99981, 0, 0.01936, 0, 1, 0, -0.01936, 0, -0.99981 },
 						},
 						role = "solid",
 						alpha = true,
@@ -10157,7 +10161,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.18, y = 0.1, z = 0.504 },
 						cf = {
 							pos = { x = 0, y = 0.05, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -10173,7 +10177,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.29999, y = 0.033, z = 0.13196 },
 						cf = {
 							pos = { x = -0.33774, y = 0.1165, z = 0.0796 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece1",
@@ -10190,7 +10194,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28493, y = 0.03531, z = 0.13104 },
 						cf = {
 							pos = { x = 0.00247, y = 0.11765, z = 0.09702 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece2",
@@ -10207,7 +10211,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28493, y = 0.03531, z = 0.13104 },
 						cf = {
 							pos = { x = -0.341, y = 0.11765, z = -0.08306 },
-							rot = { 0.99806, 0, 0.06227, 0, 1, 0, -0.06227, 0, 0.99806 },
+							rot = { -0.99806, 0, -0.06227, 0, 1, 0, 0.06227, 0, -0.99806 },
 						},
 						role = "solid",
 						model = "Piece4",
@@ -10224,7 +10228,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31183, y = 0.03036, z = 0.13132 },
 						cf = {
 							pos = { x = 0.3355, y = 0.11518, z = 0.09394 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece3",
@@ -10241,7 +10245,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31183, y = 0.03036, z = 0.13132 },
 						cf = {
 							pos = { x = -0.00082, y = 0.11518, z = -0.0847 },
-							rot = { 0.99971, 0, -0.02407, 0, 1, 0, 0.02407, 0, 0.99971 },
+							rot = { -0.99971, 0, 0.02407, 0, 1, 0, -0.02407, 0, -0.99971 },
 						},
 						role = "solid",
 						model = "Piece5",
@@ -10257,7 +10261,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30784, y = 0.0006, z = 0.13539 },
 						cf = {
 							pos = { x = 0.34057, y = 0.1003, z = -0.08353 },
-							rot = { 0.99981, 0, -0.01936, 0, 1, 0, 0.01936, 0, 0.99981 },
+							rot = { -0.99981, 0, 0.01936, 0, 1, 0, -0.01936, 0, -0.99981 },
 						},
 						role = "solid",
 						alpha = true,
@@ -10279,7 +10283,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.18, y = 0.1, z = 0.504 },
 						cf = {
 							pos = { x = 0, y = 0.05, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -10295,7 +10299,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.29999, y = 0.033, z = 0.13196 },
 						cf = {
 							pos = { x = -0.33774, y = 0.1165, z = 0.0796 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece1",
@@ -10312,7 +10316,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.29999, y = 0.033, z = 0.13196 },
 						cf = {
 							pos = { x = 0.34065, y = 0.1165, z = -0.08352 },
-							rot = { 0.99981, 0, -0.01936, 0, 1, 0, 0.01936, 0, 0.99981 },
+							rot = { -0.99981, 0, 0.01936, 0, 1, 0, -0.01936, 0, -0.99981 },
 						},
 						role = "solid",
 						model = "Piece6",
@@ -10329,7 +10333,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28493, y = 0.03531, z = 0.13104 },
 						cf = {
 							pos = { x = 0.00247, y = 0.11765, z = 0.09702 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece2",
@@ -10346,7 +10350,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28493, y = 0.03531, z = 0.13104 },
 						cf = {
 							pos = { x = -0.341, y = 0.11765, z = -0.08306 },
-							rot = { 0.99806, 0, 0.06227, 0, 1, 0, -0.06227, 0, 0.99806 },
+							rot = { -0.99806, 0, -0.06227, 0, 1, 0, 0.06227, 0, -0.99806 },
 						},
 						role = "solid",
 						model = "Piece4",
@@ -10363,7 +10367,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31183, y = 0.03036, z = 0.13132 },
 						cf = {
 							pos = { x = 0.3355, y = 0.11518, z = 0.09394 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Piece3",
@@ -10380,7 +10384,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31183, y = 0.03036, z = 0.13132 },
 						cf = {
 							pos = { x = -0.00082, y = 0.11518, z = -0.0847 },
-							rot = { 0.99971, 0, -0.02407, 0, 1, 0, 0.02407, 0, 0.99971 },
+							rot = { -0.99971, 0, 0.02407, 0, 1, 0, -0.02407, 0, -0.99971 },
 						},
 						role = "solid",
 						model = "Piece5",
@@ -10431,7 +10435,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.16511, y = 0.033, z = 0.13196 },
 						cf = {
 							pos = { x = 0.06743, y = 0.0165, z = -0.00046 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -10452,7 +10456,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.29999, y = 0.033, z = 0.13196 },
 						cf = {
 							pos = { x = -0.00001, y = 0.0165, z = -0.00046 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -10482,7 +10486,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.11737, z = 0.1915 },
 						cf = {
 							pos = { x = 0.00401, y = 0.14651, z = -0.02093 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -10499,7 +10503,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.10756, z = 0.26386 },
 						cf = {
 							pos = { x = 0.00401, y = 0.15174, z = -0.05711 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -10516,7 +10520,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.11279, z = 0.26386 },
 						cf = {
 							pos = { x = 0.00401, y = 0.06735, z = -0.05711 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -10533,7 +10537,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.02968, z = 0.18357 },
 						cf = {
 							pos = { x = 0.00401, y = 0.02709, z = -0.09725 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -10549,7 +10553,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34308, y = 0.03234, z = 0.26757 },
 						cf = {
 							pos = { x = 0.00423, y = 0.19329, z = -0.05876 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -10566,7 +10570,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34203, y = 0.03343, z = 0.26731 },
 						cf = {
 							pos = { x = 0.00411, y = 0.02368, z = -0.05894 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -10589,7 +10593,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.12068, z = 0.32242 },
 						cf = {
 							pos = { x = 0.00401, y = 0.14485, z = 0.04453 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -10606,7 +10610,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.10756, z = 0.39271 },
 						cf = {
 							pos = { x = 0.00401, y = 0.15174, z = 0.00732 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -10623,7 +10627,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.12317, z = 0.39478 },
 						cf = {
 							pos = { x = 0.00401, y = 0.07242, z = 0.00835 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -10640,7 +10644,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.03082, z = 0.35398 },
 						cf = {
 							pos = { x = 0.00401, y = 0.02651, z = -0.01205 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -10656,7 +10660,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34323, y = 0.03806, z = 0.40205 },
 						cf = {
 							pos = { x = 0.00415, y = 0.19043, z = 0.00848 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -10673,7 +10677,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34216, y = 0.0338, z = 0.40206 },
 						cf = {
 							pos = { x = 0.00404, y = 0.02374, z = 0.00843 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -10712,7 +10716,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.1183, z = 0.14617 },
 						cf = {
 							pos = { x = -0.00015, y = 0.14821, z = -0.02195 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -10729,7 +10733,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.10989, z = 0.2054 },
 						cf = {
 							pos = { x = -0.00015, y = 0.15259, z = -0.05745 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -10746,7 +10750,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.10673, z = 0.21129 },
 						cf = {
 							pos = { x = -0.00015, y = 0.06977, z = -0.05451 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -10763,7 +10767,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.02718, z = 0.21129 },
 						cf = {
 							pos = { x = -0.00015, y = 0.03077, z = -0.05451 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -10779,7 +10783,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22504, y = 0.03016, z = 0.21496 },
 						cf = {
 							pos = { x = -0.00009, y = 0.19639, z = -0.05601 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -10796,7 +10800,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22353, y = 0.03042, z = 0.21457 },
 						cf = {
 							pos = { x = -0.00007, y = 0.02766, z = -0.05618 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -10819,7 +10823,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.11045, z = 0.27348 },
 						cf = {
 							pos = { x = -0.00015, y = 0.15191, z = 0.04171 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -10836,7 +10840,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.10989, z = 0.32333 },
 						cf = {
 							pos = { x = -0.00015, y = 0.15259, z = 0.00152 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -10853,7 +10857,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.11002, z = 0.3386 },
 						cf = {
 							pos = { x = -0.00015, y = 0.0713, z = 0.00915 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -10870,7 +10874,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.02718, z = 0.25168 },
 						cf = {
 							pos = { x = -0.00015, y = 0.03077, z = -0.03431 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -10886,7 +10890,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22504, y = 0.03486, z = 0.34568 },
 						cf = {
 							pos = { x = -0.00009, y = 0.19405, z = 0.00935 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -10903,7 +10907,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22359, y = 0.03057, z = 0.34565 },
 						cf = {
 							pos = { x = -0.00011, y = 0.02759, z = 0.00936 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -10940,7 +10944,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.11377, z = 0.11258 },
 						cf = {
 							pos = { x = -0.00554, y = 0.14494, z = -0.02907 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -10957,7 +10961,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.10888, z = 0.17375 },
 						cf = {
 							pos = { x = -0.00554, y = 0.14778, z = -0.07304 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -10974,7 +10978,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.10379, z = 0.18714 },
 						cf = {
 							pos = { x = -0.00554, y = 0.06743, z = -0.06635 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -10991,7 +10995,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.0235, z = 0.17046 },
 						cf = {
 							pos = { x = -0.00554, y = 0.02759, z = -0.07469 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -11007,7 +11011,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11293, y = 0.02557, z = 0.19052 },
 						cf = {
 							pos = { x = -0.00556, y = 0.19335, z = -0.06823 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -11024,7 +11028,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11214, y = 0.02613, z = 0.19081 },
 						cf = {
 							pos = { x = -0.0054, y = 0.02462, z = -0.06816 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -11047,7 +11051,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.11418, z = 0.26358 },
 						cf = {
 							pos = { x = -0.00554, y = 0.14514, z = 0.04643 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -11064,7 +11068,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.10888, z = 0.17527 },
 						cf = {
 							pos = { x = -0.00554, y = 0.14778, z = -0.07228 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -11081,7 +11085,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.10379, z = 0.33814 },
 						cf = {
 							pos = { x = -0.00554, y = 0.06743, z = 0.00915 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -11098,7 +11102,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.02353, z = 0.1832 },
 						cf = {
 							pos = { x = -0.00554, y = 0.02757, z = -0.06832 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -11114,7 +11118,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11293, y = 0.02844, z = 0.34545 },
 						cf = {
 							pos = { x = -0.00556, y = 0.19201, z = 0.00923 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -11131,7 +11135,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11214, y = 0.02612, z = 0.34551 },
 						cf = {
 							pos = { x = -0.0054, y = 0.02462, z = 0.00919 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -11168,7 +11172,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.10416, z = 0.19365 },
 						cf = {
 							pos = { x = 0.00401, y = 0.14826, z = -0.02395 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -11185,7 +11189,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.10718, z = 0.26191 },
 						cf = {
 							pos = { x = 0.00401, y = 0.14629, z = -0.05808 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -11202,7 +11206,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.07439, z = 0.19365 },
 						cf = {
 							pos = { x = 0.00401, y = 0.04815, z = -0.02395 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -11219,7 +11223,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.10755, z = 0.26191 },
 						cf = {
 							pos = { x = 0.00401, y = 0.06443, z = -0.05808 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -11235,7 +11239,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34365, y = 0.03134, z = 0.26593 },
 						cf = {
 							pos = { x = 0.00382, y = 0.18866, z = -0.05981 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -11252,7 +11256,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34286, y = 0.02736, z = 0.26564 },
 						cf = {
 							pos = { x = 0.00406, y = 0.02035, z = -0.05991 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -11275,7 +11279,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.10184, z = 0.32652 },
 						cf = {
 							pos = { x = 0.00401, y = 0.14822, z = 0.04248 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -11292,7 +11296,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.10718, z = 0.39478 },
 						cf = {
 							pos = { x = 0.00401, y = 0.14629, z = 0.00835 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -11309,7 +11313,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.07439, z = 0.32652 },
 						cf = {
 							pos = { x = 0.00401, y = 0.04815, z = 0.04248 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -11326,7 +11330,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3414, y = 0.10779, z = 0.39478 },
 						cf = {
 							pos = { x = 0.00401, y = 0.06455, z = 0.00835 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -11342,7 +11346,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34365, y = 0.03082, z = 0.4022 },
 						cf = {
 							pos = { x = 0.00382, y = 0.1884, z = 0.00833 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -11359,7 +11363,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34286, y = 0.02736, z = 0.40216 },
 						cf = {
 							pos = { x = 0.00406, y = 0.02035, z = 0.00836 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -11399,7 +11403,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.10207, z = 0.15211 },
 						cf = {
 							pos = { x = -0.00015, y = 0.15086, z = -0.02555 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -11416,7 +11420,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.10216, z = 0.21065 },
 						cf = {
 							pos = { x = -0.00015, y = 0.15074, z = -0.05482 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -11433,7 +11437,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.06894, z = 0.15211 },
 						cf = {
 							pos = { x = -0.00015, y = 0.05145, z = -0.02555 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -11450,7 +11454,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.10251, z = 0.21065 },
 						cf = {
 							pos = { x = -0.00015, y = 0.06823, z = -0.05482 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -11466,7 +11470,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.225, y = 0.02779, z = 0.2141 },
 						cf = {
 							pos = { x = -0.00001, y = 0.19199, z = -0.05679 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -11483,7 +11487,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22458, y = 0.0241, z = 0.21433 },
 						cf = {
 							pos = { x = 0.00005, y = 0.02505, z = -0.05668 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -11506,7 +11510,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.09761, z = 0.28005 },
 						cf = {
 							pos = { x = -0.00015, y = 0.15405, z = 0.03842 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -11523,7 +11527,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.10254, z = 0.3386 },
 						cf = {
 							pos = { x = -0.00015, y = 0.15093, z = 0.00915 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -11540,7 +11544,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.06914, z = 0.28005 },
 						cf = {
 							pos = { x = -0.00015, y = 0.05135, z = 0.03842 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -11557,7 +11561,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22317, y = 0.10297, z = 0.3386 },
 						cf = {
 							pos = { x = -0.00015, y = 0.06828, z = 0.00915 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -11573,7 +11577,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22497, y = 0.02788, z = 0.34596 },
 						cf = {
 							pos = { x = 0, y = 0.19204, z = 0.00914 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -11590,7 +11594,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22458, y = 0.02432, z = 0.34601 },
 						cf = {
 							pos = { x = 0.00005, y = 0.02495, z = 0.00916 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -11627,7 +11631,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.10156, z = 0.12853 },
 						cf = {
 							pos = { x = -0.00554, y = 0.14616, z = -0.03694 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -11644,7 +11648,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.09517, z = 0.18725 },
 						cf = {
 							pos = { x = -0.00554, y = 0.1495, z = -0.06629 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -11661,7 +11665,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.07306, z = 0.12853 },
 						cf = {
 							pos = { x = -0.00554, y = 0.05004, z = -0.03694 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -11678,7 +11682,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.10415, z = 0.18725 },
 						cf = {
 							pos = { x = -0.00554, y = 0.06586, z = -0.06629 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -11694,7 +11698,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11227, y = 0.02395, z = 0.19096 },
 						cf = {
 							pos = { x = -0.00546, y = 0.1891, z = -0.06812 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -11711,7 +11715,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11193, y = 0.02212, z = 0.19103 },
 						cf = {
 							pos = { x = -0.00525, y = 0.02058, z = -0.06808 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -11734,7 +11738,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.10149, z = 0.27942 },
 						cf = {
 							pos = { x = -0.00554, y = 0.14619, z = 0.03851 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -11751,7 +11755,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.09551, z = 0.33814 },
 						cf = {
 							pos = { x = -0.00554, y = 0.14967, z = 0.00915 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -11768,7 +11772,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.07406, z = 0.27942 },
 						cf = {
 							pos = { x = -0.00554, y = 0.04954, z = 0.03851 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -11785,7 +11789,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11084, y = 0.10503, z = 0.33814 },
 						cf = {
 							pos = { x = -0.00554, y = 0.06542, z = 0.00915 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -11801,7 +11805,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11302, y = 0.02837, z = 0.34546 },
 						cf = {
 							pos = { x = -0.00566, y = 0.18723, z = 0.00913 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -11818,7 +11822,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11226, y = 0.02309, z = 0.34543 },
 						cf = {
 							pos = { x = -0.00524, y = 0.0201, z = 0.00912 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -11855,7 +11859,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31354, y = 0.02527, z = 0.26529 },
 						cf = {
 							pos = { x = 0.00047, y = 0.04796, z = -0.06954 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -11872,7 +11876,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27276, y = 0.01602, z = 0.26454 },
 						cf = {
 							pos = { x = -0.01992, y = 0.05263, z = -0.06917 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -11889,7 +11893,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31354, y = 0.02536, z = 0.26529 },
 						cf = {
 							pos = { x = 0.00047, y = 0.0299, z = -0.06954 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -11906,7 +11910,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27276, y = 0.01398, z = 0.26454 },
 						cf = {
 							pos = { x = -0.01992, y = 0.02431, z = -0.06917 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -11922,7 +11926,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31548, y = 0.0186, z = 0.26872 },
 						cf = {
 							pos = { x = 0.00098, y = 0.05534, z = -0.07152 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -11939,7 +11943,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31551, y = 0.01658, z = 0.26888 },
 						cf = {
 							pos = { x = 0.001, y = 0.02151, z = -0.07143 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -11962,7 +11966,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31354, y = 0.02755, z = 0.40223 },
 						cf = {
 							pos = { x = 0.00047, y = 0.04703, z = -0.00107 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -11979,7 +11983,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31354, y = 0.01775, z = 0.40134 },
 						cf = {
 							pos = { x = 0.00047, y = 0.05193, z = -0.00077 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -11996,7 +12000,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31354, y = 0.02608, z = 0.40223 },
 						cf = {
 							pos = { x = 0.00047, y = 0.02953, z = -0.00107 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -12013,7 +12017,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31354, y = 0.01554, z = 0.40134 },
 						cf = {
 							pos = { x = 0.00047, y = 0.02456, z = -0.00077 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -12029,7 +12033,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3155, y = 0.0202, z = 0.4096 },
 						cf = {
 							pos = { x = 0.00099, y = 0.05469, z = -0.00108 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -12046,7 +12050,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31563, y = 0.01808, z = 0.4096 },
 						cf = {
 							pos = { x = 0.00106, y = 0.02154, z = -0.00107 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -12086,7 +12090,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2215, y = 0.02399, z = 0.21884 },
 						cf = {
 							pos = { x = 0, y = 0.0484, z = -0.06651 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -12103,7 +12107,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2215, y = 0.01484, z = 0.21734 },
 						cf = {
 							pos = { x = 0, y = 0.05298, z = -0.06575 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -12120,7 +12124,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2215, y = 0.02303, z = 0.21884 },
 						cf = {
 							pos = { x = 0, y = 0.0298, z = -0.06651 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -12137,7 +12141,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2215, y = 0.01065, z = 0.21734 },
 						cf = {
 							pos = { x = 0, y = 0.0237, z = -0.06575 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -12153,7 +12157,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22282, y = 0.01754, z = 0.22201 },
 						cf = {
 							pos = { x = -0.00026, y = 0.05562, z = -0.06808 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -12170,7 +12174,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22261, y = 0.01615, z = 0.222 },
 						cf = {
 							pos = { x = -0.00033, y = 0.02236, z = -0.06809 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -12193,7 +12197,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2215, y = 0.02576, z = 0.35235 },
 						cf = {
 							pos = { x = 0, y = 0.04753, z = 0.00025 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -12210,7 +12214,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2215, y = 0.01539, z = 0.34947 },
 						cf = {
 							pos = { x = 0, y = 0.05271, z = 0.00031 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -12227,7 +12231,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2215, y = 0.02368, z = 0.35235 },
 						cf = {
 							pos = { x = 0, y = 0.02953, z = 0.00025 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -12244,7 +12248,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2215, y = 0.01247, z = 0.34947 },
 						cf = {
 							pos = { x = 0, y = 0.02431, z = 0.00031 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -12260,7 +12264,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2238, y = 0.01806, z = 0.35921 },
 						cf = {
 							pos = { x = 0.00023, y = 0.05537, z = 0.00052 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -12277,7 +12281,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22389, y = 0.01668, z = 0.3592 },
 						cf = {
 							pos = { x = 0.00007, y = 0.02209, z = 0.00051 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -12314,7 +12318,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.08973, y = 0.02123, z = 0.18966 },
 						cf = {
 							pos = { x = 0, y = 0.04314, z = -0.08108 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -12331,7 +12335,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.03553, y = 0.00998, z = 0.16999 },
 						cf = {
 							pos = { x = -0.02449, y = 0.04831, z = -0.07954 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -12348,7 +12352,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.08973, y = 0.02019, z = 0.18966 },
 						cf = {
 							pos = { x = 0, y = 0.02422, z = -0.08108 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -12365,7 +12369,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.03553, y = 0.00902, z = 0.16999 },
 						cf = {
 							pos = { x = -0.02449, y = 0.01994, z = -0.07954 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -12381,7 +12385,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09221, y = 0.01389, z = 0.19305 },
 						cf = {
 							pos = { x = -0.00054, y = 0.05078, z = -0.08281 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -12398,7 +12402,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09224, y = 0.01332, z = 0.19301 },
 						cf = {
 							pos = { x = -0.00054, y = 0.01679, z = -0.08284 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -12421,7 +12425,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.08973, y = 0.0231, z = 0.35231 },
 						cf = {
 							pos = { x = 0, y = 0.04187, z = 0.00025 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 2,
@@ -12438,7 +12442,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.08712, y = 0.01184, z = 0.3318 },
 						cf = {
 							pos = { x = 0.00131, y = 0.04703, z = 0.00137 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 2,
@@ -12455,7 +12459,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.08973, y = 0.0213, z = 0.35231 },
 						cf = {
 							pos = { x = 0, y = 0.02367, z = 0.00025 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "tone",
 						side = 1,
@@ -12472,7 +12476,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.08712, y = 0.01109, z = 0.3318 },
 						cf = {
 							pos = { x = 0.00131, y = 0.0189, z = 0.00137 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "fat",
 						side = 1,
@@ -12488,7 +12492,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.0922, y = 0.01511, z = 0.35906 },
 						cf = {
 							pos = { x = -0.00058, y = 0.04979, z = 0.00018 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 2,
@@ -12505,7 +12509,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09235, y = 0.01435, z = 0.3591 },
 						cf = {
 							pos = { x = -0.00065, y = 0.01627, z = 0.0002 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "sear",
 						side = 1,
@@ -12544,7 +12548,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12574,7 +12578,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12591,7 +12595,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.57626, y = 0.00416, z = 0.45197 },
 						cf = {
 							pos = { x = 0.0929, y = 0.05718, z = -0.00484 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -12612,7 +12616,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12629,7 +12633,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.57479, y = 0.06045, z = 0.47701 },
 						cf = {
 							pos = { x = 0.07256, y = 0.08533, z = -0.00514 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -12650,7 +12654,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12667,7 +12671,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.57357, y = 0.07439, z = 0.50211 },
 						cf = {
 							pos = { x = 0.05233, y = 0.0923, z = -0.00541 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -12688,7 +12692,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12705,7 +12709,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.57247, y = 0.12168, z = 0.52722 },
 						cf = {
 							pos = { x = 0.03217, y = 0.11594, z = -0.00568 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -12726,7 +12730,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12743,7 +12747,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5713, y = 0.12778, z = 0.55232 },
 						cf = {
 							pos = { x = 0.01196, y = 0.11899, z = -0.00595 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -12764,7 +12768,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12781,7 +12785,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.57837, y = 0.12778, z = 0.57743 },
 						cf = {
 							pos = { x = -0.00412, y = 0.11899, z = -0.00622 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -12802,7 +12806,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12819,7 +12823,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.60351, y = 0.12778, z = 0.60253 },
 						cf = {
 							pos = { x = -0.01116, y = 0.11899, z = -0.00649 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -12848,7 +12852,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12865,7 +12869,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47848, y = 0.01064, z = 0.46973 },
 						cf = {
 							pos = { x = 0.0095, y = 0.05974, z = -0.00616 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -12886,7 +12890,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12903,7 +12907,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.46712, y = 0.06538, z = 0.45812 },
 						cf = {
 							pos = { x = 0.00682, y = 0.08764, z = -0.00605 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -12924,7 +12928,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12941,7 +12945,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.45566, y = 0.06031, z = 0.44687 },
 						cf = {
 							pos = { x = 0.00411, y = 0.08511, z = -0.00609 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -12962,7 +12966,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -12979,7 +12983,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.44446, y = 0.07535, z = 0.43554 },
 						cf = {
 							pos = { x = 0.0014, y = 0.09262, z = -0.00595 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13000,7 +13004,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13017,7 +13021,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.43306, y = 0.0828, z = 0.42419 },
 						cf = {
 							pos = { x = -0.00124, y = 0.09635, z = -0.00576 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13038,7 +13042,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13055,7 +13059,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.42182, y = 0.09337, z = 0.41318 },
 						cf = {
 							pos = { x = -0.00396, y = 0.10164, z = -0.00575 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13076,7 +13080,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13093,7 +13097,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.41089, y = 0.10381, z = 0.40217 },
 						cf = {
 							pos = { x = -0.00683, y = 0.10685, z = -0.00554 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13122,7 +13126,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13139,7 +13143,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32114, y = 0.02507, z = 0.31411 },
 						cf = {
 							pos = { x = -0.00743, y = 0.06312, z = 0.00131 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13160,7 +13164,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13177,7 +13181,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35733, y = 0.06509, z = 0.36106 },
 						cf = {
 							pos = { x = -0.00151, y = 0.08764, z = -0.00035 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13198,7 +13202,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13215,7 +13219,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.41056, y = 0.11478, z = 0.41202 },
 						cf = {
 							pos = { x = -0.00302, y = 0.11249, z = -0.00181 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13236,7 +13240,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13253,7 +13257,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.45852, y = 0.12251, z = 0.46368 },
 						cf = {
 							pos = { x = -0.00103, y = 0.10768, z = -0.00013 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13274,7 +13278,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13291,7 +13295,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.50996, y = 0.12262, z = 0.50882 },
 						cf = {
 							pos = { x = 0.00273, y = 0.11641, z = 0.00216 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13312,7 +13316,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13329,7 +13333,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55376, y = 0.20499, z = 0.55395 },
 						cf = {
 							pos = { x = 0.0006, y = 0.1576, z = -0.0007 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13350,7 +13354,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13367,7 +13371,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.60321, y = 0.24949, z = 0.6006 },
 						cf = {
 							pos = { x = -0.0013, y = 0.17984, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13399,7 +13403,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13416,7 +13420,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32075, y = 0.01649, z = 0.20269 },
 						cf = {
 							pos = { x = 0.04575, y = 0.06257, z = -0.03597 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13437,7 +13441,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13454,7 +13458,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25514, y = 0.09437, z = 0.2499 },
 						cf = {
 							pos = { x = 0.07537, y = 0.10018, z = -0.08673 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13475,7 +13479,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13492,7 +13496,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.36144, y = 0.12543, z = 0.34725 },
 						cf = {
 							pos = { x = 0.06169, y = 0.11572, z = -0.05019 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13513,7 +13517,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13530,7 +13534,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.44735, y = 0.12644, z = 0.45367 },
 						cf = {
 							pos = { x = 0.0223, y = 0.11622, z = -0.02968 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13551,7 +13555,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13568,7 +13572,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.50733, y = 0.13871, z = 0.52095 },
 						cf = {
 							pos = { x = -0.00251, y = 0.12235, z = -0.00157 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13589,7 +13593,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13606,7 +13610,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.58035, y = 0.21904, z = 0.60531 },
 						cf = {
 							pos = { x = -0.01622, y = 0.16252, z = -0.00488 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13627,7 +13631,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13644,7 +13648,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.60627, y = 0.28218, z = 0.53962 },
 						cf = {
 							pos = { x = -0.00426, y = 0.19409, z = 0.00679 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13673,7 +13677,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13690,7 +13694,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.23397, y = 0.011, z = 0.17961 },
 						cf = {
 							pos = { x = -0.22081, y = 0.062, z = -0.00024 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13711,7 +13715,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13728,7 +13732,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25993, y = 0.09083, z = 0.22425 },
 						cf = {
 							pos = { x = -0.18944, y = 0.10191, z = 0.00031 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13749,7 +13753,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13766,7 +13770,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.29294, y = 0.11139, z = 0.25303 },
 						cf = {
 							pos = { x = -0.20595, y = 0.1122, z = 0.00234 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13787,7 +13791,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13804,7 +13808,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.63355, y = 0.12339, z = 0.62378 },
 						cf = {
 							pos = { x = -0.03564, y = 0.1182, z = -0.00179 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13825,7 +13829,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13842,7 +13846,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.65859, y = 0.13539, z = 0.65972 },
 						cf = {
 							pos = { x = -0.02312, y = 0.1242, z = 0.02501 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13863,7 +13867,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13880,7 +13884,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.64114, y = 0.21658, z = 0.65972 },
 						cf = {
 							pos = { x = -0.03185, y = 0.16479, z = 0.02501 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13901,7 +13905,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13918,7 +13922,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.65852, y = 0.27949, z = 0.65972 },
 						cf = {
 							pos = { x = -0.02316, y = 0.19624, z = 0.02501 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13947,7 +13951,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -13964,7 +13968,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.16799, y = 0.0015, z = 0.23297 },
 						cf = {
 							pos = { x = 0.19352, y = 0.05725, z = -0.07945 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -13985,7 +13989,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14002,7 +14006,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25026, y = 0.04081, z = 0.24156 },
 						cf = {
 							pos = { x = 0.25474, y = 0.07691, z = -0.08019 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14023,7 +14027,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14040,7 +14044,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3152, y = 0.05281, z = 0.25124 },
 						cf = {
 							pos = { x = 0.22227, y = 0.08291, z = -0.02556 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14061,7 +14065,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14078,7 +14082,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.66019, y = 0.06481, z = 0.56659 },
 						cf = {
 							pos = { x = 0.04978, y = 0.08891, z = -0.00163 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14099,7 +14103,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14116,7 +14120,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.68803, y = 0.07681, z = 0.58287 },
 						cf = {
 							pos = { x = 0.03586, y = 0.09491, z = 0.00759 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14137,7 +14141,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14154,7 +14158,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.6595, y = 0.12479, z = 0.5952 },
 						cf = {
 							pos = { x = 0.05012, y = 0.11889, z = -0.00094 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14175,7 +14179,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14192,7 +14196,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.65963, y = 0.14448, z = 0.58279 },
 						cf = {
 							pos = { x = 0.05006, y = 0.12874, z = 0.00785 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14221,7 +14225,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14237,7 +14241,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.44902, y = 0.01249, z = 0.56737 },
 						cf = {
 							pos = { x = -0.00289, y = 0.06038, z = -0.02148 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14258,7 +14262,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14275,7 +14279,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34935, y = 0.05006, z = 0.3014 },
 						cf = {
 							pos = { x = 0.18005, y = 0.08103, z = -0.14147 },
-							rot = { 0.99937, 0, 0.03551, 0, 1, 0, -0.03551, 0, 0.99937 },
+							rot = { -0.99937, 0, -0.03551, 0, 1, 0, 0.03551, 0, -0.99937 },
 						},
 						role = "solid",
 					},
@@ -14290,7 +14294,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.49112, y = 0.00973, z = 0.50058 },
 						cf = {
 							pos = { x = -0.03928, y = 0.05948, z = -0.01202 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14311,7 +14315,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14328,7 +14332,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34935, y = 0.05006, z = 0.3014 },
 						cf = {
 							pos = { x = 0.17659, y = 0.08103, z = -0.14359 },
-							rot = { 0.99856, 0, 0.0537, 0, 1, 0, -0.0537, 0, 0.99856 },
+							rot = { -0.99856, 0, -0.0537, 0, 1, 0, 0.0537, 0, -0.99856 },
 						},
 						role = "solid",
 					},
@@ -14344,7 +14348,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34644, y = 0.04995, z = 0.34721 },
 						cf = {
 							pos = { x = -0.00008, y = 0.08097, z = -0.17825 },
-							rot = { 0.99965, 0, -0.02632, 0, 1, 0, 0.02632, 0, 0.99965 },
+							rot = { -0.99965, 0, 0.02632, 0, 1, 0, -0.02632, 0, -0.99965 },
 						},
 						role = "solid",
 					},
@@ -14359,7 +14363,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.51836, y = 0.01001, z = 0.38558 },
 						cf = {
 							pos = { x = -0.0529, y = 0.0599, z = 0.04179 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14380,7 +14384,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14397,7 +14401,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34935, y = 0.05006, z = 0.3014 },
 						cf = {
 							pos = { x = 0.17102, y = 0.08103, z = -0.14557 },
-							rot = { 0.99779, 0, 0.06648, 0, 1, 0, -0.06648, 0, 0.99779 },
+							rot = { -0.99779, 0, -0.06648, 0, 1, 0, 0.06648, 0, -0.99779 },
 						},
 						role = "solid",
 					},
@@ -14413,7 +14417,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34644, y = 0.04995, z = 0.34721 },
 						cf = {
 							pos = { x = -0.00673, y = 0.08097, z = -0.17275 },
-							rot = { 0.99999, 0, 0.00517, 0, 1, 0, -0.00517, 0, 0.99999 },
+							rot = { -0.99999, 0, -0.00517, 0, 1, 0, 0.00517, 0, -0.99999 },
 						},
 						role = "solid",
 					},
@@ -14429,7 +14433,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35093, y = 0.04845, z = 0.31653 },
 						cf = {
 							pos = { x = -0.18282, y = 0.08023, z = -0.14425 },
-							rot = { 0.99998, 0, 0.00691, 0, 1, 0, -0.00691, 0, 0.99998 },
+							rot = { -0.99998, 0, -0.00691, 0, 1, 0, 0.00691, 0, -0.99998 },
 						},
 						role = "solid",
 					},
@@ -14444,7 +14448,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4447, y = 0.00966, z = 0.2 },
 						cf = {
 							pos = { x = -0.00094, y = 0.05983, z = 0.12618 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14465,7 +14469,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14482,7 +14486,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34935, y = 0.05006, z = 0.3014 },
 						cf = {
 							pos = { x = 0.17095, y = 0.08103, z = -0.15197 },
-							rot = { 0.99869, 0, 0.05115, 0, 1, 0, -0.05115, 0, 0.99869 },
+							rot = { -0.99869, 0, -0.05115, 0, 1, 0, 0.05115, 0, -0.99869 },
 						},
 						role = "solid",
 					},
@@ -14498,7 +14502,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34644, y = 0.04995, z = 0.34721 },
 						cf = {
 							pos = { x = -0.00334, y = 0.08097, z = -0.181 },
-							rot = { 0.99948, 0, 0.03226, 0, 1, 0, -0.03226, 0, 0.99948 },
+							rot = { -0.99948, 0, -0.03226, 0, 1, 0, 0.03226, 0, -0.99948 },
 						},
 						role = "solid",
 					},
@@ -14514,7 +14518,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35093, y = 0.04845, z = 0.31653 },
 						cf = {
 							pos = { x = -0.19136, y = 0.08023, z = -0.14842 },
-							rot = { 0.99895, 0, 0.04578, 0, 1, 0, -0.04578, 0, 0.99895 },
+							rot = { -0.99895, 0, -0.04578, 0, 1, 0, 0.04578, 0, -0.99895 },
 						},
 						role = "solid",
 					},
@@ -14530,7 +14534,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35023, y = 0.05065, z = 0.29476 },
 						cf = {
 							pos = { x = -0.17501, y = 0.08133, z = 0.14587 },
-							rot = { 0.99938, 0, -0.0351, 0, 1, 0, 0.0351, 0, 0.99938 },
+							rot = { -0.99938, 0, 0.0351, 0, 1, 0, -0.0351, 0, -0.99938 },
 						},
 						role = "solid",
 					},
@@ -14545,7 +14549,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30776, y = 0.0097, z = 0.24193 },
 						cf = {
 							pos = { x = 0.11388, y = 0.05985, z = 0.13964 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14566,7 +14570,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14583,7 +14587,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34935, y = 0.05006, z = 0.3014 },
 						cf = {
 							pos = { x = 0.17819, y = 0.08103, z = -0.15684 },
-							rot = { 0.99974, 0, -0.02292, 0, 1, 0, 0.02292, 0, 0.99974 },
+							rot = { -0.99974, 0, 0.02292, 0, 1, 0, -0.02292, 0, -0.99974 },
 						},
 						role = "solid",
 					},
@@ -14599,7 +14603,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34644, y = 0.04995, z = 0.34721 },
 						cf = {
 							pos = { x = -0.00108, y = 0.08097, z = -0.18138 },
-							rot = { 0.99979, 0, -0.02028, 0, 1, 0, 0.02028, 0, 0.99979 },
+							rot = { -0.99979, 0, 0.02028, 0, 1, 0, -0.02028, 0, -0.99979 },
 						},
 						role = "solid",
 					},
@@ -14615,7 +14619,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35093, y = 0.04845, z = 0.31653 },
 						cf = {
 							pos = { x = -0.18982, y = 0.08023, z = -0.13968 },
-							rot = { 0.99816, 0, 0.06065, 0, 1, 0, -0.06065, 0, 0.99816 },
+							rot = { -0.99816, 0, -0.06065, 0, 1, 0, 0.06065, 0, -0.99816 },
 						},
 						role = "solid",
 					},
@@ -14631,7 +14635,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35023, y = 0.05065, z = 0.29476 },
 						cf = {
 							pos = { x = -0.18373, y = 0.08133, z = 0.149 },
-							rot = { 0.99948, 0, -0.03215, 0, 1, 0, 0.03215, 0, 0.99948 },
+							rot = { -0.99948, 0, 0.03215, 0, 1, 0, -0.03215, 0, -0.99948 },
 						},
 						role = "solid",
 					},
@@ -14647,7 +14651,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34372, y = 0.04905, z = 0.34787 },
 						cf = {
 							pos = { x = 0.00518, y = 0.08052, z = 0.17915 },
-							rot = { 0.99729, 0, -0.07358, 0, 1, 0, 0.07358, 0, 0.99729 },
+							rot = { -0.99729, 0, 0.07358, 0, 1, 0, -0.07358, 0, -0.99729 },
 						},
 						role = "solid",
 					},
@@ -14662,7 +14666,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1284, y = 0.01064, z = 0.15694 },
 						cf = {
 							pos = { x = 0.16282, y = 0.05974, z = 0.11891 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14683,7 +14687,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14700,7 +14704,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34935, y = 0.05006, z = 0.3014 },
 						cf = {
 							pos = { x = 0.17987, y = 0.08103, z = -0.1537 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14716,7 +14720,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34644, y = 0.04995, z = 0.34721 },
 						cf = {
 							pos = { x = -0.0001, y = 0.08097, z = -0.1796 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14732,7 +14736,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35093, y = 0.04845, z = 0.31653 },
 						cf = {
 							pos = { x = -0.18066, y = 0.08023, z = -0.14493 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14748,7 +14752,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35023, y = 0.05065, z = 0.29476 },
 						cf = {
 							pos = { x = -0.18031, y = 0.08133, z = 0.15038 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14764,7 +14768,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34372, y = 0.04905, z = 0.34787 },
 						cf = {
 							pos = { x = 0.00168, y = 0.08052, z = 0.17994 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14780,7 +14784,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34601, y = 0.05135, z = 0.30058 },
 						cf = {
 							pos = { x = 0.1782, y = 0.08168, z = 0.15329 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14809,7 +14813,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14825,7 +14829,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.42284, y = 0.0088, z = 0.5258 },
 						cf = {
 							pos = { x = 0.05024, y = 0.05928, z = -0.01521 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14846,7 +14850,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14863,7 +14867,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25051, y = 0.05283, z = 0.16358 },
 						cf = {
 							pos = { x = 0.16563, y = 0.08241, z = 0.07264 },
-							rot = { 0.99925, 0, -0.03863, 0, 1, 0, 0.03863, 0, 0.99925 },
+							rot = { -0.99925, 0, 0.03863, 0, 1, 0, -0.03863, 0, -0.99925 },
 						},
 						role = "solid",
 					},
@@ -14878,7 +14882,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47326, y = 0.00903, z = 0.527 },
 						cf = {
 							pos = { x = 0.02966, y = 0.05958, z = -0.01266 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14899,7 +14903,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14916,7 +14920,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25051, y = 0.05283, z = 0.16358 },
 						cf = {
 							pos = { x = 0.17129, y = 0.08241, z = 0.06792 },
-							rot = { 0.99894, 0, -0.046, 0, 1, 0, 0.046, 0, 0.99894 },
+							rot = { -0.99894, 0, 0.046, 0, 1, 0, -0.046, 0, -0.99894 },
 						},
 						role = "solid",
 					},
@@ -14932,7 +14936,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25137, y = 0.05256, z = 0.16457 },
 						cf = {
 							pos = { x = 0.18838, y = 0.08228, z = -0.07769 },
-							rot = { 0.98887, 0, 0.14876, 0, 1, 0, -0.14876, 0, 0.98887 },
+							rot = { -0.98887, 0, -0.14876, 0, 1, 0, 0.14876, 0, -0.98887 },
 						},
 						role = "solid",
 					},
@@ -14947,7 +14951,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.44529, y = 0.0087, z = 0.48494 },
 						cf = {
 							pos = { x = 0.02889, y = 0.05932, z = 0.00601 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -14968,7 +14972,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -14985,7 +14989,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25051, y = 0.05283, z = 0.16358 },
 						cf = {
 							pos = { x = 0.17072, y = 0.08241, z = 0.06313 },
-							rot = { 0.99289, 0, -0.11901, 0, 1, 0, 0.11901, 0, 0.99289 },
+							rot = { -0.99289, 0, 0.11901, 0, 1, 0, -0.11901, 0, -0.99289 },
 						},
 						role = "solid",
 					},
@@ -15001,7 +15005,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25137, y = 0.05256, z = 0.16457 },
 						cf = {
 							pos = { x = 0.18865, y = 0.08228, z = -0.07337 },
-							rot = { 0.99674, 0, 0.08069, 0, 1, 0, -0.08069, 0, 0.99674 },
+							rot = { -0.99674, 0, -0.08069, 0, 1, 0, 0.08069, 0, -0.99674 },
 						},
 						role = "solid",
 					},
@@ -15017,7 +15021,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.20553, y = 0.05287, z = 0.23292 },
 						cf = {
 							pos = { x = -0.13034, y = 0.08244, z = -0.18762 },
-							rot = { 0.99973, 0, 0.02316, 0, 1, 0, -0.02316, 0, 0.99973 },
+							rot = { -0.99973, 0, -0.02316, 0, 1, 0, 0.02316, 0, -0.99973 },
 						},
 						role = "solid",
 					},
@@ -15032,7 +15036,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.40821, y = 0.00854, z = 0.45014 },
 						cf = {
 							pos = { x = 0.04273, y = 0.05933, z = 0.01458 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15053,7 +15057,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15070,7 +15074,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25051, y = 0.05283, z = 0.16358 },
 						cf = {
 							pos = { x = 0.17406, y = 0.08241, z = 0.05924 },
-							rot = { 0.99698, 0, -0.0777, 0, 1, 0, 0.0777, 0, 0.99698 },
+							rot = { -0.99698, 0, 0.0777, 0, 1, 0, -0.0777, 0, -0.99698 },
 						},
 						role = "solid",
 					},
@@ -15086,7 +15090,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25137, y = 0.05256, z = 0.16457 },
 						cf = {
 							pos = { x = 0.19301, y = 0.08228, z = -0.08041 },
-							rot = { 0.99992, 0, 0.01249, 0, 1, 0, -0.01249, 0, 0.99992 },
+							rot = { -0.99992, 0, -0.01249, 0, 1, 0, 0.01249, 0, -0.99992 },
 						},
 						role = "solid",
 					},
@@ -15102,7 +15106,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.20553, y = 0.05287, z = 0.23292 },
 						cf = {
 							pos = { x = -0.13021, y = 0.08244, z = -0.19031 },
-							rot = { 0.99872, 0, 0.05057, 0, 1, 0, -0.05057, 0, 0.99872 },
+							rot = { -0.99872, 0, -0.05057, 0, 1, 0, 0.05057, 0, -0.99872 },
 						},
 						role = "solid",
 					},
@@ -15118,7 +15122,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.20659, y = 0.05248, z = 0.23083 },
 						cf = {
 							pos = { x = -0.03791, y = 0.08224, z = -0.12721 },
-							rot = { 0.99773, 0, 0.06739, 0, 1, 0, -0.06739, 0, 0.99773 },
+							rot = { -0.99773, 0, -0.06739, 0, 1, 0, 0.06739, 0, -0.99773 },
 						},
 						role = "solid",
 					},
@@ -15133,7 +15137,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.42139, y = 0.00813, z = 0.45677 },
 						cf = {
 							pos = { x = 0.03129, y = 0.05912, z = 0.02137 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15154,7 +15158,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15171,7 +15175,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25051, y = 0.05283, z = 0.16358 },
 						cf = {
 							pos = { x = 0.17658, y = 0.08241, z = 0.05784 },
-							rot = { 0.99907, 0, -0.04322, 0, 1, 0, 0.04322, 0, 0.99907 },
+							rot = { -0.99907, 0, 0.04322, 0, 1, 0, -0.04322, 0, -0.99907 },
 						},
 						role = "solid",
 					},
@@ -15187,7 +15191,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25137, y = 0.05256, z = 0.16457 },
 						cf = {
 							pos = { x = 0.19588, y = 0.08228, z = -0.08342 },
-							rot = { 0.99838, 0, 0.05691, 0, 1, 0, -0.05691, 0, 0.99838 },
+							rot = { -0.99838, 0, -0.05691, 0, 1, 0, 0.05691, 0, -0.99838 },
 						},
 						role = "solid",
 					},
@@ -15203,7 +15207,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.20553, y = 0.05287, z = 0.23292 },
 						cf = {
 							pos = { x = -0.12728, y = 0.08244, z = -0.19665 },
-							rot = { 0.99973, 0, 0.02328, 0, 1, 0, -0.02328, 0, 0.99973 },
+							rot = { -0.99973, 0, -0.02328, 0, 1, 0, 0.02328, 0, -0.99973 },
 						},
 						role = "solid",
 					},
@@ -15219,7 +15223,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.20659, y = 0.05248, z = 0.23083 },
 						cf = {
 							pos = { x = -0.03971, y = 0.08224, z = -0.13562 },
-							rot = { 0.99947, 0, 0.03254, 0, 1, 0, -0.03254, 0, 0.99947 },
+							rot = { -0.99947, 0, -0.03254, 0, 1, 0, 0.03254, 0, -0.99947 },
 						},
 						role = "solid",
 					},
@@ -15235,7 +15239,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.23597, y = 0.0524, z = 0.19887 },
 						cf = {
 							pos = { x = -0.1231, y = 0.0822, z = 0.1038 },
-							rot = { 0.99858, 0, 0.05319, 0, 1, 0, -0.05319, 0, 0.99858 },
+							rot = { -0.99858, 0, -0.05319, 0, 1, 0, 0.05319, 0, -0.99858 },
 						},
 						role = "solid",
 					},
@@ -15250,7 +15254,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.37636, y = 0.00778, z = 0.47274 },
 						cf = {
 							pos = { x = 0.04895, y = 0.05899, z = 0.03285 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15271,7 +15275,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15288,7 +15292,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25051, y = 0.05283, z = 0.16358 },
 						cf = {
 							pos = { x = 0.17635, y = 0.08241, z = 0.0643 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15304,7 +15308,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25137, y = 0.05256, z = 0.16457 },
 						cf = {
 							pos = { x = 0.19537, y = 0.08228, z = -0.08168 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15320,7 +15324,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.20553, y = 0.05287, z = 0.23292 },
 						cf = {
 							pos = { x = -0.12318, y = 0.08244, z = -0.20124 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15336,7 +15340,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.20659, y = 0.05248, z = 0.23083 },
 						cf = {
 							pos = { x = -0.03437, y = 0.08224, z = -0.14118 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15352,7 +15356,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.23597, y = 0.0524, z = 0.19887 },
 						cf = {
 							pos = { x = -0.12832, y = 0.0822, z = 0.10757 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15368,7 +15372,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.23072, y = 0.05253, z = 0.20152 },
 						cf = {
 							pos = { x = -0.07607, y = 0.08227, z = 0.21034 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15383,7 +15387,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.36647, y = 0.0015, z = 0.37939 },
 						cf = {
 							pos = { x = 0.04904, y = 0.05585, z = -0.01031 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15412,7 +15416,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15429,7 +15433,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.31457, y = 0.01583, z = 0.27318 },
 						cf = {
 							pos = { x = 0.02488, y = 0.06301, z = 0.00773 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15450,7 +15454,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15467,7 +15471,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.32311, y = 0.06235, z = 0.32142 },
 						cf = {
 							pos = { x = 0.0864, y = 0.08282, z = 0.07441 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15488,7 +15492,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15505,7 +15509,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.45432, y = 0.09952, z = 0.4641 },
 						cf = {
 							pos = { x = 0.07333, y = 0.10158, z = 0.05843 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15526,7 +15530,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15543,7 +15547,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56037, y = 0.09811, z = 0.58038 },
 						cf = {
 							pos = { x = 0.03029, y = 0.10083, z = 0.04711 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15564,7 +15568,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15581,7 +15585,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.64949, y = 0.11084, z = 0.6461 },
 						cf = {
 							pos = { x = -0.0068, y = 0.10713, z = 0.02193 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15602,7 +15606,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15619,7 +15623,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.73463, y = 0.1378, z = 0.73788 },
 						cf = {
 							pos = { x = -0.00687, y = 0.1207, z = -0.00643 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15640,7 +15644,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15657,7 +15661,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.73526, y = 0.1823, z = 0.71396 },
 						cf = {
 							pos = { x = -0.00504, y = 0.14288, z = -0.01457 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15686,7 +15690,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15703,7 +15707,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34512, y = 0.00878, z = 0.26459 },
 						cf = {
 							pos = { x = 0.03965, y = 0.05879, z = -0.06674 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15724,7 +15728,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15741,7 +15745,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.24887, y = 0.09203, z = 0.25297 },
 						cf = {
 							pos = { x = 0.07785, y = 0.09901, z = -0.10459 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15762,7 +15766,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15779,7 +15783,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3755, y = 0.12876, z = 0.36791 },
 						cf = {
 							pos = { x = 0.04863, y = 0.11738, z = -0.06316 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15800,7 +15804,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15817,7 +15821,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.51341, y = 0.12829, z = 0.48941 },
 						cf = {
 							pos = { x = 0.01618, y = 0.11714, z = -0.04032 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15838,7 +15842,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15855,7 +15859,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.54348, y = 0.13927, z = 0.56186 },
 						cf = {
 							pos = { x = 0.00879, y = 0.12264, z = 0.00468 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15876,7 +15880,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15893,7 +15897,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.58358, y = 0.21672, z = 0.58163 },
 						cf = {
 							pos = { x = -0.00366, y = 0.16136, z = 0.00694 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15914,7 +15918,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15931,7 +15935,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5921, y = 0.28288, z = 0.57006 },
 						cf = {
 							pos = { x = 0.00747, y = 0.19444, z = 0.00544 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15960,7 +15964,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -15977,7 +15981,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.25027, y = 0.011, z = 0.12466 },
 						cf = {
 							pos = { x = -0.21788, y = 0.062, z = 0.00182 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -15998,7 +16002,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16015,7 +16019,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.33101, y = 0.09335, z = 0.20483 },
 						cf = {
 							pos = { x = -0.16427, y = 0.10065, z = 0.01204 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16036,7 +16040,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16053,7 +16057,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.38821, y = 0.11437, z = 0.3167 },
 						cf = {
 							pos = { x = -0.15731, y = 0.1107, z = 0.03093 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16074,7 +16078,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16091,7 +16095,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.65888, y = 0.12627, z = 0.6441 },
 						cf = {
 							pos = { x = -0.02197, y = 0.11676, z = 0.02328 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16112,7 +16116,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16129,7 +16133,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.66092, y = 0.13813, z = 0.69288 },
 						cf = {
 							pos = { x = -0.02095, y = 0.12282, z = 0.02486 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16150,7 +16154,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16167,7 +16171,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.66092, y = 0.21946, z = 0.69288 },
 						cf = {
 							pos = { x = -0.02095, y = 0.16335, z = 0.02486 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16188,7 +16192,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16205,7 +16209,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.66092, y = 0.28261, z = 0.69288 },
 						cf = {
 							pos = { x = -0.02095, y = 0.19468, z = 0.02486 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16234,7 +16238,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16251,7 +16255,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.42501, y = 0.0177, z = 0.33755 },
 						cf = {
 							pos = { x = 0.00319, y = 0.06324, z = 0.03229 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16272,7 +16276,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16289,7 +16293,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.98625, y = 0.06497, z = 0.98625 },
 						cf = {
 							pos = { x = 0, y = 0.08433, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16310,7 +16314,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16327,7 +16331,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.00811, y = 0.09947, z = 1.00811 },
 						cf = {
 							pos = { x = 0, y = 0.10273, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16348,7 +16352,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16365,7 +16369,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.01691, y = 0.10122, z = 1.01691 },
 						cf = {
 							pos = { x = 0, y = 0.10361, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16386,7 +16390,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16403,7 +16407,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.02351, y = 0.11328, z = 1.02351 },
 						cf = {
 							pos = { x = 0, y = 0.10964, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16424,7 +16428,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16441,7 +16445,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.03011, y = 0.13845, z = 1.03011 },
 						cf = {
 							pos = { x = 0, y = 0.12223, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16462,7 +16466,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16479,7 +16483,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.03451, y = 0.18184, z = 1.03451 },
 						cf = {
 							pos = { x = 0, y = 0.14392, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16508,7 +16512,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16524,7 +16528,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30888, y = 0.11888, z = 0.30888 },
 						cf = {
 							pos = { x = -0.18018, y = 0.11544, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16539,7 +16543,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13839, y = 0.01322, z = 0.17465 },
 						cf = {
 							pos = { x = -0.27787, y = 0.06509, z = 0.1083 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16554,7 +16558,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13823, y = 0.00352, z = 0.13823 },
 						cf = {
 							pos = { x = -0.18018, y = 0.07815, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16569,7 +16573,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35489, y = 0.00909, z = 0.40026 },
 						cf = {
 							pos = { x = 0.10499, y = 0.05995, z = 0.01198 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16590,7 +16594,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16606,7 +16610,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30888, y = 0.11888, z = 0.30888 },
 						cf = {
 							pos = { x = -0.18018, y = 0.11544, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16621,7 +16625,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13839, y = 0.01322, z = 0.17465 },
 						cf = {
 							pos = { x = -0.27787, y = 0.06509, z = 0.1083 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16637,7 +16641,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14384, y = 0.0421, z = 0.142 },
 						cf = {
 							pos = { x = 0.12786, y = 0.07705, z = 0.18691 },
-							rot = { 0.99189, 0, 0.12714, 0, 1, 0, -0.12714, 0, 0.99189 },
+							rot = { -0.99189, 0, -0.12714, 0, 1, 0, 0.12714, 0, -0.99189 },
 						},
 						role = "solid",
 					},
@@ -16652,7 +16656,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.18769, y = 0.0092, z = 0.18769 },
 						cf = {
 							pos = { x = -0.18018, y = 0.08099, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16667,7 +16671,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.36388, y = 0.009, z = 0.40017 },
 						cf = {
 							pos = { x = 0.10041, y = 0.06, z = 0.01202 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16688,7 +16692,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16704,7 +16708,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30888, y = 0.11888, z = 0.30888 },
 						cf = {
 							pos = { x = -0.18018, y = 0.11544, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16719,7 +16723,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13839, y = 0.01322, z = 0.17465 },
 						cf = {
 							pos = { x = -0.27787, y = 0.06509, z = 0.1083 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16735,7 +16739,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14384, y = 0.0421, z = 0.142 },
 						cf = {
 							pos = { x = 0.12682, y = 0.07705, z = 0.18656 },
-							rot = { 0.99638, 0, 0.08499, 0, 1, 0, -0.08499, 0, 0.99638 },
+							rot = { -0.99638, 0, -0.08499, 0, 1, 0, 0.08499, 0, -0.99638 },
 						},
 						role = "solid",
 					},
@@ -16751,7 +16755,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13537, y = 0.04241, z = 0.1353 },
 						cf = {
 							pos = { x = 0.26825, y = 0.0772, z = 0.03084 },
-							rot = { 0.99897, 0, -0.0454, 0, 1, 0, 0.0454, 0, 0.99897 },
+							rot = { -0.99897, 0, 0.0454, 0, 1, 0, -0.0454, 0, -0.99897 },
 						},
 						role = "solid",
 					},
@@ -16766,7 +16770,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.21746, y = 0.01948, z = 0.21746 },
 						cf = {
 							pos = { x = -0.18018, y = 0.08613, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16781,7 +16785,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28953, y = 0.009, z = 0.40939 },
 						cf = {
 							pos = { x = 0.05431, y = 0.06, z = 0.00741 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16802,7 +16806,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16818,7 +16822,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30888, y = 0.11888, z = 0.30888 },
 						cf = {
 							pos = { x = -0.18018, y = 0.11544, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16833,7 +16837,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13839, y = 0.01322, z = 0.17465 },
 						cf = {
 							pos = { x = -0.27787, y = 0.06509, z = 0.1083 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16849,7 +16853,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14384, y = 0.0421, z = 0.142 },
 						cf = {
 							pos = { x = 0.1274, y = 0.07705, z = 0.18391 },
-							rot = { 0.99994, 0, 0.01058, 0, 1, 0, -0.01058, 0, 0.99994 },
+							rot = { -0.99994, 0, -0.01058, 0, 1, 0, 0.01058, 0, -0.99994 },
 						},
 						role = "solid",
 					},
@@ -16865,7 +16869,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13537, y = 0.04241, z = 0.1353 },
 						cf = {
 							pos = { x = 0.2687, y = 0.0772, z = 0.03186 },
-							rot = { 0.99918, 0, -0.04054, 0, 1, 0, 0.04054, 0, 0.99918 },
+							rot = { -0.99918, 0, 0.04054, 0, 1, 0, -0.04054, 0, -0.99918 },
 						},
 						role = "solid",
 					},
@@ -16881,7 +16885,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13857, y = 0.04188, z = 0.13671 },
 						cf = {
 							pos = { x = 0.10019, y = 0.07694, z = -0.00082 },
-							rot = { 0.98257, 0, 0.18589, 0, 1, 0, -0.18589, 0, 0.98257 },
+							rot = { -0.98257, 0, -0.18589, 0, 1, 0, 0.18589, 0, -0.98257 },
 						},
 						role = "solid",
 					},
@@ -16896,7 +16900,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.23095, y = 0.02819, z = 0.23095 },
 						cf = {
 							pos = { x = -0.18018, y = 0.09048, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16911,7 +16915,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28317, y = 0.009, z = 0.40464 },
 						cf = {
 							pos = { x = 0.06386, y = 0.06, z = 0.00979 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16932,7 +16936,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -16948,7 +16952,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30888, y = 0.11888, z = 0.30888 },
 						cf = {
 							pos = { x = -0.18018, y = 0.11544, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16963,7 +16967,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13839, y = 0.01322, z = 0.17465 },
 						cf = {
 							pos = { x = -0.27787, y = 0.06509, z = 0.1083 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -16979,7 +16983,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14384, y = 0.0421, z = 0.142 },
 						cf = {
 							pos = { x = 0.12859, y = 0.07705, z = 0.18286 },
-							rot = { 0.99854, 0, -0.05395, 0, 1, 0, 0.05395, 0, 0.99854 },
+							rot = { -0.99854, 0, 0.05395, 0, 1, 0, -0.05395, 0, -0.99854 },
 						},
 						role = "solid",
 					},
@@ -16995,7 +16999,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13537, y = 0.04241, z = 0.1353 },
 						cf = {
 							pos = { x = 0.26906, y = 0.0772, z = 0.0322 },
-							rot = { 0.99928, 0, -0.03801, 0, 1, 0, 0.03801, 0, 0.99928 },
+							rot = { -0.99928, 0, 0.03801, 0, 1, 0, -0.03801, 0, -0.99928 },
 						},
 						role = "solid",
 					},
@@ -17011,7 +17015,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13857, y = 0.04188, z = 0.13671 },
 						cf = {
 							pos = { x = 0.09759, y = 0.07694, z = -0.00075 },
-							rot = { 0.99613, 0, 0.08784, 0, 1, 0, -0.08784, 0, 0.99613 },
+							rot = { -0.99613, 0, -0.08784, 0, 1, 0, 0.08784, 0, -0.99613 },
 						},
 						role = "solid",
 					},
@@ -17026,7 +17030,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.24567, y = 0.03768, z = 0.24567 },
 						cf = {
 							pos = { x = -0.18018, y = 0.09523, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17041,7 +17045,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28033, y = 0.009, z = 0.392 },
 						cf = {
 							pos = { x = 0.05857, y = 0.06, z = 0.0161 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17062,7 +17066,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17078,7 +17082,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30888, y = 0.11888, z = 0.30888 },
 						cf = {
 							pos = { x = -0.18018, y = 0.11544, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17093,7 +17097,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13839, y = 0.01322, z = 0.17465 },
 						cf = {
 							pos = { x = -0.27787, y = 0.06509, z = 0.1083 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17109,7 +17113,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14384, y = 0.0421, z = 0.142 },
 						cf = {
 							pos = { x = 0.13011, y = 0.07705, z = 0.1824 },
-							rot = { 0.99838, 0, -0.05684, 0, 1, 0, 0.05684, 0, 0.99838 },
+							rot = { -0.99838, 0, 0.05684, 0, 1, 0, -0.05684, 0, -0.99838 },
 						},
 						role = "solid",
 					},
@@ -17125,7 +17129,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13537, y = 0.04241, z = 0.1353 },
 						cf = {
 							pos = { x = 0.26793, y = 0.0772, z = 0.03176 },
-							rot = { 0.99881, 0, -0.04876, 0, 1, 0, 0.04876, 0, 0.99881 },
+							rot = { -0.99881, 0, 0.04876, 0, 1, 0, -0.04876, 0, -0.99881 },
 						},
 						role = "solid",
 					},
@@ -17141,7 +17145,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13857, y = 0.04188, z = 0.13671 },
 						cf = {
 							pos = { x = 0.09744, y = 0.07694, z = -0.00208 },
-							rot = { 0.99905, 0, 0.04356, 0, 1, 0, -0.04356, 0, 0.99905 },
+							rot = { -0.99905, 0, -0.04356, 0, 1, 0, 0.04356, 0, -0.99905 },
 						},
 						role = "solid",
 					},
@@ -17157,7 +17161,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13766, y = 0.0422, z = 0.139 },
 						cf = {
 							pos = { x = -0.05122, y = 0.0771, z = 0.16964 },
-							rot = { 0.99814, 0, 0.06095, 0, 1, 0, -0.06095, 0, 0.99814 },
+							rot = { -0.99814, 0, -0.06095, 0, 1, 0, 0.06095, 0, -0.99814 },
 						},
 						role = "solid",
 					},
@@ -17172,7 +17176,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.26039, y = 0.04718, z = 0.26039 },
 						cf = {
 							pos = { x = -0.18018, y = 0.09998, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17187,7 +17191,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.05204, y = 0.00456, z = 0.05097 },
 						cf = {
 							pos = { x = 0.17222, y = 0.0576, z = -0.15023 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17208,7 +17212,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17224,7 +17228,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.30888, y = 0.11888, z = 0.30888 },
 						cf = {
 							pos = { x = -0.18018, y = 0.11544, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17239,7 +17243,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13839, y = 0.01322, z = 0.17465 },
 						cf = {
 							pos = { x = -0.27787, y = 0.06509, z = 0.1083 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17255,7 +17259,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14384, y = 0.0421, z = 0.142 },
 						cf = {
 							pos = { x = 0.12791, y = 0.07705, z = 0.18105 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17271,7 +17275,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13537, y = 0.04241, z = 0.1353 },
 						cf = {
 							pos = { x = 0.26592, y = 0.0772, z = 0.03459 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17287,7 +17291,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13857, y = 0.04188, z = 0.13671 },
 						cf = {
 							pos = { x = 0.09536, y = 0.07694, z = -0.00057 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17303,7 +17307,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13766, y = 0.0422, z = 0.139 },
 						cf = {
 							pos = { x = -0.05037, y = 0.0771, z = 0.17166 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17319,7 +17323,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14002, y = 0.04159, z = 0.13937 },
 						cf = {
 							pos = { x = 0.1719, y = 0.07679, z = -0.15478 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17334,7 +17338,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.28227, y = 0.07883, z = 0.28227 },
 						cf = {
 							pos = { x = -0.18018, y = 0.1158, z = -0.1287 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17363,7 +17367,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17380,7 +17384,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.69735, y = 0.01582, z = 0.67346 },
 						cf = {
 							pos = { x = -0.02334, y = 0.06272, z = -0.00231 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17401,7 +17405,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17418,7 +17422,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.67379, y = 0.15002, z = 0.66206 },
 						cf = {
 							pos = { x = -0.03333, y = 0.12982, z = -0.00052 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17439,7 +17443,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17456,7 +17460,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4775, y = 0.14828, z = 0.32113 },
 						cf = {
 							pos = { x = -0.01453, y = 0.13066, z = 0.17355 },
-							rot = { 0.99996, 0, 0.00847, 0, 1, 0, -0.00847, 0, 0.99996 },
+							rot = { -0.99996, 0, -0.00847, 0, 1, 0, 0.00847, 0, -0.99996 },
 						},
 						role = "solid",
 					},
@@ -17472,7 +17476,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70116, y = 0.14981, z = 0.65434 },
 						cf = {
 							pos = { x = -0.01321, y = 0.12968, z = 0.00144 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17493,7 +17497,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17510,7 +17514,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4775, y = 0.14828, z = 0.32113 },
 						cf = {
 							pos = { x = -0.01339, y = 0.13066, z = 0.17228 },
-							rot = { 1, 0, 0.00041, 0, 1, 0, -0.00041, 0, 1 },
+							rot = { -1, 0, -0.00041, 0, 1, 0, 0.00041, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17526,7 +17530,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47788, y = 0.1481, z = 0.32111 },
 						cf = {
 							pos = { x = -0.10771, y = 0.13077, z = 0.05702 },
-							rot = { 0.99989, 0, 0.01491, 0, 1, 0, -0.01491, 0, 0.99989 },
+							rot = { -0.99989, 0, -0.01491, 0, 1, 0, 0.01491, 0, -0.99989 },
 						},
 						role = "solid",
 					},
@@ -17542,7 +17546,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.67434, y = 0.14237, z = 0.66594 },
 						cf = {
 							pos = { x = -0.07935, y = 0.12621, z = -0.01044 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17563,7 +17567,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17580,7 +17584,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4775, y = 0.14828, z = 0.32113 },
 						cf = {
 							pos = { x = -0.01002, y = 0.13066, z = 0.1697 },
-							rot = { 0.99998, 0, -0.00687, 0, 1, 0, 0.00687, 0, 0.99998 },
+							rot = { -0.99998, 0, 0.00687, 0, 1, 0, -0.00687, 0, -0.99998 },
 						},
 						role = "solid",
 					},
@@ -17596,7 +17600,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47788, y = 0.1481, z = 0.32111 },
 						cf = {
 							pos = { x = -0.1027, y = 0.13077, z = 0.05364 },
-							rot = { 0.99994, 0, 0.01055, 0, 1, 0, -0.01055, 0, 0.99994 },
+							rot = { -0.99994, 0, -0.01055, 0, 1, 0, 0.01055, 0, -0.99994 },
 						},
 						role = "solid",
 					},
@@ -17612,7 +17616,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47766, y = 0.14791, z = 0.32104 },
 						cf = {
 							pos = { x = -0.17414, y = 0.13042, z = -0.07666 },
-							rot = { 0.99992, 0, 0.01294, 0, 1, 0, -0.01294, 0, 0.99992 },
+							rot = { -0.99992, 0, -0.01294, 0, 1, 0, 0.01294, 0, -0.99992 },
 						},
 						role = "solid",
 					},
@@ -17628,7 +17632,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.54385, y = 0.14241, z = 0.74836 },
 						cf = {
 							pos = { x = -0.05269, y = 0.12635, z = 0.03971 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17649,7 +17653,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17666,7 +17670,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4775, y = 0.14828, z = 0.32113 },
 						cf = {
 							pos = { x = -0.00963, y = 0.13066, z = 0.16995 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17682,7 +17686,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47788, y = 0.1481, z = 0.32111 },
 						cf = {
 							pos = { x = -0.10633, y = 0.13077, z = 0.05512 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17698,7 +17702,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47766, y = 0.14791, z = 0.32104 },
 						cf = {
 							pos = { x = -0.17769, y = 0.13042, z = -0.07539 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17714,7 +17718,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47759, y = 0.14821, z = 0.32203 },
 						cf = {
 							pos = { x = -0.07162, y = 0.25198, z = 0.12041 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17730,7 +17734,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.60976, y = 0.14348, z = 0.65319 },
 						cf = {
 							pos = { x = -0.0378, y = 0.12639, z = 0.08381 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17751,7 +17755,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17768,7 +17772,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4775, y = 0.14828, z = 0.32113 },
 						cf = {
 							pos = { x = -0.00963, y = 0.13066, z = 0.16995 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17784,7 +17788,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47788, y = 0.1481, z = 0.32111 },
 						cf = {
 							pos = { x = -0.10633, y = 0.13077, z = 0.05512 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17800,7 +17804,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47766, y = 0.14791, z = 0.32104 },
 						cf = {
 							pos = { x = -0.17769, y = 0.13042, z = -0.07539 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17816,7 +17820,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47759, y = 0.14821, z = 0.32203 },
 						cf = {
 							pos = { x = -0.07162, y = 0.25198, z = 0.12041 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17832,7 +17836,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47784, y = 0.14803, z = 0.32191 },
 						cf = {
 							pos = { x = -0.14346, y = 0.25216, z = -0.00965 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17861,7 +17865,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17878,7 +17882,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.39147, y = 0.02042, z = 0.4166 },
 						cf = {
 							pos = { x = 0.01307, y = 0.06321, z = 0.00004 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17899,7 +17903,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17916,7 +17920,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27004, y = 0.09515, z = 0.26875 },
 						cf = {
 							pos = { x = 0.07866, y = 0.10058, z = -0.10229 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17937,7 +17941,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17954,7 +17958,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.40201, y = 0.13015, z = 0.39245 },
 						cf = {
 							pos = { x = 0.04907, y = 0.11807, z = -0.07189 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -17975,7 +17979,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -17992,7 +17996,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.543, y = 0.13072, z = 0.53547 },
 						cf = {
 							pos = { x = 0.01907, y = 0.11836, z = -0.03254 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18013,7 +18017,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -18030,7 +18034,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.58712, y = 0.13995, z = 0.58923 },
 						cf = {
 							pos = { x = -0.00398, y = 0.12297, z = -0.00415 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18051,7 +18055,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -18068,7 +18072,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.61719, y = 0.22026, z = 0.60276 },
 						cf = {
 							pos = { x = 0.00442, y = 0.16313, z = 0.00038 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18089,7 +18093,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.1, y = 0.08, z = 1.1 },
 						cf = {
 							pos = { x = 0, y = 0.04, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						vessel = true,
@@ -18106,7 +18110,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.6077, y = 0.28385, z = 0.61133 },
 						cf = {
 							pos = { x = -0.0052, y = 0.19492, z = 0.00209 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18136,7 +18140,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4, y = 0.91226, z = 0.4 },
 						cf = {
 							pos = { x = 0, y = 0.45613, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.BrownGlass",
@@ -18154,7 +18158,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14983, y = 0.312, z = 0.39313 },
 						cf = {
 							pos = { x = 0.12908, y = 0.286, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18171,7 +18175,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.17191, y = 0.04414, z = 0.17239 },
 						cf = {
 							pos = { x = 0.00048, y = 0.92793, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18201,7 +18205,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4, y = 0.91226, z = 0.4 },
 						cf = {
 							pos = { x = 0, y = 0.45613, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.SojuGlass",
@@ -18219,7 +18223,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14983, y = 0.312, z = 0.39313 },
 						cf = {
 							pos = { x = 0.12908, y = 0.286, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18236,7 +18240,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1696, y = 0.03774, z = 0.1696 },
 						cf = {
 							pos = { x = 0, y = 0.93113, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18265,7 +18269,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3, y = 0.06, z = 0.12 },
 						cf = {
 							pos = { x = 0, y = 0.03, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18295,7 +18299,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.2, y = 0.0192, z = 0.048 },
 						cf = {
 							pos = { x = 0, y = 0.0096, z = -0.036 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18312,7 +18316,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.2, y = 0.0192, z = 0.048 },
 						cf = {
 							pos = { x = 0, y = 0.0096, z = 0.036 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18342,7 +18346,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4, y = 0.35, z = 0.4 },
 						cf = {
 							pos = { x = 0, y = 0.175, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -18373,7 +18377,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7, y = 0.35, z = 0.35 },
 						cf = {
 							pos = { x = 0, y = 0.175, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18390,7 +18394,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.59802, y = 0.59942, z = 0.27339 },
 						cf = {
 							pos = { x = 0.01155, y = 0.3515, z = -0.00018 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -18424,7 +18428,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -18437,7 +18441,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.UmbraOldFashioned",
@@ -18456,7 +18460,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11013, y = 0.10851, z = 0.11734 },
 						cf = {
 							pos = { x = -0.00091, y = 0.13626, z = -0.00165 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -18474,7 +18478,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3608, y = 0.246, z = 0.3608 },
 						cf = {
 							pos = { x = 0, y = 0.137, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -18491,7 +18495,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.26247, y = 0.003, z = 0.26247 },
 						cf = {
 							pos = { x = 0, y = 0.0815, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -18514,7 +18518,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -18527,7 +18531,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.UmbraOldFashioned",
@@ -18546,7 +18550,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13986, y = 0.13368, z = 0.14428 },
 						cf = {
 							pos = { x = -0.00127, y = 0.14884, z = -0.0014 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -18564,7 +18568,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3608, y = 0.246, z = 0.3608 },
 						cf = {
 							pos = { x = 0, y = 0.137, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -18587,7 +18591,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -18600,7 +18604,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.UmbraOldFashioned",
@@ -18619,7 +18623,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.16361, y = 0.16649, z = 0.1747 },
 						cf = {
 							pos = { x = -0.00081, y = 0.16867, z = -0.00007 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -18637,7 +18641,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3608, y = 0.246, z = 0.3608 },
 						cf = {
 							pos = { x = 0, y = 0.137, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -18660,7 +18664,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -18673,7 +18677,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.UmbraOldFashioned",
@@ -18692,7 +18696,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.18974, y = 0.17299, z = 0.19611 },
 						cf = {
 							pos = { x = 0.00005, y = 0.16951, z = -0.00003 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -18710,7 +18714,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35319, y = 0.199, z = 0.35319 },
 						cf = {
 							pos = { x = 0, y = 0.1135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -18741,7 +18745,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -18754,7 +18758,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.OxbloodNegroni",
@@ -18773,7 +18777,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11013, y = 0.10851, z = 0.11734 },
 						cf = {
 							pos = { x = -0.00091, y = 0.13626, z = -0.00165 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -18791,7 +18795,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3608, y = 0.246, z = 0.3608 },
 						cf = {
 							pos = { x = 0, y = 0.137, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -18808,7 +18812,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.26247, y = 0.003, z = 0.26247 },
 						cf = {
 							pos = { x = 0, y = 0.0815, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -18831,7 +18835,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -18844,7 +18848,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.OxbloodNegroni",
@@ -18863,7 +18867,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13986, y = 0.13368, z = 0.14428 },
 						cf = {
 							pos = { x = -0.00127, y = 0.14884, z = -0.0014 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -18881,7 +18885,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3608, y = 0.246, z = 0.3608 },
 						cf = {
 							pos = { x = 0, y = 0.137, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -18904,7 +18908,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -18917,7 +18921,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.OxbloodNegroni",
@@ -18936,7 +18940,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.16361, y = 0.16649, z = 0.1747 },
 						cf = {
 							pos = { x = -0.00081, y = 0.16867, z = -0.00007 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -18954,7 +18958,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3608, y = 0.246, z = 0.3608 },
 						cf = {
 							pos = { x = 0, y = 0.137, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -18977,7 +18981,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -18990,7 +18994,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.OxbloodNegroni",
@@ -19009,7 +19013,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.18974, y = 0.17299, z = 0.19611 },
 						cf = {
 							pos = { x = 0.00005, y = 0.16951, z = -0.00003 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -19027,7 +19031,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35319, y = 0.199, z = 0.35319 },
 						cf = {
 							pos = { x = 0, y = 0.1135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -19058,7 +19062,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -19071,7 +19075,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.WalnutSmoke",
@@ -19090,7 +19094,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11013, y = 0.10851, z = 0.11734 },
 						cf = {
 							pos = { x = -0.00091, y = 0.13626, z = -0.00165 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -19108,7 +19112,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3608, y = 0.246, z = 0.3608 },
 						cf = {
 							pos = { x = 0, y = 0.137, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -19125,7 +19129,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.26247, y = 0.003, z = 0.26247 },
 						cf = {
 							pos = { x = 0, y = 0.0815, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -19148,7 +19152,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -19161,7 +19165,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.WalnutSmoke",
@@ -19180,7 +19184,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.13986, y = 0.13368, z = 0.14428 },
 						cf = {
 							pos = { x = -0.00127, y = 0.14884, z = -0.0014 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -19198,7 +19202,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3608, y = 0.246, z = 0.3608 },
 						cf = {
 							pos = { x = 0, y = 0.137, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -19221,7 +19225,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -19234,7 +19238,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.WalnutSmoke",
@@ -19253,7 +19257,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.16361, y = 0.16649, z = 0.1747 },
 						cf = {
 							pos = { x = -0.00081, y = 0.16867, z = -0.00007 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -19271,7 +19275,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3608, y = 0.246, z = 0.3608 },
 						cf = {
 							pos = { x = 0, y = 0.137, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -19294,7 +19298,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.356, y = 0.27, z = 0.356 },
 						cf = {
 							pos = { x = 0, y = 0.135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -19307,7 +19311,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.133, y = 0.30265, z = 0.30265 },
 						cf = {
 							pos = { x = 0, y = 0.1465, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.WalnutSmoke",
@@ -19326,7 +19330,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.18974, y = 0.17299, z = 0.19611 },
 						cf = {
 							pos = { x = 0.00005, y = 0.16951, z = -0.00003 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Ice",
@@ -19344,7 +19348,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35319, y = 0.199, z = 0.35319 },
 						cf = {
 							pos = { x = 0, y = 0.1135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -19375,7 +19379,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.66967, y = 0.10498, z = 0.66967 },
 						cf = {
 							pos = { x = 0, y = 0.05249, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19405,7 +19409,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.70983, y = 0.18, z = 0.70983 },
 						cf = {
 							pos = { x = 0, y = 0.09, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19422,7 +19426,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.47233, y = 0.27871, z = 0.47895 },
 						cf = {
 							pos = { x = -0.00366, y = 0.14313, z = -0.00254 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19438,7 +19442,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.21056, y = 0.04, z = 0.16281 },
 						cf = {
 							pos = { x = -0.0104, y = 0.045, z = 0.01866 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19467,7 +19471,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.51, y = 0.05, z = 0.26 },
 						cf = {
 							pos = { x = 0, y = 0.025, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19483,7 +19487,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.231, y = 0.0205, z = 0.231 },
 						cf = {
 							pos = { x = -0.125, y = 0.03175, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						look = {
@@ -19506,7 +19510,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.35998, y = 0.06162, z = 0.13692 },
 						cf = {
 							pos = { x = 0.01301, y = 0.05231, z = -0.00046 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19536,7 +19540,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.144, y = 0.03, z = 0.494 },
 						cf = {
 							pos = { x = 0, y = 0.015, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19552,7 +19556,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 1.15, y = 0.047, z = 0.5 },
 						cf = {
 							pos = { x = 0, y = 0.0265, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19568,7 +19572,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.45072, y = 0.0375, z = 0.1056 },
 						cf = {
 							pos = { x = 0.12326, y = 0.04875, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Scissors",
@@ -19585,7 +19589,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27868, y = 0.03, z = 0.27196 },
 						cf = {
 							pos = { x = -0.20987, y = 0.045, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Scissors",
@@ -19620,7 +19624,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.07, y = 0.05, z = 0.215 },
 						cf = {
 							pos = { x = 0.285, y = 0.025, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19637,7 +19641,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.94983, y = 0.04956, z = 0.045 },
 						cf = {
 							pos = { x = -0.00065, y = 0.02478, z = -0.035 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Chopsticks",
@@ -19655,7 +19659,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.94983, y = 0.04956, z = 0.045 },
 						cf = {
 							pos = { x = -0.00065, y = 0.02478, z = 0.035 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						model = "Chopsticks",
@@ -19688,7 +19692,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3, y = 0.9, z = 0.3 },
 						cf = {
 							pos = { x = 0, y = 0.45, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.SojuGlass",
@@ -19706,7 +19710,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11321, y = 0.323, z = 0.29678 },
 						cf = {
 							pos = { x = 0.0974, y = 0.3135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19723,7 +19727,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1506, y = 0.05, z = 0.1506 },
 						cf = {
 							pos = { x = 0, y = 0.925, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19735,7 +19739,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4563, y = 0.266, z = 0.266 },
 						cf = {
 							pos = { x = 0, y = 0.25315, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -19759,7 +19763,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3024, y = 0.1622, z = 0.3024 },
 						cf = {
 							pos = { x = 0, y = 0.1036, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -19782,7 +19786,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3, y = 0.9, z = 0.3 },
 						cf = {
 							pos = { x = 0, y = 0.45, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.SojuGlass",
@@ -19800,7 +19804,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11321, y = 0.323, z = 0.29678 },
 						cf = {
 							pos = { x = 0.0974, y = 0.3135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19817,7 +19821,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1506, y = 0.05, z = 0.1506 },
 						cf = {
 							pos = { x = 0, y = 0.925, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19829,7 +19833,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4563, y = 0.266, z = 0.266 },
 						cf = {
 							pos = { x = 0, y = 0.25315, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -19853,7 +19857,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3024, y = 0.06769, z = 0.3024 },
 						cf = {
 							pos = { x = 0, y = 0.05634, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -19876,7 +19880,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3, y = 0.9, z = 0.3 },
 						cf = {
 							pos = { x = 0, y = 0.45, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.SojuGlass",
@@ -19894,7 +19898,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11321, y = 0.323, z = 0.29678 },
 						cf = {
 							pos = { x = 0.0974, y = 0.3135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19911,7 +19915,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1506, y = 0.05, z = 0.1506 },
 						cf = {
 							pos = { x = 0, y = 0.925, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -19923,7 +19927,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4563, y = 0.266, z = 0.266 },
 						cf = {
 							pos = { x = 0, y = 0.25315, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -19947,7 +19951,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3024, y = 0.13287, z = 0.3024 },
 						cf = {
 							pos = { x = 0, y = 0.08894, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -19970,7 +19974,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3, y = 0.9, z = 0.3 },
 						cf = {
 							pos = { x = 0, y = 0.45, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.SojuGlass",
@@ -19988,7 +19992,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11321, y = 0.323, z = 0.29678 },
 						cf = {
 							pos = { x = 0.0974, y = 0.3135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20005,7 +20009,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1506, y = 0.05, z = 0.1506 },
 						cf = {
 							pos = { x = 0, y = 0.925, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20017,7 +20021,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4563, y = 0.266, z = 0.266 },
 						cf = {
 							pos = { x = 0, y = 0.25315, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -20041,7 +20045,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3024, y = 0.19806, z = 0.3024 },
 						cf = {
 							pos = { x = 0, y = 0.12153, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20064,7 +20068,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3, y = 0.9, z = 0.3 },
 						cf = {
 							pos = { x = 0, y = 0.45, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.SojuGlass",
@@ -20082,7 +20086,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11321, y = 0.323, z = 0.29678 },
 						cf = {
 							pos = { x = 0.0974, y = 0.3135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20099,7 +20103,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1506, y = 0.05, z = 0.1506 },
 						cf = {
 							pos = { x = 0, y = 0.925, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20111,7 +20115,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4563, y = 0.266, z = 0.266 },
 						cf = {
 							pos = { x = 0, y = 0.25315, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -20135,7 +20139,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3024, y = 0.26324, z = 0.3024 },
 						cf = {
 							pos = { x = 0, y = 0.15412, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20158,7 +20162,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3, y = 0.9, z = 0.3 },
 						cf = {
 							pos = { x = 0, y = 0.45, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.SojuGlass",
@@ -20176,7 +20180,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11321, y = 0.323, z = 0.29678 },
 						cf = {
 							pos = { x = 0.0974, y = 0.3135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20193,7 +20197,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1506, y = 0.05, z = 0.1506 },
 						cf = {
 							pos = { x = 0, y = 0.925, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20205,7 +20209,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4563, y = 0.266, z = 0.266 },
 						cf = {
 							pos = { x = 0, y = 0.25315, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -20229,7 +20233,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3024, y = 0.32843, z = 0.3024 },
 						cf = {
 							pos = { x = 0, y = 0.18671, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20252,7 +20256,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3, y = 0.9, z = 0.3 },
 						cf = {
 							pos = { x = 0, y = 0.45, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.SojuGlass",
@@ -20270,7 +20274,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11321, y = 0.323, z = 0.29678 },
 						cf = {
 							pos = { x = 0.0974, y = 0.3135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20287,7 +20291,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1506, y = 0.05, z = 0.1506 },
 						cf = {
 							pos = { x = 0, y = 0.925, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20299,7 +20303,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4563, y = 0.266, z = 0.266 },
 						cf = {
 							pos = { x = 0, y = 0.25315, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -20323,7 +20327,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3024, y = 0.39361, z = 0.3024 },
 						cf = {
 							pos = { x = 0, y = 0.21931, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20346,7 +20350,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3, y = 0.9, z = 0.3 },
 						cf = {
 							pos = { x = 0, y = 0.45, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.SojuGlass",
@@ -20364,7 +20368,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11321, y = 0.323, z = 0.29678 },
 						cf = {
 							pos = { x = 0.0974, y = 0.3135, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20381,7 +20385,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.1506, y = 0.05, z = 0.1506 },
 						cf = {
 							pos = { x = 0, y = 0.925, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20393,7 +20397,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.4563, y = 0.266, z = 0.266 },
 						cf = {
 							pos = { x = 0, y = 0.25315, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -20417,7 +20421,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3024, y = 0.4588, z = 0.3024 },
 						cf = {
 							pos = { x = 0, y = 0.2519, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20448,7 +20452,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.176, y = 0.15, z = 0.176 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -20462,7 +20466,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09775, y = 0.14414, z = 0.14414 },
 						cf = {
 							pos = { x = 0, y = 0.08388, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -20486,7 +20490,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15695, y = 0.08465, z = 0.15695 },
 						cf = {
 							pos = { x = 0, y = 0.05133, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20509,7 +20513,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.176, y = 0.15, z = 0.176 },
 						cf = {
 							pos = { x = 0, y = 0.075, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -20523,7 +20527,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.09775, y = 0.14414, z = 0.14414 },
 						cf = {
 							pos = { x = 0, y = 0.08388, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -20547,7 +20551,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.17623, y = 0.12575, z = 0.17623 },
 						cf = {
 							pos = { x = 0, y = 0.07187, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20577,7 +20581,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.50042, y = 0.0064, z = 0.3089 },
 						cf = {
 							pos = { x = -0.02003, y = 0.0032, z = 0.00288 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Food.Models.Finish.Spill",
@@ -20608,7 +20612,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27, y = 0.5, z = 0.27 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -20621,7 +20625,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.18124, y = 0.20021, z = 0.20021 },
 						cf = {
 							pos = { x = 0, y = 0.36258, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Halo",
@@ -20640,7 +20644,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2748, y = 0.25377, z = 0.2748 },
 						cf = {
 							pos = { x = 0, y = 0.36812, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20657,7 +20661,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.11761, y = 0.006, z = 0.11761 },
 						cf = {
 							pos = { x = 0, y = 0.27496, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20680,7 +20684,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27, y = 0.5, z = 0.27 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -20693,7 +20697,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.18124, y = 0.20021, z = 0.20021 },
 						cf = {
 							pos = { x = 0, y = 0.36258, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Halo",
@@ -20712,7 +20716,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2748, y = 0.25377, z = 0.2748 },
 						cf = {
 							pos = { x = 0, y = 0.36812, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20735,7 +20739,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27, y = 0.5, z = 0.27 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -20748,7 +20752,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.18124, y = 0.23102, z = 0.23102 },
 						cf = {
 							pos = { x = 0, y = 0.36258, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Halo",
@@ -20767,7 +20771,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2748, y = 0.25377, z = 0.2748 },
 						cf = {
 							pos = { x = 0, y = 0.36812, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20790,7 +20794,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27, y = 0.5, z = 0.27 },
 						cf = {
 							pos = { x = 0, y = 0.25, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -20803,7 +20807,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.18124, y = 0.241, z = 0.241 },
 						cf = {
 							pos = { x = 0, y = 0.36258, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Halo",
@@ -20822,7 +20826,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27145, y = 0.21197, z = 0.27145 },
 						cf = {
 							pos = { x = 0, y = 0.34722, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -20852,7 +20856,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20868,7 +20872,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5396, y = 0.174, z = 0.5396 },
 						cf = {
 							pos = { x = 0, y = 0.147, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20889,7 +20893,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20905,7 +20909,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.542, y = 0.11145, z = 0.542 },
 						cf = {
 							pos = { x = 0, y = 0.17828, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20926,7 +20930,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20942,7 +20946,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.542, y = 0.10732, z = 0.542 },
 						cf = {
 							pos = { x = 0, y = 0.18034, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20963,7 +20967,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -20979,7 +20983,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.54548, y = 0.09976, z = 0.54548 },
 						cf = {
 							pos = { x = 0, y = 0.18412, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21000,7 +21004,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21016,7 +21020,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55091, y = 0.09198, z = 0.55091 },
 						cf = {
 							pos = { x = 0, y = 0.18801, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21037,7 +21041,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21053,7 +21057,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55525, y = 0.08362, z = 0.55525 },
 						cf = {
 							pos = { x = 0, y = 0.19219, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21074,7 +21078,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21090,7 +21094,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5585, y = 0.07884, z = 0.5585 },
 						cf = {
 							pos = { x = 0, y = 0.20293, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21111,7 +21115,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21127,7 +21131,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5604, y = 0.07884, z = 0.5604 },
 						cf = {
 							pos = { x = 0, y = 0.21746, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21148,7 +21152,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21164,7 +21168,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5599, y = 0.07884, z = 0.5599 },
 						cf = {
 							pos = { x = 0.00003, y = 0.23325, z = 0.00001 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21193,7 +21197,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21209,7 +21213,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5396, y = 0.221, z = 0.5396 },
 						cf = {
 							pos = { x = 0, y = 0.1705, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21230,7 +21234,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21246,7 +21250,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.46748, y = 0.12302, z = 0.52212 },
 						cf = {
 							pos = { x = -0.02859, y = 0.12151, z = -0.00511 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21267,7 +21271,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21283,7 +21287,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.52979, y = 0.12302, z = 0.52979 },
 						cf = {
 							pos = { x = -0.00257, y = 0.12151, z = -0.00257 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21304,7 +21308,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21320,7 +21324,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.54151, y = 0.12302, z = 0.54005 },
 						cf = {
 							pos = { x = -0.00019, y = 0.12151, z = -0.00058 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21341,7 +21345,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21357,7 +21361,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55218, y = 0.06455, z = 0.55196 },
 						cf = {
 							pos = { x = -0.00015, y = 0.16248, z = 0.00001 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21378,7 +21382,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21394,7 +21398,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55823, y = 0.06374, z = 0.55811 },
 						cf = {
 							pos = { x = -0.00009, y = 0.19219, z = 0.00001 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21415,7 +21419,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21431,7 +21435,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5604, y = 0.05289, z = 0.5604 },
 						cf = {
 							pos = { x = 0, y = 0.22272, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21452,7 +21456,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21468,7 +21472,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55984, y = 0.05772, z = 0.55991 },
 						cf = {
 							pos = { x = 0.00005, y = 0.24882, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21489,7 +21493,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21505,7 +21509,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55644, y = 0.05174, z = 0.55691 },
 						cf = {
 							pos = { x = 0.00028, y = 0.27988, z = -0.00001 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21534,7 +21538,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21550,7 +21554,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5396, y = 0.174, z = 0.5396 },
 						cf = {
 							pos = { x = 0, y = 0.147, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21571,7 +21575,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21587,7 +21591,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55115, y = 0.0924, z = 0.55115 },
 						cf = {
 							pos = { x = 0, y = 0.1948, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21608,7 +21612,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21624,7 +21628,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55225, y = 0.09214, z = 0.55225 },
 						cf = {
 							pos = { x = 0, y = 0.19493, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21645,7 +21649,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21661,7 +21665,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55426, y = 0.08677, z = 0.55426 },
 						cf = {
 							pos = { x = 0, y = 0.19762, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21682,7 +21686,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21698,7 +21702,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.55688, y = 0.08636, z = 0.55688 },
 						cf = {
 							pos = { x = 0, y = 0.19783, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21719,7 +21723,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21735,7 +21739,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5584, y = 0.07992, z = 0.5584 },
 						cf = {
 							pos = { x = 0, y = 0.20261, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21756,7 +21760,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21772,7 +21776,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56006, y = 0.07992, z = 0.56006 },
 						cf = {
 							pos = { x = 0, y = 0.21196, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21793,7 +21797,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21809,7 +21813,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5604, y = 0.09065, z = 0.5604 },
 						cf = {
 							pos = { x = 0, y = 0.22064, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21830,7 +21834,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.7794, y = 0.3, z = 0.63992 },
 						cf = {
 							pos = { x = 0, y = 0.15, z = -0.00033 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21846,7 +21850,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.5599, y = 0.09065, z = 0.5599 },
 						cf = {
 							pos = { x = 0.00003, y = 0.23187, z = 0.00001 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21875,7 +21879,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.62, y = 0.37688, z = 0.21232 },
 						cf = {
 							pos = { x = 0, y = 0.22042, z = 0.04341 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21891,7 +21895,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.496, y = 0.2752, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.1376, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21929,7 +21933,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22, y = 0.62, z = 0.22 },
 						cf = {
 							pos = { x = 0, y = 0.31, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -21942,7 +21946,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.456, y = 0.18781, z = 0.18781 },
 						cf = {
 							pos = { x = 0, y = 0.278, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Moonwater",
@@ -21961,7 +21965,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14515, y = 0.09955, z = 0.10864 },
 						cf = {
 							pos = { x = 0, y = 0.10178, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -21978,7 +21982,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2248, y = 0.6056, z = 0.2248 },
 						cf = {
 							pos = { x = 0, y = 0.3112, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -21995,7 +21999,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.16413, y = 0.003, z = 0.16413 },
 						cf = {
 							pos = { x = 0, y = 0.0515, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22018,7 +22022,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22, y = 0.62, z = 0.22 },
 						cf = {
 							pos = { x = 0, y = 0.31, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -22031,7 +22035,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.456, y = 0.18781, z = 0.18781 },
 						cf = {
 							pos = { x = 0, y = 0.278, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Moonwater",
@@ -22050,7 +22054,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14887, y = 0.10197, z = 0.11165 },
 						cf = {
 							pos = { x = 0, y = 0.20801, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22067,7 +22071,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2248, y = 0.6056, z = 0.2248 },
 						cf = {
 							pos = { x = 0, y = 0.3112, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22090,7 +22094,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22, y = 0.62, z = 0.22 },
 						cf = {
 							pos = { x = 0, y = 0.31, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -22103,7 +22107,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.456, y = 0.18781, z = 0.18781 },
 						cf = {
 							pos = { x = 0, y = 0.278, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Moonwater",
@@ -22122,7 +22126,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15285, y = 0.10457, z = 0.11483 },
 						cf = {
 							pos = { x = 0, y = 0.32264, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22139,7 +22143,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2248, y = 0.6056, z = 0.2248 },
 						cf = {
 							pos = { x = 0, y = 0.3112, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22162,7 +22166,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22, y = 0.62, z = 0.22 },
 						cf = {
 							pos = { x = 0, y = 0.31, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -22175,7 +22179,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.456, y = 0.18781, z = 0.18781 },
 						cf = {
 							pos = { x = 0, y = 0.278, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Moonwater",
@@ -22194,7 +22198,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15682, y = 0.10717, z = 0.11801 },
 						cf = {
 							pos = { x = 0, y = 0.43726, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22211,7 +22215,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2248, y = 0.6056, z = 0.2248 },
 						cf = {
 							pos = { x = 0, y = 0.3112, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22234,7 +22238,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22, y = 0.62, z = 0.22 },
 						cf = {
 							pos = { x = 0, y = 0.31, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -22247,7 +22251,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.456, y = 0.18781, z = 0.18781 },
 						cf = {
 							pos = { x = 0, y = 0.278, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.Moonwater",
@@ -22266,7 +22270,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15992, y = 0.10915, z = 0.12058 },
 						cf = {
 							pos = { x = 0, y = 0.55157, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22283,7 +22287,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22005, y = 0.5, z = 0.22005 },
 						cf = {
 							pos = { x = 0, y = 0.2584, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22314,7 +22318,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22, y = 0.62, z = 0.22 },
 						cf = {
 							pos = { x = 0, y = 0.31, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -22327,7 +22331,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.456, y = 0.18781, z = 0.18781 },
 						cf = {
 							pos = { x = 0, y = 0.278, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.LightstickSoda",
@@ -22346,7 +22350,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14515, y = 0.09955, z = 0.10864 },
 						cf = {
 							pos = { x = 0, y = 0.10178, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22358,7 +22362,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06795, y = 0.66795, z = 0.018 },
 						cf = {
 							pos = { x = 0.025, y = 0.395, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "glow",
 						finish = "Palette.LaserRed",
@@ -22376,7 +22380,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2248, y = 0.566, z = 0.2248 },
 						cf = {
 							pos = { x = 0, y = 0.331, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22393,7 +22397,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.16413, y = 0.003, z = 0.16413 },
 						cf = {
 							pos = { x = 0, y = 0.0515, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22416,7 +22420,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22, y = 0.62, z = 0.22 },
 						cf = {
 							pos = { x = 0, y = 0.31, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -22429,7 +22433,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.456, y = 0.18781, z = 0.18781 },
 						cf = {
 							pos = { x = 0, y = 0.278, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.LightstickSoda",
@@ -22448,7 +22452,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.14887, y = 0.10197, z = 0.11165 },
 						cf = {
 							pos = { x = 0, y = 0.20801, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22460,7 +22464,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06795, y = 0.66795, z = 0.018 },
 						cf = {
 							pos = { x = 0.025, y = 0.395, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "glow",
 						finish = "Palette.LaserRed",
@@ -22478,7 +22482,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2248, y = 0.566, z = 0.2248 },
 						cf = {
 							pos = { x = 0, y = 0.331, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22501,7 +22505,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22, y = 0.62, z = 0.22 },
 						cf = {
 							pos = { x = 0, y = 0.31, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -22514,7 +22518,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.456, y = 0.18781, z = 0.18781 },
 						cf = {
 							pos = { x = 0, y = 0.278, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.LightstickSoda",
@@ -22533,7 +22537,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15285, y = 0.10457, z = 0.11483 },
 						cf = {
 							pos = { x = 0, y = 0.32264, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22545,7 +22549,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06795, y = 0.66795, z = 0.018 },
 						cf = {
 							pos = { x = 0.025, y = 0.395, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "glow",
 						finish = "Palette.LaserRed",
@@ -22563,7 +22567,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2248, y = 0.566, z = 0.2248 },
 						cf = {
 							pos = { x = 0, y = 0.331, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22586,7 +22590,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22, y = 0.62, z = 0.22 },
 						cf = {
 							pos = { x = 0, y = 0.31, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -22599,7 +22603,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.456, y = 0.18781, z = 0.18781 },
 						cf = {
 							pos = { x = 0, y = 0.278, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.LightstickSoda",
@@ -22618,7 +22622,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15682, y = 0.10717, z = 0.11801 },
 						cf = {
 							pos = { x = 0, y = 0.43726, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22630,7 +22634,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06795, y = 0.66795, z = 0.018 },
 						cf = {
 							pos = { x = 0.025, y = 0.395, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "glow",
 						finish = "Palette.LaserRed",
@@ -22648,7 +22652,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.2248, y = 0.566, z = 0.2248 },
 						cf = {
 							pos = { x = 0, y = 0.331, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22671,7 +22675,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22, y = 0.62, z = 0.22 },
 						cf = {
 							pos = { x = 0, y = 0.31, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						finish = "Palette.Glass",
@@ -22684,7 +22688,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.456, y = 0.18781, z = 0.18781 },
 						cf = {
 							pos = { x = 0, y = 0.278, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.LightstickSoda",
@@ -22703,7 +22707,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.15992, y = 0.10915, z = 0.12058 },
 						cf = {
 							pos = { x = 0, y = 0.55157, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22715,7 +22719,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.06795, y = 0.66795, z = 0.018 },
 						cf = {
 							pos = { x = 0.025, y = 0.395, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "glow",
 						finish = "Palette.LaserRed",
@@ -22733,7 +22737,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.22005, y = 0.4604, z = 0.22005 },
 						cf = {
 							pos = { x = 0, y = 0.2782, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22764,7 +22768,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27, y = 0.235, z = 0.27 },
 						cf = {
 							pos = { x = 0, y = 0.1175, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22776,7 +22780,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12, y = 0.224, z = 0.224 },
 						cf = {
 							pos = { x = 0, y = 0.145, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BarleyTea",
@@ -22795,7 +22799,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.23806, y = 0.17337, z = 0.23806 },
 						cf = {
 							pos = { x = 0, y = 0.12231, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22818,7 +22822,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27, y = 0.235, z = 0.27 },
 						cf = {
 							pos = { x = 0, y = 0.1175, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22830,7 +22834,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12, y = 0.224, z = 0.224 },
 						cf = {
 							pos = { x = 0, y = 0.145, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BarleyTea",
@@ -22849,7 +22853,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.23806, y = 0.064, z = 0.23806 },
 						cf = {
 							pos = { x = 0, y = 0.177, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22872,7 +22876,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.27, y = 0.235, z = 0.27 },
 						cf = {
 							pos = { x = 0, y = 0.1175, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22884,7 +22888,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.12, y = 0.23601, z = 0.23601 },
 						cf = {
 							pos = { x = 0, y = 0.145, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BarleyTea",
@@ -22916,7 +22920,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78882, y = 0.4025, z = 0.48011 },
 						cf = {
 							pos = { x = 0.02161, y = 0.20125, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22928,7 +22932,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.24, y = 0.2217, z = 0.2217 },
 						cf = {
 							pos = { x = 0, y = 0.14, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BarleyTea",
@@ -22947,7 +22951,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.65729, y = 0.23416, z = 0.48196 },
 						cf = {
 							pos = { x = 0.08767, y = 0.12372, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -22970,7 +22974,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78882, y = 0.4025, z = 0.48011 },
 						cf = {
 							pos = { x = 0.02161, y = 0.20125, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -22982,7 +22986,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.24, y = 0.2217, z = 0.2217 },
 						cf = {
 							pos = { x = 0, y = 0.14, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BarleyTea",
@@ -23001,7 +23005,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.66428, y = 0.21975, z = 0.48196 },
 						cf = {
 							pos = { x = 0.09116, y = 0.13218, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23024,7 +23028,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78882, y = 0.4025, z = 0.48011 },
 						cf = {
 							pos = { x = 0.02161, y = 0.20125, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23036,7 +23040,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.24, y = 0.2217, z = 0.2217 },
 						cf = {
 							pos = { x = 0, y = 0.14, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BarleyTea",
@@ -23055,7 +23059,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.66428, y = 0.20409, z = 0.48196 },
 						cf = {
 							pos = { x = 0.09116, y = 0.14002, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23078,7 +23082,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78882, y = 0.4025, z = 0.48011 },
 						cf = {
 							pos = { x = 0.02161, y = 0.20125, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23090,7 +23094,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.24, y = 0.2217, z = 0.2217 },
 						cf = {
 							pos = { x = 0, y = 0.14, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BarleyTea",
@@ -23109,7 +23113,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.66428, y = 0.18842, z = 0.48196 },
 						cf = {
 							pos = { x = 0.09116, y = 0.14785, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23132,7 +23136,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78882, y = 0.4025, z = 0.48011 },
 						cf = {
 							pos = { x = 0.02161, y = 0.20125, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23144,7 +23148,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.24, y = 0.2217, z = 0.2217 },
 						cf = {
 							pos = { x = 0, y = 0.14, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BarleyTea",
@@ -23163,7 +23167,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.66428, y = 0.17275, z = 0.48196 },
 						cf = {
 							pos = { x = 0.09116, y = 0.15568, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23186,7 +23190,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78882, y = 0.4025, z = 0.48011 },
 						cf = {
 							pos = { x = 0.02161, y = 0.20125, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23198,7 +23202,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.24, y = 0.2217, z = 0.2217 },
 						cf = {
 							pos = { x = 0, y = 0.14, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BarleyTea",
@@ -23217,7 +23221,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.66428, y = 0.15708, z = 0.48196 },
 						cf = {
 							pos = { x = 0.09116, y = 0.16352, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23240,7 +23244,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.78882, y = 0.4025, z = 0.48011 },
 						cf = {
 							pos = { x = 0.02161, y = 0.20125, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23252,7 +23256,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.24, y = 0.2217, z = 0.2217 },
 						cf = {
 							pos = { x = 0, y = 0.14, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						finish = "Food.Models.Finish.BarleyTea",
@@ -23284,7 +23288,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 2.8, y = 0.12, z = 1.8 },
 						cf = {
 							pos = { x = 0, y = 0.06, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23300,7 +23304,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 2.80651, y = 0.054, z = 1.8 },
 						cf = {
 							pos = { x = 0, y = 0.147, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23340,7 +23344,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34, y = 0.813, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.4065, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23357,7 +23361,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.348, y = 0.7524, z = 0.348 },
 						cf = {
 							pos = { x = 0, y = 0.4788, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23369,7 +23373,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56368, y = 0.312, z = 0.312 },
 						cf = {
 							pos = { x = 0, y = 0.30184, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -23393,7 +23397,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3424, y = 0.31203, z = 0.3424 },
 						cf = {
 							pos = { x = 0, y = 0.17401, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23416,7 +23420,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34, y = 0.813, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.4065, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23433,7 +23437,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.348, y = 0.7524, z = 0.348 },
 						cf = {
 							pos = { x = 0, y = 0.4788, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23445,7 +23449,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56368, y = 0.312, z = 0.312 },
 						cf = {
 							pos = { x = 0, y = 0.30184, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -23469,7 +23473,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3424, y = 0.07246, z = 0.3424 },
 						cf = {
 							pos = { x = 0, y = 0.05423, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23492,7 +23496,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34, y = 0.813, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.4065, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23509,7 +23513,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.348, y = 0.7524, z = 0.348 },
 						cf = {
 							pos = { x = 0, y = 0.4788, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23521,7 +23525,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56368, y = 0.312, z = 0.312 },
 						cf = {
 							pos = { x = 0, y = 0.30184, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -23545,7 +23549,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3424, y = 0.14292, z = 0.3424 },
 						cf = {
 							pos = { x = 0, y = 0.08946, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23568,7 +23572,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34, y = 0.813, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.4065, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23585,7 +23589,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.348, y = 0.7524, z = 0.348 },
 						cf = {
 							pos = { x = 0, y = 0.4788, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23597,7 +23601,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56368, y = 0.312, z = 0.312 },
 						cf = {
 							pos = { x = 0, y = 0.30184, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -23621,7 +23625,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3424, y = 0.21338, z = 0.3424 },
 						cf = {
 							pos = { x = 0, y = 0.12469, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23644,7 +23648,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34, y = 0.813, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.4065, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23661,7 +23665,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.348, y = 0.7524, z = 0.348 },
 						cf = {
 							pos = { x = 0, y = 0.4788, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23673,7 +23677,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56368, y = 0.312, z = 0.312 },
 						cf = {
 							pos = { x = 0, y = 0.30184, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -23697,7 +23701,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3424, y = 0.28384, z = 0.3424 },
 						cf = {
 							pos = { x = 0, y = 0.15992, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23720,7 +23724,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34, y = 0.813, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.4065, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23737,7 +23741,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.348, y = 0.7524, z = 0.348 },
 						cf = {
 							pos = { x = 0, y = 0.4788, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23749,7 +23753,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56368, y = 0.312, z = 0.312 },
 						cf = {
 							pos = { x = 0, y = 0.30184, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -23773,7 +23777,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3424, y = 0.3543, z = 0.3424 },
 						cf = {
 							pos = { x = 0, y = 0.19515, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23796,7 +23800,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34, y = 0.813, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.4065, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23813,7 +23817,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.348, y = 0.7524, z = 0.348 },
 						cf = {
 							pos = { x = 0, y = 0.4788, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23825,7 +23829,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56368, y = 0.312, z = 0.312 },
 						cf = {
 							pos = { x = 0, y = 0.30184, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -23849,7 +23853,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3424, y = 0.42476, z = 0.3424 },
 						cf = {
 							pos = { x = 0, y = 0.23038, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23872,7 +23876,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34, y = 0.813, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.4065, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23889,7 +23893,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.348, y = 0.7524, z = 0.348 },
 						cf = {
 							pos = { x = 0, y = 0.4788, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23901,7 +23905,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56368, y = 0.312, z = 0.312 },
 						cf = {
 							pos = { x = 0, y = 0.30184, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -23925,7 +23929,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3424, y = 0.49522, z = 0.3424 },
 						cf = {
 							pos = { x = 0, y = 0.26561, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -23948,7 +23952,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.34, y = 0.813, z = 0.34 },
 						cf = {
 							pos = { x = 0, y = 0.4065, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23965,7 +23969,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.348, y = 0.7524, z = 0.348 },
 						cf = {
 							pos = { x = 0, y = 0.4788, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 					},
@@ -23977,7 +23981,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.56368, y = 0.312, z = 0.312 },
 						cf = {
 							pos = { x = 0, y = 0.30184, z = 0 },
-							rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 },
+							rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 },
 						},
 						role = "liquid",
 						look = {
@@ -24001,7 +24005,7 @@ local ITEMS: { [string]: Item } = {
 						size = { x = 0.3424, y = 0.56568, z = 0.3424 },
 						cf = {
 							pos = { x = 0, y = 0.30084, z = 0 },
-							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+							rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
 						},
 						role = "solid",
 						alpha = true,
@@ -24031,7 +24035,7 @@ local FINISHES: { [string]: Finish } = {
 				},
 				want = { "color", "metalness", "normal", "roughness" },
 				size = { x = 1, y = 0.0344, z = 0.128 },
-				cf = { pos = { x = 0, y = 0.0168, z = 0 }, rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
+				cf = { pos = { x = 0, y = 0.0168, z = 0 }, rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 } },
 			},
 			{
 				name = "CopperTongChopsticksBands",
@@ -24043,7 +24047,10 @@ local FINISHES: { [string]: Finish } = {
 				},
 				want = { "color", "metalness", "roughness" },
 				size = { x = 0.03, y = 0.0344, z = 0.132 },
-				cf = { pos = { x = -0.3, y = 0.0168, z = 0 }, rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
+				cf = {
+					pos = { x = -0.3, y = 0.0168, z = 0 },
+					rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
+				},
 			},
 		},
 	},
@@ -24062,7 +24069,7 @@ local FINISHES: { [string]: Finish } = {
 				},
 				want = { "color", "metalness", "roughness" },
 				size = { x = 1, y = 0.022, z = 0.124 },
-				cf = { pos = { x = 0, y = 0.011, z = 0 }, rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
+				cf = { pos = { x = 0, y = 0.011, z = 0 }, rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 } },
 			},
 			{
 				name = "GiltTongChopsticksBands",
@@ -24074,7 +24081,10 @@ local FINISHES: { [string]: Finish } = {
 				},
 				want = { "color", "metalness", "roughness" },
 				size = { x = 0.052, y = 0.0264, z = 0.132 },
-				cf = { pos = { x = -0.28, y = 0.0128, z = 0 }, rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
+				cf = {
+					pos = { x = -0.28, y = 0.0128, z = 0 },
+					rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
+				},
 			},
 		},
 	},
@@ -24093,7 +24103,7 @@ local FINISHES: { [string]: Finish } = {
 				},
 				want = { "color", "metalness", "roughness" },
 				size = { x = 1, y = 0.037196, z = 0.135326 },
-				cf = { pos = { x = 0, y = 0.018198, z = 0 }, rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
+				cf = { pos = { x = 0, y = 0.018198, z = 0 }, rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 } },
 			},
 		},
 	},
@@ -24112,7 +24122,7 @@ local FINISHES: { [string]: Finish } = {
 				},
 				want = { "color", "metalness", "roughness" },
 				size = { x = 1, y = 0.03, z = 0.12 },
-				cf = { pos = { x = 0, y = 0.015, z = 0 }, rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
+				cf = { pos = { x = 0, y = 0.015, z = 0 }, rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 } },
 			},
 			{
 				name = "TitaniumTongChopsticksPads",
@@ -24124,7 +24134,10 @@ local FINISHES: { [string]: Finish } = {
 				},
 				want = { "color", "metalness", "roughness" },
 				size = { x = 0.22, y = 0.0364, z = 0.128 },
-				cf = { pos = { x = -0.27, y = 0.0178, z = 0 }, rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
+				cf = {
+					pos = { x = -0.27, y = 0.0178, z = 0 },
+					rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
+				},
 			},
 		},
 	},
@@ -24143,7 +24156,7 @@ local FINISHES: { [string]: Finish } = {
 				},
 				want = { "color", "metalness", "roughness" },
 				size = { x = 1, y = 0.03, z = 0.124 },
-				cf = { pos = { x = 0, y = 0.015, z = 0 }, rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
+				cf = { pos = { x = 0, y = 0.015, z = 0 }, rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 } },
 			},
 			{
 				name = "JadeTongChopsticksBands",
@@ -24155,13 +24168,19 @@ local FINISHES: { [string]: Finish } = {
 				},
 				want = { "color", "metalness", "roughness" },
 				size = { x = 0.014, y = 0.0344, z = 0.132 },
-				cf = { pos = { x = -0.3, y = 0.0168, z = 0 }, rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 } },
+				cf = {
+					pos = { x = -0.3, y = 0.0168, z = 0 },
+					rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 },
+				},
 			},
 		},
 	},
 }
 
+local TURN: { number } = { -1, 0, 0, 0, 1, 0, 0, 0, -1 }
+
 FoodMeshes.Items = table.freeze(ITEMS)
+FoodMeshes.Turn = table.freeze(TURN)
 
 local function meshComplete(asset: string?, mapIds: Maps, want: { string }): boolean
 	if asset == nil then
