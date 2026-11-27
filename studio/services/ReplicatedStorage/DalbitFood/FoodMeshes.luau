@@ -21,8 +21,8 @@
 -- (`size`) and place (`cf`: the box's centre as `pos`, `Turn` as `rot`) in item units in the unit part's frame, its long
 -- axis along `axis`; multiply lengths by `studs` for studs.
 -- `Turn`: Roblox's mesh import turns an uploaded file's geometry 180 degrees about the mesh's own vertical (y) axis, so
--- every `rot` above ends with this turn (9 numbers by row, its own inverse) and the two cancel: the mesh shows as
--- exported. A runtime step in the item's frame (a liquid's fill) takes it off first.
+-- every mesh's `rot` above (not a `models` pivot) ends with this turn (9 numbers by row, its own inverse) and the two
+-- cancel: the mesh shows as exported. A runtime step in the item's frame (a liquid's fill) takes it off first.
 -- API: FoodMeshes.Items (frozen), FoodMeshes.complete(id): Item? (the item only when every mesh id and every wanted
 -- map id of every stage is set, else nil), FoodMeshes.Finishes (frozen), FoodMeshes.finishComplete(key): Finish? (the
 -- finish only when every mesh id and every wanted map id is set, else nil), FoodMeshes.Turn (frozen).
