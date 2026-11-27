@@ -124,8 +124,8 @@ export type Item = {
 	keep: { Keep },
 	lengths: { Length }?, -- the family it belongs to, by share (every item of the family lists all of it); nil for any other
 }
--- one mesh of a cosmetic finish: its box (`size`) and place (`cf`: the box's centre as `pos`, an identity `rot`) are item
--- units in the unit part's frame, the part's long axis along `axis`; multiply lengths by the Finish's `studs`
+-- one mesh of a cosmetic finish: its box (`size`) and place (`cf`: the box's centre as `pos`, FoodMeshes.Turn as `rot`)
+-- are item units in the unit part's frame, the part's long axis along `axis`; multiply lengths by the Finish's `studs`
 export type FinishMesh = {
 	name: string, -- the upload name
 	mesh: string?, -- its asset id, nil until set
