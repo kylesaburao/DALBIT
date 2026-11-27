@@ -10,9 +10,9 @@
 -- by the venue's MixVenues names.console, then each of MixLineNames.Console's Part and, where the venue has one, DeckPart, then
 -- Prompt; a change of venue drops them and finds the new venue's), so each player's prompts read their own words, and turns
 -- them for a player on the decks too (LEAVE THE DECKS: a press fires MixLeaveAsk's event, which MixPanel answers by opening its
--- LEAVE THE DECKS? confirm; the server does nothing on that press). On a part where the DJ panel's reopen prompt shows (the panel
--- is closed; MixReopenState) its prompt is hidden, so a part shows OPEN DECKS while the panel is closed and LEAVE THE DECKS while it
--- is open. A press of a console prompt while the action is Take sets HudNames.Attr.PromptPending on
+-- LEAVE THE DECKS? confirm; the server does nothing on that press). While the DJ panel is closed on a deck holder
+-- (MixReopenState) its prompts are hidden: the holder sees OPEN DECKS only while the panel is closed and LEAVE THE DECKS only while
+-- it is open. A press of a console prompt while the action is Take sets HudNames.Attr.PromptPending on
 -- them (the house prompt look pulses it), until MixPendRules.ended: the role landed, the call was taken back, a refusal came
 -- or the offer is over; a rebind or the script's end clears it. ProximityPrompt.Triggered fires on the triggering client
 -- (Roblox's ProximityPrompt documentation; HousePrompts connects it there too).
@@ -121,9 +121,9 @@ end
 
 local function syncPrompt(mine: MixLineView.Mine)
 	local word = MixLineView.actionWord(mine.action)
-	local reopenOn = MixReopenState.get()
-	for partName, target in prompts do
-		target.Enabled = MixPanelReopen.lineShown(word, partName, reopenOn)
+	local reopenShown = MixReopenState.get()
+	for _, target in prompts do
+		target.Enabled = MixPanelReopen.lineShown(word, reopenShown)
 		if word ~= "" then
 			target.ActionText = word
 		end
@@ -175,7 +175,7 @@ local function watch(target: Instance, names: { [string]: string })
 end
 
 watch(player, MixLineNames.Mine)
--- the reopen prompt shows or hides on a part: this part's prompt gives way to it or comes back (one console prompt per state)
+-- the DJ panel closes or opens on a deck holder: the line's prompts give way to OPEN DECKS or come back (one console prompt per state)
 scope:add(MixReopenState.onChange(schedule))
 
 local Console = MixLineNames.Console
