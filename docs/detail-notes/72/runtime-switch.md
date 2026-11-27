@@ -74,9 +74,10 @@ numbers are from the 2026-11-16 files.
     PrimaryPart (the tray's Board is kept), and the Screen and Tablet slab are untouched.
   - It adds every `FoodMeshRules.parts(item)` part, which means every stage's parts, each placement once. Each is a clone
     of the session template's MeshPart for its upload, with:
-    - Size = `size` and CFrame = pivot * `CFrame.new(components)`;
+    - Size = `size` and CFrame = pivot * `CFrame.new(components)` (each mesh's rot ends with the import turn,
+      `FoodMeshes.Turn`: Roblox's import turns a file's geometry 180 degrees about y);
     - name = `placement.name` (Liquid and Foam keep their runtime names);
-    - RelCF and FullH on the parts that ride the fill (`rides`, `fullH`), so `FoodDrinks.setFill` works unchanged;
+    - RelCF and FullH on the parts that ride the fill (`rides`, `fullH`), without the import turn, so `FoodDrinks.setFill` steps them in the item frame;
     - FoodSide and FoodRole on the tinted roles;
     - the finish's colour and material on liquid and glow, and the finish's Transparency on a textured mesh with a
       finish;
@@ -95,7 +96,7 @@ numbers are from the 2026-11-16 files.
     scale). Restage writes `RelCF` only on the shown stage's riders and liquid, removes it from the others, names the shown stage's
     liquid `Liquid`, and gives the others `MeshParkedName`. A vessel may then carry its own liquid mesh per stage: a
     flared coupe, a stemmed glass or a brass bowl, whose single liquid shape would poke through the wall as setFill
-    shortens it. setFill's contract is unchanged: one direct-child Liquid with RelCF and FullH, and riders with RelCF.
+    shortens it. setFill's contract: one direct-child Liquid with RelCF and FullH, and riders with RelCF.
     It never reaches a hidden stage's rider or liquid. The RelCF it writes is `MeshRelCF`'s offset times the model's
     `Kit.Food.Tools.ScaleAttribute` (1 without one), since HeldSize scales only RelCF and FullH, so a Tool's copy at
     HeldScale stays in scale across a stage change;
@@ -188,9 +189,9 @@ the meshes. It is unchanged.
 
 ### 2.3 `FoodModels`, `FoodDrinks`, `FoodDishes`
 
-No change to their code.
-- `setFill` (`FoodDrinks.luau:37-55`) finds the mesh Liquid, which is a direct child with RelCF and FullH. Its Size.X
-  stretch is the liquid mesh's height axis (contract section 4). Dress calls it once after building (section 1).
+- `setFill` (`FoodDrinks.luau`) finds the mesh Liquid, which is a direct child with RelCF and FullH. Its Size.X
+  stretch is the liquid mesh's height axis (contract section 4); it steps each part along its RelCF pose's X and keeps
+  the part's own rotation relative to that pose (a mesh's import turn). Dress calls it once after building (section 1).
 - `setLevel` (`FoodDishes.luau:342-373`) finds no Keep parts on a meshed dish and only sets Level. Restage shows the
   stage.
 - `framed` and the facade stay parts-only. Rings and menu cards (MenuCardModel's `{recipe, attrs}` into a recipe's full)

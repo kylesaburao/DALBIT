@@ -95,8 +95,8 @@ box and `cf`. Until `complete` returns, the item keeps its parts version (brief 
 | `tone` | yes | one side's lean (`side`): `SurfaceAppearance.Color = FoodTone.part("tone", side's stage, fraction).Color`; the map is neutral (near white with grain) so the tint gives raw to charred. |
 | `fat` | yes | one side's fat, an exact partition of the side with `tone`: Color from FoodTone.part("fat"). |
 | `sear` | yes, alpha | one side's sear and grill marks just off the surface: Color from FoodTone.part("sear"), MeshPart.Transparency = its Transparency (invisible until browning). |
-| `liquid` | no | a MeshPart named `part` (Liquid), a direct child of the model, Color, Material and Transparency from `look`; attributes `RelCF` = its `cf` relative to the pivot and `FullH` = `full_h`, so `FoodDrinks.setFill` scales Size.X and moves it unchanged. The manifest's box is the truth: RelCF and FullH come from the mesh, not the parts Liquid. |
-| `rider` | yes | a direct child named `part` (Foam) with `RelCF` = its `cf`: setFill drops it with the level and hides it at 0. |
+| `liquid` | no | a MeshPart named `part` (Liquid), a direct child of the model, Color, Material and Transparency from `look`; attributes `RelCF` = its `cf` relative to the pivot with the import turn taken off (`FoodMeshRules.unturn`: its pose in the item frame) and `FullH` = `full_h`, so `FoodDrinks.setFill` scales Size.X, steps it along that pose's X and keeps the part's own turn. The manifest's box is the truth: RelCF and FullH come from the mesh, not the parts Liquid. |
+| `rider` | yes | a direct child named `part` (Foam) with `RelCF` = its `cf` without the import turn: setFill drops it with the level and hides it at 0. |
 | `glow` | no | colour and material from `look` at run time (lit bits). |
 
 Kept parts (`keep`): the parts version's Part at `path`/`name` stays a real Part beside the meshes: `show` true keeps
