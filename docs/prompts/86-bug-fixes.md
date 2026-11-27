@@ -123,3 +123,10 @@ rule, and one Play case per changed behaviour.
   reaches them).
 - 7.7 (2026-11-27) A deck holder's notice shows in the DECKS panel header's tag spot, the same tag look and duration
   as the DJ LINE panel's notice (the user: "DECKS panel header").
+- 7.8 (2026-11-27) After the pre-Play review, the user chose:
+  - an invite the guest can't take tells the host, about the guest: "THEY'RE NOT AT THE BOOTH", "THEY'RE BUSY",
+    "THEY CAN'T DJ NOW" ("Yes, about the guest");
+  - one console prompt per state: OPEN DECKS while the DECKS panel is closed, LEAVE THE DECKS while it is open ("One per
+    state"); the prompt reads LEAVE THE DECKS as in 7.4;
+  - STAY in the LEAVE THE DECKS? confirm keeps the player on the decks and closes the panel ("STAY closes it");
+  - a notice arriving while the DECKS panel is closed opens the panel ("Panel opens").
