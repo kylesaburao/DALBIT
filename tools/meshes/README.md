@@ -57,8 +57,11 @@ constructor runs again.
 
 The item frame is Roblox's: x right, y up, z back (the wearer faces -Z). Roblox (x, y, z) is Blender (x, -z, y); with
 Blender's default FBX axes (forward -Z, up Y) that is FBX (x, y, z) again, so file coordinates equal the item frame. Roblox's import
-turns a table mesh's file geometry 180 degrees about y (measured, brief 86 item 2.1), so `tablemeshes gen` ends every
-mesh placement's rot with that turn (`IMPORT_TURN`, `FoodMeshes.Turn`).
+turns an uploaded mesh's file geometry 180 degrees about its own y around the box's centre (measured on the table meshes,
+brief 86 item 2.1, and on the cosmetics, item 4), so every placement carries that turn in the mesh's own frame and the two
+cancel: `tablemeshes gen` ends every table mesh's rot with it (`IMPORT_TURN`, exported as `FoodMeshes.Turn`), and the
+cosmetics' runtime places each mesh at `CFrame.new(centre) * turn`, a liquid mesh at its Liquid piece's cframe * turn
+(`ProfileMeshRules`' `turn`, read from `FoodMeshes.Turn`; `CatalogueMeshes` carries no rotation).
 Model in studs (1 Blender unit = 1 stud) at the unit's reference length so detail thicknesses are real. `ctx.unit` is
 the studs per item unit: PIN, NECK and POCKET 2 (UpperTorso X), HEAD and FACE 1.2 (Head Y), HAND 1.2 (LeftUpperLeg Y),
 CHOPSTICKS 0.95 and TONGS 1 (house piece X), CUP 0.15 (house cup height), PLATE 1.144 (house plate width). A dumped
