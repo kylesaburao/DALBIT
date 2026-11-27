@@ -94,6 +94,11 @@ and holding through the turn, stands 2 and 3 lit alone (274 samples, across a tr
 DalbitNpcs errors. Not observed: the release half (the NPCs' return, DjStand back, lines resuming): the held track had not
 ended 135 s after LEAVE.
 
+**Play rule (the director, 2026-11-27):** never plan a Play case that needs the user's input (a click, a key); a case
+no playtest can reach through a real client path stands on the offline tests. Mouse clicks from the MCP did not register
+in TestPlace3, and Studio's Play start hung after each Play there ("Start play hasn't finished yet"), so plan one Play
+session with every case in it.
+
 **Open items (deferred by the user, 2026-11-11: "defer future bugs to documented issues"):**
 - Brief 86 items 6 to 6.3 (g4, 2026-11-27; branch g4-86-take): the console prompt press is limited by its own act
   (MixLineAct.press; the 3 s join gap had dropped a TAKE just after JOIN at all three venues); TAKE THE DECKS pulses
