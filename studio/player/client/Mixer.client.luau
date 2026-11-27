@@ -146,7 +146,7 @@ local graph = MixerGraph.new({
 		f.Name = Names.FaderPrefix .. group
 	end,
 	onGone = InstanceGone.when,
-})
+}, MAP.MusicGroup)
 
 -- waiting Wires are tried again once, after the arrivals of the moment
 local retryDue = false

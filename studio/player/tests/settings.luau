@@ -620,7 +620,7 @@ end)
 -- either player, not only on the one the first Wire leads to.
 test("mixer: a node fed by two players regroups on a tag change of either", function()
 	local api, made, inst, wire = mock()
-	local g = MixerGraph.new(api)
+	local g = MixerGraph.new(api, "Music")
 	local pa, pb = inst("AudioPlayer", { group = "Ambience" }), inst("AudioPlayer", { group = "Effects" })
 	local node, e = inst("AudioFader"), inst("AudioEmitter")
 	g:consider(wire(pa, node))
@@ -630,8 +630,50 @@ test("mixer: a node fed by two players regroups on a tag change of either", func
 	truthy(made.faders[2] == nil and fader ~= nil, "one fader for the node")
 	pb.group = "Music"
 	truthy(g:regroup(pb) == 1 and g.groups.Music[fader] == true, "the tag on one player moves the node's fader")
-	pa.group = "Effects"
-	truthy(g:regroup(pa) == 1 and g.groups.Effects[fader] == true, "a change on the other player moves it too")
+	pb.group = "Effects"
+	truthy(g:regroup(pb) == 1 and g.groups.Music[fader] == nil, "its removal moves the fader out of music")
+	pa.group = "Music"
+	truthy(g:regroup(pa) == 1 and g.groups.Music[fader] == true, "a tag on the other player moves it too")
+end)
+
+-- Catches the hall's DJ fader (MusicDj and both decks' chains wired into one node, the deck first): the source's group
+-- came from the first player found, so the whole output went to the deck's group (Ambience) and the Music slider did
+-- not move it.
+test("mixer: a node fed by an untagged deck first and a music player second is music", function()
+	local api, made, inst, wire = mock()
+	local g = MixerGraph.new(api, "Music")
+	local deck = inst("AudioPlayer", { group = "Ambience" })
+	local deckChain, music = inst("AudioFilter"), inst("AudioPlayer", { group = "Music" })
+	local node, e = inst("AudioFader"), inst("AudioEmitter")
+	g:consider(wire(deck, deckChain))
+	g:consider(wire(deckChain, node))
+	g:consider(wire(music, node))
+	g:consider(wire(node, e))
+	local fader = made.faders[1]
+	truthy(made.faders[2] == nil and g.groups.Music[fader] == true and fader.name == "MixerMusic", "the fader is music")
+	g:setVolume("Music", 0.4)
+	near(fader.volume, 0.4, "the Music slider moves it")
+end)
+
+-- Catches a player wired into a chain after its fader exists (a deck first, then the music player): the fader stayed
+-- in the group the first player gave.
+test("mixer: a music player wired into the node after its fader exists moves the fader to music", function()
+	local api, made, inst, wire = mock()
+	local g = MixerGraph.new(api, "Music")
+	local deck, music = inst("AudioPlayer", { group = "Ambience" }), inst("AudioPlayer", { group = "Music" })
+	local node, e = inst("AudioFader"), inst("AudioEmitter")
+	g:consider(wire(deck, node))
+	g:consider(wire(node, e))
+	local fader = made.faders[1]
+	truthy(g.groups.Ambience[fader] == true, "the deck alone: Ambience")
+	g:setVolume("Music", 0.25)
+	g:setVolume("Ambience", 0.9)
+	g:consider(wire(music, node))
+	truthy(made.faders[2] == nil and g.groups.Music[fader] == true and g.groups.Ambience[fader] == nil, "moved")
+	truthy(g.ours[fader] == "Music" and fader.name == "MixerMusic", "its records and name follow")
+	near(fader.volume, 0.25, "it takes the music volume")
+	deck.group = "Effects"
+	truthy(g:regroup(deck) == 0 and g.groups.Music[fader] == true, "music still wins")
 end)
 
 test("mixer: a source that leaves the game takes its fader and filings with it", function()

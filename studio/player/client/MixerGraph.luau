@@ -6,12 +6,16 @@
 -- local AudioFader, one per source (a zone's player or filter or fader feeding many emitters has one), that the source
 -- feeds by a local Wire and every Wire from that source into an output is re-pointed from. Faders mix their inputs, so
 -- one fader per source keeps each chain's sound on its own emitters. The fader's group is the group of the AudioPlayer
--- the source's chain starts from (followed back through the Wires into each processor). A source whose chain starts at
+-- the source's chain starts from (followed back through the Wires into each processor). A source fed by several
+-- players (a zone's fader while a crossfade's tail plays; the hall's DJ fader, wired from the music player and from
+-- each deck's chain) takes the music group when any player its chain reaches is music, and otherwise the group of the
+-- first player found. A source whose chain starts at
 -- something other than an AudioPlayer (a listener, a microphone: voice chat) is left alone. A fader's group is made
--- once, when the Wire is first taken, and the tag that makes a player Music can arrive after the client wires it, so
--- regroup (the Mixer calls it as the tag is added or removed) classifies the player again and moves each of its
--- chain's faders to the group it now has, at that group's volume. A Wire whose ends or
--- chain aren't all here yet waits, and is tried again (retry) as Wires arrive or change. Nothing is inserted twice:
+-- first made when the Wire is first taken. The tag that makes a player Music can arrive after the client wires it,
+-- and a Wire from another player can join a fader's chain later, so the group is worked out again: regroup (the Mixer
+-- calls it as the tag is added or removed) for each fader whose chain reaches that player, and consider for each fader
+-- whose chain reaches the target of a Wire it files into a processor. A moved fader takes its new group's volume. A
+-- Wire whose ends or chain aren't all here yet waits, and is tried again (retry) as Wires arrive or change. Nothing is inserted twice:
 -- a Wire already from a group fader, and the Mixer's own Wires, are passed over.
 -- Every table is strong: a weak-keyed table drops an Instance's entry once no Lua value holds the Instance, though it
 -- is still in the game (nothing on the client holds a server-built player), and its fader would stop hearing the
@@ -27,6 +31,7 @@
 --   volume(fader, v)    sets the fader's Volume
 --   rename(fader, group) names the fader for its new group (as api.fader named it)
 --   onGone(inst, fn)    calls fn once when inst leaves the game (destroyed or taken out of it)
+-- The graph is made with the music group's name (Kit.Settings.Client.MusicGroup), which wins for a shared source.
 -- consider answers one of MixerGraph.RESULT: Done, Pending or Skip.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixerGraph. Mirror of studio/player/client/MixerGraph.luau in the
 -- project folder.
@@ -79,6 +84,7 @@ export type Graph = typeof(setmetatable(
 		ours: { [any]: string },
 		groups: { [string]: Set },
 		volumes: { [string]: number },
+		musicGroup: string?,
 		pending: Set,
 		hooked: Set,
 	},
@@ -104,7 +110,7 @@ function MixerGraph.classify(facts: Facts, map: GroupMap): string
 	return map.DefaultGroup
 end
 
-function MixerGraph.new(api: Api): Graph
+function MixerGraph.new(api: Api, musicGroup: string?): Graph
 	local self = {
 		api = api,
 		into = {}, -- an instance -> the set of Wires (not the Mixer's) whose target it is
@@ -113,6 +119,7 @@ function MixerGraph.new(api: Api): Graph
 		ours = {}, -- the Mixer's own faders and Wires -> their group
 		groups = {}, -- a group -> the set of its faders
 		volumes = {}, -- a group -> its volume
+		musicGroup = musicGroup, -- the group that wins for a source fed by several players
 		pending = {}, -- Wires waiting for their ends or their chain
 		hooked = {}, -- the instances api.onGone is already watching
 	}
@@ -233,6 +240,44 @@ local function reaches(self: Graph, inst: any, player: any, depth: number): bool
 	return false
 end
 
+-- Adds to `out`, in the order found, every AudioPlayer the chain of `inst` starts from (through all its Wires).
+local function players(self: Graph, inst: any, depth: number, out: { any })
+	local kind = self.api.kind(inst)
+	if kind == MixerGraph.KIND.Player then
+		if table.find(out, inst) == nil then
+			table.insert(out, inst)
+		end
+		return
+	end
+	local wires = self.into[inst]
+	if wires == nil or depth >= MAX_DEPTH or kind ~= MixerGraph.KIND.Node then
+		return
+	end
+	for wire in wires do
+		local from = self.api.source(wire)
+		if from ~= nil then
+			players(self, from, depth + 1, out)
+		end
+	end
+end
+
+-- The group of the source `inst`: the music group when any player its chain reaches is music, else the group of the
+-- first player found; nil when the chain reaches no player.
+local function groupOf(self: Graph, inst: any): string?
+	local found = {}
+	players(self, inst, 0, found)
+	local group: string? = nil
+	for _, player in found do
+		local g = self.api.classify(player)
+		if g == self.musicGroup then
+			return g
+		elseif group == nil then
+			group = g
+		end
+	end
+	return group
+end
+
 -- source's group fader, made the first time
 function MixerGraph.faderOf(self: Graph, source: any, group: string): any
 	local made = self.faders[source]
@@ -256,37 +301,50 @@ function MixerGraph.faderOf(self: Graph, source: any, group: string): any
 	return fader
 end
 
--- Classifies `player` again and moves every group fader whose chain starts at it (through any of its Wires) to the group it has now: out of the old
--- group's set and into the new one's, filed in `ours` under it, renamed and set to the new group's volume when one is
--- set. Returns how many faders moved. For a tag added or removed after the Wires were taken.
-function MixerGraph.regroup(self: Graph, player: any): number
-	local group = self.api.classify(player)
+-- moves a made fader to `group`: out of the old group's set and into the new one's, filed in `ours` under it, renamed
+-- and set to the new group's volume when one is set
+local function move(self: Graph, made: Made, group: string)
+	local old = self.groups[made.group]
+	if old ~= nil then
+		old[made.fader] = nil
+	end
+	local set = self.groups[group]
+	if set == nil then
+		set = {}
+		self.groups[group] = set
+	end
+	set[made.fader] = true
+	made.group = group
+	self.ours[made.fader], self.ours[made.wire] = group, group
+	self.api.rename(made.fader, group)
+	local v = self.volumes[group]
+	if v ~= nil then
+		self.api.volume(made.fader, v)
+	end
+end
+
+-- Works out again the group of every fader whose chain reaches `inst` (a player, or a node a Wire now feeds) and moves
+-- those that changed. Returns how many moved.
+local function refresh(self: Graph, inst: any): number
 	local moving = {}
 	for source, made in self.faders do
-		if made.group ~= group and reaches(self, source, player, 0) then
-			table.insert(moving, made)
+		if reaches(self, source, inst, 0) then
+			local group = groupOf(self, source)
+			if group ~= nil and group ~= made.group then
+				table.insert(moving, { made = made, group = group })
+			end
 		end
 	end
-	for _, made in moving do
-		local old = self.groups[made.group]
-		if old ~= nil then
-			old[made.fader] = nil
-		end
-		local set = self.groups[group]
-		if set == nil then
-			set = {}
-			self.groups[group] = set
-		end
-		set[made.fader] = true
-		made.group = group
-		self.ours[made.fader], self.ours[made.wire] = group, group
-		self.api.rename(made.fader, group)
-		local v = self.volumes[group]
-		if v ~= nil then
-			self.api.volume(made.fader, v)
-		end
+	for _, m in moving do
+		move(self, m.made, m.group)
 	end
 	return #moving
+end
+
+-- Works out again the group of each fader whose chain starts at `player` (through any of its Wires), for a tag added or
+-- removed after the Wires were taken. Returns how many faders moved.
+function MixerGraph.regroup(self: Graph, player: any): number
+	return refresh(self, player)
 end
 
 -- Considers `wire` (new, or its ends changed): files it, and puts its source's group fader before an output. Returns
@@ -303,7 +361,11 @@ function MixerGraph.consider(self: Graph, wire: any): string
 		self.pending[wire] = true
 		return MixerGraph.RESULT.Pending
 	end
-	if self.api.kind(to) ~= MixerGraph.KIND.Output then
+	local toKind = self.api.kind(to)
+	if toKind == MixerGraph.KIND.Node then
+		refresh(self, to) -- a new player in the chain of a fader already made
+	end
+	if toKind ~= MixerGraph.KIND.Output then
 		return MixerGraph.RESULT.Skip
 	end
 	if self.ours[from] ~= nil then
@@ -317,7 +379,7 @@ function MixerGraph.consider(self: Graph, wire: any): string
 		self.pending[wire] = true
 		return MixerGraph.RESULT.Pending
 	end
-	self.api.setSource(wire, MixerGraph.faderOf(self, from, self.api.classify(player)))
+	self.api.setSource(wire, MixerGraph.faderOf(self, from, groupOf(self, from) or self.api.classify(player)))
 	return MixerGraph.RESULT.Done
 end
 
