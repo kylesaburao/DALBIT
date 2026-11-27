@@ -1,5 +1,5 @@
 --!strict
--- Offline test of studio/player/client/MixReopenState.luau: the part the DJ panel's reopen prompt shows on, shared by the reopen
+-- Offline test of studio/player/client/MixReopenState.luau: whether the DJ panel is closed on a deck holder, shared by the reopen
 -- prompt and the line's console prompt. Each test names the failure it catches. Run from the repo root:
 --     luau studio/player/tests/mix_reopen_state.luau
 -- It prints one line per test; it exits with an error when a test fails.
@@ -26,12 +26,12 @@ test(
 		local stop = MixReopenState.onChange(function()
 			heard += 1
 		end)
-		MixReopenState.set("DeckPart")
-		MixReopenState.set("DeckPart")
+		MixReopenState.set(true)
+		MixReopenState.set(true)
 		assert(heard == 1, "heard " .. heard .. " times for one change")
-		assert(MixReopenState.get() == "DeckPart", "the part is held")
-		MixReopenState.set(nil)
-		assert(heard == 2 and MixReopenState.get() == nil, "the hide is heard")
+		assert(MixReopenState.get(), "the closed panel is held")
+		MixReopenState.set(false)
+		assert(heard == 2 and not MixReopenState.get(), "the open panel is heard")
 		stop()
 	end
 )
@@ -42,8 +42,8 @@ test("a stopped listener hears nothing more (catches a rebind leaking the old sc
 		heard += 1
 	end)
 	stop()
-	MixReopenState.set("Part")
-	MixReopenState.set(nil)
+	MixReopenState.set(true)
+	MixReopenState.set(false)
 	assert(heard == 0, "a stopped listener ran")
 end)
 

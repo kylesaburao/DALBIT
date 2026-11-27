@@ -4,8 +4,8 @@
 -- prompt's reach (MixLineConfig.Prompt: HoldSeconds, Distance; no line of sight needed). It hangs on the bound venue's console
 -- part MixPanelReopen.anchor picks among those found under Workspace by the venue's MixVenues names.console (each part waited
 -- for with LineWhenChild, so a deck part found after the JOIN point's moves it there, and a part destroyed drops out), and is
--- Enabled only while MixPanelReopen.shown holds. Its press runs `onPress`. The part it is shown on is MixReopenState's (nil
--- while hidden or none), so the line's console prompt on that part hides (one console prompt per state, brief 86 item 7.8).
+-- Enabled only while MixPanelReopen.shown holds. Its press runs `onPress`. Whether it shows (the panel closed on a
+-- deck holder) is MixReopenState's, so the line's console prompts hide then (one console prompt per state, brief 86 item 7.8).
 --   MixPanelReopenPrompt.new(onPress) -> Reopen
 --   Reopen.bind(entry, bound)   hang it at this venue's console (MixBound.watch's entry and session); cleaning `bound` destroys
 --                               it, so a change of venue drops it and the next bind finds the new venue's parts
@@ -34,12 +34,6 @@ function MixPanelReopenPrompt.new(onPress: () -> ()): Reopen
 	local current: ProximityPrompt? = nil -- the prompt on the anchored part, nil while none is found
 	local pressed: RBXScriptConnection? = nil -- its Triggered
 
-	-- the one place the shared state is set: the anchored part's name while the prompt is enabled on it
-	local function publish()
-		local prompt = current
-		MixReopenState.set(if enabled and prompt ~= nil and prompt.Parent ~= nil then prompt.Parent.Name else nil)
-	end
-
 	local function make(part: Instance)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = MixPanelReopen.Name
@@ -51,7 +45,6 @@ function MixPanelReopenPrompt.new(onPress: () -> ()): Reopen
 		pressed = prompt.Triggered:Connect(onPress)
 		prompt.Parent = part
 		current = prompt
-		publish()
 	end
 
 	local function drop()
@@ -63,7 +56,6 @@ function MixPanelReopenPrompt.new(onPress: () -> ()): Reopen
 		if prompt ~= nil then
 			prompt:Destroy()
 		end
-		publish()
 	end
 
 	local reopen = {} :: Reopen
@@ -109,7 +101,7 @@ function MixPanelReopenPrompt.new(onPress: () -> ()): Reopen
 		if prompt ~= nil then
 			prompt.Enabled = enabled
 		end
-		publish()
+		MixReopenState.set(enabled)
 	end
 	return reopen
 end
