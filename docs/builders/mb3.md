@@ -16,6 +16,9 @@ AssetService CreateMeshPartAsync and CreateSurfaceAppearanceAsync). Each Mesh is
 centre, glow?, liquid?, finish? }`. Glowing or animated pieces are their own untextured glow mesh; a cup's drink is a
 liquid mesh shaped to its bowl, authored in the Liquid piece's frame (height along X) so FoodDrinks.setFill works
 unchanged; the NECK stand stays parts.
+ProfileParts places each mesh at `CFrame.new(centre) * turn` (a liquid at its piece's cframe times the turn): Roblox's
+import turns a mesh file 180 degrees about y, and `ProfileMeshRules`' `turn` is `FoodMeshes.Turn` (brief 86 item 4). A
+flair Liquid's RelCF is its pose without the turn.
 
 **Pipeline** (`tools/meshes/README.md`): `dump_specs.py` (parts specs from Catalogue; the VIP and premium specs are
 on main now, so `--local` on a worktree at main), `build.py --render` (turnaround in `docs/61-captures/`), `--export --upload <folder>
@@ -54,6 +57,8 @@ gate pass; TestPlace3 Play at 2cea6802d passed (first equip of gold_moon_chopsti
 shows cup_onggi_shot and face_round_tinted as meshes). Waiting on the director's landing.
 
 **Open items:**
+- Brief 86 item 5 (builder meshes): the 8 items on parts got their ids (uploads 2026-11-27); only the 5 retired
+  tongs stay incomplete. Their templates reach MOONLIGHT with a CosmeticMeshes rerun.
 - Still on parts (no ids): chopsticks_najeon, hand_mugunghwa_bouquet, head_gat_2100, pocket_norigae_charm (the new
   batch), face_shield_shades_2100 (ShieldVisor uploaded but its Mesh id not in the CSV; listed for the user),
   hand_unbroken_lightstick (UnbrokenSteelRoughness), chopsticks_red_lacquer (BrassLine) and moon_halo (HaloGlow), both
