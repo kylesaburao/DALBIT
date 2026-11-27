@@ -327,7 +327,8 @@ test("taking the decks seats the first DJ retiring the NPC and gives them the de
 	seatDj(rig, 1)
 	eq(count(rig.log, "seat:1:" .. CHIP .. ":true"), 1, "the first DJ retires the NPC")
 	eq(count(rig.log, "take:1"), 1, "decks:take")
-	eq(rig.line.actionOf(1), Action.None, "no prompt action on the decks")
+	-- catches the deck prompt doing nothing for the DJ (brief 86 item 7.4: it reads LEAVE DECKS and opens the confirm)
+	eq(rig.line.actionOf(1), Action.LeaveDecks, "the prompt asks to leave the decks")
 end)
 
 test("a refused seat puts the player back out of the turn and warns", function()
