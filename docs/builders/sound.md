@@ -43,3 +43,8 @@ director on 2026-11-27 for brief 86 item 1 (`docs/prompts/86-bug-fixes.md`). Tes
 - TestPlace2's console repeats "ContentId ... Asset type does not match requested type" for MusicDj's asset
   129946272187651 and others (102043756780351, 138773736757090, 136675939357510, 105297737079379, 86296207348812,
   203785492), plus "124485454 ... Request asset was not found". MusicDj still plays and advances. Not fixed.
+- Seen in the brief 86 item 1 Play (TestPlace2, after a Building graft): the Mixer had wired Sound_Dj's player through
+  MixerAmbience, not MixerMusic. The Mixer classifies a player once, when it first wires it
+  (`Mixer.client.luau` classify: the MusicTag), and Playlists `begin` adds that tag on the server. A client that wires
+  the player before the tag arrives files the hall music under the ambience slider. The cause is not confirmed, and
+  this is not item 1's change. Not fixed.
