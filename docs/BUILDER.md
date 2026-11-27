@@ -36,6 +36,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
     values (quantised colours as rendered), the live instances. Places stream: a client check of Building parts first
     moves the player there and waits for them to stream in (brief 86 lost a Play reading the hall from the street spawn).
   - When no path exists, add a small hook to the owner (its name in that area's names table); never fake the state.
+    A Play case never waits on the user's input (the user, 2026-11-27: "I'm not going to click anything"): a mouse-only
+    path is driven through the request its button sends, or the case stands on offline tests.
   - Recipes are code: the implementer's gate and the pre-Play review cover them.
   - It reads a fixture's state at its source (the lens, the light's Enabled and Brightness), never through a look a
     viewer-dependent layer changes (beam fade near the camera; brief 85 lost a CAROUSEL check to it, 2026-11-25).
