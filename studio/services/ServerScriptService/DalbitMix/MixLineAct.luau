@@ -1,10 +1,13 @@
 --!strict
 -- MixLineAct: which MixLine act a request or a console prompt press is. Pure Luau, no Roblox API; requires MixLineArgs, MixLineNames,
 -- MixNames and the MixLine type. The player is a user id.
---   MixLineAct.request(line, id, request)   the verb of a checked client request (MixLineArgs.parse) as the line's act
+--   MixLineAct.request(line, id, request)   the verb of a checked client request (MixLineArgs.parse) as the line's act; Verb.Leave
+--                                           (the LEAVE THE DECKS? confirm's LEAVE, from the panel's disc or the deck prompt) is the
+--                                           seat end SeatEnd.Asked, the one leave path CLOCK OUT's ShiftEnded shares
 --   MixLineAct.promptVerb(line, id)         the verb a console prompt press is by the server's state: a stranger joins (JoinLine), a
 --                                           waiting player leaves the line (LeaveLine), a called-up player takes the decks (TakeDecks);
---                                           nil for anyone on the decks
+--                                           nil for anyone on the decks (Action.LeaveDecks: the client opens the confirm, whose LEAVE
+--                                           sends Verb.Leave)
 --   MixLineAct.press(line, id, allow)       a press of the console prompt: runs promptVerb's verb when allow(MixLineArgs.actOf(verb))
 --                                           says the sender's rate limit lets that act through, so a press is limited by the act it does;
 --                                           every press, allowed or dropped, is then counted (line.pressed), so the player always sees an answer
@@ -29,7 +32,7 @@ function MixLineAct.request(line: MixLine, id: number, request: MixLineArgs.Requ
 	elseif verb == Verb.TakeDecks then
 		line.takeDecks(id)
 	elseif verb == Verb.Leave then
-		line.leaveDecks(id)
+		line.seatEnded(id, MixLineNames.SeatEnd.Asked)
 	elseif verb == Verb.Invite and request.guest ~= nil then
 		line.invite(id, request.guest)
 	elseif verb == Verb.Accept then

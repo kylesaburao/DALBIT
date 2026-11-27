@@ -15,7 +15,8 @@
 --     REMOVE DJ) removes the hall's DJ, stopped (a shift that ended outside the line) is SeatEnd.ShiftEnded at the player's
 --     venue; a player leaving the server is SeatEnd.Left at every venue;
 --   one DJ line at a time across venues (MixVenueLine.join, asked by each venue's join): refused while the player holds a turn at
---     another venue, else any other line they wait in is left first;
+--     another venue (Refusal.OtherVenue through the owning venue's line: LEAVE THE DECKS FIRST), else any other line they wait in
+--     is left first;
 --   each player's own Player attributes (MixLineNames.Mine, PanelMine) come from one venue's line at a time, the one their
 --     requests go to (MixVenueLine.venueOf): a venue's line writes them only while it owns the player (MixLinePublish's owns),
 --     and when the owner changes, at the tick, the old owner's are cleared (MixVenue's release, by MixVenueShare.owners) before the
@@ -24,8 +25,10 @@
 --     Building's MusicRooms with DalbitSound's RoomAt inside the Building's box from Plan (a plate region, the point taken
 --     to the plate through Kit.Building); a show venue by VenueAt over its show
 --     plan), kept by MixVenuePresence. Its changed event, once per change of venue, is the one in or out event each venue's line
---     hears (setInHall: out to the venue left, in to the venue entered; the line's rules end a place held out past the grace, and
---     keep the SKIP DJ voters and the B2B guests); the tick also sets the Player attribute
+--     hears (setInHall: out to the venue left, in to the venue entered; the line's rules end a deck holder present out of its
+--     venue at that tick and any other place held out past the grace, and keep the SKIP DJ voters and the B2B guests); before
+--     it, every venue's line hears whether the player is absent (setAbsent: no character to place, the probe's second answer),
+--     so an absent deck holder keeps the grace; the tick also sets the Player attribute
 --     Kit.DjLine.MusicAreaAttribute, the DJ LINE disc's presence: the venue's id (a MixVenueNames.Id) while in a venue and off its
 --     decks (MixLineDisc.shown), nil otherwise; cleared when the script goes;
 --   each venue's closed feed (MixVenues.Entry.closed), filled here on the server's copy of the entries: ECLIPSE is closed while
@@ -205,8 +208,14 @@ local function statusAt(venue: MixVenue.Venue, id: number): MixVenueLine.Status
 	return { venue = venue.id, state = venue.line.stateOf(id), phase = venue.line.seatOf(id).phase }
 end
 
--- one DJ line at a time across venues (MixVenueLine.join): refused while the player holds a turn elsewhere, else every other
--- line they wait in is left first
+-- the venue a player's request goes to (set once the venues and presence are built)
+local venueOf: (id: number) -> MixVenue.Venue? = function(_id: number): MixVenue.Venue?
+	return nil
+end
+
+-- one DJ line at a time across venues (MixVenueLine.join): refused while the player holds a turn elsewhere (the refusal
+-- Refusal.OtherVenue reaches them through the line that owns their own attributes, venueOf's: LEAVE THE DECKS FIRST), else every
+-- other line they wait in is left first
 local function mayJoin(target: MixVenueNames.VenueId, id: number): boolean
 	local others: { MixVenueLine.Status } = {}
 	for _, venueId in order do
@@ -226,6 +235,10 @@ local function mayJoin(target: MixVenueNames.VenueId, id: number): boolean
 				.. target
 				.. "'s line refuses them"
 		)
+		local owner = venueOf(id)
+		if owner ~= nil then
+			owner.line.refuse(id, MixLineNames.Refusal.OtherVenue)
+		end
 		return false
 	end
 	for _, venueId in join.leave do
@@ -236,11 +249,6 @@ end
 
 -- the line chip's deck's one claim, held while any venue's decks hold theirs
 local claim = MixVenueShare.counted(DeckHooks.claimHall)
-
--- the venue a player's request goes to (set once the venues and presence are built)
-local venueOf: (id: number) -> MixVenue.Venue? = function(_id: number): MixVenue.Venue?
-	return nil
-end
 
 local plans: { [MixVenueNames.VenueId]: unknown } = {}
 for _, entry in entries do
@@ -407,7 +415,10 @@ end))
 local ticking = task.spawn(function()
 	while true do
 		for _, player in Players:GetPlayers() do
-			local at = venueAt(player)
+			local at, absent = venueAt(player)
+			for _, venueId in order do
+				venues[venueId].line.setAbsent(player.UserId, absent)
+			end
 			presence.set(player, at)
 			syncOwner(player.UserId)
 			showArea(player, at)

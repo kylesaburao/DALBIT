@@ -9484,7 +9484,11 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               Room<i> boxes through RoomAt, else the floor's Rest, which for
               the main floor is the hall), inside the Building only (DalbitMix
               MixPresence and MixLineProbe.presence, each tick): 60 s out of it
-              drops a waiting player from the line, and only players in it
+              drops a waiting or called-up player from the line; a player on
+              the decks (the DJ, a back to back guest, the incoming DJ) whose
+              character stands outside their venue's area loses the decks at
+              the next tick, however they left (MixLinePresence), while one
+              with no character (a respawn) keeps the 60 s; only players in it
               vote SKIP DJ or are invited back to back. The server keeps the
               Player attribute Kit.DjLine.MusicAreaAttribute true there and nil
               elsewhere. Taking the decks stands the DJ at Plan.DJ_SPOT behind
@@ -9498,8 +9502,10 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               outside it, a paired dance, a lift ride once the lifts register
               its hold) and stands once nothing holds it, or after
               Kit.Lifts.FreeSeconds anyway. However a DJ's seat ends (leaving
-              the server, the shift ending elsewhere or idle, a staff REMOVE
-              DJ or a passed SKIP DJ vote), the line decides the turn's
+              the server, the shift ending elsewhere or idle, CLOCK OUT, the
+              LEAVE THE DECKS? confirm's LEAVE (SeatEnd.Asked, the one leave
+              path, ending as CLOCK OUT does), leaving the venue, a staff
+              REMOVE DJ or a passed SKIP DJ vote), the line decides the turn's
               outcome, card and pay once (MixLineRules.seatEnded over the seat
               record in MixLineSeat: who is seated, where they stand, whether
               they earn), so the order the systems hear of it changes nothing;
@@ -9540,7 +9546,13 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               answers every press, even one its rate limit drops; a refused
               take shows the notice DECKS BUSY, TRY AGAIN when the decks are
               busy, or CAN'T TAKE THE DECKS when the seat was refused or the
-              call-up had expired), and the DJ's turn-end card for 15 s from
+              call-up had expired; every refused line press shows its notice
+              there through one table, MixLineApply's (REMOVED BY VOTE, TRY
+              LATER; ALREADY IN THE LINE; NOT YOUR TURN YET; HANDOVER UNDER
+              WAY; CAN'T PAIR WITH THEM NOW; INVITE EXPIRED; and LEAVE THE
+              DECKS FIRST for a JOIN at one venue while on the decks at
+              another), the rest silent, as is an invite refused for the
+              guest), and the DJ's turn-end card for 15 s from
               the turn's end (the set word and grades, or LEFT EARLY or SKIPPED;
               SHIFT and JOBS as the MOON paid with VIP or DOUBLE MOON applied,
               each a MOON amount (+[coin] N; MixLineView carries the numbers),

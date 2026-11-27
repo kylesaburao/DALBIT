@@ -26,6 +26,7 @@ local MixLineSpot = require("../MixLineSpot")
 local MixNames = require("../MixNames")
 local MixVenueNames = require("../MixVenueNames")
 local MixVenues = require("../MixVenues")
+local VenueAt = require("../../../../club/client/VenueAt")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -421,6 +422,44 @@ test(
 		local hall = MixVenues.find(entries, Id.Hall)
 		assert(hall ~= nil, "no hall entry")
 		expect(hall.zone == MixConfig.Audio.HallZone, "the hall's crowd zone is MixConfig.Audio.HallZone")
+	end
+)
+
+-- brief 86 item 7.5: a deck holder present out of their venue's area loses the role at the next tick, so every slot the booth
+-- stands a deck holder at (the DJ's spot, a guest's sides, a handover's rear) must be in the venue's area as the presence probe
+-- judges it: the stadium's by VenueAt over its show plan, at the root a standing avatar's middle above the slot's floor
+test(
+	"every HANMADANG booth slot is inside the stadium's area as presence judges it (catches a DJ ended on the stand)",
+	function()
+		local stadium = MixVenues.find(entries, Id.Hanmadang)
+		assert(stadium ~= nil and stadium.show ~= nil, "no HANMADANG show entry")
+		local booth = stadiumBooth()
+		assert(booth ~= nil, "the stadium has a booth")
+		local offsets = {
+			side = if booth.side ~= nil then booth.side else MixConfig.B2b.GuestOffsetStuds,
+			rear = MixConfig.Handover.RearStuds,
+		}
+		local production = SeoulShowPlan.Production
+		local zone: VenueAt.Plan = {
+			Root = { z = SeoulShowPlan.Root.z },
+			Production = { Names = { Venue = production.Names.Venue }, Spots = { Zone = production.Spots.Zone } },
+		}
+		local function inside(side: MixLineSpot.SideName)
+			local at = MixLineSpot.stand(booth.stand, side, offsets).at
+			local root = Kit.world(at[1], at[2], at[3] + Plan.AVATAR_H / 2)
+			local venue = VenueAt.of({ X = root.X, Y = root.Y, Z = root.Z }, zone)
+			expect(
+				venue == stadium.show.id,
+				side .. ": the slot is outside the stadium's area (" .. tostring(venue) .. ")"
+			)
+		end
+		local Side = MixLineSpot.Side
+		inside(Side.Spot)
+		inside(Side.Left)
+		inside(Side.Right)
+		inside(Side.Rear)
+		inside(Side.RearLeft)
+		inside(Side.RearRight)
 	end
 )
 

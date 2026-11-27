@@ -15,6 +15,7 @@ local MixDecks = require("../MixDecks")
 local MixLine = require("../MixLine")
 local MixDecksFade = require("../MixDecksFade")
 local MixLineDecks = require("../MixLineDecks")
+local SeatEnd = MixLineNames.SeatEnd
 
 local Attr, Control, Deck, Field, Verb = MixNames.Attr, MixNames.Control, MixNames.Deck, MixNames.Field, MixNames.Verb
 
@@ -325,7 +326,7 @@ test(
 	function()
 		local rig = withLine()
 		run(rig, 2)
-		lineOf(rig).leaveDecks(DJ)
+		lineOf(rig).seatEnded(DJ, SeatEnd.Asked)
 		run(rig, 2)
 		lineOf(rig).takeDecks(NEXT)
 		expect(owner(rig, Deck.A) == NEXT and owner(rig, Deck.B) == NEXT, "the next DJ does not own the decks")
@@ -349,7 +350,7 @@ test(
 		local wasPlaying = playing(rig, Deck.A)
 		press(rig, DJ, Verb.Pause, Deck.A)
 		expect(playing(rig, Deck.A) == wasPlaying, "the outgoing DJ's panel was not read-only")
-		lineOf(rig).leaveDecks(NEXT)
+		lineOf(rig).seatEnded(NEXT, SeatEnd.Asked)
 		expect(owner(rig, Deck.A) == DJ and owner(rig, Deck.B) == DJ, "the decks did not go back to the outgoing DJ")
 		run(rig, OFF_PHASE)
 		press(rig, DJ, Verb.Play, Deck.B)
@@ -384,7 +385,7 @@ test(
 		while rig.louder == nil do
 			run(rig, OFF_PHASE)
 		end
-		lineOf(rig).leaveDecks(DJ)
+		lineOf(rig).seatEnded(DJ, SeatEnd.Asked)
 		local oldEnd = rig.zone.pendingEnd
 		expect(
 			oldEnd ~= nil and oldEnd > rig.clock.now + LINE_TICK and #rig.releases == 1,
@@ -570,7 +571,7 @@ test(
 		send(rig, DJ, { [Field.Verb] = Verb.Crossfader, [Field.Value] = MixConfig.Defaults.Crossfader })
 		run(rig, OFF_PHASE)
 		expect(rig.louder == Deck.A and playing(rig, Deck.B) == true, "deck A is not the louder one with B playing")
-		lineOf(rig).leaveDecks(DJ)
+		lineOf(rig).seatEnded(DJ, SeatEnd.Asked)
 		run(rig, 30)
 		expect(knob(rig, Deck.A, Control.Filter) == MixConfig.Defaults.Knob, "deck A's filter did not go flat")
 		expect(rig.attrs[Attr.Shared.Crossfader] == 0, "the crossfader did not come to deck A")
@@ -585,7 +586,7 @@ test(
 		loopPress(rig, DJ, Deck.A, LOOP_SHORT)
 		local loopLength = rig.attrs[Attr.key(Deck.A, Attr.Deck.LoopLength)]
 		expect(type(loopLength) == "number" and loopLength ~= MixNames.Encoding.NoLoop, "LOOP set no loop")
-		lineOf(rig).leaveDecks(DJ)
+		lineOf(rig).seatEnded(DJ, SeatEnd.Asked)
 		local leftAt = rig.clock.now
 		expect(#rig.releases == 1 and rig.releases[1] > leftAt + LINE_TICK, "the house was released at once")
 		local releaseAt = rig.releases[1]
@@ -631,7 +632,7 @@ test(
 		expect(rig.louder == nil, "the louder deck did not read none within " .. UNTIL_QUIET_SECONDS .. " s")
 		expect(#rig.filled == 0, "the house filled before the DJ left")
 		expect(playing(rig, Deck.A) == true, "deck A is not playing")
-		lineOf(rig).leaveDecks(DJ)
+		lineOf(rig).seatEnded(DJ, SeatEnd.Asked)
 		expect(#rig.releases == 1 and rig.releases[1] > rig.clock.now + LINE_TICK, "the house was released at once")
 		local releaseAt = rig.releases[1]
 		run(rig, 30)
@@ -681,7 +682,7 @@ test(
 		lineOf(rig).takeDecks(DJ)
 		lineOf(rig).join(NEXT)
 		run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
-		lineOf(rig).leaveDecks(DJ)
+		lineOf(rig).seatEnded(DJ, SeatEnd.Asked)
 		expect(#rig.releases == 0, "the house was released with a player called")
 		local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
 		local pos = rig.attrs[Attr.key(Deck.A, Attr.Deck.Pos)] :: number
@@ -834,7 +835,7 @@ for _, leaving in { GUEST, DJ } do
 			local staying = if leaving == GUEST then DJ else GUEST
 			rig.clock.now += MixConfig.Turn.CapFallbackTrackSeconds * MixConfig.Turn.Songs + MixConfig.Turn.CapExtraSeconds
 			lineOf(rig).tick()
-			lineOf(rig).leaveDecks(leaving)
+			lineOf(rig).seatEnded(leaving, SeatEnd.Asked)
 			expect(
 				owner(rig, Deck.A) == staying and owner(rig, Deck.B) == staying,
 				"the one who stays does not hold both decks"
@@ -861,7 +862,7 @@ for _, leaving in { GUEST, DJ } do
 			lineOf(rig).tick()
 			lineOf(rig).takeDecks(NEXT)
 			expect(owner(rig, Deck.A) == NEXT and owner(rig, Deck.B) == NEXT, "the incoming DJ was not given the decks")
-			lineOf(rig).leaveDecks(leaving)
+			lineOf(rig).seatEnded(leaving, SeatEnd.Asked)
 			expect(owner(rig, Deck.A) == NEXT and owner(rig, Deck.B) == NEXT, "the decks left the incoming DJ")
 			run(rig, OFF_PHASE)
 			local wasPlaying = playing(rig, Deck.A)

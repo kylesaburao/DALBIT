@@ -1,8 +1,8 @@
 -- Offline test of the DJ line's presence (brief 61 items 70 to 72 and 153.1): MixLineProbe.presence over stub instances
 -- shaped as the Building's MusicRooms (BuildNames.MusicRooms' names, the real RoomAt), and the line (MixLine over the real
 -- rules and MixConfig) fed from it as Mix.server feeds it: each tick sets the player's venue in a MixVenuePresence, whose changed
--- event is the line's one in or out event. A player outside the hall's music zone drops from the
--- line after MixConfig.Line.OutOfHallSeconds, is no SKIP DJ voter and can't be a B2B guest; inside, they stay, vote and
+-- event is the line's one in or out event, and each tick feeds the line whether the player is absent. A player outside the hall's
+-- music zone drops from the line after MixConfig.Line.OutOfHallSeconds (a DJ at the next tick, an absent DJ after the grace), is no SKIP DJ voter and can't be a B2B guest; inside, they stay, vote and
 -- can be invited. MixPresence's box (a plate region) is tested here too, on the real Plan, at the identity frame and on a
 -- turned, raised one. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_presence.luau
@@ -241,6 +241,7 @@ type Rig = {
 	mine: { [number]: any },
 	strip: { last: any },
 	where: { [number]: any },
+	absent: { [number]: boolean }, -- players with no character this tick (Mix.server's probe: no venue, and absent)
 	inZone: (any, string) -> boolean,
 	venues: MixVenuePresence.Presence<number>,
 }
@@ -349,6 +350,7 @@ local function newRig(): Rig
 		mine = mine,
 		strip = strip,
 		where = {},
+		absent = {},
 		inZone = inZone,
 		venues = venues,
 	}
@@ -357,7 +359,10 @@ end
 -- one of Mix.server's ticks: every player's presence in the hall's zone, then the line's clocks
 local function tick(rig: Rig)
 	for id, at in rig.where do
-		rig.venues.set(id, if rig.inZone(player(id, at), HALL) then MixVenueNames.Id.Hall else nil)
+		local absent = rig.absent[id] == true
+		rig.line.setAbsent(id, absent)
+		local inHall = not absent and rig.inZone(player(id, at), HALL)
+		rig.venues.set(id, if inHall then MixVenueNames.Id.Hall else nil)
 	end
 	rig.line.tick()
 end
@@ -394,8 +399,9 @@ test("item 70: a line holder out of the hall drops after OutOfHallSeconds; one i
 	eq(rig.mine[3] ~= nil and rig.mine[3].place ~= nil, true, "the one in the hall keeps their place")
 end)
 
+-- brief 86 item 7.5: catches a DJ who walks or teleports out keeping the decks for the grace
 test(
-	"item 174: a DJ who walks out of the music area loses the seat after the grace, once; the next player is called",
+	"item 174: a DJ who walks out of the music area loses the seat at the next tick, once; the next player is called",
 	function()
 		local rig = newRig()
 		seatDj(rig, 1)
@@ -404,18 +410,27 @@ test(
 		rig.line.join(2)
 		rig.where[1] = IN_DINING
 		tick(rig)
-		rig.clock.now += Line.OutOfHallSeconds - 1
-		tick(rig)
-		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 0, "the seat ended before the grace")
-		rig.clock.now += 1
-		tick(rig)
-		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 1, "the DJ out past the grace keeps the seat")
+		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 1, "the DJ out of the area keeps the seat")
 		eq(rig.mine[2] ~= nil and rig.mine[2].state, MixNames.LineState.CalledUp, "the next player is not called")
 		rig.clock.now += Line.OutOfHallSeconds
 		tick(rig)
 		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 1, "the seat ended twice")
 	end
 )
+
+-- brief 86 item 7.5: catches a respawning DJ (no character) removed before the grace
+test("item 7.5: a DJ with no character keeps the seat for the grace, then loses it once", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.absent[1] = true
+	tick(rig)
+	rig.clock.now += Line.OutOfHallSeconds - 1
+	tick(rig)
+	eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 0, "the seat ended before the grace")
+	rig.clock.now += 1
+	tick(rig)
+	eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 1, "the absent DJ out past the grace keeps the seat")
+end)
 
 test("item 70: a line holder above or below the Building is out of the hall too", function()
 	local rig = newRig()

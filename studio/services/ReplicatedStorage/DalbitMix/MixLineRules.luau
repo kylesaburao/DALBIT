@@ -10,17 +10,21 @@
 -- The seat (MixLineSeat; the one record of who holds a DJ seat, at which slot, earning or not): seated(line, id, earns),
 --   placed(line, id, slot), closing(line, id) -> boolean, closed(line, id), seatOf(line, id) -> Seat, gone(why) -> boolean, and
 --   seatEnded(line, id, why, now) -> { Event }: the one input for every way a seat ends (why a MixLineNames.SeatEnd: the player
---   left the server, the shift book ended the shift, idle, staff removal, out of the area: tick feeds that one). However the seat ends, the turn's
+--   left the server, the shift book ended the shift, idle, staff removal, out of the area: tick feeds that one, the player
+--   asked to leave the decks: MixLine's Verb.Leave). However the seat ends, the turn's
 --   outcome, the cards and the line's events are decided here once; a seat already Ending (the line is closing it) is left as
 --   it is, so the order two ends arrive in changes nothing.
--- The area: setInHall(line, id, inHall, now), the one in or out of the music area event for every player, line or not. A place
---   holder (waiting, called up, the DJ, the guest, the incoming DJ) out of the area for MixConfig.Line.OutOfHallSeconds loses every
---   place they hold through one path (MixLinePresence): the line drops their entry and their seat ends as SeatEnd.OutOfArea.
+-- The area: setInHall(line, id, inHall, now), the one in or out of the music area event for every player, line or not, and
+--   setAbsent(line, id, absent), whether the player has no character to place. A place holder out of the area loses every place
+--   they hold through one path (MixLinePresence): the line drops their entry and their seat ends as SeatEnd.OutOfArea; a deck
+--   holder (the DJ, the guest, the incoming DJ) present out of the area at the next tick, anyone else (and an absent deck holder)
+--   once out for MixConfig.Line.OutOfHallSeconds.
 -- The line: new(), join(line, id, now), leaveLine(line, id, now), tick(line, now), placeOf(line, id), placeText(line, id)
 --   (YOU ARE 3RD), stateOf(line, id) (a MixNames.LineState name, nil for a stranger), djOf(line), guestOf(line).
 -- The decks: takeDecks(line, id, now), untake(line, id, now) (a take the decks refused: back at the head of the line with the
 --   misses they had, called again with a fresh call window),
---   onAir(line, now), offAir(line), fill(line, now), leaveDecks(line, id, now),
+--   onAir(line, now), offAir(line), fill(line, now), leaveDecks(line, id, now) (the turn left with no seat to end: a refused
+--   seat's roll back; a player's own leave is seatEnded(..., SeatEnd.Asked)),
 --   remove(line, now, bar) (staff), setLongestTrack(line, seconds or nil), capSeconds(line),
 --   longestTrack(keys, lengthOf) (the longest of the keys' lengths, nil with none). See MixLineTurn.
 -- Who holds the decks (MixLineHolds; a projection of the line, never a copy of it): decksOf(line, now) -> Holds (each deck's
@@ -86,6 +90,7 @@ local MixLineRules = {
 	longestTrack = MixLineData.longestTrack,
 	isBarred = MixLineData.isBarred,
 	setInHall = MixLinePresence.setInHall,
+	setAbsent = MixLinePresence.setAbsent,
 	placeOf = MixLineQueue.placeOf,
 	placeText = MixLineQueue.placeText,
 	stateOf = MixLineQueue.stateOf,
