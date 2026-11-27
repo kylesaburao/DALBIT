@@ -6733,6 +6733,9 @@ House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
               stand on, no cap for the input, an error building the pill) is
               put back to Roblox's default style with PromptHouse false and
               one warning, so Roblox draws it: no prompt is left unseen.
+              A prompt with the client-side attribute PromptPending true
+              pulses the pending outline (HudPulse, Led, after PendingDelay;
+              steady under REDUCE MOTION) on its pill until it goes false.
               Prompt makers change nothing. Rules in
               HousePromptRules; offline test
               studio/player/tests/house_prompts.luau.
@@ -9528,7 +9531,8 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               The line's cards (MixLineHud) stand at
               the left edge under the chat window and its input bar: YOU'RE
               UP, TAKE THE DECKS with its clock (the take is the booth
-              prompt), and the DJ's turn-end card for 15 s from
+              prompt, which pulses from the press until the player is the
+              DJ, a new call, a refusal or the offer's end), and the DJ's turn-end card for 15 s from
               the turn's end (the set word and grades, or LEFT EARLY or SKIPPED;
               SHIFT and JOBS as the MOON paid with VIP or DOUBLE MOON applied,
               each a MOON amount (+[coin] N; MixLineView carries the numbers),
