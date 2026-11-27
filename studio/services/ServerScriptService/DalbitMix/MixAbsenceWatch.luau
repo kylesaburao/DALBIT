@@ -13,6 +13,8 @@ local MixLineAbsence = require("../../ReplicatedStorage/DalbitMix/MixLineAbsence
 
 local HUMANOID_WAIT = 5 -- seconds a new character is given to show its Humanoid; without one only its removal is noted
 
+local CLASS = table.freeze({ Humanoid = "Humanoid" })
+
 local MixAbsenceWatch = {}
 
 local function watch(player: Player, absence: MixLineAbsence.Absence): () -> ()
@@ -29,8 +31,9 @@ local function watch(player: Player, absence: MixLineAbsence.Absence): () -> ()
 		release()
 		local held = Scope.new()
 		character = held
-		local humanoid = model:FindFirstChildOfClass("Humanoid") or model:WaitForChild("Humanoid", HUMANOID_WAIT)
-		if humanoid ~= nil and humanoid:IsA("Humanoid") and character == held then
+		local humanoid = model:FindFirstChildOfClass(CLASS.Humanoid)
+			or model:WaitForChild(CLASS.Humanoid, HUMANOID_WAIT)
+		if humanoid ~= nil and humanoid:IsA(CLASS.Humanoid) and character == held then
 			held:add(humanoid.Died:Connect(function()
 				absence.died(id, model)
 			end))
