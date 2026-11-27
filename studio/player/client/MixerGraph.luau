@@ -214,6 +214,25 @@ function MixerGraph.root(self: Graph, inst: any, depth: number?): (any, boolean)
 	return nil, foreign
 end
 
+-- Whether `player` is one of the AudioPlayers the chain of `inst` starts from: through any of its incoming Wires, not
+-- only the first root finds (a node fed by two players, as a zone's fader is while a crossfade's tail plays).
+local function reaches(self: Graph, inst: any, player: any, depth: number): boolean
+	if inst == player then
+		return true
+	end
+	local wires = self.into[inst]
+	if wires == nil or depth >= MAX_DEPTH or self.api.kind(inst) ~= MixerGraph.KIND.Node then
+		return false
+	end
+	for wire in wires do
+		local from = self.api.source(wire)
+		if from ~= nil and reaches(self, from, player, depth + 1) then
+			return true
+		end
+	end
+	return false
+end
+
 -- source's group fader, made the first time
 function MixerGraph.faderOf(self: Graph, source: any, group: string): any
 	local made = self.faders[source]
@@ -237,14 +256,14 @@ function MixerGraph.faderOf(self: Graph, source: any, group: string): any
 	return fader
 end
 
--- Classifies `player` again and moves every group fader whose chain starts at it to the group it has now: out of the old
+-- Classifies `player` again and moves every group fader whose chain starts at it (through any of its Wires) to the group it has now: out of the old
 -- group's set and into the new one's, filed in `ours` under it, renamed and set to the new group's volume when one is
 -- set. Returns how many faders moved. For a tag added or removed after the Wires were taken.
 function MixerGraph.regroup(self: Graph, player: any): number
 	local group = self.api.classify(player)
 	local moving = {}
 	for source, made in self.faders do
-		if made.group ~= group and MixerGraph.root(self, source) == player then
+		if made.group ~= group and reaches(self, source, player, 0) then
 			table.insert(moving, made)
 		end
 	end

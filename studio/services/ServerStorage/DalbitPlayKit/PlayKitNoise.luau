@@ -43,6 +43,9 @@ local Patterns: { Pattern } = table.freeze({
 	table.freeze({ name = "StudioApiAccess", all = table.freeze({ "StudioAccessToApisNotAllowed" }) }),
 	-- an asset ContentId that failed to download in Studio
 	table.freeze({ name = "AssetHttpError", all = table.freeze({ "rbxassetid://", "HttpError" }) }),
+	-- MusicSync's one warning for the sound recipe's probe player (PlayKitRecipeNames.Mixer.Folder, which carries the music
+	-- tag but no Zone)
+	table.freeze({ name = "RecipeProbeNoZone", all = table.freeze({ "RecipeMixerProbe", "has no Zone" }) }),
 	-- the Studio MCP's note after an execute_luau call that changed the camera's type
 	table.freeze({ name = "McpCameraReset", all = table.freeze({ "The execute_luau changed camera type" }) }),
 })

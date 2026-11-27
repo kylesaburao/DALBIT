@@ -5,6 +5,7 @@
 -- by PlayKitRecipeClient; a request's `what` is PlayKitRecipeNames.Mixer's:
 --   { what = Mixer.Hall, path, timeoutS?, volume? }   the AudioPlayer at `path` (names under Workspace, the server's own
 --       player) and the Mixer's group faders its sound reaches: { found, why?, faders = { { group, volume } }, settled }.
+--       A player seen and then gone (the tail, when it ends) is still found, with its last faders.
 --       It waits up to timeoutS for the player to be here and a fader after it; with `volume` it waits for every fader to
 --       show that volume (settled)
 --   { what = Mixer.Make, timeoutS? }   makes the recipe's own untagged AudioPlayer, wired to an AudioEmitter under a part
@@ -82,25 +83,29 @@ local function fadersOf(player: Instance): { { group: string, volume: number } }
 	return out
 end
 
--- waits up to timeoutS for `done` of the player's faders, then replies with what is there
+-- waits up to timeoutS for `done` of the player's faders, then replies with what is there; a player seen and then gone
+-- (a crossfade's tail destroyed when it ends) is still found, with the faders of the last look
 local function watch(find: () -> Instance?, req: Reply, done: ({ { group: string, volume: number } }) -> boolean): Reply
 	local timeoutS = if type(req.timeoutS) == "number" then req.timeoutS else Names.Timeout.Model
 	local deadline = os.clock() + timeoutS
-	local player: Instance? = nil
+	local seen = false
 	local faders: { { group: string, volume: number } } = {}
 	local settled = false
 	repeat
-		player = find()
+		local player = find()
 		if player ~= nil then
+			seen = true
 			faders = fadersOf(player)
 			settled = #faders > 0 and done(faders)
 			if settled then
 				break
 			end
+		elseif seen then
+			break
 		end
 		task.wait(Names.Timeout.Settle)
 	until os.clock() > deadline
-	if player == nil then
+	if not seen then
 		return { found = false, why = "the player is not on this client", faders = {}, settled = false }
 	end
 	return { found = true, faders = faders, settled = settled }
