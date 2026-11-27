@@ -1,0 +1,28 @@
+# Brief 86: bug fixes (2026-11-27)
+
+The user reported these bugs from MOONLIGHT. Each numbered item is the spec; fix only what it names (no other changes
+in the same pass). Never change `HttpEnabled`, never load code over HTTP.
+
+## 1. Hall music muffled in the hall; heard in the outdoor stretch
+
+The user: "Hall music is muffled in the hall area, but seemingly fine further away. Furthermore, the hall music is
+audible in the "outdoor" hall stretch of the bbq area."
+
+The user's captures (local, not committed): `/Users/kyle/Desktop/muffled.heic` shows the player beside the hall DJ
+booth (the JOIN DJ LINE prompt) where the music sounds muffled; `/Users/kyle/Desktop/fine.heic` shows the player
+further off, between the hall floor and the BBQ tables, where it sounds fine.
+
+Done when: in the hall the hall music plays clear (not muffled); in the outdoor hall stretch of the BBQ area the hall
+music is not heard; everywhere else is unchanged.
+
+## 2. Scissors handles placed wrong (table and tool icon)
+
+The user: "scissors mesh on table and in tool icon is still incorrectly constructed with the handles placed
+incorrectly". Earlier attempt: 2400c3842 (after the user's "Scissors weren't constructed correctly").
+
+The user's capture (local, not committed): `/Users/kyle/Desktop/Screenshot 2026-11-27 at 12.56.30 PM.heic`, the
+scissors on the table's tool tray from above. It shows the two finger loops sitting apart from the blades, with a gap
+and no shank joining them, and the pivot screw near the blade tips instead of where the handles meet the blades.
+
+Done when: the table scissors, the held scissors and the tool icon are all built like real scissors: each finger loop
+joins its own shank, the shanks cross at one pivot, and each blade runs from that pivot to its tip.
