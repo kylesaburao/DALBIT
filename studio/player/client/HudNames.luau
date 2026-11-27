@@ -43,7 +43,9 @@
 --                          clock), Amount
 --   HudNames.Attr.<a>      instance attributes: PromptOff (a ProximityPrompt's; true = the house prompt renderer leaves
 --                          it alone), PromptHouse (a ProximityPrompt's house mark, set on the client only by
---                          HousePrompts: true = restyled by it, false = given back to Roblox's style), HudPane (a
+--                          HousePrompts: true = restyled by it, false = given back to Roblox's style), PromptPending (a
+--                          ProximityPrompt's, set on the client by whoever awaits an answer to its press: true = the house
+--                          prompt renderer pulses the pending outline on its pill, until false or nil), HudPane (a
 --                          GuiObject's: true = a pane, the box studio/gates/hud_overlap.luau holds its leaves inside)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudNames. Mirror of studio/player/client/HudNames.luau in the project
 -- folder.
@@ -287,6 +289,7 @@ local SlotPartKind: { Heading: SlotPartKind, Meta: SlotPartKind, Value: SlotPart
 local Attr = table.freeze({
 	PromptOff = "PromptOff",
 	PromptHouse = "PromptHouse",
+	PromptPending = "PromptPending",
 	HudPane = "HudPane",
 })
 

@@ -36,6 +36,11 @@
 -- gamepad buttons stay Roblox's.
 -- A prompt with a HoldDuration shows its hold as a fill (Led at HighlightTransparency) growing across the pill over
 -- HoldDuration from PromptButtonHoldBegan, cleared on PromptButtonHoldEnded and Triggered.
+-- A drawn prompt whose client-side attribute HudNames.Attr.PromptPending is true shows the house's pending look: after
+-- HudLook's PendingDelay a HudPulse.outline on its pill, in the Led colour (the glass faces' pending colour, as
+-- HudTracks.pendingTab and pendingOption), steady while the LocalPlayer's Kit.House.ReduceMotion attribute is on. It ends
+-- when the attribute goes false or nil, when the prompt hides or is destroyed; a prompt shown while already pending starts
+-- its delay then. Whoever sets the attribute (MixLineHud, for TAKE THE DECKS) owns when it ends.
 -- Every Instance and connection of a drawn prompt lives in its Scope, cleaned when it hides; the script's own end with
 -- the script.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.HousePrompts. Mirror of
@@ -51,6 +56,7 @@ local HousePromptRules = require("./HousePromptRules")
 local HudChips = require("./HudChips")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
+local HudPulse = require("./HudPulse")
 local HudText = require("./HudText")
 local HudViewport = require("./HudViewport")
 local PlayerNames = require("./PlayerNames")
@@ -73,6 +79,7 @@ local N = HudLook.Name
 local Input = HousePromptRules.Input
 local OFF = HudNames.Attr.PromptOff
 local HOUSE = HudNames.Attr.PromptHouse
+local PENDING = HudNames.Attr.PromptPending
 local Mark = HousePromptRules.Mark
 local Parent = HousePromptRules.Parent
 local CUSTOM = Enum.ProximityPromptStyle.Custom
@@ -350,6 +357,39 @@ local function hold(fill: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 	scope:add(clear)
 end
 
+-- the pending outline on the pill while PromptPending is true: after PendingDelay, pulsing (steady under reduce motion)
+-- until the attribute goes false or nil or `scope` ends
+local function pend(face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
+	local current: {}? = nil -- the wait or pulse now running; a new one or a clear replaces it
+	local stopPulse: (() -> ())? = nil
+	local function clear()
+		current = nil
+		if stopPulse ~= nil then
+			stopPulse()
+			stopPulse = nil
+		end
+	end
+	local function sync()
+		clear()
+		if prompt:GetAttribute(PENDING) ~= true then
+			return
+		end
+		local mine = {}
+		current = mine
+		task.delay(HudLook.number(N.PendingDelay), function()
+			if current ~= mine then
+				return
+			end
+			stopPulse = (
+				HudPulse.outline(face, HudLook.color(N.Led), player:GetAttribute(Kit.House.ReduceMotion) == true)
+			)
+		end)
+	end
+	scope:add(prompt:GetAttributeChangedSignal(PENDING):Connect(sync))
+	scope:add(clear)
+	sync()
+end
+
 -- the billboard `w` by `h` px, moved by the prompt's UIOffset
 local function place(billboard: BillboardGui, prompt: ProximityPrompt, w: number, h: number)
 	billboard.Size = UDim2.fromOffset(w, h)
@@ -424,6 +464,7 @@ local function build(
 	local action, sub = content(face, prompt, input, minH)
 	press(face, prompt, scope)
 	hold(fill, prompt, scope)
+	pend(face, prompt, scope)
 	follow(prompt, action, sub, scope)
 	place(billboard, prompt, w, h)
 	billboard.Parent = playerGui
