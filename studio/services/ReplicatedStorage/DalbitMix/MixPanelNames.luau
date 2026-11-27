@@ -43,6 +43,7 @@ local Element = table.freeze({
 	Song = "Song",
 	CapLabel = "CapLabel",
 	Cap = "Cap",
+	LineNotice = "LineNotice", -- a deck holder's line notice (LEAVE THE DECKS FIRST), the header's tag
 	Tabs = "Tabs",
 	TabDeckA = "TabDeckA",
 	TabMixer = "TabMixer",
@@ -192,6 +193,7 @@ local Text: { [string]: string } = table.freeze({
 	-- the samples of a changing value are its widest (0 and 4 are the HUD face's widest digits, + wider than -), since
 	-- a value's row is laid out to its sample's measured width (MixLayoutCtx.textWidth)
 	[Element.Cap] = "00:00", -- the cap's minutes and seconds left, at most two digits each
+	[Element.LineNotice] = MixNames.Words.LeaveDecksFirst, -- a line notice's words: shown cut to the slot the header leaves (MixLayoutParts.addLineNotice)
 	[Element.HeadphoneLevel] = "HEADPHONE LEVEL",
 	HeadphoneLevelShort = "LEVEL", -- the words under the dial where the mixer tab's centre column is too narrow for the full ones
 	[Element.Hype] = "HYPE",

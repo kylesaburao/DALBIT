@@ -62,6 +62,7 @@ local MixConfig = require("../DalbitMix/MixConfig")
 local MixJogRules = require("../DalbitMix/MixJogRules")
 local MixPanelAir = require("../DalbitMix/MixPanelAir")
 local MixPanelDeckView = require("../DalbitMix/MixPanelDeckView")
+local MixPanelHeader = require("../DalbitMix/MixPanelHeader")
 local MixGridRules = require("../DalbitMix/MixGridRules")
 local MixNames = require("../DalbitMix/MixNames")
 local MixPanelClientConfig = require("../DalbitMix/MixPanelClientConfig")
@@ -99,6 +100,7 @@ export type Extras = {
 	deckWords: { [string]: string }?, -- each deck's name row (MixPanelAccess.deckWord: DECK B JOON), by deck id
 	grid: { [string]: MixGridRules.Settings }?, -- each deck's shared size and QUANTIZE (MixPanelPage), by deck id
 	tools: { [string]: boolean }?, -- each deck whose TOOLS page is open (MixPanelPage), by deck id
+	lineNotice: string?, -- a deck holder's line notice (MixPanelHeader.lineNotice): the header's tag; nil hides it
 }
 export type View = {
 	frames: { [string]: GuiObject },
@@ -204,6 +206,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	for _, id in Deck.Ids do
 		hidden[MixPanelNames.deck(id, DeckPart.Notice)] = true
 	end
+	hidden[Element.LineNotice] = true
 	local focused: string? = nil
 	local scale = 1
 	local warned: { [string]: boolean } = {}
@@ -799,6 +802,19 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		setVisible(Element.Cap, cap ~= nil)
 		setVisible(Element.CapLabel, cap ~= nil)
+		-- a deck holder's line notice: the header's tag, and on a deck tab it takes the track title's place
+		local notice = extras.lineNotice
+		if notice ~= nil then
+			setText(Element.LineNotice, notice)
+		end
+		setVisible(Element.LineNotice, notice ~= nil)
+		local tag = if notice ~= nil and entries[Element.LineNotice] ~= nil
+			then entries[Element.LineNotice].rect
+			else nil
+		for _, id in Deck.Ids do
+			local row = MixPanelNames.deck(id, DeckPart.TrackRow)
+			setVisible(row, not MixPanelHeader.covers(tag, if entries[row] ~= nil then entries[row].rect else nil))
+		end
 	end
 
 	local function holdPad(name: string, on: boolean, touch: boolean)

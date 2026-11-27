@@ -45,8 +45,8 @@
 --   Refused        a warning with the player and the reason, once per reason; and the player's notice, through the one table
 --                  NOTICE (a MixLineNames.Refusal to its MixNames word, brief 86 items 6.2, 7.3 and 7.6): Barred REMOVED BY VOTE,
 --                  TRY LATER; AlreadyQueued ALREADY IN THE LINE; NotCalled NOT YOUR TURN YET; Busy DECKS BUSY, TRY AGAIN;
---                  NotInHall COME TO THE BOOTH; Handover HANDOVER UNDER WAY; Blocked CAN'T PAIR WITH THEM NOW; NoInvite INVITE
---                  EXPIRED; Expired CAN'T TAKE THE DECKS; OtherVenue LEAVE THE DECKS FIRST. Every other reason is silent (the
+--                  Handover HANDOVER UNDER WAY; Blocked CAN'T PAIR WITH THEM NOW; NoInvite INVITE
+--                  EXPIRED; Expired CAN'T TAKE THE DECKS; OtherVenue LEAVE THE DECKS FIRST. Every other reason (NotInHall among them) is silent (the
 --                  panel shows it, or no press reaches it), and so is a refusal about another player (the event's other set:
 --                  MixLineData.refuse's about, a B2B invite refused for the guest)
 --   A seat the shift book refuses gives the player the notice CAN'T TAKE THE DECKS; a take the decks refuse gives DECKS BUSY, TRY AGAIN.
@@ -155,7 +155,6 @@ local NOTICE: { [string]: string } = table.freeze({
 	[Refusal.AlreadyQueued] = Words.AlreadyInLine,
 	[Refusal.NotCalled] = Words.NotYourTurn,
 	[Refusal.Busy] = Words.DecksBusy,
-	[Refusal.NotInHall] = Words.ComeToBooth,
 	[Refusal.Handover] = Words.HandoverUnderWay,
 	[Refusal.Blocked] = Words.CantPair,
 	[Refusal.NoInvite] = Words.InviteExpired,

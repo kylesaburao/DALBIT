@@ -128,6 +128,18 @@ local function label(case: Case, result: Result): string
 	return `{case.name} {result.mode}{tab}`
 end
 
+-- the line notice's tag takes the place of the track title rows and SONG's reading, which hide while it shows (MixPanelHeader.covers)
+local TAG_REPLACES: { [string]: boolean } = {
+	[Element.Song] = true,
+	[Element.SongLabel] = true,
+	[MixPanelNames.deck(Deck.A, DeckPart.TrackRow)] = true,
+	[MixPanelNames.deck(Deck.B, DeckPart.TrackRow)] = true,
+}
+local function tagReplaces(a: string, b: string): boolean
+	return (a == Element.LineNotice and TAG_REPLACES[b] == true)
+		or (b == Element.LineNotice and TAG_REPLACES[a] == true)
+end
+
 local function isAncestor(result: Result, ancestor: string, name: string): boolean
 	local at: string? = result.elements[name].parent
 	while at ~= nil do
@@ -453,7 +465,12 @@ test("overlap: no two elements overlap, containers aside, at every size and tab"
 			for j = i + 1, #names do
 				local a, b = names[i], names[j]
 				local ea, eb = result.elements[a], result.elements[b]
-				if ea.kind ~= Kind.Overlay and eb.kind ~= Kind.Overlay and overlaps(ea.rect, eb.rect) then
+				if
+					ea.kind ~= Kind.Overlay
+					and eb.kind ~= Kind.Overlay
+					and overlaps(ea.rect, eb.rect)
+					and not tagReplaces(a, b)
+				then
 					expect(
 						isAncestor(result, a, b) or isAncestor(result, b, a),
 						`{label(case, result)}: {a} and {b} overlap`
@@ -991,7 +1008,13 @@ test("track list: with it open, no two visible elements overlap, containers and 
 				for j = i + 1, #names do
 					local a, b = result.elements[names[i]], result.elements[names[j]]
 					local solid = a.kind ~= Kind.Overlay and b.kind ~= Kind.Overlay
-					if solid and a.covered ~= true and b.covered ~= true and overlaps(a.rect, b.rect) then
+					if
+						solid
+						and a.covered ~= true
+						and b.covered ~= true
+						and overlaps(a.rect, b.rect)
+						and not tagReplaces(names[i], names[j])
+					then
 						expect(
 							isAncestor(result, names[i], names[j]) or isAncestor(result, names[j], names[i]),
 							`{case.name} deck {id}: {names[i]} and {names[j]} overlap`
@@ -1531,6 +1554,49 @@ test(
 		-- failure caught: HANMADANG DECKS laid out in the hall's slot, which cut it to HANMADANG... (brief 61 g2 djplay2)
 	end
 )
+
+-- brief 86 item 7.7: a deck holder's line notice takes the header's tag spot in every mode; the longest of the notices a holder
+-- reads (MixLineApply's NOTICE table)
+local NOTICE_WORDS = { MixNames.Words.LeaveDecksFirst, MixNames.Words.CantPair, MixNames.Words.RemovedByVote }
+test(
+	"line notice: every notice word fits the header's tag whole, in every mode, and the tag overlaps only what it replaces",
+	function()
+		-- catches: a tag too narrow for a notice word at the narrowest phone, one that overlaps the title, TURN CAP, the tabs, HYPE
+		-- or MORE, or one that is not right-aligned as the DJ LINE panel's tag is
+		for _, case in CASES do
+			for _, result in states(case) do
+				local tag = result.elements[Element.LineNotice]
+				expect(tag ~= nil, `{label(case, result)}: no tag in the header`)
+				local entry = tag :: Entry
+				expect(entry.align == Align.Right, `{label(case, result)}: the tag is not right-aligned`)
+				for _, words in NOTICE_WORDS do
+					local needed = MixPanelText.rowWidth(words, (entry.textSize :: number) / result.scale)
+						* result.scale
+					expect(
+						needed <= entry.rect.w + EPS,
+						`{label(case, result)}: "{words}" needs {needed}, has {entry.rect.w}`
+					)
+				end
+				for name, other in result.elements do
+					if
+						name ~= Element.LineNotice
+						and not tagReplaces(name, Element.LineNotice)
+						and other.kind ~= Kind.Container
+						and other.kind ~= Kind.Overlay
+					then
+						expect(not overlaps(entry.rect, other.rect), `{label(case, result)}: the tag overlaps {name}`)
+					end
+				end
+			end
+		end
+	end
+)
+
+test("line notice: the tag is a DJ LINE tag's tier, Heading, and is not a Value or a Label", function()
+	-- catches: a tag drawn at the Value tier or as a never-cut Label, which would not match the DJ LINE panel's tag
+	local entry = layout(1280, 720, InputKind.Mouse).elements[Element.LineNotice]
+	expect(entry.tone == nil, "the tag's tone is none, the Heading tier")
+end)
 
 print(`{passed} passed, {#failed} failed`)
 if #failed > 0 then

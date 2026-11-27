@@ -1008,7 +1008,6 @@ local NOTICE_OF: { [string]: string } = {
 	[Refusal.AlreadyQueued] = Words.AlreadyInLine,
 	[Refusal.NotCalled] = Words.NotYourTurn,
 	[Refusal.Busy] = Words.DecksBusy,
-	[Refusal.NotInHall] = Words.ComeToBooth,
 	[Refusal.Handover] = Words.HandoverUnderWay,
 	[Refusal.Blocked] = Words.CantPair,
 	[Refusal.NoInvite] = Words.InviteExpired,
@@ -1040,7 +1039,7 @@ test("a JOIN twice gets ALREADY IN THE LINE from the line's own refusal", functi
 end)
 
 test("an invite refused for the guest (Busy, out of the hall) shows the host no notice", function()
-	-- catches: the host reading DECKS BUSY or COME TO THE BOOTH about someone else
+	-- catches: the host reading DECKS BUSY or CAN'T PAIR WITH THEM NOW about someone else
 	local rig = newRig()
 	seatDj(rig, 1)
 	rig.line.invite(1, 5)
