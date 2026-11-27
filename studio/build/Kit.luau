@@ -1839,6 +1839,9 @@ Kit.Sound.PlacedLevel = {
 }
 Kit.Sound.Sync = {
 	tag = "DalbitMusic",
+	-- a crossfade's tail (MusicFade) carries this local tag instead: the Mixer files it as music, and MusicSync and
+	-- MusicState, which follow `tag`, leave it alone
+	tailTag = "DalbitMusicTail",
 	tolerance = 0.5, -- a seek is heard as a skip, so only past half a second
 	loadTimeout = 10,
 	-- a track that didn't load sits out of the draw this long (seconds), doubling per failure in a row up to retryMax
@@ -1865,6 +1868,9 @@ Kit.Sound.Staff = {
 	-- the same hook for picking: a string track key set on ReplicatedStorage.SoundSync as this prefix and the zone
 	-- ("Pick_Eclipse") plays that track in the zone (Playlists.pick), then is cleared
 	PickAttribute = "Pick_",
+	-- the same hook for the crossfade: a number of seconds set on ReplicatedStorage.SoundSync as this prefix and the zone
+	-- ("Fade_Dj") sets the zone's CROSSFADE to it (Playlists.fade), a number of zero or less takes it off; then cleared
+	FadeAttribute = "Fade_",
 }
 -- The event mode's party playlists (brief 18 §5 items 1 and 9): per zone, the tracks it plays while the event is on,
 -- in place of its normal-night list (Kit.Sound.Rotation); the user's picks from the audition

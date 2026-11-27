@@ -4,7 +4,9 @@
 -- the new one, fading the old out as the new fades in (MusicFadeRules: equal power). The server starts the new track that
 -- many seconds before the old one ends (Playlists), so on its player the old track is gone at once; the tail is a second
 -- AudioPlayer made here, playing the old asset from where the shared clock stands, wired to what the zone's player is
--- wired to (through any filter or echo the DECKS pads put between: the tail skips those). The fade is on this client's
+-- wired to (through any filter or echo the DECKS pads put between: the tail skips those). The tail carries SoundSync's
+-- TailTag, put on before its wires are made, so the Mixer files it under the music slider; it has not the playlist Tag,
+-- which MusicSync and MusicState would take for a zone's player. The fade is on this client's
 -- copies only: the zone's player keeps its replicated properties but for its Volume, which rises to the server's
 -- value over the fade. A skip, pick or any change that is not at the old track's end is a hard cut as before, a pause
 -- or a further change ends a fade at once, and a client that joins mid-overlap just hears the new track.
@@ -17,6 +19,7 @@
 -- Types: Fade.
 -- ModuleScript at ReplicatedStorage.DalbitSound.MusicFade. Mirror of studio/sound/client/MusicFade.luau in the project
 -- folder.
+local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
 local ListenerClock = require("../DalbitMix/ListenerClock")
@@ -130,6 +133,10 @@ function MusicFade.new(config: Instance): Fade
 		local ghost = Instance.new("AudioPlayer")
 		ghost.Asset = last.asset
 		ghost.Volume = last.volume
+		local tailTag = config:GetAttribute(N.Attr.TailTag)
+		if type(tailTag) == "string" then
+			CollectionService:AddTag(ghost, tailTag)
+		end
 		ghost.Parent = home
 		for _, target in terminals(player) do
 			local wire = Instance.new("Wire")

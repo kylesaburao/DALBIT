@@ -25,31 +25,44 @@ Playlists.start()
 -- bar, act on the live Playlists and are then cleared:
 --   Kit.Sound.Staff.SeekAttribute .. <zone> (a number of seconds) seeks that zone's track (Playlists.seek: seconds in,
 --   or from the end when negative);
---   Kit.Sound.Staff.PickAttribute .. <zone> (a track key string) plays that track in the zone (Playlists.pick).
+--   Kit.Sound.Staff.PickAttribute .. <zone> (a track key string) plays that track in the zone (Playlists.pick);
+--   Kit.Sound.Staff.FadeAttribute .. <zone> (a number of seconds) sets the zone's CROSSFADE (Playlists.fade; zero or
+--   less takes it off).
 -- One holding anything else is left as it is, with a warning
 do
 	local build = ServerStorage:WaitForChild(BOOT.Build)
 	local P = require(build:WaitForChild(BOOT.PlaceNames)) :: PlaceNamesT
 	local staff = (require(build:WaitForChild(P.Kit)) :: KitT).Sound.Staff
-	local seekPrefix, pickPrefix = staff.SeekAttribute, staff.PickAttribute
+	local seekPrefix, pickPrefix, fadePrefix = staff.SeekAttribute, staff.PickAttribute, staff.FadeAttribute
 	local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync)
+	local function prefixed(name: string, prefix: string): boolean
+		return string.sub(name, 1, #prefix) == prefix
+	end
 	-- the server's lifetime: the hook stays as long as SoundSync does
 	config.AttributeChanged:Connect(function(name: string)
-		local isSeek = string.sub(name, 1, #seekPrefix) == seekPrefix
-		if not isSeek and string.sub(name, 1, #pickPrefix) ~= pickPrefix then
+		local isSeek, isFade = prefixed(name, seekPrefix), prefixed(name, fadePrefix)
+		if not isSeek and not isFade and not prefixed(name, pickPrefix) then
 			return
 		end
 		local value = config:GetAttribute(name)
 		if value == nil then
 			return
 		end
-		if isSeek then
+		if isSeek or isFade then
 			if type(value) == "number" then
 				config:SetAttribute(name, nil)
-				Playlists.seek(string.sub(name, #seekPrefix + 1), value)
+				if isSeek then
+					Playlists.seek(string.sub(name, #seekPrefix + 1), value)
+				else
+					Playlists.fade(string.sub(name, #fadePrefix + 1), if value > 0 then value else nil)
+				end
 			else
 				warn(
-					"DalbitSound.Sound: " .. name .. " needs a number of seconds, not " .. typeof(value) .. "; no seek"
+					"DalbitSound.Sound: "
+						.. name
+						.. " needs a number of seconds, not "
+						.. typeof(value)
+						.. "; no change"
 				)
 			end
 		elseif type(value) == "string" then

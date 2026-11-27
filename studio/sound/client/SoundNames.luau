@@ -11,7 +11,7 @@
 --   SoundNames.Attr.<a>    -- attributes: a playlist player's (Track, TrackStart, NextStart, PausedAt, NextAsset, and
 --                          -- Zone: its Kit.Sound.Playlists zone, set with the tag; a placed player's
 --                          -- Kit.Sound.PlacedZoneAttribute is this name too),
---                          -- SoundSync's (Tag, Tolerance), SoundSync.Footsteps' (Interval, Probe, NpcTag, the Npc
+--                          -- SoundSync's (Tag, TailTag, Tolerance), SoundSync.Footsteps' (Interval, Probe, NpcTag, the Npc
 --                          -- values), a footstep group's (Volume, Speed) and a footstep sound's own volume and speed
 --                          -- as Footsteps first saw them (OwnVolume, OwnSpeed; set on this client only)
 --   SoundNames.Prefix.<p>  -- the prefixes of names built per zone or per key: SoundSync's Track_, Paused_, List_,
@@ -67,6 +67,7 @@ SoundNames.Attr = table.freeze({
 	PausedAt = "PausedAt",
 	NextAsset = "NextAsset",
 	Tag = "Tag",
+	TailTag = "TailTag",
 	Tolerance = "Tolerance",
 	Interval = "Interval",
 	Probe = "Probe",
