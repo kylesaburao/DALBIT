@@ -9532,7 +9532,11 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               the left edge under the chat window and its input bar: YOU'RE
               UP, TAKE THE DECKS with its clock (the take is the booth
               prompt, which pulses from the press until the player is the
-              DJ, a new call, a refusal or the offer's end), and the DJ's turn-end card for 15 s from
+              DJ, a new call, a refusal or the offer's end; the server
+              answers every press, even one its rate limit drops; a refused
+              take shows the notice DECKS BUSY, TRY AGAIN when the decks are
+              busy, or CAN'T TAKE THE DECKS when the seat was refused or the
+              call-up had expired), and the DJ's turn-end card for 15 s from
               the turn's end (the set word and grades, or LEFT EARLY or SKIPPED;
               SHIFT and JOBS as the MOON paid with VIP or DOUBLE MOON applied,
               each a MOON amount (+[coin] N; MixLineView carries the numbers),
