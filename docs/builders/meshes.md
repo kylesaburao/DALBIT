@@ -37,6 +37,14 @@ hand-over state of 2026-11-20 (director dir6). No test place of its own: Play ch
 - EditableMesh is blocked at run time in the test places (the experience's Security setting); geometry reads run in
   Edit, where it works.
 
+## Brief 86 items 4 and 5: the cosmetics (2026-11-27, builder meshes; taken over from mb3 for these items)
+- Item 4: the cosmetics were turned the same way (measured on 9 meshes, one per batch). ProfileParts places each
+  cosmetic mesh at `CFrame.new(centre) * turn` (`ProfileMeshRules`' `turn` = `FoodMeshes.Turn`); a flair Liquid's RelCF
+  is its pose without the turn. Python is frozen, so CatalogueMeshes' generator carries no turn.
+- Item 5: 15 uploads (cosmetics-new, ShieldVisor, UnbrokenSteelRoughness) and 2 Mesh ids read from Model rows
+  (BrassLine, HaloGlow); the 24 retired tongs rows stay blank. Landed at 40971aef0; MOONLIGHT's DalbitCosmeticMeshes
+  rebuilt to 52 items, 91 MeshParts, 71 SurfaceAppearances (built 8), not saved until the user saves.
+
 ## Branches (worktrees under `$MOONLIGHT_ROOT/k-bbq-roblox-meshes/wt/`)
 - `meshes-p2-tools` 5bc0985b9 (wt/p2tools), landed as part of 13ec58374: the dump's held_chopsticks and held_scissors items (selectors
   `Kit.Food.SeatTools.Mesh`), their modules, the `_setting.join` UV fix, the crossing-blade scissors, judge-brief.md's
@@ -56,7 +64,6 @@ hand-over state of 2026-11-20 (director dir6). No test place of its own: Play ch
 - The dip dish's salt reads blue-grey in the baked render (pre-existing minor).
 - The tray band wrapping the board's side stays as accepted.
 
-- The cosmetics may be turned too, unchecked (they share `tools/meshes/lib/export.py`; mb3's area).
 - The chopsticks finishes carry the turn by batch (food-72, the measured kettle's), not measured on their own.
 
 ## Rules learned
