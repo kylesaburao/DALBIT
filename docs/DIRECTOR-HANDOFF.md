@@ -1,18 +1,18 @@
 # Director handoff
 
-## Live: brief 86 bug fixes (2026-11-27)
+## Live: brief 86 bug fixes, items 1 to 5 done (2026-11-27)
 
-- Serves up: 34872 MOONLIGHT (+ auto-pull), 34873 TestPlace2 at 5743efcf4, 34874 TestPlace at 773449526, 34875
-  TestPlace3 at 2cea6802d; all connected. Builders: sound (TestPlace2, `docs/builders/sound.md`) and meshes
-  (TestPlace, `docs/builders/meshes.md`), both idle. TestPlace3 has no builder (held for the user's next bug).
-- Item 1 (hall music) live in MOONLIGHT: landed 2b4b78170, sums f7650c3a8; full graft b86_Building, SwapStamp
-  3f9a4709-79cc-4a46-9621-d72ac385475d, gates PASS. Save asked of the user. Leftover
-  `ServerStorage.DalbitSkyMask_Pre5o` in MOONLIGHT: remove at the next MOONLIGHT turn.
-- Item 2 (scissors; every table mesh turned 180 about y on import) landed afc6fa4b1: FoodMeshes rot carries the
-  turn, no re-uploads, no MOONLIGHT write (auto-pull). Play PASS in TestPlace; icon judged by the director from the
-  desktop capture (the hotbar layout is unchanged, so no phone recapture).
-- Open, not briefed: the Mixer can file Sound_Dj under ambience (the music slider misses the hall music); cosmetics
-  may be turned too (unchecked); TestPlace2's sound settings differ from MOONLIGHT's.
+- Serves up: 34872 MOONLIGHT (+ auto-pull), 34873 TestPlace2 at 2f2f017af, 34874 TestPlace at 40971aef0, 34875
+  TestPlace3 at 2cea6802d; all connected. Builders sound (`docs/builders/sound.md`, ~310k tokens) and meshes
+  (`docs/builders/meshes.md`, ~305k), both idle with nothing in flight. TestPlace3 never had a builder.
+- Item 1 (hall music) live in MOONLIGHT: 2b4b78170, graft SwapStamp 3f9a4709-79cc-4a46-9621-d72ac385475d; saved?
+  (asked). Item 2 (table meshes turned) afc6fa4b1, runtime. Item 3 (music slider: music wins over the DJ decks on a
+  shared fader, late tags, the crossfade tail) b3975e783, runtime, Play 6/6. Items 4 (cosmetics turned) and 5 (15
+  uploads, 8 cosmetics now meshed) 40971aef0; MOONLIGHT CosmeticMeshes rerun 52/91/71 and DalbitSkyMask_Pre5o deleted;
+  save asked of the user.
+- Open, not briefed: TestPlace2's sound settings differ from MOONLIGHT's; ContentId asset-type console lines;
+  ProfileParts not `--!strict`; runtime-switch.md:334 may be stale. "notnorminal" in MOONLIGHT's Team Create is known
+  to the user.
 
 ## Live: brief 85 round 2 LIVE in MOONLIGHT and saved (2026-11-25; the user: "saved")
 
