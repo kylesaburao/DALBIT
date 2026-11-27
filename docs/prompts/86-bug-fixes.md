@@ -26,3 +26,11 @@ and no shank joining them, and the pivot screw near the blade tips instead of wh
 
 Done when: the table scissors, the held scissors and the tool icon are all built like real scissors: each finger loop
 joins its own shank, the shanks cross at one pivot, and each blade runs from that pivot to its tip.
+
+### Item 1 answers
+
+- 1.1 (2026-11-27) The builder found the cause: the open-air stretch between the hall and the dining floor (the wind
+  portal with the six terrace grills) is listed as a hall music room on purpose (README section 14, the Kit comment),
+  so it plays the hall music. Asked what plays there once the hall music is gone, the user chose "Dining's quiet
+  music". The same holds for the rest of the main floor outside the restaurant's rooms, which also falls back to the
+  hall music today.
