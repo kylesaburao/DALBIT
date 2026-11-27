@@ -42,7 +42,10 @@
 --   VotePassed, VoteFailed (too few yes)   the strip's result words for MixConfig.Vote.ResultSeconds
 --   Missed         the player's notice MISSED, BACK OF DJ LINE for MixLineConfig.Notice.Seconds
 --   Dropped        for a second miss or out of the hall, the player's notice LEFT THE DJ LINE for MixLineConfig.Notice.Seconds
---   Refused        a warning with the player and the reason, once per reason
+--   Refused        a warning with the player and the reason, once per reason; an expired call-up (Refusal.Expired) also gives the
+--                  player the notice CAN'T TAKE THE DECKS
+--   A seat the shift book refuses gives the player the notice CAN'T TAKE THE DECKS; a take the decks refuse gives DECKS BUSY, TRY AGAIN
+--   (both for MixLineConfig.Notice.Seconds)
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineApply. Tested through tests/mix_line.luau, tests/mix_line_place.luau and
 -- tests/mix_line_rear.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
@@ -61,6 +64,7 @@ type Ctx = MixLineTypes.Ctx
 type Event = MixLineRules.Event
 
 local Kind, Outcome, Reason = MixLineRules.Kind, MixLineRules.Outcome, MixLineRules.Reason
+local Refusal = MixLineNames.Refusal
 local Rating, SetWord, Words = MixNames.Rating, MixNames.SetWord, MixNames.Words
 local Songs = MixConfig.Turn.Songs
 local Side = MixLineSpot.Side
@@ -131,8 +135,16 @@ local function unseat(ctx: Ctx, id: number, outcome: string)
 	end
 end
 
+-- the player's notice: the words show for MixLineConfig.Notice.Seconds, and the player stays in the view that long
+local function notify(ctx: Ctx, id: number, word: string, now: number)
+	local endsAt = now + MixLineConfig.Notice.Seconds
+	ctx.notices[id] = { word = word, endsAt = endsAt }
+	ctx.kept[id] = endsAt
+end
+
 -- a player whose seat was refused leaves the turn again; the events that causes join the ones still to apply
 local function rollBack(ctx: Ctx, id: number, now: number, more: { Event })
+	notify(ctx, id, Words.CantTakeDecks, now)
 	for _, event in MixLineRules.leaveDecks(ctx.line, id, now) do
 		table.insert(more, event)
 	end
@@ -141,6 +153,7 @@ end
 -- a take the decks refused (nothing of the hall list plays to hand over): the player is unseated and called again at the head of
 -- the line, so a later take can hand the hall over
 local function untake(ctx: Ctx, id: number, now: number, more: { Event })
+	notify(ctx, id, Words.DecksBusy, now)
 	ctx.deps.say(
 		"untake",
 		MODULE
@@ -374,13 +387,14 @@ local function onLineNotice(ctx: Ctx, event: Event, now: number)
 		word = Words.LeftLine
 	end
 	if id ~= nil and word ~= nil then
-		local endsAt = now + MixLineConfig.Notice.Seconds
-		ctx.notices[id] = { word = word, endsAt = endsAt }
-		ctx.kept[id] = endsAt
+		notify(ctx, id, word, now)
 	end
 end
 
-local function onRefused(ctx: Ctx, event: Event)
+local function onRefused(ctx: Ctx, event: Event, now: number)
+	if event.id ~= nil and event.reason == Refusal.Expired then
+		notify(ctx, event.id, Words.CantTakeDecks, now)
+	end
 	local who = if event.id ~= nil and event.id ~= 0 then ctx.deps.nameOf(event.id) else ""
 	ctx.deps.say(
 		"refused:" .. tostring(event.reason),
@@ -417,7 +431,7 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 	elseif kind == Kind.Missed or kind == Kind.Dropped then
 		onLineNotice(ctx, event, now)
 	elseif kind == Kind.Refused then
-		onRefused(ctx, event)
+		onRefused(ctx, event, now)
 	end
 end
 

@@ -153,6 +153,7 @@ local Mine = table.freeze({
 	Invite = "MixLineInvite",
 	InviteEndsAt = "MixLineInviteEndsAt",
 	Notice = "MixLineNotice",
+	Answered = "MixLineAnswered",
 	SetWord = "MixLineSetWord",
 	SetWordEndsAt = "MixLineSetWordEndsAt",
 	SetOutcome = "MixLineSetOutcome",

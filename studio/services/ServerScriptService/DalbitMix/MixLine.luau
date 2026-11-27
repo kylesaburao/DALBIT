@@ -35,6 +35,8 @@
 --                             beside them; a player told of a miss or a drop, or with a turn result still showing, stays in
 --                             the view while it shows, so a line holder dropped out of the hall still gets LEFT THE DJ LINE
 --   actionOf(id)              the MixLineNames.Action the console prompt does for this player now
+--   pressed(id)               counts one handled console prompt press of the player (allowed or dropped: MixLineAct.press) and
+--                             publishes it as Mine.answered, so the client always sees an answer
 --   stateOf(id)               the player's MixNames.LineState name, nil for a stranger (the DJ LINE disc's presence,
 --                             MixLineDisc.shown)
 -- Types: MixLine (the table new returns), plus MixLineTypes' Deps, Decks and Hooks.
@@ -74,6 +76,7 @@ export type MixLine = {
 	onFilled: (deckId: string) -> (),
 	onRequest: (id: number) -> (),
 	actionOf: (id: number) -> string,
+	pressed: (id: number) -> (),
 }
 type Event = MixLineRules.Event
 type Ctx = MixLineTypes.Ctx
@@ -93,6 +96,7 @@ local function newCtx(deps: Deps): Ctx
 		houseHeld = false,
 		result = nil,
 		notices = {},
+		answered = {},
 		sets = {},
 		results = {},
 		kept = {},
@@ -175,6 +179,7 @@ local function publish(ctx: Ctx, now: number)
 		if notice ~= nil and now < notice.endsAt then
 			view.notice = notice.word
 		end
+		view.answered = ctx.answered[id]
 		local set = ctx.sets[id]
 		if set ~= nil then
 			view.setWord, view.setWordEndsAt, view.setOutcome = set.word, set.endsAt, set.outcome
@@ -315,6 +320,7 @@ function MixLine.new(deps: Deps): MixLine
 			settle(MixLineRules.seatEnded(line, id, why, now), before, now)
 			if MixLineRules.gone(why) then
 				ctx.marks[id], ctx.notices[id], ctx.results[id], ctx.kept[id] = nil, nil, nil, nil
+				ctx.answered[id] = nil
 			end
 			publish(ctx, now)
 		end,
@@ -356,6 +362,10 @@ function MixLine.new(deps: Deps): MixLine
 		end,
 		onRequest = function(id)
 			deps.hooks.busy(id)
+		end,
+		pressed = function(id)
+			ctx.answered[id] = (ctx.answered[id] or 0) + 1
+			publish(ctx, deps.now())
 		end,
 		actionOf = function(id)
 			return MixLineView.actionOf(line, id)
