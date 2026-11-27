@@ -9531,10 +9531,11 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               MixLineHud fires MixLeaveAsk, MixPanel opens the panel if closed
               and then the confirm) ask the same; the server does nothing on
               that prompt press, and LEAVE sends the usual leave request. A
-              console part shows one prompt per state: OPEN DECKS (the panel's
-              reopen prompt, MixPanelReopenPrompt) while the DECKS panel is
-              closed and LEAVE THE DECKS while it is open (MixReopenState: the
-              part the reopen prompt shows on, where MixLineHud hides its own). The key hint row over the full panel shows
+              deck holder sees one console prompt per state: OPEN DECKS (the
+              panel's reopen prompt, MixPanelReopenPrompt, on the deck part
+              where the venue has one) only while the DECKS panel is closed,
+              and LEAVE THE DECKS only while it is open (MixReopenState: the
+              panel is closed on a holder, where MixLineHud hides its prompts). The key hint row over the full panel shows
               the keyboard's caps and words, or the gamepad's (MixKeyHints,
               MixKeyRow). A handover called off (IncomingLeft,
               HandoverCancelled) puts a pair sent to the rear back on DJ_SPOT

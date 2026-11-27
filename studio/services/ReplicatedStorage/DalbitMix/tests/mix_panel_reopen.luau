@@ -44,16 +44,21 @@ test("hides while no deck is owned (catches the prompt shown to a player off the
 end)
 
 test(
-	"the line's prompt gives way only on the part the reopen prompt shows on (catches two prompts on one part, or none)",
+	"the line's LEAVE THE DECKS prompt shows only while the panel is open (catches LEAVE showing on a closed panel)",
 	function()
 		local words = MixNames.Words.LeaveDecks
-		expect(not MixPanelReopen.lineShown(words, Console.DeckPart, Console.DeckPart), "both on the deck part")
-		expect(MixPanelReopen.lineShown(words, Console.Part, Console.DeckPart), "the other part keeps its prompt")
+		local closedOnHolder = MixPanelReopen.shown(true, false)
+		local openOnHolder = MixPanelReopen.shown(true, true)
 		expect(
-			MixPanelReopen.lineShown(words, Console.DeckPart, nil),
-			"the panel open (reopen nowhere): the prompt shows"
+			not MixPanelReopen.lineShown(words, closedOnHolder),
+			"closed panel: LEAVE THE DECKS hidden on every part"
 		)
-		expect(not MixPanelReopen.lineShown("", Console.DeckPart, nil), "no words: hidden")
+		expect(MixPanelReopen.lineShown(words, openOnHolder), "open panel: LEAVE THE DECKS shown")
+		expect(
+			MixPanelReopen.lineShown(words, MixPanelReopen.shown(false, false)),
+			"a player with no panel keeps the line's prompt"
+		)
+		expect(not MixPanelReopen.lineShown("", openOnHolder), "no words: hidden")
 	end
 )
 

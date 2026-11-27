@@ -48,7 +48,7 @@
 -- with a pad (padHints).
 -- While the player has the panel and it is closed, a prompt at the bound venue's console that only they see opens it again
 -- (MixPanelReopenPrompt, its rules MixPanelReopen's; brief 61 item 198): the deck part where the venue has one, else the
--- JOIN point's, which the DJ's stand reaches. It sets MixReopenState to the part it shows on, so MixLineHud hides its prompt there
+-- JOIN point's, which the DJ's stand reaches. It sets MixReopenState, so MixLineHud hides its prompts while the panel is closed
 -- (one console prompt per state: OPEN DECKS while the panel is closed, LEAVE THE DECKS while it is open).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MixPanel. Mirror of studio/player/client/MixPanel.client.luau.
 local GuiService = game:GetService("GuiService")
