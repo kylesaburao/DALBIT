@@ -8,14 +8,16 @@
 --   Outcome  -- a turn's end: Completed (all songs counted, or handed over at the cap, or left after all songs), Forfeit (voted off or
 --               removed), Left (left or disconnected before all songs counted), Short (a second silence fill ended it before all
 --               songs counted; not Forfeit, so the server decides its pay)
---   Refusal  -- the reason of a Refused event, or of a returned (false, reason)
+--   Refusal  -- the reason of a Refused event, or of a returned (false, reason); OtherVenue is a JOIN refused because the player
+--               holds the decks at another venue (Mix.server's venue check, not the line's rules)
 --   Reason   -- the reason of a Dropped, VoteFailed or Barred event
 --   SeatPhase -- a DJ seat's phase (MixLineSeat): Off (no seat), Seated (the shift book holds it), Ending (the line is closing it)
 --   SeatEnd  -- why a seat ends, MixLineRules.seatEnded's one input: Left (the player left the server), ShiftEnded (the shift book
 --               ended a shift outside the line), Idle (the shift book's idle rule ended it), Removed (staff removal), OutOfArea (the
---               player left the music area). Mix.server feeds Left and ShiftEnded (DeckHooks' stopped callback names no reason,
---               so an idle end arrives as ShiftEnded); a staff REMOVE DJ and a passed SKIP DJ vote end the DJ's seat as Removed;
---               MixLinePresence ends it as OutOfArea when the player stays out of the music area past the grace
+--               player left the music area), Asked (the player asked to leave the decks: the LEAVE THE DECKS? confirm's LEAVE).
+--               Mix.server feeds Left and ShiftEnded (DeckHooks' stopped callback names no reason, so an idle end and CLOCK OUT
+--               arrive as ShiftEnded); a staff REMOVE DJ and a passed SKIP DJ vote end the DJ's seat as Removed; MixLinePresence
+--               ends it as OutOfArea (a deck holder present outside the venue's area at once, anyone else past the grace)
 --   Ordinal  -- the place suffixes (1ST, 2ND, 3RD, then TH) and the digits that pick them
 --   State    -- the line's published Configuration: Name (HallMixLine) and Parent (ReplicatedStorage)
 --   Strip    -- the attribute keys on that Configuration: what every listener in the hall sees (CanSkip, VoteText, VoteEndsAt,
@@ -34,7 +36,9 @@
 --               own last turn's Outcome name and until when it shows), MarkAt and MarkEndsAt (the server time of the latest line
 --               event that marks the player's DJ LINE disc pending, and when that news lapses, nil while it holds until seen:
 --               MixLineDisc.marks)
---   Action   -- what the console prompt does for a player: Join, Leave, Take (None for a player on the decks)
+--   Action   -- what the console prompt does for a player: Join, Leave, Take, LeaveDecks (a player on the decks: the DJ, its guest
+--               or the incoming DJ; the client opens the LEAVE THE DECKS? confirm, the server does nothing on the press); None
+--               is no prompt (an empty Action attribute)
 --   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone) and Crowd (rating word,
 --               zone: the venue's zone, fired for every venue)
 --   Console  -- the runtime prompt's instance names under Workspace: Folder, Part (the JOIN point's), DeckPart (the second part
@@ -47,7 +51,7 @@
 local WorkNames = require("../DalbitWork/WorkNames")
 
 export type SeatPhase = "Off" | "Seated" | "Ending"
-export type SeatEnd = "Left" | "ShiftEnded" | "Idle" | "Removed" | "OutOfArea"
+export type SeatEnd = "Left" | "ShiftEnded" | "Idle" | "Removed" | "OutOfArea" | "Asked"
 
 local Kind = table.freeze({
 	Joined = "Joined" :: "Joined",
@@ -103,6 +107,7 @@ local Refusal = table.freeze({
 	NoVote = "no vote",
 	NotVoter = "not a voter",
 	Voted = "already voted",
+	OtherVenue = "on the decks at another venue",
 })
 local Reason = table.freeze({
 	Missed = "missed",
@@ -122,6 +127,7 @@ local SeatEnd = table.freeze({
 	Idle = "Idle" :: "Idle",
 	Removed = "Removed" :: "Removed",
 	OutOfArea = "OutOfArea" :: "OutOfArea",
+	Asked = "Asked" :: "Asked",
 })
 local Ordinal = table.freeze({
 	Suffix = table.freeze({ [1] = "ST", [2] = "ND", [3] = "RD" }),
@@ -180,7 +186,7 @@ local PanelMine = table.freeze({
 	MarkAt = "MixLineMarkAt",
 	MarkEndsAt = "MixLineMarkEndsAt",
 })
-local Action = table.freeze({ Join = "Join", Leave = "Leave", Take = "Take", None = "None" })
+local Action = table.freeze({ Join = "Join", Leave = "Leave", Take = "Take", LeaveDecks = "LeaveDecks", None = "None" })
 local Bus = table.freeze({ Folder = "DalbitMix", SetRated = "SetRated", Crowd = "Crowd" })
 local Console =
 	table.freeze({ Folder = "MixLineConsole", Part = "ConsoleFront", DeckPart = "ConsoleDeck", Prompt = "LinePrompt" })
