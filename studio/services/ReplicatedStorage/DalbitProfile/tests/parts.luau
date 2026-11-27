@@ -807,7 +807,10 @@ test(
 -- a ready template of fake MeshParts: ProfileParts clones each, sizes and places it; a source that is not ready or
 -- cannot place leaves the parts version. These catch: a mesh item built at the wrong size or place (the unit not
 -- applied), the Liquid not matching the parts version's (the house's fill would then misplace it), a glow mesh losing
--- its fx or tag, a not-ready source changing the parts build, and a failed placing not warning once.
+-- its fx or tag, a not-ready source changing the parts build, and a failed placing not warning once. And Roblox's import
+-- turn (ProfileMeshRules' `turn`, a half turn about the mesh's own y): a worn, flair or held mesh part not carrying it
+-- (it shows turned), carrying it on the item's side of the centre, the lean or the rig anchor (it lands mirrored to the
+-- far side), or a flair Liquid's RelCF carrying it (setFill would step the level the wrong way).
 local E = K.Effects
 local function near(a, b)
 	return math.abs(a - b) < 1e-6
@@ -834,6 +837,15 @@ local function fakeSource(meshes, ready)
 	return src
 end
 
+-- a frame's axes are its own with x and z reversed and y kept (the import turn in the frame's own axes), at the same
+-- position
+local function turnedFrom(c, from)
+	return (c.p - from.p).Magnitude < EPS
+		and (c.x + from.x).Magnitude < EPS
+		and (c.y - from.y).Magnitude < EPS
+		and (c.z + from.z).Magnitude < EPS
+end
+
 local function meshOf(name, size, centre, extra)
 	local m = { name = name, maps = {}, want = {}, size = size, centre = centre }
 	for k, v in extra or {} do
@@ -856,10 +868,11 @@ test("a ready mesh template builds a worn item at its meshes' size and place, gl
 	check(near(kids[1].Size.X, 0.5 * u) and near(kids[1].Size.Z, 0.75 * u), "size is the mesh's times the unit")
 	local weld = kids[1]:FindFirstChild("Weld")
 	local origin = spec.anchor
-	check(
-		weld ~= nil and near(weld.C0.p.X - origin[1] * character:FindFirstChild(spec.on).Size.X, 0.1 * u),
-		"placed at its centre times the unit from the anchor"
-	)
+	local on = character:FindFirstChild(spec.on)
+	local s = on.Size
+	local at = CFrame.new(origin[1] * s.X + 0.1 * u, origin[2] * s.Y - 0.2 * u, origin[3] * s.Z + 0.3 * u)
+	check(weld ~= nil and turnedFrom(weld.C0, at), "welded at its centre times the unit from the anchor, turned")
+	check(turnedFrom(kids[1].CFrame, on.CFrame * at), "standing where its weld holds it, turned")
 	check(
 		kids[1]:GetAttribute(E.Attr) == Catalogue.Fx.Drift
 			and kids[1]:GetAttribute(E.ToAttr) == "SilkRoyal"
@@ -880,10 +893,18 @@ test("a mesh cup's Liquid is the parts version's: size, cframe, fill attributes,
 	local liquid = model:FindFirstChild(K.Parts.Liquid)
 	check(liquid ~= nil and liquid.ClassName == "MeshPart", "a MeshPart named Liquid")
 	check(near(liquid.Size.X, want.Size.X) and near(liquid.Size.Y, want.Size.Y), "the parts liquid's size")
+	local rel, wantRel = liquid:GetAttribute("RelCF"), want:GetAttribute("RelCF")
+	check(liquid:GetAttribute("FullH") == want:GetAttribute("FullH") and rel ~= nil, "the fill attributes")
 	check(
-		liquid:GetAttribute("FullH") == want:GetAttribute("FullH") and liquid:GetAttribute("RelCF") ~= nil,
-		"the fill attributes"
+		(rel.p - wantRel.p).Magnitude < EPS
+			and (rel.x - wantRel.x).Magnitude < EPS
+			and (rel.y - wantRel.y).Magnitude < EPS
+			and (rel.z - wantRel.z).Magnitude < EPS,
+		"RelCF is the parts liquid's pose, without the turn"
 	)
+	check(turnedFrom(liquid.CFrame, rel), "the Liquid part is its RelCF pose turned")
+	local cup = model:FindFirstChild("MoonCup")
+	check(cup ~= nil and turnedFrom(cup.CFrame, CFrame.new(0, 0.5 * K.FlairBase.Cup.size.Y, 0)), "the cup turned")
 	check(liquid.Transparency == 1, "laid empty")
 	check(#model:GetChildren() == 2 and model.WorldPivot.p.Magnitude < EPS, "the cup and its liquid, pivot at the foot")
 end)
@@ -900,6 +921,26 @@ test("a source not ready builds the parts version; a placing that fails warns an
 	local src = fakeSource(liquidOnly, true)
 	local failed = ProfileParts.wear(rig(), "aurora_scarf", Kit, Catalogue, src)
 	check(#failed:GetChildren() == #plain:GetChildren() and #src.faults == 1, "parts, one fault reported")
+end)
+
+test("a CHOPSTICKS mesh (TableDetail.wear) is turned in its own frame inside the house piece's lean", function()
+	local base = K.FlairBase.Chopsticks
+	check(base.lean ~= nil and base.lean ~= 0, "the chopsticks lean (the test needs one)")
+	local centre = { x = 0.1, y = 0.02, z = 0.05 }
+	local meshes = { meshOf("LacquerChopsticks", { x = 1, y = 0.04, z = 0.13 }, centre) }
+	for slot, build in ProfileParts.flairs(Kit, Catalogue, fakeSource(meshes, true)) do
+		TableDetail.flair(slot, build)
+	end
+	local model = TableDetail.wear(K.Flair.CHOPSTICKS, "chopsticks_lacquer", nil)
+	for slot, build in ProfileParts.flairs(Kit, Catalogue) do
+		TableDetail.flair(slot, build)
+	end
+	local kids = if model ~= nil then model:GetChildren() else {}
+	check(#kids == 1 and kids[1].ClassName == "MeshPart", "built from the mesh")
+	local u = base.size.X
+	local half = u / 2
+	local lean = CFrame.new(-half, 0, 0) * CFrame.Angles(0, 0, base.lean) * CFrame.new(half, 0, 0)
+	check(turnedFrom(kids[1].CFrame, lean * CFrame.new(centre.x * u, centre.y * u, centre.z * u)), "leaning, turned")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

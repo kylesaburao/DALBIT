@@ -35,10 +35,12 @@
 -- CatalogueMeshes entry complete and built), wear, flair and display build the item from clones of its MeshParts, each
 -- at its mesh's centre and size times the item's unit in the item's frame (ProfileMeshRules.place), a glow mesh dressed
 -- in its finish and carrying the fx of the parts piece with that finish, a liquid mesh taking the Liquid piece's size
--- and cframe; every transform above (the rig weld, the flair's lean, the display's bounds, `still`) applies as to
--- parts. Otherwise, and when placing fails, the parts version is built, as before. A template is built asynchronously
--- (ProfileMeshCache), so an item built before it is ready stays parts; later ones use the meshes. A display's stand is
--- always parts.
+-- and cframe; each mesh part carries the import turn in its own frame (the placement's `turn`: CFrame.new(centre) *
+-- turn, a liquid the Liquid piece's cframe * turn), so it shows as exported; a flair Liquid's RelCF is its pose without
+-- the turn (the Liquid piece's), the frame setFill steps the level in, and setFill keeps the part's turn; every
+-- transform above (the rig weld, the flair's lean, the display's bounds, `still`) applies as to parts. Otherwise, and
+-- when placing fails, the parts version is built. A template is built asynchronously (ProfileMeshCache), so an item
+-- built before it is ready stays parts; later ones use the meshes. A display's stand is always parts.
 --
 -- A piece with fx (a Catalogue.Fx name) carries it as the attribute Kit.Profile.Effects.Attr (and fxTo as ToAttr), and
 -- a worn one the tag Kit.Profile.Effects.Tag, so ProfileFxClient finds and animates it on every client.
@@ -179,6 +181,7 @@ type Rec = {
 	liquid: boolean?,
 	fx: string?,
 	fxTo: string?,
+	pose: CFrame?, -- a meshed liquid's pose in the item's frame: cf without the mesh's import turn (nil: cf is it)
 }
 
 local function rec(out: { Rec }, op, size: Vector3, cf: CFrame, shape: string?, class: string?)
@@ -504,6 +507,16 @@ local function vec(v: ProfileMeshRules.Vec): Vector3
 	return Vector3.new(v.x, v.y, v.z)
 end
 
+-- a rotation of 9 numbers by row as a CFrame (its columns are the x, y and z axes)
+local function rotation(r: { number }): CFrame
+	return CFrame.fromMatrix(
+		Vector3.zero,
+		Vector3.new(r[1], r[4], r[7]),
+		Vector3.new(r[2], r[5], r[8]),
+		Vector3.new(r[3], r[6], r[9])
+	)
+end
+
 -- the item's recs: its meshes' when its template is ready and they place (each as a Rec with a `template` to clone, in
 -- the item's frame and unit as the parts version's), else the parts version's `ProfileParts.pieces`. `meshes` is
 -- ProfileMeshes.session() (nil: always parts).
@@ -532,11 +545,12 @@ local function itemRecs(spec, unit: number, id: string, meshes): { Rec }
 			fx = at.fx,
 			fxTo = at.fxTo,
 		}
+		local turn = rotation(at.turn)
 		if at.liquidAt ~= nil then
 			local lq = recs[at.liquidAt]
-			r.size, r.cf, r.liquid, r.name = lq.size, lq.cf, true, lq.name
+			r.size, r.cf, r.pose, r.liquid, r.name = lq.size, lq.cf * turn, lq.cf, true, lq.name
 		else
-			r.cf = CFrame.new(vec(at.centre :: ProfileMeshRules.Vec))
+			r.cf = CFrame.new(vec(at.centre :: ProfileMeshRules.Vec)) * turn
 		end
 		table.insert(out, r)
 	end
@@ -618,7 +632,7 @@ function ProfileParts.flair(id: string, Kit, Catalogue, meshes): Model?
 		if r.liquid then
 			p.Name = Kit.Profile.Parts.Liquid
 			p:SetAttribute("FullH", r.size.X)
-			p:SetAttribute("RelCF", cf)
+			p:SetAttribute("RelCF", lean * (r.pose or r.cf))
 			p.Transparency = 1
 		end
 		p.Parent = model
