@@ -14,26 +14,23 @@ director on 2026-11-27 for brief 86 item 1 (`docs/prompts/86-bug-fixes.md`). Tes
 
 ## Worktrees and branches
 
-- `$MOONLIGHT_ROOT/k-bbq-roblox-sound`, branch `sound-86-1`: brief 86 item 1, from main 0d221db65.
+- `$MOONLIGHT_ROOT/k-bbq-roblox-sound`: sound-86-1 landed (2b4b78170); sums-86-1 carries the turn's building.sums.
+  Free for the next sound work.
 
 ## Live
 
-- Nothing landed by this builder yet.
-
-## In flight
-
-- Brief 86 item 1: hall music muffled near the DJ booth, and heard in the wind portal.
-  - Portal cause (code): MusicRooms falls back to the main floor's rest zone, Dj, wherever no Dining room holds the
-    listener. The portal (plan x 144-200) has no room, so it gets the Dj fader at 1.
-  - The director was asked to confirm the portal reading and to choose what plays there: no music, recommended, or
-    Dining's music.
-  - The user's answer (1.1) and the director's call: Dining's music plays in the portal and anywhere else outside
-    the hall side.
-  - Muffle cause: MOONLIGHT's acoustic simulation occludes the one Dj emitter. It sat at DJ_SPOT, 5 up, inside the
-    DJ NPC and next to the console mixer's parts.
-  - The fix, 5743efcf4 on sound-86-1: Dining is the main floor's rest, Dj has the hall side's rooms, and the Dj
-    emitter is at Plan.SPEAKER_H. TestPlace2 was moved to it. Next: the TestPlace2 Sound rebuild, the Play, then the
-    MOONLIGHT write turn the director releases.
+- Brief 86 item 1 and 1.1, landed on main at 2b4b78170 and live in MOONLIGHT. The turn was the b86_Building graft:
+  66 units (Sound, plus 65 union units that are equal in every readable field). The new SwapStamp is
+  3f9a4709-79cc-4a46-9621-d72ac385475d.
+  - The main floor's music rest is Dining: the dining rooms, the wind portal and anywhere outside the hall side.
+  - The hall DJ has the hall side's two rooms. Its emitter hangs at Plan.SPEAKER_H (12) over DJ_SPOT, clear of the
+    console gear and the DJ.
+  - Sound_Dining has two more emitters, at the portal halves.
+  - Counts: the Building has 57,476 parts. building.sums Sound is 759 lines, the total 58,567 (checksum 710628647).
+  - The TestPlace2 Play passed all three spots: the booth with a clear line and audibility 1, the portal with Dj 0
+    and Dining 1, and north dining unchanged.
+- ServerStorage.DalbitSkyMask_Pre5o in MOONLIGHT: the turn's sky-mask rebuild left it. It is byte-identical, and the
+  director deletes it at a later turn.
 
 ## Open items
 
