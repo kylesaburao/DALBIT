@@ -7,8 +7,8 @@
 -- and a seat or turn ends as MixLineSeat.ended(..., SeatEnd.OutOfArea). When it ends is the one rule:
 --   - a deck holder (MixLineSeat.holdsDecks: the DJ, the guest, the incoming DJ) whose character is present and out of the area
 --     ends at the first tick (endOutOfArea) that sees them so;
---   - anyone else out of the area, and a deck holder with no character to place (absent: a respawn, no root part), ends once out
---     for MixConfig.Line.OutOfHallSeconds.
+--   - anyone else out of the area, and a deck holder with no character to place (absent, MixLineAbsence: from a character's death
+--     or removal until the new one is inside the area), ends once out for MixConfig.Line.OutOfHallSeconds.
 --   setInHall(line, id, inHall, now) -- the one in or out event (the server feeds it when the player's venue changes); coming in
 --                                       stops the clock, going out starts it
 --   setAbsent(line, id, absent)      -- whether the player has no character to place now (the server feeds it every tick before

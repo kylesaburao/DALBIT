@@ -1,8 +1,9 @@
 -- Offline test of the DJ line's presence (brief 61 items 70 to 72 and 153.1): MixLineProbe.presence over stub instances
 -- shaped as the Building's MusicRooms (BuildNames.MusicRooms' names, the real RoomAt), and the line (MixLine over the real
 -- rules and MixConfig) fed from it as Mix.server feeds it: each tick sets the player's venue in a MixVenuePresence, whose changed
--- event is the line's one in or out event, and each tick feeds the line whether the player is absent. A player outside the hall's
--- music zone drops from the line after MixConfig.Line.OutOfHallSeconds (a DJ at the next tick, an absent DJ after the grace), is no SKIP DJ voter and can't be a B2B guest; inside, they stay, vote and
+-- event is the line's one in or out event, and each tick feeds the line whether the player is absent (MixLineAbsence over the character
+-- and the venue). A player outside the hall's music zone drops from the line after MixConfig.Line.OutOfHallSeconds (a DJ at the
+-- next tick, an absent DJ after the grace), is no SKIP DJ voter and can't be a B2B guest; inside, they stay, vote and
 -- can be invited. MixPresence's box (a plate region) is tested here too, on the real Plan, at the identity frame and on a
 -- turned, raised one. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_presence.luau
@@ -16,6 +17,7 @@ local Plan = require("../../../../build/Plan")
 local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
 local RoomAt = require("../../../../sound/client/RoomAt")
 local MixLine = require("../MixLine")
+local MixLineAbsence = require("../../../ReplicatedStorage/DalbitMix/MixLineAbsence")
 local MixLineProbe = require("../MixLineProbe")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
 local MixVenueNames = require("../../../ReplicatedStorage/DalbitMix/MixVenueNames")
@@ -430,6 +432,75 @@ test("item 7.5: a DJ with no character keeps the seat for the grace, then loses 
 	rig.clock.now += 1
 	tick(rig)
 	eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 1, "the absent DJ out past the grace keeps the seat")
+end)
+
+-- the server's tick with MixLineAbsence between the probe and the line: characters[id] is the character that places the player
+-- (nil: none), where[id] where it stands
+local function trackedTick(rig: Rig, absence: MixLineAbsence.Absence, characters: { [number]: unknown })
+	for id, at in rig.where do
+		local character = characters[id]
+		local inHall = character ~= nil and rig.inZone(player(id, at), HALL)
+		rig.line.setAbsent(id, absence.absent(id, character, inHall))
+		rig.venues.set(id, if inHall then MixVenueNames.Id.Hall else nil)
+	end
+	rig.line.tick()
+end
+
+local function trackedDj(rig: Rig, absence: MixLineAbsence.Absence, characters: { [number]: unknown }, id: number)
+	rig.where[id] = IN_HALL
+	characters[id] = { name = "first" }
+	trackedTick(rig, absence, characters)
+	rig.line.join(id)
+	rig.line.takeDecks(id)
+end
+
+-- brief 86 item 7.5: catches a DJ who dies and respawns at the lobby spawn losing the decks at once
+test(
+	"item 7.5: a DJ who died and respawned outside the area keeps the seat for the grace, then loses it once",
+	function()
+		local rig, absence, characters = newRig(), MixLineAbsence.new(), {}
+		trackedDj(rig, absence, characters, 1)
+		absence.died(1, characters[1])
+		characters[1] = nil
+		trackedTick(rig, absence, characters)
+		characters[1] = { name = "respawned" }
+		rig.where[1] = IN_DINING
+		trackedTick(rig, absence, characters)
+		rig.clock.now += Line.OutOfHallSeconds - 1
+		trackedTick(rig, absence, characters)
+		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 0, "the respawned DJ lost the seat before the grace")
+		rig.clock.now += 1
+		trackedTick(rig, absence, characters)
+		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 1, "the respawned DJ kept the seat past the grace")
+	end
+)
+
+-- brief 86 item 7.5: catches an absence that never clears, so a DJ who respawned and walked back in keeps a grace out of the area
+test(
+	"item 7.5: a DJ who respawned and walked into the area is present again, and ends at once on leaving it",
+	function()
+		local rig, absence, characters = newRig(), MixLineAbsence.new(), {}
+		trackedDj(rig, absence, characters, 1)
+		absence.died(1, characters[1])
+		characters[1] = { name = "respawned" }
+		rig.where[1] = IN_DINING
+		trackedTick(rig, absence, characters)
+		rig.where[1] = IN_HALL
+		trackedTick(rig, absence, characters)
+		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 0, "the DJ back in the area lost the seat")
+		rig.where[1] = IN_DINING
+		trackedTick(rig, absence, characters)
+		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 1, "the living DJ present outside kept the seat")
+	end
+)
+
+-- brief 86 item 7.5: catches a living DJ teleported out being graced like a respawn
+test("item 7.5: a living DJ teleported out of the area loses the seat at the next tick", function()
+	local rig, absence, characters = newRig(), MixLineAbsence.new(), {}
+	trackedDj(rig, absence, characters, 1)
+	rig.where[1] = IN_DINING
+	trackedTick(rig, absence, characters)
+	eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 1, "the teleported DJ kept the seat")
 end)
 
 test("item 70: a line holder above or below the Building is out of the hall too", function()
