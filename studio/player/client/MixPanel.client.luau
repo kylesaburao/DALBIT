@@ -34,19 +34,22 @@
 -- notices come from MixPanelAir, the load status from MixEngine.loadAttribute. The header's SONG is
 -- MixPanelHeader.song of the played count; TURN CAP is MixPanelHeader.cap of the time left to the strip's CapEndsAt (hidden
 -- with none). The header's tag is the deck holder's line notice (MixPanelHeader.lineNotice of the Player attribute
--- MixLineNames.Mine.Notice; the DJ LINE disc is hidden on the decks), on the DJ LINE panel's tag look and clock: the server's.
+-- MixLineNames.Mine.Notice; the DJ LINE disc is hidden on the decks), on the DJ LINE panel's tag look and clock: the server's. A
+-- notice arriving while the panel is closed opens it (MixPanelHeader.opensPanel, once per change of the attribute).
 -- Access (MixPanelAccess; brief 61 items 153.3 and 157 BC-DJ-18): the panel shows while the player owns a deck, and stays,
 -- read-only, once their handover is taken (the LocalPlayer attribute MixLineNames.Mine.State is HandingOver) until the line
 -- clocks them out: then the header reads <NAME> HAS THE DECKS and only the way out acts. A deck a back to back partner owns
 -- reads DECK B <NAME> with its controls unavailable, its meter live. The view paints and the input obeys the same
--- MixPanelAccess.available. LEAVE DECKS asks first (MixLeaveConfirmView, MixLeaveConfirm's words; BC-DJ-2): while it shows,
--- no panel control acts, a pad's A and D-pad drive its buttons (STAY selected first) and B is STAY. The DECKS disc, while the
--- panel is open, and the console prompt's LEAVE DECKS press (MixLeaveAsk's event; the panel opens first if closed) open it too. The key hint row
+-- MixPanelAccess.available. LEAVE THE DECKS? asks first (MixLeaveConfirmView, MixLeaveConfirm's words; BC-DJ-2): while it shows,
+-- no panel control acts, a pad's A and D-pad drive its buttons (STAY selected first) and B is STAY; STAY closes the panel too. The
+-- DECKS disc, while the panel is open, and the console prompt's LEAVE THE DECKS press (MixLeaveAsk's event; the panel opens first if
+-- closed) open it too. The key hint row
 -- (MixKeyRow, MixKeyHints' tokens; BC-DJ-19) fills the layout's KeyRow rect: the keyboard row with a mouse, the gamepad row
 -- with a pad (padHints).
 -- While the player has the panel and it is closed, a prompt at the bound venue's console that only they see opens it again
 -- (MixPanelReopenPrompt, its rules MixPanelReopen's; brief 61 item 198): the deck part where the venue has one, else the
--- JOIN point's, which the DJ's stand reaches.
+-- JOIN point's, which the DJ's stand reaches. It sets MixReopenState to the part it shows on, so MixLineHud hides its prompt there
+-- (one console prompt per state: OPEN DECKS while the panel is closed, LEAVE THE DECKS while it is open).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MixPanel. Mirror of studio/player/client/MixPanel.client.luau.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -72,6 +75,7 @@ local MixLineView = require("../DalbitMix/MixLineView")
 local MixKeyHints = require("../DalbitMix/MixKeyHints")
 local MixKeyRow = require("./MixKeyRow")
 local MixLeaveAsk = require("./MixLeaveAsk")
+local MixLeaveConfirm = require("../DalbitMix/MixLeaveConfirm")
 local MixLeaveConfirmView = require("./MixLeaveConfirmView")
 local MixPanelAccess = require("../DalbitMix/MixPanelAccess")
 local MixPanelChat = require("./MixPanelChat")
@@ -264,7 +268,14 @@ local function inputKind(): string
 	end
 	return InputKind.Mouse
 end
--- LEAVE DECKS asks first: LEAVE sends the line's Leave, STAY (and B) only closes it
+-- the panel's open state among the edge panels; each change re-lays it out before the attribute names it (EdgeBox)
+local edge = MixPanelEdge.new(player, D.EdgeOpenAttribute, D.EdgeDecks, function()
+	relayout()
+end)
+for _, connection in edge.connections do
+	scope:add(connection)
+end
+-- LEAVE THE DECKS? asks first: LEAVE sends the line's Leave, STAY (and B) closes the confirm and the panel (MixLeaveConfirm.closesPanel)
 local confirm = MixLeaveConfirmView.new(gui, scope, function(button)
 	local remote = requestRemote
 	if button.verb ~= nil and remote ~= nil then
@@ -273,6 +284,9 @@ local confirm = MixLeaveConfirmView.new(gui, scope, function(button)
 		warnOnce(`{Remote.Request} is not there yet; LEAVE was dropped`)
 	end
 	refreshAccess()
+	if MixLeaveConfirm.closesPanel(button) then
+		edge.close()
+	end
 end)
 local function openConfirm()
 	local result = lastResult
@@ -327,13 +341,6 @@ refreshAccess = function()
 	end
 	view.setAccess(available)
 end
--- the panel's open state among the edge panels; each change re-lays it out before the attribute names it (EdgeBox)
-local edge = MixPanelEdge.new(player, D.EdgeOpenAttribute, D.EdgeDecks, function()
-	relayout()
-end)
-for _, connection in edge.connections do
-	scope:add(connection)
-end
 -- the reopen prompt at the console, bound with the venue (MixBound.watch below); a press opens the closed panel
 local reopen = MixPanelReopenPrompt.new(function()
 	if not edge.isOpen() then
@@ -346,6 +353,13 @@ scope:add(MixLeaveAsk.event().Event:Connect(function()
 		edge.toggle()
 	end
 	openConfirm()
+end))
+-- a line notice arriving while the panel is closed opens it, so the header's tag shows it (brief 86 item 7.8); once per change of
+-- the attribute, never per paint
+scope:add(player:GetAttributeChangedSignal(MixLineNames.Mine.Notice):Connect(function()
+	if MixPanelHeader.opensPanel(player:GetAttribute(MixLineNames.Mine.Notice), hasPanel(), edge.isOpen()) then
+		edge.toggle()
+	end
 end))
 -- whether a deck's controls are on screen now (its jog is in the last layout)
 local function deckShown(id: string): boolean

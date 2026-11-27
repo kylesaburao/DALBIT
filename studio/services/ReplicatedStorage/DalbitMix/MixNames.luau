@@ -353,9 +353,12 @@ local Words = table.freeze({
 	NotYourTurn = "NOT YOUR TURN YET",
 	HandoverUnderWay = "HANDOVER UNDER WAY",
 	CantPair = "CAN'T PAIR WITH THEM NOW",
+	NotAtBooth = "THEY'RE NOT AT THE BOOTH", -- notices to the host about the guest (brief 86 item 7.8)
+	TheyreBusy = "THEY'RE BUSY",
+	TheyCantDj = "THEY CAN'T DJ NOW",
 	InviteExpired = "INVITE EXPIRED",
 	LeaveDecksFirst = "LEAVE THE DECKS FIRST", -- a JOIN at one venue while on the decks at another
-	LeaveDecks = "LEAVE DECKS",
+	LeaveDecks = "LEAVE THE DECKS", -- the console prompt and the panel's disc for a player on the decks
 	NextDj = "NEXT DJ",
 	-- a deck
 	DeckA = "DECK A",

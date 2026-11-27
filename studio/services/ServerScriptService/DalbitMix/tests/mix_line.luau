@@ -13,6 +13,7 @@ local MixLineView = require("../../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
 local MixLine = require("../MixLine")
 local MixLineAct = require("../MixLineAct")
+local MixLineApply = require("../MixLineApply")
 local MixLineArgs = require("../MixLineArgs")
 local MixLinePay = require("../MixLinePay")
 local Limiter = require("../../../ReplicatedStorage/DalbitShared/Limiter")
@@ -327,7 +328,7 @@ test("taking the decks seats the first DJ retiring the NPC and gives them the de
 	seatDj(rig, 1)
 	eq(count(rig.log, "seat:1:" .. CHIP .. ":true"), 1, "the first DJ retires the NPC")
 	eq(count(rig.log, "take:1"), 1, "decks:take")
-	-- catches the deck prompt doing nothing for the DJ (brief 86 item 7.4: it reads LEAVE DECKS and opens the confirm)
+	-- catches the deck prompt doing nothing for the DJ (brief 86 item 7.4: it reads LEAVE THE DECKS and opens the confirm)
 	eq(rig.line.actionOf(1), Action.LeaveDecks, "the prompt asks to leave the decks")
 end)
 
@@ -1038,17 +1039,32 @@ test("a JOIN twice gets ALREADY IN THE LINE from the line's own refusal", functi
 	eq(rig.strip.mine[2].notice, Words.AlreadyInLine, "the second join's refusal")
 end)
 
-test("an invite refused for the guest (Busy, out of the hall) shows the host no notice", function()
-	-- catches: the host reading DECKS BUSY or CAN'T PAIR WITH THEM NOW about someone else
-	local rig = newRig()
-	seatDj(rig, 1)
-	rig.line.invite(1, 5)
-	eq(rig.strip.mine[1].notice, nil, "a guest out of the hall: no notice")
-	rig.line.setInHall(5, true)
-	rig.line.setInHall(6, true)
-	rig.line.invite(1, 5)
-	rig.line.invite(1, 6)
-	eq(rig.strip.mine[1].notice, nil, "an invite pending (Busy): no notice")
+test(
+	"an invite refused for the guest tells the host about the guest, in the about words (brief 86 item 7.8)",
+	function()
+		-- catches: a silent invite refusal, or the host reading DECKS BUSY (about themselves) when it is the guest who is busy
+		local rig = newRig()
+		seatDj(rig, 1)
+		rig.line.invite(1, 5)
+		eq(rig.strip.mine[1].notice, Words.NotAtBooth, "a guest out of the hall")
+		rig.line.setInHall(5, true)
+		rig.line.setInHall(6, true)
+		rig.line.invite(1, 5)
+		rig.line.invite(1, 6)
+		eq(rig.strip.mine[1].notice, Words.TheyreBusy, "an invite pending")
+	end
+)
+
+test("a refusal about another player has its own words, and no other reason speaks for a guest", function()
+	-- catches: Barred about the guest reading REMOVED BY VOTE (the host's own bar), or a reason with no about words speaking
+	eq(MixLineApply.noticeWord(Refusal.Barred, true), Words.TheyCantDj, "a barred guest")
+	eq(MixLineApply.noticeWord(Refusal.Barred, false), Words.RemovedByVote, "the presser's own bar")
+	local reasons: { [string]: string } = Refusal
+	for _, reason in reasons do
+		local word = MixLineApply.noticeWord(reason, true)
+		local spoken = reason == Refusal.Barred or reason == Refusal.Busy or reason == Refusal.NotInHall
+		eq(word ~= nil, spoken, "about words for " .. reason)
+	end
 end)
 
 test("the panel's LEAVE (Verb.Leave) and CLOCK OUT end the turn the same way, each closing the shift once", function()
@@ -1081,10 +1097,10 @@ test("the panel's LEAVE (Verb.Leave) and CLOCK OUT end the turn the same way, ea
 end)
 
 test("a deck prompt press while on the decks does nothing but is answered", function()
-	-- catches: the LEAVE DECKS prompt leaving the decks without the confirm, or a press left unanswered
+	-- catches: the LEAVE THE DECKS prompt leaving the decks without the confirm, or a press left unanswered
 	local rig = newRig()
 	seatDj(rig, 1)
-	eq(rig.line.actionOf(1), Action.LeaveDecks, "the prompt reads LEAVE DECKS")
+	eq(rig.line.actionOf(1), Action.LeaveDecks, "the prompt reads LEAVE THE DECKS")
 	eq(MixLineAct.promptVerb(rig.line, 1), nil, "no verb on the server")
 	MixLineAct.press(rig.line, 1, function(): boolean
 		return true

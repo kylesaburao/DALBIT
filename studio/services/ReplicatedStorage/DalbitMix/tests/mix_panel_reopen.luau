@@ -43,6 +43,20 @@ test("hides while no deck is owned (catches the prompt shown to a player off the
 	expect(not MixPanelReopen.shown(false, true), "not owned, open: shown")
 end)
 
+test(
+	"the line's prompt gives way only on the part the reopen prompt shows on (catches two prompts on one part, or none)",
+	function()
+		local words = MixNames.Words.LeaveDecks
+		expect(not MixPanelReopen.lineShown(words, Console.DeckPart, Console.DeckPart), "both on the deck part")
+		expect(MixPanelReopen.lineShown(words, Console.Part, Console.DeckPart), "the other part keeps its prompt")
+		expect(
+			MixPanelReopen.lineShown(words, Console.DeckPart, nil),
+			"the panel open (reopen nowhere): the prompt shows"
+		)
+		expect(not MixPanelReopen.lineShown("", Console.DeckPart, nil), "no words: hidden")
+	end
+)
+
 test("anchors to the deck part where the venue has one (catches HANMADANG's prompt left on the floor)", function()
 	expect(
 		MixPanelReopen.anchor({ [Console.Part] = true, [Console.DeckPart] = true }) == Console.DeckPart,

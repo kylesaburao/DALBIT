@@ -46,11 +46,13 @@
 --                  NOTICE (a MixLineNames.Refusal to its MixNames word, brief 86 items 6.2, 7.3 and 7.6): Barred REMOVED BY VOTE,
 --                  TRY LATER; AlreadyQueued ALREADY IN THE LINE; NotCalled NOT YOUR TURN YET; Busy DECKS BUSY, TRY AGAIN;
 --                  Handover HANDOVER UNDER WAY; Blocked CAN'T PAIR WITH THEM NOW; NoInvite INVITE
---                  EXPIRED; Expired CAN'T TAKE THE DECKS; OtherVenue LEAVE THE DECKS FIRST. Every other reason (NotInHall among them) is silent (the
---                  panel shows it, or no press reaches it), and so is a refusal about another player (the event's other set:
---                  MixLineData.refuse's about, a B2B invite refused for the guest)
+--                  EXPIRED; Expired CAN'T TAKE THE DECKS; OtherVenue LEAVE THE DECKS FIRST. Every other reason is silent (the panel
+--                  shows it, or no press reaches it). A refusal about another player (the event's other set: MixLineData.refuse's
+--                  about, a B2B invite the guest can't take) tells the host in the same table's about words (item 7.8): NotInHall
+--                  THEY'RE NOT AT THE BOOTH, Busy THEY'RE BUSY, Barred THEY CAN'T DJ NOW; any other reason about a guest is silent
 --   A seat the shift book refuses gives the player the notice CAN'T TAKE THE DECKS; a take the decks refuse gives DECKS BUSY, TRY AGAIN.
 --   Every notice shows for MixLineConfig.Notice.Seconds, through MixLineApply.notify.
+--   MixLineApply.noticeWord(reason, about) -> string?   the notice word for a refusal reason (about: the event's other is set), nil when silent
 --   MixLineApply.notify(ctx, id, word, now)   the player's notice `word` (a MixNames word) for MixLineConfig.Notice.Seconds; the player
 --       stays in the view that long
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineApply. Tested through tests/mix_line.luau, tests/mix_line_place.luau and
@@ -149,18 +151,31 @@ function MixLineApply.notify(ctx: Ctx, id: number, word: string, now: number)
 end
 local notify = MixLineApply.notify
 
--- the one map of a refusal to the player's notice; a reason not here is silent
-local NOTICE: { [string]: string } = table.freeze({
-	[Refusal.Barred] = Words.RemovedByVote,
-	[Refusal.AlreadyQueued] = Words.AlreadyInLine,
-	[Refusal.NotCalled] = Words.NotYourTurn,
-	[Refusal.Busy] = Words.DecksBusy,
-	[Refusal.Handover] = Words.HandoverUnderWay,
-	[Refusal.Blocked] = Words.CantPair,
-	[Refusal.NoInvite] = Words.InviteExpired,
-	[Refusal.Expired] = Words.CantTakeDecks,
-	[Refusal.OtherVenue] = Words.LeaveDecksFirst,
-})
+-- the one map of a refusal to the player's notice: `own` when the refusal describes the presser's own press, `about` when it
+-- is about another player (a B2B invite the guest can't take, the event's other set); a missing side is silent
+type Notice = { own: string?, about: string? }
+local NOTICE: { [string]: Notice } = {
+	[Refusal.Barred] = { own = Words.RemovedByVote, about = Words.TheyCantDj },
+	[Refusal.AlreadyQueued] = { own = Words.AlreadyInLine },
+	[Refusal.NotCalled] = { own = Words.NotYourTurn },
+	[Refusal.Busy] = { own = Words.DecksBusy, about = Words.TheyreBusy },
+	[Refusal.NotInHall] = { about = Words.NotAtBooth },
+	[Refusal.Handover] = { own = Words.HandoverUnderWay },
+	[Refusal.Blocked] = { own = Words.CantPair },
+	[Refusal.NoInvite] = { own = Words.InviteExpired },
+	[Refusal.Expired] = { own = Words.CantTakeDecks },
+	[Refusal.OtherVenue] = { own = Words.LeaveDecksFirst },
+}
+table.freeze(NOTICE)
+
+function MixLineApply.noticeWord(reason: string?, about: boolean): string?
+	local notice = if reason ~= nil then NOTICE[reason] else nil
+	if notice == nil then
+		return nil
+	end
+	return if about then notice.about else notice.own
+end
+local noticeWord = MixLineApply.noticeWord
 
 -- a player whose seat was refused leaves the turn again; the events that causes join the ones still to apply
 local function rollBack(ctx: Ctx, id: number, now: number, more: { Event })
@@ -412,8 +427,8 @@ local function onLineNotice(ctx: Ctx, event: Event, now: number)
 end
 
 local function onRefused(ctx: Ctx, event: Event, now: number)
-	local word = if event.reason ~= nil then NOTICE[event.reason] else nil
-	if event.id ~= nil and event.id ~= 0 and event.other == nil and word ~= nil then
+	local word = noticeWord(event.reason, event.other ~= nil)
+	if event.id ~= nil and event.id ~= 0 and word ~= nil then
 		notify(ctx, event.id, word, now)
 	end
 	local who = if event.id ~= nil and event.id ~= 0 then ctx.deps.nameOf(event.id) else ""

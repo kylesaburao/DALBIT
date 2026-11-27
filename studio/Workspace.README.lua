@@ -9525,11 +9525,16 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               A back to back host sees the guest's deck and channel strip
               unavailable (DECK B <NAME>, the meter live). LEAVE DECKS asks
               first: LEAVE THE DECKS?, LEAVE (Danger) and STAY (Primary,
-              focus first, B). The open panel's DECKS disc and the
-              console prompt (reading LEAVE DECKS for a player on the decks;
+              focus first, B; STAY closes the DECKS panel as well as the
+              confirm). The open panel's DECKS disc and the
+              console prompt (reading LEAVE THE DECKS for a player on the decks;
               MixLineHud fires MixLeaveAsk, MixPanel opens the panel if closed
               and then the confirm) ask the same; the server does nothing on
-              that prompt press, and LEAVE sends the usual leave request. The key hint row over the full panel shows
+              that prompt press, and LEAVE sends the usual leave request. A
+              console part shows one prompt per state: OPEN DECKS (the panel's
+              reopen prompt, MixPanelReopenPrompt) while the DECKS panel is
+              closed and LEAVE THE DECKS while it is open (MixReopenState: the
+              part the reopen prompt shows on, where MixLineHud hides its own). The key hint row over the full panel shows
               the keyboard's caps and words, or the gamepad's (MixKeyHints,
               MixKeyRow). A handover called off (IncomingLeft,
               HandoverCancelled) puts a pair sent to the rear back on DJ_SPOT
@@ -9553,12 +9558,16 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               LATER; ALREADY IN THE LINE; NOT YOUR TURN YET; HANDOVER UNDER
               WAY; CAN'T PAIR WITH THEM NOW; INVITE EXPIRED; and LEAVE THE
               DECKS FIRST for a JOIN at one venue while on the decks at
-              another), the rest silent (NotInHall among them), as is an
-              invite refused for the guest; a deck holder reads their notice in
+              another), the rest silent; an invite the guest can't take tells
+              the host about the guest, from the same table's about words
+              (THEY'RE NOT AT THE BOOTH, THEY'RE BUSY, THEY CAN'T DJ NOW; any
+              other reason about a guest is silent); a deck holder reads their notice in
               the DECKS panel header's tag, right-aligned at the Heading tier
               as the DJ LINE panel's tag is, for the same
               MixLineConfig.Notice.Seconds (the server clears the Player
-              attribute MixLineNames.Mine.Notice; MixPanelHeader.lineNotice),
+              attribute MixLineNames.Mine.Notice; MixPanelHeader.lineNotice; a
+              notice arriving while the panel is closed opens it,
+              MixPanelHeader.opensPanel),
               taking the track title's place on a deck tab and SONG's on the
               mixer tab), and the DJ's turn-end card for 15 s from
               the turn's end (the set word and grades, or LEFT EARLY or SKIPPED;

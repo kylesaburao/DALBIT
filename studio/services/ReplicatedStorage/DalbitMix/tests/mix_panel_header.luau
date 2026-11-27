@@ -40,6 +40,18 @@ test("cap: minutes and seconds left, rounded up; nothing without a cap", functio
 	expect(MixPanelHeader.cap(-3) == "0:00", "a passed cap reads 0:00")
 end)
 
+test(
+	"opensPanel: a notice opens a closed panel only for a player who has it (catches an open panel re-toggled shut, or a non-holder's panel opening)",
+	function()
+		local words = MixNames.Words.DecksBusy
+		expect(MixPanelHeader.opensPanel(words, true, false), "closed panel, notice: opens")
+		expect(not MixPanelHeader.opensPanel(words, true, true), "open panel: left as it is")
+		expect(not MixPanelHeader.opensPanel(words, false, false), "no panel for the player: nothing opens")
+		expect(not MixPanelHeader.opensPanel(nil, true, false), "the notice cleared: nothing opens")
+		expect(not MixPanelHeader.opensPanel("", true, false), "empty words: nothing opens")
+	end
+)
+
 test("lineNotice: the notice shows on the open panel's header only while the server holds it", function()
 	-- catches: a notice that lingers after the server clears the attribute, shows with no panel, or reads a wrong-typed value
 	local words = MixNames.Words.LeaveDecksFirst
