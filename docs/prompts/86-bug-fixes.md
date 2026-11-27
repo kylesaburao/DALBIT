@@ -85,3 +85,9 @@ PendingPulsePeriod, the pending outline; the UI spec's components 1.6), steady u
 
 - 6.1 (2026-11-27) The user: "this issue occurs for ALL dj areas (hall, ECLIPSE, HANMADANG)". Item 6 covers the
   take-the-decks press and its pending look at all three.
+- 6.2 (2026-11-27) Cause (g4, offline test red then green): the venue console prompt limited every press by the
+  3 s join gap, so a TAKE press just after JOIN was dropped silently, at all three venues. Asked whether a refused take
+  shows a notice, the user chose "Yes: two notices": "DECKS BUSY, TRY AGAIN" when the decks are busy, "CAN'T TAKE THE
+  DECKS" for the other refusals (seat refused, call-up expired), on the line card's existing notice spot.
+- 6.3 The director's call (no new value): a take press the server drops is answered by republishing the player's line
+  state, so the pending look ends on any answer; no timeout.
