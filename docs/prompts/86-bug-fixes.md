@@ -116,3 +116,8 @@ rule, and one Play case per changed behaviour.
   DECKS? confirm (LEAVE / STAY) (the user: "Ask to confirm").
 - 7.5 The director's calls: a deck holder whose character is present outside the venue's area ends at the first
   presence tick; waiting and called-up players, and a respawn with no character, keep the existing out-of-area grace.
+- 7.6 (2026-11-27) The user approved the refusal words ("Approve all"): Barred "REMOVED BY VOTE, TRY LATER",
+  AlreadyQueued "ALREADY IN THE LINE", NotCalled "NOT YOUR TURN YET", Busy "DECKS BUSY, TRY AGAIN", NotInHall "COME TO
+  THE BOOTH", Handover "HANDOVER UNDER WAY", Blocked "CAN'T PAIR WITH THEM NOW", NoInvite "INVITE EXPIRED", OtherVenue
+  "LEAVE THE DECKS FIRST"; Expired keeps "CAN'T TAKE THE DECKS". The rest stay silent (the panel shows them or no press
+  reaches them).
