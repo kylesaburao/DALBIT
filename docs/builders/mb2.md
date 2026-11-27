@@ -1,5 +1,7 @@
 # mb2: retention, NEW IN SHOP, the DJ and chef game systems, TABLESIDE GRILL (brief 61)
 
+**Seam from g4 (brief 86 items 6 to 6.3, 2026-11-27; no live g2, so g4's Opus pre-Play reviewer read it):** `HudNames.Attr.PromptPending` is a client-side ProximityPrompt attribute that HousePrompts draws as the house pending outline (HudPulse.outline in Led on its own round box over the pill, after PendingDelay, steady under REDUCE MOTION); MixLineHud sets it on a TAKE THE DECKS press and clears it through MixPendRules (Action, CalledEndsAt, Notice or Mine.Answered changed, or the call-up over).
+
 ## Record (mb2 successor, 2026-11-14, mid-phase: brief 61 items 205-230)
 Newest first. This record replaces the older "Resume (mb2, 2026-11-14, wind-down state)" paragraph below, which is history.
 - **SESSION b10 END STATE (mb2, 2026-11-14 morning; read first, it supersedes the Plays and Lag lines below where they differ).** Worktrees are under this session's scratchpad `mb2s/` (coverview, areafile8).
