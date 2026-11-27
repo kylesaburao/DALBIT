@@ -25,8 +25,8 @@
 --                             and opens a seat in one act keeps its player on the booth
 --   seatOf(id)                the player's seat record (MixLineRules.Seat: phase, slot, earns), a copy
 --   setInHall(id, inHall)     the one in or out of the music area event (Mix.server feeds it when the player's venue changes)
---   setAbsent(id, absent)     whether the player has no character to place (Mix.server feeds it every tick, before tick): an
---                             absent deck holder keeps the area's grace (MixLinePresence)
+--   setAbsent(id, absent)     whether the player has no character to place (Mix.server feeds MixLineAbsence's answer every tick,
+--                             before tick): an absent deck holder keeps the area's grace (MixLinePresence)
 --   setClosed(closed)         the venue's pause (MixLineRules.setClosed: its rules are there), settled and published as an act;
 --                             MixVenue feeds it when the venue's closed feed changes
 --   tick()                    the clocks (the 30 s on air, the call-up, the vote, the invite, the area absence), the AFK stamp
@@ -50,6 +50,7 @@
 -- ModuleScript at ServerScriptService.DalbitMix.MixLine. Tested through tests/mix_line.luau and tests/mix_line_cap.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
+local MixLineData = require("../../ReplicatedStorage/DalbitMix/MixLineData")
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLinePanel = require("../../ReplicatedStorage/DalbitMix/MixLinePanel")
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
@@ -289,8 +290,9 @@ function MixLine.new(deps: Deps): MixLine
 		end,
 		refuse = function(id, reason)
 			act(function(_now)
-				local refused: Event = { kind = MixLineRules.Kind.Refused, id = id, reason = reason }
-				return { refused }
+				local events: { Event } = {}
+				MixLineData.refuse(events, id, reason)
+				return events
 			end)
 		end,
 		invite = function(host, guest)

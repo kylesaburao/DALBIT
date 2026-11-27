@@ -27,8 +27,9 @@
 --     plan), kept by MixVenuePresence. Its changed event, once per change of venue, is the one in or out event each venue's line
 --     hears (setInHall: out to the venue left, in to the venue entered; the line's rules end a deck holder present out of its
 --     venue at that tick and any other place held out past the grace, and keep the SKIP DJ voters and the B2B guests); before
---     it, every venue's line hears whether the player is absent (setAbsent: no character to place, the probe's second answer),
---     so an absent deck holder keeps the grace; the tick also sets the Player attribute
+--     it, every venue's line hears whether the player is absent (setAbsent: MixLineAbsence's answer from the probe's character and
+--     venue; MixAbsenceWatch tells it each death and removal), so a deck holder whose character died or was removed keeps the
+--     grace until their new character is inside a venue area, while a living character present outside it ends the role at once; the tick also sets the Player attribute
 --     Kit.DjLine.MusicAreaAttribute, the DJ LINE disc's presence: the venue's id (a MixVenueNames.Id) while in a venue and off its
 --     decks (MixLineDisc.shown), nil otherwise; cleared when the script goes;
 --   each venue's closed feed (MixVenues.Entry.closed), filled here on the server's copy of the entries: ECLIPSE is closed while
@@ -65,6 +66,7 @@ local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local DeckHooks = require(ServerScriptService.DalbitWork.DeckHooks)
 local WorkPaths = require(ServerScriptService.DalbitWork.WorkPaths)
 local MixLineConfig = require(ReplicatedStorage.DalbitMix.MixLineConfig)
+local MixLineAbsence = require("../../ReplicatedStorage/DalbitMix/MixLineAbsence")
 local MixLineDisc = require("../../ReplicatedStorage/DalbitMix/MixLineDisc")
 local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
 local MixLineRules = require(ReplicatedStorage.DalbitMix.MixLineRules)
@@ -73,6 +75,7 @@ local MixVenueLine = require("../../ReplicatedStorage/DalbitMix/MixVenueLine")
 local MixVenueNames = require("../../ReplicatedStorage/DalbitMix/MixVenueNames")
 local MixVenues = require("../../ReplicatedStorage/DalbitMix/MixVenues")
 local RoomAt = require(ReplicatedStorage.DalbitSound.RoomAt)
+local MixAbsenceWatch = require("./MixAbsenceWatch")
 local MixClubFeed = require("./MixClubFeed")
 local MixDecksEnv = require("./MixDecksEnv")
 local MixLineAct = require("./MixLineAct")
@@ -299,6 +302,8 @@ end
 
 -- ---------------------------------------------------------------- presence, once per tick
 local presence = MixVenuePresence.new()
+local absence = MixLineAbsence.new()
+MixAbsenceWatch.bind(absence, scope)
 scope:add(presence.connect(function(player: Player, from: MixVenueNames.VenueId?, to: MixVenueNames.VenueId?)
 	local left = if from ~= nil then venues[from] else nil
 	if left ~= nil then
@@ -415,7 +420,8 @@ end))
 local ticking = task.spawn(function()
 	while true do
 		for _, player in Players:GetPlayers() do
-			local at, absent = venueAt(player)
+			local at, placed = venueAt(player)
+			local absent = absence.absent(player.UserId, placed, at ~= nil)
 			for _, venueId in order do
 				venues[venueId].line.setAbsent(player.UserId, absent)
 			end
