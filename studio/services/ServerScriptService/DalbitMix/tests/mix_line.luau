@@ -67,6 +67,7 @@ type Rig = {
 	locked: { [number]: boolean },
 	refuseSeat: { [number]: boolean },
 	refuseJob: { [number]: boolean },
+	refuseTake: { [number]: boolean },
 	onAir: { deck: string? },
 	tracks: { [string]: string },
 	near: { [number]: boolean },
@@ -94,6 +95,7 @@ local function newRig(renewMode: string?): Rig
 	local locked: { [number]: boolean } = {}
 	local refuseSeat: { [number]: boolean } = {}
 	local refuseJob: { [number]: boolean } = {}
+	local refuseTake: { [number]: boolean } = {}
 	local onAir: { deck: string? } = { deck = nil }
 	local tracks: { [string]: string } = {}
 	local near: { [number]: boolean } = {}
@@ -112,6 +114,9 @@ local function newRig(renewMode: string?): Rig
 	local decks: MixLine.Decks = {
 		take = function(_self, owner)
 			note("take:" .. owner)
+			if refuseTake[owner] == true then
+				return false
+			end
 			stub.owners = "owners:" .. owner .. "," .. owner
 			return true
 		end,
@@ -244,6 +249,7 @@ local function newRig(renewMode: string?): Rig
 		locked = locked,
 		refuseSeat = refuseSeat,
 		refuseJob = refuseJob,
+		refuseTake = refuseTake,
 		onAir = onAir,
 		tracks = tracks,
 		near = near,
@@ -948,6 +954,50 @@ test("a refused renew falls back to unseat and seat again with a warning", funct
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "the shift closed as Completed")
 	eq(count(rig.log, "seat:1:" .. CHIP .. ":false"), 1, "seated again")
 	eq(#rig.said, 1, "warned")
+end)
+
+test("a take the decks refuse shows DECKS BUSY, TRY AGAIN", function()
+	-- catches: an untake that leaves the player no notice, so the refused press looks like nothing happened
+	local rig = newRig()
+	rig.refuseTake[1] = true
+	seatDj(rig, 1)
+	eq(rig.strip.mine[1].notice, MixNames.Words.DecksBusy, "the decks' refusal")
+end)
+
+test("a refused seat shows CAN'T TAKE THE DECKS", function()
+	-- catches: a rolled-back take that leaves no notice
+	local rig = newRig()
+	rig.refuseSeat[1] = true
+	seatDj(rig, 1)
+	eq(rig.strip.mine[1].notice, MixNames.Words.CantTakeDecks, "the seat's refusal")
+end)
+
+test("a take after the call-up expired shows CAN'T TAKE THE DECKS", function()
+	-- catches: an Expired refusal that only warns, so the late press looks like nothing happened
+	local rig = newRig()
+	rig.line.setInHall(1, true)
+	rig.line.join(1)
+	rig.clock.now += LineCfg.CallUpSeconds + 1
+	rig.line.takeDecks(1)
+	eq(rig.strip.mine[1].notice, MixNames.Words.CantTakeDecks, "the expired call-up")
+end)
+
+test("a press the limiter drops still bumps the player's answered count", function()
+	-- catches: a dropped press that changes nothing the player sees, so the client's pending pulse never ends
+	local rig = newRig()
+	rig.line.setInHall(1, true)
+	local function press(allowed: boolean)
+		MixLineAct.press(rig.line, 1, function(): boolean
+			return allowed
+		end)
+	end
+	press(true)
+	local first = rig.strip.mine[1].answered
+	press(false)
+	local second = rig.strip.mine[1].answered
+	eq(first, 1, "an allowed press is counted")
+	eq(second, 2, "a dropped press is counted")
+	eq(rig.line.actionOf(1), Action.Take, "the dropped press did nothing else")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

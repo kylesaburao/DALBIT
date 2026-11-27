@@ -6,7 +6,8 @@
 --                                           waiting player leaves the line (LeaveLine), a called-up player takes the decks (TakeDecks);
 --                                           nil for anyone on the decks
 --   MixLineAct.press(line, id, allow)       a press of the console prompt: runs promptVerb's verb when allow(MixLineArgs.actOf(verb))
---                                           says the sender's rate limit lets that act through, so a press is limited by the act it does
+--                                           says the sender's rate limit lets that act through, so a press is limited by the act it does;
+--                                           every press, allowed or dropped, is then counted (line.pressed), so the player always sees an answer
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineAct. Tested through tests/mix_line.luau.
 local MixLineArgs = require("./MixLineArgs")
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
@@ -61,6 +62,7 @@ function MixLineAct.press(line: MixLine, id: number, allow: (act: string) -> boo
 	if verb ~= nil and allow(MixLineArgs.actOf(verb)) then
 		MixLineAct.request(line, id, { verb = verb })
 	end
+	line.pressed(id)
 end
 
 return table.freeze(MixLineAct)

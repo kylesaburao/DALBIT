@@ -87,6 +87,7 @@ export type Ctx = {
 	houseHeld: boolean,
 	result: MixLineView.Result?,
 	notices: { [number]: MixLineView.Result },
+	answered: { [number]: number }, -- each player's count of console prompt presses handled (MixLine.pressed), published as Mine.answered
 	played: { string }, -- the track keys that were on air this turn, in order (the strip's Played)
 	sets: { [number]: MixLineView.SetCard }, -- a finished turn's card by player, until its endsAt
 	results: { [number]: MixLineView.Result }, -- a player's own last turn's Outcome name, until its endsAt

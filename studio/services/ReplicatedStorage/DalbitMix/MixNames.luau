@@ -345,6 +345,8 @@ local Words = table.freeze({
 	SkipDjIn = "SKIP DJ IN %s", -- SKIP DJ unavailable until the vote opens, its clock: 1:12
 	CouldntJoin = "COULDN'T JOIN", -- a JOIN or LEAVE the line did not take
 	Unlock = "UNLOCK",
+	DecksBusy = "DECKS BUSY, TRY AGAIN", -- notice: the decks refused a take
+	CantTakeDecks = "CAN'T TAKE THE DECKS", -- notice: the seat was refused or the call-up had expired
 	LeaveDecks = "LEAVE DECKS",
 	NextDj = "NEXT DJ",
 	-- a deck

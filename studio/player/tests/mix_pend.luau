@@ -27,8 +27,8 @@ local function eq(actual: any, expected: any, what: string)
 	end
 end
 
-local function mine(action: string, calledEndsAt: number?, notice: string?): MixPendRules.Line
-	return { action = action, calledEndsAt = calledEndsAt, notice = notice }
+local function mine(action: string, calledEndsAt: number?, notice: string?, answered: number?): MixPendRules.Line
+	return { action = action, calledEndsAt = calledEndsAt, notice = notice, answered = answered }
 end
 
 local Action = MixLineNames.Action
@@ -75,6 +75,17 @@ test("the offer's end ends it", function()
 	local held = MixPendRules.begin(mine(Action.Take, 50, nil), TAKE, false)
 	assert(held ~= nil, "started")
 	eq(MixPendRules.ended(held, mine(Action.Take, 50, nil), 50), true, "at the end")
+end)
+
+test("a new answered count ends it though nothing else changed", function()
+	-- catches: a press the server dropped leaving the pulse running until the offer's end
+	local held = MixPendRules.begin(mine(Action.Take, 50, nil, 3), TAKE, false)
+	assert(held ~= nil, "started")
+	eq(MixPendRules.ended(held, mine(Action.Take, 50, nil, 3), 10), false, "same count")
+	eq(MixPendRules.ended(held, mine(Action.Take, 50, nil, 4), 10), true, "new count")
+	local first = MixPendRules.begin(mine(Action.Take, 50, nil, nil), TAKE, false)
+	assert(first ~= nil, "started")
+	eq(MixPendRules.ended(first, mine(Action.Take, 50, nil, 1), 10), true, "first count")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -61,7 +61,8 @@ export type Mine = {
 	canVote: boolean, -- a vote runs, the player is a voter and has not voted
 	invite: string?, -- the host's name, while a B2B invite is pending for the player
 	inviteEndsAt: number?,
-	notice: string?, -- a refusal's words (UNLOCK), set by the caller
+	notice: string?, -- a refusal's words (UNLOCK, DECKS BUSY, TRY AGAIN, CAN'T TAKE THE DECKS), set by the caller
+	answered: number?, -- how many console prompt presses of the player the server has handled, allowed or dropped, set by the caller
 	-- the turn-end card, set by the caller from a SetCard: its headline word (GREAT SET, GOOD SET or SET DONE after a
 	-- completed turn, LEFT EARLY, SKIPPED), its end, its MixLineNames.Outcome name, the completed turn's grades and the MOON
 	-- its SHIFT and JOBS paid
@@ -155,6 +156,7 @@ function MixLineView.mine(line: Line, id: number, now: number, nameOf: (number) 
 		invite = nil,
 		inviteEndsAt = nil,
 		notice = nil,
+		answered = nil,
 		setWord = nil,
 		setWordEndsAt = nil,
 		setOutcome = nil,
@@ -246,6 +248,7 @@ function MixLineView.mineOf(get: (string) -> unknown): Mine
 		invite = str(get, M.Invite),
 		inviteEndsAt = num(get, M.InviteEndsAt),
 		notice = str(get, M.Notice),
+		answered = num(get, M.Answered),
 		setWord = str(get, M.SetWord),
 		setWordEndsAt = num(get, M.SetWordEndsAt),
 		setOutcome = str(get, M.SetOutcome),
