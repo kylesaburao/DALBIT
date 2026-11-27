@@ -11,7 +11,7 @@
 --   PlayKitRecipeNames.Coord        what a Kind.Coord request asks: Sample (the rig sampled for some seconds), Log (the client's
 --                                   errors since the run's mark), Setting (a player setting changed through the settings
 --                                   panel's test entry, and read back on the client)
---   PlayKitRecipeNames.Mixer        what a Kind.Mixer request asks (Hall, Make, Tag, Read, Clear) and Folder, the name of the
+--   PlayKitRecipeNames.Mixer        what a Kind.Mixer request asks (Hall, Make, Tag, Read, Tail, Clear) and Folder, the name of the
 --                                   local folder the client's own probe player is made in
 --   PlayKitRecipeNames.Verdict      a result line's first word: Pass, Fail, NotRun
 --   PlayKitRecipeNames.Timeout      seconds: AskSlack (the server waits this long past a request's own timeout), Poll (a
@@ -46,6 +46,7 @@ return table.freeze({
 		Make = "make",
 		Tag = "tag",
 		Read = "read",
+		Tail = "tail",
 		Clear = "clear",
 		Folder = "RecipeMixerProbe",
 	}),

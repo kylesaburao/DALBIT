@@ -69,6 +69,7 @@ return function(Kit: Kit)
 			-- playlist's track is MusicGroup; one in a character or an NPC (a model with a Humanoid: the footsteps) is
 			-- CharacterGroup; one playing an asset in Groups is that group; anything else is DefaultGroup
 			MusicTag = Kit.Sound.Sync.tag,
+			MusicTailTag = Kit.Sound.Sync.tailTag, -- a crossfade's tail (MusicFade): music too, and no playlist player
 			MusicGroup = "Music",
 			CharacterGroup = "Effects",
 			DefaultGroup = "Ambience",

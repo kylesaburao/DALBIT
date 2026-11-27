@@ -10,7 +10,8 @@
 -- every server and room fader (Playlists sets each track's Volume on its player; MusicRooms, the walla, the rain and
 -- the sizzle set theirs), so the mix's own values are never touched, and after the player, so ClubRig's analyzer,
 -- wired off the set's player, follows the music at any volume.
--- The groups (Config.Settings, Kit.Settings): a player tagged MusicTag is MusicGroup; one in a model with a Humanoid (a
+-- The groups (Config.Settings, Kit.Settings): a player tagged MusicTag, or MusicTailTag (the
+-- local tag MusicFade puts on a crossfade's tail before it wires it), is MusicGroup; one in a model with a Humanoid (a
 -- character's sounds, an NPC's footsteps) CharacterGroup; one whose asset has an attribute AssetPrefix .. <id> in
 -- Settings.Groups that group (the playlists' tracks, and the effects: the sizzle, the kitchen, the lift dings, the
 -- doors, the cars' hum and chime); anything else DefaultGroup (the walla, rain, wind, the street, the garden, the
@@ -58,6 +59,7 @@ local MAP = table.freeze({
 	DefaultGroup = cfg("DefaultGroup"),
 })
 local MUSIC_TAG: string = cfg("MusicTag")
+local TAIL_TAG: string = cfg("MusicTailTag")
 local LEGACY: string = cfg("LegacyGroup")
 
 -- Roblox's audio classes as the graph sorts them: the player, the outputs, the chains that start elsewhere than a
@@ -122,6 +124,7 @@ local graph = MixerGraph.new({
 		local id = string.match(p.Asset, ASSET_ID)
 		return MixerGraph.classify({
 			tagged = CollectionService:HasTag(p, MUSIC_TAG),
+			tail = CollectionService:HasTag(p, TAIL_TAG),
 			character = inCharacter(p),
 			assetGroup = if id ~= nil then groups:GetAttribute(Names.AssetPrefix .. id) else nil,
 		}, MAP)

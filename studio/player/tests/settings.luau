@@ -392,6 +392,9 @@ test("classify: the tag, a character, the asset, the default", function()
 	truthy(MixerGraph.classify({ assetGroup = "Effects" }, MAP) == "Effects", "by asset")
 	truthy(MixerGraph.classify({ assetGroup = "Music" }, MAP) == "Music", "a playlist track by asset")
 	truthy(MixerGraph.classify({}, MAP) == "Ambience", "the rest")
+	-- Catches a crossfade's tail (an untagged local player of a playlist asset) left out of the Music group
+	local tail = { tagged = false, tail = true, character = false, assetGroup = "Effects" }
+	truthy(MixerGraph.classify(tail, MAP) == "Music", "a crossfade tail is music")
 end)
 
 -- a mock audio tree: instances are tables { class, name, group (a player's) }; Wires { class = "Wire", from, to }

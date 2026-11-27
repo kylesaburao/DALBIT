@@ -13,8 +13,11 @@
 --       zone's player is built, and waits for the Mixer's fader in the music group (Kit.Settings.Client.MusicGroup): the reply
 --       as Hall's, settled true when every fader is in it
 --   { what = Mixer.Read, timeoutS?, volume? }   the recipe's own player's faders, as Hall's
+--   { what = Mixer.Tail, timeoutS }    the crossfade's tail (MusicFade): the live local AudioPlayer in the Workspace carrying
+--       Kit.Sound.Sync.tailTag, the mark MusicFade puts on it before it wires it (a tail that has ended is destroyed, so
+--       none stale); waits up to timeoutS for one and for its faders all in the music group: the reply as Tag's
 --   { what = Mixer.Clear }             destroys everything Make made: { found = true }
--- Nothing is replicated: the folder, the part and the audio are local to this client. Values: Kit.Sound.Sync.tag,
+-- Nothing is replicated: the folder, the part and the audio are local to this client. Values: Kit.Sound.Sync.tag and tailTag,
 -- Kit.Settings.Client.MusicGroup, SettingsNames.FaderPrefix. Test: none offline (Instances); proved by a Play run.
 -- ModuleScript at ServerStorage.DalbitPlayKit.PlayKitRecipeMixerClient (staged to PlayerGui.DalbitPlayKitClient). Mirror of
 -- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeMixerClient.luau.
@@ -189,6 +192,29 @@ local function read(req: Reply): Reply
 	end, req, volumeIs(req))
 end
 
+local function tail(req: Reply): Reply
+	local music = Kit.Settings.Client.MusicGroup
+	return watch(
+		function(): Instance?
+			for _, p in CollectionService:GetTagged(Kit.Sound.Sync.tailTag) do
+				if p:IsA(CLASS.Player) and p:IsDescendantOf(Workspace) then
+					return p
+				end
+			end
+			return nil
+		end,
+		req,
+		function(faders)
+			for _, f in faders do
+				if f.group ~= music then
+					return false
+				end
+			end
+			return true
+		end
+	)
+end
+
 local function clear(): Reply
 	if made.folder ~= nil then
 		made.folder:Destroy()
@@ -207,6 +233,8 @@ function PlayKitRecipeMixerClient.answer(req: Reply): Reply
 		return tag(req)
 	elseif req.what == Mixer.Read then
 		return read(req)
+	elseif req.what == Mixer.Tail then
+		return tail(req)
 	elseif req.what == Mixer.Clear then
 		return clear()
 	end

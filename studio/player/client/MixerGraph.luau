@@ -62,7 +62,7 @@ export type Api = {
 }
 
 -- what is known of a player for classify, and the map's group names
-export type Facts = { tagged: boolean, character: boolean, assetGroup: string? }
+export type Facts = { tagged: boolean, tail: boolean?, character: boolean, assetGroup: string? }
 export type GroupMap = { MusicGroup: string, CharacterGroup: string, DefaultGroup: string }
 
 type Set = { [any]: boolean }
@@ -89,11 +89,12 @@ export type Graph = typeof(setmetatable(
 -- stop for a loop of Wires
 local MAX_DEPTH = 16
 
--- A player's group from what is known of it: tagged (it carries the music tag), character (it is in a model with a
+-- A player's group from what is known of it: tagged (it carries the music tag), tail (it is a crossfade's tail, music
+-- without the tag), character (it is in a model with a
 -- Humanoid), assetGroup (its asset's group, or nil); and the map's names: CharacterGroup and DefaultGroup. Music by
--- the tag first, then a character's, then the asset's, then the default.
+-- the tag or as a tail first, then a character's, then the asset's, then the default.
 function MixerGraph.classify(facts: Facts, map: GroupMap): string
-	if facts.tagged then
+	if facts.tagged or facts.tail == true then
 		return map.MusicGroup
 	elseif facts.character then
 		return map.CharacterGroup

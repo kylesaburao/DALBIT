@@ -22,8 +22,8 @@
 -- the planned end starts, and is republished, one reach on. It is cleared while a skip or pick loads, while paused (a
 -- resume publishes it again) and while the built track loops. Every playlist player carries the tag Kit.Sound.Sync.tag
 -- and its zone's name as its Zone attribute (set first), so readers find a zone's player by them
--- (ReplicatedStorage.DalbitSound.MusicState); ReplicatedStorage.SoundSync (a Configuration) carries Tag and Tolerance
--- for the clients. The transport's decisions (what a start, pause, resume, seek or list change does) are
+-- (ReplicatedStorage.DalbitSound.MusicState); ReplicatedStorage.SoundSync (a Configuration) carries Tag, TailTag (the local mark of a crossfade's tail, MusicFade) and
+-- Tolerance for the clients. The transport's decisions (what a start, pause, resume, seek or list change does) are
 -- DalbitSound.PlaylistRules', pure; this module applies them to the player.
 -- The placed zones (Kit.Sound.Placed; brief 42): a zone whose player a context constructor builds outside the Building
 -- (the stadium's Hanmadang) is found, not waited for: DalbitSound.PlacedZones watches for the AudioPlayer tagged
@@ -471,6 +471,7 @@ function Playlists.start()
 	local sync = Instance.new("Configuration")
 	sync.Name = N.Inst.SoundSync
 	sync:SetAttribute(N.Attr.Tag, S.Sync.tag)
+	sync:SetAttribute(N.Attr.TailTag, S.Sync.tailTag)
 	sync:SetAttribute(N.Attr.Tolerance, S.Sync.tolerance)
 	sync.Parent = ReplicatedStorage
 	config = sync
