@@ -80,3 +80,8 @@ the DJ."
 Done when: one press of the take-the-decks prompt always makes the player the DJ (or shows why it can't); from the
 press until the player is the DJ, the prompt shows the house pending look (`Kit.Display` PendingDelay,
 PendingPulsePeriod, the pending outline; the UI spec's components 1.6), steady under REDUCE MOTION.
+
+### Item 6 answers
+
+- 6.1 (2026-11-27) The user: "this issue occurs for ALL dj areas (hall, ECLIPSE, HANMADANG)". Item 6 covers the
+  take-the-decks press and its pending look at all three.
