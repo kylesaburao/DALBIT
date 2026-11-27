@@ -293,6 +293,8 @@ studio/build studio/context` (`tools/rs/bin/mturn expected`), plus every unit ho
 - **Unions always swap.** A union's cut can't be read, only its bounding box, so a unit
   holding one lists in `plan.paths` with `SeoulFingerprint.Reason.Union` on every plan,
   and it doesn't stop `result.equal`. A changed cut is proved only by the new kit's box.
+  So a writer brief never limits a graft to the changed unit: the union units always ride
+  along (a "Sound only" brief stopped the brief 86 turn).
 - **References follow.** ObjectValues (and any other reference field) cross units here,
   and a stale one fails silently at Play. `SeoulGraft.plan` works out, from the kit's
   references, each write that keeps them right (`plan.rewire.writes`), and `apply` performs
