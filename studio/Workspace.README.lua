@@ -2547,7 +2547,12 @@ Transport.seek): TrackStart that far before now, the player's
 TimePosition, NextStart and the next track's preload as a resume sets
 them; while paused, PausedAt moves there. Clients take it as a jump:
 MusicSync re-seeks, the cue reader skips the passed cues, DjGear plans
-the mix and drops from the new start. The house's event mode swaps
+the mix and drops from the new start. The crossfade hook is the same with
+Kit.Sound.Staff.FadeAttribute (Fade_Dj, seconds): it sets the zone's
+crossfade through Playlists.fade, and zero or less takes it off. A
+crossfade's tail (MusicFade) carries Kit.Sound.Sync.tailTag, not the
+music tag, so the Mixer files it under the music slider while MusicSync
+and MusicState pass over it. The house's event mode swaps
 the hall's and ECLIPSE's lists for Kit.Sound.Party (ECLIPSE: the hard set
 alone, EclipseIndustrialHeartbeat, EclipseGravityPulse, EclipseDarkMatter,
 EclipseAcidWasteland and EclipseHardstyle; the hall: DjPartyMesmerize and
