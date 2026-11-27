@@ -33,7 +33,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
     `execute_luau` (that is a separate, unstarted copy; a pure module with no state may be), never write state its owner holds or reverts, and scope every
     tag or name lookup to the live tree.
   - It reads results the way the runtime makes them: the same clock (the zone's AudioPlayer TimePosition), the same
-    values (quantised colours as rendered), the live instances.
+    values (quantised colours as rendered), the live instances. Places stream: a client check of Building parts first
+    moves the player there and waits for them to stream in (brief 86 lost a Play reading the hall from the street spawn).
   - When no path exists, add a small hook to the owner (its name in that area's names table); never fake the state.
   - Recipes are code: the implementer's gate and the pre-Play review cover them.
   - It reads a fixture's state at its source (the lens, the light's Enabled and Brightness), never through a look a
