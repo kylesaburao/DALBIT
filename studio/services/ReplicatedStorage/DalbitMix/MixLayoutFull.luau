@@ -8,7 +8,8 @@
 --                              if its columns need it); sets the panel's height. The header's title row is the Main
 --                              board's slot (Text[Element.Title] at its estimate), grown to ctx.title's measured width
 --                              up to the room the header's other words leave (SONG, TURN CAP, HYPE and MORE, a section
---                              gap apart); past that the view cuts its words (MixPanelText)
+--                              gap apart); past that the view cuts its words (MixPanelText). The header's tag
+--                              (Element.LineNotice) takes the span from TURN CAP to HYPE
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutFull. Tested through tests/mix_panel_layout.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixLayoutDeck = require("./MixLayoutDeck")
@@ -26,6 +27,7 @@ local Tone, Align = MixPanelNames.Tone, MixPanelNames.Align
 local put, putWord, textWidth, deckName =
 	MixLayoutCtx.put, MixLayoutCtx.putWord, MixLayoutCtx.textWidth, MixLayoutCtx.deckName
 local addHype, addMore, addAir = MixLayoutParts.addHype, MixLayoutParts.addMore, MixLayoutParts.addAir
+local addLineNotice = MixLayoutParts.addLineNotice
 local addTrackAndNotice, addStrip = MixLayoutParts.addTrackAndNotice, MixLayoutParts.addStrip
 local stripWidth, stripMinHeight = MixLayoutParts.stripWidth, MixLayoutParts.stripMinHeight
 local addHeadphoneLevel, headphoneLevelWidth = MixLayoutParts.addHeadphoneLevel, MixLayoutParts.headphoneLevelWidth
@@ -146,7 +148,7 @@ local function addFullHeader(ctx: Ctx, x: number, y: number, w: number)
 		m.knob,
 		nil
 	)
-	addReading(
+	local capRight = addReading(
 		ctx,
 		{ label = Element.CapLabel, value = Element.Cap },
 		{ label = Element.CapLabel, value = Element.Cap },
@@ -155,6 +157,8 @@ local function addFullHeader(ctx: Ctx, x: number, y: number, w: number)
 		m.knob,
 		nil
 	)
+	-- the tag: what the title, SONG and TURN CAP leave before HYPE
+	addLineNotice(ctx, capRight + m.section, x + w - moreW - m.gap - hypeW - m.section, y, m.knob)
 end
 
 -- The full panel at its design size, from the origin; returns its height.

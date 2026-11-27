@@ -6,6 +6,7 @@
 -- MixPanelConfig, MixPanelNames and MixStripLayout (the strip's geometry).
 --   addHype(ctx, right, y, band) / addMore(ctx, right, y, band) -> width     the chip right-aligned at right, centred in band
 --   addAir(ctx, id, right, y, band, parent) -> width     addTrackAndNotice(ctx, id, rect, parent, tone?, noticeRight)
+--   addLineNotice(ctx, x, right, y, band)   the header's tag for a deck holder's line notice, right-aligned in x to right; none when right <= x
 --   addReading(ctx, names, keys, x, y, band, parent) -> right   a label (Secondary) and its value (ChipTextSize)
 --   readingWidth(m, keys) -> width                       the width addReading takes for those words
 --   addDeckReadings(ctx, id, x, y, band, parent) -> right, deckReadingsWidth(m)   a deck's BPM and TEMPO readings
@@ -180,6 +181,19 @@ local function addTrackAndNotice(ctx: Ctx, id: string, rect: Rect, parent: strin
 	put(ctx, deckName(id, DeckPart.Notice), Kind.Overlay, rect.x, y, noticeRight - rect.x, rect.h, {
 		parent = parent,
 		text = Text[DeckPart.Notice],
+	})
+end
+
+-- The header's tag: a deck holder's line notice, right-aligned in the span from x to right (the house Heading tier, as the DJ
+-- LINE panel's tag; the view cuts words that outgrow the span). Nothing is laid out for a span with no room.
+local function addLineNotice(ctx: Ctx, x: number, right: number, y: number, band: number)
+	if right <= x then
+		return
+	end
+	putWord(ctx, Element.LineNotice, x, y, band, right - x, {
+		parent = Element.Panel,
+		text = Text[Element.LineNotice],
+		align = Align.Right,
 	})
 end
 
@@ -415,6 +429,7 @@ return table.freeze({
 	deckReadingsWidth = deckReadingsWidth,
 	addWaveStrip = addWaveStrip,
 	addTrackAndNotice = addTrackAndNotice,
+	addLineNotice = addLineNotice,
 	addStrip = addStrip,
 	stripWidth = stripWidth,
 	stripMinHeight = stripMinHeight,
