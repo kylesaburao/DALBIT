@@ -28,6 +28,15 @@ hand-over state of 2026-11-20 (director dir6). No test place of its own: Play ch
   live, not judged by eye (the capture was too dark). Gen used one folder of symlinks,
   `scratch/meshes-72-p2ids/out`, because an item in two `--out` folders is an error.
 
+## Brief 86 item 2.1: the import turn (2026-11-27, builder meshes)
+- Roblox's mesh import turns a table mesh's file geometry 180 degrees about y (measured: uploaded FBX against
+  EditableMesh in Edit on the scissors steel, house chopsticks and kettle body). `tablemeshes gen` ends every mesh
+  placement's rot with `IMPORT_TURN` (`FoodMeshes.Turn`); a meshed liquid's RelCF is its item-frame pose
+  (`FoodMeshRules.unturn`) and `FoodDrinks.setFill` keeps each part's own turn (seam note in `docs/builders/food.md`).
+  No re-uploads; the templates are unchanged. Branch `meshes-b86-turn` (wt/b86turn).
+- EditableMesh is blocked at run time in the test places (the experience's Security setting); geometry reads run in
+  Edit, where it works.
+
 ## Branches (worktrees under `$MOONLIGHT_ROOT/k-bbq-roblox-meshes/wt/`)
 - `meshes-p2-tools` 5bc0985b9 (wt/p2tools), landed as part of 13ec58374: the dump's held_chopsticks and held_scissors items (selectors
   `Kit.Food.SeatTools.Mesh`), their modules, the `_setting.join` UV fix, the crossing-blade scissors, judge-brief.md's
@@ -46,6 +55,9 @@ hand-over state of 2026-11-20 (director dir6). No test place of its own: Play ch
 - The table's laid CHOPSTICKS flair stays parts (next pass).
 - The dip dish's salt reads blue-grey in the baked render (pre-existing minor).
 - The tray band wrapping the board's side stays as accepted.
+
+- The cosmetics may be turned too, unchecked (they share `tools/meshes/lib/export.py`; mb3's area).
+- The chopsticks finishes carry the turn by batch (food-72, the measured kettle's), not measured on their own.
 
 ## Rules learned
 - The judge checks working construction: a mechanical object is built the way the real one works (scissors: two

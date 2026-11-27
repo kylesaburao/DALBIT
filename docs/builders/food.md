@@ -30,6 +30,9 @@ Shared edges:
 - Builder meshes (brief 72, TestPlace5) agrees each change to FoodModels, SettingModels, FoodDrinks, FoodRecipes and
   FoodMeat with food. Its runtime switch (`docs/detail-notes/72/runtime-switch.md` on meshes-72-rt) applies after 71
   and 73 land; FoodClient, EatHeldModel and EatFood go through quality.
+  Brief 86 item 2.1 (meshes, while food has no live builder): `FoodDrinks.setFill` steps each part in its RelCF pose's
+  frame and keeps the part's own turn about that pose (a table mesh carries `FoodMeshes.Turn`; a meshed liquid's RelCF
+  is its item-frame pose, `FoodMeshRules.unturn`); a parts liquid is unchanged.
 - sky-car is splitting Profile.server: message it before touching DalbitProfile.
 
 ## Worktrees
