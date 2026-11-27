@@ -26,7 +26,8 @@
 --       set block under the rule) and its parts. Head: Tag, the header's right side: the notice (CALL MISSED, LEFT THE DJ
 --       LINE, UNLOCK), else COULDN'T JOIN, else DJ ROLE LOCKED (each at the Label tier), else LINE PAUSED while the line is
 --       paused (the strip's closed: MixLineRules.setClosed), else 4 IN LINE (MaxCount+ past MixLineConfig.Panel.MaxCount), LINE
---       EMPTY while a player DJs, or DECKS FREE (the Hint tier); empty while loading.
+--       EMPTY while a player DJs, or DECKS FREE (the Hint tier); empty while loading. A deck holder sees the notice in the DECKS
+--       panel header's tag instead (MixPanelHeader.lineNotice), the disc being hidden on the decks.
 --       Line: Next (NEXT and the name, both HINT, or YOU at the head; not while called up or while an unlock is asked;
 --       nothing names the DJ), Place (YOUR PLACE and 3RD while waiting), Ask (LEAVE DJ LINE?, or UNLOCK FOR, the price as
 --       a MOON Amount and the Question mark), Balance (BALANCE, then the balance and the balance after the spend as MOON

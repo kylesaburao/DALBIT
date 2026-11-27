@@ -17,7 +17,7 @@
 --   MixLineView.playedKeys(played) -> { string }   the track keys of a Strip's played text, in order
 --   MixLineView.clock(secondsLeft) -> "0:24"   whole seconds, rounded up
 --   MixLineView.model(mine, now, closedEndsAt?) -> Model   the left cards in order, only those with something to say
---       (brief 61 item 159: the waiting place, the B2B invite, the vote and the notices are the DJ LINE panel's, MixLinePanel):
+--       (brief 61 item 159: the waiting place, the B2B invite, the vote and the notices are the DJ LINE panel's, MixLinePanel; a deck holder's notice shows in the DECKS panel header, MixPanelHeader.lineNotice):
 --       Line (the call-up's YOU'RE UP, TAKE THE DECKS with its dim clock: words only, the take is the booth prompt) and Set
 --       (the turn-end card, below). Nothing names the player on the decks. Each part is Text (dim or not) or Button (a
 --       PartRole, and the MixNames.Verb the press sends; a Button with no verb is drawn unavailable); `reserve` is the widest

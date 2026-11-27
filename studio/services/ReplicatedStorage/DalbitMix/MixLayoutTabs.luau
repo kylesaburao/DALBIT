@@ -2,8 +2,8 @@
 -- MixLayoutTabs: the hall player DJ panel's tabs mode at its design size (the Tablet and PhoneCompact boards,
 -- docs/detail-notes/61/dj-ui/): the DECK A, MIXER and DECK B tabs track with the DECKS disc, the centre wave strip under the
 -- header on every tab (lanes A and B, their phrase counts, the phase meter), then a deck tab (its header with the track
--- title, TOOLS and the air tag; the time row (time, BPM and TEMPO) with
--- the slim overview, the cluster, and its LOAD list under the strip) or the mixer tab (SONG, HYPE and MORE in the header; the
+-- title, TOOLS and the air tag; a deck holder's line notice takes the title's place; the time row (time, BPM and TEMPO) with
+-- the slim overview, the cluster, and its LOAD list under the strip) or the mixer tab (SONG, HYPE and MORE in the header, a deck holder's line notice from the tabs to HYPE, taking SONG's place; the
 -- strips at the ends with their knobs four across, the headphone level between them), and both PLAY buttons and the
 -- crossfader pinned along the bottom. Pure numbers, no Roblox
 -- API; requires MixLayoutCtx, MixLayoutDeck, MixLayoutOverlays, MixLayoutParts, MixNames, MixPanelConfig, MixStripConfig and
@@ -32,7 +32,7 @@ local deckName = MixLayoutCtx.deckName
 local addHype, addMore, addAir = MixLayoutParts.addHype, MixLayoutParts.addMore, MixLayoutParts.addAir
 local addTrackAndNotice, addStrip, stripWidth =
 	MixLayoutParts.addTrackAndNotice, MixLayoutParts.addStrip, MixLayoutParts.stripWidth
-local addHeadphoneLevelStacked = MixLayoutParts.addHeadphoneLevelStacked
+local addHeadphoneLevelStacked, addLineNotice = MixLayoutParts.addHeadphoneLevelStacked, MixLayoutParts.addLineNotice
 local addCrossfader, addJog = MixLayoutParts.addCrossfader, MixLayoutParts.addJog
 local addTabsControls, addToolsToggle = MixLayoutDeck.addTabsControls, MixLayoutDeck.addToolsToggle
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
@@ -96,6 +96,8 @@ local function addDeckHeader(ctx: Ctx, id: string, x: number, y: number, w: numb
 	rightEdge -= addToolsToggle(ctx, id, rightEdge, y, trackH) + m.gap
 	local noticeRight = right
 	local trackX = tabsRight + m.gap
+	-- a deck holder's line notice takes the track title's place (the title row hides while it shows)
+	addLineNotice(ctx, trackX, rightEdge, y, trackH)
 	addTrackAndNotice(
 		ctx,
 		id,
@@ -111,13 +113,15 @@ end
 local function addMixerHeader(ctx: Ctx, x: number, y: number, w: number): number
 	local m = ctx.m
 	local trackH = m.knob + 2 * m.trackPad
-	addTabsTrack(ctx, x, y, TAB_ELEMENT[Tab.Mixer])
+	local tabsRight = addTabsTrack(ctx, x, y, TAB_ELEMENT[Tab.Mixer])
 	local right = addDecksDisc(ctx, x + w, y, trackH)
 	local moreW = addMore(ctx, right, y, trackH)
 	local hypeW = addHype(ctx, right - moreW - m.gap, y, trackH)
 	local song = { label = Element.SongLabel, value = Element.Song }
 	local songX = right - moreW - m.gap - hypeW - m.section - readingWidth(m, song)
 	addReading(ctx, song, song, songX, y, trackH, nil)
+	-- it takes SONG's place too (the reading hides while the tag shows), so the longest words fit the narrowest phone
+	addLineNotice(ctx, tabsRight + m.gap, right - moreW - m.gap - hypeW - m.section, y, trackH)
 	return trackH
 end
 

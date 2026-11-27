@@ -9552,8 +9552,14 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               LATER; ALREADY IN THE LINE; NOT YOUR TURN YET; HANDOVER UNDER
               WAY; CAN'T PAIR WITH THEM NOW; INVITE EXPIRED; and LEAVE THE
               DECKS FIRST for a JOIN at one venue while on the decks at
-              another), the rest silent, as is an invite refused for the
-              guest), and the DJ's turn-end card for 15 s from
+              another), the rest silent (NotInHall among them), as is an
+              invite refused for the guest; a deck holder reads their notice in
+              the DECKS panel header's tag, right-aligned at the Heading tier
+              as the DJ LINE panel's tag is, for the same
+              MixLineConfig.Notice.Seconds (the server clears the Player
+              attribute MixLineNames.Mine.Notice; MixPanelHeader.lineNotice),
+              taking the track title's place on a deck tab and SONG's on the
+              mixer tab), and the DJ's turn-end card for 15 s from
               the turn's end (the set word and grades, or LEFT EARLY or SKIPPED;
               SHIFT and JOBS as the MOON paid with VIP or DOUBLE MOON applied,
               each a MOON amount (+[coin] N; MixLineView carries the numbers),

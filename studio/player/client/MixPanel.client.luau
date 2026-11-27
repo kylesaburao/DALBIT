@@ -33,7 +33,8 @@
 -- the panel is open the hall's chat window is resized to the layout's chat rect (MixPanelChat). The deck name rows' air tags and
 -- notices come from MixPanelAir, the load status from MixEngine.loadAttribute. The header's SONG is
 -- MixPanelHeader.song of the played count; TURN CAP is MixPanelHeader.cap of the time left to the strip's CapEndsAt (hidden
--- with none).
+-- with none). The header's tag is the deck holder's line notice (MixPanelHeader.lineNotice of the Player attribute
+-- MixLineNames.Mine.Notice; the DJ LINE disc is hidden on the decks), on the DJ LINE panel's tag look and clock: the server's.
 -- Access (MixPanelAccess; brief 61 items 153.3 and 157 BC-DJ-18): the panel shows while the player owns a deck, and stays,
 -- read-only, once their handover is taken (the LocalPlayer attribute MixLineNames.Mine.State is HandingOver) until the line
 -- clocks them out: then the header reads <NAME> HAS THE DECKS and only the way out acts. A deck a back to back partner owns
@@ -724,6 +725,7 @@ local function paint()
 	end
 	local now = workspace:GetServerTimeNow()
 	extras.cap = MixPanelHeader.cap(if capEndsAt ~= nil then capEndsAt - now else nil)
+	extras.lineNotice = MixPanelHeader.lineNotice(player:GetAttribute(MixLineNames.Mine.Notice), hasPanel())
 	view.render(state, now, extras)
 	renderLists()
 end

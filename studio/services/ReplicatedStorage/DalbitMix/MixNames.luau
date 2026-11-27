@@ -351,7 +351,6 @@ local Words = table.freeze({
 	RemovedByVote = "REMOVED BY VOTE, TRY LATER",
 	AlreadyInLine = "ALREADY IN THE LINE",
 	NotYourTurn = "NOT YOUR TURN YET",
-	ComeToBooth = "COME TO THE BOOTH",
 	HandoverUnderWay = "HANDOVER UNDER WAY",
 	CantPair = "CAN'T PAIR WITH THEM NOW",
 	InviteExpired = "INVITE EXPIRED",
