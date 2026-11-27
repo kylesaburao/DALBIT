@@ -42,10 +42,17 @@
 --   VotePassed, VoteFailed (too few yes)   the strip's result words for MixConfig.Vote.ResultSeconds
 --   Missed         the player's notice MISSED, BACK OF DJ LINE for MixLineConfig.Notice.Seconds
 --   Dropped        for a second miss or out of the hall, the player's notice LEFT THE DJ LINE for MixLineConfig.Notice.Seconds
---   Refused        a warning with the player and the reason, once per reason; an expired call-up (Refusal.Expired) also gives the
---                  player the notice CAN'T TAKE THE DECKS
---   A seat the shift book refuses gives the player the notice CAN'T TAKE THE DECKS; a take the decks refuse gives DECKS BUSY, TRY AGAIN
---   (both for MixLineConfig.Notice.Seconds)
+--   Refused        a warning with the player and the reason, once per reason; and the player's notice, through the one table
+--                  NOTICE (a MixLineNames.Refusal to its MixNames word, brief 86 items 6.2, 7.3 and 7.6): Barred REMOVED BY VOTE,
+--                  TRY LATER; AlreadyQueued ALREADY IN THE LINE; NotCalled NOT YOUR TURN YET; Busy DECKS BUSY, TRY AGAIN;
+--                  NotInHall COME TO THE BOOTH; Handover HANDOVER UNDER WAY; Blocked CAN'T PAIR WITH THEM NOW; NoInvite INVITE
+--                  EXPIRED; Expired CAN'T TAKE THE DECKS; OtherVenue LEAVE THE DECKS FIRST. Every other reason is silent (the
+--                  panel shows it, or no press reaches it), and so is a refusal about another player (the event's other set:
+--                  MixLineData.refuse's about, a B2B invite refused for the guest)
+--   A seat the shift book refuses gives the player the notice CAN'T TAKE THE DECKS; a take the decks refuse gives DECKS BUSY, TRY AGAIN.
+--   Every notice shows for MixLineConfig.Notice.Seconds, through MixLineApply.notify.
+--   MixLineApply.notify(ctx, id, word, now)   the player's notice `word` (a MixNames word) for MixLineConfig.Notice.Seconds; the player
+--       stays in the view that long
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineApply. Tested through tests/mix_line.luau, tests/mix_line_place.luau and
 -- tests/mix_line_rear.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
@@ -135,12 +142,26 @@ local function unseat(ctx: Ctx, id: number, outcome: string)
 	end
 end
 
--- the player's notice: the words show for MixLineConfig.Notice.Seconds, and the player stays in the view that long
-local function notify(ctx: Ctx, id: number, word: string, now: number)
+function MixLineApply.notify(ctx: Ctx, id: number, word: string, now: number)
 	local endsAt = now + MixLineConfig.Notice.Seconds
 	ctx.notices[id] = { word = word, endsAt = endsAt }
 	ctx.kept[id] = endsAt
 end
+local notify = MixLineApply.notify
+
+-- the one map of a refusal to the player's notice; a reason not here is silent
+local NOTICE: { [string]: string } = table.freeze({
+	[Refusal.Barred] = Words.RemovedByVote,
+	[Refusal.AlreadyQueued] = Words.AlreadyInLine,
+	[Refusal.NotCalled] = Words.NotYourTurn,
+	[Refusal.Busy] = Words.DecksBusy,
+	[Refusal.NotInHall] = Words.ComeToBooth,
+	[Refusal.Handover] = Words.HandoverUnderWay,
+	[Refusal.Blocked] = Words.CantPair,
+	[Refusal.NoInvite] = Words.InviteExpired,
+	[Refusal.Expired] = Words.CantTakeDecks,
+	[Refusal.OtherVenue] = Words.LeaveDecksFirst,
+})
 
 -- a player whose seat was refused leaves the turn again; the events that causes join the ones still to apply
 local function rollBack(ctx: Ctx, id: number, now: number, more: { Event })
@@ -392,8 +413,9 @@ local function onLineNotice(ctx: Ctx, event: Event, now: number)
 end
 
 local function onRefused(ctx: Ctx, event: Event, now: number)
-	if event.id ~= nil and event.reason == Refusal.Expired then
-		notify(ctx, event.id, Words.CantTakeDecks, now)
+	local word = if event.reason ~= nil then NOTICE[event.reason] else nil
+	if event.id ~= nil and event.id ~= 0 and event.other == nil and word ~= nil then
+		notify(ctx, event.id, word, now)
 	end
 	local who = if event.id ~= nil and event.id ~= 0 then ctx.deps.nameOf(event.id) else ""
 	ctx.deps.say(

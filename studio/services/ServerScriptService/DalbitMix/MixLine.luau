@@ -6,12 +6,17 @@
 -- what the hall and each player see through deps.publish. No Roblox API: every player is a user id and every seam is passed in (Mix.server wires the
 -- real ones), so tests/mix_line.luau drives it with stubs. Requires the rules, the view, MixLineApply and MixLineTypes.
 --   MixLine.new(deps) -> MixLine   the line's turn cap reads deps.longestTrackSeconds (MixLineRules.setLongestTrack)
---   The player's acts (each runs the rules, applies the events and publishes; a refusal is a warning, never a throw):
+--   The player's acts (each runs the rules, applies the events and publishes; a refusal is a warning and the player's notice
+--   (MixLineApply's NOTICE), never a throw):
 --     join(id) (needs the DJ role through deps.hooks.may: a locked player sees UNLOCK), leaveLine(id), takeDecks(id),
---     leaveDecks(id), invite(host, guest), accept(id), decline(id), voteStart(id), vote(id, approve)
+--     invite(host, guest), accept(id), decline(id), voteStart(id), vote(id, approve). Leaving the decks is a seat end:
+--     seatEnded(id, SeatEnd.Asked) (MixLineAct's Verb.Leave), however the player asked
+--   refuse(id, reason)        a refusal decided outside the line's rules (Mix.server's one line at a time: Refusal.OtherVenue),
+--                             applied as the rules' own Refused event (its warning and notice), then published
 --   remove(bar)               staff: REMOVE DJ (bar: and bar them)
 --   seatEnded(id, why)        the one input for every way a player's seat ends (why a MixLineNames.SeatEnd: Mix.server feeds Left
---                             when the player leaves the server and ShiftEnded from DeckHooks' stopped callback): the rules
+--                             when the player leaves the server and ShiftEnded from DeckHooks' stopped callback, and
+--                             MixLineAct feeds Asked for the player's own LEAVE): the rules
 --                             decide the outcome once (MixLineRules.seatEnded), so the order two ends arrive in changes nothing;
 --                             for a player gone from the server (MixLineRules.gone) their disc mark, notice and turn result go
 --                             any seat end leaves the booth: after every act, seat end and tick, each player who held a seat
@@ -20,6 +25,8 @@
 --                             and opens a seat in one act keeps its player on the booth
 --   seatOf(id)                the player's seat record (MixLineRules.Seat: phase, slot, earns), a copy
 --   setInHall(id, inHall)     the one in or out of the music area event (Mix.server feeds it when the player's venue changes)
+--   setAbsent(id, absent)     whether the player has no character to place (Mix.server feeds it every tick, before tick): an
+--                             absent deck holder keeps the area's grace (MixLinePresence)
 --   setClosed(closed)         the venue's pause (MixLineRules.setClosed: its rules are there), settled and published as an act;
 --                             MixVenue feeds it when the venue's closed feed changes
 --   tick()                    the clocks (the 30 s on air, the call-up, the vote, the invite, the area absence), the AFK stamp
@@ -58,16 +65,17 @@ export type MixLine = {
 	join: (id: number) -> (),
 	leaveLine: (id: number) -> (),
 	takeDecks: (id: number) -> (),
-	leaveDecks: (id: number) -> (),
 	invite: (host: number, guest: number) -> (),
 	accept: (id: number) -> (),
 	decline: (id: number) -> (),
 	voteStart: (id: number) -> (),
 	vote: (id: number, approve: boolean) -> (),
 	remove: (bar: boolean) -> (),
+	refuse: (id: number, reason: string) -> (),
 	seatEnded: (id: number, why: MixLineRules.SeatEnd) -> (),
 	seatOf: (id: number) -> MixLineRules.Seat,
 	setInHall: (id: number, inHall: boolean) -> (),
+	setAbsent: (id: number, absent: boolean) -> (),
 	setClosed: (closed: boolean) -> (),
 	stateOf: (id: number) -> string?,
 	tick: () -> (),
@@ -279,9 +287,10 @@ function MixLine.new(deps: Deps): MixLine
 				return MixLineRules.takeDecks(line, id, now)
 			end)
 		end,
-		leaveDecks = function(id)
-			act(function(now)
-				return MixLineRules.leaveDecks(line, id, now)
+		refuse = function(id, reason)
+			act(function(_now)
+				local refused: Event = { kind = MixLineRules.Kind.Refused, id = id, reason = reason }
+				return { refused }
 			end)
 		end,
 		invite = function(host, guest)
@@ -329,6 +338,9 @@ function MixLine.new(deps: Deps): MixLine
 		end,
 		setInHall = function(id, inHall)
 			MixLineRules.setInHall(line, id, inHall, deps.now())
+		end,
+		setAbsent = function(id, absent)
+			MixLineRules.setAbsent(line, id, absent)
 		end,
 		setClosed = function(closed)
 			act(function(now)

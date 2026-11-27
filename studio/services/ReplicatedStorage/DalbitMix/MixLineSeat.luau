@@ -16,10 +16,12 @@
 --       it). What `why` changes is only what END says of it: gone (the player left the server: they leave the hall and the line,
 --       and a B2B host's HostLeft carries gone, so no card), forfeit (staff removal or a passed SKIP DJ vote: the turn the player
 --       is the DJ or guest of ends Forfeit, SKIPPED with no SHIFT, rather than by the songs counted; OutOfArea, fed by
---       MixLinePresence, changes nothing of it) and closed (the shift book has closed a shift already: when it holds
+--       MixLinePresence, and Asked, the player's own LEAVE, change nothing of it: the shift book has closed nothing, so the
+--       line closes the seat as the turn ends and the card reads as any other leave) and closed (the shift book has closed a shift already: when it holds
 --       the player's seat, the record goes Off and the line does not close it again; when it holds none, the shift that closed
 --       was another one, such as the one a seat clocks the player out of, and the turn is left as it is)
 --   gone(why) -> boolean             END's gone for why
+--   holdsDecks(line, id) -> boolean  the player holds a deck: the turn's DJ or guest, or the incoming DJ
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineSeat. Tested through tests/mix_line_rules.luau and the server's
 -- tests/mix_line.luau.
 local MixLineData = require("./MixLineData")
@@ -43,6 +45,7 @@ local END: { [SeatEnd]: EndRule } = table.freeze({
 	Idle = table.freeze({ gone = false, closed = true, forfeit = false }),
 	Removed = table.freeze({ gone = false, closed = false, forfeit = true }),
 	OutOfArea = table.freeze({ gone = false, closed = false, forfeit = false }),
+	Asked = table.freeze({ gone = false, closed = false, forfeit = false }),
 } :: { [SeatEnd]: EndRule })
 
 local MixLineSeat = {}
@@ -83,7 +86,7 @@ function MixLineSeat.gone(why: SeatEnd): boolean
 	return END[why].gone
 end
 
-local function onTurn(line: Line, id: number): boolean
+function MixLineSeat.holdsDecks(line: Line, id: number): boolean
 	local incoming = line.incoming
 	return MixLineData.isPair(line, id) or (incoming ~= nil and incoming.dj == id)
 end
@@ -92,6 +95,7 @@ function MixLineSeat.ended(line: Line, id: number, why: SeatEnd, now: number, ev
 	local rule = END[why]
 	if rule.gone then
 		line.hall[id] = nil
+		line.absent[id] = nil
 		if line.entries[id] ~= nil then
 			MixLineQueue.leave(line, id, events)
 		end
@@ -106,7 +110,7 @@ function MixLineSeat.ended(line: Line, id: number, why: SeatEnd, now: number, ev
 		end
 		line.seats[id] = nil
 	end
-	if not onTurn(line, id) then
+	if not MixLineSeat.holdsDecks(line, id) then
 		return
 	end
 	if rule.forfeit and MixLineData.isPair(line, id) then

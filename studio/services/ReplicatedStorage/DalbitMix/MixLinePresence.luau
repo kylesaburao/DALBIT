@@ -1,15 +1,21 @@
 --!strict
--- MixLinePresence: who is in the music area, and the one rule for a place holder who stays out of it (brief 61 item 174, the
--- state audit's finding 5). Pure Luau, no Roblox API; requires MixConfig, MixLineData, MixLineNames, MixLineQueue and MixLineSeat.
--- A place holder is anyone the line holds: an entry (waiting or called up), the turn's DJ or guest, the incoming DJ or a seat's
--- player. Every place holder out of the area has a clock (line.away, since when), and none other does; being out past
--- MixConfig.Line.OutOfHallSeconds ends every place they hold through one path, whatever the place: an entry leaves the line
--- (Dropped, MixLineNames.Reason.OutOfHall) and a seat or turn ends as MixLineSeat.ended(..., SeatEnd.OutOfArea).
+-- MixLinePresence: who is in the music area, and the one rule for a place holder out of it (brief 61 item 174, the state audit's
+-- finding 5; brief 86 item 7.5). Pure Luau, no Roblox API; requires MixConfig, MixLineData, MixLineNames, MixLineQueue and
+-- MixLineSeat. A place holder is anyone the line holds: an entry (waiting or called up), the turn's DJ or guest, the incoming DJ or
+-- a seat's player. Every place holder out of the area has a clock (line.away, since when), and none other does. Out of the area
+-- ends every place they hold through one path, whatever the place: an entry leaves the line (Dropped, MixLineNames.Reason.OutOfHall)
+-- and a seat or turn ends as MixLineSeat.ended(..., SeatEnd.OutOfArea). When it ends is the one rule:
+--   - a deck holder (MixLineSeat.holdsDecks: the DJ, the guest, the incoming DJ) whose character is present and out of the area
+--     ends at the first tick (endOutOfArea) that sees them so;
+--   - anyone else out of the area, and a deck holder with no character to place (absent: a respawn, no root part), ends once out
+--     for MixConfig.Line.OutOfHallSeconds.
 --   setInHall(line, id, inHall, now) -- the one in or out event (the server feeds it when the player's venue changes); coming in
 --                                       stops the clock, going out starts it
+--   setAbsent(line, id, absent)      -- whether the player has no character to place now (the server feeds it every tick before
+--                                       the line's tick); kept until it changes or the player leaves the server
 --   track(line, now)                 -- keeps the clocks to the place holders: one who is out and has none starts it now (a place
 --                                       taken while out), one who holds no place or is in loses it; runs after every change
---   endOutOfArea(line, now, events)  -- each place holder out for the grace loses every place they hold, once
+--   endOutOfArea(line, now, events)  -- each place holder the rule above ends loses every place they hold, once
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLinePresence. Tested through tests/mix_line_rules.luau.
 local MixConfig = require("./MixConfig")
 local MixLineData = require("./MixLineData")
@@ -67,10 +73,26 @@ function MixLinePresence.setInHall(line: Line, id: number, inHall: boolean, now:
 	MixLinePresence.track(line, now)
 end
 
+function MixLinePresence.setAbsent(line: Line, id: number, absent: boolean)
+	if absent then
+		line.absent[id] = true
+	else
+		line.absent[id] = nil
+	end
+end
+
+-- a present deck holder out of the area ends now; anyone else once out for the grace
+local function due(line: Line, id: number, since: number, now: number): boolean
+	if line.absent[id] ~= true and MixLineSeat.holdsDecks(line, id) then
+		return true
+	end
+	return now - since >= MixConfig.Line.OutOfHallSeconds
+end
+
 function MixLinePresence.endOutOfArea(line: Line, now: number, events: { Event })
 	local gone: { number } = {}
 	for id, since in line.away do
-		if now - since >= MixConfig.Line.OutOfHallSeconds then
+		if due(line, id, since, now) then
 			table.insert(gone, id)
 		end
 	end

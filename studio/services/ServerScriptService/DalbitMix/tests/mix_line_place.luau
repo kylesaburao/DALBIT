@@ -7,7 +7,9 @@
 local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixLineSpot = require("../../../ReplicatedStorage/DalbitMix/MixLineSpot")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
+local MixLineNames = require("../../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLine = require("../MixLine")
+local SeatEnd = MixLineNames.SeatEnd
 
 local Deck, Side = MixNames.Deck, MixLineSpot.Side
 
@@ -154,7 +156,7 @@ test("the next DJ's take at a handover stands them at DJ_SPOT", function()
 	take(rig, DJ)
 	rig.line.setInHall(NEXT, true)
 	rig.line.join(NEXT)
-	rig.line.leaveDecks(DJ)
+	rig.line.seatEnded(DJ, SeatEnd.Asked)
 	rig.line.takeDecks(NEXT)
 	expect(rig.placed[#rig.placed] == placement(NEXT, Side.Spot), "the next DJ was not stood at DJ_SPOT")
 end)

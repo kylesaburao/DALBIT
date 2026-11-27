@@ -2,10 +2,12 @@
 -- MixLineData: the DJ line's state types and the small helpers every line module shares. Pure Luau, no Roblox API; requires
 -- MixConfig, MixLineNames and MixLineSpot (types). The Line is a plain table the caller owns (new()); no module-level state.
 -- Types: Event (kind plus the fields that kind sets), Entry, Invite, Dealt, Turn, Vote, Seat (a DJ seat's record: MixLineSeat), Line
--- (its hall and away are MixLinePresence's; closed is MixLineQueue.setClosed's, nil or true), Tally.
+-- (its hall, away and absent are MixLinePresence's; closed is MixLineQueue.setClosed's, nil or true), Tally.
 --   new()                      -- an empty Line
 --   emit(events, event)        -- appends an event
---   refuse(events, id, reason) -- appends a Refused event with a MixLineNames.Refusal reason
+--   refuse(events, id, reason, about?) -- appends a Refused event with a MixLineNames.Refusal reason; `about` (the event's other)
+--                              -- names the other player the refusal describes (a B2B guest who is busy, out of the hall or
+--                              -- barred), nil when it describes the presser's own press
 --   isPair(line, id)           -- the DJ or the guest of the current turn
 --   isSpent(turn)              -- every song counted and no handover begun
 --   isBarred(line, id, now)    -- a vote's bar is still running
@@ -75,6 +77,7 @@ export type Line = {
 	queue: { number },
 	hall: { [number]: boolean },
 	away: { [number]: number }, -- since when a place holder has been out of the music area (MixLinePresence)
+	absent: { [number]: boolean }, -- the players with no character to place (MixLinePresence.setAbsent), true while absent
 	bars: { [number]: number },
 	turn: Turn?,
 	incoming: Turn?,
@@ -92,6 +95,7 @@ function MixLineData.new(): Line
 		queue = {},
 		hall = {},
 		away = {},
+		absent = {},
 		bars = {},
 		turn = nil,
 		incoming = nil,
@@ -105,8 +109,8 @@ function MixLineData.emit(events: { Event }, event: Event)
 	table.insert(events, event)
 end
 
-function MixLineData.refuse(events: { Event }, id: number, reason: string)
-	local event: Event = { kind = Kind.Refused, id = id, reason = reason }
+function MixLineData.refuse(events: { Event }, id: number, reason: string, about: number?)
+	local event: Event = { kind = Kind.Refused, id = id, reason = reason, other = about }
 	table.insert(events, event)
 end
 
