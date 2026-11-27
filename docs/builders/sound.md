@@ -32,6 +32,14 @@ director on 2026-11-27 for brief 86 item 1 (`docs/prompts/86-bug-fixes.md`). Tes
 - ServerStorage.DalbitSkyMask_Pre5o in MOONLIGHT: the turn's sky-mask rebuild left it. It is byte-identical, and the
   director deletes it at a later turn.
 
+- Brief 86 item 3, the Mixer's music group. The hall's server fader is fed by MusicDj and by the DJ decks'
+  crossfaders (SoundService.HallMixAudio). MixerGraph now takes a source's group from every player it reaches, and
+  music wins. It regroups on a music-tag change and when a new Wire is filed into a chain. A crossfade tail carries
+  Kit.Sound.Sync.tailTag, which the Mixer files as music.
+  - The staff/test hook Fade_<zone> sets a zone's crossfade.
+  - The play recipe sound.mixer_music stands the player in front of the booth first, because Building emitters
+    stream. Its TestPlace2 Play passed 6 of 6 at 2f2f017af.
+
 ## Open items
 
 - TestPlace2's SoundService doesn't match MOONLIGHT. It has AcousticSimulationEnabled false and DefaultListenerLocation
@@ -40,8 +48,3 @@ director on 2026-11-27 for brief 86 item 1 (`docs/prompts/86-bug-fixes.md`). Tes
 - TestPlace2's console repeats "ContentId ... Asset type does not match requested type" for MusicDj's asset
   129946272187651 and others (102043756780351, 138773736757090, 136675939357510, 105297737079379, 86296207348812,
   203785492), plus "124485454 ... Request asset was not found". MusicDj still plays and advances. Not fixed.
-- Seen in the brief 86 item 1 Play (TestPlace2, after a Building graft): the Mixer had wired Sound_Dj's player through
-  MixerAmbience, not MixerMusic. The Mixer classifies a player once, when it first wires it
-  (`Mixer.client.luau` classify: the MusicTag), and Playlists `begin` adds that tag on the server. A client that wires
-  the player before the tag arrives files the hall music under the ambience slider. The cause is not confirmed, and
-  this is not item 1's change. Not fixed.
