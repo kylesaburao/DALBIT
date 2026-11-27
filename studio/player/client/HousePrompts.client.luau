@@ -37,7 +37,7 @@
 -- A prompt with a HoldDuration shows its hold as a fill (Led at HighlightTransparency) growing across the pill over
 -- HoldDuration from PromptButtonHoldBegan, cleared on PromptButtonHoldEnded and Triggered.
 -- A drawn prompt whose client-side attribute HudNames.Attr.PromptPending is true shows the house's pending look: after
--- HudLook's PendingDelay a HudPulse.outline on its pill, in the Led colour (the glass faces' pending colour, as
+-- HudLook's PendingDelay a HudPulse.outline on its own round box over the pill (the plate's stroke stays), in the Led colour (the glass faces' pending colour, as
 -- HudTracks.pendingTab and pendingOption), steady while the LocalPlayer's Kit.House.ReduceMotion attribute is on. It ends
 -- when the attribute goes false or nil, when the prompt hides or is destroyed; a prompt shown while already pending starts
 -- its delay then. Whoever sets the attribute (MixLineHud, for TAKE THE DECKS) owns when it ends.
@@ -380,9 +380,20 @@ local function pend(face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 			if current ~= mine then
 				return
 			end
-			stopPulse = (
-				HudPulse.outline(face, HudLook.color(N.Led), player:GetAttribute(Kit.House.ReduceMotion) == true)
-			)
+			-- its own box over the face's content: the pill's plate already carries the one UIStroke a GuiObject draws
+			local box = Instance.new("Frame")
+			box.Size = UDim2.fromScale(1, 1)
+			box.BackgroundTransparency = CLEAR
+			box.BorderSizePixel = 0
+			box.ZIndex = face.ZIndex + 2
+			HudLook.corner(box)
+			box.Parent = face
+			local stop =
+				HudPulse.outline(box, HudLook.color(N.Led), player:GetAttribute(Kit.House.ReduceMotion) == true)
+			stopPulse = function()
+				stop()
+				box:Destroy()
+			end
 		end)
 	end
 	scope:add(prompt:GetAttributeChangedSignal(PENDING):Connect(sync))
