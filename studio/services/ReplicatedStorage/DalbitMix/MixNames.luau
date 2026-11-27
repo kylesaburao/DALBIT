@@ -347,6 +347,15 @@ local Words = table.freeze({
 	Unlock = "UNLOCK",
 	DecksBusy = "DECKS BUSY, TRY AGAIN", -- notice: the decks refused a take
 	CantTakeDecks = "CAN'T TAKE THE DECKS", -- notice: the seat was refused or the call-up had expired
+	-- notices for a refused line or decks press (brief 86 item 7.6; MixLineApply maps each MixLineNames.Refusal to one)
+	RemovedByVote = "REMOVED BY VOTE, TRY LATER",
+	AlreadyInLine = "ALREADY IN THE LINE",
+	NotYourTurn = "NOT YOUR TURN YET",
+	ComeToBooth = "COME TO THE BOOTH",
+	HandoverUnderWay = "HANDOVER UNDER WAY",
+	CantPair = "CAN'T PAIR WITH THEM NOW",
+	InviteExpired = "INVITE EXPIRED",
+	LeaveDecksFirst = "LEAVE THE DECKS FIRST", -- a JOIN at one venue while on the decks at another
 	LeaveDecks = "LEAVE DECKS",
 	NextDj = "NEXT DJ",
 	-- a deck

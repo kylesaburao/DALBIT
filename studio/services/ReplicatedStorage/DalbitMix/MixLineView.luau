@@ -7,7 +7,7 @@
 --   MixLineView.strip(line, now, result) -> Strip
 --   MixLineView.mine(line, id, now, nameOf) -> Mine
 --   MixLineView.actionOf(line, id) -> a MixLineNames.Action name: Join for a stranger, Leave for a waiting player, Take for a
---       called-up one, None for anyone on the decks
+--       called-up one, LeaveDecks for anyone on the decks (the DJ, its guest, the incoming DJ)
 --   MixLineView.actionWord(action) -> the prompt's words (MixNames.Words), "" for None
 -- What a client draws from the published attributes (all pure; a client reads the attributes and passes them in):
 --   MixLineView.stripOf(get) -> Strip    get(name) is the value of the HallMixLine attribute MixLineNames.Strip names (any type; a
@@ -90,6 +90,7 @@ local WORDS: { [string]: string } = table.freeze({
 	[Action.Join] = Words.JoinLine,
 	[Action.Leave] = Words.LeaveLine,
 	[Action.Take] = Words.TakeDecks,
+	[Action.LeaveDecks] = Words.LeaveDecks,
 	[Action.None] = "",
 })
 
@@ -112,7 +113,7 @@ function MixLineView.actionOf(line: Line, id: number): string
 	elseif state == LineState.CalledUp then
 		return Action.Take
 	end
-	return Action.None
+	return Action.LeaveDecks
 end
 
 function MixLineView.actionWord(action: string): string
