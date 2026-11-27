@@ -95,6 +95,13 @@ DalbitNpcs errors. Not observed: the release half (the NPCs' return, DjStand bac
 ended 135 s after LEAVE.
 
 **Open items (deferred by the user, 2026-11-11: "defer future bugs to documented issues"):**
+- Brief 86 items 6 to 6.3 (g4, 2026-11-27; branch g4-86-take): the console prompt press is limited by its own act
+  (MixLineAct.press; the 3 s join gap had dropped a TAKE just after JOIN at all three venues); TAKE THE DECKS pulses
+  (HudNames.Attr.PromptPending, drawn by HousePrompts, cleared by MixPendRules) until the player is the DJ or the server
+  answers (Mine.Answered); refused takes show DECKS BUSY, TRY AGAIN or CAN'T TAKE THE DECKS. Seen in that Play, open (the
+  director: document, don't fix): a JOIN at another venue while on the decks is refused silently (Mix.server mayJoin only
+  warns); a player teleported away from HANMADANG stayed OnDecks; the DECKS panel's disc only closes the panel, so no leave
+  from it was found (CLOCK OUT works).
 - Dancer stepOff (gust-sky's diagnosis, 2026-11-13): ClubLifeDancer.luau:265 trySeat unseats a dancer after a failed
   slide-in without stepping it off, so it can stay boxed inside a U booth (the NoPath seen inside VipBooth_190 predates the
   U-booth fixes 75d8898c4 and d8f09d46d). One stepOff through npc.approach closes it.
