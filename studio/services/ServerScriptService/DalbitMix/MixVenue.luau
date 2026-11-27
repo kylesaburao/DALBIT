@@ -59,7 +59,6 @@ local MixDecks = require("./MixDecks")
 local MixDecksEnv = require("./MixDecksEnv")
 local MixLine = require("./MixLine")
 local MixLineAct = require("./MixLineAct")
-local MixLineArgs = require("./MixLineArgs")
 local MixLineDecks = require("./MixLineDecks")
 local MixLinePay = require("./MixLinePay")
 local MixLinePrompt = require("./MixLinePrompt")
@@ -429,9 +428,9 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 	console.Parent = workspace
 	scope:add(console)
 	local function onPress(player: Player)
-		if shared.limiter.allow(player, MixLineArgs.Act.JoinLeave, os.clock()) then
-			MixLineAct.prompt(mixLine, player.UserId)
-		end
+		MixLineAct.press(mixLine, player.UserId, function(act: string): boolean
+			return shared.limiter.allow(player, act, os.clock())
+		end)
 	end
 	local Console = MixLineNames.Console
 	local points: { { name: string, at: MixVenues.Point3 } } = { { name = Console.Part, at = booth.prompt } }

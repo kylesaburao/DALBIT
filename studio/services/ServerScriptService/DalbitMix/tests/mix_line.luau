@@ -15,6 +15,7 @@ local MixLine = require("../MixLine")
 local MixLineAct = require("../MixLineAct")
 local MixLineArgs = require("../MixLineArgs")
 local MixLinePay = require("../MixLinePay")
+local Limiter = require("../../../ReplicatedStorage/DalbitShared/Limiter")
 
 local Turns, VoteCfg, LineCfg = MixConfig.Turn, MixConfig.Vote, MixConfig.Line
 local Rating, Deck, Lock = MixNames.Rating, MixNames.Deck, MixNames.Lock
@@ -870,15 +871,35 @@ test("a request must be a table naming a line verb; an invite needs a whole posi
 	eq(MixLineArgs.actOf(Verb.LeaveLine), MixLineArgs.actOf(Verb.JoinLine), "one act")
 end)
 
+-- a press through a real Limiter over the line's gaps, on the rig's clock
+local function pressOf(rig: Rig, id: number, limiter: Limiter.Limiter<number>?)
+	local gate = limiter or Limiter.new(MixLineArgs.gaps(), function() end)
+	MixLineAct.press(rig.line, id, function(act: string): boolean
+		return gate.allow(id, act, rig.clock.now)
+	end)
+end
+
+test("a TAKE press right after the JOIN press that called the player up is not dropped (a press is limited by its own act)", function()
+	-- catches: limiting every press as JoinLeave drops a TAKE within MixConfig.Rate.JoinLeaveSeconds of the JOIN press
+	local rig = newRig()
+	local limiter = Limiter.new(MixLineArgs.gaps(), function() end)
+	rig.line.setInHall(1, true)
+	pressOf(rig, 1, limiter)
+	eq(rig.line.actionOf(1), Action.Take, "the join press called the player up")
+	rig.clock.now += MixLineConfig.Rate.ActSeconds / 2 -- well inside the join gap
+	pressOf(rig, 1, limiter)
+	eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "the take press made them the DJ")
+end)
+
 test("a console press does what the server's state says: join, then leave, then (called up) take", function()
 	local rig = newRig()
 	seatDj(rig, 1)
 	rig.line.setInHall(2, true)
-	MixLineAct.prompt(rig.line, 2)
+	pressOf(rig, 2)
 	eq(rig.line.actionOf(2), Action.Leave, "a stranger's press joined")
-	MixLineAct.prompt(rig.line, 2)
+	pressOf(rig, 2)
 	eq(rig.line.actionOf(2), Action.Join, "a waiting player's press left the line")
-	MixLineAct.prompt(rig.line, 1)
+	pressOf(rig, 1)
 	eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "the DJ's press does nothing")
 end)
 
