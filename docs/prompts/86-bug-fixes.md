@@ -43,3 +43,21 @@ joins its own shank, the shanks cross at one pivot, and each blade runs from tha
   no re-uploads; the scissors, kettle, chopsticks and every other asymmetric item change in game, with a check that
   cooking, eating and gripping still act on the right end. The cosmetics share the exporter; whether they are turned
   too is unchecked and outside this item.
+
+## 3. The music slider sometimes misses the hall music
+
+Found in item 1's Play: the Mixer had filed the hall music player (Sound_Dj) under ambience instead of music, so the
+music slider didn't move it. Likely cause (unconfirmed): `Mixer.client.luau` classifies a player once, by the music
+tag, when it first wires it, and the server's Playlists `begin` adds that tag, so a client can wire it first. The
+user (2026-11-27), after the director listed it: "Fix the additional faults you just described".
+
+Done when: every music player is under the music slider whatever order the tag and the wiring arrive in.
+
+## 4. Cosmetics may be turned like the table meshes
+
+Found in item 2: Roblox's import turns uploaded meshes 180 degrees about y, and the cosmetics share the exporter
+(`tools/meshes/lib/export.py`), so they may show turned too; unchecked. The user (2026-11-27): "Fix the additional
+faults you just described".
+
+Done when: each cosmetic mesh is measured; any that shows turned is shown as its accepted render, by the same kind of
+fix as item 2.1 (no re-uploads where a frame turn does it).
