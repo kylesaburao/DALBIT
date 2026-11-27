@@ -9517,7 +9517,11 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               A back to back host sees the guest's deck and channel strip
               unavailable (DECK B <NAME>, the meter live). LEAVE DECKS asks
               first: LEAVE THE DECKS?, LEAVE (Danger) and STAY (Primary,
-              focus first, B). The key hint row over the full panel shows
+              focus first, B). The open panel's DECKS disc and the
+              console prompt (reading LEAVE DECKS for a player on the decks;
+              MixLineHud fires MixLeaveAsk, MixPanel opens the panel if closed
+              and then the confirm) ask the same; the server does nothing on
+              that prompt press, and LEAVE sends the usual leave request. The key hint row over the full panel shows
               the keyboard's caps and words, or the gamepad's (MixKeyHints,
               MixKeyRow). A handover called off (IncomingLeft,
               HandoverCancelled) puts a pair sent to the rear back on DJ_SPOT
