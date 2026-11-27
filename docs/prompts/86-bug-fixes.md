@@ -109,3 +109,10 @@ automatically be kicked out of the active DJ role".
 
 Done when: each of the three found faults is fixed by those general paths at all three venues, with offline tests per
 rule, and one Play case per changed behaviour.
+- 7.2 (2026-11-27) The cross-venue JOIN refusal reads "LEAVE THE DECKS FIRST" (the user's choice).
+- 7.3 Other silent refusals: the user chose "Only those a press causes": a notice for each refusal a player's own press
+  causes and can't already see on screen; the builder proposes the words, which go to the user before they ship.
+- 7.4 On the decks, the DECKS disc and the deck prompt (reading LEAVE THE DECKS) both open the existing LEAVE THE
+  DECKS? confirm (LEAVE / STAY) (the user: "Ask to confirm").
+- 7.5 The director's calls: a deck holder whose character is present outside the venue's area ends at the first
+  presence tick; waiting and called-up players, and a respawn with no character, keep the existing out-of-area grace.
