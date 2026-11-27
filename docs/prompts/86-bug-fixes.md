@@ -70,3 +70,13 @@ having no mesh ids: "please automatically upload the meshes - you have the capab
 
 Done when: every cosmetic with a blank mesh id (cosmetics-new and the others the handoff lists) and the tongs mesh
 that fails to load has a working uploaded id, shown in place of its parts version, turned like item 4's fix.
+
+## 6. Taking the decks doesn't always work on the first press
+
+The user (2026-11-27): "There's a bug (?) where the UI prompt to take the decks and actively become the DJ doesn't
+always seem to activate on first press. Ideally it should flash with the "pending state" glow until the user becomes
+the DJ."
+
+Done when: one press of the take-the-decks prompt always makes the player the DJ (or shows why it can't); from the
+press until the player is the DJ, the prompt shows the house pending look (`Kit.Display` PendingDelay,
+PendingPulsePeriod, the pending outline; the UI spec's components 1.6), steady under REDUCE MOTION.
