@@ -6,8 +6,8 @@
 --   new()                      -- an empty Line
 --   emit(events, event)        -- appends an event
 --   refuse(events, id, reason, about?) -- appends a Refused event with a MixLineNames.Refusal reason; `about` (the event's other)
---                              -- names the other player the refusal describes (a B2B guest who is busy, out of the hall or
---                              -- barred), nil when it describes the presser's own press
+--                              -- names the other player a B2B invite's refusal is about (the guest, when the host's pair is
+--                              -- busy, the guest is out of the hall or barred), nil when it describes the presser's own press
 --   isPair(line, id)           -- the DJ or the guest of the current turn
 --   isSpent(turn)              -- every song counted and no handover begun
 --   isBarred(line, id, now)    -- a vote's bar is still running

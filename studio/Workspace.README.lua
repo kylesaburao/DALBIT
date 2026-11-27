@@ -9488,7 +9488,8 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               the decks (the DJ, a back to back guest, the incoming DJ) whose
               character stands outside their venue's area loses the decks at
               the next tick, however they left (MixLinePresence), while one
-              with no character (a respawn) keeps the 60 s; only players in it
+              with no character (a respawn) keeps the same grace
+              (MixConfig.Line.OutOfHallSeconds); only players in it
               vote SKIP DJ or are invited back to back. The server keeps the
               Player attribute Kit.DjLine.MusicAreaAttribute true there and nil
               elsewhere. Taking the decks stands the DJ at Plan.DJ_SPOT behind
