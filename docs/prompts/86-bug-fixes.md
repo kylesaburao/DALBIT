@@ -8,8 +8,8 @@ in the same pass). Never change `HttpEnabled`, never load code over HTTP.
 The user: "Hall music is muffled in the hall area, but seemingly fine further away. Furthermore, the hall music is
 audible in the "outdoor" hall stretch of the bbq area."
 
-The user's captures (local, not committed): `/Users/kyle/Desktop/muffled.heic` shows the player beside the hall DJ
-booth (the JOIN DJ LINE prompt) where the music sounds muffled; `/Users/kyle/Desktop/fine.heic` shows the player
+The user's captures (local, not committed): `muffled.heic` on the user's Desktop shows the player beside the hall DJ
+booth (the JOIN DJ LINE prompt) where the music sounds muffled; `fine.heic` on the user's Desktop shows the player
 further off, between the hall floor and the BBQ tables, where it sounds fine.
 
 Done when: in the hall the hall music plays clear (not muffled); in the outdoor hall stretch of the BBQ area the hall
@@ -20,7 +20,7 @@ music is not heard; everywhere else is unchanged.
 The user: "scissors mesh on table and in tool icon is still incorrectly constructed with the handles placed
 incorrectly". Earlier attempt: 2400c3842 (after the user's "Scissors weren't constructed correctly").
 
-The user's capture (local, not committed): `/Users/kyle/Desktop/Screenshot 2026-11-27 at 12.56.30 PM.heic`, the
+The user's capture (local, not committed): `Screenshot 2026-11-27 at 12.56.30 PM.heic` on the user's Desktop, the
 scissors on the table's tool tray from above. It shows the two finger loops sitting apart from the blades, with a gap
 and no shank joining them, and the pivot screw near the blade tips instead of where the handles meet the blades.
 
