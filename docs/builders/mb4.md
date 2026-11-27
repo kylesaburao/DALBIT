@@ -102,6 +102,8 @@ ended 135 s after LEAVE.
   director: document, don't fix): a JOIN at another venue while on the decks is refused silently (Mix.server mayJoin only
   warns); a player teleported away from HANMADANG stayed OnDecks; the DECKS panel's disc only closes the panel, so no leave
   from it was found (CLOCK OUT works).
+  Landed on the client recorder's evidence (the director's call): screen_capture doesn't draw prompt billboards, so the
+  pending outline was never captured; the user looks at it in the game.
 - Dancer stepOff (gust-sky's diagnosis, 2026-11-13): ClubLifeDancer.luau:265 trySeat unseats a dancer after a failed
   slide-in without stepping it off, so it can stay boxed inside a U booth (the NoPath seen inside VipBooth_190 predates the
   U-booth fixes 75d8898c4 and d8f09d46d). One stepOff through npc.approach closes it.
