@@ -22,6 +22,9 @@
 -- and the legacy SoundGroup carries an equalizer and an echo. The graph takes a chain's input for an output (a Wire
 -- into it gets its group fader as into the output) and leaves the rest of the chain alone, so the fader stays before
 -- the muffle in whatever order the two see a Wire.
+-- A group is read when a source's fader is made, and the music tag (Playlists adds it after the zone's player is built)
+-- can reach this client after the player's Wires, so a player's tag added or removed regroups it (MixerGraph.regroup):
+-- its faders move to the group it now has, whatever order the tag and the Wires arrive in.
 -- It follows Workspace and SoundService as instances arrive (streamed carriers, the clients' own taxis, street cars and
 -- NPC footsteps), and a Wire whose ends change, and drops what it holds for an instance as that instance leaves the game
 -- (InstanceGone; its tables are strong, since a weak one loses a server-built player's fader while the player is still
@@ -136,6 +139,9 @@ local graph = MixerGraph.new({
 	volume = function(f: AudioFader, v: number)
 		f.Volume = v
 	end,
+	rename = function(f: AudioFader, group: string)
+		f.Name = Names.FaderPrefix .. group
+	end,
 	onGone = InstanceGone.when,
 })
 
@@ -216,6 +222,16 @@ for _, root: Instance in { workspace, SoundService } do
 		take(inst)
 	end
 end
+
+-- a player's music tag added or removed: its faders take the group it now has
+local function tagChanged(inst: Instance)
+	if inst.ClassName == PLAYER_CLASS then
+		graph:regroup(inst)
+	end
+end
+-- script-lifetime: the client's whole session
+CollectionService:GetInstanceAddedSignal(MUSIC_TAG):Connect(tagChanged)
+CollectionService:GetInstanceRemovedSignal(MUSIC_TAG):Connect(tagChanged)
 
 -- the muffle ends with the script
 local stopping: RBXScriptConnection? = nil

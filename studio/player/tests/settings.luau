@@ -431,6 +431,9 @@ local function mock()
 		volume = function(f, v)
 			f.volume = v
 		end,
+		rename = function(f, group)
+			f.name = "Mixer" .. group
+		end,
 		-- the callbacks wait here until a test says the instance left the game
 		onGone = function(i, fn)
 			made.gone[i] = fn
@@ -575,6 +578,40 @@ local function count(t): number
 	end
 	return n
 end
+
+-- Catches a player wired before its music tag arrives: its fader was made under the group classify gave then (the
+-- default or asset group) and stayed there, so the Music slider never reached it (Sound_Dj's MusicDj under Ambience).
+test("mixer: a tag added or removed after the wires regroups the player's fader", function()
+	local api, made, inst, wire = mock()
+	local g = MixerGraph.new(api)
+	local p, filter, e = inst("AudioPlayer", { group = "Ambience" }), inst("AudioFilter"), inst("AudioEmitter")
+	g:consider(wire(p, filter))
+	g:consider(wire(filter, e))
+	local fader = made.faders[1]
+	truthy(made.faders[2] == nil and g.groups.Ambience[fader] == true, "wired untagged: the fader is in Ambience")
+	g:setVolume("Music", 0.3)
+	g:setVolume("Ambience", 0.8)
+	near(fader.volume, 0.8, "the fader hears Ambience")
+	truthy(g:regroup(p) == 0, "nothing to move while the group is unchanged")
+	p.group = "Music"
+	truthy(g:regroup(p) == 1, "tagged: the fader moves")
+	truthy(g.groups.Music[fader] == true and g.groups.Ambience[fader] == nil, "it is in Music, out of Ambience")
+	truthy(g.ours[fader] == "Music" and g.faders[filter].group == "Music", "its records follow")
+	truthy(fader.name == "MixerMusic", "its name follows")
+	near(fader.volume, 0.3, "it takes the Music volume at once")
+	g:setVolume("Music", 0.5)
+	near(fader.volume, 0.5, "the Music slider moves it")
+	g:setVolume("Ambience", 0.1)
+	near(fader.volume, 0.5, "the Ambience slider no longer does")
+	-- another player's fader stays
+	local q = inst("AudioPlayer", { group = "Effects" })
+	g:consider(wire(q, e))
+	g:regroup(p)
+	truthy(g.faders[q].group == "Effects", "another player's fader is not moved")
+	p.group = "Ambience"
+	truthy(g:regroup(p) == 1 and g.groups.Ambience[fader] == true and g.groups.Music[fader] == nil, "untagged: back")
+	near(fader.volume, 0.1, "and at Ambience's volume")
+end)
 
 test("mixer: a source that leaves the game takes its fader and filings with it", function()
 	local api, made, inst, wire = mock()

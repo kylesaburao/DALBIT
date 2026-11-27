@@ -6659,7 +6659,10 @@ Volume        The Mixer, on each client: every Wire into an AudioEmitter
               street, the garden, the taxis) Ambience. Voice chat and the
               listener get no group fader. Legacy Sounds go in a local
               SoundGroup at the Effects volume. It follows instances as they
-              stream in or are made on the client.
+              stream in or are made on the client. A player's tag added or
+              removed after its Wires arrived regroups its faders (the tag
+              comes from Playlists once the zone's player is wired), so the
+              Music slider reaches every music player in either order.
 Tipsy muffle  The Mixer also starts TipsyMuffle (brief 37 answers 105 to
               115): only the tipsy player hears it, from MERRY stronger
               each level, with a soft echo at SPINNING. In front of each

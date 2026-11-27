@@ -51,6 +51,7 @@ return table.freeze({
 		"PlayKitRecipeCoordLanding",
 		"PlayKitRecipeCoordLimits",
 		"PlayKitRecipeCoordRules",
+		"PlayKitRecipeMixerClient",
 		"PlayKitRecipeNames",
 		"PlayKitRecipeRules",
 		"PlayKitRecipeSnap",
