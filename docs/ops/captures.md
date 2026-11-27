@@ -61,6 +61,8 @@ and checkout that took it, and may be gone later.
   worked again after stopping and restarting Play.
 - `screen_capture` timed out with many parts loaded. TaskStop the hung call
   and take it again, one capture at a time.
+- **`screen_capture` doesn't draw prompt billboards** (the house prompt pill, HousePrompts; brief 86, 2026-11-27):
+  check a prompt's look with a client recorder of its instances instead.
 - **`screen_capture` ignores a client Scriptable camera.** Aim it with a
   camera position instead; for a moving craft, aim about 1.5 s ahead of it.
 - **`screen_capture` can miss moving SpotLight pools** that render in the
