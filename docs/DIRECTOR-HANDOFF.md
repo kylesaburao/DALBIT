@@ -1,5 +1,19 @@
 # Director handoff
 
+## Live: brief 86 bug fixes (2026-11-27)
+
+- Serves up: 34872 MOONLIGHT (+ auto-pull), 34873 TestPlace2 at 5743efcf4, 34874 TestPlace at 773449526, 34875
+  TestPlace3 at 2cea6802d; all connected. Builders: sound (TestPlace2, `docs/builders/sound.md`) and meshes
+  (TestPlace, `docs/builders/meshes.md`), both idle. TestPlace3 has no builder (held for the user's next bug).
+- Item 1 (hall music) live in MOONLIGHT: landed 2b4b78170, sums f7650c3a8; full graft b86_Building, SwapStamp
+  3f9a4709-79cc-4a46-9621-d72ac385475d, gates PASS. Save asked of the user. Leftover
+  `ServerStorage.DalbitSkyMask_Pre5o` in MOONLIGHT: remove at the next MOONLIGHT turn.
+- Item 2 (scissors; every table mesh turned 180 about y on import) landed afc6fa4b1: FoodMeshes rot carries the
+  turn, no re-uploads, no MOONLIGHT write (auto-pull). Play PASS in TestPlace; icon judged by the director from the
+  desktop capture (the hotbar layout is unchanged, so no phone recapture).
+- Open, not briefed: the Mixer can file Sound_Dj under ambience (the music slider misses the hall music); cosmetics
+  may be turned too (unchecked); TestPlace2's sound settings differ from MOONLIGHT's.
+
 ## Live: brief 85 round 2 LIVE in MOONLIGHT and saved (2026-11-25; the user: "saved")
 
 - Landed on main 1b9bf87ee (squash of lasers-85-r2 at 33dffa2c9; flags on, item 26). Plays: reruns at 18d6d0977 PASS
