@@ -105,8 +105,8 @@ local function clubDoor(music: Instance, name: string, leaf: Instance?, room: st
 	ref.Parent = music
 end
 
--- Sound (README section 14, Kit.Sound): per zone a hidden carrier SOUND_Z above its floor at each of
--- its plan points, with an AudioEmitter rolling off by the zone's mode between its near and far, and
+-- Sound (README section 14, Kit.Sound): per zone a hidden carrier SOUND_Z (the zone's `z` where it has one: the
+-- hall DJ's, at the speakers' top) above its floor at each of its plan points, with an AudioEmitter rolling off by the zone's mode between its near and far, and
 -- one AudioPlayer per sound wired to every emitter of its zone, so they play in step: looping, or a
 -- one-shot the server plays (ServerScriptService.DalbitSound). After a player, an AudioFilter where
 -- its asset has a lowpass, and an AudioFader for a faded sound, which the server or MusicRooms sets. A
@@ -137,6 +137,11 @@ function Systems.Sound(f)
 	end
 	local half = PLATE / 2
 	local portalX = (Plan.INT_X + Plan.PORTAL_X1) / 2
+	-- the portal's two halves: the Portal zone's points, and Dining's too, so the dining music reaches the portal
+	local portalHalves = {
+		centre({ Plan.INT_X, 0, Plan.PORTAL_X1, half }, zM),
+		centre({ Plan.INT_X, half, Plan.PORTAL_X1, PLATE }, zM),
+	}
 	local roomTables = join(Tables.northRooms(), Tables.westRooms())
 	local points = {
 		Lobby = { centre(Plan.LOBBY, zM), centre(Plan.LOBBY, zL) },
@@ -148,11 +153,7 @@ function Systems.Sound(f)
 			centre(Plan.SOUTH_RAFT, zM),
 			centre(Plan.WING_RAFT, zM),
 		},
-		-- the portal's two halves
-		Portal = {
-			centre({ Plan.INT_X, 0, Plan.PORTAL_X1, half }, zM),
-			centre({ Plan.INT_X, half, Plan.PORTAL_X1, PLATE }, zM),
-		},
+		Portal = portalHalves,
 		-- the portal's two open ends
 		City = { { portalX, 0, zM }, { portalX, PLATE, zM } },
 		-- the open floor's spread and every private room's tables
@@ -177,14 +178,15 @@ function Systems.Sound(f)
 	points.Lift = points.Lobby
 	-- rain where the glass is: the main floor's dining rafts (along its north and south glass, and the wing's) and
 	-- the portal; on the lower floor, the private rooms' tables along its north and west glass
-	points.Rain = join(points.Dining, points.Portal)
+	points.Rain = join(points.Dining, portalHalves)
+	table.move(portalHalves, 1, #portalHalves, #points.Dining + 1, points.Dining)
 	points.RainLower = on(roomTables, zL)
 	local M = S.Muffle
 	for name, zone in S.Zones do
 		local m, flush = Kit.chunk(PlaceNames.SoundPrefix .. name)
 		local emitters = {}
 		for i, p in points[name] do
-			local _, e = Kit.Audio.carrier(m, "Emitter_" .. i, p, p[3] + D.SOUND_Z, zone)
+			local _, e = Kit.Audio.carrier(m, "Emitter_" .. i, p, p[3] + (zone.z or D.SOUND_Z), zone)
 			table.insert(emitters, e)
 		end
 		for _, key in zone.sounds do
@@ -208,9 +210,10 @@ function Systems.Sound(f)
 		end
 		flush(f)
 	end
-	-- MusicRooms. Dining's rooms: north dining from its rafts' south edge; south dining east of the hall's east water
-	-- channel and south of the way to the portal door; the east wing to its glass line. The hall, the lobby, the
-	-- kitchen, core-side dining and the portal are the main floor's rest (the DJ). ECLIPSE's room is the club box's
+	-- MusicRooms. The hall DJ's rooms are the main floor's hall side, south of north dining's rafts' south edge and
+	-- west of the portal: west of the hall's east water channel, and east of it south of the way to the portal door
+	-- (the hall, the lift lobby, the kitchen and core-side dining). Dining is the main floor's rest: the dining
+	-- rooms, the wind portal and anywhere else outside the hall side. ECLIPSE's room is the club box's
 	-- footprint; UMBRA's is the UMBRA box's footprint (Kit.umbraBox: east of the club's wall up to the club box, the
 	-- partition's doorway included); HWA is the lower floor's rest.
 	-- Each room is its footprint on plate z = 0 in construction space, corners lo and hi, stamped as a box
@@ -223,11 +226,11 @@ function Systems.Sound(f)
 		local a, b = Kit.world(x0, y0, 0), Kit.world(x1, y1, 0)
 		return footprint(a:Min(b), a:Max(b))
 	end
+	local northEdge = math.min(Plan.NORTH_RAFTS[1][2], Plan.NORTH_RAFTS[2][2])
 	local rooms = {
-		Dining = {
-			planRoom(0, math.min(Plan.NORTH_RAFTS[1][2], Plan.NORTH_RAFTS[2][2]), Plan.INT_X, PLATE),
-			planRoom(Plan.CHANNELS[2][3], 0, Plan.INT_X, Plan.PORTAL_DOOR[1]),
-			planRoom(Plan.PORTAL_X1, 0, PLATE, PLATE),
+		Dj = {
+			planRoom(0, 0, Plan.CHANNELS[2][3], northEdge),
+			planRoom(Plan.CHANNELS[2][3], Plan.PORTAL_DOOR[1], Plan.INT_X, northEdge),
 		},
 		Eclipse = { footprint(Kit.clubBox()) },
 		Umbra = { footprint(Kit.umbraBox()) },

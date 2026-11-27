@@ -2410,7 +2410,10 @@ music zones' music) through their own AudioFader, which the server or
 MusicRooms sets. The zones: Lobby, Water, Dj, Dining, Portal, City (the
 portal's two open ends), Hwa, Eclipse, Umbra, Fire (UMBRA's fireplace),
 Record (UMBRA's gramophone), Rain, RainLower, Lift and Kitchen. The hall DJ
-fades evenly (Linear) across the hall; the club has eight speakers (the DJ,
+fades evenly (Linear) across the hall side and hangs its one emitter at the
+speakers' top (Kit.Sound.Zones.Dj z = Plan.SPEAKER_H, 12 above the floor, in
+free air over the DJ and the console's gear; the acoustic simulation would
+muffle it at ear height) over DJ_SPOT; the club has eight speakers (the DJ,
 the dance floor's corners, the VIP ledge, the service bar and the SW corner's
 wall speaker, CLUB_SW_SPEAKER) and sounds within about 4 dB anywhere in it.
 HWA's music and bar crowd (DECISIONS 5d-34) reach the whole of HWA at about
@@ -2435,11 +2438,13 @@ level weighs the main floor's zones (Dj, Dining) against the lower floor's
 stair's upper flight crosses between them (the sky's exposure blend starts
 at the same lower ceiling but tops out at a standing head, MainEye, which a
 head never reaches on the floor itself). The room (Kit.Sound.Rooms, rooms
-from Plan in Systems.Sound): Dining plays in north dining (from its rafts'
-south edge, y 172), south dining (east of the hall's east water channel, x
-104, and south of the way to the portal door, y 90) and the east wing; the
-DJ everywhere else on the main floor: the hall, the lift lobby, the kitchen,
-core-side dining and the portal. ECLIPSE plays in the club box (Kit.clubBox:
+from Plan in Systems.Sound): the hall DJ plays in the hall side (west of the
+hall's east water channel, x 104, and east of it south of the way to the
+portal door, y 90, all below north dining's rafts' south edge, y 172: the
+hall, the lift lobby, the kitchen and core-side dining); Dining, the main
+floor's first zone and so its rest, plays in the dining rooms, the wind portal
+(its emitters sit at the portal's two halves, so the dining walla bed is heard
+there too) and anywhere else on the main floor. ECLIPSE plays in the club box (Kit.clubBox:
 ECLIPSE and its vestibule; ClubLife's ClubMin..ClubMax is the same box),
 UMBRA in its room, HWA everywhere else on the lower floor. A crossing fades
 over 1 s. ECLIPSE's set plays at one level 16.3 dB down (Kit.Sound.Muffle's

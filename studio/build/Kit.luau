@@ -1428,10 +1428,20 @@ local WALLA = Kit.Sound.Walla
 Kit.Sound.Zones = {
 	Lobby = { sounds = { "LobbyHum" }, mode = TAPERED, near = 4, far = 30 },
 	Water = { sounds = { "Water" }, mode = TAPERED, near = 4, far = 40 },
-	-- the hall DJ carries through the hall (the user), fading evenly: far reaches the hall's far corners, where it
+	-- the hall DJ carries through the hall side (the user), fading evenly: far reaches the hall's far corners, where it
 	-- meets north dining (NORTH_RAFTS' south edge) at the west wall and at INT_X, about 180 from DJ_SPOT; MusicRooms
-	-- keeps it out of the dining rooms and off the lower floor
-	Dj = { sounds = { "MusicDj" }, faded = { MusicDj = 1 }, mode = LINEAR, near = 20, far = 180 },
+	-- keeps it out of the dining rooms, the wind portal and the lower floor. Its one emitter hangs `z` studs above the
+	-- main floor, at the top of the speaker slabs (Plan.SPEAKER_H: where the booth's sound is flown), in free air over
+	-- the DJ's head and the console's gear, which the acoustic simulation would otherwise muffle it through; its plan
+	-- point stays DJ_SPOT. A zone without `z` hangs its emitters Kit.Detail.SOUND_Z up.
+	Dj = {
+		sounds = { "MusicDj" },
+		faded = { MusicDj = 1 },
+		mode = LINEAR,
+		near = 20,
+		far = 180,
+		z = Plan.SPEAKER_H,
+	},
 	-- the grill tables' sizzle is each table's own (Kit.Sound.Sizzle)
 	Dining = {
 		sounds = { "MusicDining", WALLA.zones.Dining },
@@ -1596,16 +1606,17 @@ do
 end
 
 -- The music each client hears (MusicRooms; DECISIONS 5d-35): one music zone at each spot. Each floor lists its music
--- zones; a zone plays in its rooms (Systems.Sound derives them from Plan: on the main floor Dining's are the north and
--- south dining rooms and the east wing; on the lower floor ECLIPSE's is Kit.clubBox and UMBRA's its room), and the
--- floor's first zone everywhere else on that floor (the hall with the portal; HWA). Each zone's music runs through its
+-- zones; a zone plays in its rooms (Systems.Sound derives them from Plan: on the main floor the hall DJ's are the hall,
+-- the lift lobby, the kitchen and core-side dining; on the lower floor ECLIPSE's is Kit.clubBox and UMBRA's its room),
+-- and the floor's first zone everywhere else on that floor (the main floor's Dining: its dining rooms, the wind portal
+-- and the rest of the floor outside the hall side; HWA). Each zone's music runs through its
 -- fader (<key>Fader, the zone's Kit.Sound.Playlists first key), which MusicRooms sets on each client to the floor's
 -- weight times the room's: the room's moves between 0 and 1 over `fade` seconds as the listener crosses into or out
 -- of it, and the floor's runs with the listener's height from 0 below the lower ceiling (the lower floor, and the
 -- stair from its landing down) to 1 at the main floor's level, so the stair's upper flight crosses from one floor's music to
 -- the other's. ECLIPSE's own level outside its room is its door spill (Kit.Sound.Muffle).
 Kit.Sound.Rooms = {
-	Main = { "Dj", "Dining" },
+	Main = { "Dining", "Dj" },
 	Lower = { "Hwa", "Eclipse", "Umbra" },
 	fade = 1, -- seconds: a walker (the default WalkSpeed) covers 16 studs in it, a threshold rather than a room
 	interval = 0.2, -- seconds between checks of the listener's place and the doors
