@@ -100,6 +100,14 @@ in TestPlace3, and Studio's Play start hung after each Play there ("Start play h
 session with every case in it.
 
 **Open items (deferred by the user, 2026-11-11: "defer future bugs to documented issues"):**
+- Brief 86 item 7 (g4, 2026-11-27): one refusal notice path (MixLineApply), the role ends on leaving its venue
+  (MixLinePresence; a respawn keeps the grace until back in the role's own venue, MixLineAbsence), one leave path
+  (MixLineSeat.ended, SeatEnd.Asked), a deck holder's notice in the DECKS header. Landed on the offline tests and a
+  TestPlace3 Play (disc confirm, teleport out, respawn, the notice path through ALREADY IN THE LINE). Open: the DECKS
+  header notice was never captured (desktop or phone; the tag hid before the capture), and LEAVE THE DECKS FIRST was not
+  reached live (its route: a respawned DJ pressing another venue's console within the grace). Open: the LEAVE THE
+  DECKS? confirm takes no keyboard or gamepad focus (Tab, arrows and Return do nothing until GuiService.SelectedObject is
+  set).
 - Brief 86 items 6 to 6.3 (g4, 2026-11-27; branch g4-86-take): the console prompt press is limited by its own act
   (MixLineAct.press; the 3 s join gap had dropped a TAKE just after JOIN at all three venues); TAKE THE DECKS pulses
   (HudNames.Attr.PromptPending, drawn by HousePrompts, cleared by MixPendRules) until the player is the DJ or the server
