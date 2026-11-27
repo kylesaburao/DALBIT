@@ -127,6 +127,14 @@ test(
 	end
 )
 
+test("STAY closes the panel with the confirm and LEAVE does not (brief 86 item 7.8)", function()
+	-- catches STAY leaving the panel open over a player who stays, or LEAVE closing it before the line ends the turn
+	local m = MixLeaveConfirm.model()
+	expect(MixLeaveConfirm.closesPanel(m.buttons[2]), "STAY closes the panel")
+	expect(MixLeaveConfirm.closesPanel(m.buttons[m.back]), "B is STAY")
+	expect(not MixLeaveConfirm.closesPanel(m.buttons[1]), "LEAVE leaves the panel to the line")
+end)
+
 -- the row as one line of text, caps and words alike
 local function line(tokens: { MixKeyHints.Token }): string
 	local words: { string } = {}
