@@ -11,11 +11,19 @@
 --         fx, fxTo      a glow mesh's fx and drift target: the first piece of the parts version with the glow's
 --                       finish that has an fx (ProfileFxClient tints the mesh as it tints that piece)
 --         liquidAt      a liquid mesh's index in `pieces`: the first liquid piece, whose size and cframe the mesh takes
+--         turn          the mesh part's rotation in its own frame (9 numbers by row): FoodMeshes.Turn, Roblox's import
+--                       turn (an uploaded file's geometry shows 180 degrees about the mesh's own y, x and z reversed), so
+--                       the part stands at CFrame.new(centre) * turn, a liquid at its liquid piece's cframe * turn, and
+--                       the two cancel: the mesh shows as exported. The turn is about the box's centre, so the box's
+--                       size and the room it takes are the unturned box's
 --       nil and the reason when a liquid mesh finds no liquid piece (the item stays parts).
 --   ProfileMeshRules.scaled(v, unit) -> Vec
 -- Types: Vec, Piece, Placed.
+-- Values: FoodMeshes.Turn (the table meshes' generated module exports the turn its generator writes; the cosmetics
+-- share the exporter and the import, so this reads that one value).
 -- Owner: the profile (mb1). Used by ProfileParts. Offline test: tests/mesh_rules.luau.
 local CatalogueMeshes = require("./CatalogueMeshes")
+local FoodMeshes = require("../DalbitFood/FoodMeshes")
 
 local ProfileMeshRules = {}
 
@@ -29,6 +37,7 @@ export type Placed = {
 	fx: string?,
 	fxTo: string?,
 	liquidAt: number?,
+	turn: { number },
 }
 
 function ProfileMeshRules.scaled(v: Vec, unit: number): Vec
@@ -54,7 +63,7 @@ local function fxPiece(pieces: { Piece }, glow: string): Piece?
 end
 
 local function placeOne(m: Mesh, pieces: { Piece }, unit: number): (Placed?, string?)
-	local placed: Placed = { size = ProfileMeshRules.scaled(m.size, unit) }
+	local placed: Placed = { size = ProfileMeshRules.scaled(m.size, unit), turn = FoodMeshes.Turn }
 	if m.liquid == true then
 		local at = liquidIndex(pieces)
 		if at == nil then

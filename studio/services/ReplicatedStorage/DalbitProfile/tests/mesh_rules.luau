@@ -4,10 +4,13 @@
 -- keeps its parts' size only on one rig); a liquid mesh given a centre (the house fill then moves it); a liquid mesh
 -- with no liquid piece placed anyway (an item that cannot be filled would show); a glow mesh that loses its finish or
 -- fx (it would stop drifting, or the tint would use the wrong colour); a glow taking the fx of a piece with another
--- finish; a plain mesh with a finish of its own losing it. Run from the repo root:
+-- finish; a plain mesh with a finish of its own losing it; a mesh (plain, glow or liquid) not carrying Roblox's import
+-- turn, FoodMeshes.Turn (it would show turned 180 degrees about its own y), or carrying a turn that is not that half turn.
+-- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitProfile/tests/mesh_rules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ProfileMeshRules = require("../ProfileMeshRules")
+local FoodMeshes = require("../../DalbitFood/FoodMeshes")
 
 local passed, failed = 0, {}
 local function check(cond: boolean, msg: string)
@@ -84,6 +87,34 @@ test("a plain mesh keeps its own finish, or none", function()
 	local placed = ProfileMeshRules.place({ own, plain("N") }, {}, 1) :: any
 	check(placed[1].finish == "Gold", "own finish kept")
 	check(placed[2].finish == nil, "no finish: the maps dress it")
+end)
+
+-- a rotation of 9 numbers by row applied to a vector
+local function turned(r: { number }, v: { number }): { number }
+	return {
+		r[1] * v[1] + r[2] * v[2] + r[3] * v[3],
+		r[4] * v[1] + r[5] * v[2] + r[6] * v[3],
+		r[7] * v[1] + r[8] * v[2] + r[9] * v[3],
+	}
+end
+
+local function same(a: { number }, b: { number }): boolean
+	return near(a[1], b[1]) and near(a[2], b[2]) and near(a[3], b[3])
+end
+
+test("every placed mesh, plain, glow or liquid, carries the import turn: x and z reversed, y kept", function()
+	local glow: any = plain("G")
+	glow.glow = "SilkTeal"
+	local liquid: any = { name = "Fill", maps = MAPS, want = {}, size = { x = 1, y = 1, z = 1 }, liquid = true }
+	local pieces = { { finish = "SilkTeal", fx = "Drift" }, { finish = "Liquid", liquid = true } }
+	local placed = ProfileMeshRules.place({ plain("A"), glow, liquid }, pieces, 2) :: any
+	check(#placed == 3, "all three placed")
+	for i, at in placed do
+		check(at.turn == FoodMeshes.Turn, `mesh {i}: the turn is FoodMeshes.Turn`)
+		check(same(turned(at.turn, { 1, 0, 0 }), { -1, 0, 0 }), `mesh {i}: x reversed`)
+		check(same(turned(at.turn, { 0, 1, 0 }), { 0, 1, 0 }), `mesh {i}: y kept`)
+		check(same(turned(at.turn, { 0, 0, 1 }), { 0, 0, -1 }), `mesh {i}: z reversed`)
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
