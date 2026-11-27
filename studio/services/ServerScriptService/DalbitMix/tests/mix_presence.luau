@@ -440,7 +440,7 @@ local function trackedTick(rig: Rig, absence: MixLineAbsence.Absence, characters
 	for id, at in rig.where do
 		local character = characters[id]
 		local inHall = character ~= nil and rig.inZone(player(id, at), HALL)
-		rig.line.setAbsent(id, absence.absent(id, character, inHall))
+		rig.line.setAbsent(id, absence.absent(id, character, if inHall then MixVenueNames.Id.Hall else nil))
 		rig.venues.set(id, if inHall then MixVenueNames.Id.Hall else nil)
 	end
 	rig.line.tick()
