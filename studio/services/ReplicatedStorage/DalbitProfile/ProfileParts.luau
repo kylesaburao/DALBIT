@@ -632,7 +632,7 @@ function ProfileParts.flair(id: string, Kit, Catalogue, meshes): Model?
 		if r.liquid then
 			p.Name = Kit.Profile.Parts.Liquid
 			p:SetAttribute("FullH", r.size.X)
-			p:SetAttribute("RelCF", lean * (r.pose or r.cf))
+			p:SetAttribute("RelCF", lean * (if r.pose ~= nil then r.pose else r.cf))
 			p.Transparency = 1
 		end
 		p.Parent = model
