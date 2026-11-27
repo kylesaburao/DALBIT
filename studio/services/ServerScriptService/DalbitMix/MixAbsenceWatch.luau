@@ -34,7 +34,7 @@ local function watch(player: Player, absence: MixLineAbsence.Absence): () -> ()
 		local humanoid = model:FindFirstChildOfClass(CLASS.Humanoid)
 			or model:WaitForChild(CLASS.Humanoid, HUMANOID_WAIT)
 		if humanoid ~= nil and humanoid:IsA(CLASS.Humanoid) and character == held then
-			held:add(humanoid.Died:Connect(function()
+			held:add((humanoid :: Humanoid).Died:Connect(function()
 				absence.died(id, model)
 			end))
 		end
