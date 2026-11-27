@@ -91,3 +91,21 @@ PendingPulsePeriod, the pending outline; the UI spec's components 1.6), steady u
   DECKS" for the other refusals (seat refused, call-up expired), on the line card's existing notice spot.
 - 6.3 The director's call (no new value): a take press the server drops is answered by republishing the player's line
   state, so the pending look ends on any answer; no timeout.
+
+## 7. The DJ line's other faults, fixed as general cases
+
+Found in item 6's Play: a JOIN at one venue while on the decks at another is refused with only a server warning; a
+player teleported away from HANMADANG stayed on the decks; the DECKS panel's disc button only closed the panel, with no
+way to leave the decks from it (the HUD's CLOCK OUT worked). The user (2026-11-27): "fix all of these issues but
+handle them from general cases rather than quick patches" and "A player who moves far away from a DJ controller should
+automatically be kicked out of the active DJ role".
+
+- 7.1 Asked what counts as far away, the user chose "Leaving the venue": the role ends when the DJ leaves that venue's
+  area (walking out or teleporting), by the venue areas the game already has; no new distance.
+- General cases (the director's reading of "general cases"): every refused line or decks action tells the player why,
+  through one path (item 6.2's notices are instances of it); the DJ role is held only while its rules hold (in the
+  venue, present), checked in one place, so every way of leaving ends it the same way; every way the player asks to
+  leave the decks (panel, HUD, prompt) goes through one leave path.
+
+Done when: each of the three found faults is fixed by those general paths at all three venues, with offline tests per
+rule, and one Play case per changed behaviour.
