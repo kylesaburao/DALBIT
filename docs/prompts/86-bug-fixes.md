@@ -61,3 +61,12 @@ faults you just described".
 
 Done when: each cosmetic mesh is measured; any that shows turned is shown as its accepted render, by the same kind of
 fix as item 2.1 (no re-uploads where a frame turn does it).
+
+## 5. Upload the missing cosmetic meshes
+
+The user (2026-11-27), after the director reported the cosmetic tongs' mesh failing to load and the newest cosmetics
+having no mesh ids: "please automatically upload the meshes - you have the capability". By `docs/ops/rules.md`
+"Uploads are automatic": the agent uploads through Studio's `open_cloud_invoke`, records each id, never asks the user.
+
+Done when: every cosmetic with a blank mesh id (cosmetics-new and the others the handoff lists) and the tongs mesh
+that fails to load has a working uploaded id, shown in place of its parts version, turned like item 4's fix.
