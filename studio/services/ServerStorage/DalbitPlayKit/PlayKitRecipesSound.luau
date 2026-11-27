@@ -2,6 +2,12 @@
 -- The sound recipes of the PlayKit's play recipes (PlayKitRecipe; brief 86 item 3, README section 29): the Mixer's music
 -- slider reaches every music player, whatever order its tag and the client's wiring arrive in. Registered by recipes(), under
 -- the group PlayKitRecipeNames.Group.Sound ("sound"):
+-- The place streams, so the hall's emitters are on the client only near the hall: the recipe first stands the player in front
+-- of the DJ booth (PlayKitGo.to at Plan.DJ_FRONT on the main floor, Plan.Z_MAIN, carried through the Building frame by
+-- BuildingFrame.toWorld; PlayKitGo waits for its stream request) and keeps the player there to the end; a teleport is not
+-- undone, so PlayKit.close() leaves the player in the hall. The hall player's faders are then waited for on the client (the
+-- Mixer wires the chain once its emitter is streamed in): none in that wait is NOT RUN ("the hall's emitter isn't streamed
+-- in on the client"), never FAIL.
 --   sound.mixer_music   in the Client data model, asked through PlayKitRecipeClient (Kind.Mixer, PlayKitRecipeMixerClient):
 --                       hall_fader      the live hall player (the Building's zone folder Sound_ .. the hall zone, the player named
 --                                       by that zone's playlist) feeds the Mixer's music group fader (it is music by the tag
@@ -24,7 +30,7 @@
 -- Expected noise: the probe player carries the music tag, so MusicSync follows it and logs one client warning "...RecipeMixerProbe...
 -- has no Zone; a hand-over to a player DJ won't stop it" (PlayKitNoise drops it as RecipeProbeNoZone).
 -- The client's own player and part are destroyed at the end, error or not. Setup as PlayKitRecipe's header has it. Values:
--- MixConfig.Audio.HallZone, Kit.Sound (Playlists, Sync, Staff), Kit.Settings.Client (MusicGroup, Prefix), PlaceNames (Root, Building, SoundPrefix).
+-- MixConfig.Audio.HallZone, Plan.DJ_FRONT and Z_MAIN, Kit.Building, Kit.Sound (Playlists, Sync, Staff), Kit.Settings.Client (MusicGroup, Prefix), PlaceNames (Root, Building, SoundPrefix).
 -- Test: none offline (a remote round trip); proved by a Play run. ModuleScript at ServerStorage.DalbitPlayKit.PlayKitRecipesSound.
 -- Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipesSound.luau.
 
@@ -33,13 +39,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
+local PlayKitGo = require("./PlayKitGo")
 local PlayKitRecipeAsk = require("./PlayKitRecipeAsk")
 local PlayKitRecipeCtx = require("./PlayKitRecipeCtx")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 local MixConfig = require(ReplicatedStorage.DalbitMix.MixConfig)
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
 local PlaceNames = require(ServerStorage.DalbitBuild.PlaceNames)
+local Plan = require(ServerStorage.DalbitBuild.Plan)
 local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
 
 local Names = PlayKitRecipeNames
@@ -64,6 +73,8 @@ local NAMES = table.freeze({
 	Volumes = table.freeze({ 0.4, 0.7 }),
 	-- how long a made player's wiring waits for the Mixer on the client
 	WaitS = 6,
+	-- how long the hall player's fader is waited for after the player is moved to the hall (the stream-in and the wiring)
+	HallWaitS = 15,
 	-- the crossfade case: the overlap the zone is set to, and the seconds before the track's end the seek leaves past the
 	-- next track's load lead and the overlap (the next track is loaded and started on the zone's own schedule)
 	CrossfadeS = 8,
@@ -170,11 +181,12 @@ local function slider(ctx: Ctx, path: { string }?, hasTest: boolean)
 		return
 	end
 	local hall = if path ~= nil then mixer(Mixer.Hall, { path = path, volume = set }) else nil
+	local noFader = hall ~= nil and hall.found == true and #(hall.faders :: Faders) == 0
 	local test = if hasTest then mixer(Mixer.Read, { volume = set }) else nil
 	local _, restoreWhy = setting(name, original)
 	local restored = if restoreWhy == nil then "" else "; the setting was not put back: " .. restoreWhy
-	if hall == nil then
-		ctx.notRun(CHECK.SliderHall, "no hall player to read" .. restored)
+	if hall == nil or noFader then
+		ctx.notRun(CHECK.SliderHall, "no hall player fader to read" .. restored)
 	else
 		ctx.check(
 			CHECK.SliderHall,
@@ -245,6 +257,13 @@ local function crossfade(ctx: Ctx)
 	end
 end
 
+-- stands the player in front of the DJ booth (PlayKitGo's own teleport, which waits for the stream request), so the hall's
+-- emitters are on the client
+local function goToHall()
+	local at = BuildingFrame.toWorld(Kit.Building, Plan.DJ_FRONT[1], Plan.DJ_FRONT[2], Plan.Z_MAIN)
+	PlayKitGo.to(at.X, at.Y, at.Z, player())
+end
+
 local function run(ctx: Ctx)
 	local path = hallPath()
 	local music = CLIENT.MusicGroup
@@ -253,10 +272,13 @@ local function run(ctx: Ctx)
 		if path == nil then
 			ctx.notRun(CHECK.Hall, "no live hall player under the Building's " .. PlaceNames.SoundPrefix .. ZONE)
 		else
-			local hall = mixer(Mixer.Hall, { path = path })
+			goToHall()
+			local hall = mixer(Mixer.Hall, { path = path, timeoutS = NAMES.HallWaitS })
 			local all = hall ~= nil and hall.found == true and #(hall.faders :: Faders) > 0
 			if hall == nil or hall.found ~= true then
 				ctx.notRun(CHECK.Hall, "the hall player is not on the client: " .. tostring(hall and hall.why))
+			elseif not all then
+				ctx.notRun(CHECK.Hall, "the hall's emitter isn't streamed in on the client")
 			else
 				local only = all
 				for _, f in hall.faders :: Faders do
