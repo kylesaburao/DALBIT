@@ -6,10 +6,13 @@
 --   PlayKitRecipeNames.Attr         Armed: set on the client's staged folder once PlayKitRecipeClient.arm has bound it
 --   PlayKitRecipeNames.Kind         a client request's kind: Model (a table model's snapshot), Gui (the tablet screens), Order
 --                                   (the client fires the real Order remote and reports the server's answer), Coord (a show
---                                   rig's samples or the client's log, PlayKitRecipeCoordClient)
+--                                   rig's samples or the client's log, PlayKitRecipeCoordClient), Mixer (the Mixer's group
+--                                   faders, PlayKitRecipeMixerClient)
 --   PlayKitRecipeNames.Coord        what a Kind.Coord request asks: Sample (the rig sampled for some seconds), Log (the client's
 --                                   errors since the run's mark), Setting (a player setting changed through the settings
 --                                   panel's test entry, and read back on the client)
+--   PlayKitRecipeNames.Mixer        what a Kind.Mixer request asks (Hall, Make, Tag, Read, Clear) and Folder, the name of the
+--                                   local folder the client's own probe player is made in
 --   PlayKitRecipeNames.Verdict      a result line's first word: Pass, Fail, NotRun
 --   PlayKitRecipeNames.Timeout      seconds: AskSlack (the server waits this long past a request's own timeout), Poll (a
 --                                   client wait loop's step), Model (a client waits this long for a model to be built or
@@ -21,7 +24,7 @@
 --   PlayKitRecipeNames.Order        Seq: the number a recipe's first order carries (the MENU panel's own are small), Count:
 --                                   how many of an item a recipe orders
 --   PlayKitRecipeNames.Tolerance    the comparisons' slack: Upright (an axis's world-Y component off 1), Ratio (a
---                                   fraction off its target), Size and Pos (studs)
+--                                   fraction off its target), Size and Pos (studs), Volume (a fader's Volume off the setting's)
 --   PlayKitRecipeNames.Lay          where a recipe lays an entry: Middle (the share of the way from the seat to the grill it lies at,
 --                                   at most) and ReachShare (the share of the game's pick reach, Kit.Food.Eat.Reach, it lies
 --                                   within of the seat, so a long table's far grill does not put it out of the hand's reach)
@@ -36,8 +39,16 @@
 return table.freeze({
 	Remote = "RecipeAsk",
 	Attr = table.freeze({ Armed = "RecipeArmed" }),
-	Kind = table.freeze({ Model = "model", Gui = "gui", Order = "order", Coord = "coord" }),
+	Kind = table.freeze({ Model = "model", Gui = "gui", Order = "order", Coord = "coord", Mixer = "mixer" }),
 	Coord = table.freeze({ Sample = "sample", Log = "log", Setting = "setting" }),
+	Mixer = table.freeze({
+		Hall = "hall",
+		Make = "make",
+		Tag = "tag",
+		Read = "read",
+		Clear = "clear",
+		Folder = "RecipeMixerProbe",
+	}),
 	Verdict = table.freeze({ Pass = "PASS", Fail = "FAIL", NotRun = "NOT RUN" }),
 	Timeout = table.freeze({
 		AskSlack = 3,
@@ -51,8 +62,8 @@ return table.freeze({
 	}),
 	Order = table.freeze({ Seq = 7000000, Count = 1 }),
 	Lay = table.freeze({ Middle = 0.5, ReachShare = 0.5 }),
-	Tolerance = table.freeze({ Upright = 0.02, Ratio = 0.06, Size = 0.01, Pos = 0.01 }),
+	Tolerance = table.freeze({ Upright = 0.02, Ratio = 0.06, Size = 0.01, Pos = 0.01, Volume = 0.01 }),
 	Max = table.freeze({ Parts = 64, Texts = 12 }),
-	Group = table.freeze({ Food = "food", Coord = "coord" }),
+	Group = table.freeze({ Food = "food", Coord = "coord", Sound = "sound" }),
 	GroupSep = ".",
 })

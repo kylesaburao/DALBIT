@@ -15,6 +15,7 @@
 --                                  stage `stage` or any stage but `notStage`; the reply is the snapshot with settled true
 --                                  when they held, and { found = false, why } when no model was built
 --   { kind = Kind.Coord, what, ... }   a show rig's samples or the client's log: PlayKitRecipeCoordClient's header
+--   { kind = Kind.Mixer, what, ... }   the Mixer's group faders: PlayKitRecipeMixerClient's header
 --   { kind = Kind.Gui, gui }       the SurfaceGuis named `gui` in PlayerGui: { found, surfaces = { { adornee, enabled,
 --                                  texts, sample } } }, texts the count of TextLabels with words and sample the first
 --                                  Max.Texts of them
@@ -29,6 +30,7 @@ local Workspace = game:GetService("Workspace")
 local PlayKitGuard = require("./PlayKitGuard")
 local PlayKitJson = require("./PlayKitJson")
 local PlayKitRecipeCoordClient = require("./PlayKitRecipeCoordClient")
+local PlayKitRecipeMixerClient = require("./PlayKitRecipeMixerClient")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 local PlayKitRecipeRules = require("./PlayKitRecipeRules")
 local PlayKitRecipeSnap = require("./PlayKitRecipeSnap")
@@ -159,6 +161,8 @@ local function answer(remote: RemoteEvent, id: any, req: any)
 		reply = readOrder(req)
 	elseif req.kind == Names.Kind.Coord then
 		reply = PlayKitRecipeCoordClient.answer(req)
+	elseif req.kind == Names.Kind.Mixer then
+		reply = PlayKitRecipeMixerClient.answer(req)
 	else
 		reply = { found = false, why = "unknown kind " .. tostring(req.kind), parts = {} }
 	end
