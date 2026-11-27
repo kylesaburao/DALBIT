@@ -387,7 +387,7 @@ test(
 		end
 		rig.line.takeDecks(2)
 		eq(count(rig.log, "lock:1"), 1, "the outgoing DJ's controls lock")
-		rig.line.leaveDecks(2)
+		rig.line.seatEnded(2, SeatEnd.Asked)
 		eq(count(rig.log, "unseat:2:" .. WORD .. ":Left"), 1, "the incoming DJ is unseated as Left")
 		eq(count(rig.log, "owners:1,1"), 1, "the decks go back to the outgoing DJ")
 		eq(rig.log[#rig.log], "idle:1", "the outgoing DJ's idle deck locks again with the handover still on")
@@ -439,7 +439,7 @@ test(
 		local sep = MixLineNames.Encoding.PlayedSeparator
 		eq(stripOf(rig).played, "one" .. sep .. "two", "each track once, in order")
 		eq(#MixLineView.playedKeys(stripOf(rig).played), 2, "playedKeys splits it")
-		rig.line.leaveDecks(1)
+		rig.line.seatEnded(1, SeatEnd.Asked)
 		eq(stripOf(rig).played, nil, "a new turn starts empty")
 	end
 )
@@ -449,7 +449,7 @@ test("a turn left before all songs counted pays no SHIFT and no set, and its car
 	seatDj(rig, 1)
 	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
 	playSong(rig, Deck.A)
-	rig.line.leaveDecks(1)
+	rig.line.seatEnded(1, SeatEnd.Asked)
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "unseated as Left")
 	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 0, "no greatSets for a part set")
 	local card = rig.strip.mine[1]
@@ -489,7 +489,7 @@ test("a JOB the shift book refuses shows no pay for it on the card", function()
 	rig.refuseJob[1] = true
 	seatDj(rig, 1)
 	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
-	rig.line.leaveDecks(1)
+	rig.line.seatEnded(1, SeatEnd.Asked)
 	eq(rig.strip.mine[1].setJobs, 0, "a refused JOB pays nothing")
 end)
 
@@ -546,11 +546,11 @@ test("a B2B guest who leaves the decks gets no card; the host's card comes at th
 	rig.line.invite(1, 5)
 	rig.line.accept(5)
 	rig.line.onRated(Deck.A, Rating.Clean, { 1, 5 })
-	rig.line.leaveDecks(5)
+	rig.line.seatEnded(5, SeatEnd.Asked)
 	eq(count(rig.log, "unseat:5:" .. WORD .. ":Left"), 1, "the guest is unseated")
 	local guest = rig.strip.mine[5]
 	eq(if guest ~= nil then guest.setWord else nil, nil, "a guest who left has a card")
-	rig.line.leaveDecks(1)
+	rig.line.seatEnded(1, SeatEnd.Asked)
 	eq(rig.strip.mine[1].setWord, MixNames.Words.LeftEarly, "the host's card")
 	guest = rig.strip.mine[5]
 	eq(if guest ~= nil then guest.setWord else nil, nil, "the guest's card came at the turn's end")
@@ -562,7 +562,7 @@ test(
 		local rig = newRig()
 		seatDj(rig, 1)
 		rig.line.setInHall(1, false)
-		rig.line.leaveDecks(1)
+		rig.line.seatEnded(1, SeatEnd.Asked)
 		local card = rig.strip.mine[1]
 		eq(card ~= nil and card.setWord, MixNames.Words.LeftEarly, "a DJ outside the hall still gets the card")
 		rig.line.seatEnded(1, SeatEnd.Left)
@@ -664,7 +664,7 @@ test("with the line empty the house takes the decks and releases at the track's 
 	local rig = newRig()
 	seatDj(rig, 1)
 	rig.onAir.deck = Deck.B
-	rig.line.leaveDecks(1)
+	rig.line.seatEnded(1, SeatEnd.Asked)
 	eq(count(rig.log, "fade"), 1, "fade to the house")
 	eq(count(rig.log, "release:" .. rig.clock.now + 90), 1, "released at the on-air track's end")
 	eq(count(rig.log, "endsAt:" .. Deck.B), 1, "asked the on-air deck's end")
@@ -674,7 +674,7 @@ test("with someone called up the house holds the decks and does not release", fu
 	local rig = newRig()
 	seatDj(rig, 1)
 	rig.line.join(2)
-	rig.line.leaveDecks(1)
+	rig.line.seatEnded(1, SeatEnd.Asked)
 	eq(count(rig.log, "fade"), 1, "the house holds")
 	eq(count(rig.log, "release:" .. rig.clock.now + 90), 0, "not released with a DJ called")
 	rig.line.takeDecks(2)
@@ -694,7 +694,7 @@ test("back to back: any guest in the hall, the other deck, JOB only if they may"
 	rig.line.onRated(Deck.A, Rating.Clean, { 1, 5 })
 	eq(count(rig.log, "job:1"), 1, "the host is paid")
 	eq(count(rig.log, "job:5"), 0, "a guest without the role earns nothing")
-	rig.line.leaveDecks(5)
+	rig.line.seatEnded(5, SeatEnd.Asked)
 	eq(count(rig.log, "unseat:5:" .. WORD .. ":Left"), 1, "the guest leaves")
 	eq(count(rig.log, "owners:1,1"), 1, "both decks go back to the host")
 end)
@@ -705,7 +705,7 @@ test("a B2B host who leaves makes the guest the DJ with both decks", function()
 	rig.line.setInHall(5, true)
 	rig.line.invite(1, 5)
 	rig.line.accept(5)
-	rig.line.leaveDecks(1)
+	rig.line.seatEnded(1, SeatEnd.Asked)
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "the host is unseated")
 	eq(count(rig.log, "owners:5,5"), 1, "the guest holds both decks")
 	eq(stateOf(rig, 5), MixNames.LineState.OnDecks, "the guest is the DJ")
@@ -718,7 +718,7 @@ test("a B2B host who leaves the decks gets the turn-end card reading LEFT EARLY 
 	rig.line.setInHall(5, true)
 	rig.line.invite(1, 5)
 	rig.line.accept(5)
-	rig.line.leaveDecks(1)
+	rig.line.seatEnded(1, SeatEnd.Asked)
 	local card = rig.strip.mine[1]
 	eq(card ~= nil and card.setWord, MixNames.Words.LeftEarly, "the host's card reads LEFT EARLY")
 	eq(card.setOutcome, MixLineNames.Outcome.Left, "its outcome")
@@ -999,6 +999,99 @@ test("a press the limiter drops still bumps the player's answered count", functi
 	eq(first, 1, "an allowed press is counted")
 	eq(second, 2, "a dropped press is counted")
 	eq(rig.line.actionOf(1), Action.Take, "the dropped press did nothing else")
+end)
+
+-- brief 86 items 6.2, 7.3 and 7.6: each refusal's notice, the user's approved words; a reason not here is silent
+local Refusal, Words = MixLineNames.Refusal, MixNames.Words
+local NOTICE_OF: { [string]: string } = {
+	[Refusal.Barred] = Words.RemovedByVote,
+	[Refusal.AlreadyQueued] = Words.AlreadyInLine,
+	[Refusal.NotCalled] = Words.NotYourTurn,
+	[Refusal.Busy] = Words.DecksBusy,
+	[Refusal.NotInHall] = Words.ComeToBooth,
+	[Refusal.Handover] = Words.HandoverUnderWay,
+	[Refusal.Blocked] = Words.CantPair,
+	[Refusal.NoInvite] = Words.InviteExpired,
+	[Refusal.Expired] = Words.CantTakeDecks,
+	[Refusal.OtherVenue] = Words.LeaveDecksFirst,
+}
+
+test("every refusal reaches the player as its own notice, and the silent ones show none", function()
+	-- catches: a refused press that tells the player nothing, or a silent refusal that shows words
+	local reasons: { [string]: string } = Refusal
+	for _, reason in reasons do
+		local rig = newRig()
+		rig.line.setInHall(1, true)
+		rig.line.refuse(1, reason)
+		local mine = rig.strip.mine[1]
+		eq(if mine ~= nil then mine.notice else nil, NOTICE_OF[reason], "the notice for " .. reason)
+		eq(#rig.said, 1, "the refusal of " .. reason .. " is warned")
+	end
+end)
+
+test("a JOIN twice gets ALREADY IN THE LINE from the line's own refusal", function()
+	-- catches: a rules refusal that skips the notice table
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(2, true)
+	rig.line.join(2)
+	rig.line.join(2)
+	eq(rig.strip.mine[2].notice, Words.AlreadyInLine, "the second join's refusal")
+end)
+
+test("an invite refused for the guest (Busy, out of the hall) shows the host no notice", function()
+	-- catches: the host reading DECKS BUSY or COME TO THE BOOTH about someone else
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.invite(1, 5)
+	eq(rig.strip.mine[1].notice, nil, "a guest out of the hall: no notice")
+	rig.line.setInHall(5, true)
+	rig.line.setInHall(6, true)
+	rig.line.invite(1, 5)
+	rig.line.invite(1, 6)
+	eq(rig.strip.mine[1].notice, nil, "an invite pending (Busy): no notice")
+end)
+
+test("the panel's LEAVE (Verb.Leave) and CLOCK OUT end the turn the same way, each closing the shift once", function()
+	-- catches: two leave paths that differ: one leaves the shift open, closes it twice, or ends the turn otherwise. The decks'
+	-- end state is compared, not the order of their calls (the line's close runs the shift book's stopped callback inside it)
+	local function run(leave: (rig: Rig) -> ()): Rig
+		local rig = newRig()
+		seatDj(rig, 1)
+		leave(rig)
+		return rig
+	end
+	local asked = run(function(rig)
+		MixLineAct.request(rig.line, 1, { verb = MixNames.Verb.Leave })
+	end)
+	local clocked = run(function(rig)
+		plainClose(rig, 1)
+	end)
+	eq(asked.held.owners, clocked.held.owners, "the decks' owners after the leave")
+	eq(count(asked.log, "fade"), count(clocked.log, "fade"), "the house takes the decks back the same way")
+	eq(count(asked.log, "fade"), 1, "the house takes the decks back")
+	eq(count(asked.log, "unseat:1:" .. WORD .. ":Left"), 1, "LEAVE: the line closes the shift once")
+	eq(count(asked.log, "close:1"), 0, "LEAVE: the shift book closes nothing itself")
+	eq(count(clocked.log, "close:1"), 1, "CLOCK OUT: the shift book closes it once")
+	eq(count(clocked.log, "unseat:1:" .. WORD .. ":Left"), 0, "CLOCK OUT: the line closes nothing again")
+	for _, rig in { asked, clocked } do
+		eq(stateOf(rig, 1), nil, "off the decks")
+		eq(rig.strip.mine[1].setWord, Words.LeftEarly, "the LEFT EARLY card")
+		eq(rig.book[1], nil, "no shift left open")
+	end
+end)
+
+test("a deck prompt press while on the decks does nothing but is answered", function()
+	-- catches: the LEAVE DECKS prompt leaving the decks without the confirm, or a press left unanswered
+	local rig = newRig()
+	seatDj(rig, 1)
+	eq(rig.line.actionOf(1), Action.LeaveDecks, "the prompt reads LEAVE DECKS")
+	eq(MixLineAct.promptVerb(rig.line, 1), nil, "no verb on the server")
+	MixLineAct.press(rig.line, 1, function(): boolean
+		return true
+	end)
+	eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "still on the decks")
+	eq(rig.strip.mine[1].answered, 1, "the press is answered")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

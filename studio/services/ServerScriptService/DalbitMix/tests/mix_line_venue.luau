@@ -15,10 +15,12 @@ local MixLinePanel = require("../../../ReplicatedStorage/DalbitMix/MixLinePanel"
 local MixLineRules = require("../../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineView = require("../../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
+local MixVenueLine = require("../../../ReplicatedStorage/DalbitMix/MixVenueLine")
 local MixVenueNames = require("../../../ReplicatedStorage/DalbitMix/MixVenueNames")
 local MixClubFeed = require("../MixClubFeed")
 local MixLine = require("../MixLine")
 local MixLinePublish = require("../MixLinePublish")
+local SeatEnd = MixLineNames.SeatEnd
 
 local Deck, Mine, Strip = MixNames.Deck, MixLineNames.Mine, MixLineNames.Strip
 local LineVenue = MixVenueNames.Attr.LineVenue
@@ -219,7 +221,7 @@ test(
 		end
 		local acts: { [string]: (rig: Rig) -> () } = {
 			leaveDecks = function(rig)
-				rig.line.leaveDecks(DJ)
+				rig.line.seatEnded(DJ, SeatEnd.Asked)
 			end,
 			remove = function(rig)
 				rig.line.remove(false)
@@ -255,6 +257,48 @@ local function holder(): Holder
 		end,
 	}
 end
+
+-- brief 86 item 7.2: catches a JOIN at one venue while on the decks at another refused with only a server warning. Mix.server's
+-- mayJoin, step for step: MixVenueLine.join decides, and the refusal goes to the line that owns the player (MixVenueLine.venueOf)
+test(
+	"a JOIN at another venue while on the decks shows LEAVE THE DECKS FIRST, written by the owning venue's line",
+	function()
+		local player = holder()
+		local Id = MixVenueNames.Id
+		local order: { MixVenueNames.VenueId } = { Id.Hall, Id.Hanmadang }
+		local lines: { [MixVenueNames.VenueId]: Rig } = {}
+		local function statusAt(venue: MixVenueNames.VenueId, id: number): MixVenueLine.Status
+			local rig = lines[venue]
+			return { venue = venue, state = rig.line.stateOf(id), phase = rig.line.seatOf(id).phase }
+		end
+		local function ownerOf(id: number): MixVenueNames.VenueId?
+			return MixVenueLine.venueOf(order, function(venue)
+				return MixVenueLine.holds(statusAt(venue, id))
+			end, nil)
+		end
+		for _, venue in order do
+			local publish = MixLinePublish.new(holder() :: any, function(id: number): any
+				return if id == DJ then player else nil
+			end, function(id)
+				return ownerOf(id) == venue
+			end, {
+				id = venue,
+				holds = function(id)
+					return lines[venue].line.stateOf(id) ~= nil
+				end,
+			})
+			lines[venue] = newRig({ publish = publish })
+		end
+		take(lines[Id.Hanmadang], DJ)
+		local join = MixVenueLine.join(Id.Hall, { statusAt(Id.Hanmadang, DJ) })
+		expect(join.refusedBy == Id.Hanmadang, "the decks at HANMADANG refuse the hall's JOIN")
+		local owner = ownerOf(DJ)
+		expect(owner == Id.Hanmadang, "the venue holding the decks owns the player")
+		lines[Id.Hanmadang].line.refuse(DJ, MixLineNames.Refusal.OtherVenue)
+		expect(player.attrs[Mine.Notice] == MixNames.Words.LeaveDecksFirst, "the player reads LEAVE THE DECKS FIRST")
+		expect(lines[Id.Hall].line.stateOf(DJ) == nil, "the hall's line did not take them")
+	end
+)
 
 test("a player's attributes come from the line that owns them; the old owner's release clears them", function()
 	local player = holder()

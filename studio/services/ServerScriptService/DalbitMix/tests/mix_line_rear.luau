@@ -11,7 +11,9 @@
 local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixLineSpot = require("../../../ReplicatedStorage/DalbitMix/MixLineSpot")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
+local MixLineNames = require("../../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLine = require("../MixLine")
+local SeatEnd = MixLineNames.SeatEnd
 
 local Deck, Side = MixNames.Deck, MixLineSpot.Side
 local Turns = MixConfig.Turn
@@ -289,7 +291,7 @@ test("an incoming DJ who leaves puts the outgoing DJ back on DJ_SPOT (the DJ was
 	local rig = newRig()
 	take(rig, DJ)
 	local from = handOver(rig, Deck.A)
-	rig.line.leaveDecks(NEXT)
+	rig.line.seatEnded(NEXT, SeatEnd.Asked)
 	local got = since(rig, from)
 	expect(same(got, { placement(DJ, Side.Spot) }), "placements were " .. table.concat(got, " "))
 end)
@@ -299,7 +301,7 @@ test("an incoming DJ who leaves puts the outgoing guest back on their deck's sid
 	rig.onAir.deck = Deck.A
 	withGuest(rig)
 	local from = handOver(rig, Deck.A)
-	rig.line.leaveDecks(NEXT)
+	rig.line.seatEnded(NEXT, SeatEnd.Asked)
 	local got = since(rig, from)
 	expect(
 		same(got, { placement(DJ, Side.Spot), placement(GUEST, Side.Right) }),
@@ -311,7 +313,7 @@ test("the handover called off after the incoming DJ left moves nobody again (the
 	local rig = newRig()
 	take(rig, DJ)
 	handOver(rig, Deck.A)
-	rig.line.leaveDecks(NEXT)
+	rig.line.seatEnded(NEXT, SeatEnd.Asked)
 	local from = #rig.placed + 1
 	rig.line.leaveLine(NEXT)
 	rig.line.tick()
