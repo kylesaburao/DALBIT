@@ -29,7 +29,7 @@
 --     venue at that tick and any other place held out past the grace, and keep the SKIP DJ voters and the B2B guests); before
 --     it, every venue's line hears whether the player is absent (setAbsent: MixLineAbsence's answer from the probe's character and
 --     venue; MixAbsenceWatch tells it each death and removal), so a deck holder whose character died or was removed keeps the
---     grace until their new character is inside a venue area, while a living character present outside it ends the role at once; the tick also sets the Player attribute
+--     grace until their new character is inside the area of the venue whose line holds their role, while a living character present outside it ends the role at once; the tick also sets the Player attribute
 --     Kit.DjLine.MusicAreaAttribute, the DJ LINE disc's presence: the venue's id (a MixVenueNames.Id) while in a venue and off its
 --     decks (MixLineDisc.shown), nil otherwise; cleared when the script goes;
 --   each venue's closed feed (MixVenues.Entry.closed), filled here on the server's copy of the entries: ECLIPSE is closed while
@@ -421,7 +421,14 @@ local ticking = task.spawn(function()
 	while true do
 		for _, player in Players:GetPlayers() do
 			local at, placed = venueAt(player)
-			local absent = absence.absent(player.UserId, placed, at ~= nil)
+			local role: MixVenueNames.VenueId? = nil -- the venue whose line holds this player's role
+			for _, venueId in order do
+				if MixVenueLine.holds(statusAt(venues[venueId], player.UserId)) then
+					role = venueId
+					break
+				end
+			end
+			local absent = absence.absent(player.UserId, placed, at, role)
 			for _, venueId in order do
 				venues[venueId].line.setAbsent(player.UserId, absent)
 			end
