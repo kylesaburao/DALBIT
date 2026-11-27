@@ -135,8 +135,8 @@ fn the_rules_read_the_generated_table() {
         ),
         "{text}"
     );
-    // a rotation is nine numbers by row
-    assert!(text.contains("rot 9 0,-1,0,1,0,0,0,0,1"), "{text}");
+    // a rotation is nine numbers by row: the Liquid's times the import turn
+    assert!(text.contains("rot 9 0,-1,0,-1,0,0,0,0,-1"), "{text}");
 }
 
 #[test]

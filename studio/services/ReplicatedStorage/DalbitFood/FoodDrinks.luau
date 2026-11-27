@@ -49,8 +49,16 @@ local function fillOf(opts: any?): number
 end
 
 -- ----------------------------------------------------------------------------------------- glasses
+-- the part's own turn about its RelCF pose (pivot * rel): none on a parts liquid; a mesh's import turn (FoodMeshes.Turn)
+-- on a meshed one, whose RelCF is its pose in the item's frame
+local function ownTurn(p: BasePart, at: CFrame): CFrame
+	local own = at:ToObjectSpace(p.CFrame)
+	return own - own.Position
+end
+
 -- Fill a glass or bottle model (a part named Liquid, and optionally parts that ride on it, such as Foam) to
--- `fraction` (0 empty to 1 full).
+-- `fraction` (0 empty to 1 full). Each part steps in its RelCF pose's frame (the level along its X) and keeps its own
+-- turn about that pose.
 function FoodDrinks.setFill(model: Model, fraction: number)
 	local fill = model:FindFirstChild(PART.Liquid)
 	assert(fill ~= nil and fill:IsA("BasePart"), "FoodDrinks.setFill: no Liquid part")
@@ -60,12 +68,13 @@ function FoodDrinks.setFill(model: Model, fraction: number)
 	local full = pivot * relFull
 	local h = math.max(h0 * math.clamp(fraction, 0, 1), S.D.COPLANAR_SET)
 	fill.Size = Vector3.new(h, fill.Size.Y, fill.Size.Z)
-	fill.CFrame = full * CFrame.new(-(h0 - h) / 2, 0, 0)
+	fill.CFrame = full * CFrame.new(-(h0 - h) / 2, 0, 0) * ownTurn(fill, full)
 	fill.Transparency = if fraction <= 0 then 1 else 0
 	for _, p in model:GetChildren() do
 		local rel = p:GetAttribute(ATTR.RelCF)
 		if typeof(rel) == "CFrame" and p ~= fill and p:IsA("BasePart") then
-			p.CFrame = pivot * rel * CFrame.new(-(h0 - h), 0, 0)
+			local at = pivot * rel
+			p.CFrame = at * CFrame.new(-(h0 - h), 0, 0) * ownTurn(p, at)
 			p.Transparency = if fraction <= 0 then 1 else 0
 		end
 	end

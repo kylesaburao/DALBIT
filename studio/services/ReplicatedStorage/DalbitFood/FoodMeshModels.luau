@@ -25,8 +25,9 @@
 --       stage (FoodMeshRules.parts) is added as a clone of its upload's MeshPart at the model's pivot: decor, named by
 --       its placement (Liquid, Foam), in its nested Model (made at its pivot when missing), carrying the stages it
 --       shows at (Kit.Food.Mesh StagesAttribute) and its shown transparency (T0Attribute); a liquid or rider its RelCF
---       at table scale (RelCFAttribute) and a liquid its FullH; a tinted role FoodSide and FoodRole (Kit.Food.Models
---       SideAttribute, RoleAttribute); a vessel VesselAttribute; liquid and glow their finish or look, a textured mesh
+--       at table scale (RelCFAttribute: its placement with FoodMeshes.Turn taken off, FoodMeshRules.unturn, the item's
+--       frame setFill steps the fill in, while the part keeps the turn) and a liquid its FullH; a tinted role FoodSide
+--       and FoodRole (Kit.Food.Models SideAttribute, RoleAttribute); a vessel VesselAttribute; liquid and glow their finish or look, a textured mesh
 --       its finish's transparency. Then the model gets ItemAttribute, restage shows its stage, a model with a Liquid is
 --       filled to attrs' Fill (FoodDrinks.setFill; 1 without one), each tinted mesh is painted as the parts version's
 --       part of its side and role was (the raw tint the constructor gave), and a slab meat standing for a piece past its
@@ -260,9 +261,15 @@ local function vector(v: FoodMeshRules.Vec, k: number): Vector3
 	return Vector3.new(v.x * k, v.y * k, v.z * k)
 end
 
--- FoodMeshRules.components' 12 numbers as a CFrame, its position k times as far (a finish's item units in studs)
+-- FoodMeshRules.components' 12 numbers as a CFrame, its position k times as far (a finish's item units in studs); the
+-- rotation's columns are its x, y and z axes
 local function frameOf(c: { number }, k: number): CFrame
-	return CFrame.new(c[1] * k, c[2] * k, c[3] * k, c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12])
+	return CFrame.fromMatrix(
+		Vector3.new(c[1] * k, c[2] * k, c[3] * k),
+		Vector3.new(c[4], c[7], c[10]),
+		Vector3.new(c[5], c[8], c[11]),
+		Vector3.new(c[6], c[9], c[12])
+	)
 end
 
 -- a Kit value by its dotted path (Palette.Glass, Food.Models.Finish.Beer); nil, warned once, when Kit has none
@@ -357,7 +364,7 @@ local function addPart(model: Model, pivot: CFrame, t: Template, placed: FoodMes
 	p.CFrame = pivot * rel
 	decor(p)
 	if at.rides then
-		p:SetAttribute(MESH.RelCFAttribute, rel)
+		p:SetAttribute(MESH.RelCFAttribute, frameOf(FoodMeshRules.unturn(at.frame, FoodMeshes.Turn), 1))
 	end
 	if at.fullH ~= nil then
 		p:SetAttribute(ATTR.FullH, at.fullH)

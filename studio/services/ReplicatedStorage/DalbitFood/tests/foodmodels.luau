@@ -880,6 +880,86 @@ do
 	end
 	check(foams == 1 and scaledOk, "meshes: a held copy's shown foam is handed its RelCF at the copy's scale")
 
+	-- the import turn (FoodMeshes.Turn): every mesh part carries it after its own rotation, so where the manifest's is the
+	-- identity (the glass body) the part's x and z run against the item's; a liquid's RelCF is its pose with the turn
+	-- taken off (its level up its X), so setFill keeps the liquid's floor, drops its foam with the level and leaves the
+	-- turn on both. Dropping the turn, or turning in the item's frame, fails the axes; a RelCF that keeps the turn fails
+	-- the floor and the foam
+	local TURN_TOLERANCE = 1e-6
+	local function same(a, b): boolean
+		return (a - b).Magnitude < TURN_TOLERANCE
+	end
+	local turnedGlass = full("BeerGlass", { [A.Fill] = 1 })
+	local glassPivot = turnedGlass:GetPivot()
+	local function inGlass(v)
+		return glassPivot:VectorToObjectSpace(v)
+	end
+	-- the body: the item's first mesh whose manifest rotation is the identity (written as the turn itself)
+	local body = nil
+	local glassItem = FoodMeshes.Items[turnedGlass:GetAttribute(MESH.ItemAttribute)]
+	for _, m in glassItem.stages[glassItem.order[1]].meshes do
+		if body == nil and table.concat(m.cf.rot, " ") == table.concat(FoodMeshes.Turn, " ") then
+			body = turnedGlass:FindFirstChild(m.name)
+		end
+	end
+	check(
+		body ~= nil
+			and same(inGlass(body.CFrame.XVector), -Vector3.xAxis)
+			and same(inGlass(body.CFrame.YVector), Vector3.yAxis)
+			and same(inGlass(body.CFrame.ZVector), -Vector3.zAxis),
+		"meshes: the glass body carries the import turn (its x and z against the item's, y kept)"
+	)
+	local glassLiquid = turnedGlass:FindFirstChild(FoodModels.PART.Liquid)
+	local liquidRel = glassLiquid:GetAttribute(FoodModels.ATTR.RelCF)
+	check(
+		same(liquidRel.XVector, Vector3.yAxis) and same(inGlass(glassLiquid.CFrame.XVector), -Vector3.yAxis),
+		"meshes: the liquid's RelCF runs its level up its X; the part itself carries the turn"
+	)
+	-- the part's low and high ends along the glass's up
+	local function ends(p)
+		local c = glassPivot:ToObjectSpace(p.CFrame)
+		local reach = (
+			math.abs(c.XVector.Y) * p.Size.X
+			+ math.abs(c.YVector.Y) * p.Size.Y
+			+ math.abs(c.ZVector.Y) * p.Size.Z
+		) / 2
+		return c.Position.Y - reach, c.Position.Y + reach
+	end
+	local function riders()
+		local out = {}
+		for _, c in turnedGlass:GetChildren() do
+			if c ~= glassLiquid and c:GetAttribute(FoodModels.ATTR.RelCF) ~= nil then
+				out[c] = glassPivot:ToObjectSpace(c.CFrame).Position.Y
+			end
+		end
+		return out
+	end
+	local floor0, top0 = ends(glassLiquid)
+	local foamAt = riders()
+	local fullH = glassLiquid:GetAttribute(FoodModels.ATTR.FullH)
+	FoodModels.setFill(turnedGlass, 0.5)
+	local floor1, top1 = ends(glassLiquid)
+	check(
+		math.abs(floor1 - floor0) < TURN_TOLERANCE and math.abs((top0 - top1) - fullH / 2) < TURN_TOLERANCE,
+		"meshes: a meshed liquid at half fill keeps its floor and its top falls by half its height ("
+			.. r4(floor0)
+			.. " to "
+			.. r4(floor1)
+			.. ")"
+	)
+	local foamOk, foamCount = true, 0
+	for c, y in foamAt do
+		foamCount += 1
+		local dropped = y - glassPivot:ToObjectSpace(c.CFrame).Position.Y
+		foamOk = foamOk
+			and math.abs(dropped - fullH / 2) < TURN_TOLERANCE
+			and same(inGlass(c.CFrame.XVector), -Vector3.yAxis)
+	end
+	check(
+		foamCount > 0 and foamOk and same(inGlass(glassLiquid.CFrame.XVector), -Vector3.yAxis),
+		"meshes: setFill drops the foam with the level and the turn stays on the liquid and the foam"
+	)
+
 	-- a banchan dish at its first Level is full (p6); a stew pot with no Stew attributes is full (s8)
 	staged(full("Banchan", { [A.Food] = 4 }), "banchan")
 	local pot = full("StewPot", { [A.FoodItem] = "KimchiJjigae" })
@@ -1014,6 +1094,17 @@ do
 		shortOk = shortOk and math.abs(p.Size.X - fm[i].Size.X / 2) < 1e-9 and math.abs(p.Size.Y - fm[i].Size.Y) < 1e-9
 	end
 	check(half:GetAttribute(MESH.ItemAttribute) == "meat_thick_beef" and shortOk, "meshes: a slab's meat at its share")
+	-- shortened, each mesh part keeps its turn (x against the item's) and its place along the item's X at the share
+	local halfPivot, fullPivot = half:GetPivot(), fullLen:GetPivot()
+	local turnKept = #hm > 0
+	for i, p in hm do
+		local rel, fullRel = halfPivot:ToObjectSpace(p.CFrame), fullPivot:ToObjectSpace(fm[i].CFrame)
+		turnKept = turnKept
+			and same(rel.XVector, -Vector3.xAxis)
+			and same(fullRel.XVector, -Vector3.xAxis)
+			and math.abs(rel.Position.X - fullRel.Position.X / 2) < TURN_TOLERANCE
+	end
+	check(turnKept, "meshes: a shortened meat keeps its import turn, placed along the item's X at its share")
 
 	-- the tablet keeps its Screen, ScreenRow and Tablet slab (the slab unseen); the tray its Board
 	local tablet = FoodModels.tablet(new("Folder"), 0, 0, 0, 0)
@@ -1039,6 +1130,7 @@ do
 
 	-- a chopsticks finish: the flair model's parts go, its meshes come in studs (item units times the finish's studs)
 	local flair = new("Model")
+	flair.WorldPivot = CFrame.new(1, 2, 3)
 	local stick = new("Part")
 	stick.Parent = flair
 	local finish = FoodMeshes.Finishes.chopsticks_copper
@@ -1050,6 +1142,24 @@ do
 			and math.abs(p.Size.X - finish.meshes[i].size.x * finish.studs) < 1e-9
 	end
 	check(studsOk, "meshes: the finish's meshes replace the parts, in studs")
+	-- each finish mesh at the flair's pivot, leaned about the house piece's -X end (Kit.Profile.FlairBase), at its
+	-- place in studs, the import turn last in its own frame: the turn before the lean would put the hinge at the other end
+	local base = KitM.Profile.FlairBase[finish.part]
+	local halfLen = base.size.X / 2
+	local leanFrame = flair.WorldPivot
+		* CFrame.new(-halfLen, 0, 0)
+		* CFrame.Angles(0, 0, base.lean)
+		* CFrame.new(halfLen, 0, 0)
+	local leanOk = #finished == #finish.meshes
+	for i, p in finished do
+		local at = finish.meshes[i].cf.pos
+		local want = leanFrame * Vector3.new(at.x * finish.studs, at.y * finish.studs, at.z * finish.studs)
+		leanOk = leanOk
+			and same(p.CFrame.Position, want)
+			and same(p.CFrame.XVector, -leanFrame.XVector)
+			and same(p.CFrame.YVector, leanFrame.YVector)
+	end
+	check(leanOk, "meshes: a finish's meshes lean about the house piece's handle end and carry the import turn")
 
 	-- the eating paths' attributes, as the server writes them: a banchan dish down every portion (Level and DishLeft,
 	-- FoodActRules.portionShown) shows p<left>; a meat plate with 2 pieces left n2 (its Piece3 and Piece4 gone); a

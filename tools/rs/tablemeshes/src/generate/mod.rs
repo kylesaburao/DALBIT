@@ -2,8 +2,8 @@
 //! from the export manifests ([`manifest`], schema 1) and the uploaded ids ([`ids`]). The table's values are typed by
 //! the food runtime's `FoodMeshRules` (`Item`, `Stage`, `Mesh`, `Frame`, `Keep`, `Selector`, `Length`, `Finish`,
 //! `FinishMesh`): each item lists the selectors that pick it, and every stage lists each mesh it shows with its
-//! placement (the same upload appears in several stages and places), the asset ids set so far and the map kinds it
-//! wants; an item of a length family (`variant.lengths`) also lists the family's items by share, the one a runtime
+//! placement (the same upload appears in several stages and places, its rotation the manifest's times
+//! [`IMPORT_TURN`]), the asset ids set so far and the map kinds it wants; an item of a length family (`variant.lengths`) also lists the family's items by share, the one a runtime
 //! takes the nearest of; the module's `complete(item)` hands
 //! an item out only when every mesh and wanted map of every stage has an id, so an item keeps its parts version until
 //! its upload is whole (brief 72 item 5). A table field beyond those types fails Luau's nested-table check, so exactly
@@ -14,7 +14,8 @@
 //! of `Finishes`, by the catalogue finish key: the unit part, its studs per item unit and axis, and its meshes in the
 //! manifest's order, each with its upload and map ids, box (`size`) and place (`cf`). Lengths there are item units (as
 //! the cosmetics' `CatalogueMeshes`): the item's unit part's frame, its long axis along `axis`, the box's centre as `pos`
-//! and an identity `rot` (the manifests carry no rotation); the builder multiplies by `studs`. `finishComplete(key)`
+//! and [`IMPORT_TURN`] as `rot` (the manifests carry no rotation); the builder multiplies by `studs`. The module also
+//! exports the turn itself (`Turn`), so the runtime can take it off a placement where it steps in the item's frame. `finishComplete(key)`
 //! hands a finish out only when every mesh and wanted map has an id.
 //!
 //! Which item an entry is and which stage its attributes select are not here: that is `FoodMeshRules`.
@@ -42,8 +43,27 @@ pub const DEFAULT_MODULE: &str = "studio/services/ReplicatedStorage/DalbitFood/F
 const TABLE_DECLARATION: &str = "local ITEMS: { [string]: Item } = ";
 /// Where the finishes are declared.
 const FINISHES_DECLARATION: &str = "local FINISHES: { [string]: Finish } = ";
-/// A finish mesh's rotation: the manifests carry none, so the mesh is axis-aligned in the unit part's frame.
+/// Where the import turn is declared.
+const TURN_DECLARATION: &str = "local TURN: { number } = ";
+/// A finish mesh's rotation in its manifest: the manifests carry none, so the mesh is axis-aligned in the unit part's
+/// frame.
 const IDENTITY: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+/// Roblox's mesh import turns an uploaded file's geometry 180 degrees about the mesh's own vertical (y) axis: x and z
+/// reversed, y kept. Every mesh placement gen writes ends with this turn (its rotation is the manifest's times it), so
+/// the two cancel and the mesh shows as exported. A rotation, row-major; it is its own inverse.
+pub const IMPORT_TURN: [[f64; 3]; 3] = [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]];
+
+/// A mesh's rotation as gen writes it: `rot` (the manifest's) times [`IMPORT_TURN`], the turn in the mesh's own frame.
+#[must_use]
+pub fn turned(rot: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
+    let mut out = [[0.0; 3]; 3];
+    for (i, row) in out.iter_mut().enumerate() {
+        for (j, cell) in row.iter_mut().enumerate() {
+            *cell = (0..3).map(|k| rot[i][k] * IMPORT_TURN[k][j]).sum();
+        }
+    }
+    out
+}
 
 /// What `tablemeshes gen` runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,7 +85,8 @@ const HEADER: &str = "--!strict
 -- the item at run time (an entry of a recipe whose attributes equal `attrs` and leave every name in `absent` unset); its stages,
 -- each listing every mesh it shows (`meshes`, one entry per stage instance: the same upload appears in several stages
 -- and places) with its placement in the item's frame (`cf`: the mesh box's centre, `pos`, and frame, `rot`, a 3x3
--- rotation by row; `model`: the nested Model it is parented to, absent for the item's root), the MeshPart asset
+-- rotation by row, the mesh's own rotation times `Turn`; `model`: the nested Model it is parented to, absent for the
+-- item's root), the MeshPart asset
 -- (`mesh`, nil until uploaded), the map assets it needs (`want` lists every map kind the mesh has; `maps` holds the
 -- kinds whose asset id is set), its box (`size`) and its role (`solid`, `tone`, `fat`, `sear`, `liquid`, `rider` or
 -- `glow`) with the role's fields (`side`, `finish`, `look`, `part`, `alpha`, `vessel`). A mesh whose finish has no Kit
@@ -77,11 +98,14 @@ const HEADER: &str = "--!strict
 -- WorldPivot, Roblox axes).
 -- Per cosmetic finish key (typed Finish, FinishMesh): the unit part (`part`), its studs per item unit (`studs`) and
 -- axis (`axis`), and its `meshes` in the manifest's order, each with `name`, `mesh`, `maps`, `want` as above and its box
--- (`size`) and place (`cf`: the box's centre as `pos`, an identity `rot`) in item units in the unit part's frame, its long
+-- (`size`) and place (`cf`: the box's centre as `pos`, `Turn` as `rot`) in item units in the unit part's frame, its long
 -- axis along `axis`; multiply lengths by `studs` for studs.
+-- `Turn`: Roblox's mesh import turns an uploaded file's geometry 180 degrees about the mesh's own vertical (y) axis, so
+-- every `rot` above ends with this turn (9 numbers by row, its own inverse) and the two cancel: the mesh shows as
+-- exported. A runtime step in the item's frame (a liquid's fill) takes it off first.
 -- API: FoodMeshes.Items (frozen), FoodMeshes.complete(id): Item? (the item only when every mesh id and every wanted
 -- map id of every stage is set, else nil), FoodMeshes.Finishes (frozen), FoodMeshes.finishComplete(key): Finish? (the
--- finish only when every mesh id and every wanted map id is set, else nil).
+-- finish only when every mesh id and every wanted map id is set, else nil), FoodMeshes.Turn (frozen).
 -- Requires FoodMeshRules (its types); no Roblox API at load.
 
 local FoodMeshRules = require(\"./FoodMeshRules\")
@@ -97,6 +121,7 @@ local FoodMeshes = {}
 const FOOTER: &str = "
 
 FoodMeshes.Items = table.freeze(ITEMS)
+FoodMeshes.Turn = table.freeze(TURN)
 
 local function meshComplete(asset: string?, mapIds: Maps, want: { string }): boolean
 	if asset == nil then
@@ -196,7 +221,11 @@ fn mesh_node(mesh: &MeshEntry, show: &Show, ids: &Ids) -> Node {
     }
     entries.extend(map_fields(&mesh.maps, ids));
     entries.push(("size", vec(mesh.size)));
-    entries.push(("cf", frame(&show.cf)));
+    let cf = Frame {
+        pos: show.cf.pos,
+        rot: turned(show.cf.rot),
+    };
+    entries.push(("cf", frame(&cf)));
     entries.push(("role", Node::str(&mesh.role)));
     if let Some(side) = mesh.side {
         entries.push(("side", Node::Num(f64::from(side))));
@@ -292,7 +321,7 @@ fn finish_mesh_node(mesh: &FinishMeshEntry, ids: &Ids) -> Node {
     entries.push(("size", vec(mesh.box_size)));
     let cf = Frame {
         pos: mesh.box_centre,
-        rot: IDENTITY,
+        rot: turned(IDENTITY),
     };
     entries.push(("cf", frame(&cf)));
     Node::map(entries)
@@ -323,8 +352,10 @@ pub fn module_text(found: &Manifests, ids: &Ids) -> Result<String, String> {
         .map(|(key, finish)| (Some(key.clone()), finish_node(finish, ids)))
         .collect();
     let finishes = render(&Node::Table(finishes), 0, FINISHES_DECLARATION.len())?;
+    let turn = Node::array(IMPORT_TURN.iter().flatten().map(|n| Node::Num(*n)).collect());
+    let turn = render(&turn, 0, TURN_DECLARATION.len())?;
     Ok(format!(
-        "{HEADER}{TABLE_DECLARATION}{table}\n\n{FINISHES_DECLARATION}{finishes}{FOOTER}"
+        "{HEADER}{TABLE_DECLARATION}{table}\n\n{FINISHES_DECLARATION}{finishes}\n\n{TURN_DECLARATION}{turn}{FOOTER}"
     ))
 }
 
@@ -453,6 +484,51 @@ mod tests {
     }
 
     #[test]
+    fn every_mesh_placement_ends_with_the_import_turn_and_a_model_pivot_does_not() {
+        let text = text();
+        let items = &text[..text.find("local FINISHES").unwrap_or_default()];
+        // the liquid and foam (the Liquid's rotation) turned in their own frame: the manifest's times the turn, whose x
+        // and z columns are negated; the turn first would negate the rows, { 0, 1, 0, 1, 0, 0, 0, 0, -1 }
+        assert_eq!(
+            items.matches("rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 }").count(),
+            4,
+            "{items}"
+        );
+        assert!(!items.contains("rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 }"));
+        assert!(!items.contains("rot = { 0, 1, 0, 1, 0, 0, 0, 0, -1 }"));
+        // the body (identity in the manifest) in each of its three stages is the turn itself
+        assert_eq!(
+            items.matches("rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 }").count(),
+            3,
+            "{items}"
+        );
+        // the nested Model Inner's pivot is no mesh: it keeps the manifest's identity
+        assert_eq!(
+            items.matches("rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }").count(),
+            1,
+            "{items}"
+        );
+    }
+
+    #[test]
+    fn the_module_exports_the_import_turn() {
+        let text = text();
+        assert!(
+            text.contains("\n\nlocal TURN: { number } = { -1, 0, 0, 0, 1, 0, 0, 0, -1 }\n"),
+            "{text}"
+        );
+        assert!(text.contains("FoodMeshes.Turn = table.freeze(TURN)\n"));
+    }
+
+    #[test]
+    fn turned_is_the_rotation_times_the_turn_and_twice_is_none() {
+        assert_eq!(turned(IDENTITY), IMPORT_TURN);
+        let liquid = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+        assert_eq!(turned(liquid), [[0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]]);
+        assert_eq!(turned(turned(liquid)), liquid);
+    }
+
+    #[test]
     fn a_selector_is_written_whole_even_with_nothing_in_it() {
         let text = text();
         // numbers, booleans and text as written, an empty absent as {}; a short selector on one line
@@ -471,7 +547,7 @@ mod tests {
         // the item's own recipe is not a field either: only a selector has one
         assert_eq!(text.matches("recipe =").count(), 2);
         // a frame's rotation is nine numbers by row
-        assert!(text.contains("rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 }"), "{text}");
+        assert!(text.contains("rot = { 0, -1, 0, -1, 0, 0, 0, 0, -1 }"), "{text}");
         assert!(!text.contains("rot = { {"));
     }
 
@@ -565,9 +641,15 @@ mod tests {
         assert!(text.contains("mesh = \"rbxassetid://21\","));
         assert!(text.contains("color = \"rbxassetid://22\""));
         assert!(text.contains("want = { \"color\", \"roughness\" },"));
-        // the box's centre is the position, the rotation the identity (nine numbers by row)
+        // the box's centre is the position, the rotation the import turn (nine numbers by row)
         assert!(text.contains("pos = { x = -0.3, y = 0.017, z = 0 }"), "{text}");
-        assert!(text.contains("rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }"));
+        let finishes =
+            &text[text.find("local FINISHES").unwrap_or_default()..text.find("local TURN").unwrap_or_default()];
+        assert_eq!(
+            finishes.matches("rot = { -1, 0, 0, 0, 1, 0, 0, 0, -1 }").count(),
+            2,
+            "{finishes}"
+        );
         // exactly the fields of FinishMesh: no role, no look, no model
         let finishes = &text
             [text.find("local FINISHES").unwrap_or_default()..text.find("FoodMeshes.Items = ").unwrap_or_default()];

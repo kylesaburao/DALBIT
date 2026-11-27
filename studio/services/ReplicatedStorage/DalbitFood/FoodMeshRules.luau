@@ -40,6 +40,9 @@
 --       one attribute value (STAGE_SEP between names) and whether it shows at a stage
 --   FoodMeshRules.placement(mesh) -> Placement           where one mesh of a stage stands and what it carries
 --   FoodMeshRules.components(frame) -> { number }        a Frame as CFrame.new's 12 components (position, rotation by row)
+--   FoodMeshRules.unturn(components, turn) -> { number }  those components with `turn` (9 numbers by row: FoodMeshes.Turn,
+--       the import turn every mesh's rotation ends with) taken off the rotation: the mesh's pose in the item's frame, where
+--       a liquid's fill steps (its rotation times the turn's transpose)
 -- Types: Vec, Frame, Maps, Look, Mesh, Stage, Keep, Value, Selector, Length, Item, FinishMesh, Finish, Names, Context,
 -- Index, Part, Placement. Finish and FinishMesh type FoodMeshes.Finishes (the cosmetics' finishes, brief 74 items 36 and 38):
 -- a catalogue finish's meshes in item units along its unit part, which the Edit-time templates build; no stage, role or
@@ -147,7 +150,7 @@ export type Placement = {
 	frame: { number }, -- CFrame.new's components relative to the item's pivot
 	size: Vec,
 	model: string?,
-	rides: boolean, -- carries RelCF (= frame) for FoodDrinks.setFill
+	rides: boolean, -- carries RelCF (frame with the import turn taken off, unturn) for FoodDrinks.setFill
 	fullH: number?, -- a liquid's FullH: its height along its frame's X
 }
 
@@ -395,6 +398,22 @@ end
 function FoodMeshRules.components(frame: Frame): { number }
 	local p, r = frame.pos, frame.rot
 	return { p.x, p.y, p.z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9] }
+end
+
+local ROT_AT, AXES = 3, 3 -- the rotation's place in the components (after the position) and its size
+
+function FoodMeshRules.unturn(c: { number }, turn: { number }): { number }
+	local out = { c[1], c[2], c[3] }
+	for i = 0, AXES - 1 do
+		for j = 0, AXES - 1 do
+			local sum = 0
+			for k = 0, AXES - 1 do
+				sum += c[ROT_AT + i * AXES + k + 1] * turn[j * AXES + k + 1]
+			end
+			out[ROT_AT + i * AXES + j + 1] = sum
+		end
+	end
+	return out
 end
 
 function FoodMeshRules.placement(mesh: Mesh): Placement
