@@ -10,6 +10,10 @@
 --                                             MixLineConfig.Notice.Seconds and clears it after, so the tag ends with it);
 --                                             nil unless the panel is shown (the player holds a deck or its read-only seat) and
 --                                             raw is non-empty words
+--   MixPanelHeader.opensPanel(raw, panelShown, open) -> boolean   a line notice that has just arrived opens the DECKS panel
+--                                             (brief 86 item 7.8): the player has the panel (panelShown), it is closed (open
+--                                             false) and raw would show a tag (lineNotice); the caller asks once per change of
+--                                             the attribute, never per paint
 --   MixPanelHeader.covers(tag, row) -> boolean   the tag's rect lies over the row's (both rects {x, y, w, h}, either may be nil): on
 --                                             a deck tab the tag takes the track title's place, so the title row hides then;
 --                                             in the full header it is clear of every row
@@ -99,6 +103,10 @@ function MixPanelHeader.lineNotice(raw: unknown, panelShown: boolean): string?
 		return raw
 	end
 	return nil
+end
+
+function MixPanelHeader.opensPanel(raw: unknown, panelShown: boolean, open: boolean): boolean
+	return not open and MixPanelHeader.lineNotice(raw, panelShown) ~= nil
 end
 
 return table.freeze(MixPanelHeader)

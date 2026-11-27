@@ -2,8 +2,8 @@
 -- MixLineB2b: back to back. Pure Luau, no Roblox API; requires MixConfig, MixLineNames and MixLineData. One invite is pending at a
 -- time and expires; two declines block the pair for the turn; the guest may be anyone in the hall, and `may` (WorkAccess.may,
 -- passed in) rides on GuestJoined so only a guest who may DJ is paid JOBs. A guest keeps their own line place. An invite refused
--- for the guest's state or the host's pending pair (Busy, NotInHall, Barred) names the guest as the Refused event's other, so no
--- notice tells the host about someone else (MixLineApply).
+-- for the guest's state or the host's pending pair (Busy, NotInHall, Barred) names the guest as the Refused event's other, so
+-- MixLineApply tells the host in the words about the guest.
 --   invite(line, host, guest, now, may, events), accept(line, guest, now, events), decline(line, guest, events),
 --   expire(line, now, events)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineB2b. Tested through tests/mix_line_rules.luau.

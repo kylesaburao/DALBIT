@@ -1,10 +1,13 @@
 --!strict
 -- MixLeaveConfirm: what LEAVE DECKS asks before it ends the turn (the States board; brief 61 items 157 BC-DJ-2 and
 -- 165.9): the question and its actions only, LEAVE (Danger: it sends MixNames.Verb.Leave) and STAY (the view's one
--- Primary: it only closes the confirm), STAY taking a pad's focus first; B on a pad is STAY. Pure Luau, no Roblox API; requires MixNames.
+-- Primary: it closes the confirm and the panel), STAY taking a pad's focus first; B on a pad is STAY. Pure Luau, no Roblox API; requires MixNames.
 --   MixLeaveConfirm.model() -> Model   { question, buttons (in order: LEAVE, STAY), focus (STAY's index), back (the
 --       index B presses) }; a button: { id (Choice), word, role (a HudNames.ButtonRole name), verb (the line verb it sends, nil
 --       for none) }
+--   MixLeaveConfirm.closesPanel(button) -> boolean   whether choosing `button` also closes the DECKS panel (brief 86 item 7.8):
+--       STAY (and B, which is STAY) keeps the player on the decks and closes the panel; LEAVE sends its verb and the panel
+--       closes when the player no longer holds a deck
 -- Names: Choice, Role. Types: Model, Button. Tested by tests/mix_panel_access.luau.
 local MixNames = require("./MixNames")
 
@@ -30,4 +33,8 @@ local function model(): Model
 	}
 end
 
-return table.freeze({ Choice = Choice, Role = Role, model = model })
+local function closesPanel(button: Button): boolean
+	return button.id == Choice.Stay
+end
+
+return table.freeze({ Choice = Choice, Role = Role, model = model, closesPanel = closesPanel })

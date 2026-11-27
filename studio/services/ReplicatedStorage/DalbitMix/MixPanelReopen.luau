@@ -9,6 +9,9 @@
 --                           the DJ's stand reaches across the console at the hall and ECLIPSE)
 --   MixPanelReopen.shown(owns, open) -> boolean   it shows: the player has the panel (owns, MixPanel's hasPanel) and it is
 --                           closed (open false)
+--   MixPanelReopen.lineShown(word, part, reopenOn) -> boolean   the line's console prompt on the part named `part` shows (brief 86
+--                           item 7.8, one console prompt per state): it has words (`word` non-empty) and the reopen prompt is not on
+--                           that part (`reopenOn`, the part name the reopen prompt shows on, nil while it shows nowhere)
 --   MixPanelReopen.anchor(present) -> string?   the part it hangs on: the first of Parts that `present` (part name ->
 --                           found) holds true, nil while none is found
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelReopen. Tested by tests/mix_panel_reopen.luau.
@@ -23,6 +26,10 @@ MixPanelReopen.Parts = table.freeze({ Console.DeckPart, Console.Part })
 
 function MixPanelReopen.shown(owns: boolean, open: boolean): boolean
 	return owns and not open
+end
+
+function MixPanelReopen.lineShown(word: string, part: string, reopenOn: string?): boolean
+	return word ~= "" and reopenOn ~= part
 end
 
 function MixPanelReopen.anchor(present: { [string]: boolean }): string?
