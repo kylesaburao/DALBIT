@@ -121,3 +121,5 @@ rule, and one Play case per changed behaviour.
   THE BOOTH", Handover "HANDOVER UNDER WAY", Blocked "CAN'T PAIR WITH THEM NOW", NoInvite "INVITE EXPIRED", OtherVenue
   "LEAVE THE DECKS FIRST"; Expired keeps "CAN'T TAKE THE DECKS". The rest stay silent (the panel shows them or no press
   reaches them).
+- 7.7 (2026-11-27) A deck holder's notice shows in the DECKS panel header's tag spot, the same tag look and duration
+  as the DJ LINE panel's notice (the user: "DECKS panel header").
