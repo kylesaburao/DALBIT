@@ -1,18 +1,16 @@
 # Director handoff
 
-## Live: brief 86 bug fixes, items 1 to 5 done (2026-11-27)
+## Live: brief 86 bug fixes, items 1 to 7 done (2026-11-27)
 
-- Serves up: 34872 MOONLIGHT (+ auto-pull), 34873 TestPlace2 at 2f2f017af, 34874 TestPlace at 40971aef0, 34875
-  TestPlace3 at 2cea6802d; all connected. Builders sound (`docs/builders/sound.md`, ~310k tokens) and meshes
-  (`docs/builders/meshes.md`, ~305k), both idle with nothing in flight. TestPlace3 never had a builder.
-- Item 1 (hall music) live in MOONLIGHT: 2b4b78170, graft SwapStamp 3f9a4709-79cc-4a46-9621-d72ac385475d; saved?
-  (asked). Item 2 (table meshes turned) afc6fa4b1, runtime. Item 3 (music slider: music wins over the DJ decks on a
-  shared fader, late tags, the crossfade tail) b3975e783, runtime, Play 6/6. Items 4 (cosmetics turned) and 5 (15
-  uploads, 8 cosmetics now meshed) 40971aef0; MOONLIGHT CosmeticMeshes rerun 52/91/71 and DalbitSkyMask_Pre5o deleted;
-  save asked of the user.
-- Open, not briefed: TestPlace2's sound settings differ from MOONLIGHT's; ContentId asset-type console lines;
-  ProfileParts not `--!strict`; runtime-switch.md:334 may be stale. "notnorminal" in MOONLIGHT's Team Create is known
-  to the user.
+- Serves up: 34872 MOONLIGHT (+ auto-pull), 34873 TestPlace2, 34874 TestPlace, 34875 TestPlace3 (at 8c9bbcb93);
+  all connected. Builders sound (`sound.md`), meshes (`meshes.md`), g4 (`mb4.md`), all idle, nothing in flight.
+- Items 1 to 5 as before (hall music, table meshes turned, music slider, cosmetics turned, 15 uploads); MOONLIGHT
+  writes for 1 and 4/5 done, saves asked. Item 6 (take the decks on the first press, pending outline) 83c75d688;
+  item 7 (one refusal-notice path, the DJ role ends on leaving its venue, one leave path, items 7.1 to 7.8)
+  10c4a3b15; both runtime, no MOONLIGHT write.
+- Open, not briefed: the DECKS header notice never captured; LEAVE THE DECKS FIRST not reached live; the LEAVE THE
+  DECKS? confirm takes no keyboard/gamepad focus; TestPlace3 hangs Play after each run (the user won't press Play or
+  click: BUILDER.md); TestPlace2's sound settings; ContentId console lines.
 
 ## Live: brief 85 round 2 LIVE in MOONLIGHT and saved (2026-11-25; the user: "saved")
 
