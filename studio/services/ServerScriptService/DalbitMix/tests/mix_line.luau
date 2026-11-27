@@ -879,7 +879,7 @@ local function pressOf(rig: Rig, id: number, limiter: Limiter.Limiter<number>?)
 	end)
 end
 
-test("a TAKE press right after the JOIN press that called the player up is not dropped (a press is limited by its own act)", function()
+test("a TAKE press just after the JOIN press is not dropped by the join gap", function()
 	-- catches: limiting every press as JoinLeave drops a TAKE within MixConfig.Rate.JoinLeaveSeconds of the JOIN press
 	local rig = newRig()
 	local limiter = Limiter.new(MixLineArgs.gaps(), function() end)
