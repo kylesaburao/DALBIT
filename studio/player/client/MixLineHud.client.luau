@@ -9,7 +9,8 @@
 -- copies the player's own Action word onto every console ProximityPrompt of the venue it is bound to (MixBound: under Workspace
 -- by the venue's MixVenues names.console, then each of MixLineNames.Console's Part and, where the venue has one, DeckPart, then
 -- Prompt; a change of venue drops them and finds the new venue's), so each player's prompts read their own words, and turns
--- them off for a player on the decks. A press of a console prompt while the action is Take sets HudNames.Attr.PromptPending on
+-- them for a player on the decks too (LEAVE DECKS: a press fires MixLeaveAsk's event, which MixPanel answers by opening its
+-- LEAVE THE DECKS? confirm; the server does nothing on that press). A press of a console prompt while the action is Take sets HudNames.Attr.PromptPending on
 -- them (the house prompt look pulses it), until MixPendRules.ended: the role landed, the call was taken back, a refusal came
 -- or the offer is over; a rebind or the script's end clears it. ProximityPrompt.Triggered fires on the triggering client
 -- (Roblox's ProximityPrompt documentation; HousePrompts connects it there too).
@@ -29,6 +30,7 @@ local Scope = require("../DalbitShared/Scope")
 local HudNames = require("./HudNames")
 local LineWhenChild = require("./LineWhenChild")
 local MixBound = require("./MixBound")
+local MixLeaveAsk = require("./MixLeaveAsk")
 local MixLineHudView = require("./MixLineHudView")
 local MixPendRules = require("./MixPendRules")
 local PlayerNames = require("./PlayerNames")
@@ -175,6 +177,10 @@ local CONSOLE_PARTS = table.freeze({ Console.Part, Console.DeckPart })
 
 -- a press of a console prompt while the action is Take waits for its answer
 local function pressed()
+	if MixLeaveAsk.opens(mineOf().action, MixLineNames.Action.LeaveDecks) then
+		MixLeaveAsk.event():Fire() -- on the decks the panel asks LEAVE THE DECKS? (no pending look)
+		return
+	end
 	local started = MixPendRules.begin(mineOf(), MixLineNames.Action.Take, held ~= nil)
 	if started ~= nil then
 		held = started

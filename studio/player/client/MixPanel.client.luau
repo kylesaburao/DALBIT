@@ -39,7 +39,8 @@
 -- clocks them out: then the header reads <NAME> HAS THE DECKS and only the way out acts. A deck a back to back partner owns
 -- reads DECK B <NAME> with its controls unavailable, its meter live. The view paints and the input obeys the same
 -- MixPanelAccess.available. LEAVE DECKS asks first (MixLeaveConfirmView, MixLeaveConfirm's words; BC-DJ-2): while it shows,
--- no panel control acts, a pad's A and D-pad drive its buttons (STAY selected first) and B is STAY. The key hint row
+-- no panel control acts, a pad's A and D-pad drive its buttons (STAY selected first) and B is STAY. The DECKS disc, while the
+-- panel is open, and the console prompt's LEAVE DECKS press (MixLeaveAsk's event; the panel opens first if closed) open it too. The key hint row
 -- (MixKeyRow, MixKeyHints' tokens; BC-DJ-19) fills the layout's KeyRow rect: the keyboard row with a mouse, the gamepad row
 -- with a pad (padHints).
 -- While the player has the panel and it is closed, a prompt at the bound venue's console that only they see opens it again
@@ -69,6 +70,7 @@ local MixLineNames = require("../DalbitMix/MixLineNames")
 local MixLineView = require("../DalbitMix/MixLineView")
 local MixKeyHints = require("../DalbitMix/MixKeyHints")
 local MixKeyRow = require("./MixKeyRow")
+local MixLeaveAsk = require("./MixLeaveAsk")
 local MixLeaveConfirmView = require("./MixLeaveConfirmView")
 local MixPanelAccess = require("../DalbitMix/MixPanelAccess")
 local MixPanelChat = require("./MixPanelChat")
@@ -337,6 +339,13 @@ local reopen = MixPanelReopenPrompt.new(function()
 		edge.toggle()
 	end
 end)
+-- the console prompt's press on the decks (MixLineHud, MixLeaveAsk): the panel opens if closed, then asks to leave
+scope:add(MixLeaveAsk.event().Event:Connect(function()
+	if not edge.isOpen() then
+		edge.toggle()
+	end
+	openConfirm()
+end))
 -- whether a deck's controls are on screen now (its jog is in the last layout)
 local function deckShown(id: string): boolean
 	local result = lastResult
@@ -364,7 +373,11 @@ local panelHooks: MixPanelInput.PanelHooks = {
 		end
 	end,
 	toggle = function()
-		edge.toggle()
+		if edge.isOpen() then
+			openConfirm() -- on the decks the open panel's DECKS disc asks to leave (LEAVE, STAY)
+		else
+			edge.toggle()
+		end
 	end,
 	toggleMore = function()
 		moreOpen = not moreOpen
