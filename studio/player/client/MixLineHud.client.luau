@@ -9,7 +9,10 @@
 -- copies the player's own Action word onto every console ProximityPrompt of the venue it is bound to (MixBound: under Workspace
 -- by the venue's MixVenues names.console, then each of MixLineNames.Console's Part and, where the venue has one, DeckPart, then
 -- Prompt; a change of venue drops them and finds the new venue's), so each player's prompts read their own words, and turns
--- them off for a player on the decks.
+-- them off for a player on the decks. A press of a console prompt while the action is Take sets HudNames.Attr.PromptPending on
+-- them (the house prompt look pulses it), until MixPendRules.ended: the role landed, the call was taken back, a refusal came
+-- or the offer is over; a rebind or the script's end clears it. ProximityPrompt.Triggered fires on the triggering client
+-- (Roblox's ProximityPrompt documentation; HousePrompts connects it there too).
 -- It redraws when an attribute changes (coalesced to once a frame) and once on each second boundary of a clock on screen (the
 -- model's refreshAt); nothing runs per frame. Each button's look is its role's (MixLineHudView). Every connection and
 -- instance is the script's scope's.
@@ -23,9 +26,11 @@ local MixLineNames = require("../DalbitMix/MixLineNames")
 local MixLineView = require("../DalbitMix/MixLineView")
 local MixNames = require("../DalbitMix/MixNames")
 local Scope = require("../DalbitShared/Scope")
+local HudNames = require("./HudNames")
 local LineWhenChild = require("./LineWhenChild")
 local MixBound = require("./MixBound")
 local MixLineHudView = require("./MixLineHudView")
+local MixPendRules = require("./MixPendRules")
 local PlayerNames = require("./PlayerNames")
 
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
@@ -96,6 +101,18 @@ local timed: thread? = nil
 -- the bound venue's console prompts by their part's name (MixLineNames.Console's Part and DeckPart)
 local prompts: { [string]: ProximityPrompt } = {}
 
+-- the press awaiting its answer (MixPendRules.begin), nil when none
+local held: MixPendRules.Held? = nil
+
+local function setPending(on: boolean)
+	if not on then
+		held = nil
+	end
+	for _, target in prompts do
+		target:SetAttribute(HudNames.Attr.PromptPending, on)
+	end
+end
+
 local function syncPrompt(mine: MixLineView.Mine)
 	local word = MixLineView.actionWord(mine.action)
 	for _, target in prompts do
@@ -114,10 +131,18 @@ function refresh()
 	end
 	local mine = mineOf()
 	local now = Workspace:GetServerTimeNow()
+	local current = held
+	if current ~= nil and MixPendRules.ended(current, mine, now) then
+		setPending(false)
+	end
 	local model = MixLineView.model(mine, now, closedEndsAt)
 	view.render(model)
 	syncPrompt(mine)
 	local at = model.refreshAt
+	local offerEnds = if held ~= nil then MixPendRules.endsAt(held) else nil
+	if offerEnds ~= nil and (at == nil or offerEnds < at) then
+		at = offerEnds
+	end
 	if at ~= nil then
 		timed = task.delay(math.max(0, at - now), function()
 			timed = nil
@@ -148,11 +173,24 @@ local Console = MixLineNames.Console
 -- the console's parts: the JOIN point's on every venue, the decks' only where the venue's booth has one (its wait stays open)
 local CONSOLE_PARTS = table.freeze({ Console.Part, Console.DeckPart })
 
+-- a press of a console prompt while the action is Take waits for its answer
+local function pressed()
+	local started = MixPendRules.begin(mineOf(), MixLineNames.Action.Take, held ~= nil)
+	if started ~= nil then
+		held = started
+		for _, target in prompts do
+			target:SetAttribute(HudNames.Attr.PromptPending, true)
+		end
+		schedule()
+	end
+end
+
 local function bindPrompt(folder: Instance, partName: string, bound: Scope.Scope)
 	LineWhenChild(folder, partName, bound, function(part)
 		LineWhenChild(part, Console.Prompt, bound, function(found)
 			if found:IsA("ProximityPrompt") then
 				prompts[partName] = found
+				bound:add(found.Triggered:Connect(pressed))
 				schedule()
 			else
 				warnOnce(
@@ -168,6 +206,7 @@ local function bindPrompt(folder: Instance, partName: string, bound: Scope.Scope
 end
 
 MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
+	setPending(false)
 	table.clear(prompts)
 	LineWhenChild(Workspace, entry.names.console, bound, function(folder)
 		for _, partName in CONSOLE_PARTS do
@@ -177,6 +216,7 @@ MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
 end)
 
 scope:add(function()
+	setPending(false)
 	if pending ~= nil then
 		task.cancel(pending)
 	end
