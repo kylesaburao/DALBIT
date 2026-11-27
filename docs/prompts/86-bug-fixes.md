@@ -34,3 +34,12 @@ joins its own shank, the shanks cross at one pivot, and each blade runs from tha
   so it plays the hall music. Asked what plays there once the hall music is gone, the user chose "Dining's quiet
   music". The rest of the main floor outside the restaurant's rooms (which also falls back to the hall music today) was
   not asked separately; the director's call: it takes the same fallback, Dining's quiet music, not the hall's.
+
+### Item 2 answers
+
+- 2.1 (2026-11-27) The builder measured the cause: the scissors model is right, but Roblox shows every uploaded table
+  mesh turned 180 degrees about vertical in its slot (ids current, the mesh showing, not the parts). Asked how far the
+  fix goes, the user chose "Fix all table items": one turn written into every table mesh's frame in the shared data,
+  no re-uploads; the scissors, kettle, chopsticks and every other asymmetric item change in game, with a check that
+  cooking, eating and gripping still act on the right end. The cosmetics share the exporter; whether they are turned
+  too is unchecked and outside this item.
