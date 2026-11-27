@@ -27,9 +27,19 @@ director on 2026-11-27 for brief 86 item 1 (`docs/prompts/86-bug-fixes.md`). Tes
     listener. The portal (plan x 144-200) has no room, so it gets the Dj fader at 1.
   - The director was asked to confirm the portal reading and to choose what plays there: no music, recommended, or
     Dining's music.
-  - Muffle: being diagnosed with a TestPlace2 probe. The suspect is acoustic occlusion of the one Dj emitter at
-    DJ_SPOT, 5 up, just above the console top and inside the DJ NPC.
+  - The user's answer (1.1) and the director's call: Dining's music plays in the portal and anywhere else outside
+    the hall side.
+  - Muffle cause: MOONLIGHT's acoustic simulation occludes the one Dj emitter. It sat at DJ_SPOT, 5 up, inside the
+    DJ NPC and next to the console mixer's parts.
+  - The fix, 5743efcf4 on sound-86-1: Dining is the main floor's rest, Dj has the hall side's rooms, and the Dj
+    emitter is at Plan.SPEAKER_H. TestPlace2 was moved to it. Next: the TestPlace2 Sound rebuild, the Play, then the
+    MOONLIGHT write turn the director releases.
 
 ## Open items
 
-- None yet.
+- TestPlace2's SoundService doesn't match MOONLIGHT. It has AcousticSimulationEnabled false and DefaultListenerLocation
+  Camera, where MOONLIGHT has true and Character. These settings aren't in the repo; they're set by hand per place. A
+  sound Play in TestPlace2 sets them for the run and restores them. Not fixed; it's on the director's list.
+- TestPlace2's console repeats "ContentId ... Asset type does not match requested type" for MusicDj's asset
+  129946272187651 and others (102043756780351, 138773736757090, 136675939357510, 105297737079379, 86296207348812,
+  203785492), plus "124485454 ... Request asset was not found". MusicDj still plays and advances. Not fixed.
