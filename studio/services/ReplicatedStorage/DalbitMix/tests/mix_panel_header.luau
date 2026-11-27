@@ -5,9 +5,12 @@
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local MixConfig = require("../MixConfig")
 local MixNames = require("../MixNames")
+local MixLayoutCtx = require("../MixLayoutCtx")
 local MixPanelHeader = require("../MixPanelHeader")
+local MixPanelNames = require("../MixPanelNames")
 
 local SONGS = MixConfig.Turn.Songs
+local Kind = MixPanelNames.Kind
 local passed, failed = 0, {}
 local function expect(ok: boolean, what: string)
 	if not ok then
@@ -55,6 +58,30 @@ test("covers: only a tag laid over the track title's row hides that row", functi
 	expect(not MixPanelHeader.covers(tag, { x = 300, y = 0, w = 50, h = 20 }), "a title beside the tag is clear")
 	expect(not MixPanelHeader.covers(tag, nil) and not MixPanelHeader.covers(nil, tag), "a missing rect covers nothing")
 end)
+
+test(
+	"covered: the tag covers every drawn element under it, and never its container, its own children or an overlay",
+	function()
+		-- catches: the mixer tab's SONG left showing under the tag (the view hid only the track rows), the panel container or a MORE
+		-- menu hidden because they overlap the tag's rect, or an element beside the tag hidden
+		local function entry(kind: string, rect: MixPanelHeader.Rect, parent: string?): MixLayoutCtx.Entry
+			return { rect = rect, kind = kind, role = "", interactive = false, parent = parent }
+		end
+		local elements: { [string]: MixLayoutCtx.Entry } = {
+			panel = entry(Kind.Container, { x = 0, y = 0, w = 400, h = 300 }, nil),
+			tag = entry(Kind.Text, { x = 100, y = 0, w = 200, h = 20 }, "panel"),
+			tagWord = entry(Kind.Text, { x = 100, y = 0, w = 200, h = 20 }, "tag"),
+			song = entry(Kind.Text, { x = 250, y = 0, w = 50, h = 20 }, "panel"),
+			songLabel = entry(Kind.Text, { x = 200, y = 0, w = 40, h = 20 }, "panel"),
+			hype = entry(Kind.Button, { x = 320, y = 0, w = 60, h = 20 }, "panel"),
+			menu = entry(Kind.Overlay, { x = 100, y = 0, w = 100, h = 100 }, "panel"),
+			below = entry(Kind.Text, { x = 100, y = 40, w = 200, h = 20 }, "panel"),
+		}
+		local covered = MixPanelHeader.covered("tag", elements)
+		expect(table.concat(covered, ",") == "song,songLabel", "covered: " .. table.concat(covered, ","))
+		expect(#MixPanelHeader.covered("missing", elements) == 0, "a tag the layout dropped covers nothing")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

@@ -20,7 +20,8 @@
 --                                 pads lit, the PLAY and PHONES lit states, the deck name
 --                                 rows (BPM, TEMPO, time, track title, air tag (MixAirRule: playing, fader up, crossfader through); each row's words fitted as in layout),
 --                                 each deck's LOOP words and lit state, SIZE value, QUANTIZE and BRAKE, KEY and TOOLS lit states (extras.grid and extras.tools: MixPanelPage), a button's words after a layout (setText's, else the layout's),
---                                 LOAD AGAIN TO REPLACE while the flag's time is ahead, the SYNC flash, the header's SONG and TURN CAP (hidden without a cap), the rating word, each jog (MixPanelJog: its ring lit on air,
+--                                 LOAD AGAIN TO REPLACE while the flag's time is ahead, the SYNC flash, the header's SONG and TURN CAP (hidden without a cap), a deck holder's line notice tag (extras.lineNotice; every element it lies over
+--                                 hides while it shows, MixPanelHeader.covered, and comes back when it ends), the rating word, each jog (MixPanelJog: its ring lit on air,
 --                                 MixPanelAir.onAir; unavailable on a deck another player holds). extras: Extras
 --     view.frames[name]           the GuiObject of an element; onCreate(name, frame, entry) is called once as each is made
 --     view.value(name)            the value shown on a knob or fader (0..1); before the state gives one, its default
@@ -771,6 +772,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		setLit(MixPanelNames.channel(id, ChannelPart.Headphone), extras.phonesOn[id] == true)
 	end
 
+	local underTag: { [string]: boolean } = {} -- the elements the line notice's tag hid at the last render
 	local function render(state: MixState.MixState?, now: number, extras: Extras)
 		if state == nil then
 			return
@@ -802,19 +804,28 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		setVisible(Element.Cap, cap ~= nil)
 		setVisible(Element.CapLabel, cap ~= nil)
-		-- a deck holder's line notice: the header's tag, and on a deck tab it takes the track title's place
+		-- a deck holder's line notice: the header's tag; it hides every element it lies over (MixPanelHeader.covered: a deck tab's
+		-- track title, the mixer tab's SONG and its label) while it shows, and each comes back when it ends
 		local notice = extras.lineNotice
 		if notice ~= nil then
 			setText(Element.LineNotice, notice)
 		end
 		setVisible(Element.LineNotice, notice ~= nil)
-		local tag = if notice ~= nil and entries[Element.LineNotice] ~= nil
-			then entries[Element.LineNotice].rect
-			else nil
-		for _, id in Deck.Ids do
-			local row = MixPanelNames.deck(id, DeckPart.TrackRow)
-			setVisible(row, not MixPanelHeader.covers(tag, if entries[row] ~= nil then entries[row].rect else nil))
+		local under: { [string]: boolean } = {}
+		if notice ~= nil and entries[Element.LineNotice] ~= nil then
+			for _, name in MixPanelHeader.covered(Element.LineNotice, entries) do
+				under[name] = true
+			end
 		end
+		for name in under do
+			setVisible(name, false)
+		end
+		for name in underTag do
+			if under[name] ~= true then
+				setVisible(name, true)
+			end
+		end
+		underTag = under
 	end
 
 	local function holdPad(name: string, on: boolean, touch: boolean)
