@@ -38,6 +38,10 @@ local DATASTORE_WRITE = "DataStoreService: StudioAccessToApisNotAllowed: Cannot 
 	.. "access is not enabled. API: UpdateAsync, Data Store: DalbitProfile"
 local CAMERA = "The execute_luau changed camera type. Resetting from Enum.CameraType.Scriptable back to "
 	.. "Enum.CameraType.Custom"
+local PROBE = "DalbitSound.MusicSync: Workspace.RecipeMixerProbe.AudioPlayer has no Zone; a hand-over to a player DJ "
+	.. "won't stop it"
+local OTHER_NO_ZONE =
+	"DalbitSound.MusicSync: Workspace.Sound_Dj.MusicDj has no Zone; a hand-over to a player DJ won't stop it"
 local ASSET = "Failed to load sound rbxassetid://123456789: HttpError: NetFail"
 local CONTENT = "ContentId: rbxassetid://123456789 failed due to: HttpError: NetFail"
 -- a game script's own HTTP failure, not noise
@@ -45,13 +49,14 @@ local GAME_HTTP = "CueRelay: post failed HttpError: ConnectFail"
 local GAME = "ServerScriptService.DalbitFood.Eat:12: attempt to index nil with 'Seat'"
 
 test("every known noise line matches a pattern", function()
-	for _, line in { CAGE, DATASTORE, DATASTORE_WRITE, CAMERA, ASSET, CONTENT } do
+	for _, line in { CAGE, DATASTORE, DATASTORE_WRITE, CAMERA, ASSET, CONTENT, PROBE } do
 		check(PlayKitNoise.match(line) ~= nil, "noise kept: " .. line)
 	end
 end)
 
 test("a game error matches no pattern, and patterns are plain text", function()
 	check(PlayKitNoise.match(GAME) == nil, "a game error matched " .. tostring(PlayKitNoise.match(GAME)))
+	check(PlayKitNoise.match(OTHER_NO_ZONE) == nil, "a real player's no-Zone warning is noise")
 	check(PlayKitNoise.match(GAME_HTTP) == nil, "a game script's HttpError is noise")
 	check(PlayKitNoise.match("No cage data exists for x") == nil, "half a cage line is noise")
 	check(PlayKitNoise.match("The execute_luau changed camera") == nil, "a cut camera line is noise")

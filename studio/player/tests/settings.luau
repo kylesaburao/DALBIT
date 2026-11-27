@@ -616,6 +616,24 @@ test("mixer: a tag added or removed after the wires regroups the player's fader"
 	near(fader.volume, 0.1, "and at Ambience's volume")
 end)
 
+-- Catches a node fed by two players (a zone's fader while a crossfade's tail plays): the fader follows a tag change on
+-- either player, not only on the one the first Wire leads to.
+test("mixer: a node fed by two players regroups on a tag change of either", function()
+	local api, made, inst, wire = mock()
+	local g = MixerGraph.new(api)
+	local pa, pb = inst("AudioPlayer", { group = "Ambience" }), inst("AudioPlayer", { group = "Effects" })
+	local node, e = inst("AudioFader"), inst("AudioEmitter")
+	g:consider(wire(pa, node))
+	g:consider(wire(pb, node))
+	g:consider(wire(node, e))
+	local fader = made.faders[1]
+	truthy(made.faders[2] == nil and fader ~= nil, "one fader for the node")
+	pb.group = "Music"
+	truthy(g:regroup(pb) == 1 and g.groups.Music[fader] == true, "the tag on one player moves the node's fader")
+	pa.group = "Effects"
+	truthy(g:regroup(pa) == 1 and g.groups.Effects[fader] == true, "a change on the other player moves it too")
+end)
+
 test("mixer: a source that leaves the game takes its fader and filings with it", function()
 	local api, made, inst, wire = mock()
 	local g = MixerGraph.new(api)

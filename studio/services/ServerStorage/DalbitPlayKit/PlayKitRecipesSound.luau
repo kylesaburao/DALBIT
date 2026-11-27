@@ -3,23 +3,28 @@
 -- slider reaches every music player, whatever order its tag and the client's wiring arrive in. Registered by recipes(), under
 -- the group PlayKitRecipeNames.Group.Sound ("sound"):
 --   sound.mixer_music   in the Client data model, asked through PlayKitRecipeClient (Kind.Mixer, PlayKitRecipeMixerClient):
---                       hall_fader      the live hall player (the Building's zone folder Sound_ .. the Dj zone, the player named
---                                       by that zone's playlist) feeds the Mixer's music group fader
+--                       hall_fader      the live hall player (the Building's zone folder Sound_ .. the hall zone, the player named
+--                                       by that zone's playlist) feeds the Mixer's music group fader (it is music by the tag
+--                                       or by the Playlists assets' Music asset group, Kit.Settings.Groups)
 --                       untagged        a player the recipe makes on the client (untagged, wired to an emitter) gets a fader in
 --                                       a group that is not music (NOT RUN when none appears in the wait)
---                       retagged        the music tag added to that player after the Mixer wired it moves its fader to music
+--                       retagged        the music tag added to that player after the Mixer wired it moves its fader to music (the
+--                                       probe has no asset, so this is the live proof of the late-tag path)
 --                       slider_hall     the music slider set through the settings panel's test entry (the real path of a
 --                       slider_test     player's change; the server never writes a client setting) reaches the hall player's
---                                       fader and the made player's, both at the volume the client reads back; the setting is
+--                                       fader and the made player's, both at the volume the client reads back, a value no slider group read before; the setting is
 --                                       put back after (NOT RUN when the panel's test entry or its values are not there)
 --                       crossfade_tail  the hall zone's CROSSFADE set and its track seeked near its end through the music Script's
 --                                       test hooks on SoundSync (Kit.Sound.Staff.FadeAttribute and SeekAttribute .. <zone>, never
 --                                       a require of Playlists), so the zone changes track at its natural point; the crossfade's
 --                                       tail (the local player MusicFade made, found by Kit.Sound.Sync.tailTag) feeds the music
---                                       group's fader (NOT RUN when no crossfade starts in the wait, or a hook is not taken);
---                                       the zone's crossfade is taken off after
+--                                       group's fader, by its own tag or the asset group (FAIL for a tail outside the music group
+--                                       or with no faders; NOT RUN when no crossfade starts in the wait, or a hook is not taken);
+--                                       the zone's own crossfade is put back after (taken off when it had none)
+-- Expected noise: the probe player carries the music tag, so MusicSync follows it and logs one client warning "...RecipeMixerProbe...
+-- has no Zone; a hand-over to a player DJ won't stop it" (PlayKitNoise drops it as RecipeProbeNoZone).
 -- The client's own player and part are destroyed at the end, error or not. Setup as PlayKitRecipe's header has it. Values:
--- Kit.Sound (Playlists, Sync, Staff), Kit.Settings.Client (MusicGroup, Prefix), PlaceNames (Root, Building, SoundPrefix).
+-- MixConfig.Audio.HallZone, Kit.Sound (Playlists, Sync, Staff), Kit.Settings.Client (MusicGroup, Prefix), PlaceNames (Root, Building, SoundPrefix).
 -- Test: none offline (a remote round trip); proved by a Play run. ModuleScript at ServerStorage.DalbitPlayKit.PlayKitRecipesSound.
 -- Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipesSound.luau.
 
@@ -33,13 +38,15 @@ local PlayKitRecipeCtx = require("./PlayKitRecipeCtx")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
+local MixConfig = require(ReplicatedStorage.DalbitMix.MixConfig)
 local PlaceNames = require(ServerStorage.DalbitBuild.PlaceNames)
 local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
 
 local Names = PlayKitRecipeNames
 local Mixer = Names.Mixer
 local CLIENT = Kit.Settings.Client
-local ZONE = "Dj"
+-- the hall's music zone, the one the mix replaces (a Kit.Sound.Playlists key)
+local ZONE = MixConfig.Audio.HallZone
 
 type Ctx = PlayKitRecipeCtx.Ctx
 
@@ -135,13 +142,31 @@ local function slider(ctx: Ctx, path: { string }?, hasTest: boolean)
 		ctx.notRun(CHECK.SliderHall, "the music setting is not readable on the client: " .. tostring(why))
 		return
 	end
-	local want = NAMES.Volumes[1]
-	if math.abs(original - want) <= Names.Tolerance.Volume then
-		want = NAMES.Volumes[2]
+	-- a test value no slider group reads now, so a change shows in the music faders alone
+	local current: { number } = { original }
+	for _, group in Kit.Settings.Sliders do
+		local value = if group == name then nil else setting(group, nil)
+		if value ~= nil then
+			table.insert(current, value)
+		end
+	end
+	local want = NAMES.Volumes[#NAMES.Volumes]
+	for _, candidate in NAMES.Volumes do
+		local free = true
+		for _, value in current do
+			free = free and math.abs(value - candidate) > Names.Tolerance.Volume
+		end
+		if free then
+			want = candidate
+			break
+		end
 	end
 	local set, setWhy = setting(name, want)
+	-- the change was sent: the setting is put back whether or not its reply came
 	if set == nil then
-		ctx.notRun(CHECK.SliderHall, tostring(setWhy))
+		local _, putWhy = setting(name, original)
+		local note = if putWhy == nil then "" else "; the setting was not put back: " .. putWhy
+		ctx.notRun(CHECK.SliderHall, tostring(setWhy) .. note)
 		return
 	end
 	local hall = if path ~= nil then mixer(Mixer.Hall, { path = path, volume = set }) else nil
@@ -179,7 +204,9 @@ local function hook(prefix: string, value: number): boolean
 	while sync:GetAttribute(attr) ~= nil and os.clock() < deadline do
 		task.wait(Names.Timeout.Poll)
 	end
-	return sync:GetAttribute(attr) == nil
+	local taken = sync:GetAttribute(attr) == nil
+	sync:SetAttribute(attr, nil) -- a hook nobody took is not left set
+	return taken
 end
 
 -- The zone's crossfade, through the hooks of the music Script: CROSSFADE set, the playing track seeked to where its end is
@@ -188,6 +215,9 @@ end
 local function crossfade(ctx: Ctx)
 	local staff = Kit.Sound.Staff
 	local leadS = Kit.Sound.Sync.lead + NAMES.CrossfadeS + NAMES.CrossMarginS
+	-- the zone's own crossfade (SoundSync's Crossfade_<zone>, absent when none), put back after
+	local sync = ReplicatedStorage:WaitForChild(SoundNames.Inst.SoundSync)
+	local before = sync:GetAttribute(SoundNames.Prefix.Crossfade .. ZONE)
 	if not hook(staff.FadeAttribute, NAMES.CrossfadeS) then
 		ctx.notRun(CHECK.Crossfade, "the zone's crossfade hook was not taken (no music Script hook)")
 		return
@@ -201,11 +231,15 @@ local function crossfade(ctx: Ctx)
 			if tail == nil or tail.found ~= true then
 				ctx.notRun(CHECK.Crossfade, string.format("no crossfade tail on the client in %ds", waitS))
 			else
-				ctx.check(CHECK.Crossfade, tail.settled == true, "the crossfade tail's faders: " .. groupsOf(tail))
+				ctx.check(
+					CHECK.Crossfade,
+					tail.settled == true,
+					"the crossfade tail's faders (music by its tag or the Music asset group): " .. groupsOf(tail)
+				)
 			end
 		end
 	end)
-	hook(staff.FadeAttribute, 0)
+	hook(staff.FadeAttribute, if type(before) == "number" then before else 0)
 	if not ok then
 		error(err, 0)
 	end
@@ -228,7 +262,11 @@ local function run(ctx: Ctx)
 				for _, f in hall.faders :: Faders do
 					only = only and f.group == music
 				end
-				ctx.check(CHECK.Hall, only, "the hall player's faders: " .. groupsOf(hall))
+				ctx.check(
+					CHECK.Hall,
+					only,
+					"the hall player's faders (music by its tag or the Music asset group): " .. groupsOf(hall)
+				)
 			end
 		end
 		local made = mixer(Mixer.Make)
