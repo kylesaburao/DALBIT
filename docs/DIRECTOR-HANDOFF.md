@@ -1,5 +1,12 @@
 # Director handoff
 
+## Shut down (2026-11-27; the user: "shutdown session")
+
+- Brief 86 items 1 to 7 all landed; nothing in flight, no branch unlanded. Builders sound, meshes and g4 stopped at
+  safe points; area files on main (sound b3975e783, meshes 7e10d6ba7, mb4 10c4a3b15). Every Rojo serve and the main
+  auto-pull stopped (`places.sh stop`). MOONLIGHT: saves were asked after items 1 and 4/5; confirm on resume.
+- Next director: new builders from the area files (no builder survives its session); open items in the section below.
+
 ## Live: brief 86 bug fixes, items 1 to 7 done (2026-11-27)
 
 - Serves up: 34872 MOONLIGHT (+ auto-pull), 34873 TestPlace2, 34874 TestPlace, 34875 TestPlace3 (at 8c9bbcb93);
