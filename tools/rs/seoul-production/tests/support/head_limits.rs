@@ -5,12 +5,12 @@ use std::f64::consts::{FRAC_PI_2, PI};
 use std::fs;
 
 use cache::Fingerprint;
-use kit::Kit;
 use luaupage::{FloatRule, Number};
 use pysource::PySource;
 
 use super::repo;
 
+const KIT_LUAU: &str = "studio/build/Kit.luau"; // seoul_production.py:43
 const PAGE: &str = "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau";
 const CLIENT: &str = "studio/context/seoul_production_client.py";
 const WRITER: &str = "studio/context/seoul_plan_luau.py";
@@ -23,10 +23,57 @@ const BLOCK: &str = "\t\tHeadLimits = {";
 const END: &str = "\t\t},";
 type Limits = BTreeMap<String, f64>;
 
+/// seoul_production.py:243–248 scans the entire file by name. Only a decimal literal
+/// followed immediately by a comma counts, even if an expression has the same value.
+fn kit_number(text: &str, name: &str) -> Result<f64, String> {
+    let prefix = format!("{name} = ");
+    let matches: Vec<_> = text
+        .lines()
+        .filter_map(|line| {
+            let (literal, _) = line.trim_start().strip_prefix(&prefix)?.split_once(',')?;
+            let digits = literal.strip_prefix('-').unwrap_or(literal);
+            (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit() || b == b'.')).then_some(literal)
+        })
+        .collect();
+    let [literal] = matches.as_slice() else {
+        return Err(format!(
+            "seoul_production: Kit.luau assigns {name} {} times, expected once",
+            matches.len()
+        ));
+    };
+    literal
+        .parse()
+        .map_err(|_| format!("invalid Kit number {name} = {literal}"))
+}
+
+#[test]
+fn kit_number_rejects_unrelated_duplicates_and_equivalent_expressions() {
+    for key in [
+        "PanHalfTurns",
+        "MomentPanSpeed",
+        "MomentTiltSpeed",
+        "MomentAccel",
+        "HeadTiltPastDown",
+    ] {
+        let single = format!("\t{key} = 3, -- assignment\n");
+        assert_eq!(kit_number(&single, key).unwrap(), 3.0);
+        for (text, count) in [
+            (format!("{single}Other = {{\n{single}}}"), 2),
+            (format!("\t{key} = 1 + 2,"), 0),
+        ] {
+            assert_eq!(
+                kit_number(&text, key).unwrap_err(),
+                format!("seoul_production: Kit.luau assigns {key} {count} times, expected once")
+            );
+        }
+    }
+}
+
 /// seoul_production_client.py:46–50,210–219. The page writer uses the three-place lattice.
-fn head_limits(kit: &Kit) -> Limits {
-    let cones = |name| kit.number(&["ClubLife", "Rave", "Cones", name]).unwrap().to_radians();
-    let pan = kit.number(&["ClubLife", "Show", "PanHalfTurns"]).unwrap() * PI;
+fn head_limits(kit: &str) -> Limits {
+    let number = |name| kit_number(kit, name).unwrap_or_else(|e| panic!("{e}"));
+    let cones = |name| number(name).to_radians();
+    let pan = number("PanHalfTurns") * PI;
     let acceleration = cones("MomentAccel");
     [
         ("PanMin", -pan),
@@ -121,7 +168,7 @@ fn compare(text: &str, generated: &Limits) -> Result<String, String> {
 
 #[test]
 fn page_matches_generator() {
-    let limits = head_limits(&Kit::load(&repo()).unwrap());
+    let limits = head_limits(&fs::read_to_string(repo().join(KIT_LUAU)).unwrap());
     let result = compare(&fs::read_to_string(repo().join(PAGE)).unwrap(), &limits);
     match result {
         Ok(pass) => println!("{pass}"),
