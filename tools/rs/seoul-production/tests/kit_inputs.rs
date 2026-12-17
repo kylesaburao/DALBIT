@@ -19,6 +19,9 @@
 //! `cargo test -p seoul-production --test kit_inputs`
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "support/head_limits.rs"]
+mod head_limits;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
