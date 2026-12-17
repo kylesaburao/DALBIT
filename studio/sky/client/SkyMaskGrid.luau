@@ -7,6 +7,7 @@
 --       a frozen Header after checking each argument (raises an error naming the module on a bad one): the origin and
 --       Base finite, Cell and Quantum finite and above 0, Tile an integer from 1 to 65535 (a run's count is a u16),
 --       TilesX and TilesZ integers of 1 or more, Fingerprint a string
+--   SkyMaskGrid.complete(h, tiles) -> boolean   distinct in-range tile indices cover every cell of the grid
 --   SkyMaskGrid.buildTile(h, tx, tz, heightAt) -> string
 --       samples heightAt(x, z) at every cell centre of tile (tx, tz) and returns the encoded tile. heightAt gives the
 --       world Y of the highest blocking surface there, or nil for no hit. Raises an error on a tile outside the grid,
@@ -240,6 +241,19 @@ local function decode64(s: string): buffer
 		o += 3
 	end
 	return out
+end
+
+-- Sparse glass and partial grids used while painting do not require this publication check.
+function SkyMaskGrid.complete(h: Header, tiles: { [number]: string }): boolean
+	local count = 0
+	local expected = h.TilesX * h.TilesZ
+	for index, value in tiles do
+		if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > expected or type(value) ~= "string" then
+			return false
+		end
+		count += 1
+	end
+	return count == expected
 end
 
 function SkyMaskGrid.header(

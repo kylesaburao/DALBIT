@@ -82,11 +82,11 @@ Building, then swap:
    `Build.props` for every `Build.PROPS` entry, one call each group with a
    `task.wait()` per step, then `Build.motion(root)` once, then
    `Build.onFrame(root)` once (the order of `Build.building`), then compare
-   `S.diff(workspace.Dalbit.Building, workspace.Dalbit.Building_Kit, false, nil, require(c.Kit).Building)`:
-   only the phase's intended changes may show. Stop at an unanchored part or
+   `S.diffPages(workspace.Dalbit.Building, workspace.Dalbit.Building_Kit, false, nil, require(c.Kit).Building)`:
+   retain this frozen array across calls and compare each numbered page, in order, against the expected changes. Restart the comparison if either root changes. Only the intended changes may show. Stop at an unanchored part or
    a change outside `Workspace.Dalbit`.
 3. Before any gate, move the old `Building` to ServerStorage as a backup
-   (`Building_<name>`) and rename `Building_Kit` to `Building`. Two Buildings
+   (`Building_<name>`) and publish the replacement with `require(c.SwapStamp).publish(workspace.Dalbit.Building_Kit, "Building")`. This names the new root and verifies a fresh stamp as the final write. Use the same step for any hand replacement, including a refused graft. A missing stamp stops the turn. Two Buildings
    in Workspace overlap part for part, which doubles colliders, Seats and
    SpawnLocations and contaminates pathfinding, walk tests and captures.
 4. Run the gates on the live `Building` (the locks and joints gates with
@@ -113,7 +113,7 @@ before its first build, stamp each root it lists that has no stamp yet
 `SwapStamp.write`, which writes one attribute and nothing else. That step runs
 ONLY once turn B's stamp chain is live in MOONLIGHT (SwapStamp in the swap code
 and b5's SeoulFingerprint skip of `SwapStamp.Attr`), never before. First the instant check, which
-reads the roots' swap stamps and walks nothing (`SkyMask.stale`); when it reads
+reads the roots' swap stamps and checks the header’s tile module inventory without walking the world (`SkyMask.stale`); when it reads
 stale, spawn the build, poll its status (each call returns at once with the
 phase, the work done and the build's clock), cancel it if it must stop (it
 stops at its next slice and leaves the live mask untouched), then swap. Only
@@ -171,7 +171,7 @@ changing the template.
    `git log <last-live-sha>..main -- studio/build studio/context`.
 3. **Build the section unparented, plan and trial diff** (call 2, read-only).
    Compare `plan.paths` with the expected list, and read the trial diff
-   `S.diff(live, kit, false)` against it too: `SeoulFingerprint` adds tags, Locked,
+   `S.diffPages(live, kit, false)` against it too, every page in order: `SeoulFingerprint` adds tags, Locked,
    attributes and the rest of its fields on top of the rows ([gates.md](gates.md)).
    **Stop** on a difference outside the expected list, a gap (`plan.gapUnits`) or
    an unanchored part in the kit's counts. Keep the kit's counts for step 6.
@@ -224,17 +224,19 @@ deps.sections[N.Modules[name]].build(kit, deps.plan, deps.kit)
 local live = workspace[N.Root][name]
 local plan = require(ctx.SeoulGraft).plan(live, kit, { Snapshot = S, cap = deps.plan.Root.chunk })
 _G.seoulPlan = plan
+_G.trialPages = S.diffPages(live, kit, false)
 return table.concat({
   `units {plan.counts.units} parts out {plan.counts.partsOut} in {plan.counts.partsIn}`,
   "paths: " .. table.concat(plan.paths, " | "),
   "refused: " .. table.concat(plan.refused, " | "),
   "gaps: " .. table.concat(plan.gapUnits, " | "),
   require(ctx.Build5o).counts(kit),
-  S.diff(live, kit, false),
+  _G.trialPages[1],
 }, "\n")
 ```
 
 ```lua
+-- Before call 3, read _G.trialPages[i] for every remaining page. Stop on a missing or unexpected line.
 -- call 3: the graft; it consumes the kit's changed units, so a second try builds a new kit
 local ctx = _G.seoulTree.DalbitContext
 local deps = require(ctx.SeoulBuild).deps()

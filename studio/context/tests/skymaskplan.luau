@@ -156,7 +156,8 @@ test("headerSource: reads back every field exactly", function()
 		Quantum = 0.25,
 		Fingerprint = "0badf00d",
 	}
-	local t = load(SkyMaskPlan.headerSource(fields))
+	local t = load(SkyMaskPlan.headerSource(fields, 3))
+	eq(t.TileModules, 3, "tile module inventory")
 	eq(t.OriginX, fields.OriginX, "OriginX")
 	eq(t.OriginZ, fields.OriginZ, "OriginZ")
 	eq(t.Cell, fields.Cell, "Cell")

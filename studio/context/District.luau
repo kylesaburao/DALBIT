@@ -311,13 +311,19 @@ end
 
 -- Everything, into folder: the ground's models, then the buildings (Shophouse) and the cars (Traffic)
 -- when those modules are present. Returns the folder and the model names built.
-function District.build(folder: Instance): (Instance, { [string]: Model })
+function District.build(folder: Instance, progress: ((string) -> ())?): (Instance, { [string]: Model })
 	local B = DistrictSinks.new(folder)
 	local rng = Random.new(D.seed)
+	if progress ~= nil then
+		progress("ground")
+	end
 	ground(B)
 	regions(B, rng)
 	lines(B)
 	signals(B)
+	if progress ~= nil then
+		progress("deck and plaza")
+	end
 	DistrictDeck.deck(B)
 	DistrictDeck.stairs(B)
 	DistrictPlaza.plaza(B)
@@ -327,6 +333,9 @@ function District.build(folder: Instance): (Instance, { [string]: Model })
 	DistrictFurniture.furniture(B, rng)
 	medianShrubs(B, rng, true)
 	B:finish()
+	if progress ~= nil then
+		progress("buildings and traffic")
+	end
 	-- the buildings, the cars and the street's sound, when their modules are present (a module that fails to
 	-- load warns)
 	local Shophouse = optional(Names.Modules.Shophouse, function()

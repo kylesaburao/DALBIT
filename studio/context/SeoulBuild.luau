@@ -58,12 +58,15 @@ local function sections(plan: SeoulPlan): { Section }
 	}
 end
 
-function SeoulBuild.buildWith(folder: Instance, deps: Deps): Model
+function SeoulBuild.buildWith(folder: Instance, deps: Deps, progress: ((string) -> ())?): Model
 	local plan = deps.plan
 	local root = Instance.new("Model")
 	root.Name = SeoulNames.Root
 	root:SetAttribute(SeoulNames.Attr.BuildVersion, plan.Root.version)
 	for _, s in sections(plan) do
+		if progress ~= nil then
+			progress(s.model)
+		end
 		root:SetAttribute(SeoulNames.Attr.SectionVersion[s.model], plan.Root.version)
 		local m = Instance.new("Model")
 		m.Name = s.model
@@ -111,8 +114,8 @@ function SeoulBuild.deps(): Deps
 	}
 end
 
-function SeoulBuild.build(folder: Instance): Model
-	return SeoulBuild.buildWith(folder, SeoulBuild.deps())
+function SeoulBuild.build(folder: Instance, progress: ((string) -> ())?): Model
+	return SeoulBuild.buildWith(folder, SeoulBuild.deps(), progress)
 end
 
 -- ---------------------------------------------------------------- swap into the place

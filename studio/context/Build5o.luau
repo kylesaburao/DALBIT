@@ -36,7 +36,7 @@
 -- one that doesn't runs to its end. Either way the job then reads cancelled, and everything it made stays in its own
 -- unparented folder, so a cancel leaves nothing half-swapped.
 -- Build5o.status(kind) reports the job: running (seconds, generation, "cancelling" once asked, then the progress line,
--- or the parts built so far for a build that writes none), or done, failed or cancelled (seconds, generation, result).
+-- or starting before the first phase), or done, failed or cancelled (seconds, generation, result).
 -- Build5o.cancel(kind) asks the running job of kind to stop and returns its status.
 -- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup and parents the new one where it is
 -- expected (Kit.WorldRoots.District for the district; for seoul, Workspace; for skymask, ReplicatedStorage). Every
@@ -75,12 +75,8 @@ local KINDS = table.freeze({
 Build5o.Kinds = KINDS
 
 -- a spawned job's states (Build5o.status prints them)
-local JOB = table.freeze({
-	running = "running",
-	done = "done",
-	failed = "failed",
-	cancelled = "cancelled",
-})
+local BuildProgress = require("./BuildProgress")
+local JOB = BuildProgress.State
 
 -- what a build function gets from its job (header)
 export type Context = {
@@ -88,17 +84,7 @@ export type Context = {
 	stopped: () -> boolean,
 	progress: (text: string) -> (),
 }
--- a job in _G.Build5oJobs
-type Job = {
-	state: string,
-	folder: Instance,
-	t0: number,
-	generation: number,
-	cancel: boolean,
-	progress: string?, -- the progress line its build last set (Context.progress)
-	result: string?,
-	seconds: number?,
-}
+type Job = BuildProgress.Job & { folder: Instance }
 
 -- the Kit the constructors require, in the DalbitBuild beside this DalbitContext (as BuildRoot finds it)
 local function kit()
@@ -112,11 +98,15 @@ end
 
 -- Calls fn on every descendant of root, yielding (task.wait) after each SkyGardenPlan.CHUNK of them, so no Studio call
 -- runs long without a yield (the user's rule).
-local function walk(root: Instance, fn: (Instance) -> ())
+local function walk(root: Instance, context: Context?, fn: (Instance) -> ())
 	local cap = require("./SkyGardenPlan").CHUNK
-	for i, d in root:GetDescendants() do
+	local descendants = root:GetDescendants()
+	for i, d in descendants do
 		fn(d)
 		if i % cap == 0 then
+			if context ~= nil then
+				context.progress(string.format("counting %d of %d", i, #descendants))
+			end
 			task.wait()
 		end
 	end
@@ -124,7 +114,7 @@ end
 
 -- Counts under root, one line: parts, lights, structural (marked by Kit.structural), locked, unanchored, seats,
 -- models, scripts (client motion and sound scripts cloned in) and audio players.
-function Build5o.counts(root: Instance): string
+function Build5o.counts(root: Instance, context: Context?): string
 	local mark = kit().STRUCTURAL
 	local n = {
 		parts = 0,
@@ -137,7 +127,7 @@ function Build5o.counts(root: Instance): string
 		scripts = 0,
 		audio = 0,
 	}
-	walk(root, function(d)
+	walk(root, context, function(d)
 		if d:IsA("BasePart") then
 			n.parts += 1
 			if d:GetAttribute(mark) == true then
@@ -196,20 +186,24 @@ function Build5o.kit(): string
 end
 
 -- ---------------------------------------------------------------- builds (unparented)
-function Build5o.context(folder: Instance): string
-	require(Modules.Context).build(folder)
+function Build5o.context(folder: Instance, context: Context?): string
+	require(Modules.Context).build(folder, if context ~= nil then context.progress else nil)
+	if context ~= nil then
+		context.progress("park sound")
+	end
 	require(Modules.SkyGateParkSound).build(folder)
-	return Build5o.counts(folder)
+	return Build5o.counts(folder, context)
 end
 
-function Build5o.district(folder: Instance): string
-	require(Modules.District).build(folder)
-	return Build5o.counts(folder)
+function Build5o.district(folder: Instance, context: Context?): string
+	require(Modules.District).build(folder, if context ~= nil then context.progress else nil)
+	return Build5o.counts(folder, context)
 end
 
 -- The Seoul development's root model SeoulBuild.build makes inside folder.
-function Build5o.seoul(folder: Instance): string
-	return Build5o.counts(require(Modules.SeoulBuild).build(folder))
+function Build5o.seoul(folder: Instance, context: Context?): string
+	local model = require(Modules.SeoulBuild).build(folder, if context ~= nil then context.progress else nil)
+	return Build5o.counts(model, context)
 end
 
 -- The sky mask SkyMask.build makes from the live Workspace, left in folder (run it after every other swap); it reads
@@ -281,42 +275,7 @@ function Build5o.cancel(kind: string): string
 end
 
 function Build5o.status(kind: string): string
-	local job = (_G.Build5oJobs or {})[kind]
-	if job == nil then
-		return kind .. ": no job"
-	end
-	local generation = job.generation or 0
-	if job.state == JOB.running then
-		local progress = job.progress
-		local text: string
-		if progress ~= nil then
-			text = progress
-		else
-			local parts = 0
-			walk(job.folder, function(d)
-				if d:IsA("BasePart") then
-					parts += 1
-				end
-			end)
-			text = string.format("%d parts so far", parts)
-		end
-		return string.format(
-			"%s: running %.0f s, generation %d%s: %s",
-			kind,
-			os.clock() - job.t0,
-			generation,
-			if job.cancel then ", cancelling" else "",
-			text
-		)
-	end
-	return string.format(
-		"%s: %s in %.0f s, generation %d: %s",
-		kind,
-		job.state,
-		job.seconds or 0,
-		generation,
-		tostring(job.result)
-	)
+	return BuildProgress.status(kind, jobs()[kind], os.clock())
 end
 
 -- ---------------------------------------------------------------- swap into the place

@@ -294,7 +294,7 @@ local TABLES = { P.DINING_SOUTH, P.DINING_CORE, P.DINING_NORTH, P.DINING_NORTH_B
 -- Like gap, along the plan direction from point p toward point q ({x, y} each), from their midpoint at z: a pinch
 -- that is not square to the plan's axes (a column's face to a footprint's corner).
 local function toward(label: string, p: { number }, q: { number }, z: number, plan: number | string)
-	local d = Vector3.new(q[1] - p[1], 0, p[2] - q[2]).Unit
+	local d = BuildingFrame.toWorldVector(frame, q[1] - p[1], q[2] - p[2], 0).Unit
 	local o = W(mid(p[1], q[1]), mid(p[2], q[2]), z)
 	local a, an = hit(o, d)
 	local b, bn = hit(o, -d)

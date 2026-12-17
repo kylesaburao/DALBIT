@@ -51,13 +51,13 @@ Context.Plan = CP
 -- Context finishes approved by the user (2026-10-28); everything else reuses Kit.Palette.
 Context.Finish = {
 	TowerGlass = { M.Glass, rgb(74, 76, 78), Reflectance = 0.15 }, -- opaque dark curtain wall
-	SlabEdge = { M.Concrete, rgb(176, 170, 160) },                 -- floor-plate edges
+	SlabEdge = { M.Concrete, rgb(176, 170, 160) }, -- floor-plate edges
 	TaxiBody = { M.SmoothPlastic, rgb(222, 216, 206) },
 	-- the ground cars' private bodies (the user's Q12, 2026-10-30): muted, in TaxiBody's plastic
-	CarGraphite = { M.SmoothPlastic, rgb(66, 68, 70) },     -- dark warm grey, a step above the matte black trim
-	CarSilver = { M.SmoothPlastic, rgb(162, 164, 164) },    -- Stainless's grey a shade darker, as paint
+	CarGraphite = { M.SmoothPlastic, rgb(66, 68, 70) }, -- dark warm grey, a step above the matte black trim
+	CarSilver = { M.SmoothPlastic, rgb(162, 164, 164) }, -- Stainless's grey a shade darker, as paint
 	CarChampagne = { M.SmoothPlastic, rgb(196, 182, 156) }, -- pale warm gold: Brass's hue, nearer TaxiBody's lightness
-	CarMidnight = { M.SmoothPlastic, rgb(36, 42, 58) },     -- deep blue-black, the one cool body
+	CarMidnight = { M.SmoothPlastic, rgb(36, 42, 58) }, -- deep blue-black, the one cool body
 	-- the Sky Garden's autumn maples (the user's yes, round 3 Q11, 2026-10-30): a deep danpung red, muted toward brown
 	-- so it reads as leaves at dusk, in Foliage's leafy material
 	MapleRed = { M.LeafyGrass, rgb(150, 50, 34) },
@@ -69,7 +69,7 @@ Context.Finish = {
 	NightGlow = { M.Neon, rgb(255, 190, 120) },
 	-- the ground district's signal lenses, lit (the user's new colours, brief 15 section 1e item 13): standard
 	-- traffic-signal hues as Neon, which CarMotion sets on a lit lens; the built lens is dark (District: Water)
-	SignalRed = { M.Neon, rgb(230, 36, 28) },    -- stop and don't walk: a signal red, a touch toward orange as LEDs read
+	SignalRed = { M.Neon, rgb(230, 36, 28) }, -- stop and don't walk: a signal red, a touch toward orange as LEDs read
 	SignalAmber = { M.Neon, rgb(245, 158, 18) }, -- amber: the yellow-orange between the two
 	SignalGreen = { M.Neon, rgb(18, 196, 132) }, -- go, the arrow and walk: Korea's blue-green signal green
 }
@@ -79,8 +79,8 @@ local F = Context.Finish
 -- else the fallback.
 local SIGNATURE = {
 	SilverGlass = { { M.Glass, rgb(150, 158, 160), Reflectance = 0.25 }, F.TowerGlass }, -- Hanji Lantern: pale silver curtain wall
-	JadeGlass = { { M.Glass, rgb(64, 92, 84), Reflectance = 0.2 }, F.TowerGlass },        -- Jade Pagoda
-	FrameRed = { { M.Metal, rgb(128, 46, 36) }, P.Fin },                                   -- Dancheong frame: deep oxide red
+	JadeGlass = { { M.Glass, rgb(64, 92, 84), Reflectance = 0.2 }, F.TowerGlass }, -- Jade Pagoda
+	FrameRed = { { M.Metal, rgb(128, 46, 36) }, P.Fin }, -- Dancheong frame: deep oxide red
 }
 for name, v in SIGNATURE do
 	F[name] = CP.SIGNATURE_FINISHES[name] and v[1] or v[2]
@@ -139,10 +139,19 @@ function Context.taxis(root)
 end
 
 -- Everything: the skyline, Dalbit's own tower and the air taxis, into root.
-function Context.build(root)
+function Context.build(root, progress: ((string) -> ())?)
 	local p = parts()
+	if progress ~= nil then
+		progress("skyline")
+	end
 	p.skyline.skyline(Kit.folder(root, "Skyline"))
+	if progress ~= nil then
+		progress("own tower")
+	end
 	p.ownTower.ownTower(root)
+	if progress ~= nil then
+		progress("taxis")
+	end
 	p.taxi.taxis(root)
 	return root
 end
