@@ -1,8 +1,8 @@
 # The container's run configuration (brief 84, docs/ops/container.md); docker/Dockerfile is the image.
-#   MOONLIGHT_ROOT=<the folder holding k-bbq-roblox and its sibling worktrees> docker compose -f docker/compose.yaml run --rm moonlight
+#   MOONLIGHT_ROOT=<the folder holding DALBIT and its sibling worktrees> docker compose -f docker/compose.yaml run --rm moonlight
 # Required: MOONLIGHT_ROOT, bind-mounted at the same absolute path inside, so worktrees' absolute .git links resolve.
 # Optional environment:
-#   MOONLIGHT_MAIN        the main checkout, default ${MOONLIGHT_ROOT}/k-bbq-roblox (the container's working folder)
+#   MOONLIGHT_MAIN        the main checkout, default ${MOONLIGHT_ROOT}/DALBIT (the container's working folder)
 #   MOONLIGHT_UID/GID     the container user's ids at build time, default 1000 (a Linux host's own: `id -u`, `id -g`)
 #   MOONLIGHT_MCP_PORT    the host's Studio MCP bridge port the in-container Claude Code connects to, default 44890
 #   MOONLIGHT_PORT_<p>    the host port for Rojo serve port <p> of tools/director/places.sh's PORTS table (34872 to
@@ -20,20 +20,20 @@ services:
         UID: ${MOONLIGHT_UID:-1000}
         GID: ${MOONLIGHT_GID:-1000}
     image: moonlight-dev
-    working_dir: ${MOONLIGHT_MAIN:-${MOONLIGHT_ROOT:?set MOONLIGHT_ROOT to the folder holding k-bbq-roblox}/k-bbq-roblox}
+    working_dir: ${MOONLIGHT_MAIN:-${MOONLIGHT_ROOT:?set MOONLIGHT_ROOT to the folder holding DALBIT}/DALBIT}
     user: root # the entrypoint drops to the image's user after preparing the volumes
     init: true # a PID 1 that reaps orphans, as a host's init does (mjob's stop counts a zombie as alive with kill -0)
     stdin_open: true
     tty: true
     environment:
       MOONLIGHT_ROOT: ${MOONLIGHT_ROOT}
-      MOONLIGHT_MAIN: ${MOONLIGHT_MAIN:-${MOONLIGHT_ROOT}/k-bbq-roblox}
+      MOONLIGHT_MAIN: ${MOONLIGHT_MAIN:-${MOONLIGHT_ROOT}/DALBIT}
       MOONLIGHT_MCP_PORT: ${MOONLIGHT_MCP_PORT:-44890}
     extra_hosts:
       - host.docker.internal:host-gateway
     volumes:
       - ${MOONLIGHT_ROOT}:${MOONLIGHT_ROOT}
-      - cache:${MOONLIGHT_MAIN:-${MOONLIGHT_ROOT}/k-bbq-roblox}/cache
+      - cache:${MOONLIGHT_MAIN:-${MOONLIGHT_ROOT}/DALBIT}/cache
       - home:/home/moon
       - cargo:/opt/cargo
     ports:

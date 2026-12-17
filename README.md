@@ -28,6 +28,7 @@ Everything a fresh machine needs, with each tool's pinned version and where the 
 | `plans/` | `render_plan.py` (plan geometry, drawing, clearance + walkability checks) and the rendered sheet |
 | `reference-images/` | Architectural references |
 | `CLAUDE.md` | Instructions for Claude Code sessions in this folder |
+| [`AGENTS.md`](AGENTS.md) | Codex instructions for project roles, verification and safe Studio access |
 
 ## Afterword
 

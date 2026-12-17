@@ -132,6 +132,10 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
 
 ## The director: serving
 
+Run the launcher from the main clone (`DALBIT` by default). The MOONLIGHT serve
+and auto-pull use the checkout containing the script. Test places use the
+sibling directories listed in its `DIR` table.
+
 `tools/director/places.sh` does all of this: `serve <ports>` (34872 also starts the auto-pull), `move <port> <sha>`
 (the folder check, the project-file check, the detach and the HTTP check), `status` and `stop`. Its table is the one
 source for ports, checkouts and placeIds. The steps it runs:
