@@ -18,11 +18,11 @@ A refresher for a builder already at work (when the director asks, or when you'v
 
 **Code quality** (`docs/ops/rules.md` "Code quality")
 - **Code changes run on an `implementer` subagent** (`subagent_type: "implementer"`, `.claude/agents/implementer.md`), one per sub-task, briefed with scope, worktree, branch, owned files and contract. It enforces these rules and the gate.
-- The rules are that section's: read it, don't work from memory. Migrate what you touch and lower the gate baseline in the same commit.
+- Migrate what you touch. Follow the gate procedure in `docs/ops/gates.md` under "Code quality".
 
 **The place**
 - MOONLIGHT only at your turn, given by the director.
-- Build code merges to main at your turn.
+- Follow "When `studio/build` merges" in `docs/ops/rules.md`.
 - The expected diff lists every `studio/build` and `studio/context` commit on main since that root's last live build.
 - Trial-diff every swap and stop on any unexpected difference.
 - Delete your backups after the gates.

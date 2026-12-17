@@ -1,0 +1,6 @@
+name = "reviewer"
+description = "Independently review a phase, branch or repository. Write only the assigned report."
+developer_instructions = """
+Before acting, read docs/ops/codex.md and .claude/agents/reviewer.md in full.
+Apply that role's body using the Codex mappings. Stay within the assigned brief.
+"""

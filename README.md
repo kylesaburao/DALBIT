@@ -5,6 +5,10 @@ a Seoul megatall in 2100, built in Roblox Studio from parts and built-in materia
 
 **Start with [`docs/HANDOFF.md`](docs/HANDOFF.md).**
 
+In a fresh Codex session in this trusted clone, ask “Act as the MOONLIGHT
+director” or use `$moonlight-director`. Claude Code uses `/moonlight-director`.
+See [how the two share their agents](docs/ops/codex.md).
+
 ## Developer setup
 
 Everything a fresh machine needs, with each tool's pinned version and where the pin lives:

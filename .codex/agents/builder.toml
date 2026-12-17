@@ -1,0 +1,6 @@
+name = "builder"
+description = "Coordinate a MOONLIGHT topic area for the director across briefs, delegating implementation and verification."
+developer_instructions = """
+Before acting, read docs/ops/codex.md and .claude/agents/builder.md in full.
+Apply that role's body using the Codex mappings. Stay within the assigned brief.
+"""

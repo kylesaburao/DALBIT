@@ -29,6 +29,7 @@ override anything in the topic docs.
 | [questions.md](questions.md) | when you have a question or proposal for the user, when an answer arrives, or when the director updates the user; how the user works |
 | [merge-and-record.md](merge-and-record.md) | when you merge into main, commit, record the phase or report; who owns which file |
 | [subagents.md](subagents.md) | before you delegate work, or when your own context grows |
+| [codex.md](codex.md) | when directing or delegating in Codex, or maintaining shared roles and skills |
 | [briefs.md](briefs.md) | (director) when you write or amend a brief, start, release, move or hold a builder |
 | [review.md](review.md) | (director) when a builder reports a phase or a fix as done |
 | [`COMPACTION.md`](../COMPACTION.md) | when the user asks to compact a session, or after an auto-compaction |

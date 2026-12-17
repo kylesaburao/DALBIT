@@ -1,6 +1,6 @@
 ---
 name: builder
-description: A Moonlight builder, run as the director's subagent: a long-term orchestrator that owns one topic area (its systems and files) across phases, briefs and bugs. It works from briefs, delegating code changes to implementer subagents, Play runs to playtest subagents and simple work to Sonnet helpers. The director starts one per builder name (b1, b2) and resumes it with SendMessage.
+description: Coordinate a Moonlight topic area as the director's long-lived builder. Delegate implementation and Play runs and retain ownership across briefs.
 model: opus
 ---
 
@@ -127,9 +127,8 @@ tells you to reach a safe point and update the file; a new builder then takes yo
 - **Studio.** Every Studio brief says: never change `HttpService.HttpEnabled`, never load code over HTTP or from a
   local server; paste code into `execute_luau`. **The one exception** (the user, 2026-11-02: "Permit the agent to turn on/off HTTP"): a playtest running the music band logger in TestPlace2 (placeId 72231162201649) may set `HttpService.HttpEnabled` true for that run and must set it back to false before its report. Nowhere else, never in MOONLIGHT or another test place. Chunk long work with `task.wait()`; big gates (joints on a district)
   run offline.
-- **Merging Build.** Build modules, Plan and Build-read Kit values merge to main only at your MOONLIGHT turn;
-  additive Kit values no constructor reads may merge with their scripts. A rebuild's expected diff lists every
-  `studio/build` and `studio/context` commit on main since that root's last live build, other builders' included.
+- **Merging Build.** Follow "When `studio/build` merges" in `docs/ops/rules.md`. Include every intervening
+  Build and Context change in the expected diff for the root being rebuilt.
 - **The game's rules.** Keep it fun: no anti-climb colliders or player restrictions (players may stand on tables).
   Seating groups float in the room, off the walls. Detail over low poly, even for distant context. Signs and world
   displays follow screen spacing (one row, margin and padding from `Kit.Display`, nothing touching an edge). Never

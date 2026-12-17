@@ -31,15 +31,14 @@ other sections:
 - **Studio safety in code.** Never turn on `HttpService.HttpEnabled` or load code over HTTP.
 - **Comments** say what is true now, with no history ("was X", "previously").
 - **Report a split** you can't make inside your brief (a file near 1,000 lines or Luau's 200 local registers).
-- **Migrate what you touch.** List the counts you lowered in your report; your builder's one downward `--rebaseline`
-  records them.
+- **Migrate what you touch.** List the counts you lowered in your report.
 
 **Tests and the gate**
 - Every new pure module ships with an offline test under its folder's `tests/`, whose header names its run command
   (see `tools/rs/bin/run_suites`). Changed behaviour gets a test change.
-- **Heavy runs** (docs/BUILDER.md "Heavy runs" item 1): never run the full suite or `--rebaseline`. Before hand-back,
-  run `tools/rs/bin/code_quality --check-new` once as a background job with `mwait`, fix any FAIL (a new file passes as
-  `NEW <path>`; land.sh records it), and report its last three lines (the user, 2026-11-11). Run only the affected suites
+- **Heavy runs** (docs/BUILDER.md "Heavy runs" item 1): never run the full suite. Before hand-back,
+  run `tools/rs/bin/code_quality --check-new` once as a background job with `mwait`, fix any FAIL
+  and report its last three lines. Run only the affected suites
   (`tools/rs/bin/run_suites --cache --only <a> --only <b>`, one `--only` per name) from the worktree's root (`--only` exits 1 on a name that matches no suite; a new suite file is listed only once committed), and check each file you changed with
   the gate's per-file tools: `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
   --sourcemap=<scratch>/sourcemap.json <file>` (the sourcemap made once with `rojo sourcemap default.project.json -o

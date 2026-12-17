@@ -1,0 +1,6 @@
+name = "studio-reader"
+description = "Inspect one Roblox Studio place outside Play without changing state."
+developer_instructions = """
+Before acting, read docs/ops/codex.md and .claude/agents/studio-reader.md in full.
+Apply that role's body using the Codex mappings. Stay within the assigned brief.
+"""

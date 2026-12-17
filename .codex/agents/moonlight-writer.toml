@@ -1,0 +1,6 @@
+name = "moonlight-writer"
+description = "Apply one director-released MOONLIGHT rebuild or swap. Stop on an unexpected diff."
+developer_instructions = """
+Before acting, read docs/ops/codex.md and .claude/agents/moonlight-writer.md in full.
+Apply that role's body using the Codex mappings. Stay within the assigned brief.
+"""
