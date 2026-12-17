@@ -15,10 +15,6 @@ use crate::error::Error;
 const GIT: &str = "git";
 /// The cache's folder at the main checkout's root (docs/ops/rules.md "Computed-result cache", "One place, shared").
 pub const SHARED_CACHE_DIR: &str = "cache";
-/// `git status --porcelain`'s status field width before a path.
-const PORCELAIN_PATH_AT: usize = 3;
-/// A rename's arrow in `git status --porcelain`.
-const RENAME_ARROW: &str = " -> ";
 
 /// Runs git in `dir` and returns its stdout as text.
 ///
@@ -87,14 +83,27 @@ pub fn head(root: &Path) -> Result<String, Error> {
 ///
 /// # Errors
 /// When git fails.
-pub fn dirty_paths(root: &Path) -> Result<BTreeSet<String>, Error> {
-    let text = git(
+pub fn dirty_paths(root: &Path, snapshot: &Path, head: &str) -> Result<BTreeSet<String>, Error> {
+    // Git compares the same private bytes that generated the key to the pinned tree.
+    // Include untracked paths even when a later checkout edit changes the ignore rules.
+    let tree = format!("--work-tree={}", snapshot.display());
+    let diff = git(
         root,
-        &["status", "--porcelain", "--untracked-files=all", "--no-renames"],
+        &[
+            &tree,
+            "diff",
+            "--no-ext-diff",
+            "--no-renames",
+            "--name-only",
+            "-z",
+            head,
+            "--",
+        ],
     )?;
-    Ok(text
-        .lines()
-        .filter_map(|line| line.get(PORCELAIN_PATH_AT..))
-        .map(|path| path.rsplit(RENAME_ARROW).next().unwrap_or(path).to_owned())
+    let other = git(root, &[&tree, "ls-files", "--others", "-z"])?;
+    Ok(diff
+        .split_terminator('\0')
+        .chain(other.split_terminator('\0'))
+        .map(str::to_owned)
         .collect())
 }

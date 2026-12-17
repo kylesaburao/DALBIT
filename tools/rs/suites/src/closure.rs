@@ -39,11 +39,15 @@ impl Closures {
     /// When the repo's tree can't be listed.
     pub fn walk<'s>(root: &Path, p: &Patterns, suites: impl IntoIterator<Item = &'s Suite>) -> Result<Self, Error> {
         let repo = Repo::open(root)?;
+        Ok(Self::from_repo(&repo, p, suites))
+    }
+
+    pub(crate) fn from_repo<'s>(repo: &Repo, p: &Patterns, suites: impl IntoIterator<Item = &'s Suite>) -> Self {
         let wanted = pairs(suites);
-        let walked = walk::closures(&repo, &p.which, &wanted);
-        Ok(Self {
+        let walked = walk::closures(repo, &p.which, &wanted);
+        Self {
             by_suite: wanted.into_iter().zip(walked).collect(),
-        })
+        }
     }
 
     /// The suite's closure, when it was walked.

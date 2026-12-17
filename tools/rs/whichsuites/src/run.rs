@@ -112,9 +112,7 @@ fn answer(place: &Place<'_>, base_arg: Option<&str>, files: Option<&[String]>) -
                     }
                 },
             };
-            let Some(changed) = changed_between(git, &base)? else {
-                return Ok((full_lines(&format!("git can't diff against {base}")), EXIT_OK));
-            };
+            let changed = changed_between(git, &base)?;
             let label = base_arg.map_or_else(|| base.chars().take(SHORT_SHA).collect(), str::to_owned);
             if changed.iter().any(|c| is_kit_file(&tree.real(c))) {
                 kit_change = Some(

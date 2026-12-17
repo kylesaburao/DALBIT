@@ -43,6 +43,7 @@ pub mod runner;
 pub mod scan;
 pub mod select;
 pub mod selftest;
+mod snapshot;
 pub mod stop;
 pub mod summary;
 mod template;

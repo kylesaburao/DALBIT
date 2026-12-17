@@ -96,3 +96,43 @@ fn mains_newer_changes_are_not_the_branchs() {
     assert!(!picked(&dir).iter().any(|name| name == OTHER_NAME));
     fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }
+
+#[test]
+fn failed_enumeration_never_returns_a_selection() {
+    let dir = repo("failed-list");
+    let bin = dir.parent().unwrap();
+    let stub = bin.join("git");
+    write(
+        bin,
+        "git",
+        r#"#!/bin/sh
+case "$1 $2" in
+    "$FAIL_COMMAND") printf '%s' "$PARTIAL"; exit 128 ;;
+esac
+exec "$REAL_GIT" "$@"
+"#,
+    );
+    assert!(Command::new("chmod").arg("+x").arg(&stub).status().unwrap().success());
+    let path = std::env::var("PATH").unwrap();
+    let git = std::env::split_paths(&path)
+        .map(|p| p.join("git"))
+        .find(|p| p.is_file())
+        .unwrap();
+    for failed in ["ls-files --cached", "ls-files --others", "diff --name-only"] {
+        for partial in ["", OTHER] {
+            let out = Command::new(env!("CARGO_BIN_EXE_which_suites"))
+                .current_dir(&dir)
+                .env("PATH", format!("{}:{path}", bin.display()))
+                .env("REAL_GIT", &git)
+                .env("FAIL_COMMAND", failed)
+                .env("PARTIAL", partial)
+                .arg("HEAD")
+                .output()
+                .unwrap();
+            assert!(!out.status.success(), "{failed} {partial} {out:?}");
+            assert!(out.stdout.is_empty(), "{out:?}");
+            assert!(String::from_utf8_lossy(&out.stderr).contains(failed), "{out:?}");
+        }
+    }
+    fs::remove_dir_all(bin).unwrap();
+}

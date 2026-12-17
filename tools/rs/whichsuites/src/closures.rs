@@ -66,8 +66,8 @@ impl Repo {
         let path = toplevel(dir)?;
         let root = path.to_string_lossy().into_owned();
         let git = Git::new(&path);
-        let listed = git.run(&TREE_LISTING)?;
-        let files = splitlines(&listed.stdout).into_iter().map(str::to_owned).collect();
+        let listed = git.checked(&TREE_LISTING)?;
+        let files = splitlines(&listed).into_iter().map(str::to_owned).collect();
         Ok(Self { path, root, git, files })
     }
 

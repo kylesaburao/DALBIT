@@ -85,14 +85,16 @@ prebuilt_key() {
   shift 2
   local tree changes rec p
   local -a files gone ids
-  tree=$(git -C $top --no-optional-locks ls-tree --full-tree HEAD -- "$@" 2>/dev/null)  # nothing before a first commit
+  tree=$(git -C $top --no-optional-locks ls-tree --full-tree HEAD -- "$@" 2>/dev/null) || return 1
   changes=$(git -C $top --no-optional-locks status --porcelain -z -uall --no-renames -- "$@" 2>/dev/null) || return 1
   for rec in ${(0)changes}; do
     p=${rec[4,-1]}
     if [[ -f $top/$p ]]; then files+=($p); else gone+=($p); fi
   done
   if (( $#files )); then
-    ids=("${(@f)$(git -C $top hash-object -- $files 2>/dev/null)}")
+    local hashes
+    hashes=$(git -C $top hash-object -- $files 2>/dev/null) || return 1
+    ids=("${(@f)hashes}")
     (( $#ids == $#files )) || return 1
   fi
   REPLY="cargo $recipe
@@ -191,13 +193,14 @@ prebuilt_inputs() {
       paths+=(${words%:})
     done
   done
-  local -a inputs
+  local -a inputs actual
   for w in $dirs $paths; do
     [[ $w == /* ]] || w=$top/$PB_WORKSPACE/$w  # rustc's dep-info paths: relative to the workspace, where cargo runs it
     prebuilt_real $w
     [[ $REPLY == $target/* ]] && continue
     [[ $REPLY == $top/* ]] || return 1
     w=${REPLY#$top/}
+    actual+=($w)
     if [[ $w == $PB_WORKSPACE/*/* ]]; then
       d=${${w#$PB_WORKSPACE/}%%/*}
       [[ -f $top/$PB_WORKSPACE/$d/$PB_CRATE_MANIFEST ]] && w=$PB_WORKSPACE/$d
@@ -207,6 +210,11 @@ prebuilt_inputs() {
   for w in $PB_WORKSPACE_FILES; do inputs+=($PB_WORKSPACE/$w); done
   prebuilt_real $PREBUILT_HELPER
   [[ $REPLY == $top/* ]] && inputs+=(${REPLY#$top/})
+  # Include individual dep-info paths even under a collapsed crate. Only status 1 proves none ignored.
+  actual+=($inputs)
+  local ignored=0
+  git -C $top check-ignore -- ${(u)actual} >/dev/null 2>&1 || ignored=$?
+  (( ignored == 1 )) || return 1
   reply=(${(ou)inputs})
 }
 
@@ -219,7 +227,6 @@ prebuilt_store() {
   [[ -f $exe && -f $json && -f $stamp ]] || return 1
   prebuilt_inputs $top $target $json || return 1
   local -a inputs=($reply)
-  git -C $top check-ignore -q -- $inputs 2>/dev/null && return 1
   prebuilt_key $top $recipe $inputs || return 1
   local key=$REPLY
   [[ -z "$(cd $top && find $inputs -newer $stamp -print 2>/dev/null | head -n 1)" ]] || return 1

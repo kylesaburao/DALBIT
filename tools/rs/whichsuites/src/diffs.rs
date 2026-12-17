@@ -30,17 +30,15 @@ pub fn default_base(git: &Git) -> Result<Option<String>, Error> {
     Ok(out.ok.then(|| strip(&out.stdout).to_owned()))
 }
 
-/// The paths changed between `base` and the working tree, untracked files included; None when git can't diff
-/// (`changed_between`).
-pub fn changed_between(git: &Git, base: &str) -> Result<Option<BTreeSet<String>>, Error> {
-    let out = git.run(&["diff", "--name-only", "--no-renames", base])?;
-    if !out.ok {
-        return Ok(None);
-    }
-    let mut paths: BTreeSet<String> = splitlines(&out.stdout).into_iter().map(str::to_owned).collect();
-    let others = git.run(&["ls-files", "--others", "--exclude-standard"])?;
-    paths.extend(splitlines(&others.stdout).into_iter().map(str::to_owned));
-    Ok(Some(paths))
+/// The paths changed between `base` and the working tree, untracked files included.
+pub fn changed_between(git: &Git, base: &str) -> Result<BTreeSet<String>, Error> {
+    let diff = git.checked(&["diff", "--name-only", "--no-renames", base])?;
+    let others = git.checked(&["ls-files", "--others", "--exclude-standard"])?;
+    Ok(splitlines(&diff)
+        .into_iter()
+        .chain(splitlines(&others))
+        .map(str::to_owned)
+        .collect())
 }
 
 /// ([(old first, count)], [(new first, count)]) from `git diff -U0` text (`parse_hunks`).
@@ -115,23 +113,20 @@ impl KitDiff<'_> {
         }
     }
 
-    /// The change by Kit's changed lines between `base` and the working tree, or EVERY if git can't say or Kit's module
+    /// The change by Kit's changed lines between `base` and the working tree, or EVERY if Kit's module
     /// list changed (`kit_change_between`).
     fn lines_between(&self, base: &str) -> Result<KitChange, Error> {
-        let list = self.git.run(&["diff", "-U0", base, "--", KIT_MODULES_FILE])?;
-        if !list.ok || !list.stdout.is_empty() {
+        let list = self.git.checked(&["diff", "-U0", base, "--", KIT_MODULES_FILE])?;
+        if !list.is_empty() {
             return Ok(KitChange::every());
         }
         let mut change = KitChange::no_change();
         for &path in KIT_MODULES {
-            let diff = self.git.run(&["diff", "-U0", base, "--", path])?;
-            if !diff.ok {
-                return Ok(KitChange::every());
-            }
-            if diff.stdout.is_empty() {
+            let diff = self.git.checked(&["diff", "-U0", base, "--", path])?;
+            if diff.is_empty() {
                 continue;
             }
-            let (old_ranges, new_ranges) = parse_hunks(self.p, &diff.stdout);
+            let (old_ranges, new_ranges) = parse_hunks(self.p, &diff);
             let side = if path == PALETTE_MODULE {
                 self.palette_change(path, base, &old_ranges, &new_ranges)?
             } else {

@@ -113,7 +113,7 @@ fn corrupt_entries_are_rebuilt_and_reported() {
     let executor = Executor::new(&pool, Some(&cache), 1);
     let first = executor.run(&graph, &graph.select_all()).unwrap();
     let fingerprint = first.nodes()[&id("d.k.b")].fingerprint;
-    let path = cache.entry_path(id("d.k.b").as_str(), &fingerprint).unwrap();
+    let path = cache.by_item().entry_path(id("d.k.b").as_str(), &fingerprint).unwrap();
     fs::write(&path, b"garbage").unwrap();
     let second = executor.run(&graph, &graph.select_all()).unwrap();
     assert_eq!(counts.of("d.k.b"), 2);

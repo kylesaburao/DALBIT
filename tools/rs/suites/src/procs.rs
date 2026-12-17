@@ -80,12 +80,16 @@ impl Processes {
 
     /// Starts `cmd` under sh in a group of its own with `env` added, its output piped; `None` once the run has
     /// stopped. A suite starts before a stop's snapshot or not at all.
-    fn start(&self, cmd: &str, env: &[(String, String)]) -> io::Result<Option<Child>> {
+    fn start(&self, cmd: &str, env: &[(String, String)], dir: Option<&std::path::Path>) -> io::Result<Option<Child>> {
         let mut inner = self.inner();
         if inner.stopped {
             return Ok(None);
         }
-        let child = Command::new(SHELL)
+        let mut command = Command::new(SHELL);
+        if let Some(dir) = dir {
+            command.current_dir(dir);
+        }
+        let child = command
             .args([SHELL_COMMAND, cmd])
             .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
             .stdin(Stdio::inherit())
@@ -126,7 +130,17 @@ impl Processes {
     /// # Errors
     /// When the shell can't be started or waited on.
     pub fn run_with_timeout(&self, cmd: &str, env: &[(String, String)], timeout: Duration) -> io::Result<SuiteRun> {
-        let Some(mut child) = self.start(cmd, env)? else {
+        self.run_in(cmd, env, None, timeout)
+    }
+
+    pub(crate) fn run_in(
+        &self,
+        cmd: &str,
+        env: &[(String, String)],
+        dir: Option<&std::path::Path>,
+        timeout: Duration,
+    ) -> io::Result<SuiteRun> {
+        let Some(mut child) = self.start(cmd, env, dir)? else {
             return Ok(SuiteRun {
                 code: None,
                 lines: Vec::new(),
@@ -258,7 +272,7 @@ mod tests {
         let marker = dir.join("x-written");
         let p = Processes::new();
         let cmd = format!("echo x; touch '{}'; sleep 900 & sleep 900", marker.display());
-        let mut child = p.start(&cmd, &[]).unwrap().unwrap();
+        let mut child = p.start(&cmd, &[], None).unwrap().unwrap();
         let began = Instant::now();
         while !marker.exists() {
             assert!(

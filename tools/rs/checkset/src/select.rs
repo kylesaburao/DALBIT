@@ -7,6 +7,7 @@
 //! - A wrapper in [`WRAPPERS_DIR`] changes the crate its [`CRATE_KEY`] line names, when that is a workspace crate.
 //! - A file the wrappers source ([`WRAPPER_HELPERS`]) changes the crate of every wrapper there that names it (a
 //!   `KEY=<its file name>` line, [`names_helper`]).
+//! - Mapped data also selects its reader crate when mixed changes require whole-crate testing.
 //! - Any other path (the README, a wrapper naming no crate) changes nothing.
 //! - Every crate that depends on a changed crate, transitively by path dependencies of any kind, is tested with it.
 //! - **Tests only:** when every changed path is a file in a crate's [`TESTS_DIR`] (the folder right under the crate's
@@ -40,10 +41,10 @@ pub const EVERYTHING_FILES: [&str; 8] = [
 pub const WRAPPERS_DIR: &str = "bin";
 /// Starts a wrapper's line naming the crate it builds (`CRATE=whichsuites`).
 pub const CRATE_KEY: &str = "CRATE=";
-/// The files in [`WRAPPERS_DIR`] the wrappers source, relative to the workspace root: the prebuilt cache's helper
+/// The files in [`WRAPPERS_DIR`] the wrappers source, relative to the workspace root: the checkout path helper and prebuilt cache's helper
 /// (tools/rs/README.md "prebuilt"), which a wrapper that names it runs its build and run through, so the crates whose
 /// wrapper tests cover it are those such wrappers name.
-pub const WRAPPER_HELPERS: [&str; 1] = ["bin/prebuilt"];
+pub const WRAPPER_HELPERS: [&str; 2] = ["bin/prebuilt", "bin/tree_path"];
 /// A crate's test folder: a change only to files in it tests without clippy.
 pub const TESTS_DIR: &str = "tests";
 /// The step that checks formatting (`cargo fmt --check`), and check.sh's name for it.
@@ -266,6 +267,9 @@ pub fn select(
             .filter(|name| names.contains(name.as_str()))
     };
     for path in changed {
+        if let Some(entry) = data::entry(path) {
+            hit.insert(entry.krate.to_owned());
+        }
         if let Some(name) = crate_of(workspace, path) {
             hit.insert(name.to_owned());
         } else if WRAPPER_HELPERS.contains(&path.as_str()) {

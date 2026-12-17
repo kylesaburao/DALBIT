@@ -134,7 +134,14 @@ fn run(args: &Args) -> Result<i32, Error> {
     };
     let keys = prepare::keys(&root, &suites, &patterns, modes, args.log.is_some());
     let items = prepare::items(&suites, &measured, &patterns, &pool);
-    let head = if modes.cache { head_state(&root) } else { None };
+    let head = if modes.cache {
+        keys.iter()
+            .flatten()
+            .next()
+            .and_then(|key| head_state(&root, &key.snapshot.0))
+    } else {
+        None
+    };
     let hooks = CacheHooks::new(&suites, keys, results, times, &timing, modes, &root, head);
     let run = Run {
         suites: &suites,
@@ -184,8 +191,8 @@ fn timing_for(args: &Args, root: &Path, suites: usize) -> Timing {
 
 /// The commit checked out and the paths that differ from it, for stored results' commit; `None` with a warning when
 /// git can't say.
-fn head_state(root: &Path) -> Option<(String, std::collections::BTreeSet<String>)> {
-    match repo::head(root).and_then(|head| Ok((head, repo::dirty_paths(root)?))) {
+fn head_state(root: &Path, snapshot: &Path) -> Option<(String, std::collections::BTreeSet<String>)> {
+    match repo::head(root).and_then(|head| Ok((head.clone(), repo::dirty_paths(root, snapshot, &head)?))) {
         Ok(state) => Some(state),
         Err(error) => {
             let _ = writeln!(io::stderr(), "{ERROR_PREFIX}stored results name no commit: {error}");

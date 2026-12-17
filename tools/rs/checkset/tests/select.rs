@@ -264,6 +264,11 @@ const FACADES: &str = "seoul-facades";
 fn pick_data(paths: &[&str]) -> Selection {
     let mut workspace = workspace();
     workspace.crates.push(Crate {
+        name: "plan".into(),
+        dir: "plan".into(),
+        deps: vec![],
+    });
+    workspace.crates.push(Crate {
         name: FACADES.to_owned(),
         dir: FACADES.to_owned(),
         deps: vec!["seoul-core".to_owned()],
@@ -355,4 +360,15 @@ fn the_shared_build_files_test_everything_and_a_readme_alone_nothing() {
         assert!(matches!(pick(&[file]), Selection::Everything { .. }), "{file}");
     }
     assert_eq!(pick(&["README.md"]), Selection::Nothing);
+}
+
+#[test]
+fn mixed_external_readers_survive_escalation() {
+    let page = bays_page();
+    let render = format!("{}plans/render_plan.py", checkset::data::TOP);
+    assert_eq!(pick_data(&[&page, &render]), crates(&[FACADES, "plan"], &[]));
+    let selected = pick_data(&[&page, &render, "checks/src/lib.rs"]).test_args();
+    for reader in [FACADES, "plan", "checks"] {
+        assert!(selected.iter().any(|arg| arg == reader), "{selected:?}");
+    }
 }

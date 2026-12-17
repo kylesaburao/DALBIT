@@ -2,9 +2,13 @@
 //! key, and the work items (which suites share a slot). Every way this loses the cache warns on stderr once and runs
 //! the suites uncached, so each suite's lines stay the Python's (the DONE line then counts no hits).
 
+use crate::error::Error;
+use crate::snapshot::Snapshot;
 use std::collections::BTreeSet;
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::Arc;
+use whichsuites::closures::Repo;
 
 use common::machine_lock::Pool;
 use whichsuites::consts::{FULL_SUITE_FILES, KIT_FILES};
@@ -54,8 +58,41 @@ pub fn keys(root: &Path, suites: &[Suite], patterns: &Patterns, modes: Modes, lo
     if !(modes.cache || modes.known_red || logged) {
         return none();
     }
-    let walked = Closures::walk(root, patterns, suites).and_then(|c| Ok((c, KeyContext::new(root)?)));
-    let (closures, context) = match walked {
+    let walked = (|| -> Result<_, Error> {
+        let mut repo = Repo::open(root)?;
+        // The live walk only bounds copying. Re-walk and hash the private tree, and decline
+        // caching when a dependency changed roots during capture.
+        let original = Closures::from_repo(&repo, patterns, suites);
+        let mut roots = BTreeSet::new();
+        for suite in suites {
+            if let Some(c) = original.get(suite) {
+                let paths = c
+                    .files
+                    .iter()
+                    .map(String::as_str)
+                    .chain(c.folders.iter().map(|(dir, _)| dir.as_str()))
+                    .chain(FULL_SUITE_FILES)
+                    .chain(
+                        crate::scan::formatters::FORMATTERS
+                            .iter()
+                            .flat_map(|t| t.configs.iter().copied()),
+                    );
+                for path in paths {
+                    if let Some(top) = path.split('/').next() {
+                        roots.insert(top.to_owned());
+                    }
+                }
+            }
+        }
+        let snapshot = Arc::new(Snapshot::capture(&mut repo, &roots)?);
+        Ok((
+            Closures::from_repo(&repo, patterns, suites),
+            KeyContext::snapshot(&repo.path, root)?,
+            snapshot,
+            original,
+        ))
+    })();
+    let (closures, context, snapshot, original) = match walked {
         Ok(found) => found,
         Err(error) => {
             warn(&format!("every suite runs uncached: {error}"));
@@ -66,6 +103,9 @@ pub fn keys(root: &Path, suites: &[Suite], patterns: &Patterns, modes: Modes, lo
         .iter()
         .map(|suite| {
             let closure = closures.get(suite)?;
+            if original.get(suite) != Some(closure) {
+                return None;
+            }
             let keyed = match context.key(suite, closure) {
                 Ok(keyed) => keyed,
                 Err(error) => Keyed::Uncacheable(error.to_string()),
@@ -75,7 +115,11 @@ pub fn keys(root: &Path, suites: &[Suite], patterns: &Patterns, modes: Modes, lo
             if closure.takes_kit {
                 files.extend(KIT_FILES.iter().map(|f| (*f).to_owned()));
             }
-            Some(SuiteKey { keyed, files })
+            Some(SuiteKey {
+                keyed,
+                files,
+                snapshot: Arc::clone(&snapshot),
+            })
         })
         .collect()
 }
