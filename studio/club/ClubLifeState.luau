@@ -50,6 +50,7 @@
 --   crowdLevel, crowdWarn    -- the crowd level's reader (VenueSignals.level's: read, changed) and the venue's level
 --                            -- warner (a ClubWarn), while its Crowd.Runner is on (ClubLifeLevel.bind's), else nil
 --   castLooks, vipLooks      -- the fixed cast as drawn at start: the pit's entries and the VIP floor's looks
+--   castWaves                -- ClubLifeSpawn return generation and in-flight slot reservations
 --   castBodies               -- castKind -> slot -> the fixed cast's body in the club for that slot (ClubLifeSpawn's;
 --                            -- cleared as one is removed), so a cast that left at Off comes back slot for slot
 --   connections              -- the connections ClubLife made, disconnected when its Script goes
@@ -150,6 +151,7 @@ export type State = {
 	djDownbeats: { [string]: number },
 	cues: { [string]: Cues },
 	castOn: boolean,
+	castWaves: Cast.Waves,
 	crowdLevel: CrowdLevel?,
 	crowdWarn: ((reason: string, detail: string?) -> ())?,
 	castLooks: { Cast.Entry },
@@ -195,6 +197,7 @@ local function new(venue: Venue.Venue, geo: Geo.Geo, rng: Random, sight: Raycast
 		djDownbeats = {},
 		cues = {},
 		castOn = true,
+		castWaves = Cast.waves(),
 		crowdLevel = nil,
 		crowdWarn = nil,
 		castLooks = {},

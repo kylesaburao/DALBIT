@@ -550,7 +550,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	local function planTo(to, wide)
 		return NpcWalk.plan(cfg.AgentRadius, wide, narrow, function(radius: number)
 			return compute(radius, to)
-		end, isPocket)
+		end, isPocket, keep)
 	end
 	-- the walk's way to goal (NpcPlan.way, within reach; a legacy or direct walk's is its plan): a leg (from a short
 	-- path's end or a stand point) gets goal as its last waypoint, walked straight
@@ -564,7 +564,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		end)
 		local found, foundPath, how = NpcPlan.way(goal, reach, cfg, NpcCast.turnAt(goal, cfg), waypointAt, function()
 			return planTo(goal, widen)
-		end, q)
+		end, q, keep)
 		if found ~= nil and how == NpcPlan.Way.Leg then
 			table.insert(found, { Position = goal })
 		end
@@ -616,6 +616,10 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 			NpcWalk.stats.planHits += 1
 		else
 			local found, foundPath, how = way()
+			if keep ~= nil and not keep() then
+				h:MoveTo(npc.root.Position)
+				return false, WHY.Halted
+			end
 			trial.plans += 1
 			if found ~= nil then
 				points, planned = found, foundPath

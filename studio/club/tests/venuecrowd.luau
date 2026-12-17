@@ -75,7 +75,7 @@ local function world()
 		retired = {} :: { FakeBody },
 		spawnFails = false,
 	}
-	w.adapter = {
+	local adapter: VenueCrowd.Adapter = {
 		spawn = function(lookIndex: number, at: Point): VenueCrowd.Body?
 			if w.spawnFails then
 				return nil
@@ -99,6 +99,7 @@ local function world()
 			return arrival
 		end,
 	}
+	w.adapter = adapter
 	function w.finish()
 		local walks = w.pending
 		w.pending = {}
@@ -239,6 +240,86 @@ test("ECLIPSE's levels through a runner: Off 0, Low 16, Night 24, Full 32", func
 	run(w, s, SETTLE)
 	eq(r:count(), 32, "Full")
 	r:stop()
+end)
+
+for _, restart in { false, true } do
+	test("a suspended arrival batch ends at stop, restart=" .. tostring(restart), function()
+		local w, s = world(), signals(LEVELS.Low)
+		local spawnBody = w.adapter.spawn
+		w.adapter.spawn = function(look, at)
+			w.adapter.spawn = spawnBody
+			coroutine.yield()
+			return spawnBody(look, at)
+		end
+		local r = runner(w, s, STADIUM, "Stadium", 2)
+		r:start()
+		local tick = coroutine.create(function()
+			run(w, s, 2)
+		end)
+		assert(coroutine.resume(tick))
+		r:stop()
+		if restart then
+			r:start()
+		end
+		assert(coroutine.resume(tick))
+		eq(r:count(), 0, "obsolete tick admitted arrivals")
+		eq(#w.bodies, 1, "obsolete tick built another body")
+		eq(#w.retired, 1, "late build retired once")
+		if restart then
+			run(w, s, 2)
+			eq(r:count(), FLOW.ArriveRate * TICK, "fresh ticks still admit arrivals")
+			r:stop()
+		end
+	end)
+end
+
+test("cancelled unseen arrivals never walk out or accumulate across repeated level changes", function()
+	local w, s = world(), signals(LEVELS.Full)
+	local o = opts(w, s, { Low = 0, Night = 1, Full = 1 }, "Lift", 1)
+	o.adapter.unseen = function()
+		return true
+	end
+	local r = VenueCrowd.new(o)
+	r:start()
+	local function tick()
+		s.now += TICK
+		for _, cb in s.onTick do
+			cb(s.now)
+		end
+	end
+	tick()
+	for cycle = 1, 3 do
+		s.set(LEVELS.Full)
+		tick()
+		eq(r:bodies(), 1, "waiting to appear")
+		s.set(LEVELS.Low)
+		tick()
+		eq(r:bodies(), 0, "no hidden leaver")
+		eq(#w.retired, cycle, "one retirement")
+		eq(#w.pending, 1, "no departure walk")
+		w.finish()
+	end
+	r:stop()
+end)
+
+test("a competing claim during construction changes the destination or defers admission", function()
+	for _, available in { true, false } do
+		local w, s = world(), signals(LEVELS.Full)
+		local o = opts(w, s, { Low = 0, Night = 1, Full = 1 }, "Claim", 1)
+		o.free = function(i)
+			return if #w.bodies == 0 then i == 1 else available and i == 2
+		end
+		local r = VenueCrowd.new(o)
+		r:start()
+		run(w, s, 2)
+		if available then
+			check(w.bodies[1].at == o.spots[2], "walked to occupied spot")
+		else
+			eq(r:bodies(), 0, "no placement remains")
+			eq(#w.retired, 1, "unplaced body removed")
+		end
+		r:stop()
+	end
 end)
 
 test("free: a spot others hold is never taken, and the runner stops short when none is free", function()

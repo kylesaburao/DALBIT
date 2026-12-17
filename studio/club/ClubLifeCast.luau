@@ -5,6 +5,8 @@
 -- modules (HouseRules.roster, Clubbers) and the one Random are passed in, so the draws come in ClubLife's order. Values
 -- from cfg (Kit.ClubLife: Dancers, ClubberShare, ClubberDancerLooks, RaveShare, StartDancing).
 --
+--   ClubLifeCast.wave(waves) -> current     invalidate older return loops
+--   ClubLifeCast.build(waves, kind, slot, spawn) -> body?   reserve a cast slot across a yielding build
 --   ClubLifeCast.split(looks, djRole, dancerRole) -> (dancerPool, hinaLook?)
 --       -- ClubLooks.LOOKS by role: the dancer looks in their order, and the DJ's look (the last with djRole)
 --   ClubLifeCast.dancers(dancerPool, clubberLooks, raveLooks, cfg, rules, rng) -> { Entry }
@@ -160,6 +162,34 @@ end
 
 function ClubLifeCast.dancingCount(n: number, share: number): number
 	return math.round(n * share)
+end
+
+export type Waves = { generation: number, pending: { [string]: { [number]: boolean } } }
+function ClubLifeCast.waves(): Waves
+	return { generation = 0, pending = {} }
+end
+
+function ClubLifeCast.wave(waves: Waves): () -> boolean
+	waves.generation += 1
+	local mine = waves.generation
+	return function()
+		return waves.generation == mine
+	end
+end
+
+function ClubLifeCast.build<T>(waves: Waves, kind: string, slot: number, spawnBody: () -> T?): T?
+	local pending = waves.pending[kind]
+	if pending == nil then
+		pending = {}
+		waves.pending[kind] = pending
+	end
+	if pending[slot] then
+		return nil
+	end
+	pending[slot] = true
+	local body = spawnBody()
+	pending[slot] = nil
+	return body
 end
 
 return table.freeze(ClubLifeCast)

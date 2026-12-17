@@ -234,6 +234,33 @@ local function off(dx: number): NpcPlan.Point
 	return { X = GOAL.X + dx, Y = GOAL.Y, Z = GOAL.Z }
 end
 
+test("a superseded walk stops before another radius, stand search or fallback", function()
+	local q, asks = legWorld(math.huge, true)
+	local probes = 0
+	local function keep(): boolean
+		return probes == 0
+	end
+	local function compute(): ({ NpcPlan.Point }?, string?)
+		probes += 1
+		return nil, nil
+	end
+	local function plan()
+		return NpcPlan.plan(2, nil, 1, compute, function()
+			return false
+		end, keep)
+	end
+	local points, _, how = NpcPlan.way(GOAL, TOL, CFG, 0, pointAt, plan, q, keep)
+	eq(probes, 1, "no narrow retry")
+	eq(#asks, 0, "no stand probe")
+	eq(points, nil, "no stale placement")
+	eq(how, nil, "no fallback")
+	local function stillSearching(): boolean
+		return #asks == 0
+	end
+	eq(NpcPlan.finalLeg(GOAL, CFG, 0, q, stillSearching), nil, "cancelled final leg")
+	eq(#asks, 1, "stopped at first cancelled candidate")
+end)
+
 test("way: a path ending within tolerance is kept as planned, and no stand point is asked", function()
 	local q, plan, asks = wayWorld(off(TOL / 2), true, 0)
 	local points, path, how, start = NpcPlan.way(GOAL, TOL, CFG, 0, pointAt, plan, q)

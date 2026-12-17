@@ -114,7 +114,10 @@ function ClubLifeExit.appear(S: S, npc: State.Npc, back: () -> boolean): boolean
 		end
 		task.wait(C.Tick)
 	end
-	ClubLifeExit.remove(S, npc)
+	-- An unseen extra can be retired by its owner while this wait sleeps.
+	if table.find(S.npcs, npc) ~= nil then
+		ClubLifeExit.remove(S, npc)
+	end
 	return false
 end
 
