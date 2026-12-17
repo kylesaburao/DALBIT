@@ -15,6 +15,7 @@
 -- the plain lines byte for byte. Snapshot.line and Snapshot.sum take no frame. The frame's module and Kit (for
 -- Kit.Y0) are required only when a frame is passed, so a caller that loads Snapshot alone (the Seoul tools' tests)
 -- needs neither.
+-- Snapshot.diffPages(a,b,modelRows,cap?,frame?) captures one immutable comparison. Read every page in order.
 -- Mirror of studio/build/Snapshot.luau in the project folder.
 local Snapshot = {}
 
@@ -379,8 +380,7 @@ end
 -- "rows changed <k> removed <r> added <s>", then at most cap (DIFF_CAP) lines
 -- "- <key> | <line>" (only in a) or "+ <key> | <line>" (only in b), in key order.
 -- With a frame, both roots are read in it (two builds on the same frame, such as a backup and its sibling build).
-function Snapshot.diff(a: Instance, b: Instance, modelRows: boolean, cap: number?, frame: Frame?): string
-	local most = cap or Snapshot.DIFF_CAP
+local function compare(a: Instance, b: Instance, modelRows: boolean, most: number, frame: Frame?): (string, { string })
 	local place = placeOf(frame)
 	local allA, rowsA = collect(a, modelRows, place)
 	local allB, rowsB = collect(b, modelRows, place)
@@ -424,8 +424,27 @@ function Snapshot.diff(a: Instance, b: Instance, modelRows: boolean, cap: number
 		.. removed
 		.. " added "
 		.. added
-		.. "\n"
-		.. table.concat(out)
+		.. "\n",
+		out
+end
+
+function Snapshot.diff(a: Instance, b: Instance, modelRows: boolean, cap: number?, frame: Frame?): string
+	local summary, lines = compare(a, b, modelRows, cap or Snapshot.DIFF_CAP, frame)
+	return summary .. table.concat(lines)
+end
+
+function Snapshot.diffPages(a: Instance, b: Instance, modelRows: boolean, cap: number?, frame: Frame?): { string }
+	local size = cap or Snapshot.DIFF_CAP
+	assert(size >= 1 and size % 1 == 0, "Snapshot.diffPages needs a positive integer page size")
+	local summary, lines = compare(a, b, modelRows, math.huge, frame)
+	local count = math.max(1, math.ceil(#lines / size))
+	local pages: { string } = {}
+	for i = 1, count do
+		local first = (i - 1) * size + 1
+		local last = math.min(i * size, #lines)
+		pages[i] = summary .. `page {i} of {count}\n` .. table.concat(lines, "", first, last)
+	end
+	return table.freeze(pages)
 end
 
 return Snapshot

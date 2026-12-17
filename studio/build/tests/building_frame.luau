@@ -13,7 +13,8 @@ local BuildingFrame = require("../BuildingFrame")
 type Frame = BuildingFrame.Frame
 
 local IDENTITY: Frame = table.freeze({ plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 })
-local MOVE: Frame = table.freeze({ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 })
+local MOVE: Frame =
+	table.freeze({ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 })
 local TOL = 1e-9 -- studs or degrees: double rounding on values of a few thousand
 local POINTS = {
 	{ 0, 0, 0 },
@@ -55,6 +56,15 @@ for _, deg in { -180, -179.5, -90, -0, 0, 45.25, 180 } do
 	yawsSame = yawsSame and BuildingFrame.worldYawToPlate(IDENTITY, deg) == deg
 end
 check(yawsSame, "identity: an Orientation's Y comes back as it is, -180 and 180 included")
+-- The column probe casts along a plan diagonal from its transformed midpoint.
+for _, frame in { IDENTITY, MOVE } do
+	local p, q = POINTS[2], POINTS[4]
+	local x, y, z = BuildingFrame.plateToWorld(frame, p[1], p[2], 0)
+	local u, v, w = BuildingFrame.plateToWorld(frame, q[1], q[2], 0)
+	local dx, dy, dz = BuildingFrame.plateVectorToWorld(frame, q[1] - p[1], q[2] - p[2], 0)
+	check(near(dx, u - x) and near(dy, v - y) and near(dz, w - z), "diagonal ray follows the transformed endpoints")
+end
+
 -- a stand-in model that fails on any move (a plain table: no Roblox types offline)
 local untouched = {
 	PivotTo = function()
@@ -68,14 +78,22 @@ BuildingFrame.setModel(IDENTITY, 0, untouched :: any)
 check(true, "identity: setModel touches nothing")
 
 local wx, wy, wz = BuildingFrame.plateToWorld(MOVE, 68, 134, 0)
-check(near(wx, 1460.116) and near(wy, 12) and near(wz, -231.491),
-	"move: the anchor (68, 134, 0) stands at world (1460.116, 12, -231.491)")
+check(
+	near(wx, 1460.116) and near(wy, 12) and near(wz, -231.491),
+	"move: the anchor (68, 134, 0) stands at world (1460.116, 12, -231.491)"
+)
 local roundTrip, lengths = true, true
 for _, p in POINTS do
 	local x, y, z = p[1], p[2], p[3]
 	local px, py, pz = BuildingFrame.worldToPlate(MOVE, BuildingFrame.plateToWorld(MOVE, x, y, z))
 	local dx, dy, dz = BuildingFrame.worldVectorToPlate(MOVE, BuildingFrame.plateVectorToWorld(MOVE, x, y, z))
-	roundTrip = roundTrip and near(px, x) and near(py, y) and near(pz, z) and near(dx, x) and near(dy, y) and near(dz, z)
+	roundTrip = roundTrip
+		and near(px, x)
+		and near(py, y)
+		and near(pz, z)
+		and near(dx, x)
+		and near(dy, y)
+		and near(dz, z)
 	local vx, vy, vz = BuildingFrame.plateVectorToWorld(MOVE, x, y, z)
 	lengths = lengths and near(vx * vx + vy * vy + vz * vz, x * x + y * y + z * z)
 end

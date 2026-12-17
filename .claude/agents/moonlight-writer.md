@@ -41,13 +41,12 @@ root), the commits being deployed, the release from the director, and the gates 
   the district and the Building included) and `SeoulBuild.swap` write the root's swap stamp (`SwapStamp`) themselves.
 - **The Building may take the chunk route** (`docs/ops/build.md` "The Building"): a kit unparented and named `Building`,
   `cap = SeoulGraft.BUILDING_CAP`, no stamp; units holding a union always list, and `plan.refused` goes to the whole swap.
-- Trial diff: `S.diff(live, kit, false)`. Compare it with the expected diff line by line. **Stop and report** on
+- Trial diff: capture `S.diffPages(live, kit, false)` once (pass the frame for the Building). Compare every numbered page with the expected diff line by line before moving anything. **Stop and report** on
   any change outside the expected diff, an unanchored part, a change outside `Workspace.Dalbit` (or the context
   root), a part-cap breach (the cap in `docs/ops/rules.md` "The part cap"), or a script error. Don't improvise a fix on the live
   place: leave the kit unparented where it is, and report.
 - **Keep, resolve, resume** (the user, 2026-11-11: "Don't abort and revert if issue, keep and resolve then resume"): an issue during a MOONLIGHT turn pauses it; it never undoes what is already applied. Keep every applied section and its backups, leave a built but unapplied kit where it is, report the issue with the place's state, and wait. The builder (through the director when it needs a decision) resolves it, and the turn resumes from where it paused. No `SeoulGraft.revert`, no backup swapped back, unless the user asks for it.
-- Swap, for a root-level swap: move the old root to ServerStorage as `<Root>_<turn name>` (the backup), then rename the kit to the live
-  name, so two copies never overlap in Workspace.
+- Swap, for a root-level swap: move the old root to ServerStorage as `<Root>_<turn name>` (the backup), then use the whole-swap recipe in `docs/ops/build.md` to publish and verify a fresh swap stamp on the replacement.
 - Sky mask, last: after every other swap of the turn, from a fresh Build5o tree, run the instant stale check, then
   spawn the `skymask` kind, poll its status, and swap (`docs/ops/build.md` "Rebuild the sky mask last"); cancel it
   only to stop. On the mask's first turn only, before its first build, `SwapStamp.write` each root of

@@ -69,6 +69,13 @@ local second = SwapStamp.write(fresh)
 check(second ~= first and SwapStamp.read(fresh) == second, "a second write leaves a new token")
 check(issued == 2, "each write takes one token from HttpService")
 
+local replacement = newRoot()
+check(SwapStamp.read(replacement) == nil, "whole replacement starts unstamped")
+local published = SwapStamp.publish(replacement, "Building")
+check(
+	replacement.Name == "Building" and SwapStamp.read(replacement) == published and published ~= second,
+	"whole swap publishes a fresh stamp"
+)
 check(table.isfrozen(SwapStamp), "the module is frozen")
 
 if failures > 0 then

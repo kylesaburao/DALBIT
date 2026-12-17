@@ -12,6 +12,7 @@
 --   SwapStamp.write(root: Instance): string     writes a new token on root and returns it
 --   SwapStamp.writeToken(root, token): string   writes the given token on root and returns it (the pure half, for
 --                                               offline tests and callers that pass their token source in)
+--   SwapStamp.publish(root, name)     names a whole replacement and stamps it last, returning the verified token
 --   SwapStamp.read(root: Instance): string?     the token on root, nil when it has none or a non-string value
 -- HttpService is fetched inside token(), so requiring the module touches no service.
 -- ModuleScript at ServerStorage.DalbitBuild.SwapStamp. Mirror of studio/build/SwapStamp.luau in the project folder.
@@ -37,6 +38,13 @@ end
 function SwapStamp.read(root: Instance): string?
 	local value = root:GetAttribute(SwapStamp.Attr)
 	return if type(value) == "string" then value else nil
+end
+
+function SwapStamp.publish(root: Instance, name: string): string
+	root.Name = name
+	local token = SwapStamp.write(root)
+	assert(SwapStamp.read(root) == token, "SwapStamp.publish: replacement stamp did not stick")
+	return token
 end
 
 return table.freeze(SwapStamp)

@@ -113,6 +113,15 @@ local function buildAll(): { [number]: string }
 end
 
 local TILES = buildAll()
+test("publication requires every tile even with intact header and sums", function()
+	local tiles = table.clone(TILES)
+	eq(SkyMaskGrid.complete(H, tiles), true, "complete")
+	tiles[1] = nil
+	eq(SkyMaskGrid.complete(H, tiles), false, "missing first module")
+	tiles[TILES_X * TILES_Z + 1] = TILES[1]
+	eq(SkyMaskGrid.complete(H, tiles), false, "wrong index with matching count")
+	eq(SkyMaskGrid.complete(H, buildAll()), true, "full rebuild")
+end)
 
 -- catches: the encoder and decoder disagreeing on a cell, on either kind, or the tile index transposed
 test("every tile round-trips: each cell's code is the scene's, uniform and run-length", function()

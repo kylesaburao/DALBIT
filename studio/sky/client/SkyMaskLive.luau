@@ -25,7 +25,7 @@
 -- Glass<n> (SkyNames.Inst.Glass then digits), each returning { [index] = encoded faces } (WetGlass.encode's buckets)
 -- over distinct indices in the same range; other children are not read.
 -- When the folder is missing or its data is malformed (a module that fails to load, a header SkyMaskGrid.header
--- refuses, a non-string tile, an index out of range or in two modules, a tile that fails to decode on its first
+-- refuses, a missing or non-string tile, an index out of range or in two modules, a tile that fails to decode on its first
 -- lookup), it warns once, naming this module, and stays not ready for good. Malformed glass (the same faults in the
 -- Glass modules, or a bucket that fails to decode on its first lookup) warns once and leaves no glass wet; the mask
 -- stays ready.
@@ -167,6 +167,10 @@ local function load(): (SkyMaskGrid.Mask?, WetGlass.Glass?)
 	end
 	local tiles = readBuckets(folder, h, TILES_NAME, fail)
 	if tiles == nil then
+		return nil, nil
+	end
+	if not SkyMaskGrid.complete(h, tiles) then
+		fail("incomplete sky mask tile coverage")
 		return nil, nil
 	end
 	local buckets = readBuckets(folder, h, GLASS_NAME, failGlass)

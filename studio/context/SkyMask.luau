@@ -74,7 +74,7 @@
 --       Build5o job or a gate's task.spawn)
 --   SkyMask.liveFingerprint() -> string?
 --       the live ReplicatedStorage.DalbitSkyMask Header's Fingerprint, read from a clone of the module (require caches
---       a module per instance), or nil when the folder or a readable Header is missing
+--       a module per instance), or nil when the folder, header inventory or a tile module is missing
 --   SkyMask.rows(mask) -> string
 --       a mask folder's snapshot rows (SkyMaskPlan.rows over its Tiles<n> and Glass<n> modules, with Snapshot.sum)
 --   SkyMask.statsLine(stats) -> string
@@ -253,7 +253,20 @@ function SkyMask.liveFingerprint(): string?
 		return nil
 	end
 	local t = load(header)
-	return if t ~= nil and type(t.Fingerprint) == "string" then t.Fingerprint else nil
+	if t == nil or live == nil or type(t.Fingerprint) ~= "string" or type(t.TileModules) ~= "number" then
+		return nil
+	end
+	local count = t.TileModules
+	if count < 1 or count % 1 ~= 0 or count > #live:GetChildren() then
+		return nil
+	end
+	for i = 1, count do
+		local page = live:FindFirstChild(SkyNames.Inst.Tiles .. i)
+		if page == nil or not page:IsA("ModuleScript") then
+			return nil
+		end
+	end
+	return t.Fingerprint
 end
 
 function SkyMask.stale(): (boolean, string)
@@ -280,6 +293,7 @@ local function entries(mask: Instance, prefix: string, step: (() -> ())?): { [nu
 		assert(t ~= nil, `{WHO}: {why}`)
 		for index, s in t do
 			assert(type(index) == "number" and type(s) == "string", `{WHO}: {child:GetFullName()} has a bad entry`)
+			assert(out[index] == nil, "duplicate mask entry " .. index)
 			out[index] = s
 		end
 		if step ~= nil then
@@ -322,10 +336,12 @@ local function readLive(step: () -> (), stopped: () -> boolean): (Live?, string?
 			t.Quantum,
 			t.Fingerprint
 		)
+		local tiles = entries(live, SkyNames.Inst.Tiles, step)
+		assert(SkyMaskGrid.complete(h, tiles), "SkyMask: incomplete live tile coverage")
 		local settings, sums, marks = SkyMaskPlan.readSums(entries(live, SkyNames.Inst.Sums, step), step)
 		return {
 			header = h,
-			tiles = entries(live, SkyNames.Inst.Tiles, step),
+			tiles = tiles,
 			glass = entries(live, SkyNames.Inst.Glass, step),
 			settings = settings,
 			sums = sums,
@@ -833,8 +849,9 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 	enter(progress, SkyMaskPlan.Phase.Write)
 	local mask = Instance.new("Folder")
 	mask.Name = SkyMask.Name
-	module(SkyNames.Inst.Header, SkyMaskPlan.headerSource(h), mask)
+	assert(SkyMaskGrid.complete(h, tiles), "SkyMask: incomplete rebuilt tile coverage")
 	local tileModules = modules(SkyNames.Inst.Tiles, tiles, mask, step)
+	module(SkyNames.Inst.Header, SkyMaskPlan.headerSource(h, tileModules), mask)
 	local glassModules = modules(SkyNames.Inst.Glass, glass, mask, step)
 	modules(SkyNames.Inst.Sums, SkyMaskPlan.sumsEntries(s.settings, s.sums, s.marks, step), mask, step)
 	local counts = summary(tiles, glass, step)

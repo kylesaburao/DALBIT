@@ -220,6 +220,7 @@ return (current totals in [`docs/STATE.md`](../STATE.md)):
   `cap` of them (default `Snapshot.DIFF_CAP`, which keeps one
   `execute_luau` return small); the counts cover every changed line. A part
   that moved to another row shows as `-` in one row and `+` in the other.
+- For swap approval, use `Snapshot.diffPages(a, b, modelRows, cap, frame)` once. It returns a frozen array of strings, each with the complete counts and its page number. Compare all pages before a swap. A capped `diff` alone cannot prove an expected change beyond its last line.
 - Always require Snapshot from a fresh clone of the current `DalbitBuild`,
   whatever modules built the roots: a `DalbitBuild_*` backup's own Snapshot
   may lack `rows` and `diff`.

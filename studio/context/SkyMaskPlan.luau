@@ -15,7 +15,7 @@
 --       ModuleScript sources, each `return { [index] = "string", ... }`, holding entries in index order and each at
 --       most cap characters long; equal entries give equal sources. Raises on an entry that alone passes cap. step(),
 --       when given, after each entry (one %q of an entry, a tile's string at most)
---   SkyMaskPlan.headerSource(fields) -> string
+--   SkyMaskPlan.headerSource(fields, tileModules?) -> string
 --       a ModuleScript source returning the header's fields (SkyMaskGrid.Header's, numbers written to round-trip)
 --   SkyMaskPlan.rows(tiles, glass, faces, sum) -> string
 --       the mask's snapshot rows, each ending in "\n", as the .sums rows end:
@@ -296,7 +296,7 @@ function SkyMaskPlan.pack(entries: { [number]: string }, cap: number, step: (() 
 	return sources
 end
 
-function SkyMaskPlan.headerSource(f: HeaderFields): string
+function SkyMaskPlan.headerSource(f: HeaderFields, tileModules: number?): string
 	local function number(key: string, v: number): string
 		return `\t{key} = {string.format(NUMBER, v)},\n`
 	end
@@ -307,6 +307,7 @@ function SkyMaskPlan.headerSource(f: HeaderFields): string
 		.. number("Tile", f.Tile)
 		.. number("TilesX", f.TilesX)
 		.. number("TilesZ", f.TilesZ)
+		.. (if tileModules ~= nil then number("TileModules", tileModules) else "")
 		.. number("Base", f.Base)
 		.. number("Quantum", f.Quantum)
 		.. `\tFingerprint = {string.format("%q", f.Fingerprint)},\n`
