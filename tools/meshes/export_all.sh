@@ -18,14 +18,22 @@ run() {
   started=1
   local up=()
   for d in $done_dirs; do up+=(--uploaded $d); done
-  $B --background --factory-startup --python tools/meshes/build.py -- --items $items --specs $S --out $O/$name \
+  $B --background --factory-startup --python-exit-code 1 --python tools/meshes/build.py -- --items $items --specs $S --out $O/$name \
     --export --ids tools/meshes/ids.json --upload $U/cosmetics-$name $up > $O/$name.log 2>&1
   local rc=$?
   grep -E "Traceback|Error|reimport_ok False|AssertionError" $O/$name.log | head -5
+  if (( rc != 0 )); then
+    print -u2 -- "FAILED $name exit=$rc (see $O/$name.log)"
+    exit $rc
+  fi
+  if ! grep -qx DONE "$O/$name.log" || grep -q 'reimport_ok False' "$O/$name.log" || [[ ! -s "$U/cosmetics-$name/upload_list.tsv" ]]; then
+    print -u2 -- "FAILED $name incomplete export (see $O/$name.log)"
+    exit 1
+  fi
   echo "DONE $name exit=$rc"
   done_dirs+=($U/cosmetics-$name)
 }
-mkdir -p $O
+mkdir -p $O || exit $?
 run vip gold_moon_chopsticks,gold_moon_cup,vip_crescent_pin,midnight_velvet_scarf
 run premium gold_leaf_plate,obsidian_chopsticks,jade_tongs,moon_halo,starlight_shades,aurora_scarf,neon_fan,holo_lightstick,lantern_umbrella
 run shop-chopsticks chopsticks_bangjja_brass,chopsticks_lacquer,chopsticks_red_lacquer,chopsticks_titanium_2100
@@ -39,4 +47,8 @@ run shop-face face_hexa_mask,face_round_tinted,face_shield_shades_2100
 run shop-pocket pocket_umbra_square
 run shop-hand hand_brass_fan,hand_terrace_umbrella,hand_unbroken_lightstick
 run new head_gat_2100,chopsticks_najeon,pocket_norigae_charm,hand_mugunghwa_bouquet
+if (( ! started )); then
+  print -u2 -- "Unknown first batch: $START"
+  exit 1
+fi
 echo ALLDONE

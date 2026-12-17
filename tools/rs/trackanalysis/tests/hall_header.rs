@@ -43,3 +43,41 @@ fn the_hall_command_names_the_hall_folder_given() {
         format!("{HEADER_RUN} logs/venue other/hall")
     );
 }
+
+#[test]
+fn unknown_options_are_rejected_before_run() -> std::io::Result<()> {
+    let result = std::process::Command::new(env!("CARGO_BIN_EXE_trackanalysis"))
+        .current_dir(env!("CARGO_TARGET_TMPDIR"))
+        .args(["--chek", "bands"])
+        .output()?;
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("--chek"));
+    Ok(())
+}
+
+#[test]
+fn missing_venue_or_hall_root_preserves_both_outputs() -> Result<(), Box<dyn std::error::Error>> {
+    use std::fs;
+    use trackanalysis::run::{Options, run};
+    let repo = Path::new(env!("CARGO_TARGET_TMPDIR")).join("missing-roots");
+    for output in [TRACK_DATA, HALL_TRACK_DATA] {
+        let path = repo.join(output.path);
+        fs::create_dir_all(path.parent().ok_or("no folder")?)?;
+        fs::write(path, output.name)?;
+    }
+    let absent = repo.join("absent");
+    for folder in [&absent, &repo] {
+        let options = Options {
+            folder: folder.clone(),
+            hall_folder: Some(absent.clone()),
+            check: false,
+            gaps: false,
+        };
+        let error = run(&repo, &options).err().ok_or("accepted missing logs")?;
+        assert!(error.to_string().contains("absent"));
+        for output in [TRACK_DATA, HALL_TRACK_DATA] {
+            assert_eq!(fs::read_to_string(repo.join(output.path))?, output.name);
+        }
+    }
+    Ok(())
+}

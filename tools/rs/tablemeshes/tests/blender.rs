@@ -119,3 +119,46 @@ fn a_bad_command_line_is_a_usage_error() {
     assert_eq!(run(&dir, &fake, &["blender", "-b"], &[]).status.code(), Some(2));
     assert_eq!(run(&dir, &fake, &["bake"], &[]).status.code(), Some(2));
 }
+
+#[test]
+fn cosmetics_batch_never_announces_or_reuses_a_failed_export() {
+    let (dir, fake) = test_dir("cosmetics");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../meshes/export_all.sh");
+    fs::write(
+        &fake,
+        r#"#!/bin/sh
+echo "$*" >> "$MOONLIGHT_ROOT/calls"
+case "$*" in *"--python-exit-code 1 --python "*) ;; *) exit 99;; esac
+if [ "$FAKE_MODE" = "error" ]; then exit 17; fi
+while [ "$1" != --upload ]; do shift; done
+mkdir -p "$2"
+echo header > "$2/upload_list.tsv"
+if [ "$FAKE_MODE" = "bad" ]; then echo 'reimport_ok False'; fi
+echo DONE
+"#,
+    )
+    .unwrap();
+    for (mode, code) in [("error", 17), ("bad", 1), ("ok", 0)] {
+        let calls = dir.join("calls");
+        fs::write(&calls, "").unwrap();
+        let output = Command::new("zsh")
+            .arg(&script)
+            .arg(dir.join("out"))
+            .arg("specs.json")
+            .env("MOONLIGHT_ROOT", &dir)
+            .env("MOONLIGHT_UPLOADS", dir.join("uploads"))
+            .env(PROGRAM_ENV, &fake)
+            .env("FAKE_MODE", mode)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(code), "{output:?}");
+        assert_eq!(stdout(&output).contains("ALLDONE"), code == 0);
+        let log = fs::read_to_string(&calls).unwrap();
+        if code == 0 {
+            assert!(log.contains("--uploaded "));
+        } else {
+            assert_eq!(log.lines().count(), 1);
+            assert!(!stdout(&output).contains("DONE vip"));
+        }
+    }
+}

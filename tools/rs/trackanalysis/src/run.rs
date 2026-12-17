@@ -179,12 +179,103 @@ fn analyse_keys(
     Ok(analyses)
 }
 
-/// Writes `text` to `output`'s file, or with `check` compares it with the committed file; one line either way.
+/// An exclusively created sibling of the destination. Even when the OS
+/// temporary directory is on another mount, replacement stays on one volume.
+struct Stage(Option<PathBuf>);
+
+impl Stage {
+    fn write(destination: &Path, bytes: &[u8]) -> std::io::Result<Self> {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static SERIAL: AtomicUsize = AtomicUsize::new(0);
+        let temp = destination.with_file_name(format!(
+            ".trackanalysis-{}-{}.tmp",
+            std::process::id(),
+            SERIAL.fetch_add(1, Ordering::Relaxed)
+        ));
+        let mut file = fs::File::create_new(&temp)?;
+        let stage = Self(Some(temp));
+        let result = file.write_all(bytes);
+        drop(file);
+        result?;
+        Ok(stage)
+    }
+
+    fn replace(&mut self, destination: &Path) -> std::io::Result<()> {
+        let source = self
+            .0
+            .as_ref()
+            .ok_or_else(|| std::io::Error::other("already replaced"))?;
+        fs::rename(source, destination)?;
+        self.0 = None;
+        Ok(())
+    }
+}
+
+impl Drop for Stage {
+    fn drop(&mut self) {
+        if let Some(path) = &self.0
+            && let Err(error) = fs::remove_file(path)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            eprintln!("cannot clean up {}: {error}", path.display());
+        }
+    }
+}
+
+/// On a failed rename, undo only our own earlier replacements.
+fn publish(repo: &Path, outputs: &[(Output, String, usize)]) -> Result<()> {
+    let mut prior = Vec::new();
+    let mut staged = Vec::new();
+    for (output, text, _) in outputs {
+        let path = repo.join(output.path);
+        let old = match fs::read(&path) {
+            Ok(bytes) => Some(bytes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return err(format!("cannot read {}: {e}", output.path)),
+        };
+        prior.push(old);
+        staged.push(
+            Stage::write(&path, text.as_bytes()).map_err(|e| Error(format!("cannot stage {}: {e}", output.path)))?,
+        );
+    }
+    replace_all(repo, outputs, &mut staged, &prior)
+}
+
+fn replace_all(
+    repo: &Path,
+    outputs: &[(Output, String, usize)],
+    staged: &mut [Stage],
+    prior: &[Option<Vec<u8>>],
+) -> Result<()> {
+    for (i, (output, _, _)) in outputs.iter().enumerate() {
+        if let Err(e) = staged[i].replace(&repo.join(output.path)) {
+            let mut why = format!("cannot replace {}: {e}", output.path);
+            for ((previous, text, _), old) in outputs[..i].iter().zip(prior) {
+                let path = repo.join(previous.path);
+                if !fs::read(&path).is_ok_and(|bytes| bytes == text.as_bytes()) {
+                    why.push_str(&format!("; {} changed during publication, retained", previous.path));
+                    continue;
+                }
+                let restored = if let Some(bytes) = old {
+                    Stage::write(&path, bytes).and_then(|mut backup| backup.replace(&path))
+                } else {
+                    fs::remove_file(path)
+                };
+                if let Err(failure) = restored {
+                    why.push_str(&format!("; cannot restore {}: {failure}", previous.path));
+                }
+            }
+            return err(why);
+        }
+    }
+    Ok(())
+}
+
+/// Reports `text` to `output`'s file, or with `check` compares it with the committed file; one line either way.
 fn deliver(out: &mut Out, repo: &Path, output: &Output, text: &str, tracks: usize, check: bool) -> Result<bool> {
     let path = repo.join(output.path);
     let size = text.len();
     if !check {
-        fs::write(&path, text).map_err(|e| Error(format!("cannot write {}: {e}", output.path)))?;
         out.line(&format!("wrote {} ({size} bytes, {tracks} tracks)", output.path))?;
         return Ok(true);
     }
@@ -200,6 +291,11 @@ fn deliver(out: &mut Out, repo: &Path, output: &Output, text: &str, tracks: usiz
 
 /// The run: the venue tracks into TrackData, then, with a hall folder, the hall's into HallTrackData.
 pub fn run(repo: &Path, options: &Options) -> Result<Outcome> {
+    for root in std::iter::once(&options.folder).chain(&options.hall_folder) {
+        if !root.is_dir() {
+            return err(format!("not a band log directory: {}", root.display()));
+        }
+    }
     let mut out = Out(std::io::stdout().lock());
     let kit = KitValues::load(repo)?;
     for output in [&TRACK_DATA, &HALL_TRACK_DATA] {
@@ -225,6 +321,9 @@ pub fn run(repo: &Path, options: &Options) -> Result<Outcome> {
     };
     let mut ok = true;
     let analyses = analyse_keys(&mut out, &keys, &options.folder, &inputs, &TRACK_DATA, options.gaps)?;
+    if analyses.is_empty() {
+        return err(format!("no usable venue logs in {}", options.folder.display()));
+    }
     let source = source_name(&mut out, &options.folder, repo, &TRACK_DATA)?;
     let command = header_command(&source, None);
     let text = file_text(
@@ -236,18 +335,12 @@ pub fn run(repo: &Path, options: &Options) -> Result<Outcome> {
         &source,
         &command,
     )?;
-    ok &= deliver(&mut out, repo, &TRACK_DATA, &text, analyses.len(), options.check)?;
+    let mut outputs = vec![(TRACK_DATA, text, analyses.len())];
     if let Some(hall) = &options.hall_folder {
         let keys = hall_keys(repo)?;
         let analyses = analyse_keys(&mut out, &keys, hall, &inputs, &HALL_TRACK_DATA, options.gaps)?;
         if analyses.is_empty() {
-            let file = Path::new(HALL_TRACK_DATA.path)
-                .file_name()
-                .map_or(String::new(), |f| f.to_string_lossy().into_owned());
-            out.line(&format!(
-                "WARN no hall track has a log in {}, so {file} is not written",
-                hall.display()
-            ))?;
+            return err(format!("no usable hall logs in {}", hall.display()));
         } else {
             let hall_source = source_name(&mut out, hall, repo, &HALL_TRACK_DATA)?;
             let command = header_command(&source, Some(&hall_source));
@@ -260,8 +353,15 @@ pub fn run(repo: &Path, options: &Options) -> Result<Outcome> {
                 &hall_source,
                 &command,
             )?;
-            ok &= deliver(&mut out, repo, &HALL_TRACK_DATA, &text, analyses.len(), options.check)?;
+            outputs.push((HALL_TRACK_DATA, text, analyses.len()));
         }
+    }
+    // Both sources must be ready before the first output can change.
+    if !options.check {
+        publish(repo, &outputs)?;
+    }
+    for (output, text, count) in outputs {
+        ok &= deliver(&mut out, repo, &output, &text, count, options.check)?;
     }
     out.line(DONE)?;
     Ok(if ok { Outcome::Done } else { Outcome::CheckFailed })
@@ -280,4 +380,51 @@ pub fn repo_root() -> Result<PathBuf> {
         ));
     }
     Ok(PathBuf::from(py::strip(&String::from_utf8_lossy(&out.stdout))))
+}
+
+#[cfg(test)]
+mod publication {
+    use super::*;
+
+    #[test]
+    fn stages_beside_each_output_and_cleans_up() -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let root = luaubundle::TempDir::new("trackanalysis-output-")?;
+        let repo = root.path().join("checkout");
+        for output in [TRACK_DATA, HALL_TRACK_DATA] {
+            let path = repo.join(output.path);
+            fs::create_dir_all(path.parent().ok_or("missing parent")?)?;
+            let stage = Stage::write(&path, b"candidate")?;
+            let temp = stage.0.clone().ok_or("not staged")?;
+            assert_eq!(temp.parent(), path.parent());
+            assert_eq!(fs::read(&temp)?, b"candidate");
+            drop(stage);
+            assert!(!temp.exists());
+        }
+        publish(
+            &repo,
+            &[(TRACK_DATA, "venue".into(), 1), (HALL_TRACK_DATA, "hall".into(), 1)],
+        )?;
+        assert_eq!(fs::read_to_string(repo.join(TRACK_DATA.path))?, "venue");
+        assert_eq!(fs::read_to_string(repo.join(HALL_TRACK_DATA.path))?, "hall");
+        Ok(())
+    }
+
+    #[test]
+    fn second_replacement_failure_restores_the_first_file() -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let repo = luaubundle::TempDir::new("trackanalysis-test-")?;
+        let venue = repo.path().join(TRACK_DATA.path);
+        fs::create_dir_all(venue.parent().ok_or("no folder")?)?;
+        fs::write(&venue, "original")?;
+        let hall = repo.path().join(HALL_TRACK_DATA.path);
+        let outputs = [(TRACK_DATA, "new".into(), 1), (HALL_TRACK_DATA, "hall".into(), 1)];
+        let mut staged = [Stage::write(&venue, b"new")?, Stage::write(&hall, b"hall")?];
+        // Invalidate the second destination after both writes have staged.
+        fs::create_dir(&hall)?;
+        let result = replace_all(repo.path(), &outputs, &mut staged, &[Some(b"original".to_vec()), None]);
+        assert!(result.is_err());
+        drop(staged);
+        assert_eq!(fs::read_dir(hall.parent().ok_or("missing parent")?)?.count(), 2);
+        assert_eq!(fs::read_to_string(venue)?, "original");
+        Ok(())
+    }
 }

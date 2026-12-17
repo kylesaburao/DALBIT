@@ -88,7 +88,14 @@ pub fn parse(text: &str, format: Format, file: &str) -> Result<List, Error> {
         Format::Tsv => !line.trim().is_empty(),
         Format::Markdown => line.trim_start().starts_with(PIPE) && !is_rule(line.trim()),
     };
-    let mut rows = lines.iter().enumerate().filter(|(_, line)| is_row(line));
+    // The exporter separates its reused-swatches table with prose. Stop
+    // at the end of the upload table, keeping all following lines intact.
+    let mut rows = lines
+        .iter()
+        .enumerate()
+        .skip_while(|(_, line)| !is_row(line))
+        .take_while(|(_, line)| format == Format::Tsv || line.trim_start().starts_with(PIPE))
+        .filter(|(_, line)| is_row(line));
     let Some((_, header)) = rows.next() else {
         return Err(Error::format(file, 0, "no header line"));
     };
