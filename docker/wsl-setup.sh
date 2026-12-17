@@ -17,7 +17,7 @@
 #   2. Each tool, idempotently: rust (rustup and the pinned toolchain), luau and luau-analyze (built from the pinned
 #      tag), luau-lsp, rojo, stylua, gh, jq, ffmpeg and ffprobe, selene (built from its pinned commit), Blender (amd64;
 #      arm64 prints SKIP), the pinned Python packages in a venv, and the PATH tools of tools/rs (mjob with mwait and
-#      mtargets, mstatus, msizes, mcheck), stamped by the tools/rs tree id so a rerun skips them. A tool already on
+#      mtargets, mstatus, msizes, mcheck), stamped by their build inputs so a rerun skips them. A tool already on
 #      PATH at the pinned version (wherever it lives) prints `PASS <tool> <version> (already)` and is left alone;
 #      otherwise it is downloaded, sha checked, installed and verified and prints `PASS <tool> <version>`. Any failure
 #      prints `FAIL <tool>: <why>` and exits 1.
@@ -303,23 +303,23 @@ install_venv() {
   say "PASS python-venv numpy $NUMPY_VERSION matplotlib $MATPLOTLIB_VERSION Pillow $PILLOW_VERSION"
 }
 
-TREE=$(git -C "$REPO" rev-parse HEAD:tools/rs 2>/dev/null)
+. "$HERE/path-tools.sh" || exit 1
 install_bin() { # stamp name, a binary it installs, cargo install arguments (the entrypoint's way: one stamp per install)
   stamp=$1 bin=$2
   shift 2
+  TREE=$(install_key "$REPO" "$stamp") || die "$stamp" "cannot fingerprint install inputs"
   short=$(printf '%.12s' "$TREE")
-  if [ "$(cat "$STAMPS/$stamp" 2>/dev/null)" = "$TREE" ] && have "$bin"; then
+  if [ "$(cat "$STAMPS/$stamp" 2>/dev/null)" = "$TREE" ] && outputs_present "$stamp" "$bin"; then
     say "PASS $stamp tools/rs@$short (already)"
     return
   fi
   say "INFO installing $stamp from tools/rs (a cold build takes minutes)"
   (cd "$REPO/tools/rs" && run_logged "$stamp" cargo install --locked "$@") || exit 1
-  have "$bin" || die "$stamp" "$bin is not on PATH after the install"
+  outputs_present "$stamp" "$bin" || die "$stamp" "missing PATH binary after installation"
   echo "$TREE" >"$STAMPS/$stamp"
   say "PASS $stamp tools/rs@$short"
 }
 install_path_tools() {
-  [ -n "$TREE" ] || die tools/rs "no git tree id for tools/rs at HEAD of $REPO"
   install_bin mjob mwait --path mjob --bin mwait --bin mtargets
   install_bin mstatus mstatus --path mstatus
   install_bin msizes msizes --path msizes
