@@ -14,7 +14,7 @@ use geom::Milli;
 use kit::Kit;
 use luaupage::{Map, Value};
 use seoul_below::block::{select, select_model};
-use seoul_below::doors::{FIXTURE, read};
+use seoul_below::doors::{FACTS_PATH, FIXTURE, read};
 use seoul_below::fact::PATH as FACT_PATH;
 use seoul_below::house::House;
 use seoul_below::keep::Walls;
@@ -27,6 +27,32 @@ use seoul_below::tables::{head_points, lobby_room};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+#[test]
+fn moving_a_published_jamb_onto_a_landing_blocks_it() {
+    let root = repo();
+    let live = read(&root.join(FACTS_PATH)).unwrap();
+    let out = run(&root, &live).unwrap();
+    let house = House::read(&Kit::load(&root).unwrap()).unwrap();
+    let place = &out
+        .report
+        .iter()
+        .find(|r| r.place.tower == seoul_core::facts::tower_key::TowerKey::Gust.key())
+        .unwrap()
+        .place;
+    let mut inputs = live[&place.tower].clone();
+    let heads = [place.shaft, place.landing];
+    let mut pages = Pages::read(&root.join(seoul_below::node::PAGES_DIR)).unwrap();
+    let stair = head_points(pages.section_mut().unwrap(), &Lift::new(&place.letter).stair()).unwrap();
+    assert!(
+        Hall::new(&inputs, stair.clone(), &house)
+            .unwrap()
+            .fails(&heads)
+            .is_none()
+    );
+    inputs.jambs[0].outline = place.landing.poly().into_iter().map(|(x, y)| [x, y]).collect();
+    assert!(Hall::new(&inputs, stair, &house).unwrap().fails(&heads).is_some());
 }
 
 fn m(v: f64) -> Milli {

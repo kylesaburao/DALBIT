@@ -17,7 +17,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use seoul_below::doors::{FIXTURE, read};
+use seoul_below::doors::{FACTS_PATH, read};
 use seoul_below::fact::PATH as FACT_PATH;
 use seoul_below::node::run;
 use seoul_below::{BelowError, Result};
@@ -69,7 +69,7 @@ fn repo_root() -> Result<PathBuf> {
 /// The run (module doc); its exit code.
 fn go(write: bool) -> Result<u8> {
     let root = repo_root()?;
-    let halls = read(&root.join(CRATE_DIR).join(FIXTURE))?;
+    let halls = read(&root.join(FACTS_PATH))?;
     let out = run(&root, &halls)?;
     for r in &out.report {
         let p = &r.place;

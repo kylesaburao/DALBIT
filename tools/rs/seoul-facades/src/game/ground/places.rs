@@ -326,8 +326,9 @@ pub fn read(folder: &Path) -> Result<BTreeMap<TowerKey, Places>> {
 /// the committed Towers page in `folder` (`studio/context`).
 pub fn read_run(repo: &Path, folder: &Path) -> Result<BTreeMap<TowerKey, Places>> {
     let at = At::new(TOWERS_SECTION);
-    let tree = read_tree(&folder.join(format!("{}{MODULE_EXT}", section_module(TOWERS_SECTION))))?;
-    let section = at.map(&tree, TOWERS_SECTION)?;
+    // LobbyOpenings is literal on the section root. Parts and their page joins are not run inputs.
+    let page = luaupage::read_page_file(&folder.join(format!("{}{MODULE_EXT}", section_module(TOWERS_SECTION))))?;
+    let section = at.map(&page.ret, TOWERS_SECTION)?;
     let heads = below_heads(repo)?;
     places(&at, at.map(&heads, key::BELOW_HEADS)?, section)
 }

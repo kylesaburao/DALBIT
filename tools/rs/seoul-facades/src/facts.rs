@@ -18,10 +18,7 @@ use crate::run::RunOut;
 use crate::run::error::{Result, RunError};
 use crate::run::openings::{DoorFact, SolidFact};
 
-/// The file in the repo.
-pub const FACTS_PATH: &str = "tools/rs/seoul-facades/facts/towers.json";
-/// The shape's number: a reader refuses another.
-pub const SCHEMA: u32 = 3;
+pub use seoul_core::facts::tower_key::{FACTS_PATH, SCHEMA};
 
 /// The whole file.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

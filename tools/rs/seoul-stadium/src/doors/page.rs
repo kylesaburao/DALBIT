@@ -12,7 +12,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use luaupage::{Expr, Map, Page, Row, Value, read_page_file, resolve};
+use luaupage::{Expr, Map, Page, Row, Value, parse_page, resolve};
 use seoul_core::assemble::headers::{MODULE_EXT, section_module};
 use seoul_core::decode::{DecodedSection, decode_section};
 use seoul_core::rows::house::house_id;
@@ -29,6 +29,8 @@ pub struct Module {
     pub name: String,
     /// Its file.
     pub path: PathBuf,
+    /// Original bytes, including whitespace discarded when parsing.
+    pub original: std::sync::Arc<str>,
     /// Its page.
     pub page: Page,
 }
@@ -45,23 +47,36 @@ pub(super) fn bad(what: impl Into<String>) -> DoorsError {
     DoorsError::Value(what.into())
 }
 
+impl Module {
+    /// Keep the bytes and parse from the same read.
+    fn read(name: String, path: PathBuf) -> Result<Self, DoorsError> {
+        let text = std::fs::read_to_string(&path).map_err(|e| DoorsError::Io(format!("{}: {e}", path.display())))?;
+        let page = parse_page(&text).map_err(|e| luaupage::Error::InModule {
+            module: path.display().to_string(),
+            source: Box::new(e),
+        })?;
+        Ok(Self {
+            name,
+            path,
+            page,
+            original: text.into(),
+        })
+    }
+}
+
 impl Pages {
     /// Reads the section module from `folder` and each page it requires.
     pub fn read(folder: &Path) -> Result<Self, DoorsError> {
         let name = section_module(SECTION);
         let path = folder.join(format!("{name}{MODULE_EXT}"));
-        let page = read_page_file(&path)?;
+        let root = Module::read(name, path)?;
         let mut modules = vec![];
-        for r in &page.requires {
+        for r in &root.page.requires {
             let req = luaupage::resolve::require_name(&r.path).ok_or_else(|| bad(format!("require {}", r.path)))?;
             let p = folder.join(format!("{req}{MODULE_EXT}"));
-            modules.push(Module {
-                name: req.to_owned(),
-                page: read_page_file(&p)?,
-                path: p,
-            });
+            modules.push(Module::read(req.to_owned(), p)?);
         }
-        modules.insert(0, Module { name, path, page });
+        modules.insert(0, root);
         Ok(Self { modules })
     }
 
@@ -238,15 +253,27 @@ pub fn strip(pages: &mut Pages, ours: &BTreeSet<String>) -> Result<(), DoorsErro
             .filter(|(k, _)| k != KEY_MODEL_TAGS);
         *section = Map::from_entries(entries)?;
     }
-    let mut list = strings(section)?;
-    while list.last().is_some_and(|s| ours.contains(s)) {
-        let shorter = &list[..list.len() - 1];
-        let mut trial = pages.clone();
-        set_strings(trial.map_mut(0)?, shorter)?;
-        if trial.decode().is_err() {
-            break;
-        }
-        list.pop();
+    let list = strings(section)?;
+    let first = list.iter().rposition(|s| !ours.contains(s)).map_or(0, |i| i + 1);
+    if first == list.len() {
+        return Ok(());
     }
-    set_strings(pages.map_mut(0)?, &list)
+    // The normal closure owns the entire suffix. When a base row shares a string, find
+    // the shortest valid prefix without discarding a reference or masking a broken base.
+    set_strings(section, &list[..first])?;
+    if pages.decode().is_ok() {
+        return Ok(());
+    }
+    let (mut low, mut high) = (first + 1, list.len());
+    while low < high {
+        let mid = low + (high - low) / 2;
+        set_strings(pages.map_mut(0)?, &list[..mid])?;
+        if pages.decode().is_ok() {
+            high = mid;
+        } else {
+            low = mid + 1;
+        }
+    }
+    set_strings(pages.map_mut(0)?, &list[..low])?;
+    pages.decode().map(|_| ())
 }

@@ -9,8 +9,7 @@
 //! there and the shared cache (`cache/towers/` at the main checkout's root).
 //!
 //! - `--check` makes the pages (`studio/context/SeoulPlanTowers*.luau`, an earlier page this run doesn't need as an
-//!   empty table), with `--facts` the facts (`tools/rs/seoul-facades/facts/towers.json`, which nothing reads: off by
-//!   default, so a run leaves no untracked file), and the clients' plan with the run's
+//!   empty table), the facts consumed by Site and Below (`--facts` is accepted for compatibility), and the clients' plan with the run's
 //!   `Towers` table (`page::show_plan`, every other byte of the file kept), and, with `page::park_plan`'s switch
 //!   `PARK_RUNTIME` on, the SKY GATE park's page (`studio/context/SkyGateParkPlan.luau`, from the park's plan, which
 //!   skygate-sky's filler `game::fitout::skygate_sky::park_plan_at` gives once before the run and the run's park hooks
@@ -72,8 +71,6 @@ struct Args {
     diff: Option<String>,
     /// `--label <text>`.
     label: Option<String>,
-    /// `--facts`: make the facts file too.
-    facts: bool,
 }
 
 fn main() -> ExitCode {
@@ -118,7 +115,6 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         element,
         diff,
         label,
-        facts,
     })
 }
 
@@ -143,12 +139,10 @@ fn go(args: &Args) -> Result<u8, RunError> {
     summary(&out, args.element.as_ref())?;
     let pages = pages(&out)?;
     let mut files = section_files(&root.join(PAGES_DIR), SECTION, &pages.modules)?;
-    if args.facts {
-        files.push(FileText {
-            path: root.join(FACTS_PATH),
-            text: to_json(&facts(&out)?)?,
-        });
-    }
+    files.push(FileText {
+        path: root.join(FACTS_PATH),
+        text: to_json(&facts(&out)?)?,
+    });
     files.push(seoul_facades::page::show_plan::file(&root, &out)?);
     files.extend(park_plan::files(&root.join(PAGES_DIR), park.as_ref())?);
     let code = if args.write {

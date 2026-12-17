@@ -371,7 +371,12 @@ fn cold_and_warm_runs_write_the_same_bytes() {
         places::read(&dir).unwrap(),
         places::read_run(&repo(), &repo().join("studio/context")).unwrap(),
     );
+    let root_only = fresh("run_pages_openings");
+    let root_name = "SeoulPlanTowers.luau";
+    fs::copy(repo().join("studio/context").join(root_name), root_only.join(root_name)).unwrap();
+    let narrow = places::read_run(&repo(), &root_only).unwrap();
     for t in &warm.towers {
+        assert_eq!(narrow[&t.tower].entrance, built[&t.tower].entrance);
         let (b, p) = (&back[&t.tower], &built[&t.tower]);
         assert_eq!(
             (&b.stair, b.arrival, &b.shaft, b.door, b.wall_t),

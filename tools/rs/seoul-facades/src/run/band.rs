@@ -33,11 +33,10 @@ pub struct BandInputs {
 }
 
 impl BandInputs {
-    /// Reads the rig envelopes from Production's committed page in `pages` (`studio/context`) and the band's Kit
-    /// values.
-    pub fn read(pages: &std::path::Path, kit: &Kit) -> Result<Self> {
+    /// Derives the rig envelopes from the same Production portal as the seat fit.
+    pub fn from_portal(portal: &RigPortal, kit: &Kit) -> Result<Self> {
         Ok(Self {
-            rig: page_rig(pages)?,
+            rig: portal_envelopes(portal),
             kit: InterfaceKit::from_kit(kit)?,
         })
     }
