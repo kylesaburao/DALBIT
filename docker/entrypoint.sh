@@ -19,15 +19,14 @@ fi
 # hard-links binaries into them, which works only within one mount, and they then survive runs
 mkdir -p "$MAIN/cache/moonlight-rs-target" && ln -sfn "$MAIN/cache/moonlight-rs-target" /private/tmp/moonlight-rs-target
 
-# the tools/rs tree's git id stamps each install: a binary is rebuilt only when it is missing or the tree changed
-TREE=$(git -C "$PWD" rev-parse HEAD:tools/rs 2>/dev/null)
+. "$MAIN/docker/path-tools.sh" || exit 1
 install_bin() {  # stamp name, a binary it installs, cargo install arguments
   stamp=$1 bin=$2; shift 2
-  [ -n "$TREE" ] || return 0
-  [ "$(cat "$STAMPS/$stamp" 2>/dev/null)" = "$TREE" ] && command -v "$bin" >/dev/null 2>&1 && return 0
+  TREE=$(install_key "$PWD" "$stamp") || { echo "moonlight: cannot fingerprint $stamp" >&2; return 1; }
+  [ "$(cat "$STAMPS/$stamp" 2>/dev/null)" = "$TREE" ] && outputs_present "$stamp" "$bin" && return 0
   echo "moonlight: installing $stamp" >&2
   mkdir -p "$STAMPS"
-  (cd tools/rs && CARGO_BUILD_JOBS=2 cargo install --locked "$@") >&2 && echo "$TREE" > "$STAMPS/$stamp" \
+  (cd tools/rs && CARGO_BUILD_JOBS=2 cargo install --locked "$@") >&2 && outputs_present "$stamp" "$bin" && echo "$TREE" > "$STAMPS/$stamp" \
     || echo "moonlight: $stamp did not install" >&2
 }
 if [ -f tools/rs/Cargo.toml ]; then
@@ -39,9 +38,8 @@ if [ -f tools/rs/Cargo.toml ]; then
 fi
 
 # the Studio MCP on the host, reached through mbridge (user scope, in this home only)
-if command -v mbridge >/dev/null 2>&1 && ! claude mcp get Roblox_Studio >/dev/null 2>&1; then
-  claude mcp add --scope user Roblox_Studio -- mbridge connect "host.docker.internal:$MCP_PORT" >/dev/null 2>&1 \
-    || echo "moonlight: could not register the Roblox_Studio MCP server" >&2
+if command -v mbridge >/dev/null 2>&1; then
+  register_bridge "$MCP_PORT" || echo "moonlight: could not register the Roblox_Studio MCP server" >&2
 fi
 
 if [ "${1:-}" = mbridge-exe ]; then
