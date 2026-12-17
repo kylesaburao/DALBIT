@@ -50,6 +50,57 @@ type Harness = {
 	said: { string },
 }
 
+local EatMomentsWorld = require("../EatMomentsWorld")
+local Scope = require("../../../ReplicatedStorage/DalbitFood/Scope")
+
+test("wrap book character watchers follow joins, replacement, leave and stop", function()
+	local live = 0
+	local function signal(): any
+		local s: any = {}
+		function s:Connect(fn: any)
+			live += 1
+			self.fire = fn
+			return {
+				Disconnect = function()
+					live -= 1
+					s.fire = nil
+				end,
+			}
+		end
+		return s
+	end
+	local original = { CharacterAdded = signal() }
+	local players = {
+		PlayerAdded = signal(),
+		PlayerRemoving = signal(),
+		GetPlayers = function()
+			return { original }
+		end,
+	}
+	local scope = Scope.new()
+	local sends = 0
+	EatMomentsWorld.watchBooks(players, scope, function()
+		sends += 1
+	end)
+	eq(sends, 1, "existing player")
+	players.PlayerRemoving.fire(original)
+	local baseline = scope:size()
+	for _ = 1, 10 do
+		local player = { CharacterAdded = signal() }
+		players.PlayerAdded.fire(player)
+		players.PlayerAdded.fire(player)
+		eq(live, 3, "one character, two server listeners")
+		player.CharacterAdded.fire()
+		players.PlayerRemoving.fire(player)
+		eq(live, 2, "left")
+		eq(scope:size(), baseline, "no retained handles")
+	end
+	eq(sends, 11, "one per spawn")
+	players.PlayerAdded.fire(original)
+	scope:clean()
+	eq(live, 0, "stop")
+end)
+
 local PLAYER = { UserId = 1 }
 
 -- the keeper over stand-ins: `saved` is the book as the profile holds it

@@ -4,6 +4,8 @@
 -- DalbitFood/tests/menu.luau's). Run from the repo root with studio/services/ServerScriptService/DalbitBars/tests/run.sh.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local BarRules = require("../BarRules")
+local EatNames = require("../../DalbitFood/EatNames")
+local TableHolds = require("../../DalbitFood/TableHolds")
 local FoodRules = require("../../DalbitFood/FoodRules")
 local MenuData = require("../../../ReplicatedStorage/DalbitFood/MenuData")
 
@@ -22,9 +24,14 @@ local function enumProxy(path)
 end
 -- a colour with the methods Kit's other sections call while loading
 local function colour(r, g, b)
-	return { R = r, G = g, B = b, Lerp = function(self)
-		return self
-	end }
+	return {
+		R = r,
+		G = g,
+		B = b,
+		Lerp = function(self)
+			return self
+		end,
+	}
 end
 local function vector(x, y, z)
 	return { X = x or 0, Y = y or 0, Z = z or 0 }
@@ -94,7 +101,14 @@ local function caster(tops, from: number)
 	return function(x: number, y: number): (number?, boolean?)
 		local best, own
 		for _, t in tops do
-			if x >= t[1] and x <= t[3] and y >= t[2] and y <= t[4] and t[5] <= from and (best == nil or t[5] > best) then
+			if
+				x >= t[1]
+				and x <= t[3]
+				and y >= t[2]
+				and y <= t[4]
+				and t[5] <= from
+				and (best == nil or t[5] > best)
+			then
 				best, own = t[5], t[6] == true
 			end
 		end
@@ -121,29 +135,49 @@ local function noPick(): string
 	error("a player's tray picks no cut")
 end
 
-test("trayOf: the champagne tower comes out of the basket and is counted; the rest lays by FoodRules.layPieces", function()
-	local drink
-	for _, item in MenuData.items do
-		if item.key ~= TW.Item and T.KitchenClass[item.class] == "Drink" then
-			drink = item.key
-			break
+test(
+	"trayOf: the champagne tower comes out of the basket and is counted; the rest lays by FoodRules.layPieces",
+	function()
+		local drink
+		for _, item in MenuData.items do
+			if item.key ~= TW.Item and T.KitchenClass[item.class] == "Drink" then
+				drink = item.key
+				break
+			end
+		end
+		truthy(drink, "a drink on the menu")
+		local tray = trayFor({ [TW.Item] = 1, [drink :: string] = 3 })
+		local rest, towers = BarRules.trayOf(tray, TW.Item)
+		eq(towers, 1, "the tower counted apart")
+		eq(tray.payload.basket[TW.Item], 1, "the delivered tray untouched")
+		eq(rest.payload.basket[TW.Item], nil, "no tower in the basket laid")
+		local pieces, refill, unknown = FoodRules.layPieces(rest, MenuData.items, Kit, false, noPick)
+		eq(#unknown, 0, "every item has its rule")
+		eq(refill, false, "no refill")
+		eq(#pieces, math.ceil(3 / T.GlassesPerBottle) + 3, "the drink's bottle and glasses, nothing for the tower")
+		local buyer = 42
+		BarRules.markOwner(pieces, A.Owner, buyer)
+		local held = {}
+		for _, piece in pieces do
+			eq(piece.attrs[A.Owner], buyer, "owner on every planned piece")
+			table.insert(held, {
+				item = piece.attrs[A.FoodItem],
+				kind = piece.attrs[A.FoodKind],
+				owner = piece.attrs[A.Owner],
+				finished = false,
+			})
+		end
+		local cfg = { free = { [EatNames.KIND.Bottle] = true }, per = {} }
+		local mine, total = TableHolds.count(held, buyer, cfg)
+		eq(total, 3, "glasses count once each")
+		eq(mine, total, "unfinished items count for buyer")
+		eq(TableHolds.count(held, buyer + 1, cfg), 0, "other diner")
+		for _, piece in pieces do
+			eq(piece.attrs[A.FoodItem], drink, "each piece names its item")
+			truthy(piece.attrs[A.FoodKind], "each piece has its FoodKind")
 		end
 	end
-	truthy(drink, "a drink on the menu")
-	local tray = trayFor({ [TW.Item] = 1, [drink :: string] = 3 })
-	local rest, towers = BarRules.trayOf(tray, TW.Item)
-	eq(towers, 1, "the tower counted apart")
-	eq(tray.payload.basket[TW.Item], 1, "the delivered tray untouched")
-	eq(rest.payload.basket[TW.Item], nil, "no tower in the basket laid")
-	local pieces, refill, unknown = FoodRules.layPieces(rest, MenuData.items, Kit, false, noPick)
-	eq(#unknown, 0, "every item has its rule")
-	eq(refill, false, "no refill")
-	eq(#pieces, math.ceil(3 / T.GlassesPerBottle) + 3, "the drink's bottle and glasses, nothing for the tower")
-	for _, piece in pieces do
-		eq(piece.attrs[A.FoodItem], drink, "each piece names its item")
-		truthy(piece.attrs[A.FoodKind], "each piece has its FoodKind")
-	end
-end)
+)
 
 test("trayOf: a tray with no tower is laid as it came; an NPC party's tray (no basket) brings none", function()
 	local tray = trayFor({})
@@ -159,25 +193,32 @@ end)
 test("layPieces: every menu item but the tower has a laying rule at a seat (a refill only refills)", function()
 	for _, item in MenuData.items do
 		if item.key ~= TW.Item then
-			local _, refill, unknown = FoodRules.layPieces(trayFor({ [item.key] = 1 }), MenuData.items, Kit, false,
-				noPick)
+			local _, refill, unknown =
+				FoodRules.layPieces(trayFor({ [item.key] = 1 }), MenuData.items, Kit, false, noPick)
 			eq(#unknown, 0, item.key .. " has a rule")
 			eq(refill, item.refill == true, item.key .. "'s refill")
 		end
 	end
 end)
 
-test("spots: a low table a little over the seat counts; nothing above the seat's top, or past Reach, is none", function()
-	local seat = { x = 0, y = 0, z = Plan.SEAT_Z, lx = 1, ly = 0 }
-	local low = { 2, -1, 5, 1, Plan.LOUNGE_TABLE_H }
-	local spot = BarRules.spots(seat, { 0.1 }, caster({ low }, seat.z + L.Over), {}, L)[1]
-	truthy(spot, "a place on the low table")
-	near(spot.z, Plan.LOUNGE_TABLE_H, "on its top")
-	local rug = { 0, -3, 6, 3, 0.05 }
-	eq(BarRules.spots(seat, { 0.1 }, caster({ rug }, seat.z + L.Over), {}, L)[1], false, "a rug is no top")
-	local far = { L.Reach + 1, -1, L.Reach + 4, 1, Plan.SEAT_Z + 1 }
-	eq(BarRules.spots(seat, { 0.1 }, caster({ far }, seat.z + L.Over), {}, L)[1], false, "a table past Reach is none")
-end)
+test(
+	"spots: a low table a little over the seat counts; nothing above the seat's top, or past Reach, is none",
+	function()
+		local seat = { x = 0, y = 0, z = Plan.SEAT_Z, lx = 1, ly = 0 }
+		local low = { 2, -1, 5, 1, Plan.LOUNGE_TABLE_H }
+		local spot = BarRules.spots(seat, { 0.1 }, caster({ low }, seat.z + L.Over), {}, L)[1]
+		truthy(spot, "a place on the low table")
+		near(spot.z, Plan.LOUNGE_TABLE_H, "on its top")
+		local rug = { 0, -3, 6, 3, 0.05 }
+		eq(BarRules.spots(seat, { 0.1 }, caster({ rug }, seat.z + L.Over), {}, L)[1], false, "a rug is no top")
+		local far = { L.Reach + 1, -1, L.Reach + 4, 1, Plan.SEAT_Z + 1 }
+		eq(
+			BarRules.spots(seat, { 0.1 }, caster({ far }, seat.z + L.Over), {}, L)[1],
+			false,
+			"a table past Reach is none"
+		)
+	end
+)
 
 test("spots: past the counter's front by the item's width, side by side, clear of what stands there", function()
 	local cast = caster({ counterTop, footRail, seatTop }, stool.z + L.Over)
@@ -216,7 +257,9 @@ local h = Plan.BOOTH_TABLE_HALF
 local cx, cy = h + 1, h + Plan.BOOTH_ARM
 local boothTop = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
 local function onRect(s, r, radius: number): boolean
-	return s.x - radius >= r[1] - 1e-9 and s.x + radius <= r[3] + 1e-9 and s.y - radius >= r[2] - 1e-9
+	return s.x - radius >= r[1] - 1e-9
+		and s.x + radius <= r[3] + 1e-9
+		and s.y - radius >= r[2] - 1e-9
 		and s.y + radius <= r[4] + 1e-9
 end
 
@@ -232,24 +275,30 @@ test("spots: a corner seat with nothing straight ahead turns to its table; the p
 	end
 end)
 
-test("spots: of the ways turned, the seat's own table before a nearer, higher rail's cap that takes the item", function()
-	local tableTop = { cx - h, cy - h, cx + h, cy + h, boothTop, true }
-	local r = 0.25
-	-- a glass rail at the seat's left (west), nearer than the table's corner and higher, its cap as wide as the item
-	local rail = { -0.8, 0.3, -0.8 + 2 * r, L.Reach, corner.z + L.Over - 0.1 }
-	local spot = BarRules.spots(corner, { r }, caster({ tableTop, rail }, corner.z + L.Over), {}, L)[1]
-	truthy(spot, "a place")
-	near(spot.z, boothTop, "on the table, not the rail")
-end)
+test(
+	"spots: of the ways turned, the seat's own table before a nearer, higher rail's cap that takes the item",
+	function()
+		local tableTop = { cx - h, cy - h, cx + h, cy + h, boothTop, true }
+		local r = 0.25
+		-- a glass rail at the seat's left (west), nearer than the table's corner and higher, its cap as wide as the item
+		local rail = { -0.8, 0.3, -0.8 + 2 * r, L.Reach, corner.z + L.Over - 0.1 }
+		local spot = BarRules.spots(corner, { r }, caster({ tableTop, rail }, corner.z + L.Over), {}, L)[1]
+		truthy(spot, "a place")
+		near(spot.z, boothTop, "on the table, not the rail")
+	end
+)
 
-test("spots: of the ways turned onto no top of the seat's own, a nearer rail's cap too narrow for the item is none", function()
-	local tableTop = { cx - h, cy - h, cx + h, cy + h, boothTop }
-	local r = 0.25
-	local rail = { -0.8, 0.3, -0.8 + r, L.Reach, corner.z + L.Over - 0.1 }
-	local spot = BarRules.spots(corner, { r }, caster({ tableTop, rail }, corner.z + L.Over), {}, L)[1]
-	truthy(spot, "a place")
-	near(spot.z, boothTop, "on the table, not the rail")
-end)
+test(
+	"spots: of the ways turned onto no top of the seat's own, a nearer rail's cap too narrow for the item is none",
+	function()
+		local tableTop = { cx - h, cy - h, cx + h, cy + h, boothTop }
+		local r = 0.25
+		local rail = { -0.8, 0.3, -0.8 + r, L.Reach, corner.z + L.Over - 0.1 }
+		local spot = BarRules.spots(corner, { r }, caster({ tableTop, rail }, corner.z + L.Over), {}, L)[1]
+		truthy(spot, "a place")
+		near(spot.z, boothTop, "on the table, not the rail")
+	end
+)
 
 test("spots: on a profiled top (a field over its edge band) the pieces stand on the field", function()
 	local band = 0.3
@@ -264,14 +313,17 @@ test("spots: on a profiled top (a field over its edge band) the pieces stand on 
 	end
 end)
 
-test("spots: past the first thing above the seat, what stands beyond (a chair's arm across the table) is no top", function()
-	local seat = { x = 0, y = 0, z = Plan.SEAT_Z, lx = 1, ly = 0 }
-	local low = { 2, -1, 4, 1, Plan.LOUNGE_TABLE_H }
-	local arm = { 5, -1, 5.5, 1, Plan.SEAT_Z + 0.6 }
-	local spot = BarRules.spots(seat, { 0.1 }, caster({ low, arm }, seat.z + L.Over), {}, L)[1]
-	truthy(spot, "a place")
-	near(spot.z, Plan.LOUNGE_TABLE_H, "on the low table, not the higher arm past it")
-end)
+test(
+	"spots: past the first thing above the seat, what stands beyond (a chair's arm across the table) is no top",
+	function()
+		local seat = { x = 0, y = 0, z = Plan.SEAT_Z, lx = 1, ly = 0 }
+		local low = { 2, -1, 4, 1, Plan.LOUNGE_TABLE_H }
+		local arm = { 5, -1, 5.5, 1, Plan.SEAT_Z + 0.6 }
+		local spot = BarRules.spots(seat, { 0.1 }, caster({ low, arm }, seat.z + L.Over), {}, L)[1]
+		truthy(spot, "a place")
+		near(spot.z, Plan.LOUNGE_TABLE_H, "on the low table, not the higher arm past it")
+	end
+)
 
 test("yaw: a facing's plan yaw is the build's FACE_* convention", function()
 	near(BarRules.yawOf(0, 1), Plan.FACE_N, "north")

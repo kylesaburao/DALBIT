@@ -21,9 +21,14 @@ local function enumProxy(path)
 end
 -- a colour with the methods Kit's other sections call while loading
 local function colour(r, g, b)
-	return { R = r, G = g, B = b, Lerp = function(self)
-		return self
-	end }
+	return {
+		R = r,
+		G = g,
+		B = b,
+		Lerp = function(self)
+			return self
+		end,
+	}
 end
 local function vector(x, y, z)
 	return { X = x or 0, Y = y or 0, Z = z or 0 }
@@ -283,7 +288,10 @@ test("Grill.encode and decode: round trip at several times", function()
 	for _, n in Grill.ATTR do
 		table.insert(names, n)
 	end
-	eq(#names, 15, "attribute names: id, cut, class, since, seconds, frozen, strip, cut index, length, slots, actor, cutter, boost")
+	local wire = Grill.encode(p)
+	for _, name in names do
+		truthy(wire[name] ~= nil, "encoded attribute " .. name)
+	end
 	for k in Grill.encode(p) do
 		truthy(table.find(names, k), "encoded name " .. k .. " is in ATTR")
 	end

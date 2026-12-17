@@ -296,10 +296,10 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		local piece = rec and type(id) == "number" and Grill.take(rec, id, t)
 		if piece then
 			forget(key, piece.id)
-			onPlate(key, piece, seat)
 			if credited then
 				noteTaken(piece, wasDone)
 			end
+			onPlate(key, piece, seat)
 		end
 		return piece or nil
 	end

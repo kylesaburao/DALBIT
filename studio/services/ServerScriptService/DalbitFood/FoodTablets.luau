@@ -26,7 +26,7 @@
 -- (TableWatch.clearKeys), so what is set down on a ledge is cleared like an Open table's.
 -- Open tables: one that holds food (an entry under Tables/<key> not in a hand) with no player
 -- Tables.near for Kit.Food.Open.ClearAfter posts FoodBus.postJob(Service.KIND.ClearOpenTable, key) (TableWatch.
--- clearStep); on FoodBus.JobDone for it every entry there not in a hand goes (a drink carried off stays its holder's).
+-- clearStep). Only a matching completion with the same loose entries and continued vacancy clears the table.
 -- With no FoodBus.postJob or JobDone (Life not running) or no Service.KIND.ClearOpenTable it warns once and posts
 -- nothing; a post that returns nil (no server covers the table) warns once per table and tries again after ClearAfter.
 --
@@ -434,21 +434,38 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		return false
 	end
 
-	-- a finished ClearOpenTable job: the table's loose entries go
+	local function cancel(key: string, rec: Clear)
+		local pending = rec.id ~= nil
+		TableWatch.cancel(rec)
+		if pending then
+			local kind = clearKind()
+			if kind ~= nil and FoodBus.dropJob ~= nil then
+				FoodBus.dropJob(kind, key, nil)
+			else
+				warnOnce("cancel" .. key, "cannot cancel Open table job at " .. key .. " while Life is unavailable")
+			end
+		end
+	end
+
 	local function onJobDone(kind: string, done: any)
 		if type(done) ~= "table" or done.kind ~= kind or type(done.key) ~= "string" or done.spot ~= nil then
 			return
 		end
-		for _, entry in loose(done.key) do
-			TableItems.remove(entry)
+		local key = done.key
+		local rec = clears[key]
+		if rec == nil or rec.id ~= done.id then
+			return
 		end
-		local rec = clears[done.key]
-		if rec ~= nil then
-			rec.since, rec.posted = nil, false
+		local entries = loose(key)
+		local open = Tables.classOf(key) == Tables.CLASS.Open or table.find(Tables.setDownKeys(), key) ~= nil
+		if TableWatch.finish(rec, done.id, entries, not open or anyoneNear(key)) then
+			for _, entry in entries do
+				TableItems.remove(entry)
+			end
 		end
 	end
 
-	local function post(kind: string, key: string, rec: Clear, now: number)
+	local function post(kind: string, key: string, rec: Clear, now: number, entries: { Inst })
 		local id = FoodBus.postJob(kind, key, nil, nil)
 		if id == nil then
 			TableWatch.retry(rec, now)
@@ -457,6 +474,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 				"nobody can clear the Open table " .. key .. " (FoodBus.postJob found no server or seat)"
 			)
 		else
+			TableWatch.track(rec, id, entries)
 			warned["post" .. key] = nil
 		end
 	end
@@ -469,8 +487,9 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 			end
 		end
 		local open = TableWatch.clearKeys(openPlaces, Tables.setDownKeys())
-		for key in clears do
+		for key, rec in clears do
 			if not table.find(open, key) then
+				cancel(key, rec)
 				clears[key] = nil
 			end
 		end
@@ -494,9 +513,13 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		for _, key in open do
 			local rec = clears[key] or TableWatch.newClear()
 			clears[key] = rec
-			local hasFood = #loose(key) > 0
-			if TableWatch.clearStep(rec, hasFood, hasFood and anyoneNear(key), now, Kit.Food.Open.ClearAfter) then
-				post(kind :: string, key, rec, now)
+			local entries = loose(key)
+			local near = #entries > 0 and anyoneNear(key)
+			if rec.id ~= nil and (near or not TableWatch.current(rec, entries)) then
+				cancel(key, rec)
+			end
+			if TableWatch.clearStep(rec, #entries > 0, near, now, Kit.Food.Open.ClearAfter) then
+				post(kind :: string, key, rec, now, entries)
 			end
 		end
 	end
@@ -535,6 +558,9 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 				syncExtent(key, nil, had.class == Tables.CLASS.Open)
 			end
 			table.clear(placeTablets)
+			for key, rec in clears do
+				cancel(key, rec)
+			end
 			table.clear(clears)
 		end,
 	}

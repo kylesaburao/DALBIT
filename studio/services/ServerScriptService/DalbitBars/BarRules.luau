@@ -3,6 +3,7 @@
 -- champagne tower's coupes. Plain Luau on plan numbers (x east, y north, z up, Kit.world's), no game access, so the
 -- offline tests drive it (studio/services/ServerScriptService/DalbitBars/tests).
 --
+--   BarRules.markOwner(pieces, ownerAttr, userId) stamps each piece before top and overflow placement
 --   BarRules.trayOf(tray, towerItem) -> tray', towers
 --       a delivered tray (FoodBus.Delivered's: items { [class] = n }, payload? { basket }) without the champagne tower
 --       (towerItem, Kit.Bars.Tower.Item), which Tower lays apart: tray' is the tray for FoodRules.layPieces (a copy
@@ -37,6 +38,12 @@
 --       on the rims), its coupes 2 BowlR + Gap apart and over the gaps below; trayR reaches the foot tier's corner
 --       coupes' rims; C: Kit.Bars.Coupe
 local BarRules = {}
+
+function BarRules.markOwner(pieces: { { attrs: { [string]: any } } }, ownerAttr: string, userId: number)
+	for _, piece in pieces do
+		piece.attrs[ownerAttr] = userId
+	end
+end
 
 function BarRules.trayOf(tray, towerItem: string)
 	local payload = tray.payload
@@ -122,8 +129,16 @@ local function wayOf(seat, r: number, cast, L): (number?, number?, number?, numb
 		local tz, t0, t1, own = topAlong(seat, dx, dy, cast, L)
 		if tz then
 			local d = math.min(t0 + 2 * r, (t0 + t1) / 2)
-			local w = { dx = dx, dy = dy, z = tz, d0 = t0, d1 = t1, d = d, own = own,
-				fits = fits(seat.x + dx * d, seat.y + dy * d, dx, dy, r, tz, cast) }
+			local w = {
+				dx = dx,
+				dy = dy,
+				z = tz,
+				d0 = t0,
+				d1 = t1,
+				d = d,
+				own = own,
+				fits = fits(seat.x + dx * d, seat.y + dy * d, dx, dy, r, tz, cast),
+			}
 			if k == 0 and w.fits then
 				-- a top squarely ahead that takes the item: the facing
 				return dx, dy, tz, t0, t1

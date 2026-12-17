@@ -12,6 +12,8 @@
 --   TableWatch.clearStep(rec, hasFood, anyoneNear, now, after) -> boolean
 --       one pass: true exactly once when the table has held food with nobody near for `after` seconds
 --       (Kit.Food.Open.ClearAfter), the moment to post the job; food gone or someone near starts the wait again
+--   TableWatch.track(rec, id, entries) remembers the job and its exact set of loose items
+--   TableWatch.current(rec, entries) checks that generation; finish also consumes the matching job once
 --   TableWatch.clearKeys(openPlaces, setDownKeys) -> { string }   the keys the staff's clearing walks: the Open places'
 --       keys, then every set-down key (always Open) not already listed
 --   TableWatch.retry(rec, now)       a post that went nowhere: the wait starts again from now (tried again after `after`)
@@ -23,7 +25,7 @@
 local TableWatch = {}
 
 export type Screens<S = string> = { Menu: S, OnItsWay: S, ThankYou: S }
-export type Clear = { since: number?, posted: boolean }
+export type Clear = { since: number?, posted: boolean, id: number?, entries: { [any]: boolean }?, count: number? }
 export type Line = { count: number, name: string }
 
 function TableWatch.screenFor<S>(coming: boolean, checked: boolean, SCREEN: Screens<S>): S
@@ -39,9 +41,43 @@ function TableWatch.newClear(): Clear
 	return { since = nil, posted = false }
 end
 
+function TableWatch.track(rec: Clear, id: number, entries: { any })
+	local snapshot = {}
+	for _, entry in entries do
+		snapshot[entry] = true
+	end
+	rec.id, rec.entries, rec.count = id, snapshot, #entries
+end
+
+function TableWatch.current(rec: Clear, entries: { any }): boolean
+	local snapshot = rec.entries
+	if snapshot == nil or rec.count ~= #entries then
+		return false
+	end
+	for _, entry in entries do
+		if snapshot[entry] ~= true then
+			return false
+		end
+	end
+	return true
+end
+
+function TableWatch.cancel(rec: Clear)
+	rec.since, rec.posted, rec.id, rec.entries, rec.count = nil, false, nil, nil, nil
+end
+
+function TableWatch.finish(rec: Clear, id: number, entries: { any }, near: boolean): boolean
+	if rec.id == nil or rec.id ~= id then
+		return false
+	end
+	local eligible = rec.posted and not near and TableWatch.current(rec, entries)
+	TableWatch.cancel(rec)
+	return eligible
+end
+
 function TableWatch.clearStep(rec: Clear, hasFood: boolean, anyoneNear: boolean, now: number, after: number): boolean
 	if not hasFood or anyoneNear then
-		rec.since, rec.posted = nil, false
+		TableWatch.cancel(rec)
 		return false
 	end
 	local since = rec.since
@@ -67,7 +103,8 @@ function TableWatch.clearKeys(openPlaces: { string }, setDownKeys: { string }): 
 end
 
 function TableWatch.retry(rec: Clear, now: number)
-	rec.since, rec.posted = now, false
+	TableWatch.cancel(rec)
+	rec.since = now
 end
 
 function TableWatch.orderLines(baskets: { { [string]: number } }, items: { { key: string, name: string } }): { Line }

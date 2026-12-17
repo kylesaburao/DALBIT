@@ -74,17 +74,16 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 	local chef: Chef? = nil
 	local swapDue: ((key: string) -> ())? = nil
 	local warnedSwap = false
-	local burnCounted: { [Piece]: boolean } = {}
-	setmetatable(burnCounted, { __mode = "k" })
-	local function noteChef(piece: Piece, grilled: number, burnt: number)
+	local function noteChef(piece: Piece, grilled: number, burnt: number): boolean
 		local fn = chef
 		if fn == nil or piece.actor == nil or Grill.isSide(piece, G) then
-			return
+			return false
 		end
-		local ok, err = pcall(fn, piece.actor, grilled, burnt)
+		local ok, accepted = pcall(fn, piece.actor, grilled, burnt)
 		if not ok then
-			log("FoodGrillHand: the CHEF tally: " .. tostring(err))
+			log("FoodGrillHand: the CHEF tally: " .. tostring(accepted))
 		end
+		return ok and accepted == true
 	end
 
 	local hand = {}
@@ -99,8 +98,8 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 	-- a piece lifted off the grill: a Done one, cut or not, counts for CHEF (and a perfect piece, FoodMeals.noteChef)
 	-- for the piece's actor; wasDone is whether it was Done when it was lifted
 	function hand.noteTaken(piece: Piece, wasDone: boolean)
-		if wasDone then
-			noteChef(piece, 1, 0)
+		if wasDone and piece.grilled ~= true then
+			piece.grilled = noteChef(piece, 1, 0)
 		end
 	end
 
@@ -159,9 +158,8 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 				encode(key, rec, t)
 				for _, piece in rec.pieces do
 					mirrors.mirrorUpdate(key, piece)
-					if burnCounted[piece] ~= true and Grill.state(piece, t, G) == Grill.STATE.Burnt then
-						burnCounted[piece] = true
-						noteChef(piece, 0, 1)
+					if piece.burned ~= true and Grill.state(piece, t, G) == Grill.STATE.Burnt then
+						piece.burned = noteChef(piece, 0, 1)
 					end
 				end
 			end
