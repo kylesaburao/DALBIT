@@ -45,6 +45,7 @@ pub mod keepouts;
 pub mod node;
 pub mod oracle;
 pub mod peers;
+pub mod publish;
 pub mod rows;
 pub mod sources;
 pub mod tolerance;

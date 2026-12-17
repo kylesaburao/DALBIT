@@ -115,8 +115,8 @@ pub fn write(files: &[FileText]) -> Result<Vec<PathBuf>> {
         if let Some(parent) = f.path.parent() {
             fs::create_dir_all(parent).map_err(|e| RunError::io(parent, e))?;
         }
-        fs::write(&f.path, &f.text).map_err(|e| RunError::io(&f.path, e))?;
-        written.push(f.path.clone());
+        written.push((f.path.as_path(), f.text.as_str()));
     }
-    Ok(written)
+    seoul_core::publish::publish(written.iter().copied())?;
+    Ok(written.into_iter().map(|(path, _)| path.to_owned()).collect())
 }
