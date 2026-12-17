@@ -98,8 +98,10 @@ pub fn write(folder: &Path, page: &Page) -> Result<Vec<PathBuf>, SiteError> {
     let io = |p: &Path, e: std::io::Error| SiteError::Name(format!("{}: {e}", p.display()));
     std::fs::create_dir_all(folder).map_err(|e| io(folder, e))?;
     let out = paths(folder, page);
-    for (path, m) in out.iter().zip(&page.modules) {
-        std::fs::write(path, &m.text).map_err(|e| io(path, e))?;
-    }
+    seoul_core::publish::publish(
+        out.iter()
+            .zip(&page.modules)
+            .map(|(path, m)| (path.as_path(), m.text.as_str())),
+    )?;
     Ok(out)
 }
