@@ -22,7 +22,7 @@
 -- Every control and rail state follows the state, never the tap: any change one category watches calls the panel's
 -- refresh, which ends the pending outlines whose state changed (PanelPending, ui.pending), then refreshes every
 -- category, its rail row's state and the disc. This script owns Request's one client connection and hands the
--- server's ("VisitAnswer", text) to VISIT, ("BannerAnswer", verdict) to BANNER and ("Fade", way) to TELEPORT. Every
+-- server's ("VisitAnswer", text) to VISIT, ("BannerAnswer", verdict, sequence) to BANNER and ("Fade", way) to TELEPORT. Every
 -- word is English (docs/ops/rules.md, "Screen UI") and goes through ReplicatedStorage.DalbitPlayer.HudText.
 -- The one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it; it shows at
 -- once (a plain Frame, no fade, so its controls take the pointer at once), with the pane closed. The GUI is shown while
@@ -230,7 +230,7 @@ for _, group in PanelLayout.GROUPS do
 end
 
 -- the server's answers on Request: a VISIT press's answer and the teleport's fade
-ui.scope:add(remote.OnClientEvent:Connect(function(verb: unknown, value: unknown)
+ui.scope:add(remote.OnClientEvent:Connect(function(verb: unknown, value: unknown, sequence: unknown)
 	if type(value) ~= "string" then
 		return
 	elseif verb == R.VisitAnswer and visit ~= nil then
@@ -238,7 +238,7 @@ ui.scope:add(remote.OnClientEvent:Connect(function(verb: unknown, value: unknown
 	elseif verb == R.Fade and teleport ~= nil then
 		teleport.fade(value)
 	elseif verb == R.BannerAnswer and banner ~= nil then
-		banner.answer(value)
+		banner.answer(value, sequence)
 	end
 end))
 

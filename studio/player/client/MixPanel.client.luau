@@ -118,7 +118,7 @@ type WaveDeps = {
 	ledDim: number?,
 	now: () -> number,
 }
-type WaveMount = { destroy: () -> (), levels: () -> { [string]: number } }
+type WaveMount = { show: (boolean) -> (), destroy: () -> (), levels: () -> { [string]: number } }
 type MixWaveModule = { mount: (MixPanelView.Slots, WaveDeps) -> WaveMount }
 
 local player = Players.LocalPlayer
@@ -719,6 +719,15 @@ local function mountWave()
 	})
 end
 
+local ENABLED = "Enabled"
+local function showWave()
+	local current = mount
+	if current ~= nil then
+		current.show(open and gui.Enabled)
+	end
+end
+scope:add(gui:GetPropertyChangedSignal(ENABLED):Connect(showWave))
+
 -- the open panel drawn from the merged state now
 local function paint()
 	state = merged()
@@ -832,6 +841,7 @@ relayout = function()
 			tick()
 		end
 	end
+	showWave()
 	-- last, as the presence attribute's change re-places every edge disc
 	local shown = hasPanel() and not tabsDisc
 	if shown ~= discShown then

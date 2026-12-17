@@ -38,7 +38,8 @@ function VenueMusic.of(venue: string, scope: Scope.Scope): () -> Instance?
 		ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer)
 		-- required once its folder has arrived (a string require does not wait for replication)
 		local DancePlay = require("../DalbitPlayer/DancePlay")
-		local reader = DancePlay.musicOf()
+		local reader, release = DancePlay.musicOf()
+		scope:add(release)
 		return reader
 	end
 	local entry = Kit.ShowVenues[venue]

@@ -31,6 +31,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local JumpHold = require("../DalbitPlayer/JumpHold")
 local PromptGate = require("../DalbitPlayer/PromptGate")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
@@ -172,7 +173,7 @@ local lock = SkyCarRiderLock.new({
 		hold = function()
 			local h = humanoid
 			if h ~= nil then
-				h:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+				JumpHold.set(h, JumpHold.Reason.Ride, true)
 			end
 			lockedHumanoid = h
 			ContextActionService:BindActionAtPriority(BIND.NoJump, function(): Enum.ContextActionResult
@@ -181,8 +182,8 @@ local lock = SkyCarRiderLock.new({
 		end,
 		release = function()
 			local h = lockedHumanoid
-			if h ~= nil and h.Parent ~= nil then
-				h:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+			if h ~= nil then
+				JumpHold.set(h, JumpHold.Reason.Ride, false)
 			end
 			lockedHumanoid = nil
 			ContextActionService:UnbindAction(BIND.NoJump)

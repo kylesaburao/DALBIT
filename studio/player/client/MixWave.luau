@@ -15,6 +15,7 @@
 --     deps.led              Kit.Display.Led: the HIGH band, the lit cells, the lines and the playhead
 --     deps.ledDim           Kit.Display.LedDim?: an unlit cell's transparency over led (nil: unlit cells are clear)
 --     deps.now()            the server time (workspace:GetServerTimeNow)
+--     Mount.show(visible)   resume from current state or stop rendering while retaining the slots; starts suspended
 --     Mount.levels()        each deck's level (the judge's) at the last state read, by deck id
 --     Mount.destroy()       stops drawing and removes what mount made (the slot Frames stay, the cells are cleared)
 -- Cost: mount makes every Frame once (the bars, the lines, the marks, the labels, the overview, the cells), none per frame. A
@@ -76,7 +77,7 @@ export type Deps = {
 	ledDim: number?,
 	now: () -> number,
 }
-export type Mount = { destroy: () -> (), levels: () -> { [string]: number } }
+export type Mount = { show: (boolean) -> (), destroy: () -> (), levels: () -> { [string]: number } }
 
 type Segments = { low: { Frame }, mid: { Frame }, high: { Frame } }
 type View = {
@@ -464,19 +465,18 @@ function MixWave.mount(slots: Slots, deps: Deps): Mount
 		ctx.phase =
 			MixWavePhase.new(slots.phaseMeter, { readout = slots.phaseReadout, tags = tags, counts = counts }, ctx)
 	end
-	readState(ctx)
-	local sinceState = 0
-	local stateSeconds = 1 / Wave.StateHz
-	local connection = RunService.RenderStepped:Connect(function(dt: number)
-		sinceState += dt
-		if sinceState >= stateSeconds then
-			sinceState = 0
-			readState(ctx)
-		end
+	local show = MixWaveRules.playback(function()
+		readState(ctx)
+	end, function()
 		drawFrame(ctx, deps.now())
+	end, function(frame)
+		local connection = RunService.RenderStepped:Connect(frame)
+		return function()
+			connection:Disconnect()
+		end
 	end)
 	local function destroy()
-		connection:Disconnect()
+		show(false)
 		for _, instance in ctx.created do
 			instance:Destroy()
 		end
@@ -488,6 +488,7 @@ function MixWave.mount(slots: Slots, deps: Deps): Mount
 		end
 	end
 	return {
+		show = show,
 		destroy = destroy,
 		levels = function(): { [string]: number }
 			return ctx.levels

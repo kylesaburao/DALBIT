@@ -13,7 +13,7 @@
 --     lifetime, DalbitShared.Scope: every connection, thread and per-zone scope its parts make is added to it)
 --   ui.paneW                       the pane's content width: PaneWidth less ColumnPadding each side
 --   ui.names, ui.hudChips, ui.hudInputs, ui.hudLines   the shared components
---   ui.ask(name, value)            fires the request (name, value) on the remote
+--   ui.ask(name, value, sequence?)            fires the request (name, value) on the remote
 --   ui.pending                     the pressed controls' pending outlines (PanelPending; the Panel's PendingSeconds): a
 --                                  category calls its method just before ui.ask, with its slot (a frame of its own)
 --   ui.phone() -> boolean          whether the panel is in phone mode (PanelFrame's decision, one column at a time); a
@@ -173,7 +173,7 @@ export type Ui = {
 	hudChips: HudChipsApi,
 	hudInputs: HudInputsApi,
 	hudLines: HudLinesApi,
-	ask: (name: string, value: string) -> (),
+	ask: (name: string, value: string, sequence: number?) -> (),
 	pending: PanelPending.Pending,
 	phone: () -> boolean,
 	setPhone: (on: boolean) -> (),
@@ -267,8 +267,8 @@ function PanelUi.new(
 		hudChips = comps.chips,
 		hudInputs = comps.inputs,
 		hudLines = comps.lines,
-		ask = function(name: string, value: string)
-			remote:FireServer(name, value)
+		ask = function(name: string, value: string, sequence: number?)
+			remote:FireServer(name, value, sequence)
 		end,
 		pending = PanelPending.new(values.PendingSeconds, reduced, comps.chips, comps.pulse, look.Led, scope),
 		phone = function(): boolean

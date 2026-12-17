@@ -46,6 +46,7 @@ type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 local this = script
 local folder = this.Parent
 local player = Players.LocalPlayer
+local JumpHold = require("./JumpHold")
 local PlayerNames = require("./PlayerNames")
 local NAMES = require("./SprintNames")
 local ROBLOX = PlayerNames.Roblox
@@ -83,7 +84,11 @@ local function unbind()
 	end
 	table.clear(connections)
 	toggleTouch, releaseTouch, coverJump = nil, nil, nil
+	local h = jumper
 	jumper = nil
+	if h ~= nil then
+		JumpHold.set(h, JumpHold.Reason.Cover, false)
+	end
 	showTouch(false)
 	if showDisc ~= nil then
 		showDisc()
@@ -102,6 +107,9 @@ end
 local function bind(character: Model)
 	unbind()
 	local humanoid = character:WaitForChild(ROBLOX.Humanoid) :: Humanoid
+	if player.Character ~= character then
+		return
+	end
 	local spawnBase = humanoid.WalkSpeed
 	local lastSet = spawnBase -- the WalkSpeed sprint last set, as the Humanoid reads it back
 	local down: { [any]: boolean? } = {}
@@ -171,16 +179,9 @@ local function bind(character: Model)
 		end)
 	)
 	-- the rail's cover on a phone turns the jump off (its touch button hides) and back to what it was
-	local jumpWas: boolean? = nil
 	local function followCover()
 		local covered = player:GetAttribute(COVER) ~= nil and HudViewport.touch(UserInputService.TouchEnabled)
-		if covered and jumpWas == nil then
-			jumpWas = humanoid:GetStateEnabled(Enum.HumanoidStateType.Jumping)
-			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
-		elseif not covered and jumpWas ~= nil then
-			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumpWas)
-			jumpWas = nil
-		end
+		JumpHold.set(humanoid, JumpHold.Reason.Cover, covered)
 	end
 	coverJump = followCover
 	followCover()

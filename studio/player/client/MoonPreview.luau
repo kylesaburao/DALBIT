@@ -54,6 +54,7 @@ local Scope = require("../DalbitShared/Scope")
 local HudIcons = require("./HudIcons")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local MoonNames = require("./MoonNames")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonPreviewRules = require("./MoonPreviewRules")
@@ -104,7 +105,7 @@ local CLASS = table.freeze({
 	-- which belongs in a still picture (and a LocalScript under PlayerGui would run)
 	Strip = { "BaseScript", "Sound", "BillboardGui", "ForceField", "ParticleEmitter" },
 })
-local PROPS = table.freeze({ AbsoluteSize = "AbsoluteSize" })
+local PROPS = table.freeze({ AbsoluteSize = "AbsoluteSize", Visible = "Visible", Enabled = "Enabled" })
 local ASSET_PREFIX = "rbxassetid://" -- an uploaded asset's content URI, before its id
 local NEUTRAL_TINT = Color3.new(1, 1, 1) -- a ViewportFrame's ImageColor3 with no filter (as photo mode's neutral)
 local CENTRE = Vector2.new(0.5, 0.5)
@@ -470,14 +471,10 @@ end
 
 -- whether anything moves each frame: a live preview while reduce motion is off, or the right stick held
 local function needsStep(state: State): boolean
-	if math.abs(state.stickX) >= state.V.PreviewStickDeadzone then
-		return true
-	end
-	if reduced() then
-		return false
-	end
+	local steering = math.abs(state.stickX) >= state.V.PreviewStickDeadzone
+	local still = reduced()
 	for _, m in state.mounted do
-		if m.live and m.scene ~= nil then
+		if m.live and m.scene ~= nil and (not still or (steering and m.role == ROLE.Pane)) then
 			return true
 		end
 	end
@@ -491,7 +488,7 @@ local function step(state: State, dt: number)
 	for _, m in state.mounted do
 		if m.scene ~= nil then
 			local turn = MoonPreviewRules.motion(m.live, still)
-			local steered = stick ~= 0 and m.role == ROLE.Pane
+			local steered = m.live and stick ~= 0 and m.role == ROLE.Pane
 			if turn then
 				m.yaw = MoonPreviewRules.advance(m.yaw, dt, V)
 			end
@@ -711,6 +708,46 @@ local function handleOf(state: State, m: Mounted): Handle
 	}
 end
 
+-- Pane and card frames can move between lanes. Rebind only when the ancestor chain changes.
+local function watchVisibility(state: State, m: Mounted)
+	local bindings = Scope.new()
+	local isShown = true
+	local function refresh()
+		local node: Instance? = m.frame
+		while node ~= nil and node ~= state.gui do
+			if node:IsA(MoonNames.Class.GuiObject) and not (node :: GuiObject).Visible then
+				break
+			end
+			node = node.Parent
+		end
+		local visible = node == state.gui and (state.gui :: ScreenGui).Enabled and state.gui.Parent ~= nil
+		if visible ~= isShown then
+			isShown = visible
+			if not isShown and state.drag == m then
+				state.drag = nil
+			end
+			apply(state, state.arbiter.visible(m.id, isShown))
+		end
+	end
+	local function bind()
+		bindings:clean()
+		local node: Instance? = m.frame
+		while node ~= nil and node ~= state.gui do
+			if node:IsA(MoonNames.Class.GuiObject) then
+				bindings:add(node:GetPropertyChangedSignal(PROPS.Visible):Connect(refresh))
+			end
+			node = node.Parent
+		end
+		refresh()
+	end
+	m.scope.add(function()
+		bindings:clean()
+	end)
+	m.scope.add(state.gui:GetPropertyChangedSignal(PROPS.Enabled):Connect(refresh))
+	m.scope.add(m.frame.AncestryChanged:Connect(bind))
+	bind()
+end
+
 -- the mount's own connections: its frame's size (the framing) and destruction, and the pane's drag starting on a
 -- press over it
 local function watch(state: State, m: Mounted, handle: Handle)
@@ -718,6 +755,7 @@ local function watch(state: State, m: Mounted, handle: Handle)
 		aim(m, state.V)
 	end))
 	m.scope.add(m.frame.Destroying:Connect(handle.destroy))
+	watchVisibility(state, m)
 	if m.role == ROLE.Pane then
 		m.scope.add(m.frame.InputBegan:Connect(function(input: InputObject)
 			local kind = input.UserInputType

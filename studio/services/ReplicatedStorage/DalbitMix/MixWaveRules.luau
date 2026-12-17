@@ -4,6 +4,7 @@
 -- time axis and the strip's own rules are MixStripAxis, MixStripPhase, MixStripState and MixStripMarks. Every window number is
 -- MixConfig.Wave; the HIGH colour is passed in (Kit.Display.Led), LOW and MID are MixConfig.Wave.Colors.
 -- docs/detail-notes/61/dj-workflow.md "The waveform", brief 61 items 116 and 117.
+--   playback(read, draw, connect)         -- show or suspend a retained mount, refreshing immediately on each reopen
 --   enterRange(oldLo, oldHi, lo, hi)      -- (from, to): the bins to draw when the window moves from the old range to the new one
 --                                            (only the entering ones when it moved forward, all when it jumped or moved back)
 --   poolSlot(index, size)                 -- the pool slot (1..size) a mark index draws into, the same while it stays in the window
@@ -226,6 +227,32 @@ function MixWaveRules.laneMarks(deck: MarkDeck, duration: number): LaneMarks
 		end
 	end
 	return marks
+end
+
+function MixWaveRules.playback(read: () -> (), draw: () -> (), connect: ((number) -> ()) -> () -> ()): (boolean) -> ()
+	local interval = 1 / MixConfig.Wave.StateHz
+	local elapsed = 0
+	local disconnect: (() -> ())? = nil
+	local function frame(dt: number)
+		elapsed += dt
+		if elapsed >= interval then
+			elapsed = 0
+			read()
+		end
+		draw()
+	end
+	return function(visible)
+		local stop = disconnect
+		if visible and stop == nil then
+			elapsed = 0
+			read()
+			draw()
+			disconnect = connect(frame)
+		elseif not visible and stop ~= nil then
+			stop()
+			disconnect = nil
+		end
+	end
 end
 
 return table.freeze(MixWaveRules)

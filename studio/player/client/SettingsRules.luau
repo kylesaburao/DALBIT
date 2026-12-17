@@ -25,9 +25,8 @@
 --   SettingsRules.flush(s, now, apply)            -- apply(name, v) for each setting's latest queued value, then a save
 --                                                 -- is due: the save's token, or nil when nothing was queued
 --   SettingsRules.isLatest(s, token)              -- whether the save of token is still the latest one due
---   SettingsRules.takeSave(s, canSave)            -- true (and saved) when there is something unsaved that may be
---                                                 -- saved; false otherwise
---   SettingsRules.saveFailed(s)                   -- a save failed: unsaved again, for the next
+--   SettingsRules.save(s, canSave, write, final?) -- one writer, joining a timed save on finalization. A Final
+--                                                 -- drains the last applied revision and reports completion once.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.SettingsRules. Mirror of
 -- studio/player/client/SettingsRules.luau in the project folder.
 local SettingsNames = require("./SettingsNames")
@@ -61,7 +60,11 @@ export type Sizes = {
 }
 
 -- a player's change and save schedule on the server (the scheduler's verbs below write it)
+export type Final = { attempts: number, retry: () -> (), done: (boolean) -> () }
 export type Scheduler = {
+	writing: boolean,
+	due: boolean,
+	final: Final?,
 	pending: { [string]: any }, -- changes waiting for the gap: each setting's latest
 	waiting: boolean, -- a flush is due at the gap's end
 	last: number, -- the clock of the last applied change
@@ -243,7 +246,7 @@ function SettingsRules.wait(last: number, now: number, gap: number): number
 end
 
 function SettingsRules.scheduler(): Scheduler
-	return { pending = {}, waiting = false, last = -math.huge, dirty = false, token = 0 }
+	return { writing = false, due = false, pending = {}, waiting = false, last = -math.huge, dirty = false, token = 0 }
 end
 
 -- queues v for name; the seconds to wait before flushing (0: now), or nil when a flush already waits
@@ -283,17 +286,42 @@ function SettingsRules.isLatest(s: Scheduler, token: number): boolean
 	return s.token == token
 end
 
--- whether a save may run now (something unsaved, and allowed); taking it marks everything saved
-function SettingsRules.takeSave(s: Scheduler, canSave: boolean): boolean
-	if not (canSave and s.dirty) then
-		return false
+-- An overlapping timer leaves a due request. Finalization closes admission and flushes pending changes
+-- before joining the writer, so its retries cover a stable revision.
+function SettingsRules.save(s: Scheduler, canSave: boolean, write: () -> boolean, final: Final?)
+	if final ~= nil then
+		s.final = final
 	end
-	s.dirty = false
-	return true
-end
-
-function SettingsRules.saveFailed(s: Scheduler)
-	s.dirty = true
+	s.due = canSave and s.dirty
+	if s.writing then
+		return
+	end
+	s.writing = true
+	local attempts = 0
+	while s.due do
+		local token = s.token
+		s.due = false
+		if s.final ~= nil then
+			attempts += 1
+		end
+		local ok = write()
+		s.dirty = not ok or s.token ~= token
+		local drain = s.final
+		if not s.dirty then
+			s.due = false
+		elseif drain ~= nil then
+			s.due = attempts < drain.attempts
+			if s.due and not ok then
+				drain.retry()
+			end
+		end
+	end
+	s.writing = false
+	local drain = s.final
+	s.final = nil
+	if drain ~= nil then
+		drain.done(not canSave or not s.dirty)
+	end
 end
 
 -- the HUDs' scale for a viewport `viewH` px tall: its share of ReferenceHeight, within MinScale..MaxScale

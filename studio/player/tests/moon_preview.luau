@@ -202,6 +202,26 @@ local function count(live: { [string]: boolean }): number
 	return n
 end
 
+test("a closed panel or hidden tab suspends requests and restores the current visible selection only", function()
+	local a = MoonPreviewRules.arbiter(MoonPreviewRules.cap(MoonLayout.Mode.Compact, V))
+	local live: { [string]: boolean } = {}
+	apply(live, a.want("pane", ROLE.Pane, true))
+	apply(live, a.visible("pane", false))
+	assert(count(live) == 0, "hidden preview still live")
+	apply(live, a.want("pane", ROLE.Pane, true))
+	assert(a.count() == 0, "hidden refresh restarted motion")
+	apply(live, a.visible("pane", true))
+	assert(live.pane and #a.visible("pane", true) == 0, "duplicate resume")
+	apply(live, a.visible("pane", false))
+	apply(live, a.want("other", ROLE.Pane, true))
+	apply(live, a.visible("pane", true))
+	assert(live.other and not live.pane, "showing a tab changed request order")
+	apply(live, a.visible("pane", false))
+	apply(live, a.drop("pane"))
+	apply(live, a.drop("other"))
+	assert(a.count() == 0 and count(live) == 0, "cleanup leaked a request")
+end)
+
 test("hover churn never moves more than the cap, and the pane keeps its place", function()
 	local caps: { [string]: number } = {
 		Wide = MoonPreviewRules.cap(MoonLayout.Mode.Wide, V),

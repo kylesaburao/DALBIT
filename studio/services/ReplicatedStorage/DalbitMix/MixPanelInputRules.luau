@@ -25,7 +25,9 @@
 --   playVerb(playing)                                Pause or Play
 --   readoutBpm(beats, tempo, nudge)                  a deck's BPM shown: the track's own from its beats, as played
 --                                                    (DeckMath.effectiveBpm: nudge the deck's held nudge, bent by Nudge.Bend)
---   Throttle: newThrottle(), put(t, key, value), take(t, now)   continuous controls, latest wins, at Rate.ControlHz
+--   Throttle: newThrottle(), put(t, key, value), take(t, now, force?)   continuous controls, latest wins, at Rate.ControlHz
+--   driver(now, stamp, connect, move)   owns one heartbeat while keys, axes or queued values need it
+--   capture(resolve, act)              keeps the pressed gamepad control through release or cancellation
 --   Requests: press(verb, deck, at), pad(verb, deck, pad, at), setting(verb, deck, value, at), tempo(deck, value, at), scrub(deck, targetSeconds, at), channel(deck, control, value),
 --             crossfader(value), load(deck, track, at), invite(guest), plain(verb)   MixState's shapes, keyed by MixNames.Field
 --   nextBrakeBeats(beats), brakeLengthWord(beats)    the BRAKE length a press of its button picks next (MixConfig.Brake.Beats in order, wrapping),
@@ -315,9 +317,9 @@ function MixPanelInputRules.put(t: Throttle, key: string, value: number)
 end
 
 -- The values due now (one per key, the latest), or none while the interval since the last send has not passed.
-function MixPanelInputRules.take(t: Throttle, now: number): { Sent }
+function MixPanelInputRules.take(t: Throttle, now: number, force: boolean?): { Sent }
 	local out: { Sent } = {}
-	if #t.order == 0 or now - t.last < 1 / MixConfig.Rate.ControlHz then
+	if #t.order == 0 or (force ~= true and now - t.last < 1 / MixConfig.Rate.ControlHz) then
 		return out
 	end
 	for _, key in t.order do
@@ -325,6 +327,103 @@ function MixPanelInputRules.take(t: Throttle, now: number): { Sent }
 	end
 	t.pending, t.order, t.last = {}, {}, now
 	return out
+end
+
+export type Held = { [string]: { dir: number, start: number, at: number } }
+export type Driver = {
+	put: (string, number) -> (),
+	key: (string, number?, number?) -> (),
+	axes: (number?, number?, number?) -> (),
+	flush: () -> (),
+	close: () -> (),
+}
+
+function MixPanelInputRules.driver(
+	now: () -> number,
+	stamp: (string) -> (),
+	connect: ((number) -> ()) -> () -> (),
+	move: (Held, number, number, number, number) -> ()
+): Driver
+	local throttle = MixPanelInputRules.newThrottle()
+	local held: Held = {}
+	local stick, left, right = 0, 0, 0
+	local disconnect: (() -> ())? = nil
+	local function send(at: number, force: boolean)
+		for _, sent in MixPanelInputRules.take(throttle, at, force) do
+			stamp(sent.key)
+		end
+	end
+	local function stop()
+		local off = disconnect
+		if off ~= nil then
+			disconnect = nil
+			off()
+		end
+	end
+	local function tick(dt: number)
+		local at = now()
+		move(held, stick, right - left, at, dt)
+		send(at, false)
+		if next(held) == nil and right == left and stick == 0 and #throttle.order == 0 then
+			stop()
+		end
+	end
+	local function wake()
+		if disconnect == nil then
+			disconnect = connect(tick)
+		end
+	end
+	local function flush()
+		send(now(), true)
+	end
+	return {
+		put = function(key, value)
+			MixPanelInputRules.put(throttle, key, value)
+			wake()
+		end,
+		key = function(action, dir, start)
+			if dir ~= nil and start ~= nil then
+				held[action] = { dir = dir, start = start, at = now() }
+				wake()
+			else
+				held[action] = nil
+			end
+		end,
+		axes = function(y, l, r)
+			stick = if y ~= nil then y else stick
+			left = if l ~= nil then l else left
+			right = if r ~= nil then r else right
+			if stick ~= 0 or right ~= left then
+				wake()
+			end
+		end,
+		flush = flush,
+		close = function()
+			table.clear(held)
+			stick, left, right = 0, 0, 0
+			flush()
+			stop()
+		end,
+	}
+end
+
+function MixPanelInputRules.capture(resolve: () -> string?, act: (string, boolean) -> ()): (boolean) -> ()
+	local pressed: string? = nil
+	return function(down)
+		if down then
+			if pressed ~= nil then
+				return
+			end
+			pressed = resolve()
+		end
+		local name = pressed
+		if not down then
+			pressed = nil
+		end
+		if name ~= nil then
+			act(name, down)
+		end
+	end
 end
 
 function MixPanelInputRules.press(verb: string, deck: string, at: number): Request

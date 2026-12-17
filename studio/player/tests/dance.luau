@@ -7,6 +7,7 @@
 -- tables, the tempo module a stand-in with DanceTempo's contract (base, rate, position, scales, scale, hyped, steer,
 -- track, downbeat). The Kit's own emotes against the real Kit are checked in studio/npc/tests/kit.luau.
 local EmoteList = require("../EmoteList")
+local EmoteLimits = require("../EmoteLimits")
 local DanceSession = require("../DanceSession")
 local DancePlay = require("../client/DancePlay")
 local EmotePages = require("../client/EmotePages")
@@ -179,12 +180,13 @@ end)
 local PAIR = "Jumpstyle"
 
 -- a session over stand-in effects that log what the world was told
-local function world()
+local function world(dropHeld)
 	local w = { log = {}, sticks = {}, prompts = {}, dances = {} }
 	local function note(...)
 		table.insert(w.log, table.concat({ ... }, " "))
 	end
 	w.session = DanceSession.new({
+		dropHeld = dropHeld or function() end,
 		sticks = function(p)
 			w.sticks[p] = (w.sticks[p] or 0) + 1
 			note("sticks", p.name)
@@ -313,6 +315,26 @@ test("a join needs an offer, another player and no pair of the joiner's", functi
 	eq(w.session:join(c, a), false, "the offer is taken")
 	w.session:report(c, PAIR, true)
 	eq(w.session:join(b, c), false, "the joiner is already paired")
+end)
+
+test("a successful JOIN cancels a queued dance change while a refused JOIN leaves it due", function()
+	for _, accepted in { false, true } do
+		local gap = 1
+		local queue = EmoteLimits.playing(gap)
+		local w = world(queue.stop)
+		local a, b = player("owner"), player("joiner")
+		local applied = queue.report(b, { key = "first", pair = false }, 0)
+		w.session:report(b, applied.key, applied.pair)
+		local _, wait = queue.report(b, { key = "later", pair = false }, 0)
+		assert(wait ~= nil, "switch did not queue")
+		w.session:report(a, PAIR, accepted)
+		eq(w.session:join(b, a), accepted, "join verdict")
+		local due = queue.due(b, gap)
+		if due ~= nil then
+			w.session:report(b, due.key, due.pair)
+		end
+		eq(w.session:key(b), if accepted then PAIR else "later", "latest accepted selection")
+	end
 end)
 
 test("a joiner's own earlier dance and offer end when they join; their sticks stay", function()
@@ -615,18 +637,15 @@ local function stage(inClub: boolean, attributes: { [string]: any })
 			hyped = tempo.hyped,
 			position = tempo.position,
 			steer = function(track, name, bpm, seconds, downbeat, hyped, scale)
-				table.insert(
-					e.steered,
-					{
-						track = track,
-						name = name,
-						bpm = bpm,
-						seconds = seconds,
-						downbeat = downbeat,
-						hyped = hyped,
-						scale = scale,
-					}
-				)
+				table.insert(e.steered, {
+					track = track,
+					name = name,
+					bpm = bpm,
+					seconds = seconds,
+					downbeat = downbeat,
+					hyped = hyped,
+					scale = scale,
+				})
 			end,
 			track = function()
 				return e.key, 40

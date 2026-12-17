@@ -67,10 +67,11 @@ local BEFORE_CAMERA, AFTER_CAMERA = Enum.RenderPriority.Camera.Value - 1, Enum.R
 
 local player = Players.LocalPlayer
 local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
-local building = workspace:WaitForChild(N.Inst.Dalbit):WaitForChild(N.Inst.Building)
+local readRigScript, releaseRig = require("./ClubRigLocator").acquire()
 
 -- everything this script connects, cleaned when it goes
 local scope = Scope.new()
+scope:add(releaseRig)
 local djDrop = DjHandsUp.new(life, warnOnce)
 
 -- an attribute of a venue's Configuration: any, as attributes are (numbers, strings, vectors by name)
@@ -86,20 +87,6 @@ end
 -- the Rig: the Model named Rig holding the ClubRig script; it streams in and out whole
 local rig: Model? = nil
 local lastDrop = 0
-local function take(inst: Instance)
-	local m = inst.Parent
-	if inst.Name == N.Inst.ClubRig and m ~= nil and m:IsA(N.Class.Model) and m.Name == N.Inst.Rig then
-		rig = m :: Model
-		-- a new Rig's drop count starts afresh: no jolt on first sight
-		local drop = m:GetAttribute(RIG.Drop)
-		lastDrop = if type(drop) == "number" then drop else 0
-	end
-end
-for _, d in building:GetDescendants() do
-	take(d)
-end
-scope:add(building.DescendantAdded:Connect(take))
-
 -- what a venue says when its grid can't give a signal: ECLIPSE falls back on its Rig, any other has no shake
 type Words = { noSong: string, noTrack: string }
 local WORDS: { [boolean]: Words } = {
@@ -294,10 +281,14 @@ RunService:BindToRenderStep(N.Bind.Apply, AFTER_CAMERA, function(dt: number)
 		warnOnce("ClubLife's values not published yet: no shake")
 		return
 	end
-	local r = rig
-	if r ~= nil and not r:IsDescendantOf(workspace) then
-		r = nil
-		rig = nil
+	local rigScript = readRigScript()
+	local r = if rigScript ~= nil then rigScript.Parent :: Model? else nil
+	if rig ~= r then
+		rig = r
+		lastDrop = 0
+		if r ~= nil then
+			syncDrop(r)
+		end
 	end
 	jolts[DEFAULT] = ShakeMath.decay(jolts[DEFAULT], dt, decay)
 	local beat, swell, live = readSignal(r)

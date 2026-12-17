@@ -11,7 +11,7 @@
 --     apply at most once each ChangeGap seconds per player: one inside the gap waits for its end, and only each
 --     setting's latest applies then.
 --   Save: UpdateAsync of { v = Version, ... } SaveDelay seconds after a player's last change, and on leaving and at
---     shutdown (BindToClose), when there is anything unsaved; a failed save stays unsaved for the next.
+--     shutdown (BindToClose), when there is anything unsaved; one writer drains at shutdown using the store's load retry policy.
 -- The rules (SettingsRules) are the panel's own, from ReplicatedStorage.DalbitPlayer, the change and save scheduler
 -- among them; this script keeps the timers, the attributes and the store.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Settings. Mirror of studio/player/Settings.server.luau
@@ -80,19 +80,21 @@ local function keyOf(player: Player): string
 	return S.KeyPrefix .. player.UserId
 end
 
-local function save(player: Player, s: State)
-	-- nothing unsaved, or nothing that may be saved (the load's failure warned, once)
-	if store == nil or not SettingsRules.takeSave(s.schedule, s.canSave) then
-		return
-	end
-	local stored = SettingsRules.encode(rules, s.values, S.Version)
-	local ok, err = pcall(store.UpdateAsync, store, keyOf(player), function()
-		return stored
-	end)
-	if not ok then
-		SettingsRules.saveFailed(s.schedule)
-		warn(WARN .. "settings of " .. player.Name .. " not saved: " .. tostring(err))
-	end
+local function save(player: Player, s: State, final: SettingsRules.Final?)
+	local target = store
+	SettingsRules.save(s.schedule, s.canSave and target ~= nil, function()
+		if target == nil then
+			return false
+		end
+		local stored = SettingsRules.encode(rules, s.values, S.Version)
+		local ok, err = pcall(target.UpdateAsync, target, keyOf(player), function()
+			return stored
+		end)
+		if not ok then
+			warn(WARN .. "settings of " .. player.Name .. " not saved: " .. tostring(err))
+		end
+		return ok
+	end, final)
 end
 
 -- the pending changes apply, each setting's latest, and the save is due SaveDelay after
@@ -101,12 +103,12 @@ local function flush(player: Player, s: State)
 		s.values[name] = v
 		player:SetAttribute(C.Prefix .. name, v)
 	end)
-	if my == nil then
+	if my == nil or states[player] ~= s then
 		return
 	end
 	task.delay(S.SaveDelay, function()
 		if states[player] == s and SettingsRules.isLatest(s.schedule, my) then
-			save(player, s)
+			save(player, s, nil)
 		end
 	end)
 end
@@ -190,31 +192,40 @@ end
 -- the final saves (a leaving player's, and each player's at shutdown) still running: the close waits for them all
 local finalSaves = 0
 local closeWaiter: thread? = nil -- the close, yielded until the last final save ends
-local function finalSave(player: Player, s: State)
-	finalSaves += 1
-	flush(player, s)
-	save(player, s)
-	finalSaves -= 1
-	local waiter = closeWaiter
-	if finalSaves == 0 and waiter ~= nil then
-		closeWaiter = nil
-		task.spawn(waiter)
-	end
-end
-
-Players.PlayerRemoving:Connect(function(player: Player)
+local function finalSave(player: Player)
 	local s = states[player]
 	states[player] = nil
 	warned[player] = nil
-	if s ~= nil then
-		finalSave(player, s)
+	if s == nil then
+		return
 	end
-end)
+	finalSaves += 1
+	flush(player, s)
+	save(player, s, {
+		attempts = S.LoadTries,
+		retry = function()
+			task.wait(S.LoadRetry)
+		end,
+		done = function(saved)
+			if not saved then
+				warn(WARN .. "final save exhausted for " .. player.Name)
+			end
+			finalSaves -= 1
+			local waiter = closeWaiter
+			if finalSaves == 0 and waiter ~= nil then
+				closeWaiter = nil
+				task.spawn(waiter)
+			end
+		end,
+	})
+end
 
--- at shutdown every player's settings save at once, and the close waits for the last, leave saves included
+Players.PlayerRemoving:Connect(finalSave)
+
+-- A leave and shutdown can each try to detach the player, but only the first gets its state.
 game:BindToClose(function()
-	for player, s in states do
-		task.spawn(finalSave, player, s)
+	for player in states do
+		task.spawn(finalSave, player)
 	end
 	if finalSaves > 0 then
 		closeWaiter = coroutine.running()

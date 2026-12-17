@@ -72,6 +72,7 @@ type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 
 local player = Players.LocalPlayer
 local folder = script.Parent
+local LatestReply = require("../DalbitShared/LatestReply")
 local PlayerNames = require("./PlayerNames")
 local N = require("./EmoteNames")
 local ROBLOX, GUI, SHARED = PlayerNames.Roblox, N.Gui, PlayerNames.Shared
@@ -555,12 +556,12 @@ end
 
 local latest: {}? = nil -- the newest play call's token: an older call that yielded (LoadAnimation, the load's wait) in
 -- between gives up
-local asked: Slice? = nil -- CHEERS TO ALL waiting on the server's Cheers reply; a newer pick or a respawn clears it
+local asked: LatestReply.Stream<Slice> = LatestReply.new() -- CHEERS TO ALL waiting on the server's Cheers reply; a newer pick or a respawn clears it
 
 -- plays a slice; the one before it stops. One that doesn't play (warned) reports no emote; one a newer pick or a
 -- respawn took over reports nothing, as the newer one does
 local function play(slice: Slice)
-	asked = nil
+	LatestReply.clear(asked)
 	stopTrack()
 	refresh()
 	local who, loader = humanoid, animator
@@ -610,7 +611,8 @@ local function play(slice: Slice)
 end
 
 local function unbind()
-	latest, asked = nil, nil
+	latest = nil
+	LatestReply.clear(asked)
 	stopEmote()
 	poses.unbind()
 	for _, c in connections do
@@ -661,12 +663,10 @@ local function askCheers(slice: Slice)
 	latest = nil
 	stopTrack()
 	refresh()
-	asked = slice
-	remotes.cheers:FireServer()
+	remotes.cheers:FireServer(LatestReply.send(asked, slice))
 end
-keep(remotes.cheers.OnClientEvent:Connect(function(reply: unknown)
-	local slice = asked
-	asked = nil
+keep(remotes.cheers.OnClientEvent:Connect(function(reply: unknown, id: unknown)
+	local slice = LatestReply.take(asked, id)
 	if slice == nil then
 		return -- a newer pick or a respawn took over since the ask: nothing of this one is wanted
 	elseif reply == N.Cheers.Empty then
@@ -841,6 +841,9 @@ keep(sheet.InputBegan:Connect(function(input)
 	end
 	local i = slotAt(input.Position)
 	local slice = if i ~= nil then page.slices[i] else nil
+	if slice ~= nil then
+		LatestReply.clear(asked)
+	end
 	-- a pose: played, swapped or stopped (closing the wheel), or refused with a warning (the wheel stays open)
 	if slice ~= nil and slice.pose ~= nil then
 		if poses.pick(slice.pose) then

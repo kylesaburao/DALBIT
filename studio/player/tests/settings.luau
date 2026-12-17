@@ -253,18 +253,71 @@ end)
 
 test("scheduler: only the latest save due runs, and only what is unsaved and may be saved", function()
 	local s = SettingsRules.scheduler()
-	truthy(not SettingsRules.takeSave(s, true), "nothing unsaved")
+	local function forbidden(): boolean
+		error("unexpected write")
+	end
+	SettingsRules.save(s, true, forbidden, nil)
 	SettingsRules.queue(s, "Music", 0.5, 0, GAP)
 	local first = SettingsRules.flush(s, 0, function() end) :: number
 	SettingsRules.queue(s, "Music", 0.4, 1, GAP)
 	local second = SettingsRules.flush(s, 1, function() end) :: number
 	truthy(not SettingsRules.isLatest(s, first), "an earlier save is overtaken")
 	truthy(SettingsRules.isLatest(s, second), "the latest runs")
-	truthy(not SettingsRules.takeSave(s, false), "not loaded from the store: never saved")
-	truthy(SettingsRules.takeSave(s, true), "unsaved and may save")
-	truthy(not SettingsRules.takeSave(s, true), "saved: nothing more")
-	SettingsRules.saveFailed(s)
-	truthy(SettingsRules.takeSave(s, true), "a failed save stays unsaved for the next")
+	SettingsRules.save(s, false, forbidden, nil)
+	SettingsRules.save(s, true, function()
+		return false
+	end, nil)
+	truthy(s.dirty, "failed save stays dirty")
+	SettingsRules.save(s, true, function()
+		return true
+	end, nil)
+	truthy(not s.dirty, "successful save clears dirty")
+	SettingsRules.save(s, true, forbidden, nil)
+end)
+
+test("leave joins the timed write and drains the newest value through success or exhaustion", function()
+	for _, recover in { true, false } do
+		local s = SettingsRules.scheduler()
+		local value, saved, writes, retries, completed = 0, 0, 0, 0, 0
+		local function change(v: number)
+			SettingsRules.queue(s, "Music", v, 0, GAP)
+			SettingsRules.flush(s, 0, function(_, current)
+				value = current
+			end)
+		end
+		local function write(): boolean
+			local snapshot = value
+			writes += 1
+			if writes == 1 then
+				coroutine.yield()
+				return false
+			end
+			if recover then
+				saved = snapshot
+			end
+			return recover
+		end
+		change(0.5)
+		local timed = coroutine.create(function()
+			SettingsRules.save(s, true, write, nil)
+		end)
+		assert(coroutine.resume(timed))
+		change(0.7)
+		SettingsRules.save(s, true, write, {
+			attempts = 2,
+			retry = function()
+				retries += 1
+			end,
+			done = function(ok)
+				truthy(ok == recover, "exhaustion reported")
+				completed += 1
+			end,
+		})
+		truthy(writes == 1 and completed == 0, "close waits for the writer")
+		assert(coroutine.resume(timed))
+		truthy(completed == 1 and s.dirty ~= recover, "one terminal result")
+		truthy(if recover then saved == 0.7 and writes == 2 else writes == 3 and retries == 2, "bounded drain")
+	end
 end)
 
 -- ---------------------------------------------------------------- the panel beside the gear
