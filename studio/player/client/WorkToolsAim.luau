@@ -63,14 +63,39 @@ end
 local function boxSet(scope: Scope.Scope, opts: Opts, params: RaycastParams)
 	local boxes: { [BasePart]: Box } = {}
 	local partByKey: { [string]: BasePart? } = {}
-	local function refresh()
-		table.clear(partByKey)
-		for part, box in boxes do
-			local key = box.key
-			box.resolved = if key ~= nil then opts.resolve(key) else nil
-			if key ~= nil and box.resolved ~= nil and partByKey[key] == nil then
+	-- A target may have several pick boxes. Streaming changes only that target's membership.
+	local members: { [string]: { [BasePart]: boolean } } = {}
+	local function remove(part: BasePart, box: Box)
+		local key = box.key
+		if key ~= nil and box.resolved ~= nil then
+			local group = members[key]
+			group[part] = nil
+			if partByKey[key] == part then
+				partByKey[key] = next(group)
+				if partByKey[key] == nil then
+					members[key] = nil
+				end
+			end
+		end
+	end
+	local function index(part: BasePart, box: Box)
+		local key = box.key
+		box.resolved = if key ~= nil then opts.resolve(key) else nil
+		if key ~= nil and box.resolved ~= nil then
+			local group = members[key]
+			if group == nil then
+				group = {}
+				members[key] = group
 				partByKey[key] = part
 			end
+			group[part] = true
+		end
+	end
+	local function refresh()
+		table.clear(partByKey)
+		table.clear(members)
+		for part, box in boxes do
+			index(part, box)
 		end
 	end
 	local function add(inst: Instance)
@@ -80,13 +105,14 @@ local function boxSet(scope: Scope.Scope, opts: Opts, params: RaycastParams)
 		local part = inst :: BasePart
 		local box: Box = { key = readKey(part), resolved = nil, centre = { 0, 0, 0 }, conns = {} }
 		local function changed()
+			remove(part, box)
 			box.key = readKey(part)
-			refresh()
+			index(part, box)
 		end
 		table.insert(box.conns, part:GetAttributeChangedSignal(ATTR.TargetKind):Connect(changed))
 		table.insert(box.conns, part:GetAttributeChangedSignal(ATTR.TargetId):Connect(changed))
 		boxes[part] = box
-		refresh()
+		index(part, box)
 	end
 	local function drop(inst: Instance)
 		local box = boxes[inst :: BasePart]
@@ -96,8 +122,8 @@ local function boxSet(scope: Scope.Scope, opts: Opts, params: RaycastParams)
 		for _, c in box.conns do
 			c:Disconnect()
 		end
+		remove(inst :: BasePart, box)
 		boxes[inst :: BasePart] = nil
-		refresh()
 	end
 	local watched = false
 	local function watch(folder: Instance)

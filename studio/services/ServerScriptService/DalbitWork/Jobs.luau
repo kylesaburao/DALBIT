@@ -318,7 +318,7 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 			card = { verb = WorkNames.Verb.Mix, dish = p.result.dish, look = p.result.look, table = p.result.table }
 		end
 		local pass: JobRules.PassCard? = nil
-		if p.verbs[WorkNames.Verb.Plate] == true and k ~= nil then
+		if JobPress.canTake(p) and p.verbs[WorkNames.Verb.Plate] == true and k ~= nil then
 			pass = JobRules.passCard(readyOf(k), ctx.menu, env.passSeed, stations.numberOf, p.picked, calledIds())
 		end
 		return { offers = offers, card = card, pass = pass, mix = p.mix, line = p.line }

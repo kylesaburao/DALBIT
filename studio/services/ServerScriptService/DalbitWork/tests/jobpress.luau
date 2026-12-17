@@ -5,11 +5,12 @@
 -- bell (any tool rings it; it calls only the player's own matched tray on the pass), and an unconverted verb (MIX)
 -- pressed with no tool. Run from the repo
 -- root:
---     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitWork/tests/jobpress.luau studio/services/ServerScriptService/DalbitWork/JobPress.luau
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitWork/tests/jobpress.luau studio/services/ServerScriptService/DalbitWork/JobPress.luau studio/services/ServerScriptService/DalbitWork/Jobs.luau
 -- The Luau command line can't give a required module globals, so JobPress comes in as text and loads here behind a fake
 -- environment: its pure requires (JobRules, WorkGearRules, the names, npc Service) are the real modules, its Roblox ones
 -- (JobOffers, LineHooks, LinePress, PlayerBody, the tableside seams) fakes that record what they are asked.
-local pressSrc = ...
+local pressSrc, jobsSrc = ...
+assert(jobsSrc ~= nil, "pass Jobs.luau source (see the header)")
 assert(pressSrc ~= nil, "pass JobPress.luau's source (see the header)")
 
 local JobRules = require("../../../ReplicatedStorage/DalbitWork/JobRules")
@@ -25,7 +26,10 @@ local T, Target, key = WorkGearNames.Tool, WorkGearNames.Target, WorkGearRules.t
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+		return true
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -163,6 +167,7 @@ local function harness(): any
 	assert(chunk ~= nil, tostring(err))
 	setfenv(chunk, env)
 	h.JobPress = chunk()
+	h.loadEnv, h.fakes, h.byPath = env, fakes, byPath
 	h.player = { UserId = 1 }
 	h.p = {
 		player = h.player,
@@ -415,6 +420,12 @@ test("an unconverted verb (MIX) is pressed with no tool out", function()
 	h.tool = nil
 	eq(h.press(Request.Do, Offer.Mix, Offer.Mix), true)
 	eq(h.p.mix ~= nil, true, "the mixer opens")
+	h.post(Kind.Plate, 8, { state = "Ready", lane = ZONE })
+	h.tool = T.Cloth
+	eq(h.press(Request.Match, 8, 8), false, "MATCH blocked while mixing")
+	eq(h.q.jobs[1].staff, nil)
+	eq(h.press(Request.Close, nil, nil), true)
+	eq(h.press(Request.Match, 8, 8), true)
 	eq(#h.said, 0, "nothing said")
 end)
 
@@ -431,6 +442,17 @@ test("RUN: TRAY on the matched tray takes its Lift job and boards; TRAY on the r
 	eq(h.p.job.kind, Kind.Lift)
 	eq(h.carried[1], 9, "its boards in hand")
 	eq(#h.done, 0, "not finished yet")
+	local lift = h.p.job
+	h.post(Kind.Plate, 8, { state = "Ready", lane = ZONE })
+	h.tool = T.Cloth
+	h.offers = {}
+	eq(h.press(Request.Match, 8, 8), false, "MATCH cannot replace RUN")
+	eq(h.p.job, lift)
+	eq(lift.staff, h.player)
+	eq(h.q.jobs[3].staff, nil, "plate is still available")
+	eq(h.p.ticket, 9)
+	eq(#h.done, 0)
+	h.tool = T.Tray
 	local rack = key(Target.LiftRack)
 	h.offers = { { id = Offer.Run, verb = Offer.Run, at = POINT, tool = T.Tray, target = rack, ticket = 9 } }
 	eq(h.press(Request.Do, Offer.Run, Offer.Run), true)
@@ -547,6 +569,32 @@ test("CALL marks only the player's own matched tray while it is on the pass (JOB
 	eq(h.env.called[8], nil, "but no call")
 end)
 
+test("a guest MIX closes without pay if the claim expired, and pays once when served", function()
+	for _, live in { false, true } do
+		local h = harness()
+		local ctx = h.env.ctx
+		local method = "test method"
+		ctx.W.Bar.Methods = { method }
+		ctx.W.Bar.MaxTaps = 1
+		ctx.W.Client.LineSeconds = 1
+		ctx.front.claimOrder = function()
+			return "test order"
+		end
+		ctx.front.served = function(player: any, drink: string)
+			eq(player, h.player)
+			eq(drink, "test order")
+			return live
+		end
+		h.offers = { { id = Offer.Mix, verb = Offer.Mix, at = POINT } }
+		eq(h.press(Request.Do, Offer.Mix, Offer.Mix), true)
+		eq(h.press(Request.Mix, {}, method), true)
+		eq(h.p.mix, nil)
+		eq(h.p.result ~= nil, live)
+		eq(h.press(Request.Mix, {}, method), false)
+		eq(#h.done, if live then 1 else 0)
+	end
+end)
+
 test("MATCH needs the CLOTH", function()
 	-- catches a PASS match made with another tool or none
 	local h = harness()
@@ -558,6 +606,94 @@ test("MATCH needs the CLOTH", function()
 	eq(h.press(Request.Match, 8, 8), true, "the cloth")
 	eq(h.done[1], Verb.Plate)
 end)
+
+local WorkRules = require("../../../ReplicatedStorage/DalbitWork/WorkRules")
+for _, mode in { "timeout", "cancel", "shift", "cover" } do
+	test("Jobs releases a held RUN: " .. mode, function()
+		local h = harness()
+		local ctx = h.env.ctx
+		local roster = { { role = ROLE, name = "staff" } }
+		ctx.Kit.Npc.Staff = roster
+		ctx.Kit.Npc.JobRoles[Kind.Order] = {}
+		ctx.Kit.Npc.ActTime = {}
+		ctx.Kit.Food.Kitchen.Bar = { Role = "other" }
+		ctx.W.HoldSeconds = 3
+		ctx.W.CoverSeconds = 4
+		ctx.W.Client.LineSeconds = 2
+		ctx.front.start = function(p: any)
+			h.p = p
+		end
+		ctx.front.step = function() end
+		ctx.front.stop = function() end
+		ctx.held = function()
+			return if mode == "cover" then { staff = true } else {}
+		end
+		ctx.KitchenModule.rail = function()
+			return {}
+		end
+		ctx.StaffBus.setPlayerTickets = function() end
+		h.byPath["ReplicatedStorage.DalbitWork.WorkRules"] = WorkRules
+		h.byPath["ReplicatedStorage.DalbitWork.WorkConfig"] = {}
+		h.fakes["./JobStations"] = {
+			new = function()
+				return h.env.stations
+			end,
+		}
+		h.fakes["./JobPress"] = h.JobPress
+		h.loadEnv.next = next
+		h.loadEnv.task = {
+			delay = function(_: number, fn: (any) -> (), job: any)
+				h.finish = function()
+					fn(job)
+				end
+			end,
+		}
+		local m, err = loadstring(jobsSrc)
+		assert(m ~= nil, tostring(err))
+		setfenv(m, h.loadEnv)
+		local jobs = m().new(ctx)
+		jobs.start(h.player, { jobs = { Verb.Plate, Verb.Run } }, roster[1])
+		h.post(Kind.Lift, 9)
+		local lift = h.q.jobs[1]
+		local first = key(Target.PassTray, "9")
+		h.offers = { { id = first, verb = Offer.Run, at = POINT, tool = T.Tray, target = first, ticket = 9 } }
+		h.tool = T.Tray
+		eq(jobs.view(h.player).pass ~= nil, true)
+		eq(jobs.request(h.player, Request.Do, Offer.Run, first), true)
+		h.offers = {}
+		eq(jobs.view(h.player).pass, nil)
+		h.tool = T.Cloth
+		h.post(Kind.Plate, 8, { state = "Ready", lane = ZONE })
+		eq(jobs.request(h.player, Request.Match, 8, 8), false)
+		eq(h.q.jobs[2].staff, nil)
+		Service.dropTicket(h.q, 8)
+		local now = h.p.steppedAt + ctx.W.HoldSeconds + ctx.W.CoverSeconds
+		if mode == "cancel" then
+			Service.dropTicket(h.q, 9)
+		end
+		if mode == "shift" then
+			jobs.stop(h.player)
+		else
+			jobs.step(now)
+		end
+		eq(h.p.job, nil)
+		if mode == "cover" then
+			eq(lift.staff ~= nil and lift.staff ~= h.player, true)
+			h.finish()
+			h.finish()
+			eq(#h.q.jobs, 0)
+			eq(lift.done, true)
+		elseif mode == "cancel" then
+			eq(#h.q.jobs, 0)
+		else
+			eq(lift.staff, nil)
+			eq(#h.q.jobs, 1)
+		end
+		if mode ~= "shift" then
+			eq(jobs.view(h.player).pass ~= nil, true)
+		end
+	end)
+end
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then

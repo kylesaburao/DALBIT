@@ -215,10 +215,10 @@ local function planOf(v: Vector3): (number, number)
 end
 
 -- a room's grill keys: those whose grill stands in its plan rect on the lower floor
-local function roomTables(room): { string }
+local function roomTables(room, keys: { string }?): { string }
 	local m, out = M(), {}
 	local lo, hi = Kit.Building.y0 + P.RoomFloor[1], Kit.Building.y0 + P.RoomFloor[2] -- world heights on the frame
-	for _, key in tableKeys() do
+	for _, key in keys or tableKeys() do
 		local part = m.Tables.partOf(key)
 		if part then
 			local x, y = planOf(part.Position)
@@ -285,7 +285,6 @@ local function letGo(player: Player)
 end
 
 local function endHold(h: Hold, why: string)
-	Claims.releaseAll(h.owner)
 	for _, player in h.members do
 		letGo(player)
 	end
@@ -293,6 +292,7 @@ local function endHold(h: Hold, why: string)
 	if i then
 		table.remove(holds, i)
 	end
+	Claims.releaseAll(h.owner, HostRules.reservations(holds, M().Tables.seatsOf))
 	local E = HostRules.Ends
 	if why ~= E.Done and why ~= E.Gone and why ~= E.Released then
 		warn("HostDesk: the hold on " .. h.key .. " ended: " .. why)
@@ -355,6 +355,11 @@ function HostDesk.assign(id: number, key: string): (boolean, string?)
 	if not r then
 		return false, R.NoRequest
 	end
+	if not HostRules.refreshRequest(r, present) then
+		dropRequest(r)
+		changed()
+		return false, R.NoRequest
+	end
 	if not table.find(HostDesk.freeTables(r.size, r.players), key) then
 		return false, R.NotFree
 	end
@@ -368,14 +373,11 @@ function HostDesk.assign(id: number, key: string): (boolean, string?)
 	if i then
 		table.remove(pending, i)
 	end
-	local members = {}
-	for _, player in r.players do
-		if present(player) then
-			table.insert(members, player)
-			busy[player] = true
-			setAttr(player, P.WaitAttribute, nil)
-			heldFor(player, key)
-		end
+	local members = r.players
+	for _, player in members do
+		busy[player] = true
+		setAttr(player, P.WaitAttribute, nil)
+		heldFor(player, key)
 	end
 	table.insert(
 		holds,
@@ -526,9 +528,15 @@ function HostDesk.accept(player: Player, id: number): (boolean, string?)
 		return false, refusal
 	end
 	local chair = nil
+	local reserved = HostRules.reservations(holds, nil)
 	for _, seat in m.Tables.seatsOf(inv.key) do
 		local owner = Claims.owner(seat)
-		if seat.Occupant == nil and not seat.Disabled and (owner == nil or HostRules.isPlayerHold(owner)) then
+		if
+			reserved[seat] == nil
+			and seat.Occupant == nil
+			and not seat.Disabled
+			and (owner == nil or HostRules.isPlayerHold(owner))
+		then
 			chair = seat
 			break
 		end
@@ -576,13 +584,13 @@ local function publishRoom(id: string)
 end
 
 -- every seat of a booked room's tables held by its booking, those free now (the rest as they free)
-local function holdRoom(id: string)
+local function holdRoom(id: string, keys: { string }?)
 	local m = M() -- first: it may wait for the food scripts, and the booking may end meanwhile
 	local owner = bookOwner[id]
 	if not owner then
 		return
 	end
-	for _, key in roomTables(roomById[id]) do
+	for _, key in keys or roomTables(roomById[id]) do
 		for _, seat in m.Tables.seatsOf(key) do
 			bookedSeat[seat] = id
 			if Claims.isFree(seat) then
@@ -623,9 +631,6 @@ function HostDesk.release(player: Player): string?
 	end
 	local owner = bookOwner[id]
 	bookOwner[id] = nil
-	if owner then
-		Claims.releaseAll(owner)
-	end
 	for seat, room in bookedSeat do
 		if room == id then
 			bookedSeat[seat] = nil
@@ -642,6 +647,9 @@ function HostDesk.release(player: Player): string?
 		end
 	end
 	HostRules.clearRoom(roomTables(roomById[id]), player, holds, membersAt, dropOut, M().Setting.unassign)
+	if owner ~= nil then
+		Claims.releaseAll(owner, HostRules.reservations(holds, M().Tables.seatsOf))
+	end
 	HostRooms.unlook(id)
 	publishRoom(id)
 	changed()
@@ -732,14 +740,7 @@ end
 -- the requests whose players all left go
 local function prunePending()
 	for _, r in table.clone(pending) do
-		local kept = {}
-		for _, player in r.players do
-			if present(player) then
-				table.insert(kept, player)
-			end
-		end
-		r.players, r.size = kept, #kept
-		if #kept == 0 then
+		if not HostRules.refreshRequest(r, present) then
 			dropRequest(r)
 			changed()
 		end
@@ -754,14 +755,20 @@ local function stepInvites(now: number)
 	end
 end
 
+-- The trail phase consumes the same room membership, rebuilt every desk pass.
+local membership: { [string]: { string } } = {}
 local function stepRooms()
+	table.clear(membership)
 	for seat in bookedSeat do
 		if not seat:IsDescendantOf(workspace) then
 			bookedSeat[seat] = nil
 		end
 	end
+	local keys = if next(bookings) ~= nil then tableKeys() else {}
 	for id in bookings do
-		holdRoom(id)
+		local list = roomTables(roomById[id], keys)
+		membership[id] = list
+		holdRoom(id, list)
 		relook(id)
 	end
 end
@@ -869,7 +876,7 @@ function HostDesk.start()
 			return h.key, h.members
 		end,
 		roomTables = function(id: string)
-			return roomTables(roomById[id])
+			return membership[id] or roomTables(roomById[id])
 		end,
 	})
 	table.insert(PHASES, { name = "trail", step = trailStep })

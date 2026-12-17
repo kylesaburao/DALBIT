@@ -208,44 +208,50 @@ local function waitingOf(R, act: string)
 	error("no waiting visit of " .. act, 2)
 end
 
-test("visit: Overlap parties at most; one sent home or leaving frees its slot at once, gone only when the house says", function()
-	eq(C.Overlap, 3, "Kit.Celeb.Overlap")
-	local R = runtime()
-	visited(R, "hexa", REASON.Started)
-	visited(R, "lena_kwon", REASON.Started)
-	visited(R, "mara_jung", REASON.Started)
-	visited(R, "glitch_moon", REASON.Full, "three in already (57)")
-	local hexa = waitingOf(R, "hexa")
-	R.entered(hexa, handle({ stars = { "hexa" } }))
-	eq(#R.waiting(), 2, "an entered visit no longer waits")
-	visited(R, "hexa", REASON.SentHome, "HEXA's chip again")
-	eq(hexa.home, true, "marked home: the house sends its party out")
-	eq(#R.active(), 3, "still in till the house says gone")
-	visited(R, "glitch_moon", REASON.Started, "HEXA sent home: its slot is free at once")
-	visited(R, "oda_ryu", REASON.Full, "three counted again")
-	local lena = waitingOf(R, "lena_kwon")
-	R.entered(lena, handle({ stars = { "lena_kwon" }, leaving = true }))
-	visited(R, "RANDOM", REASON.Started, "LENA leaving: her slot is free")
-	R.gone(hexa)
-	eq(#R.active(), 4, "gone")
-end)
+test(
+	"visit: Overlap parties at most; one sent home or leaving frees its slot at once, gone only when the house says",
+	function()
+		eq(C.Overlap, 3, "Kit.Celeb.Overlap")
+		local R = runtime()
+		visited(R, "hexa", REASON.Started)
+		visited(R, "lena_kwon", REASON.Started)
+		visited(R, "mara_jung", REASON.Started)
+		visited(R, "glitch_moon", REASON.Full, "three in already (57)")
+		local hexa = waitingOf(R, "hexa")
+		R.entered(hexa, handle({ stars = { "hexa" } }))
+		eq(#R.waiting(), 2, "an entered visit no longer waits")
+		visited(R, "hexa", REASON.SentHome, "HEXA's chip again")
+		eq(hexa.home, true, "marked home: the house sends its party out")
+		eq(#R.active(), 3, "still in till the house says gone")
+		visited(R, "glitch_moon", REASON.Started, "HEXA sent home: its slot is free at once")
+		visited(R, "oda_ryu", REASON.Full, "three counted again")
+		local lena = waitingOf(R, "lena_kwon")
+		R.entered(lena, handle({ stars = { "lena_kwon" }, leaving = true }))
+		visited(R, "RANDOM", REASON.Started, "LENA leaving: her slot is free")
+		R.gone(hexa)
+		eq(#R.active(), 4, "gone")
+	end
+)
 
-test("visit: UNBROKEN sent home and still on its way out starts again on its chip; the leaving one stays home", function()
-	local R = runtime()
-	visited(R, "UNBROKEN", REASON.Started)
-	local first = waitingOf(R, "UNBROKEN")
-	R.entered(first, handle({ stars = first.stars, leaving = true }))
-	visited(R, "UNBROKEN", REASON.SentHome, "the chip again sends it home")
-	eq(first.home, true, "marked home")
-	visited(R, "UNBROKEN", REASON.Started, "a third press starts a new visit while the first walks out")
-	local second = waitingOf(R, "UNBROKEN")
-	truthy(second ~= first, "a new visit")
-	eq(#R.active(), 2, "both in the books till the house says the first is gone")
-	visited(R, "UNBROKEN", REASON.SentHome, "the new one sent home on the next press")
-	eq(#R.waiting(), 0, "the waiting one is gone at once")
-	R.gone(first)
-	eq(#R.active(), 0, "the first gone when the house says")
-end)
+test(
+	"visit: UNBROKEN sent home and still on its way out starts again on its chip; the leaving one stays home",
+	function()
+		local R = runtime()
+		visited(R, "UNBROKEN", REASON.Started)
+		local first = waitingOf(R, "UNBROKEN")
+		R.entered(first, handle({ stars = first.stars, leaving = true }))
+		visited(R, "UNBROKEN", REASON.SentHome, "the chip again sends it home")
+		eq(first.home, true, "marked home")
+		visited(R, "UNBROKEN", REASON.Started, "a third press starts a new visit while the first walks out")
+		local second = waitingOf(R, "UNBROKEN")
+		truthy(second ~= first, "a new visit")
+		eq(#R.active(), 2, "both in the books till the house says the first is gone")
+		visited(R, "UNBROKEN", REASON.SentHome, "the new one sent home on the next press")
+		eq(#R.waiting(), 0, "the waiting one is gone at once")
+		R.gone(first)
+		eq(#R.active(), 0, "the first gone when the house says")
+	end
+)
 
 test("waitingKeys: the visits not yet in and not sent home, a VIP as Random; reasons all have panel text", function()
 	local R = runtime()
@@ -346,22 +352,25 @@ test("hold: a card in the hand (HeldItem the id, HeldKind Card), put away; fires
 end)
 
 -- ---------------------------------------------------------------- the night
-test("step: a visit still waiting for a table after Kit.Celeb.WaitLimit gives up and is gone; one brought in stays", function()
-	local R, _, _, clock = runtime()
-	visited(R, "hexa", REASON.Started)
-	visited(R, "lena_kwon", REASON.Started)
-	local hexa = waitingOf(R, "hexa")
-	R.entered(hexa, handle({ stars = { "hexa" } }))
-	clock.t = C.WaitLimit - 1
-	R.step({})
-	eq(#R.waiting(), 1, "before the limit still waiting")
-	clock.t = C.WaitLimit
-	R.step({})
-	eq(#R.waiting(), 0, "at the limit the waiting visit gave up")
-	eq(#R.active(), 1, "the one in the house stays")
-	eq(R.active()[1], hexa, "it is HEXA's")
-	visited(R, "lena_kwon", REASON.Started, "its slot is free: the act may come again")
-end)
+test(
+	"step: a visit still waiting for a table after Kit.Celeb.WaitLimit gives up and is gone; one brought in stays",
+	function()
+		local R, _, _, clock = runtime()
+		visited(R, "hexa", REASON.Started)
+		visited(R, "lena_kwon", REASON.Started)
+		local hexa = waitingOf(R, "hexa")
+		R.entered(hexa, handle({ stars = { "hexa" } }))
+		clock.t = C.WaitLimit - 1
+		R.step({})
+		eq(#R.waiting(), 1, "before the limit still waiting")
+		clock.t = C.WaitLimit
+		R.step({})
+		eq(#R.waiting(), 0, "at the limit the waiting visit gave up")
+		eq(#R.active(), 1, "the one in the house stays")
+		eq(R.active()[1], hexa, "it is HEXA's")
+		visited(R, "lena_kwon", REASON.Started, "its slot is free: the act may come again")
+	end
+)
 
 test("step: the night's visits when their time comes, once, at most Overlap; a new night draws again", function()
 	local R = runtime({ seed = 3 })
@@ -504,6 +513,21 @@ test("interact: WAVE plays the star's wave on that star; a second press too soon
 	truthy(not pcall(R.interact, p, "hexa", "Dance"), "an unknown action is refused")
 end)
 
+test("interact: leaving drops only the departing visitor's cooldown", function()
+	local R = runtime()
+	inHouse(R, "hexa")
+	local other = newPlayer("other")
+	eq(R.interact(other, "hexa", "Wave"), "Wave")
+	for i = 1, 20 do
+		local p = newPlayer(tostring(i))
+		eq(R.interact(p, "hexa", "Wave"), "Wave")
+		R.forget(p)
+		eq(R.interact(p, "hexa", "Wave"), "Wave")
+		R.forget(p)
+	end
+	eq(R.interact(other, "hexa", "Wave"), "Soon")
+end)
+
 test("interact: PHOTO holds the pose PhotoHold seconds", function()
 	local R = runtime()
 	local _, h = inHouse(R, "lena_kwon")
@@ -593,36 +617,39 @@ test("fans: the delay counts from the party leaving the lift", function()
 	eq(R.fansDue(v, 100 + v.lobbyDelay), true, "lobbyDelay after it came out (the first time)")
 end)
 
-test("seating: the whole UNBROKEN sits its members and managers at a room's two tables, or one table past PartyMax", function()
-	-- a seed whose UNBROKEN draw is the whole group
-	local R, v
-	for seed = 1, 200 do
-		R = runtime({ seed = seed })
-		R.visit("UNBROKEN")
-		v = R.waiting()[1]
-		if #v.stars == #C.Groups.UNBROKEN.members then
-			break
+test(
+	"seating: the whole UNBROKEN sits its members and managers at a room's two tables, or one table past PartyMax",
+	function()
+		-- a seed whose UNBROKEN draw is the whole group
+		local R, v
+		for seed = 1, 200 do
+			R = runtime({ seed = seed })
+			R.visit("UNBROKEN")
+			v = R.waiting()[1]
+			if #v.stars == #C.Groups.UNBROKEN.members then
+				break
+			end
 		end
+		eq(#v.stars, #C.Groups.UNBROKEN.members, "a whole visit found")
+		local managers = 0
+		for _, m in v.members do
+			managers += if m.role == "Manager" then 1 else 0
+		end
+		eq(v.seated, #v.stars + managers, "the members and the managers sit")
+		eq(v.seating.pairs, true, "a room's two tables")
+		eq(v.seating.least, Kit.Npc.PartyMax, "or a table of PartyMax")
+		-- at a six-seat table the rest stand: every member past the six has a stand
+		local six = { { 0, 0 }, { 4, 0 }, { 8, 0 }, { 0, 6 }, { 4, 6 }, { 8, 6 } }
+		local stands = R.stands(v, six)
+		for k = #six + 1, #v.members do
+			truthy(stands[k], "member " .. k .. " stands")
+		end
+		eq(stands[#six], nil, "the sixth sits")
+		local few = runtime()
+		few.visit("hexa")
+		eq(few.waiting()[1].seating, nil, "a solo star: one table")
 	end
-	eq(#v.stars, #C.Groups.UNBROKEN.members, "a whole visit found")
-	local managers = 0
-	for _, m in v.members do
-		managers += if m.role == "Manager" then 1 else 0
-	end
-	eq(v.seated, #v.stars + managers, "the members and the managers sit")
-	eq(v.seating.pairs, true, "a room's two tables")
-	eq(v.seating.least, Kit.Npc.PartyMax, "or a table of PartyMax")
-	-- at a six-seat table the rest stand: every member past the six has a stand
-	local six = { { 0, 0 }, { 4, 0 }, { 8, 0 }, { 0, 6 }, { 4, 6 }, { 8, 6 } }
-	local stands = R.stands(v, six)
-	for k = #six + 1, #v.members do
-		truthy(stands[k], "member " .. k .. " stands")
-	end
-	eq(stands[#six], nil, "the sixth sits")
-	local few = runtime()
-	few.visit("hexa")
-	eq(few.waiting()[1].seating, nil, "a solo star: one table")
-end)
+)
 
 -- ---------------------------------------------------------------- the guest set (56, 72; 6b2 interfaces 15)
 -- the club's GuestSet: start takes the lent body (showing from then), stop logs, give(star) gives it back; showing is
@@ -709,162 +736,176 @@ local function logged(log: { string }, entry: string): number
 	return n
 end
 
-test("guestSet: HEXA walks from its party's ECLIPSE leg to the hand-over point, is lent there and rejoins once given"
-	.. " back; once a visit", function()
-	local club = clubStub(true)
-	local R, _, _, _, offered = runtime({ guestSet = club })
-	local _, h = inClubHouse(R, "hexa", { seats = { { 0, 0 } } })
-	R.step(nil)
-	eq(#h.log, 0, "dining: nothing yet")
-	h.club = true
-	R.step(nil)
-	eq(h.log[1], "away:hexa", "in the club: it walks")
-	eq(h.walks.hexa.spot, C.GuestSet.front, "to the hand-over point")
-	eq(h.walks.hexa.floor, C.GuestSet.floor, "on the club's floor")
-	R.step(nil)
-	eq(#club.calls, 0, "walking: nothing asked")
-	h.walks.hexa.there = true
-	R.step(nil)
-	eq(h.log[2], "lend:hexa", "there: lent")
-	eq(club.calls[1], "start:hexa", "the club asked")
-	eq(club.body.model, "Model:hexa", "with its own body: no second HEXA")
-	eq(offered["Model:hexa"].open, false, "no prompts on it while the club has it")
-	R.step(nil)
-	eq(#h.log, 2, "the club has it")
-	club.give("hexa")
-	R.step(nil)
-	eq(h.log[3], "back:hexa", "given back: it rejoins its party")
-	eq(offered["Model:hexa"].open, true, "its prompts again")
-	R.step(nil)
-	eq(#h.log, 3, "one set a visit")
-end)
-
-test("guestSet: UNBROKEN's members walk to the rail spots (claimed) while the club has HEXA, cheer there, and walk"
-	.. " back after", function()
-	local club = clubStub(true)
-	local R, _, _, clock = runtime({ guestSet = club })
-	local g, gh = inClubHouse(R, "UNBROKEN", { seats = { { 0, 0 } } })
-	local _, h = inClubHouse(R, "hexa", { club = true })
-	R.step(nil)
-	h.walks.hexa.there = true
-	R.step(nil)
-	eq(#gh.log, 0, "none before the club has HEXA")
-	R.step(nil)
-	eq(#gh.log, #g.stars, "every member in walks")
-	for i, id in g.stars do
-		local w = gh.walks[id]
-		eq(w.spot, C.GuestSet.rail[i], id .. " to rail spot " .. i)
-		eq(w.floor, C.GuestSet.floor, id .. " on the club's floor")
-		eq(w.opts.claim, C.GuestSet.railKey .. i, id .. "'s spot claimed")
-		eq(w.opts.venue, C.GuestSet.venue, id .. " into the club")
-		w.there = true
-	end
-	R.step(nil)
-	eq(#gh.played, 0, "there: a gap before the first cheer")
-	clock.t += C.GuestSet.gap[2]
-	R.step(nil)
-	eq(#gh.played, #g.stars, "each cheers")
-	truthy(table.find(C.GuestSet.moves, gh.played[1]), "one of the rail's moves")
-	club.give("hexa")
-	R.step(nil)
-	for _, id in g.stars do
-		eq(logged(gh.log, "back:" .. id), 1, id .. " back to its party")
-	end
-	eq(logged(h.log, "back:hexa"), 1, "HEXA back")
-	R.step(nil)
-	eq(#gh.log, 2 * #g.stars, "the rail over")
-end)
-
-test("guestSet: sent home mid-set the set is stopped, the members go back at once and HEXA leaves with its party once"
-	.. " given back; gone stops it too", function()
-	local club = clubStub(true)
-	local R = runtime({ guestSet = club })
-	local g, gh = inClubHouse(R, "UNBROKEN", { club = true })
-	local v, h = inClubHouse(R, "hexa", { club = true })
-	R.step(nil)
-	h.walks.hexa.there = true
-	R.step(nil)
-	R.step(nil)
-	R.sendHome("hexa")
-	eq(club.calls[2], "stop:hexa", "stopped")
-	for _, id in g.stars do
-		eq(logged(gh.log, "back:" .. id), 1, id .. " back")
-	end
-	R.step(nil)
-	eq(logged(h.log, "back:hexa"), 0, "the club walks it out first")
-	club.give("hexa")
-	R.step(nil)
-	eq(logged(h.log, "back:hexa"), 1, "given back: with its party's leave")
-	R.gone(v)
-	eq(#club.calls, 2, "over: gone stops nothing more")
-	-- gone mid-set
-	local club2 = clubStub(true)
-	local R2 = runtime({ guestSet = club2 })
-	local v2, h2 = inClubHouse(R2, "hexa", { club = true })
-	R2.step(nil)
-	h2.walks.hexa.there = true
-	R2.step(nil)
-	R2.gone(v2)
-	eq(club2.calls[2], "stop:hexa", "its party gone: stopped")
-end)
-
-test("guestSet: no club, a refused ask, or the party moving on before the hand-over: HEXA stays with its party",
+test(
+	"guestSet: HEXA walks from its party's ECLIPSE leg to the hand-over point, is lent there and rejoins once given"
+		.. " back; once a visit",
 	function()
-	local R = runtime({ guestSet = clubStub(false) })
-	local _, h = inClubHouse(R, "hexa", { club = true })
-	R.step(nil)
-	eq(#h.log, 0, "no club: no walk")
-	local refusing = clubStub(true)
-	refusing.refuse = true
-	local R2 = runtime({ guestSet = refusing })
-	local _, h2 = inClubHouse(R2, "hexa", { club = true })
-	R2.step(nil)
-	h2.walks.hexa.there = true
-	R2.step(nil)
-	eq(table.concat(h2.log, ","), "away:hexa,lend:hexa,back:hexa", "refused: straight back")
-	local club = clubStub(true)
-	local R3 = runtime({ guestSet = club })
-	local _, h3 = inClubHouse(R3, "hexa", { club = true })
-	R3.step(nil)
-	h3.club = false
-	R3.step(nil)
-	eq(table.concat(h3.log, ","), "away:hexa,back:hexa", "its party moved on: with it")
-	R3.step(nil)
-	eq(#club.calls, 0, "never asked")
-	local R4 = runtime()
-	local _, h4 = inClubHouse(R4, "hexa", { club = true })
-	R4.step(nil)
-	eq(#h4.log, 0, "no guestSet adapter: nothing")
-end)
+		local club = clubStub(true)
+		local R, _, _, _, offered = runtime({ guestSet = club })
+		local _, h = inClubHouse(R, "hexa", { seats = { { 0, 0 } } })
+		R.step(nil)
+		eq(#h.log, 0, "dining: nothing yet")
+		h.club = true
+		R.step(nil)
+		eq(h.log[1], "away:hexa", "in the club: it walks")
+		eq(h.walks.hexa.spot, C.GuestSet.front, "to the hand-over point")
+		eq(h.walks.hexa.floor, C.GuestSet.floor, "on the club's floor")
+		R.step(nil)
+		eq(#club.calls, 0, "walking: nothing asked")
+		h.walks.hexa.there = true
+		R.step(nil)
+		eq(h.log[2], "lend:hexa", "there: lent")
+		eq(club.calls[1], "start:hexa", "the club asked")
+		eq(club.body.model, "Model:hexa", "with its own body: no second HEXA")
+		eq(offered["Model:hexa"].open, false, "no prompts on it while the club has it")
+		R.step(nil)
+		eq(#h.log, 2, "the club has it")
+		club.give("hexa")
+		R.step(nil)
+		eq(h.log[3], "back:hexa", "given back: it rejoins its party")
+		eq(offered["Model:hexa"].open, true, "its prompts again")
+		R.step(nil)
+		eq(#h.log, 3, "one set a visit")
+	end
+)
+
+test(
+	"guestSet: UNBROKEN's members walk to the rail spots (claimed) while the club has HEXA, cheer there, and walk"
+		.. " back after",
+	function()
+		local club = clubStub(true)
+		local R, _, _, clock = runtime({ guestSet = club })
+		local g, gh = inClubHouse(R, "UNBROKEN", { seats = { { 0, 0 } } })
+		local _, h = inClubHouse(R, "hexa", { club = true })
+		R.step(nil)
+		h.walks.hexa.there = true
+		R.step(nil)
+		eq(#gh.log, 0, "none before the club has HEXA")
+		R.step(nil)
+		eq(#gh.log, #g.stars, "every member in walks")
+		for i, id in g.stars do
+			local w = gh.walks[id]
+			eq(w.spot, C.GuestSet.rail[i], id .. " to rail spot " .. i)
+			eq(w.floor, C.GuestSet.floor, id .. " on the club's floor")
+			eq(w.opts.claim, C.GuestSet.railKey .. i, id .. "'s spot claimed")
+			eq(w.opts.venue, C.GuestSet.venue, id .. " into the club")
+			w.there = true
+		end
+		R.step(nil)
+		eq(#gh.played, 0, "there: a gap before the first cheer")
+		clock.t += C.GuestSet.gap[2]
+		R.step(nil)
+		eq(#gh.played, #g.stars, "each cheers")
+		truthy(table.find(C.GuestSet.moves, gh.played[1]), "one of the rail's moves")
+		club.give("hexa")
+		R.step(nil)
+		for _, id in g.stars do
+			eq(logged(gh.log, "back:" .. id), 1, id .. " back to its party")
+		end
+		eq(logged(h.log, "back:hexa"), 1, "HEXA back")
+		R.step(nil)
+		eq(#gh.log, 2 * #g.stars, "the rail over")
+	end
+)
+
+test(
+	"guestSet: sent home mid-set the set is stopped, the members go back at once and HEXA leaves with its party once"
+		.. " given back; gone stops it too",
+	function()
+		local club = clubStub(true)
+		local R = runtime({ guestSet = club })
+		local g, gh = inClubHouse(R, "UNBROKEN", { club = true })
+		local v, h = inClubHouse(R, "hexa", { club = true })
+		R.step(nil)
+		h.walks.hexa.there = true
+		R.step(nil)
+		R.step(nil)
+		R.sendHome("hexa")
+		eq(club.calls[2], "stop:hexa", "stopped")
+		for _, id in g.stars do
+			eq(logged(gh.log, "back:" .. id), 1, id .. " back")
+		end
+		R.step(nil)
+		eq(logged(h.log, "back:hexa"), 0, "the club walks it out first")
+		club.give("hexa")
+		R.step(nil)
+		eq(logged(h.log, "back:hexa"), 1, "given back: with its party's leave")
+		R.gone(v)
+		eq(#club.calls, 2, "over: gone stops nothing more")
+		-- gone mid-set
+		local club2 = clubStub(true)
+		local R2 = runtime({ guestSet = club2 })
+		local v2, h2 = inClubHouse(R2, "hexa", { club = true })
+		R2.step(nil)
+		h2.walks.hexa.there = true
+		R2.step(nil)
+		R2.gone(v2)
+		eq(club2.calls[2], "stop:hexa", "its party gone: stopped")
+	end
+)
+
+test(
+	"guestSet: no club, a refused ask, or the party moving on before the hand-over: HEXA stays with its party",
+	function()
+		local R = runtime({ guestSet = clubStub(false) })
+		local _, h = inClubHouse(R, "hexa", { club = true })
+		R.step(nil)
+		eq(#h.log, 0, "no club: no walk")
+		local refusing = clubStub(true)
+		refusing.refuse = true
+		local R2 = runtime({ guestSet = refusing })
+		local _, h2 = inClubHouse(R2, "hexa", { club = true })
+		R2.step(nil)
+		h2.walks.hexa.there = true
+		R2.step(nil)
+		eq(table.concat(h2.log, ","), "away:hexa,lend:hexa,back:hexa", "refused: straight back")
+		local club = clubStub(true)
+		local R3 = runtime({ guestSet = club })
+		local _, h3 = inClubHouse(R3, "hexa", { club = true })
+		R3.step(nil)
+		h3.club = false
+		R3.step(nil)
+		eq(table.concat(h3.log, ","), "away:hexa,back:hexa", "its party moved on: with it")
+		R3.step(nil)
+		eq(#club.calls, 0, "never asked")
+		local R4 = runtime()
+		local _, h4 = inClubHouse(R4, "hexa", { club = true })
+		R4.step(nil)
+		eq(#h4.log, 0, "no guestSet adapter: nothing")
+	end
+)
 
 -- ---------------------------------------------------------------- the security's HOLD BACK
-test("fans and holdBack: the lobby's bodies listed once, stepped back once per visit, a house with no lobby lists none", function()
-	local R = runtime()
-	R.visit("hexa")
-	local v = waitingOf(R, "hexa")
-	local h = handle({ stars = { "hexa" } })
-	local stepped = {}
-	function h.lobby()
-		return { "Fan1", "Fan2" }
+test(
+	"fans and holdBack: the lobby's bodies listed once, stepped back once per visit, a house with no lobby lists none",
+	function()
+		local R = runtime()
+		R.visit("hexa")
+		local v = waitingOf(R, "hexa")
+		local h = handle({ stars = { "hexa" } })
+		local stepped = {}
+		function h.lobby()
+			return { "Fan1", "Fan2" }
+		end
+		function h.stepBack(back, hold)
+			table.insert(stepped, back .. ":" .. hold)
+			return 2
+		end
+		R.entered(v, h)
+		local fans = R.fans()
+		eq(#fans, 1, "one visit with fans standing")
+		eq(fans[1].visit, v, "its visit")
+		eq(#fans[1].models, 2, "both bodies")
+		eq(R.holdBack(v, 3, 4), 2, "two stepped")
+		eq(stepped[1], "3:4", "by the asked distance and hold")
+		eq(R.holdBack(v, 3, 4), 0, "the same visit is held back once")
+		eq(#R.fans(), 0, "and no longer listed")
+		local R2 = runtime()
+		R2.visit("hexa")
+		R2.entered(waitingOf(R2, "hexa"), handle({ stars = { "hexa" } }))
+		eq(#R2.fans(), 0, "a handle with no lobby lists none")
 	end
-	function h.stepBack(back, hold)
-		table.insert(stepped, back .. ":" .. hold)
-		return 2
-	end
-	R.entered(v, h)
-	local fans = R.fans()
-	eq(#fans, 1, "one visit with fans standing")
-	eq(fans[1].visit, v, "its visit")
-	eq(#fans[1].models, 2, "both bodies")
-	eq(R.holdBack(v, 3, 4), 2, "two stepped")
-	eq(stepped[1], "3:4", "by the asked distance and hold")
-	eq(R.holdBack(v, 3, 4), 0, "the same visit is held back once")
-	eq(#R.fans(), 0, "and no longer listed")
-	local R2 = runtime()
-	R2.visit("hexa")
-	R2.entered(waitingOf(R2, "hexa"), handle({ stars = { "hexa" } }))
-	eq(#R2.fans(), 0, "a handle with no lobby lists none")
-end)
+)
 
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))

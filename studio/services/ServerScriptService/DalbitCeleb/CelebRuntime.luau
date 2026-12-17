@@ -29,6 +29,7 @@
 --                                 -- fired with (player, starId) the first time, never with opts.restore (interfaces 9)
 --   R.hold(player, starId)        -- that star's card in the character's hand (HeldItem the id, HeldKind cfg.Held.card);
 --                                 -- nil puts a held card away (interfaces 10); true when done. Fires nothing
+--   R.forget(player)               -- release a departing player's prompt cooldowns
 --   R.interact(player, starId, action) -- a player's prompt on a star in the house (52): "Wave" (it waves back),
 --                                 -- "Photo" (it holds PhotoPose cfg.PhotoHold seconds), "Autograph" (it signs: the
 --                                 -- player's card granted, then held) or "Toast" (only a player its party's
@@ -432,6 +433,10 @@ function CelebRuntime.new(deps)
 		return nil, nil
 	end
 
+	function R.forget(player)
+		pressed[player] = nil
+	end
+
 	function R.interact(player, starId: string, action: string): string
 		local P = cfg.Prompts
 		assert(P[action] and table.find(P.order, action), "Celeb.interact: no action " .. tostring(action))
@@ -626,7 +631,7 @@ function CelebRuntime.new(deps)
 			local there = h.arrived(c.star)
 			if there == nil then
 				return
-			elseif there == false then
+			elseif there == false or ph == "Exit" then
 				chefBack(v, c)
 			elseif ph == "Door" then
 				leg(v, c, "Line", K.line, nil, t)
@@ -635,8 +640,6 @@ function CelebRuntime.new(deps)
 			elseif ph == "Pass" then
 				c.phase, c.since = "Wait", t
 				tryClaim(v, c, t)
-			else -- Exit: out of the kitchen, back to his seat
-				chefBack(v, c)
 			end
 		elseif ph == "Nod" then
 			if t - c.since >= K.nod.hold then

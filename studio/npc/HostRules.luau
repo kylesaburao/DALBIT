@@ -8,6 +8,8 @@
 -- party's, so NPC parties skip its table; SeatPrompt.shown leaves the Sit prompt shown on it, so anyone may sit there.
 --   HostRules.hold(kind, fields)        -- a new owner record: fields copied, kind set, marked a player hold
 --   HostRules.isPlayerHold(owner)       -- whether a Claims owner is one (any other value, an Instance too, is not)
+--   HostRules.reservations(holds, seatsOf?) -- active Join seats, plus whole parties when releasing a room
+--   HostRules.refreshRequest(request, present) -- keep only present members and update the size; false if empty
 --   HostRules.vipBound(pending, isVip)  -- the pending requests whose first player isVip, in order (the VIP host's SEAT)
 --
 -- Desks (brief 68 (a)): the house has a main desk (key cfg.Desks.Main, the default wherever a desk is optional) and
@@ -205,6 +207,34 @@ end
 
 function HostRules.isPlayerHold(owner: any): boolean
 	return type(owner) == "table" and owner[MARK] == true
+end
+
+-- A Join remains an individual reservation even when a party or booking masks it in Claims.
+function HostRules.reservations(holds: { Hold }, seatsOf: ((string) -> { Seat })?): { [any]: any }
+	local owners: { [any]: any } = {}
+	for _, h in holds do
+		if h.kind == HostRules.Kind.Join and h.seat ~= nil then
+			owners[h.seat] = h.owner
+		elseif seatsOf ~= nil and h.kind == HostRules.Kind.Party then
+			for _, seat in seatsOf(h.key) do
+				if owners[seat] == nil then
+					owners[seat] = h.owner
+				end
+			end
+		end
+	end
+	return owners
+end
+
+function HostRules.refreshRequest(r: Request, present: (Player) -> boolean): boolean
+	local kept = {}
+	for _, player in r.players do
+		if present(player) then
+			table.insert(kept, player)
+		end
+	end
+	r.players, r.size = kept, #kept
+	return #kept > 0
 end
 
 -- ---------------------------------------------------------------- groups

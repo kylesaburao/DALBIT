@@ -28,6 +28,7 @@
 --   FrontRules.newQueue() -> Queue          waiting guests, oldest first
 --   FrontRules.join(queue, id, now)         id waits since now (once)
 --   FrontRules.first(queue) -> any?         the longest waiting
+--   FrontRules.serve(queue, id, now, deadline) -> boolean   remove the order, credit only a waiting guest before expiry
 --   FrontRules.leave(queue, id) -> boolean  id waits no more; whether it was waiting
 --   FrontRules.expired(queue, now, seconds) -> { any }  those waiting seconds or more, oldest first (not removed)
 --   FrontRules.newcomers(known, present) -> { any }   the ids in present (an array) not in known, known now holding exactly
@@ -264,6 +265,10 @@ function FrontRules.leave(queue: Queue, id: any): boolean
 	table.remove(queue.ids, i)
 	queue.since[id] = nil
 	return true
+end
+
+function FrontRules.serve(queue: Queue, id: any, now: number, deadline: number): boolean
+	return FrontRules.leave(queue, id) and now < deadline
 end
 
 function FrontRules.expired(queue: Queue, now: number, seconds: number): { any }

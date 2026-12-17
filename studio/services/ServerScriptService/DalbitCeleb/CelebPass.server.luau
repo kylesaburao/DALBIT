@@ -12,6 +12,7 @@
 -- ReplicatedStorage.<Kit.Celeb.State.folder>.<name> (a Configuration, made when missing) carries each comma-joined,
 -- as its <visiting> and <waiting> attributes. At its start it spawns the stars' portrait templates' build
 -- (CelebPortraits.publish) for the clients' living photocards.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -62,9 +63,11 @@ end
 
 task.spawn(CelebPortraits.publish)
 
+local removing = Players.PlayerRemoving:Connect(Celeb.forget)
 local alive = true
 local destroying = script.Destroying:Connect(function()
 	alive = false
+	removing:Disconnect()
 end)
 
 while alive do
