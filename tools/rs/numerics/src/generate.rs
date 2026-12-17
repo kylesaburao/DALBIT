@@ -136,10 +136,9 @@ fn split_records(records: Records, rows: &mut BTreeMap<String, Value>) -> Result
 }
 
 /// generate_numerics.py `compile_tracks`: the inventory run, then every track side by side.
-fn compile_tracks(repo: &Path, options: Options, workers: &Workers, out: &mut dyn Write) -> Result<Compiled> {
+fn compile_tracks(compiler: &Compiler, options: Options, workers: &Workers, out: &mut dyn Write) -> Result<Compiled> {
     let mode = if options.first { MODE_FIRST } else { MODE_ALL };
-    let compiler = Compiler::new(repo, options.plain)?;
-    let mut inventory = workers.run(1, |_| Ok(run_process(&compiler, 0, mode, ONLY_NONE)));
+    let mut inventory = workers.run(1, |_| Ok(run_process(compiler, 0, mode, ONLY_NONE)));
     let first_run = inventory
         .pop()
         .unwrap_or_else(|| error::value("the inventory did not run"))?;
@@ -156,7 +155,7 @@ fn compile_tracks(repo: &Path, options: Options, workers: &Workers, out: &mut dy
         |job| {
             let (venue, key, _) = &tracks[job];
             Ok(run_process(
-                &compiler,
+                compiler,
                 job + 1,
                 mode,
                 &format!("{venue}{ONLY_SEPARATOR}{key}"),
@@ -253,36 +252,30 @@ fn track_rows(prepared: &[Value]) -> Result<Vec<Value>> {
 
 /// The generation: compiles every track and writes the package.
 pub fn generate(repo: &Path, options: Options, workers: &Workers, out: &mut dyn Write) -> Result<()> {
-    let compiled = compile_tracks(repo, options, workers, out)?;
-    let files = kit_files(repo)?;
+    let compiler = Compiler::new(repo, options.plain)?;
+    let compiled = compile_tracks(&compiler, options, workers, out)?;
+    let files = kit_files(compiler.snapshot())?;
     let whole: String = files.iter().map(|(_, text)| text.as_str()).collect();
     let entry = files.first().map_or("", |(_, text)| text.as_str());
-    let rows: Vec<Value> = compiled.rows.into_values().collect();
+    let rows: Vec<Value> = compiled.rows.values().cloned().collect();
     let digests = read_digests(&rows, &KitText::new(entry, &whole), out)?;
-    write_package(
-        repo,
-        &compiled.coverage,
-        &compiled.prepared,
-        &digests,
-        options,
-        workers,
-        out,
-    )
+    write_package(repo, compiler.snapshot(), &compiled, &digests, options, workers, out)
 }
 
 /// generate_numerics.py `write_package`.
 fn write_package(
     repo: &Path,
-    coverage: &[Value],
-    prepared: &[Value],
+    snapshot: &Path,
+    compiled: &Compiled,
     digests: &BTreeMap<String, String>,
     options: Options,
     workers: &Workers,
     out: &mut dyn Write,
 ) -> Result<()> {
+    let Compiled { coverage, prepared, .. } = compiled;
     let tracks = track_rows(prepared)?;
     validate(coverage, &Value::Array(tracks.clone()), options.first)?;
-    let (dependencies, source_digest) = dependency_state(repo, &overall_digest(digests))?;
+    let (dependencies, source_digest) = dependency_state(snapshot, &overall_digest(digests))?;
     let sources = build_modules(prepared, &source_digest)?;
     let names: Vec<String> = sources.items().iter().map(|(name, _)| name.clone()).collect();
     let output = repo.join(OUTPUT);
@@ -305,12 +298,7 @@ fn write_package(
         ),
     )?;
     directory_inventory(&output, &names, true)?;
-    fs::create_dir_all(&output).map_err(|e| error::os(&e, Some(&output)))?;
-    for (name, content) in &modules {
-        let path = output.join(name);
-        fs::write(&path, content).map_err(|e| error::os(&e, Some(&path)))?;
-    }
-    let actual_bytes: u64 = directory_inventory(&output, &names, false)?.values().sum();
+    let actual_bytes = output_bytes as u64;
     let transport: u64 = prepared
         .iter()
         .map(|record| {
@@ -331,8 +319,8 @@ fn write_package(
         transport_bytes: transport,
         options,
     };
-    let path = repo.join(MANIFEST);
-    fs::write(&path, format!("{}\n", dumps_indented(&manifest.value()))).map_err(|e| error::os(&e, Some(&path)))?;
+    let metadata = manifest.value();
+    publish(repo, snapshot, &modules, &metadata)?;
     say(
         out,
         &format!(
@@ -341,6 +329,82 @@ fn write_package(
             modules.len()
         ),
     )
+}
+
+/// Validate the complete candidate outside the checkout. Publish its manifest last, restoring
+/// only replaced files if another replacement fails.
+fn publish(repo: &Path, snapshot: &Path, modules: &[(String, Vec<u8>)], metadata: &Value) -> Result<()> {
+    let candidate = luaubundle::TempDir::new(crate::names::TEMP_PREFIX)?;
+    let mut paths = Vec::new();
+    for (name, bytes) in modules {
+        let rel = Path::new(OUTPUT).join(name);
+        stage(candidate.path(), &rel, bytes)?;
+        paths.push(rel);
+    }
+    crate::inventory::verify_modules(candidate.path(), metadata)?;
+    stage(
+        candidate.path(),
+        Path::new(MANIFEST),
+        format!("{}\n", dumps_indented(metadata)).as_bytes(),
+    )?;
+    paths.push(MANIFEST.into());
+    replace(repo, candidate.path(), &paths, || {
+        crate::inputs::verify_snapshot(repo, snapshot)
+    })
+}
+
+fn stage(root: &Path, rel: &Path, bytes: &[u8]) -> Result<()> {
+    let path = root.join(rel);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| error::os(&e, Some(parent)))?;
+    }
+    fs::write(&path, bytes).map_err(|e| error::os(&e, Some(&path)))
+}
+
+/// Cross-volume scratch is fine for validation. Only rename from a temporary directory
+/// inside each destination's parent, since even the manifest can be on another volume.
+fn replace(
+    repo: &Path,
+    candidate: &Path,
+    paths: &[std::path::PathBuf],
+    validate: impl Fn() -> Result<()>,
+) -> Result<()> {
+    let mut staged = Vec::new();
+    for rel in paths {
+        let target = repo.join(rel);
+        let parent = target
+            .parent()
+            .ok_or_else(|| Error::Value(format!("invalid target {}", target.display())))?;
+        fs::create_dir_all(parent).map_err(|e| error::os(&e, Some(parent)))?;
+        let dir = luaubundle::TempDir::new_in(parent, crate::names::TEMP_PREFIX)?;
+        stage(dir.path(), Path::new("next"), &py::read_bytes(&candidate.join(rel))?)?;
+        if target.try_exists().map_err(|e| error::os(&e, Some(&target)))? {
+            stage(dir.path(), Path::new("previous"), &py::read_bytes(&target)?)?;
+        }
+        staged.push((target, dir));
+    }
+    validate()?;
+    for (i, (target, dir)) in staged.iter().enumerate() {
+        let ready = if i + 1 == staged.len() { validate() } else { Ok(()) };
+        if let Err(e) =
+            ready.and_then(|()| fs::rename(dir.path().join("next"), target).map_err(|e| error::os(&e, Some(target))))
+        {
+            let mut failures = vec![e.to_string()];
+            for (target, dir) in staged[..i].iter().rev() {
+                let old = dir.path().join("previous");
+                let restored = if old.exists() {
+                    fs::rename(&old, target)
+                } else {
+                    fs::remove_file(target)
+                };
+                if let Err(e) = restored {
+                    failures.push(format!("restore {}: {e}", target.display()));
+                }
+            }
+            return error::value(failures.join(", "));
+        }
+    }
+    Ok(())
 }
 
 /// What the manifest records of a generation.
@@ -403,4 +467,81 @@ fn strings(table: &BTreeMap<String, String>) -> Value {
             .map(|(k, v)| (k.clone(), Value::String(v.clone())))
             .collect(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::names::{MODE_COVERAGE, TEMP_PREFIX};
+    use luaubundle::TempDir;
+    use serde_json::json;
+
+    #[test]
+    fn reexport_during_compilation_preserves_the_prior_package() -> Result<()> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let input = TempDir::new(TEMP_PREFIX)?;
+        let repo = input.path();
+        let files = crate::inputs::compiler_inputs(&root)?;
+        let count = luaubundle::tree::mirror_files(&root, repo, files.iter().map(std::path::PathBuf::as_path))?;
+        eprintln!("compiler copied {count} dependencies");
+        assert!(!repo.join(OUTPUT).exists());
+        let plan = Path::new("studio/build/Plan.luau");
+        let before = py::read_bytes(&repo.join(plan))?;
+        let name = "fixture.luau";
+        let module = Path::new(OUTPUT).join(name);
+        stage(repo, &module, b"old")?;
+        stage(repo, Path::new(MANIFEST), b"old manifest")?;
+        let compiler = Compiler::new(repo, true)?;
+        assert!(!compiler.snapshot().join(OUTPUT).exists());
+        stage(repo, plan, b"return {}")?;
+        let records = compiler.run(None, &[MODE_COVERAGE, ""], &mut Vec::new())?;
+        assert!(!records.coverage.is_empty());
+        assert_eq!(py::read_bytes(&compiler.snapshot().join(plan))?, before);
+        let (dependencies, _) = dependency_state(compiler.snapshot(), "kit")?;
+        assert_eq!(dependencies["studio/build/Plan.luau"], sha256_hex(&before));
+        let modules = vec![(name.to_owned(), b"new".to_vec())];
+        let data = json!({"modules":{(name):{"bytes":3,"sha256":sha256_hex(b"new")}},"moduleBytes":3});
+        let result = publish(repo, compiler.snapshot(), &modules, &data);
+        assert!(
+            matches!(result,Err(Error::Value(ref message)) if message.contains("Plan.luau")),
+            "{result:?}"
+        );
+        assert_eq!(py::read_bytes(&repo.join(&module))?, b"old");
+        assert_eq!(py::read_bytes(&repo.join(MANIFEST))?, b"old manifest");
+        stage(repo, plan, &before)?;
+        publish(repo, compiler.snapshot(), &modules, &data)?;
+        assert_eq!(py::read_bytes(&repo.join(&module))?, b"new");
+        assert_eq!(crate::check::load_manifest(repo)?, data);
+        Ok(())
+    }
+
+    #[test]
+    fn failed_manifest_replacement_restores_prior_module() -> Result<()> {
+        let repo = TempDir::new(TEMP_PREFIX)?;
+        let candidate = TempDir::new(TEMP_PREFIX)?;
+        let module = Path::new(OUTPUT).join("fixture.luau");
+        stage(repo.path(), &module, b"old")?;
+        stage(candidate.path(), &module, b"new")?;
+        stage(candidate.path(), Path::new(MANIFEST), b"new manifest")?;
+        let output = repo.path().join(OUTPUT);
+        let calls = std::cell::Cell::new(0);
+        let result = replace(
+            repo.path(),
+            candidate.path(),
+            &[module.clone(), MANIFEST.into()],
+            || {
+                let count = fs::read_dir(&output).unwrap_or_else(|e| panic!("{e}")).count();
+                assert_eq!(count, 2, "module and its destination-local staging directory");
+                if calls.replace(1) == 0 {
+                    return Ok(());
+                }
+                assert_eq!(py::read_bytes(&repo.path().join(&module))?, b"new");
+                error::value("drift before manifest".to_owned())
+            },
+        );
+        assert_eq!(fs::read_dir(&output).unwrap_or_else(|e| panic!("{e}")).count(), 1);
+        assert!(matches!(result, Err(Error::Value(ref message)) if message.contains("drift before manifest")));
+        assert_eq!(py::read_bytes(&repo.path().join(module))?, b"old");
+        Ok(())
+    }
 }
