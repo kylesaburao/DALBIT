@@ -95,7 +95,7 @@ local SHARED = {
 
 -- the stand-in world: an entry { attrs, key, pos, holder, Name, Parent }, key nil once carried (carried = its owner);
 -- a spot { id, kind, capacity }; a Tool { carried, attrs }; a player's character { name, player, owner, seat }
-local function newWorld()
+local function newWorld(grillOverride)
 	local w = {
 		clock = 0,
 		entries = {},
@@ -689,7 +689,7 @@ local function newWorld()
 				sideClass = { GarlicDish = "Garlic", Banchan = "Kimchi" },
 			},
 			grill = function()
-				return grill
+				return grillOverride or grill
 			end,
 		},
 	})

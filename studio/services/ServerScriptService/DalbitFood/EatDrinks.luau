@@ -150,12 +150,13 @@ type ToastDiner = { model: Diner, held: string?, npc: boolean, glass: Entry?, to
 type Running = {
 	glass: Entry,
 	bottle: Entry,
-	glassItem: string?,
+	lastFill: number,
+	lastAt: number,
 	item: string?,
 	bottleRecipe: string?,
 	pour: Pour,
 	key: string?,
-	mixed: boolean,
+	poured: boolean,
 	gen: number,
 }
 -- a job the drinks posted: its kind and the entries it acts on (a repost at the same spot returns the same id)
@@ -395,13 +396,22 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 
 	-- the pour's fills as of now, shown on the glass and the bottle; the glass's drink changes once something went in
 	local function apply(r: Running, now: number): PourState
+		local fill = world.fill(r.glass)
+		-- A sip or another pour changes capacity. Restart the curve at the last
+		-- applied tick, preserving elapsed transfer and the bottle's remaining volume.
+		if fill ~= r.lastFill then
+			r.pour.start = r.lastAt
+			r.pour.glassFill = fill
+			r.pour.bottleFill = world.fill(r.bottle)
+		end
 		local s = PourRules.at(r.pour, now, P)
+		if s.glassFill > fill then
+			mixInto(r.glass, world.item(r.glass), fill, r.item)
+			r.poured = true
+		end
 		world.setFill(r.glass, s.glassFill)
 		world.setFill(r.bottle, s.bottleFill)
-		if not r.mixed and s.bottleFill < r.pour.bottleFill then
-			r.mixed = true
-			mixInto(r.glass, r.glassItem, r.pour.glassFill, r.item)
-		end
+		r.lastFill, r.lastAt = s.glassFill, now
 		return s
 	end
 
@@ -429,14 +439,14 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		end
 	end
 
-	local function finishPour(char: Diner, r: Running, now: number): PourState
+	local function finishPour(char: Diner, r: Running, now: number, applied: PourState?): PourState
 		running[char] = nil
-		local s = apply(r, now)
+		local s = applied or apply(r, now)
 		local setPouring = world.setPouring
 		if setPouring ~= nil then
 			setPouring(char, nil)
 		end
-		if s.bottleFill < r.pour.bottleFill then
+		if r.poured then
 			pours[r.glass] = (pours[r.glass] or 0) + 1
 			ctx.emit(char, ACT.pour, world.item(r.glass))
 		end
@@ -455,12 +465,12 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		end
 		local now = world.now()
 		local rec = held[char]
+		local state = apply(r, now)
 		local stop = PourRules.endsAt(r.pour, P)
-		if rec == nil or rec.model ~= r.bottle or now >= stop then
-			finishPour(char, r, now)
+		if rec == nil or rec.model ~= r.bottle or state.ended or now >= stop then
+			finishPour(char, r, now, state)
 			return
 		end
-		apply(r, now)
 		local delay = world.delay :: (number, () -> ()) -> ()
 		delay(math.min(P.Tick, stop - now), function()
 			tick(char, gen)
@@ -507,12 +517,13 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		local r: Running = {
 			glass = glass,
 			bottle = bottle,
-			glassItem = world.item(glass),
+			lastFill = world.fill(glass),
+			lastAt = now,
 			item = itemOfBottle(bottle, bottleRecipe),
 			bottleRecipe = bottleRecipe,
 			pour = PourRules.start(now, world.fill(glass), world.fill(bottle), glassRecipe, bottleRecipe, P),
 			key = keyOf(glass),
-			mixed = false,
+			poured = false,
 			gen = gens,
 		}
 		running[char] = r

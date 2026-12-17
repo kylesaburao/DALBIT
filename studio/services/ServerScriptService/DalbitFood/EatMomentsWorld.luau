@@ -4,6 +4,7 @@
 -- and hears Eat's bites. FoodTablets builds it and hands it the Eat API once Eat connects (FoodHooks.eatConnected).
 --
 --   EatMomentsWorld.new(m, world) -> EatMomentsWorld   m: { Kit }; world: FoodWorld's (its remotes folder)
+--   watchBooks(players, scope, send) owns each CharacterAdded connection until departure or scope cleanup
 --   stop()                      lets go of the connections made here (they otherwise last as long as the server script)
 --   eatConnected(eat, meals)    Eat has connected: every bite with an ActInfo (eat.onAct's 4th argument) gets its moment;
 --       meals is FoodMeals' (notePerfect). Each player's book is sent when their profile loads and with each character
@@ -24,6 +25,7 @@ local FoodProfile = require("./FoodProfile")
 local FoodNames = require("./FoodNames")
 local FoodWraps = require("./FoodWraps")
 
+type BookScope = typeof(require(game.ReplicatedStorage.DalbitFood.Scope).new())
 type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
 type SayOnceT = typeof(require(game.ReplicatedStorage.DalbitShared.SayOnce))
 
@@ -36,6 +38,34 @@ export type EatMomentsWorld = {
 }
 
 local EatMomentsWorldModule = {}
+
+function EatMomentsWorldModule.watchBooks(players: Inst, scope: BookScope, send: (Inst) -> ())
+	local handles: { [Inst]: RBXScriptConnection } = {}
+	local function unwatch(player: Inst)
+		local handle: RBXScriptConnection? = handles[player]
+		if handle ~= nil then
+			handles[player] = nil
+			handle:Disconnect()
+		end
+	end
+	local function watch(player: Inst)
+		unwatch(player)
+		handles[player] = player.CharacterAdded:Connect(function()
+			send(player)
+		end)
+	end
+	scope:add(function()
+		for player in handles do
+			unwatch(player)
+		end
+	end)
+	scope:add(players.PlayerRemoving:Connect(unwatch))
+	scope:add(players.PlayerAdded:Connect(watch))
+	for _, player in players:GetPlayers() do
+		watch(player)
+		send(player)
+	end
+end
 
 function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 	local Kit = m.Kit
@@ -168,16 +198,7 @@ function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 			end,
 		})
 		eat.onAct(moments.onAct)
-		local function watch(player: Inst)
-			scope:add(player.CharacterAdded:Connect(function()
-				book.send(player)
-			end))
-		end
-		for _, player in Players:GetPlayers() do
-			watch(player)
-			book.send(player)
-		end
-		scope:add(Players.PlayerAdded:Connect(watch))
+		EatMomentsWorldModule.watchBooks(Players, scope, book.send)
 	end
 
 	return {

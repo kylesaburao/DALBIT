@@ -349,10 +349,14 @@ local function lay(tray)
 		return nil, nil
 	end
 	local rest, nTowers = BarRules.trayOf(tray, TW.Item)
-	if nTowers > 0 and typeof(tray.owner) == "Instance" and tray.owner:IsA("Player") then
-		towers.deliver(seat, tray.owner)
+	local buyer = if typeof(tray.owner) == "Instance" and tray.owner:IsA("Player") then tray.owner else nil
+	if nTowers > 0 and buyer ~= nil then
+		towers.deliver(seat, buyer)
 	end
 	local pieces, _, unknown = FoodRules.layPieces(rest, MenuServer.items, Kit, false, pick)
+	if buyer ~= nil then
+		BarRules.markOwner(pieces, A.Owner, buyer.UserId)
+	end
 	if #unknown > 0 then
 		warn("Bars: no laying rule for " .. table.concat(unknown, ", ") .. " at " .. key)
 	end

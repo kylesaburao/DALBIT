@@ -142,6 +142,8 @@ function GrillCuts.cut(grill: GrillRecord, piece: Piece, at: number, actor: Acto
 		pos = posB,
 		axis = axisB,
 		boost = if b ~= nil then { from = b.from, untilAt = b.untilAt, rate = b.rate } else nil,
+		grilled = piece.grilled,
+		burned = piece.burned,
 		clean = piece.clean,
 		plan = piece.plan,
 		distracted = piece.distracted,

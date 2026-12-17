@@ -202,6 +202,27 @@ test("clear: food with nobody near posts once after the wait; someone near or no
 	eq(TableWatch.clearStep(rec, true, false, 690, 180), true, "180 s after: post")
 end)
 
+test("clear: a returning diner, replacement and delayed job cannot clear a new generation", function()
+	local rec = TableWatch.newClear()
+	local old, new = {}, {}
+	local function post(id, entry)
+		TableWatch.clearStep(rec, true, false, 0, 1)
+		eq(TableWatch.clearStep(rec, true, false, 1, 1), true, "eligible")
+		TableWatch.track(rec, id, { entry })
+	end
+	post(1, old)
+	TableWatch.clearStep(rec, true, true, 2, 1)
+	eq(TableWatch.finish(rec, 1, { new }, false), false, "return cancels")
+	post(2, new)
+	eq(TableWatch.finish(rec, 1, { new }, false), false, "late old completion")
+	eq(TableWatch.finish(rec, 2, { new }, true), false, "return before next scan")
+	post(3, old)
+	eq(TableWatch.finish(rec, 3, { new }, false), false, "replacement")
+	post(4, new)
+	eq(TableWatch.finish(rec, 4, { new }, false), true, "still vacant")
+	eq(TableWatch.finish(rec, 4, { new }, false), false, "consumed")
+end)
+
 test("clear: a post that went nowhere tries again a full wait later", function()
 	local rec = TableWatch.newClear()
 	TableWatch.clearStep(rec, true, false, 0, 180)

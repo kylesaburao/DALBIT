@@ -881,8 +881,8 @@ end)
 
 -- ---------------------------------------------------------------- others' hands
 
--- lastAt: the server time of the newest sample (a standing reach is spent once it is stale); side: HandStand.carrySide's
-type Other = { buffer: HandInterp.Buffer, rig: HandRig.Rig?, scope: Scope.Scope, lastAt: number, side: number }
+-- lastAt: the server time of the newest sample (a standing reach is spent once it is stale)
+type Other = { buffer: HandInterp.Buffer, arm: HandArm.Observer<HandRig.Rig>, scope: Scope.Scope, lastAt: number }
 local others: { [Model]: Other } = {}
 
 local function drop(character: Model)
@@ -899,20 +899,23 @@ local function otherOf(character: Model): Other?
 		return o
 	end
 	local owner = Players:GetPlayerFromCharacter(character)
-	local left = if owner ~= nil then owner:GetAttribute(T.LeftHandedAttr) else nil
-	local rig = HandRig.new(character, HandArm.chain(T.Arm, left), T)
 	local scope = Scope.new()
-	if rig ~= nil then
-		scope:add(function()
-			rig:destroy()
-		end)
+	local arm = HandArm.observe(T.Arm, function(chain: HandArm.Chain)
+		return HandRig.new(character, chain, T)
+	end, HandRig.destroy)
+	scope:add(arm.stop)
+	local function update()
+		arm.update(if owner ~= nil then owner:GetAttribute(T.LeftHandedAttr) else nil)
 	end
+	if owner ~= nil then
+		scope:add(owner:GetAttributeChangedSignal(T.LeftHandedAttr):Connect(update))
+	end
+	update()
 	local made: Other = {
 		buffer = HandInterp.newBuffer(T.Buffer),
-		rig = rig,
+		arm = arm,
 		scope = scope,
 		lastAt = -math.huge,
-		side = HandStand.carrySide(left),
 	}
 	others[character] = made
 	scope:add(character:GetAttributeChangedSignal(ATTR.HandOn):Connect(function()
@@ -966,7 +969,7 @@ end
 session:add(RunService.RenderStepped:Connect(function()
 	local serverNow = workspace:GetServerTimeNow()
 	for character, o in others do
-		local rig = o.rig
+		local rig = o.arm.rig
 		if rig ~= nil then
 			local ok, x, y, z, lean = HandInterp.sample(o.buffer, serverNow, T.Delay)
 			if ok then
@@ -974,7 +977,7 @@ session:add(RunService.RenderStepped:Connect(function()
 				-- on foot: the standing arm's reach alone; seated, their arm as they send it (HandSeatArm's)
 				if character:GetAttribute(ATTR.HandKey) == nil then
 					local pulse = HandStand.otherPulse(lean, serverNow - o.lastAt, T)
-					otherStanding(character, o.side, rig, pause, Vector3.new(x, y, z), pulse)
+					otherStanding(character, o.arm.side, rig, pause, Vector3.new(x, y, z), pulse)
 				else
 					rig:weight(pause)
 					rig:set(Vector3.new(x, y, z), lean)
