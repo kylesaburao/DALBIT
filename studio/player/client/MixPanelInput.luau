@@ -160,7 +160,7 @@ end
 local function newInput(deps: Deps): Input
 	local view = deps.view
 	local scope = deps.scope
-	local throttle = Rules.newThrottle()
+	local driver: MixPanelInputRules.Driver
 	local drags: { [InputObject]: Drag } = {}
 	local present: { [string]: boolean } = {}
 	local entries: { [string]: MixPanelLayout.Entry } = {}
@@ -181,12 +181,8 @@ local function newInput(deps: Deps): Input
 	local lastDeck = Deck.A
 	local open = false
 	local bound: { string } = {}
-	local driver: { connection: RBXScriptConnection? } = { connection = nil }
-	local held: { [string]: { dir: number, start: number, at: number } } = {} -- crossfader keys held
-	local stick, leftTrigger, rightTrigger = 0, 0, 0
 	local cueHeld: { [string]: boolean } = {}
 	local warned: { [string]: boolean } = {}
-	local setDriver: (boolean) -> ()
 
 	local function warnOnce(reason: string)
 		if not warned[reason] then
@@ -226,18 +222,10 @@ local function newInput(deps: Deps): Input
 			return
 		end
 		view.setValue(name, shown)
-		Rules.put(throttle, Rules.keyOf(request), shown)
-		setDriver(true)
+		driver.put(Rules.keyOf(request), shown)
 	end
 
-	local function flush(now: number)
-		for _, sent in Rules.take(throttle, now) do
-			deps.stamp(sent.key)
-		end
-	end
-
-	local function drive(dt: number)
-		local now = deps.now()
+	local function move(held: MixPanelInputRules.Held, stick: number, triggers: number, now: number, dt: number)
 		local fine = fineHeld()
 		local crossOk = deps.available(Element.Crossfader)
 		for _, key in held do
@@ -245,7 +233,6 @@ local function newInput(deps: Deps): Input
 				apply(Element.Crossfader, Rules.crossfaderHeld(key.start, key.dir, now - key.at, fine), fine)
 			end
 		end
-		local triggers = rightTrigger - leftTrigger
 		if triggers ~= 0 and crossOk then
 			apply(Element.Crossfader, Rules.stickStep(view.value(Element.Crossfader), triggers, dt, fine), fine)
 		end
@@ -255,28 +242,14 @@ local function newInput(deps: Deps): Input
 				apply(focus, Rules.stickStep(view.value(focus), stick, dt, fine), fine)
 			end
 		end
-		flush(now)
-		if next(held) == nil and rightTrigger == leftTrigger and stick == 0 and #throttle.order == 0 then
-			setDriver(false)
-		end
 	end
 
-	setDriver = function(on: boolean)
-		local current = driver.connection
-		if on then
-			if current == nil then
-				driver.connection = RunService.Heartbeat:Connect(drive)
-			end
-			return
+	driver = Rules.driver(deps.now, deps.stamp, function(tick)
+		local connection = RunService.Heartbeat:Connect(tick)
+		return function()
+			connection:Disconnect()
 		end
-		if current ~= nil then
-			current:Disconnect()
-			driver.connection = nil
-		end
-	end
-	scope:add(function()
-		setDriver(false)
-	end)
+	end, move)
 
 	local function togglePhones(id: string)
 		phonesOn[id] = not phonesOn[id]
@@ -418,8 +391,7 @@ local function newInput(deps: Deps): Input
 		)
 		local request = Rules.scrub(id, target, now)
 		if deps.set(request) then
-			Rules.put(throttle, Rules.keyOf(request), target)
-			setDriver(true)
+			driver.put(Rules.keyOf(request), target)
 		end
 	end
 
@@ -511,7 +483,7 @@ local function newInput(deps: Deps): Input
 		if drag.entry.kind == Kind.Jog and drag.target.deck ~= nil then
 			releaseNudge(drag, drag.target.deck)
 			if drag.zone == JogZone.Top then
-				flush(math.huge) -- the last scrub value goes before the release
+				driver.flush() -- the last scrub value goes before the release
 				press(Verb.ScrubRelease, drag.target.deck)
 			end
 		end
@@ -756,15 +728,19 @@ local function newInput(deps: Deps): Input
 	end
 
 	local function keyHandler(
-		act: (boolean) -> ()
+		act: (boolean) -> (),
+		yieldsToList: boolean?
 	): (string, Enum.UserInputState, InputObject) -> Enum.ContextActionResult
+		local active = false
 		return function(_, state, _)
-			if typing() then
+			if not active and (typing() or (yieldsToList == true and deps.panel.listOpen())) then
 				return Enum.ContextActionResult.Pass
 			end
 			if state == Enum.UserInputState.Begin then
+				active = true
 				act(true)
-			elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+			elseif active and (state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel) then
+				active = false
 				act(false)
 			end
 			return sunk()
@@ -823,10 +799,9 @@ local function newInput(deps: Deps): Input
 			action,
 			keyHandler(function(down: boolean)
 				if down then
-					held[action] = { dir = dir, start = view.value(Element.Crossfader), at = deps.now() }
-					setDriver(true)
+					driver.key(action, dir, view.value(Element.Crossfader))
 				else
-					held[action] = nil
+					driver.key(action, nil, nil)
 				end
 			end),
 			code
@@ -836,74 +811,68 @@ local function newInput(deps: Deps): Input
 	local function padButtons()
 		-- yieldsToList: with a list open the press passes through, so Roblox's own selection moves over and presses the list's rows
 		local function button(code: Enum.KeyCode, act: (boolean) -> (), yieldsToList: boolean?)
-			local handler = keyHandler(act)
-			bind(ACTION_PREFIX .. code.Name, function(name, state, input)
-				if yieldsToList == true and deps.panel.listOpen() then
-					return Enum.ContextActionResult.Pass
-				end
-				return handler(name, state, input)
-			end, code)
+			bind(ACTION_PREFIX .. code.Name, keyHandler(act, yieldsToList), code)
 		end
 		button(Enum.KeyCode.ButtonB, function(down: boolean)
 			if down then
 				deps.panel.close()
 			end
 		end)
-		button(Enum.KeyCode.ButtonX, function(down: boolean)
-			local id = focusDeck()
-			if down and not deps.available(MixPanelNames.deck(id, DeckPart.Cue)) then
-				return
-			end
-			if down then
-				beginDeckButton({ kind = TargetKind.Deck, deck = id, part = DeckPart.Cue })
-			else
-				endDeckButton({ kind = TargetKind.Deck, deck = id, part = DeckPart.Cue })
-			end
-		end)
+		button(
+			Enum.KeyCode.ButtonX,
+			Rules.capture(function()
+				local name = MixPanelNames.deck(focusDeck(), DeckPart.Cue)
+				return if deps.available(name) then name else nil
+			end, function(name, down)
+				if down then
+					beginButton(name, false)
+				else
+					endButton(name)
+				end
+			end)
+		)
 		button(Enum.KeyCode.ButtonY, function(down: boolean)
 			local deck = deckState(focusDeck())
 			if down and deck ~= nil and deps.available(MixPanelNames.deck(focusDeck(), DeckPart.Play)) then
 				press(Rules.playVerb(deck.playing), focusDeck())
 			end
 		end)
-		button(Enum.KeyCode.ButtonA, function(down: boolean)
-			if focus == nil then
-				return
-			end
-			local target = Rules.target(focus :: string)
-			if
-				jogSide ~= nil
-				and target ~= nil
-				and target.deck ~= nil
-				and isJog(focus)
-				and deps.available(focus :: string)
-			then
-				local verb = if MixJogRules.nudge(jogSide :: MixJogRules.Side) < 0 then Verb.NudgeDown else Verb.NudgeUp
-				press(if down then verb else Verb.NudgeRelease, target.deck)
-				return
-			end
-			if target ~= nil and target.kind == TargetKind.Pad and not clearHeld() then
-				-- a held A acts on release, or clears after the hold, as a touch does
-				if down then
-					view.holdPad(focus :: string, true, true)
-					local name = focus :: string
-					padHold = { name = name, cleared = false, timer = nil }
-					local hold = padHold :: PadHold
-					hold.timer = task.delay(MixConfig.HotCue.ClearHoldSeconds, function()
-						hold.cleared = true
-						beginPad(target, true)
-					end)
-				else
-					endPadHold(focus :: string, target)
+		button(
+			Enum.KeyCode.ButtonA,
+			Rules.capture(function()
+				return focus
+			end, function(name, down)
+				local target = Rules.target(name)
+				if jogSide ~= nil and target ~= nil and target.deck ~= nil and isJog(name) and deps.available(name) then
+					local verb = if MixJogRules.nudge(jogSide :: MixJogRules.Side) < 0
+						then Verb.NudgeDown
+						else Verb.NudgeUp
+					press(if down then verb else Verb.NudgeRelease, target.deck)
+					return
 				end
-				return
-			end
-			if down then
-				beginButton(focus, clearHeld())
-			else
-				endButton(focus)
-			end
-		end, true)
+				if target ~= nil and target.kind == TargetKind.Pad and not clearHeld() then
+					-- a held A acts on release, or clears after the hold, as a touch does
+					if down then
+						view.holdPad(name, true, true)
+						padHold = { name = name, cleared = false, timer = nil }
+						local hold = padHold :: PadHold
+						hold.timer = task.delay(MixConfig.HotCue.ClearHoldSeconds, function()
+							hold.cleared = true
+							beginPad(target, true)
+						end)
+					else
+						endPadHold(name, target)
+					end
+					return
+				end
+				if down then
+					beginButton(name, clearHeld())
+				else
+					endButton(name)
+				end
+			end),
+			true
+		)
 		for key, direction in
 			{
 				[Enum.KeyCode.DPadUp] = DIRECTION.Up,
@@ -920,9 +889,13 @@ local function newInput(deps: Deps): Input
 		end
 	end
 
-	local function analog(code: Enum.KeyCode, onInput: (InputObject) -> ())
-		bind(ACTION_PREFIX .. code.Name, function(_, _, input)
-			onInput(input)
+	local function analog(code: Enum.KeyCode, onInput: (Vector3) -> ())
+		bind(ACTION_PREFIX .. code.Name, function(_, state, input)
+			onInput(
+				if state == Enum.UserInputState.Cancel or state == Enum.UserInputState.End
+					then Vector3.zero
+					else input.Position
+			)
 			return sunk()
 		end, code)
 	end
@@ -935,8 +908,6 @@ local function newInput(deps: Deps): Input
 	end
 
 	local function releaseAll()
-		table.clear(held)
-		stick, leftTrigger, rightTrigger = 0, 0, 0
 		for id, on in cueHeld do
 			if on then
 				cueHeld[id] = false
@@ -946,8 +917,7 @@ local function newInput(deps: Deps): Input
 		for owner in drags do
 			endDrag(owner)
 		end
-		flush(math.huge)
-		setDriver(false)
+		driver.close()
 	end
 
 	local function setOpen(now: boolean)
@@ -972,17 +942,14 @@ local function newInput(deps: Deps): Input
 		crossfaderKey(ACTION_PREFIX .. "CrossLeft", cross.Left, -1)
 		crossfaderKey(ACTION_PREFIX .. "CrossRight", cross.Right, 1)
 		padButtons()
-		analog(Enum.KeyCode.Thumbstick2, function(input: InputObject)
-			stick = input.Position.Y
-			setDriver(stick ~= 0)
+		analog(Enum.KeyCode.Thumbstick2, function(input)
+			driver.axes(input.Y, nil, nil)
 		end)
-		analog(Enum.KeyCode.ButtonL2, function(input: InputObject)
-			leftTrigger = input.Position.Z
-			setDriver(leftTrigger ~= 0)
+		analog(Enum.KeyCode.ButtonL2, function(input)
+			driver.axes(nil, input.Z, nil)
 		end)
-		analog(Enum.KeyCode.ButtonR2, function(input: InputObject)
-			rightTrigger = input.Position.Z
-			setDriver(rightTrigger ~= 0)
+		analog(Enum.KeyCode.ButtonR2, function(input)
+			driver.axes(nil, nil, input.Z)
 		end)
 	end
 
@@ -1001,6 +968,7 @@ local function newInput(deps: Deps): Input
 
 	scope:add(function()
 		unbindAll()
+		releaseAll()
 	end)
 
 	return {

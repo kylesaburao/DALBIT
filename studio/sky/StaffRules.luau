@@ -60,14 +60,14 @@
 --                                           -- kept but the sky, which stays as it is. Returns what to put in force (or
 --                                           -- nil), the new mode, and true at the dusk (the banner's time). A STAFF
 --                                           -- event started on another night is never ended here.
---   StaffRules.press(control, now, gap, value) -> (string?, number?, Control)
+--   StaffRules.press(control, now, gap, value, sequence?) -> (string?, number?, Control)
 --                                           -- one press of a control (a request kind, or an independent action
 --                                           -- inside it; never a setting's value, so a newer value takes the
 --                                           -- place of an older one). Controls by kind: CUE, RAINCUE, TELEPORT,
 --                                           -- CROWD, BANNER, EVENT and DRONES one each (one setting); LIGHTS the
 --                                           -- cue kinds together, FOG and CONFETTI each (own channels); MUSIC
 --                                           -- zone and verb; VISIT each chip's key; VENUECROWD and VENUEEVENT
---                                           -- each venue's id. Control is { free, pending }: free the time the
+--                                           -- each venue's id. Control is { free, pending, sequence }: free the time the
 --                                           -- control's gap ends, pending the one value waiting (nil: none). Returns
 --                                           -- the value to apply now (nil: none), the seconds to wait before
 --                                           -- StaffRules.release (nil: no new wait; a wait is already set or none is
@@ -375,14 +375,20 @@ function StaffRules.nightEvent(
 	return nil, mode, false
 end
 
-export type Control = { free: number, pending: string? }
+export type Control = { free: number, pending: string?, sequence: number? }
 
-function StaffRules.press(control: Control?, now: number, gap: number, value: string): (string?, number?, Control)
+function StaffRules.press(
+	control: Control?,
+	now: number,
+	gap: number,
+	value: string,
+	sequence: number?
+): (string?, number?, Control)
 	if control == nil or control.free <= now then
 		return value, nil, { free = now + gap, pending = nil }
 	end
 	local wait = if control.pending == nil then control.free - now else nil
-	return nil, wait, { free = control.free, pending = value }
+	return nil, wait, { free = control.free, pending = value, sequence = sequence }
 end
 
 function StaffRules.release(control: Control, now: number, gap: number): (string?, Control)

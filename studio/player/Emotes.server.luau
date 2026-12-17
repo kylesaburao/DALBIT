@@ -74,6 +74,7 @@ type FoodNamesT = typeof(require(ServerScriptService.DalbitFood.FoodNames))
 type EatT = typeof(require(ServerScriptService.DalbitFood.Eat))
 type HandT = typeof(require(ReplicatedStorage.DalbitFood.Hand))
 -- the shared limiter and its warning, required by their static paths (the server has the place's tree at start)
+local LatestReply = require(ReplicatedStorage.DalbitShared.LatestReply)
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local DanceGate = require(ReplicatedStorage.DalbitShared.DanceGate)
@@ -316,7 +317,18 @@ local function markDancing(player: Player, on: boolean)
 	character:SetAttribute(N.State.DancingAttribute, on)
 end
 
+-- the player's held dance report goes, and its task with it
+local function dropHeld(player: Player)
+	dancesIn.stop(player)
+	local held = heldTasks[player]
+	if held ~= nil then
+		heldTasks[player] = nil
+		task.cancel(held)
+	end
+end
+
 session = DanceSession.new({
+	dropHeld = dropHeld,
 	sticks = sticks,
 	offer = offer,
 	start = begin,
@@ -335,16 +347,6 @@ local function canDance(player: Player): boolean
 	local who = humanoidOf(player)
 	local seated = who ~= nil and (who.SeatPart ~= nil or who.Sit)
 	return DanceGate.canDance(if who ~= nil then who.Health else nil, seated)
-end
-
--- the player's held dance report goes, and its task with it
-local function dropHeld(player: Player)
-	dancesIn.stop(player)
-	local held = heldTasks[player]
-	if held ~= nil then
-		heldTasks[player] = nil
-		task.cancel(held)
-	end
 end
 
 -- the gap ended: the player's held dance report applies, if their character still lives
@@ -455,7 +457,11 @@ end
 -- the Cheers ask: a drink out raises the real glass through the food's toast (the client plays nothing); else, or when
 -- the toast is refused, the player is too soon after their last ask or has no living character, the reply is Empty and
 -- the client plays the emote as it is
-cheersRemote.OnServerEvent:Connect(function(player: Player)
+cheersRemote.OnServerEvent:Connect(function(player: Player, id: unknown)
+	if not LatestReply.valid(id) then
+		warnOnce("a Cheers ask with an invalid sequence was refused")
+		return
+	end
 	local character = player.Character
 	local who = humanoidOf(player)
 	local glass = false
@@ -482,7 +488,7 @@ cheersRemote.OnServerEvent:Connect(function(player: Player)
 			end)
 		end
 	end
-	cheersRemote:FireClient(player, if glass then N.Cheers.Glass else N.Cheers.Empty)
+	cheersRemote:FireClient(player, if glass then N.Cheers.Glass else N.Cheers.Empty, id)
 end)
 
 -- the club's glowsticks Tool (ClubStickTool), required once at start; nil (warned once) when the club or the module

@@ -158,7 +158,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
-local TextService = game:GetService("TextService")
+local SkyBanner = require("./SkyBanner")
 
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
 local rainLevel = require(ReplicatedStorage.DalbitSky.RainLevel)
@@ -182,6 +182,7 @@ local SkyStorm = require("./SkyStorm")
 local SkyClock = require(ReplicatedStorage.DalbitSky.SkyClock)
 local RainFade = require(ReplicatedStorage.DalbitSky.RainFade)
 local WeatherConfig = require(ReplicatedStorage.DalbitSky.WeatherConfig)
+local LatestReply = require(ReplicatedStorage.DalbitShared.LatestReply)
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local O, ATTR, REQ = N.Other, N.Attr, N.Request
@@ -630,28 +631,6 @@ SkyMoments.register({
 })
 connect(config:GetAttributeChangedSignal(ATTR.DronesEnd):Connect(SkyMoments.noteEnd))
 
--- The banner (request's entry point for "Banner"): the sender's text filtered for broadcast (TextService), then set on
--- SkySync with the time, for every client's Banner. A filter that fails refuses it. The sender is answered with
--- ("BannerAnswer", Taken or Refused), so their panel clears the field only for a banner that is up. Yields.
-local function banner(text: string, player: Player)
-	local line = StaffRules.banner(text, B.Max)
-	if line == nil then
-		remote:FireClient(player, REQ.BannerAnswer, N.BannerAnswer.Refused)
-		return -- not one line of at most Banner.Max characters: request's `ok` already refused it
-	end
-	local ok, shown = pcall(function(): string
-		local result = TextService:FilterStringAsync(line, player.UserId, Enum.TextFilterContext.PublicChat)
-		return result:GetNonChatStringForBroadcastAsync()
-	end)
-	if not ok or type(shown) ~= "string" or shown == "" then
-		warn("DalbitSky: the banner from " .. player.Name .. " could not be filtered; not shown")
-		remote:FireClient(player, REQ.BannerAnswer, N.BannerAnswer.Refused)
-		return
-	end
-	publishBanner(shown)
-	remote:FireClient(player, REQ.BannerAnswer, N.BannerAnswer.Taken)
-end
-
 -- the club's state folder (Kit.Npc.Event), the NPCs' servers': written here, never made
 local function clubState(): Instance?
 	return ServerStorage:FindFirstChild(CLUB.folder)
@@ -817,7 +796,7 @@ end
 type Target = {
 	ok: (string) -> string?,
 	chat: (string) -> string?,
-	set: (string, Player) -> (),
+	set: (string, Player, number?) -> (),
 	-- what a request changes within its attribute (nil: the attribute is the one control)
 	control: ((string) -> string?)?,
 }
@@ -867,7 +846,7 @@ local targets: { [string]: Target } = {
 	},
 	[REQ.Banner] = {
 		control = nil,
-		set = banner,
+		set = SkyBanner.sender(remote, B.Max, publishBanner),
 		ok = function(value: string): string?
 			return StaffRules.banner(value, B.Max)
 		end,
@@ -929,9 +908,9 @@ local targets: { [string]: Target } = {
 }
 
 -- a request applied, now or at its turn: the player still here and staff, and not refused by an event night's lock
-local function applyRequest(player: Player, attribute: string, read: string)
+local function applyRequest(player: Player, attribute: string, read: string, sequence: number?)
 	if player.Parent ~= nil and mark(player) == true and StaffRules.refused(attribute, mode, EN) == nil then
-		targets[attribute].set(read, player)
+		targets[attribute].set(read, player, sequence)
 	end
 end
 
@@ -960,7 +939,12 @@ local say = SayOnce.new(warn) -- the limiter's unknown acts and the front's refu
 local requests: Limiter.Limiter<Player> = Limiter.new(StaffRules.requestGaps(targets, A.Staff.requestGap), say)
 connect(Players.PlayerRemoving:Connect(requests.forget))
 -- The one way a player's request is applied (the panel's remote and the chat commands), checked as the header's Staff
-local function request(player: Player, rawAttribute: unknown, rawValue: unknown)
+local function request(player: Player, rawAttribute: unknown, rawValue: unknown, sequence: unknown?)
+	if not LatestReply.valid(sequence) then
+		say("InvalidSequence", "DalbitSky: invalid staff request sequence")
+		return
+	end
+	local id = if type(sequence) == "number" then sequence else nil
 	local attribute, value, why =
 		StaffRules.admit(rawAttribute, rawValue, targets, A.Staff.valueMax, requests.allow, player, os.clock())
 	if attribute == nil or value == nil then
@@ -976,10 +960,10 @@ local function request(player: Player, rawAttribute: unknown, rawValue: unknown)
 	local t, controls = turnsOf(player, attribute, now)
 	local sub = if target.control ~= nil then target.control(read) else nil
 	local key = if sub ~= nil then sub else attribute
-	local applyNow, wait, control = StaffRules.press(controls[key], now, A.Staff.gap, read)
+	local applyNow, wait, control = StaffRules.press(controls[key], now, A.Staff.gap, read, id)
 	controls[key] = control
 	if applyNow ~= nil then
-		applyRequest(player, attribute, applyNow)
+		applyRequest(player, attribute, applyNow, id)
 	elseif wait ~= nil then
 		local waiting = t.waiting
 		local thread: thread
@@ -992,7 +976,7 @@ local function request(player: Player, rawAttribute: unknown, rawValue: unknown)
 			local due, after = StaffRules.release(waited, os.clock(), A.Staff.gap)
 			controls[key] = after
 			if due ~= nil then
-				applyRequest(player, attribute, due)
+				applyRequest(player, attribute, due, waited.sequence)
 			end
 		end)
 		waiting[thread] = true

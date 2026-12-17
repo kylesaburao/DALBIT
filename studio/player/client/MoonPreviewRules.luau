@@ -21,6 +21,7 @@
 --   MoonPreviewRules.arbiter(cap) -> Arbiter     the live budget: the handles that asked to move, the pane's first, then
 --       the cards from the latest ask; the first `cap` of them move and every other holds its last frame
 --       arbiter.want(id, role, on) -> { Change }   a handle asks to move (on) or to hold; the changes to apply
+--       arbiter.visible(id, shown) -> { Change }  suspend hidden requests without changing their priority
 --       arbiter.drop(id) -> { Change }             a handle gone; the changes (another may move in its place)
 --       arbiter.setCap(cap) -> { Change }          the budget changed (the panel's mode)
 --       arbiter.isLive(id) -> boolean, arbiter.count() -> number
@@ -138,6 +139,7 @@ export type Preview = {
 }
 export type Arbiter = {
 	want: (id: string, role: Role, on: boolean) -> { Change },
+	visible: (id: string, shown: boolean) -> { Change },
 	drop: (id: string) -> { Change },
 	setCap: (cap: number) -> { Change },
 	isLive: (id: string) -> boolean,
@@ -247,10 +249,12 @@ end
 type Ask = { id: string, role: Role, at: number }
 
 -- the asks in the order they get the budget: the pane's before the cards', each the latest ask first
-local function ranked(asks: { [string]: Ask }): { Ask }
+local function ranked(asks: { [string]: Ask }, hidden: { [string]: boolean }): { Ask }
 	local list: { Ask } = {}
 	for _, ask in asks do
-		table.insert(list, ask)
+		if hidden[ask.id] ~= true then
+			table.insert(list, ask)
+		end
 	end
 	table.sort(list, function(a: Ask, b: Ask): boolean
 		if a.role ~= b.role then
@@ -263,13 +267,14 @@ end
 
 function MoonPreviewRules.arbiter(cap: number): Arbiter
 	local asks: { [string]: Ask } = {}
+	local hidden: { [string]: boolean } = {}
 	local live: { [string]: boolean } = {}
 	local budget, clock = cap, 0
 
 	-- the live set again; the changes against the last
 	local function settle(): { Change }
 		local now: { [string]: boolean } = {}
-		for i, ask in ranked(asks) do
+		for i, ask in ranked(asks, hidden) do
 			if i > budget then
 				break
 			end
@@ -300,7 +305,12 @@ function MoonPreviewRules.arbiter(cap: number): Arbiter
 			end
 			return settle()
 		end,
+		visible = function(id: string, shown: boolean): { Change }
+			hidden[id] = not shown
+			return settle()
+		end,
 		drop = function(id: string): { Change }
+			hidden[id] = nil
 			asks[id] = nil
 			return settle()
 		end,

@@ -12,6 +12,7 @@
 -- Effects (fx):
 --   sticks(player) -> off   puts the sticks in the player's hands; off() takes them off
 --   offer(player, on)       shows or hides the player's JOIN prompt
+--   dropHeld(joiner)        cancel any queued Playing report once JOIN has been accepted
 --   start(first, second)    the two begin the pair together (Emotes.server sets the joiner in place and tells both)
 --   solo(player)            the pair ended; the player carries on alone, as the picker
 --   dancing(player, on)     the player began dancing (true) or stopped (false), once per change: a new dance over the
@@ -43,6 +44,7 @@ DanceSession.ROLE = table.freeze({
 export type Fx = {
 	sticks: (player: any) -> () -> (),
 	offer: (player: any, on: boolean) -> (),
+	dropHeld: (joiner: any) -> (),
 	start: (first: any, second: any) -> (),
 	solo: (player: any) -> (),
 	dancing: (player: any, on: boolean) -> (),
@@ -150,6 +152,7 @@ function DanceSession.join(self: Session, joiner: any, owner: any): boolean
 	if j ~= nil and j.partner ~= nil then
 		return false
 	end
+	self.fx.dropHeld(joiner)
 	local was = drop(self, joiner)
 	self.states[joiner] = { key = o.key, offering = false, partner = owner }
 	o.partner, o.first, o.offering = joiner, true, false

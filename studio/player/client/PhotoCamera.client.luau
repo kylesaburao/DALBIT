@@ -63,6 +63,7 @@ local WARN = "DalbitPlayer.PhotoCamera: " -- this script's warnings start with i
 
 local player = Players.LocalPlayer
 local folder = script.Parent
+local JumpHold = require("./JumpHold")
 local PlayerNames = require("./PlayerNames")
 local Names = require("./PhotoNames")
 local ROBLOX, SHARED = PlayerNames.Roblox, PlayerNames.Shared
@@ -544,8 +545,7 @@ local coreWas: { [Enum.CoreGuiType]: boolean } = {} -- each core UI type: on
 local mouseWas, iconWas = Enum.MouseBehavior.Default, true
 local heldRoot: BasePart? = nil -- the root photo mode anchored, and how it was
 local anchoredWas = false
-local jumper: Humanoid? = nil -- the Humanoid whose jump photo mode turned off, and how it was
-local jumpWas = true
+local jumper: Humanoid? = nil
 local cameraWatch: RBXScriptConnection? = nil
 local pos, yaw, pitch = Vector3.zero, 0, 0
 -- the press turning the view: the input, whether it is the mouse's, when it began and how far it has moved
@@ -685,8 +685,8 @@ enter = function()
 	-- the character
 	heldRoot, anchoredWas = root, root.Anchored
 	root.Anchored = true
-	jumper, jumpWas = humanoid, humanoid:GetStateEnabled(Enum.HumanoidStateType.Jumping)
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	jumper = humanoid
+	JumpHold.set(humanoid, JumpHold.Reason.Photo, true)
 	player:SetAttribute(ATTRIBUTE, true)
 	-- the overlay
 	-- a keyboard reads the keys' hint under the controls; a touch screen without one reads the touch hint, and any
@@ -733,7 +733,7 @@ leave = function(restoreCamera: boolean)
 		heldRoot = nil
 	end
 	if jumper ~= nil then
-		jumper:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumpWas)
+		JumpHold.set(jumper, JumpHold.Reason.Photo, false)
 		jumper = nil
 	end
 	player:SetAttribute(ATTRIBUTE, nil)

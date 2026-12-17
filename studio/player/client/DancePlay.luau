@@ -69,15 +69,11 @@
 -- SoundNames.Attr) and ClubLife's LockTick (ReplicatedStorage.DalbitClub's ClubNames.Config); eventOf reads SkySync
 -- (ReplicatedStorage.DalbitSky's SkyNames.Inst) and ClubLife's EventAttribute (ClubNames.Config); musicOf finds the rig
 -- by BuildNames' (ReplicatedStorage.DalbitShared.BuildNames: Templates.ClubRig, Rig.Model, Rig.Music) and the Building
--- (Root, Building) by PlaceNames', which it waits for in ReplicatedStorage.DalbitShared (PlayerNames.Shared); zoneOf
+-- (Root, Building) by PlaceNames' through ClubRigLocator; zoneOf
 -- reads Kit.ClubLife's Venue and SoundZone (ReplicatedStorage.DalbitShared.Kit); onAirOf is MixOnAir.new (this
 -- folder's) over a DalbitShared.Scope.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.DancePlay. Mirror of studio/player/client/DancePlay.luau in the
 -- project folder.
-local PlayerNames = require("./PlayerNames")
-
--- the shared PlaceNames' type from its static path; musicOf waits for it by name at run time
-type PlaceNamesT = typeof(require(game:GetService("ReplicatedStorage").DalbitShared.PlaceNames))
 
 local DancePlay = {}
 
@@ -228,53 +224,21 @@ end
 -- The ECLIPSE set's AudioPlayer: the Music value (BuildNames.Rig.Music) of the ClubRig script
 -- (BuildNames.Templates.ClubRig) in the rig's Model (BuildNames.Rig.Model) under Workspace.Dalbit.Building (it streams
 -- in and out whole), found on the first call and kept; nil while it is not there, warned once when the script is there
--- without its value. The Building it watches is kept with its DescendantAdded connection, which is disconnected when
--- that Building leaves the workspace (the next call finds the Building there then)
-function DancePlay.musicOf(): () -> Instance?
-	local SHARED = PlayerNames.Shared
-	local shared = game:GetService("ReplicatedStorage"):WaitForChild(SHARED.Folder)
-	local P = require(shared:WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+-- without its value. Release the shared locator when the reader's lifetime ends.
+function DancePlay.musicOf(): (() -> Instance?, () -> ())
 	local B = require("../DalbitShared/BuildNames")
-	local rig: Instance? = nil
-	local watched: Instance? = nil
-	local added: RBXScriptConnection? = nil
+	local read, release = require("../DalbitClub/ClubRigLocator").acquire()
 	local warned = false
-	local function take(d: Instance)
-		local m = d.Parent
-		if d.Name == B.Templates.ClubRig and m ~= nil and m:IsA("Model") and m.Name == B.Rig.Model then
-			rig = d
-		end
-	end
 	return function()
-		if watched ~= nil and not watched:IsDescendantOf(workspace) then
-			watched = nil
-			if added ~= nil then
-				added:Disconnect()
-				added = nil
-			end
-		end
-		if watched == nil then
-			local dalbit = workspace:FindFirstChild(P.Root)
-			local building = if dalbit ~= nil then dalbit:FindFirstChild(P.Building) else nil
-			if building == nil then
-				return nil
-			end
-			watched = building
-			for _, d in building:GetDescendants() do
-				take(d)
-			end
-			added = building.DescendantAdded:Connect(take)
-		end
-		if rig ~= nil and not rig:IsDescendantOf(workspace) then
-			rig = nil
-		end
+		local rig = read()
 		local value = if rig ~= nil then rig:FindFirstChild(B.Rig.Music) else nil
 		if rig ~= nil and value == nil and not warned then
 			warned = true
 			warn("DancePlay: the rig's ClubRig script has no Music value, so dances do not follow the set's music")
 		end
 		return if value ~= nil then (value :: ObjectValue).Value else nil
-	end
+	end,
+		release
 end
 
 export type Sync = { startedAt: number?, position: number? }

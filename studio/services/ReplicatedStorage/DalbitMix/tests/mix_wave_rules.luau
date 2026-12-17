@@ -71,6 +71,36 @@ local function trackOf(
 	)
 end
 
+test("one retained mount draws current state once per reopen and disconnects while hidden", function()
+	local source, latest, reads, draws = 1, 0, 0, 0
+	local signal: { frame: ((number) -> ())? } = {}
+	local show = MixWaveRules.playback(function()
+		reads += 1
+		latest = source
+	end, function()
+		draws += 1
+		expect(latest == source)
+	end, function(frame)
+		expect(signal.frame == nil)
+		signal.frame = frame
+		return function()
+			signal.frame = nil
+		end
+	end)
+	show(true)
+	show(true)
+	expect(reads == 1 and draws == 1)
+	assert(signal.frame, "visible wave has no frame callback")(1 / Wave.StateHz)
+	show(false)
+	source += 1
+	expect(signal.frame == nil and reads == 2 and draws == 2)
+	show(true)
+	expect(reads == 3 and draws == 3)
+	show(false)
+	show(false)
+	expect(signal.frame == nil)
+end)
+
 test(
 	"enterRange makes only the entering bins when moving forward, and every bin after a jump or a move back",
 	function()

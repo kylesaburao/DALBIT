@@ -45,7 +45,7 @@ local SoundNames = require("../DalbitSound/SoundNames")
 
 local warnOnce = ClubWarn.new(script.Name, warn)
 local life = ReplicatedStorage:WaitForChild(CN.Inst.ClubLife)
-local music = DancePlay.musicOf()
+local music, releaseMusic = DancePlay.musicOf()
 local eventOn = DancePlay.eventOf(life)
 
 ClubBlasts.start()
@@ -137,5 +137,6 @@ local stopping: RBXScriptConnection
 stopping = script.Destroying:Connect(function()
 	stopping:Disconnect()
 	heartbeat:Disconnect()
+	releaseMusic()
 	ClubBlasts.stop()
 end)

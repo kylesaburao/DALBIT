@@ -166,6 +166,74 @@ test(
 	end
 )
 
+test("scrub lift and close flush at finite time, neutral axes drain, and one trigger can outlast another", function()
+	local interval = 1 / MixConfig.Rate.ControlHz
+	local at = 0
+	local sent: { string } = {}
+	local beat: { tick: ((number) -> ())? } = {}
+	local axis = 0
+	local driver = Rules.driver(function()
+		return at
+	end, function(key)
+		table.insert(sent, key)
+	end, function(tick)
+		expect(beat.tick == nil)
+		beat.tick = tick
+		return function()
+			beat.tick = nil
+		end
+	end, function(_, _, triggers)
+		axis = triggers
+	end)
+	local function advance(elapsed: number)
+		at += elapsed
+		assert(beat.tick, "driver went idle too early")(elapsed)
+	end
+	local scrub = Rules.keyOf(Rules.scrub(Deck.A, 1, at))
+	local cross = Rules.keyOf(Rules.crossfader(0))
+	driver.put(scrub, 1)
+	advance(0)
+	driver.put(scrub, 2)
+	advance(interval / 2)
+	expect(#sent == 1)
+	driver.flush()
+	expect(#sent == 2 and sent[2] == scrub)
+	driver.axes(nil, 1, 1)
+	driver.axes(nil, 0, nil)
+	driver.put(cross, 0)
+	advance(interval / 2)
+	expect(axis == 1 and #sent == 2)
+	driver.axes(nil, nil, 0)
+	advance(interval / 2)
+	expect(sent[3] == cross and beat.tick == nil)
+	driver.put(cross, 1)
+	driver.close()
+	expect(sent[4] == cross and beat.tick == nil)
+	driver.put(cross, 0)
+	advance(interval * 2)
+	expect(sent[5] == cross and beat.tick == nil)
+end)
+
+test("CUE up or cancel uses the down target once, even across focus changes", function()
+	local focus = Deck.A
+	local events: { string } = {}
+	local button = Rules.capture(function()
+		return MixPanelNames.deck(focus, MixPanelNames.DeckPart.Cue)
+	end, function(name, down)
+		local target = assert(Rules.target(name), "missing cue target")
+		local deck = assert(target.deck, "missing cue deck")
+		local request = Rules.press(if down then Verb.CueHold else Verb.CueRelease, deck, 0)
+		table.insert(events, tostring(request[Field.Deck]) .. tostring(request[Field.Verb]))
+	end)
+	button(true)
+	focus = Deck.B
+	button(false)
+	button(false)
+	button(true)
+	button(false)
+	expect(#events == 4 and events[2] == Deck.A .. Verb.CueRelease and events[4] == Deck.B .. Verb.CueRelease)
+end)
+
 test(
 	"continuous controls send at ControlHz, latest wins, one per key (every drag frame would flood the server)",
 	function()
@@ -268,7 +336,7 @@ end)
 
 test("invite is an Invite request carrying the guest's user id that the server's parse accepts", function()
 	local parsed, why = MixState.parseRequest(Rules.invite(12345))
-	expect(parsed ~= nil, tostring(why))
+	assert(parsed ~= nil, tostring(why))
 	expect(parsed.verb == Verb.Invite and (parsed :: any).guest == 12345, "the guest was lost")
 end)
 
