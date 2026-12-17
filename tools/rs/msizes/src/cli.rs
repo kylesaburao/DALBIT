@@ -26,12 +26,12 @@ usage:
       sorted rows, S rows a page (default {size}). Its first line is a comment with the page count.
   msizes compare <disk.tsv> --digest <digest.txt>
       Compare the folder digests: print the folders whose count or hash differ, or that one side lacks, and the
-      `snippet --folder` command for them. Exits 0 when all match, 1 when any differ.
+      `snippet --folder` command for the mapped ones. Exits 0 when all match, 1 when any differ.
   msizes compare <disk.tsv> [--folders] <place.tsv>...
       Compare with the place's rows (the snippet's pages, saved one after another in one or more files, joined as one
       set): size or class differences, scripts missing in the place, full names more often in the place than on disk,
       unmapped copies, the folders to probe, then one verdict line. Exits 0 when all match, 1 when any differ.
-      --folders: the place rows are `snippet --folder` runs, so only the folders they hold are compared.
+      --folders: the place rows are `snippet --folder` runs, including the #folders line naming the requested scope.
   msizes --help
       This text.
 Exit 2 is a bad command line, 3 a file or rojo that couldn't be read or run.
@@ -64,7 +64,7 @@ pub const DIGEST: &str = "--digest";
 pub const KIT_OPTS: &str = "--kit-opts";
 /// Names a folder of the folder snippet.
 pub const FOLDER: &str = "--folder";
-/// Limits compare to the folders the place rows hold.
+/// Limits compare to the requested folders.
 pub const FOLDERS: &str = "--folders";
 /// The compare command.
 pub const COMPARE: &str = "compare";
@@ -130,7 +130,7 @@ pub enum Action {
         disk: PathBuf,
         /// The place TSV files, the snippet's pages.
         places: Vec<PathBuf>,
-        /// Whether to compare only the folders the place rows hold.
+        /// Whether to compare only the requested folders.
         folders_only: bool,
     },
 }

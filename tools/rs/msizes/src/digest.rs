@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use crate::error::Error;
 use crate::project::NAME_SEPARATOR;
 use crate::snippet::fnv1a;
-use crate::tsv::{COMMENT, DiskRow, DiskTable, PlaceRow, SEPARATOR};
+use crate::tsv::{COMMENT, DiskRow, DiskTable, SEPARATOR};
 
 /// Ends a line.
 const NEWLINE: char = '\n';
@@ -116,14 +116,13 @@ impl Report {
         self.differ.is_empty() && self.missing.is_empty() && self.unmapped.is_empty()
     }
 
-    /// Every folder that disagrees, sorted: the ones to pass to `snippet --folder`.
+    /// Every mapped folder that disagrees, sorted: the ones to pass to `snippet --folder`.
     pub fn folders(&self) -> Vec<&str> {
         let mut names: Vec<&str> = self
             .differ
             .iter()
             .map(|(folder, _, _)| folder.as_str())
             .chain(self.missing.iter().map(String::as_str))
-            .chain(self.unmapped.iter().map(String::as_str))
             .collect();
         names.sort_unstable();
         names
@@ -177,7 +176,7 @@ pub fn render(report: &Report) -> String {
     } else {
         format!(
             "digest: {} differ of {} folders ({} differ, {} missing, {} unmapped)",
-            report.folders().len(),
+            report.differ.len() + report.missing.len() + report.unmapped.len(),
             report.disk_folders,
             report.differ.len(),
             report.missing.len(),
@@ -189,9 +188,8 @@ pub fn render(report: &Report) -> String {
     text
 }
 
-/// `disk` limited to the folders that `place` holds rows of: the row compare for a `snippet --folder` run.
-pub fn restrict(disk: &DiskTable, place: &[PlaceRow]) -> DiskTable {
-    let folders: std::collections::BTreeSet<&str> = place.iter().map(|row| folder_of(&row.path)).collect();
+/// Limit disk rows to the requested scope, including folders without any observed rows.
+pub fn restrict(disk: &DiskTable, folders: &std::collections::BTreeSet<&str>) -> DiskTable {
     DiskTable {
         roots: disk.roots.clone(),
         rows: disk
@@ -242,7 +240,7 @@ mod tests {
             row("E.X", 1),
         ]);
         let report = compare(&disk, &place);
-        assert_eq!(report.folders(), ["B", "C", "D", "E"]);
+        assert_eq!(report.folders(), ["B", "C", "D"]);
         assert_eq!(report.missing, ["D"]);
         assert_eq!(report.unmapped, ["E"]);
         assert!(render(&report).ends_with("digest: 4 differ of 4 folders (2 differ, 1 missing, 1 unmapped)\n"));

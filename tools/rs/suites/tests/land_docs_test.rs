@@ -147,6 +147,7 @@ fn fixture(name: &str, changes: &[Change]) -> Fixture {
     write(&main.join(OLD_FILE), "--!strict\nreturn 1\n");
     write(&main.join(LONE_DOC), "# Lone\n");
     write(&main.join(KEPT_DOC), "# Kept\n");
+    write(&main.join("docs/kept/other.md"), "# Other\n");
     git(&main, &["add", "-A"]);
     git(&main, &["commit", "-q", "-m", "base"]);
     git(&dir, &["init", "-q", "--bare", "-b", "main", origin.to_str().unwrap()]);
@@ -327,4 +328,75 @@ fn a_docs_folder_that_vanishes_needs_the_director() {
     assert!(f.called().is_empty(), "stubs called: {:?}", f.called());
     assert_eq!(f.origin_main(), origin_before);
     f.done();
+}
+
+#[test]
+fn catch_up_reviews_the_rebased_folder_before_push() {
+    let f = fixture("catch-up", &[Change::Delete(KEPT_DOC), Change::Write(OLD_FILE)]);
+    let main = f.dir.join("main");
+    // Advance the fixture's origin while step 3 runs, after the initial clearance.
+    stub(
+        &f.dir.join("stubs/suites"),
+        &format!(
+            r#"{RECORD}
+cd ../main || exit 1
+git rm -q docs/kept/other.md && git commit -qm concurrent && git push -q origin main || exit 1
+{SUITES_BODY}"#
+        ),
+    );
+    let landing = f.land(&[BRANCH]);
+    assert_eq!(landing.code, 3, "{}", landing.out);
+    assert!(
+        landing.out.contains("needs the director: folders vanish: docs/kept"),
+        "{}",
+        landing.out
+    );
+    assert_eq!(f.origin_main(), git(&main, &["rev-parse", "HEAD"]));
+    assert!(!f.wt.join("docs/kept").exists());
+    f.done();
+}
+
+/// Invoke the real launcher functions with isolated log paths, simulated Git, process and HTTP state.
+#[test]
+fn places_checks_moves_and_recovers_pull_independently() {
+    let dir = std::env::temp_dir().join(format!("places-test-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let source = fs::read_to_string(land_sh().parent().unwrap().join("director/places.sh")).unwrap();
+    let functions = source.split_once("\ncmd=").unwrap().0;
+    let script = functions.replace("LOGS=/private/tmp/moonlight-director", "LOGS=$PWD");
+    assert!(script.contains("LOGS=$PWD"));
+    write(&dir.join("launcher"), &script);
+    let driver = r#"
+source ./launcher
+MAIN=$PWD
+ROOT=$PWD
+code() { echo 200 }
+sleep() { : }
+sizes() { echo checked }
+head=old
+git() {
+  case $3 in
+    rev-parse) if [[ $4 == HEAD ]]; then echo $head; else echo new; fi ;;
+    checkout) case $mode in fail) return 1 ;; ok) head=new ;; esac ;;
+    *) return 0 ;;
+  esac
+}
+for mode in fail mismatch ok; do
+  move 34873 new > moved
+  rc=$?
+  if [[ $mode == ok ]]; then
+    [[ $rc == 0 && $(<moved) == *'old -> new'*checked* ]] || exit 11
+  else
+    [[ $rc != 0 && $head == old && $(<moved) != *'->'* && $(<moved) != *checked* ]] || exit 12
+  fi
+done
+nohup() { echo "$1" >> $LOGS/starts }
+ps() { [[ -f $LOGS/autopull.pid ]] && echo 'zsh -c git fetch -q origin main' }
+serve 34872 || exit 13
+serve 34872 || exit 14
+"#;
+    let output = isolated("zsh", &dir).args(["-c", driver]).output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(fs::read_to_string(dir.join("starts")).unwrap(), "zsh\n");
+    fs::remove_dir_all(dir).unwrap();
 }

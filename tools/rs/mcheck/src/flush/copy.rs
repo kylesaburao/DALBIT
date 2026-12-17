@@ -107,10 +107,36 @@ pub fn flushed_seq(tree: &Path, writer: &str) -> io::Result<u64> {
     Ok(last)
 }
 
+/// Journals are ordered by sequence. Read back to the last sequence confirmed by the progress
+/// tree, bounded by the snapshot length so a later append remains for the next flush.
+fn pending_bytes(mut file: impl Read + Seek, len: u64, after: u64) -> io::Result<Vec<u8>> {
+    let mut window = if after == 0 { len } else { TAIL_WINDOW };
+    loop {
+        let start = len.saturating_sub(window);
+        file.seek(SeekFrom::Start(start))?;
+        let mut bytes = Vec::new();
+        (&mut file).take(len - start).read_to_end(&mut bytes)?;
+        if start == 0 {
+            return Ok(bytes);
+        }
+        let mut lines = bytes.split(|byte| *byte == NEWLINE);
+        // Neither boundary fragment is evidence of a completed sequence.
+        lines.next();
+        lines.next_back();
+        if lines.filter_map(journal::line_seq).any(|seq| seq <= after) {
+            let first = bytes.iter().position(|byte| *byte == NEWLINE).unwrap_or(bytes.len());
+            bytes.drain(..first);
+            return Ok(bytes);
+        }
+        window = window.saturating_mul(2);
+    }
+}
+
 /// The whole lines of `journal` with a `seq` above `after` and a dated `t`, by date, each date's lines in seq order
 /// (a trailing partial line is left for the next flush).
 fn new_lines(journal: &Path, after: u64) -> io::Result<BTreeMap<String, Vec<u8>>> {
-    let bytes = fs::read(journal)?;
+    let file = File::open(journal)?;
+    let bytes = pending_bytes(&file, file.metadata()?.len(), after)?;
     let whole = bytes
         .iter()
         .rposition(|b| *b == NEWLINE)
@@ -155,6 +181,13 @@ pub fn copy(root: &Path, tree: &Path) -> io::Result<Copied> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn warm_flush_reads_only_the_tail() {
+        let history = "{\"seq\":1}\n".repeat(TAIL_WINDOW as usize);
+        let bytes = pending_bytes(io::Cursor::new(history.as_bytes()), history.len() as u64, 1).unwrap();
+        assert!(!bytes.is_empty() && bytes.len() as u64 <= TAIL_WINDOW);
+    }
 
     #[test]
     fn a_date_is_the_start_of_t() {

@@ -181,7 +181,11 @@ fn fixture(test: &str, now: SystemTime) -> (PathBuf, PathBuf) {
     for name in ["caller", "b"] {
         let checkout = root.join(name).to_string_lossy().replace('/', &PATH_MARK.to_string());
         file_at(
-            &shared.join(TREES).join(checkout).join(TARGET_NAME).join("release/x"),
+            &shared
+                .join(TREES)
+                .join(format!("{}{checkout}", find::TREE_PREFIX))
+                .join(TARGET_NAME)
+                .join("release/x"),
             5000,
             now - 5 * HOUR,
         );
@@ -399,4 +403,23 @@ fn the_real_probe_reads_processes() {
     let procs = busy::probe().expect("ps and lsof are readable");
     assert!(!procs.is_empty());
     assert!(procs.iter().any(|p| p.cwd.is_some()), "lsof gave no working folder");
+}
+
+#[test]
+fn wrapper_names_separate_literal_plus_and_keep_legacy_targets() {
+    let (root, shared) = fixture("legacy", SystemTime::now());
+    for (trees, name) in [(TREES, "v2+a~pb"), (TREES, "v2+a+b"), ("code_quality-trees", "+a+b")] {
+        fs::create_dir_all(shared.join(trees).join(name).join(TARGET_NAME)).unwrap();
+    }
+    let found = find::targets(&root.join("caller"), Some(&shared), None).unwrap();
+    let lookup = |name: &str| {
+        found
+            .iter()
+            .find(|item| item.path.ends_with(Path::new(name).join(TARGET_NAME)))
+            .unwrap()
+    };
+    assert_eq!(lookup("v2+a~pb").worktree, Path::new("/a+b"));
+    assert_eq!(lookup("v2+a+b").worktree, Path::new("/a/b"));
+    assert!(lookup("+a+b").protected);
+    fs::remove_dir_all(root).unwrap();
 }

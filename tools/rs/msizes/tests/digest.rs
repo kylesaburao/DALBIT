@@ -140,7 +140,7 @@ fn luau_folder_snippet_lists_only_those_folders() {
     let snippet = render_folders(&table, &["ServerStorage.Food".to_owned()]).unwrap();
     assert_eq!(
         run_luau("folder", &table, &snippet).trim_end(),
-        "# 2 rows\nServerStorage.Food.Eat\tModuleScript\t300\nServerStorage.Food.Menu\tModuleScript\t70"
+        "# 2 rows\n#folders\tServerStorage.Food\nServerStorage.Food.Eat\tModuleScript\t300\nServerStorage.Food.Menu\tModuleScript\t70"
     );
     assert!(render_folders(&table, &["Nope".to_owned()]).is_err());
     assert!(render_folders(&table, &[]).is_err());
@@ -248,7 +248,7 @@ fn kit_scan_matches_the_snippets_byte_for_byte() {
     // The folder the place lacks: a count line and a line feed, the same on both sides.
     let gone = vec!["ServerStorage.Gone".to_owned()];
     let snippet = run_luau("parity-gone", &place, &render_folders(&disk, &gone).unwrap());
-    assert_eq!(snippet, "# 0 rows\n\n");
+    assert_eq!(snippet, "# 0 rows\n#folders\tServerStorage.Gone\n\n");
     assert_eq!(
         run_kit(
             "kit-gone",
@@ -332,9 +332,16 @@ fn compare_digest_finds_count_size_and_missing_folders() {
     assert_eq!(
         lines[5],
         format!(
-            "rows: msizes snippet {disk_s} --folder ServerStorage.Build --folder ServerStorage.Extra --folder ServerStorage.Food --folder Workspace"
+            "rows: msizes snippet {disk_s} --folder ServerStorage.Build --folder ServerStorage.Food --folder Workspace"
         )
     );
+
+    let args = lines[5]
+        .strip_prefix("rows: msizes ")
+        .unwrap()
+        .split_whitespace()
+        .collect::<Vec<_>>();
+    assert_eq!(run(&args).0, Some(0));
 
     // The folder snippet names its roots and folder, and the row compare with --folders judges only those folders.
     let (code, snippet) = run(&["snippet", disk_s, "--folder", "ServerStorage.Food"]);
@@ -345,7 +352,7 @@ fn compare_digest_finds_count_size_and_missing_folders() {
     let place = dir.join("rows.tsv");
     fs::write(
         &place,
-        "# 2 rows\nServerStorage.Food.Eat\tModuleScript\t300\nServerStorage.Food.Menu\tModuleScript\t71\n",
+        "# 2 rows\n#folders\tServerStorage.Food\nServerStorage.Food.Eat\tModuleScript\t300\nServerStorage.Food.Menu\tModuleScript\t71\n",
     )
     .unwrap();
     let (code, out) = run(&["compare", disk_s, "--folders", place.to_str().unwrap()]);
@@ -358,6 +365,27 @@ fn compare_digest_finds_count_size_and_missing_folders() {
         out.ends_with("sizes: 1 differ of 2 (1 differ, 0 missing, 0 duplicate, 0 unmapped)\n"),
         "{out}"
     );
+}
+
+#[test]
+fn focused_compare_preserves_empty_and_missing_scope() {
+    let dir = scratch("scope");
+    let disk = dir.join("disk.tsv");
+    let rows = dir.join("rows.tsv");
+    fs::write(&disk, DISK).unwrap();
+    let check = |text: &str| {
+        fs::write(&rows, text).unwrap();
+        run(&["compare", disk.to_str().unwrap(), "--folders", rows.to_str().unwrap()])
+    };
+    assert_eq!(check("").0, Some(3));
+    assert_eq!(check("# 0 rows\n").0, Some(3));
+    assert_eq!(check("# 0 rows\n#folders\tServerStorage.Empty\n").0, Some(0));
+    let (code, out) = check("# 0 rows\n#folders\tWorkspace\n");
+    assert_eq!(code, Some(1));
+    assert!(out.contains("missing Workspace.README"), "{out}");
+    let (code, out) = check("# 1 rows\n#folders\tWorkspace\tServerStorage.Food\nWorkspace.README\tScript\t7000\n");
+    assert_eq!(code, Some(1));
+    assert!(out.contains("2 missing"), "{out}");
 }
 
 #[test]

@@ -117,7 +117,28 @@ pub fn append(path: &Path, render: impl FnOnce(u64) -> String) -> io::Result<Str
     lock(&file)?;
     let len = file.metadata()?.len();
     let tail = tail(&file, len)?;
-    let line = render(tail.last_seq + 1);
+    // A complete JSON event torn just before LF becomes visible when we finish the line.
+    // Reserve its sequence under the same writer lock before rendering the next event.
+    let mut last = tail.last_seq;
+    if tail.ends_mid_line {
+        let mut window = TAIL_WINDOW;
+        loop {
+            let start = len.saturating_sub(window);
+            let bytes = read_range(&mut &file, start, len)?;
+            let split = bytes.iter().rposition(|byte| *byte == NEWLINE);
+            if start == 0 || split.is_some() {
+                if let Some(seq) = line_seq(&bytes[split.map_or(0, |i| i + 1)..]) {
+                    last = last.max(seq);
+                }
+                break;
+            }
+            window = window.saturating_mul(2);
+        }
+    }
+    let line = render(
+        last.checked_add(1)
+            .ok_or_else(|| io::Error::other("journal sequence exhausted"))?,
+    );
     let mut bytes = Vec::with_capacity(line.len() + 1);
     if tail.ends_mid_line {
         bytes.push(NEWLINE);

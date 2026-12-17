@@ -94,34 +94,49 @@ pin() {  # write testplace.project.json from default.project.json with this port
     $d/default.project.json $d/testplace.project.json ${PLACE[$1]}
 }
 
+pull_alive() {
+  [[ -f $LOGS/autopull.pid ]] || return 1
+  local pid=$(<$LOGS/autopull.pid)
+  [[ $pid == <1-> ]] && ps -p $pid -o command= 2>/dev/null | grep -qF 'git fetch -q origin main'
+}
+
 serve() {
-  local p d
+  local p d http failed=0
   for p in "$@"; do
     [[ -n ${DIR[$p]-} ]] || { echo "$p: unknown port"; continue }
     d=$ROOT/${DIR[$p]}
-    if [[ $(code $p) == 200 ]]; then echo "$p: already serving"; continue; fi
-    [[ $p != 34872 ]] && pin $p
-    (cd $d && nohup rojo serve $(project $p) --port $p ${ROJO_ADDRESS:+--address} ${ROJO_ADDRESS-} > $LOGS/rojo-$p.log 2>&1 & echo $! > $LOGS/rojo-$p.pid)
-    if [[ $p == 34872 ]] && ! { [[ -f $LOGS/autopull.pid ]] && kill -0 $(<$LOGS/autopull.pid) 2>/dev/null }; then
+    if [[ $p == 34872 ]] && ! pull_alive; then
       (cd $MAIN && nohup zsh -c 'while true; do git fetch -q origin main && git merge -q --ff-only origin/main; sleep 15; done' \
         > $LOGS/autopull.log 2>&1 & echo $! > $LOGS/autopull.pid)
     fi
+    if [[ $(code $p) == 200 ]]; then echo "$p: already serving"; continue; fi
+    [[ $p != 34872 ]] && pin $p
+    (cd $d && nohup rojo serve $(project $p) --port $p ${ROJO_ADDRESS:+--address} ${ROJO_ADDRESS-} > $LOGS/rojo-$p.log 2>&1 & echo $! > $LOGS/rojo-$p.pid)
   done
   sleep 3
   for p in "$@"; do
-    [[ -n ${DIR[$p]-} ]] && echo "$p ${DIR[$p]}: http $(code $p), placeId ${PLACE[$p]}"
+    [[ -n ${DIR[$p]-} ]] || { failed=1; continue }
+    http=$(code $p)
+    echo "$p ${DIR[$p]}: http $http, placeId ${PLACE[$p]}"
+    [[ $http == 200 ]] || failed=1
+    if [[ $p == 34872 ]] && ! pull_alive; then
+      echo "$p: autopull down; see $LOGS/autopull.log"
+      failed=1
+    fi
   done
+  return $failed
 }
 
 move() {
   local p=$1 new=$2 d=$ROOT/${DIR[$1]} old bad
   [[ $p == 34872 ]] && { echo "34872 is main: it moves only by the auto-pull"; return 1 }
-  git -C $d fetch -q origin
+  git -C $d fetch -q origin || return 1
   new=$(git -C $d rev-parse --verify "$new^{commit}") || return 1
-  old=$(git -C $d rev-parse HEAD)
+  old=$(git -C $d rev-parse HEAD) || return 1
+  setopt localoptions pipefail
   bad=$(git -C $d diff --name-only --no-renames --diff-filter=D $old $new | while IFS= read -r f; do
     [[ $f == */* ]] || continue  # a top-level file: the repo root never vanishes
-    git -C $d cat-file -e "$new:${f:h}" 2>/dev/null || echo "VANISHES ${f:h}"; done | sort -u)
+    git -C $d cat-file -e "$new:${f:h}" 2>/dev/null || echo "VANISHES ${f:h}"; done | sort -u) || return 1
   # a vanishing folder crashes only a running serve: with the serve stopped the move goes ahead, then serve and reconnect
   if [[ -n $bad ]]; then
     echo "$bad"
@@ -129,15 +144,14 @@ move() {
     echo "serve down: moving; then places.sh serve $p and ask the user to reconnect"
   fi
   git -C $d diff --quiet $old $new -- default.project.json || { echo "NOT MOVED: default.project.json changes; needs a serve restart and the user's yes"; return 1 }
-  [[ -n $(git -C $d status --porcelain --untracked-files=no) ]] && { echo "NOT MOVED: uncommitted changes in $d"; return 1 }
-  git -C $d checkout -q --detach $new && sleep 3
+  local dirty
+  dirty=$(git -C $d status --porcelain --untracked-files=no) || return 1
+  [[ -n $dirty ]] && { echo "NOT MOVED: uncommitted changes in $d"; return 1 }
+  git -C $d checkout -q --detach $new || { echo "NOT MOVED: checkout failed in $d"; return 1 }
+  sleep 3
+  [[ $(git -C $d rev-parse HEAD) == $new ]] || { echo "MOVE FAILED: $d is not at ${new:0:9}"; return 1 }
   echo "$p ${DIR[$p]}: ${old:0:9} -> ${new:0:9}, http $(code $p)"
-  if [[ $(git -C $d rev-parse HEAD) == $new ]]; then
-    sizes $p $d ${new:0:9}
-  else
-    echo "sizes: NOT RUN: $d is not at ${new:0:9}"
-  fi
-  return 0
+  sizes $p $d ${new:0:9}
 }
 
 sizes() {  # the Source-size check's disk side for port $1's checkout $2 at short sha $3; never fails the move
@@ -153,7 +167,7 @@ status() {
     echo "$p ${DIR[$p]}: pid $(<$LOGS/rojo-$p.pid), http $(code $p), HEAD $(git -C $ROOT/${DIR[$p]} rev-parse --short HEAD)"
   done
   if [[ -f $LOGS/autopull.pid ]]; then
-    echo "autopull: pid $(<$LOGS/autopull.pid) $(kill -0 $(<$LOGS/autopull.pid) 2>/dev/null && echo up || echo down)"
+    echo "autopull: pid $(<$LOGS/autopull.pid) $(pull_alive && echo up || echo down)"
   else
     echo "autopull: none"
   fi

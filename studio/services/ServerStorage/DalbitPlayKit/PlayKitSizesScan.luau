@@ -8,7 +8,7 @@
 --                                  count> TAB <hash>`, the folder a script's parent's full name, the hash FNV-1a 32-bit
 --                                  as 8 lower-case hex digits over the folder's sorted `<name> TAB <class> TAB <size>`
 --                                  rows joined by LF (size is #Source)
---   Scan.folders(dataModel, roots, folders) -> string  `# <n> rows`, then the rows `<full name> TAB <class> TAB <size>`
+--   Scan.folders(dataModel, roots, folders) -> string  `# <n> rows`, then `#folders TAB <names>` and the rows `<full name> TAB <class> TAB <size>`
 --                                  sorted, LF-joined, of the scripts whose parent's full name is in folders
 --   Scan.fnv1a(text) -> number                         the digest hash
 --   Scan.digestOf(entries) / Scan.rowsOf(entries, folders)   the same two texts from plain entries, for the test
@@ -33,6 +33,7 @@ local NAMES = table.freeze({
 	NameSeparator = ".",
 	Field = "\t",
 	Line = "\n",
+	FoldersHeader = "#folders",
 	RowsHeader = "# %d rows",
 	DigestLine = "%s\t%d\t%08x",
 })
@@ -94,7 +95,8 @@ function Scan.rowsOf(entries: { Entry }, folders: { string }): string
 		end
 	end
 	table.sort(rows)
-	return string.format(NAMES.RowsHeader, #rows) .. NAMES.Line .. table.concat(rows, NAMES.Line)
+	local scope = NAMES.FoldersHeader .. NAMES.Field .. table.concat(folders, NAMES.Field)
+	return table.concat({ string.format(NAMES.RowsHeader, #rows), scope, table.concat(rows, NAMES.Line) }, NAMES.Line)
 end
 
 local function checkList(label: string, list: { string })

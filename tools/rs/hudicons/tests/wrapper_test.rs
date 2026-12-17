@@ -106,9 +106,11 @@ fn value(text: &str, key: &str) -> String {
 /// beside it.
 fn install(copy: &Path, text: &str) {
     write(copy, text, 0o755);
-    let helper = value(text, PREBUILT_KEY);
-    let real = workspace().join(WRAPPER).with_file_name(&helper);
-    write(&copy.with_file_name(&helper), &fs::read_to_string(real).unwrap(), 0o755);
+    for key in [PREBUILT_KEY, "TREE_PATH="] {
+        let helper = value(text, key);
+        let real = workspace().join(WRAPPER).with_file_name(&helper);
+        write(&copy.with_file_name(&helper), &fs::read_to_string(real).unwrap(), 0o755);
+    }
 }
 
 fn wrapper() -> Wrapper {
@@ -198,7 +200,13 @@ fn tree_lock(wrapper: &Wrapper, target: &Path, top: &Path) -> PathBuf {
     let path = fs::canonicalize(top).unwrap();
     target
         .join(&wrapper.trees)
-        .join(path.to_string_lossy().replace('/', &wrapper.mark))
+        .join(format!(
+            "v2{}",
+            path.to_string_lossy()
+                .replace('~', "~t")
+                .replace('+', "~p")
+                .replace('/', &wrapper.mark)
+        ))
         .join(&wrapper.tree_lock)
 }
 

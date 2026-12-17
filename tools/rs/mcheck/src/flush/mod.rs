@@ -4,7 +4,7 @@
 //! Nothing new means no commit. `--if-due` flushes only when the lock is free and the last flush is the flush
 //! interval ([`due::FLUSH_INTERVAL`]) old or more, and otherwise exits 0 silently. `--when-due` is the self-flush a
 //! call starts when the server is down: it flushes at once when due, and otherwise waits, as the only waiter, for the
-//! interval's end, then flushes unless a flush started meanwhile.
+//! interval's end, then checks for uncopied events under the flush lock.
 //!
 //! - [`copy`]: the journal lines to copy and where they go;
 //! - [`tree`]: the worktree, the commit and the push;

@@ -86,7 +86,8 @@ return "# " .. #rows .. " rows\n# page " .. math.ceil(FROM / COUNT) .. " of " ..
 
 /// The folder mode: the paged mode's rows, for the scripts whose parent's full name is in `FOLDERS`.
 const FOLDER_TAIL: &str = r##"local FOLDERS = {}
-for _, name in { {folders} } do
+local requested = { {folders} }
+for _, name in requested do
 	FOLDERS[name] = true
 end
 local rows = {}
@@ -96,7 +97,7 @@ for _, s in scripts do
 	end
 end
 table.sort(rows)
-return "# " .. #rows .. " rows\n" .. table.concat(rows, "\n")
+return "# " .. #rows .. " rows\n#folders\t" .. table.concat(requested, "\t") .. "\n" .. table.concat(rows, "\n")
 "##;
 
 /// The digest mode: one `<folder><TAB><count><TAB><hash>` line per folder (see [`FNV_OFFSET`]).

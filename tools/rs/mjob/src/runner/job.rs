@@ -114,7 +114,10 @@ impl<'a> Job<'a> {
         if let Err(reason) = self.enter(STAGE_REPORT).and_then(|()| self.write_report(exit)) {
             exit = self.failed(&reason, exit);
         }
-        if let Err(reason) = self.enter(STAGE_CLEANUP).and_then(|()| self.cleanup()) {
+        if let Err(reason) = self.enter(STAGE_CLEANUP) {
+            exit = self.failed(&reason, exit);
+        }
+        if let Err(reason) = self.cleanup() {
             exit = self.failed(&reason, exit);
         }
         let mut status = self.status;
@@ -145,7 +148,11 @@ impl<'a> Job<'a> {
 
     /// Moves the status to `stage` and its step.
     fn enter(&mut self, stage: &str) -> StepResult<()> {
-        let index = STAGES
+        let mut stages = STAGES;
+        if matches!(self.check.slots, Slots::Fixed(_)) {
+            stages.swap(0, 1);
+        }
+        let index = stages
             .iter()
             .position(|name| *name == stage)
             .ok_or_else(|| format!("no stage named {stage}"))?;
@@ -157,16 +164,22 @@ impl<'a> Job<'a> {
         self.status.step(step).map_err(|error| error.to_string())
     }
 
-    /// The worktree, slots and run stages; the check's exit code.
-    fn steps(&mut self, resolved: Result<(PathBuf, String), String>) -> StepResult<i32> {
+    fn checkout(&mut self, repo: &std::path::Path, sha: &str) -> StepResult<()> {
+        self.not_stopped()?;
         self.enter(STAGE_WORKTREE)?;
-        let (repo, sha) = resolved?;
-        git::worktree_add(&repo, &self.paths.worktree, &sha)?;
-        self.worktree_repo = Some(repo);
+        git::worktree_add(repo, &self.paths.worktree, sha)?;
+        self.worktree_repo = Some(repo.to_owned());
         let worktree = self.paths.worktree.display().to_string();
         self.note(&format!("{NOTE_WORKTREE} {worktree} {NOTE_AT} {sha}"));
-        self.status.sources_loaded().map_err(|error| error.to_string())?;
+        self.status.sources_loaded().map_err(|error| error.to_string())
+    }
 
+    /// Only file-sized checks need a worktree to determine their slot count.
+    fn steps(&mut self, resolved: Result<(PathBuf, String), String>) -> StepResult<i32> {
+        let (repo, sha) = resolved?;
+        if matches!(self.check.slots, Slots::FromFile { .. }) {
+            self.checkout(&repo, &sha)?;
+        }
         self.enter(STAGE_SLOTS)?;
         let pool = Pool::new(
             &self.config.pool_path,
@@ -179,8 +192,14 @@ impl<'a> Job<'a> {
         let (pool, slots) = self.take_slots(pool, count)?;
         self.note(&format!("{NOTE_SLOTS} {count}"));
 
-        self.enter(STAGE_RUN)?;
-        let result = self.not_stopped().and_then(|()| self.run_check(count > 0));
+        let result = (|| {
+            if self.worktree_repo.is_none() {
+                self.checkout(&repo, &sha)?;
+            }
+            self.enter(STAGE_RUN)?;
+            self.not_stopped()?;
+            self.run_check(count > 0)
+        })();
         for slot in slots {
             if let Err(error) = pool.release(slot) {
                 self.note(&format!("{NOTE_ERROR}{error}"));

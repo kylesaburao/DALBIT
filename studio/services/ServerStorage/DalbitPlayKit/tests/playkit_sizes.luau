@@ -3,7 +3,7 @@
 -- 8). They catch: the hash not FNV-1a 32-bit (the published vectors, a multi-byte name); a digest line not
 -- `<folder> TAB <count> TAB <hash>` sorted by folder with the folder's rows sorted, or a script with no parent not under
 -- ""; the folder rows not filtered by the parent's full name, not sorted, or without the `# n rows` line (an empty
--- result is `# 0 rows` and a line feed); and the walk of a mock tree: a root that is itself a script, two scripts of one
+-- result is `# 0 rows` and its requested scope); and the walk of a mock tree: a root that is itself a script, two scripts of one
 -- name in one folder, a script parented to a script, non-script instances skipped, a missing root and a bad roots or
 -- folders list erroring. The same text against the msizes snippets is tools/rs/msizes/tests/digest.rs. Test data only.
 -- Run from the repo root:
@@ -81,10 +81,22 @@ test("rows: only the named folders, sorted, with the count line", function()
 	}
 	same(
 		Scan.rowsOf(entries, { "A.B" }),
-		"# 2 rows" .. L .. "A.B.X" .. F .. "ModuleScript" .. F .. "1" .. L .. "A.B.Y" .. F .. "ModuleScript" .. F .. "2"
+		"# 2 rows\n#folders\tA.B"
+			.. L
+			.. "A.B.X"
+			.. F
+			.. "ModuleScript"
+			.. F
+			.. "1"
+			.. L
+			.. "A.B.Y"
+			.. F
+			.. "ModuleScript"
+			.. F
+			.. "2"
 	)
-	same(Scan.rowsOf(entries, { "Nope" }), "# 0 rows" .. L)
-	same(select(2, string.gsub(Scan.rowsOf(entries, { "A.B", "A.C" }), L, "")), 3)
+	same(Scan.rowsOf(entries, { "Nope" }), "# 0 rows\n#folders\tNope" .. L)
+	same(select(2, string.gsub(Scan.rowsOf(entries, { "A.B", "A.C" }), L, "")), 4)
 end)
 
 -- a tree of plain tables standing for the place: an instance has Name, Parent, ClassName, kids and, for a script, Source
