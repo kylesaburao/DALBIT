@@ -20,7 +20,7 @@
 -- stopped: its copy stops, its next track's preload is dropped as the hand arrives, and MusicFade forgets it, so the
 -- release's track starts with no tail of the old. After the release it stays stopped until the player shows a new
 -- TrackStart or asset (Transport.held), so the old track is never restarted whichever attribute arrives first. Each sync
--- runs on a change of Handed_<zone> too.
+-- follows HandAt_<zone> on the shared listener clock, or immediately for the local DJ.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.MusicSync. Mirror of
 -- studio/sound/client/MusicSync.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -56,21 +56,24 @@ local function state(player: AudioPlayer)
 	}
 end
 
--- whether the player's zone is handed to a player DJ's decks
-local function handed(player: AudioPlayer): boolean
-	local zone = player:GetAttribute(N.Attr.Zone)
-	return type(zone) == "string" and config:GetAttribute(N.Prefix.Handed .. zone) == true
+type Followed = {
+	connections: { RBXScriptConnection },
+	clear: () -> (),
+	mark: Transport.Mark?,
+	wake: thread?,
+}
+
+local function cancel(f: Followed)
+	if f.wake ~= nil then
+		task.cancel(f.wake)
+		f.wake = nil
+	end
 end
 
--- one followed player: its connections, the silent player loading its NextAsset and, through a hand-over, the track
--- its copy had (Transport.held)
-type Followed = { connections: { RBXScriptConnection }, preload: AudioPlayer?, mark: Transport.Mark? }
-
--- true (its copy stopped) while the player's zone is handed, or its release's track hasn't arrived
-local function hold(player: AudioPlayer, f: Followed): boolean
+local function hold(player: AudioPlayer, f: Followed, handed: boolean): boolean
 	local start = player:GetAttribute(N.Attr.TrackStart)
 	local seen = { start = if type(start) == "number" then start else nil, asset = player.Asset }
-	local held, mark = Transport.held(handed(player), f.mark, seen)
+	local held, mark = Transport.held(handed, f.mark, seen)
 	f.mark = mark
 	if held then
 		crossfade.forget(player)
@@ -81,8 +84,8 @@ local function hold(player: AudioPlayer, f: Followed): boolean
 	return held
 end
 
-local function sync(player: AudioPlayer, f: Followed)
-	if hold(player, f) then
+local function sync(player: AudioPlayer, f: Followed, handed: boolean)
+	if hold(player, f, handed) then
 		return
 	end
 	crossfade.observe(player) -- a CROSSFADE zone's new track gets the old one's tail (MusicFade)
@@ -120,45 +123,57 @@ local function follow(instance: Instance)
 		return
 	end
 	local player = instance :: AudioPlayer
-	local f: Followed = { connections = {}, preload = nil, mark = nil }
+	local zone = player:GetAttribute(N.Attr.Zone)
+	local function handDelay(): number?
+		if type(zone) ~= "string" then
+			return nil
+		end
+		return Transport.handDelay(
+			config:GetAttribute(N.Prefix.HandAt .. zone),
+			ListenerClock.now(),
+			config:GetAttribute(N.Prefix.LocalDj .. zone) == true
+		)
+	end
+	local refresh, clear = Transport.preload(function(): (unknown, string)
+		return player:GetAttribute(N.Attr.NextAsset), player.Asset
+	end, function(asset: string)
+		local preload = Instance.new("AudioPlayer")
+		preload.Asset = asset
+		preload.Parent = script
+		return function()
+			preload:Destroy()
+		end
+	end)
+	local f: Followed = { connections = {}, clear = clear, mark = nil, wake = nil }
 	followed[player] = f
 	local function again()
-		sync(player, f)
+		if followed[player] ~= f then
+			return
+		end
+		cancel(f)
+		local remaining = handDelay()
+		if remaining ~= nil and remaining > 0 then
+			f.wake = task.delay(remaining, function()
+				f.wake = nil
+				again()
+			end)
+		end
+		refresh()
+		sync(player, f, remaining == 0)
 	end
 	local function on(signal: RBXScriptSignal, callback: () -> ())
 		table.insert(f.connections, signal:Connect(callback))
 	end
-	on(player:GetAttributeChangedSignal(N.Attr.NextAsset), function()
-		if f.preload ~= nil then
-			f.preload:Destroy()
-		end
-		local asset = player:GetAttribute(N.Attr.NextAsset)
-		local preload = Instance.new("AudioPlayer")
-		preload.Asset = if type(asset) == "string" then asset else ""
-		preload.Parent = script
-		f.preload = preload
-	end)
+	on(player:GetAttributeChangedSignal(N.Attr.NextAsset), again)
 	on(player:GetAttributeChangedSignal(N.Attr.TrackStart), again)
+
 	on(player:GetAttributeChangedSignal(N.Attr.PausedAt), again)
 	on(player:GetPropertyChangedSignal(ASSET), again)
-	on(player:GetPropertyChangedSignal(IS_READY), function()
-		local preload = f.preload
-		if preload ~= nil and player.IsReady and preload.Asset == player.Asset then
-			preload:Destroy()
-			f.preload = nil
-		end
-		sync(player, f)
-	end)
+	on(player:GetPropertyChangedSignal(IS_READY), again)
 	on(player:GetPropertyChangedSignal(IS_PLAYING), again)
-	local zone = player:GetAttribute(N.Attr.Zone)
 	if type(zone) == "string" then
-		on(config:GetAttributeChangedSignal(N.Prefix.Handed .. zone), function()
-			if handed(player) and f.preload ~= nil then
-				f.preload:Destroy() -- the next track the house had loading won't play
-				f.preload = nil
-			end
-			sync(player, f)
-		end)
+		on(config:GetAttributeChangedSignal(N.Prefix.HandAt .. zone), again)
+		on(config:GetAttributeChangedSignal(N.Prefix.LocalDj .. zone), again)
 	elseif warnedZone[player:GetFullName()] == nil then
 		warnedZone[player:GetFullName()] = true -- once per player: it can stream out and in again
 		warn(
@@ -167,7 +182,7 @@ local function follow(instance: Instance)
 				.. " has no Zone; a hand-over to a player DJ won't stop it"
 		)
 	end
-	sync(player, f)
+	again()
 end
 
 local function unfollow(instance: Instance)
@@ -180,9 +195,8 @@ local function unfollow(instance: Instance)
 	for _, connection in f.connections do
 		connection:Disconnect()
 	end
-	if f.preload ~= nil then
-		f.preload:Destroy()
-	end
+	cancel(f)
+	f.clear()
 end
 
 local tag = config:GetAttribute(N.Attr.Tag)

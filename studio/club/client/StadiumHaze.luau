@@ -21,6 +21,7 @@
 --     Color is haze.Color toned toward wash by toneShare (StadiumHazePlan.tone), set only when a channel moves one of haze.Steps. Eases the level (StadiumHazePlan.advance, the swell lifting it up to the thick haze) and, only when its step changes, sets every cell's
 --     Rate (StadiumHazePlan.density times the cell's area) and Transparency (StadiumHazePlan.transparency, one
 --     NumberSequence for all the cells). A write after stop warns once and does nothing
+--   StadiumHaze.sleep(h): pause emission until the next write, which samples current energy afresh
 --   StadiumHaze.stop(h): destroys the folder and everything in it; later writes do nothing
 -- Wiring: RigStadiumSetup.hazeOf starts it with the rig, on the venue entry's Haze and the module the entry's Plan names
 -- in ReplicatedStorage.DalbitShared (cast there to StadiumHaze.Values and StadiumHaze.PlanInput). RigStadium's scope stops
@@ -63,6 +64,7 @@ export type Handle = {
 	-- haze.Color as a Vec3, and the tone showing
 	base: StadiumHazePlan.Vec3,
 	tone: StadiumHazePlan.Vec3,
+	sleeping: boolean,
 	stopped: boolean,
 	warnedStopped: boolean,
 	warn: (message: string) -> (),
@@ -147,10 +149,21 @@ function StadiumHaze.start(plan: PlanInput, haze: Values, warn: (message: string
 		toneShare = toneShare,
 		base = base,
 		tone = tone,
+		sleeping = false,
 		stopped = false,
 		warnedStopped = false,
 		warn = warn,
 	}
+end
+
+function StadiumHaze.sleep(h: Handle)
+	if h.stopped or h.sleeping then
+		return
+	end
+	h.sleeping = true
+	for _, q in h.emitters do
+		q.e.Enabled = false
+	end
 end
 
 function StadiumHaze.write(h: Handle, energy: number?, dt: number, wash: StadiumHazePlan.Vec3?, swell: number?)
@@ -162,6 +175,14 @@ function StadiumHaze.write(h: Handle, energy: number?, dt: number, wash: Stadium
 		return
 	end
 	local haze = h.haze
+	if h.sleeping then
+		h.sleeping = false
+		h.level.level = StadiumHazePlan.target(energy)
+		for _, q in h.emitters do
+			q.e.Enabled = true
+		end
+	end
+
 	local tone = h.tone
 	if StadiumHazePlan.tone(tone, h.base, wash, h.toneShare, haze.Steps) then
 		local colour = ColorSequence.new(Color3.new(tone.x, tone.y, tone.z))

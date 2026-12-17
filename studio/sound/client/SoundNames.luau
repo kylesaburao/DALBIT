@@ -57,6 +57,8 @@ SoundNames.Prefix = table.freeze({
 	List = "List_",
 	Crossfade = "Crossfade_",
 	Handed = "Handed_",
+	HandAt = "HandAt_", -- server time of the transition to the decks, absent while the house plays
+	LocalDj = "LocalDj_", -- MixEngine's client-only immediate monitoring override
 	Npc = "Npc",
 })
 

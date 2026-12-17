@@ -67,7 +67,7 @@
 --     The staff's LIGHTS cues (StadiumLightsCues; LASER SWEEP and the LASERS row are laser engine forces) step each frame after
 --     VenueStep.frame, on top of it: the session still steps and the haze, blasts and wash still run. A dark cue holds the
 --     heads, cones and lasers dark (StadiumRig.render's over), the strips and bars at dark, the bars' strobe lights off and
---     the washes and cabinets as built, and the DJ front lights dark (StadiumDjLights.dark); a strips cue shows them full or dark in place of the bus's levels and the wall's
+--     the washes and cabinets as built, and the DJ front lights dark (StadiumDjLights.frame); a strips cue shows them full or dark in place of the bus's levels and the wall's
 --     pattern; a held cue (STROBE BURST) leaves the heads, cones, lasers, washes and cabinets as they stand, so the strips'
 --     pattern, which the bars' strobe lights share, is the only flash in the stadium, with no recompile of the room; its
 --     on-edges pass each strip's and each bar's own limiter (below). With no music the cue is cleared, and the session's stop stops it.
@@ -468,9 +468,9 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			if cues ~= nil then
 				StadiumLightsCues.clear(cues)
 			end
-			if djLights ~= nil then
-				StadiumDjLights.dark(djLights, false)
-			end
+		end
+		if djLights ~= nil then
+			StadiumDjLights.frame(djLights, false)
 		end
 		breatheFrame(
 			strips,
@@ -567,7 +567,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		end
 		local over = if cues ~= nil then StadiumLightsCues.step(cues, track, pos, calm) else nil
 		if djLights ~= nil then
-			StadiumDjLights.dark(djLights, over ~= nil and over.dark)
+			StadiumDjLights.frame(djLights, over ~= nil and over.dark)
 		end
 		local room = frame.room
 		local engine = if lasers ~= nil then StadiumLasers.step(lasers, track, pos, calm, frame.roomShow, cues) else nil
@@ -674,6 +674,12 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	end
 
 	local function release()
+		if haze ~= nil then
+			StadiumHaze.sleep(haze)
+		end
+		if djLights ~= nil then
+			StadiumDjLights.sleep(djLights)
+		end
 		unmark()
 		StadiumRig.rest(rig)
 		VenueHeadLevels.clear(deps.bus)

@@ -67,8 +67,8 @@
 -- the staff's entry point: `verb` a key of Kit.Sound.Staff.verbs (skip, pause, resume, pick: the call each names),
 -- `key` a pick's track; it returns whether the call was made, and warns once per zone and reason for a verb that isn't
 -- one or a pick with no track.
--- The player DJ's hand-over (brief 61, docs/detail-notes/61/dj-workflow.md section 3; DalbitMix calls these): hand(zone)
--- stops the zone's player and calls off its next track's preload and start, marks the zone handed and returns the track
+-- The player DJ's hand-over (brief 61, docs/detail-notes/61/dj-workflow.md section 3; DalbitMix calls these): hand(zone, at)
+-- schedules the stop at the decks' anchor on each client's music clock for the zone's player and calls off its next track's preload and start, marks the zone handed and returns the track
 -- that was on and its TrackStart (a paused one's start as a resume would set it now), for the decks to take over, and
 -- true (the zone is the decks'). While nothing of its list plays (the built track looping) it hands nothing: it warns
 -- once, returns nil, nil and false, and the zone plays on unhanded. That start is a server time (workspace:GetServerTimeNow's clock) at which the
@@ -114,6 +114,7 @@ local P = require(build:WaitForChild(BOOT.PlaceNames)) :: PlaceNamesT
 local B = require(build:WaitForChild(BOOT.BuildNames)) :: BuildNamesT
 local Kit = require(build:WaitForChild(P.Kit)) :: KitT
 local Plan = require(build:WaitForChild(P.Plan)) :: PlanT
+local MixConfig = require(ReplicatedStorage.DalbitMix.MixConfig)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local N = require(ReplicatedStorage.DalbitSound.SoundNames)
 type TransportT = typeof(require(ReplicatedStorage.DalbitSound.Transport))
@@ -157,6 +158,8 @@ type Zone = {
 	cuedToken: number,
 	fade: number?, -- the CROSSFADE the zone's DJ set (seconds, see Playlists.fade), nil for none
 	loads: LoadRetry.Record, -- the tracks that failed to load, out of the draw until their retry time
+	pending: PlaylistRules.Pending?,
+	handAt: number?,
 	handed: boolean?, -- true while a player DJ's decks have the zone (Playlists.hand), else nil
 }
 
@@ -193,6 +196,7 @@ local function publish(z: Zone)
 	sync:SetAttribute(N.Prefix.Track .. z.name, z.now)
 	sync:SetAttribute(N.Prefix.Paused .. z.name, z.paused ~= nil)
 	sync:SetAttribute(N.Prefix.List .. z.name, table.concat(z.list, N.ListSeparator))
+	sync:SetAttribute(N.Prefix.HandAt .. z.name, z.handAt)
 	sync:SetAttribute(N.Prefix.Handed .. z.name, z.handed == true)
 end
 
@@ -281,6 +285,7 @@ local advance: (z: Zone, key: string?) -> () -- below: starts the next track
 local function fallBack(z: Zone)
 	warn("DalbitSound: no track of " .. z.name .. " loads; looping the built track")
 	local p = z.player
+	z.handAt = nil
 	z.now, z.start, z.length, z.paused, z.cued, z.handed = nil, nil, nil, nil, nil, nil
 	p:SetAttribute(N.Attr.Track, nil)
 	p:SetAttribute(N.Attr.TrackStart, nil)
@@ -329,6 +334,8 @@ local function play(z: Zone, my: number, key: string, length: number, q: AudioPl
 	p:SetAttribute(N.Attr.NextStart, if fade > 0 then MusicFadeRules.plannedEnd(start, length, fade) else go.nextStart)
 	p:SetAttribute(N.Attr.PausedAt, nil)
 	p:Play()
+	p:SetAttribute(N.Attr.NextAsset, nil)
+	z.handAt = nil
 	z.handed = nil -- a release's track: the zone is the house's again, published after its start
 	publish(z)
 	if q ~= nil then
@@ -636,7 +643,11 @@ function Playlists.setList(zone: string, keys: { string })
 	z.list = table.clone(keys)
 	publish(z)
 	if act == Act.Wait then
-		return -- handed: the list plays from the release
+		local endsAt = rules.redraw(z.pending, keys)
+		if endsAt ~= nil then
+			Playlists.release(zone, endsAt)
+		end
+		return
 	end
 	local start, length = z.start, z.length
 	if act == Act.Carry and start ~= nil and length ~= nil then
@@ -711,6 +722,7 @@ local function handBack(z: Zone, my: number, endsAt: number)
 		end
 		return
 	end
+	z.pending = { endsAt = endsAt, key = nextKey }
 	local at = rules.releaseAt(endsAt, HAND_FADE, workspace:GetServerTimeNow(), S.Sync.PressLead)
 	if nextKey ~= nil then
 		z.player:SetAttribute(N.Attr.NextStart, at)
@@ -723,14 +735,17 @@ local function handBack(z: Zone, my: number, endsAt: number)
 		if q ~= nil then
 			q:Destroy()
 		end
-	elseif nextKey ~= nil and length ~= nil then
+		return
+	end
+	z.pending = nil
+	if nextKey ~= nil and length ~= nil then
 		play(z, my, nextKey, length, q, 0, at)
 	else
 		fallBack(z)
 	end
 end
 
-function Playlists.hand(zone: string): (string?, number?, boolean)
+function Playlists.hand(zone: string, at: number): (string?, number?, boolean)
 	local z = zoneFor(zone, "hand")
 	if z == nil then
 		return nil, nil, false
@@ -742,16 +757,25 @@ function Playlists.hand(zone: string): (string?, number?, boolean)
 	end
 	-- calls off the next track's preload and start, a skip or pick loading, and a release pending (handBack)
 	z.token += 1
+	z.pending = nil
 	z.cued = nil
+	z.player:SetAttribute(N.Attr.NextAsset, nil)
 	if act == Act.Keep then
 		z.player:SetAttribute(N.Attr.NextStart, nil)
 		return nil, nil, true
 	end
 	z.handed = true
+	z.handAt = at
 	local p = z.player
 	p:SetAttribute(N.Attr.NextStart, nil)
-	p:Stop()
 	publish(z)
+	-- Leave the replicated player running through the last listener's switch. A release cancels this stop.
+	task.delay(math.max(0, at + MixConfig.Listener.BufferSeconds - workspace:GetServerTimeNow()), function()
+		if z.handAt == at then
+			p:Stop()
+		end
+	end)
+
 	return key, start, true
 end
 
@@ -765,6 +789,9 @@ function Playlists.release(zone: string, endsAt: number)
 		return
 	end
 	z.token += 1
+	z.pending = { endsAt = endsAt, key = nil }
+	z.player:SetAttribute(N.Attr.NextAsset, nil)
+	z.player:SetAttribute(N.Attr.NextStart, nil)
 	task.spawn(handBack, z, z.token, endsAt)
 end
 

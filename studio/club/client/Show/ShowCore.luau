@@ -53,8 +53,8 @@
 --       HeadOnsets.fromCompiled over this Show's own compiled show and transition windows, both compiled once in new.
 --       Determinism: an intent is a pure function of (songTime, comfort) and the compiled show, so evaluation order, a
 --       seek and a late join all agree (A04, A11).
---       Allocation per frame: none in the core itself. The calls it makes allocate: Aim.aimAt's result records (every
---       aiming fixture), BaselineScan's target record, Patterns.orbit's two records (ORBIT), Compositor.composeScalar's
+--       Allocation per frame: none in the core itself. The calls it makes allocate: BaselineScan.aim uses scalars. Other calls allocate:
+--       Patterns.orbit's two records (ORBIT), Compositor.composeScalar's
 --       layer copy and id set (every capped fixture; the cap layer itself is the Show's own, reused), whatever a
 --       family's aim and cap allocate, and whatever config.baselineSource returns (BASELINE). HAMMER's aim and light
 --       and Envelopes.light allocate nothing.

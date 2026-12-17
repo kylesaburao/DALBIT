@@ -20,12 +20,14 @@
 --   MixLocalSession.flags(s) -> PanelFlags       per deck: MixLocal.flags over the published LoadAgainUntil and SyncRefusedAt,
 --       with the published NextDj
 --   MixLocalSession.pending(s) -> number         the presses and values kept, sent or not
---   MixLocalSession.targets(s, now, durations, listener?) -> { [deck]: DeckTarget }?   refresh, then MixAudioRules.targets of the merged
---       state: what the engine plays (nil before any publish)
+--   MixLocalSession.targets(s, now, durations, listener?, handAt?) -> { [deck]: DeckTarget }?   refresh, then MixAudioRules.targets of the merged
+--       state: what the engine plays (nil before any publish). transport holds each audible deck until the next
+--       anchor on listener time. wakeAt is the earliest outstanding anchor, superseded on each pass.
 --   MixLocalSession.owns(state, userId) -> boolean   the player owns a deck of the state
 --   MixLocalSession.lights(merged, published, userId) -> MixState?   the state a venue's lights follow on this client: the
 --       merged state while it shows the player owning a deck (the DJ's own lights at once, item 193.5), else the published one
 -- Types: Session, PanelFlags, DeckFlags. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_local_session.luau.
+local DeckMath = require("./DeckMath")
 local MixAudioRules = require("./MixAudioRules")
 local MixJudge = require("./MixJudge")
 local MixLocal = require("./MixLocal")
@@ -43,6 +45,8 @@ export type Session = {
 	publishedFlags: MixLocal.Flags,
 	merged: MixState.MixState?,
 	flags: PanelFlags,
+	transport: { [string]: MixState.DeckState },
+	wakeAt: number?,
 }
 
 local NO_TIME = 0 -- a flag timestamp that has not happened (MixDecksCore publishes the same)
@@ -63,6 +67,8 @@ function MixLocalSession.new(userId: number, trackOf: (key: string) -> MixJudge.
 		publishedFlags = flags,
 		merged = nil,
 		flags = {},
+		transport = {},
+		wakeAt = nil,
 	}
 end
 
@@ -183,14 +189,43 @@ function MixLocalSession.targets(
 	s: Session,
 	now: number,
 	durations: { [string]: number },
-	listener: boolean?
+	listener: boolean?,
+	handAt: number?
 ): { [string]: MixAudioRules.DeckTarget }?
 	MixLocalSession.refresh(s, now)
 	local merged = s.merged
 	if merged == nil then
 		return nil
 	end
-	return MixAudioRules.targets(merged, now, durations, listener)
+	s.wakeAt = nil
+	-- Even a new DJ press during the lead belongs to the incoming mix, never over the house.
+	if listener and handAt ~= nil and now < handAt then
+		table.clear(s.transport)
+		s.wakeAt = handAt
+		local waiting = MixAudioRules.targets(merged, now, durations, true)
+		for _, target in waiting do
+			target.playing, target.ramping = false, false
+		end
+		return waiting
+	end
+	local playback = merged
+	for _, id in Deck.Ids do
+		local incoming, old = merged.decks[id], s.transport[id]
+		if listener and incoming.anchor > now then
+			s.wakeAt = math.min(s.wakeAt or incoming.anchor, incoming.anchor)
+			-- A silent channel can load the incoming asset ahead of time. A running one keeps its old clock.
+			if old ~= nil and DeckMath.audible(old, now) then
+				if playback == merged then
+					playback = table.clone(merged)
+					playback.decks = table.clone(merged.decks)
+				end
+				playback.decks[id] = old
+			end
+		else
+			s.transport[id] = incoming
+		end
+	end
+	return MixAudioRules.targets(playback, now, durations, listener)
 end
 
 return table.freeze(MixLocalSession)

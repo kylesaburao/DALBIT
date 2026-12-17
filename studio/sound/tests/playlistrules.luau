@@ -213,6 +213,17 @@ test("the house's next track starts the fade before the decks' end, or one reach
 	eq(rules.releaseAt(1500, 0, 1400, PRESS), 1500, "no fade: at the end")
 end)
 
+test("event change replaces a handback draw at its original deadline, a retake cancels it", function()
+	local pending: PlaylistRules.Pending = { endsAt = LENGTH, key = "normal" }
+	local party = { "party" }
+	eq(rules.redraw(pending, party), LENGTH, "excluded after loading")
+	pending.key = nil
+	eq(rules.redraw(pending, party), LENGTH, "loading under previous list")
+	pending.key = party[1]
+	eq(rules.redraw(pending, party), nil, "replacement still eligible")
+	eq(rules.redraw(nil, { "normal" }), nil, "no release after retake")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

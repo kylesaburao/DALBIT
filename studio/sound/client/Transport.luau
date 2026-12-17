@@ -1,7 +1,7 @@
 --!strict
 -- The playlist music's transport (phase 5q, the staff's pause; README section 14): pure Luau, plain numbers, so the
 -- server's Playlists and every client's MusicSync share one rule and the offline tests (studio/sound/tests/transport.luau)
--- drive it. A track is placed on the server clock by its start (the player's TrackStart attribute, a server time);
+-- drive it. Each preload's caller owns its refresh and cleanup closures. A track is placed on the server clock by its start (the player's TrackStart attribute, a server time);
 -- a paused track by PausedAt instead, the seconds into it where every copy holds still. Resuming sets a new start that
 -- far before now, so the track carries on from where it stopped on every client at once.
 --   Transport.at(start, pausedAt, now)        -- seconds into the track at server time now
@@ -20,6 +20,8 @@
 --                                             -- now, ready (IsReady), length (TimeLength, 0 until known), position
 --                                             -- (TimePosition), playing (IsPlaying) and tolerance; returns stop,
 --                                             -- play (booleans) and seek (the TimePosition to set, or nil)
+--   Transport.preload(read, load)           -- reconcile the initial and changed NextAsset, returning refresh and cleanup
+--   Transport.handDelay(at, now, dj)        -- remaining time on this client's music clock, nil for house, zero for decks
 --   Transport.held(handed, mark, seen)        -- whether a client holds its copy stopped for a player DJ's hand-over
 --                                             -- (SoundSync's Handed_<zone>, Playlists.hand), and the mark it keeps:
 --                                             -- seen is the copy's { start (TrackStart), asset } now; while handed it
@@ -82,6 +84,37 @@ export type State = {
 	playing: boolean,
 	tolerance: number,
 }
+
+function Transport.preload(read: () -> (unknown, string), load: (string) -> () -> ()): (() -> (), () -> ())
+	local loading: string? = nil
+	local drop: (() -> ())? = nil
+	local function clear()
+		if drop ~= nil then
+			drop()
+			drop = nil
+			loading = nil
+		end
+	end
+	local function refresh()
+		local nextAsset, current = read()
+		if type(nextAsset) ~= "string" or nextAsset == "" or nextAsset == current then
+			clear()
+		elseif loading ~= nextAsset then
+			clear()
+			loading = nextAsset
+			drop = load(nextAsset)
+		end
+	end
+	refresh()
+	return refresh, clear
+end
+
+function Transport.handDelay(at: unknown, now: number, dj: boolean): number?
+	if type(at) ~= "number" then
+		return nil
+	end
+	return if dj then 0 else math.max(0, at - now)
+end
 
 function Transport.held(handed: boolean, mark: Mark?, seen: Mark): (boolean, Mark?)
 	if handed then

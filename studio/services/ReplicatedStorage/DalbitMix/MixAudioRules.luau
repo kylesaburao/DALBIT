@@ -102,11 +102,11 @@ local function channelTarget(
 	local at = ListenerClock.floorAtAnchor(t, deck.anchor, listener)
 	return {
 		track = deck.track,
-		playing = DeckMath.audible(deck, at),
+		playing = (not listener or t >= deck.anchor) and DeckMath.audible(deck, at),
 		position = DeckMath.position(deck, at, durations[id]),
 		speed = DeckMath.speed(deck),
 		factor = MixBrakeRules.factor(deck.ramp, at - deck.anchor),
-		ramping = MixBrakeRules.active(deck.ramp, at - deck.anchor),
+		ramping = (not listener or t >= deck.anchor) and MixBrakeRules.active(deck.ramp, at - deck.anchor),
 		keyLock = deck.keyLock,
 		eq = {
 			lowDb = DeckMath.eqDb(channel.low),

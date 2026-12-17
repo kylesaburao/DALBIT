@@ -52,7 +52,7 @@
 --   BaselineScan.appliedSpread(prepared, scan, time, energy, motionScale) -> (number, boolean)
 --       the spread aim uses and whether it is lowered below the wanted one (allocates nothing)
 --   BaselineScan.aim(prepared, scan, time, energy, motionScale) -> (pan?, tilt?, speed, reason?)
--- aim allocates its target record and what Aim.aimAt returns. Pure: no Roblox API, no Kit; requires ShowTypes,
+-- aim uses scalar targets and poses throughout. Pure: no Roblox API, no Kit; requires ShowTypes,
 -- ShowNames, Aim, Motion, PathRate and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.BaselineScan. Mirror of
 -- studio/club/client/Show/BaselineScan.luau.
 local ShowTypes = require("./ShowTypes")
@@ -304,11 +304,8 @@ function BaselineScan.aim(
 		x, z = Aim.footprintXZ(footprint, x, z)
 	end
 	x, y, z = bounded(prepared.fixture.position, x, y, z, scan.reach)
-	local pose = Aim.aimAtWorld(prepared.fixture, Vec.new(x, y, z), prepared.rest)
-	if not pose.ok then
-		return nil, nil, speed, pose.reason
-	end
-	return pose.value.pan, pose.value.tilt, speed, reason
+	local pan, tilt, failure: Reason? = Aim.worldPose(prepared.fixture, x, y, z, prepared.rest)
+	return pan, tilt, speed, failure or reason
 end
 
 return table.freeze(BaselineScan)
