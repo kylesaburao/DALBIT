@@ -16,6 +16,8 @@
 --     in the buyer's `owedMoments` and announced on momentBought; a premium item is added to `owned` (with the giver's
 --     name as the ribbon when gifted) and a live recipient is notified. A pack can be gifted to another player here (both
 --     policies allow it, no Gift pass): the recipient gets the MOON and the buyer none, by the same intent.
+--   An item or pack receipt reserves its immutable route on the buyer key
+--     before writing either grant. A marker clears only the original intent.
 --   Gifts (decision D2): before a gift prompt the buyer's profile saves the intent { recipient, from } by product id;
 --     the receipt sends the grant to that recipient, then writes the buyer's receipt and clears the intent in one write (a
 --     replay after that finds the receipt; the recipient's own write records the PurchaseId in their `receipts`, and a
@@ -52,6 +54,8 @@ local StorePasses = require("./StorePasses")
 local StorePolicy = require("./StorePolicy")
 local StoreSaves = require("./StoreSaves")
 local StoreTypes = require("./StoreTypes")
+local Payments = require("../../ReplicatedStorage/DalbitProfile/ProfilePayments")
+local ProfileKind = require("../../ReplicatedStorage/DalbitProfile/ProfileKinds").Kind
 local ProfileOwed = require("../../ReplicatedStorage/DalbitProfile/ProfileOwed")
 
 local Store = {}
@@ -115,6 +119,7 @@ export type Store = {
 	process: (receipt: StoreTypes.Receipt) -> any,
 	momentBought: { connect: (fn: (userId: number, kind: string, purchaseId: string) -> ()) -> () -> () },
 	momentDone: (userId: number, purchaseId: string) -> boolean,
+	settleGift: (giver: number, paid: string, p: Payments.Payment, deliver: boolean) -> (boolean, boolean, boolean),
 	repay: (recipientId: number, paid: string, rec: ProfileOwed.OwedOut) -> (boolean, boolean),
 }
 
@@ -198,7 +203,7 @@ function Store.new(d: Deps): Store
 	-- the entries (each { kind, id?, fields }) written to a player: into the live ledger and flushed, or straight to their
 	-- key. Returns (landed, recorded): the write landed, and `pid` (when given) is in the profile's saved receipts. A write
 	-- that landed without recording it was skipped by the merge (a gift the stored profile already owns)
-	local function writeEntries(userId: number, entries: { any }, pid: string?): (boolean, boolean)
+	local function writeEntries(userId: number, entries: { any }, pid: string?): (boolean, boolean, any)
 		local live = d.sessions.live(userId)
 		if live ~= nil then
 			for _, e in entries do
@@ -207,10 +212,10 @@ function Store.new(d: Deps): Store
 			local ok = d.sessions.flush(userId)
 			d.sessions.changed(userId)
 			if not ok then
-				return false, false
+				return false, false, nil
 			end
 			local stored = live.session.stored
-			return true, pid == nil or (stored ~= nil and stored.receipts[pid] ~= nil)
+			return true, pid == nil or (stored ~= nil and stored.receipts[pid] ~= nil), stored
 		end
 		local ok, written, err = saves.write(userId, function(): { any }
 			local out = {}
@@ -221,9 +226,69 @@ function Store.new(d: Deps): Store
 		end)
 		if not ok then
 			d.say("write:" .. userId, "Store: write to " .. userId .. " failed (" .. tostring(err) .. ")")
-			return false, false
+			return false, false, nil
 		end
-		return true, pid == nil or (written ~= nil and written.receipts[pid] ~= nil)
+		return true, pid == nil or (written ~= nil and written.receipts[pid] ~= nil), written
+	end
+
+	-- Read the committed debit before touching the recipient. The only
+	-- authority for finalization is the result of the recipient's saved merge.
+	local function settleGift(
+		giver: number,
+		paid: string,
+		p: Payments.Payment,
+		deliver: boolean
+	): (boolean, boolean, boolean)
+		local ok, buyer = savedOf(giver)
+		if not ok or buyer == nil or not Payments.valid(p) or giver ~= p.giver then
+			return false, false, false
+		end
+		local payment = buyer.payments[paid]
+		if type(payment) ~= "table" or not Payments.matches(p, payment.payment) then
+			return false, false, false
+		end
+		local state = payment.state
+		if state == nil then
+			if not Payments.matches(p, buyer.giving[paid]) then
+				return false, false, false
+			end
+			local entry = {
+				id = "decision:" .. paid,
+				kind = ProfileKind.Gifted,
+				fields = {
+					paid = paid,
+					decide = p,
+					deliver = deliver,
+				},
+			}
+			local landed, _, recipient = writeEntries(p.recipient, { entry }, nil)
+			if not landed or recipient == nil then
+				return false, false, false
+			end
+			local decision = Payments.decision(recipient, paid, p)
+			if type(decision) ~= "table" or not Payments.matches(p, decision.payment) then
+				return false, false, false
+			end
+			local finish =
+				{ id = "final:" .. paid, kind = ProfileKind.GiftDone, fields = { paid = paid, finalize = decision } }
+			local finalized, _, sender = writeEntries(giver, { finish }, nil)
+			if not finalized or sender == nil then
+				return false, false, false
+			end
+			local final = sender.payments[paid]
+			if type(final) ~= "table" or not Payments.matches(p, final.payment) or decision.state ~= final.state then
+				return false, false, false
+			end
+			state = final.state
+		end
+		return state == Payments.State.Delivered or state == Payments.State.Owned or state == Payments.State.Cancelled,
+			state == Payments.State.Delivered,
+			state == Payments.State.Owned
+	end
+
+	local function grant(userId: number, entry: any, pid: string): boolean
+		local ok, recorded = writeEntries(userId, { entry }, pid)
+		return ok and recorded
 	end
 
 	local function repay(recipientId: number, paid: string, rec: ProfileOwed.OwedOut): (boolean, boolean)
@@ -249,8 +314,16 @@ function Store.new(d: Deps): Store
 
 	-- a premium item's entry: the item (a gift ribbon `from`), and, when the stored profile owns it already, its MOON
 	-- instead (`ownedBought`) or, for a gift (`skipOwned`), nothing: both decided by the merge against the stored profile
-	local function itemEntry(key: string, pid: string, from: string?, gift: boolean, clearProduct: string?): any
-		local fields: { [string]: any } = { receipt = pid, intentClear = clearProduct, item = key, from = from }
+	local function itemEntry(
+		key: string,
+		pid: string,
+		from: string?,
+		gift: boolean,
+		clearProduct: string?,
+		route: any?
+	): any
+		local fields: { [string]: any } =
+			{ route = route, receipt = pid, intentClear = clearProduct, item = key, from = from }
 		if gift then
 			fields.skipOwned = true
 		else
@@ -263,7 +336,7 @@ function Store.new(d: Deps): Store
 	local function grantBuyer(info: StoreTypes.Receipt, key: string, buyerP: any, product: string): boolean
 		local pid, buyerId = info.PurchaseId, info.PlayerId
 		local hadIt = owns(buyerId, key, buyerP)
-		if not writeEntries(buyerId, { itemEntry(key, pid, nil, false, product) }, pid) then
+		if not grant(buyerId, itemEntry(key, pid, nil, false, product, buyerP.routes[pid]), pid) then
 			return false
 		end
 		local moon = if hadIt then rules.moonForItem(key) else nil
@@ -275,7 +348,8 @@ function Store.new(d: Deps): Store
 	-- retry after it landed, is recorded and grants nothing again); one that owns the item goes to the buyer
 	local function grantGift(info: StoreTypes.Receipt, key: string, buyerP: any, intent: any, product: string): boolean
 		local pid, buyerId = info.PurchaseId, info.PlayerId
-		local landed, recorded = writeEntries(intent.recipient, { itemEntry(key, pid, intent.from, true, nil) }, pid)
+		local landed, recorded =
+			writeEntries(intent.recipient, { itemEntry(key, pid, intent.from, true, nil, nil) }, pid)
 		if not landed then
 			return false
 		end
@@ -284,13 +358,17 @@ function Store.new(d: Deps): Store
 		end
 		tell(intent.recipient, { kind = EVENT.Item, item = key, from = intent.from, buyer = buyerId })
 		-- the buyer's receipt and the intent cleared in one write: a replay finds the receipt
-		local marker = { kind = KIND.Receipt, id = receiptId(pid), fields = { receipt = pid, intentClear = product } }
-		return (writeEntries(buyerId, { marker }, pid))
+		local marker = {
+			kind = KIND.Receipt,
+			id = receiptId(pid),
+			fields = { receipt = pid, intentClear = product, route = buyerP.routes[pid] },
+		}
+		return grant(buyerId, marker, pid)
 	end
 
 	local function grantItem(info: StoreTypes.Receipt, key: string, buyerP: any): boolean
 		local product = tostring(info.ProductId)
-		local intent = if buyerP ~= nil then buyerP.pendingGifts[product] else nil
+		local intent = buyerP.routes[info.PurchaseId]
 		if intent ~= nil and intent.recipient ~= info.PlayerId then
 			return grantGift(info, key, buyerP, intent, product)
 		end
@@ -303,22 +381,26 @@ function Store.new(d: Deps): Store
 		local pid, buyerId = info.PurchaseId, info.PlayerId
 		local product = tostring(info.ProductId)
 		local moon: number = cfg.Packs[key].Moon
-		local intent = if buyerP ~= nil then buyerP.pendingGifts[product] else nil
+		local intent = buyerP.routes[info.PurchaseId]
 		if intent == nil or intent.recipient == buyerId then
-			local fields = { receipt = pid, bought = moon, intentClear = product }
-			if not writeEntries(buyerId, { { kind = KIND.Pack, id = receiptId(pid), fields = fields } }, pid) then
+			local fields = { receipt = pid, bought = moon, intentClear = product, route = buyerP.routes[pid] }
+			if not grant(buyerId, { kind = KIND.Pack, id = receiptId(pid), fields = fields }, pid) then
 				return false
 			end
 			tell(buyerId, { kind = EVENT.Moon, item = key, moon = moon })
 			return true
 		end
 		local fields = { receipt = pid, bought = moon }
-		if not writeEntries(intent.recipient, { { kind = KIND.Pack, id = receiptId(pid), fields = fields } }, pid) then
+		if not grant(intent.recipient, { kind = KIND.Pack, id = receiptId(pid), fields = fields }, pid) then
 			return false
 		end
 		tell(intent.recipient, { kind = EVENT.Moon, item = key, moon = moon, from = intent.from, buyer = buyerId })
-		local marker = { kind = KIND.Receipt, id = receiptId(pid), fields = { receipt = pid, intentClear = product } }
-		return (writeEntries(buyerId, { marker }, pid))
+		local marker = {
+			kind = KIND.Receipt,
+			id = receiptId(pid),
+			fields = { receipt = pid, intentClear = product, route = buyerP.routes[pid] },
+		}
+		return grant(buyerId, marker, pid)
 	end
 
 	local function processBody(info: StoreTypes.Receipt): any
@@ -339,6 +421,28 @@ function Store.new(d: Deps): Store
 		end
 		if buyerP ~= nil and buyerP.receipts[pid] ~= nil then
 			return D.Granted
+		end
+		if product.kind == kinds.Pack or product.kind == kinds.Item then
+			local productId = tostring(info.ProductId)
+			local entry = {
+				kind = KIND.Intent,
+				id = "route:" .. pid,
+				fields = {
+					reserve = { pid = pid, product = productId, buyer = buyerId },
+				},
+			}
+			local saved, _, profile = writeEntries(buyerId, { entry }, nil)
+			if not saved or profile == nil then
+				return D.NotProcessedYet
+			end
+			if profile.receipts[pid] ~= nil then
+				return D.Granted
+			end
+			local route = profile.routes[pid]
+			if type(route) ~= "table" or route.product ~= productId or type(route.recipient) ~= "number" then
+				return D.NotProcessedYet
+			end
+			buyerP = profile
 		end
 		local landed = false
 		if product.kind == kinds.Pack then
@@ -393,7 +497,7 @@ function Store.new(d: Deps): Store
 		if entry == nil then
 			return false, REASON.Unknown
 		end
-		if entry.Id == nil then
+		if entry.Id == nil or ((kind == kinds.Item or kind == kinds.Pack) and not Payments.enabled(d.R)) then
 			return false, REASON.Unavailable
 		end
 		local live = d.sessions.live(userId)
@@ -453,7 +557,10 @@ function Store.new(d: Deps): Store
 		local fields: { [string]: any }
 		if recipientId ~= nil then
 			fields = { intent = { product = product, recipient = recipientId, from = from } }
-		elseif live.view().pendingGifts[product] ~= nil then
+		elseif
+			live.view().pendingGifts[product] ~= nil
+			or (live.session.stored ~= nil and live.session.stored.pendingGifts[product] ~= nil)
+		then
 			fields = { intentClear = product }
 		else
 			return true
@@ -500,7 +607,7 @@ function Store.new(d: Deps): Store
 			d.disconnects,
 			d.market.onProductFinished(function(userId: number, productId: number, purchased: boolean)
 				local product = rules.productOf(productId)
-				if purchased or product == nil or product.kind ~= kinds.Item then
+				if purchased or product == nil or (product.kind ~= kinds.Item and product.kind ~= kinds.Pack) then
 					return
 				end
 				-- cancelled: the intent goes
@@ -532,6 +639,7 @@ function Store.new(d: Deps): Store
 		canPrompt = canPrompt,
 		buy = buy,
 		repay = repay,
+		settleGift = settleGift,
 		process = process,
 		momentBought = {
 			connect = function(fn: (userId: number, kind: string, purchaseId: string) -> ()): () -> ()

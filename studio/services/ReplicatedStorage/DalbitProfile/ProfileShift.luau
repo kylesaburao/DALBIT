@@ -63,7 +63,7 @@ function ProfileShift.new(deps: Deps): Shift
 		if shift == nil then
 			return false, Why.Shift
 		end
-		local stat = type(ev) == "table" and ev.stat or nil
+		local stat = if type(ev) == "table" then ev.stat else nil
 		if stat ~= nil and not R.counters[stat] then
 			return false, Why.Stat
 		end
@@ -71,8 +71,9 @@ function ProfileShift.new(deps: Deps): Shift
 		return deps.credit(session, {
 			id = deps.newId(session, "job"),
 			kind = KIND.Job,
+			role = shift.role,
 			points = R.earn.Job,
-			stats = if stat then { [stat] = 1 } else nil,
+			stats = if stat ~= nil then { [stat] = 1 } else nil,
 		}, R)
 	end
 

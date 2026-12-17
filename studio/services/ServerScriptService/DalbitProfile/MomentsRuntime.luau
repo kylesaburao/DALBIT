@@ -4,7 +4,7 @@
 -- or be replaced), reads and writes the buyer's profile, and sends each player's State again when the queue changes.
 -- All the rules are in Moments, MomentRules and MomentQueue.
 --   MomentsRuntime.start(d) -> Moments.Moments   d: Deps below; connects the store's momentBought to the queue, hangs
---                                the connection and the sky's end listener on d.scope
+--                                the connection and the authoritative profile and sky listeners on d.scope
 -- While a module isn't there its moment waits and is tried again (Moments' retry), and a confetti can't be bought (the
 -- buyer's place can't be read). Types: Deps. Owner: the profile server. Offline test: none (Roblox services); the
 -- rules' test is tests/moments.luau.
@@ -13,6 +13,7 @@
 local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local ProfileApi = require("./ProfileApi")
 local Moments = require("./Moments")
 local MomentRules = require("./MomentRules")
 local Scope = require("../../ReplicatedStorage/DalbitShared/Scope")
@@ -152,6 +153,11 @@ function MomentsRuntime.start(d: Deps): Moments.Moments
 	local built = Moments.new(ports)
 	moments = built
 	d.scope:add(d.store.momentBought.connect(built.bought))
+	d.scope:add(ProfileApi.loaded:Connect(function(player: Player)
+		if d.liveState(player.UserId) == player then
+			built.playerReady(player.UserId)
+		end
+	end))
 	return built
 end
 

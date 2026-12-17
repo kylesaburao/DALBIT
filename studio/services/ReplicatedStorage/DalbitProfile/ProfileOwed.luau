@@ -9,7 +9,9 @@
 -- next loaded session settles once (a Refund entry taking the amount from the stored record and clearing it in the same
 -- merge). Once the giver's write landed, the recipient's record is cleared. A refund is never `earned` and never
 -- multiplied.
--- A held gift's payment also records, in the same merge that charges it, the giver's `giving` record: paid and not yet
+-- Versioned giving records belong to ProfilePayments and never qualify for
+-- legacy recovery. Unknown and malformed giving entries survive unchanged.
+-- A legacy held gift's payment also records, in the same merge that charges it, the giver's `giving` record: paid and not yet
 -- settled. The giver's session clears it in the entry that settles the gift (its delivery's GiftDone, or its Refund),
 -- so a payment whose every reply was lost (the leave released the gift: nobody delivers it) is still stored there, and
 -- the giver's next session refunds it once (a Refund taking the record, as for `owedMoon`): the giver is never charged
@@ -79,14 +81,32 @@ end
 local function owedInOf(r: any): OwedIn
 	return { amount = r.amount, item = r.item }
 end
-local function givingOf(r: any): Giving?
-	return if type(r.session) == "string" then { amount = r.amount, item = r.item, session = r.session } else nil
+-- Only the exact legacy shape can use the historical refund policy.
+local function legacy(r: any): boolean
+	if
+		type(r) ~= "table"
+		or not isCount(r.amount)
+		or r.amount <= 0
+		or r.amount % 1 ~= 0
+		or type(r.item) ~= "string"
+		or r.item == ""
+		or type(r.session) ~= "string"
+		or r.session == ""
+	then
+		return false
+	end
+	for key in r do
+		if key ~= "amount" and key ~= "item" and key ~= "session" then
+			return false
+		end
+	end
+	return true
 end
 
 function ProfileOwed.decode(raw: any, p: any)
 	p.owedOut = recordsOf(raw.owedOut, owedOutOf)
 	p.owedMoon = recordsOf(raw.owedMoon, owedInOf)
-	p.giving = recordsOf(raw.giving, givingOf)
+	-- ProfileRules preserves giving together with its versioned payment evidence.
 end
 
 function ProfileOwed.apply(out: any, e: any)
@@ -99,7 +119,7 @@ function ProfileOwed.apply(out: any, e: any)
 	if e.giving ~= nil then
 		out.giving[e.id] = { amount = e.price, item = e.giving.item, session = e.giving.session }
 	end
-	if e.givingDone ~= nil then
+	if e.givingDone ~= nil and legacy(out.giving[e.givingDone]) then
 		out.giving[e.givingDone] = nil
 	end
 end
@@ -130,7 +150,7 @@ function ProfileOwed.take(out: any, e: any): any
 		records, paid = out.giving, e.settleGiving
 	end
 	local rec = records[paid]
-	if rec == nil then
+	if rec == nil or (e.settleGiving ~= nil and not legacy(rec)) then
 		return nil
 	end
 	records[paid] = nil
@@ -165,7 +185,7 @@ end
 local function sortedIds(records: { [string]: any }, session: string?): { string }
 	local ids = {}
 	for paid, rec in records do
-		if session == nil or rec.session ~= session then
+		if session == nil or (type(paid) == "string" and legacy(rec) and rec.session ~= session) then
 			table.insert(ids, paid)
 		end
 	end

@@ -13,7 +13,10 @@ local ProfileOwedRun = require("../ProfileOwedRun")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local err: unknown = nil
+	local ok = xpcall(fn, function(message: unknown)
+		err = message
+	end)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -84,6 +87,8 @@ local CFG = {
 	},
 }
 local R = ProfileRules.new(K, Catalogue, {}, CFG.VipPass)
+R.settlement = true
+R.settlementLimit = K.GrantMemory
 local rules = StoreRules.new(CFG)
 local KEY = "key"
 local DECISION = { Granted = "GRANTED", NotProcessedYet = "LATER" }
@@ -174,6 +179,12 @@ local function newWorld()
 		end,
 		flush = function(userId: number): boolean
 			local session = w.live[userId]
+			if w.failAt ~= nil then
+				w.failAt -= 1
+				if w.failAt == 0 then
+					return false
+				end
+			end
 			if w.failFlushes > 0 then
 				w.failFlushes -= 1
 				return false
@@ -184,6 +195,12 @@ local function newWorld()
 				{ loaded = ledger.loaded, entries = table.move(ledger.entries, 1, covered, 1, {}), equips = {} }
 			local out, _, refused = ProfileRules.merge(ProfileRules.decode(copy(w.db[key(userId)]), R), snap, R)
 			w.db[key(userId)] = copy(ProfileRules.encode(out, R))
+			if w.loseAt ~= nil then
+				w.loseAt -= 1
+				if w.loseAt == 0 then
+					return false
+				end
+			end
 			w.outcome[userId] = ProfileRules.saved(session, out, covered, refused)
 			return true
 		end,
@@ -340,7 +357,7 @@ test("a gift whose first write landed but whose buyer write did not replays to t
 	w.db[KEY .. FRIEND] = ProfileRules.encode(ProfileRules.fresh(), R)
 	w.join(BUYER)
 	w.intent(BUYER, PREMIUM_PRODUCT, FRIEND)
-	w.failFlushes = 1 -- the buyer's write fails after the recipient's landed (the buyer is live, the friend direct)
+	w.failAt = 2 -- the buyer's write fails after the recipient's landed (the buyer is live, the friend direct)
 	eq(w.receipt(BUYER, PREMIUM_PRODUCT, "g2"), DECISION.NotProcessedYet, "the buyer's write failed")
 	truthy(w.stored(FRIEND).owned.obsidian_chopsticks, "the recipient already has it")
 	eq(w.receipt(BUYER, PREMIUM_PRODUCT, "g2"), DECISION.Granted, "the delivery after")
@@ -650,6 +667,10 @@ local function owedRun(w: any): any
 	end
 	local run = ProfileOwedRun.new({
 		settleOwed = ProfileRules.settleOwed,
+		settleGift = w.store.settleGift,
+		giftResult = function(g, delivered, owned)
+			w.result = { g, delivered, owned }
+		end,
 		repay = w.store.repay,
 		userIdOf = function(player: any): number
 			return player.UserId
@@ -673,8 +694,8 @@ local function owedRun(w: any): any
 		end,
 	})
 	return {
-		check = function(userId: number)
-			run.check({ UserId = userId }, (assert(stateOf(userId), "a live state")))
+		check = function(userId: number, held: { any }?)
+			run.check({ UserId = userId }, (assert(stateOf(userId), "a live state")), held)
 		end,
 	}
 end
@@ -701,7 +722,9 @@ local function droppedGift(): (any, string)
 	w.db[KEY .. BUYER] = ProfileRules.encode(giverStart, R)
 	w.db[KEY .. FRIEND] = ProfileRules.encode(ProfileRules.fresh(), R)
 	local giver, friend = w.join(BUYER), w.join(FRIEND)
-	local gave, _, _, held = ProfileRules.gift(giver, friend, "chopsticks_najeon", "Giver", 0, R, true)
+	local legacy = table.clone(R)
+	legacy.settlement = nil
+	local gave, _, _, held = ProfileRules.gift(giver, friend, "chopsticks_najeon", "Giver", 0, legacy, true)
 	truthy(gave and held, "the MOON gift held for its payment")
 	assert(w.flush(BUYER), "the payment's save")
 	eq(w.stored(BUYER).balance, 0, "the payment landed")
@@ -807,6 +830,118 @@ test("owed: a forward that fails keeps the recipient's record and repays once wh
 	w.join(BUYER)
 	run.check(BUYER)
 	eq(w.stored(BUYER).balance, NAJEON_PRICE, "repaid once")
+end)
+
+test("immediate self prompt flushes a cancelled gift for either product", function()
+	for _, product in { PREMIUM_PRODUCT, PACK_PRODUCT } do
+		local w = newWorld()
+		w.join(BUYER)
+		w.join(FRIEND)
+		w.policy[BUYER] = { IsPaidItemTradingAllowed = true }
+		w.store.join(BUYER)
+		w.intent(BUYER, product, FRIEND)
+		w.finishedProduct(BUYER, product, false)
+		local info = assert(rules.productOf(product))
+		w.failFlushes = 1
+		truthy(not w.store.buy(BUYER, info.kind, info.key, nil), "clear failure blocks the prompt")
+		eq(#w.prompts, 0, "no prompt")
+		truthy(w.store.buy(BUYER, info.kind, info.key, nil), "self prompt")
+		eq(w.stored(BUYER).pendingGifts[tostring(product)], nil, "clear landed")
+		eq(w.receipt(BUYER, product, "self"), DECISION.Granted, "self receipt")
+		eq(w.stored(FRIEND), nil, "cancelled target untouched")
+	end
+end)
+
+test("pack receipt keeps its first destination across a restart and new intent", function()
+	local w = newWorld()
+	w.join(BUYER)
+	w.intent(BUYER, PACK_PRODUCT, FRIEND)
+	w.failAt = 2
+	eq(w.receipt(BUYER, PACK_PRODUCT, "sticky"), DECISION.NotProcessedYet, "marker failed")
+	eq(w.stored(FRIEND).balance, K.Earn.Welcome + CFG.Packs.Moon500.Moon, "gift arrived")
+	w.join(BUYER).id = "restart"
+	w.intent(BUYER, PACK_PRODUCT, STRANGER)
+	eq(w.receipt(BUYER, PACK_PRODUCT, "sticky"), DECISION.Granted, "retry")
+	eq(w.stored(BUYER).pendingGifts[tostring(PACK_PRODUCT)].recipient, STRANGER, "new intent remains")
+	eq(w.stored(STRANGER), nil, "no redirection")
+	eq(w.stored(BUYER).balance, K.Earn.Welcome, "no self grant")
+	eq(w.stored(FRIEND).balance, K.Earn.Welcome + CFG.Packs.Moon500.Moon, "one grant")
+end)
+
+local function paymentWorld()
+	local w = newWorld()
+	local p = ProfileRules.fresh()
+	p.balance = NAJEON_PRICE
+	w.db[KEY .. BUYER] = ProfileRules.encode(p, R)
+	local sender = w.join(BUYER)
+	local recipient = w.join(FRIEND)
+	local ok, e = ProfileRules.gift(sender, recipient, "chopsticks_najeon", "Giver", 0, R, true)
+	truthy(ok, "gift held")
+	return w, e.id
+end
+
+test("MOON recovery survives interruption before and after each commit", function()
+	for _, fault in { "failAt", "loseAt" } do
+		for at = 1, 3 do
+			for _, first in { BUYER, FRIEND } do
+				local w, id = paymentWorld()
+				w[fault] = at
+				if w.flush(BUYER) then
+					owedRun(w).check(BUYER, w.outcome[BUYER].deliver)
+				end
+				w.live = {}
+				local run = owedRun(w)
+				for _, userId in { first, if first == BUYER then FRIEND else BUYER } do
+					w.join(userId).id = "rejoin" .. userId
+					run.check(userId, nil)
+				end
+				run.check(BUYER, nil)
+				local buyer, friend = w.stored(BUYER), w.stored(FRIEND)
+				local received = friend ~= nil and friend.owned.chopsticks_najeon == true
+				eq(received, at == 3 or (at == 2 and fault == "loseAt"), "only durable delivery counts")
+				eq(buyer.balance, if received then 0 else NAJEON_PRICE, "charge or refund")
+				eq(buyer.giving[id], nil, "no pending charge")
+				eq(
+					ProfileRules.purchaseCredits(w.live[BUYER])[id] ~= nil,
+					received,
+					"only a completed purchase earns credit"
+				)
+			end
+		end
+	end
+end)
+
+test("recipient fills during debit and permanently cancels absent IDs", function()
+	local w, id = paymentWorld()
+	truthy(w.flush(BUYER), "paid before the competing commit")
+	local p = w.stored(BUYER).giving[id]
+	local full = ProfileRules.fresh()
+	for i = 1, R.settlementLimit do
+		full.received[tostring(i)] = { other = true }
+	end
+	w.db[KEY .. FRIEND] = ProfileRules.encode(full, R)
+	owedRun(w).check(BUYER, w.outcome[BUYER].deliver)
+	eq(w.stored(BUYER).balance, NAJEON_PRICE, "refund after durable seal")
+	local stored = w.stored(FRIEND)
+	truthy(stored.extra.receivedSealed, "seal persisted")
+	local larger = table.clone(R)
+	larger.settlementLimit = K.GrantMemory + 1
+	local late =
+		ProfileRules.merge(stored, { entries = { { paid = id, decide = p, deliver = true } }, equips = {} }, larger)
+	eq(late.owned.chopsticks_najeon, nil, "late delivery cannot reopen")
+	eq(next(w.stored(BUYER).purchaseCredits), nil, "no purchase credit")
+end)
+
+test("MOON live delivery returns success after both commits", function()
+	local w, id = paymentWorld()
+	truthy(w.flush(BUYER), "paid")
+	local p = w.stored(BUYER).giving[id]
+	owedRun(w).check(BUYER, w.outcome[BUYER].deliver)
+	truthy(w.result[2], "delivered")
+	truthy(w.stored(FRIEND).owned.chopsticks_najeon, "durable item")
+	local ok, delivered = w.store.settleGift(BUYER, id, p, false)
+	truthy(ok and delivered, "late cancellation reads delivery")
+	eq(w.stored(BUYER).balance, 0, "no refund")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

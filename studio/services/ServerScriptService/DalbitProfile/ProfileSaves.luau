@@ -51,7 +51,12 @@ local SAVE_WARNING = "save" -- the warned key of a failed scheduled save
 -- save flags and the leave's
 export type State = ProfileState.State
 -- what a landed write settled (ProfileRules.saved): a refusal to toast, the held gifts delivered or cancelled
-export type Outcome = { notEnough: boolean, deliver: { any }, cancelled: { any } }
+export type Outcome = {
+	notEnough: boolean,
+	deliver: { any },
+	cancelled: { any },
+	buys: { { id: string, item: string } }?,
+}
 -- the store's UpdateAsync on a key, the task library's resume (task.spawn of a thread), delay and wait, and warn
 export type World = {
 	update: ((key: string, transform: (old: any) -> any) -> ())?,
@@ -73,6 +78,7 @@ export type Deps<P> = {
 	world: World?,
 	key: (player: P) -> string,
 	publish: (player: P, s: State) -> (),
+	closed: ((player: P) -> ())?,
 	landed: (player: P, s: State, outcome: Outcome) -> (),
 	states: { [P]: State },
 	Rules: Rules,
@@ -280,6 +286,9 @@ function ProfileSaves.new<P>(d: Deps<P>): Saves<P>
 		Rules.release(s.session)
 		s.left = true
 		wakeAll(s.leftWaiters)
+		if d.closed ~= nil then
+			d.closed(player)
+		end
 	end
 
 	local function closeAll()

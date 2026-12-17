@@ -12,7 +12,7 @@
 --                                          and stat (each stat it carries)
 --   runtime.enter(player, state, area)     the player entered an area: fires granted with an Enter grant
 --   runtime.order(player, state, tableKey)   a tablet order was accepted: fires granted with an Order grant (points 0)
---   runtime.purchased(player, itemId, currency, gift)   fires purchased
+--   runtime.purchased(player, itemId, currency, gift, paymentId?)   fires purchased
 --   runtime.storeItem(player, state, itemId, gifted, buyer)   a Robux store item landed for the player: fires granted
 --                                          (GiftReceived for a gift, else Premium) and purchased for its buyer (the
 --                                          player; for a gift, `buyer`, nil when they are not in this server)
@@ -38,6 +38,7 @@ local ProfileApiRuntime = {}
 
 export type Deps = {
 	api: typeof(ProfileApi),
+	sessionOnly: boolean?,
 	Rules: any,
 	R: any,
 	Catalogue: any,
@@ -56,7 +57,7 @@ export type Runtime = {
 	landed: (player: Player, entry: any) -> (),
 	enter: (player: Player, s: ProfileState.State, area: string) -> (),
 	order: (player: Player, s: ProfileState.State, tableKey: string) -> (),
-	purchased: (player: Player, itemId: string, currency: string, gift: boolean) -> (),
+	purchased: (player: Player, itemId: string, currency: string, gift: boolean, paymentId: string?) -> (),
 	storeItem: (player: Player, s: ProfileState.State, itemId: string, gifted: boolean, buyer: Player?) -> (),
 	storeMoon: (player: Player, s: ProfileState.State, moon: number, itemId: string?) -> (),
 }
@@ -203,6 +204,8 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			end
 		end
 		return {
+			authoritative = s.session.ledger.loaded,
+			sessionOnly = d.sessionOnly == true,
 			nightsOut = Rules.stat(v, ProfileKinds.Stat.NightsOut),
 			meals = Rules.stat(v, ProfileKinds.Stat.Meals),
 			umbraFound = v.umbra ~= nil,
@@ -228,7 +231,7 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 
 	return {
 		loaded = function(player: Player, s: ProfileState.State)
-			if announced[s] == true then
+			if not s.session.ledger.loaded or announced[s] == true then
 				return
 			end
 			announced[s] = true
@@ -251,21 +254,21 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			orders += 1
 			d.api.granted:Fire(player, ProfileGrant.order(string.format("%s:order:%d", s.session.id, orders), tableKey))
 		end,
-		purchased = function(player: Player, itemId: string, currency: string, gift: boolean)
-			d.api.purchased:Fire(player, itemId, currency, gift)
+		purchased = function(player: Player, itemId: string, currency: string, gift: boolean, paymentId: string?)
+			d.api.purchased:Fire(player, itemId, currency, gift, paymentId)
 		end,
 		storeItem = function(player: Player, s: ProfileState.State, itemId: string, gifted: boolean, buyer: Player?)
 			storeGrant(player, s, if gifted then K.GiftReceived else K.Premium, 0, itemId)
 			if not gifted then
-				d.api.purchased:Fire(player, itemId, d.api.Currency.Robux, false)
+				d.api.purchased:Fire(player, itemId, d.api.Currency.Robux, false, nil)
 			elseif buyer ~= nil then
-				d.api.purchased:Fire(buyer, itemId, d.api.Currency.Robux, true)
+				d.api.purchased:Fire(buyer, itemId, d.api.Currency.Robux, true, nil)
 			end
 		end,
 		storeMoon = function(player: Player, s: ProfileState.State, moon: number, itemId: string?)
 			storeGrant(player, s, K.Pack, moon, itemId)
 			if itemId ~= nil then
-				d.api.purchased:Fire(player, itemId, d.api.Currency.Robux, false)
+				d.api.purchased:Fire(player, itemId, d.api.Currency.Robux, false, nil)
 			end
 		end,
 	}

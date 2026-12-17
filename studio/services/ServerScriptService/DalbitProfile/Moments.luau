@@ -78,7 +78,7 @@ function Moments.new(d: Ports): Moments
 	local begin: (entry: MomentQueue.Entry) -> ()
 
 	local function complete(done: boolean)
-		local entry = queue.finish()
+		local entry = queue.finish(done)
 		token += 1
 		phase = PHASE.Idle
 		if entry ~= nil and done and entry.purchaseId ~= nil then
@@ -89,17 +89,13 @@ function Moments.new(d: Ports): Moments
 				end
 			end)
 		end
-		d.changed()
 	end
 
 	local function pump()
-		if phase ~= PHASE.Idle then
-			return
-		end
-		local entry = queue.startNext()
+		local entry = if phase == PHASE.Idle then queue.startNext() else nil
+		d.changed()
 		if entry ~= nil then
 			attempts = 0
-			d.changed()
 			begin(entry)
 		end
 	end
@@ -164,7 +160,6 @@ function Moments.new(d: Ports): Moments
 		if not queue.add(entry) then
 			return false
 		end
-		d.changed()
 		pump()
 		return true
 	end

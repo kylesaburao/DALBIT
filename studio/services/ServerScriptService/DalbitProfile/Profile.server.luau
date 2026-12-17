@@ -42,9 +42,8 @@
 --     a play grant is credited (ProfileRules.setFactor reads the passes held and STAFF at each credit), so the entry, the
 --     toast and State's `multiplier` carry the final value.
 --   ProfileApi (ProfileApiRuntime): the grants, sections and signals other systems use; grant() tells it each grant that
---     lands, ProfileAreaRun each area entry, and the request and store paths each purchase.
---   Owed MOON (ProfileOwedRun): a held gift dropped at its recipient's save is repaid to its giver once, at once when
---     here, else at their next load (Reason_RecipientOwns); a paid one never settled, at the next (Reason_Cancelled).
+--     lands, ProfileAreaRun each area entry, and the settlement and store paths each confirmed purchase.
+--   ProfileOwedRun resolves pending MOON gifts through the recipient's durable settlement outcome.
 --   Result (ProfileResultRuntime, the contract ReplicatedStorage.DalbitProfile.ProfileResult): each Buy, Gift, BuyRobux and
 --     GiftTargets request answered to its sender: pending, ok, failed with a reason, sent, recipient left; GiftTargets
 --     answers who a gift can go to (never the asker, an owner of the item or one it is held for: ProfileRules.owns).
@@ -99,6 +98,9 @@ local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
 local ProfileFlair = require(folder:WaitForChild(NAME.Flair))
 local StoreRules = require(folder:WaitForChild(NAME.StoreRules))
 local ProfileResult = require(folder:WaitForChild(NAME.Result))
+local ProfileLoad = require("./ProfileLoad")
+local GoalsNames = require("../../ReplicatedStorage/DalbitGoals/GoalsNames")
+local Tables = require("../DalbitFood/Tables")
 local ProfileSaves = require("./ProfileSaves")
 local ProfileRequests = require("./ProfileRequests")
 local ProfileState = require("./ProfileState")
@@ -131,6 +133,8 @@ local H = K.Hooks
 local stars = Kit.Celeb and Kit.Celeb.Stars or nil
 local storeRules = StoreRules.new(Kit.Store)
 local R = ProfileRules.new(K, Catalogue, stars, Kit.Store.VipPass, Kit.Store)
+R.purchaseSection = GoalsNames.Section.Saved
+R.purchaseField = GoalsNames.Field.Purchases
 
 -- the area boxes: the Building's on the building frame, the park's on its own frame, the site's on Kit.world
 -- (ProfileAreas)
@@ -301,35 +305,18 @@ local schedule -- ProfileSaves' (below)
 local result: ProfileResultRuntime.Runtime<Player> -- the Result remote's answers (below, once the store exists)
 local owed: ProfileOwedRun.Run<Player> -- the MOON owed back for dropped gifts (below, once the store exists)
 
--- a held gift whose payment landed (ProfileRules.saved's deliver): the item into its recipient's ledger, if they are
--- here and not leaving (a leave's last write may be past) and don't own it already; else the gift is cancelled and the
--- giver refunded (ProfileRules.deliver's or refund's entry, saved with their next save), with a warning and no toast
-local function deliverGift(player: Player, s, g)
-	local target, ts = nil, nil
-	for other, state in states do
-		if state.session == g.recipient and not state.leaving then
-			target, ts = other, state
+local api: ProfileApiRuntime.Runtime
+local function settled(player: Player, s: ProfileState.State, outcome: ProfileSaves.Outcome?)
+	api.loaded(player, s)
+	for id, credit in ProfileRules.purchaseCredits(s.session) do
+		api.purchased(player, credit.item, ProfileApi.Currency.Moon, credit.gift, id)
+	end
+	if outcome ~= nil and outcome.buys ~= nil and not ProfileRules.settlementEnabled(R) then
+		for _, buy in outcome.buys do
+			api.purchased(player, buy.item, ProfileApi.Currency.Moon, false)
 		end
 	end
-	if target ~= nil and ts ~= nil and ProfileRules.deliver(s.session, g, R) then
-		schedule(target, ts, K.SaveDelay)
-		publish(target, ts)
-		toast(target, string.format(K.GiftToast, g.entry.from))
-		result.giftDelivered(g.entry)
-		return
-	end
-	local why = "its recipient left"
-	if ts ~= nil then
-		why = "its recipient owns it already" -- deliver refunded the giver
-		result.giftOwned(g.entry)
-	else
-		ProfileRules.refund(s.session, g)
-		result.giftRefunded(g.entry)
-	end
-	schedule(player, s, K.SaveDelay)
-	publish(player, s)
-	local item, from = tostring(g.entry.item), tostring(g.entry.from)
-	warn(string.format("DalbitProfile: gift %s from %s paid, %s: cancelled, refunded", item, from, why))
+	owed.check(player, s, if outcome ~= nil then outcome.deliver else nil)
 end
 
 -- a landed save's outcome (ProfileSaves): NOT ENOUGH MOON for a refused purchase or gift, the paid gifts delivered
@@ -337,13 +324,10 @@ local function landed(player: Player, s, outcome)
 	if outcome.notEnough and not s.leaving then
 		toast(player, K.RefusedToast)
 	end
-	for _, g in outcome.deliver do
-		deliverGift(player, s, g)
-	end
 	for _, g in outcome.cancelled do
 		result.giftRefused(g.entry)
 	end
-	owed.check(player, s)
+	settled(player, s, outcome)
 end
 
 -- the saves (ProfileSaves): scheduled, on leaving and at shutdown
@@ -352,6 +336,9 @@ local saves = ProfileSaves.new({
 	key = keyOf,
 	publish = publish,
 	landed = landed,
+	closed = function(player: Player)
+		ProfileApi.closed:Fire(player)
+	end,
 	states = states,
 	Rules = ProfileRules,
 	StoreRetry = StoreRetry,
@@ -378,7 +365,6 @@ local function liveState(userId: number)
 	return player, s
 end
 
-local api -- ProfileApiRuntime's (below, once grant exists): the signals' firing
 local NO_STORE = "no DataStore"
 local EVENT_ITEM, EVENT_MOON = "Item", "Moon" -- Store's notify kinds (StoreTypes.Event)
 local disconnects = {}
@@ -512,6 +498,21 @@ local robux = Store.new({
 policy = robux
 owed = ProfileOwedRun.new({
 	settleOwed = ProfileRules.settleOwed,
+	settleGift = robux.settleGift,
+	giftResult = function(g, delivered: boolean, owned: boolean)
+		if delivered then
+			result.giftDelivered(g.entry)
+			for other, state in states do
+				if state.session == g.recipient and not state.leaving then
+					toast(other, string.format(K.GiftToast, g.entry.from))
+				end
+			end
+		elseif owned then
+			result.giftOwned(g.entry)
+		else
+			result.giftRefunded(g.entry)
+		end
+	end,
 	repay = robux.repay,
 	userIdOf = function(player: Player): number
 		return player.UserId
@@ -615,6 +616,7 @@ local roles = ProfileRoles.new({
 -- ProfileApi: its grants and sections through this server's grant and changed, and its signals fired as they land
 api = ProfileApiRuntime.new({
 	api = ProfileApi,
+	sessionOnly = store == nil,
 	Rules = ProfileRules,
 	R = R,
 	Catalogue = Catalogue,
@@ -645,21 +647,29 @@ local function met(player, star)
 	end
 end
 
--- a background load after a failed one (decision 22): every RetryEvery until a load or a save succeeds
-local function retryLoad(player: Player, s)
-	while true do
-		task.wait(K.RetryEvery)
-		if states[player] ~= s or s.leaving or s.session.ledger.loaded then
-			return
+local loader = ProfileLoad.new({
+	K = K,
+	key = keyOf,
+	read = if store ~= nil
+		then function(key: string)
+			return store:GetAsync(key)
 		end
-		local ok, raw = pcall(store.GetAsync, store, keyOf(player))
-		if ok and states[player] == s and not s.session.ledger.loaded then
-			ProfileRules.loaded(s.session, ProfileRules.decode(raw, R))
-			changed(player, s)
-			api.loaded(player, s)
-			owed.check(player, s)
-			return
-		end
+		else nil,
+	wait = function(seconds: number)
+		task.wait(seconds)
+	end,
+	load = function(session, raw)
+		ProfileRules.loaded(session, ProfileRules.decode(raw, R))
+	end,
+	active = function(player, s)
+		return states[player] == s
+	end,
+})
+
+local function retryLoad(player: Player, s: ProfileState.State)
+	if loader.retry(player, s) then
+		settled(player, s, nil)
+		changed(player, s)
 	end
 end
 
@@ -673,51 +683,32 @@ local function join(player: Player)
 		return R.multiplier.of((viewOf(player, s)).passes, isStaff(player))
 	end)
 	states[player] = s
-	local ok, raw = false, nil
-	if store then
-		for try = 1, K.LoadTries do
-			ok, raw = pcall(store.GetAsync, store, keyOf(player))
-			if ok or try == K.LoadTries then
-				break
-			end
-			task.wait(K.LoadRetry)
-		end
-	end
+	local ok, raw = loader.initial(player, s)
 	if states[player] ~= s or s.leaving then
 		return -- left while loading
 	end
 	if ok then
-		ProfileRules.loaded(s.session, ProfileRules.decode(raw, R))
 		if s.session.stored == nil then
 			schedule(player, s, K.SaveDelay) -- a first-ever profile: its welcome is saved even if nothing else is
 		end
 	else
-		warn(
-			"DalbitProfile: profile of "
-				.. player.Name
-				.. " not loaded ("
-				.. tostring(raw or "no DataStore")
-				.. "): this session's points and items work, saving off"
-				.. (if store then ", retried every " .. K.RetryEvery .. " s" else "")
-		)
+		local retry = if store ~= nil then ", retried every " .. K.RetryEvery .. " s" else ""
+		warn(`DalbitProfile: profile of {player.Name} not loaded ({raw}): session play continues, saving off{retry}`)
 		if store then
 			task.spawn(retryLoad, player, s)
 		end
 	end
 	s.ready = true
+	local daily = grant(player, s, ProfileRules.daily(s.session, now(), R))
 	if s.session.ledger.loaded then
-		api.loaded(player, s)
-		owed.check(player, s)
-	end
-	if moments ~= nil then
-		moments.playerReady(player.UserId)
+		settled(player, s, nil)
 	end
 	-- the player's policy and passes, which ask Roblox; the State is sent again once they are known (canGift, canBuy)
 	task.spawn(function()
 		robux.join(player.UserId)
 		publish(player, s)
 	end)
-	if not grant(player, s, ProfileRules.daily(s.session, now(), R)) then
+	if not daily then
 		publish(player, s)
 	end
 end
@@ -739,6 +730,10 @@ end
 
 -- a GIFT request: the sender pays for an item to a player in this server (ProfileRules.gift)
 local function giftTo(player: Player, s, id: string, userId: number, t: number)
+	if store ~= nil and not ProfileRules.settlementEnabled(R) then
+		result.refused(player, Kit.Profile.Actions.Gift, id, userId, ProfileResult.Reason.NotReady)
+		return
+	end
 	local target = Players:GetPlayerByUserId(userId)
 	local ts = target and stateOf(target)
 	if not ts then
@@ -751,11 +746,11 @@ local function giftTo(player: Player, s, id: string, userId: number, t: number)
 		return
 	end
 	changed(player, s)
-	api.purchased(player, id, ProfileApi.Currency.Moon, true)
 	if isHeld == true then
 		schedule(player, s, 0) -- the payment's save at once: the gift lands when it does (landed)
 	else
 		changed(target, ts)
+		api.purchased(player, id, ProfileApi.Currency.Moon, true)
 		toast(target, string.format(K.GiftToast, player.DisplayName))
 	end
 end
@@ -792,7 +787,9 @@ scope:add(request.OnServerEvent:Connect(function(player, action, a, b, c)
 		local bought, why = ProfileRules.buy(s.session, a, t, R)
 		if bought then
 			changed(player, s)
-			api.purchased(player, a, ProfileApi.Currency.Moon, false)
+			if store == nil then
+				api.purchased(player, a, ProfileApi.Currency.Moon, false)
+			end
 		end
 		result.moonBuy(player, a, bought, why)
 	elseif name == ProfileResult.Names.GiftTargets then
@@ -856,6 +853,12 @@ ProfileAreaRun.start({
 
 local foodFolder = Kit.Food.Eat.ServerFolder
 ProfileHooks.connect({
+	mealArea = function(key: string): string?
+		local grill = Tables.partOf(key)
+		local anchor = Tables.anchorOf(key)
+		local point = if grill ~= nil then grill.Position elseif anchor ~= nil then anchor.WorldPosition else nil
+		return if point ~= nil then ProfileAreas.areaOf(point, boxes) else nil
+	end,
 	H = H,
 	foodEvents = {
 		Order = ProfileHooks.eventPath(foodFolder, FoodNames.EVENT.Order),

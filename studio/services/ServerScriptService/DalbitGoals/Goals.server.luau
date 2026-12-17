@@ -10,7 +10,7 @@
 -- ReplicatedStorage.DalbitGoals.Request (RemoteEvent, (action, slot?): SWAP a TONIGHT slot, HIDE the FIRST NIGHT pill;
 -- GoalsRequests admits it, one per GoalsConfig.Request.Gap a player and action). Names: GoalsNames.
 -- Expects of ProfileApi (mb1's): the signals granted, stat and purchased, and the functions GoalsTypes.Api names. A player's
--- goals load on their first signal (every area entry is one) or request: ProfileApi.read has a view by then.
+-- goals load on the first authoritative read or save. Earlier signals wait in GoalsRun.
 -- DANCE IN ECLIPSE: GoalsDanceWatch (the character's Dancing attribute, SoundSync's ECLIPSE track, and each Enter or Visit
 -- grant's area) makes the Song events; ProfileApi grants nothing for it.
 -- ProfileApi's Order grant (fired from DalbitFood's OrderPlaced) becomes an Order event through GoalsSignals.eventOfGrant,
@@ -128,19 +128,7 @@ local run = GoalsRun.new(rules, {
 		setSection = function(player, name, data)
 			ProfileApi.setSection(player, name, data)
 		end,
-		read = function(player): GoalsTypes.View?
-			local got = ProfileApi.read(player)
-			if got == nil then
-				return nil
-			end
-			return {
-				nightsOut = got.nightsOut,
-				meals = got.meals,
-				album = got.album,
-				roles = got.roles,
-				ranks = got.ranks,
-			}
-		end,
+		read = ProfileApi.read,
 	},
 	now = function()
 		return workspace:GetServerTimeNow()
@@ -242,9 +230,13 @@ end))
 scope:add(ProfileApi.stat:Connect(function(player: Player, stat: string, delta: number)
 	run.stat(player, stat, delta)
 end))
-scope:add(ProfileApi.purchased:Connect(function(player: Player, _itemId: string, currency: string, gift: boolean)
-	run.purchased(player, currency, gift)
-end))
+scope:add(
+	ProfileApi.purchased:Connect(
+		function(player: Player, _itemId: string, currency: string, gift: boolean, paymentId: string?)
+			run.purchased(player, currency, gift, paymentId)
+		end
+	)
+)
 -- a loaded profile publishes its goals at once, so the GOALS tab and the FIRST NIGHT pill show before any other signal
 scope:add(ProfileApi.loaded:Connect(function(player: Player)
 	run.load(player)
@@ -260,11 +252,8 @@ scope:add(requestRemote.OnServerEvent:Connect(function(player: Player, action: u
 	end
 end))
 
+scope:add(ProfileApi.closed:Connect(run.leave))
 scope:add(Players.PlayerRemoving:Connect(function(player: Player)
-	-- a meal ended by leaving is granted within LeaveGrace of the leave: the state stays for it, then goes
-	task.delay(Kit.Profile.LeaveGrace, function()
-		run.leave(player)
-	end)
 	if dance ~= nil then
 		dance.remove(player)
 	end

@@ -2,7 +2,7 @@
 -- ProfileApi: the profile's owner API for the other server systems (the roles slice, the title and quest systems): what
 -- the profile publishes and the grants and saved data it takes. Require it from ServerScriptService.DalbitProfile. The
 -- profile server binds the working side at start (ProfileApiRuntime); a call before that, or for a player without a
--- loaded profile here, warns and gives false or nil.
+-- ready session here, warns and gives false or nil.
 --
 --   Signals (ProfileSignal; connect with :Connect and keep the connection)
 --     ProfileApi.granted    (player, Grant)   after every grant lands in the session ledger, its points final (after
@@ -14,9 +14,10 @@
 --                           tablet order. Rank (points 0, role, rank) fires on each rank-up of a role's ladder. Team is
 --                           declared and not fired yet: Team grants arrive as Play through grantPlay.
 --     ProfileApi.loaded     (player)   once per session, when the player's saved profile has loaded (at join, or later
---                           when the first load failed and a retry succeeded); read and the grants work from then on
+--                           when a retry or a save succeeded)
+--     ProfileApi.closed     (player)   after leave saves settle, including shutdown
 --     ProfileApi.stat       (player, statName, delta)   on every stat bump (a counter a grant carries)
---     ProfileApi.purchased  (player, itemId, currency, gift)   a shop item bought: currency ProfileApi.Currency.Moon or
+--     ProfileApi.purchased  (player, itemId, currency, gift, paymentId?)   a shop item bought: currency ProfileApi.Currency.Moon or
 --                           Robux; gift true when the buyer paid for another player. For a Robux pack itemId is the pack
 --                           key; a gift bought with Robux fires for the buyer when they are in this server.
 --   Grants
@@ -35,7 +36,7 @@
 --     ProfileApi.setSection(player, name, data) -> boolean          save a JSON-safe table; the last write in a session
 --                           wins per section; false for a bad name or value, or data equal to what is saved
 --   Reading
---     ProfileApi.read(player) -> Read?   { nightsOut, meals (the saved meals-eaten count), umbraFound (UMBRA found
+--     ProfileApi.read(player) -> Read?   { authoritative (saved sections known), sessionOnly (no backing store), nightsOut, meals (the saved meals-eaten count), umbraFound (UMBRA found
 --                           once ever, the flag UMBRA INITIATE reads), album (the card ids, the star
 --                           ids, sorted), titles (the title ids the player can use: owned,
 --                           earned, VIP's through the pass), roles (the roster roles usable: the free ones, those a role
@@ -43,7 +44,7 @@
 --                           { shifts, rank, nextAt } } for each ladder), owns(itemId) -> boolean (whether the profile
 --                           owns the Catalogue item: the record the SHOP and OWNED tabs read, bought, given, earned or
 --                           unlocked; never true for an item only usable through STAFF or the VIP pass; false for a
---                           non-string id; as of this read) }; nil without a loaded profile
+--                           non-string id; as of this read) }; nil without a ready session
 --   ProfileApi.bind(backend)             the profile server's, once at start
 -- Types: Grant, Read, Rank, Backend. Owner: the profile server. Offline test: tests/profile_api.luau.
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileApi. Mirror of
@@ -57,6 +58,8 @@ local ProfileApi = {}
 export type Grant = ProfileGrant.Grant
 export type Rank = { shifts: number, rank: string, nextAt: number? }
 export type Read = {
+	authoritative: boolean,
+	sessionOnly: boolean,
 	nightsOut: number,
 	meals: number,
 	umbraFound: boolean,
@@ -79,10 +82,11 @@ export type Backend = {
 ProfileApi.Kind = ProfileKinds.Kind
 ProfileApi.Currency = table.freeze({ Moon = "Moon", Robux = "Robux" })
 
+ProfileApi.closed = ProfileSignal.new() :: ProfileSignal.Signal<Player>
 ProfileApi.loaded = ProfileSignal.new() :: ProfileSignal.Signal<Player>
 ProfileApi.granted = ProfileSignal.new() :: ProfileSignal.Signal<Player, Grant>
 ProfileApi.stat = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, number>
-ProfileApi.purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean>
+ProfileApi.purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean, string?>
 
 -- the working side, set once by the profile server (bind); until then every call warns
 local backend: Backend? = nil
