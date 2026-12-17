@@ -33,6 +33,12 @@ impl TempDir {
         Ok(Self(path))
     }
 
+    /// Transfer cleanup to the caller when a failed restore leaves the only backup here.
+    #[must_use]
+    pub fn keep(mut self) -> PathBuf {
+        std::mem::take(&mut self.0)
+    }
+
     /// The folder.
     #[must_use]
     pub fn path(&self) -> &Path {
@@ -43,7 +49,9 @@ impl TempDir {
 impl Drop for TempDir {
     fn drop(&mut self) {
         // Best-effort cleanup after errors and successful runs alike.
-        let _ = fs::remove_dir_all(&self.0);
+        if !self.0.as_os_str().is_empty() {
+            let _ = fs::remove_dir_all(&self.0);
+        }
     }
 }
 

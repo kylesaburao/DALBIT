@@ -61,7 +61,7 @@ impl Compiler {
         let temp = luaubundle::TempDir::new(TEMP_PREFIX)?;
         let inputs = crate::inputs::compiler_inputs(repo)?;
         luaubundle::tree::mirror_files(repo, temp.path(), inputs.iter().map(PathBuf::as_path))?;
-        if !narrow {
+        if !narrow || !crate::inputs::imports_known(temp.path())? {
             luaubundle::mirror(repo, temp.path(), Path::new(VIRTUAL_RUNNER))?;
         }
         let source = py::read_text(&temp.path().join(RUNNER))?;
@@ -235,4 +235,28 @@ fn floats(value: &mut Value) {
 /// A float as a JSON number (an integer-valued one stays a float).
 fn float_value(x: f64) -> Value {
     serde_json::Number::from_f64(x).map_or(Value::Null, Value::Number)
+}
+
+#[cfg(test)]
+mod mirror_tests {
+    use super::*;
+    #[test]
+    fn ordinary_modes_mirror_unknown_imports() -> Result<()> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let fixture = luaubundle::TempDir::new(TEMP_PREFIX)?;
+        let repo = fixture.path();
+        let inputs = crate::inputs::compiler_inputs(&root)?;
+        luaubundle::tree::mirror_files(&root, repo, inputs.iter().map(PathBuf::as_path))?;
+        let extra = repo.join("studio/club/tests/Extra.luau");
+        fs::write(&extra, "return 12").map_err(|e| error::os(&e, Some(&extra)))?;
+        for call in ["require (\"./Extra\")", "require(name)"] {
+            let source = format!("local name = \"./Extra\"\nassert({call} == 12)\n");
+            fs::write(repo.join(RUNNER), source).map_err(|e| error::os(&e, None))?;
+            let compiler = Compiler::new(repo, true)?;
+            assert!(compiler.snapshot().join("studio/club/tests/Extra.luau").is_file());
+            compiler.run(None, &[crate::names::MODE_COVERAGE], &mut Vec::new())?;
+            assert!(crate::inputs::verify_snapshot(repo, compiler.snapshot()).is_err());
+        }
+        Ok(())
+    }
 }

@@ -378,27 +378,33 @@ fn replace(
         fs::create_dir_all(parent).map_err(|e| error::os(&e, Some(parent)))?;
         let dir = luaubundle::TempDir::new_in(parent, crate::names::TEMP_PREFIX)?;
         stage(dir.path(), Path::new("next"), &py::read_bytes(&candidate.join(rel))?)?;
-        if target.try_exists().map_err(|e| error::os(&e, Some(&target)))? {
+        let existed = target.try_exists().map_err(|e| error::os(&e, Some(&target)))?;
+        if existed {
             stage(dir.path(), Path::new("previous"), &py::read_bytes(&target)?)?;
         }
-        staged.push((target, dir));
+        staged.push((target, dir, existed));
     }
     validate()?;
-    for (i, (target, dir)) in staged.iter().enumerate() {
+    for (i, (target, dir, _)) in staged.iter().enumerate() {
         let ready = if i + 1 == staged.len() { validate() } else { Ok(()) };
         if let Err(e) =
             ready.and_then(|()| fs::rename(dir.path().join("next"), target).map_err(|e| error::os(&e, Some(target))))
         {
             let mut failures = vec![e.to_string()];
-            for (target, dir) in staged[..i].iter().rev() {
+            for (target, dir, existed) in staged.drain(..i).rev() {
                 let old = dir.path().join("previous");
-                let restored = if old.exists() {
-                    fs::rename(&old, target)
+                let restored = if existed {
+                    fs::rename(&old, &target)
                 } else {
-                    fs::remove_file(target)
+                    fs::remove_file(&target)
                 };
                 if let Err(e) = restored {
-                    failures.push(format!("restore {}: {e}", target.display()));
+                    let backup = if existed {
+                        format!("; backup retained at {}", dir.keep().join("previous").display())
+                    } else {
+                        String::new()
+                    };
+                    failures.push(format!("restore {}: {e}{backup}", target.display()));
                 }
             }
             return error::value(failures.join(", "));
@@ -542,6 +548,34 @@ mod tests {
         assert_eq!(fs::read_dir(&output).unwrap_or_else(|e| panic!("{e}")).count(), 1);
         assert!(matches!(result, Err(Error::Value(ref message)) if message.contains("drift before manifest")));
         assert_eq!(py::read_bytes(&repo.path().join(module))?, b"old");
+        Ok(())
+    }
+
+    #[test]
+    fn failed_restore_keeps_the_only_backup_and_reports_its_location() -> Result<()> {
+        let repo = TempDir::new(TEMP_PREFIX)?;
+        let candidate = TempDir::new(TEMP_PREFIX)?;
+        let module = Path::new(OUTPUT).join("fixture.luau");
+        let target = repo.path().join(&module);
+        stage(repo.path(), &module, b"old")?;
+        stage(candidate.path(), &module, b"new")?;
+        stage(candidate.path(), Path::new(MANIFEST), b"new manifest")?;
+        let result = replace(repo.path(), candidate.path(), &[module, MANIFEST.into()], || {
+            if py::read_bytes(&target)? == b"new" {
+                fs::remove_file(&target).map_err(|e| error::os(&e, Some(&target)))?;
+                fs::create_dir(&target).map_err(|e| error::os(&e, Some(&target)))?;
+                return error::value("manifest failure");
+            }
+            Ok(())
+        });
+        let Err(Error::Value(message)) = result else {
+            panic!("unexpected result {result:?}")
+        };
+        let (_, backup) = message
+            .split_once("backup retained at ")
+            .unwrap_or_else(|| panic!("{message}"));
+        assert!(Path::new(backup).starts_with(repo.path()));
+        assert_eq!(py::read_bytes(Path::new(backup))?, b"old");
         Ok(())
     }
 }
