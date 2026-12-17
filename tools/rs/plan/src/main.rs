@@ -10,7 +10,7 @@ use std::io::{self, Write};
 use std::process::ExitCode;
 
 use plan::approaches::{self, DEFAULT_LABEL};
-use plan::build::{SHEET_H, SHEET_W, floors, page};
+use plan::build::{Floors, SHEET_H, SHEET_W, floors, page};
 use plan::checks;
 use plan::checks::kit::Kit;
 use plan::export;
@@ -40,34 +40,13 @@ fn label_from(args: &[String]) -> Option<String> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.as_slice() {
-        [cmd, out] if cmd == EXPORT => {
-            let values = exported();
-            let targets = floors().registry.export_targets();
-            if let Err(e) = std::fs::write(out, export::page(&values, &targets)) {
+        [cmd, out] if cmd == EXPORT || cmd == RENDER => match output(cmd, out, &floors(), &mut io::stdout().lock()) {
+            Ok(status) => status,
+            Err(e) => {
                 eprintln!("plan: {out}: {e}");
-                return ExitCode::FAILURE;
+                ExitCode::FAILURE
             }
-            println!("{}", export::summary(values.len(), targets.len(), out));
-            ExitCode::SUCCESS
-        }
-        [cmd, out] if cmd == RENDER => {
-            let floors = floors();
-            if let Err(e) = std::fs::write(out, page(&floors)) {
-                eprintln!("plan: {out}: {e}");
-                return ExitCode::FAILURE;
-            }
-            let mut stdout = io::stdout().lock();
-            let kit = Kit::of_this_checkout();
-            let result =
-                writeln!(stdout, "{SHEET_W}x{SHEET_H}").and_then(|()| checks::run(&floors.registry, &kit, &mut stdout));
-            match result {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(e) => {
-                    eprintln!("plan: stdout: {e}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
+        },
         [cmd, rest @ ..] if cmd == APPROACHES => {
             let Some(label) = label_from(rest) else {
                 eprintln!("{USAGE}");
@@ -83,5 +62,58 @@ fn main() -> ExitCode {
             eprintln!("{USAGE}");
             ExitCode::FAILURE
         }
+    }
+}
+
+fn output(cmd: &str, out: &str, floors: &Floors, stdout: &mut impl Write) -> io::Result<ExitCode> {
+    let mut diagnostics = Vec::new();
+    let bad = checks::run(&floors.registry, &Kit::of_this_checkout(), &mut diagnostics)?;
+    if cmd == RENDER {
+        writeln!(stdout, "{SHEET_W}x{SHEET_H}")?;
+    }
+    if cmd == RENDER || bad > 0 {
+        stdout.write_all(&diagnostics)?;
+    }
+    if bad > 0 {
+        return Ok(ExitCode::FAILURE);
+    }
+    if cmd == EXPORT {
+        let values = exported();
+        let targets = floors.registry.export_targets();
+        std::fs::write(out, export::page(&values, &targets))?;
+        writeln!(stdout, "{}", export::summary(values.len(), targets.len(), out))?;
+    } else {
+        std::fs::write(out, page(floors))?;
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use plan::registry::{Kind, Level};
+
+    #[test]
+    fn blocked_arrival_fails_without_replacing_output() -> io::Result<()> {
+        let mut plan = floors();
+        let [x, y] = checks::walk::arrival(Level::Main);
+        plan.registry.reg_kind(
+            Level::Main,
+            "arrival blocker",
+            [x - 1, y - 1, x + 1, y + 1],
+            Kind::Solid,
+        );
+        let path = std::env::temp_dir().join(format!("plan-blocked-{}", std::process::id()));
+        std::fs::write(&path, "unchanged")?;
+        for cmd in [RENDER, EXPORT] {
+            let mut diagnostics = Vec::new();
+            assert_eq!(
+                output(cmd, &path.to_string_lossy(), &plan, &mut diagnostics)?,
+                ExitCode::FAILURE
+            );
+            assert!(String::from_utf8_lossy(&diagnostics).contains("walkability main:"));
+            assert_eq!(std::fs::read_to_string(&path)?, "unchanged");
+        }
+        std::fs::remove_file(path)
     }
 }

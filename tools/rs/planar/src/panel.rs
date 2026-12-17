@@ -138,6 +138,11 @@ impl Panel {
 /// crossings of `w = -h` and `w = h` (just `w = 0` when `h` is 0).
 fn section_points(panel: &Panel, k: &Polyhedron, h: f64) -> Vec<Vec2> {
     let local: Vec<Vec3> = k.vertices().iter().map(|v| panel.frame.point_to_local(*v)).collect();
+    // The polyhedron must extend strictly past both facing boundaries. At zero
+    // remaining thickness it must straddle the plane.
+    if local.iter().all(|p| p.z >= h) || local.iter().all(|p| p.z <= -h) {
+        return Vec::new();
+    }
     let mut pts: Vec<Vec2> = local.iter().filter(|p| p.z.abs() <= h).map(|p| p.plan()).collect();
     let planes: &[f64] = if h > 0.0 { &[-h, h] } else { &[0.0] };
     for (a, b) in k.edges() {

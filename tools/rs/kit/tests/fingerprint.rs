@@ -136,3 +136,34 @@ fn the_real_kit_fingerprints_are_stable() {
         "today's Kit has no call the trace can't follow"
     );
 }
+
+#[test]
+fn changing_only_helper_parameter_order_invalidates_cached_height() {
+    let module_for = |params: &str| {
+        module(&format!(
+            "local function height({params}) return a + 2*b end\nKit.CallPanel = {{ z = height(2,1) }}"
+        ))
+    };
+    let root = support::checkout("helper", &module_for("a,b"));
+    let cache = cache::Cache::open(&root, "fixture").unwrap();
+    let height = |kit: &Kit| {
+        let path = ["CallPanel", "z"];
+        (
+            kit.fingerprint(&path).unwrap(),
+            kit.number(&path).unwrap().to_le_bytes(),
+        )
+    };
+    let (key, old) = height(&Kit::load(&root).unwrap());
+    cache.put("height", &key, &old).unwrap();
+    std::fs::write(root.join(kit::KIT_ENTRY), module_for("b,a")).unwrap();
+    let (changed, cold) = height(&Kit::load(&root).unwrap());
+    let warm = cache
+        .get("height", &changed)
+        .unwrap()
+        .into_bytes()
+        .unwrap_or_else(|| cold.to_vec());
+    assert_eq!(old, 4_f64.to_le_bytes());
+    assert_eq!(cold, 5_f64.to_le_bytes());
+    assert_eq!(warm, cold);
+    assert_ne!(key, changed);
+}
