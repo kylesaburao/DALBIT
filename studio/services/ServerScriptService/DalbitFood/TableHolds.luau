@@ -5,6 +5,8 @@
 -- entries into plain records and adds the result to the orders still in progress. Driven by the offline test
 -- (tests/tableholds.luau).
 --
+--   TableHolds.orders(tickets, row) -> Orders  one pass over the kitchen's live tickets. The caller supplies
+--       the panel row or nil for an unlisted ticket. Personal owners are Players, gifts use string ids.
 --   TableHolds.count(held, userId?, cfg) -> (mine, all)
 --       held: { Held }, one record a delivered entry; userId: the player's (nil counts none as theirs); cfg: Cfg.
 --       An entry counts when it names its menu item, is not finished and its kind is not in cfg.free (what an item
@@ -25,6 +27,48 @@ local TableHolds = {}
 export type Held = { item: string?, kind: string?, owner: number?, gift: boolean?, finished: boolean }
 export type Cfg = { free: { [string]: boolean }, per: { [string]: number } }
 export type Ticket = { owner: any, key: any }
+
+export type Row = { id: number, items: { [string]: number }, state: string }
+export type Personal = { count: number, rows: { Row } }
+export type Orders = { [string]: { count: number, byOwner: { [any]: Personal } } }
+export type Order = {
+	owner: any,
+	key: string,
+	isPlayer: boolean,
+	id: number,
+	payload: any,
+	state: string,
+	chefPlate: boolean?,
+	items: { [string]: number },
+}
+
+function TableHolds.orders(tickets: { Order }, row: (Order) -> Row?): Orders
+	local out: Orders = {}
+	for _, ticket in tickets do
+		local owner, key = ticket.owner, ticket.key
+		if ticket.isPlayer and owner ~= nil and type(owner) ~= "string" then
+			local listed = row(ticket)
+			if listed ~= nil then
+				local total = out[key]
+				if total == nil then
+					total = { count = 0, byOwner = {} }
+					out[key] = total
+				end
+				local mine = total.byOwner[owner]
+				if mine == nil then
+					mine = { count = 0, rows = {} }
+					total.byOwner[owner] = mine
+				end
+				table.insert(mine.rows, listed)
+				for _, count in listed.items do
+					mine.count += count
+					total.count += count
+				end
+			end
+		end
+	end
+	return out
+end
 
 -- whether the entry is a gift's (laid from a gift, no orderer's)
 local function isGift(h: Held): boolean

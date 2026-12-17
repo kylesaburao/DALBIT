@@ -38,14 +38,13 @@
 --   endMeal(player)             ends the player's tab, meal and kept meal, if any (leaving)
 --   mealIdOf(player) -> string?  the MealComplete id of the player's meal once a ticket of it has been served, else nil
 --       (no meal, or nothing served yet): the profile pays a toast's MOON only during such a meal (ToastDone's meals)
---   openAt(player, key, tables?) -> { player, table, seated }   the open items at the table `key` (MenuData's Open;
+--   openAt(player, key) -> { player, table, seated }   the open items at the table `key` (MenuData's Open;
 --       brief 22 item 46): what the table holds, the items of every player's orders there still in progress plus the
 --       delivered items on it not yet finished or cleared (TableHolds.count over Tables/<key>'s entries; a gift's,
 --       GiftFrom set, left out), the player's (their orders, the entries carrying their Owner) and the table's; and its
 --       diners: those seated there and the
 --       players whose place there holds while they are away from it (Setting.placeOf), at an Open table
---       Kit.Food.Open.CapDiners (so its TABLE cap is one diner's); `tables` caches the table's count per key within
---       one pass
+--       Kit.Food.Open.CapDiners (so its TABLE cap is one diner's). An admission check always reads the current tickets.
 --   giftsAt(key) -> number      the table's unfinished gifts (F1-02): its gift tickets in the kitchen
 --       (TableHolds.giftsInFlight) and its laid gift entries not finished (TableHolds.gifts); FoodHooks.sendGift holds
 --       a table to Kit.Food.Menu.GiftMaxOpen of them
@@ -106,14 +105,14 @@ export type Open = { player: number, table: number, seated: number }
 export type Say = { onItsWay: boolean, checked: boolean }
 export type Says = { [string]: Say }
 -- one step's pass over the players: its Says, the grill rows (made once, when a record first needs them) and the
--- tables' open counts (openAt's cache)
-type Pass = { says: Says, rows: { any }?, tables: { [string]: number } }
+-- panels to refresh together once transfers and cancellations are settled
+type Pass = { says: Says, rows: { any }?, panels: { [Inst]: Meal } }
 export type Follow = (player: Inst, fromKey: string, toKey: string, toSeat: Inst?) -> ()
 
 export type FoodMeals = {
 	step: (t: number) -> Says,
 	endMeal: (player: Inst) -> (),
-	openAt: (player: Inst, key: string, tables: { [string]: number }?) -> Open,
+	openAt: (player: Inst, key: string) -> Open,
 	giftsAt: (key: string) -> number,
 	joined: (player: Inst) -> (),
 	served: (tray: any) -> (),
@@ -284,24 +283,31 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	-- (a state word: sent, cooking, chef's plate or on its way), each ticket's share of its order's basket; a delivered
 	-- ticket has no state word and frees its items. A gift's ticket is not the player's (its owner is the gift's), so
 	-- it is not counted.
-	local function openItems(player: Inst, key: string): number
-		local n = 0
-		if FoodBus.kitchen then
-			for _, ticket in Kitchen.of(FoodBus.kitchen, player) do
-				local payload = ticket.payload
-				if
-					ticket.key == key
-					and type(payload) == "table"
-					and type(payload.basket) == "table"
-					and FoodRules.stateWord(ticket.state, T, ticket.chefPlate)
-				then
-					for _, count in FoodRules.basketOf(payload.basket, menuItems, ticket.items, T) do
-						n += count
-					end
-				end
-			end
+	local function orderRow(ticket: TableHolds.Order): TableHolds.Row?
+		local payload = ticket.payload
+		if type(payload) ~= "table" or type(payload.basket) ~= "table" then
+			return nil
 		end
-		return n
+		local word = FoodRules.stateWord(ticket.state, T, ticket.chefPlate)
+		if word == nil then
+			return nil
+		end
+		return { id = ticket.id, items = FoodRules.basketOf(payload.basket, menuItems, ticket.items, T), state = word }
+	end
+
+	local function orders(): TableHolds.Orders
+		local kitchen = FoodBus.kitchen
+		return if kitchen ~= nil then TableHolds.orders(kitchen.tickets, orderRow) else {}
+	end
+
+	-- A transfer or an expiring place needs this answer before the pass has settled.
+	local function openItems(player: Inst, key: string): number
+		local kitchen = FoodBus.kitchen
+		if kitchen == nil then
+			return 0
+		end
+		local total = TableHolds.orders(Kitchen.of(kitchen, player), orderRow)[key]
+		return if total ~= nil then total.count else 0
 	end
 
 	-- what one delivered item lays beside itself without being an item (a drink's bottle), and the entries one item lays
@@ -359,49 +365,31 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		return n
 	end
 
-	local function openAt(player: Inst, key: string, tables: { [string]: number }?): Open
+	local function counts(player: Inst, key: string, tally: TableHolds.Orders): (Open, { TableHolds.Row })
 		local heldMine, heldAll = heldAt(player, key)
-		local mine = openItems(player, key) + heldMine
-		local all = if tables ~= nil then tables[key] else nil
-		if all == nil then
-			-- every player's orders at the table, wherever their meal is (a standing diner at an Open table has none)
-			local ordered = 0
-			for _, other in Players:GetPlayers() do
-				ordered += openItems(other, key)
-			end
-			local total = ordered + heldAll
-			all = total
-			if tables ~= nil then
-				tables[key] = total
-			end
-		end
+		local total = tally[key]
+		local personal = if total ~= nil then total.byOwner[player] else nil
+		local mine = heldMine + (if personal ~= nil then personal.count else 0)
+		local all = heldAll + (if total ~= nil then total.count else 0)
 		local seated = if Tables.classOf(key) == Kit.Food.Table.Class.Open
 			then Kit.Food.Open.CapDiners
 			else #world.occupiedSeats(key) + awayAt(key)
-		return { player = mine, table = all :: number, seated = seated }
+		return { player = mine, table = all, seated = seated }, if personal ~= nil then personal.rows else {}
+	end
+
+	local function openAt(player: Inst, key: string): Open
+		return (counts(player, key, orders()))
 	end
 
 	-- Sends the player's open orders at their table (whether the check was asked for, and the open items `open`) when
 	-- they changed; returns whether any is on its way to the table.
-	local function openOrders(player: Inst, meal: Meal, open: Open): boolean
+	local function openOrders(player: Inst, meal: Meal, tally: TableHolds.Orders): boolean
+		local open, list = counts(player, meal.key, tally)
 		local onItsWay = false
-		local list, sig = {}, {}
-		if FoodBus.kitchen then
-			for _, ticket in Kitchen.of(FoodBus.kitchen, player) do
-				local payload = ticket.payload
-				if ticket.key == meal.key and type(payload) == "table" and type(payload.basket) == "table" then
-					local word = FoodRules.stateWord(ticket.state, T, ticket.chefPlate)
-					if word then
-						table.insert(list, {
-							id = ticket.id,
-							items = FoodRules.basketOf(payload.basket, menuItems, ticket.items, T),
-							state = word,
-						})
-						table.insert(sig, ticket.id .. word)
-						onItsWay = onItsWay or word == Kit.Food.Menu.TabletNoteState
-					end
-				end
-			end
+		local sig = {}
+		for _, row in list do
+			table.insert(sig, row.id .. row.state)
+			onItsWay = onItsWay or row.state == Kit.Food.Menu.TabletNoteState
 		end
 		table.insert(sig, tostring(meal.checked))
 		table.insert(sig, open.player .. "/" .. open.table .. "/" .. open.seated)
@@ -478,7 +466,11 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	-- the record at the table the player sits at: its orders and gifts go to their panel, and its tablet's note
 	local function here(player: Inst, rec: Meal, t: number, pass: Pass)
 		rec.lastAt = t
-		local onItsWay = openOrders(player, rec, openAt(player, rec.key, pass.tables))
+		pass.panels[player] = rec
+	end
+
+	local function publish(player: Inst, rec: Meal, pass: Pass, tally: TableHolds.Orders)
+		local onItsWay = openOrders(player, rec, tally)
 		local rows = pass.rows or grillRows()
 		pass.rows = rows
 		openGifts(player, rec, rows)
@@ -609,9 +601,15 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	end
 
 	local function step(t: number): Says
-		local pass: Pass = { says = {}, rows = nil, tables = {} }
+		local pass: Pass = { says = {}, rows = nil, panels = {} }
 		for _, player in Players:GetPlayers() do
 			stepPlayer(player, t, pass)
+		end
+		if next(pass.panels) ~= nil then
+			local tally = orders()
+			for player, rec in pass.panels do
+				publish(player, rec, pass, tally)
+			end
 		end
 		return pass.says
 	end

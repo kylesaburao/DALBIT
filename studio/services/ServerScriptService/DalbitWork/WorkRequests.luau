@@ -4,7 +4,7 @@
 -- Client.ServerGap (a share of the client's send gap) is dropped, a Do per its offer verb), then handled. What it
 -- trusts of the client is nothing: a chip is booked by WorkRules, a press is checked against the player's own offers and
 -- their reach by Jobs, a host pick by the host desk. No WORK action can block, eject or touch another player. A dropped
--- request is warned once per verb. ModuleScript at ServerScriptService.DalbitWork.WorkRequests.
+-- malformed request is warned once for the server. ModuleScript at ServerScriptService.DalbitWork.WorkRequests.
 --
 -- Verbs (WorkNames.Request): ClockIn (chip id), ClockOut, Close (panel: nil closes all three), Ready (the client is
 -- listening: its State is sent again whole), Do (offer verb, offer id), Hold (offer verb, offer id: a held step's hold-begin), Match (plate id, ticket id), Call (ticket id, or nil to ring only),
@@ -109,10 +109,7 @@ function WorkRequests.new(ctx: Ctx)
 	ctx.scope:add(ctx.request.OnServerEvent:Connect(function(player: Player, verb: unknown, a: unknown, b: unknown)
 		local act = args.check(verb, a, b)
 		if act == nil then
-			ctx.say(
-				"bad:" .. tostring(verb),
-				"DalbitWork: a malformed " .. tostring(verb) .. " request from " .. player.Name .. " dropped"
-			)
+			ctx.say("badRequest", "DalbitWork: malformed request dropped")
 			return
 		end
 		if not limiter.allow(player, act, os.clock()) then

@@ -22,7 +22,7 @@
 --   front.press(worker, id, verb, reach) -> boolean?  a press on a front prompt: nil when it is none, else whether it was
 --                                     made (reach(at) says the player is near enough)
 --   front.claimOrder(player) -> string?  the bartender's MIX takes the oldest waiting order: its drink (a menu key)
---   front.served(player)              that order is out: the guest walks on
+--   front.served(player, drink) -> boolean   only a waiting guest's live claim is served, once
 --   front.release(player)             the mixer closed: the order waits again
 --   front.hooks                       the staff speech's and the NPC body's modules, filled by Work's watches
 --   front.attach(club)                the club's ClubFront found: its arrive and leaving slots filled
@@ -100,7 +100,7 @@ export type FrontJobs = {
 	attach: (club: ClubFront) -> (),
 	destroy: () -> (),
 	claimOrder: (player: Player) -> string?,
-	served: (player: Player) -> (),
+	served: (player: Player, drink: string) -> boolean,
 	release: (player: Player) -> (),
 }
 
@@ -589,14 +589,18 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		task.spawn(colleague, w)
 	end
 
+	local function release(player: Player)
+		for npc, p in claimed do
+			if p == player then
+				claimed[npc], claimedAt[npc] = nil, nil
+			end
+		end
+	end
+
 	local function stop(player: Player)
 		workers[player], gates[player] = nil, nil
 		seams.stop(player)
-		for npc, p in claimed do
-			if p == player then
-				claimed[npc] = nil
-			end
-		end
+		release(player)
 		openCounter()
 		if workerWith(Offer.WaveIn) == nil then
 			table.clear(waveQ.ids)
@@ -733,20 +737,17 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 			end
 			return nil
 		end,
-		served = function(player: Player)
+		served = function(player: Player, drink: string): boolean
 			for npc, p in claimed do
-				if p == player then
-					FrontRules.leave(orderQ, npc)
+				if p == player and drinkOf[npc] == drink then
+					local deadline = claimedAt[npc] + W.HoldSeconds
+					claimed[npc], claimedAt[npc] = nil, nil
+					return FrontRules.serve(orderQ, npc, os.clock(), deadline)
 				end
 			end
+			return false
 		end,
-		release = function(player: Player)
-			for npc, p in claimed do
-				if p == player then
-					claimed[npc] = nil
-				end
-			end
-		end,
+		release = release,
 	}
 end
 

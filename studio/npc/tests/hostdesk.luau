@@ -84,6 +84,57 @@ end
 local NOBODY = friendsOf({})
 
 -- ---------------------------------------------------------------- player holds
+test("release transfers a masked party and a distinct Join without exposing free seats", function()
+	local a, b = {}, {}
+	local kinds = HostRules.Kind
+	local booking, party, join = HostRules.hold(kinds.Book), HostRules.hold(kinds.Party), HostRules.hold(kinds.Join)
+	Claims.claim(a, booking)
+	Claims.claim(b, booking)
+	local holds = {
+		{ kind = kinds.Party, key = "room", owner = party },
+		{ kind = kinds.Join, key = "room", owner = join, seat = b },
+	}
+	local reserved = HostRules.reservations(holds, nil)
+	eq(reserved[a], nil)
+	eq(reserved[b], join)
+	local function seatsOf()
+		return { a, b }
+	end
+	local exposed = false
+	local stop = Claims.watch(function(key)
+		exposed = exposed or Claims.isFree(key)
+	end)
+	Claims.releaseAll(booking, HostRules.reservations(holds, seatsOf))
+	stop()
+	eq(exposed, false)
+	eq(Claims.owner(a), party)
+	eq(Claims.owner(b), join)
+	table.remove(holds)
+	Claims.releaseAll(join, HostRules.reservations(holds, seatsOf))
+	eq(Claims.owner(b), party)
+	eq(HostRules.reservations(holds, nil)[b], nil)
+	Claims.releaseAll(party)
+end)
+
+test("picker refresh rejects an empty party and uses the surviving size", function()
+	local request = { players = { "a", "b" }, size = 2, id = 1, party = "", at = 0, desk = "" }
+	eq(
+		HostRules.refreshRequest(request, function(p)
+			return p == "b"
+		end),
+		true
+	)
+	eq(request.size, 1)
+	eq(request.players[1], "b")
+	eq(
+		HostRules.refreshRequest(request, function()
+			return false
+		end),
+		false
+	)
+	eq(request.size, 0)
+end)
+
 test("hold: an owner made here is a player hold; an NPC party's record, a humanoid stand-in or nil is not", function()
 	local h = HostRules.hold("Party", { key = "GrillTable_39_220" })
 	eq(HostRules.isPlayerHold(h), true, "hold")
@@ -149,7 +200,8 @@ local function seats(n: number, fields: { [number]: { [string]: any } }?)
 	local out = {}
 	for i = 1, n do
 		local s = { occupied = false, disabled = false, owner = nil }
-		for k, v in (fields and fields[i]) or {} do
+		local overrides = if fields ~= nil then fields[i] else nil
+		for k, v in overrides or {} do
 			s[k] = v
 		end
 		table.insert(out, s)

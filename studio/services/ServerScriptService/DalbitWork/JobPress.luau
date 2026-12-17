@@ -80,6 +80,10 @@ local function setLine(p: JobTypes.PlayerJob, line: string)
 	p.line, p.lineAt = line, os.clock()
 end
 
+function JobPress.canTake(p: JobTypes.PlayerJob): boolean
+	return p.job == nil and p.mix == nil
+end
+
 local function take(
 	env: JobTypes.Env,
 	p: JobTypes.PlayerJob,
@@ -87,6 +91,9 @@ local function take(
 	kind: string,
 	opts: { ticket: number?, can: ((JobTypes.Job) -> boolean)? }?
 ): JobTypes.Job?
+	if not JobPress.canTake(p) then
+		return nil
+	end
 	local ctx = env.ctx
 	local zones = p.zones or {}
 	local job = ctx.Service.takeAs(q, p.player, p.role, zones, os.clock(), ctx.Kit.Npc, JobRules.skip(kind, opts))
@@ -330,6 +337,9 @@ local function press(
 	elseif verb == Offer.Deliver then
 		pressDeliver(env, p, q, k)
 	elseif verb == Offer.Mix then
+		if p.mix ~= nil then
+			return
+		end
 		-- an NPC guest waiting at ECLIPSE's bar is served before the kitchen's lane (FrontJobs)
 		local order = if p.job == nil then ctx.front.claimOrder(p.player) else nil
 		if order ~= nil then
@@ -457,10 +467,11 @@ local function doMatch(env: JobTypes.Env, p: JobTypes.PlayerJob, plateId: unknow
 	if t == nil or t.state ~= env.ctx.KitchenModule.STATE.Ready or t.lane ~= env.ctx.Kit.Food.Kitchen.Zone then
 		return false
 	end
-	if take(env, p, q, Kind.Plate, { ticket = ticketId }) ~= nil then
-		p.picked = ticketId
-		finish(env, p, q, Verb.Plate)
+	if take(env, p, q, Kind.Plate, { ticket = ticketId }) == nil then
+		return false
 	end
+	p.picked = ticketId
+	finish(env, p, q, Verb.Plate)
 	return true
 end
 
@@ -533,7 +544,10 @@ local function doMix(env: JobTypes.Env, p: JobTypes.PlayerJob, taps: unknown, me
 		local drink = p.mix.drink
 		local look = JobRules.mix(drink, list, method, W)
 		p.mix = nil
-		env.ctx.front.served(p.player)
+		if not env.ctx.front.served(p.player, drink) then
+			setLine(p, W.Client.NoGuest :: string)
+			return true
+		end
 		env.ctx.done(p.player, Verb.Mix)
 		p.result = { dish = drink, look = look, untilAt = untilAt }
 	else

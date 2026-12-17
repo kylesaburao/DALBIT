@@ -13,7 +13,7 @@
 --   Claims.claim(key, owner)   -- true when owner now holds key (it was free or already owner's); false when another
 --                              -- owner holds it
 --   Claims.release(key, owner) -- frees key if owner holds it (owner nil frees it whoever holds it)
---   Claims.releaseAll(owner)   -- frees every key owner holds (an NPC leaving the game)
+--   Claims.releaseAll(owner, successors?) -- transfer listed keys and free the rest before notifying watchers
 --   Claims.owner(key)          -- the owner holding key, or nil
 --   Claims.isFree(key)         -- true when nobody holds key
 --   Claims.held(owner)         -- the keys owner holds, in no order
@@ -65,11 +65,11 @@ function Claims.release(key: any, owner: any?)
 	end
 end
 
-function Claims.releaseAll(owner: any)
+function Claims.releaseAll(owner: any, successors: { [any]: any }?)
 	local freed = {}
 	for key, current in holders do
 		if current == owner then
-			holders[key] = nil
+			holders[key] = if successors ~= nil then successors[key] else nil
 			table.insert(freed, key)
 		end
 	end

@@ -77,7 +77,7 @@ test("the bar's list is the drinks served at the place, minus the skipped: the t
 end)
 
 test("a plan rect is read by name and a missing or malformed one is nil: a typo must not become a zero rect", function()
-	local plan = { ROOM = { 1, 2, 3, 4 }, BAD = { 1, 2, 3 }, SIDE = 158 }
+	local plan: { [string]: unknown } = { ROOM = { 1, 2, 3, 4 }, BAD = { 1, 2, 3 }, SIDE = 158 }
 	local rect = FrontRules.rectOf(plan, "ROOM")
 	eq(rect and rect[3], 3)
 	eq(FrontRules.rectOf(plan, "BAD"), nil)
@@ -130,6 +130,16 @@ test("ticket numbers wrap so the tag stays short", function()
 	eq(last, 1, "the fourth is ticket 1 again")
 end)
 
+test("a drink is served once, before the claim deadline and only while the guest waits", function()
+	local q = FrontRules.newQueue()
+	FrontRules.join(q, "guest", 0)
+	eq(FrontRules.serve(q, "guest", 1, 2), true)
+	eq(FrontRules.serve(q, "guest", 1, 2), false)
+	FrontRules.join(q, "guest", 0)
+	eq(FrontRules.serve(q, "guest", 2, 2), false)
+	eq(FrontRules.first(q), nil)
+end)
+
 test("the queue keeps arrival order and gives up the ones that waited long enough", function()
 	local q = FrontRules.newQueue()
 	FrontRules.join(q, "x", 0)
@@ -167,15 +177,28 @@ test("front offers need the chip's verb, a guest waiting and a place", function(
 	eq(#FrontRules.offers(s), 0, "no place, no prompt")
 end)
 
-test("only a chip with a front prompt needs a post stand: a DJ chip's DECKS warned of a missing stand it never uses", function()
-	local Verb = WorkNames.Verb
-	eq(FrontRules.fronts({ [Verb.Decks] = true }), false, "the DJ's DECKS is no front prompt")
-	eq(FrontRules.fronts({}), false, "no verbs, no stand")
-	for _, offer in { Offer.TakeCoat, Offer.ReturnCoat, Offer.WaveIn, Offer.HoldBack, Offer.Welcome, Offer.SeatVip, Offer.PourTower } do
-		eq(FrontRules.fronts({ [offer] = true, [Verb.Decks] = true }), true, offer .. " is a front prompt")
+test(
+	"only a chip with a front prompt needs a post stand: a DJ chip's DECKS warned of a missing stand it never uses",
+	function()
+		local Verb = WorkNames.Verb
+		eq(FrontRules.fronts({ [Verb.Decks] = true }), false, "the DJ's DECKS is no front prompt")
+		eq(FrontRules.fronts({}), false, "no verbs, no stand")
+		for _, offer in
+			{
+				Offer.TakeCoat,
+				Offer.ReturnCoat,
+				Offer.WaveIn,
+				Offer.HoldBack,
+				Offer.Welcome,
+				Offer.SeatVip,
+				Offer.PourTower,
+			}
+		do
+			eq(FrontRules.fronts({ [offer] = true, [Verb.Decks] = true }), true, offer .. " is a front prompt")
+		end
+		eq(FrontRules.fronts({ [Offer.PourTower] = false }), false, "a verb set false is not the chip's")
 	end
-	eq(FrontRules.fronts({ [Offer.PourTower] = false }), false, "a verb set false is not the chip's")
-end)
+)
 
 test("the front config names every front verb with a word and keeps the gaps the brief states", function()
 	local kit = { Palette = { Brass = 1, Hood = 3 } }
