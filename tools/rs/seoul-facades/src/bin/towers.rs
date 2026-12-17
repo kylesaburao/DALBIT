@@ -17,7 +17,7 @@
 //!   on disk and exits 1 when any differs; it runs the Towers checks on every tower's stage 2 built afresh (`run::checks`), prints
 //!   every check line (`PASS`, `FAIL`, `WARN`, `EXCEPTED`), each check it doesn't run (`NOT RUN`) or runs in part
 //!   (`PARTIAL`) and the summary, and exits 4 on a blocking `FAIL`;
-//! - `--write` writes the files that differ;
+//! - `--write` runs the same checks and writes changed files only if no blocking check failed;
 //! - `--element <id>` runs the element's tower's stage 2 whatever the cache holds and prints the element's line;
 //! - `--diff <ref>` prints the per-tower diff report against the committed Towers pages at `<ref>`, and writes the
 //!   deploy driver's expected diff (`tools/rs/seoul-facades/out/expected-Towers.json`, gitignored), with the turn's
@@ -56,7 +56,7 @@ const EXIT_DIFFERS: u8 = 1;
 const EXIT_USAGE: u8 = 2;
 /// The run failed.
 const EXIT_FAILED: u8 = 3;
-/// `--check`: a blocking Towers check failed (whether or not a file differs).
+/// A blocking Towers check failed (whether or not a file differs).
 const EXIT_CHECK_FAILED: u8 = 4;
 /// The finish map's name in the cache keys: L2's map, [`finish`].
 const FINISH_NAME: &str = "lower::finish";
@@ -131,7 +131,7 @@ fn go(args: &Args) -> Result<u8, RunError> {
             finish: &finish,
             finish_name: FINISH_NAME,
             rebuild: args.element.map(|e| e.tower),
-            checks: !args.write,
+            checks: true,
             park: park.as_ref(),
         },
         &cache,
@@ -145,11 +145,21 @@ fn go(args: &Args) -> Result<u8, RunError> {
     });
     files.push(seoul_facades::page::show_plan::file(&root, &out)?);
     files.extend(park_plan::files(&root.join(PAGES_DIR), park.as_ref())?);
+    let table = TierTable::load(&root.join(TIER_TABLE)).map_err(RunError::Check)?;
+    let verdict = checks_report(&table, out.checks)?;
+    for line in verdict.lines() {
+        println!("{line}");
+    }
+    for (id, why) in NOT_RUN {
+        println!("towers: NOT RUN {id}: {why}");
+    }
+    for (id, why) in PARTIAL {
+        println!("towers: PARTIAL {id}: {why}");
+    }
+
+    let accepted = verdict.exit_code() == PASS_EXIT;
     let code = if args.write {
-        for path in write(&files)? {
-            println!("towers: wrote {}", shown(&root, &path));
-        }
-        EXIT_SAME
+        publish(&root, &files, accepted)?
     } else {
         let states = check(&files)?;
         let mut differ = 0;
@@ -165,18 +175,7 @@ fn go(args: &Args) -> Result<u8, RunError> {
             println!("towers: {word} {}", shown(&root, &f.path));
         }
         println!("towers: --check files: {differ} of {} differ", files.len());
-        let table = TierTable::load(&root.join(TIER_TABLE)).map_err(RunError::Check)?;
-        let report = checks_report(&table, out.checks.clone())?;
-        for line in report.lines() {
-            println!("{line}");
-        }
-        for (id, why) in NOT_RUN {
-            println!("towers: NOT RUN {id}: {why}");
-        }
-        for (id, why) in PARTIAL {
-            println!("towers: PARTIAL {id}: {why}");
-        }
-        if report.exit_code() != PASS_EXIT {
+        if !accepted {
             EXIT_CHECK_FAILED
         } else if differ == 0 {
             EXIT_SAME
@@ -184,6 +183,9 @@ fn go(args: &Args) -> Result<u8, RunError> {
             EXIT_DIFFERS
         }
     };
+    if code == EXIT_CHECK_FAILED {
+        return Ok(code);
+    }
     if let Some(git_ref) = &args.diff {
         let theirs = read_table(&modules_at(&root, git_ref)?)?;
         let ours = read_table(&modules_of(&pages.modules))?;
@@ -209,6 +211,17 @@ fn go(args: &Args) -> Result<u8, RunError> {
     }
     println!("towers: {:.2} s", started.elapsed().as_secs_f64());
     Ok(code)
+}
+
+/// A blocked run must leave pages and their dependent facts untouched.
+fn publish(root: &Path, files: &[FileText], accepted: bool) -> Result<u8, RunError> {
+    if !accepted {
+        return Ok(EXIT_CHECK_FAILED);
+    }
+    for path in write(files)? {
+        println!("towers: wrote {}", shown(root, &path));
+    }
+    Ok(EXIT_SAME)
 }
 
 /// Prints each tower's line, the total and the asked element's line.
@@ -245,4 +258,33 @@ fn summary(out: &RunOut, element: Option<&ElementId>) -> Result<(), RunError> {
 /// A path relative to the repo's root, for the report.
 fn shown(root: &Path, path: &Path) -> String {
     path.strip_prefix(root).unwrap_or(path).display().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blockers_preserve_both_tower_pages_and_facts() -> Result<(), Box<dyn std::error::Error>> {
+        let root = std::env::temp_dir().join(format!("tower-output-{}", std::process::id()));
+        std::fs::create_dir(&root)?;
+        let files = ["page.luau", "facts.json"].map(|name| FileText {
+            path: root.join(name),
+            text: "candidate".into(),
+        });
+        for file in &files {
+            std::fs::write(&file.path, "original")?;
+        }
+        assert_eq!(publish(&root, &files, false)?, EXIT_CHECK_FAILED);
+        for file in &files {
+            assert_eq!(std::fs::read_to_string(&file.path)?, "original");
+        }
+        assert_eq!(publish(&root, &files, true)?, EXIT_SAME);
+        for file in &files {
+            assert_eq!(std::fs::read_to_string(&file.path)?, "candidate");
+            std::fs::remove_file(&file.path)?;
+        }
+        std::fs::remove_dir(root)?;
+        Ok(())
+    }
 }
