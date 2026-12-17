@@ -91,7 +91,7 @@ fn target(repo: &Path, source: &Path, relative: &str) -> Option<PathBuf> {
 }
 
 /// The closure's files, repo-relative.
-fn closure(repo: &Path) -> Result<BTreeSet<PathBuf>> {
+pub(crate) fn compiler_inputs(repo: &Path) -> Result<BTreeSet<PathBuf>> {
     let mut paths: BTreeSet<PathBuf> = BTreeSet::new();
     let family = repo.join(SHOW_FAMILY);
     for entry in fs::read_dir(&family).map_err(|e| error::os(&e, Some(&family)))? {
@@ -108,6 +108,7 @@ fn closure(repo: &Path) -> Result<BTreeSet<PathBuf>> {
     );
     paths.extend(kit_files(repo)?.into_iter().map(|(path, _)| PathBuf::from(path)));
     paths.extend(FIXED.iter().map(PathBuf::from));
+    paths.extend(NUMERICS_FILES.iter().map(PathBuf::from));
     let mut pending: Vec<PathBuf> = paths.iter().cloned().collect();
     while let Some(source) = pending.pop() {
         let full = repo.join(&source);
@@ -117,7 +118,12 @@ fn closure(repo: &Path) -> Result<BTreeSet<PathBuf>> {
         let text = py::read_text(&full)?;
         let Some(re) = REQUIRE.as_ref() else { continue };
         for found in re.captures_iter(&text) {
-            let Some(target) = found.get(1).and_then(|m| target(repo, &source, m.as_str())) else {
+            let base = if source == Path::new(crate::names::RUNNER) {
+                Path::new(crate::names::VIRTUAL_RUNNER)
+            } else {
+                source.as_path()
+            };
+            let Some(target) = found.get(1).and_then(|m| target(repo, base, m.as_str())) else {
                 continue;
             };
             if GENERATED_SINKS.iter().any(|sink| target.starts_with(sink)) {
@@ -131,6 +137,21 @@ fn closure(repo: &Path) -> Result<BTreeSet<PathBuf>> {
     Ok(paths)
 }
 
+/// Refuse publication if either membership or any source byte changed since capture.
+pub(crate) fn verify_snapshot(repo: &Path, snapshot: &Path) -> Result<()> {
+    let original = compiler_inputs(snapshot)?;
+    let current = compiler_inputs(repo)?;
+    if let Some(path) = original.symmetric_difference(&current).next() {
+        return error::value(format!("preparation inputs changed: {}", path.display()));
+    }
+    for path in original {
+        if py::read_bytes(&repo.join(&path))? != py::read_bytes(&snapshot.join(&path))? {
+            return error::value(format!("preparation input changed: {}", path.display()));
+        }
+    }
+    Ok(())
+}
+
 /// Every input file's sha256 by repo-relative path, with Kit's files out and the numerics tools' in, `kit_reads_digest`
 /// recorded under [`KIT_READS_KEY`]; and the `sourceDigest` over that table.
 pub fn dependency_state(repo: &Path, kit_reads_digest: &str) -> Result<(BTreeMap<String, String>, String)> {
@@ -140,9 +161,7 @@ pub fn dependency_state(repo: &Path, kit_reads_digest: &str) -> Result<(BTreeMap
         .map_or_else(String::new, |(entry, _)| format!("{entry}{KIT_READS_SUFFIX}"));
     let kit: BTreeSet<PathBuf> = files.into_iter().map(|(path, _)| PathBuf::from(path)).collect();
     let mut dependencies = BTreeMap::new();
-    let closed = closure(repo)?;
-    let extras = NUMERICS_FILES.iter().map(PathBuf::from);
-    for path in closed.into_iter().filter(|path| !kit.contains(path)).chain(extras) {
+    for path in compiler_inputs(repo)?.into_iter().filter(|path| !kit.contains(path)) {
         let bytes = py::read_bytes(&repo.join(&path))?;
         dependencies.insert(path.to_string_lossy().into_owned(), sha256_hex(&bytes));
     }

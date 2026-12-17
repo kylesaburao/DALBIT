@@ -16,7 +16,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::compiler::{run_compiler, say};
+use crate::compiler::{Compiler, say};
 use crate::deps::{blind_digest, is_current, kit_files, show_inputs};
 use crate::error::{self, Error, Result};
 use crate::inventory::verify_modules;
@@ -69,7 +69,8 @@ pub fn compile_coverage(
     out: &mut dyn Write,
 ) -> Result<(Vec<Value>, BTreeMap<String, String>)> {
     let joined = read_paths.join(READ_PATH_SEPARATOR);
-    let records = run_compiler(repo, MODE_COVERAGE, &[joined.as_str()], plain, out)?;
+    let compiler = Compiler::new(repo, plain)?;
+    let records = compiler.run(None, &[MODE_COVERAGE, joined.as_str()], out)?;
     let mut coverage = Vec::new();
     let mut rows = Vec::new();
     for record in records.coverage {
@@ -79,7 +80,7 @@ pub fn compile_coverage(
             coverage.push(record);
         }
     }
-    let files = kit_files(repo)?;
+    let files = kit_files(compiler.snapshot())?;
     let whole: String = files.iter().map(|(_, text)| text.as_str()).collect();
     let entry = files.first().map_or("", |(_, text)| text.as_str());
     let digests = read_digests(&rows, &KitText::new(entry, &whole), out)?;

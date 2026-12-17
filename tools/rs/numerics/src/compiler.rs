@@ -54,10 +54,19 @@ pub struct Compiler {
 impl Compiler {
     /// Bundles the compiler with Kit's chunk and the stubs' host and mirrors `studio/` for its runs.
     pub fn new(repo: &Path, plain: bool) -> Result<Self> {
-        let source = py::read_text(&repo.join(RUNNER))?;
-        let bundled = luaubundle::bundle_text(repo, &source, &[Source::Kit, Source::File(STUBS_HOST)])?;
+        Self::prepare(repo, plain, true)
+    }
+
+    fn prepare(repo: &Path, plain: bool, narrow: bool) -> Result<Self> {
         let temp = luaubundle::TempDir::new(TEMP_PREFIX)?;
-        let script = luaubundle::mirror(repo, temp.path(), Path::new(VIRTUAL_RUNNER))?;
+        let inputs = crate::inputs::compiler_inputs(repo)?;
+        luaubundle::tree::mirror_files(repo, temp.path(), inputs.iter().map(PathBuf::as_path))?;
+        if !narrow {
+            luaubundle::mirror(repo, temp.path(), Path::new(VIRTUAL_RUNNER))?;
+        }
+        let source = py::read_text(&temp.path().join(RUNNER))?;
+        let bundled = luaubundle::bundle_text(temp.path(), &source, &[Source::Kit, Source::File(STUBS_HOST)])?;
+        let script = temp.path().join(VIRTUAL_RUNNER);
         Ok(Self {
             repo: repo.to_path_buf(),
             plain,
@@ -65,6 +74,11 @@ impl Compiler {
             temp,
             script,
         })
+    }
+
+    /// The exact inputs shared by the compiler, Kit tracer and manifest.
+    pub(crate) fn snapshot(&self) -> &Path {
+        self.temp.path()
     }
 
     /// Runs the compiler with `arguments` (the mode first, then its data arguments, each a string); `job` names the run's
@@ -97,7 +111,11 @@ impl Compiler {
 /// Runs the compiler in `mode` with `extra` data arguments (each a string), plain when asked.
 pub fn run_compiler(repo: &Path, mode: &str, extra: &[&str], plain: bool, out: &mut dyn Write) -> Result<Records> {
     let arguments: Vec<&str> = std::iter::once(mode).chain(extra.iter().copied()).collect();
-    Compiler::new(repo, plain)?.run(None, &arguments, out)
+    let narrow = matches!(
+        mode,
+        crate::names::MODE_COVERAGE | crate::names::MODE_FIRST | crate::names::MODE_ALL
+    );
+    Compiler::prepare(repo, plain, narrow)?.run(None, &arguments, out)
 }
 
 /// The run of the luau command: the records it prints, its lines passed to `out`, its failure. With `quiet_reads` a
