@@ -137,8 +137,72 @@ pub(crate) fn compiler_inputs(repo: &Path) -> Result<BTreeSet<PathBuf>> {
     Ok(paths)
 }
 
+/// Check the actual compiler graph, not every file of the broader digest inventory (which
+/// includes whole test harnesses). Only narrow a mirror when every reachable import is
+/// accounted for by the literal dependency walker. Reject aliases and alternate syntax.
+pub(crate) fn imports_known(repo: &Path) -> Result<bool> {
+    use crate::names::{RUNNER, VIRTUAL_RUNNER};
+    use crate::tokens::{Kind, pieces};
+    let Some(re) = REQUIRE.as_ref() else { return Ok(false) };
+    let mut visited = BTreeSet::new();
+    let mut pending = vec![PathBuf::from(RUNNER)];
+    while let Some(source) = pending.pop() {
+        if !visited.insert(source.clone()) {
+            continue;
+        }
+        let runner = source == Path::new(RUNNER);
+        let base = if runner { Path::new(VIRTUAL_RUNNER) } else { &source };
+        let text = py::read_text(&repo.join(&source))?;
+        for piece in pieces(&text).filter(|p| p.kind == Kind::Kept) {
+            let word = &text[piece.start..piece.end];
+            if word.starts_with('`') && word.contains("require") {
+                return Ok(false);
+            }
+            if word != "require" {
+                continue;
+            }
+            // KitLoad supplies Plan through the injected environment's resolver.
+            if source == Path::new("studio/npc/tests/kitload.luau")
+                && text[..piece.start].ends_with("env.")
+                && text[piece.end..].starts_with(" = function")
+            {
+                continue;
+            }
+            let Some(call) = re
+                .captures_at(&text, piece.start)
+                .filter(|m| m.get(0).is_some_and(|v| v.start() == piece.start))
+            else {
+                return Ok(false);
+            };
+            let relative = &call[1];
+            // Only the separate experiment mode reads this generated package.
+            if runner && relative == "../client/PreparedData/Index" {
+                continue;
+            }
+            let Some(module) = target(repo, base, relative) else {
+                // Roblox-only type imports have no file at their offline relative path.
+                if text[..piece.start].rsplit_once('\n').is_some_and(|(_, line)| {
+                    (line.trim_start().starts_with("export type ") || line.trim_start().starts_with("type "))
+                        && line.ends_with("typeof(")
+                }) {
+                    continue;
+                }
+                return Ok(false);
+            };
+            if GENERATED_SINKS.iter().any(|sink| module.starts_with(sink)) {
+                return Ok(false);
+            }
+            pending.push(module);
+        }
+    }
+    Ok(true)
+}
+
 /// Refuse publication if either membership or any source byte changed since capture.
 pub(crate) fn verify_snapshot(repo: &Path, snapshot: &Path) -> Result<()> {
+    if !imports_known(snapshot)? {
+        return error::value("cannot certify dynamic compiler dependencies");
+    }
     let original = compiler_inputs(snapshot)?;
     let current = compiler_inputs(repo)?;
     if let Some(path) = original.symmetric_difference(&current).next() {
