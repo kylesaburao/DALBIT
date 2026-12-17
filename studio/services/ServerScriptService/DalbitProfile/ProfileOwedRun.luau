@@ -1,7 +1,9 @@
 --!strict
 -- ProfileOwedRun: the profile server's side of the MOON owed back for dropped gifts (ReplicatedStorage.DalbitProfile's
 -- ProfileOwed has the rules). After each landed save and each load of a player:
---   the player as a giver: their stored `owedMoon` records, and the `giving` records of a gift an earlier session paid
+--   versioned giving records run through Store.settleGift. A matching live hold
+--     requests delivery. Recovery requests cancellation and accepts a saved delivery.
+--   the player as a giver (legacy): their stored `owedMoon` records, and the `giving` records of a gift an earlier session paid
 --     and never settled, are settled (ProfileRules.settleOwed: a Refund entry each, once), the save is scheduled and
 --     they see the line Kit.MoonPanel.Reason_Cancelled when a `giving` record was among them, else
 --     Kit.MoonPanel.Reason_RecipientOwns;
@@ -17,12 +19,15 @@
 -- tests/store.luau (with the store, on two fake servers).
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileOwedRun. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileOwedRun.luau.
+local Payments = require("../../ReplicatedStorage/DalbitProfile/ProfilePayments")
 local ProfileOwed = require("../../ReplicatedStorage/DalbitProfile/ProfileOwed")
 local ProfileState = require("./ProfileState")
 
 local ProfileOwedRun = {}
 
 export type Deps<P> = {
+	settleGift: (giver: number, paid: string, p: Payments.Payment, deliver: boolean) -> (boolean, boolean, boolean),
+	giftResult: (g: any, delivered: boolean, owned: boolean) -> (),
 	settleOwed: (session: any) -> { any }, -- ProfileRules.settleOwed
 	repay: (recipientId: number, paid: string, rec: ProfileOwed.OwedOut) -> (boolean, boolean), -- Store.repay
 	userIdOf: (player: P) -> number,
@@ -33,7 +38,7 @@ export type Deps<P> = {
 	spawn: (fn: () -> ()) -> (),
 	say: (reason: string, message: string) -> (), -- SayOnce's
 }
-export type Run<P> = { check: (player: P, s: ProfileState.State) -> () }
+export type Run<P> = { check: (player: P, s: ProfileState.State, held: { any }?) -> () }
 
 function ProfileOwedRun.new<P>(d: Deps<P>): Run<P>
 	local inFlight: { [string]: boolean } = {} -- the records being forwarded now, by paid id
@@ -54,7 +59,19 @@ function ProfileOwedRun.new<P>(d: Deps<P>): Run<P>
 		end
 	end
 
-	local function check(player: P, s: ProfileState.State)
+	local function recover(giver: number, paid: string, p: Payments.Payment, g: any)
+		local _, target = d.liveState(p.recipient)
+		local deliver = g ~= nil and target ~= nil and target.session == g.recipient
+		local ran, ok, delivered, owned = pcall(d.settleGift, giver, paid, p, deliver)
+		inFlight[paid] = nil
+		if not ran or not ok then
+			d.say("settlement", "ProfileOwedRun: pending MOON gift " .. paid .. " kept to retry")
+		elseif g ~= nil then
+			d.giftResult(g, delivered, owned)
+		end
+	end
+
+	local function check(player: P, s: ProfileState.State, held: { any }?)
 		if not s.session.ledger.loaded then
 			return
 		end
@@ -70,6 +87,22 @@ function ProfileOwedRun.new<P>(d: Deps<P>): Run<P>
 			return
 		end
 		local recipientId = d.userIdOf(player)
+		for paid, p in stored.giving do
+			if type(paid) == "string" and Payments.valid(p) and p.giver == recipientId and not inFlight[paid] then
+				local gift = nil
+				local gifts: { any } = held or {}
+				for _, g in gifts do
+					if g.paid == paid then
+						gift = g
+						break
+					end
+				end
+				inFlight[paid] = true
+				d.spawn(function()
+					recover(recipientId, paid, p, gift)
+				end)
+			end
+		end
 		for paid, rec in stored.owedOut do
 			if not inFlight[paid] then
 				inFlight[paid] = true

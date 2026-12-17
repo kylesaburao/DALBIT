@@ -55,7 +55,8 @@ end
 identity.Fixed = "Fixed"
 
 -- ---------------------------------------------------------------- the stand-ins
-local NOW = (4 + 5000 * 7) * 86400 + 3600
+local DAY = 86400
+local NOW = (4 + 5000 * 7) * DAY + 3600
 local celeb: GoalsContext.Celeb = {
 	Stars = { a = {}, b = {}, c = {}, d = {} },
 	Groups = { [C.SetGroups[N.Set.Unbroken]] = { members = { "a", "b" } } },
@@ -67,6 +68,7 @@ type Env = {
 	paid: { { kind: string, id: string, points: number, word: string } },
 	sections: { [string]: { [string]: any } },
 	view: GoalsTypes.View,
+	now: number,
 	published: { GoalsTypes.Payload },
 	work: { string },
 	workIds: { { id: string? } },
@@ -79,6 +81,7 @@ local function newEnv(meals: number, roles: { string }?): Env
 	local kinds = table.clone(identity)
 	local env: Env = {
 		run = nil :: any,
+		now = NOW,
 		paid = {},
 		sections = {},
 		view = {
@@ -119,9 +122,9 @@ local function newEnv(meals: number, roles: { string }?): Env
 	env.run = GoalsRun.new(rules, {
 		api = api,
 		now = function()
-			return NOW
+			return env.now
 		end,
-		daySeconds = 86400,
+		daySeconds = DAY,
 		sets = sets,
 		flightStats = FLIGHT_STATS,
 		playersAt = function(_)
@@ -203,6 +206,7 @@ end)
 test("run: a new player starts FIRST NIGHT; their first meal pays its step with grantFixed", function()
 	local env = newEnv(0)
 	expect(env.run.load(me), "loads")
+	expect(#env.published == 1, "one initial payload")
 	local section = env.sections[N.Section.Saved]
 	expect(section ~= nil and (section[N.Field.State] :: any).first ~= nil, "FIRST NIGHT started")
 	env.run.granted(me, meal("m1", nil))
@@ -232,7 +236,7 @@ test("run: a goal done pays once, as grantFixed with the GoalsConfig points", fu
 	expect(#paidIds(env, "play") == 0, "no goal is a play grant")
 	expect(week ~= nil, "a week goal drawn")
 end)
-test("run: a grant before load loads first and counts; a missing view is said once and skipped", function()
+test("run: a grant before load loads first and counts; a missing view defers progress", function()
 	local env = newEnv(3)
 	local real = env.view
 	env.view = nil :: any
@@ -242,6 +246,52 @@ test("run: a grant before load loads first and counts; a missing view is said on
 	env.view = real
 	env.run.granted(me, meal("m3", nil))
 	expect(env.sections[N.Section.Saved] ~= nil, "now loaded")
+end)
+test("buffered meals retain the original day and grant identity across midnight", function()
+	local env = newEnv(3)
+	env.run.load(me)
+	local section = env.sections[N.Section.Saved]
+	local state = section[N.Field.State]
+	local goal = rules.Names.Tonight.Meals
+	state.tonight.slots[N.Slot.Table] =
+		{ goals = { { id = goal, have = 0, done = false } }, done = false, swapped = false }
+	state.week.goals = { { id = N.Week.Meals, have = 0, done = false } }
+	local day = state.tonight.day
+	env.run.leave(me)
+	env.view.authoritative = false
+	env.run.granted(me, meal("before", nil))
+	env.run.granted(me, meal("before", nil))
+	env.now += DAY
+	env.run.granted(me, meal("after", nil))
+	env.view.authoritative = true
+	env.run.load(me)
+	local saved = env.sections[N.Section.Saved][N.Field.State]
+	expect(saved.tonight.day == day + 1, "new day")
+	expect(saved.week.goals[1].have == 2, "each distinct meal once")
+	expect(
+		table.find(paidIds(env, "fixed"), string.format(N.RewardId.Slot, day, N.Slot.Table)) == nil,
+		"no duplicate yesterday"
+	)
+end)
+test("a settled purchase id survives leave and suppresses duplicate credit", function()
+	local env = newEnv(0)
+	env.run.purchased(me, N.Currency.Moon, true, "paid")
+	local before = #env.paid
+	expect(before > 0, "first purchase paid")
+	env.run.leave(me)
+	env.run.purchased(me, N.Currency.Moon, true, "paid")
+	expect(#env.paid == before, "same payment")
+	expect(env.sections[N.Section.Saved][N.Field.Purchases].paid == true, "acknowledged")
+end)
+test("leaving during a total outage drops pending signals without a section", function()
+	local env = newEnv(0)
+	env.view.authoritative = false
+	env.run.granted(me, meal("outage", nil))
+	env.run.leave(me)
+	expect(next(env.sections) == nil, "no unknown data overwritten")
+	env.view.authoritative = true
+	env.run.load(me)
+	expect(#env.paid == 0, "old meal not replayed on rejoin")
 end)
 test("run: NIGHTS OUT pays from the profile's absolute count on a Daily", function()
 	local env = newEnv(3)

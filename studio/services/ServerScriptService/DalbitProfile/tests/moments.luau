@@ -208,6 +208,67 @@ test("a confetti may be bought only in ECLIPSE; a drone show anywhere", function
 	eq(w.confetti, 1, "a confetti that has arrived fires although the buyer left ECLIPSE")
 end)
 
+test("a listener registered before the sky advances to the next effect, once per stable queue", function()
+	local Sky = require("../../../../sky/SkyMoments")
+	local w, m = world()
+	local off = Sky.onDronesEnded(m.dronesEnded)
+	local fired = 0
+	Sky.register({
+		now = function()
+			return w.clock
+		end,
+		isLive = function()
+			return false
+		end,
+		begin = function() end,
+		length = GAP,
+		dronesEnd = function()
+			return w.clock
+		end,
+		publishBanner = function() end,
+		delay = function(_, fn)
+			fn()
+		end,
+	})
+	local after = Sky.onDronesEnded(function()
+		fired += 1
+	end)
+	m.bought(1, DRONE, "one")
+	eq(w.changes, 1, "idle to running")
+	m.bought(2, CONFETTI, "two")
+	Sky.noteEnd()
+	eq(w.done[1], "one", "drone ended")
+	eq(w.confetti, 1, "next effect")
+	eq(w.changes, 3, "one notification for handover")
+	eq(fired, 1, "listener registered after sky")
+	off()
+	after()
+	Sky.noteEnd()
+	eq(fired, 1, "disconnected")
+end)
+
+test("the first authoritative profile signal recovers debt after a failed read", function()
+	local Api = require("../ProfileApi")
+	local Runtime = require("../ProfileApiRuntime")
+	local State = require("../ProfileState")
+	local player: any = { UserId = 1 }
+	local s = State.new({ ledger = { loaded = false } })
+	local deps: any = { api = Api, Rules = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules") }
+	local runtime = Runtime.new(deps)
+	local w, m = world()
+	local conn = Api.loaded:Connect(function(p)
+		m.playerReady(p.UserId)
+	end)
+	w.owed[1] = { { kind = DRONE, purchaseId = "debt" } }
+	runtime.loaded(player, s)
+	eq(w.drones, 0, "provisional view")
+	s.session.ledger.loaded = true
+	runtime.loaded(player, s)
+	runtime.loaded(player, s)
+	eq(w.drones, 1, "recovered obligation")
+	conn:Disconnect()
+end)
+
 test("owed moments are queued again on the buyer's join, never twice", function()
 	local w, m = world()
 	w.owed[1] = { { kind = DRONE, purchaseId = "p1" }, { kind = CONFETTI, purchaseId = "p2" } }
@@ -296,6 +357,15 @@ test("a refusal that isn't a live show is retried after the gap, a bounded numbe
 	eq(#w.done, 0, "a dropped paid moment stays owed")
 	eq(#w.warnings > 0, true, "the drop is warned")
 	eq(w.confetti, 1, "the next moment gets the slot")
+	w.owed[1] = { { kind = DRONE, purchaseId = "p1" } }
+	w.skyResult = START.Started
+	m.playerReady(1)
+	m.playerReady(1)
+	advance(CONFETTI_SECONDS)
+	eq(w.drones, TRIES + 2, "one retry on same-server return")
+	m.dronesEnded()
+	m.playerReady(1)
+	eq(w.drones, TRIES + 2, "successful id remains deduplicated")
 end)
 
 test("free moments carry no purchase id and the queue never refuses them as duplicates", function()

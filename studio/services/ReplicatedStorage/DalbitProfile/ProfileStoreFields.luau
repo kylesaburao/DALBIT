@@ -49,7 +49,11 @@ local function intentsOf(raw: any): { [string]: any }
 	if type(raw) == "table" then
 		for k, v in raw do
 			if type(k) == "string" and type(v) == "table" and isCount(v.recipient) then
-				out[k] = { recipient = v.recipient, from = if type(v.from) == "string" then v.from else nil }
+				out[k] = {
+					id = if type(v.id) == "string" then v.id else nil,
+					recipient = v.recipient,
+					from = if type(v.from) == "string" then v.from else nil,
+				}
 			end
 		end
 	end
@@ -94,9 +98,19 @@ function ProfileStoreFields.apply(out: any, e: any)
 		end
 	end
 	if e.intent ~= nil then
-		out.pendingGifts[e.intent.product] = { recipient = e.intent.recipient, from = e.intent.from }
+		out.pendingGifts[e.intent.product] = { id = e.id, recipient = e.intent.recipient, from = e.intent.from }
 	end
-	if e.intentClear ~= nil then
+	if
+		e.intentClear ~= nil
+		and (
+			e.route == nil
+			or (
+				out.pendingGifts[e.intentClear] ~= nil
+				and out.pendingGifts[e.intentClear].id == e.route.intentId
+				and out.pendingGifts[e.intentClear].recipient == e.route.recipient
+			)
+		)
+	then
 		out.pendingGifts[e.intentClear] = nil
 	end
 	if e.owed ~= nil then

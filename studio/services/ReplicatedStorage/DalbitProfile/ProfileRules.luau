@@ -36,13 +36,14 @@ local ProfileStoreFields = require("./ProfileStoreFields")
 local ProfileGrantMemory = require("./ProfileGrantMemory")
 local ProfileKinds = require("./ProfileKinds")
 local ProfileMultiplier = require("./ProfileMultiplier")
+local Payments = require("./ProfilePayments")
 local ProfileOwed = require("./ProfileOwed")
 local ProfileSections = require("./ProfileSections")
 local ProfileShift = require("./ProfileShift")
 local ProfileShop = require("./ProfileShop")
 local ProfileUpgrades = require("./ProfileUpgrades")
 
-local ProfileRules = {}
+local ProfileRules = { settlementEnabled = Payments.enabled, purchaseCredits = Payments.credits }
 
 -- the stored formats older than Kit.Profile.Version, each upgraded one step: [v] = function(raw, R) -> raw in format
 -- v + 1 (ProfileUpgrades' steps: 1, the retired TONGS ids and slot, brief 74 item 36)
@@ -84,6 +85,10 @@ local KNOWN = {
 	owedOut = true,
 	owedMoon = true,
 	giving = true,
+	payments = true,
+	received = true,
+	purchaseCredits = true,
+	routes = true,
 }
 
 local function set(list)
@@ -179,6 +184,10 @@ function ProfileRules.fresh()
 		owedOut = {},
 		owedMoon = {},
 		giving = {},
+		payments = {},
+		received = {},
+		purchaseCredits = {},
+		routes = {},
 	}
 end
 
@@ -233,6 +242,7 @@ function ProfileRules.decode(raw, R)
 	p.album = mapOf(raw.album, count)
 	p.met = mapOf(raw.met, isTrue)
 	ProfileStoreFields.decode(raw, p)
+	Payments.decode(raw, p)
 	p.umbra = count(raw.umbra)
 	p.lastDaily = count(raw.lastDaily)
 	ProfileGrantMemory.decode(raw, p)
@@ -252,6 +262,7 @@ function ProfileRules.encode(p, R)
 			t[k] = deepCopy(x)
 		end
 	end
+	Payments.encode(t, p)
 	t.v = R.version
 	return t
 end
@@ -422,6 +433,11 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 	local balance = out.balance + earned
 	local seen, wasRefused = set(out.grants), set(out.refusals)
 	for _, e in ledger.entries do
+		local delta = Payments.apply(out, e, balance, R, refused)
+		if delta ~= nil then
+			balance += delta
+			continue
+		end
 		if seen[e.id] then
 			if wasRefused[e.id] then
 				table.insert(refused, e) -- refused where it was first merged: refused again, never read as paid
@@ -458,6 +474,10 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 			end
 		end
 		if not claim(out, e) then
+			if e.kind == KIND.Buy then
+				table.insert(refused, e)
+				table.insert(out.refusals, e.id)
+			end
 			ProfileOwed.dropped(out, e) -- a dropped MOON gift: its giver is owed (ProfileOwed)
 			continue
 		end
@@ -470,7 +490,14 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 		earned += points
 		-- a refund gives MOON back, and bought MOON arrives, without earning it
 		balance += points - price + (e.refund or 0) + (e.bought or 0)
+		local acknowledged = Payments.sections(out, e, R)
 		ProfileStoreFields.apply(out, e)
+		if acknowledged ~= nil then
+			out.sections[R.purchaseSection][R.purchaseField] = acknowledged
+		end
+		if e.kind == KIND.Buy and Payments.enabled(R) then
+			out.purchaseCredits[e.id] = { item = e.item, gift = false }
+		end
 		if e.item then
 			out.owned[e.item] = true
 			out.gifts[e.item] = e.from
@@ -530,34 +557,9 @@ function ProfileRules.loaded(session, stored)
 	session.ledger.loaded = true
 end
 
--- A save succeeded with `stored` (merge's result) covering the ledger's first `covered` entries (its length when the
--- save began, taken before UpdateAsync yields): those leave the ledger, later ones stay for the next save. The equips
--- stay (the latest still holds). The store is known from then on, so a background load stops; a failed-load session's
--- save onto a store that held nothing grants the welcome there. The save's transform is
--- function(old) return encode(merge(decode(old, R), ledger, R), R) end, safe to run more than once: merge changes
--- neither its arguments. `refused` is merge's third value. Returns what the save settled (review F3-03, the user's
--- answer): { notEnough = a purchase or a gift's payment was refused (the server toasts Kit.Profile.RefusedToast),
--- deliver = the held gifts whose payment landed (each { recipient, entry, price }: the server hands it to deliver),
--- cancelled = the held gifts whose payment was refused (the recipient gets nothing) }. Each one's hold ends here
--- (ProfileShop's settle).
+-- Acknowledged snapshot and held gifts, after the authoritative merge.
 function ProfileRules.saved(session, stored, covered: number, refused)
-	local entries = session.ledger.entries
-	local outcome = { notEnough = false, deliver = {}, cancelled = {} }
-	local refusedIds = {}
-	for _, e in refused or {} do
-		refusedIds[e.id] = true
-		outcome.notEnough = true
-	end
-	for i = 1, covered do
-		local g = shop.settle(session, entries[i].id)
-		if g ~= nil then
-			table.insert(if refusedIds[entries[i].id] then outcome.cancelled else outcome.deliver, g)
-		end
-	end
-	session.ledger.entries = table.move(entries, covered + 1, #entries, 1, {})
-	session.stored = stored
-	session.ledger.loaded = true
-	return outcome
+	return ProfileShop.saved(shop, session, stored, covered, refused)
 end
 
 -- What the player has now (merge's values): the ledger merged onto the stored value, and whether that shows the
@@ -796,7 +798,7 @@ end
 -- a toast (decision 17): ev = { meal = the toaster's meal id (the MealComplete id it will end with) while their meal
 -- has been served, else nil; atTable = the number toasting at the table }. Every toast counts (toasts; the best
 -- toastTable for FULL TABLE); only a toast during a meal earns Toast, the first one of each meal.
-function ProfileRules.toast(session, ev, now: number, R)
+function ProfileRules.toast(session, ev, _now: number, R)
 	if type(ev) ~= "table" then
 		return false, "event"
 	end
@@ -814,7 +816,7 @@ function ProfileRules.toast(session, ev, now: number, R)
 end
 
 -- VISIT (decision 18): each of Kit.Profile.VisitAreas once ever
-function ProfileRules.visit(session, area: string, now: number, R)
+function ProfileRules.visit(session, area: string, _now: number, R)
 	if not R.areas[area] then
 		return false, "area"
 	end
@@ -851,7 +853,7 @@ end
 
 -- meeting a celebrity (decision 17: an autograph or a toast with them): Celeb MOON once per star per server night
 -- (`server` the server's JobId, `night` its night count), so a rejoin the same night counts nothing more
-function ProfileRules.celeb(session, star: string, server: string, night: number, now: number, R)
+function ProfileRules.celeb(session, star: string, server: string, night: number, _now: number, R)
 	if not R.stars[star] then
 		return false, "star"
 	end
@@ -886,7 +888,7 @@ function ProfileRules.umbra(session, now: number, R)
 end
 
 -- a night in the Sky Garden (CLOUD WATCHER): once per server night
-function ProfileRules.skyGarden(session, server: string, night: number, now: number, R)
+function ProfileRules.skyGarden(session, server: string, night: number, _now: number, _R)
 	local id = "sky:" .. server .. ":" .. night
 	if known(session, id) then
 		return false, "night"
@@ -896,7 +898,7 @@ end
 
 -- a counted stat with no points (perfectPieces, burntPieces, refills and the like): n more. Callers batch a sitting's
 -- counts into one call, so a long session's entries stay well inside Kit.Profile.GrantMemory.
-function ProfileRules.count(session, stat: string, n: number, now: number, R)
+function ProfileRules.count(session, stat: string, n: number, _now: number, R)
 	if not R.counters[stat] or not count(n) or n == 0 then
 		return false, "stat"
 	end
@@ -967,7 +969,7 @@ end
 -- EQUIP (decision 26): a usable item (usable: owned, or sold in the shop for a STAFF player, `staff`) in its own
 -- slot, one per slot (titles too); `id` nil takes the slot's item off. The played slots (Catalogue.Played) are never
 -- equipped.
-function ProfileRules.equip(session, slot: string, id: string?, now: number, R, staff: boolean?)
+function ProfileRules.equip(session, slot: string, id: string?, _now: number, R, staff: boolean?)
 	if not R.slots[slot] or R.played[slot] then
 		return false, "slot"
 	end

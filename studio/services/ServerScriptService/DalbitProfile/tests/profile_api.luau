@@ -87,8 +87,8 @@ type Log = {
 }
 
 -- a runtime on one fake player with the given factor; `loaded` false gives no state
-local function rig(factor: number, loaded: boolean)
-	local player: any = { Name = "p" }
+local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
+	local player: any = { Name = "p", UserId = 7 }
 	local s = ProfileState.new(ProfileRules.session("sid", ProfileRules.decode({}, R), true))
 	ProfileRules.setFactor(s.session, function(): number
 		return factor
@@ -98,7 +98,7 @@ local function rig(factor: number, loaded: boolean)
 		loaded = ProfileSignal.new() :: ProfileSignal.Signal<Player>,
 		granted = ProfileSignal.new() :: ProfileSignal.Signal<Player, ProfileGrant.Grant>,
 		stat = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, number>,
-		purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean>,
+		purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean, string?>,
 		Currency = ProfileApi.Currency,
 		bind = ProfileApi.bind,
 	}
@@ -123,6 +123,7 @@ local function rig(factor: number, loaded: boolean)
 	local runtime
 	runtime = ProfileApiRuntime.new({
 		api = fake,
+		sessionOnly = sessionOnly,
 		Rules = ProfileRules,
 		R = R,
 		Catalogue = Catalogue,
@@ -160,8 +161,267 @@ local function rig(factor: number, loaded: boolean)
 			table.insert(log.warns, message)
 		end,
 	})
-	return player, s, backend, runtime, log
+	return player, s, backend, runtime, log, api
 end
+
+local GoalsRun = require("../../DalbitGoals/GoalsRun")
+local GoalsSignals = require("../../DalbitGoals/GoalsSignals")
+local GoalsContext = require("../../DalbitGoals/GoalsContext")
+local ProfileHooks = require("../ProfileHooks")
+local FoodRules = require("../../DalbitFood/FoodRules")
+local GoalMatch = require("../../../ReplicatedStorage/DalbitGoals/GoalMatch")
+local ProfileLoad = require("../ProfileLoad")
+local ProfileSaves = require("../ProfileSaves")
+local StoreRetry = require("../../../ReplicatedStorage/DalbitShared/StoreRetry")
+local rules = {
+	GoalRules = require("../../../ReplicatedStorage/DalbitGoals/GoalRules"),
+	FirstNightRules = require("../../../ReplicatedStorage/DalbitGoals/FirstNightRules"),
+	MilestoneRules = require("../../../ReplicatedStorage/DalbitGoals/MilestoneRules"),
+	FlightRules = require("../../../ReplicatedStorage/DalbitGoals/FlightRules"),
+	Config = require("../../../ReplicatedStorage/DalbitGoals/GoalsConfig"),
+	Names = require("../../../ReplicatedStorage/DalbitGoals/GoalsNames"),
+}
+local N = rules.Names
+
+test("real job entries carry each qualifying role through the matcher", function()
+	local countJobs = 0
+	for _, def in rules.Config.Tonight do
+		if table.find(def.kinds, N.Kind.Job) ~= nil and def.roles ~= nil then
+			countJobs += 1
+			for _, role in def.roles do
+				local function amount(active: string): number
+					local _, s = rig(1, true)
+					assert(ProfileRules.clockIn(s.session, active, NOW))
+					local ok, e = ProfileRules.job(s.session, {}, NOW, R)
+					assert(ok, "grant accepted")
+					ProfileRules.clockOut(s.session, NOW, R)
+					local event = assert(GoalsSignals.eventOfGrant(rules, ProfileApi.Kind, grantOf(e)))
+					return GoalMatch.amount(def, event)
+				end
+				eq(amount(role), 1, role)
+				eq(amount("other"), 0, "wrong role")
+			end
+		end
+	end
+	eq(countJobs, 9, "role-filtered job definitions")
+end)
+
+test("meal assignment reaches the matcher and discovery gates UMBRA", function()
+	local player, s, b = rig(1, true)
+	local function canDraw(): boolean
+		for seed = 1, 100 do
+			local ctx = GoalsContext.build(rules, b.read(player), seed, NOW, K.DaySeconds, {})
+			local state = rules.GoalRules.ensure(nil, NOW, ctx)
+			if state.tonight.slots[N.Slot.Table].goals[1].id == N.Tonight.UmbraMeal then
+				return true
+			end
+		end
+		return false
+	end
+	eq(canDraw(), false, "undiscovered")
+	assert(ProfileRules.umbra(s.session, NOW, R))
+	eq(canDraw(), true, "discovered")
+	local areas = { N.Area.Umbra, N.Area.Terrace }
+	local positions: { [string]: string } = {}
+	for _, area in areas do
+		positions["seat:" .. area] = area
+	end
+	for _, area in areas do
+		local entry
+		local deps: any = {
+			H = {},
+			R = R,
+			Rules = ProfileRules,
+			now = function()
+				return NOW
+			end,
+			grantState = function()
+				return s
+			end,
+			mealArea = function(key: string)
+				return positions[key]
+			end,
+			grant = function(_, _, ok, e)
+				assert(ok, "grant accepted")
+				entry = e
+				return true
+			end,
+		}
+		ProfileHooks.onMeal(
+			deps,
+			player,
+			FoodRules.mealId("seat:" .. area, player.UserId, NOW * 1000),
+			{ bites = K.Meal.MinBites }
+		)
+		local event = assert(GoalsSignals.eventOfGrant(rules, ProfileApi.Kind, grantOf(entry)))
+		for _, id in { N.Tonight.UmbraMeal, N.Tonight.TerraceMeal } do
+			local def = rules.Config.Tonight[id]
+			eq(GoalMatch.amount(def, event), if def.area == area then 1 else 0, id)
+		end
+	end
+end)
+
+local function recovery(byRead: boolean, leaving: boolean, sessionOnly: boolean?)
+	local player, s, b, rt, log, signals = rig(1, true, sessionOnly)
+	s.session = ProfileRules.session("outage", nil, false, player.UserId)
+	local stored = ProfileRules.fresh()
+	local clock = NOW
+	local ctx = GoalsContext.build(rules, b.read(player), player.UserId, clock, K.DaySeconds, {})
+	local state = rules.GoalRules.ensure(nil, clock, ctx)
+	state.week.goals = { GoalMatch.newEntry(N.Week.Meals) }
+	state.week.goals[1].have = 1
+	state.milestones.paidSets[N.Set.All] = true
+	local original: { [string]: any } = {
+		[N.Field.Hidden] = true,
+		[N.Field.State] = state,
+		[N.Field.Flight] = { [N.Flight.FirstFlight] = true },
+	}
+	stored.sections[N.Section.Saved] = original
+	local db = ProfileRules.encode(stored, R)
+	local tries = 0
+	local config = { LoadTries = 3, LoadRetry = 1, RetryEvery = 2 }
+	local loader = ProfileLoad.new({
+		K = config,
+		key = function(p)
+			return p.Name
+		end,
+		wait = function() end,
+		active = function(_, current)
+			return current == s
+		end,
+		read = if sessionOnly
+			then nil
+			else function()
+				tries += 1
+				if tries <= config.LoadTries then
+					error("unavailable")
+				end
+				return db
+			end,
+		load = function(session, raw)
+			ProfileRules.loaded(session, ProfileRules.decode(raw, R))
+		end,
+	})
+	eq(loader.initial(player, s), false, "initial outage")
+	eq(tries, if sessionOnly then 0 else config.LoadTries, "all reads failed")
+	s.ready = true
+	local sends = 0
+	b.Kind = ProfileApi.Kind
+	local run = GoalsRun.new(rules, {
+		api = b,
+		now = function()
+			return clock
+		end,
+		daySeconds = K.DaySeconds,
+		sets = {},
+		flightStats = {},
+		playersAt = function()
+			return {}
+		end,
+		isFriend = function()
+			return false
+		end,
+		publish = function()
+			sends += 1
+		end,
+		setWork = function() end,
+		spawn = function(fn)
+			fn()
+		end,
+		say = function() end,
+	})
+	local load = signals.loaded:Connect(function(p)
+		run.load(p)
+	end)
+	local grants = signals.granted:Connect(run.granted)
+	local stats = signals.stat:Connect(run.stat)
+	local saves = ProfileSaves.new({
+		states = { [player] = s },
+		Rules = ProfileRules,
+		R = R,
+		StoreRetry = { save = StoreRetry.save },
+		K = { SaveTries = 1, AutosaveEvery = 1, LeaveGrace = 1, LeaveTries = 1, LeaveGap = 1, LeaveRounds = 2 },
+		key = function()
+			return player.Name
+		end,
+		publish = function() end,
+		landed = function(p, st)
+			rt.loaded(p, st)
+		end,
+		world = {
+			update = function(_, transform)
+				db = transform(db)
+			end,
+			resume = function() end,
+			delay = function() end,
+			wait = function() end,
+			warn = function(message)
+				error(message)
+			end,
+		},
+	})
+	local ok, daily = ProfileRules.daily(s.session, clock, R)
+	assert(ok, "grant accepted")
+	rt.landed(player, daily)
+	if sessionOnly then
+		eq(sends, 1, "no store still publishes goals")
+		eq(log.loaded, 0, "no authoritative load")
+		local purchases = signals.purchased:Connect(function(p, _, currency, gift, id)
+			run.purchased(p, currency, gift, id)
+		end)
+		rt.purchased(player, "item", ProfileApi.Currency.Moon, false)
+		rt.purchased(player, "gift", ProfileApi.Currency.Moon, true)
+		eq(sends, 3, "session purchases reach goals")
+		eq(ProfileRules.section(s.session, N.Section.Saved, R) ~= nil, true, "session progress")
+		eq(loader.retry(player, s), false, "no background retries")
+		purchases:Disconnect()
+		load:Disconnect()
+		grants:Disconnect()
+		stats:Disconnect()
+		run.leave(player)
+		return
+	end
+	local ate, meal = ProfileRules.meal(s.session, { id = "one", seat = "seat", bites = K.Meal.MinBites }, clock, R)
+	assert(ate, "meal accepted")
+	rt.landed(player, meal)
+	eq(sends, 0, "no section before authority")
+	eq(ProfileRules.section(s.session, N.Section.Saved, R), nil, "no provisional section")
+	if byRead then
+		assert(loader.retry(player, s))
+		rt.loaded(player, s)
+	end
+	if leaving then
+		saves.leave(player, s)
+	else
+		assert(saves.flush(player, s))
+		assert(saves.flush(player, s))
+	end
+	eq(loader.retry(player, s), false, "retry stops once loaded")
+	eq(log.loaded, 1, "one authoritative load")
+	eq(sends, 1, "one replay payload")
+	local saved = ProfileRules.decode(db, R).sections[N.Section.Saved]
+	eq(saved[N.Field.Hidden], true, "hidden")
+	eq(saved[N.Field.Flight][N.Flight.FirstFlight], true, "flight")
+	eq(saved[N.Field.State].milestones.paidSets[N.Set.All], true, "milestone")
+	eq(saved[N.Field.State].milestones.nights, 1, "daily")
+	eq(saved[N.Field.State].week.goals[1].have, 2, "one interim meal")
+	load:Disconnect()
+	grants:Disconnect()
+	stats:Disconnect()
+	run.leave(player)
+end
+test("no store keeps session goals and purchases", function()
+	recovery(false, false, true)
+end)
+test("failed load recovers by read", function()
+	recovery(true, false)
+end)
+test("failed load recovers by write", function()
+	recovery(false, false)
+end)
+test("leave save recovers and persists replay", function()
+	recovery(false, true)
+end)
 
 test("the signal runs handlers in order, stops after Disconnect, and one that errors does not stop the rest", function()
 	local sig = ProfileSignal.new(count) :: ProfileSignal.Signal<number>

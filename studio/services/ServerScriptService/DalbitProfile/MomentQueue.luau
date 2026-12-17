@@ -4,12 +4,12 @@
 -- starts when the slot is free, the rest wait in the order they were added. A purchase is never refused here, so the
 -- list can grow past `max`; `max` only decides isFull, which the pre-prompt check and the published state read.
 --   MomentQueue.new(max) -> Queue
---   queue.add(entry) -> boolean      false when entry.purchaseId was added before (a moment is never queued twice,
+--   queue.add(entry) -> boolean      false for an active or completed entry.purchaseId (a moment is never queued twice,
 --                                    even after it has run); free moments carry no purchaseId
 --   queue.startNext() -> Entry?      moves the first waiting moment into the slot and returns it; nil while the slot
 --                                    is taken or nothing waits
 --   queue.running() -> Entry?        the moment in the slot
---   queue.finish() -> Entry?         empties the slot and returns the moment that held it
+--   queue.finish(done) -> Entry?     releases failed purchase ids for recovery; successful ones stay deduplicated
 --   queue.size() -> number           the running moment and the waiting ones
 --   queue.isFull() -> boolean        size() >= max
 --   queue.waiting() -> { Entry }     a copy of the waiting list, in order
@@ -29,7 +29,7 @@ export type Queue = {
 	add: (entry: Entry) -> boolean,
 	startNext: () -> Entry?,
 	running: () -> Entry?,
-	finish: () -> Entry?,
+	finish: (done: boolean) -> Entry?,
 	size: () -> number,
 	isFull: () -> boolean,
 	waiting: () -> { Entry },
@@ -66,8 +66,11 @@ function MomentQueue.new(max: number): Queue
 		running = function(): Entry?
 			return running
 		end,
-		finish = function(): Entry?
+		finish = function(success: boolean): Entry?
 			local done = running
+			if not success and done ~= nil and done.purchaseId ~= nil then
+				seen[done.purchaseId] = nil
+			end
 			running = nil
 			return done
 		end,

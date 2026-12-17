@@ -63,7 +63,7 @@ local GoalsNames = table.freeze({
 	}),
 	Remote = table.freeze({ Folder = "DalbitGoals", View = "View", Request = "Request" }),
 	Action = table.freeze({ Swap = "Swap", Hide = "Hide" }),
-	Field = table.freeze({ State = "state", Hidden = "hidden", Flight = "flight" }),
+	Field = table.freeze({ State = "state", Hidden = "hidden", Flight = "flight", Purchases = "purchases" }),
 	Attr = table.freeze({ Work = "GoalsWork", WorkId = "GoalsWorkId" }),
 	Gui = table.freeze({ Hud = "DalbitGoals" }), -- the goals HUD's ScreenGui
 	Tab = "Goals", -- the MOON panel tab the goals draw in (MoonTabs.register)

@@ -5,6 +5,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The profile's design
 -- values are the tests' own; the catalogue is the real one (the najeon chopsticks' MOON price). The store's side (two servers,
 -- a live and a gone giver, retries) is tested in ServerScriptService.DalbitProfile's tests/store.luau.
+local Payments = require("../ProfilePayments")
 local ProfileOwed = require("../ProfileOwed")
 local ProfileRules = require("../ProfileRules")
 local Catalogue = require("../../../../build/Catalogue")
@@ -234,6 +235,88 @@ test("a repayment for a dropped gift clears the payment's giving record, so the 
 	local repaid = ProfileRules.merge(out, ledger({ e }), R)
 	eq(repaid.giving[g.paid], nil, "cleared by the repayment")
 	eq(repaid.owedMoon[g.paid].amount, PRICE, "owed once, through owedMoon")
+end)
+
+test("mixed giving schemas preserve unknown records and refund only unambiguous legacy entries", function()
+	local raw = ProfileRules.encode(ProfileRules.fresh(), R)
+	local old = { session = "old", amount = PRICE, item = ITEM }
+	raw.giving = {
+		old = old,
+		unknown = { version = 99, session = "old", item = ITEM, amount = PRICE },
+		malformed = false,
+		partial = { recipient = GIVER, session = "old", item = ITEM, amount = PRICE },
+	}
+	local session = ProfileRules.session("new", ProfileRules.decode(raw, R), true, GIVER)
+	eq(#ProfileRules.settleOwed(session), 1, "only exact legacy")
+	local _, out = saveOnto(session, session.stored)
+	eq(out.balance, PRICE, "only one refund")
+	eq(out.giving.unknown.version, 99, "unknown kept")
+	eq(out.giving.malformed, false, "malformed retained")
+	eq(out.giving.partial.recipient, GIVER, "partial retained")
+end)
+
+test(
+	"payment retries cannot change identity, reverse a terminal decision, or earn duplicate purchase credit",
+	function()
+		local cfg = table.clone(R)
+		cfg.settlement = true
+		cfg.settlementLimit = 1
+		cfg.purchaseSection = "testSection"
+		cfg.purchaseField = "testField"
+		cfg.grantMemory = 1
+		local giver, recipient = heldGift(PRICE)
+		ProfileRules.release(giver)
+		giver.ledger.entries = {}
+		local ok, e = ProfileRules.gift(giver, recipient, ITEM, "Giver", 0, cfg, true)
+		truthy(ok, "held")
+		local pending = ProfileRules.merge(giver.stored, giver.ledger, cfg)
+		eq(pending.balance, 0, "one charge")
+		local retry = ProfileRules.merge(pending, giver.ledger, cfg)
+		eq(retry.balance, 0, "retry harmless")
+		local mismatch = table.clone(e)
+		mismatch.payment = table.clone(e.payment)
+		mismatch.payment.recipient = GIVER + 2
+		local _, _, refused = ProfileRules.merge(pending, ledger({ mismatch }), cfg)
+		eq(#refused, 1, "mismatch refused")
+		local another = table.clone(e)
+		another.id = "different"
+		local _, _, full = ProfileRules.merge(pending, ledger({ another }), cfg)
+		eq(#full, 1, "full map refuses")
+		for _, deliver in { true, false } do
+			local request = { paid = e.id, decide = e.payment, deliver = deliver }
+			local receiver = ProfileRules.merge(recipient.stored, ledger({ request }), cfg)
+			request.deliver = not deliver
+			local after = ProfileRules.merge(receiver, ledger({ request }), cfg)
+			eq(after.owned[ITEM] ~= nil, deliver, "first commit wins")
+			local finish = { paid = e.id, finalize = after.received[e.id] }
+			local final = ProfileRules.merge(pending, ledger({ finish, finish, e }), cfg)
+			eq(final.balance, if deliver then 0 else PRICE, "exactly one outcome")
+			eq(final.purchaseCredits[e.id] ~= nil, deliver, "credit iff delivered")
+			local ack =
+				{ id = "ack", sections = { [cfg.purchaseSection] = { [cfg.purchaseField] = { [e.id] = true } } } }
+			local stale = { id = "stale", sections = { [cfg.purchaseSection] = {} } }
+			local clean = ProfileRules.merge(final, ledger({ ack, stale, finish, e }), cfg)
+			eq(clean.purchaseCredits[e.id], nil, "acknowledged obligation stays cleared")
+			eq(clean.sections[cfg.purchaseSection][cfg.purchaseField][e.id], true, "ack retained")
+			eq(clean.balance, final.balance, "retry after trimming")
+		end
+		local short = ProfileRules.fresh()
+		local rejected = ProfileRules.merge(short, giver.ledger, cfg)
+		eq(rejected.payments[e.id].state, Payments.State.Refused, "rejection stored")
+		rejected.balance = PRICE
+		eq(ProfileRules.merge(rejected, giver.ledger, cfg).balance, PRICE, "refused never charged")
+		eq(next(rejected.purchaseCredits), nil, "no credit")
+	end
+)
+
+test("rollout blocks a held debit before a compatible budget is selected", function()
+	local cfg = table.clone(R)
+	cfg.settlement = true
+	local giver, recipient = heldGift(PRICE)
+	ProfileRules.release(giver)
+	giver.ledger.entries = {}
+	truthy(not ProfileRules.gift(giver, recipient, ITEM, "Giver", 0, cfg, true), "disabled")
+	eq(#giver.ledger.entries, 0, "no debit")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

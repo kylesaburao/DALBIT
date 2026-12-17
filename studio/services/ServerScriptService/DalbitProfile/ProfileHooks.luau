@@ -18,7 +18,7 @@
 --   ProfileHooks.eventPath(service, folder, event) -> string   the dotted path of an event under a service's folder
 --   ProfileHooks.onOrder(d, player, tableKey), ProfileHooks.onPerfect(d, player)   the two handlers (offline tests)
 --   ProfileHooks.connect(d)   d: { H (Kit.Profile.Hooks), foodEvents { Order, Perfect } (their paths), say (a warning once per key), watch, scope,
---       Rules, R, now, grantState, grant, order, met }
+--       Rules, R, now, mealArea (the area of the assigned table), grantState, grant, order, met }
 --       order(player, s, tableKey) an Order grant published (the server's, ProfileApiRuntime's)
 --       grantState(player, hook) -> State? the state a grant goes to, or nil with a warning (the server's)
 --       grant(player, s, ok, e) the grant rule's result, toasted and published (the server's)
@@ -34,6 +34,7 @@ local ProfileHooks = {}
 
 export type Deps = {
 	H: any,
+	mealArea: (tableKey: string) -> string?,
 	foodEvents: { Order: string, Perfect: string },
 	say: (key: string, message: string) -> (),
 	watch: (path: string, onFound: (Instance) -> ()) -> (),
@@ -62,7 +63,7 @@ local function eventOf(e: Instance): BindableEvent?
 	return nil
 end
 
-local function onMeal(d: Deps, player: any, mealId: any, info: any)
+function ProfileHooks.onMeal(d: Deps, player: any, mealId: any, info: any)
 	local s = d.grantState(player, d.H.MealComplete)
 	if s == nil or type(mealId) ~= "string" or type(info) ~= "table" then
 		return
@@ -79,7 +80,11 @@ local function onMeal(d: Deps, player: any, mealId: any, info: any)
 		start = if start ~= nil then start / MS else nil,
 		left = info.left,
 	}
-	d.grant(player, s, d.Rules.meal(s.session, ev, d.now(), d.R))
+	local ok, entry = d.Rules.meal(s.session, ev, d.now(), d.R)
+	if ok then
+		entry.area = d.mealArea(tableKey)
+	end
+	d.grant(player, s, ok, entry)
 	local chef = info.chef
 	if type(chef) == "table" then
 		local chefEv = { id = mealId, checked = info.checked == true, grilled = chef.grilled, burnt = chef.burnt }
@@ -134,7 +139,7 @@ function ProfileHooks.connect(d: Deps)
 		local event = eventOf(e)
 		if event ~= nil then
 			d.scope:add(event.Event:Connect(function(player, mealId, info)
-				onMeal(d, player, mealId, info)
+				ProfileHooks.onMeal(d, player, mealId, info)
 			end))
 		end
 	end)

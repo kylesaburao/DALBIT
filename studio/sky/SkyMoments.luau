@@ -42,12 +42,11 @@ local state: { handle: Handle?, listeners: { [number]: () -> () }, nextId: numbe
 
 function SkyMoments.register(handle: Handle)
 	state.handle = handle
-	state.listeners = {}
 end
 
 local function fire(handle: Handle, armedFor: number)
 	local current = handle.dronesEnd()
-	if current ~= armedFor then
+	if state.handle ~= handle or current ~= armedFor then
 		return -- the show was stopped or replaced since: its own arming speaks for it
 	end
 	for _, listener in state.listeners do
