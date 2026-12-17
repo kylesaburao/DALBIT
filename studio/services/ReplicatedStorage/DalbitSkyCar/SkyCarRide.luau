@@ -45,6 +45,7 @@
 --       Otherwise nil, and nil in a resting car with no destination.
 --   SkyCarRide.clock(view) -> number?   a view's clock in whole seconds: the Countdown's or the Flying view's seconds,
 --       nil for every other view (and a flight with no known touchdown)
+--   SkyCarRide.skipCurrent checks the original trip, living rider and seat after streaming
 --   SkyCarRide.admit(verb, who, dests, arg) -> (boolean, string?)
 --       the server's check of a remote verb (SkyCarNames.Verb). who: { seatedIn (the car whose seat holds them), near
 --       (the car whose prompt they are within reach of), car (the car the verb is for), state (its state) }; dests: the
@@ -422,7 +423,19 @@ local function admit(verb: string, who: Who, dests: { string }, arg: any): (bool
 	return true, nil
 end
 
+local function skipCurrent(
+	trip: Rider,
+	pending: Rider?,
+	original: unknown,
+	current: unknown,
+	seat: unknown,
+	nowSeated: unknown
+): boolean
+	return trip == pending and original ~= nil and original == current and seat ~= nil and seat == nowSeated
+end
+
 return table.freeze({
+	skipCurrent = skipCurrent,
 	State = State,
 	Event = Event,
 	Output = Output,

@@ -4,7 +4,7 @@
 -- pose (the plan's car model: leader profile, platoon delay and back offset, the rear axle trailing
 -- the front), turned along its axles, its spokes turned by the distance it has run; every signal lamp
 -- (tag TRAFFIC.lamp_tag, built by District) within TRAFFIC.signal_range follows the phase schedule
--- (CarModel.signals: DistrictPlan.SIGNALS, each node's offset). Cars and lamps further away keep their last state. The
+-- (CarModel.signals: DistrictPlan.SIGNALS, each node's offset). Distant cars hide and mute. Distant lamps retain their state. The
 -- server's cars stay where the build parked them.
 -- Mirror of studio/context/CarMotion.client.luau in the project folder.
 local RunService = game:GetService("RunService")
@@ -18,8 +18,8 @@ type StreetSoundNamesT = typeof(require(ReplicatedStorage.DalbitSound.StreetSoun
 local N = require(ReplicatedStorage:WaitForChild(SOUND_FOLDER):WaitForChild(NAMES_MODULE)) :: StreetSoundNamesT
 
 local model = script.Parent
-local DP = require(model:WaitForChild("DistrictPlan"))
-local CarModel = require(model:WaitForChild("CarModel"))
+local DP = require(model:WaitForChild(N.Module.DistrictPlan))
+local CarModel = require(model:WaitForChild(N.Module.CarModel))
 local TR = DP.TRAFFIC
 local cm = CarModel.new(DP)
 local CAR_R2 = TR.car_range * TR.car_range
@@ -29,6 +29,27 @@ local BULK = Enum.BulkMoveMode.FireCFrameChanged
 
 -- cars: every part with its offset from the car's frame (the pivot the build set); spokes also
 -- split into their place and turn, so a spin goes between them
+local function show(c, visible: boolean)
+	for _, part in c.parts do
+		part.LocalTransparencyModifier = if visible then 0 else 1
+	end
+	c.model:SetAttribute(N.Attr.InRange, visible)
+end
+
+local function place(c, x, y, h, s)
+	local frame = CarModel.frame(DP, x, y, h, c.len)
+	local cfs, offs = c.cfs, c.offs
+	for k = 1, #offs do
+		cfs[k] = frame * offs[k]
+	end
+	-- rolling forward along +x turns a wheel's top toward +x: a negative turn about z
+	local spin = CFrame.Angles(0, 0, -(s % (2 * math.pi * c.r)) / c.r)
+	for _, k in c.spokes do
+		cfs[k] = frame * c.spokeAt[k] * spin * c.spokeTurn[k]
+	end
+	workspace:BulkMoveTo(c.parts, cfs, BULK)
+end
+
 local fleet = {}
 for _, m in model:GetDescendants() do
 	if m:IsA("Model") and m:GetAttribute(N.Attr.Loop) then
@@ -48,10 +69,21 @@ for _, m in model:GetDescendants() do
 					end
 				end
 			end
-			table.insert(fleet, {
-				i = i, len = cm.cars[i].len, r = TR.shapes[cm.cars[i].type].r, parts = parts, offs = offs,
-				cfs = table.clone(offs), spokes = spokes, spokeAt = spokeAt, spokeTurn = spokeTurn,
-			})
+			local car = {
+				model = m,
+				i = i,
+				len = cm.cars[i].len,
+				r = TR.shapes[cm.cars[i].type].r,
+				parts = parts,
+				offs = offs,
+				cfs = table.clone(offs),
+				spokes = spokes,
+				spokeAt = spokeAt,
+				spokeTurn = spokeTurn,
+			}
+			show(car, false)
+			car.visible = false
+			table.insert(fleet, car)
 		end
 	end
 end
@@ -72,8 +104,15 @@ local function addLamp(p)
 		return
 	end
 	table.insert(lamps, {
-		part = p, pos = p.Position, off = off, ph = ph, colour = colour, litColor = litColor,
-		material = p.Material, color = p.Color, on = false,
+		part = p,
+		pos = p.Position,
+		off = off,
+		ph = ph,
+		colour = colour,
+		litColor = litColor,
+		material = p.Material,
+		color = p.Color,
+		on = false,
 	})
 	slotOf[p] = #lamps
 end
@@ -121,19 +160,7 @@ RunService.RenderStepped:Connect(function()
 	for _, c in fleet do
 		local x, y, h, s = cm:pose(c.i, now, true)
 		local dx, dy, dz = x - px, ROAD_Y - py, -y - pz
-		if dx * dx + dy * dy + dz * dz <= CAR_R2 then
-			local frame = CarModel.frame(DP, x, y, h, c.len)
-			local cfs, offs = c.cfs, c.offs
-			for k = 1, #offs do
-				cfs[k] = frame * offs[k]
-			end
-			-- rolling forward along +x turns a wheel's top toward +x: a negative turn about z
-			local spin = CFrame.Angles(0, 0, -(s % (2 * math.pi * c.r)) / c.r)
-			for _, k in c.spokes do
-				cfs[k] = frame * c.spokeAt[k] * spin * c.spokeTurn[k]
-			end
-			workspace:BulkMoveTo(c.parts, cfs, BULK)
-		end
+		CarModel.present(c, dx * dx + dy * dy + dz * dz <= CAR_R2, place, show, x, y, h, s)
 	end
 	for _, l in lamps do
 		local q = l.pos

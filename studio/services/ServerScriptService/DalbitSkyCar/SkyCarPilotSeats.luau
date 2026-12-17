@@ -15,9 +15,9 @@
 --                                       flight or leaving)
 --   SkyCarPilotSeats.guard(car)        the one seating rule: every free seat of a player car is Disabled, so nobody sits
 --                                       by touch; an occupied seat is never Disabled (that would eject its occupant)
---   SkyCarPilotSeats.sit(car, i, humanoid)   seats humanoid in seat i on purpose: freed from any seat first (Sit off, the
+--   SkyCarPilotSeats.sit(car, i, humanoid, valid?)   seats humanoid in seat i on purpose: freed from any seat first (Sit off, the
 --                                       sit a frame later), the seat enabled just before Seat:Sit, while it is alive and the
---                                       seat is free
+--                                       seat is free and valid still permits boarding
 -- The prompts: FLY a hold of Kit.SkyCar.Pilot.FlyHold on Kit.SkyCar.Pilot.FlyKey and FlyPad (apart from RIDE's key, so
 -- both show), its text Kit.SkyCar.Pilot.Words.Fly; RIDE a press on the engine's key, Kit.SkyCar.Words.Ride; both reach
 -- SkyCarSpots.reach over the car's seats and boarding points, as the fleet's RIDE does. Every client sees FLY; the
@@ -172,10 +172,10 @@ local function alive(h: Humanoid): boolean
 	return h.Parent ~= nil and h.Health > 0
 end
 
-function SkyCarPilotSeats.sit(car: PilotCar, i: number, humanoid: Humanoid)
+function SkyCarPilotSeats.sit(car: PilotCar, i: number, humanoid: Humanoid, valid: (() -> boolean)?)
 	local seat = car.seats[i]
 	local function sit()
-		if alive(humanoid) and seat.Occupant == nil then
+		if alive(humanoid) and seat.Occupant == nil and (valid == nil or valid()) then
 			seat.Disabled = false
 			seat:Sit(humanoid)
 		end

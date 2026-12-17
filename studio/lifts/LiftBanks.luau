@@ -80,6 +80,7 @@ export type Bank = {
 	serves: { [string]: boolean },
 	landings: { [string]: LiftBodies.Landing },
 	levels: { [string]: number },
+	levelsByPlate: { [LiftBodies.Plate]: { [string]: number } },
 	heights: { [string]: number },
 	served: Served,
 	tickets: boolean,
@@ -299,6 +300,7 @@ local function bank(
 		serves = {},
 		landings = {},
 		levels = {},
+		levelsByPlate = {},
 		heights = {},
 		served = served,
 		tickets = spec.tickets,
@@ -314,6 +316,9 @@ local function bank(
 		b.serves[key] = true
 		b.landings[key] = landing
 		b.levels[key] = landing.z
+		local levels = b.levelsByPlate[landing.frame] or {}
+		levels[key] = landing.z
+		b.levelsByPlate[landing.frame] = levels
 		b.heights[key] = FloorLanding.height(landing)
 	end
 	for k, setup in setups do

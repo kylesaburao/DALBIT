@@ -86,6 +86,48 @@ local function fallOf(lean: number, bearing: number): Vec3
 end
 local FALL = fallOf(LEAN, 20)
 
+test("cached geometry reranks for the camera and invalidates on plate, height, weather or cell", function()
+	local cache: RainPlan.Cache = {}
+	local cfg = table.clone(CFG)
+	cfg.maxBoxes = 1
+	local calls = 0
+	local function flat(): number
+		calls += 1
+		return 0
+	end
+	local function plan(x: number, y: number, fall: Vec3)
+		return RainPlan.plan({ X = x, Y = y, Z = 1 }, flat, fall, cfg, cache)
+	end
+	local down = fallOf(0, 0)
+	plan(1, 1, down)
+	local function refresh(why: string)
+		truthy(calls > 0, why)
+		calls = 0
+	end
+	refresh("cold")
+	local x = cfg.far.cell - 1
+	local boxes = plan(x, 1, down)
+	near(calls, 0, "same cell")
+	local expected = RainPlan.plan({ X = x, Y = 1, Z = 1 }, function()
+		return 0
+	end, down, cfg)
+	near(boxes[1].center.X, expected[1].center.X, "nearest box reranked")
+	plan(x, 2, down)
+	refresh("height")
+	plan(x + cfg.far.cell, 2, down)
+	refresh("cell")
+	plan(x + cfg.far.cell, 2, FALL)
+	refresh("wind")
+	cfg = table.clone(cfg)
+	plan(x + cfg.far.cell, 2, FALL)
+	refresh("new config")
+	RainPlan.plan({ X = x + cfg.far.cell, Y = 2, Z = 1 }, function()
+		calls += 1
+		return 1
+	end, FALL, cfg, cache)
+	refresh("new grid")
+end)
+
 type Rect = { x0: number, x1: number, z0: number, z1: number, h: number }
 type Scene = { ground: number?, rects: { Rect } }
 

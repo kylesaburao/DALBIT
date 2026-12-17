@@ -363,12 +363,12 @@ local function floorWeight(): number
 end
 
 -- the misty dawn's fog shown (before the floor's weight) and the server time it was last stepped (DawnMist.toward)
-local mistShown: number?, mistAt: number? = nil, nil
+local mistShown: number?, weatherUpdatedAt: number? = nil, nil
 local outdoorShown: number? = nil -- the outdoor weight shown (IndoorHaze.toward)
 local mask = SkyMaskLive.get()
 
 -- the weather's weights at server time `now`, the sky's place t and the floor's weight w
-local function weatherAt(now: number, t: number, w: number, dt: number): Weather
+local function weatherAt(now: number, t: number, w: number): Weather
 	local camera = workspace.CurrentCamera
 	local world = v[N.Inst.WeatherWorld]
 	local outside = w
@@ -380,9 +380,11 @@ local function weatherAt(now: number, t: number, w: number, dt: number): Weather
 		mistTarget = DawnMist.weight(t, mistMarks)
 	end
 	local rain = v.Rain -- the rain's fades set the fog's pace
-	local mistDt = if mistAt ~= nil then now - mistAt else 0
-	local fog = if rain ~= nil then DawnMist.toward(mistShown, mistTarget, mistDt, rain.inS, rain.outS) else mistTarget
-	mistShown, mistAt = fog, now
+	local weatherDt = if weatherUpdatedAt ~= nil then now - weatherUpdatedAt else 0
+	local fog = if rain ~= nil
+		then DawnMist.toward(mistShown, mistTarget, weatherDt, rain.inS, rain.outS)
+		else mistTarget
+	mistShown, weatherUpdatedAt = fog, now
 	local rainShown = rainLevel(sync, now)
 	local mist = DawnMist.clearOf(fog, rainShown) * w
 	local flash = 0
@@ -396,7 +398,7 @@ local function weatherAt(now: number, t: number, w: number, dt: number): Weather
 		local eye = camera.CFrame.Position
 		covered = mask.covered(eye.X, eye.Y, eye.Z)
 	end
-	local outdoor = IndoorHaze.toward(outdoorShown, covered, dt, v.Interiors.EaseS)
+	local outdoor = IndoorHaze.toward(outdoorShown, covered, weatherDt, v.Interiors.EaseS)
 	outdoorShown = outdoor
 	return { rain = rainShown * outside, mist = mist, flash = flash, outdoor = outdoor }
 end
@@ -505,7 +507,7 @@ local function update(dt: number)
 			look = mix(easeFrom, look, k)
 			look.ClockTime = clock
 		end
-		apply(look, w, weatherAt(now, t, w, dt), { scale = scale, exposure = exposure, scales = scales })
+		apply(look, w, weatherAt(now, t, w), { scale = scale, exposure = exposure, scales = scales })
 		shown, lastW, lastAt = look, w, os.clock()
 		lastScale, lastExposure = scale, exposure
 	end

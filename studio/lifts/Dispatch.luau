@@ -138,6 +138,7 @@
 --   Strand       { floor }                   the rider keep ran out with a player aboard: set them out in floor's hall
 --   Unreserved   { floor }                   a player's hall call took the reserved car (Players win), standing or
 --                                            riding from floor: its reservation is over
+local DispatchStops = require("./DispatchStops")
 local Dispatch = {}
 Dispatch.__index = Dispatch
 
@@ -179,7 +180,7 @@ type Car = {
 	plainEnd: number,
 }
 -- a car's stops: its car calls and its locked hall calls by way, each a set of floor positions
-type Stops = { calls: { [number]: boolean }, halls: { [number]: { [number]: boolean } } }
+type Stops = DispatchStops.Stops
 type Data = {
 	cfg: Cfg,
 	floors: { string },
@@ -251,7 +252,7 @@ Dispatch.Door = DOOR
 -- the rider keep's key among a car's holds
 local KEEP = table.freeze({})
 -- the hall calls' ways, up first (the order calls are placed and served in)
-local WAYS = table.freeze({ 1, -1 })
+local WAYS = DispatchStops.WAYS
 
 -- each car state's door state
 local DOORS = table.freeze({
@@ -378,15 +379,7 @@ end
 -- the car's stops: { calls (its car calls), halls = { [way] = its locked hall calls that way } }, each a set of floor
 -- positions (copies: an estimate may change them)
 function Dispatch._stopsOf(self: Dispatcher, car: Car): Stops
-	local halls = { [1] = {}, [-1] = {} }
-	for _, way in WAYS do
-		for i, n in self.halls[way] do
-			if n == car.n then
-				halls[way][i] = true
-			end
-		end
-	end
-	return { calls = table.clone(car.calls), halls = halls }
+	return DispatchStops.copy(self.halls, car.n, car.calls)
 end
 
 -- whether stops has one at floor position i (a car call, or a hall call either way)
@@ -453,21 +446,14 @@ function Dispatch._nextStop(self: Dispatcher, pos: number, dir: number, stops: S
 	return scan(dir) or scan(-dir)
 end
 
--- whether a hall call either way is locked to the car
-function Dispatch._holdsHall(self: Dispatcher, car: Car): boolean
-	for _, way in WAYS do
-		for _, n in self.halls[way] do
-			if n == car.n then
-				return true
-			end
-		end
-	end
-	return false
+function Dispatch._busy(self: Dispatcher, car: Car): boolean
+	return DispatchStops.busy(self.halls, car.n, car.calls)
 end
 
--- whether the car has anything to serve: a car call or a locked hall call
-function Dispatch._busy(self: Dispatcher, car: Car): boolean
-	return next(car.calls) ~= nil or self:_holdsHall(car)
+-- A stable publication has closed doors, no ride or hold, no direction and no calls.
+function Dispatch.idleFloor(self: Dispatcher, id: string): string?
+	local car = self:_car(id)
+	return if car.state == STATE.Idle and not self:_busy(car) then self.floors[car.idx] else nil
 end
 
 -- a car with no stop away from its floor forgets its direction, so its next stop is the nearer one

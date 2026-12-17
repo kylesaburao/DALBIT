@@ -18,6 +18,7 @@
 --                                                -- (FloorLanding.cframe's), nil where it is a straight rise
 --   LiftBodies.carryCar(model, from, to)         -- a car's Model carried so, its leaves' LiftSlide (world offsets)
 --                                                -- turned with it where the move turns (LiftParts.turnSlides)
+--   LiftBodies.sample uses LiftFrame.sample to convert one world position per rescue pass
 --   LiftBodies.localXY(v, frame, floor)          -- a world point's plan x and y on floor `floor` (planXY) in a bank's
 --                                                -- frame (LiftFrame.toLocal)
 --   LiftBodies.exclude(instances)                -- the box queries leave out these and their descendants
@@ -130,6 +131,16 @@ function LiftBodies.planZ(v: Vector3, floor: string): number
 	local _, _, z = planOf(v, floor)
 	return z
 end
+export type Plate = typeof(Kit.Site)
+function LiftBodies.sample(
+	samples: LiftFrame.Samples<Plate>,
+	plate: Plate,
+	frame: LiftFrame.Frame,
+	v: Vector3
+): (LiftGeometry.Point, number)
+	return LiftFrame.sample(samples, plate, frame, v, BuildingFrame.toPlate)
+end
+
 function LiftBodies.localXY(v: Vector3, frame: LiftFrame.Frame, floor: string): LiftGeometry.Point
 	return LiftFrame.toLocal(frame, LiftBodies.planXY(v, floor))
 end

@@ -80,6 +80,16 @@ test("the table has every rider state against every event", function()
 	end
 end)
 
+test("SKIP keeps the same rider and occupancy through streaming", function()
+	local trip = SkyCarRide.new()
+	local h, seat = {}, {}
+	check(SkyCarRide.skipCurrent(trip, trip, h, h, seat, seat), "same trip")
+	check(not SkyCarRide.skipCurrent(trip, trip, h, {}, seat, seat), "respawn")
+	check(not SkyCarRide.skipCurrent(trip, trip, h, h, seat, {}), "changed seats")
+	check(not SkyCarRide.skipCurrent(trip, SkyCarRide.new(), h, h, seat, seat), "new trip")
+	check(not SkyCarRide.skipCurrent(trip, nil, h, h, seat, seat), "left")
+end)
+
 -- one row per step: the rider's state, the event, the car's state in ctx, the expected state and outputs
 type Row = {
 	from: SkyCarRide.RiderState,

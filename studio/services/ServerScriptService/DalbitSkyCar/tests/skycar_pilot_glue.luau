@@ -30,9 +30,7 @@
 --     the beside spot losing to an outer ring, a canopy over the straight dive sending the car elsewhere rather than
 --     turning its bearing, bearings tried twice or out of order, a blocked deck or a roofed lobby not ending in NoSpot,
 --     and a refused summon (no access, cooldown, no spot) left unanswered;
---   - item 69's goal events: Flew or Touchdown dropped as too soon, or another verb let past the limiter; a burst of
---     one car's events queued as repeats, its rooftop or its most passengers lost in the merge, another car's events
---     merged into it, or the caller's record changed;
+--   - item 69's goal events: only observed travel counts and a rapid exit retains the full-car event
 --   - item 59's prompts: FLY and RIDE left off once a sink rests the car, or once its flight is refused or dropped (the
 --     pilot retaking it mid-sink), or shown while a scripted flight is under way or the car is leaving.
 -- Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
@@ -140,25 +138,15 @@ test(
 )
 
 -- ---------------------------------------------------------------- the server's truth
-test(
-	"low, stopped and roof by Kit.SkyCar.Flight; a Touchdown counts only low, its roof only where both agree",
-	function()
-		check(SkyCarPilotCheck.low(F.ExitDrop, F), "ExitDrop itself is not low")
-		check(not SkyCarPilotCheck.low(F.ExitDrop + EPS, F), "past ExitDrop is low")
-		check(
-			SkyCarPilotCheck.stopped(F.StillSpeed, F) and not SkyCarPilotCheck.stopped(F.StillSpeed + EPS, F),
-			"stopped"
-		)
-		local street = 10
-		check(SkyCarPilotCheck.roof(street + F.RoofAbove, street, F), "RoofAbove over the street is no roof")
-		check(not SkyCarPilotCheck.roof(street + F.RoofAbove - EPS, street, F), "under RoofAbove is a roof")
-		check(not SkyCarPilotCheck.roof(1e6, nil, F), "a roof with no street published")
-		eq(SkyCarPilotCheck.touchdown(true, true, false), nil, "a touchdown up high counted")
-		eq(SkyCarPilotCheck.touchdown(true, true, true), true, "an agreed roof refused")
-		eq(SkyCarPilotCheck.touchdown(true, false, true), false, "a claimed roof the server does not see paid")
-		eq(SkyCarPilotCheck.touchdown(false, true, true), false, "an unclaimed roof paid")
-	end
-)
+test("low, stopped and roof by Kit.SkyCar.Flight", function()
+	check(SkyCarPilotCheck.low(F.ExitDrop, F), "ExitDrop itself is not low")
+	check(not SkyCarPilotCheck.low(F.ExitDrop + EPS, F), "past ExitDrop is low")
+	check(SkyCarPilotCheck.stopped(F.StillSpeed, F) and not SkyCarPilotCheck.stopped(F.StillSpeed + EPS, F), "stopped")
+	local street = 10
+	check(SkyCarPilotCheck.roof(street + F.RoofAbove, street, F), "RoofAbove over the street is no roof")
+	check(not SkyCarPilotCheck.roof(street + F.RoofAbove - EPS, street, F), "under RoofAbove is a roof")
+	check(not SkyCarPilotCheck.roof(1e6, nil, F), "a roof with no street published")
+end)
 
 test("every refusal maps to a Failed reason, never its sentence", function()
 	local known: { [string]: boolean } = {}
@@ -468,39 +456,52 @@ test("heldStart: a paused flight keeps its pose while paused and goes on from it
 	)
 end)
 
-test("goal events: Flew and Touchdown kept past the gap, every other verb limited", function()
-	check(
-		SkyCarPilotCheck.kept(VERB.Flew) and SkyCarPilotCheck.kept(VERB.Touchdown),
-		"a goal event dropped as too soon"
-	)
-	for _, v in { VERB.Summon, VERB.SendAway, VERB.Lock, VERB.Unlock, VERB.Exit, VERB.Section, VERB.Rows } do
-		check(not SkyCarPilotCheck.kept(v), v .. " let past the limiter")
+test("dismissal during friendship lookup or deferred seating invalidates boarding", function()
+	local reg = SkyCarPilots.new(C)
+	run(reg, { event = SkyCarPilots.Event.Summon, ctx = VIP }, none)
+	local id = assert(SkyCarPilots.carOf(reg, VIP.player))
+	local car = assert(SkyCarPilots.car(reg, id))
+	run(reg, { event = SkyCarPilots.Event.Lock, ctx = { player = VIP.player, car = id } }, none)
+	local function eligible(): boolean
+		return SkyCarPilotCheck.boardable(car, SkyCarPilots.car(reg, id), false, true, true)
 	end
+	check(eligible(), "current")
+	check(not SkyCarPilotCheck.boardable(car, car, false, false, true), "replacement")
+	check(not SkyCarPilotCheck.boardable(car, car, false, true, false), "walked away")
+	run(reg, { event = SkyCarPilots.Event.SendAway, ctx = { player = VIP.player, car = id } }, none)
+	check(not eligible(), "dismissed")
 end)
 
-test(
-	"enqueue: a burst of one car's goal events merges into one, losing no goal; another car's waits its turn",
-	function()
-		local queue: { SkyCarPilotCheck.Event } = {}
-		-- land on the street, bounce, land on a roof inside the gap, then EXIT: each checked when it arrived
-		SkyCarPilotCheck.enqueue(queue, { owner = 7, car = 1, riders = 0, roof = false })
-		SkyCarPilotCheck.enqueue(queue, { owner = 7, car = 1, riders = 0, roof = true })
-		SkyCarPilotCheck.enqueue(queue, { owner = 7, car = 1, riders = 0, roof = false })
-		check(#queue == 1, "one car's burst queued as repeats (a goal counted twice)")
-		check(queue[1].roof, "the rooftop landing inside the gap lost")
-		local flew: { SkyCarPilotCheck.Event } = {}
-		SkyCarPilotCheck.enqueue(flew, { owner = 7, car = 1, riders = 5, roof = false })
-		SkyCarPilotCheck.enqueue(flew, { owner = 7, car = 1, riders = 2, roof = false })
-		check(flew[1].riders == 5, "CARRY FIVE FRIENDS lost to a later Flew with fewer aboard")
-		SkyCarPilotCheck.enqueue(flew, { owner = 7, car = 2, riders = 1, roof = false })
-		check(#flew == 2 and flew[2].car == 2, "another car's event merged into the first car's")
-		local event = { owner = 7, car = 3, riders = 1, roof = false }
-		local mine: { SkyCarPilotCheck.Event } = {}
-		SkyCarPilotCheck.enqueue(mine, event)
-		SkyCarPilotCheck.enqueue(mine, { owner = 7, car = 3, riders = 4, roof = true })
-		check(event.riders == 1 and not event.roof, "the caller's event changed by a later merge")
+test("observed travel, full restart and immediate exit deliver each edge synchronously", function()
+	local reg = SkyCarPilots.new(C)
+	local ctx = table.clone(VIP)
+	ctx.target = fleet()
+	run(reg, { event = SkyCarPilots.Event.Take, ctx = ctx }, none)
+	local id = assert(SkyCarPilots.carOf(reg, VIP.player))
+	local motion = { moving = false, travelling = false }
+	local function sample(moving: boolean, displaced: boolean, height: number, riders: number): { string }
+		local start, land = SkyCarPilotCheck.observe(motion, moving, displaced, height, F)
+		if not start and not land then
+			return {}
+		end
+		local effects = run(reg, {
+			event = if start then SkyCarPilots.Event.Flew else SkyCarPilots.Event.Touchdown,
+			ctx = { player = VIP.player, car = id, riders = riders, roof = true },
+		}, none)
+		return effects
 	end
-)
+	local all = C.Seats - 1
+	eq(#sample(false, false, 0, all), 0, "stationary")
+	eq(#sample(true, false, 0, all), 0, "speed without displacement")
+	eq(#sample(true, true, F.ExitDrop, 0), 1, "first flight")
+	eq(#sample(true, true, 0, all), 0, "low pass")
+	eq(#sample(false, true, F.LandHeight + EPS, all), 0, "hover")
+	eq(sample(false, true, F.LandHeight, all)[1], SkyCarPilots.Goal.RooftopLanding, "contact")
+	eq(#sample(false, false, 0, all), 0, "no replay")
+	local full = sample(true, true, F.ExitDrop, all)
+	run(reg, { event = SkyCarPilots.Event.PilotLeft, ctx = { player = VIP.player, car = id, riders = all } }, none)
+	eq(full[2], SkyCarPilots.Goal.CarriedFive, "full before exit within gap")
+end)
 
 -- the Play's summon from the bay deck (item 69): the player's root and the Gust tower point the old search took
 local DECK_ROOT = V.new(1461.9, 36.4, 37.0)

@@ -56,6 +56,19 @@ test("walking in eases the haze out, walking out eases it back, never faster tha
 	near(IndoorHaze.toward(0.5, true, -3, EASE_S), 0.5, "no step back in time")
 end)
 
+test("regular and sparse weather evaluations use the same elapsed time", function()
+	local function after(schedule: { number }): number
+		local shown, last = 1, 0
+		for _, t in schedule do
+			shown = IndoorHaze.toward(shown, true, t - last, EASE_S)
+			last = t
+		end
+		return shown
+	end
+	near(after({ 0.25, 0.5, 0.75, 1 }), after({ 1 }), "equal elapsed time")
+	near(after({ 0.1, EASE_S }), 0, "full transition")
+end)
+
 test("the factor takes the haze to its indoor scale and no further", function()
 	local scale = WeatherConfig.Indoor.Scale.Atmosphere.Haze
 	near(IndoorHaze.factor(scale, 1), 1, "outdoors")

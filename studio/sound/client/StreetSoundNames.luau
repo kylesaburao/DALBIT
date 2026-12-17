@@ -71,6 +71,7 @@ StreetSoundNames.Attr = table.freeze({
 	CrossingSteady = "CrossingSteady",
 	Node = "Node",
 	Phase = "Phase",
+	InRange = "TrafficInRange", -- local visibility published by CarMotion
 	Loop = "Loop",
 	Slot = "Slot",
 })

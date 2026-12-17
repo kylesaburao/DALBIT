@@ -44,6 +44,34 @@ local function resample(L, n, k0)
 	return xs, ys
 end
 
+-- Audio needs only this mapping, without profile resampling or wheel trails.
+function CarModel.slots(cars)
+	local indices, slots = {}, {}
+	for i, c in cars do
+		local row = indices[c.loop] or {}
+		indices[c.loop] = row
+		table.insert(row, i)
+		slots[i] = #row
+	end
+	return indices, slots
+end
+
+function CarModel.lookup(indices, loop: string, slot: number): number?
+	local row = indices[loop]
+	return if row then row[slot] else nil
+end
+
+-- The parked or stale pose must never become visible before placement.
+function CarModel.present(car, visible: boolean, place, show, x, y, h, s)
+	if visible then
+		place(car, x, y, h, s)
+	end
+	if car.visible ~= visible then
+		show(car, visible)
+		car.visible = visible
+	end
+end
+
 -- The model of a DistrictPlan table.
 function CarModel.new(plan)
 	local self = setmetatable({ plan = plan, loops = {}, cars = {} }, CarModel)
@@ -52,25 +80,47 @@ function CarModel.new(plan)
 		local T = plan.TRAFFIC.loops[L.id]
 		local xs, ys = resample(L, T.n, T.k0)
 		local rows = #L.profile
-		local t0, s0, v0, a, dur = table.create(rows), table.create(rows), table.create(rows), table.create(rows), table.create(rows)
+		local t0, s0, v0, a, dur =
+			table.create(rows), table.create(rows), table.create(rows), table.create(rows), table.create(rows)
 		for i, r in L.profile do
 			t0[i], s0[i], v0[i], a[i], dur[i] = r[1], r[2], r[3], r[4], r[5]
 		end
 		self.loops[L.id] = {
-			id = L.id, length = L.length, period = L.period, start = L.start, n = T.n, ds = L.length / T.n,
-			xs = xs, ys = ys, t0 = t0, s0 = s0, v0 = v0, a = a, dur = dur, rows = rows, trail = {},
+			id = L.id,
+			length = L.length,
+			period = L.period,
+			start = L.start,
+			n = T.n,
+			ds = L.length / T.n,
+			xs = xs,
+			ys = ys,
+			t0 = t0,
+			s0 = s0,
+			v0 = v0,
+			a = a,
+			dur = dur,
+			rows = rows,
+			trail = {},
 		}
 	end
-	local bySlot = {}
+	local indices, slots = CarModel.slots(plan.CARS)
+	self.indices = indices
 	for i, c in plan.CARS do
 		local ty = plan.CAR_TYPES[c.type]
 		local L = self.loops[c.loop]
 		local of = OV[1] * ty.len
 		local wb = ty.len * (1 - OV[1] - OV[2])
-		bySlot[c.loop] = (bySlot[c.loop] or 0) + 1
 		self.cars[i] = {
-			index = i, loop = L, type = c.type, len = ty.len, delay = c.delay, back = c.back, of = of, wb = wb,
-			slot = bySlot[c.loop], trail = self:trail(L, wb),
+			index = i,
+			loop = L,
+			type = c.type,
+			len = ty.len,
+			delay = c.delay,
+			back = c.back,
+			of = of,
+			wb = wb,
+			slot = slots[i],
+			trail = self:trail(L, wb),
 		}
 	end
 	return self
@@ -177,12 +227,7 @@ end
 
 -- The CARS index of a loop's slot (1-based, in CARS order).
 function CarModel:index(loop: string, slot: number): number?
-	for i, c in self.cars do
-		if c.loop.id == loop and c.slot == slot then
-			return i
-		end
-	end
-	return nil
+	return CarModel.lookup(self.indices, loop, slot)
 end
 
 return CarModel

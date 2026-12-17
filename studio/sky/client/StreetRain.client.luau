@@ -112,10 +112,12 @@ local function setRates(f: number)
 	end
 end
 
+-- SkyMaskLive reads a single immutable mask. Discard geometry when it is unavailable.
+local geometry: RainPlan.Cache = {}
 local warnedNoMask, warnedDropped = false, false
 -- the rain round camera onto the pool; false when the mask broke during the plan (nothing applied)
 local function replan(camera: RainPlan.Vec3): boolean
-	local boxes, dropped = RainPlan.plan(camera, live.maxIn, FALL, STREET)
+	local boxes, dropped = RainPlan.plan(camera, live.maxIn, FALL, STREET, geometry)
 	if dropped > 0 and not warnedDropped then
 		warnedDropped = true
 		warn(`{WHO}: the rain's plan dropped {dropped} boxes past WeatherConfig.Street.maxBoxes, the farthest first`)
@@ -151,6 +153,7 @@ local function update()
 		warn(`{WHO}: no sky mask (SkyMaskLive is not ready), so no rain falls`)
 	end
 	if camera == nil or f <= 0 or not isReady then
+		geometry.last = nil
 		if lastCamera ~= nil then
 			apply(RainPool.reconcile(pool, NONE))
 			lastCamera, shown = nil, 0

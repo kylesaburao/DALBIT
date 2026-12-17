@@ -73,7 +73,7 @@ end
 
 -- an emitter on every car's body, wired from the hums in turn
 local function wireHums(hums: { AudioPlayer })
-	local cm = CarModel.new(DP)
+	local indices = CarModel.slots(DP.CARS)
 	local mode = Enum.DistanceAttenuationMode:FromName(script:GetAttribute(N.Attr.HumMode))
 	if mode == nil then
 		warnOnce(N.Attr.HumMode, "no roll-off named by " .. N.Attr.HumMode .. ", so the cars are silent")
@@ -84,7 +84,10 @@ local function wireHums(hums: { AudioPlayer })
 		if d:IsA(N.Class.Model) then
 			local car = d :: Model
 			local loop = car:GetAttribute(N.Attr.Loop)
-			local i = if loop ~= nil then cm:index(loop, car:GetAttribute(N.Attr.Slot)) else nil
+			local slot = car:GetAttribute(N.Attr.Slot)
+			local i = if type(loop) == "string" and type(slot) == "number"
+				then CarModel.lookup(indices, loop, slot)
+				else nil
 			local body = car.PrimaryPart
 			if i ~= nil and body ~= nil then
 				local e = Instance.new("AudioEmitter")
@@ -92,10 +95,24 @@ local function wireHums(hums: { AudioPlayer })
 				e.DistanceAttenuationMode = mode
 				e.DistanceAttenuationBounds = bounds
 				e.Parent = body
-				local w = Instance.new("Wire")
-				w.SourceInstance = hums[(i - 1) % #hums + 1]
-				w.TargetInstance = e
-				w.Parent = e
+				local wire: Wire? = nil
+				local source = hums[(i - 1) % #hums + 1]
+				local function sync()
+					if car:GetAttribute(N.Attr.InRange) == true then
+						if wire == nil then
+							local w = Instance.new("Wire")
+							w.SourceInstance = source
+							w.TargetInstance = e
+							w.Parent = e
+							wire = w
+						end
+					elseif wire ~= nil then
+						wire:Destroy()
+						wire = nil
+					end
+				end
+				table.insert(connections, car:GetAttributeChangedSignal(N.Attr.InRange):Connect(sync))
+				sync()
 			end
 		end
 	end

@@ -121,6 +121,20 @@ end
 -- the car's state attributes, each set only when it changes, and its panel's buttons with them; an empty car standing at
 -- another floor (summoned) is moved there first
 local function publish(S: Runtime, car: Car)
+	local shown = car.shown
+	if
+		car.arrival == nil
+		and shown[ATTR.Ride] == nil
+		and shown[ATTR.Floor] == car.at
+		and shown[ATTR.Riding] == false
+		and shown[ATTR.Loading] == false
+		and shown[ATTR.Dir] == 0
+		and shown[ATTR.DoorState] == Dispatch.Door.Closed
+		and shown[ATTR.Calls] == ""
+		and Dispatch.idleFloor(car.bank.d, car.name) == car.at
+	then
+		return
+	end
 	local s = stateOf(car)
 	if not s.riding and s.floor ~= car.at then
 		moveTo(S, car, s.floor)
