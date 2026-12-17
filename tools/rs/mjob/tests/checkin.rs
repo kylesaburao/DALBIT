@@ -74,7 +74,7 @@ fn a_job_checks_in_each_stage_and_hands_its_task_to_the_check() {
         "{}",
         lines[0]
     );
-    for (index, stage) in ["worktree", "slots", "run", "report", "cleanup"].iter().enumerate() {
+    for (index, stage) in ["slots", "worktree", "run", "report", "cleanup"].iter().enumerate() {
         let step = format!("\"stage\":\"{stage}\",\"n\":{},\"total\":{STEPS}", index + 1);
         assert!(lines[index + 1].contains(&step), "{}", lines[index + 1]);
     }
@@ -101,7 +101,7 @@ fn under_a_parent_the_job_steps_the_parent_and_passes_it_on() {
             .all(|line| line.contains("\"task\":\"land:b4-x\",\"kind\":\"step\"")),
         "{lines:?}"
     );
-    assert!(lines[0].contains("\"stage\":\"mjob: worktree\""), "{}", lines[0]);
+    assert!(lines[0].contains("\"stage\":\"mjob: slots\""), "{}", lines[0]);
     assert!(
         lines.last().unwrap().contains("\"stage\":\"mjob: done pass\""),
         "{lines:?}"

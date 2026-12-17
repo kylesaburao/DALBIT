@@ -2,8 +2,8 @@
 //! flush interval even with no later call. It flushes at once when a flush is due and the flush lock is free.
 //! Otherwise it takes the pending lock without waiting (a second waiter exits at once), sleeps until the last
 //! flush's stamp is an interval old, takes the flush lock (waiting), lets go of the pending lock (so an event written
-//! from here on starts a waiter of its own), and flushes unless a flush started after this waiter did: that flush
-//! already copied the events this waiter was started for. It reads the time and sleeps through a [`Clock`]: the
+//! from here on starts a waiter of its own), and checks the journal again. A competing flush may have missed later coalesced events.
+//! It reads the time and sleeps through a [`Clock`]: the
 //! binary passes [`SystemClock`], and a test passes one it drives, so no test races the interval.
 
 use std::thread;
@@ -64,9 +64,6 @@ pub fn when_due(
     let flush_lock = lock::open(&paths.lock)?;
     lock::take(&flush_lock)?;
     drop(pending);
-    if due::read_stamp(&paths.stamp).is_some_and(|last| last > started) {
-        return Ok(Flushed::Skipped);
-    }
     run::run(paths, clock.now_ms())
 }
 

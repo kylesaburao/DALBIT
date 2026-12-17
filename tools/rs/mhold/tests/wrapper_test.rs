@@ -100,9 +100,11 @@ fn value(text: &str, key: &str) -> String {
 /// beside it.
 fn install(copy: &Path, text: &str) {
     write(copy, text, 0o755);
-    let helper = value(text, PREBUILT_KEY);
-    let real = workspace().join(WRAPPER).with_file_name(&helper);
-    write(&copy.with_file_name(&helper), &fs::read_to_string(real).unwrap(), 0o755);
+    for key in [PREBUILT_KEY, "TREE_PATH="] {
+        let helper = value(text, key);
+        let real = workspace().join(WRAPPER).with_file_name(&helper);
+        write(&copy.with_file_name(&helper), &fs::read_to_string(real).unwrap(), 0o755);
+    }
 }
 
 fn wrapper() -> Wrapper {

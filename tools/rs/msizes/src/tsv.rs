@@ -147,6 +147,36 @@ pub fn parse_disk(text: &str, file: &str) -> Result<DiskTable, Error> {
     Ok(table)
 }
 
+/// Focused scans carry their own total and requested scope, even if no scripts were returned.
+pub fn parse_scans<'a>(
+    files: &[(&'a str, &str)],
+) -> Result<(std::collections::BTreeSet<&'a str>, Vec<PlaceRow>), Error> {
+    let mut folders = std::collections::BTreeSet::new();
+    let mut rows = Vec::new();
+    for &(text, file) in files {
+        let mut lines = data_lines(text);
+        let invalid = || Error::Tsv {
+            file: file.to_owned(),
+            line: 1,
+            reason: "expected a row count and #folders scope; save one complete folder scan per file".to_owned(),
+        };
+        lines
+            .next()
+            .and_then(|(_, line)| page_total(line))
+            .ok_or_else(invalid)?;
+        let scope = lines
+            .next()
+            .and_then(|(_, line)| line.strip_prefix("#folders\t"))
+            .ok_or_else(invalid)?;
+        if scope.split(SEPARATOR).any(str::is_empty) || lines.any(|(_, line)| line.starts_with(COMMENT)) {
+            return Err(invalid());
+        }
+        folders.extend(scope.split(SEPARATOR));
+        rows.extend(parse_place(text, file)?);
+    }
+    Ok((folders, rows))
+}
+
 /// Reads a place TSV's `text` (the file named `file` in errors); see [`parse_place_files`].
 pub fn parse_place(text: &str, file: &str) -> Result<Vec<PlaceRow>, Error> {
     parse_place_files(&[(text, file)])

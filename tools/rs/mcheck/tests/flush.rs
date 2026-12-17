@@ -400,27 +400,23 @@ fn a_waiter_flushes_at_the_interval_end_on_a_test_clock() {
         lock::held(&s.pending()),
         "the waiter let go of the pending lock while it slept"
     );
-    append(
-        &s.root,
-        "a",
-        &[
-            line("a", 2, "2026-11-11T11:00:00.000Z"),
-            line("a", 3, "2026-11-11T11:00:01.000Z"),
-        ],
-    );
+    append(&s.root, "a", &[line("a", 2, "2026-11-11T11:00:00.000Z")]);
+    s.flush(&[]);
+    due::write_stamp(&s.stamp(), started + 1).unwrap();
+    append(&s.root, "a", &[line("a", 3, "2026-11-11T11:00:01.000Z")]);
     resume.send(()).unwrap();
     let flushed = done
         .recv_timeout(HANG_GUARD)
         .expect("hang: the waiter never returned")
         .unwrap();
-    assert!(matches!(flushed, Flushed::Ran { copied: 2, .. }), "{flushed:?}");
+    assert!(matches!(flushed, Flushed::Ran { copied: 1, .. }), "{flushed:?}");
     assert_eq!(
         due::read_stamp(&s.stamp()),
         Some(last + due::millis(FLUSH_INTERVAL)),
         "the flush ran at other than the interval's end"
     );
     assert!(!lock::held(&s.pending()), "a waiter is left");
-    assert_eq!(s.commits(), 2);
+    assert_eq!(s.commits(), 3);
     all_flushed(&s);
 }
 

@@ -1,0 +1,21 @@
+# Sourced by the checkout wrappers. Paired with mjob::targets::find.
+# Legacy names start with PATH_MARK and cannot distinguish a slash from a literal plus.
+TREE_PREFIX=v2
+tree_name() {
+  local escaped=${1//\~/\~t}
+  escaped=${escaped//$PATH_MARK/\~p}
+  print -r -- "$TREE_PREFIX${escaped//\//$PATH_MARK}"
+}
+
+sweep_trees() {
+  local gone decoded
+  for gone in $1/$TREE_PREFIX$PATH_MARK*(N/); do
+    decoded=${${gone:t}#$TREE_PREFIX}
+    decoded=${decoded//$PATH_MARK//}
+    decoded=${decoded//\~p/$PATH_MARK}
+    decoded=${decoded//\~t/\~}
+    # Leave unknown or malformed names alone.
+    [[ $(tree_name "$decoded") == ${gone:t} && ! -d $decoded ]] || continue
+    rm -rf -- $gone 2>/dev/null
+  done
+}

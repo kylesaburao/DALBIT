@@ -36,6 +36,7 @@ zmodload zsh/system  # zsystem flock
 SHARED_TARGET=/private/tmp/moonlight-rs-target  # the machine's Rust builds: the locks, every checkout's target
 LOCK_NAME=hudicons.lock
 TREES_DIR=hudicons-trees  # in the shared folder: one folder per checkout, named by its path
+TREE_PATH=tree_path  # reversible checkout names and cleanup, beside this wrapper
 PATH_MARK=+  # stands for each / in that name (cargo's release builds fail to strip under a path holding %)
 TARGET_NAME=target  # in a checkout's folder: its cargo target
 TREE_LOCK=lock  # in a checkout's folder: the lock its build and link run under
@@ -73,7 +74,8 @@ prebuilt_where $PWD || exit $?
 top=$PREBUILT_TOP
 recipe="build --release -q -p $CRATE"
 shared=${CARGO_TARGET_DIR:-$SHARED_TARGET}
-tree=$shared/$TREES_DIR/${top//\//$PATH_MARK}
+source ${0:A:h}/$TREE_PATH || exit $?
+tree=$shared/$TREES_DIR/$(tree_name "$top") || exit $?
 own=$tree/$BIN_NAME
 if [[ -n ${(P)BUILD_PHASE_ENV-} ]]; then  # the build phase, under HOLD's slots
   zsystem flock -f tree_fd $tree/$TREE_LOCK || exit $?
@@ -90,9 +92,7 @@ fi
 # flock opens a lock file but doesn't create it
 mkdir -p $tree && : >> $shared/$LOCK_NAME && : >> $tree/$TREE_LOCK || exit $?
 zsystem flock -f lock_fd $shared/$LOCK_NAME || exit $?
-for gone in $shared/$TREES_DIR/$PATH_MARK*(N/); do  # a checkout's folder; silent, since one left costs only disk
-  [[ -d ${${gone:t}//$PATH_MARK//} ]] || rm -rf -- $gone 2>/dev/null
-done
+sweep_trees $shared/$TREES_DIR
 zsystem flock -u $lock_fd
 prebuilt_find $top $PREBUILT_CACHE $BIN_NAME $recipe $own && exec $own "$@"
 if command -v $CAP > /dev/null; then $CAP --quiet --shared $shared >> $shared/$CAP_LOG 2>&1; fi

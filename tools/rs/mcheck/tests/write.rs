@@ -160,3 +160,18 @@ fn a_writer_with_a_dot_keeps_its_whole_name_and_dot_names_are_refused() {
         assert_eq!(output.status.code(), Some(USAGE_EXIT), "{writer}");
     }
 }
+
+#[test]
+fn torn_final_newline_reserves_the_completed_event_id() {
+    let root = test_dir("torn-lf");
+    assert!(run(&root, &["note", "t", "first", "--writer", "w"]).status.success());
+    let path = journal(&root, "w");
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, text.trim_end()).unwrap();
+    assert!(run(&root, &["done", "t", "pass", "--writer", "w"]).status.success());
+    let events = lines(&root, "w");
+    assert_eq!(events.len(), 2);
+    assert_eq!(int(&events[0], "seq"), 1);
+    assert_eq!(int(&events[1], "seq"), 2);
+    assert!(events[1].contains("\"kind\":\"done\""));
+}

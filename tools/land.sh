@@ -31,7 +31,7 @@
 #      running, no docker/compose.yaml in the tree). A failed build or check stops with `container: FAIL at
 #      <build|checks>: <last line>`; a pass prints `container: passed (<what ran>)` in the summary after the gate line;
 #   4. --dry-run stops before this step. git fetch; when main moved past the tested main (catch_up), a rebase onto it,
-#      and no suite, Rust check or gate reruns for what main changed. A clean rebase pushes at once; a conflict in any
+#      and no suite, Rust check or gate reruns for what main changed. A clean rebase repeats step 2 before pushing; a conflict in any
 #      file stops, naming the files. Then git push origin <branch>:main, a fast-forward or nothing (never forced); a
 #      rejected push repeats the fetch, the catch-up and the push, up to PUSH_RETRIES retries. Once origin's main is
 #      the pushed sha, a branch landing deletes its worktree's own cargo target (OWN_TARGET, tools/rs/README.md
@@ -196,7 +196,9 @@ range_review() {  # what base..head holds that docs/DIRECTOR.md "Several directo
   local -a reasons generated show vanish deleted_dirs added_dirs
   local -a sinks=($(show_data_folders))
   local st p d sink ref
-  for st p in ${(f)"$(git diff --name-status --no-renames $base $head | tr '\t' '\n')"}; do
+  local changes
+  changes=$(setopt pipefail; git diff --name-status --no-renames $base $head | tr '\t' '\n') || { stop 2 "cannot review $base..$head"; return 1 }
+  for st p in ${(f)changes}; do
     [[ $p == $PROJECT ]] && reasons+=("$PROJECT changes (a serve restart and the user's yes)")
     for sink in $sinks; do [[ $p == $sink* ]] && show+=($p); done
     [[ $p == $SHOW_TOOLS/*manifest.json ]] && show+=($p)
@@ -332,8 +334,9 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
     return 1
   fi
   tested=$now
-  sha=$(git rev-parse HEAD)
-  return 0
+  sha=$(git rev-parse HEAD) || { stop 4 "cannot read rebased HEAD"; return 1 }
+  # A prior clearance belongs to the reviewed range only.
+  review_candidate $sha 0
 }
 
 container_step() {  # step 3's container half, in the checkout the caller stands in; uses the caller's tested, run,
@@ -385,21 +388,25 @@ container_step() {  # step 3's container half, in the checkout the caller stands
   return 0
 }
 
+review_candidate() {  # refresh land_steps' director reasons, notes and size_dirs for this candidate
+  local note
+  range_review $tested $1 || return 1
+  if [[ -n $director ]]; then
+    (( $2 )) || { print -r -- "needs the director: $director"; return 3 }
+    print -r -- "director cleared: $director"
+  fi
+  for note in $notes; do print -r -- $note; done
+  return 0
+}
+
 land_steps() {  # steps 2 to 5 on the checkout the caller (land_branch, land_commits) stands in, its HEAD the tip to land;
                  # uses the caller's top, logs, tested, branch (the ref pushed), label and rerun, and the dry and
                  # cleared flags of land
   # 2. what the director must handle
-  local docs=0 director note
+  local docs=0 director
   local -a notes size_dirs
   docs_only && docs=1
-  range_review $tested HEAD
-  if [[ -n $director ]] && (( cleared )); then
-    print -r -- "director cleared: $director"
-  elif [[ -n $director ]]; then
-    print -r -- "needs the director: $director"
-    return 3
-  fi
-  for note in $notes; do print -r -- $note; done
+  review_candidate HEAD $cleared || return $?
 
   local suites_line gate_line container_line=""
   local -a run
@@ -424,7 +431,7 @@ land_steps() {  # steps 2 to 5 on the checkout the caller (land_branch, land_com
     local tries=0
     while true; do
       child git fetch -q origin || { stop 4 "git fetch origin failed"; return 1 }
-      catch_up $logs || return 1
+      catch_up $logs || return $?
       child git push -q origin "$branch:main" > $logs/push.log 2>&1 && break
       (( ++tries > PUSH_RETRIES )) && { stop 4 "push rejected $tries times ($logs/push.log); rerun tools/land.sh $rerun"; return 1 }
     done
@@ -441,6 +448,8 @@ land_steps() {  # steps 2 to 5 on the checkout the caller (land_branch, land_com
   (( $#size_dirs && ! dry )) && sizes=1
   if (( sizes )); then
     director_line="director: the Source-size check (docs/ops/rojo.md \"Rojo quirks\"): its place side and the compare below"
+  elif [[ -n $director ]]; then
+    director_line="director cleared: $director"
   elif (( deletes )); then
     director_line="director: nothing to do ($deletes file deletes; every folder survives, none adds files beside them)"
   fi

@@ -106,6 +106,14 @@ fn run_text(disk: &Path, make: impl FnOnce(&tsv::DiskTable) -> Result<String, Er
     }
 }
 
+fn shell_word(word: &str) -> String {
+    if !word.is_empty() && word.bytes().all(|b| b.is_ascii_alphanumeric() || b"./_-".contains(&b)) {
+        word.to_owned()
+    } else {
+        format!("'{}'", word.replace('\'', "'\\''"))
+    }
+}
+
 fn run_digest(disk: &Path, digest_file: &Path) -> i32 {
     let result = (|| {
         let table = tsv::parse_disk(&read(disk)?, &disk.display().to_string())?;
@@ -115,11 +123,15 @@ fn run_digest(disk: &Path, digest_file: &Path) -> i32 {
     match result {
         Ok(report) => {
             let mut text = digest::render(&report);
-            if !report.passed() {
-                let folders: Vec<String> = report.folders().iter().map(|name| format!("{FOLDER} {name}")).collect();
+            if !report.folders().is_empty() {
+                let folders: Vec<String> = report
+                    .folders()
+                    .iter()
+                    .map(|name| format!("{FOLDER} {}", shell_word(name)))
+                    .collect();
                 text.push_str(&format!(
                     "rows: {PROGRAM} {SNIPPET} {} {}\n",
-                    disk.display(),
+                    shell_word(&disk.display().to_string()),
                     folders.join(" ")
                 ));
             }
@@ -140,11 +152,11 @@ fn run_compare(disk: &Path, places: &[PathBuf], folders_only: bool) -> i32 {
             .iter()
             .map(|(text, name)| (text.as_str(), name.as_str()))
             .collect();
-        let place_rows = tsv::parse_place_files(&files)?;
         if folders_only {
-            compare(&digest::restrict(&disk_table, &place_rows), &place_rows)
+            let (folders, rows) = tsv::parse_scans(&files)?;
+            compare(&digest::restrict(&disk_table, &folders), &rows)
         } else {
-            compare(&disk_table, &place_rows)
+            compare(&disk_table, &tsv::parse_place_files(&files)?)
         }
     })();
     match result {

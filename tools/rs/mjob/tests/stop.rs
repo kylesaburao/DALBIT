@@ -198,6 +198,9 @@ fn sigterm_while_waiting_for_slots() {
         (stage == STAGE_SLOTS).then(|| entry.path())
     });
 
+    let paths = JobPaths::new(&folder);
+    assert!(!paths.worktree.exists());
+    assert!(!status::read(&paths.log).unwrap().sources_loaded);
     let exit = terminate(&mut fake);
     let log = assert_stopped(&fixture, &folder, exit);
     assert!(
@@ -207,4 +210,22 @@ fn sigterm_while_waiting_for_slots() {
     for slot in held {
         holder.release(slot).unwrap();
     }
+}
+
+#[test]
+fn broken_status_does_not_skip_cleanup() {
+    let fixture = Fixture::new("broken-status");
+    let mut fake = start_fake(&fixture, &SLEEPS);
+    let (folder, _) = wait_for("ready", || ready_line(&fixture.jobs_root));
+    let paths = JobPaths::new(&folder);
+    fs::remove_file(&paths.status).unwrap();
+    fs::create_dir(&paths.status).unwrap();
+    assert!(!terminate(&mut fake).success());
+    assert!(!paths.worktree.exists());
+    assert!(!git(&fixture.repo, &["worktree", "list"]).contains("/wt"));
+    let log = fs::read_to_string(paths.log).unwrap();
+    assert!(
+        log.contains("mjob: error:") && log.contains("removed worktree"),
+        "{log}"
+    );
 }

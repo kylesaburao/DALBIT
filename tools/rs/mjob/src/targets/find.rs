@@ -19,6 +19,8 @@ pub const TREES_SUFFIX: &str = "-trees";
 pub const TARGET_NAME: &str = "target";
 /// The wrappers' PATH_MARK: a checkout's folder in a trees folder is its path with this for each `/`.
 pub const PATH_MARK: char = '+';
+/// bin/tree_path's reversible namespace. Legacy names are discovered but always protected.
+pub const TREE_PREFIX: &str = "v2";
 /// The porcelain worktree list's line naming a worktree, before its path.
 const WORKTREE_KEY: &str = "worktree ";
 /// A main checkout's `.git` (a folder; a linked worktree's is a file).
@@ -83,7 +85,13 @@ pub fn targets(caller: &Path, shared: Option<&Path>, own_target: Option<&Path>) 
             continue;
         }
         let (path, worktree) = (canonical(&target), canonical(&worktree));
-        let protected = worktree == caller
+        let legacy = target
+            .parent()
+            .and_then(Path::file_name)
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with(PATH_MARK));
+        let protected = legacy
+            || worktree == caller
             || main.as_ref() == Some(&worktree)
             || is_real_folder(&worktree.join(GIT_DIR))
             || own.as_ref() == Some(&path);
@@ -113,7 +121,12 @@ pub fn wrapper_targets(shared: &Path) -> Vec<(PathBuf, PathBuf)> {
             let Some(name) = checkout.file_name().map(|n| n.to_string_lossy().into_owned()) else {
                 continue;
             };
-            if name.starts_with(PATH_MARK) {
+            if let Some(encoded) = name.strip_prefix(TREE_PREFIX).filter(|s| s.starts_with(PATH_MARK)) {
+                let path = encoded.replace(PATH_MARK, "/").replace("~p", "+").replace("~t", "~");
+                if path.replace('~', "~t").replace(PATH_MARK, "~p").replace('/', "+") == encoded {
+                    pairs.push((checkout.join(TARGET_NAME), PathBuf::from(path)));
+                }
+            } else if name.starts_with(PATH_MARK) {
                 pairs.push((checkout.join(TARGET_NAME), PathBuf::from(name.replace(PATH_MARK, "/"))));
             }
         }
