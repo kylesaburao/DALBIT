@@ -8,17 +8,18 @@
 --   NpcPlan.retryRadius(cfg)         -- the narrow agent's radius a walk plans again at when the cfg's finds no path:
 --                                    -- cfg.AgentRadiusUmbra (Kit.Npc's, UMBRA's 3-wide aisles) when under
 --                                    -- cfg.AgentRadius, else nil (a cfg already that narrow, or without it)
---   NpcPlan.plan(radius, widen, narrow, compute, isPocket) -- the plan (below): its points, path and how (a Plan
+--   NpcPlan.plan(radius, widen, narrow, compute, isPocket, keep?) -- the plan (below): its points, path and how (a Plan
 --                                    -- value, nil at radius), or nil when no plan finds a path
 --   NpcPlan.ring(dirs, turn)         -- dirs flat unit directions { dx, dz } round a centre, the first along the +X
 --                                    -- of a frame turned turn (radians about world +Y, NpcCast.turnAt; world +X at 0)
 --   NpcPlan.legReach(cfg)            -- how far from a goal no plan reaches a final leg's stand point may be (below)
---   NpcPlan.finalLeg(goal, cfg, turn, q) -- the final leg to a goal no plan reaches (below): its stand point, the
+--   NpcPlan.finalLeg(goal, cfg, turn, q, keep?) -- the final leg to a goal no plan reaches (below): its stand point, the
 --                                    -- path's points there and the path, or nil
 --   NpcPlan.Way                      -- how a way reaches its goal past a plan (NpcPlan.way): Leg, Short; each value is
 --                                    -- also the count it adds to (WalkStats.stats: finalLegs, shortPaths)
---   NpcPlan.way(goal, tolerance, cfg, turn, at, plan, q) -- a walk's way to goal (below): its points, path, how (a
+--   NpcPlan.way(goal, tolerance, cfg, turn, at, plan, q, keep?) -- a walk's way to goal (below): its points, path, how (a
 --                                    -- Plan or Way value, nil at radius) and the leg's start (a Leg's), or nil
+-- A supplied keep() cancels the plan after a yielding query, before another probe or fallback.
 -- The final leg: a goal the navmesh misses (a table's approach on a turned Building, where the world-axis cells by the
 -- table hold no walkable floor while floor a stud or two off does) is reached by a path to the nearest stand point
 -- that one reaches within legReach, then a straight walk in, when that leg is clear. NpcWalk.walkTo and the
@@ -65,12 +66,19 @@ function NpcPlan.plan<W, P>(
 	widen: number?,
 	narrow: number?,
 	compute: (number) -> ({ W }?, P?),
-	isPocket: ({ W }) -> boolean
+	isPocket: ({ W }) -> boolean,
+	keep: (() -> boolean)?
 ): ({ W }?, P?, string?)
 	local points, path = compute(radius)
+	if keep ~= nil and not keep() then
+		return nil, nil, nil
+	end
 	if points ~= nil then
 		if widen ~= nil and isPocket(points) then
 			local wide, widePath = compute(widen)
+			if keep ~= nil and not keep() then
+				return nil, nil, nil
+			end
 			if wide ~= nil then
 				return wide, widePath, PLAN.Widened
 			end
@@ -79,6 +87,9 @@ function NpcPlan.plan<W, P>(
 	end
 	if narrow ~= nil then
 		local slim, slimPath = compute(narrow)
+		if keep ~= nil and not keep() then
+			return nil, nil, nil
+		end
 		if slim ~= nil then
 			return slim, slimPath, PLAN.Narrowed
 		end
@@ -106,7 +117,13 @@ end
 -- goal's height, whose leg in is clear (legClear) and to which a path is found (pathTo: asked for every such
 -- candidate, StandRings * StandDirs at most, since the nearest ring can lie wholly in the goal's own cell); nil when
 -- none is
-function NpcPlan.finalLeg<W, P>(goal: Point, cfg: { [string]: any }, turn: number, q: LegQueries<W, P>): (Point?, { W }?, P?)
+function NpcPlan.finalLeg<W, P>(
+	goal: Point,
+	cfg: { [string]: any },
+	turn: number,
+	q: LegQueries<W, P>,
+	keep: (() -> boolean)?
+): (Point?, { W }?, P?)
 	local step = NpcPlan.legReach(cfg) / cfg.StandRings
 	local dirs = NpcPlan.ring(cfg.StandDirs, turn)
 	for i = 1, cfg.StandRings do
@@ -115,6 +132,9 @@ function NpcPlan.finalLeg<W, P>(goal: Point, cfg: { [string]: any }, turn: numbe
 			local f = q.floorOf(goal.X + d[1] * r, goal.Y, goal.Z + d[2] * r)
 			if f ~= nil and math.abs(f.Y - goal.Y) <= cfg.StandStep and q.legClear(f, goal) then
 				local points, path = q.pathTo(f)
+				if keep ~= nil and not keep() then
+					return nil, nil, nil
+				end
 				if points ~= nil then
 					return f, points, path
 				end
@@ -140,9 +160,13 @@ function NpcPlan.way<W, P>(
 	turn: number,
 	at: (W) -> Point,
 	plan: () -> ({ W }?, P?, string?),
-	q: LegQueries<W, P>
+	q: LegQueries<W, P>,
+	keep: (() -> boolean)?
 ): ({ W }?, P?, string?, Point?)
 	local points, path, how = plan()
+	if keep ~= nil and not keep() then
+		return nil, nil, nil, nil
+	end
 	if points ~= nil then
 		local last = at(points[#points])
 		if gap(last, goal) <= tolerance then
@@ -165,7 +189,10 @@ function NpcPlan.way<W, P>(
 			return nil, nil
 		end,
 	}
-	local stand, found, foundPath = NpcPlan.finalLeg(goal, cfg, turn, held)
+	local stand, found, foundPath = NpcPlan.finalLeg(goal, cfg, turn, held, keep)
+	if keep ~= nil and not keep() then
+		return nil, nil, nil, nil
+	end
 	if stand ~= nil and found ~= nil then
 		return found, foundPath, WAY.Leg, stand
 	end

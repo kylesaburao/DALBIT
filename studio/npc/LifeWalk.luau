@@ -243,6 +243,9 @@ local function go(
 	end
 	npc.cfg = S.cfg
 	r.walking, r.doorVenues = false, nil
+	if keep ~= nil and not keep() then
+		return false, N.Why.Halted
+	end
 	if not ok then
 		warn("Life: " .. tostring(r.name) .. " could not walk: " .. tostring(arrived))
 		return false, N.Why.Error
@@ -702,7 +705,7 @@ local function walkWant(r: Walker, want: WantRecord): boolean
 		end
 		opts = alone(opts)
 	end
-	if why == N.Why.Halted then
+	if why == N.Why.Halted or (keep ~= nil and not keep()) then
 		if want.what == What.Board and tracing() then
 			local x, y = planOf(r.npc.root.Position)
 			local tx, ty = planOf(want.points[1])

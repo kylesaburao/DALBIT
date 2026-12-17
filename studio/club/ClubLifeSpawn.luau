@@ -111,15 +111,34 @@ local function castBody(S: S, npc: State.Npc, kind: string, slot: number)
 	bodies[slot] = npc
 end
 
+-- Both the initial cast and returning waves can reach a slot. Claim it before creating a body.
+local function buildSlot(S: S, kind: string, slot: number, look: Cast.Look): State.Npc?
+	local bodies = S.castBodies[kind]
+	local existing = if bodies ~= nil then bodies[slot] else nil
+	if existing ~= nil and table.find(S.npcs, existing) ~= nil then
+		return nil
+	end
+	return Cast.build(S.castWaves, kind, slot, function()
+		local npc = Spots.spawnNpc(S, look)
+		if npc ~= nil then
+			if not S.castOn then
+				Exit.remove(S, npc)
+				return nil
+			end
+			castBody(S, npc, kind, slot)
+		end
+		return npc
+	end)
+end
+
 -- a pit dancer's body for its entry, set to its area (nil when it could not be built, warned by ClubLifeSpots)
 local function pitBody(S: S, entry: Cast.Entry, slot: number): State.Npc?
-	local npc = Spots.spawnNpc(S, entry.look)
+	local npc = buildSlot(S, KIND.Pit, slot, entry.look)
 	if npc == nil then
 		return nil
 	end
 	npc.area = S.geo.pitArea
 	npc.clubber = entry.clubber
-	castBody(S, npc, KIND.Pit, slot)
 	return npc
 end
 
@@ -142,7 +161,7 @@ local function dancerAt(S: S, entry: Cast.Entry, k: number, dancingCount: number
 		first = S.rng:NextNumber(C.StartMin, C.DanceTime[2])
 	else
 		warn("ClubLifeSpawn: skipping " .. tostring(npc.name) .. ": no free spot or seat")
-		npc.model:Destroy()
+		Exit.remove(S, npc)
 		return
 	end
 	Spots.loadDances(npc)
@@ -172,14 +191,13 @@ function ClubLifeSpawn.vip(S: S)
 		return
 	end
 	for slot, look in vipLooks do
-		local npc = Spots.spawnNpc(S, look)
+		local npc = buildSlot(S, KIND.Vip, slot, look)
 		if npc ~= nil then
 			npc.area = S.geo.vipArea
-			castBody(S, npc, KIND.Vip, slot)
 			local spot = Spots.freeSpot(S, npc)
 			if spot == nil then
 				warn("ClubLifeSpawn: skipping " .. tostring(npc.name) .. ": no free VIP spot")
-				npc.model:Destroy()
+				Exit.remove(S, npc)
 				continue
 			end
 			npc.spot = spot
@@ -195,12 +213,11 @@ end
 -- the VIP floor's look of slot spawned again, its VIP look attribute set (nil when it could not be built)
 local function vipBody(S: S, slot: number): State.Npc?
 	local look = S.vipLooks[slot]
-	local npc = Spots.spawnNpc(S, look)
+	local npc = buildSlot(S, KIND.Vip, slot, look)
 	if npc == nil then
 		return nil
 	end
 	npc.area = S.geo.vipArea
-	castBody(S, npc, KIND.Vip, slot)
 	npc.model:SetAttribute(C.VipLookAttribute, table.find(EventLooks.LOOKS, look))
 	return npc
 end
@@ -236,7 +253,7 @@ local function missing(S: S, kind: string, count: number): { number }
 end
 
 -- the returning slots one at a time, the venue's ArriveRate apart, while the level still wants the cast
-local function returnAll(S: S)
+local function returnAll(S: S, current: () -> boolean)
 	local gap = 1 / Kit.ShowVenues[S.venue.id].Crowd.ArriveRate
 	local slots: { { kind: string, slot: number } } = {}
 	for _, slot in missing(S, KIND.Pit, #S.castLooks) do
@@ -246,7 +263,7 @@ local function returnAll(S: S)
 		table.insert(slots, { kind = KIND.Vip, slot = slot })
 	end
 	for _, s in slots do
-		if not S.castOn then
+		if not S.castOn or not current() then
 			return
 		end
 		local npc = if s.kind == KIND.Pit then pitBody(S, S.castLooks[s.slot], s.slot) else vipBody(S, s.slot)
@@ -258,7 +275,7 @@ local function returnAll(S: S)
 end
 
 function ClubLifeSpawn.returning(S: S)
-	task.spawn(returnAll, S)
+	task.spawn(returnAll, S, Cast.wave(S.castWaves))
 end
 
 return table.freeze(ClubLifeSpawn)

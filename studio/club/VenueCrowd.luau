@@ -47,6 +47,7 @@
 --   adapter   -- the bodies: spawn(lookIndex, at) -> Body? (nil when it fails), walkTo(body, point, done) (a new walk
 --             -- replaces the body's current one; a replaced walk's done may still fire and is ignored), retire(body)
 --             -- (out of sight at the exit it stands at), look(arrival) -> lookIndex (the looks provider); optional
+--             -- unseen(body) skips the exit walk for a cancelled arrival still outside the world;
 --             -- at(body) -> Point?: where a body that moves off its arrival spot dances now, for its exit (nil: that spot)
 --   warn      -- (reason, detail?) -> (): ClubWarn's Warner shape, which says each reason and detail once
 -- Leavers go newest arrival first, so the spots nearest the list's start (a spread's first dancers, nearest the stage;
@@ -72,6 +73,7 @@ export type Adapter = {
 	walkTo: (body: Body, point: Point, done: () -> ()) -> (),
 	retire: (body: Body) -> (),
 	look: (arrival: number) -> number,
+	unseen: ((body: Body) -> boolean)?,
 	at: ((body: Body) -> Point?)?,
 }
 export type SpotOpts = {
@@ -127,6 +129,7 @@ type RunnerData = {
 	staying: { Entry },
 	leaving: { Entry },
 	taken: { [number]: boolean },
+	building: number,
 	connections: { Disconnect },
 	running: boolean,
 }
@@ -209,10 +212,36 @@ local function arrive(d: RunnerData)
 		o.warn(REASON.NoEntrance, o.id)
 		return
 	end
+	-- Reserve against other ticks during construction. A stop replaces the whole reservation set.
+	local reservations = d.taken
+	reservations[spot] = true
+	d.building += 1
 	local body = o.adapter.spawn(o.adapter.look(d.arrivals), at)
+	if not d.running or reservations ~= d.taken then
+		if body ~= nil then
+			o.adapter.retire(body)
+		end
+		return
+	end
+	d.building -= 1
+	reservations[spot] = nil
 	if body == nil then
 		o.warn(REASON.SpawnFailed, o.id)
 		return
+	end
+	if #d.staying >= d.target then
+		o.adapter.retire(body)
+		return
+	end
+	local free = o.free
+	if free ~= nil and not free(spot) then
+		local replacement = freeSpot(d)
+		if replacement == nil then
+			o.warn(REASON.NoFreeSpot, o.id)
+			o.adapter.retire(body)
+			return
+		end
+		spot = replacement
 	end
 	d.taken[spot] = true
 	local entry: Entry = { body = body, spot = spot, state = STATE.Arriving }
@@ -231,7 +260,12 @@ local function leave(d: RunnerData)
 	end
 	local o = d.o
 	d.taken[entry.spot] = nil
+	local unseen = o.adapter.unseen
 	entry.state = STATE.Leaving
+	if unseen ~= nil and unseen(entry.body) then
+		o.adapter.retire(entry.body)
+		return
+	end
 	table.insert(d.leaving, entry)
 	local at = o.adapter.at
 	local now = if at ~= nil then at(entry.body) else nil
@@ -267,11 +301,19 @@ local function step(d: RunnerData, now: number)
 	if not d.running or not d.o.enabled() then
 		return
 	end
-	local delta = d.flowState:step(now, #d.staying, d.target)
+	-- A yielding adapter can outlive this run, including through a stop and restart.
+	local reservations = d.taken
+	local delta = d.flowState:step(now, #d.staying + d.building, d.target)
 	for _ = 1, delta.arrive do
+		if not d.running or reservations ~= d.taken then
+			return
+		end
 		arrive(d)
 	end
 	for _ = 1, delta.leave do
+		if not d.running or reservations ~= d.taken then
+			return
+		end
 		leave(d)
 	end
 end
@@ -311,7 +353,8 @@ local function stop(d: RunnerData)
 		end
 		table.clear(list)
 	end
-	table.clear(d.taken)
+	d.taken = {}
+	d.building = 0
 	d.flowState = CrowdFlow.new(d.o.flow)
 end
 
@@ -324,6 +367,7 @@ function VenueCrowd.new(o: Opts): Runner
 		staying = {},
 		leaving = {},
 		taken = {},
+		building = 0,
 		connections = {},
 		running = false,
 	}

@@ -134,23 +134,46 @@ end
 
 -- the arrival: to its spot (claimed when still free; set onto it only when truly stuck, the reason warned), then
 -- dancing until it is sent out
-local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, done: () -> ())
+local function arrive(S: S, b: Body, mine: number, done: () -> ())
 	local npc = b.npc
 	b.busy = true
-	if spot ~= nil and Claims.claim(S.geo.pitArea.key(spot), npc) then
-		npc.spot = spot
-	end
 	if not frontStops(S, b, mine) then
 		Spots.release(npc)
 		b.busy = false
 		return
 	end
+	local function current(): boolean
+		return b.walks == mine and not b.retired and npc.model.Parent ~= nil
+	end
+	local function ownsSpot(): boolean
+		return npc.spot ~= nil and Claims.owner(npc.area.key(npc.spot)) == npc
+	end
+	local at: Vector3
 	local ok: boolean, why: string? = false, nil
-	Exit.through(S, npc, function(): boolean
-		ok, why = NpcWalk.walkTo(npc, at, C.SpotReach)
-		return ok
-	end)
-	if b.walks ~= mine or b.retired or npc.model.Parent == nil then
+	while current() do
+		if not ownsSpot() then
+			npc.spot = Spots.freeSpot(S, npc)
+		end
+		if npc.spot == nil then
+			task.wait(C.Tick)
+			continue
+		end
+		at = npc.area.spots[npc.spot]
+		local function keep(): boolean
+			return current() and ownsSpot()
+		end
+		Exit.through(S, npc, function(): boolean
+			if not keep() then
+				return false
+			end
+			ok, why = NpcWalk.walkTo(npc, at, C.SpotReach, nil, nil, keep)
+			return ok
+		end)
+		if keep() then
+			break
+		end
+	end
+	if not current() or not ownsSpot() then
 		Spots.release(npc)
 		b.busy = false
 		return
@@ -266,27 +289,29 @@ function ClubLifeExtras.adapter(S: S, looks: { VenueLooks.Look }, points: { Poin
 			end
 			npc.area = S.geo.pitArea
 			local b: Body = { npc = npc, walks = 0, entered = false, busy = false, retired = false }
-			task.spawn(enter, S, b)
 			return b
+		end,
+		unseen = function(body: VenueCrowd.Body): boolean
+			return not (body :: Body).entered
 		end,
 		walkTo = function(body: VenueCrowd.Body, point: Point, done: () -> ())
 			local b = body :: Body
 			b.walks += 1
 			local mine = b.walks
-			task.spawn(function()
-				hold(function(): boolean
-					return not b.entered and not b.retired
-				end)
-				if b.retired or b.walks ~= mine then
-					return
-				end
+			if mine == 1 then
 				local spot = spotOf[point]
-				if mine == 1 then
-					arrive(S, b, spot, ClubLifeExtras.world(point), mine, done)
-				else
-					depart(S, b, mine, done)
+				if spot ~= nil and Claims.claim(S.geo.pitArea.key(spot), b.npc) then
+					b.npc.spot = spot
 				end
-			end)
+				task.spawn(function()
+					enter(S, b)
+					if b.entered and not b.retired and b.walks == mine then
+						arrive(S, b, mine, done)
+					end
+				end)
+			else
+				task.spawn(depart, S, b, mine, done)
+			end
 		end,
 		retire = function(body: VenueCrowd.Body)
 			local b = body :: Body
@@ -296,6 +321,8 @@ function ClubLifeExtras.adapter(S: S, looks: { VenueLooks.Look }, points: { Poin
 			b.retired = true
 			if b.entered then
 				task.spawn(retire, S, b)
+			else
+				Exit.remove(S, b.npc)
 			end
 		end,
 		look = function(arrival: number): number

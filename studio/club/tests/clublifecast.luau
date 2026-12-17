@@ -63,6 +63,33 @@ end
 
 local RULES = { HouseRules = HouseRules, Clubbers = Clubbers }
 
+test("a return wave supersedes an older loop without rebuilding its in-flight slot", function()
+	local waves = Cast.waves()
+	local first = Cast.wave(waves)
+	local count = 0
+	local function build()
+		count += 1
+		return count
+	end
+	local function start()
+		local body = Cast.build(waves, "pit", 1, function()
+			coroutine.yield()
+			return build()
+		end)
+		assert(body == 1, "reservation lost")
+		if first() then
+			Cast.build(waves, "pit", 2, build)
+		end
+	end
+	local pending = coroutine.create(start)
+	assert(coroutine.resume(pending))
+	local second = Cast.wave(waves)
+	assert(Cast.build(waves, "pit", 1, build) == nil, "duplicate slot")
+	assert(coroutine.resume(pending))
+	assert(second() and not first() and count == 1, "old wave resumed")
+	assert(Cast.build(waves, "pit", 2, build) == 2, "new wave missed next slot")
+end)
+
 test("split: the dancer pool in order, and the DJ's look", function()
 	local all = looks(3, "dancer", "D")
 	table.insert(all, 2, { name = "Hina", role = "dj" })
