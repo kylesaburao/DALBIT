@@ -29,7 +29,7 @@ fn the_walkability_lines_are_the_pythons() {
 fn every_check_line_is_the_pythons() {
     let reg = floors().registry;
     let mut out = Vec::new();
-    run(&reg, &Kit::of_this_checkout(), &mut out).unwrap();
+    assert_eq!(run(&reg, &Kit::of_this_checkout(), &mut out).unwrap(), 0);
     let got = String::from_utf8(out).unwrap();
     // the Python prints the sheet's `WxH` line first, which `run` leaves to the sheet
     let want = ORACLE.split_once('\n').unwrap().1;

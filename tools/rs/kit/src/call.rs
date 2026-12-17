@@ -53,7 +53,13 @@ impl Machine<'_> {
                     return Ok(Values::one(Slot { val, sources }));
                 }
             }
-            Val::Func(id) if self.depth < MAX_CALL_DEPTH => return self.call_function(*id, &args),
+            Val::Func(id) if self.depth < MAX_CALL_DEPTH => {
+                let mut result = self.call_function(*id, &args, &f.sources)?;
+                for slot in &mut result.items {
+                    slot.sources.add(&f.sources);
+                }
+                return Ok(result);
+            }
             _ => {}
         }
         let trace = self.trace_expr(expr, env, escape, REASON_CALL, expr.span);
@@ -63,11 +69,13 @@ impl Machine<'_> {
 
     /// Runs Luau function `f` with `args` bound to its parameters (missing ones `nil`), the rest its varargs, and
     /// returns its values.
-    fn call_function(&mut self, f: FuncId, args: &Values) -> Result<Values, KitError> {
+    fn call_function(&mut self, f: FuncId, args: &Values, declaration: &Sources) -> Result<Values, KitError> {
         let func = &self.heap.funcs[f];
         let (body, mut env, file) = (func.body.clone(), func.env.clone(), func.file);
         for (i, param) in body.params.iter().enumerate() {
-            self.heap.binds.push(args.get(i));
+            let mut value = args.get(i);
+            value.sources.add(declaration);
+            self.heap.binds.push(value);
             env = bind(&env, param, self.heap.binds.len() - 1);
         }
         let varargs = if body.vararg {

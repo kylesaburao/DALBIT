@@ -219,3 +219,24 @@ fn turned_panels_against_turned_blocks_and_prisms() {
         "{kept_checked} kept, {removed_checked} removed samples"
     );
 }
+
+#[test]
+fn contact_at_tolerance_keeps_the_face_but_crossings_cut() {
+    let panel = Panel::new(Frame::IDENTITY, &[v(-2., -2.), v(2., -2.), v(2., 2.), v(-2., 2.)], 2.).unwrap();
+    // Binary fractions make exact contact independent of decimal rounding.
+    for (depth, tol, expected) in [
+        (0., 0., 16.),
+        (0.0625, 0.125, 16.),
+        (0.125, 0.125, 16.),
+        (0.25, 0.125, 12.),
+        (1., 1., 16.),
+        (1.5, 1., 12.),
+    ] {
+        for side in [-1., 1.] {
+            let block = block_at(Vec3::new(0., 0., side * (1.5 - depth)), Vec3::new(2., 2., 1.));
+            let cut = cut_panel(&panel, &[block], 0., tol).unwrap();
+            let area: f64 = cut.kept.iter().map(|p| p.area).sum();
+            assert!((area - expected).abs() < EPS, "depth {depth}, tolerance {tol}: {area}");
+        }
+    }
+}

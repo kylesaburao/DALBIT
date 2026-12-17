@@ -2,8 +2,7 @@
 //!
 //! [`run`] prints them all: the clearance report (with the restroom pairs and the lobby vitrine), the extras, the
 //! corona, UMBRA's spine, the HWA overhead pieces, the column wraps, the door plates and the walkability lines.
-//! Where the Python raises, a report panics with the Python's error. The Python always exits 0, so a violation is a
-//! printed line, never a status.
+//! Where the Python raises, a report panics with the Python's error. The returned count is the number of unreachable walk targets.
 
 use std::io::{self, Write};
 
@@ -21,7 +20,7 @@ pub mod wraps;
 ///
 /// # Errors
 /// When `out` fails.
-pub fn run(reg: &Registry, kit: &kit::Kit, out: &mut impl Write) -> io::Result<()> {
+pub fn run(reg: &Registry, kit: &kit::Kit, out: &mut impl Write) -> io::Result<usize> {
     clearance::clearance_report(reg, kit, out)?;
     extras::extras_report(reg, out)?;
     overhead::corona_report(out)?;
@@ -29,6 +28,5 @@ pub fn run(reg: &Registry, kit: &kit::Kit, out: &mut impl Write) -> io::Result<(
     overhead::overhead_report(out)?;
     wraps::wraps_report(reg, out)?;
     wraps::door_plates_report(reg, out)?;
-    walk::walk_report(reg, out)?;
-    Ok(())
+    walk::walk_report(reg, out)
 }
