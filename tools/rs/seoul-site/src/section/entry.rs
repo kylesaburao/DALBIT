@@ -105,15 +105,52 @@ pub fn run(root: &Path, mode: Mode) -> Result<Outcome, SiteError> {
     outcomes.push(tables_fresh(&built.rows, &page.elements)?);
     let table = tier_table(root)?;
     let report = check_report(&table, &outcomes)?;
-    if mode == Mode::Write {
-        written.extend(write(&folder, &page)?);
-    }
+    let blocking_fail = report.counts().blocking_fail > 0;
+    written.extend(publish(mode, blocking_fail, &folder, &page)?);
     Ok(Outcome {
         unexplained: diff.unexplained().len(),
         checks: report.lines(),
-        blocking_fail: report.counts().blocking_fail > 0,
+        blocking_fail,
         page,
         same,
         written,
     })
+}
+
+/// The diagnostic copy is independent of publication to the served folder.
+fn publish(mode: Mode, blocked: bool, folder: &Path, page: &Page) -> Result<Vec<PathBuf>, SiteError> {
+    if mode == Mode::Write && !blocked {
+        write(folder, page)
+    } else {
+        Ok(Vec::new())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rejected_site_keeps_the_previous_page() -> Result<(), Box<dyn std::error::Error>> {
+        let folder = std::env::temp_dir().join(format!("site-reject-{}", std::process::id()));
+        std::fs::create_dir(&folder)?;
+        let module = luaupage::ModuleText {
+            name: "Site".into(),
+            text: "candidate".into(),
+        };
+        let page = Page {
+            modules: vec![module],
+            elements: vec![],
+            hidden: vec![],
+        };
+        let path = &paths(&folder, &page)[0];
+        std::fs::write(path, "original")?;
+        assert!(publish(Mode::Write, true, &folder, &page)?.is_empty());
+        assert_eq!(std::fs::read_to_string(path)?, "original");
+        assert_eq!(publish(Mode::Write, false, &folder, &page)?.len(), 1);
+        assert_eq!(std::fs::read_to_string(path)?, "candidate");
+        std::fs::remove_file(path)?;
+        std::fs::remove_dir(folder)?;
+        Ok(())
+    }
 }

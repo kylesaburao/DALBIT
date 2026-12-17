@@ -22,10 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::SiteError;
 
-/// The file under the repo root.
-pub const FACTS_PATH: &str = "tools/rs/seoul-facades/facts/towers.json";
-/// The file's shape this reader takes (`seoul_facades::facts::SCHEMA`).
-pub const SCHEMA: u32 = 3;
+pub use seoul_core::facts::tower_key::{FACTS_PATH, SCHEMA};
 /// The namespace of the facts' source id.
 pub const FACTS_SOURCE: &str = "facts";
 /// The towers' facts' key in [`FACTS_SOURCE`] (`facts.towers`).
@@ -339,6 +336,14 @@ mod tests {
         }
         let (id, _, _) = f.source().unwrap();
         assert_eq!(id, source_id().unwrap());
+    }
+
+    #[test]
+    fn a_changed_grade_footprint_invalidates_the_site_source() {
+        let mut facts = from_repo(&repo()).unwrap();
+        let (_, initial, _) = facts.source().unwrap();
+        facts.towers[0].footprint[0].x += 1.0;
+        assert_ne!(facts.source().unwrap().1, initial);
     }
 
     #[test]

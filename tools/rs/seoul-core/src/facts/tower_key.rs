@@ -5,6 +5,11 @@
 
 use serde::{Deserialize, Serialize};
 
+/// The Towers publication read by Site and Below, relative to the repository.
+pub const FACTS_PATH: &str = "tools/rs/seoul-facades/facts/towers.json";
+/// Version of the published tower geometry.
+pub const SCHEMA: u32 = 3;
+
 /// NEEDLE's key (`seoul_towers_values.py:71`, `TOWERS[0][0]`; `seoul_production_rigtable.TOWER_NEEDLE`).
 pub const NEEDLE: &str = "Needle";
 /// GUST's key (`seoul_towers_values.py:73`, `TOWERS[1][0]`).

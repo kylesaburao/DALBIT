@@ -2,7 +2,7 @@
 //! 3): the doors (kind, centre, clear width, frame on each side, head, and the glass line's inner face as a plan
 //! segment over the clear width), the hall (its floor outline, counter-clockwise, and its floor and ceiling z), the
 //! core (an outline), and the columns and jambs (outlines with z ranges), all in plan studs. Their one reader is
-//! [`read`], which takes the fact's path: until b6's turn lands the fact, the crate reads its copy at [`FIXTURE`].
+//! [`read`], which takes the published file's path. Tests can also exercise a pinned [`FIXTURE`].
 //! A tower's fields this crate doesn't read are ignored; the records it reads deny unknown fields.
 
 use std::collections::BTreeMap;
@@ -12,8 +12,7 @@ use serde::Deserialize;
 
 use crate::error::{BelowError, Result, page};
 
-/// The fact's schema this reader takes.
-pub const SCHEMA: u32 = 3;
+pub use seoul_core::facts::tower_key::{FACTS_PATH, SCHEMA};
 /// The crate's copy of b6's fact (b6-64-item30 at 4e30e1ddd, `tools/rs/seoul-facades/facts/towers.json`), under the
 /// crate.
 pub const FIXTURE: &str = "tests/fixtures/towers.json";

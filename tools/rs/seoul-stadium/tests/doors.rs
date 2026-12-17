@@ -180,6 +180,21 @@ fn the_closure_appends_only_twice_the_same_and_passes_its_checks() {
     );
 }
 
+#[test]
+fn a_parseable_extra_newline_is_not_byte_parity() {
+    let original = committed();
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("stadium-newline");
+    std::fs::create_dir_all(&folder).unwrap();
+    for module in &original.modules {
+        let path = folder.join(module.path.file_name().unwrap());
+        std::fs::write(path, format!("{}\n", module.original)).unwrap();
+    }
+    let drifted = Pages::read(&folder).unwrap();
+    for (module, (_, text)) in drifted.modules.iter().zip(drifted.texts().unwrap()) {
+        assert_ne!(module.original.as_ref(), text);
+    }
+}
+
 /// The parts the closure wrote on a decoded page (its last `n`).
 fn tail(d: &DecodedSection, n: usize) -> &[Part] {
     &d.rows.parts[d.rows.parts.len() - n..]

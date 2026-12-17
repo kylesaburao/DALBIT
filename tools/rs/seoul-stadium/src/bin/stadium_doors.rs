@@ -84,7 +84,6 @@ fn go(write: bool) -> Result<u8, DoorsError> {
     let ctx = Frames::load(&root)?;
     let radius = Kit::load(&root)?.number(&RADIUS_PATH)?;
     let committed = Pages::read(&root.join(PAGES_DIR))?;
-    let on_disk = committed.texts()?;
     let mut pages = committed.clone();
     let probe = committed.decode()?;
     let model_of = |name: &str| {
@@ -100,7 +99,11 @@ fn go(write: bool) -> Result<u8, DoorsError> {
     append(&mut pages, &rows)?;
     let texts = pages.texts()?;
     let joints = spec::joints(&ctx).ok_or_else(|| DoorsError::Value("a joint has no exit at an offset".to_owned()))?;
-    let section = on_disk.first().map(|(_, t)| t.as_str()).unwrap_or_default();
+    let section = committed
+        .modules
+        .first()
+        .map(|m| m.original.as_ref())
+        .unwrap_or_default();
     let table = TierTable::load(&root.join(TIER_TABLE))?;
     let mut report = Report::new(&table);
     for o in outcomes(&pages, section, &ctx, radius, &joints)? {
@@ -112,13 +115,14 @@ fn go(write: bool) -> Result<u8, DoorsError> {
         rows.models.len(),
         rows.meta.len()
     );
+    let accepted = report.exit_code() == PASS_EXIT;
     let mut differ = 0;
-    for ((path, text), (_, old)) in texts.iter().zip(&on_disk) {
-        if text == old {
+    let mut changed = Vec::new();
+    for ((path, text), module) in texts.iter().zip(&committed.modules) {
+        if text == module.original.as_ref() {
             println!("stadium_doors: same {}", shown(&root, path));
-        } else if write {
-            std::fs::write(path, text).map_err(|e| DoorsError::Io(format!("{}: {e}", path.display())))?;
-            println!("stadium_doors: wrote {}", shown(&root, path));
+        } else if write && accepted {
+            changed.push((path.as_path(), text.as_str(), module.original.as_ref()));
         } else {
             differ += 1;
             println!("stadium_doors: differs {}", shown(&root, path));
@@ -127,11 +131,63 @@ fn go(write: bool) -> Result<u8, DoorsError> {
     for line in report.lines() {
         println!("{line}");
     }
-    Ok(if report.exit_code() != PASS_EXIT {
+    publish(&changed)?;
+    for (path, _, _) in changed {
+        println!("stadium_doors: wrote {}", shown(&root, path));
+    }
+    Ok(if !accepted {
         EXIT_CHECK_FAILED
     } else if differ > 0 {
         EXIT_DIFFERS
     } else {
         EXIT_SAME
     })
+}
+
+/// Replace a page only after its complete text has been written beside it.
+fn replace(path: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let temp = path.with_extension(format!("stadium-{}.tmp", std::process::id()));
+    let mut file = std::fs::File::create_new(&temp)?;
+    let result = file.write_all(text.as_bytes());
+    drop(file);
+    let result = result.and_then(|()| std::fs::rename(&temp, path));
+    if result.is_err() {
+        let _ = std::fs::remove_file(temp);
+    }
+    result
+}
+
+/// Restore earlier replacements on a later failure. Keep both diagnostics if recovery fails.
+fn publish(changed: &[(&Path, &str, &str)]) -> Result<(), DoorsError> {
+    for (i, &(path, text, _)) in changed.iter().enumerate() {
+        if let Err(e) = replace(path, text) {
+            let mut message = format!("{}: {e}", path.display());
+            for &(previous, _, original) in changed[..i].iter().rev() {
+                if let Err(err) = replace(previous, original) {
+                    message.push_str(&format!("; restore {}: {err}", previous.display()));
+                }
+            }
+            return Err(DoorsError::Io(message));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_second_page_restores_the_section() -> std::io::Result<()> {
+        let folder = std::env::temp_dir().join(format!("stadium-pages-{}", std::process::id()));
+        std::fs::create_dir(&folder)?;
+        let section = folder.join("root.luau");
+        let page = folder.join("absent").join("page.luau");
+        std::fs::write(&section, "initial\n")?;
+        assert!(publish(&[(&section, "new", "initial\n"), (&page, "parts", "")]).is_err());
+        assert_eq!(std::fs::read_to_string(&section)?, "initial\n");
+        std::fs::remove_file(section)?;
+        std::fs::remove_dir(folder)
+    }
 }

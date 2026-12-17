@@ -213,7 +213,8 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     let pages = inputs.repo.join(checks::PEER_PAGES);
     let mut site = SiteData::load()?;
     let places = places::read_run(inputs.repo, &pages)?;
-    let (mut seat_fit, fit_lines) = fit::seat_fit(&band::page_portal(&pages)?, &site)?;
+    let portal = band::page_portal(&pages)?;
+    let (mut seat_fit, fit_lines) = fit::seat_fit(&portal, &site)?;
     seat_fit.heads = fit::heads(&places);
     let joints = fit::joints(&cx, &forms)?;
     (seat_fit.openings, seat_fit.drum) = fit::drum(&cx, &joints);
@@ -237,7 +238,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         altitude_m: datum::ALTITUDE_M,
     };
     let mut checked = Vec::new();
-    let band_inputs = band::BandInputs::read(&inputs.repo.join(checks::PEER_PAGES), &kit)?;
+    let band_inputs = band::BandInputs::from_portal(&portal, &kit)?;
     let mut band_solids = Vec::new();
     for key in seoul_towers::towers::ALL {
         let built = stage1
