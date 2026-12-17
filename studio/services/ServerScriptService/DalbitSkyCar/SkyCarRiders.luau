@@ -125,26 +125,39 @@ local function exitFrame(pad: Pad, taken: { SkyCarTypes.Vec }): CFrame
 	return SkyCarCar.frame(spot)
 end
 
--- SKIP: the destination streams in around the rider (bounded), then the rider is freed from the seat and stood there;
--- a player with no character left to move is answered Failed
-local function skipTo(player: Player, pad: Pad, failed: (Player, SkyCarTypes.Verb) -> ())
-	local at = exitFrame(pad, bodies())
-	local ok, err = pcall(player.RequestStreamAroundAsync, player, at.Position, C.StreamWait)
-	if not ok then
-		say(tostring(err), MODULE .. "a SKIP's streaming request failed: " .. tostring(err))
-	end
-	if player.Parent == nil then
-		return
-	elseif player.Character == nil then
-		say(VERB.Skip, MODULE .. "a SKIP found no character to move")
-		failed(player, VERB.Skip)
-		return
-	end
-	LiftBodies.place(player, at)
-end
-
 function SkyCarRiders.new(state: State, deps: Deps): Riders
 	local self = {} :: Riders
+	local pending: { [Player]: Rider } = {}
+
+	-- The original seat occupancy and rider identify this trip across streaming.
+	local function skipTo(player: Player, pad: Pad, car: Car, trip: Rider)
+		local h = humanoidOf(player)
+		local seat = if h ~= nil then h.SeatPart else nil
+		if h == nil or seat == nil or not seat:IsA("Seat") or table.find(car.seats, seat) == nil then
+			deps.failed(player, VERB.Skip)
+			return
+		end
+		pending[player] = trip
+		local at = exitFrame(pad, bodies())
+		local ok, err = pcall(player.RequestStreamAroundAsync, player, at.Position, C.StreamWait)
+		if not ok then
+			say(tostring(err), MODULE .. "a SKIP's streaming request failed: " .. tostring(err))
+		end
+		local active = pending[player]
+		if active == trip then
+			pending[player] = nil
+		end
+		local model = player.Character
+		if
+			player.Parent == nil
+			or model == nil
+			or not alive(h)
+			or not SkyCarRide.skipCurrent(trip, active, h, humanoidOf(player), seat, h.SeatPart)
+		then
+			return
+		end
+		LiftBodies.place(model, at)
+	end
 
 	-- seats the player in the car; false when there is no one alive to seat or no free seat
 	local function seatIn(car: Car, player: Player): boolean
@@ -224,7 +237,7 @@ function SkyCarRiders.new(state: State, deps: Deps): Riders
 				local pad = if o.dest ~= nil then SkyCarPads.arrival(state.bays, o.dest) else nil
 				car.riders[player] = nil
 				if pad ~= nil then
-					task.spawn(skipTo, player, pad, deps.failed)
+					task.spawn(skipTo, player, pad, car, rider)
 				end
 				did(pad ~= nil)
 			end
@@ -302,6 +315,7 @@ function SkyCarRiders.new(state: State, deps: Deps): Riders
 			car.occupants[i], car.satAt[i] = now, deps.now()
 			local player = Players:GetPlayerFromCharacter(now.Parent)
 			if player ~= nil then
+				pending[player] = nil
 				self.event(car, player, { kind = RE.Sat, seat = seat.Name })
 			end
 		end
@@ -355,6 +369,7 @@ function SkyCarRiders.new(state: State, deps: Deps): Riders
 		for _, humanoid in table.clone(car.occupants) do
 			local player = Players:GetPlayerFromCharacter(humanoid.Parent)
 			if player ~= nil then
+				pending[player] = nil
 				car.riders[player] = nil
 			end
 			local model = humanoid.Parent
@@ -369,6 +384,7 @@ function SkyCarRiders.new(state: State, deps: Deps): Riders
 	end
 
 	function self.forget(player: Player)
+		pending[player] = nil
 		for _, car in state.cars do
 			car.riders[player] = nil
 		end

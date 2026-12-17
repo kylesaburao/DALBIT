@@ -13,10 +13,8 @@
 --              SkyCarPilotProbe.indoors (item 9's marker)
 --   SendAway   the named car or the sender's own; a staff's send of another's car is answered with Rows too
 --   Lock, Unlock   the sender's own car; Exit SkyCarPilotBoard.exit
---   Flew, Touchdown   goal events (item 69: SkyCarPilotRemotes keeps them past its gap), checked on arrival: only from
---              the player seated at a car's controls (SkyCarPilotBoard.pilotCar), else warned and dropped; Flew counts
---              the passengers aboard by the seats; Touchdown's roof is SkyCarPilotCheck.touchdown of the client's claim
---              against SkyCarPilotProbe's low and roof; each fired when the remote delivers it
+--   Flew, Touchdown   optional sample hints. Server motion edges fire synchronously while the pilot is seated.
+--              Only a stopped landing within LandHeight after travel can give rooftop credit.
 --   Section, Rows   answered (Rows only for staff: else Failed NoAccess)
 -- findSpot (items 9 and 69): SkyCarPilotPlace.pick over SkyCarPilotPlace.candidates round the player's root (beside
 -- first, Kit.SkyCar.Pilot.BesideMargin past the car's half width): each candidate's flat ground (SkyCarPilotProbe.below
@@ -155,7 +153,53 @@ local function rows(glue: Glue): { SkyCarPilots.Row }
 end
 
 -- the remote's verbs, each on one checked, rate-limited request
+-- Sample independently of packet order. A start requires both travel and
+-- speed. Parking high leaves a landing pending until the car reaches a surface.
+local function observe(glue: Glue, car: SkyCarPilotCars.PilotCar)
+	local motion, pilot, i = car.motion, car.pilot, car.pilotSeat
+	if
+		motion == nil
+		or pilot == nil
+		or i == nil
+		or car.seats[i].Occupant ~= pilot
+		or car.flight ~= nil
+		or car.settingOut
+		or car.root.Anchored
+	then
+		return
+	end
+	local record = SkyCarPilots.car(glue.state.reg, car.id)
+	local player = Players:GetPlayerByUserId(car.owner)
+	if
+		record == nil
+		or record.state ~= SkyCarPilots.State.Piloted
+		or player == nil
+		or pilot.Parent ~= player.Character
+		or pilot.Health <= 0
+	then
+		return
+	end
+	local moving = not glue.probe.stopped(car.root)
+	local height = if motion.travelling and not moving then glue.probe.height(car.root) else F.HeightProbe
+	local position = car.root.Position
+	local start, land = SkyCarPilotCheck.observe(motion, moving, position ~= car.restPosition, height, F)
+	if not moving then
+		car.restPosition = position
+	end
+	if start then
+		glue.fire(EVENT.Flew, { player = car.owner, car = car.id, riders = SkyCarPilotCars.passengers(car) })
+	elseif land then
+		glue.fire(EVENT.Touchdown, { player = car.owner, car = car.id, roof = glue.probe.roof(car.root) })
+	end
+end
+
 local function verbs(glue: Glue, remote: RemoteEvent): SkyCarPilotRemotes.Verbs
+	local function sample(player: Player, _r: Request)
+		local car = SkyCarPilotBoard.pilotCar(glue, player)
+		if car ~= nil then
+			observe(glue, car)
+		end
+	end
 	local function refused(player: Player, verb: string, refusal: string?)
 		if refusal ~= nil then
 			glue.failed(player, verb, SkyCarPilotCheck.reason(refusal))
@@ -209,7 +253,10 @@ local function verbs(glue: Glue, remote: RemoteEvent): SkyCarPilotRemotes.Verbs
 		[VERB.Unlock] = function(player: Player, _r: Request)
 			own(player, EVENT.Unlock, VERB.Unlock)
 		end,
+		[VERB.Flew] = sample,
+		[VERB.Touchdown] = sample,
 		[VERB.Exit] = function(player: Player, _r: Request)
+			sample(player, _r)
 			SkyCarPilotBoard.exit(glue, player)
 		end,
 		[VERB.Section] = function(player: Player, _r: Request)
@@ -220,42 +267,6 @@ local function verbs(glue: Glue, remote: RemoteEvent): SkyCarPilotRemotes.Verbs
 				return glue.failed(player, VERB.Rows, REASON.NoAccess)
 			end
 			SkyCarPilotRemotes.send(remote, player, REPLY.Rows, rows(glue))
-		end,
-	}
-end
-
--- the goal events (item 69): checked on arrival (the car the sender pilots now, its roof and low now), fired when the
--- remote delivers them
-local function goals(glue: Glue): SkyCarPilotRemotes.Goals
-	local function piloted(player: Player, verb: string): SkyCarPilotCars.PilotCar?
-		local car = SkyCarPilotBoard.pilotCar(glue, player)
-		if car == nil then
-			say(verb, MODULE .. "a " .. verb .. " from a player at no car's controls was dropped")
-		end
-		return car
-	end
-	return {
-		check = function(player: Player, r: Request): SkyCarPilotCheck.Event?
-			local car = piloted(player, r.verb)
-			if car == nil then
-				return nil
-			end
-			if r.verb == VERB.Flew then
-				return { owner = car.owner, car = car.id, riders = SkyCarPilotCars.passengers(car), roof = false }
-			end
-			local roof = SkyCarPilotCheck.touchdown(r.roof == true, glue.probe.roof(car.root), glue.probe.low(car.root))
-			if roof == nil then
-				say(VERB.Touchdown, MODULE .. "a Touchdown from a car the server finds up high was dropped")
-				return nil
-			end
-			return { owner = car.owner, car = car.id, riders = 0, roof = roof }
-		end,
-		deliver = function(_player: Player, verb: SkyCarPilotNames.Verb, e: SkyCarPilotCheck.Event)
-			if verb == VERB.Flew then
-				glue.fire(EVENT.Flew, { player = e.owner, car = e.car, riders = e.riders })
-			else
-				glue.fire(EVENT.Touchdown, { player = e.owner, car = e.car, roof = e.roof })
-			end
 		end,
 	}
 end
@@ -351,6 +362,7 @@ local function tick(glue: Glue)
 		end
 	end
 	for _, car in glue.state.cars do
+		observe(glue, car)
 		SkyCarPilotFlights.tick(car, t)
 	end
 	replaceWhenClear(glue)
@@ -366,7 +378,7 @@ function SkyCarPilotServer.start(fleet: SkyCarFleet.Fleet, remoteFolder: Instanc
 	end
 	local remote = SkyCarPilotRemotes.make(remoteFolder)
 	local glue = newGlue(fleet, remote, folder, template)
-	local listening = SkyCarPilotRemotes.listen(remote, verbs(glue, remote), goals(glue), now)
+	local listening = SkyCarPilotRemotes.listen(remote, verbs(glue, remote), now)
 	scope:add(function()
 		listening:clean()
 	end)

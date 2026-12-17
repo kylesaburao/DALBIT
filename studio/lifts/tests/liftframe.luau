@@ -42,6 +42,28 @@ local GUST, SKY_GATE, SKY_GATE_LEG = 29.072, -209.037, -29.037
 local PIVOT = { x = 1460.116, y = 231.491 }
 local POINTS = { { 1475.5, 220.25 }, { 1460.116, 231.491 }, { -12, 3000 } }
 
+test("one conversion per plate per scan across cars and turns", function()
+	local reads = 0
+	local function read(plate: { x: number }, z: number): (number, number, number)
+		reads += 1
+		return plate.x, 0, z
+	end
+	local plate = { x = 1 }
+	local turned = LiftFrame.new(90, { x = 0, y = 0 })
+	local samples: LiftFrame.Samples<{ x: number }> = {}
+	local first, z = LiftFrame.sample(samples, plate, turned, 3, read)
+	near(first[2], -1, "turned")
+	eq(z, 3, "level")
+	eq(LiftFrame.sample(samples, plate, turned, 3, read), first, "shared turn")
+	local site = LiftFrame.sample(samples, plate, LiftFrame.IDENTITY, 3, read)
+	eq(site[1], 1, "site")
+	eq(reads, 1, "shared plate")
+	LiftFrame.sample(samples, { x = 2 }, turned, 3, read)
+	eq(reads, 2, "rebuilt plate")
+	LiftFrame.sample({}, plate, turned, 4, read)
+	eq(reads, 3, "new scan")
+end)
+
 test("the identity frame returns each point's own numbers, in a new point", function()
 	local p = { 1475.123456789, -220.987654321 }
 	local w = LiftFrame.toWorld(LiftFrame.IDENTITY, p)

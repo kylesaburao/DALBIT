@@ -146,21 +146,57 @@ local function ride(glue: Glue, car: PilotCar, player: Player)
 	if table.find(SkyCarPilotCars.aboard(car), h) ~= nil then
 		return -- already aboard
 	end
+	local before = h.SeatPart
 	local friends: { [number]: boolean } = {}
 	if record.locked and player.UserId ~= car.owner then
 		friends[player.UserId] = glue.probe.friends(player, car.owner)
 	end
-	local refusal = SkyCarPilotRules.canRide({
-		passengers = SkyCarPilotCars.passengers(car),
-		stopped = glue.probe.stopped(car.root),
-		locked = record.locked,
-		player = player.UserId,
-		owner = car.owner,
-		friends = friends,
-	}, C)
-	local closed = taken(car)
+	local function eligible(): string?
+		local root = h.RootPart
+		local near = false
+		if root ~= nil and glue.state.cars[car.id] == car then
+			for _, prompt in car.prompts do
+				local at = prompt.Parent
+				if
+					prompt.Enabled
+					and at ~= nil
+					and at:IsA("Attachment")
+					and (at.WorldPosition - root.Position).Magnitude <= prompt.MaxActivationDistance
+				then
+					near = true
+					break
+				end
+			end
+		end
+		local same = player.Parent == Players and humanoidOf(player) == h and glue.state.cars[car.id] == car
+		if
+			not SkyCarPilotCheck.boardable(
+				record,
+				SkyCarPilots.car(glue.state.reg, car.id),
+				car.flight ~= nil or car.settingOut,
+				same,
+				near
+			)
+		then
+			return SkyCarPilots.Refusal.NotDocked
+		end
+		return SkyCarPilotRules.canRide({
+			passengers = SkyCarPilotCars.passengers(car),
+			stopped = glue.probe.stopped(car.root),
+			locked = record.locked,
+			player = player.UserId,
+			owner = car.owner,
+			friends = friends,
+		}, C)
+	end
+	if h.SeatPart ~= before then
+		return
+	end
+	local refusal = eligible()
+	local occupied = taken(car)
+	local closed = table.clone(occupied)
 	for i in car.seats do
-		closed[i] = not SkyCarPilotPlace.passengerSeat(taken(car), CENTRES, i)
+		closed[i] = not SkyCarPilotPlace.passengerSeat(occupied, CENTRES, i)
 	end
 	local root = h.RootPart
 	local i = if refusal == nil and root ~= nil
@@ -170,7 +206,9 @@ local function ride(glue: Glue, car: PilotCar, player: Player)
 		glue.failed(player, PROMPT.Ride, SkyCarPilotCheck.reason(refusal or SkyCarPilotRules.Refusal.Full))
 		return
 	end
-	SkyCarPilotSeats.sit(car, i, h)
+	SkyCarPilotSeats.sit(car, i, h, function()
+		return h.SeatPart == nil and eligible() == nil and SkyCarPilotPlace.passengerSeat(taken(car), CENTRES, i)
+	end)
 end
 
 function SkyCarPilotBoard.seatPilot(glue: Glue, car: PilotCar, player: Player)
@@ -195,6 +233,7 @@ end
 
 local function pilotLeft(glue: Glue, car: PilotCar)
 	car.pilot = nil
+	car.motion = nil
 	if not car.root.Anchored then
 		SkyCarPilotFlights.hold(car)
 	end
@@ -220,6 +259,8 @@ local function sat(glue: Glue, car: PilotCar, i: number, h: Humanoid)
 	local flying = car.pilot
 	if player ~= nil and player.UserId == car.owner and i == car.pilotSeat and piloted and flying == nil then
 		car.pilot = h
+		car.motion = { moving = false, travelling = false }
+		car.restPosition = car.root.Position
 		car.flight = nil -- a sink under way ends: the pilot flies the car
 		SkyCarPilotBoard.settle(glue, car)
 		car.model:SetAttribute(ATTR.Outside, nil)

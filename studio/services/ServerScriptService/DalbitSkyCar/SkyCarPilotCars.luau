@@ -12,7 +12,7 @@
 -- PilotCar's fields and their writer: id, owner, model, root, seats, rideAts, built (set once at add); clean (the car's
 -- connections' and prompts' cleanup, SkyCarPilotSeats.attach's), prompts (FLY and RIDE, SkyCarPilotSeats), occupants
 -- (by seat index), pilotSeat (the seat its pilot last took) and pilot (the pilot's Humanoid while seated at the
--- controls), all SkyCarPilotSeats'; settingOut (riders being set out on purpose, so none is reseated:
+-- controls), motion and restPosition (pilot tenure and last stopped position, Board initializes and Server samples), all SkyCarPilotSeats'; settingOut (riders being set out on purpose, so none is reseated:
 -- SkyCarPilotServer); flight and restLook (SkyCarPilotFlights).
 -- Glue: the parts' one shared context, made by SkyCarPilotServer (its functions' writer) and read by SkyCarPilotApply
 -- and SkyCarPilotBoard: state, fleet (SkyCarFleet's), probe (SkyCarPilotProbe's), now (the server clock), fire (one event
@@ -38,6 +38,7 @@ local SkyCarPilotRules = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPil
 local SkyCarBuild = require("./SkyCarBuild")
 local SkyCarCar = require("./SkyCarCar")
 local SkyCarFleet = require("./SkyCarFleet")
+local SkyCarPilotCheck = require("./SkyCarPilotCheck")
 local SkyCarPilotProbe = require("./SkyCarPilotProbe")
 
 type Vec = SkyCarTypes.Vec
@@ -58,6 +59,8 @@ export type PilotCar = {
 	occupants: { [number]: Humanoid },
 	pilotSeat: number?,
 	pilot: Humanoid?,
+	motion: SkyCarPilotCheck.Motion?,
+	restPosition: Vector3,
 	settingOut: boolean,
 	flight: Flight?,
 	restLook: Vec,
@@ -130,6 +133,8 @@ function SkyCarPilotCars.add(state: State, id: number, owner: number, built: Sky
 		occupants = {},
 		pilotSeat = nil,
 		pilot = nil,
+		motion = nil,
+		restPosition = built.root.Position,
 		settingOut = false,
 		flight = nil,
 		restLook = SkyCarVec.new(look.X, 0, look.Z),

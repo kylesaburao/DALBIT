@@ -12,6 +12,7 @@
 --   LiftFrame.isIdentity(frame) -> boolean  -- whether its turn is 0, so it moves nothing
 --   LiftFrame.toWorld(frame, p) -> Point    -- a local plan point { x, y } as its world plan point
 --   LiftFrame.toLocal(frame, p) -> Point    -- a world plan point as the frame's local point (toWorld's inverse)
+--   LiftFrame.sample caches one position by plate and bank frame for one rescue pass
 --   LiftFrame.yaw(frame, deg) -> number     -- a local plan yaw (degrees) as its world yaw
 --   LiftFrame.problem(turn, pivot) -> string?   -- why a turn and pivot are not a frame, or nil when they are
 -- An identity frame returns each point's own numbers, never through the pivot's arithmetic, so an unturned bank's
@@ -60,6 +61,32 @@ function LiftFrame.toLocal(frame: Frame, p: Point): Point
 		return { p[1], p[2] }
 	end
 	return turned(frame, p, -frame.turn)
+end
+
+export type Samples<P> = { [P]: { point: Point, z: number, localPoints: { [Frame]: Point } } }
+
+function LiftFrame.sample<P, V>(
+	samples: Samples<P>,
+	plate: P,
+	frame: Frame,
+	position: V,
+	read: (P, V) -> (number, number, number)
+): (Point, number)
+	local record = samples[plate]
+	if record == nil then
+		local x, y, z = read(plate, position)
+		record = { point = { x, y }, z = z, localPoints = {} }
+		samples[plate] = record
+	end
+	if LiftFrame.isIdentity(frame) then
+		return record.point, record.z
+	end
+	local point = record.localPoints[frame]
+	if point == nil then
+		point = LiftFrame.toLocal(frame, record.point)
+		record.localPoints[frame] = point
+	end
+	return point, record.z
 end
 
 function LiftFrame.yaw(frame: Frame, deg: number): number

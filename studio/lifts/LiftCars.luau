@@ -39,7 +39,7 @@ local LiftGeometry = require("./LiftGeometry")
 local LiftState = require("./LiftState")
 
 local L = Kit.Lifts
-local localXY, planZ, rootsIn, inside = LiftBodies.localXY, LiftBodies.planZ, LiftBodies.rootsIn, LiftBodies.inside
+local localXY, rootsIn, inside = LiftBodies.localXY, LiftBodies.rootsIn, LiftBodies.inside
 local rootOf, stand, carry = LiftBodies.rootOf, LiftBodies.stand, LiftBodies.carry
 local aboardIn = LiftState.aboardIn
 
@@ -298,7 +298,7 @@ local function arrive(S: Runtime, car: Car)
 end
 
 -- the void net for a player in no Cab: a root in a shaft's void (Lifts.void, at its bank's floors, each floor's in
--- its own plan terms in its bank's frame: LiftBodies.localXY and planZ) is set back in the cab that carried it while
+-- its own plan terms in its bank's frame: LiftBodies.sample) is set back in the cab that carried it while
 -- that car stands at the floor it carried them to, else in front of the shaft's door on the nearest of its bank's floors
 local function rescue(S: Runtime, player: Player)
 	local model = player.Character
@@ -307,12 +307,14 @@ local function rescue(S: Runtime, player: Player)
 		S.carried[player] = nil
 		return
 	end
+	local samples = {}
+	local position = root.Position
 	for _, car in S.cars do
 		local bank = car.bank
-		for key, level in bank.levels do
-			local p, z = localXY(root.Position, bank.frame, key), planZ(root.Position, key)
-			local carZ = bank.heights[car.at] - bank.landings[key].frame.y0 -- the car's level in key's frame
-			if LiftGeometry.void(car.shaft, p, z, carZ, L.AboardReach, { [key] = level }, L.VoidDepth) then
+		for plate, levels in bank.levelsByPlate do
+			local p, z = LiftBodies.sample(samples, plate, bank.frame, position)
+			local carZ = bank.heights[car.at] - plate.y0
+			if LiftGeometry.void(car.shaft, p, z, carZ, L.AboardReach, levels, L.VoidDepth) then
 				local rec = S.carried[player]
 				if rec ~= nil and rec.car.at == rec.floor then
 					local cf = rec.car.cab.CFrame * rec.offset

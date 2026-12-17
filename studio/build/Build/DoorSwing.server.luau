@@ -28,6 +28,11 @@ local ROOT_PART = "HumanoidRootPart"
 type BuildNames = typeof(require(ReplicatedStorage.DalbitShared.BuildNames))
 local BuildNames = require(ReplicatedStorage:WaitForChild(SHARED):WaitForChild(BUILD_NAMES)) :: BuildNames
 local A = BuildNames.Doors.Attr
+local ServerStorage = game:GetService("ServerStorage")
+local BUILD = "DalbitBuild"
+local CLEARANCE = "DoorClearance"
+type ClearanceApi = typeof(require(ServerStorage.DalbitBuild.DoorClearance))
+local Clearance = require(ServerStorage:WaitForChild(BUILD):WaitForChild(CLEARANCE)) :: ClearanceApi
 
 local door = script.Parent :: Instance
 local hinge = door:GetAttribute(A.Hinge) :: Vector3
@@ -54,6 +59,13 @@ for _, c in door:GetChildren() do
 	if c:IsA("ObjectValue") and c.Name == BuildNames.Doors.Carry and c.Value ~= nil then
 		collect(c.Value)
 	end
+end
+
+local span = { low = math.huge, high = -math.huge }
+for _, leaf in parts do
+	local size, cf = leaf.part.Size, leaf.cf
+	local along = cf:VectorToObjectSpace(axis)
+	Clearance.include(span, (cf.Position - hinge):Dot(axis), along.X * size.X, along.Y * size.Y, along.Z * size.Z)
 end
 
 local prompts: { ProximityPrompt } = {}
@@ -121,7 +133,8 @@ local function anyoneNear()
 		local root = if character ~= nil then character:FindFirstChild(ROOT_PART) else nil
 		if root ~= nil and root:IsA("BasePart") then
 			local d = root.Position - hinge
-			if (d - axis * d:Dot(axis)).Magnitude <= reach then
+			local height = d:Dot(axis)
+			if Clearance.near(span, height, (d - axis * height).Magnitude, reach) then
 				return true
 			end
 		end

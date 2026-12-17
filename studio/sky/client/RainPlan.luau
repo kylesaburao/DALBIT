@@ -5,8 +5,10 @@
 -- test (studio/sky/tests/rainplan.luau) drives it.
 --   RainPlan.Kind                                  -- the boxes' kinds: Streak (rain falling) and Splash (drops off
 --                                                  -- the surface it lands on)
---   RainPlan.plan(camera, heightMax, fall, cfg)    -- the boxes for a camera at `camera`, a { Box }, and how many
+--   RainPlan.plan(camera, heightMax, fall, cfg, cache?)    -- the boxes for a camera at `camera`, a { Box }, and how many
 --                                                  -- the cfg.maxBoxes cap dropped (the client warns when above 0)
+--   An optional caller-owned Cache keeps the uncapped geometry for a single wind cell.
+--   Replace immutable cfg or heightMax on weather or mask generation changes. Boxes are read-only.
 --   RainPlan.moved(lastCamera, camera, cfg)        -- true when there is no plan yet (lastCamera nil) or the camera
 --                                                  -- has moved cfg.replan studs or more in any axis since it
 -- The inputs:
@@ -325,7 +327,21 @@ local function capped(ctx: Ctx): ({ Box }, number)
 	return kept, extra
 end
 
-function RainPlan.plan(camera: Vec3, heightMax: HeightMax, fall: Vec3, cfg: Config): ({ Box }, number)
+export type Cache = {
+	last: {
+		u: number,
+		v: number,
+		y: number,
+		dx: number,
+		dz: number,
+		lean: number,
+		read: HeightMax,
+		cfg: Config,
+		out: { Box },
+		drop: { number },
+	}?,
+}
+function RainPlan.plan(camera: Vec3, heightMax: HeightMax, fall: Vec3, cfg: Config, cache: Cache?): ({ Box }, number)
 	check(fall, cfg)
 	local n = math.sqrt(fall.X * fall.X + fall.Y * fall.Y + fall.Z * fall.Z)
 	local level = math.sqrt(fall.X * fall.X + fall.Z * fall.Z) / n -- the lean's sine
@@ -345,9 +361,38 @@ function RainPlan.plan(camera: Vec3, heightMax: HeightMax, fall: Vec3, cfg: Conf
 	local fc = cfg.far.cell
 	local cu, cv = camera.X * ctx.dx + camera.Z * ctx.dz, -camera.X * ctx.dz + camera.Z * ctx.dx
 	local fu, fv = math.floor(cu / fc), math.floor(cv / fc)
+	local last = if cache ~= nil then cache.last else nil
+	if
+		last ~= nil
+		and last.read == heightMax
+		and last.cfg == cfg
+		and last.u == fu
+		and last.v == fv
+		and last.y == camera.Y
+		and last.dx == ctx.dx
+		and last.dz == ctx.dz
+		and last.lean == ctx.tan
+	then
+		ctx.out, ctx.drop = last.out, last.drop
+		return capped(ctx)
+	end
 	local kn, kf = math.ceil(cfg.near.radius / fc), math.ceil(cfg.far.radius / fc)
 	ringBoxes(ctx, cfg.near, true, spanOf(fu, fv, kn, math.round(fc / cfg.near.cell)))
 	ringBoxes(ctx, cfg.far, false, spanOf(fu, fv, kf, 1), spanOf(fu, fv, kn, 1))
+	if cache ~= nil then
+		cache.last = {
+			u = fu,
+			v = fv,
+			y = camera.Y,
+			dx = ctx.dx,
+			dz = ctx.dz,
+			lean = ctx.tan,
+			read = heightMax,
+			cfg = cfg,
+			out = ctx.out,
+			drop = ctx.drop,
+		}
+	end
 	return capped(ctx)
 end
 

@@ -13,9 +13,9 @@
 --   SkyCarPilotCheck.roof(surfaceY, street, flight) -> boolean
 --       the surface stands over the street's height by flight.RoofAbove (item 38's LAND ON A ROOFTOP); false with no
 --       street published
---   SkyCarPilotCheck.touchdown(claim, roof, low) -> boolean?
---       a Touchdown report checked: nil (refused) unless the car is low by the server's own ray; else the rooftop goal
---       only where the client's claim and the server's roof agree
+--   SkyCarPilotCheck.observe(motion, moving, displaced, height, flight) returns start and landing edges
+--       for one pilot tenure. Height is needed only while stopped after a confirmed start.
+--   SkyCarPilotCheck.boardable checks identity and prompt availability again at seat commit
 --   SkyCarPilotCheck.promptsOn(flying, leaving) -> boolean
 --       a player car's FLY and RIDE prompts show exactly while it has no scripted flight under way and is not Leaving
 --       (items 13, 31 and 59: after a sink or a drop-in rests it, or a pilot retakes it mid-sink, they are live again)
@@ -23,12 +23,6 @@
 --       a SUMMON's answer before it fires (items 26 and 69): NoAccess without VIP or staff, Cooldown while waitLeft is
 --       above 0, NoSpot when no spot was found (none qualifies, no character, or the search threw); nil only when it
 --       may fire, so every refused Summon is answered and starts no cooldown
---   SkyCarPilotCheck.kept(verb) -> boolean   verb a Verb's name
---       whether a verb is a goal event kept past the remote's gap rather than dropped (item 69): Flew and Touchdown
---   SkyCarPilotCheck.enqueue(queue, event)
---       a checked goal event (Event: the car's owner and registry number, its passengers aboard, the checked roof)
---       added to a sender's queue for one verb, merged into the last waiting one when that is the same car's (the most
---       passengers aboard, a rooftop if either was), else after it, so no goal is lost and no repeat counts twice
 --   SkyCarPilotCheck.reason(refusal) -> Reason
 --       the Failed reply's reason (SkyCarPilotNames.Reason) for a SkyCarPilots or SkyCarPilotRules refusal: the
 --       machine's sentence never reaches a client. A refusal with no reason of its own (no row in the car's state, no
@@ -45,9 +39,7 @@ type Verb = SkyCarPilotNames.Verb
 type Reason = SkyCarPilotNames.Reason
 
 export type Request = { verb: Verb, car: number?, roof: boolean? }
--- a goal event checked on arrival: the car's owner and registry number, the passengers aboard (Flew) and the rooftop
--- (Touchdown, as SkyCarPilotCheck.touchdown gave it)
-export type Event = { owner: number, car: number, riders: number, roof: boolean }
+export type Motion = { moving: boolean, travelling: boolean }
 export type Flight = { ExitDrop: number, StillSpeed: number, RoofAbove: number }
 
 local VERB = SkyCarPilotNames.Verb
@@ -90,12 +82,6 @@ local REASONS: { [string]: Reason } = table.freeze({
 	[RR.Locked] = R.Locked,
 	[RR.TooHigh] = R.TooHigh,
 })
-
--- the goal events kept past the remote's gap (item 69)
-local KEPT: { [string]: boolean } = {}
-KEPT[VERB.Flew] = true
-KEPT[VERB.Touchdown] = true
-table.freeze(KEPT)
 
 local SkyCarPilotCheck = {}
 SkyCarPilotCheck.Refusal = Refusal
@@ -142,15 +128,40 @@ function SkyCarPilotCheck.roof(surfaceY: number, street: number?, flight: Flight
 	return street ~= nil and surfaceY - street >= flight.RoofAbove
 end
 
-function SkyCarPilotCheck.touchdown(claim: boolean, roof: boolean, low: boolean): boolean?
-	if not low then
-		return nil
+function SkyCarPilotCheck.observe(
+	motion: Motion,
+	moving: boolean,
+	displaced: boolean,
+	height: number,
+	flight: { LandHeight: number }
+): (boolean, boolean)
+	local started = moving and not motion.moving and displaced
+	if started then
+		motion.travelling = true
 	end
-	return claim and roof
+	motion.moving = moving and (motion.moving or displaced)
+	local landed = motion.travelling and not moving and height <= flight.LandHeight
+	if landed then
+		motion.travelling = false
+	end
+	return started, landed
 end
 
 function SkyCarPilotCheck.promptsOn(flying: boolean, leaving: boolean): boolean
 	return not flying and not leaving
+end
+
+function SkyCarPilotCheck.boardable(
+	original: SkyCarPilots.Car,
+	current: SkyCarPilots.Car?,
+	flying: boolean,
+	sameRider: boolean,
+	near: boolean
+): boolean
+	return current == original
+		and sameRider
+		and near
+		and SkyCarPilotCheck.promptsOn(flying, original.state == SkyCarPilots.State.Leaving)
 end
 
 function SkyCarPilotCheck.summon(mayFly: boolean, waitLeft: number, found: boolean): Reason?
@@ -163,20 +174,6 @@ function SkyCarPilotCheck.summon(mayFly: boolean, waitLeft: number, found: boole
 		reason = R.NoSpot
 	end
 	return reason
-end
-
-function SkyCarPilotCheck.kept(verb: string): boolean
-	return KEPT[verb] == true
-end
-
-function SkyCarPilotCheck.enqueue(queue: { Event }, event: Event)
-	local last = queue[#queue]
-	if last ~= nil and last.car == event.car and last.owner == event.owner then
-		last.riders = math.max(last.riders, event.riders)
-		last.roof = last.roof or event.roof
-	else
-		table.insert(queue, table.clone(event))
-	end
 end
 
 function SkyCarPilotCheck.reason(refusal: string): Reason

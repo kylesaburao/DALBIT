@@ -7,7 +7,27 @@
 local CarModel = require("../CarModel")
 local DistrictPlan = require("../DistrictPlan")
 
-local TOL = 0.5   -- studs: the brief's agreement between the plan's model and the client's
+local indices = CarModel.slots(DistrictPlan.CARS)
+local counts = {}
+for i, car in DistrictPlan.CARS do
+	counts[car.loop] = (counts[car.loop] or 0) + 1
+	assert(CarModel.lookup(indices, car.loop, counts[car.loop]) == i, "audio slot must match export order")
+end
+assert(CarModel.lookup(indices, "unknown", 1) == nil, "unknown loop must have no hum")
+local trace = {}
+local function place(_, x)
+	table.insert(trace, tostring(x))
+end
+local function show(_, visible)
+	table.insert(trace, if visible then "show" else "hide")
+end
+local car = {}
+for frame, visible in { false, false, true, true, false, true } do
+	CarModel.present(car, visible, place, show, frame, 0, 0, 0)
+end
+assert(table.concat(trace, ",") == "hide,3,show,4,hide,6,show", "cars must move before reveal and hide on exit")
+
+local TOL = 0.5 -- studs: the brief's agreement between the plan's model and the client's
 local TOL_H = 0.05 -- radians of heading (a 20-stud car's ends within half a stud)
 
 local SAMPLES = {
@@ -31,8 +51,26 @@ local SAMPLES = {
 	{ car = 36, t = 1234.5, x = 659.2789, y = 446.5000, h = -3.14159, sx = 658.9524, sy = 446.5000, sh = -3.14159 }, -- TWINS robotaxi
 	{ car = 38, t = 89.9, x = 98.5691, y = 786.5000, h = 0.00000, sx = 98.6480, sy = 786.5000, sh = 0.00000 }, -- NMID pod
 	{ car = 40, t = 3.3, x = 102.3830, y = -232.3898, h = 0.00509, sx = 102.5859, sy = -232.4025, sh = 0.00389 }, -- SMID two_seater
-	{ car = 5, t = 1761800000.25, x = 37.0555, y = -178.5000, h = -3.14159, sx = 36.8749, sy = -178.5000, sh = -3.14159 }, -- DAERO_W van
-	{ car = 27, t = 1761812345.678, x = 970.5000, y = 731.8217, h = 1.57080, sx = 970.5000, sy = 732.0006, sh = 1.57080 }, -- RING van
+	{
+		car = 5,
+		t = 1761800000.25,
+		x = 37.0555,
+		y = -178.5000,
+		h = -3.14159,
+		sx = 36.8749,
+		sy = -178.5000,
+		sh = -3.14159,
+	}, -- DAERO_W van
+	{
+		car = 27,
+		t = 1761812345.678,
+		x = 970.5000,
+		y = 731.8217,
+		h = 1.57080,
+		sx = 970.5000,
+		sy = 732.0006,
+		sh = 1.57080,
+	}, -- RING van
 	{ car = 34, t = 1761899999.9, x = 565.1105, y = 413.5000, h = 0.00000, sx = 565.3706, sy = 413.5000, sh = 0.00000 }, -- JADE sedan
 }
 
@@ -48,8 +86,15 @@ for _, q in SAMPLES do
 	local se = math.sqrt((sx - q.sx) ^ 2 + (sy - q.sy) ^ 2)
 	local eh, seh = dh(h, q.h), dh(sh, q.sh)
 	local ok = e <= TOL and se <= TOL and eh <= TOL_H and seh <= TOL_H
-	local line = string.format("car %2d t %16.3f  discrete %.4f studs %.5f rad  smooth %.4f studs %.5f rad", q.car, q.t,
-		e, eh, se, seh)
+	local line = string.format(
+		"car %2d t %16.3f  discrete %.4f studs %.5f rad  smooth %.4f studs %.5f rad",
+		q.car,
+		q.t,
+		e,
+		eh,
+		se,
+		seh
+	)
 	if ok then
 		passed += 1
 		print("PASS  " .. line)
@@ -66,29 +111,32 @@ local shape = {}
 for _, ph in SG.phases do
 	table.insert(shape, string.format("%s %g %g %g", ph.name, ph.green, ph.amber, ph.allred))
 end
-assert(SG.cycle == 60 and table.concat(shape, ", ") == "A 16 3 1, B 16 3 1, P 12 6 2",
-	"carmodel: SIGNALS changed; work the phase cases again")
+assert(
+	SG.cycle == 60 and table.concat(shape, ", ") == "A 16 3 1, B 16 3 1, P 12 6 2",
+	"carmodel: SIGNALS changed; work the phase cases again"
+)
 local sig = CarModel.signals(DistrictPlan)
 local PHASES = {
 	-- phase, node offset, t, state, seconds into the phase
 	{ "A", 0, 5, "green", 5 },
 	{ "A", 0, 17, "amber", 17 },
-	{ "A", 0, 19.5, "red", 19.5 },  -- A's all-red
-	{ "A", 0, 25, "red", 25 },      -- B's turn
+	{ "A", 0, 19.5, "red", 19.5 }, -- A's all-red
+	{ "A", 0, 25, "red", 25 }, -- B's turn
 	{ "B", 0, 20, "green", 0 },
 	{ "B", 0, 36, "amber", 16 },
 	{ "P", 0, 45, "green", 5 },
-	{ "P", 0, 53, "amber", 13 },    -- the walk flashes
-	{ "P", 0, 59, "red", 19 },      -- P's all-red
-	{ "P", 0, 10, "red", -30 },     -- before P in the cycle
-	{ "P", 7, 47, "green", 0 },     -- a node 7 s on
-	{ "P", 0, -5, "amber", 15 },    -- before the epoch: the cycle wraps
+	{ "P", 0, 53, "amber", 13 }, -- the walk flashes
+	{ "P", 0, 59, "red", 19 }, -- P's all-red
+	{ "P", 0, 10, "red", -30 }, -- before P in the cycle
+	{ "P", 7, 47, "green", 0 }, -- a node 7 s on
+	{ "P", 0, -5, "amber", 15 }, -- before the epoch: the cycle wraps
 	{ "A", 30, 1761800075, "green", 5 }, -- a server time: 1761800000 is 20 into a cycle, so 1761800045 is 5 into A
 }
 for _, c in PHASES do
 	local state, rel = CarModel.phase(sig, c[2], sig.phases[c[1]], c[3])
 	local ok = state == c[4] and math.abs(rel - c[5]) < 1e-6
-	local line = string.format("phase %s offset %g t %g: %s %.3f (want %s %g)", c[1], c[2], c[3], state, rel, c[4], c[5])
+	local line =
+		string.format("phase %s offset %g t %g: %s %.3f (want %s %g)", c[1], c[2], c[3], state, rel, c[4], c[5])
 	if ok then
 		passed += 1
 		print("PASS  " .. line)
