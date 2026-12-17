@@ -21,7 +21,8 @@ docker compose -f docker/compose.yaml run --rm moonlight
 ```
 
 `MOONLIGHT_ROOT` is mounted at the same path inside, so worktrees' `.git` links resolve. The container starts in
-`$MOONLIGHT_ROOT/k-bbq-roblox` (`MOONLIGHT_MAIN` changes it). The entrypoint installs the PATH tools (`mwait`,
+`$MOONLIGHT_ROOT/DALBIT`. For a differently named clone, export `MOONLIGHT_MAIN` with its absolute path
+before running Compose. The entrypoint installs the PATH tools (`mwait`,
 `mstatus`, `mbridge` and the rest) into the cargo volume when missing or when `tools/rs` changed.
 
 ## Connect Studio

@@ -75,9 +75,12 @@ DASH_DOWN_S=5  # how long stop waits for the pid to exit after TERM
 DASH_USAGE="usage: places.sh dash start|stop|status"
 
 typeset -A DIR PLACE
-DIR=(34872 k-bbq-roblox 34873 k-bbq-roblox-testplace2 34874 k-bbq-roblox-testplace 34875 k-bbq-roblox-testplace3
+# land.sh and the checkout guard parse this literal table of test worktrees.
+DIR=(34873 k-bbq-roblox-testplace2 34874 k-bbq-roblox-testplace 34875 k-bbq-roblox-testplace3
      34876 k-bbq-roblox-testplace4 34877 k-bbq-roblox-testplace5 34878 k-bbq-roblox-testplace6
      34879 k-bbq-roblox-testplace7 34880 k-bbq-roblox-testplace8)
+# Serve the same checkout that auto-pull updates, whatever the clone is named.
+DIR[34872]=${MAIN:t}
 PLACE=(34872 104997607967276 34873 72231162201649 34874 135283198056591 34875 115358272845375
        34876 132261704591630 34877 87187194299516 34878 108603495422362 34879 111075347620240
        34880 101926913549033)
