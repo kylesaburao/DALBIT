@@ -194,7 +194,7 @@ impl Stage {
         ));
         let mut file = fs::File::create_new(&temp)?;
         let stage = Self(Some(temp));
-        let result = file.write_all(bytes);
+        let result = file.write_all(bytes).and_then(|()| file.sync_all());
         drop(file);
         result?;
         Ok(stage)
@@ -224,12 +224,24 @@ impl Drop for Stage {
 
 /// On a failed rename, undo only our own earlier replacements.
 fn publish(repo: &Path, outputs: &[(Output, String, usize)]) -> Result<()> {
+    publish_with(repo, outputs, Stage::replace)
+}
+
+// Prepare recoverable copies before replacing anything. A failed restore
+// leaves its backup for manual recovery, even when further writes fail.
+fn publish_with(
+    repo: &Path,
+    outputs: &[(Output, String, usize)],
+    mut replace: impl FnMut(&mut Stage, &Path) -> std::io::Result<()>,
+) -> Result<()> {
     let mut prior = Vec::new();
     let mut staged = Vec::new();
     for (output, text, _) in outputs {
         let path = repo.join(output.path);
         let old = match fs::read(&path) {
-            Ok(bytes) => Some(bytes),
+            Ok(bytes) => {
+                Some(Stage::write(&path, &bytes).map_err(|e| Error(format!("cannot back up {}: {e}", output.path)))?)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
             Err(e) => return err(format!("cannot read {}: {e}", output.path)),
         };
@@ -238,31 +250,34 @@ fn publish(repo: &Path, outputs: &[(Output, String, usize)]) -> Result<()> {
             Stage::write(&path, text.as_bytes()).map_err(|e| Error(format!("cannot stage {}: {e}", output.path)))?,
         );
     }
-    replace_all(repo, outputs, &mut staged, &prior)
-}
-
-fn replace_all(
-    repo: &Path,
-    outputs: &[(Output, String, usize)],
-    staged: &mut [Stage],
-    prior: &[Option<Vec<u8>>],
-) -> Result<()> {
     for (i, (output, _, _)) in outputs.iter().enumerate() {
-        if let Err(e) = staged[i].replace(&repo.join(output.path)) {
+        if let Err(e) = replace(&mut staged[i], &repo.join(output.path)) {
             let mut why = format!("cannot replace {}: {e}", output.path);
-            for ((previous, text, _), old) in outputs[..i].iter().zip(prior) {
+            for ((previous, text, _), old) in outputs[..i].iter().zip(&mut prior) {
                 let path = repo.join(previous.path);
                 if !fs::read(&path).is_ok_and(|bytes| bytes == text.as_bytes()) {
-                    why.push_str(&format!("; {} changed during publication, retained", previous.path));
-                    continue;
-                }
-                let restored = if let Some(bytes) = old {
-                    Stage::write(&path, bytes).and_then(|mut backup| backup.replace(&path))
+                    why.push_str(&format!(
+                        "; {} changed or unreadable during publication, retained",
+                        previous.path
+                    ));
                 } else {
-                    fs::remove_file(path)
-                };
-                if let Err(failure) = restored {
-                    why.push_str(&format!("; cannot restore {}: {failure}", previous.path));
+                    let restored = if let Some(backup) = old {
+                        replace(backup, &path)
+                    } else {
+                        fs::remove_file(&path)
+                    };
+                    if let Err(failure) = restored {
+                        why.push_str(&format!("; cannot restore {}: {failure}", previous.path));
+                    } else {
+                        continue;
+                    }
+                }
+                if let Some(saved) = old.as_mut().and_then(|stage| stage.0.take()) {
+                    why.push_str(&format!(
+                        "; original {} preserved at {}",
+                        previous.path,
+                        saved.display()
+                    ));
                 }
             }
             return err(why);
@@ -410,6 +425,32 @@ mod publication {
     }
 
     #[test]
+    fn failed_restore_keeps_the_original_at_the_reported_path() -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let repo = luaubundle::TempDir::new("trackanalysis-recovery-")?;
+        let venue = repo.path().join(TRACK_DATA.path);
+        let parent = venue.parent().ok_or("no folder")?;
+        fs::create_dir_all(parent)?;
+        fs::write(&venue, b"original")?;
+        let mut published = false;
+        let outputs = [(TRACK_DATA, "new".into(), 1), (HALL_TRACK_DATA, "hall".into(), 1)];
+        let result = publish_with(repo.path(), &outputs, |stage, destination| {
+            if published {
+                return Err(std::io::Error::other("injected rename failure"));
+            }
+            published = true;
+            stage.replace(destination)
+        });
+        let why = result.err().ok_or("accepted failed restore")?.to_string();
+        assert!(why.contains("cannot restore"));
+        let backup = Path::new(why.rsplit_once(" preserved at ").ok_or("backup not diagnosed")?.1);
+        assert_eq!(backup.parent(), Some(parent));
+        assert_eq!(fs::read(backup)?, b"original");
+        assert_eq!(fs::read(&venue)?, b"new");
+        assert_eq!(fs::read_dir(parent)?.count(), 2);
+        Ok(())
+    }
+
+    #[test]
     fn second_replacement_failure_restores_the_first_file() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let repo = luaubundle::TempDir::new("trackanalysis-test-")?;
         let venue = repo.path().join(TRACK_DATA.path);
@@ -417,12 +458,13 @@ mod publication {
         fs::write(&venue, "original")?;
         let hall = repo.path().join(HALL_TRACK_DATA.path);
         let outputs = [(TRACK_DATA, "new".into(), 1), (HALL_TRACK_DATA, "hall".into(), 1)];
-        let mut staged = [Stage::write(&venue, b"new")?, Stage::write(&hall, b"hall")?];
-        // Invalidate the second destination after both writes have staged.
-        fs::create_dir(&hall)?;
-        let result = replace_all(repo.path(), &outputs, &mut staged, &[Some(b"original".to_vec()), None]);
+        let result = publish_with(repo.path(), &outputs, |stage, destination| {
+            if *destination == hall {
+                fs::create_dir(&hall)?;
+            }
+            stage.replace(destination)
+        });
         assert!(result.is_err());
-        drop(staged);
         assert_eq!(fs::read_dir(hall.parent().ok_or("missing parent")?)?.count(), 2);
         assert_eq!(fs::read_to_string(venue)?, "original");
         Ok(())
