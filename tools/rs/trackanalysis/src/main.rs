@@ -28,6 +28,10 @@ fn main() {
         match arg.as_str() {
             CHECK => check = true,
             GAPS => gaps = true,
+            option if option.starts_with('-') => {
+                eprintln!("{PROGRAM}: unknown option {option:?}\n{}", usage());
+                process::exit(FAIL_EXIT);
+            }
             _ => folders.push(PathBuf::from(arg)),
         }
     }

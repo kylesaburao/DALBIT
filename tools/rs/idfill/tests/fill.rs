@@ -278,6 +278,22 @@ fn the_markdown_list_keeps_its_other_lines_and_ids() {
 }
 
 #[test]
+fn reused_swatches_are_not_another_upload_table() {
+    let earlier = "\nAlready uploaded (use the id you already have):\n\n| upload name | type | item | uploaded with |\n|---|---|---|---|\n| BanchanBowlColor | Image | shared | cosmetics-vip |\n";
+    let input = format!(
+        "| upload name | type | file | item | id |\n|---|---|---|---|---|\n| BanchanBowl | Mesh | BanchanBowl.fbx | banchan_cube |  |\n{earlier}"
+    );
+    let list = list::parse(&input, Format::Markdown, "upload_list.md").unwrap();
+    assert_eq!(list.entries.len(), 1);
+    let outcome = fill(&list.entries, &export(), &Studio::new());
+    assert!(outcome.problems.is_empty());
+    assert_eq!(
+        list.render(&outcome.ids),
+        input.replace("banchan_cube |  |", "banchan_cube | 1001 |")
+    );
+}
+
+#[test]
 fn the_tsv_list_is_written_with_its_id_column() {
     let list = tsv();
     let outcome = fill(&list.entries, &export(), &Studio::new());
