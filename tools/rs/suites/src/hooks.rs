@@ -55,6 +55,7 @@ pub struct SuiteKey {
     pub keyed: Keyed,
     /// Every file the key covers.
     pub files: BTreeSet<String>,
+    pub(crate) snapshot: std::sync::Arc<crate::snapshot::Snapshot>,
 }
 
 /// The hooks of one run.
@@ -197,6 +198,11 @@ impl<'a> CacheHooks<'a> {
 }
 
 impl Hooks for CacheHooks<'_> {
+    fn directory(&self, index: usize) -> Option<&Path> {
+        self.key(index)?;
+        Some(&self.keys.get(index)?.as_ref()?.snapshot.0)
+    }
+
     fn before(&self, index: usize) -> Option<Verdict> {
         if !self.modes.cache && !self.modes.known_red {
             return None;

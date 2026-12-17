@@ -19,6 +19,9 @@ pub const CACHE_DIR: &str = "cache";
 /// Temp names tried before a put gives up (each try a new counter value).
 const TEMP_TRIES: u32 = 64;
 
+/// Per-item storage starts cold. Flat, explicitly keyed entries keep their own namespace.
+const ITEM_LAYOUT: &str = "items-v1";
+
 /// What [`Cache::get`] found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Lookup {
@@ -65,6 +68,7 @@ pub enum Replaced {
 pub struct Cache {
     dir: PathBuf,
     temp_counter: AtomicU64,
+    partitioned: bool,
 }
 
 impl Cache {
@@ -74,7 +78,27 @@ impl Cache {
         Ok(Self {
             dir: root.join(CACHE_DIR).join(tool),
             temp_counter: AtomicU64::new(0),
+            partitioned: false,
         })
+    }
+
+    /// A view for ordinary replace-on-write items. Each encoded item has its own directory.
+    /// Reads see an atomic file or a miss. Writers lock only that directory through cleanup.
+    #[must_use]
+    pub fn by_item(&self) -> Self {
+        Self {
+            dir: self.dir.join(ITEM_LAYOUT),
+            temp_counter: AtomicU64::new(0),
+            partitioned: true,
+        }
+    }
+
+    fn item_dir(&self, encoded: &str) -> PathBuf {
+        if self.partitioned {
+            self.dir.join(encoded)
+        } else {
+            self.dir.clone()
+        }
     }
 
     /// The tool's folder, `<root>/cache/<tool>/`.
@@ -84,7 +108,8 @@ impl Cache {
 
     /// The file an entry for `item` at `fingerprint` lives in.
     pub fn entry_path(&self, item: &str, fingerprint: &Fingerprint) -> Result<PathBuf, CacheError> {
-        Ok(self.dir.join(entry_name(&encode_item(item)?, fingerprint)))
+        let encoded = encode_item(item)?;
+        Ok(self.item_dir(&encoded).join(entry_name(&encoded, fingerprint)))
     }
 
     /// The entry for `item` at exactly `fingerprint`. Any other fingerprint, a missing file or folder is a miss; a
@@ -107,18 +132,26 @@ impl Cache {
     /// be read. Says how the payload compares with the entries it replaced.
     pub fn put(&self, item: &str, fingerprint: &Fingerprint, payload: &[u8]) -> Result<Replaced, CacheError> {
         let encoded = encode_item(item)?;
-        fs::create_dir_all(&self.dir).map_err(|e| CacheError::io("create", &self.dir, e))?;
-        let mut earlier = self.entries_of(&encoded)?;
+        let dir = self.item_dir(&encoded);
+        fs::create_dir_all(&dir).map_err(|e| CacheError::io("create", &dir, e))?;
+        let _lock = if self.partitioned {
+            let folder = File::open(&dir).map_err(|e| CacheError::io("open", &dir, e))?;
+            folder.lock().map_err(|e| CacheError::io("lock", &dir, e))?;
+            Some(folder)
+        } else {
+            None
+        };
+        let mut earlier = Self::entries_of(&dir, &encoded)?;
         // An entry already at this fingerprint is overwritten by the rename; only the other fingerprints are the
         // entries this put replaces (a corrupt one at this fingerprint was reported by the get that missed).
         earlier.retain(|(_, entry_fp)| entry_fp != fingerprint);
         let replaced = compare_earlier(&earlier, &Fingerprint::of_bytes(payload))?;
-        let target = self.write_entry(&encoded, fingerprint, payload)?;
+        let target = self.write_entry(&dir, &encoded, fingerprint, payload)?;
         // Another process (a second worktree, a parallel job) may have written this item at another fingerprint
         // since the listing: its entry is newer than this one and stays; only entries older than this write go.
         let written = modified(&target);
         for (path, _) in earlier {
-            if is_older(&path, written) {
+            if self.partitioned || is_older(&path, written) {
                 remove_if_present(&path)?;
             }
         }
@@ -132,7 +165,7 @@ impl Cache {
     pub fn put_keyed(&self, item: &str, fingerprint: &Fingerprint, payload: &[u8]) -> Result<(), CacheError> {
         let encoded = encode_item(item)?;
         fs::create_dir_all(&self.dir).map_err(|e| CacheError::io("create", &self.dir, e))?;
-        self.write_entry(&encoded, fingerprint, payload).map(drop)
+        self.write_entry(&self.dir, &encoded, fingerprint, payload).map(drop)
     }
 
     /// Deletes the tool's folder and every entry in it; a missing folder is fine.
@@ -144,15 +177,17 @@ impl Cache {
     }
 
     /// Every entry file of the encoded item, with its fingerprint, sorted by path.
-    fn entries_of(&self, encoded: &str) -> Result<Vec<(PathBuf, Fingerprint)>, CacheError> {
-        let listing = match fs::read_dir(&self.dir) {
+    fn entries_of(dir: &Path, encoded: &str) -> Result<Vec<(PathBuf, Fingerprint)>, CacheError> {
+        let listing = match fs::read_dir(dir) {
             Ok(listing) => listing,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(CacheError::io("list", &self.dir, error)),
+            Err(error) => return Err(CacheError::io("list", dir, error)),
         };
         let mut entries = Vec::new();
         for dir_entry in listing {
-            let dir_entry = dir_entry.map_err(|e| CacheError::io("list", &self.dir, e))?;
+            #[cfg(test)]
+            VISITS.set(VISITS.get() + 1);
+            let dir_entry = dir_entry.map_err(|e| CacheError::io("list", dir, e))?;
             let name = dir_entry.file_name();
             let Some(name) = name.to_str() else { continue };
             if let Some(fp) = entry_fingerprint(name, encoded) {
@@ -165,8 +200,14 @@ impl Cache {
 
     /// Writes the entry file of the encoded item at `fingerprint` to a temp file in the folder, flushed to disk,
     /// renames it into place and flushes the folder; the entry's path.
-    fn write_entry(&self, encoded: &str, fingerprint: &Fingerprint, payload: &[u8]) -> Result<PathBuf, CacheError> {
-        let target = self.dir.join(entry_name(encoded, fingerprint));
+    fn write_entry(
+        &self,
+        dir: &Path,
+        encoded: &str,
+        fingerprint: &Fingerprint,
+        payload: &[u8],
+    ) -> Result<PathBuf, CacheError> {
+        let target = dir.join(entry_name(encoded, fingerprint));
         let (temp_path, temp) = self.create_temp(&target)?;
         if let Err(error) = write_synced(temp, &entry::encode(payload)) {
             discard_temp(&temp_path);
@@ -176,7 +217,7 @@ impl Cache {
             discard_temp(&temp_path);
             return Err(CacheError::io("rename", temp_path, error));
         }
-        sync_dir(&self.dir)?;
+        sync_dir(dir)?;
         Ok(target)
     }
 
@@ -321,4 +362,31 @@ impl Cache {
     pub fn open_shared(start: &Path, tool: &str) -> Result<Self, CacheError> {
         Self::open(&shared_root(start)?, tool)
     }
+}
+
+#[cfg(test)]
+thread_local! {static VISITS: std::cell::Cell<usize>=const {std::cell::Cell::new(0)};}
+
+#[cfg(test)]
+#[test]
+fn cold_graph_and_repeated_timing_writes_visit_only_the_item() {
+    let root = std::env::temp_dir().join(format!("cache-visits-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap_or_else(|e| panic!("{e}"));
+    let cache = Cache::open(&root, "visits").unwrap_or_else(|e| panic!("{e}")).by_item();
+    let key = Fingerprint::of_bytes(b"command");
+    let nodes = 8 * 5; // graph/tests/run.rs layered fixture
+    VISITS.set(0);
+    for n in 0..nodes {
+        cache
+            .put(&n.to_string(), &key, b"cold")
+            .unwrap_or_else(|e| panic!("{e}"));
+    }
+    assert_eq!(VISITS.get(), 0);
+    for n in 0..nodes {
+        cache
+            .put(&n.to_string(), &key, b"time")
+            .unwrap_or_else(|e| panic!("{e}"));
+    }
+    assert_eq!(VISITS.get(), nodes);
+    fs::remove_dir_all(root).unwrap_or_else(|e| panic!("{e}"));
 }

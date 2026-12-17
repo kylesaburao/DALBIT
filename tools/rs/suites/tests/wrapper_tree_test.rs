@@ -56,6 +56,8 @@ const WRAPPERS_DIR: &str = "bin";
 const CRATE_KEY: &str = "CRATE=";
 const BIN_KEY: &str = "BIN_NAME=";
 const TREES_KEY: &str = "TREES_DIR=";
+const TREE_PATH_KEY: &str = "TREE_PATH=";
+const PREFIX_KEY: &str = "TREE_PREFIX=";
 const MARK_KEY: &str = "PATH_MARK=";
 const LOCK_KEY: &str = "LOCK_NAME=";
 const TREE_LOCK_KEY: &str = "TREE_LOCK=";
@@ -124,6 +126,8 @@ struct Wrapper {
     bin: String,
     trees: String,
     mark: String,
+    tree_path: String,
+    prefix: String,
     lock: String,
     tree_lock: String,
     shared: String,
@@ -173,7 +177,11 @@ fn wrapper() -> Wrapper {
             let helper = fs::read_to_string(dir.join(&prebuilt)).unwrap();
             let helper_named =
                 |key: &str| value(&helper, key).unwrap_or_else(|| panic!("{prebuilt} has no {key} line"));
+            let tree_path = named(TREE_PATH_KEY);
+            let prefix = value(&fs::read_to_string(dir.join(&tree_path)).unwrap(), PREFIX_KEY).unwrap();
             return Wrapper {
+                prefix,
+                tree_path,
                 cache_dir: helper_named(CACHE_DIR_KEY),
                 cache_folder: helper_named(CACHE_FOLDER_KEY),
                 entry_exe: helper_named(ENTRY_EXE_KEY),
@@ -254,7 +262,7 @@ fn checkout(root: &Path, name: &str, wrapper: &Wrapper) -> PathBuf {
         &rs.join(krate).join("src/main.rs"),
         &format!("fn main() {{\n    println!(\"{{}}\", {MARKER}::TREE);\n}}\n"),
     );
-    for file in [&wrapper.file, &wrapper.prebuilt] {
+    for file in [&wrapper.file, &wrapper.prebuilt, &wrapper.tree_path] {
         write(
             &rs.join(WRAPPERS_DIR).join(file),
             &fs::read_to_string(workspace().join(WRAPPERS_DIR).join(file)).unwrap(),
@@ -309,9 +317,12 @@ fn run(wrapper: &Wrapper, top: &Path, target: &Path) -> Output {
 /// Checkout `top`'s folder in the wrapper's trees folder: its path as git gives it, with the mark for each `/`.
 fn tree_folder(wrapper: &Wrapper, target: &Path, top: &Path) -> PathBuf {
     let path = fs::canonicalize(top).unwrap();
-    target
-        .join(&wrapper.trees)
-        .join(path.to_string_lossy().replace('/', &wrapper.mark))
+    let encoded = path
+        .to_string_lossy()
+        .replace('~', "~t")
+        .replace('+', "~p")
+        .replace('/', &wrapper.mark);
+    target.join(&wrapper.trees).join(format!("{}{encoded}", wrapper.prefix))
 }
 
 #[test]
@@ -424,7 +435,9 @@ fn another_checkouts_build_holds_nothing_up() {
     let shared_free = lock_free(&target.join(&wrapper.lock));
     let a_folder = tree_folder(&wrapper, &target, &tops[0]);
     let a_lock_held = !lock_free(&a_folder.join(&wrapper.tree_lock));
-    let vanished = target.join(&wrapper.trees).join(format!("{}{VANISHED}", wrapper.mark));
+    let vanished = target
+        .join(&wrapper.trees)
+        .join(format!("{}{}{VANISHED}", wrapper.prefix, wrapper.mark));
     fs::create_dir_all(&vanished).unwrap();
     // B's run waits on the shared lock when A's build holds it, so it runs only when that lock is free.
     let b = shared_free.then(|| command(&wrapper, &tops[1], &target).output().unwrap());
@@ -708,4 +721,63 @@ fn a_rerun_with_the_same_binary_leaves_no_temp_link() {
         );
     }
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn ignored_include_and_indeterminate_git_never_store() {
+    let wrapper = wrapper();
+    for ignored in [true, false] {
+        let (root, target, tops) = fixture(if ignored { "ignored" } else { "indeterminate" }, &wrapper);
+        let top = &tops[0];
+        let src = top.join("tools/rs").join(MARKER).join("src");
+        write(
+            &src.join("lib.rs"),
+            "pub const TREE: &str = include_str!(\"local.txt\");\n",
+        );
+        write(&src.join("local.txt"), TREES[0]);
+        if ignored {
+            write(&top.join(".git/info/exclude"), "local.txt\n");
+        }
+        run(&wrapper, top, &target);
+        git(top, &["add", "-A"]);
+        git(top, &["commit", "-q", "-m", "fixture"]);
+        let mut cmd = command(&wrapper, top, &target);
+        if !ignored {
+            let stub = root.join("git");
+            write(
+                &stub,
+                "#!/bin/sh\nif [ \"$3\" = check-ignore ]; then exit 128; fi\nPATH=$REAL_PATH exec git \"$@\"\n",
+            );
+            assert!(Command::new("chmod").arg("+x").arg(stub).status().unwrap().success());
+            let path = std::env::var("PATH").unwrap();
+            cmd.env("PATH", format!("{}:{path}", root.display()))
+                .env("REAL_PATH", path);
+        }
+        let out = cmd.output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        assert!(entries(&wrapper, top).is_empty(), "{ignored}");
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[test]
+fn literal_marks_cannot_alias_path_separators() {
+    let wrapper = wrapper();
+    let (root, target, tops) = fixture("collision", &wrapper);
+    let paths = [root.join("a+b"), root.join("a/b"), root.join("a~pb")];
+    fs::rename(&tops[0], &paths[0]).unwrap();
+    fs::create_dir_all(paths[1].parent().unwrap()).unwrap();
+    fs::rename(&tops[1], &paths[1]).unwrap();
+    checkout(&root, "a~pb", &wrapper);
+    for top in &paths {
+        run(&wrapper, top, &target);
+    }
+    for top in &paths {
+        assert!(tree_folder(&wrapper, &target, top).is_dir(), "{}", top.display());
+    }
+    let legacy = target.join(&wrapper.trees).join(format!("{}{VANISHED}", wrapper.mark));
+    fs::create_dir_all(&legacy).unwrap();
+    run(&wrapper, &paths[0], &target);
+    assert!(legacy.is_dir());
+    fs::remove_dir_all(root).unwrap();
 }

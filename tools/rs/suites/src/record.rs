@@ -128,7 +128,7 @@ impl Results {
     /// Never for this tool name.
     pub fn open(root: &Path) -> Result<Self, Error> {
         Ok(Self {
-            cache: Cache::open(root, RESULTS_TOOL)?,
+            cache: Cache::open(root, RESULTS_TOOL)?.by_item(),
         })
     }
 
@@ -173,7 +173,7 @@ impl Times {
     /// Never for this tool name.
     pub fn open(root: &Path) -> Result<Self, Error> {
         Ok(Self {
-            cache: Cache::open(root, TIMES_TOOL)?,
+            cache: Cache::open(root, TIMES_TOOL)?.by_item(),
         })
     }
 
@@ -246,6 +246,17 @@ mod tests {
         let times = Times::open(&dir).unwrap();
         times.put(&suite, 0.25).unwrap();
         assert_eq!(times.get(&suite).unwrap(), Some(0.25));
+        let other = Suite {
+            name: "other".into(),
+            cmd: suite.cmd.clone(),
+        };
+        times.put(&other, 0.5).unwrap();
+        for value in [1.0, 2.0, 3.0] {
+            times.put(&suite, value).unwrap();
+            assert_eq!(times.get(&suite).unwrap(), Some(value));
+            assert_eq!(times.get(&other).unwrap(), Some(0.5));
+        }
+        assert_eq!(std::fs::read_dir(times.cache.dir()).unwrap().count(), 2);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -58,6 +58,10 @@ pub struct Ran<'r> {
 
 /// Hooks around each suite. The Python's mode uses [`NoHooks`].
 pub trait Hooks {
+    /// Private checkout for a keyed suite. Unkeyed suites inherit the working directory.
+    fn directory(&self, _index: usize) -> Option<&std::path::Path> {
+        None
+    }
     /// A verdict to use without running suite `index` (a cache hit), or `None` to run it.
     fn before(&self, _index: usize) -> Option<Verdict> {
         None
@@ -130,7 +134,12 @@ impl Run<'_> {
         let mut slot_wait = Some(asked.elapsed().as_secs_f64());
         for index in to_run {
             let started = Instant::now();
-            let run = match self.procs.run(&self.suites[index].cmd, env) {
+            let run = match self.procs.run_in(
+                &self.suites[index].cmd,
+                env,
+                self.hooks.directory(index),
+                std::time::Duration::from_secs(crate::consts::SUITE_TIMEOUT_S),
+            ) {
                 Ok(run) => run,
                 Err(error) => SuiteRun {
                     code: None,

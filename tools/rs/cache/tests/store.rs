@@ -351,3 +351,34 @@ fn writers_of_one_item_in_parallel_never_fail() {
         .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with(TEMP_SUFFIX));
     assert_eq!(temps.count(), 0, "no temp file is left behind");
 }
+
+#[test]
+fn partitioned_writers_and_readers_share_only_their_item() {
+    let root = test_root("partitioned");
+    let flat = Cache::open(&root, TOOL).unwrap();
+    flat.put("item", &fp("0"), b"legacy").unwrap();
+    let cache = flat.by_item();
+    assert_eq!(cache.get("item", &fp("0")).unwrap(), Lookup::Miss);
+    assert_eq!(cache.put("item", &fp("0"), b"x").unwrap(), Replaced::Nothing);
+    assert_eq!(cache.put("item", &fp("1"), b"x").unwrap(), Replaced::Same);
+    assert_eq!(cache.put("item", &fp("2"), b"y").unwrap(), Replaced::Different);
+    std::thread::scope(|scope| {
+        for i in 0..8 {
+            let view = flat.by_item();
+            scope.spawn(move || {
+                for j in 0..10 {
+                    let key = format!("worker{i}-{j}");
+                    view.put("item", &fp(&key), key.as_bytes()).unwrap();
+                    match view.get("item", &fp(&key)).unwrap() {
+                        Lookup::Hit { bytes, .. } => assert_eq!(bytes, key.as_bytes()),
+                        Lookup::Miss => {}
+                        Lookup::Corrupt(w) => panic!("{w}"),
+                    }
+                }
+            });
+        }
+    });
+    let path = cache.entry_path("item", &fp("0")).unwrap();
+    assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+    assert_eq!(flat.get("item", &fp("0")).unwrap().into_bytes().unwrap(), b"legacy");
+}

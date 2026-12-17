@@ -135,6 +135,14 @@ fn one_and_four_workers_give_identical_results() {
             .run(&graph, &graph.select_all())
             .unwrap();
         assert_eq!(counts.total(), width * layers, "both runs are cold");
+        let dirs = fs::read_dir(cache.by_item().dir())
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(dirs.len(), width * layers);
+        for d in dirs {
+            assert_eq!(fs::read_dir(d.path()).unwrap().count(), 1);
+        }
         report
     };
     let one = run("identical_one_worker", 1);
@@ -202,6 +210,7 @@ fn entries_and_pools_live_under_the_test_roots() {
         .run(&graph, &graph.select_all())
         .unwrap();
     assert_eq!(cache.dir(), dir.join(CACHE_DIR).join(TOOL));
+    let cache = cache.by_item();
     let mut names: Vec<String> = fs::read_dir(cache.dir())
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
@@ -211,7 +220,10 @@ fn entries_and_pools_live_under_the_test_roots() {
     for (id, result) in report.nodes() {
         let path = cache.entry_path(id.as_str(), &result.fingerprint).unwrap();
         assert!(path.starts_with(dir.join(CACHE_DIR)), "{}", path.display());
-        expected.push(path.file_name().unwrap().to_str().unwrap().to_owned());
+        let folder = path.parent().unwrap();
+        assert_eq!(fs::read_dir(folder).unwrap().count(), 1);
+        assert!(path.is_file());
+        expected.push(folder.file_name().unwrap().to_str().unwrap().to_owned());
     }
     expected.sort();
     assert_eq!(names, expected, "one entry per node, nothing else");

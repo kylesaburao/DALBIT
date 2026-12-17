@@ -39,7 +39,7 @@ pub(crate) enum Reply {
 /// The run's progress.
 pub(crate) struct State<'g> {
     graph: &'g Graph,
-    cache: Option<&'g Cache>,
+    cache: Option<Cache>,
     /// Per node still to do, its node inputs not yet done (distinct).
     remaining: BTreeMap<NodeId, usize>,
     /// Per node, the evaluated nodes that read it (distinct).
@@ -80,7 +80,7 @@ impl<'g> State<'g> {
             .collect();
         Self {
             graph,
-            cache,
+            cache: cache.map(Cache::by_item),
             remaining,
             dependants,
             ready,
@@ -135,7 +135,7 @@ impl<'g> State<'g> {
             values.insert(input.clone(), value);
         }
         let fingerprint = node_fingerprint(node, &hashes);
-        if let Some(cache) = self.cache {
+        if let Some(cache) = &self.cache {
             match cache.get(id.as_str(), &fingerprint)? {
                 Lookup::Hit { bytes, digest } => {
                     let result = NodeResult {
@@ -184,7 +184,7 @@ impl<'g> State<'g> {
         };
         let hash = Fingerprint::of_bytes(&output);
         let mut outcome = Outcome::Built;
-        if let Some(cache) = self.cache {
+        if let Some(cache) = &self.cache {
             match cache.put(id.as_str(), &fingerprint, &output) {
                 Ok(Replaced::Same) => outcome = Outcome::CutOff,
                 Ok(Replaced::Corrupt(warning)) => self.warnings.push(RunWarning::Cache {

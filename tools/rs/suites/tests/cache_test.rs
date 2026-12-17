@@ -94,6 +94,12 @@ impl Repo {
         if let Some(parent) = parent {
             command.env(PARENT_TASK_ENV, parent);
         }
+        if self.out.join("sh").is_file() || self.out.join("git").is_file() {
+            command.env(
+                "PATH",
+                format!("{}:{}", self.out.display(), std::env::var("PATH").unwrap()),
+            );
+        }
         let out = command
             .args(args)
             .arg("--log")
@@ -311,4 +317,94 @@ fn under_a_parent_task_the_run_writes_only_labelled_steps() {
         "{}",
         lines[2]
     );
+}
+
+#[test]
+fn changing_and_restoring_a_queued_script_cannot_seed_a_false_pass() {
+    let repo = Repo::new("queued");
+    let shell = repo.out.join("sh");
+    let original = repo.dir.join("studio").join(FAIL);
+    // The shell starts only after cache lookup. Change the checkout before it opens the script
+    // and restore it before the runner can recheck even a single byte.
+    fs::write(
+        &shell,
+        format!(
+            r#"#!/bin/sh
+if [ "$1" != -c ]; then exec /bin/sh "$@"; fi
+file={original:?}
+cp "$file" "$file.saved" || exit 2
+printf 'echo ok 1\n' > "$file"
+/bin/sh "$@"
+code=$?
+mv "$file.saved" "$file"
+exit "$code"
+"#
+        ),
+    )
+    .unwrap();
+    assert!(Command::new("chmod").arg("+x").arg(shell).status().unwrap().success());
+    let (cold, _) = repo.run(&["--only", FAIL], "queued.log");
+    let (warm, times) = repo.run(&["--only", FAIL], "warm.log");
+    assert!(!cold.status.success(), "{cold:?}");
+    assert!(!warm.status.success(), "{warm:?}");
+    assert_eq!(sources(&times), [format!("{FAIL} hit")]);
+    assert!(ran(&warm, 1).contains("FAIL b"));
+    fs::remove_dir_all(repo.dir).unwrap();
+}
+
+#[test]
+fn directory_links_and_unrelated_files_do_not_disable_cache() {
+    use std::os::unix::fs::symlink;
+    let repo = Repo::new("links");
+    fs::create_dir_all(repo.dir.join("studio/library")).unwrap();
+    fs::write(repo.dir.join("studio/library/input"), "ok").unwrap();
+    symlink("library", repo.dir.join("studio/link")).unwrap();
+    symlink("absent", repo.dir.join("unrelated")).unwrap();
+    fs::write(
+        repo.dir.join("studio").join(PASS),
+        "# sh studio/x/tests/a_pass.sh\ncat studio/link/input\n",
+    )
+    .unwrap();
+    let (cold, _) = repo.run(&["--only", PASS], "links.log");
+    let (warm, times) = repo.run(&["--only", PASS], "links-warm.log");
+    assert!(cold.status.success() && warm.status.success(), "{cold:?} {warm:?}");
+    assert_eq!(sources(&times), [format!("{PASS} hit")]);
+    fs::remove_dir_all(repo.dir).unwrap();
+}
+
+#[test]
+fn restoring_main_after_snapshot_does_not_certify_a_dirty_failure() {
+    let repo = Repo::new("dirty-red");
+    let file = repo.dir.join("studio").join(PASS);
+    let clean = fs::read(&file).unwrap();
+    let failing = "# sh studio/x/tests/a_pass.sh\necho FAIL local\nexit 1\n";
+    fs::write(&file, failing).unwrap();
+    let stub = repo.out.join("git");
+    let path = std::env::var("PATH").unwrap();
+    let real = std::env::split_paths(&path)
+        .map(|p| p.join("git"))
+        .find(|p| p.is_file())
+        .unwrap();
+    fs::write(
+        &stub,
+        format!(
+            r#"#!/bin/sh
+case "$*" in
+    *--ignored*) {real:?} show HEAD:studio/{PASS} > {file:?} ;;
+esac
+exec {real:?} "$@"
+"#
+        ),
+    )
+    .unwrap();
+    assert!(Command::new("chmod").arg("+x").arg(&stub).status().unwrap().success());
+    let (dirty, _) = repo.run(&["--only", PASS], "dirty.log");
+    assert!(!dirty.status.success(), "{dirty:?}");
+    assert_eq!(fs::read(&file).unwrap(), clean);
+    fs::remove_file(stub).unwrap();
+    fs::write(&file, failing).unwrap();
+    let (again, times) = repo.run(&["--only", PASS, "--known-red"], "again.log");
+    assert_eq!(sources(&times), [format!("{PASS} hit")]);
+    assert!(!again.status.success(), "{again:?}");
+    assert!(!stdout(&again).contains("KNOWN RED"));
 }

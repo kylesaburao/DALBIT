@@ -103,6 +103,7 @@ pub struct KeyContext {
     marks: Mutex<BTreeMap<String, Marks>>,
     formatters: Mutex<BTreeMap<usize, Fingerprint>>,
     ignored: Mutex<Option<Fingerprint>>,
+    incomplete_bundle: bool,
 }
 
 /// The path of the first `name` on PATH.
@@ -163,7 +164,24 @@ impl KeyContext {
             marks: Mutex::new(BTreeMap::new()),
             formatters: Mutex::new(BTreeMap::new()),
             ignored: Mutex::new(None),
+            incomplete_bundle: false,
         })
+    }
+
+    /// A private tree has no Git database. Account for unlisted bundle inputs before using it.
+    pub(crate) fn snapshot(root: &Path, checkout: &Path) -> Result<Self, Error> {
+        let mut context = Self::new(root)?;
+        let listing = repo::git(checkout, &IGNORED_LISTING)?;
+        if !listing
+            .lines()
+            .any(|p| !IGNORED_NOT_READ.iter().any(|n| p.ends_with(n) || p.contains(n)))
+        {
+            *context.ignored.lock().unwrap_or_else(PoisonError::into_inner) =
+                Some(FingerprintBuilder::new(IGNORED_DOMAIN).finish());
+        } else {
+            context.incomplete_bundle = true;
+        }
+        Ok(context)
     }
 
     /// One file's scan marks, read once per run.
@@ -267,6 +285,12 @@ impl KeyContext {
     /// # Errors
     /// When a file it reads exists but can't be read, or git can't list the ignored files.
     pub fn key(&self, suite: &Suite, closure: &Closure) -> Result<Keyed, Error> {
+        if self.incomplete_bundle && suite.cmd.contains(BUNDLE_RUNNER) {
+            return Ok(Keyed::Uncacheable("bundle includes ignored inputs".into()));
+        }
+        if suite.cmd.contains(GIT_PREFIX) {
+            return Ok(Keyed::Uncacheable("reads live Git refs".into()));
+        }
         let marks = self.closure_marks(closure);
         let deep = closure.folders.iter().any(|(_, deep)| *deep);
         if let Some(why) = self.scanner.uncacheable(&suite.name, &marks, deep) {
