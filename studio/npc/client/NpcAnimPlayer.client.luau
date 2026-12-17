@@ -10,7 +10,7 @@
 -- moves the anchored bodies along their walks. The player's reduce motion leaves the dances as they are (the bounce
 -- over them is DanceBounce's, which turns it off).
 -- Kit values: Kit.Npc (Default, Fade, Drive.Rate and the gait's MovingSpeed, RunSpeed, WalkStride, RunStride,
--- StrideHipHeight).
+-- StrideHipHeight), Kit.Emotes.LoadWait (the animation load deadline).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.NpcAnimPlayer.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -74,6 +74,7 @@ local function start()
 		plain = { server = ListenerClock.now(), dt = 0, heard = nil },
 		env = {
 			kit = Kit.Npc,
+			loadWait = Kit.Emotes.LoadWait,
 			beat = NpcAnimLock.new(DanceTempo),
 			-- halfway between a steady clock (0) and a deck change (the whole buffer)
 			jump = MixConfig.Listener.BufferSeconds / 2,

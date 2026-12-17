@@ -3,7 +3,7 @@
 -- onAir composes (RigStadium's header: Source, OnAir). Roblox glue over MixOnAirLocal (pure: the deck lit and each deck's
 -- loaded key, from the published switch or, on the DJ's own client, predicted) and MixOnAirRules (pure: the pick). For the
 -- rig's zone's player DJ venue (the enabled MixVenues entry whose zone it is):
---   - while ReplicatedStorage.SoundSync's Handed_<zone> (SoundNames.Prefix.Handed) is true, the source is the lit deck's local
+--   - while ReplicatedStorage.SoundSync's HandAt_<zone> has arrived on this client's music clock, the source is the lit deck's local
 --     AudioPlayer (MixEngine.deckPlayer in the venue's chain, names.audio) and that deck's loaded key, the lit deck being the
 --     state Configuration's (names.state) MixVenueNames.Attr ShowDeck from its ShowAt (server time) on, the other deck until
 --     then (MixShowDeck.litAt), and each key its Track attribute; no deck lit: no music (nil, nil);
@@ -39,6 +39,7 @@ local MixOnAirRules = require("../DalbitMix/MixOnAirRules")
 local MixState = require("../DalbitMix/MixState")
 local MixVenueNames = require("../DalbitMix/MixVenueNames")
 local Scope = require("../DalbitShared/Scope")
+local Transport = require("../DalbitSound/Transport")
 local SoundNames = require("../DalbitSound/SoundNames")
 
 export type Source = () -> (AudioPlayer?, string?)
@@ -89,7 +90,7 @@ function MixOnAir.new(zone: string, scope: Scope.Scope, engine: Engine?): OnAir?
 	local deckEngine: Engine = if engine ~= nil then engine else ENGINE
 	local names = entry.names
 	local showDeck: unknown, showAt: unknown = nil, nil -- the state's published switch, as last read
-	local handed = false
+	local handAt: unknown = nil
 	local here = false -- this client is bound to the venue
 	local state: Instance? = nil
 	local view = MixOnAirLocal.new(deckEngine, names.audio) -- the deck lit and each deck's loaded key while bound
@@ -126,9 +127,9 @@ function MixOnAir.new(zone: string, scope: Scope.Scope, engine: Engine?): OnAir?
 	end
 
 	LineWhenChild(ReplicatedStorage, SoundNames.Inst.SoundSync, scope, function(sync: Instance)
-		local key = SoundNames.Prefix.Handed .. zone
+		local key = SoundNames.Prefix.HandAt .. zone
 		local function readHanded()
-			handed = sync:GetAttribute(key) == true
+			handAt = sync:GetAttribute(key)
 		end
 		readHanded()
 		scope:add(sync:GetAttributeChangedSignal(key):Connect(readHanded))
@@ -185,14 +186,16 @@ function MixOnAir.new(zone: string, scope: Scope.Scope, engine: Engine?): OnAir?
 			end
 		end
 		return function(): (AudioPlayer?, string?)
+			local now = ListenerClock.now()
+			local handed = Transport.handDelay(handAt, now, here and ListenerClock.holdsDeck()) == 0
 			if not handed then
 				return house()
 			end
-			local deck = MixOnAirLocal.lit(view, showDeck, showAt, ListenerClock.now())
+			local deck = MixOnAirLocal.lit(view, showDeck, showAt, now)
 			local player = if here and deck ~= nil then playerOf(deck) else nil
 			local pick = MixOnAirRules.pick(handed, here and (deck == nil or player ~= nil), deck)
 			if pick == Pick.Deck and deck ~= nil then
-				return player, MixOnAirLocal.key(view, deck)
+				return player, MixEngine.playingTrack(names.audio, deck) or MixOnAirLocal.key(view, deck)
 			elseif pick == Pick.Dark then
 				return nil, nil
 			end

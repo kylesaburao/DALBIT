@@ -51,7 +51,7 @@ local MOVING = table.freeze({ [NpcGait.Track.Walk] = true, [NpcGait.Track.Run] =
 
 export type Warn = (reason: string, detail: string?) -> ()
 
-export type Env = { kit: NpcAnimBase.Cfg, beat: NpcAnimLock.Lock?, jump: number, warnOnce: Warn }
+export type Env = { kit: NpcAnimBase.Cfg, beat: NpcAnimLock.Lock?, jump: number, loadWait: number, warnOnce: Warn }
 
 export type Body = {
 	model: Model,
@@ -195,6 +195,8 @@ local function slotsOf(load: Load, env: Env): { [string]: NpcAnimSlotRun.Run }
 		lock = env.beat,
 		fade = env.kit.Fade,
 		jump = env.jump,
+		loadWait = env.loadWait,
+		warnOnce = env.warnOnce,
 	}
 	local slots = {}
 	for _, slot in PLAYED do

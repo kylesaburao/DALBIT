@@ -10,6 +10,7 @@
 --     luau studio/npc/tests/npcanimrun.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
 -- are the tests' own (not Kit's).
+local MixConfig = require("../../services/ReplicatedStorage/DalbitMix/MixConfig")
 local NpcAnimNames = require("../NpcAnimNames")
 local NpcAnimPlace = require("../NpcAnimPlace")
 local NpcGait = require("../NpcGait")
@@ -44,6 +45,7 @@ local function near(actual: number, expected: number, what: string)
 end
 
 local MUSIC, SERVER = NpcAnimNames.Clock.Music, NpcAnimNames.Clock.Server
+local LOAD_WAIT = 2 -- fake asset wait, shorter than a loaded track
 local STAMP = 1763112345.5 -- a server time's magnitude
 local FADE = 0.3 -- the default stop fade
 local LENGTH = 4 -- a track's length once loaded
@@ -81,6 +83,8 @@ local function slot(shots: boolean, lock: any?, length: number?, jump: number?):
 		startsIn = NpcAnimPlace.startsIn,
 		at = NpcAnimPlace.at,
 		music = MUSIC,
+		loadWait = LOAD_WAIT,
+		warnOnce = function() end,
 		load = function(id: number)
 			if tracks[id] == nil then
 				tracks[id] = track(if length ~= nil then length else 0) -- Length reads 0 until loaded
@@ -180,14 +184,15 @@ test("a Music record waits for a heard song and its track, then plays at rate x 
 end)
 
 test("a Music record is placed again when the song heard comes back to its track", function()
-	local run, tracks = slot(false)
+	local run, tracks = slot(false, nil, nil, MixConfig.Listener.BufferSeconds / 2)
 	NpcAnimSlotRun.set(run, rec({ clock = MUSIC, start = 100, track = "B" }))
 	NpcAnimSlotRun.step(run, now(STAMP, 101, "B"))
 	local t = tracks[7]
 	t.Length = 100
 	NpcAnimSlotRun.step(run, now(STAMP, 101, "B"))
 	near(t.TimePosition, 1, "placed")
-	NpcAnimSlotRun.step(run, now(STAMP, 5, "C"))
+	NpcAnimSlotRun.step(run, now(STAMP, 5, "C", 2))
+	near(t.Speed, 1, "another song cannot change the speed")
 	near(t.TimePosition, 1, "another song: left alone")
 	NpcAnimSlotRun.step(run, now(STAMP, 110, "B"))
 	near(t.TimePosition, 10, "back on its song: placed again")
@@ -318,6 +323,22 @@ test("a paused song's loop keeps moving at the song's own speed; the heard speed
 	near(t.Speed, 2.5, "resumed: the heard speed again")
 	NpcAnimSlotRun.step(run, now(STAMP, 102.5, "A", 0, 0.5))
 	near(t.Speed, 1.25, "a speed that is no positive number: the song's own")
+end)
+
+test("a missing length expires even under repeated shots, a valid late load still plays", function()
+	local run, tracks = slot(true)
+	for i = 1, 20 do
+		local at = STAMP + i * LOAD_WAIT
+		NpcAnimSlotRun.set(run, rec({ looped = false, start = at }))
+		NpcAnimSlotRun.step(run, now(at))
+		eq(#run.waiting, 1, "only the new record waits")
+	end
+	local last = STAMP + 20 * LOAD_WAIT
+	tracks[7].Length = LENGTH
+	NpcAnimSlotRun.step(run, now(last + LOAD_WAIT / 2))
+	eq(tracks[7].plays, 1, "one valid play")
+	near(tracks[7].TimePosition, LOAD_WAIT / 2, "late placement")
+	eq(#run.waiting, 0, "queue drained")
 end)
 
 test("the Shot slot keeps every waiting one-shot; another slot keeps only the latest", function()

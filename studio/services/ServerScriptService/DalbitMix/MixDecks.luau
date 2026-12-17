@@ -10,7 +10,7 @@
 --                                            optional sampled(mix, now), called each tick after the judge until a release (the
 --                                            house's hold included), and after each accepted control while the players hold the
 --                                            hall, once its state is published and before onRequest
---   decks:take(owner)       the players take the hall over: Env.playlists.hand(now + Takeback.HandLeadSeconds) stops the house music
+--   decks:take(owner)       the players take the hall over: Env.playlists.hand(now + Takeback.HandLeadSeconds) schedules the house stop
 --                           and returns its track and start; deck A plays it from there at speed 1, from the lead on; `owner` owns
 --                           both decks and the crossfader, which sits at A; the hall is claimed (Env.claimHall); the tick starts.
 --                           Already taken: nothing is handed, and `owner` is given both decks and the crossfader as they are (a

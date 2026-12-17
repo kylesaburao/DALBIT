@@ -1,6 +1,6 @@
 --!strict
 -- The show core's vector helpers (brief 41 item 4): the few Vec3 operations the aim, the mirror pairing and the
--- manifest check share, on ShowTypes.Vec3 records. Each returns a new record and never changes its inputs. unit
+-- manifest check share, on ShowTypes.Vec3 records. unitXYZ returns scalars for runtime aim. Each vector result is a new record and never changes its inputs. unit
 -- returns nil for a direction that is non-finite or shorter than UNIT_MINIMUM (the reference's geometry.unit, which
 -- raises there), so a caller turns that into its own explicit failure. No Roblox API; requires only ShowTypes.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.Vec. Mirror of studio/club/client/Show/Vec.luau.
@@ -48,12 +48,18 @@ function Vec.isFinite(a: Vec3): boolean
 end
 
 -- the unit vector along a, or nil when a is non-finite or shorter than UNIT_MINIMUM
-function Vec.unit(a: Vec3): Vec3?
-	local n = Vec.norm(a)
+function Vec.unitXYZ(x: number, y: number, z: number): (number?, number, number)
+	local n = math.sqrt(x * x + y * y + z * z)
 	if not Vec.finite(n) or n < Vec.UNIT_MINIMUM then
-		return nil
+		return nil, 0, 0
 	end
-	return Vec.scale(a, 1 / n)
+	local k = 1 / n
+	return x * k, y * k, z * k
+end
+
+function Vec.unit(a: Vec3): Vec3?
+	local x, y, z = Vec.unitXYZ(a.x, a.y, a.z)
+	return if x ~= nil then Vec.new(x, y, z) else nil
 end
 
 return table.freeze(Vec)

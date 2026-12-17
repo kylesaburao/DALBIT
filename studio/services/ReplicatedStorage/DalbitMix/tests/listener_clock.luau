@@ -8,6 +8,7 @@ local DeckMath = require("../DeckMath")
 local ListenerClock = require("../ListenerClock")
 local MixAudioRules = require("../MixAudioRules")
 local MixConfig = require("../MixConfig")
+local MixLocalSession = require("../MixLocalSession")
 local MixNames = require("../MixNames")
 local MixState = require("../MixState")
 local Transport = require("../../../../sound/client/Transport")
@@ -119,6 +120,80 @@ test("a state that arrives before the listener's clock reaches its stamp plays n
 	near(dj, DeckMath.position(jump.decks[A], 119), 1e-9, "the DJ's own placement is unchanged")
 	expect(dj < jump.decks[A].pos, "the DJ's extrapolation before the anchor is unchanged")
 	-- failure caught: 0.1 s of pre-roll before every hot-cue jump on a listener
+end)
+
+test("advancing player keeps outgoing audio until the newest cue, then stays on the rig clock", function()
+	local session = MixLocalSession.new(1, function()
+		return nil
+	end, false)
+	local function publish(state: MixState.MixState, at: number)
+		state.decks[A].track = "song"
+		expect(MixLocalSession.publish(session, MixState.encode(state), at) == nil)
+	end
+	local function sample(now: number): MixAudioRules.DeckTarget
+		local targets = assert(MixLocalSession.targets(session, now, {}, true), "no publication")
+		return targets[A]
+	end
+	local old = jumpState()
+	old.decks[A].anchor = 100
+	publish(old, 110)
+	local cue = jumpState()
+	local anchor = cue.decks[A].anchor
+	local arrival = ListenerClock.shifted(anchor + BUFFER / 4, false, BUFFER)
+	local before = sample(arrival)
+	publish(cue, arrival)
+	local outgoing = sample(arrival)
+	expect(outgoing.playing and outgoing.position == before.position, "jumped on receipt")
+	local newer = jumpState()
+	newer.decks[A].anchor += BUFFER / 2
+	newer.decks[A].pos += 5
+	publish(newer, arrival)
+	local continued = sample(anchor)
+	near(continued.position, before.position + anchor - arrival, 1e-9, "superseded cue")
+	local at = newer.decks[A].anchor
+	local incoming = sample(at)
+	local advance = MixConfig.Listener.CheckSeconds
+	local decision = MixAudioRules.sync(continued.position + at - anchor, incoming)
+	expect(decision.action == MixAudioRules.Action.Seek, "missing cue")
+	local player = assert(decision.seekTo, "missing seek")
+		+ MixAudioRules.playback(incoming, decision, 1).rate * advance
+	expect(MixAudioRules.sync(player, sample(at + advance)).action == MixAudioRules.Action.Hold, "corrective rewind")
+	near(player, visualAt(newer, at + advance + BUFFER), VISUAL_TOLERANCE, "rig")
+end)
+
+test(
+	"house take holds the incoming player until the anchor, late readiness catches up and DJ stays immediate",
+	function()
+		local state = jumpState()
+		local at = state.decks[A].anchor
+		local now = ListenerClock.shifted(at - MixConfig.Takeback.HandLeadSeconds, false, BUFFER)
+		local step = MixConfig.Listener.CheckSeconds
+		while now < at do
+			expect(not MixAudioRules.targets(state, now, {}, true)[A].playing, "early takeover")
+			now += step
+		end
+		expect(MixAudioRules.targets(state, at - BUFFER, {}, false)[A].playing, "DJ delayed")
+		local ready = MixAudioRules.targets(state, now, {}, true)[A]
+		local pos = assert(MixAudioRules.sync(0, ready).seekTo, "missing catch-up")
+		near(pos, state.decks[A].pos + now - at, 1e-9, "late readiness")
+		local nextTarget = MixAudioRules.targets(state, now + step, {}, true)[A]
+		expect(MixAudioRules.sync(pos + step, nextTarget).action == MixAudioRules.Action.Hold)
+	end
+)
+
+test("a press during takeover cannot overlap house audio, including on a fresh bind", function()
+	local s = MixLocalSession.new(1, function()
+		return nil
+	end, false)
+	local incoming = jumpState()
+	local handAt = incoming.decks[A].anchor + MixConfig.Takeback.HandLeadSeconds
+	local now = handAt - BUFFER
+	expect(MixLocalSession.publish(s, MixState.encode(incoming), now) == nil)
+	local early = assert(MixLocalSession.targets(s, now, {}, true, handAt), "missing take")
+	expect(not early[A].playing and s.wakeAt == handAt)
+	near(assert(Transport.handDelay(handAt, now, false), "house gone"), BUFFER, 1e-9, "one delay")
+	local due = assert(MixLocalSession.targets(s, handAt, {}, true, handAt), "missing take")
+	expect(due[A].playing and s.wakeAt == nil and Transport.handDelay(handAt, handAt, false) == 0)
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -31,8 +31,14 @@ local LENGTH = 300
 -- a client's state: a ready copy at `position`, playing or not, of a track started at `start` (paused at pausedAt)
 local function state(start, pausedAt, now, position, playing)
 	return {
-		start = start, pausedAt = pausedAt, now = now, ready = true, length = LENGTH, position = position,
-		playing = playing, tolerance = TOLERANCE,
+		start = start,
+		pausedAt = pausedAt,
+		now = now,
+		ready = true,
+		length = LENGTH,
+		position = position,
+		playing = playing,
+		tolerance = TOLERANCE,
 	}
 end
 
@@ -161,6 +167,45 @@ test("a handed zone's copy holds on its marked track until the release's new sta
 	assert(not hold and mark == nil, "never handed: nothing held")
 	hold, mark = Transport.held(true, nil, { start = nil, asset = "" })
 	assert(hold and mark ~= nil and mark.start == nil, "handed before any start: held")
+end)
+
+test("join during preload, change, promotion, cancellation and stream out own one silent player", function()
+	local nextAsset: string? = "next"
+	local current, live, count = "house", "", 0
+	local refresh, clear = Transport.preload(function()
+		return nextAsset, current
+	end, function(asset)
+		eq(live, "", "overlapping players")
+		live, count = asset, count + 1
+		return function()
+			eq(live, asset, "double destruction")
+			live = ""
+		end
+	end)
+	eq(live, nextAsset, "initial preload")
+	refresh()
+	eq(count, 1, "unchanged")
+	nextAsset = "other"
+	refresh()
+	eq(live, nextAsset, "changed")
+	current = "other"
+	refresh()
+	eq(live, "", "current track")
+	nextAsset = nil
+	refresh()
+	eq(count, 2, "cleared")
+	nextAsset = "last"
+	refresh()
+	clear()
+	clear()
+	eq(live, "", "stream out")
+end)
+
+test("the house stops at the listener anchor or immediately for its DJ", function()
+	eq(Transport.handDelay(100, 99, false), 1, "listener")
+	eq(Transport.handDelay(100, 100, false), 0, "anchor")
+	eq(Transport.handDelay(100, 99, true), 0, "DJ")
+	eq(Transport.handDelay(nil, 101, false), nil, "released")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

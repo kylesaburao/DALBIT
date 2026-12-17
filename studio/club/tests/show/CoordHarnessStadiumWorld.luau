@@ -107,7 +107,7 @@ local NAMES = table.freeze({
 	Long = 1e6,
 })
 
-export type Opts = { track: string, reduce: boolean? }
+export type Opts = { track: string, reduce: boolean?, sight: ((number) -> boolean)? }
 export type World = {
 	env: CoordHarnessStadiumRoblox.Env,
 	kit: any,
@@ -328,7 +328,7 @@ function CoordHarnessStadiumWorld.new(opts: Opts, ...: string): World
 		track = SoundNames.Attr.Track,
 		show = show,
 		beams = beams,
-		sight = nil,
+		sight = opts.sight,
 		warn = warn,
 	})
 	local rendered = env.service(NAMES.RunService).RenderStepped

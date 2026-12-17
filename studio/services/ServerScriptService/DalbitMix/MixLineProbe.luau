@@ -2,7 +2,7 @@
 -- MixLineProbe: the seams of other systems the line looks for at run time, so it degrades with one warning instead of failing
 -- (docs/detail-notes/61/dj-workflow.md section 5). Roblox glue; requires MixLineNames and MixPresence.
 --   MixLineProbe.playlists(serverScriptService, zone, say) -> Playlists?   DalbitSound's Playlists as MixDecks' seam: hand(at) is
---       Playlists.hand(zone) as { key, start } (nil with no track) and whether the zone is the decks' (true while still handed),
+--       Playlists.hand(zone, at) as { key, start } (nil with no track) and whether the zone is the decks' (true while still handed),
 --       release(endsAt) Playlists.release(zone, endsAt); nil, said once,
 --       when the module or either function is missing (MixDecks then cannot take the hall)
 --   MixLineProbe.presence(world, say, where) -> (Player, zone) -> boolean   whether a player's character (its PrimaryPart) is in
@@ -80,11 +80,11 @@ function MixLineProbe.playlists(
 			return nil
 		end
 	end
-	local hand = playlists[HAND] :: (zone: string) -> (string?, number?, boolean)
+	local hand = playlists[HAND] :: (zone: string, at: number) -> (string?, number?, boolean)
 	local release = playlists[RELEASE] :: (zone: string, endsAt: number) -> ()
 	return {
-		hand = function(_at: number): (Handed?, boolean)
-			local key, start, held = hand(zone)
+		hand = function(at: number): (Handed?, boolean)
+			local key, start, held = hand(zone, at)
 			if key == nil or start == nil then
 				return nil, held == true
 			end

@@ -24,6 +24,7 @@
 --                                                           (ShowTypes.Footprint); the height stays; allocates nothing
 --   Aim.aimAt(fixture, worldPoint, previous) -> Outcome<RestPose>   aimAtWorld at the target, moved by footprintXZ when
 --                                                           the fixture has a footprint; without one the very point
+--   Aim.worldPose(fixture, x, y, z, previous) -> pan?, tilt?, reason?  aimAtWorld's scalar result, no allocations
 --   Aim.aimAtWorld(fixture, worldPoint, previous) -> Outcome<RestPose>   localTarget then inverse with the fixture's
 --                                                           limits, the point taken as final (no footprint applied);
 --                                                           MissingCapability without Aim or limits
@@ -46,6 +47,7 @@ type Fixture = ShowTypes.Fixture
 type Footprint = ShowTypes.Footprint
 type Limits = ShowTypes.Limits
 type RestPose = ShowTypes.RestPose
+type Reason = ShowTypes.Reason
 type Outcome<T> = ShowTypes.Outcome<T>
 
 local REASON = ShowNames.Reason
@@ -70,12 +72,12 @@ function Aim.direction(pan: number, tilt: number): Vec3
 end
 
 -- R^T v: a world vector in the mount's local frame
+local function toLocal(r: Mat3, x: number, y: number, z: number): (number, number, number)
+	return r.r00 * x + r.r10 * y + r.r20 * z, r.r01 * x + r.r11 * y + r.r21 * z, r.r02 * x + r.r12 * y + r.r22 * z
+end
+
 function Aim.toLocal(r: Mat3, v: Vec3): Vec3
-	return Vec.new(
-		r.r00 * v.x + r.r10 * v.y + r.r20 * v.z,
-		r.r01 * v.x + r.r11 * v.y + r.r21 * v.z,
-		r.r02 * v.x + r.r12 * v.y + r.r22 * v.z
-	)
+	return Vec.new(toLocal(r, v.x, v.y, v.z))
 end
 
 -- R v: a mount-local vector in world
@@ -87,16 +89,22 @@ function Aim.toWorld(r: Mat3, v: Vec3): Vec3
 	)
 end
 
+local function localTarget(fixture: Fixture, x: number, y: number, z: number): (number?, number, number, Reason?)
+	local p = fixture.position
+	local dx, dy, dz = x - p.x, y - p.y, z - p.z
+	if not Vec.finite(dx) or not Vec.finite(dy) or not Vec.finite(dz) then
+		return nil, 0, 0, REASON.InvalidInput
+	end
+	local ux, uy, uz = Vec.unitXYZ(toLocal(fixture.rotation, dx, dy, dz))
+	return ux, uy, uz, if ux == nil then REASON.UndefinedDirection else nil
+end
+
 function Aim.localTarget(fixture: Fixture, worldPoint: Vec3): Outcome<Vec3>
-	local offset = Vec.sub(worldPoint, fixture.position)
-	if not Vec.isFinite(offset) then
-		return { ok = false, reason = REASON.InvalidInput }
+	local x, y, z, reason = localTarget(fixture, worldPoint.x, worldPoint.y, worldPoint.z)
+	if x == nil then
+		return { ok = false, reason = reason :: Reason }
 	end
-	local dir = Vec.unit(Aim.toLocal(fixture.rotation, offset))
-	if dir == nil then
-		return { ok = false, reason = REASON.UndefinedDirection }
-	end
-	return { ok = true, value = dir }
+	return { ok = true, value = Vec.new(x, y, z) }
 end
 
 -- the first and last 2 pi wrap counts k with lo <= angle + k tau <= hi (within WRAP_SLACK); nil for a range too broad.
@@ -111,14 +119,21 @@ local function wrapRange(angle: number, lo: number, hi: number): (number?, numbe
 end
 
 -- whether candidate (pan, tilt) beats the best so far: nearer previous, then the smaller pan, then the smaller tilt
-local function better(pan: number, tilt: number, cost: number, best: RestPose?, bestCost: number): boolean
-	if best == nil or cost < bestCost then
+local function better(
+	pan: number,
+	tilt: number,
+	cost: number,
+	bestPan: number?,
+	bestTilt: number,
+	bestCost: number
+): boolean
+	if bestPan == nil or cost < bestCost then
 		return true
 	end
 	if cost > bestCost then
 		return false
 	end
-	return pan < best.pan or (pan == best.pan and tilt < best.tilt)
+	return pan < bestPan or (pan == bestPan and tilt < bestTilt)
 end
 
 local function limitsValid(l: Limits): boolean
@@ -139,70 +154,86 @@ local function scan(
 	t0: number,
 	t1: number,
 	previous: RestPose,
-	best: RestPose?,
+	bestPan: number?,
+	bestTilt: number,
 	bestCost: number
-): (RestPose?, number)
+): (number?, number, number)
 	for kp = p0, p1 do
 		local candidatePan = pan + kp * TAU
 		for kt = t0, t1 do
 			local candidateTilt = tilt + kt * TAU
 			local dp, dt = candidatePan - previous.pan, candidateTilt - previous.tilt
 			local cost = dp * dp + dt * dt
-			if better(candidatePan, candidateTilt, cost, best, bestCost) then
-				best, bestCost = { pan = candidatePan, tilt = candidateTilt }, cost
+			if better(candidatePan, candidateTilt, cost, bestPan, bestTilt, bestCost) then
+				bestPan, bestTilt, bestCost = candidatePan, candidateTilt, cost
 			end
 		end
 	end
-	return best, bestCost
+	return bestPan, bestTilt, bestCost
 end
 
 -- the nearest reachable pose: at the singularity the clipped previous pan with every tilt wrap of straight up or down,
 -- elsewhere both branches with every wrap of each axis; nil best when none is inside, false when a range is too broad
-local function nearest(d: Vec3, previous: RestPose, limits: Limits): (boolean, RestPose?)
-	local horizontal = math.sqrt(d.x * d.x + d.z * d.z)
+local function nearest(x: number, y: number, z: number, previous: RestPose, limits: Limits): (boolean, number?, number)
+	local horizontal = math.sqrt(x * x + z * z)
 	if horizontal < Aim.SINGULAR_HORIZONTAL then
 		local pan = math.clamp(previous.pan, limits.panMin, limits.panMax)
-		local tilt = if d.y < 0 then -math.pi / 2 else math.pi / 2
+		local tilt = if y < 0 then -math.pi / 2 else math.pi / 2
 		local t0, t1 = wrapRange(tilt, limits.tiltMin, limits.tiltMax)
 		if t0 == nil then
-			return false, nil
+			return false, nil, 0
 		end
-		local best = scan(pan, 0, 0, tilt, t0, t1, previous, nil, math.huge)
-		return true, best
+		local bestPan, bestTilt = scan(pan, 0, 0, tilt, t0, t1, previous, nil, 0, math.huge)
+		return true, bestPan, bestTilt
 	end
-	local pan, tilt = math.atan2(d.x, -d.z), math.atan2(d.y, horizontal)
+	local pan, tilt = math.atan2(x, -z), math.atan2(y, horizontal)
 	local flipPan, flipTilt = pan + math.pi, math.pi - tilt
 	local p0, p1 = wrapRange(pan, limits.panMin, limits.panMax)
 	local t0, t1 = wrapRange(tilt, limits.tiltMin, limits.tiltMax)
 	local q0, q1 = wrapRange(flipPan, limits.panMin, limits.panMax)
 	local s0, s1 = wrapRange(flipTilt, limits.tiltMin, limits.tiltMax)
 	if p0 == nil or t0 == nil or q0 == nil or s0 == nil then
-		return false, nil
+		return false, nil, 0
 	end
-	local best, bestCost = scan(pan, p0, p1, tilt, t0, t1, previous, nil, math.huge)
-	best = scan(flipPan, q0, q1, flipTilt, s0, s1, previous, best, bestCost)
-	return true, best
+	local bestPan, bestTilt, bestCost = scan(pan, p0, p1, tilt, t0, t1, previous, nil, 0, math.huge)
+	bestPan, bestTilt = scan(flipPan, q0, q1, flipTilt, s0, s1, previous, bestPan, bestTilt, bestCost)
+	return true, bestPan, bestTilt
+end
+
+local function inverse(x: number, y: number, z: number, previous: RestPose, limits: Limits): (number?, number?, Reason?)
+	if
+		not Vec.finite(x)
+		or not Vec.finite(y)
+		or not Vec.finite(z)
+		or not Vec.finite(previous.pan)
+		or not Vec.finite(previous.tilt)
+		or not limitsValid(limits)
+	then
+		return nil, nil, REASON.InvalidInput
+	end
+	local dx, dy, dz = Vec.unitXYZ(x, y, z)
+	if dx == nil then
+		return nil, nil, REASON.UndefinedDirection
+	end
+	local searched, pan, tilt = nearest(dx, dy, dz, previous, limits)
+	if not searched then
+		return nil, nil, REASON.InvalidInput
+	end
+	if pan == nil then
+		return nil, nil, REASON.Unreachable
+	end
+	return pan, tilt, nil
+end
+
+local function outcome(pan: number?, tilt: number?, reason: Reason?): Outcome<RestPose>
+	if reason ~= nil then
+		return { ok = false, reason = reason }
+	end
+	return { ok = true, value = { pan = pan :: number, tilt = tilt :: number } }
 end
 
 function Aim.inverse(localDir: Vec3, previous: RestPose, limits: Limits): Outcome<RestPose>
-	if not Vec.isFinite(localDir) or not Vec.finite(previous.pan) or not Vec.finite(previous.tilt) then
-		return { ok = false, reason = REASON.InvalidInput }
-	end
-	if not limitsValid(limits) then
-		return { ok = false, reason = REASON.InvalidInput }
-	end
-	local d = Vec.unit(localDir)
-	if d == nil then
-		return { ok = false, reason = REASON.UndefinedDirection }
-	end
-	local searched, best = nearest(d, previous, limits)
-	if not searched then
-		return { ok = false, reason = REASON.InvalidInput }
-	end
-	if best == nil then
-		return { ok = false, reason = REASON.Unreachable }
-	end
-	return { ok = true, value = best }
+	return outcome(inverse(localDir.x, localDir.y, localDir.z, previous, limits))
 end
 
 -- whether some 2 pi wrap of (pan, tilt) lies inside the limits on both axes
@@ -221,16 +252,26 @@ function Aim.footprintXZ(footprint: Footprint, x: number, z: number): (number, n
 	return centre.x + (x - pivot.x) * scale, centre.z + (z - pivot.z) * scale
 end
 
-function Aim.aimAtWorld(fixture: Fixture, worldPoint: Vec3, previous: RestPose): Outcome<RestPose>
+function Aim.worldPose(
+	fixture: Fixture,
+	x: number,
+	y: number,
+	z: number,
+	previous: RestPose
+): (number?, number?, Reason?)
 	local limits = fixture.limits
 	if limits == nil or table.find(fixture.capabilities, ShowNames.Capability.Aim) == nil then
-		return { ok = false, reason = REASON.MissingCapability }
+		return nil, nil, REASON.MissingCapability
 	end
-	local dir = Aim.localTarget(fixture, worldPoint)
-	if not dir.ok then
-		return { ok = false, reason = dir.reason }
+	local dx, dy, dz, reason: Reason? = localTarget(fixture, x, y, z)
+	if dx == nil then
+		return nil, nil, reason
 	end
-	return Aim.inverse(dir.value, previous, limits)
+	return inverse(dx, dy, dz, previous, limits)
+end
+
+function Aim.aimAtWorld(fixture: Fixture, worldPoint: Vec3, previous: RestPose): Outcome<RestPose>
+	return outcome(Aim.worldPose(fixture, worldPoint.x, worldPoint.y, worldPoint.z, previous))
 end
 
 function Aim.aimAt(fixture: Fixture, worldPoint: Vec3, previous: RestPose): Outcome<RestPose>

@@ -32,6 +32,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SHARED = "DalbitShared"
 local BUILD_NAMES = "BuildNames"
 local SOUND = "DalbitSound"
+local ROOM_TWEEN = "RoomTween"
 local ROOM_AT = "RoomAt"
 -- Roblox's names for a character's head and root part
 local HEAD = "Head"
@@ -40,6 +41,8 @@ type BuildNames = typeof(require(ReplicatedStorage.DalbitShared.BuildNames))
 local BuildNames = require(ReplicatedStorage:WaitForChild(SHARED):WaitForChild(BUILD_NAMES)) :: BuildNames
 type RoomAt = typeof(require(ReplicatedStorage.DalbitSound.RoomAt))
 local RoomAt = require(ReplicatedStorage:WaitForChild(SOUND):WaitForChild(ROOM_AT)) :: RoomAt
+type RoomTween = typeof(require(ReplicatedStorage.DalbitSound.RoomTween))
+local RoomTween = require(ReplicatedStorage:WaitForChild(SOUND):WaitForChild(ROOM_TWEEN)) :: RoomTween
 local N = BuildNames.MusicRooms
 local FLOORS = N.Floors
 
@@ -60,6 +63,34 @@ local function after(name: string, prefix: string): string?
 	return nil
 end
 
+local function playing(tween: Tween): boolean
+	return tween.PlaybackState == Enum.PlaybackState.Playing
+end
+
+local function cancel(tween: Tween)
+	tween:Cancel()
+end
+
+local function volume(fader: AudioFader): number
+	return fader.Volume
+end
+
+local function frequency(filter: AudioFilter): number
+	return filter.Frequency
+end
+
+local function fadeVolume(fader: AudioFader, goal: number): Tween
+	local tween = TweenService:Create(fader, step, { Volume = goal })
+	tween:Play()
+	return tween
+end
+
+local function fadeFrequency(filter: AudioFilter, goal: number): Tween
+	local tween = TweenService:Create(filter, step, { Frequency = goal })
+	tween:Play()
+	return tween
+end
+
 -- a room as RoomAt.rooms reads it (RoomAt's Box: the type does not cross a require by WaitForChild)
 type Room = { cframe: CFrame, size: Vector3 }
 -- the music zones: per Zone_<zone>, its name, reference, floor, whether it is its floor's rest, rooms and room level
@@ -71,6 +102,8 @@ type Zone = {
 	rooms: { Room },
 	club: ObjectValue?,
 	level: number?,
+	setVolume: (AudioFader?, number) -> (),
+	setFrequency: (AudioFilter?, number) -> (),
 }
 local zones: { Zone } = {}
 for _, ref in script:GetChildren() do
@@ -88,6 +121,8 @@ for _, ref in script:GetChildren() do
 			rooms = rooms,
 			club = if filter ~= nil and filter:IsA("ObjectValue") then filter else nil,
 			level = nil,
+			setVolume = RoomTween.new(volume, fadeVolume, playing, cancel),
+			setFrequency = RoomTween.new(frequency, fadeFrequency, playing, cancel),
 		})
 	end
 end
@@ -138,12 +173,6 @@ local function listener(): Vector3?
 	return if camera ~= nil then camera.CFrame.Position else nil
 end
 
-local function ease(instance: Instance?, goal: { [string]: any })
-	if instance ~= nil then
-		TweenService:Create(instance, step, goal):Play()
-	end
-end
-
 while true do
 	local p = listener()
 	if p ~= nil then
@@ -157,16 +186,16 @@ while true do
 				then was + math.clamp(target - was, -interval / fade, interval / fade)
 				else target
 			z.level = level
-			local volume: number = level
+			local gain: number = level
 			local club = z.club
 			if club ~= nil then
-				volume = level * (script:GetAttribute(N.InsideVolume) :: number)
+				gain = level * (script:GetAttribute(N.InsideVolume) :: number)
 					+ (1 - level) * (script:GetAttribute(N.OpenVolume) :: number) * spill(p, here[FLOORS.Lower])
-				local frequency = if target == 1 then N.InsideFrequency else N.OpenFrequency
-				ease(club.Value, { Frequency = script:GetAttribute(frequency) })
+				local key = if target == 1 then N.InsideFrequency else N.OpenFrequency
+				z.setFrequency(club.Value :: AudioFilter?, script:GetAttribute(key) :: number)
 			end
 			local weight: number = weights[z.floor]
-			ease(z.ref.Value, { Volume = weight * volume })
+			z.setVolume(z.ref.Value :: AudioFader?, weight * gain)
 		end
 	end
 	task.wait(interval)

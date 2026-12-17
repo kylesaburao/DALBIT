@@ -27,15 +27,14 @@
 --              parent part's centre (StadiumDjStands.standAt)
 --     levels   the session's VenueHeadLevels (nil: warned, the lights stay as built, no handle)
 --     bus      the venue's bus, whose head levels the session writes and clears
---     scope    the session's: takes the frame's RenderStepped connection, the watches and the stage's signal; cleaning it
---              puts every light back as built. The connection's order against the session's own is free, so a light may
---              read last frame's State
+--     scope    owns watches and the stage signal. Cleaning it restores the lights. RigStadium drives each frame.
 --     venueId  for the warnings; warn Roblox's warn
 --     stage    where the stage comes from: plan (the venue's plan module, its stands StadiumDjStands.spotsOf's), config (the
 --              venue's Configuration under ReplicatedStorage, VenueAt.namedConfig, waited for as it replicates) and idle
 --              (the venue's Djs.IdleFront)
 --     Warned once: no light bound at the first frame (not streamed in, or not built), no section to look in
---   StadiumDjLights.dark(h, isDark)
+--   StadiumDjLights.sleep(h) returns lights to their built values until the next frame
+--   StadiumDjLights.frame(h, isDark)
 --     whether a staff dark cue holds the lights dark, called each session frame after the cues step and written only on a
 --     change. isDark: every light at Brightness 0 over any state, one streaming in taking it too; cleared: they play again
 --     that call, as built where there's no state
@@ -43,7 +42,6 @@
 -- studio/club/client/StadiumDjLights.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_fixtures.luau (its header has the sources).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local ClubRave = require("./ClubRave")
 local ClubWarn = require("./ClubWarn")
@@ -286,28 +284,29 @@ function StadiumDjLights.start(
 			drop(l, inst)
 		end)
 	end)
-	scope:add(RunService.RenderStepped:Connect(function()
-		step(l)
-	end))
 	scope:add(function()
 		rest(l)
 	end)
 	return l
 end
 
-function StadiumDjLights.dark(h: Handle, isDark: boolean)
-	if h.isDark == isDark then
-		return
-	end
-	h.isDark = isDark
-	if isDark then
-		for light in h.held do
-			light.Brightness = DARK_BRIGHTNESS
+function StadiumDjLights.sleep(h: Handle)
+	h.isDark = false
+	rest(h)
+end
+
+function StadiumDjLights.frame(h: Handle, isDark: boolean)
+	if h.isDark ~= isDark then
+		h.isDark = isDark
+		if isDark then
+			for light in h.held do
+				light.Brightness = DARK_BRIGHTNESS
+			end
+		else
+			rest(h)
 		end
-	else
-		rest(h)
-		step(h)
 	end
+	step(h)
 end
 
 return table.freeze(StadiumDjLights)

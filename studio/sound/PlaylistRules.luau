@@ -36,6 +36,7 @@
 --                                  -- zone had on, for the decks to take over: its key and its TrackStart (a paused
 --                                  -- track's start as a resume would set it now)
 --   rules.release(deck, endsAt)    -- Warn unless handed with a finite end time (server seconds), else Advance
+--   rules.redraw(pending, keys)            -- preserve a pending release deadline when its draw needs replacing
 --   rules.releaseAt(endsAt, fade, now, pressLead) -- the server time the house's next track starts once loaded on a
 --                                  -- release: `fade` seconds before the decks' end, under its last seconds; one reach
 --                                  -- on when that has passed (Transport.nextAt)
@@ -78,7 +79,9 @@ export type Start = {
 	nextStart: number,
 }
 
+export type Pending = { endsAt: number, key: string? }
 export type Rules = {
+	redraw: (pending: Pending?, keys: { string }) -> number?,
 	volumeKey: (own: { string }, key: string) -> string,
 	resuming: (deck: Deck, key: string, offset: number) -> boolean,
 	play: (length: number, offset: number, at: number?, now: number) -> Start,
@@ -199,6 +202,13 @@ function PlaylistRules.new(transport: Transport): Rules
 		return if refuses(deck) and finite then Act.Advance else Act.Warn
 	end
 
+	local function redraw(pending: Pending?, keys: { string }): number?
+		if pending ~= nil and (pending.key == nil or table.find(keys, pending.key) == nil) then
+			return pending.endsAt
+		end
+		return nil
+	end
+
 	local function releaseAt(endsAt: number, fade: number, now: number, pressLead: number): number
 		return transport.nextAt(endsAt - fade, now, pressLead)
 	end
@@ -216,6 +226,7 @@ function PlaylistRules.new(transport: Transport): Rules
 		hand = hand,
 		release = release,
 		releaseAt = releaseAt,
+		redraw = redraw,
 	})
 end
 

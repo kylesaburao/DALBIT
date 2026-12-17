@@ -42,7 +42,13 @@ for _, pattern in { P.Carousel, P.KickWave } do
 	table.insert(results, Checks.report(Checks.heads(h, run, fromT, toT, name)))
 end
 
-local intro = Checks.new({ track = INTRO_TRACK }, 0, ...)
+local visible = true
+local intro = Checks.new({
+	track = INTRO_TRACK,
+	sight = function()
+		return visible
+	end,
+}, 0, ...)
 local beams = intro.kit.ShowVenues[intro.world.venueId].Beams
 local map = intro.schedule.map
 local fromT = BeatMap.timeAt(map, map.firstBeat) :: number
@@ -53,5 +59,23 @@ table.insert(
 	results,
 	Checks.report(Checks.capped(intro, fromT, toT, "control: outside patterns the ring heads stay within HeadLitShare"))
 )
+
+local world = intro.world
+local names = world.modules.StadiumHaze.Names
+local folder = world.env.workspace:FindFirstChild(names.Folder)
+assert(folder ~= nil, "missing stadium haze")
+local function frameInSight(seen: boolean)
+	visible = seen
+	world.frame(toT, Checks.FRAME_DT)
+	for _, cell in folder:GetChildren() do
+		assert(cell:FindFirstChild(names.Emitter).Enabled == seen, "emission must follow sight")
+	end
+end
+frameInSight(false)
+frameInSight(false)
+frameInSight(true)
+frameInSight(false)
+world.modules.RigSession.stop(world.session)
+assert(folder.Parent == nil, "haze survives session cleanup")
 
 Checks.finish("coord_harness_stadium_heads", results)

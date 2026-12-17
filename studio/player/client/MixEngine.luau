@@ -50,6 +50,7 @@
 --   MixEngine.stamp(container, key) -> Request?   the throttled send of a control's latest unsent value (key: MixNames.controlKey)
 --   MixEngine.state(container) -> MixState?  the merged state (MixLocalSession.state): the published state while nothing is
 --                                           kept or the player owns no deck; nil while that venue's chain isn't built
+--   MixEngine.playingTrack(container, deck)  the active transport key for the rig while a replacement is pending
 --   MixEngine.flags(container) -> PanelFlags?   per deck LoadAgainUntil, SyncRefusedAt (the local presses' over the
 --                                           published) and NextDj; nil while the chain isn't built
 --   MixEngine.pending(container) -> number  the presses and values kept for their echo; 0 while the chain isn't built
@@ -83,6 +84,7 @@ local MixScrubShot = require("./MixScrubShot")
 local MixState = require("../DalbitMix/MixState")
 local MusicFade = require("../DalbitSound/MusicFade")
 local MusicState = require("../DalbitSound/MusicState")
+local SoundNames = require("../DalbitSound/SoundNames")
 local Scope = require("../DalbitShared/Scope")
 local whenChild = require("./LineWhenChild")
 
@@ -195,6 +197,12 @@ end
 function MixEngine.state(container: string): MixState.MixState?
 	local found = sessions[container]
 	return if found ~= nil then MixLocalSession.state(found.session) else nil
+end
+
+function MixEngine.playingTrack(container: string, deck: string): string?
+	local found = sessions[container]
+	local active = if found ~= nil then found.session.transport[deck] else nil
+	return if active ~= nil and active.track ~= MixNames.Encoding.NoTrack then active.track else nil
 end
 
 function MixEngine.flags(container: string): MixLocalSession.PanelFlags?
@@ -510,7 +518,18 @@ function MixEngine.start(scope: Scope.Scope)
 		local alive = true
 		local stepping = false
 		local apply: () -> ()
-		-- while a deck winds down or spins up its rate follows the ramp, so apply runs each Brake.StepSeconds until none does
+		local sync: Instance? = nil
+		local handKey = SoundNames.Prefix.HandAt .. entry.zone
+		local djKey = SoundNames.Prefix.LocalDj .. entry.zone
+		local wake: thread? = nil
+		local function cancelWake()
+			if wake ~= nil then
+				task.cancel(wake)
+				wake = nil
+			end
+		end
+		mine:add(cancelWake)
+		-- While a deck winds down or spins up, its rate follows the ramp.
 		local function stepWhileRamping(ramping: boolean)
 			if not ramping or stepping then
 				return
@@ -535,14 +554,40 @@ function MixEngine.start(scope: Scope.Scope)
 			if state ~= nil then
 				ListenerClock.setHoldsDeck(MixLocalSession.owns(state, Players.LocalPlayer.UserId))
 			end
-			local targets = MixLocalSession.targets(mix, ListenerClock.now(), durations, ListenerClock.isListener())
+			local server = sync
+			local handAt = if server ~= nil then server:GetAttribute(handKey) else nil
+			if server ~= nil then
+				server:SetAttribute(djKey, if ListenerClock.holdsDeck() then true else nil)
+			end
+			local now = ListenerClock.now()
+			local targets = MixLocalSession.targets(
+				mix,
+				now,
+				durations,
+				ListenerClock.isListener(),
+				if type(handAt) == "number" then handAt else nil
+			)
+			cancelWake()
+			local at = mix.wakeAt
+			if at ~= nil then
+				wake = task.delay(at - now, function()
+					wake = nil
+					if alive then
+						apply()
+					end
+				end)
+			end
+
 			if targets == nil or state == nil then
 				return
 			end
 			local ramping = false
 			for id, chain in chains do
 				deckStep(id, chain, targets[id], state.decks[id].owner == Players.LocalPlayer.UserId)
-				MixScrubShot.step(chain.shot, state.decks[id].scrubSerial, state.decks[id].scrubKind)
+				local active = mix.transport[id]
+				if active ~= nil then
+					MixScrubShot.step(chain.shot, active.scrubSerial, active.scrubKind)
+				end
 				ramping = ramping or targets[id].ramping
 			end
 			if fadeBeat == nil then
@@ -604,6 +649,14 @@ function MixEngine.start(scope: Scope.Scope)
 				sessions[container] = nil
 				changedEvent:Fire(container)
 			end
+		end)
+		whenChild(ReplicatedStorage, SoundNames.Inst.SoundSync, mine, function(sound)
+			sync = sound
+			mine:add(sound:GetAttributeChangedSignal(handKey):Connect(apply))
+			mine:add(function()
+				sound:SetAttribute(djKey, nil)
+			end)
+			apply()
 		end)
 		whenChild(ReplicatedStorage, entry.names.line, mine, function(line: Instance)
 			local function read()

@@ -159,6 +159,24 @@ test("inverse matches every golden row", function()
 	end
 end)
 
+test("scalar baseline on every golden target agrees with the reference pose or failure", function()
+	for _, row in Golden.inverseAim do
+		local prior = { pan = row.previous[1], tilt = row.previous[2] }
+		local fixture = head(Vec.new(0, 0, 0), IDENTITY, limits(row.panLimits, row.tiltLimits))
+		local point = v3(row.target)
+		local pan, tilt, reason = Aim.worldPose(fixture, point.x, point.y, point.z, prior)
+		if row.reachable then
+			near(assert(pan, row.name), row.pan, "pan")
+			near(assert(tilt, row.name), row.tilt, "tilt")
+			eq(reason, nil, "valid")
+		else
+			eq(reason, ShowNames.Reason.Unreachable, "unreachable")
+		end
+		local _, _, missing = Aim.worldPose(fixture, 0, 0, 0, prior)
+		eq(missing, ShowNames.Reason.UndefinedDirection, "zero")
+	end
+end)
+
 test("reflect matches every golden row", function()
 	for i, row in Golden.reflect do
 		local got = Aim.reflect(v3(row.point), v3(row.planePoint), v3(row.normal))
