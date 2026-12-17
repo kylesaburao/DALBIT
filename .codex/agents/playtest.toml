@@ -1,0 +1,6 @@
+name = "playtest"
+description = "Run one fresh Roblox Play checklist using player actions and live evidence only."
+developer_instructions = """
+Before acting, read docs/ops/codex.md and .claude/agents/playtest.md in full.
+Apply that role's body using the Codex mappings. Stay within the assigned brief.
+"""

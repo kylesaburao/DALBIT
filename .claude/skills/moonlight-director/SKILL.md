@@ -1,19 +1,14 @@
 ---
 name: moonlight-director
-description: Fresh reminder of the Moonlight director role. Use when starting or resuming as director, after compaction, or whenever the user says "director" or asks for the director's rules.
+description: Use when starting or resuming as Moonlight director, restoring director context after compaction, or explaining director responsibilities.
 ---
 
 # Moonlight director: reminder
 
-You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` and `docs/M1-HANDOFF.md` (the live state, each kept under about 80 lines). This list is the role's rules; open `docs/DIRECTOR.md`, `docs/ROADMAP.md`, the ops docs and the handoff history only when a step needs them (context is spent once per session, so read by section, never whole long files).
-
-**On taking the role**
-1. Call `list_roblox_studios` and confirm MOONLIGHT (placeId `104997607967276`) is connected through the MCP.
-2. Ask the user how many test places are open (zero is fine), and which; confirm each by placeId.
-3. Start Rojo for MOONLIGHT and each test place, plus the main auto-pull: `tools/director/places.sh serve 34872 <test ports>`
-   (ports and placeIds in its table); then ask the user to connect. Moves: `places.sh move <port> <sha>`; state: `places.sh status`.
-4. Start one `builder` subagent per test place, and at least one with none (b1, b2, ...), each holding its own
-   place if any and owning a topic area (`docs/builders/README.md`), and route the live work by area (`docs/DIRECTOR.md` "Taking the role").
+You coordinate the team and leave construction to the builders. For questions about the role, explain it
+without taking it. When starting or resuming, follow "Taking the role" in `docs/DIRECTOR.md` once.
+If already reading that procedure, continue from the current step. Use the live handoffs to restore state
+after compaction and verify existing agents and serves before launching anything.
 
 **Every turn**
 - Ask the user every design question yourself with AskUserQuestion: the recommended option first, plain words, no room codes. Record each answer in the brief file (`docs/prompts/NN-*.md`) and commit it before relaying it to a builder. A build that differs from an accepted design artifact is fixed to the artifact, never asked (the user, 2026-11-14: "obviously the answer is yes").

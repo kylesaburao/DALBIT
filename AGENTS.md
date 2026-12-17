@@ -6,6 +6,10 @@ otherwise. Keep paths portable across checkouts.
 
 ## Start with the task
 
+An assigned agent follows its role's reading list first. A fresh `playtest`
+reads only its role, operational guidance and checklist. Skip general onboarding,
+source inspection and Git checks for that role.
+
 1. Read [the handoff](docs/HANDOFF.md). Use [the operations index](docs/ops/README.md)
    to open procedures for the task. For setup and tool pins use [setup](docs/ops/setup.md).
    Leave global configuration and installations to the user.
@@ -27,17 +31,13 @@ intact. Claude slash commands, model names, tool names and hooks are specific
 to that host. Use Codex's available tools and enforce the project safeguards
 yourself even when no hook runs.
 
-- **Directing phases** — Read [Director](docs/DIRECTOR.md), [director handoff](docs/DIRECTOR-HANDOFF.md)
-  and [gameplay handoff](docs/M1-HANDOFF.md). Coordinate briefs, user decisions,
-  place access and review. Keep [user actions](USER_REQUIRED_ACTIONS.md) current.
-- **Assigned builder** — Read [Builder](docs/BUILDER.md), the [area map](docs/builders/README.md),
-  your area file and brief. Keep one owner per feature. Builders coordinate
-  through the director. Work in the assigned worktree, away from served checkouts.
-- **Delegated work** — Follow [delegation rules](docs/ops/subagents.md) and the
-  matching role description in `.claude/agents/` for scope, access and reporting.
-  Give each authorized helper its files, branch, worktree, contract and checks.
-  Preserve read-only and independent roles. If a required role or capability
-  is unavailable, report the gap and continue unaffected work.
+When asked to direct or resume MOONLIGHT, keep the director in the main
+conversation. Read [Codex delegation](docs/ops/codex.md), use
+`$moonlight-director` and follow [Taking the role](docs/DIRECTOR.md#taking-the-role-zero-context-start).
+Delegate to the named project agents as that workflow requires. For a role
+question, explain the workflow without starting it.
+
+Before delegating or acting as a project agent, follow [Codex delegation](docs/ops/codex.md).
 
 ## Find the source
 

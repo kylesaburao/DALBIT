@@ -141,30 +141,17 @@ its own scope.
   - every new pure module ships with an offline test.
 - **No duplicated helpers.** Before writing a helper, search for an existing one (HudText, EdgeSlot,
   NpcWalk, Kit's builders) and reuse or extend it.
-- **Enforcement:** the code-quality gate ([gates.md](gates.md) "Code quality") runs with every suite. Per file it
-  counts selene and StyLua findings, literal-string accesses, `luau-lsp analyze` diagnostics and `:: any` casts (code
-  only), and it fails a new file without `--!strict`; a new file starts at 0. Baselines only go down; a task that
-  migrates a file lowers its baseline in the same commit (the gate's `--rebaseline`). How it runs (analysis in batches,
-  luau-lsp and its pinned definitions, the fast gate) is in gates.md.
+- **Enforcement.** The [code-quality gate](gates.md#code-quality-toolsrsbincode_quality) compares tracked runtime Luau
+  with the merge-base. New files start at zero. Follow Builder's "Heavy runs" for when to run it.
 - **No working around the gate (the user, 2026-10-31).** Gate tampering is forbidden. Circumventing, bypassing or working around the
   code-quality gate is a rule violation, whoever does it (director, builder, implementer, any helper) and
   whatever the justification. Each of these counts as an attempted workaround:
-  - editing `studio/gates/code_quality_baseline.json` by any means (Edit, Write, sed, python, jq) other than a
-    downward `--rebaseline` or taking the lower count per entry in a merge conflict;
-  - running `--allow-raise`, or "restoring" a higher count from HEAD, main or another branch;
-  - running `--rebaseline` after adding debt, so the new debt becomes the baseline;
+  - editing protected exceptions or tampering with the comparison base, build or cached results,
+  - running `--allow-raise` or restoring a higher count from another revision,
   - changing the gate script, its thresholds or its file list, skipping or disabling it, or marking a failure
     "known" to get past it;
   - reasoning that a raise "isn't really a raise", "only matches HEAD" or "is just noise".
-  If the code can't meet the count, stop and report it up; only the user can accept a raise. A baseline merge
-  conflict takes the lower count per entry (`tools/rs/bin/code_quality merge-baseline-lower <ours> <theirs> <out>`),
-  then the code is fixed.
-  A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
-  adding debt). With the gate's pinned Roblox type definitions (`tools/luau/globalTypes.None.d.luau`), runtime scripts
-  reach 0 too.
-  The gate enforces the ratchet: `--rebaseline` writes nothing and fails if any count rose or a new file has any
-  non-zero count, and on success prints `RATCHET DOWN ONLY` with what went down. A downward `--rebaseline` is
-  allowed and expected after a fix.
+  If the code can't meet the count, stop and report it up. Only the user can accept a raise.
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
   findings feed migration tasks.
 - **Wiring tables are tested whole** (2026-11-17: food's Play stopped at server start because EatFood loaded Grill and
@@ -288,20 +275,10 @@ accepted, the game build MUST match it. I am approving what I see in the artifac
   live.
 - **A Towers turn that changes footprints or facts carries the Site in the same turn** (brief 64 item 37: the Rust
   towers went live without their Site page, and the ground round every tower foot opened for two days).
-- **When `studio/build` merges.** Build modules, Plan and geometry or Build-read Kit values merge to main
-  only at the builder's MOONLIGHT turn, so another turn's rebuild never picks up an unreleased change.
-  Exception (the user, 2026-10-31): additive, gameplay-only Kit values (new keys or tables that no Build
-  constructor reads, such as grill times or screen text) merge with their scripts at any time. Changing or
-  removing an existing Kit value that a constructor reads, or adding one a constructor reads, still waits for
-  the turn. A change to a value no constructor reads (for example appending to the client-only
-  `Kit.Display.EdgeButtons`) may merge with its script (the director, 2026-10-31, from the rule's reason: a
-  rebuild can't be affected by a value the build never reads). Type-only edits in `studio/build` (the user, 2026-10-31
-  night: "Yes, type-only edits may land"): an annotation, a cast-free local or a nil check that changes no value and no
-  built output may land on main with the code that needs it. Grep `studio/build/Build` and `studio/context`
-  to confirm before merging.
-  Proven-identical refactors (the user, 2026-11-16, on the Kit cleanup: "Land each when proven (Recommended)"): a
-  split or move in `studio/build` or `studio/context` that `mock_snapshot --ref` shows rebuilds identically (0 diff)
-  lands on main when proven, one step at a time; the root's next MOONLIGHT rebuild then has an empty expected diff.
+- **When `studio/build` merges.** Build, Plan and Kit changes follow the normal landing procedure
+  in [Builder](../BUILDER.md). The director releases the live rebuild separately. Rebuild from main
+  and account for all changes since the root's last live build in the expected diff
+  ([landing simplified](../DECISIONS.md), [build procedure](build.md)).
 - **Keep `Workspace.README` current.** Its mirror `studio/Workspace.README.lua`
   and the module mirrors in `studio/build/` and `studio/context/` reach the
   place through Rojo when merged into main ([rojo.md](rojo.md)); never retype
@@ -504,18 +481,17 @@ points 1 to 6 in Luau when a task touches them, with element sums in `Snapshot.l
 
 ## Hooks (the user, 2026-11-11)
 
-Project hooks (`.claude/settings.json`, checked in) run `.claude/hooks/guard.py` before every Bash, Edit, Write,
+Claude Code hooks (`.claude/settings.json`, checked in) run `.claude/hooks/guard.py` before every Bash, Edit, Write,
 MultiEdit, NotebookEdit and `execute_luau` call. A call that breaks one of these rules is denied with a one-line reason
 naming the rule and the allowed route:
-- **The gate's files** ("No working around the gate" above): an edit, a Bash write or a delete of the gate's baseline,
+- **The gate's files** ("No working around the gate" above): an edit, a Bash write or a delete of the gate's exceptions file,
   its wrapper `tools/rs/bin/code_quality` or anything in its crate `tools/rs/gate/` (in place, a redirect, a copy, a
   move, a git restore, a `git checkout <ref>` or `git restore` of a folder above one (`.`, `studio`, `tools/rs`, the
   root by absolute path), inline code whose write or delete targets one, a script handed its path, the gate's own
   `--dump-analyze` aimed at one), a write into its cache folder `cache/gate/` or onto its build (`release/code_quality`
   and `code_quality-trees/` in `/private/tmp/moonlight-rs-target`, each checkout's target and link; deleting entries or builds
   is safe, and the wrapper itself removes the folders of vanished checkouts), any
-  `--allow-raise`, and any abbreviation of it given to the gate. Allowed: the gate's own `--rebaseline`,
-  and `tools/rs/bin/code_quality merge-baseline-lower <ours> <theirs> <out>` for a baseline merge conflict.
+  `--allow-raise`, and any abbreviation of it given to the gate.
 - **Served checkouts** ([rojo.md](rojo.md) "The test places' project files"; BUILDER.md "Never write into the main
   checkout"): a git command that moves a test-place checkout `tools/director/places.sh` serves, or changes the main
   checkout's `studio/`. Allowed: `places.sh move` (the director), MCP source writes, and every git command in your own
