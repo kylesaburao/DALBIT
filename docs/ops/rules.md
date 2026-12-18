@@ -4,6 +4,11 @@ These bind every agent and every brief. Read by section: this opening, then each
 touches, in full (an implementer always reads "Code quality" in full). The process rules at the top of
 [`BUILDER.md`](../BUILDER.md) and [`DIRECTOR.md`](../DIRECTOR.md) override anything here.
 
+**AI-to-AI communication.** Keep messages extremely compact and information-dense. Lead with the action or result.
+Include only relevant evidence, constraints, blockers and the next step. When interacting with another AI, including
+a coding agent such as Claude or Codex, identify yourself and your role in the first message. Prefix every message,
+including the first, with a consistent identity tag such as `[Skydive AI]`, `[Claude]` or `[Codex]`.
+
 Sections (`grep -n '^## ' docs/ops/rules.md`): Layout and clearance; Values have one home; Saved movement data for
 ECLIPSE and Hanmadang; Code quality (with the gate); Architecture patterns; Asset names; Materials and geometry;
 Building in the place (when build code goes live and merges); Play and players (the part cap); Screen UI; The user's
