@@ -975,7 +975,7 @@ local ITEMS: { [string]: Entry } = {
 				color = "rbxassetid://122756288907611",
 				metalness = "rbxassetid://126406833481416",
 				normal = "rbxassetid://96182704245065",
-				roughness = "rbxassetid://93960034069204",
+				roughness = "rbxassetid://80420865933868",
 			},
 			want = { "color", "metalness", "normal", "roughness" },
 			size = { x = 1, y = 0.03, z = 0.12 },
