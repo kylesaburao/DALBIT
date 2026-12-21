@@ -426,11 +426,16 @@ end)
 -- ---------------------------------------------------------------- requests, work text, context
 local function admit(action: unknown, slot: unknown, allow: boolean?): (string?, string?, { string })
 	local said: { string } = {}
-	local a, s = GoalsRequests.admit(rules, action, slot, function(_)
+	local a, s, day = GoalsRequests.admit(rules, action, slot, rules.GoalRules.dayKey(NOW, DAY), function(_)
 		return allow ~= false
 	end, function(reason)
 		table.insert(said, reason)
 	end)
+	if a == N.Action.Swap then
+		expect(day == rules.GoalRules.dayKey(NOW, DAY), "admitted the displayed day")
+	else
+		expect(day == nil, "no day for other actions")
+	end
 	return a, s, said
 end
 test("requests: a valid SWAP and HIDE pass; HIDE drops its slot", function()
@@ -448,9 +453,13 @@ test("requests: bad types, actions and slots are dropped and said, before the li
 		{ N.Action.Swap, nil },
 		{ N.Action.Swap, "Nope" },
 		{ N.Action.Swap, 3 },
+		{ N.Action.Swap, N.Slot.Night },
+		{ N.Action.Swap, N.Slot.Night, "today" },
+		{ N.Action.Swap, N.Slot.Night, -1 },
+		{ N.Action.Swap, N.Slot.Night, 0.5 },
 	}
 	for _, bad in bads do
-		local a = GoalsRequests.admit(rules, bad[1], bad[2], function(_)
+		local a = GoalsRequests.admit(rules, bad[1], bad[2], bad[3], function(_)
 			reached = true
 			return true
 		end, function(reason)
@@ -458,7 +467,7 @@ test("requests: bad types, actions and slots are dropped and said, before the li
 		end)
 		expect(a == nil, "dropped")
 	end
-	expect(not reached and #said == 5, "never reaches the limiter")
+	expect(not reached and #said == #bads, "never reaches the limiter")
 end)
 test("requests: a limited request is dropped", function()
 	local a, _, said = admit(N.Action.Hide, nil, false)
@@ -472,9 +481,26 @@ test("run: HIDE is saved and hides the pill; SWAP redraws once", function()
 	env.run.request(me, N.Action.Hide, nil)
 	expect(env.sections[N.Section.Saved][N.Field.Hidden] == true, "saved")
 	expect(env.published[#env.published].pill == "", "pill hidden")
-	env.run.request(me, N.Action.Swap, N.Slot.Night)
-	env.run.request(me, N.Action.Swap, N.Slot.Night)
+	env.run.request(me, N.Action.Swap, N.Slot.Night, env.published[1].view.day)
+	env.run.request(me, N.Action.Swap, N.Slot.Night, env.published[1].view.day)
 	expect(table.find(env.said, GoalsRun.reasons.Swap) ~= nil, "the second swap refused and said")
+end)
+test("run: stale SWAP refreshes the draw and preserves today's allowance even on replay", function()
+	local env = newEnv(0)
+	env.run.load(me)
+	local yesterday = env.published[1].view.day
+	env.now += DAY
+	env.run.request(me, N.Action.Swap, N.Slot.Night, yesterday)
+	local today = env.published[#env.published].view.day
+	expect(today == yesterday + 1, "published today's draw")
+	local state: GoalsTypes.State = env.sections[N.Section.Saved][N.Field.State]
+	local slot = state.tonight.slots[N.Slot.Night]
+	expect(not slot.swapped, "first draw still available")
+	local before = #env.published
+	env.run.request(me, N.Action.Swap, N.Slot.Night, yesterday)
+	expect(not slot.swapped and #env.published == before + 1, "late request refreshes again without spending")
+	env.run.request(me, N.Action.Swap, N.Slot.Night, today)
+	expect(slot.swapped, "current draw can swap")
 end)
 test("run: leaving drops the state; a later signal loads again from the section", function()
 	local env = newEnv(0)

@@ -7,7 +7,7 @@
 -- Publishes: ReplicatedStorage.DalbitGoals.View (RemoteEvent, each player's GoalsText.payload, to that player only), the
 -- Player attributes GoalsWork (the open TONIGHT work goal's words and count, "" with none; the WORK client reads it) and
 -- GoalsWorkId (that goal's id, the GoalsConfig key, nil with none; set and cleared with GoalsWork) and takes
--- ReplicatedStorage.DalbitGoals.Request (RemoteEvent, (action, slot?): SWAP a TONIGHT slot, HIDE the FIRST NIGHT pill;
+-- ReplicatedStorage.DalbitGoals.Request (RemoteEvent, (action, slot?, day?): SWAP a TONIGHT slot, HIDE the FIRST NIGHT pill;
 -- GoalsRequests admits it, one per GoalsConfig.Request.Gap a player and action). Names: GoalsNames.
 -- Expects of ProfileApi (mb1's): the signals granted, stat and purchased, and the functions GoalsTypes.Api names. A player's
 -- goals load on the first authoritative read or save. Earlier signals wait in GoalsRun.
@@ -243,12 +243,12 @@ scope:add(ProfileApi.loaded:Connect(function(player: Player)
 end))
 
 local limiter = Limiter.new(GoalsRequests.gaps(rules), say)
-scope:add(requestRemote.OnServerEvent:Connect(function(player: Player, action: unknown, slot: unknown)
-	local admitted, which = GoalsRequests.admit(rules, action, slot, function(act: string): boolean
+scope:add(requestRemote.OnServerEvent:Connect(function(player: Player, action: unknown, slot: unknown, day: unknown)
+	local admitted, which, shownDay = GoalsRequests.admit(rules, action, slot, day, function(act: string): boolean
 		return limiter.allow(player, act, os.clock())
 	end, say)
 	if admitted ~= nil then
-		run.request(player, admitted, which)
+		run.request(player, admitted, which, shownDay)
 	end
 end))
 

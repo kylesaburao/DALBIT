@@ -17,7 +17,7 @@
 --   run.purchased(player, currency, gift, paymentId?)   a ProfileApi.purchased payload
 --   run.song(player)                a danced ECLIPSE song (GoalsDance): a Song event
 --   run.setRated(player)            a set rated GOOD or better (DalbitMix): a Set event
---   run.request(player, action, slot?)   an admitted request (GoalsRequests.admit): SWAP a TONIGHT slot, or HIDE the pill
+--   run.request(player, action, slot?, shownDay?)   an admitted request (GoalsRequests.admit): SWAP a TONIGHT slot, or HIDE the pill
 --   run.leave(player)               drops the player's state; every change was saved as it happened
 -- Every goal, FIRST NIGHT, NIGHTS OUT and set reward is paid with api.grantFixed (never multiplied), WITH FRIENDS with
 -- api.grantPlay. The saved section is { state, hidden, flight, purchases? } (GoalsNames.Field). Types: Deps, Run.
@@ -53,7 +53,7 @@ export type Run = {
 	purchased: (player: Who, currency: string, gift: boolean, paymentId: string?) -> (),
 	song: (player: Who) -> (),
 	setRated: (player: Who) -> (),
-	request: (player: Who, action: string, slot: string?) -> (),
+	request: (player: Who, action: string, slot: string?, shownDay: number?) -> (),
 	leave: (player: Who) -> (),
 }
 
@@ -70,6 +70,7 @@ local REASON = table.freeze({
 	Umbra = "umbra",
 	Friends = "friends",
 	Swap = "swap",
+	Stale = "stale",
 	Pay = "pay:",
 })
 
@@ -120,6 +121,10 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		return GoalsContext.build(rules, view, player.UserId, at, deps.daySeconds, deps.sets)
 	end
 
+	local function publish(player: Who, entry: Entry)
+		deps.publish(player, GoalsText.payload(rules, entry.state, entry.hidden))
+	end
+
 	local function save(player: Who, entry: Entry)
 		api.setSection(player, N.Section.Saved, {
 			[N.Field.State] = entry.state,
@@ -127,7 +132,7 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 			[N.Field.Flight] = entry.flight,
 			[N.Field.Purchases] = if next(entry.purchases) ~= nil then entry.purchases else nil,
 		})
-		deps.publish(player, GoalsText.payload(rules, entry.state, entry.hidden))
+		publish(player, entry)
 		local workText, workId = GoalsText.work(rules, entry.state)
 		deps.setWork(player, workText, workId)
 	end
@@ -346,7 +351,7 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		receive(player, { at = deps.now(), event = GoalsSignals.eventOfSet(rules) })
 	end
 
-	function run.request(player: Who, action: string, slot: string?)
+	function run.request(player: Who, action: string, slot: string?, shownDay: number?)
 		local entry = receive(player, nil)
 		if entry == nil then
 			return
@@ -360,12 +365,24 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 				return
 			end
 			local ctx = context(player, view, deps.now())
+			-- A request can outlive its draw even if another event advanced the server first.
+			local today = rules.GoalRules.dayKey(ctx.now, ctx.daySeconds)
+			if entry.state.tonight.day ~= today or shownDay ~= today then
+				deps.say(REASON.Stale, "DalbitGoals.GoalsRun: refreshed an expired SWAP without spending it")
+				if entry.state.tonight.day ~= today then
+					rules.GoalRules.ensure(entry.state, ctx.now, ctx)
+					save(player, entry)
+				else
+					publish(player, entry)
+				end
+				return
+			end
 			local _, ok = rules.GoalRules.swap(entry.state, slot, ctx.now, ctx)
 			if ok then
 				save(player, entry)
 			else
 				deps.say(
-					"swap",
+					REASON.Swap,
 					"DalbitGoals.GoalsRun: a SWAP was refused (done, already swapped, or nothing else to draw)"
 				)
 			end

@@ -272,7 +272,8 @@ function ProfileSaves.new<P>(d: Deps<P>): Saves<P>
 					return write(update, player, s, leaveRetry)
 				end,
 				pending = function(): boolean
-					return unsaved(s)
+					-- An active write holds the equip dirty flag until it settles.
+					return s.saving or unsaved(s)
 				end,
 				wait = world.wait,
 			}, leaveValues)

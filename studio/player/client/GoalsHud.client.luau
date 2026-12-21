@@ -56,8 +56,8 @@ local SIZE_PROPERTY = "AbsoluteSize"
 local connections: { RBXScriptConnection } = {}
 local store = GoalsStore.new()
 
-local function request(action: string, slot: string?)
-	requestRemote:FireServer(action, slot)
+local function request(action: string, slot: string?, day: number?)
+	requestRemote:FireServer(action, slot, day)
 end
 
 table.insert(
