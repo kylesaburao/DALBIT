@@ -37,6 +37,7 @@ local DeckRules = require(ReplicatedStorage.DalbitWork.DeckRules)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
+local DeckHooks = require("./DeckHooks")
 local Decks = require("./Decks")
 local Jobs = require("./Jobs")
 local Uniform = require("./Uniform")
@@ -266,7 +267,7 @@ function WorkShifts.new(ctx: Ctx): Shifts
 				if player.Character ~= nil then
 					WorkRules.moved(shift, WorkState.rootAt(player), now, W)
 				end
-				if WorkRules.idle(shift, now, W) then
+				if WorkRules.idle(shift, now, W) and not DeckHooks.voteShift(player, false) then
 					clockOut(player, W.Client.Idle :: string)
 				else
 					ctx.uniform.refresh(player)

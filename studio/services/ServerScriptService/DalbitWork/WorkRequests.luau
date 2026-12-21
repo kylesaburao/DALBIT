@@ -9,6 +9,7 @@
 -- Verbs (WorkNames.Request): ClockIn (chip id), ClockOut, Close (panel: nil closes all three), Ready (the client is
 -- listening: its State is sent again whole), Do (offer verb, offer id), Hold (offer verb, offer id: a held step's hold-begin), Match (plate id, ticket id), Call (ticket id, or nil to ring only),
 -- Mix (taps, method), Assign (request id, grill key: the player host's pick; a failure's line).
+-- A vote-controlled DJ shift leaves through the line so a pending result decides SHIFT.
 -- A new character has its State sent again whole, as a Ready does.
 -- A player who leaves the server is clocked out and forgotten, except a DJ line seat (DeckHooks.active with the hall claimed):
 -- the line ends that seat itself (DalbitMix's own PlayerRemoving, MixLine.seatEnded), so the turn's outcome decides its pay
@@ -94,7 +95,9 @@ function WorkRequests.new(ctx: Ctx)
 		if verb == Request.ClockIn then
 			ctx.shifts.clockIn(player, a :: string)
 		elseif verb == Request.ClockOut then
-			ctx.shifts.clockOut(player, nil)
+			if not DeckHooks.voteShift(player, true) then
+				ctx.shifts.clockOut(player, nil)
+			end
 		elseif verb == Request.Close then
 			close(player, a)
 		elseif verb == Request.Ready then

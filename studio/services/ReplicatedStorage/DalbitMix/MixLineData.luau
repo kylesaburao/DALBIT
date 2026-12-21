@@ -63,6 +63,7 @@ export type Turn = {
 	dealt: Dealt?, -- the guest's deck; it counts only while its guest is the turn's guest
 }
 export type Vote = {
+	departed: Event?, -- host or guest who left a completed pair before its vote settled
 	turn: Turn,
 	voters: { [number]: boolean },
 	ballots: { [number]: boolean },
@@ -147,7 +148,11 @@ end
 -- An outgoing pair awaiting settlement cannot take another seat on the same line.
 function MixLineData.awaitingVote(line: Line, id: number): boolean
 	local vote = line.vote
-	return vote ~= nil and vote.turn ~= line.turn and (vote.turn.dj == id or vote.turn.guest == id)
+	return vote ~= nil
+		and (
+			(vote.departed ~= nil and vote.departed.id == id)
+			or (vote.turn ~= line.turn and (vote.turn.dj == id or vote.turn.guest == id))
+		)
 end
 
 function MixLineData.isSpent(t: Turn): boolean
