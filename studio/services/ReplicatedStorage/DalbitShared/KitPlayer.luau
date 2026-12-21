@@ -1,6 +1,6 @@
 --!strict
 -- The player's movement (studio/player; the client script Sprint reads it from ReplicatedStorage.DalbitPlayer.Config).
--- On a touch screen an icon disc (EdgeDisc, Kit.Display.ButtonSize at the HUD scale) beside Roblox's jump button
+-- On a touch screen the RUN disc (EdgeDisc, HudLook.screen diameter) beside Roblox's jump button
 -- (PlayerGui.TouchGui's JumpButton) toggles sprint. The house prompt look (HousePrompts) reads PromptTapWord.
 -- Kit sets Kit.Player to the table this module's function returns; read it through Kit. The function builds the table
 -- anew on each call: Roblox runs a ModuleScript once, and Kit writes into and freezes its sections, so a table the
@@ -18,7 +18,7 @@ return function()
 	Kit.Player = {
 		SprintScale = 1.4, -- WalkSpeed while Shift is held (or the touch disc is on), as a multiple of the
 		-- character's spawn WalkSpeed
-		SprintLabel = "Run", -- the touch disc's hover label (the disc itself is icon-only), in capitals
+		SprintLabel = "Run", -- the touch disc's face label, in capitals
 		SprintDiscGap = 0.2, -- its gap left of the jump button, a share of the jump button's size: clear of a thumb on it
 		PromptTapWord = "Tap", -- a house prompt's cue on a touch screen, in the key cap's place: a gesture is a word, never
 		-- drawn as a key (the HUD spec's design-system 5.9)

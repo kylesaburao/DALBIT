@@ -4,11 +4,7 @@
 -- published entries in the OrderRowRules.ATTR.Row attribute; this script decodes them when they change and, for a
 -- tablet within Kit.Food.OrderRow.ShowDistance of this player's character (checked every CheckSeconds), draws its row
 -- (OrderRowView) in the world over the tablet's Screen part and keeps it up; a tablet beyond the distance or with no
--- entries has no row built. One RenderStepped connection steps the near rows' rings and the slow turn of their
--- models (a turn takes Kit.Food.OrderRow.TurnSeconds; the models hold still while the player's Reduce Motion setting,
--- Kit.Motion.ReduceMotion, is on); it is connected only while a row exists.
--- The item models come from MenuCardFood, the one builder of the MENU cards (FoodRecipes through FoodModels), built
--- once per item key as a template the icons clone, so a change in what the builder makes shows here unchanged.
+-- entries has no row built. One RenderStepped connection updates only live rings.
 -- A tablet with no Screen part yet waits for it, unwarned (the part streams in after the Model).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.OrderRowClient. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderRowClient.client.luau in the project folder.
@@ -21,9 +17,6 @@ local MODULE = {
 	Shared = "DalbitShared",
 	Kit = "Kit",
 	FoodModels = "FoodModels",
-	MenuCardFood = "MenuCardFood",
-	MenuCardLayout = "MenuCardLayout",
-	MenuData = "MenuData",
 	OrderRowRules = "OrderRowRules",
 	OrderRowView = "OrderRowView",
 }
@@ -33,16 +26,10 @@ local folder = script.Parent
 -- their types, from their fixed locations (types only, never run)
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type FoodModelsT = typeof(require(script.Parent.FoodModels))
-type MenuCardFoodT = typeof(require(script.Parent.MenuCardFood))
-type MenuCardLayoutT = typeof(require(script.Parent.MenuCardLayout))
-type MenuDataT = typeof(require(script.Parent.MenuData))
 local OrderRowRulesT = require(script.Parent.OrderRowRules)
 local OrderRowViewT = require(script.Parent.OrderRowView)
 local Kit = require(ReplicatedStorage:WaitForChild(MODULE.Shared):WaitForChild(MODULE.Kit)) :: KitT
 local FoodModels = require(folder:WaitForChild(MODULE.FoodModels)) :: FoodModelsT
-local MenuCardFood = require(folder:WaitForChild(MODULE.MenuCardFood)) :: MenuCardFoodT
-local MenuCardLayout = require(folder:WaitForChild(MODULE.MenuCardLayout)) :: MenuCardLayoutT
-local MenuData = require(folder:WaitForChild(MODULE.MenuData)) :: MenuDataT
 local OrderRowRules = require(folder:WaitForChild(MODULE.OrderRowRules)) :: typeof(OrderRowRulesT)
 local OrderRowView = require(folder:WaitForChild(MODULE.OrderRowView)) :: typeof(OrderRowViewT)
 
@@ -50,28 +37,6 @@ local E, T, R = Kit.Food.Eat, Kit.Food.Table, Kit.Food.OrderRow
 local ATTR = OrderRowRules.ATTR
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild(PLAYER_GUI)
-
--- the models' turn: the MENU card's view, turning one revolution every TurnSeconds
-local FULL_TURN = 360 -- degrees
-local card = Kit.Food.Menu.Card
-local turnView = table.clone(card)
-turnView.TurnSpeed = FULL_TURN / R.TurnSeconds
-
--- an item's model template, built once by the menu card's builder; nil for an item with no model (the builder warns)
-local buildModel = MenuCardFood.new(Kit)
-local templates: { [string]: Model? } = {}
-local tried: { [string]: boolean } = {}
-local function modelOf(key: string): Model?
-	if not tried[key] then
-		tried[key] = true
-		local item = MenuData.find(MenuData.items, key)
-		if item == nil then
-			warn("OrderRowClient: the published item " .. key .. " is no menu item; its icon shows no model")
-		end
-		templates[key] = if item ~= nil then buildModel(item) else nil
-	end
-	return templates[key]
-end
 
 -- a row's calls (OrderRowView.View); its entries are OrderRowRules.decode's
 type Tablet = {
@@ -90,18 +55,11 @@ local function warnOnce(model: Instance, why: string)
 end
 
 local stepping: RBXScriptConnection? = nil
-local startedAt = os.clock()
-local reduceMotion = player:GetAttribute(Kit.Motion.ReduceMotion) == true
-local _reduceMotionChanged = player:GetAttributeChangedSignal(Kit.Motion.ReduceMotion):Connect(function()
-	reduceMotion = player:GetAttribute(Kit.Motion.ReduceMotion) == true
-end)
-
 local function step()
-	local yaw = OrderRowRules.viewYaw(reduceMotion, card.Yaw, MenuCardLayout.turn(os.clock() - startedAt, turnView))
 	local now = workspace:GetServerTimeNow()
 	for _, tablet in tablets do
 		if tablet.view ~= nil then
-			tablet.view.step(now, yaw)
+			tablet.view.step(now)
 		end
 	end
 end
@@ -152,7 +110,6 @@ local function ensureView(model: Instance, tablet: Tablet)
 		adornee = part,
 		gui = playerGui,
 		lift = liftOf(model, part),
-		modelOf = modelOf,
 	})
 	tablet.view = view
 	view.set(tablet.entries, workspace:GetServerTimeNow())
@@ -231,7 +188,11 @@ end
 
 local watchedRoot: Instance? = nil
 local rootAdded: RBXScriptConnection? = nil
+local alive = true
 local function watchRoot()
+	if not alive then
+		return
+	end
 	local food = workspace:FindFirstChild(E.WorkspaceFolder)
 	local root = if food ~= nil then food:FindFirstChild(T.TabletsFolder) else nil
 	if root == nil or root == watchedRoot then
@@ -247,14 +208,33 @@ local function watchRoot()
 	rootAdded = root.ChildAdded:Connect(watch)
 end
 
-local _workspaceAdded = workspace.DescendantAdded:Connect(function(d)
+local workspaceAdded = workspace.DescendantAdded:Connect(function(d)
 	if d.Name == T.TabletsFolder or d.Name == E.WorkspaceFolder then
 		task.defer(watchRoot)
 	end
 end)
 watchRoot()
--- the near check runs for the life of the script
-while true do
-	checkAll()
-	task.wait(R.CheckSeconds)
+local function refresh()
+	if alive then
+		checkAll()
+		task.delay(R.CheckSeconds, refresh)
+	end
 end
+script.Destroying:Connect(function()
+	alive = false
+	workspaceAdded:Disconnect()
+	if rootAdded then
+		rootAdded:Disconnect()
+	end
+	if stepping then
+		stepping:Disconnect()
+	end
+	for _, tablet in tablets do
+		for _, c in tablet.conns do
+			c:Disconnect()
+		end
+		dropView(tablet)
+	end
+	table.clear(tablets)
+end)
+refresh()

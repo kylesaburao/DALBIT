@@ -120,32 +120,32 @@ local ESCAPED = "%%%0" -- a punctuation character as itself in a pattern
 
 -- words written by `format` (a figure, then words after its %s) with the figure's part as a MOON amount; nil when the
 -- words aren't the format's
-local function marked(words: string, format: string): string?
+function MoonToastRules.split(words: string, format: string): (string?, string?, string?)
 	local figureAt = string.find(format, NUMBER, 1, true)
 	local restAt = string.find(format, REST, 1, true)
 	if figureAt == nil or restAt == nil or restAt < figureAt then
-		return nil
+		return nil, nil, nil
 	end
 	local head = string.sub(format, 1, restAt - 1)
 	local sign = string.sub(format, 1, figureAt - 1)
 	local figure = string.match(words, START .. (string.gsub(sign, PUNCTUATION, ESCAPED)) .. FIGURE)
 	if figure == nil then
-		return nil
+		return nil, nil, nil
 	end
 	local headWords = string.format(head, tonumber(figure) :: number)
 	if string.sub(words, 1, #headWords) ~= headWords then
-		return nil
+		return nil, nil, nil
 	end
 	local amountWords = string.match(headWords, TRIMMED) :: string
-	return AmountRules.amount(figure, amountWords, if sign ~= "" then sign else nil)
-		.. string.sub(words, #amountWords + 1)
+	return figure, amountWords, string.sub(words, #amountWords + 1)
 end
 
 function MoonToastRules.amountWords(words: string, F: Formats): string
 	for _, format in { F.PointsToast, F.DebitToast } do
-		local m = marked(words, format)
-		if m ~= nil then
-			return m
+		local figure, head, tail = MoonToastRules.split(words, format)
+		if figure ~= nil and head ~= nil and tail ~= nil then
+			local sign = string.sub(format, 1, (string.find(format, NUMBER, 1, true) :: number) - 1)
+			return AmountRules.amount(figure, head, if sign ~= "" then sign else nil) .. tail
 		end
 	end
 	return words

@@ -18,6 +18,7 @@
 -- opacity at the middle and fade out step by step, a soft haze round the words and never a second copy of them.
 --
 -- API:
+--   LoadingRules.fadeTime(seconds, reduced) -> seconds: reduced motion shows the mark immediately.
 --   LoadingRules.ready(facts) -> boolean: the world is in round the spawn.
 --   LoadingRules.box(marks) -> (width, height): the wordmark's box, px at the reference height.
 --   LoadingRules.lineCentres(marks) -> (korean, latin): each line's middle, px down the box at the reference height.
@@ -62,6 +63,10 @@ export type Rect = {
 	width: number,
 	height: number,
 }
+
+local function fadeTime(seconds: number, reduced: boolean): number
+	return if reduced then 0 else seconds
+end
 
 local function ready(facts: Facts): boolean
 	return facts.loaded and facts.hasHumanoid and (facts.onFloor or facts.seated)
@@ -112,6 +117,7 @@ end
 
 return table.freeze({
 	ready = ready,
+	fadeTime = fadeTime,
 	box = box,
 	lineCentres = lineCentres,
 	fit = fit,

@@ -266,6 +266,18 @@ test("Status takes one confirm pair in its action's place: two compact Row halve
 	end
 end)
 
+test("screen actions fill their end from top to bottom", function()
+	local screen = table.clone(SIZES)
+	screen.buttonHeight, screen.compactHeight, screen.barHeight = D.ScreenTarget, D.ScreenTarget, D.ScreenTarget
+	for _, slot: HudNames.Slot in { Slot.Status, Slot.Emergency, Slot.Bar } do
+		local row = HudSlotPillRules.row(slot, { D.ScreenName }, { D.ScreenTarget }, screen)
+		eq(row.padRight, 0, slot .. " flush edge")
+		eq(row.face, row.height, slot .. " full height")
+		local empty = HudSlotPillRules.row(slot, {}, {}, screen)
+		eq(row.box, empty.box, slot .. " stable box")
+	end
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("hud_slot_pill: " .. table.concat(failed, "; "))

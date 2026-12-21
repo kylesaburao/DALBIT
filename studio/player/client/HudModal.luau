@@ -11,6 +11,7 @@
 -- Client module at ReplicatedStorage.DalbitPlayer.HudModal. Mirror of studio/player/client/HudModal.luau.
 local Players = game:GetService("Players")
 
+local Fusion = require("../Packages/Fusion")
 local HudModalRules = require("./HudModalRules")
 local PlayerNames = require("./PlayerNames")
 
@@ -24,19 +25,23 @@ export type Modal = { hold: (key: string, on: boolean) -> () }
 
 -- the free mouse and its ScreenGui, unparented: shared() parents it once the Modal is where other callers find it
 local function make(): (Modal, ScreenGui)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = NAME.Gui
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = DISPLAY_ORDER
-	local button = Instance.new("ImageButton")
-	button.Name = NAME.Button
-	button.BackgroundTransparency = 1
-	button.ImageTransparency = 1
-	button.Size = UDim2.fromOffset(BUTTON_SIZE, BUTTON_SIZE)
-	button.AutoButtonColor = false
-	button.Modal = true
-	button.Visible = false
-	button.Parent = gui
+	local scope = Fusion.scoped(Fusion)
+	local gui = scope:New("ScreenGui")({
+		Name = NAME.Gui,
+		ResetOnSpawn = false,
+		DisplayOrder = DISPLAY_ORDER,
+	}) :: ScreenGui
+	local button = scope:New("ImageButton")({
+		Name = NAME.Button,
+		BackgroundTransparency = 1,
+		ImageTransparency = 1,
+		Size = UDim2.fromOffset(BUTTON_SIZE, BUTTON_SIZE),
+		AutoButtonColor = false,
+		Modal = true,
+		Selectable = false,
+		Visible = false,
+		Parent = gui,
+	}) :: ImageButton
 
 	local holds = HudModalRules.new()
 	local modal = {} :: Modal

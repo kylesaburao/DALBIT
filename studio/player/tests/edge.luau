@@ -407,6 +407,93 @@ test(
 	end
 )
 
+test("replacement releases before entry, even with deferred attributes and reentrant close", function()
+	local player, flush = fakePlayer()
+	local key = Kit.Display.EdgeOpenAttribute
+	local a = panelOn(player, Kit.Settings.Client.EdgeSelf)
+	local b = EdgeSlot.panel(player, key, PRESENCE, Kit.Emotes.EdgeSelf, function(open)
+		if open then
+			truthy(not a.open, "released the previous hold before opening")
+			truthy(player:GetAttribute(key) ~= Kit.Emotes.EdgeSelf, "can publish the box before signalling")
+		end
+	end)
+	a.panel.open()
+	b.open()
+	a.panel.close()
+	flush()
+	truthy(a.calls == 2 and b.isOpen(), "no duplicate release or stale close")
+	local cancel
+	cancel = EdgeSlot.panel(player, key, PRESENCE, STAFF, function(open)
+		if open then
+			cancel.close()
+		end
+	end)
+	cancel.open()
+	flush()
+	truthy(not cancel.isOpen() and player:GetAttribute(key) == nil and not b.isOpen(), "cancelled entry stays closed")
+end)
+
+test("external replacement is independent of listener order", function()
+	local player, flush = fakePlayer()
+	local key = Kit.Display.EdgeOpenAttribute
+	local b = panelOn(player, Kit.Emotes.EdgeSelf)
+	local a = panelOn(player, Kit.Settings.Client.EdgeSelf)
+	a.panel.open()
+	flush()
+	player:SetAttribute(key, Kit.Emotes.EdgeSelf)
+	flush()
+	truthy(b.open and not a.open and a.calls == 2 and b.calls == 1, "first listener takes ownership")
+	player:SetAttribute(key, Kit.Settings.Client.EdgeSelf)
+	flush()
+	truthy(a.open and not b.open and a.calls == 3 and b.calls == 2, "last listener takes ownership")
+end)
+
+test("a late close cannot take a newly mounted panel with the same name", function()
+	local player, flush = fakePlayer()
+	local name = Kit.Settings.Client.EdgeSelf
+	local prior = panelOn(player, name)
+	prior.panel.open()
+	local current = panelOn(player, name)
+	current.panel.open()
+	prior.panel.close()
+	flush()
+	truthy(
+		current.open and not prior.open and player:GetAttribute(Kit.Display.EdgeOpenAttribute) == name,
+		"new mount keeps its panel"
+	)
+end)
+
+test("visible rail midpoint uses its full span, including uneven columns", function()
+	truthy(EdgeSlot.midpoint({}) == nil, "empty rail")
+	local size = Kit.Display.ScreenDisc
+	local gap = Kit.Display.ScreenGap
+	local top = gap
+	local bottom = top + 3 * size + 2 * gap
+	local spans =
+		{ { y = bottom - size, h = size }, { y = top, h = size }, { y = top + gap, h = size }, { y = 0, h = 0 } }
+	truthy(EdgeSlot.midpoint(spans) == (top + bottom) / 2, "use visible extremes, not mean of centres")
+	truthy(EdgeSlot.midpoint({ spans[1] }) == bottom - size / 2, "one kept disc")
+end)
+
+test("growing and shrinking panels keep their opening top and cap before jump", function()
+	local gap = Kit.Display.ScreenGap
+	local screen = { w = 844, h = 390, safe = { top = 44, bottom = 21, left = 47, right = 47 }, movement = {} }
+	local jump = EdgeSlot.jumpRule(screen.w, screen.h, Kit.Player)
+	screen.movement.Jump = { x = jump.x, y = jump.y, w = jump.size, h = jump.size }
+	local size = Kit.Display.ScreenCompactDisc
+	local top = screen.safe.top + gap + size
+	local anchor = HudLayout.anchor()
+	local middle = EdgeSlot.midpoint({ { y = top, h = size } })
+	for _, height in { size, screen.h, gap } do
+		local box = HudLayout.panel(screen, screen.w, screen.w, height, gap, anchor, middle)
+		truthy(box.y == top and box.h == math.min(height, jump.y - gap - top), "content height " .. height)
+		middle = screen.h / 2
+	end
+	screen.h += size
+	local resized = HudLayout.panel(screen, screen.w, screen.w, size, gap, anchor, top + size)
+	truthy(resized.y == top + size / 2, "a resize remeasures the visible rail")
+end)
+
 test("a disc that stops being present closes its panel and clears the attribute", function()
 	local OPEN = Kit.Display.EdgeOpenAttribute
 	local map = EdgeSlot.presence(PRESENCE)

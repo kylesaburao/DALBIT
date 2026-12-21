@@ -1,0 +1,28 @@
+--!strict
+-- Run from repository root: luau studio/player/tests/hud_focus.luau
+local Rules = require("../client/HudFocusRules")
+assert(not Rules.selectOnEntry(false, false), "mouse or touch entry leaves focus clear")
+assert(Rules.selectOnEntry(true, false), "keyboard entry selects the first control")
+assert(Rules.selectOnEntry(false, true), "pad entry selects the first control")
+local history: { { name: string } } = {}
+local first = { name = "pane" }
+local second = table.clone(first)
+Rules.enter(history, first)
+Rules.enter(history, second)
+assert(not Rules.leave(history, first), "a stale close must not steal focus")
+assert(history[1] == second, "the replacement keeps focus")
+Rules.enter(history, second)
+assert(#history == 1, "reentering the same surface must not duplicate it")
+Rules.enter(history, first)
+assert(Rules.leave(history, first) and history[1] == second, "return exactly one level")
+assert(not Rules.leave(history, first), "a duplicate close must not restore an invoker")
+assert(Rules.leave(history, second) and #history == 0, "return to play")
+assert(not Rules.blocked(false, false, false), "selected control owns keyboard activation")
+assert(Rules.blocked(true, false, false), "menu owns selection")
+assert(Rules.blocked(false, true, false), "text editor owns Enter")
+assert(Rules.blocked(false, false, true), "chat owns Enter and Space")
+assert(Rules.offset(190, 110, 50, 240, 520) == 110, "reveal next category on the right")
+assert(Rules.offset(-80, 110, 110, 240, 520) == 30, "reveal prior category on the left")
+assert(Rules.offset(200, 130, 100, 250, 800) == 180, "reveal card below the fold")
+assert(Rules.offset(40, 44, 150, 200, 440) == 150, "visible selection stays put")
+print("PASS hud focus history")

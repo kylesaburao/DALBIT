@@ -12,7 +12,7 @@
 -- ReplicatedStorage.DalbitPlayer.HudText are there with everything HudText requires (its sibling modules, which its string requires don't wait for), so its
 -- require can't meet a sibling still on its way. That matters past this screen: a ModuleScript that errors while
 -- loading stays failed for every later require, every HUD's too. The require runs in a pcall all the same. It then lays
--- the glass over the black (Kit.Display's Glass at GlassTransparency) and fades the wordmark in. Kit stays the one
+-- the glass over the black (Kit.Display's ScreenGlass at ScreenGlassTransparency) and fades the wordmark in. Kit stays the one
 -- source of every value: nothing is copied into ReplicatedFirst, so there is no generated copy to drift.
 -- Once the game has loaded they are there or the server never published them; without them, or when HudText fails to
 -- load, the screen has nothing to show or hold for, so it goes at once, with a warning naming why.
@@ -45,6 +45,7 @@
 -- client's first frame and may remove the default loading screen: the project emits a .client.luau file as a Script
 -- with RunContext Client, so the LocalScript is a model file. Mirror of studio/first/LoadingScreen.luau in the project
 -- folder.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -80,8 +81,9 @@ local KEY = table.freeze({
 	LatinGlowPeak = "LatinGlowPeak",
 	GlowLayers = "GlowLayers",
 	DrawScale = "DrawScale",
-	Glass = "Glass",
-	GlassTransparency = "GlassTransparency",
+	Glass = "ScreenGlass",
+	GlassTransparency = "ScreenGlassTransparency",
+	ReduceMotion = "ScreenReduceMotion",
 	TextPrimary = "TextPrimary",
 })
 local GLOW_Z, LINE_Z = 1, 2 -- the glow under its line
@@ -302,7 +304,17 @@ return function()
 		end,
 		HudText = helper,
 	}
-	local fade = TweenInfo.new(src.kit(KEY.FadeTime), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	-- ReplicatedFirst cannot depend on the settings client. Respect the platform preference
+	-- and any house preference that has arrived by each transition.
+	local function transition(): TweenInfo
+		local reduced = GuiService.ReducedMotionEnabled or player:GetAttribute(src.look(KEY.ReduceMotion)) == true
+		return TweenInfo.new(
+			LoadingRules.fadeTime(src.kit(KEY.FadeTime), reduced),
+			Enum.EasingStyle.Quad,
+			Enum.EasingDirection.Out
+		)
+	end
+	local fade = transition()
 	gui.DisplayOrder = src.kit(KEY.DisplayOrder)
 
 	local glass = Instance.new("Frame")
@@ -318,20 +330,22 @@ return function()
 	end
 
 	-- Ready and held (faded in, then held at full), or MaxWait.
-	local held = os.clock() + src.kit(KEY.FadeTime) + src.kit(KEY.HoldTime)
+	local held = os.clock() + fade.Time + src.kit(KEY.HoldTime)
 	local deadline = start + src.kit(KEY.MaxWait)
 	while (not ready(player) or os.clock() < held) and os.clock() < deadline do
 		task.wait()
 	end
 
-	-- Fade out, then go.
-	for _, l in lines do
-		showLine(src, l, false, fade)
+	fade = transition()
+	if fade.Time > 0 then
+		for _, l in lines do
+			showLine(src, l, false, fade)
+		end
+		TweenService:Create(glass, fade, { BackgroundTransparency = 1 }):Play()
+		local last = TweenService:Create(black, fade, { BackgroundTransparency = 1 })
+		last:Play()
+		last.Completed:Wait()
 	end
-	TweenService:Create(glass, fade, { BackgroundTransparency = 1 }):Play()
-	local last = TweenService:Create(black, fade, { BackgroundTransparency = 1 })
-	last:Play()
-	last.Completed:Wait()
 	for _, c in connections do
 		c:Disconnect()
 	end

@@ -60,14 +60,19 @@ function EdgeBox.box(minX: number, minY: number, maxX: number, maxY: number, ori
 	return { x = minX - originX, y = minY - originY, w = w, h = h }
 end
 
+-- Flush a mounted frame synchronously before EdgeSlot signals open, including with deferred signals.
+function EdgeBox.write(player: Player, frame: GuiObject, attribute: string)
+	if frame.Visible then
+		local at, size = frame.AbsolutePosition, frame.AbsoluteSize
+		player:SetAttribute(attribute, Rect.new(at.X, at.Y, at.X + size.X, at.Y + size.Y))
+	else
+		player:SetAttribute(attribute, nil)
+	end
+end
+
 function EdgeBox.publish(player: Player, frame: GuiObject, attribute: string): { RBXScriptConnection }
 	local function write()
-		if frame.Visible then
-			local at, size = frame.AbsolutePosition, frame.AbsoluteSize
-			player:SetAttribute(attribute, Rect.new(at.X, at.Y, at.X + size.X, at.Y + size.Y))
-		else
-			player:SetAttribute(attribute, nil)
-		end
+		EdgeBox.write(player, frame, attribute)
 	end
 	local connections: { RBXScriptConnection } = {}
 	for _, prop in PROPS do

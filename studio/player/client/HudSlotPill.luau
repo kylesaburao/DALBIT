@@ -8,6 +8,7 @@
 -- API (HudProps.SlotPillApi):
 --   HudSlotPill.SlotPill(scope, props: HudProps.SlotPillProps) -> Frame   the slot's box, cleaned with scope; you
 --       parent it and place it (the slot's HudRegions box):
+--       - props.compact   optional physical screen metrics, with flush actions and type tiers.
 --       - props.slot   the slot, fixed for its life;
 --       - props.spec   the HudTypes.SlotPillSpec shown (a value or a state), or nil for none (the box hides). Its row
 --                      is built once per shape (HudSlotPillRules.shape: the parts' kinds, the icon, the action count,
@@ -65,15 +66,16 @@ local TIER: { [HudNames.SlotPartKind]: HudNames.Tier } = table.freeze({
 	[PartKind.Value] = Tier.Value,
 })
 
-local function sizes(): HudTypes.SlotSizes
+local function sizes(screen: boolean): HudTypes.SlotSizes
+	local look = HudLook.screen(false)
 	return {
-		buttonHeight = HudLook.number(N.ButtonHeight),
-		compactHeight = HudLook.number(N.ButtonCompactHeight),
+		buttonHeight = if screen then look.Target else HudLook.number(N.ButtonHeight),
+		compactHeight = if screen then look.Target else HudLook.number(N.ButtonCompactHeight),
 		toastHeight = HudLook.number(N.PillToastHeight),
-		barHeight = HudLook.number(N.SlotBarHeight),
+		barHeight = if screen then look.Target else HudLook.number(N.SlotBarHeight),
 		tagHeight = HudLook.number(N.TagHeight),
 		sectionGap = HudLook.number(N.SectionGap),
-		rowGap = HudLook.number(N.RowGap),
+		rowGap = if screen then look.Gap else HudLook.number(N.RowGap),
 	}
 end
 
@@ -124,10 +126,16 @@ local function fitted(slot: HudNames.Slot, spec: Spec, warnOnce: (string) -> ())
 end
 
 -- the word part at `index` of the latest spec, as a Label's or an Amount's spec (its kind is the shape's)
-local function wordAt(scope: Scope, latest: Fusion.StateObject<Spec>, index: number): GuiObject
+local function wordAt(
+	scope: Scope,
+	latest: Fusion.StateObject<Spec>,
+	index: number,
+	small: HudProps.UsedAs<boolean>?
+): GuiObject
 	local first = peek(latest).words[index]
 	if first.kind == PartKind.Amount then
 		return HudAmount.Amount(scope, {
+			compact = small,
 			spec = scope:Computed(function(use): HudTypes.AmountSpec
 				return (use(latest).words[index] :: AmountPart).amount
 			end),
@@ -135,6 +143,7 @@ local function wordAt(scope: Scope, latest: Fusion.StateObject<Spec>, index: num
 	end
 	local tier: HudNames.Tier = TIER[(first :: WordPart).kind]
 	return HudType.Label(scope, {
+		compact = small,
 		spec = scope:Computed(function(use): HudTypes.TextSpec
 			return { tier = tier, text = (use(latest).words[index] :: WordPart).text }
 		end),
@@ -142,14 +151,19 @@ local function wordAt(scope: Scope, latest: Fusion.StateObject<Spec>, index: num
 end
 
 -- the words group: the icon, then each part in order
-local function wordsGroup(scope: Scope, latest: Fusion.StateObject<Spec>, gap: number): Frame
+local function wordsGroup(
+	scope: Scope,
+	latest: Fusion.StateObject<Spec>,
+	gap: number,
+	small: HudProps.UsedAs<boolean>?
+): Frame
 	local first = peek(latest)
 	local holder = group(scope, NAME.Words, ORDER.Words, 0, gap, {})
 	if first.icon ~= nil then
 		HudIcons.new(holder, first.icon, { size = HudNames.IconSize.S }).LayoutOrder = 0
 	end
 	for i in first.words do
-		local made = wordAt(scope, latest, i)
+		local made = wordAt(scope, latest, i, small)
 		scope:Hydrate(made)({ LayoutOrder = i, Parent = holder })
 	end
 	return holder
@@ -160,7 +174,8 @@ local function actionsGroup(
 	scope: Scope,
 	slot: HudNames.Slot,
 	latest: Fusion.StateObject<Spec>,
-	r: HudTypes.SlotRow
+	r: HudTypes.SlotRow,
+	small: HudProps.UsedAs<boolean>?
 ): Frame
 	local first = peek(latest)
 	local width: HudNames.Width = HudSlotPillRules.width(slot, first.confirm ~= nil)
@@ -172,7 +187,8 @@ local function actionsGroup(
 				return HudSlotPillRules.actions(use(latest))[i]
 			end),
 			width = width,
-			compact = compact,
+			compact = compact and small == nil,
+			screenCompact = small,
 		})
 		scope:Hydrate(button)({ LayoutOrder = i, SelectionOrder = i })
 		table.insert(buttons, button)
@@ -185,29 +201,32 @@ local function rowChildren(
 	scope: Scope,
 	slot: HudNames.Slot,
 	first: Spec,
-	live: Fusion.StateObject<Spec?>
+	live: Fusion.StateObject<Spec?>,
+	small: HudProps.UsedAs<boolean>?,
+	S: HudTypes.SlotSizes
 ): Fusion.Child
 	local held = first
+	local expected = HudSlotPillRules.shape(slot, first)
 	-- the latest spec of this shape (the last one shown while the box hides)
 	local latest = scope:Computed(function(use): Spec
 		local now = use(live)
-		if now ~= nil then
+		if now ~= nil and HudSlotPillRules.shape(slot, now) == expected then
 			held = now
 		end
 		return held
 	end)
 	local hasWords = #first.words > 0 or first.icon ~= nil
 	local count = #HudSlotPillRules.actions(first)
-	local r = HudSlotPillRules.row(slot, if hasWords then { 0 } else {}, table.create(count, 0), sizes())
+	local r = HudSlotPillRules.row(slot, if hasWords then { 0 } else {}, table.create(count, 0), S)
 	local kids: { Fusion.Child } = {
 		scope:New("UIPadding")({ PaddingLeft = UDim.new(0, r.padLeft), PaddingRight = UDim.new(0, r.padRight) }),
 		list(scope, Enum.FillDirection.Horizontal, r.groupGap),
 	}
 	if hasWords then
-		table.insert(kids, wordsGroup(scope, latest, r.wordGap))
+		table.insert(kids, wordsGroup(scope, latest, r.wordGap, small))
 	end
 	if count > 0 then
-		table.insert(kids, actionsGroup(scope, slot, latest, r))
+		table.insert(kids, actionsGroup(scope, slot, latest, r, small))
 	end
 	return kids
 end
@@ -285,14 +304,14 @@ local function SlotPill(scope: Scope, props: HudProps.SlotPillProps): Frame
 	local shape = scope:Computed(function(use): string?
 		return HudSlotPillRules.shape(slot, use(spec))
 	end)
-	local S = sizes()
+	local S = sizes(props.compact ~= nil)
 	local edge = HudSlotPillRules.row(slot, {}, {}, S)
 	local row: Fusion.Child = scope:Computed(function(use, inner: Scope): Fusion.Child
 		local now = peek(spec)
 		if use(shape) == nil or now == nil then
 			return {}
 		end
-		return rowChildren(inner, slot, now, spec)
+		return rowChildren(inner, slot, now, spec, props.compact, S)
 	end)
 	local pill = scope:New("Frame")({
 		Name = NAME.Pill,
@@ -302,6 +321,12 @@ local function SlotPill(scope: Scope, props: HudProps.SlotPillProps): Frame
 		[Children] = row,
 	}) :: Frame
 	local line = HudText.plate(pill, HudText.PlateRole.Panel)
+	if props.compact ~= nil then
+		local look = HudLook.screen(false)
+		pill.BackgroundColor3 = look.Glass
+		pill.BackgroundTransparency = look.GlassTransparency
+		line.Transparency = look.EdgeTransparency
+	end
 	line.Enabled = slot ~= HudNames.Slot.Toast
 	HudLook.corner(pill)
 	local held: { Fusion.Child } = { pill }

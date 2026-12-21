@@ -1,3 +1,4 @@
+--!strict
 -- A tablet place's seat MENU prompts, shown to each seat's occupant alone (brief 23 answer 11, DECISIONS b22-f21: one
 -- ordering menu at every order point). Every seat of a tablet place carries its own MENU prompt (ServerScriptService.
 -- DalbitFood.Food: named Kit.Food.Table.PromptName with the tablet prompt's words and look, parented to the Seat,
@@ -10,9 +11,13 @@
 -- studio/services/ReplicatedStorage/DalbitFood/SeatMenuClient.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+local Scope = require("./Scope")
+local Kit = require("../DalbitShared/Kit")
+local session, life = Scope.new(), Scope.new()
+local PROP = table.freeze({ Humanoid = "Humanoid", Seat = "SeatPart" })
 local TAG = Kit.Food.Table.SeatPromptTag
 local player = Players.LocalPlayer
 
@@ -45,32 +50,45 @@ local function sortAll()
 	end
 end
 
-CollectionService:GetInstanceAddedSignal(TAG):Connect(sort)
-CollectionService:GetInstanceRemovedSignal(TAG):Connect(function(prompt)
-	kept[prompt :: ProximityPrompt] = nil
-end)
-
-local watching: RBXScriptConnection? = nil -- the current character's SeatPart connection
-local function watch(character: Model)
-	if watching then
-		watching:Disconnect()
-		watching = nil
+session:add(CollectionService:GetInstanceAddedSignal(TAG):Connect(sort))
+session:add(CollectionService:GetInstanceRemovedSignal(TAG):Connect(function(prompt)
+	if prompt:IsA("ProximityPrompt") then
+		local distance = kept[prompt]
+		if distance ~= nil and prompt.Parent ~= nil then
+			prompt.MaxActivationDistance = distance
+		end
+		kept[prompt] = nil
 	end
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	watching = humanoid:GetPropertyChangedSignal("SeatPart"):Connect(function()
-		mySeat = humanoid.SeatPart
-		sortAll()
-	end)
-	mySeat = humanoid.SeatPart
-	sortAll()
-end
-
-player.CharacterAdded:Connect(watch)
-player.CharacterRemoving:Connect(function()
+end))
+local function leave()
+	life:clean()
 	mySeat = nil
 	sortAll()
-end)
-if player.Character then
-	watch(player.Character)
 end
-sortAll()
+local function watch(character: Model)
+	leave()
+	local humanoid = character:WaitForChild(PROP.Humanoid) :: Humanoid
+	if character ~= player.Character then
+		return
+	end
+	local function changed()
+		mySeat = humanoid.SeatPart
+		sortAll()
+	end
+	life:add(humanoid:GetPropertyChangedSignal(PROP.Seat):Connect(changed))
+	changed()
+end
+session:add(player.CharacterAdded:Connect(watch))
+session:add(player.CharacterRemoving:Connect(leave))
+session:add(script.Destroying:Connect(function()
+	session:clean()
+	life:clean()
+	for prompt, distance in kept do
+		prompt.MaxActivationDistance = distance
+	end
+end))
+if player.Character ~= nil then
+	watch(player.Character)
+else
+	sortAll()
+end

@@ -70,7 +70,17 @@ export type ButtonSpec = {
 	onActivated: () -> (),
 }
 
-export type ToggleSpec = { label: string, on: boolean, onChange: (boolean) -> () }
+export type ToggleSpec = { label: string, detail: string?, on: boolean, onChange: (boolean) -> () }
+
+export type SliderSpec = {
+	label: string,
+	value: number,
+	min: number,
+	max: number,
+	step: number,
+	format: (number) -> string,
+	onChange: (number) -> (),
+}
 
 -- groups
 
@@ -93,6 +103,9 @@ export type PriceMeta =
 export type PriceSpec = { price: AmountSpec?, meta: PriceMeta? } -- no price: the META line alone (a held pass)
 
 export type HeaderSpec = {
+	balance: number?, -- available MOON beside the page count
+	parent: string?,
+	icon: string?,
 	title: string, -- TITLE
 	back: (() -> ())?, -- a TERTIARY Fit BACK at the left
 	tag: string?, -- a META status word on the right content edge

@@ -39,6 +39,9 @@ local MoonVenueEvents = require("./MoonVenueEvents")
 local MoonEventsTab = {}
 
 export type Events = {
+	night: () -> string?,
+	groups: () -> { MoonContentRules.Group },
+	invalidate: (() -> ())?,
 	render: MoonTabs.Render,
 	fit: MoonTabs.Fit,
 	refresh: () -> (),
@@ -114,11 +117,22 @@ function MoonEventsTab.new(
 	local tab =
 		MoonFactTab.new({ name = MoonNames.Tab.Events, groups = groups, compact = MoonContentRules.Compact.Events })
 
-	local events = { connections = {}, render = tab.render, fit = tab.fit } :: Events
+	local events = { groups = groups, connections = {}, render = tab.render, fit = tab.fit } :: Events
+	function events.night()
+		local count = sync:GetAttribute(SKY.NightCount)
+		if type(count) ~= "number" then
+			return nil
+		end
+		return string.format(E.NightNumber, EventsRules.tonight(count, sync:GetAttribute(SKY.NightDark) == true))
+	end
 	local shown = false
 	local ticker: thread? = nil
 
 	function events.refresh()
+		if events.invalidate ~= nil then
+			events.invalidate()
+			return
+		end
 		tab.update()
 	end
 
@@ -144,8 +158,11 @@ function MoonEventsTab.new(
 
 	local connections = events.connections
 	table.insert(connections, SkyEvent.changed(sync, changed))
-	for _, name in { SKY.EventLocked, SKY.NightCount, SKY.NightDark } do
+	for _, name in { SKY.EventLocked } do
 		table.insert(connections, sync:GetAttributeChangedSignal(name):Connect(changed))
+	end
+	for _, name in { SKY.NightCount, SKY.NightDark } do
+		table.insert(connections, sync:GetAttributeChangedSignal(name):Connect(events.refresh))
 	end
 	table.insert(connections, Players.PlayerAdded:Connect(changed))
 	table.insert(

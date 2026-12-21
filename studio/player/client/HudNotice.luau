@@ -7,7 +7,7 @@
 -- action (TRY AGAIN) is a Stack button in the next slot.
 -- API (HudProps.NoticeApi):
 --   HudNotice.Notice(scope, { spec: UsedAs<HudTypes.NoticeSpec> }) -> Frame   it follows the spec state (a new kind
---       swaps its glyph); cleaned with scope.
+--       swaps its glyph); cleaned with scope. Pass compact for screen type and target sizing.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudNotice. Mirror of studio/player/client/HudNotice.luau in the project
 -- folder.
 local Fusion = require("../Packages/Fusion")
@@ -25,9 +25,12 @@ local CLEAR = 1 -- a fully clear frame (Roblox's transparency scale)
 local LAYOUT = table.freeze({ Icon = 0, Words = 1, Detail = 2 })
 
 local function Notice(scope: HudProps.Scope, props: HudProps.NoticeProps): Frame
-	local glyphName = scope:Computed(function(use): string
+	local compact = props.compact
+	local look = HudLook.screen(false)
+	local glyphName = scope:Computed(function(use)
 		local spec: HudTypes.NoticeSpec = use(props.spec)
-		return HudNoticeRules.glyph(spec.kind)
+		local icon = if compact ~= nil then HudLook.screen(use(compact)).Symbol else HudLook.iconPx(HudNames.IconSize.S)
+		return { name = HudNoticeRules.glyph(spec.kind), size = icon }
 	end)
 	local wordsSpec = scope:Computed(function(use): HudTypes.TextSpec
 		local spec: HudTypes.NoticeSpec = use(props.spec)
@@ -37,20 +40,20 @@ local function Notice(scope: HudProps.Scope, props: HudProps.NoticeProps): Frame
 		local spec: HudTypes.NoticeSpec = use(props.spec)
 		return { tier = HudNames.Tier.Meta, text = if spec.detail ~= nil then spec.detail else "" }
 	end)
-	local words = HudType.Label(scope, { spec = wordsSpec })
+	local words = HudType.Label(scope, { spec = wordsSpec, compact = compact })
 	words.LayoutOrder = LAYOUT.Words
-	local detail = HudType.Label(scope, { spec = detailSpec })
+	local detail = HudType.Label(scope, { spec = detailSpec, compact = compact })
 	detail.LayoutOrder = LAYOUT.Detail
 	local root = scope:New("Frame")({
 		Name = script.Name,
 		BackgroundTransparency = CLEAR,
-		Size = UDim2.new(1, 0, 0, HudLook.number(N.ButtonHeight)),
+		Size = UDim2.new(1, 0, 0, if compact ~= nil then look.Target else HudLook.number(N.ButtonHeight)),
 		[Children] = {
 			scope:New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
 				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, HudLook.number(N.RowGap)),
+				Padding = UDim.new(0, if compact ~= nil then look.Gap else HudLook.number(N.RowGap)),
 			}),
 			words,
 			detail,
@@ -59,7 +62,7 @@ local function Notice(scope: HudProps.Scope, props: HudProps.NoticeProps): Frame
 	scope:Hydrate(detail)({
 		Visible = scope:Computed(function(use): boolean
 			local spec: HudTypes.NoticeSpec = use(props.spec)
-			return spec.detail ~= nil and spec.detail ~= ""
+			return HudNoticeRules.detail(spec.detail) ~= nil
 		end),
 	})
 	-- the glyph, drawn anew when the kind changes, in the words' role
@@ -69,7 +72,8 @@ local function Notice(scope: HudProps.Scope, props: HudProps.NoticeProps): Frame
 			glyph:Destroy()
 		end
 		local role = HudType.look(HudNames.Tier.Heading).role
-		local made = HudIcons.new(root, peek(glyphName), { size = HudNames.IconSize.S, role = role })
+		local icon = peek(glyphName)
+		local made = HudIcons.new(root, icon.name, { size = icon.size, role = role })
 		made.LayoutOrder = LAYOUT.Icon
 		glyph = made
 	end)

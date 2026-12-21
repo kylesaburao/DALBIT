@@ -8,6 +8,7 @@
 -- and the one rule's outcomes (a higher claim occludes, a lower one slides on or hides, a kept place holds).
 local Kit = require("./kit_arg").load(...)
 local EdgeSlot = require("../client/EdgeSlot")
+local HudLayout = require("../client/HudLayout")
 local HudRegions = require("../client/HudRegions")
 local HotbarRules = require("../../services/ReplicatedStorage/DalbitFood/HotbarRules")
 local HudIconShapes = require("../client/HudIconShapes")
@@ -135,6 +136,159 @@ local function thumbBox(screen: Screen): Rect
 	return { x = safe.left, y = top, w = right - safe.left, h = screen.h - safe.bottom - top }
 end
 
+test("expansion preserves the centered opening top and scrolls overflow above movement on each screen", function()
+	for _, device in ScreenMatrix.Screens do
+		local screen = screenOf(device)
+		local movement: { [string]: Rect } = {}
+		if screen.touch then
+			movement.Jump = jumpBox(screen)
+			movement.Stick = thumbBox(screen)
+		end
+		local gap = D.TargetSpacing
+		local right = screen.w - screen.safe.right - D.ButtonSize - gap
+		local chat = { x = screen.safe.left, y = screen.safe.top, w = screen.w / 4, h = screen.h / 4 }
+		local view = { w = screen.w, h = screen.h, safe = screen.safe, movement = movement, chat = chat }
+		local previous: Rect? = nil
+		local anchor = HudLayout.anchor()
+		local center = (screen.h + screen.safe.top - screen.safe.bottom) / 2
+		local top = screen.safe.top + gap
+		-- The landscape pane clears the stick to its left and stands above jump.
+		-- In portrait it spans the stick's column and ends above the stick.
+		local bottom = screen.h - screen.safe.bottom - gap
+		if screen.touch then
+			bottom = math.min(bottom, (if screen.w > screen.h then movement.Jump.y else movement.Stick.y) - gap)
+		end
+		local expected = math.max(top, math.min(center - D.ChipHeight / 2, bottom - D.ChipHeight))
+		for _, height in { D.ChipHeight, screen.h * 2, D.ChipHeight } do
+			local pane = HudLayout.panel(
+				view,
+				right,
+				Kit.Settings.Client.PanelWidth,
+				height,
+				gap,
+				anchor,
+				if previous == nil then center else top
+			)
+			expect(pane.y == expected, device.name .. " fixed top")
+			expect(pane.w > 0 and pane.h > 0 and pane.h <= height, device.name .. " positive bounded size")
+			expect(pane.y + pane.h <= screen.h - screen.safe.bottom - gap, device.name .. " bottom")
+			expect(not HudRegions.overlaps(pane, chat, gap), device.name .. " chat")
+			for name, box in movement do
+				expect(not HudRegions.overlaps(pane, box, gap), device.name .. name)
+			end
+			if previous ~= nil then
+				expect(
+					previous.y == pane.y and pane.h == math.min(height, bottom - expected),
+					device.name .. " expansion and contraction"
+				)
+			end
+			previous = pane
+		end
+	end
+end)
+
+test("the initial top resets on a resize or a fresh opening", function()
+	local anchor = HudLayout.anchor()
+	local DESKTOP = screenOf(ScreenMatrix.Screens[1])
+	local width, height = DESKTOP.w, DESKTOP.h
+	local initial = HudLayout.openingTop(DESKTOP, 0, height, D.ChipHeight, anchor, height / 2)
+	expect(initial == (height - D.ChipHeight) / 2, "centered initially")
+	expect(HudLayout.openingTop(DESKTOP, 0, height, height, anchor, 0) == initial, "presence and expansion retain top")
+	expect(
+		HudLayout.openingTop(DESKTOP, 0, height, height, HudLayout.anchor(), 0) == 0,
+		"reopening centers independently"
+	)
+	expect(
+		HudLayout.openingTop({ w = width / 2, h = height }, 0, height, height, anchor, height / 2) == 0,
+		"width change recalculates"
+	)
+	expect(
+		HudLayout.openingTop({ w = width / 2, h = height / 2 }, 0, height / 2, D.ChipHeight, anchor, height / 4)
+			== height / 4 - D.ChipHeight / 2,
+		"height change recalculates"
+	)
+end)
+
+test("a live chat leaves usable controls beside it, below it or hidden until it closes", function()
+	for _, device in ScreenMatrix.Screens do
+		local screen = screenOf(device)
+		local movement: { [string]: Rect } = {}
+		if screen.touch then
+			movement.Jump = jumpBox(screen)
+			movement.Stick = thumbBox(screen)
+		end
+		local gap = D.ScreenGap
+		local right = screen.w - screen.safe.right - D.ButtonSize - gap
+		local chat = { x = screen.safe.left, y = screen.safe.top, w = MixPanelConfig.Chat.Width, h = screen.h / 3 }
+		local view: HudLayout.PanelScreen =
+			{ w = screen.w, h = screen.h, safe = screen.safe, movement = movement, chat = chat }
+		local minimum = {
+			w = D.ScreenMeterLabel + D.ScreenMeterValue + D.ScreenTarget + 2 * (gap + D.ScreenCompactPad),
+			h = 3 * D.ScreenTarget + 2 * (gap + D.ScreenCompactPad),
+		}
+		local anchor = HudLayout.anchor()
+		local function measure(): Rect
+			return HudLayout.panel(view, right, D.ScreenInner + 2 * D.ScreenPad, screen.h, gap, anchor, nil, minimum)
+		end
+		local first = measure()
+		if first.w > 0 then
+			expect(
+				first.w >= minimum.w and first.h >= minimum.h and not HudRegions.overlaps(first, chat, gap),
+				device.name .. " chat clear"
+			)
+			if device.w >= 1366 then
+				expect(first.x >= chat.x + chat.w + gap, "desktop beside chat")
+			end
+		else
+			expect(first.h == 0 and anchor.top == nil, device.name .. " impossible opening hidden")
+		end
+		view.chat = nil
+		local restored = measure()
+		expect(restored.w >= minimum.w and restored.h >= minimum.h, device.name .. " restore after chat")
+		view.chat = { x = 0, y = 0, w = screen.w, h = screen.h }
+		expect(measure().w == 0 and anchor.top == restored.y, device.name .. " hide without moving")
+		view.chat = nil
+		expect(measure().y == restored.y, device.name .. " restore captured top")
+	end
+end)
+
+test("a pinned claim releases only the rail disc it covered when hidden", function()
+	for _, device in ScreenMatrix.Screens do
+		local screen = screenOf(device)
+		local area = HudRegions.area(screen, SPACING)
+		local size = if screen.phone then D.ScreenCompactDisc else D.ScreenDisc
+		local gear = { x = area.x + area.w - size, y = area.y + (area.h - size) / 2, w = size, h = size }
+		local first = { x = gear.x, y = gear.y - size - D.TargetSpacing, w = size, h = size }
+		local claims = {
+			gear = claim(R.Rail, size, size, P.Rail, gear),
+			first = claim(R.Rail, size, size, P.Rail, first),
+			panel = claim(R.LeftStack, size, size, P.Rail + 1, first),
+		}
+		local active = HudRegions.solve(screen, claims, SPACING)
+		expect(
+			active.gear ~= nil and active.first == nil and active.panel ~= nil,
+			device.name .. " only the covered disc hides"
+		)
+		claims.panel.visible = false
+		local idle = HudRegions.solve(screen, claims, SPACING)
+		expect(idle.gear ~= nil and idle.first ~= nil and idle.panel == nil, device.name .. " disc restored")
+	end
+end)
+test("intersecting external boxes both reserve space for a measured column", function()
+	local view = screenOf(ScreenMatrix.Screens[1])
+	local area = HudRegions.area(view, SPACING)
+	local a = { x = area.x, y = area.y, w = area.w / 2, h = D.ChipHeight }
+	local b = { x = a.x, y = a.y, w = a.w, h = 2 * a.h }
+	local first = claim(R.LeftStack, a.w, a.h, 3, a)
+	local second = claim(R.LeftStack, b.w, b.h, 2, b)
+	first.reservation = true
+	second.reservation = true
+	local row = claim(R.TopStack, a.w, a.h, 1)
+	row.startX = a.x
+	row.minTop = a.y + a.h
+	local out = HudRegions.solve(view, { a = first, b = second, row = row }, SPACING)
+	expect(out.row.x == a.x and out.row.y >= b.y + b.h + D.TargetSpacing, "clears both reservations")
+end)
 -- the discs present with `panel` open, every one that can be at once (Kit.Display.EdgePresence): on the decks DJ LINE
 -- goes (it shows only off them); off them the DECKS disc goes (it shows only while the player owns a deck)
 local function presentWith(panel: string): { [string]: boolean }
@@ -764,7 +918,7 @@ test("a higher claim occludes: the lower one slides on in its region, or hides w
 	local half = claim(R.Panel, area.w, area.h / 2, 2)
 	local moved = HudRegions.solve(screen, { a = half, b = bar }, SPACING)
 	expect(moved.b ~= nil, "the lower claim shows")
-	expect(bottomOf(moved.b) <= moved.a.y - D.RowGap + 1e-6, "slid up past the panel by its gap")
+	expect(moved.a.y == area.y and moved.b.y >= bottomOf(moved.a) + D.RowGap, "hotbar stays below top-aligned panel")
 	local swapped = HudRegions.solve(screen, { a = claim(R.Panel, area.w, area.h, 0), b = bar }, SPACING)
 	expect(swapped.b ~= nil and swapped.a == nil, "with the priorities swapped the panel hides instead")
 end)

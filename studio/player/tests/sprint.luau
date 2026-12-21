@@ -1,3 +1,4 @@
+--!strict
 -- Offline tests for the local player's WalkSpeed rule (the pure module studio/player/client/SprintRules.luau, with the
 -- tipsy walk speed from studio/player/client/Tipsy.luau on the repo's Kit; contract C5,
 -- docs/detail-notes/6b/6b3-c5-tipsy.md), and that every Config attribute name Sprint.client reads
@@ -20,7 +21,7 @@ local TIPSY = Tipsy.walkSpeed(R)
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(fn :: () -> any)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -77,6 +78,7 @@ end)
 
 test("SprintNames.Attr: each name is a Kit.Player key, as Sprint.server publishes it", function()
 	for key, name in SprintNames.Attr do
+		assert(type(key) == "string" and type(name) == "string", "Sprint attribute names are strings")
 		eq(key, name, "Attr." .. key .. " is its own key")
 		assert(Kit.Player[name] ~= nil, "Kit.Player has no " .. name)
 	end
@@ -95,6 +97,18 @@ test("the RUN disc: the rail's cover and a Humanoid with jumping off each hide i
 	eq(SprintRules.disc(true, clear(nil, nil), false), false, "jumping off (a locked sky car seat) hides it")
 	eq(SprintRules.disc(true, clear(other, nil), false), false, "both: hidden")
 	eq(SprintRules.disc(false, clear(nil, nil), true), false, "off touch: hidden")
+end)
+
+test("RUN shares the measured jump centre and leaves a thumb gap at either diameter", function()
+	local size = Kit.Player.SprintJumpSize
+	local jump = { x = 3 * size, y = size, w = size, h = size }
+	for _, diameter in { Kit.Display.ScreenDisc, Kit.Display.ScreenCompactDisc } do
+		local box = SprintRules.beside(jump, diameter, Kit.Player.SprintDiscGap)
+		eq(box.w, diameter, "full width")
+		eq(box.h, diameter, "full height")
+		eq(box.y + box.h / 2, jump.y + jump.h / 2, "centre")
+		eq(box.x + box.w, jump.x - size * Kit.Player.SprintDiscGap, "right edge")
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

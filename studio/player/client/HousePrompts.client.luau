@@ -12,25 +12,9 @@
 -- Failing open: a shown adopted prompt that can't be drawn (HousePromptRules.check: no part to stand on, no cap for the
 -- input; or an error while building the pill, caught) is put back to Style Default and marked
 -- HousePromptRules.Mark.Returned, with one warning naming the prompt and the reason, so Roblox draws it from then on.
--- What (on ProximityPromptService.PromptShown, gone on PromptHidden and on the prompt's Destroying): a BillboardGui in
--- the PlayerGui on the prompt's part (its parent, an Attachment or BasePart, or a Model's PrimaryPart), always on top,
--- moved by the prompt's UIOffset, holding a glass pill (HudText.plate, fully round) at its scale: RowGap in on the top
--- and bottom, PillLargePaddingX on the right, and on the left RowGap before a key cap or PillLargePaddingX before the
--- touch word (HousePromptRules.padLeft), a row RowGap apart of the cap and a column Unit apart of the ActionText (the
--- chip text size, Primary) over the ObjectText (the label size, Secondary; none when empty).
--- Its scale and its row's floor (HousePromptRules.fit, read when it is drawn): the HUD scale (SettingsRules.scale), on
--- a phone at least the scale that draws its smallest text (the label size) at Kit.Display.LabelTextSize device px; on
--- every touch screen the row at least Kit.Display.TargetHeight device px tall (a UISizeConstraint, its content
--- centred), so a thumb has the house's target. The screen's height and touch are HudViewport's (the Studio override's
--- under one); its width is the camera's, as HudViewport has no width reading.
--- The billboard is its pill's size from its first frame: before it is parented the pill is measured from its content
--- (HousePromptRules.size: the cap's box, HousePromptRules.keyCap for a key cap, the words' widths by HudText.width and
--- their heights by Kit.Display's ChipTextSize and LabelTextSize, and the row's floor, at its scale), and the
--- billboard's Size and SizeOffset set from it; the pill's AbsoluteSize then follows as the correction, a 0 read (before
--- the billboard's first layout, HousePromptRules.settled) ignored. Measuring can yield, so a prompt hidden meanwhile is
--- not drawn. The cap (HousePromptRules.cap) is the KeyboardKeyCode's name in a HudChips key cap on a keyboard,
--- the gamepad button's on a gamepad, and Kit.Player.PromptTapWord as a word (the label size, Secondary) on touch. A
--- prompt's ActionText and ObjectText are followed while it is shown.
+-- Each shown prompt owns one Fusion HudPrompt on a BillboardGui, offset from its subject
+-- by UIOffset. Its full-height end follows the preferred input without interrupting a hold.
+-- HudHost supplies viewport changes. Roblox retains range, hold and key enforcement.
 -- Input: a Custom prompt has no Roblox button, so while ClickablePrompt is on the pill is a button: a touch or a click
 -- on it holds the prompt (InputHoldBegin) until that input is released, on the pill or off it (InputHoldEnd). Keys and
 -- gamepad buttons stay Roblox's.
@@ -53,14 +37,15 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local HousePromptRules = require("./HousePromptRules")
-local HudChips = require("./HudChips")
+local Fusion = require("../Packages/Fusion")
+local HudHost = require("./HudHost")
+local HudPrompt = require("./HudPrompt")
+local HudProps = require("./HudProps")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudPulse = require("./HudPulse")
-local HudText = require("./HudText")
 local HudViewport = require("./HudViewport")
 local PlayerNames = require("./PlayerNames")
-local SettingsRules = require("./SettingsRules")
 local Scope = require("../DalbitShared/Scope")
 
 -- the shared modules' types from their static paths; the runtime requires below wait for them by name
@@ -84,7 +69,6 @@ local Mark = HousePromptRules.Mark
 local Parent = HousePromptRules.Parent
 local CUSTOM = Enum.ProximityPromptStyle.Custom
 local DEFAULT = Enum.ProximityPromptStyle.Default
-local CLEAR = 1 -- a fully clear face (Roblox's transparency scale)
 local INPUT: { [Enum.ProximityPromptInputType]: HousePromptRules.Input } = {
 	[Enum.ProximityPromptInputType.Keyboard] = Input.Keyboard,
 	[Enum.ProximityPromptInputType.Gamepad] = Input.Gamepad,
@@ -152,157 +136,10 @@ local function hide(prompt: ProximityPrompt)
 	end
 end
 
--- a text as wide and tall as its words
-local function words(parent: Instance, text: string, size: string, role: string, order: number): TextLabel
-	local t: TextLabel = HudText.new("TextLabel", nil, { text = text, size = size, role = role })
-	t.Size = UDim2.new()
-	t.AutomaticSize = Enum.AutomaticSize.XY
-	t.LayoutOrder = order
-	t.Parent = parent
-	return t
-end
-
--- a clear Frame as big as its content, laid out by a UIListLayout `gap` apart in `direction`
-local function stack(parent: Instance, direction: Enum.FillDirection, gap: number, order: number): Frame
-	local f = Instance.new("Frame")
-	f.Size = UDim2.new()
-	f.AutomaticSize = Enum.AutomaticSize.XY
-	f.BackgroundTransparency = CLEAR
-	f.BorderSizePixel = 0
-	f.LayoutOrder = order
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = direction
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, gap)
-	layout.Parent = f
-	f.Parent = parent
-	return f
-end
-
--- the pill's padding: RowGap on the top and bottom, PillLargePaddingX on the right, and HousePromptRules.padLeft's
--- on the left (RowGap before a key cap, PillLargePaddingX before a word)
-local function pad(row: Frame, isKey: boolean)
-	local gap, padX = HudLook.number(N.RowGap), HudLook.number(N.PillLargePaddingX)
-	local p = Instance.new("UIPadding")
-	p.PaddingLeft = UDim.new(0, HousePromptRules.padLeft(isKey, gap, padX))
-	p.PaddingTop, p.PaddingBottom = UDim.new(0, gap), UDim.new(0, gap)
-	p.PaddingRight = UDim.new(0, padX)
-	p.Parent = row
-end
-
--- the pill's scale and its row's floor in unscaled px now (HousePromptRules.fit): the HUD scale at the screen's height,
--- raised on a phone, with the floor on touch; its smallest text is the label size (the tap word, a key cap's key, the
--- sub-line)
-local function fitNow(): (number, number)
-	local D = Kit.Display
-	local camera = Workspace.CurrentCamera
-	local viewH = HudViewport.height(D.ReferenceHeight)
-	local viewW: number = if camera ~= nil then camera.ViewportSize.X else viewH -- no camera yet: a square screen
-	local touch = HudViewport.touch(UserInputService.TouchEnabled)
-	return HousePromptRules.fit(viewW, viewH, touch, SettingsRules.scale(viewH, D), D.LabelTextSize, D)
-end
-
--- the pill's px size at its scale `s` with its row's floor `minH`, measured from the content `content` draws (yields
--- while a text is measured)
-local function measure(
-	prompt: ProximityPrompt,
-	input: HousePromptRules.Input,
-	s: number,
-	minH: number
-): (number, number)
-	local D = Kit.Display
-	local text, isKey =
-		HousePromptRules.cap(input, prompt.KeyboardKeyCode.Name, prompt.GamepadKeyCode.Name, Kit.Player.PromptTapWord)
-	local capW, capH = HudText.width(text, HudText.Size.Label), D.LabelTextSize
-	if isKey then
-		capW, capH = HousePromptRules.keyCap(capW, HudLook.number(N.KeyCapSize), HudLook.number(N.KeyPaddingX))
-	end
-	local line = HousePromptRules.subLine(prompt.ObjectText)
-	return HousePromptRules.size({
-		capW = capW,
-		capH = capH,
-		actionW = HudText.width(prompt.ActionText, HudText.Size.Chip),
-		actionH = D.ChipTextSize,
-		subW = if line ~= nil then HudText.width(line, HudText.Size.Label) else nil,
-		subH = if line ~= nil then D.LabelTextSize else nil,
-		padLeft = HousePromptRules.padLeft(isKey, HudLook.number(N.RowGap), HudLook.number(N.PillLargePaddingX)),
-		gap = HudLook.number(N.RowGap),
-		padRight = HudLook.number(N.PillLargePaddingX),
-		unit = HudLook.number(N.Unit),
-		minH = minH,
-		scale = s,
-	})
-end
-
--- the glass pill and its hold fill, at scale `s`
-local function pill(billboard: BillboardGui, s: number): (Frame, Frame)
-	local face = Instance.new("Frame")
-	face.Size = UDim2.new()
-	face.AutomaticSize = Enum.AutomaticSize.XY
-	HudText.plate(face, HudText.PlateRole.Panel)
-	HudLook.corner(face)
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = HudLook.color(N.Led)
-	fill.BackgroundTransparency = HudLook.number(N.HighlightTransparency)
-	fill.BorderSizePixel = 0
-	HudLook.corner(fill)
-	fill.Parent = face
-	local scale = Instance.new("UIScale")
-	scale.Scale = s
-	scale.Parent = face
-	face.Parent = billboard
-	return face, fill
-end
-
--- the pill's row: the cap, then the action over its sub-line, at least `minH` tall (centred in it, none when 0);
--- returns the action's and sub-line's texts
-local function content(
-	face: Frame,
-	prompt: ProximityPrompt,
-	input: HousePromptRules.Input,
-	minH: number
-): (TextLabel, TextLabel)
-	local row = stack(face, Enum.FillDirection.Horizontal, HudLook.number(N.RowGap), 1)
-	if minH > 0 then
-		local floor = Instance.new("UISizeConstraint")
-		floor.MinSize = Vector2.new(0, minH)
-		floor.Parent = row
-	end
-	local text, isKey =
-		HousePromptRules.cap(input, prompt.KeyboardKeyCode.Name, prompt.GamepadKeyCode.Name, Kit.Player.PromptTapWord)
-	pad(row, isKey)
-	if isKey then
-		HudChips.key(row, text).root.LayoutOrder = 1
-	else
-		words(row, text, HudText.Size.Label, HudText.Role.Secondary, 1)
-	end
-	local column = stack(row, Enum.FillDirection.Vertical, HudLook.number(N.Unit), 2)
-	local action = words(column, prompt.ActionText, HudText.Size.Chip, HudText.Role.Primary, 1)
-	local sub = words(column, "", HudText.Size.Label, HudText.Role.Secondary, 2)
-	return action, sub
-end
-
--- the prompt's words now: the action, and the sub-line shown only when it has one
-local function wordsOf(prompt: ProximityPrompt, action: TextLabel, sub: TextLabel)
-	HudText.text(action, prompt.ActionText)
-	local line = HousePromptRules.subLine(prompt.ObjectText)
-	sub.Visible = line ~= nil
-	HudText.text(sub, if line ~= nil then line else "")
-end
-
 -- a touch or click on the pill holds the prompt until that input is released, on the pill or anywhere else
 -- (UserInputService.InputEnded, connected only while held, as HudInputs' drag), while ClickablePrompt is on
-local function press(face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
-	local button = Instance.new("ImageButton")
-	button.Size = UDim2.fromScale(1, 1)
-	button.BackgroundTransparency = CLEAR
-	button.ImageTransparency = CLEAR
-	button.AutoButtonColor = false
+local function press(button: ImageButton, prompt: ProximityPrompt, scope: Scope.Scope)
 	button.Active = prompt.ClickablePrompt
-	button.ZIndex = face.ZIndex + 1
-	button.Parent = face
 	local held: InputObject? = nil -- the touch or mouse button holding the prompt
 	local ended: RBXScriptConnection? = nil
 	local function release()
@@ -316,7 +153,7 @@ local function press(face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 		end
 	end
 	scope:add(button.InputBegan:Connect(function(input: InputObject)
-		if PRESS[input.UserInputType] == true and prompt.ClickablePrompt and held == nil then
+		if PRESS[input.UserInputType] == true and prompt.Enabled and prompt.ClickablePrompt and held == nil then
 			held = input
 			ended = UserInputService.InputEnded:Connect(function(over: InputObject)
 				local by = held
@@ -332,6 +169,13 @@ local function press(face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 		end
 	end))
 	scope:add(release)
+	scope:add(UserInputService.WindowFocusReleased:Connect(release))
+	scope:add(prompt:GetPropertyChangedSignal("ClickablePrompt"):Connect(function()
+		button.Active = prompt.ClickablePrompt
+		if not button.Active then
+			release()
+		end
+	end))
 end
 
 -- the hold's fill across the pill over HoldDuration, cleared when the hold ends or the prompt fires
@@ -347,6 +191,10 @@ local function hold(fill: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 	scope:add(prompt.PromptButtonHoldBegan:Connect(function()
 		clear()
 		if prompt.HoldDuration > 0 then
+			if player:GetAttribute(Kit.House.ReduceMotion) == true then
+				fill.Size = UDim2.fromScale(1, 1)
+				return
+			end
 			local t = TweenService:Create(fill, TweenInfo.new(prompt.HoldDuration), { Size = UDim2.fromScale(1, 1) })
 			t:Play()
 			growing = t
@@ -359,7 +207,7 @@ end
 
 -- the pending outline on the pill while PromptPending is true: after PendingDelay, pulsing (steady under reduce motion)
 -- until the attribute goes false or nil or `scope` ends
-local function pend(face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
+local function pend(box: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 	local current: {}? = nil -- the wait or pulse now running; a new one or a clear replaces it
 	local stopPulse: (() -> ())? = nil
 	local function clear()
@@ -380,23 +228,11 @@ local function pend(face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
 			if current ~= mine then
 				return
 			end
-			-- its own box over the face's content: the pill's plate already carries the one UIStroke a GuiObject draws
-			local box = Instance.new("Frame")
-			box.Size = UDim2.fromScale(1, 1)
-			box.BackgroundTransparency = CLEAR
-			box.BorderSizePixel = 0
-			box.ZIndex = face.ZIndex + 2
-			HudLook.corner(box)
-			box.Parent = face
-			local stop =
-				HudPulse.outline(box, HudLook.color(N.Led), player:GetAttribute(Kit.House.ReduceMotion) == true)
-			stopPulse = function()
-				stop()
-				box:Destroy()
-			end
+			stopPulse = HudPulse.outline(box, HudLook.color(N.Led), player:GetAttribute(Kit.House.ReduceMotion) == true)
 		end)
 	end
 	scope:add(prompt:GetAttributeChangedSignal(PENDING):Connect(sync))
+	scope:add(player:GetAttributeChangedSignal(Kit.House.ReduceMotion):Connect(sync))
 	scope:add(clear)
 	sync()
 end
@@ -408,36 +244,6 @@ local function place(billboard: BillboardGui, prompt: ProximityPrompt, w: number
 	billboard.SizeOffset = Vector2.new(x, y)
 end
 
--- the billboard's size follows the pill's once laid out; a 0 read keeps the measured size
-local function fit(billboard: BillboardGui, face: Frame, prompt: ProximityPrompt, scope: Scope.Scope)
-	local function resize()
-		local size = face.AbsoluteSize
-		if HousePromptRules.settled(size.X, size.Y) then
-			place(billboard, prompt, size.X, size.Y)
-		end
-	end
-	scope:add(face:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
-	resize()
-end
-
--- the follow-ups of a drawn prompt: its words, PromptOff and its end
-local function follow(prompt: ProximityPrompt, action: TextLabel, sub: TextLabel, scope: Scope.Scope)
-	wordsOf(prompt, action, sub)
-	local function refresh()
-		wordsOf(prompt, action, sub)
-	end
-	scope:add(prompt:GetPropertyChangedSignal("ActionText"):Connect(refresh))
-	scope:add(prompt:GetPropertyChangedSignal("ObjectText"):Connect(refresh))
-	scope:add(prompt:GetAttributeChangedSignal(OFF):Connect(function()
-		if isOff(prompt) then
-			hide(prompt)
-		end
-	end))
-	scope:add(prompt.Destroying:Connect(function()
-		hide(prompt)
-	end))
-end
-
 -- puts a prompt this script can't draw back to Roblox's default style, for good, so Roblox draws it; warns once, as
 -- the mark keeps the script from taking it again
 local function giveBack(prompt: ProximityPrompt, why: string)
@@ -447,45 +253,85 @@ local function giveBack(prompt: ProximityPrompt, why: string)
 	warn("HousePrompts: " .. prompt:GetFullName() .. " left to Roblox's own prompt: " .. why)
 end
 
--- the prompt's billboard and pill on `part`, its Instances and connections in `scope`, at its measured size from the
--- first frame; returns whether it drew, false when the prompt was hidden while measuring (`clean` no longer its drawn
--- cleanup)
-local function build(
-	prompt: ProximityPrompt,
-	part: Instance,
-	input: HousePromptRules.Input,
-	scope: Scope.Scope,
-	clean: () -> ()
-): boolean
-	local s, minH = fitNow()
-	local w, h = measure(prompt, input, s, minH)
-	if drawn[prompt] ~= clean then
-		return false
+-- One subscription for every world-space billboard. No screen-space rectangle is reserved.
+local live: { [ProximityPrompt]: (HudViewport.Snapshot) -> () } = {}
+local function preferred(kind: Enum.PreferredInput): HousePromptRules.Input
+	if kind == Enum.PreferredInput.Touch then
+		return Input.Touch
 	end
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = HousePromptRules.Name.Billboard
-	billboard.Adornee = part
-	billboard.AlwaysOnTop = true
-	billboard.LightInfluence = 0
-	billboard.ResetOnSpawn = false
-	billboard.Active = true
-	billboard.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	scope:add(billboard)
-	local face, fill = pill(billboard, s)
-	local action, sub = content(face, prompt, input, minH)
-	press(face, prompt, scope)
-	hold(fill, prompt, scope)
-	pend(face, prompt, scope)
-	follow(prompt, action, sub, scope)
-	place(billboard, prompt, w, h)
+	if kind == Enum.PreferredInput.KeyboardAndMouse then
+		return Input.Keyboard
+	end
+	return Input.Gamepad
+end
+
+local function build(prompt: ProximityPrompt, part: Instance, scope: Scope.Scope): boolean
+	local ui: HudProps.Scope = Fusion.scoped(Fusion)
+	scope:add(function()
+		Fusion.doCleanup(ui)
+	end)
+	local billboard = ui:New("BillboardGui")({
+		Name = HousePromptRules.Name.Billboard,
+		Adornee = part,
+		AlwaysOnTop = true,
+		LightInfluence = 0,
+		ResetOnSpawn = false,
+		Active = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}) :: BillboardGui
+	local pill = HudPrompt.Prompt(ui, billboard)
+	local lastRoom: number? = nil
+	local lastPhone: boolean? = nil
+	local lastInput: Enum.PreferredInput? = nil
+	local function render(screen: HudViewport.Snapshot)
+		local room = screen.w - screen.safe.left - screen.safe.right
+		if lastInput == screen.input and lastRoom == room and lastPhone == screen.phone then
+			return
+		end
+		lastInput, lastRoom, lastPhone = screen.input, room, screen.phone
+		local hint, isKey = HousePromptRules.cap(
+			preferred(screen.input),
+			prompt.KeyboardKeyCode.Name,
+			prompt.GamepadKeyCode.Name,
+			Kit.Player.PromptTapWord
+		)
+		local w, h =
+			pill.update(screen.phone == true, room, if isKey then hint else nil, prompt.ActionText, prompt.ObjectText)
+		place(billboard, prompt, w, h)
+	end
+	local function refresh()
+		if not prompt.Enabled or isOff(prompt) or prompt.Style ~= CUSTOM then
+			hide(prompt)
+			return
+		end
+		lastInput = nil
+		render(HudViewport.snapshot())
+	end
+	render(HudViewport.snapshot())
+	live[prompt] = render
+	scope:add(function()
+		live[prompt] = nil
+	end)
+	for _, prop in { "ActionText", "ObjectText", "KeyboardKeyCode", "GamepadKeyCode", "UIOffset", "Enabled", "Style" } do
+		scope:add(prompt:GetPropertyChangedSignal(prop):Connect(refresh))
+	end
+	scope:add(prompt:GetAttributeChangedSignal(OFF):Connect(refresh))
+	scope:add(prompt.Destroying:Connect(function()
+		hide(prompt)
+	end))
+	press(pill.button, prompt, scope)
+	hold(pill.fill, prompt, scope)
+	pend(pill.pending, prompt, scope)
 	billboard.Parent = playerGui
-	fit(billboard, face, prompt, scope)
 	return true
 end
 
 local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
 	hide(prompt)
-	if not HousePromptRules.draws(markOf(prompt) == Mark.Adopted, isOff(prompt), prompt.Style == CUSTOM) then
+	if
+		not prompt.Enabled
+		or not HousePromptRules.draws(markOf(prompt) == Mark.Adopted, isOff(prompt), prompt.Style == CUSTOM)
+	then
 		return
 	end
 	local kind: HousePromptRules.Parent, hasPrimaryPart: boolean = parentOf(prompt)
@@ -501,7 +347,7 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 		scope:clean()
 	end
 	drawn[prompt] = clean
-	local ok, result = pcall(build, prompt, part, input, scope, clean)
+	local ok, result = pcall(build, prompt, part, scope)
 	if not ok then
 		giveBack(prompt, "error building the pill: " .. tostring(result))
 	end
@@ -509,6 +355,13 @@ end
 
 -- the script's own connections, for its lifetime
 local scriptScope = Scope.new()
+scriptScope:add(HudHost.claim(script.Name, function()
+	return nil
+end, function(_, screen)
+	for _, render in live do
+		render(screen)
+	end
+end))
 scriptScope:add(Workspace.DescendantAdded:Connect(consider))
 scriptScope:add(ProximityPromptService.PromptShown:Connect(show))
 scriptScope:add(ProximityPromptService.PromptHidden:Connect(hide))

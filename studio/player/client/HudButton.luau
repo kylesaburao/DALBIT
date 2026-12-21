@@ -47,6 +47,8 @@ local Amount = require("./Amount")
 local AmountRules = require("./AmountRules")
 local ButtonRoles = require("./ButtonRoles")
 local Fusion = require("../Packages/Fusion")
+local HudFocus = require("./HudFocus")
+local HudFontMetrics = require("./HudFontMetrics")
 local HudAmountRules = require("./HudAmountRules")
 local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
@@ -57,6 +59,7 @@ local HudProps = require("./HudProps")
 local HudPulse = require("./HudPulse")
 local HudText = require("./HudText")
 local HudType = require("./HudType")
+local HudTypeRules = require("./HudTypeRules")
 local HudTypes = require("./HudTypes")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
@@ -68,11 +71,15 @@ local WARN = "DalbitPlayer.HudButton: "
 
 -- a button's drawn parts and what it shows now
 type Button = {
+	corners: { UICorner },
+	screen: HudLook.Screen?,
+	pixels: number?,
 	root: TextButton,
 	face: Frame,
 	tint: Frame,
 	outline: Frame, -- the pending outline's box: the face, or inset inside its ring on a filled face
 	ring: UIStroke,
+	ringColor: Color3?,
 	content: Frame,
 	words: TextLabel,
 	cap: UISizeConstraint, -- the words' room
@@ -95,6 +102,7 @@ type Button = {
 
 -- a text size's px: Kit.Display's <Size>TextSize
 local SIZE_SUFFIX = "TextSize"
+local ACCENT_RING_REST = 0.4 -- the six-tenths outline in the approved dance sheet
 local CLEAR = 1 -- a fully clear face (Roblox's transparency scale)
 local Z = table.freeze({ Tint = 1, Content = 2 }) -- the tint under the face's content
 local LAYOUT = table.freeze({ Icon = 0, Words = 1, Key = 2, Clock = 3 })
@@ -152,6 +160,10 @@ local function paint(button: Button)
 	local tokens = HudLook.role(button.look)
 	local st = ButtonRoles.state(button.state)
 	local role = HudChips.dress(button.face, button.ring, button.look, st.paint)
+	if button.ringColor ~= nil and button.look == HudNames.ButtonRole.Secondary and st.presses then
+		button.ring.Color = button.ringColor
+		button.ring.Transparency = math.min(button.ring.Transparency, ACCENT_RING_REST)
+	end
 	HudChips.focus(button.root, button.look)
 	HudText.role(button.words, role)
 	if button.icon ~= nil then
@@ -169,11 +181,22 @@ end
 -- the hit box's width for `wordsPx` of words, and the words' room inside it
 local function fit(button: Button, wordsPx: number)
 	local S = sizes()
+	if button.screen ~= nil then
+		S.buttonHeight = button.screen.Target
+	end
 	local parts: { number } = {}
 	if button.icon ~= nil then
 		table.insert(parts, HudLook.iconPx(HudNames.IconSize.S))
 	end
 	local hasWords = button.words.Visible
+	-- A physical Fit has a measured width. AutomaticSize with AtEnd can round
+	-- the text box below that width and truncate a short word such as CLOSE.
+	if hasWords and button.width == HudNames.Width.Fit and button.screen ~= nil then
+		wordsPx = HudTypeRules.boxOf(wordsPx)
+		button.words.AutomaticSize = Enum.AutomaticSize.None
+		button.words.Size = UDim2.new(0, wordsPx, 1, 0)
+		button.words.TextTruncate = Enum.TextTruncate.None
+	end
 	if hasWords then
 		table.insert(parts, wordsPx)
 	end
@@ -197,9 +220,16 @@ local function draw(button: Button)
 	button.drawn += 1
 	local mine = button.drawn
 	local size = actionSize()
+	if button.pixels ~= nil then
+		HudText.pixels(button.words, button.pixels)
+	end
 	Amount.into(button.words, button.shown, HudType.look(HudNames.Tier.Action))
 	local words = AmountRules.plain(button.shown)
 	button.words.Visible = words ~= ""
+	if button.pixels ~= nil then
+		fit(button, HudFontMetrics.width(HudText.upper(words), button.pixels))
+		return
+	end
 	local px = HudLook.number(size .. SIZE_SUFFIX)
 	fit(button, HudLayout.estimateWidth(HudText.upper(words), px, HudLook.number(N.TextAdvanceEstimate)))
 	if button.width ~= HudNames.Width.Fit or words == "" then
@@ -320,6 +350,20 @@ local function apply(button: Button, spec: HudTypes.ButtonSpec)
 	local reshaped = parts(button, spec)
 	button.look = ButtonRoles.look(spec.role, spec.main)
 	local shown = wordsOf(spec)
+	local style = button.screen
+	if style ~= nil then
+		local main = ButtonRoles.filled(HudLook.role(button.look))
+		local pixels = if spec.role == HudNames.Role.Tertiary or spec.state == HudNames.ButtonState.Unavailable
+			then style.Meta
+			elseif main then style.Action
+			else style.Support
+		reshaped = reshaped or pixels ~= button.pixels
+		button.pixels = pixels
+		local radius = if main then UDim.new(0, style.ControlRadius) else UDim.new(0.5, 0)
+		for _, corner in button.corners do
+			corner.CornerRadius = radius
+		end
+	end
 	-- the first apply, new words or a new icon or key cap lay the width out anew
 	if button.drawn == 0 or reshaped or shown ~= button.shown then
 		button.shown = shown
@@ -335,7 +379,7 @@ end
 
 -- the face: centred in the hit box, `h` tall, its tint (with the pending outline's box over it) and its content row
 -- inside
-local function face(scope: HudProps.Scope, h: number): (Frame, Frame, Frame, UIStroke, Frame)
+local function face(scope: HudProps.Scope, h: number): (Frame, Frame, Frame, UIStroke, Frame, { UICorner })
 	local S = sizes()
 	local outline = scope:New("Frame")({
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -344,7 +388,7 @@ local function face(scope: HudProps.Scope, h: number): (Frame, Frame, Frame, UIS
 		BorderSizePixel = 0,
 		BackgroundTransparency = CLEAR,
 	}) :: Frame
-	HudLook.corner(outline)
+	local outlineCorner = HudLook.corner(outline)
 	local tint = scope:New("Frame")({
 		Size = UDim2.fromScale(1, 1),
 		BorderSizePixel = 0,
@@ -352,7 +396,7 @@ local function face(scope: HudProps.Scope, h: number): (Frame, Frame, Frame, UIS
 		ZIndex = Z.Tint,
 		[Children] = { outline },
 	}) :: Frame
-	HudLook.corner(tint)
+	local tintCorner = HudLook.corner(tint)
 	local content = scope:New("Frame")({
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = CLEAR,
@@ -378,8 +422,8 @@ local function face(scope: HudProps.Scope, h: number): (Frame, Frame, Frame, UIS
 		BorderSizePixel = 0,
 		[Children] = { tint, content },
 	}) :: Frame
-	HudLook.corner(f)
-	return f, tint, content, HudChips.ring(f), outline
+	local faceCorner = HudLook.corner(f)
+	return f, tint, content, HudChips.ring(f), outline, { faceCorner, tintCorner, outlineCorner }
 end
 
 -- the words: one line at the Action size, as wide as they are up to their room (the constraint, which fit sets), cut
@@ -401,14 +445,18 @@ local function Button(scope: HudProps.Scope, props: HudProps.ButtonProps): TextB
 	local S = sizes()
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
 	table.insert(scope, root)
-	local f, tint, content, ring, outline = face(scope, ButtonRoles.faceHeight(S, props.compact))
+	local f, tint, content, ring, outline, corners = face(scope, ButtonRoles.faceHeight(S, props.compact))
 	local words, cap = wordsLabel(scope, content)
 	local button: Button = {
+		screen = nil,
+		pixels = nil,
 		root = root,
 		face = f,
 		tint = tint,
 		outline = outline,
+		corners = corners,
 		ring = ring,
+		ringColor = props.ringColor,
 		content = content,
 		words = words,
 		cap = cap,
@@ -432,18 +480,31 @@ local function Button(scope: HudProps.Scope, props: HudProps.ButtonProps): TextB
 		button.live = false
 		button.pending:clean()
 	end)
+	local function activate()
+		if ButtonRoles.state(button.state).presses then
+			local spec: HudTypes.ButtonSpec = peek(props.spec)
+			spec.onActivated()
+		end
+	end
+	local compact = props.screenCompact
+	if compact ~= nil then
+		table.insert(scope, HudFocus.bind(root, activate))
+		scope:Observer(compact):onBind(function()
+			local style = HudLook.screen(peek(compact))
+			button.screen = style
+			f.Size = UDim2.new(1, 0, 0, style.Target)
+			if button.drawn > 0 then
+				apply(button, peek(props.spec))
+			end
+		end)
+	end
 	scope:Hydrate(root)({
 		BackgroundTransparency = CLEAR,
 		BorderSizePixel = 0,
 		Active = true, -- it sinks every press in every state; the state decides whether one acts
 		Size = UDim2.fromOffset(S.buttonHeight, S.buttonHeight),
 		[Children] = { f },
-		[OnEvent(EVENT.Activated)] = function()
-			if ButtonRoles.state(button.state).presses then
-				local spec: HudTypes.ButtonSpec = peek(props.spec)
-				spec.onActivated()
-			end
-		end,
+		[OnEvent(EVENT.Activated)] = if compact == nil then activate else nil,
 		[OnChange(PROP.GuiState)] = function(gui: Enum.GuiState)
 			local now: ButtonRoles.Interaction? = INTERACTION[gui]
 			button.interaction = if now ~= nil then now else Interaction.Idle

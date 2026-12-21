@@ -34,6 +34,28 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
+test("dance header and selected track keep readable violet on glass and ink", function()
+	local tint = require("../client/DanceHudSheet").Tint
+	local club = Kit.ClubLife.Client
+	local function channel(v: number): number
+		return if v <= 0.04045 then v / 12.92 else ((v + 0.055) / 1.055) ^ 2.4
+	end
+	local function light(c: { [string]: number }): number
+		return 0.2126 * channel(c.R) + 0.7152 * channel(c.G) + 0.0722 * channel(c.B)
+	end
+	local function mix(ratio: number): { [string]: number }
+		local c: { [string]: number } = {}
+		for _, key in { "R", "G", "B" } do
+			c[key] = club.AccentColor[key] * (1 - ratio) + club.LedColor[key] * ratio
+		end
+		return c
+	end
+	local header, ring = mix(tint.Accent), mix(tint.Ring)
+	local ground = math.max(light(Kit.Display.ScreenGlass), light(Kit.Display.InvertInk))
+	assert((light(header) + 0.05) / (ground + 0.05) >= 4.5, "accent contrast")
+	assert(header.B > header.R and header.R > header.G, "violet heading")
+	assert(light(header) > light(ring) and ring.B > ring.R and ring.R > ring.G, "subordinate violet ring")
+end)
 local function eq(a: any, b: any, what: string)
 	assert(a == b, what .. ": expected " .. tostring(b) .. ", got " .. tostring(a))
 end

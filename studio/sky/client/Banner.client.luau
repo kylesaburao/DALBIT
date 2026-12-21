@@ -1,140 +1,141 @@
 --!strict
--- The staff's announcement banner (phase 5q, brief 18 §1 item 3; README section 15), on every client: when SkySync's
--- BannerAt changes (ServerScriptService.DalbitSky.Sky sets it with BannerText, the staff's message filtered for
--- broadcast), an LED strip at the top centre shows BannerText, fades in over the Banner Configuration's Fade, holds for
--- its Hold and fades out over Fade. A player who joins while one is up sees it for the time it has left; a new message
--- replaces the one shown.
--- Look: the HUD spec's LED announcement strip (design-system 5.16, panel 16), drawn by the shared
--- ReplicatedStorage.DalbitPlayer.HudLines (studio/player/client/HudLines.luau) and never here: its words in the staff's
--- own case (HudText.Keep.Typed) on one line, never wrapped, the strip at most MaxWidth of the screen wide (a
--- UISizeConstraint on its root). Its sizes are px at ReferenceHeight under a UIScale by the viewport's height, the
--- panel's, from SkySync's Banner Configuration (Kit.Atmosphere.Banner); Top px under the core UI's top bar. It takes
--- no input. While the MOON panel is open over the top of the screen the banner's GUI is off (brief 61 item 135): the
--- LocalPlayer's open edge panel (the Configuration's CoverAttribute, EdgeSlot's) naming CoveredBy (the MOON disc); its
--- timing runs on, so a banner with time left shows again when the panel closes.
--- The GUI is built in code (ResetOnSpawn false). Script (RunContext Client) at ReplicatedStorage.DalbitSky.Banner.
--- Mirror of studio/sky/client/Banner.client.luau in the project folder.
+-- The latest server-filtered announcement owns the top band until its original
+-- deadline. Cover and photo mode hide it without restarting that clock.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-
+local Fusion = require("../Packages/Fusion")
+local Kit = require("../DalbitShared/Kit")
+local Surface = require("../DalbitPlayer/WorkSurface")
+local Host = require("../DalbitPlayer/HudHost")
+local Regions = require("../DalbitPlayer/HudRegions")
+local HudLook = require("../DalbitPlayer/HudLook")
+local HudNames = require("../DalbitPlayer/HudNames")
+local HudText = require("../DalbitPlayer/HudText")
+local HudType = require("../DalbitPlayer/HudType")
+local HudTypes = require("../DalbitPlayer/HudTypes")
+local Metrics = require("../DalbitPlayer/HudFontMetrics")
 local N = require("./SkyNames")
-local O = N.Other
-
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
-local player = ReplicatedStorage:WaitForChild(O.DalbitPlayer)
-type HudTextApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
-local HudText = require(player:WaitForChild(O.HudText)) :: HudTextApi
-type HudLinesApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudLines))
-local HudLines = require(player:WaitForChild(O.HudLines)) :: HudLinesApi
-
--- the Banner Configuration's values (Kit.Atmosphere.Banner), published once
-type BannerValues = {
+local player = Players.LocalPlayer
+type Values = {
 	Hold: number,
 	Fade: number,
 	DisplayOrder: number,
-	Top: number,
-	ReferenceHeight: number,
-	MinScale: number,
-	MaxScale: number,
 	MaxWidth: number,
 	CoverAttribute: string,
 	CoveredBy: string,
 }
-local B = sync:WaitForChild(N.Inst.Banner):GetAttributes() :: BannerValues
-
-local fade = TweenInfo.new(B.Fade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local connections: { RBXScriptConnection } = {}
-
-local gui = Instance.new("ScreenGui")
-gui.Name = N.Inst.DalbitBanner
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = false
-gui.DisplayOrder = B.DisplayOrder
-gui.Parent = (Players.LocalPlayer :: Player):WaitForChild(O.PlayerGui)
-local uiScale = Instance.new("UIScale")
-uiScale.Parent = gui
-
--- a CanvasGroup round the strip, so it fades whole, as large as the strip it holds
-local group = Instance.new("CanvasGroup")
-group.AnchorPoint = Vector2.new(0.5, 0)
-group.Position = UDim2.new(0.5, 0, 0, B.Top)
-group.AutomaticSize = Enum.AutomaticSize.XY
-group.Size = UDim2.new()
-group.BackgroundTransparency = 1
-group.GroupTransparency = 1
-group.Visible = false
-group.Parent = gui
-
--- the strip itself: HudLines' LED strip, its words what the staff typed, kept in their case
-local strip = HudLines.strip(group, { keep = HudText.Keep.Typed })
-local widest = Instance.new("UISizeConstraint")
-widest.Parent = strip.root
-
--- the UIScale by the viewport's height, and the strip's widest: MaxWidth of the screen, in the GUI's own units
-local function rescale()
-	local camera = workspace.CurrentCamera
-	local viewH = if camera ~= nil then camera.ViewportSize.Y else B.ReferenceHeight
-	uiScale.Scale = math.clamp(viewH / B.ReferenceHeight, B.MinScale, B.MaxScale)
-	local screenW = gui.AbsoluteSize.X / uiScale.Scale
-	widest.MaxSize = Vector2.new(math.max(0, B.MaxWidth * screenW), math.huge)
+local B = sync:WaitForChild(N.Inst.Banner):GetAttributes() :: Values
+local life = Fusion.scoped(Fusion)
+local gui = Surface.gui(life, N.Inst.DalbitBanner, B.DisplayOrder)
+local group = life:New("CanvasGroup")({
+	Visible = false,
+	BackgroundTransparency = 1,
+	GroupTransparency = 1,
+	Parent = gui,
+}) :: CanvasGroup
+local frame = life:New("Frame")({ Size = UDim2.fromScale(1, 1), Parent = group }) :: Frame
+local edge = HudText.plate(frame, HudText.PlateRole.Panel)
+local corner = HudLook.corner(frame)
+local compact = life:Value(false)
+local function message(words: string): HudTypes.TextSpec
+	return { text = words, tier = HudNames.Tier.Action, keep = HudText.Keep.Typed }
 end
-table.insert(connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
-if workspace.CurrentCamera ~= nil then
-	table.insert(connections, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale))
-end
-rescale()
-
--- off while the panel named CoveredBy is open over the top of the screen
-local localPlayer = Players.LocalPlayer :: Player
+local spec = life:Value(message(""))
+local label = HudType.Label(life, { spec = spec, compact = compact, fit = {} })
+label.Parent = frame
+local active = false
+table.insert(
+	life,
+	Host.claim(N.Inst.DalbitBanner, function(screen)
+		if not active or not gui.Enabled then
+			return nil
+		end
+		compact:set(screen.phone == true)
+		local s = HudLook.screen(Fusion.peek(compact))
+		local width = math.ceil(Metrics.width(Fusion.peek(spec).text, s.Action)) + 2 * s.Pad
+		return {
+			region = Regions.Region.Band,
+			priority = Host.Priority.Banner,
+			visible = true,
+			size = {
+				w = math.min(width, math.floor(B.MaxWidth * (screen.w - screen.safe.left - screen.safe.right))),
+				h = s.Target,
+			},
+		}
+	end, function(box)
+		group.Visible = box ~= nil
+		if not box then
+			return
+		end
+		local s = HudLook.screen(Fusion.peek(compact))
+		group.Position = UDim2.fromOffset(box.x, box.y)
+		group.Size = UDim2.fromOffset(box.w, box.h)
+		frame.BackgroundColor3 = s.Glass
+		frame.BackgroundTransparency = s.GlassTransparency
+		edge.Transparency = s.EdgeTransparency
+		corner.CornerRadius = UDim.new(0, s.Radius)
+		label.Position = UDim2.fromOffset(s.Pad, 0)
+		label.Size = UDim2.new(1, -2 * s.Pad, 1, 0)
+	end)
+)
 local function cover()
-	gui.Enabled = localPlayer:GetAttribute(B.CoverAttribute) ~= B.CoveredBy
+	gui.Enabled = player:GetAttribute(B.CoverAttribute) ~= B.CoveredBy
+		and player:GetAttribute(Kit.PhotoMode.Attribute) ~= true
 end
-table.insert(connections, localPlayer:GetAttributeChangedSignal(B.CoverAttribute):Connect(cover))
+for _, attr in { B.CoverAttribute, Kit.PhotoMode.Attribute } do
+	table.insert(life, player:GetAttributeChangedSignal(attr):Connect(cover))
+end
+table.insert(life, gui:GetPropertyChangedSignal("Enabled"):Connect(Host.invalidate))
 cover()
-
-local shown = 0 -- counts the messages shown, so an older one's fade-out leaves a newer one up
+local fade = TweenInfo.new(B.Fade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local showing = Fusion.scoped(Fusion)
 local function show()
 	local at, words = sync:GetAttribute(N.Attr.BannerAt), sync:GetAttribute(N.Attr.BannerText)
 	if type(at) ~= "number" or type(words) ~= "string" then
-		return -- no banner sent yet: nothing to show
+		return
 	end
 	local left = at + B.Hold - workspace:GetServerTimeNow()
-	if left <= 0 then
-		return -- this banner's time is over: it was shown before this client joined
+	Fusion.doCleanup(showing)
+	showing = Fusion.scoped(Fusion)
+	active = left > 0
+	spec:set(message(words))
+	Host.invalidate()
+	if not active then
+		return
 	end
-	shown += 1
-	local my = shown
-	HudLines.text(strip, words)
-	group.Visible = true
-	TweenService:Create(group, fade, { GroupTransparency = 0 }):Play()
-	task.delay(left, function()
-		if shown ~= my then
-			return -- a newer banner is up and keeps the strip shown
+	local function transition(to: number)
+		if player:GetAttribute(Kit.House.ReduceMotion) == true then
+			group.GroupTransparency = to
+			return
 		end
-		local out = TweenService:Create(group, fade, { GroupTransparency = 1 })
-		local done: RBXScriptConnection? = nil
-		done = out.Completed:Connect(function()
-			if done ~= nil then
-				done:Disconnect()
-			end
-			if shown == my then
-				group.Visible = false
-			end
+		local tween = TweenService:Create(group, fade, { GroupTransparency = to })
+		table.insert(showing, tween)
+		tween:Play()
+	end
+	transition(0)
+	local pending: thread? = nil
+	pending = task.delay(left, function()
+		transition(1)
+		pending = task.delay(B.Fade, function()
+			pending = nil
+			active = false
+			Host.invalidate()
 		end)
-		out:Play()
+	end)
+	table.insert(showing, function()
+		if pending then
+			task.cancel(pending)
+		end
 	end)
 end
-table.insert(connections, sync:GetAttributeChangedSignal(N.Attr.BannerAt):Connect(show))
-show()
-
--- this script's connections end with it
+table.insert(life, sync:GetAttributeChangedSignal(N.Attr.BannerAt):Connect(show))
 table.insert(
-	connections,
+	life,
 	script.Destroying:Connect(function()
-		for _, c in connections do
-			c:Disconnect()
-		end
-		gui:Destroy()
+		Fusion.doCleanup(showing)
+		Fusion.doCleanup(life)
 	end)
 )
+show()

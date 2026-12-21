@@ -3850,9 +3850,46 @@ like ECLIPSE LIFE's, not building geometry.
 
 15. UI AND BRAND
 ----------------
-UI is minimal and editorial: off-white and charcoal panels, thin brass rules,
-clean sans-serif with a Korean typeface for headings, food-photograph item
-cards. The brand is a discreet brass wordmark, "달빛 MOONLIGHT" (Korean +
+Screen HUD (brief 88, docs/ui-spec/88/plan.md). Use this section for
+screen layout and client ownership across systems. The system sections
+describe the gameplay rules, server state and world displays.
+
+HudHost collects measured claims against one HudViewport snapshot.
+HudRegions places them around safe insets, chat and movement controls.
+EdgeSlot owns the open edge panel. A window starts near the middle of the
+rail and keeps its top as content changes. Scroll the body when it reaches
+the lower safe limit. Header navigation returns to the parent page.
+HudFocus routes keyboard and pad actions. Read sizes, spacing, motion and
+text roles from Kit.Display through HudLook and HudText.
+
+  MOON      MoonHud uses MoonBrowser and MoonTabs. ProfileState owns the
+            profile, MoonRequests queues requests and MoonPane receives
+            results. MoonEdge and MoonSheetView also serve DANCE and EMOTE.
+  PHOTO     PhotoCamera owns the camera, PhotoSheet the controls and
+            PhotoExtras the effects. PhotoHold covers both existing HUDs
+            and new arrivals. GoalsHud and MoonToast use MoonStatusView.
+            FlashNotice counts only time shown. The staff Banner in the
+            Band region follows the server deadline even while hidden.
+  DINING    MenuPanel uses MenuNavigation and MenuState. DiningWindow
+            hosts DiningPage content with DiningLayout and DiningComponents.
+            PartyClient lends JOIN the open menu's seat lifetime. GuestPages
+            supplies the picker, incoming invitation and private rooms.
+            DeskPanel follows the desk prompt. PartyHud keeps the world
+            marker. Hotbar binds tools and input to CarryBar. TabletFace
+            draws the tablet. ServiceRings supplies the delivery and away
+            arcs. WrapBookView presents the wrap book.
+  SERVICE   WorkSurface hosts WorkSheet pages. WorkPages supplies WorkHud,
+            WorkCard, BarHud and HostHud. DjLinePages serves DjLine and
+            MixLineHudView. MixConsoleView lays out the live instruments
+            while MixPanel retains their inputs. STAFF is separate below.
+  TRAVEL    TravelSlot gives LiftTravel, SkyCarTravel and PilotTravel one
+            LeftStack claim. The lift lists served stops highest first.
+            The rider destination picker takes focus and landing leaves
+            jump free to stand. VipTravel runs inside MOON. SkyCarVip and
+            SkyCarMarker wait for bay service availability. Player checks
+            are in docs/detail-notes/88/transit-play.md.
+
+The brand is a discreet brass wordmark, "달빛 MOONLIGHT" (Korean +
 Latin), at the core door and on the host desk (brass text on a dark-stone
 plate) and on the mega-deck band facing the city, and in the hall the hanji
 lantern (L5) lettered "달빛" over "MOON" and "LIGHT" (section 5). It is the house's only brand sign.
@@ -3888,49 +3925,20 @@ GlassTransparency with a faint LED edge, cool-white LED text and lit rings
 (Palette.LedWhite's colour), unlit text at LedDim, flush black-glass buttons
 with a thin ring (RingWidth px) that lights on the selected, queued or active
 option. On the lifts' 3D displays (SurfaceGuis): digits and names in the
-label font (LabelFont, as on screen), the direction arrow and the car panels'
+label font (LabelFont), the direction arrow and the car panels'
 door symbols drawn as dot bitmaps (Arrow, DoorOpen, DoorClose), the arrow
 stepping ArrowTravel of its height each ArrowPeriod while its car moves.
 Screen UI has no dots and one face: every screen text is made and set
 through ReplicatedStorage.DalbitPlayer.HudText (studio/player/client/
-HudText.luau): the label font (the sign type's family, GothamSSm Medium),
-in capitals (only a player's typed words and a track's title keep their
-case, marked HudText.Keep.Typed or Track), at one of Kit.Display's text
-sizes (Chip 14, Label 12, Title 56, Message 18), in one of its text
-roles, each a colour and a TextTransparency: Primary (lit, active, a
-value: Led at 0), Secondary (at rest: Led at 0.45), Disabled (Led at
-0.8) and Inverted (InvertInk on InvertField). A state change switches the
-role. HudText also scales an edge disc's word to the HUD scale
-(HudText.scale) and sets a label of several lines (its `lines` option:
-AutomaticSize Y, LineHeight 1.2). Rings and plates have roles too, set
-through HudText: ring roles (a RingWidth line round a disc, key or chip,
-Ring<Role> at Ring<Role>Transparency): Rest (Ring at 0.6), Lit (RingLit at
-0), Strong (at rest over a busy scene, photo mode's keys: Ring at 0.2) and
-Disabled (Ring at 0.8), by HudText.ring and HudText.ringRole; plate roles
-(Glass with its GlassEdge line): Panel (0.15, the edge at 0.7) and Solid
-(near opaque behind text over a busy scene, photo mode's overlay: 0.05, the
-edge at 0.3), by HudText.plate. Screen glyphs (the lift HUD's arrow and
-door symbols) are round-ended bars GlyphWeight thick in a role's colour;
-the edge discs' icons are HudIcons' (EdgeDisc).
-Spacing
-(the spacing system): every screen UI's spacing and box sizes are whole
-multiples of Kit.Display.Unit (4 px at ReferenceHeight 720), scaled
-together by each UI's UIScale (the viewport's height over 720, within 0.7
-to 1.4): ScreenMargin 16, ButtonSize (an edge disc) 64, ButtonGap 16,
-PanelPadding 20, SectionGap 16, RowGap 8, ChipHeight 36, ChipPaddingX 12,
-LabelHeight 16, SliderHitHeight 32, KnobSize 20, CornerRadius 12,
-GlyphWeight 4. The HUDs' Kit blocks copy them (Kit.displaySpacing) and
-keep only what is theirs. studio/gates/tests/screen_text_test.py checks
-offline that no screen client makes or sets text (its size and line
-height too) outside HudText (the 3D
-displays' lines in LiftClient are marked "3D display" and skipped).
+HudText.luau) in Kit.Display.HudFont at HudFontWeight. Words are capitals
+except player input and track titles. HudLook.screen supplies compact and
+regular metrics. HudFontMetrics measures text for layout. The gate
+studio/gates/tests/screen_text_test.py checks screen text ownership.
 Tipsy indicator (brief 37 answers 116 to 123 and 127 to 129;
-ReplicatedStorage.DalbitPlayer.TipsyIndicator, a Client Script, its geometry
-TipsyIndicatorRules, its values Kit.Food.Tipsy.Indicator): a small quiet
-mark in the screen's bottom-left corner, ScreenMargin in, clear of the edge
-discs, the hotbar and the menu; on a touch screen (last input a touch) it
-stands ScreenMargin above Roblox's thumbstick (TouchGui's resting thumbstick
-ring, or Indicator.TouchClear before the touch controls exist). HudIcons' glass at IconSmall (18 px) in the
+ReplicatedStorage.DalbitPlayer.TipsyIndicator and TipsyIndicatorView,
+geometry from TipsyIndicatorRules and Kit.Food.Tipsy.Indicator). Its Corner
+claim keeps it clear of movement controls and the hotbar.
+HudIcons' glass at IconSmall in the
 Secondary role (55%), no plate, inside a thin ring (the glass's own stroke)
 that is the tipsy meter: empty sober, full at SPINNING, filling clockwise
 from the top as drinks count and draining as they wear off. Under it a row
@@ -3948,54 +3956,17 @@ session (a failed check passes no one and is retried every 30 s, at join
 and for requests alike, so a failing group service isn't asked per
 request), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
-panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
-(the shared EdgeDisc, section 29: the HUD spec's ID badge icon, STAFF,
-Kit.Atmosphere.Panel.Title, its hover label) sits on the right edge (right
-on top of the settings gear; its place is EdgeSlot's, section 29), lit while
-the panel is open, and opens the panel to its left: a control dashboard
-(brief 54) drawn with the shared HUD components only
-(ReplicatedStorage.DalbitPlayer's HudChips, HudInputs, HudLines and
-HudPulse; brief 36), on a black-glass plate (PanelFrame). It has two
-columns: the rail, a column of categories (PanelRail, RailWidth wide), and
-one detail pane (PaneWidth wide) that opens beside the rail on the side away
-from the edge discs, so the panel grows outward. Each column has
-ColumnPadding inside on every side and scrolls when its content is taller
-than the panel: its view then stops ColumnPadding above the panel's foot,
-with a FadeHeight fade at the view's foot as the cue that more lies below,
-and its last line scrolls clear of the fade (StaffLayout.scroll); the panel is its content's height, at most the screen less
-ScreenMargin over and under it, centred on the disc as far as that margin
-allows (StaffLayout.frame). The rail's header holds the title STAFF (the
-Panel's RailTitleTextSize) and a close button that closes the whole panel;
-then three groups, each under its heading (GroupHeadHeight): EVERYWHERE
-(TIME, RAIN, DRONES, BANNER), VENUES (MUSIC, CROWD, LIGHTS, LASERS) and
-PEOPLE (VISIT, TELEPORT) (PanelLayout.GROUPS). Each category is a row
-CategoryHeight tall, RailGap apart: its name on the left and the state in
-force on its right (Secondary, cut short at its end when long); the open
-category's row is outlined. The build version stands small at the rail's
-foot (the Disabled role at LabelTextSize): BUILD <count> <sha8>, the number
-of commits on main and the commit's first 8 characters, from the StringValue
-ReplicatedStorage.DalbitSky.BuildVersion that Rojo syncs from the director's
-gitignored studio/sky/client/BuildVersion.txt (one line "<count> <sha8>";
-VersionText parses it, PanelVersion shows it and follows its Changed, so a
-sync updates an open panel); nothing shows while the value is missing, empty
-or malformed. Pressing a category opens its page in the pane under its title
-(PaneTitleTextSize); pressing it again closes the pane, and another switches
-(PanelLayout.toggle). The pane's controls are chips and pills sized from
-their measured labels plus ChipPaddingX each side, ChipHeight tall, RowGap
-apart, wrapping to a new row rather than squeezing; a label wider than the
-pane is cut short at its end (StaffLayout.flow, PanelControls). A setting
-chip is outlined, and selected with its full ring and a light fill; an
-action pill is filled and lights while what it started runs; lists (tracks,
-acts) are rows with a tag on the chosen row only. Phone mode
-(StaffLayout.phone) is on for a touch-first device (TouchEnabled without
-KeyboardEnabled) or where the screen's width, in raw pixels, can't hold the
-side-by-side footprint (StaffLayout.isPhone: the disc's inset, the disc,
-ButtonGap, the rail, the pane, the edge line and ScreenMargin); the SkyPanel
-ScreenGui's boolean attribute ForcePhone overrides it while set. In phone
-mode the panel shows one column at a time, the rail while closed and the pane while open, with a back chip
-(STAFF) on the pane's left, its title centred and its close button on the
-right. A short desktop screen (1280 by 720) keeps both columns, and the rail
-scrolls. VENUE chips (MUSIC, CROWD, LIGHTS, LASERS) head their pane, one
+panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). The STAFF disc opens
+StaffWindow, a WorkSurface with the categories from PanelLayout.GROUPS.
+EVERYWHERE has TIME, RAIN, DRONES, SKY CARS and BANNER. VENUES has MUSIC,
+CROWD, LIGHTS and LASERS. PEOPLE has VISIT and TELEPORT. Each category
+shows its current state from its controller's rail summary. PanelVersion
+follows ReplicatedStorage.DalbitSky.BuildVersion for the build stamp.
+Rojo reads the director's gitignored studio/sky/client/BuildVersion.txt
+(main commit count and short SHA). VersionText validates it.
+Choosing a category opens its live controller under a STAFF breadcrumb.
+Back restores the category list's scroll position and focus. CLOSE exits.
+VENUE chips (MUSIC, CROWD, LIGHTS, LASERS) head their pane, one
 setting chip per venue, one chosen; the pane opens on the venue the staff
 member stands in, else the first (PanelLayout.venueStart), and the controls
 under the chips act on the chosen one. TIME: one flow of setting chips, the
@@ -4156,11 +4127,9 @@ GetNonChatStringForBroadcastAsync; a failure refuses it) and sets SkySync's
 BannerText and BannerAt, answering the sender ("BannerAnswer", Taken or
 Refused): the field clears only on Taken while it still holds the text
 sent, so a refused banner stays to send again; every player's Banner (ReplicatedStorage.DalbitSky,
-RunContext Client) shows it as the HUD spec's LED strip at the top centre
-(HudLines.strip: 28 px of black glass, no ring, a full bottom line and its
-faint glow, 12 px words in the staff's own case on one line, at most 0.8 of
-the screen's width, never wrapped) that fades in and out over Fade (1 s) round Hold (8 s); a player joining
-while one is up sees the time it has left. The requests are ("Music",
+RunContext Client) claims the top Band for the filtered text. A new banner
+replaces it. Cover and photo mode leave the server deadline running.
+The requests are ("Music",
 "<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
 ("Event", On; /event also Off), ("Banner", text), ("Visit", key), ("Lights" and "Lasers", above),
 through the same request as the sky's: staff only, each control its own
@@ -4220,42 +4189,17 @@ hold freezes the count. The server follows the sky at each
 cue and every EventNights.tick (1 s), when it takes StaffRules.nightEvent's
 step; the lock is StaffRules.staffEvent, staffCrowd and refused (offline
 tests studio/sky/tests/nights.luau).
-Emote wheel (phase 5q, DECISIONS 5q-b4-3; brief 36, the HUD spec's panel 06): a
-round glass disc in the HUD spec's look (every colour, transparency, font and
-line width read from ReplicatedStorage.DalbitDisplay, Kit.Display), drawn in px
-at ReferenceHeight under the HUD scale, opened by the EMOTE edge disc (an
-EdgeDisc: the wave icon, Kit.Emotes.ButtonIcon, its hover label EMOTE, lit
-while the wheel is open) on the right edge (its place in
-Kit.Display.EdgeButtons, over the gear, STAFF for staff and DANCE; placed by
-EdgeSlot, section 29) or by the key B (Kit.Emotes.Key); a tap works on touch. Eight slots stand round a hub, the first
-straight up and the rest clockwise, with hairline spokes between them
-(Kit.Emotes.Wheel's disc, hub, chip and ring sizes; the MOON page's smaller
-Kit.Emotes.ShopWheel). A page's emotes fill its
-first slots, each a round chip with a line icon over its name
-(Kit.Emotes.Icons) on one row: its wheel name (EmotePages.wheelName: a MOON
-emote's short name from Kit.Emotes.ShortNames, HEART and CHEERS, while the shop
-keeps the full ones; a pose's from SeatPoses.Short) at the Label size, a name
-still too long shrunk just enough to fit (never below
-Kit.Emotes.ChipNameMinTextSize; HudLayout.fitText); the other slots are dashed
-empty rings. The hub reads the
-page's name over its counter ("1 / 2"); a press on it steps the page, and while
-the wheel is open Q and E (Kit.Emotes.PageBackKey, PageNextKey, bound over
-Roblox's High priority and sunk, ahead of lower-priority actions on them) turn it
-back and on; on a keyboard, with more than one page, their hint (the two key
-caps and TURNS THE PAGE) stands under the wheel. The open wheel and the sheet
-that closes it on a press outside it stand in a ScreenGui of their own one step
-under the house HUDs (Kit.Emotes.SheetDisplayOrder), so every other HUD's disc
-takes its own press. It holds the non-dance emotes only (brief 18 item 34: every
+Emotes (brief 88). EMOTE or the keyboard shortcut Kit.Emotes.Key opens
+EmoteWheel. EmoteSheet builds a grid from the published pages. Use the
+tabs or PageBackKey and PageNextKey to change pages while open.
+It holds the non-dance emotes only (brief 18 item 34: every
 dance is the DANCE panel's): the List's entries on its first page, Gestures
 (Kit.Emotes.Groups), the 6a gestures Toast and Bow (by Kit.Npc.Anim key; an anim
 not uploaded yet, id 0, is left out) and Roblox's default wave, point, cheer and
 laugh (the Animation under the Animate script's StringValue of that name, played
-like the others). A press anywhere in a slot's wedge plays it on the player's
-own Animator (Action priority); the same slot again stops it; one emote at a
-time. It ends on walking (flat root speed over Kit.Emotes.StopSpeed), jumping,
-falling, sitting, death or respawn. A second page, MOON, holds the shop's
-uploaded emotes (section 30's "Shop dances and emotes"): one the player may not
-use shows dimmed, a lock over its price, and a press opens the MOON shop at it.
+like the others). Choosing a move plays it on the player's Animator. Choosing it again
+stops it. Walking, jumping, falling, sitting, death or respawn ends it.
+Locked MOON moves show their price and open the shop on selection.
 Emotes and the food hand (brief 37 answers 22, 87, 88): the wheel reports the
 emote it plays to the server (the Emote RemoteEvent under the Emotes
 Configuration, Kit.Emotes.RemoteEmote: its key or default emote, nil when it
@@ -4271,17 +4215,14 @@ starts the food's toast (Eat.toast), which raises the real glass, and the wheel
 plays nothing (reply Glass); otherwise, or when the toast is refused (a toast
 needs a Glass), the reply is Empty and the wheel plays the emote as it is, the
 empty-hand version.
-Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel, Wheel (the slots',
-spokes' and dashes' geometry) and EmotePages (the List split into the wheel's
-pages and the DANCE panel's tabs); ServerScriptService.DalbitPlayer.Emotes
+EmotePages divides the published list between EMOTE and DANCE.
+ServerScriptService.DalbitPlayer.Emotes
 publishes the values on ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and
 DanceTabs as JSON, the shop's slices, tab and page after Kit.Emotes' own:
 EmoteList.shop).
-Seated poses (brief 34): while seated on any seat, B or the EMOTE disc opens the
-wheel on the POSES page instead (the hub names it, reads 1 / 1 and doesn't step;
-each chip the seat icon over its name): LEAN BACK,
-CROSS LEGS, CHIN ON HAND and ARM OVER BACK (on the chips CHIN REST and ARM
-BACK, SeatPoses.Short), played on the player's Animator
+Seated poses (brief 34). While seated, EMOTE opens POSES instead.
+LEAN BACK, CROSS LEGS, CHIN ON HAND and ARM OVER BACK (the short names
+CHIN REST and ARM BACK come from SeatPoses.Short) play on the player's Animator
 (client modules SeatPoses, SeatPoseNames, SeatPoseRules, SeatPosePlayer). A pose
 holds until the player stands, picks another (picking the playing one stops it)
 or picks something up (Kit.Food.Eat's held attributes); poses show dimmed while

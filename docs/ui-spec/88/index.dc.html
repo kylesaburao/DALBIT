@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOONLIGHT / Interface studies</title>
+<style>
+@font-face{font-family:Montserrat;src:url(montserrat.woff2);font-weight:500}
+*{box-sizing:border-box}
+body{margin:0;background:#090a0c;color:#dee4ec;font:500 13px/1.4 Montserrat,sans-serif;display:grid;grid-template-rows:auto 1fr auto;height:100dvh;color-scheme:dark}
+#viewer,#notes{display:flex;align-items:center;gap:12px;padding:12px 20px;flex-wrap:wrap}
+#viewer{border-bottom:1px solid #292a2c}
+#notes{border-top:1px solid #292a2c;color:#b4bac3;font-size:12px;min-height:48px}
+#brand{color:inherit;text-decoration:none;letter-spacing:.2em;display:flex;gap:10px;align-items:center;margin-right:auto}
+#frame{display:grid;place-items:center;position:relative;min-height:0;overflow:hidden}
+#viewer select,#viewer button{border:1px solid #36393d;background:#18191c;color:inherit;font:inherit;height:36px;padding:0 12px;border-radius:6px;max-width:240px}
+button,select,input{cursor:pointer}
+#viewer button:hover{background:#34363a}
+#count{margin-left:auto;white-space:nowrap}
+.raw :is(#viewer,#notes){display:none}
+.raw #frame,.raw{display:block;height:auto;overflow:visible}
+#game{position:absolute;overflow:hidden;background:#110f12 url('venue.svg') center/cover;--led:#dee4ec;--dim:rgb(222 228 236 / .55);--edge:rgb(222 228 236 / .3);--brass:#b59258;--red:#d24a3a;--ring:rgb(222 228 236 / .48);--side:24px;--bottom:24px;--top:60px;--pad:24px;--inner:392px;--disc:52px;color:var(--led);font:500 14px/1.3 Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.04em;font-variant-numeric:tabular-nums;container-type:size;isolation:isolate}
+#game.compact{--side:47px;--bottom:21px;--pad:16px;--inner:352px;--disc:44px}
+#game:before{content:"";position:absolute;inset:0;pointer-events:none}
+#game.day{background:white}
+#game.grey{background:#808080}
+#game:is(.day,.grey):before{display:none}
+#game .glass{background:rgb(17 19 22 / .95);border-radius:16px;box-shadow:inset 0 0 0 1px var(--edge),0 12px 36px #0004,inset 0 2px 1px #ffffff08;backdrop-filter:blur(20px)}
+:where(#game) button,:where(#game) input{color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;border:0;padding:0;background:none}
+:where(#game) button{font-size:12px;min-width:44px;min-height:44px}
+#game :is(button,input):focus-visible{outline:2px solid var(--led);outline-offset:-4px}
+#game button:is(.primary,.spend,.selected):focus-visible{outline-color:#121212}
+#game :is(.stack,.line,.spread){display:flex;gap:8px}
+#game .stack{flex-direction:column}
+#game :is(.line,.spread){align-items:center}
+#game .spread{justify-content:space-between}
+#game .stack>*{flex-shrink:0}
+#game .hint{font-size:12px;color:var(--dim)}
+#game .label{font-size:12px}
+#game .item{font-size:15px}
+#game .value{font-size:14px}
+#game svg{flex:none;vertical-align:middle}
+#scene{position:absolute;inset:0}
+#game .panel{position:absolute;right:calc(var(--side) + var(--disc) + 16px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;padding:var(--pad);width:calc(var(--inner) + var(--pad)*2);max-height:calc(100% - 120px);gap:16px;border-radius:20px}
+#game .panel.wide{width:680px}
+#game.compact .panel{top:calc(50% + (var(--top) - var(--bottom)) / 2);gap:8px;max-height:calc(100% - var(--top) - var(--bottom));border-radius:16px}
+#game.compact .panel.wide{width:min(548px,100% - 2*var(--side));right:50%;transform:translate(50%,-50%)}
+/* Use the safe bounds while measuring each window, then pin its opening top. */
+#game.flush .panel,#game.flush .act-side{top:var(--top);transform:none}
+#game.flush .act-side{overflow-y:auto;scrollbar-width:thin}
+#game.flush.compact .panel.wide{transform:translateX(50%)}
+#game .head{flex:none;min-height:40px;font-size:22px;padding-bottom:16px;border-bottom:1px solid var(--edge)}
+#game.compact .head{padding-bottom:8px;font-size:18px;min-height:36px}
+#game .body{min-height:0;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
+#game .scrollThumb{position:absolute;right:7px;width:3px;background:var(--dim);border-radius:2px;pointer-events:none}
+#game .foot{flex:none;padding-top:8px}
+#game.compact .foot{padding-top:0}
+#game.compact.wideOpen #rail{top:8px;transform:none}
+#game.compact[data-state^="settings"] .body{min-height:200px}
+#game .btn,#game .tabs button,#game .disc{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;white-space:nowrap;border-radius:999px;padding:0 16px}
+#game .btn{box-shadow:inset 0 0 0 1px var(--ring)}
+#game .tertiary{box-shadow:none}
+#game .danger{box-shadow:inset 0 0 0 1.5px var(--red)}
+#game .cancel{box-shadow:none;background:#434649}
+#game .primary,#game .selected{background:var(--led);color:#121212}
+#game .spend{background:var(--brass);color:#121212;box-shadow:none}
+#game .disabled{color:var(--dim);box-shadow:inset 0 0 0 1px #dee4ec33;cursor:default}
+#game .tabs{display:flex;align-items:center;gap:8px;border-radius:30px;background:#dee4ec0f}
+#game .tabs button{flex:1;padding:0 8px;box-shadow:none}
+#game .row{min-height:44px;text-align:left;border-bottom:1px solid #dee4ec20;padding:0 8px;font-size:14px}
+#game .row>:last-child{margin-left:auto}
+#game button:not(:disabled):hover{background-color:#dee4ec18;box-shadow:inset 0 0 0 1px #dee4eca6}
+#game button:is(.primary,.spend,.selected):hover{background-color:#fff}
+#game button:not(:disabled):active{filter:brightness(.8)}
+#rail{position:absolute;right:var(--side);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px}
+#game.compact #rail{gap:8px;top:calc(50% + 8px)}
+#game .disc{height:var(--disc);width:var(--disc);padding:0;position:relative;background:rgb(13 15 18/.88);box-shadow:0 4px 16px #0003,inset 0 0 0 1px var(--ring)}
+#game .disc:hover{background:#15181b}
+#game .disc.active{box-shadow:inset 0 0 0 2px var(--led),inset 0 0 0 4px #131416;background:#36393e}
+#game .disc.active:focus-visible{outline-offset:3px}
+#game .disc span{position:absolute;right:calc(100% + 12px);display:none;background:#101215;padding:8px 16px;border-radius:24px}
+#game.free .disc:is(:hover,:focus-visible) span{display:block}
+#core{position:absolute;top:8px;left:max(12px,calc(var(--side) - 4px));display:flex;gap:8px;color:white}
+#core>*{height:44px;padding:0 12px;border-radius:32px;background:#07090bc9;display:flex;gap:16px;align-items:center}
+#core i{width:18px;height:18px;border:6.5px solid white;transform:rotate(14deg)}
+#game .slot{position:absolute;left:50%;transform:translateX(-50%);border-radius:32px;min-height:44px;padding:0 20px;font-size:12px}
+#game .prompt{top:56%;padding:8px 20px 8px 8px;gap:16px}
+#game .key{display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;width:36px;height:36px}
+#game .prompt.returnPrompt{top:60%;left:calc((100% - 772px) / 2);padding:4px 16px 4px 8px;gap:12px}
+#game.compact .prompt.returnPrompt{top:8px;right:var(--side);left:auto;transform:none}
+#game.flush .prompt.slot{--end:52px;height:var(--end);padding:0 20px 0 0;gap:12px;border-radius:calc(var(--end)/2);font-size:15px}
+#game.flush .prompt.returnPrompt{--end:44px;font-size:14px;padding-right:16px}
+#game.flush .prompt.slot{overflow:hidden;box-shadow:0 6px 18px #0004;--press:110ms}
+#game.flush .prompt::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgb(222 228 236 / .42);pointer-events:none}
+#game.flush .prompt .key{width:var(--end);height:var(--end);flex:none;border:0;background:#282c31;font-size:18px;letter-spacing:0;box-shadow:inset -1px 0 0 rgb(222 228 236 / .36);transition:background-color 140ms,color 140ms}
+#game.flush .prompt .key>span{display:grid;place-items:center;transition:transform 140ms ease-out}
+#game.flush .prompt:is(:hover,:focus-visible) .key{background:#414850;color:white}
+#game.flush .prompt:is(:hover,:focus-visible) .key>span{transform:translateX(2px)}
+#game.flush .prompt.returnPrompt:is(:hover,:focus-visible) .key>span{transform:translateX(-2px)}
+#game.flush .prompt:focus-visible{outline-offset:2px}
+#game.flush .prompt:is(:active,.pressed) .key{background:#aebbc9;color:#111316;transition-duration:60ms}
+#game.flush .prompt.slot:is(:active,.pressed) .key>span{transform:scale(.84);transition-duration:75ms}
+#game.flush .prompt:active{transform:translateX(-50%)}
+#game.flush.compact .returnPrompt:active{transform:none}
+@media(prefers-reduced-motion:reduce){
+ #game.flush .prompt .key,#game.flush .prompt .key>span{transition:none!important;transform:none!important}
+}
+#game .toast{top:var(--top)}
+#game button.load{position:absolute;inset:0;width:100%;background:#050608;display:grid;place-content:center;justify-items:center;gap:2cqh;font-size:8cqh;text-shadow:0 0 24px #dee4ec33}
+#game .load span{font:500 19cqh/1 "Apple SD Gothic Neo",sans-serif}
+#game .meter{display:grid;grid-template-columns:100px 1fr 48px;align-items:center;gap:12px;font-size:12px}
+#game .meter output{text-align:right;font-size:14px}
+#game .meter input{appearance:none;width:100%;height:44px;margin:0;background:linear-gradient(to right,var(--led) var(--p),var(--edge) var(--p)) center/100% 2px no-repeat}
+#game .meter input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border:2px solid var(--led);border-radius:50%;background:#1a1b1e;box-shadow:0 0 0 3px #18191b}
+#game .setting{height:44px;padding:0 4px}
+#game .setting i{height:24px;width:44px;border:1px solid var(--ring);border-radius:20px;display:flex;align-items:center;padding:4px}
+#game .setting i:before{content:"";width:14px;height:14px;border-radius:50%;background:var(--dim)}
+#game .setting[aria-pressed=true] i{justify-content:end;border-color:var(--led)}
+#game .setting[aria-pressed=true] i:before{background:var(--led)}
+#game .section{padding:16px 0 4px;border-top:1px solid var(--edge);margin-top:8px}
+#game .chip{display:inline-flex;align-items:center;gap:8px}
+#game .movement{position:absolute;bottom:var(--bottom);left:calc(var(--side) + 20px);right:calc(var(--side) + 64px);display:flex;align-items:end;justify-content:space-between}
+#game .stick{width:88px;height:88px;border-radius:50%;border:1px solid #fff6;display:grid;place-items:center;background:#0003}
+#game .stick:after{content:"";width:36px;height:36px;border-radius:50%;background:#fff4}
+#game .jump{width:64px;height:64px;display:grid;place-items:center;background:#181a1dc9;border-radius:50%;border:1px solid var(--ring)}
+@media(max-width:850px){#brand{display:none!important}#viewer{padding:8px;gap:4px}#viewer select{max-width:150px}#notes{padding:6px}}
+</style>
+<link rel="stylesheet" href="hierarchy.css">
+<link rel="stylesheet" href="navigation.css">
+<link rel="stylesheet" href="service-boards.css">
+<header id="viewer"><a id="brand" href="overview.html" title="Overview"></a><button id="prev" aria-label="Previous board">←</button><select id="picker" aria-label="Board"></select><button id="next" aria-label="Next board">→</button><select id="size" aria-label="Viewport"></select><select id="light" aria-label="Backdrop"><option value="">Night</option><option value="grey">Mid-grey</option><option value="day">Daylight</option></select><button id="full">Full screen</button></header>
+<main id="frame"><div id="game"><div id="core" aria-hidden="true"><div><i></i></div><div id="tools"></div></div><div id="scene"></div><div id="rail"></div></div></main>
+<footer id="notes"><span id="note"></span><span id="count"></span></footer>
+<script>
+const $id=id=>document.getElementById(id), game=$id('game'), scene=$id('scene'), states=window.states={}, query=new URLSearchParams(location.search), raw=query.has('raw')
+const studyBoards=new Set(["menu","dish","settings","moon","giftConfirm","decks","work","controls"])
+game.classList.toggle("flush",query.get("study")!=="0")
+let current='idle', W=1440,H=900
+const paths={
+plus:'M5 12H19M12 5V19',minus:'M5 12H19',check:'M4 12L10 18L20 6',right:'M9 5L16 12L9 19',left:'M15 5L8 12L15 19',up:'M5 15L12 8L19 15',down:'M5 9L12 16L19 9',close:'M5 5L19 19M19 5L5 19',back:'M11 5L4 12L11 19M4 12H21',
+moon:'M20.7 14.8A9 9 0 0 1 9.2 3.3A9 9 0 1 0 20.7 14.8ZM17 2V8M14 5H20',
+gift:'M3 8H21V12H3ZM5 12V21H19V12M12 8V21M12 8Q1 7 6 3Q10 1 12 8Q23 7 18 3Q14 1 12 8',
+star:'M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z',
+heart:'M12 21C-9 7 8 -2 12 7C16 -2 33 7 12 21Z',play:'M7 4L20 12L7 20Z',pause:'M8 5V19M16 5V19',
+camera:'M3 7H7L9 4H15L17 7H21Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18V9Q2 7 3 7ZM16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13M19 10H19.1',
+music:'M9 17V6L20 3V15M9 17A3 3 0 1 1 3 17A3 3 0 1 1 9 17M20 15A3 3 0 1 1 14 15A3 3 0 1 1 20 15',
+settings:'M3 6H6M10 6H21M3 12H14M18 12H21M3 18H8M12 18H21M10 6A2 2 0 1 1 6 6A2 2 0 1 1 10 6M18 12A2 2 0 1 1 14 12A2 2 0 1 1 18 12M12 18A2 2 0 1 1 8 18A2 2 0 1 1 12 18',
+food:'M3 17H21M4 17A8 8 0 0 1 20 17M12 9V6M10 6H14M2 20H22',cart:'M2 4H5L8 16H19L22 8H6M9 20H10M17 20H18',
+people:'M14 8A4 4 0 1 1 6 8A4 4 0 1 1 14 8M2 20C2 12 18 12 18 20M17 5Q22 8 17 11M18 14Q22 15 22 20',
+clock:'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M12 6V12L16 14',lock:'M5 10H19V21H5ZM8 10V7A4 4 0 0 1 16 7V10M12 14V17',
+emote:'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M8 14Q12 19 16 14M9 9V10M15 9V10',
+dance:'M2 10V14M6 6V18M10 9V15M14 3V21M18 7V17M22 10V14',
+staff:'M12 2L20 6V12Q20 18 12 22Q4 18 4 12V6ZM8 12L11 15L16 9',
+menu:'M3 6H21M3 12H21M3 18H21',chat:'M3 4H21V17H9L4 21V17H3ZM7 9H17M7 12H14',jump:'M12 19V4M6 10L12 4L18 10M4 21H20'
+}
+function icon(name,size=20){return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]||paths.star}"/></svg>`}
+function register(id,group,label,render,note='',rail=false){states[id]={id,group,label,render,note,rail}}
+function btn(label,id,role='secondary'){if(/^(cancel|dismiss)$/i.test(label)&&role!=='disabled')role='cancel';return `<button class="btn ${role}" ${role==='disabled'?'disabled':id?'data-go="'+id+'"':''}>${label}</button>`}
+function row(label,value,id=''){const tag=id?'button':'div';return `<${tag} class="row spread" ${id?'data-go="'+id+'"':''}><span>${label}</span><span class="line value">${value}${id?icon('right',16):''}</span></${tag}>`}
+function tabs(items,active){return '<div class="tabs">'+items.map(([name,id])=>btn(name,id,id===active?'selected':'tertiary')).join('')+'</div>'}
+function panel(title,body,footer='',tag='',extra=''){return `<section class="panel glass ${extra}"><div class="head spread"><span>${title}</span><span class="hint line">${tag}</span></div><div class="body stack">${body}</div>${footer?'<div class="foot stack">'+footer+'</div>':''}</section>`}
+const railItems=[['photo','camera'],['moon','moon'],['emote','emote'],['dance','dance'],['staff','staff'],['settings','settings']]
+const shell=(id,label,draw,note='',rail=false)=>register(id,'House',label,draw,note,rail)
+const keyPrompt=(label,id,key='E')=>`<button class="prompt slot line glass" data-go="${id}"><span class="key"><span>${game.classList.contains('compact')?icon(id==='idle'?'back':'right'):key}</span></span>${label}</button>`
+shell('idle','Arrival',()=>'', 'Choose a disc to open a panel. Staff view shown. The Staff disc drops out for guests.',true)
+shell('prompt','At the table',()=>keyPrompt('Menu','menu'),'Tap the prompt or press E to order.',true)
+shell('toast','Notice',()=>'<button class="slot line toast glass" data-go="settings">'+icon('settings')+'Flashing lights: Reduce motion</button>','First visit to a show venue. The notice opens Settings.',true)
+const fader=(name,value)=>`<label class="meter">${name}<input type="range" min="0" max="100" value="${value}" style="--p:${value}%" oninput="this.style.setProperty('--p',this.value+'%');this.nextElementSibling.value=this.value+'%'"><output>${value}%</output></label>`
+const toggle=(name,on)=>`<button class="setting spread" aria-pressed="${on}" onclick="let val=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',val);this.querySelector('em').textContent=val?'ON':'OFF'">${name}<span class="line"><em style="font-style:normal">${on?'On':'Off'}</em><i></i></span></button>`
+const sound=()=>fader('Music',72)+fader('Ambience',90)+fader('Effects',56)
+const switches=()=>toggle('Reduce motion',true)+toggle('Left-handed',false)
+const settingsTabs=id=>tabs([['Sound','settings'],['Controls','settingsInput']],id)
+shell('settings','Settings',()=>panel('Settings',game.classList.contains('compact')?settingsTabs('settings')+sound():'<div class="hint">Sound</div>'+sound()+'<div class="section hint">Controls</div>'+switches(),'',icon('settings',22)),'Drag the faders and switch each control. Press the active disc to return.',true)
+shell('settingsInput','Control settings',()=>panel('Settings',settingsTabs('settingsInput')+switches(),'',icon('settings',22)),'Use the active disc to close Settings.',true)
+shell('loading','Loading',()=>'<button class="load" data-go="idle"><span lang="ko">달빛</span>Moonlight</button>','Click to preview arrival. The game dissolves the wordmark after streaming or timeout.')
+shell('error','Saving unavailable',()=>'<div class="slot line toast glass">'+icon('lock')+' Saving off</div>','Profile persistence is unavailable. No local retry promises a save.',true)
+shell('controls','Action roles',()=>panel('Controls',btn('Continue','prompt','primary')+btn('Back','idle')+btn('Details','tokens','tertiary')+btn('Cancel','idle')+btn('Buy  /  240 Moon','moon','spend')+btn('Release','desk','danger')+btn('Unavailable','','disabled'),'','Actions'),'Compare emphasis, disabled, hover, press and keyboard focus. Example actions jump to related boards.')
+shell('tokens','Shared components',()=>panel('Components',tabs([['Track','tokens'],['Actions','controls']],'tokens')+row('Amount','1,234,567 '+icon('moon'))+row('Player','ABCDEFGHIJKLMNOPQRST')+toggle('Reduce motion',true)+fader('Music',75),btn('View actions','controls'),'Inputs'),'Shared controls use a 4 px grid, 44 px minimum hit areas and 8 px gaps.')
+</script>
+<script src="dining.js"></script>
+<script src="social.js"></script>
+<script src="activity.js"></script>
+<script src="service-boards.js"></script>
+<script src="navigation-map.js"></script><script src="navigation.js"></script>
+<script>
+const picker=$id('picker'),size=$id('size'),groups={},ids=[]
+for(const board of Object.values(states)){
+ if(!groups[board.group]){const section=document.createElement('optgroup');section.label=board.group;groups[board.group]=section;picker.append(section)}
+ groups[board.group].append(new Option(board.label,board.id))
+}
+for(const option of picker.options)ids.push(option.value)
+for(const [label,w,h] of [['Desktop',1440,900],['Phone',844,390],['Tablet',1024,768],['Small phone',667,375],['Laptop',1366,768],['Wide',1280,600],['HD',1920,1080]])size.add(new Option(label+'  '+w+' × '+h,w+'x'+h))
+$id('brand').innerHTML=icon('moon',24)+' MOONLIGHT'
+$id('tools').innerHTML=icon('menu',22)+icon('chat',22)
+if(raw)document.body.classList.add('raw')
+function fit(){
+ const frame=$id('frame'),scale=raw?1:Math.min(frame.clientWidth/W,frame.clientHeight/H)
+ game.style.transform='scale('+scale+')'
+}
+function resizeGame(w,h){
+ W=Number(w);H=Number(h);const resolution=W+'x'+H
+ if(![...size.options].some(o=>o.value===resolution))size.add(new Option(W+' × '+H,resolution))
+ size.value=resolution
+ game.style.width=W+'px';game.style.height=H+'px'
+ game.classList.toggle('compact',W<900||H<600)
+ fit();go(current,true)
+}
+const scrollWatch=new ResizeObserver(entries=>entries.forEach(({target})=>markScroll(target)))
+function markScroll(body){
+ const thumb=body.parentNode.querySelector('.scrollThumb'),h=body.clientHeight
+ thumb.hidden=h>=body.scrollHeight
+ if(thumb.hidden)return
+ const length=Math.max(20,h*h/body.scrollHeight)
+ thumb.style.height=length+'px'
+ thumb.style.top=(body.offsetTop+(h-length)*body.scrollTop/(body.scrollHeight-h))+'px'
+}
+// A window owns its opening position until it closes, changes family or the
+// viewport changes. The phone's single return disc can dock above a wide
+// pane, so read the resting column's centre before docking that disc.
+let anchor=null
+function positionWindow(family,fresh){
+ const pane=scene.querySelector('.panel,.act-side')
+ if(!pane||!game.classList.contains('flush')){anchor=null;return}
+ const style=getComputedStyle(game)
+ const top=parseFloat(style.getPropertyValue('--top'))
+ const bottom=H-parseFloat(style.getPropertyValue('--bottom'))
+ const rail=$id('rail')
+ const docked=game.classList.contains('wideOpen')
+ game.classList.remove('wideOpen')
+ const middle=rail.offsetTop
+ game.classList.toggle('wideOpen',docked)
+ const base=family+':'+(pane.classList.contains('act-side')?'side':'panel')
+ function place(measure){
+  if(!pane.isConnected)return
+  if(measure){
+   pane.style.maxHeight=(bottom-top)+'px'
+   const height=parseFloat(getComputedStyle(pane).height)
+   anchor={base,y:Math.max(top,Math.min(bottom-height,Math.round(middle-height/2)))}
+  }
+  pane.style.top=anchor.y+'px'
+  pane.style.maxHeight=(bottom-anchor.y)+'px'
+ }
+ const opened=fresh||anchor?.base!==base
+ place(opened)
+ if(opened&&document.fonts.status!=='loaded')document.fonts.ready.then(()=>place(true))
+}
+function go(id,fresh=false){
+ if(!states[id])return
+ const s=states[id],compact=game.classList.contains('compact')
+ window.routeSource=game.dataset.state
+ current=id;picker.value=id
+ game.classList.toggle("study",query.get("study")==="1"&&studyBoards.has(id))
+ scrollWatch.disconnect()
+ scene.innerHTML=s.render()
+ game.dataset.state=id
+ if(query.get("study")!=="0"){
+  for(const b of scene.querySelectorAll(".foot button[data-go=menu]"))if(b.textContent.trim().toLowerCase()==="menu")b.dataset.up="menu"
+  installNavigation(scene,id,states)
+ }
+ scene.querySelectorAll('.panel>.body').forEach(b=>{
+  b.insertAdjacentHTML('afterend','<i class="scrollThumb" hidden></i>')
+  b.addEventListener('scroll',()=>markScroll(b))
+  scrollWatch.observe(b)
+ })
+ const owner=id==='wraps'||s.label.startsWith('VIP / ')?'moon':s.group.toLowerCase()
+ const active=s.group==='Photo'?null:railItems.find(([key])=>id.startsWith(key)||owner===key)?.[0]
+ const useRail=s.rail||active&&scene.querySelector('.panel')
+ const free=!!useRail&&!scene.querySelector('.panel')
+ game.classList.toggle('free',free)
+ game.classList.toggle('wideOpen',!!scene.querySelector('.wide'))
+ $id('core').style.display=(id==='loading'||s.group==='Photo')?'none':'flex'
+ $id('rail').innerHTML=useRail?railItems.filter(([key])=>free||!compact||key===active).map(([key,glyph])=>`<button title="${key.toUpperCase()}" aria-label="${key}" class="disc ${active===key?'active':''}" data-go="${active===key?'idle':key}">${icon(glyph,compact?22:24)}<span>${key}</span></button>`).join(''):''
+ positionWindow(active||owner,fresh)
+ if(s.group==='Dining'&&!scene.querySelector('.nav-head')&&!useRail&&scene.querySelector('.panel')&&!['partyInvite','switchSeat','joinSeat'].includes(id)){
+  const label=['desk','deskOwn','releaseRoom'].includes(id)?'Desk':'Menu'
+  scene.insertAdjacentHTML('beforeend',keyPrompt(label,'idle').replace('prompt slot','prompt returnPrompt slot'))
+ }
+ if(free&&(compact||W===1024))scene.insertAdjacentHTML('beforeend','<div class="movement"><div class="stick"></div><div class="line"><button class="disc" aria-label="Run" onclick="this.classList.toggle(\'active\')">Run</button><div class="jump">'+icon('jump',28)+'</div></div></div>')
+ $id('note').textContent=s.note||s.group+' / '+s.label
+ $id('count').textContent=(ids.indexOf(id)+1)+' / '+ids.length
+ if(!raw)location.hash=id
+}
+game.addEventListener('click',event=>{
+ const action=event.target.closest('[data-go]')
+ if(action){
+  const activate=()=>{
+   if(!action.isConnected)return
+   if(query.has('demo')){action.classList.remove('pressed');return}
+   go(action.dataset.go)
+   if(event.detail===0)game.querySelector('button:not(:disabled,[hidden]),input')?.focus()
+  }
+  if(action.matches('.flush .prompt')){
+   if(action.classList.contains('pressed'))return
+   action.classList.add('pressed')
+   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+   const delay=reduced&&!query.has('demo')?0:parseFloat(getComputedStyle(action).getPropertyValue('--press'))
+   setTimeout(activate,delay)
+  }else activate()
+ }
+ else if(event.target===scene&&!query.has('demo'))go('idle')
+})
+document.addEventListener('keydown',event=>{
+ if(event.target.closest('#viewer,input,textarea,[contenteditable]'))return
+ if(event.key.toLowerCase()==='b'&&current==='idle')go('emote')
+ if(event.key==='Escape'){const back=scene.querySelector("[data-parent]")||[...scene.querySelectorAll('[data-go]')].find(el=>/^(back|cancel|exit)$/i.test(el.textContent.trim()));if(back)back.click();else go('idle')}
+ if(event.key.toLowerCase()==='e')scene.querySelector('.prompt')?.click()
+ if(event.target.tagName!=='INPUT'&&['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(event.key)){
+  const controls=[...game.querySelectorAll('button:not(:disabled),input')].filter(el=>el.offsetWidth)
+  event.preventDefault()
+  const i=controls.indexOf(document.activeElement),delta=['ArrowDown','ArrowRight'].includes(event.key)?1:-1
+  controls[(i+delta+controls.length)%controls.length]?.focus()
+ }
+})
+picker.onchange=()=>go(picker.value,true)
+size.onchange=()=>resizeGame(...size.value.split('x'))
+$id('light').onchange=e=>{game.classList.remove('day','grey');if(e.target.value)game.classList.add(e.target.value)}
+$id('prev').onclick=()=>go(ids[(ids.indexOf(current)+ids.length-1)%ids.length],true)
+$id('next').onclick=()=>go(ids[(ids.indexOf(current)+1)%ids.length],true)
+$id('full').onclick=()=>$id('frame').requestFullscreen()
+window.addEventListener('hashchange',()=>{if(location.hash.slice(1)!==current)go(location.hash.slice(1))})
+new ResizeObserver(fit).observe($id('frame'))
+current=query.get('state')||location.hash.slice(1)||(raw?'idle':'menu')
+if(!states[current])current='idle'
+resizeGame(query.get('w')||W,query.get('h')||H)
+</script></html>

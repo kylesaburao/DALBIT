@@ -24,6 +24,14 @@ local function eq(actual: any, expected: any, what: string?)
 	end
 end
 
+test("screen coordinates pay the GUI inset exactly once", function()
+	local x, y = HudViewportRules.translate(100, 70, -20, -50, 0, 0)
+	eq(x, 80, "inset GUI left")
+	eq(y, 20, "inset GUI top")
+	local fullX, fullY = HudViewportRules.translate(100, 70, -20, -50, -20, -50)
+	eq(fullX, 100, "full width")
+	eq(fullY, 70, "full height")
+end)
 -- a Studio window's viewport with a mouse, and a phone's landscape viewport with touch
 local REAL = { width = 1600, height = 900, touch = false }
 local PHONE_W, PHONE_H = 844, 390

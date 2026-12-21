@@ -502,7 +502,7 @@ test("locks: a locked chip is LOCKED and tapless, the State's rows and rank are 
 		shift = { chip = "Cook", since = 5, rank = "SENIOR" },
 	}
 	local v = R.state(raw)
-	assert(v ~= nil)
+	assert(v ~= nil, "expected decoded lock state")
 	eq(#v.locks, 2, "the malformed row is left out")
 	eq(v.locks[1].pass, true, "pass available")
 	eq(v.locks[2].pass, false, "a pass field left out reads unavailable")
@@ -641,6 +641,10 @@ test(
 		assert(found, "the hall chip is shown")
 	end
 )
+
+test("service window fixtures", function()
+	require("./work_sheet")(Kit, C)
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

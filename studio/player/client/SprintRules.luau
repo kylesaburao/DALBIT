@@ -23,7 +23,13 @@
 --                                                  the rail's cover, photo mode) hides RUN with it (the SKY CAR HUD
 --                                                  boards' R9), and it is back once jumping is (unseated, a death's
 --                                                  release, a respawn's new Humanoid)
+--   beside(jump, diameter, gap) -> Rect   RUN's pinned square left of jump, gap a share of jump height
+export type Rect = { x: number, y: number, w: number, h: number }
 local SprintRules = {}
+
+function SprintRules.beside(jump: Rect, diameter: number, gap: number): Rect
+	return { x = jump.x - jump.h * gap - diameter, y = jump.y + (jump.h - diameter) / 2, w = diameter, h = diameter }
+end
 
 function SprintRules.base(spawnBase: number, tipsySpeed: number?): number
 	if tipsySpeed ~= nil and tipsySpeed < spawnBase then

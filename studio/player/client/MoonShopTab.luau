@@ -614,4 +614,16 @@ function MoonShopTab.render(b: Frame, draw: Draw)
 	MoonShopTab.lanes(b, draw, list, PLACE.Shop)
 end
 
+MoonShopTab.paneItem = paneItemOf
+function MoonShopTab.sections(draw: Draw, place: MoonShopRules.Place): { Section }
+	local state = draw.state
+	local cat, view = state.catalogue, state.view
+	if cat == nil or view == nil then
+		return {}
+	end
+	if place == PLACE.Owned then
+		return MoonShopRules.owned(cat, view, draw.V, STORE)
+	end
+	return MoonShopRules.shop(cat, view, draw.V, if view.canBuy then STORE else nil, isNewNow())
+end
 return table.freeze(MoonShopTab)

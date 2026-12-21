@@ -5,8 +5,8 @@
 -- away copy, DalbitFood's AwayTimer; the DJ LINE disc, DjLine) and driven by the offline tests (studio/player/tests/edge.luau).
 -- Which discs are present is the module's too: Kit.Display.EdgePresence names the discs that come and go and the
 -- LocalPlayer attribute set while each is shown (EdgeSlot.present: any value but nil and false, so true for STAFF, the venue's
--- id for DJ LINE); every other disc in EdgeButtons (DANCE among them) is always present. A client calls EdgeSlot.watch once (re-placing on every presence change) and EdgeSlot.place with
--- EdgeSlot.shown on every rescale. One edge disc's panel is open at a time (photo mode counts as one): the LocalPlayer
+-- id for DJ LINE); every other disc in EdgeButtons (DANCE among them) is always present. HudHost packs the mounted, eligible discs
+-- from one snapshot whenever presence or viewport geometry changes. One edge disc's panel is open at a time (photo mode counts as one): the LocalPlayer
 -- attribute Kit.Display.EdgeOpenAttribute (set locally, never by the server) names the disc whose panel is open, and
 -- each disc's client holds an EdgeSlot.panel that opens, closes and toggles its own and follows that attribute, so
 -- opening one closes the other; a disc that stops being present (Kit.Display.EdgePresence) closes its panel. It touches
@@ -154,7 +154,29 @@ export type Panel = {
 	isOpen: () -> boolean,
 	connections: { any },
 }
+-- State: EdgeSlot alone owns the active controller per player and attribute.
+-- Attribute notifications may be deferred past several replacements. Release the
+-- previous panel synchronously and let only the current controller clear its name.
+type Owner = { current: Panel?, name: string? }
+local players = setmetatable({} :: { [Player]: { [string]: Owner } }, { __mode = "k" })
+
+local function ownerFor(player: Player, attribute: string): Owner
+	local owners = players[player]
+	if owners == nil then
+		owners = {}
+		players[player] = owners
+	end
+	local owner = owners[attribute]
+	if owner == nil then
+		owner = { current = nil, name = nil }
+		owners[attribute] = owner
+	end
+	return owner
+end
+
 function EdgeSlot.panel(player: any, attribute: string, spec: string?, name: string, apply: (boolean) -> ()): Panel
+	local owner = ownerFor(player, attribute)
+	local panel = {} :: Panel
 	local isOpen = false
 	local function set(open: boolean)
 		if open ~= isOpen then
@@ -162,15 +184,33 @@ function EdgeSlot.panel(player: any, attribute: string, spec: string?, name: str
 			apply(open)
 		end
 	end
-	local panel = {} :: Panel
 	function panel.open()
-		set(true)
-		player:SetAttribute(attribute, name)
+		local prior = owner.current
+		local previousName = player:GetAttribute(attribute)
+		owner.current = panel
+		owner.name = name
+		if prior ~= nil and prior ~= panel then
+			prior.close()
+		end
+		if owner.current == panel then
+			set(true)
+		end
+		if owner.current == panel and player:GetAttribute(attribute) ~= name then
+			player:SetAttribute(attribute, name)
+		elseif owner.current == nil and player:GetAttribute(attribute) == previousName then
+			player:SetAttribute(attribute, nil)
+		end
 	end
 	function panel.close()
-		set(false)
-		if player:GetAttribute(attribute) == name then
-			player:SetAttribute(attribute, nil)
+		if owner.current == panel then
+			owner.current = nil
+			owner.name = nil
+			set(false)
+			if owner.current == nil and player:GetAttribute(attribute) == name then
+				player:SetAttribute(attribute, nil)
+			end
+		else
+			set(false)
 		end
 	end
 	function panel.toggle()
@@ -189,7 +229,13 @@ function EdgeSlot.panel(player: any, attribute: string, spec: string?, name: str
 	-- the attribute read when its change arrives (deferred or not), so the latest opening wins
 	panel.connections = {
 		player:GetAttributeChangedSignal(attribute):Connect(function()
-			set(player:GetAttribute(attribute) == name)
+			if player:GetAttribute(attribute) == name then
+				if owner.name ~= name then
+					panel.open()
+				end
+			elseif owner.current == panel then
+				panel.close()
+			end
 		end),
 	}
 	local shownBy = if spec ~= nil then EdgeSlot.presence(spec)[name] else nil
@@ -321,6 +367,36 @@ function EdgeSlot.place(
 		column = column,
 		row = row,
 	}
+end
+
+-- UDim offsets are integers. Match a native right-anchored disc's offsets
+-- before translating a slot to another origin or through a parent UIScale.
+-- The hit centre is in safe GUI pixels and may fall between two pixels.
+function EdgeSlot.hit(slot: Slot, w: number, h: number): (number, number, number)
+	local size = math.floor(slot.size)
+	local rise = math.modf(slot.rise)
+	return w - math.floor(slot.inset) - size / 2, h / 2 - rise, size
+end
+
+-- A scaled GUI still spans the same physical width and height. Put the centre
+-- there as a fraction, so there is no second truncation in reference units.
+function EdgeSlot.relative(slot: Slot, w: number, h: number): (number, number)
+	local x, y = EdgeSlot.hit(slot, w, h)
+	return x / math.max(1, w), y / math.max(1, h)
+end
+
+-- Centre the opening panel on the outer limits of the visible discs.
+-- A partial second column cannot bias the result towards its populated rows.
+export type Span = { y: number, h: number }
+function EdgeSlot.midpoint(spans: { Span }): number?
+	local top, bottom = math.huge, -math.huge
+	for _, span in spans do
+		if span.h > 0 then
+			top = math.min(top, span.y)
+			bottom = math.max(bottom, span.y + span.h)
+		end
+	end
+	return if top < bottom then (top + bottom) / 2 else nil
 end
 
 function EdgeSlot.extent(

@@ -173,6 +173,11 @@ test("the glow's plates stack to the peak", function()
 	end
 end)
 
+test("arrival keeps the Kit dissolve unless reduced motion is on", function()
+	eq(LoadingRules.fadeTime(L.FadeTime, false), L.FadeTime, "ordinary fade")
+	eq(LoadingRules.fadeTime(L.FadeTime, true), 0, "no fade")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("loading_rules: " .. #failed .. " failed: " .. table.concat(failed, ", "))

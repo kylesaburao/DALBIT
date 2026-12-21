@@ -34,12 +34,8 @@
 --                                            because a HUD may hold a child's parent (TopStack.hide keeps a row's home),
 --                                            which moving the children back would strand. Its connections end with the
 --                                            GUI. Nothing outside Studio.
--- Routed through it: MixPanel (the panel's and the DECKS disc's GUIs), MoonPanel (its GUI and its probe), Settings,
--- ReplicatedStorage.DalbitFood.Hotbar and AwayTimer (the AWAY disc), TopStack's scale, EmoteWheel (both GUIs),
--- PhotoCamera, Sprint, ReplicatedStorage.DalbitClub.DanceHudView and DanceHud, ReplicatedStorage.DalbitSky.PanelFrame
--- (STAFF, through SkyPanel's Edge), GoalsHud, MixLineHudView (the DJ line's cards) and WorkUi's GUIs (WorkHud, BarHud,
--- DecksHud, HostHud), DjLine (the DJ LINE disc and panel), MenuPanel and DeskPanel (their edge cover's phone test) and HousePrompts (height and touch for its pill's fit; its
--- width is the camera's, as there is no width reading). Any other HUD reads the real screen.
+-- snapshot() reads full-screen geometry, movement reservations, scale and preferred input together.
+-- localPoint converts a solved box to the given GUI root. jumpButton finds the live control watched by HudHost.
 -- A capture is of the whole Studio viewport: the override's screen is its top-left width x height px, and the Studio
 -- viewport must be at least that large. The core UI (chat, topbar), BillboardGuis and ProximityPrompts are not confined.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudViewport. Mirror of studio/player/client/HudViewport.luau in the
@@ -55,7 +51,7 @@ type Screen = HudViewportRules.Screen
 
 local MODULE = "HudViewport"
 local ATTRIBUTE = Kit.Display.ViewportOverrideAttribute
-local ROOT_NAME = "ViewportOverrideRoot" -- the Frame confine() holds a GUI's content in
+local ROOT_NAME = HudViewportRules.RootName -- the Frame confine() holds a GUI's content in
 local VECTOR3 = "Vector3" -- the attribute's value type (typeof)
 local ABSOLUTE_SIZE = "AbsoluteSize"
 local GUI_OBJECT = "GuiObject"
@@ -143,7 +139,7 @@ function HudViewport.watch(callback: () -> ()): { RBXScriptConnection }
 	return { Players.LocalPlayer:GetAttributeChangedSignal(ATTRIBUTE):Connect(callback) }
 end
 
-function HudViewport.watchCamera(callback: () -> ()): { RBXScriptConnection }
+local function cameraWatch(callback: () -> ()): (RBXScriptConnection, () -> ())
 	local sizeWatch: RBXScriptConnection? = nil -- the current camera's, replaced with the camera
 	local function follow()
 		if sizeWatch ~= nil then
@@ -158,7 +154,25 @@ function HudViewport.watchCamera(callback: () -> ()): { RBXScriptConnection }
 	end
 	local connection = workspace:GetPropertyChangedSignal(CURRENT_CAMERA):Connect(follow)
 	follow()
+	return connection,
+		function()
+			connection:Disconnect()
+			if sizeWatch ~= nil then
+				sizeWatch:Disconnect()
+				sizeWatch = nil
+			end
+		end
+end
+
+function HudViewport.watchCamera(callback: () -> ()): { RBXScriptConnection }
+	local connection = cameraWatch(callback)
 	return { connection }
+end
+
+-- A shorter lifetime can end both the camera and viewport watches together.
+function HudViewport.followCamera(callback: () -> ()): () -> ()
+	local _, release = cameraWatch(callback)
+	return release
 end
 
 -- a connection's end, when there is one
@@ -242,4 +256,92 @@ function HudViewport.confine(gui: ScreenGui)
 	apply()
 end
 
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
+local LeftStackRules = require("./LeftStackRules")
+local CHAT_ACTIVE = "ChatActive"
+HudViewport.ChatClasses = table.freeze({ "ChatWindowConfiguration", "ChatInputBarConfiguration" })
+local Input = game:GetService("UserInputService")
+local EdgeSlot = require("./EdgeSlot")
+local Names = require("./PlayerNames").Roblox
+local SharedLayout = require("../DalbitShared/HudLayout")
+local HudRegions = require("./HudRegions")
+export type Snapshot = HudRegions.Screen & {
+	chat: HudRegions.Rect?,
+	origin: Vector2,
+	input: Enum.PreferredInput,
+	movement: { [string]: HudRegions.Rect },
+}
+
+function HudViewport.jumpButton(): GuiObject?
+	local gui = Players.LocalPlayer:FindFirstChildOfClass(Names.PlayerGui)
+	local controls = if gui ~= nil then gui:FindFirstChild(Names.TouchGui) else nil
+	local button = if controls ~= nil then controls:FindFirstChild(Names.JumpButton, true) else nil
+	return if button ~= nil and button:IsA(GUI_OBJECT) then button :: GuiObject else nil
+end
+
+local function chatBox(origin: Vector2): HudRegions.Rect?
+	local window = TextChatService:FindFirstChildOfClass(HudViewport.ChatClasses[1]) :: ChatWindowConfiguration?
+	local bar = TextChatService:FindFirstChildOfClass(HudViewport.ChatClasses[2]) :: ChatInputBarConfiguration?
+	if window == nil or bar == nil then
+		return nil
+	end
+	local ok, active = pcall(StarterGui.GetCore, StarterGui, CHAT_ACTIVE)
+	local function box(p: Vector2, size: Vector2): HudRegions.Rect
+		return { x = p.X - origin.X, y = p.Y - origin.Y, w = size.X, h = size.Y }
+	end
+	return LeftStackRules.chatBox(
+		box(window.AbsolutePosition, window.AbsoluteSize),
+		box(bar.AbsolutePosition, bar.AbsoluteSize),
+		window.Enabled,
+		if ok and type(active) == "boolean" then active else nil
+	)
+end
+
+function HudViewport.snapshot(): Snapshot
+	local full = GuiService:GetInsetArea(Enum.ScreenInsets.None)
+	local core = GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
+	local studio = override()
+	local w, h = full.Width, full.Height
+	local D = Kit.Display
+	local touch = Input.TouchEnabled
+	if studio ~= nil then
+		w, h, touch = studio.width, studio.height, studio.touch
+	end
+	local movement: { [string]: HudRegions.Rect } = {}
+	if touch then
+		local jump = HudViewport.jumpButton()
+		if studio == nil and jump ~= nil and jump.AbsoluteSize.Y > 0 then
+			local p = jump.AbsolutePosition - full.Min
+			movement.Jump = { x = p.X, y = p.Y, w = jump.AbsoluteSize.X, h = jump.AbsoluteSize.Y }
+		else
+			local rule = EdgeSlot.jumpRule(w - (full.Max.X - core.Max.X), h - (full.Max.Y - core.Max.Y), Kit.Player)
+			movement.Jump = { x = rule.x, y = rule.y, w = rule.size, h = rule.size }
+		end
+		local stick = h * D.ThumbstickHeightShare
+		movement.Stick = { x = 0, y = h - stick, w = w * D.ThumbstickWidthShare, h = stick }
+	end
+	return {
+		w = w,
+		h = h,
+		origin = full.Min,
+		chat = chatBox(full.Min),
+		input = if studio ~= nil and studio.touch then Enum.PreferredInput.Touch else Input.PreferredInput,
+		movement = movement,
+		phone = EdgeSlot.phone(w, h, D.PhoneShortSide),
+		touch = touch,
+		scale = SharedLayout.scale(h, D),
+		safe = {
+			left = core.Min.X - full.Min.X,
+			top = math.max(core.Min.Y - full.Min.Y, HudViewport.topbar()),
+			right = full.Max.X - core.Max.X,
+			bottom = full.Max.Y - core.Max.Y,
+		},
+	}
+end
+
+function HudViewport.localPoint(screen: Snapshot, gui: GuiBase2d, box: HudRegions.Rect): Vector2
+	local origin, root = screen.origin, gui.AbsolutePosition
+	return Vector2.new(HudViewportRules.translate(box.x, box.y, origin.X, origin.Y, root.X, root.Y))
+end
 return table.freeze(HudViewport)

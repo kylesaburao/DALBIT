@@ -40,10 +40,16 @@ test("parts: BACK, TITLE, tag, trailing, each only when held", function()
 		tag = TAG,
 		trailing = { role = Role.Tertiary, text = MORE, onActivated = noop },
 	}
-	local order = { Part.Back, Part.Title, Part.Tag, Part.Trailing }
+	local order: { HudPaneHeaderRules.Part } = { Part.Back, Part.Title, Part.Tag, Part.Trailing }
 	eq(table.concat(HudPaneHeaderRules.parts(full), " "), table.concat(order, " "), "every part")
 	eq(table.concat(HudPaneHeaderRules.parts({ title = TITLE }), " "), Part.Title, "the title alone")
 	eq(table.concat(HudPaneHeaderRules.parts({ title = TITLE, tag = "" }), " "), Part.Title, "an empty tag")
+end)
+
+test("breadcrumb collapses before the title and drops repeated status", function()
+	eq(HudPaneHeaderRules.breadcrumb(TITLE, 90, 90), "‹  " .. TITLE, "parent fits")
+	eq(HudPaneHeaderRules.breadcrumb(TITLE, 89, 90), "‹", "one pixel short")
+	eq(#HudPaneHeaderRules.parts({ title = MORE, parent = TITLE, back = noop, tag = TITLE }), 2, "duplicate status")
 end)
 
 test("check: a trailing button is Tertiary", function()

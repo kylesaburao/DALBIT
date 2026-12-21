@@ -12,13 +12,13 @@
 -- group is drawn anew only when what it shows changes.
 --   PanelSkyCars.new(ui, page, root, refresh) -> PanelUi.Section   refresh: the panel's, called when the rail's state changes
 --     ui: PanelUi's kit; page: the category's page in the pane; root: ReplicatedStorage, where the sky car's folder
---     (SkyCarNames.Folder.SkyCar) and its pilot RemoteEvent (SkyCarPilotNames.Remote) are waited for on a thread of its own
---     (ui.spawn), so the panel never waits on them; its connections and its one-second clock are in ui.scope
+--     and the pilot event bind on arrival. An absent service leaves the rest of STAFF available.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelSkyCars. Mirror of studio/sky/client/PanelSkyCars.luau in the project
 -- folder.
 local GuiService = game:GetService("GuiService")
 
 local HudNames = require("../DalbitPlayer/HudNames")
+local whenChild = require("../DalbitPlayer/LineWhenChild")
 local N = require("./SkyNames")
 local PanelControls = require("./PanelControls")
 local PanelUi = require("./PanelUi")
@@ -304,6 +304,7 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 	-- the pilot remote's replies, once it is there
 	local function attach(event: RemoteEvent)
 		local client = SkyCarPilotRemote.connect(event)
+		ui.scope:add(client.disconnect)
 		remote = client
 		ui.scope:add(client.onRows(function(rows: { SkyCarPilotRemote.Row })
 			SkyCarStaffFlow.rows(flow, rows, workspace:GetServerTimeNow())
@@ -322,11 +323,12 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 			client.askRows()
 		end
 	end
-	ui.spawn(function()
-		local event = root:WaitForChild(SkyCarNames.Folder.SkyCar):WaitForChild(SkyCarPilotNames.Remote)
-		if event:IsA(REMOTE_EVENT) then
-			attach(event :: RemoteEvent)
-		end
+	whenChild(root, SkyCarNames.Folder.SkyCar, ui.scope, function(folder)
+		whenChild(folder, SkyCarPilotNames.Remote, ui.scope, function(event)
+			if event:IsA(REMOTE_EVENT) then
+				attach(event :: RemoteEvent)
+			end
+		end)
 	end)
 	draw()
 	return {

@@ -13,7 +13,7 @@
 -- stands at EdgeSlot.margin: flush to the safe inset at the right where the inset is larger than ScreenMargin at the HUD
 -- scale, else ScreenMargin in from the screen's edge, so on a notch phone it has no ScreenMargin inside the safe area.
 -- The regions. Each region is an anchor in that area and a slide away from it (HudRegions.Spec):
---   Panel      bottom right, sliding left       an open edge panel (MENU, MOON, DANCE, settings, emote, STAFF, DESK, DJ)
+--   Panel      top right, sliding left       an open edge panel (MENU, MOON, DANCE, settings, emote, STAFF, DESK, DJ)
 --   Rail       right middle, sliding up         the right-edge disc column (EdgeSlot's box of the present discs)
 --   TopStack   top centre, sliding down         the top status pills and passing messages
 --   LeftStack  top left, sliding down           the chat window (pinned) and the cards under it
@@ -86,6 +86,9 @@ export type Claim = {
 	keep: boolean?,
 	hides: { Region }?,
 	disc: string?,
+	startX: number?, -- horizontal extent measured by stack owners
+	minTop: number?, -- minimum start for a stack below a reserved band
+	reservation: boolean?, -- external pinned geometry participates even where two reservations intersect
 }
 -- a region's anchor (across, down), its slide, its gap, whether it also slides sideways, and the one region it may cover
 export type RegionSpec = {
@@ -151,7 +154,7 @@ end
 -- pill over the thumbstick area); the rows of the stacks, the pill and the hotbar RowGap (control to control). The pill
 -- and the hotbar also slide sideways (item 180.3); the pill alone may cover a panel (item 180.1)
 local SPEC: { [Region]: RegionSpec } = table.freeze({
-	Panel = regionSpec(A.End, A.End, S.Left, G.ButtonGap),
+	Panel = regionSpec(A.End, A.Start, S.Left, G.ButtonGap),
 	Rail = regionSpec(A.End, A.Centre, S.Up, G.ScreenMargin),
 	TopStack = regionSpec(A.Centre, A.Start, S.Down, G.RowGap),
 	LeftStack = regionSpec(A.Start, A.Start, S.Down, G.RowGap),
@@ -210,7 +213,8 @@ local function anchored(claim: Claim, area: Rect): Rect
 	end
 	local r = SPEC[claim.region]
 	local w, h = claim.size.w, claim.size.h
-	return { x = along(r.across, area.x, area.w, w), y = along(r.down, area.y, area.h, h), w = w, h = h }
+	local y = along(r.down, area.y, area.h, h)
+	return { x = claim.startX or along(r.across, area.x, area.w, w), y = math.max(y, claim.minTop or y), w = w, h = h }
 end
 
 -- the box `start` moved `d` px along `slide` and `side` px across (left negative)
@@ -387,7 +391,7 @@ local function placeOne(
 	local claim = claims[names[i]]
 	local start = starts[names[i]]
 	if claim.at ~= nil then
-		return if clears(start, claim.region, true, placed, gaps) then start else nil
+		return if claim.reservation == true or clears(start, claim.region, true, placed, gaps) then start else nil
 	end
 	local lower: { Placed } = {}
 	for j = i + 1, #names do

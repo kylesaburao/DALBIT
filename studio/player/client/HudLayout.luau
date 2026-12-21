@@ -253,4 +253,87 @@ function HudLayout.estimateWidth(text: string, px: number, advance: number): num
 	return (if chars ~= nil then chars else #text) * px * advance
 end
 
-return HudLayout
+-- Expanding panes keep their heading fixed. Only the body below it scrolls.
+function HudLayout.expand(top: number, wanted: number, bottom: number): number
+	return math.clamp(wanted, 0, math.max(0, bottom - top))
+end
+type Box = { x: number, y: number, w: number, h: number }
+export type PanelScreen = {
+	w: number,
+	h: number,
+	safe: { left: number, top: number, right: number, bottom: number },
+	chat: Box?,
+	movement: { [string]: Box },
+}
+-- One anchor per open window. Navigation and changes to rail membership
+-- share it. A viewport resize starts a fresh measurement.
+export type Anchor = { w: number?, h: number?, top: number? }
+export type ViewSize = { w: number, h: number }
+function HudLayout.anchor(): Anchor
+	return {}
+end
+
+function HudLayout.openingTop(
+	screen: ViewSize,
+	topLimit: number,
+	bottomLimit: number,
+	height: number,
+	anchor: Anchor?,
+	midpoint: number?
+): number
+	if anchor ~= nil and anchor.w == screen.w and anchor.h == screen.h and anchor.top ~= nil then
+		return math.max(topLimit, anchor.top)
+	end
+	local center = midpoint or screen.h / 2
+	local top = math.clamp(center - height / 2, topLimit, math.max(topLimit, bottomLimit - height))
+	if anchor ~= nil and height > 0 and bottomLimit > topLimit then
+		anchor.w, anchor.h, anchor.top = screen.w, screen.h, top
+	end
+	return top
+end
+
+-- A panel requiring a minimum usable viewport may stand beside chat, or
+-- below it on entry. A zero-sized result means the host should hide it.
+export type Minimum = { w: number, h: number }
+function HudLayout.panel(
+	screen: PanelScreen,
+	right: number,
+	width: number,
+	height: number,
+	gap: number,
+	anchor: Anchor?,
+	midpoint: number?,
+	minimum: Minimum?
+): Box
+	local safe = screen.safe
+	local top = safe.top + gap
+	local bottom = screen.h - safe.bottom - gap
+	local edge = math.min(right, screen.w - safe.right - gap)
+	local left = safe.left + gap
+	local stick = screen.movement.Stick
+	if stick ~= nil and screen.w > screen.h then
+		left = math.max(left, stick.x + stick.w + gap)
+	end
+	local chat = screen.chat
+	local fixed = if anchor ~= nil and anchor.w == screen.w and anchor.h == screen.h then anchor.top else nil
+	if chat ~= nil and chat.x < edge and chat.y + chat.h + gap > (fixed or top) then
+		local beside = math.max(left, chat.x + chat.w + gap)
+		if minimum ~= nil and edge - beside < minimum.w and fixed == nil then
+			top = chat.y + chat.h + gap
+		else
+			left = beside
+		end
+	end
+	local x = math.max(left, edge - width)
+	for _, box in screen.movement do
+		if box.x < edge + gap and box.x + box.w + gap > x then
+			bottom = math.min(bottom, box.y - gap)
+		end
+	end
+	if minimum ~= nil and (edge - x < minimum.w or bottom - (fixed or top) < minimum.h) then
+		return { x = edge, y = fixed or top, w = 0, h = 0 }
+	end
+	top = HudLayout.openingTop(screen, top, bottom, height, anchor, midpoint)
+	return { x = x, y = top, w = math.max(0, edge - x), h = HudLayout.expand(top, height, bottom) }
+end
+return table.freeze(HudLayout)

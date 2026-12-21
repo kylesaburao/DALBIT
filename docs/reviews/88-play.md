@@ -1,0 +1,41 @@
+# Brief 88 first Play visual review
+
+**Blocked.** Five first-run JPEGs in the main checkout's local docs/88-captures folder compared with the rendered study boards. This verdict applies to the captures. Subsequent code edits have no visual verdict here.
+
+1. **High — The rail disappears.** In 88a-phone-idle.jpg and 88a-phone-sound.jpg only a blue-focused hotbar appears over the world. Neither the idle column nor the Settings pane, tabs and return disc are visible. In 88a-desktop-return.jpg the hotbar returns to bottom center but the rail remains absent. See the approved phone and desktop rail in `docs/ui-spec/88/index.dc.html:161–164` and compact Settings at lines 171–173. Restore visible rail and panel ownership through viewport changes. The captures cannot distinguish simulation failure from a device defect.
+2. **High — Item 13 fails.** In 88a-idle.jpg and 88a-desktop-sound.jpg Dance and Staff measure roughly 68 capture pixels across at x 1865 versus 80 at x 1858 for Photo, Moon, Emote and the group. They break the shared centerline and diameter required by `docs/prompts/88-hud.md` item 13. Use one physical diameter and centerline for all owners. The board's six sample entries do not constrain live membership.
+3. **Medium — Settings focus and switch edges clip.** In 88a-desktop-sound.jpg the white focus ring touches MUSIC and 100% on opposite ends. The right arcs of both OFF toggles are visibly cut flat. The inside focus ring in `studio/player/client/HudSlider.luau:18` surrounds labels aligned to the row edges. The switch in `HudToggle.luau:24–31` sits flush against the scroll boundary. Reserve breathing room for focus and stroke extents without sacrificing the hit area.
+4. **Low — Visual details.** The idle glyphs are dimmer than the rendered board, especially the broken-looking crescent and shield. The header lacks the separating rule in `docs/ui-spec/88/index.dc.html:51` (`border-bottom:1px solid var(--edge)`). Match the approved glyph legibility and section separation.
+
+**Item 12 opening placement passes on desktop.** The panel spans approximately y 195–841 and the rail y 163–875, with centers within about one capture pixel. The dark surface, larger title, smaller section labels, three aligned values and two control rows preserve the approved structure. A single open state cannot establish top stability through growth or scrolling.
+
+## Evidence limits
+
+I rendered index.dc.html locally in isolated headless Chrome with raw=1, study=1 and states idle and settings at 1366 × 768 and 844 × 390. I inspected all five 1920 × 950 JPEGs at their captured dimensions, including replaced phone-sound (484202 bytes) and desktop-return (483783 bytes). Pixel estimates refer to the captures. No Studio access, overlap output, device-pixel calibration, input trace, animation evidence, contrast calculation or performance measurements were available to this review. No heavy checks run.
+
+## Second Play, 88b
+
+**Blocked on compact overlap and scroll visibility.** I checked desktop-idle and desktop-settings, plus phone-rest, phone-idle, phone-sound, phone-bottom, phone-controls and phone-on against the same rendered study=1 boards. Source references below use 838ea9fdf. Coordinates are approximate JPEG pixels.
+
+1. **High — Settings hover overlaps Photo.** In phone-rest, seven equal discs fit in two columns with room between faces. In phone-idle, the SETTINGS hover pill crosses the bottom of Photo around x 1159, y 388–399. The fixed left offset in `studio/player/client/EdgeDisc.luau:366–367` uses `HudLayout.hoverLabel(size, HudLook.number(N.RowGap))` regardless of other columns. Keep labels clear of every occupied column.
+2. **Medium — Effects is easy to miss.** The approved compact board shows three faders. Phone-sound shows two, with Effects entirely below the viewport. Phone-bottom confirms it is reachable. The small viewport may scroll under item 12, but the sole scroll cue is almost black. Median luminances at x 1165 and x 1163 over y 295–358 give about 1.08:1 against the glass. `studio/player/client/HudEdgePanel.luau:88–96` specifies `ScrollBarThickness = HudLook.number(N.Hairline)` without a contrasting color. Use the approved functional contrast for the scroll indicator.
+3. **Medium — Compact row feedback clips.** Phone-on shows the top of the Reduce Motion highlight cut flat at y 285 while the bottom corners are rounded. Its center at y 310 sits about 25 px below the body boundary for a roughly 68 px row. The Controls tab still shows a scroll strip in phone-controls. `studio/player/client/Settings.client.luau:228–231` changes the selected tab and invalidates layout without resetting the previous scroll position. Keep the active row fully visible when switching sections. The exact scroll history is unverified.
+4. **Low — Sprint has a different visual weight.** Phone-rest and phone-idle show a faint stick figure where the board reads RUN. `studio/player/client/Sprint.client.luau:199` uses `icon = HudIcons.Name.run`. Its peak capture contrast is about 7.5:1, but the lines are much thinner than the rail. Match the compact board's legibility.
+
+### Resolved or verified
+
+- **Item 13 passes.** In desktop-idle all seven ring cross-sections run from x 1818 to 1897 inclusive at y 203, 309, 415, 519, 624, 730 and 835. Common diameter 80, center x 1857.5 and gaps 24–26. The crescent and plus, smile, waveform, group, shield check and faders are distinct. Slight faceting remains on the crescent. No broken outlines observed.
+- **Item 12 passes for the sampled Settings states.** Desktop panel and rail centers are within about one pixel. Phone panel top remains at y 98–99 through Sound scrolling, Controls and the ON state. The return disc remains available. The phone rail is back. No separate desktop-return capture is in this set.
+- Header divider and hierarchy match. Both switches show complete outlines. The ON label, filled thumb and light ring distinguish the state. Pointer opening no longer shows a ring across MUSIC. A selected keyboard or pad row is absent, so its focus clearance remains unverified.
+- Read-only Pillow samples using relative sRGB luminance and the WCAG contrast formula give desktop glyph peaks of 14.8–15.2:1 against median disc interiors and side stroke medians of 3.6–4.6:1. Desktop SOUND, CONTROLS and OFF peaks are about 5.1–5.3:1 against adjacent glass. Switch top stroke peaks near 3.3:1 when off. These compressed-image spot checks cannot certify all backgrounds, real device targets, keyboard or pad traversal, or live overlap checks.
+
+## Third Play, 88c
+
+**Visual pass for the captured states.** I reviewed all seven available 88c JPEGs against the approved study=1 desktop and compact boards. No visible blockers remain in these frames.
+
+- **Desktop disc and focus.** In desktop-disc all seven circles span x 1818–1897 at their midlines, including Dance and Staff. The Settings label clears the rail. In desktop-focus the Music focus outline has space on both ends around MUSIC and 100%. The header divider and both switch outlines are intact. The panel remains centered on the rail.
+- **Phone disc.** The Settings label ends near x 1116, left of Photo's edge near x 1125. It clears both columns. The bright centered RUN label matches the board.
+- **Phone Sound, Effects, Controls and return.** The panel top stays near y 99. The compact body scrolls to Effects while the tabs and return disc remain in place. Controls opens at its own top with a complete rounded Reduce Motion highlight and both switches legible. Returning to Sound restores the Effects view.
+- **Scroll contrast.** Using Pillow to read the JPEGs, I compared median relative luminance plus 0.05 at x 1168 on the thumb with the adjacent glass at x 1174 along the same rows. The ratios were about 4.42:1 in phone-sound and 4.37:1 in phone-effects, phone-controls and phone-return. The visible thumb moved from y 287–367 to y 341–421 and returned to that same lower position after Controls.
+
+The visual pass covers these stills only. The phone captures show a compact viewport inside a larger frame. They establish visible layout and scroll positions, without certifying physical touch targets, live overlap results, complete keyboard or gamepad traversal, motion or contrast on every background. I did not access Studio or run heavy checks.

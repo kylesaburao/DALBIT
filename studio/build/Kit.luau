@@ -720,6 +720,58 @@ do
 	D.TierMetaSize, D.TierMetaRole = "Label", "Secondary"
 	D.TierControlSize, D.TierControlRole = "Control", "Primary"
 end
+-- Screen-only hierarchy and flush prompt ends (docs/ui-spec/88). Both densities are in device px.
+-- Use the daylight backing even indoors for these surfaces; the shared world materials stay independent.
+do
+	local D = Kit.Display
+	local U = D.Unit
+	D.ScreenTitle, D.ScreenCompactTitle = 30, 22
+	D.ScreenFeature, D.ScreenCompactFeature = 22, 18
+	D.ScreenName, D.ScreenCompactName = 18, 16
+	D.ScreenFigure, D.ScreenCompactFigure = 20, 16
+	D.ScreenAction, D.ScreenCompactAction = 16, 14
+	D.ScreenSupport, D.ScreenCompactSupport = 14, 13
+	D.ScreenMeta, D.ScreenCompactMeta = 13, 12
+	D.ScreenSymbol, D.ScreenCompactSymbol = 6 * U, 5 * U
+	D.ScreenPad, D.ScreenCompactPad = 6 * U, 4 * U
+	D.ScreenInner, D.ScreenCompactInner = 98 * U, 88 * U
+	D.ScreenDisc, D.ScreenCompactDisc = 13 * U, D.TargetHeight
+	D.ScreenSectionGap, D.ScreenCompactSectionGap = 4 * U, D.TargetSpacing
+	D.ScreenRadius, D.ScreenCompactRadius = 5 * U, 4 * U
+	D.ScreenPrompt, D.ScreenCompactPrompt = D.ScreenDisc, D.ScreenCompactDisc
+	D.ScreenPromptPad, D.ScreenCompactPromptPad = 5 * U, 4 * U
+	D.ScreenPromptText, D.ScreenCompactPromptText = 15, 14
+	D.ScreenGap = D.TargetSpacing
+	D.ScreenTarget = D.TargetHeight
+	D.ScreenControlRadius = 3 * U
+	D.ScreenMeterLabel = 27 * U
+	D.ScreenMeterValue = 16 * U
+	D.ScreenMeterThickness = U
+	D.ScreenPromptGap = 3 * U
+	D.ScreenPromptKey = 18
+	D.ScreenGlass = rgb(17, 19, 22)
+	D.ScreenGlassTransparency = D.GlassTransparencyDay
+	D.ScreenEdgeTransparency = 0.7
+	D.ScreenRingTransparency = 0.52
+	D.ScreenCancel = rgb(67, 70, 73)
+	D.ScreenFocusWidth = 2
+	D.ScreenTintSeconds = 0.1
+	D.ScreenEnterSeconds = 0.16
+	D.ScreenExitSeconds = 0.12
+	D.ScreenWaitSeconds = 0.2
+	D.ScreenNoticeSeconds = 3
+	D.ScreenEndRest = rgb(40, 44, 49)
+	D.ScreenEndHover = rgb(65, 72, 80)
+	D.ScreenEndPress = rgb(174, 187, 201)
+	D.ScreenEndShift = 2
+	D.ScreenEndScale = 0.84
+	D.ScreenEndHoverSeconds = 0.14
+	D.ScreenEndPressSeconds = 0.06
+	D.ScreenEndScaleSeconds = 0.075
+	D.ScreenEndHoldSeconds = 0.11
+	D.ScreenEndRingTransparency = 0.58
+	D.ScreenEndArcTransparency = 0.64
+end
 -- The button roles (brief 61 item 112, the user: "Buttons of different semantic meaning should have different colors,
 -- sizing, focus, etc"): every HUD button takes one (HudNames.ButtonRole; HudChips.chip's `role`), as Button<Role><Token>
 -- (studio/player/client/ButtonRoles.luau names them): Fill and FillTransparency (the face), TextRest and TextLit (the
@@ -12168,6 +12220,7 @@ applySettings(Kit)
 -- ReplicatedStorage.ClubLife), LiftClient (from ReplicatedStorage.DalbitLifts.Config, with the rumble's values) and the
 -- Building's Ambient script (from its attributes, Kit.Motion)
 Kit.House.ReduceMotion = Kit.Settings.Client.Prefix .. "ReduceMotion"
+Kit.Display.ScreenReduceMotion = Kit.House.ReduceMotion
 Kit.ClubLife.Client.ReduceMotion = Kit.House.ReduceMotion
 Kit.Motion.ReduceMotion = Kit.House.ReduceMotion
 Kit.Lifts.Rumble.ReduceMotion = Kit.House.ReduceMotion

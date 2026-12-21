@@ -500,4 +500,10 @@ function MoonAlbumTab.new(look: Look, player: Player): Album
 	}
 end
 
+MoonAlbumTab.held = heldCard
+function MoonAlbumTab.portrait(player: Player, into: Frame, card: MoonRules.Card, back: boolean): () -> ()
+	local living = LivingCard.new({ Kit = Kit, player = player })
+	local handle = living.mount(into, card.id, { side = if back then SIDE.Back else SIDE.Front, hover = false })
+	return handle.destroy
+end
 return table.freeze(MoonAlbumTab)

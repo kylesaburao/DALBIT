@@ -49,6 +49,9 @@ local HudType = require("./HudType")
 local HudTypes = require("./HudTypes")
 local Kit = require("../DalbitShared/Kit")
 local MoonGoalsGrid = require("./MoonGoalsGrid")
+local GoalsSheet = require("./GoalsSheet")
+local Sheet = require("./MoonSheet")
+local Directory = require("./MoonDirectory")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
@@ -323,7 +326,57 @@ end
 
 function MoonGoalsTab.install(store: GoalsStore.Store, request: Request, say: Say)
 	local tab = MoonGoalsTab.new(store, request, say)
-	MoonTabs.register(GoalsNames.Tab, tab.render, { sizing = MoonLayout.Sizing.Content, fit = tab.fit })
+	local selected = 1
+	local offer: GoalsSheet.Offer? = nil
+	local function page(back: () -> (), invalidate: () -> ()): Sheet.Page
+		local payload = store.get()
+		if payload == nil or #payload.view.sections == 0 then
+			local unavailable = Sheet.page(GoalsNames.Tab, Directory.Title, back)
+			Sheet.grid(unavailable.rows, { Sheet.label(V.Unavailable) }, 1)
+			return unavailable
+		end
+		local function cancel()
+			offer = nil
+			invalidate()
+		end
+		local function confirm(chosen: GoalsSheet.Offer)
+			local slot, day = GoalsSheet.confirm(chosen, store.get())
+			if slot ~= nil then
+				request(GoalsNames.Action.Swap, slot, day)
+			end
+			cancel()
+		end
+		if offer ~= nil and offer.snapshot == payload then
+			return GoalsSheet.review(offer, W.Swap, cancel, confirm)
+		end
+		offer = nil
+		selected = math.min(selected, #payload.view.sections)
+		return GoalsSheet.page(payload, selected, W, {
+			back = back,
+			invite = function()
+				GoalsInvite.prompt(SocialService, Players.LocalPlayer, say)
+			end,
+			review = function(nextOffer)
+				offer = nextOffer
+				invalidate()
+			end,
+			select = function(index)
+				selected = index
+				invalidate()
+			end,
+		})
+	end
+	MoonTabs.register(GoalsNames.Tab, tab.render, {
+		sizing = MoonLayout.Sizing.Content,
+		fit = tab.fit,
+		page = page,
+		updates = store.changed,
+		mission = function()
+			return GoalsSheet.summary(store.get(), GoalsNames.Section.Tonight)
+		end,
+		reset = function()
+			offer = nil
+		end,
+	})
 end
-
 return table.freeze(MoonGoalsTab)

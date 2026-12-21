@@ -71,6 +71,7 @@ local MoonItemPaneView = require("./MoonItemPaneView")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
+local MoonTabs = require("./MoonTabs")
 local MoonPaneChrome = require("./MoonPaneChrome")
 local MoonPaneExtras = require("./MoonPaneExtras")
 local MoonPaneRules = require("./MoonPaneRules")
@@ -78,6 +79,10 @@ local MoonPreview = require("./MoonPreview")
 local MoonPreviewRules = require("./MoonPreviewRules")
 
 export type Pane = MoonPaneRules.Pane & {
+	present: (
+		MoonPaneRules.PaneItem,
+		(MoonItemPaneView.View, (MoonPaneRules.Act, number?) -> (), (number) -> ()) -> ()
+	) -> (),
 	act: (act: MoonPaneRules.Act) -> (),
 	detach: () -> (),
 	preview: (gui: Instance?) -> MoonPreview.Preview?,
@@ -151,6 +156,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	local showOpts: MoonPaneRules.ShowOptions? = nil
 	local timerGen = 0
 	local pane = {} :: Pane
+	local present: ((MoonItemPaneView.View, (MoonPaneRules.Act, number?) -> (), (number) -> ()) -> ())? = nil
 
 	-- the compact pane (phone and tablet)
 	local function isCompact(): boolean
@@ -235,6 +241,11 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	end
 
 	redraw = function()
+		local send = present
+		if send ~= nil and item ~= nil then
+			send(MoonItemPaneView.view(m, item, ctx(), V), press, pick)
+			return
+		end
 		local d, shown = drawn, item
 		if d == nil or shown == nil then
 			return
@@ -391,6 +402,16 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		return d
 	end
 
+	function pane.present(shown, send)
+		if m.key ~= shown.key then
+			pane.clear()
+			MoonPaneRules.reset(m, shown.key)
+		end
+		item = shown
+		present = send
+		redraw()
+		schedule()
+	end
 	function pane.show(shown: MoonPaneRules.PaneItem, into: Frame, opts: MoonPaneRules.ShowOptions?)
 		local d = drawn
 		if d ~= nil and d.key ~= shown.key then
@@ -452,6 +473,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	end
 
 	function pane.clear()
+		present = nil
 		MoonPaneRules.reset(m, nil)
 		timerGen += 1
 		item, focusOn = nil, nil
@@ -464,7 +486,11 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 
 	function pane.back(): boolean
 		local d = drawn
-		if d == nil or d.pane.root.Parent == nil or item == nil or not MoonPaneRules.back(m, os.clock()) then
+		if
+			(present == nil and (d == nil or d.pane.root.Parent == nil))
+			or item == nil
+			or not MoonPaneRules.back(m, os.clock())
+		then
 			return false
 		end
 		redraw()
@@ -497,6 +523,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 			say("Malformed", MODULE .. "a Result payload that isn't one is ignored")
 			return
 		end
+		MoonTabs.publishResult(payload :: ProfileResult.Payload)
 		local shown = item
 		if shown ~= nil and MoonPaneRules.answer(m, payload :: ProfileResult.Payload, shown, ctx()) then
 			redraw()

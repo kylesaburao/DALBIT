@@ -4,7 +4,7 @@
 -- (Kit.Food.Place.DineFolder: Table, Key, Seat, Away, the ObjectValue Place and the numbered Seats with their mats;
 -- Setting's header). The in-world parts (the label, the note, the lit place, the way-back disc and its caption) are in
 -- the house sign type (HudText's world face, HudText.Face.World: brief 36 answer 3); the switch card is screen UI
--- (PlaceCard, with the shared chips). The words are PlaceWords'.
+-- (PlaceCard, in the shared edge panel). The words are PlaceWords'.
 --   the first-sit label: on taking a place, a black-glass label in a brass hairline frame, cool-white type, one row
 --     "TABLE 12 | SEAT 3" (PlaceWords.label), LabelLift over the near edge of the place's mat, facing the camera, at
 --     least LabelWidth studs wide (wider for a longer text), the card's padding round its row, joined to the mat's edge
@@ -53,11 +53,9 @@ local NAMES = table.freeze({
 	Kit = "Kit",
 	PlayerFolder = "DalbitPlayer",
 	HudText = "HudText",
-	SettingsRules = "SettingsRules",
 	AwayTimer = "AwayTimer",
 	PlaceWords = "PlaceWords",
 	PlaceCard = "PlaceCard",
-	HudChips = "HudChips",
 	HudNames = "HudNames",
 	HudIcons = "HudIcons",
 	PlayerGui = "PlayerGui",
@@ -74,22 +72,18 @@ local NAMES = table.freeze({
 local folder = script.Parent
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
-type SettingsRulesT = typeof(require(ReplicatedStorage.DalbitPlayer.SettingsRules))
 type AwayTimerT = typeof(require(script.Parent.AwayTimer))
 type PlaceWordsT = typeof(require(script.Parent.PlaceWords))
 type PlaceCardT = typeof(require(script.Parent.PlaceCard))
-type HudChipsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips))
 type HudNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.HudNames))
 type HudIconsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudIcons))
 local player = Players.LocalPlayer
 local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
 local playerFolder = ReplicatedStorage:WaitForChild(NAMES.PlayerFolder)
 local HudText = require(playerFolder:WaitForChild(NAMES.HudText)) :: HudTextT
-local SettingsRules = require(playerFolder:WaitForChild(NAMES.SettingsRules)) :: SettingsRulesT
 local AwayTimer = require(folder:WaitForChild(NAMES.AwayTimer)) :: AwayTimerT
 local PlaceWords = require(folder:WaitForChild(NAMES.PlaceWords)) :: PlaceWordsT
 local PlaceCard = require(folder:WaitForChild(NAMES.PlaceCard)) :: PlaceCardT
-local HudChips = require(playerFolder:WaitForChild(NAMES.HudChips)) :: HudChipsT
 local HudNames = require(playerFolder:WaitForChild(NAMES.HudNames)) :: HudNamesT
 local HudIcons = require(playerFolder:WaitForChild(NAMES.HudIcons)) :: HudIconsT
 
@@ -374,8 +368,6 @@ local awayTimer = AwayTimer.new({
 	player = player,
 	gui = playerGui,
 	worldLabel = worldLabel,
-	brassGlass = brassGlass,
-	corner = corner,
 })
 
 -- ---------------------------------------------------------------- the way-back disc
@@ -491,9 +483,9 @@ local function yes()
 	end
 end
 card = PlaceCard.new(playerGui, Kit, {
-	HudText = HudText,
-	SettingsRules = SettingsRules,
-	choice = PlaceCard.chips(HudChips, HudNames),
+	current = function()
+		return PlaceWords.label(P, attr(P.TableAttribute), attr(P.SeatAttribute)) or ""
+	end,
 	onYes = yes,
 	onKeep = keep,
 })
@@ -736,3 +728,11 @@ local _characterAdded = player.CharacterAdded:Connect(watchCharacter)
 
 setDine(player:FindFirstChild(P.DineFolder))
 watchTablets()
+
+script.Destroying:Connect(function()
+	closeCard()
+	if card then
+		card.destroy()
+	end
+	awayTimer.destroy()
+end)

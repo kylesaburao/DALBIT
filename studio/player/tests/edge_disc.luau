@@ -11,6 +11,10 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/edge_disc.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local EdgeDiscRules = require("../client/EdgeDiscRules")
+local EdgeSlot = require("../client/EdgeSlot")
+local HudLayout = require("../client/HudLayout")
+local Scale = require("../../services/ReplicatedStorage/DalbitShared/HudLayout")
+local SettingsView = require("../client/SettingsView")
 local HudFontMetrics = require("../client/HudFontMetrics")
 local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
@@ -24,7 +28,10 @@ local REST, DIM, LIT, CLEAR, PEAK = 0.5, 0.25, 0, 1, 0.75 -- stand-ins: any ring
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+		return nil
+	end)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -40,10 +47,81 @@ local function eq(actual: any, expected: any, what: string)
 	end
 end
 
-local MOTIONS = { Motion.Still, Motion.Breathe, Motion.Pulse }
+test("native, scaled and Settings discs share hit centres, outer diameter and face through resize", function()
+	local D = Kit.Display
+	-- Studio screenshot viewport, a narrow touch view and a tall desktop.
+	for _, device in { { 1251, 619 }, { 844, 390 }, { 1920, 1080 } } do
+		local w, h = device[1], device[2]
+		local s = Scale.scale(h, D)
+		local diameter = if EdgeSlot.phone(w, h, D.PhoneShortSide) then D.ScreenCompactDisc else D.ScreenDisc
+		local screen = { w = w, h = h, safe = { left = 0, right = 0, top = 0, bottom = 0 }, movement = {}, scale = s }
+		local shown = EdgeSlot.shown({
+			GetAttribute = function()
+				return true
+			end,
+		}, D.EdgePresence)
+		for _, name in string.split(D.EdgeButtons, ",") do
+			local slot = assert(EdgeSlot.place(D.EdgeButtons, name, shown, h, s, D, nil, nil), "disc is in the rail")
+			local native = math.floor(s * D.ButtonSize)
+			local center = w - math.floor(slot.inset) - native / 2
+			local rise = math.modf(slot.rise)
+			local x, y = EdgeSlot.relative(slot, w, h)
+			local settings = assert(SettingsView.rail(screen, D.EdgeButtons, name, shown, D), "settings geometry")
+			eq(math.round(x * w * 2), center * 2, name .. " scaled X in half pixels")
+			eq(math.round(y * h * 2), h - 2 * rise, name .. " scaled Y in half pixels")
+			eq(settings.x + settings.w / 2, center, name .. " full screen X")
+			eq(settings.y + settings.h / 2, h / 2 - rise, name .. " full screen Y")
+			for _, parent in { 1, s } do
+				local hit = if parent == 1 then native else EdgeSlot.inUnits(slot, s).size
+				local scale = EdgeDiscRules.artScale(hit, hit * parent, D.ScreenDisc, diameter) * parent
+				local face = HudLayout.discFace(D.ScreenDisc, D.RingWidth)
+				eq(math.round((face + 2 * D.RingWidth) * scale), math.min(native, diameter), name .. " outer diameter")
+				eq(
+					math.round(face * scale),
+					math.round(face * math.min(native, diameter) / D.ScreenDisc),
+					name .. " face"
+				)
+			end
+		end
+	end
+end)
+
+test("the hover pill clears the innermost column at both densities", function()
+	local D = Kit.Display
+	for _, diameter in { D.ScreenCompactDisc, D.ScreenDisc } do
+		local scale = diameter / D.ScreenDisc
+		local face = HudLayout.discFace(D.ScreenDisc, D.RingWidth) * scale
+		local pitch = (D.ButtonSize + D.ButtonGap) * D.MinScale
+		for _, distance in { 0, pitch, 2 * pitch } do
+			local anchor = EdgeDiscRules.labelAnchor(distance, face)
+			local fromFace = (HudLayout.hoverLabel(D.ScreenDisc, D.RowGap) - D.RingWidth) * scale
+			local right = face * (anchor - 0.5) - fromFace
+			local innerLeft = -distance - diameter / 2
+			eq(math.round(innerLeft - right), math.round(D.RowGap * scale), "clearance at " .. distance)
+		end
+	end
+end)
+
+test("the configured touch action fits inside the disc ring at action size", function()
+	local D = Kit.Display
+	for _, pair in { { D.ScreenCompactDisc, D.ScreenCompactAction }, { D.ScreenDisc, D.ScreenAction } } do
+		local width = EdgeDiscRules.labelWidth(Kit.Player.SprintLabel, pair[2])
+		assert(width <= HudLayout.discFace(pair[1], D.RingWidth), "touch label fits without a second hover pill")
+	end
+end)
+
+test("idle rail icon stays bright independently of ring and eligibility", function()
+	local rail = EdgeDiscRules.look(State.Rest, false, Motion.Still, false, true)
+	eq(rail.icon, State.Lit, "idle rail icon")
+	eq(rail.ring, Ring.Rest, "idle ring")
+	eq(EdgeDiscRules.look(State.Unavailable, false, Motion.Still, false, true).icon, State.Unavailable, "unavailable")
+	eq(EdgeDiscRules.look(State.Rest, false, Motion.Still, false, false).icon, State.Rest, "off-rail symbol unaffected")
+end)
+
+local MOTIONS: { HudNames.Motion } = { Motion.Still, Motion.Breathe, Motion.Pulse }
 
 test("lit: full ring and icon, still, no hover label (it would cover the open panel), whatever else", function()
-	for _, motion in MOTIONS do
+	for _, motion: HudNames.Motion in MOTIONS do
 		for _, hovered in { false, true } do
 			for _, reduce in { false, true } do
 				local look = EdgeDiscRules.look(State.Lit, hovered, motion, reduce)
@@ -57,7 +135,7 @@ test("lit: full ring and icon, still, no hover label (it would cover the open pa
 end)
 
 test("hovered at rest: the hover ring, icon lit, still, its label shown", function()
-	for _, motion in MOTIONS do
+	for _, motion: HudNames.Motion in MOTIONS do
 		local look = EdgeDiscRules.look(State.Rest, true, motion, false)
 		eq(look.ring, Ring.Hover, "ring")
 		eq(look.icon, State.Lit, "icon")
@@ -67,7 +145,7 @@ test("hovered at rest: the hover ring, icon lit, still, its label shown", functi
 end)
 
 test("at rest: the resting ring and icon, its own motion, no label", function()
-	for _, motion in MOTIONS do
+	for _, motion: HudNames.Motion in MOTIONS do
 		local look = EdgeDiscRules.look(State.Rest, false, motion, false)
 		eq(look.ring, Ring.Rest, "ring")
 		eq(look.icon, State.Rest, "icon")
@@ -77,7 +155,7 @@ test("at rest: the resting ring and icon, its own motion, no label", function()
 end)
 
 test("reduce motion: at rest it holds still", function()
-	for _, motion in MOTIONS do
+	for _, motion: HudNames.Motion in MOTIONS do
 		eq(EdgeDiscRules.look(State.Rest, false, motion, true).motion, Motion.Still, "motion " .. motion)
 	end
 end)
@@ -93,7 +171,7 @@ test("hoverable: only while available, visible and in the game", function()
 end)
 
 test("unavailable: dimmed ring and icon, still, no hover, no label", function()
-	for _, motion in MOTIONS do
+	for _, motion: HudNames.Motion in MOTIONS do
 		for _, hovered in { false, true } do
 			local look = EdgeDiscRules.look(State.Unavailable, hovered, motion, false)
 			eq(look.ring, Ring.Unavailable, "ring")

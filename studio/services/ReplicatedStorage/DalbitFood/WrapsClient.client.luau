@@ -1,5 +1,5 @@
 --!strict
--- The wrap book on this client (brief 74 item 8): registers the MOON panel's WRAPS tab (WrapsTab, MoonTabs' Pane sizing)
+-- The wrap book on this client (brief 74 item 8): registers the MOON panel's WRAPS tab (WrapBookView, MoonTabs full sizing)
 -- and keeps the book it draws from, the classic wraps this player has found. The server sends the found ids to this player
 -- alone on the RemoteEvent EatDepthNames.REMOTE.WrapBook (FoodWraps: on load and on every change); until one arrives, or
 -- when the remote never does, the book is empty and every card is locked. The remote is made by the server, maybe after
@@ -14,7 +14,7 @@ local MoonLayout = require("../DalbitPlayer/MoonLayout")
 local MoonNames = require("../DalbitPlayer/MoonNames")
 local MoonTabs = require("../DalbitPlayer/MoonTabs")
 local SayOnce = require("../DalbitShared/SayOnce")
-local WrapsTab = require("./WrapsTab")
+local WrapsTab = require("./WrapBookView")
 
 local lifetime = Fusion.scoped(Fusion) -- the book, which lasts as long as this script
 local found = lifetime:Value({} :: WrapsTab.Found)
@@ -51,10 +51,10 @@ local function listen()
 		return
 	end
 	listening = true
-	remote.OnClientEvent:Connect(onBook)
+	table.insert(lifetime, remote.OnClientEvent:Connect(onBook))
 end
-remotes.ChildAdded:Connect(listen)
+table.insert(lifetime, remotes.ChildAdded:Connect(listen))
 listen()
 
 local tab = WrapsTab.new(found)
-MoonTabs.register(MoonNames.Tab.Wraps, tab.render, { sizing = MoonLayout.Sizing.Pane })
+MoonTabs.register(MoonNames.Tab.Wraps, tab.render, { sizing = MoonLayout.Sizing.Full })

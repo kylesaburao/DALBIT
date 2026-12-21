@@ -6,11 +6,11 @@
 -- else lit while its panel is open (its ring Lit, its icon Primary, no motion, and no hover label: the label stands
 -- RowGap left of the disc, over the open panel's controls, and the spec's lit disc shows none, panel 02 column A);
 -- else hovered by the mouse (its ring at the hover strength, its icon Primary, no motion, its label shown); else at
--- rest (its ring Rest, its icon in the resting text role), its ring glow breathing or pulsing by its motion unless the
+-- rest (its ring Rest, its icon Primary on the rail, Secondary off it), its ring glow breathing or pulsing by its motion unless the
 -- player has reduce motion on.
 -- API:
 --   EdgeDiscRules.Ring.<r>    the ring's looks: Rest, Hover, Lit, Unavailable
---   EdgeDiscRules.look(state, hovered, motion, reduce) -> Look: { ring: Ring, icon: HudNames.State, motion, label }
+--   EdgeDiscRules.look(state, hovered, motion, reduce, rail?) -> Look: { ring: Ring, icon: HudNames.State, motion, label }
 --                             state a HudNames.State (Rest, Lit, Unavailable); icon the icon's state (Lit Primary,
 --                             Rest Secondary, Unavailable Disabled); motion the one the glow runs now: Still unless at
 --                             rest with Breathe or Pulse and reduce off; label whether the hover label shows: only
@@ -55,6 +55,18 @@ export type Look = { ring: Ring, icon: HudNames.State, motion: HudNames.Motion, 
 
 local EdgeDiscRules = {}
 
+-- The drawing's UIScale cancels the ancestor scale (physical hit box
+-- divided by its local size). Cap it by the same whole pixel slot in all GUIs.
+function EdgeDiscRules.artScale(localSize: number, pixels: number, design: number, diameter: number): number
+	return math.min(math.floor(pixels), diameter) * localSize / (design * pixels)
+end
+
+-- A face-relative fraction moves a pill the measured physical distance to
+-- the inner column, independent of the disc and its GUI's scales.
+function EdgeDiscRules.labelAnchor(distance: number, faceWidth: number): number
+	return if faceWidth > 0 then 1 - distance / faceWidth else 1
+end
+
 function EdgeDiscRules.labelWidth(words: string, px: number): number
 	return HudTypeRules.box(string.upper(words), px, HudFontMetrics.width)
 end
@@ -65,7 +77,13 @@ end
 
 EdgeDiscRules.Ring = Ring
 
-function EdgeDiscRules.look(state: HudNames.State, hovered: boolean, motion: HudNames.Motion, reduce: boolean): Look
+function EdgeDiscRules.look(
+	state: HudNames.State,
+	hovered: boolean,
+	motion: HudNames.Motion,
+	reduce: boolean,
+	rail: boolean?
+): Look
 	if state == State.Unavailable then
 		return { ring = Ring.Unavailable, icon = State.Unavailable, motion = Motion.Still, label = false }
 	elseif state == State.Lit then
@@ -73,7 +91,12 @@ function EdgeDiscRules.look(state: HudNames.State, hovered: boolean, motion: Hud
 	elseif hovered then
 		return { ring = Ring.Hover, icon = State.Lit, motion = Motion.Still, label = true }
 	end
-	return { ring = Ring.Rest, icon = State.Rest, motion = if reduce then Motion.Still else motion, label = false }
+	return {
+		ring = Ring.Rest,
+		icon = if rail then State.Lit else State.Rest,
+		motion = if reduce then Motion.Still else motion,
+		label = false,
+	}
 end
 
 function EdgeDiscRules.hoverable(state: HudNames.State, visible: boolean, inGame: boolean): boolean

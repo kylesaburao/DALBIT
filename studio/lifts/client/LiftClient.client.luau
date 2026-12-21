@@ -12,7 +12,7 @@
 --   LiftDoors      the leaves' slide and the held strips
 --   LiftDisplays   the 3D displays over the landing doors and in the cars, and the call LEDs (their words and colour
 --                  set through this script's surface setters)
---   LiftHud        the car HUD while the player is aboard (its floor, door open and door close buttons)
+--   LiftTravel     the car HUD while the player is aboard (its floor, door open and door close buttons)
 --   LiftPrompts    the call panels' prompts, off while the player is aboard
 --   LiftRide       the camera's rumble while the player rides (not in a moving car)
 --   LiftGlide      a moving car's glide along its shaft while it rides (Glide: its soft start, cruise and soft stop)
@@ -53,7 +53,7 @@ for _, name in
 		M.World,
 		M.Doors,
 		M.Displays,
-		M.Hud,
+		M.Travel,
 		M.HudLayout,
 		M.Ride,
 		M.Prompts,
@@ -68,7 +68,8 @@ local LiftWake = require("./LiftWake")
 local LiftWorld = require("./LiftWorld")
 local LiftDoors = require("./LiftDoors")
 local LiftDisplays = require("./LiftDisplays")
-local LiftHud = require("./LiftHud")
+local LiftTravel = require("./LiftTravel")
+local Fusion = require("../Packages/Fusion")
 local LiftPrompts = require("./LiftPrompts")
 local LiftRide = require("./LiftRide")
 local LiftLoad = require("./LiftLoad")
@@ -97,7 +98,11 @@ local world = LiftWorld.new(folder, Players.LocalPlayer, function(c: RBXScriptCo
 end)
 local doors = LiftDoors.new(world)
 local displays = LiftDisplays.new(world, surface)
-local hud = LiftHud.new(world)
+local scope = Fusion.scoped(Fusion)
+session:add(function()
+	Fusion.doCleanup(scope)
+end)
+local hud = LiftTravel.new(scope, world)
 local prompts = LiftPrompts.new(world)
 local ride = LiftRide.new(world)
 local load = LiftLoad.new(world)
@@ -132,4 +137,8 @@ session:add(RunService.RenderStepped:Connect(function()
 	else
 		playerAsleep = true
 	end
+end))
+
+session:add(script.Destroying:Connect(function()
+	session:clean()
 end))

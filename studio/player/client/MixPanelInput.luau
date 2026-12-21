@@ -1,38 +1,12 @@
 --!strict
--- MixPanelInput: every way the DJ drives the hall player DJ panel (docs/detail-notes/61/dj-workflow.md "The inputs",
--- "Loading and cueing", "Beatmatching", "Hot cues"): mouse and touch presses and drags on the frames MixPanelView makes, the
--- keys of MixConfig.Keys and a pad's buttons through ContextActionService, and the gamepad's focus grid. Roblox glue over
--- MixPanelInputRules (the arithmetic), MixPanelNames.focusGraph and MixJogRules (a jog's two halves are two focus stops on
--- a pad, A holding that half's nudge; brief 61 item 156, the States board's PAD FOCUS); it hands every request to the DJ's
--- local layer through deps (MixEngine's press, set and stamp, as the panel binds them) and keeps no state a caller needs.
--- Every verb is chosen from deps.getState(), the merged state, so a second press inside one round trip sees the first.
---   MixPanelInput.new(deps) -> Input
---     deps.view, deps.scope, deps.now() (the server time), deps.press(request) (a discrete press: applied at once and sent),
---     deps.set(request) -> boolean (a continuous value applied at once; false: refused, nothing changes),
---     deps.stamp(key) (the throttled send of that control's latest value, MixNames.controlKey),
---     deps.getState(), deps.setHeadphone(deck, on, level), deps.available(name) (MixPanelAccess.available as the client binds
---     it: a control it refuses takes no press, key, stick or focus; the client also refuses every one while the LEAVE
---     confirm is up),
---     deps.panel (PanelHooks: close, toggle, toggleMore, toggleList, toggleInvite, listOpen, setTab, leave, isOpen),
---     deps.page (MixPanelPage: a deck button's press goes to it first, for TOOLS, BACK, SIZE and QUANTIZE; LOOP, HALVE, DOUBLE
---     and the jump arrows then send at its deck's shared size and QUANTIZE)
+-- The mixer owns gamepad focus, jog gestures, momentary pads and cue holds.
+-- Ordinary touch buttons activate on release to allow scrolling through the bank.
+-- Only controls allowed by deps.available reach the existing audio/request owner.
 --   input.onFrame(name, frame, entry)    pass to MixPanelView.new as onCreate: connects a frame's pointer input once
 --   input.setLayout(result)              the elements now on screen (the focus grid follows them)
 --   input.setOpen(open)                  binds the keys while the panel is open (and releases every held control on close)
 --   input.phones(deck) -> boolean, input.phonesLevel() -> number    the local HEADPHONE state, for the view
 --   input.destroy()
--- The jog (brief 61 items 205 and 209): a press inside the top (Rules.jogPoint) holds the deck (ScrubHold) and the track follows the
--- hand's turn (Scrub, a continuous target time, then ScrubRelease on lift); a press on the edge nudges the tempo from the
--- accumulated turn (Rules.jogNudge). A knob drag turns it by up or right, and past the knob's edge its mark follows the
--- pointer's angle (Rules.knobAngleValue). Click to set (items 227 to 230, MixKnobAimRules and MixPanelKnobAim): over a knob or
--- its ring margin a ghost stem shows; a mouse press jumps the knob to that angle (fine held: no jump) and the drag carries on
--- from it; a touch shows the ghost while the finger is down and a lift inside the tap slop sets the knob there. Presses are
--- taken at the panel level, since a ring margin lies outside the knob's frame.
--- Keys work only while no TextBox has focus and are bound above the house prompts (the emote wheel's page keys bind one
--- above Roblox's High; these bind two) returning Sink. Continuous controls (knobs, faders, the crossfader, the tempo fader)
--- apply at once and send at MixConfig.Rate.ControlHz, the latest value only. HEADPHONE and HEADPHONE LEVEL never leave the
--- client. HYPE, like a pad, shows pressed while it is held (view.holdPad). LOAD opens the deck's track list
--- (MixPanelLists); picking a row sends the Load.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelInput. Mirror of studio/player/client/MixPanelInput.luau.
 local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
@@ -418,6 +392,13 @@ local function newInput(deps: Deps): Input
 
 	local function dragMove(drag: Drag, pos: Vector2)
 		local entry, fine = drag.entry, fineHeld()
+		if
+			drag.touch
+			and drag.target.kind == TargetKind.Pad
+			and not MixKnobAimRules.isTap(drag.frame.AbsoluteSize.Y / 2, (pos - drag.start).Magnitude)
+		then
+			drag.cleared = true
+		end
 		if entry.kind == Kind.Knob then
 			local abs, size = drag.frame.AbsolutePosition, drag.frame.AbsoluteSize
 			local centre = abs + size / 2
@@ -565,6 +546,9 @@ local function newInput(deps: Deps): Input
 				}
 				view.holdPad(name, true, true) -- a touch: the pad acts on release, or clears on a long press
 				drag.padTimer = task.delay(MixConfig.HotCue.ClearHoldSeconds, function()
+					if drag.cleared or not deps.available(name) then
+						return
+					end
 					drag.cleared = true
 					beginPad(target, true)
 				end)
@@ -636,7 +620,28 @@ local function newInput(deps: Deps): Input
 		if not entry.interactive then
 			return
 		end
+		local target = Rules.target(name)
+		local release = frame:IsA("GuiButton")
+			and target ~= nil
+			and target.kind ~= TargetKind.Pad
+			and target.part ~= DeckPart.Cue
+		if release and frame:IsA("GuiButton") then
+			scope:add(frame.Activated:Connect(function(input: InputObject)
+				if
+					input.UserInputType == Enum.UserInputType.Touch
+					and deps.panel.isOpen()
+					and entries[name] ~= nil
+					and deps.available(name)
+				then
+					beginButton(name, false)
+					endButton(name)
+				end
+			end))
+		end
 		scope:add(frame.InputBegan:Connect(function(input: InputObject)
+			if release and input.UserInputType == Enum.UserInputType.Touch then
+				return
+			end
 			onPointer(name, frame, entries[name] or entry, input)
 		end))
 	end

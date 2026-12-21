@@ -31,6 +31,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local whenChild = require("../DalbitPlayer/LineWhenChild")
 local JumpHold = require("../DalbitPlayer/JumpHold")
 local PromptGate = require("../DalbitPlayer/PromptGate")
 local Kit = require("../DalbitShared/Kit")
@@ -233,18 +234,20 @@ local function refreshHud()
 		return
 	end
 	local ends = attr(entry, ATTR.CountdownEnds)
+	local atName = stringAttr(entry, ATTR.AtName) or ""
+	local arrives = SkyCarMotion.arrivesAt(entry.car)
 	local view = SkyCarRide.view(rider, {
 		state = entry.state,
 		countdownEnds = if type(ends) == "number" then ends else nil,
-		arrivesAt = SkyCarMotion.arrivesAt(entry.car),
+		arrivesAt = arrives,
 		destName = stringAttr(entry, ATTR.DestName) or "",
-		atName = stringAttr(entry, ATTR.AtName) or "",
+		atName = atName,
 		dests = destsOf(entry),
 		owned = entry.car.model:GetAttribute(PILOT_OWNER) ~= nil,
 	}, workspace:GetServerTimeNow(), CFG.Words)
 	local _, least = clockOf(entry)
 	shownSecond, shownLeast = if view ~= nil then SkyCarRide.clock(view) else nil, least
-	SkyCarHudModel.setView(hud, view)
+	SkyCarHudModel.setView(hud, view, atName, if arrives ~= nil then arrives - entry.car.start else nil)
 end
 
 -- each frame: a new second of the clock, or a clock that came or went, redraws the HUD (no table is made otherwise)
@@ -359,17 +362,18 @@ end
 
 local function watchCharacter(character: Model, characterScope: Scope.Scope)
 	characterScope:clean()
-	local found = character:WaitForChild(CLASS.Humanoid)
-	if not found:IsA(CLASS.Humanoid) or character.Parent == nil then
-		return
-	end
-	local h = found :: Humanoid
-	humanoid = h
-	characterScope:add(h:GetPropertyChangedSignal(SEAT_PART):Connect(onSeat))
-	characterScope:add(h.Died:Connect(function()
-		leaveCar(EXIT.Died)
-	end))
-	onSeat()
+	whenChild(character, CLASS.Humanoid, characterScope, function(found)
+		if not found:IsA(CLASS.Humanoid) or character.Parent == nil or player.Character ~= character then
+			return
+		end
+		local h = found :: Humanoid
+		humanoid = h
+		characterScope:add(h:GetPropertyChangedSignal(SEAT_PART):Connect(onSeat))
+		characterScope:add(h.Died:Connect(function()
+			leaveCar(EXIT.Died)
+		end))
+		onSeat()
+	end)
 end
 
 -- ---------------------------------------------------------------- the cars
@@ -463,7 +467,10 @@ scope:add(function()
 	RunService:UnbindFromRenderStep(BIND.Motion)
 end)
 
-local characterScope = scope:add(Scope.new())
+local characterScope = Scope.new()
+scope:add(function()
+	characterScope:clean()
+end)
 scope:add(player.CharacterAdded:Connect(function(character: Model)
 	watchCharacter(character, characterScope)
 end))
@@ -482,7 +489,7 @@ if existing ~= nil then
 	watchFolder(existing)
 end
 if player.Character ~= nil then
-	task.spawn(watchCharacter, player.Character, characterScope)
+	watchCharacter(player.Character, characterScope)
 end
 
 scope:add(script.Destroying:Connect(function()

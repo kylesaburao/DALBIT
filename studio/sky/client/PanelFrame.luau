@@ -7,7 +7,7 @@
 -- (Kit.Display.EdgeButtons, the Panel's EdgeName, from ReplicatedStorage.DalbitPlayer.EdgeSlot among the discs present
 -- by Kit.Display.EdgePresence); it rests, and lights while the panel is open (EdgeDisc.lit). It sits under the GUI's
 -- UIScale, so its place (EdgeSlot.place in screen px at the HUD scale, on touch over the jump button's box,
--- Kit.Display.EdgeJumpAttribute) is taken into the GUI's own units (EdgeSlot.inUnits), as the dance disc's.
+-- Kit.Display.EdgeJumpAttribute) uses the shared physical centre (EdgeSlot.relative).
 -- The panel: a Frame with HudText's Panel plate and CornerRadius corners, placed by StaffLayout.frame beside the disc:
 -- on a desktop the rail alone while closed and, open, the rail beside the disc with the pane beyond it, a vertical
 -- HudLines rule between; on a phone (StaffLayout.phone: a touch-first device, TouchEnabled without KeyboardEnabled,
@@ -97,7 +97,7 @@ local DOWN = 90 -- degrees: a UIGradient turned to run top to bottom
 local function disc(ui: PanelUi.Ui, gui: ScreenGui, edge: Edge): Disc
 	local made =
 		edge.disc.new(gui, { name = ui.values.EdgeName, icon = edge.icons.Name.badge, label = ui.values.Title })
-	made.root.AnchorPoint = Vector2.new(1, HALF)
+	made.root.AnchorPoint = Vector2.new(HALF, HALF)
 	return made
 end
 
@@ -261,7 +261,8 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 			return -- the disc isn't present (staff revoked): the GUI is off and has nothing to place
 		end
 		local slot = edgeSlot.inUnits(placed, s) -- the GUI's own units, under the UIScale
-		toggle.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
+		toggle.Size = UDim2.fromOffset(slot.size, slot.size)
+		toggle.Position = UDim2.fromScale(edgeSlot.relative(placed, px.X, px.Y))
 		toggle.Visible = edgeSlot.shows(v.EdgeName, player:GetAttribute(k.EdgeCoverAttribute))
 		local at = { inset = slot.inset, rise = slot.rise, size = slot.size, right = true }
 		local touchFirst = screenOf.touch(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)

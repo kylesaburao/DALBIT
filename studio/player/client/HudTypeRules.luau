@@ -4,6 +4,7 @@
 -- Luau, no Roblox API: HudType reads a tier's full look from Kit.Display (HudLook.tier) and applies a strength and the
 -- fit here, MoonType applies its own tiers' strengths here, MixPanelText fits the DJ panel's rows here, and the offline
 -- test (studio/player/tests/hud_type.luau) drives it on Kit.Display's tiers.
+--   HudTypeRules.screenSizes(screen) -> tier px lookup for a density from HudLook.screen.
 --   HudTypeRules.look(full, strength?) -> HudTypes.TierLook   a tier at a strength (HudNames.Strength): Full (default)
 --       the tier's own look, Rest its size in the Secondary role, Dim its size in the Disabled role. An unknown
 --       strength is the caller's error and raises
@@ -53,6 +54,31 @@ function HudTypeRules.look(full: HudTypes.TierLook, strength: HudNames.Strength?
 end
 
 local Tier = HudNames.Tier
+
+export type ScreenSizes = {
+	Title: number,
+	Feature: number,
+	Name: number,
+	Figure: number,
+	Action: number,
+	Support: number,
+	Meta: number,
+}
+
+function HudTypeRules.screenSizes(screen: ScreenSizes): (HudNames.Tier) -> number
+	local sizes: { [HudNames.Tier]: number } = table.freeze({
+		[Tier.Title] = screen.Title,
+		[Tier.Figure] = screen.Feature,
+		[Tier.Heading] = screen.Name,
+		[Tier.Value] = screen.Figure,
+		[Tier.Action] = screen.Action,
+		[Tier.Control] = screen.Support,
+		[Tier.Meta] = screen.Meta,
+	})
+	return function(tier: HudNames.Tier): number
+		return sizes[tier]
+	end
+end
 
 local function stepDown(tier: HudNames.Tier): HudNames.Tier?
 	if tier == Tier.Title then

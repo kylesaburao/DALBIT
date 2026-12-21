@@ -162,6 +162,33 @@ test("every coordinate is a number on the grid", function()
 	end
 end)
 
+test("rail icons share the optical grid and leave non-rail glyphs intact", function()
+	local name = HudIconShapes.Name
+	assert(#EdgeIcons.Art[name.gear].rings == 3, "settings knobs")
+	assert(#EdgeIcons.Art[EdgeIcons.Dance].lines == 6, "dance waveform")
+	for key, art in EdgeIcons.Art do
+		assert(art ~= HudIconShapes.Glyphs[key], key)
+		for _, line in art.lines do
+			for _, coordinate in line do
+				assert(coordinate >= 0 and coordinate <= HudIconShapes.Grid, key)
+			end
+		end
+	end
+end)
+
+test("rail crescent and shield contours join exactly through both tips", function()
+	for _, key in { HudIconShapes.Name.moon, HudIconShapes.Name.badge } do
+		local lines = EdgeIcons.Art[key].lines
+		-- The sparkle and check each have two independent detail segments after the outline.
+		local outline = #lines - 2
+		for i = 1, outline do
+			local line, nextLine = lines[i], lines[i % outline + 1]
+			assert(line[3] == nextLine[1] and line[4] == nextLine[2], key .. " open join " .. i)
+			assert(line[1] ~= line[3] or line[2] ~= line[4], key .. " empty segment " .. i)
+		end
+	end
+end)
+
 test("the shapes are frozen", function()
 	assert(table.isfrozen(HudIconShapes.Glyphs), "Glyphs")
 	assert(table.isfrozen(HudIconShapes.Name), "Name")
