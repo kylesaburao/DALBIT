@@ -3,3 +3,5 @@
 {"id":"b1:3","writer":"b1","seq":3,"t":"2026-12-21T16:16:37.951Z","task":"b1:brief87","kind":"step","stage":"integration","n":2,"total":3}
 {"id":"b1:4","writer":"b1","seq":4,"t":"2026-12-21T16:22:14.910Z","task":"b1:brief87","kind":"step","stage":"checks","n":3,"total":3}
 {"id":"b1:5","writer":"b1","seq":5,"t":"2026-12-21T16:22:14.918Z","task":"b1:brief87","kind":"done","result":"pass","sha":"f20874519"}
+{"id":"b1:6","writer":"b1","seq":6,"t":"2026-12-21T23:11:22.289Z","task":"b1:brief89","kind":"start","owner":"b1","title":"Dining ring coordination","cwd":"/private/tmp/dining89","branch":"dining89","host_pid":25693}
+{"id":"b1:7","writer":"b1","seq":7,"t":"2026-12-21T23:15:30.992Z","task":"b1:brief89","kind":"done","result":"pass","sha":"695a4e5a8"}
