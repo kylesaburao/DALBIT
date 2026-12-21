@@ -84,7 +84,7 @@
 -- The venue runner (brief 41 item 21, docs/detail-notes/show-control/venues.md sections 2 to 4): this script finds the
 -- show rigs and runs one RigSession per rig (RigClub's drive: everything above, per rig), through
 -- VenueRigs.registry. It finds rigs by the CollectionService tag VenueNames.Tag.Rig (the tagged rigs already present
--- and those added), and by the Building's descendants (a ClubRig script arriving is its rig arriving,
+-- and those added), and through ClubRigLocator (a ClubRig script arriving is its rig arriving,
 -- ClubFixtures.rigOf), the Building found by its folders' ChildAdded with no yield. Build tags the ECLIPSE rig, so on a
 -- current build that second path only meets a rig already running, which add ignores; it stays so a place whose Building
 -- was built without the tag still runs its show. A
@@ -121,7 +121,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local ClubFixtures = require("./ClubFixtures")
+local ClubRigLocator = require("./ClubRigLocator")
 local N = require("./RaveRigNames")
 local RaveBuses = require("./RaveBuses")
 local RaveRigVenue = require("./RaveRigVenue")
@@ -318,36 +318,39 @@ scope:add(CollectionService:GetInstanceRemovedSignal(VenueNames.Tag.Rig):Connect
 
 -- an ECLIPSE rig built without the tag (the header's reason this stays): a ClubRig script in the Building is its rig
 -- arriving
-local function take(inst: Instance)
-	local rig = ClubFixtures.rigOf(inst)
+local readRig, releaseRig = ClubRigLocator.acquire(function(inst)
+	local rig = inst.Parent
 	if rig ~= nil then
 		add(rig)
 	end
-end
-local function watchBuilding(building: Instance)
-	for _, d in building:GetDescendants() do
-		take(d)
-	end
-	scope:add(building.DescendantAdded:Connect(take))
-end
--- the folder named name in parent, now or once it arrives (no yield)
-local function onChild(parent: Instance, name: string, found: (Instance) -> ())
-	local now = parent:FindFirstChild(name)
-	if now ~= nil then
-		found(now)
-		return
-	end
-	local conn: RBXScriptConnection
-	conn = scope:add(parent.ChildAdded:Connect(function(child: Instance)
-		if child.Name == name then
-			conn:Disconnect()
-			found(child)
-		end
-	end))
-end
-onChild(workspace, N.Place.Root, function(root: Instance)
-	onChild(root, N.Place.Building, watchBuilding)
 end)
+scope:add(releaseRig)
+-- Wake the shared reader when either folder arrives or leaves, even with no music reader active.
+local folders = Scope.new()
+scope:add(function()
+	folders:clean()
+end)
+local function refreshBuilding()
+	folders:clean()
+	local root = workspace:FindFirstChild(N.Place.Root)
+	local building = if root ~= nil then root:FindFirstChild(N.Place.Building) else nil
+	if root ~= nil then
+		folders:add(root.AncestryChanged:Connect(refreshBuilding))
+	end
+	if building ~= nil then
+		folders:add(building.AncestryChanged:Connect(refreshBuilding))
+	else
+		local parent = if root ~= nil then root else workspace
+		local name = if root ~= nil then N.Place.Building else N.Place.Root
+		folders:add(parent.ChildAdded:Connect(function(child)
+			if child.Name == name then
+				refreshBuilding()
+			end
+		end))
+	end
+	readRig()
+end
+refreshBuilding()
 
 -- destroyed (a script sync): every session stopped and handed back to ClubRig
 local stopping: RBXScriptConnection

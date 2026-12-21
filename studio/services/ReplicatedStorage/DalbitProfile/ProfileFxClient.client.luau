@@ -23,6 +23,7 @@ local RunService = game:GetService("RunService")
 
 local Catalogue = require("../DalbitShared/Catalogue")
 local ClubClientNames = require("../DalbitClub/ClubClientNames")
+local ClubRigLocator = require("../DalbitClub/ClubRigLocator")
 local HallPulseRules = require("../DalbitMix/HallPulseRules")
 local Kit = require("../DalbitShared/Kit")
 local MixNames = require("../DalbitMix/MixNames")
@@ -34,7 +35,7 @@ local VenueHere = require("../DalbitClub/VenueHere")
 local VenueNames = require("../DalbitClub/VenueNames")
 
 local E, Fx = Kit.Profile.Effects, Catalogue.Fx
-local INST, RIG = ClubClientNames.Inst, ClubClientNames.Rig
+local RIG = ClubClientNames.Rig
 local LIGHTS = MixNames.Lights
 local hallGate = HallPulseRules.gate(Plan.DJ_FRONT[1], Plan.DJ_FRONT[2], Plan.Z_MAIN, Plan.Z_SOFFIT)
 
@@ -110,16 +111,12 @@ local function remove(inst: Instance)
 end
 
 -- the Rig model (the one holding the ClubRig script), streamed in and out whole
-local rig: Model? = nil
-local function takeRig(inst: Instance)
-	local model = inst.Parent
-	if inst.Name == INST.ClubRig and model ~= nil and model:IsA("Model") and model.Name == INST.Rig then
-		rig = model
-	end
-end
+local readRig, releaseRig = ClubRigLocator.acquire()
+scope:add(releaseRig)
 
 local function beatNow(): number?
-	local model = rig
+	local rigScript = readRig()
+	local model = if rigScript ~= nil then rigScript.Parent else nil
 	if model == nil or model.Parent == nil then
 		return nil
 	end
@@ -145,7 +142,7 @@ local function hallPulseNow(): number?
 end
 
 local function frame()
-	if reduce then
+	if reduce or #entries == 0 then
 		return
 	end
 	local t = os.clock()
@@ -175,12 +172,6 @@ local function syncReduce()
 		end
 	end
 end
-
-local building = workspace:WaitForChild(INST.Dalbit):WaitForChild(INST.Building)
-for _, d in building:GetDescendants() do
-	takeRig(d)
-end
-scope:add(building.DescendantAdded:Connect(takeRig))
 
 for _, child in player:GetChildren() do
 	takeHallFolder(child)

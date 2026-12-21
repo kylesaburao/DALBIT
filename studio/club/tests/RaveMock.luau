@@ -26,6 +26,7 @@ local ConePlaces = require("../client/ConePlaces")
 local RigCache = require("../client/RigCache")
 local RaveRigNames = require("../client/RaveRigNames")
 local ClubFixtures = require("../client/ClubFixtures")
+local ClubRigLocator = require("../client/ClubRigLocator")
 local ClubClientNames = require("../client/ClubClientNames")
 local ClubMusic = require("../client/ClubMusic")
 local ClubLightsNames = require("../client/ClubLightsNames")
@@ -474,6 +475,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				RigCache = RigCache,
 				RaveRigNames = RaveRigNames,
 				ClubFixtures = ClubFixtures,
+				ClubRigLocator = { acquire = ClubRigLocator.forWorkspace((ws :: unknown) :: Instance, PlaceNames) },
 				ClubClientNames = ClubClientNames,
 				ClubMusic = ClubMusic,
 				ClubLightsNames = ClubLightsNames,
