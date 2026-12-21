@@ -355,12 +355,19 @@ function HandTools.new(deps: Deps): Tools
 	end
 
 	function tools.ring(s: Sense, place: string?, point: Vector3?)
-		local scene = s.scene
-		if not s.standing then
-			lastSeat, lastKey = s.humanoid.SeatPart, scene.key
+		-- SeatPart can clear before HandKey. Keep the actual seat for the reach check during that transition.
+		local scene, seat = s.scene, s.humanoid.SeatPart
+		local seated = seat ~= nil and not s.standing
+		if seated then
+			lastSeat, lastKey = seat, scene.key
 			lastFrame, lastTop = scene.frame, scene.top
 		elseif
-			lastSeat ~= nil and (lastSeat.Parent == nil or (lastSeat.Position - s.root.Position).Magnitude > E.Reach)
+			lastSeat ~= nil
+			and (
+				(scene.key ~= nil and scene.key ~= lastKey)
+				or lastSeat.Parent == nil
+				or (lastSeat.Position - s.root.Position).Magnitude > E.Reach
+			)
 		then
 			lastSeat, lastKey, lastTop = nil, nil, nil
 		end
@@ -371,7 +378,7 @@ function HandTools.new(deps: Deps): Tools
 		end
 		-- Test the real hit against the surface, independent of placement's snap radius and open-table permissions.
 		local on = false
-		if not s.standing or (key == lastKey and lastSeat ~= nil) then
+		if key == lastKey and lastSeat ~= nil then
 			local p = lastFrame:PointToObjectSpace(point)
 			on = math.abs(p.Y) <= Kit.Food.Table.SeatTop.Tol and HandAim.onTop(lastTop, p.X, p.Z)
 		else
@@ -383,7 +390,7 @@ function HandTools.new(deps: Deps): Tools
 				on = math.abs(p.Y) <= Kit.Food.Table.SeatTop.Tol and ToolHit.inExtent(p.X, p.Z, size.X, size.Z)
 			end
 		end
-		s.outline:ring(if on and (not s.standing or (point - s.root.Position).Magnitude <= E.Reach) then point else nil)
+		s.outline:ring(if on and (seated or (point - s.root.Position).Magnitude <= E.Reach) then point else nil)
 	end
 
 	-- the ghost's model for `source` (nil: none), kept while the source stands. A Tool's copy is always a copy at its
