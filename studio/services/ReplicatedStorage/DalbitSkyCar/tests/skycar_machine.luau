@@ -334,6 +334,22 @@ test("Landed + Emptied: the dwell replaces the strand timeout", function()
 	check(SkyCarMachine.due(car, LANDED_AT + 5 + C.Dwell) == Event.DwellEnd, "the dwell is not running")
 end)
 
+test("touch seating replaces dwell once, even when another rider sits", function()
+	local car = landed(0)
+	local now = LANDED_AT + C.Dwell / 2
+	expectKinds(ok(car, Event.Occupied, cx({ riders = 1 }), now), { Out.StartStrand })
+	expectKinds(ok(car, Event.Occupied, cx({ riders = 2 }), LANDED_AT + C.Dwell), {})
+	check(ended(car) == now + C.StrandTimeout, "boarding extended the occupied timeout")
+	check(SkyCarMachine.due(car, ended(car)) == Event.StrandEnd, "touch rider has no strand timer")
+end)
+
+test("DwellEnd rechecks occupied seats before the seat signal arrives", function()
+	local car = landed(0)
+	local now = ended(car)
+	expectKinds(ok(car, Event.DwellEnd, cx({ riders = 1 }), now), { Out.StartStrand })
+	check(car.state == State.Landed and ended(car) == now + C.StrandTimeout, "departed with a rider")
+end)
+
 test("Landed + DwellEnd: flies home empty from the Arrival pad, freeing it", function()
 	local car = landed(0)
 	local out = ok(car, Event.DwellEnd, cx({}), ended(car))

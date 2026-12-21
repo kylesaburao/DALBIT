@@ -33,7 +33,16 @@ export type Flight = { from: Pad, to: Pad, start: number }
 
 export type CarState = "Docked" | "Boarding" | "Holding" | "Flying" | "Landed" | "Returning"
 
-export type CarEvent = "Ride" | "Go" | "CountdownEnd" | "Emptied" | "PadFreed" | "PathEnd" | "DwellEnd" | "StrandEnd"
+export type CarEvent =
+	"Ride"
+	| "Go"
+	| "CountdownEnd"
+	| "Emptied"
+	| "Occupied"
+	| "PadFreed"
+	| "PathEnd"
+	| "DwellEnd"
+	| "StrandEnd"
 
 export type Verb = "Pick" | "Go" | "Skip"
 

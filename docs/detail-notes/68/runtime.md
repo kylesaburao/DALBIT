@@ -252,7 +252,7 @@ only feeds it events and applies its outputs (`docs/ops/rules.md` "States ... ar
 | Boarding | the countdown, `Kit.SkyCar.Countdown` (answer 23); seats are free and riders may stand | Go (any seated rider: RIDE NOW), countdown end -> Holding or Flying; everyone stood up -> Docked at home, Landed (its dwell restarted) at an Arrival pad. A countdown that ends with nobody seated is Emptied, so a car never flies off empty |
 | Holding | the destination's Arrival pad is reserved by another car; seats are locked | the pad freed -> Flying |
 | Flying | seats locked (answer 11), doors closed, belts on; the path runs from `Start` | the path's end -> Landed |
-| Landed | on the destination's Arrival pad; seats unlocked, doors open, belts off; the prompt reads RIDE TO <home bay> | Ride -> Boarding (a ride home); empty for `Kit.SkyCar.Dwell` -> Returning; riders still seated after `Kit.SkyCar.StrandTimeout` are set out on the deck, then Returning |
+| Landed | on the destination's Arrival pad; seats unlocked, doors open, belts off; the prompt reads RIDE TO <home bay> | Ride -> Boarding (a ride home); touch seating starts the occupied timeout; empty for `Kit.SkyCar.Dwell` -> Returning; riders still seated after `Kit.SkyCar.StrandTimeout` are set out on the deck, then Returning |
 | Returning | flying home empty (answer 7) on the same path rule, to its own Home pad | the path's end -> Docked |
 
 One rule covers every resting car: Docked on its Home pad, or Landed on an Arrival pad with a timer. A ride home (its
@@ -365,9 +365,11 @@ floor's bottom up to the dome's top (`Part.Body.Dome`).
 - **The seat guard** (`SkyCarCar.guardSeats`): a free seat is Disabled while its car is locked or held for an NPC
   trip, so nobody sits there by touch or press; an occupied seat is never Disabled. Whoever seats someone on purpose
   (a reseat, a trip's guest) enables that seat just before the sit.
-- **SKIP** moves just that rider (answer 1); the car flies on without them. The server takes them out of the flow
-  first, so the lock never reseats them, then in its own thread asks the destination to stream in around them
-  (`Player:RequestStreamAroundAsync` under pcall, at most `Kit.SkyCar.StreamWait`). The move is DalbitLifts'
+- **SKIP** moves just that rider (answer 1); the car flies on without them. The rider stays locked while the server
+  asks the destination to stream in around them in its own thread
+  (`Player:RequestStreamAroundAsync` under pcall, at most `Kit.SkyCar.StreamWait`). Touchdown or a seat change cancels the request.
+  The server takes the rider out of the flow immediately before moving them so the lock never reseats them.
+  The move is DalbitLifts'
   `LiftBodies.place`, which frees them from the seat and stands them. The spot is the first of `SkyCarPads.exitPoints`
   by the destination's Arrival pad (a row `Kit.SkyCar.ExitBack` toward the lobby, `ExitGap` apart, facing the lobby)
   with no body within half of `ExitGap` (`SkyCarSpots.freeExit`).

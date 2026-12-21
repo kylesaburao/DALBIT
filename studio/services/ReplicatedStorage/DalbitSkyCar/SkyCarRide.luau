@@ -58,7 +58,7 @@
 -- home).
 -- Events: Prompt (the RIDE press, with the prompt's dest), Picked (a bay chosen on the pick view), Sat (the rider's
 -- character sat in one of the car's seats), LeftSeat (the character is out of the seat, however it got up), CarState
--- (the car's state changed), Go (RIDE NOW), Skip (SKIP).
+-- (the car's state changed), Go (RIDE NOW), Skip (request streaming), Skipped (ready to move).
 -- Outputs: SeatMe (dest: seat the rider and ride there), Seat (seat the rider with no ride: the pick view follows from
 -- the seat), SendGo, LockJump and UnlockJump (the jump
 -- is locked exactly while Locked), Reseat (a Locked rider found out of the seat), SkipTo (bay: the rider arrives at
@@ -69,7 +69,7 @@
 --   - a RIDE press or a pick that names a bay is SeatMe; a RIDE press that names none seats the rider (Seat), whose
 --     panel is the pick view; a seated rider's RIDE press while the countdown runs is RIDE NOW (answer 23);
 --   - leaving the seat goes Outside, except while Locked, where the rider is seated again (answer 11);
---   - SKIP works only while Locked (answer 1) and takes the rider out of the flow;
+--   - SKIP keeps the rider Locked until Skipped. A seat change or unlocking invalidates the pending output;
 --   - ShowHud follows every change of the rider's state and every car state change while the rider is aboard.
 -- Names: State, Event, Output, Kind (the view's kinds), Reason. Types: RiderState, EventKind, OutputKind, ViewKind,
 -- Dest, PromptCar, Prompt, Rider, Event, Ctx, Output, ViewCar, View, Who.
@@ -83,14 +83,14 @@ type Verb = SkyCarTypes.Verb
 type Words = SkyCarTypes.Words
 
 export type RiderState = "Outside" | "Seated" | "Locked" | "Landed"
-export type EventKind = "Prompt" | "Picked" | "Sat" | "LeftSeat" | "CarState" | "Go" | "Skip"
+export type EventKind = "Prompt" | "Picked" | "Sat" | "LeftSeat" | "CarState" | "Go" | "Skip" | "Skipped"
 export type OutputKind = "SeatMe" | "Seat" | "SendGo" | "LockJump" | "UnlockJump" | "Reseat" | "SkipTo" | "ShowHud"
 export type ViewKind = "Countdown" | "Waiting" | "Flying" | "Landed" | "Pick"
 
 export type Dest = { key: string, name: string }
 export type PromptCar = { state: CarState, dest: string?, free: number, atArrival: boolean, homeBay: string }
 export type Prompt = { visible: boolean, text: string, pick: boolean, dest: string? }
-export type Rider = { state: RiderState, seat: string?, since: number }
+export type Rider = { state: RiderState, seat: string?, since: number, pending: Output? }
 -- an event: its kind, and the bay (Prompt, Picked), the seat (Sat) or the car's state (CarState)
 export type Event = { kind: EventKind, dest: string?, seat: string?, state: CarState? }
 export type Ctx = { car: CarState, dest: string? }
@@ -130,6 +130,7 @@ local Event = table.freeze({
 	CarState = "CarState" :: EventKind,
 	Go = "Go" :: EventKind,
 	Skip = "Skip" :: EventKind,
+	Skipped = "Skipped" :: EventKind,
 })
 local Output = table.freeze({
 	SeatMe = "SeatMe" :: OutputKind,
@@ -276,11 +277,19 @@ local function follow(rider: Rider, event: Event): (RiderState, { Output })
 end
 
 local function skip(rider: Rider, _event: Event, ctx: Ctx): (RiderState, { Output })
-	if ctx.dest == nil then
-		return rider.state, {}
+	if ctx.dest == nil or rider.pending ~= nil then
+		return stay(rider)
 	end
-	rider.seat = nil
-	return State.Outside, { { kind = Output.SkipTo, dest = ctx.dest } }
+	local request: Output = { kind = Output.SkipTo, dest = ctx.dest }
+	rider.pending = request
+	return rider.state, { request }
+end
+
+local function skipped(rider: Rider): (RiderState, { Output })
+	if rider.pending == nil then
+		return stay(rider)
+	end
+	return stand(rider)
 end
 
 -- the transition table: every rider state against every event, no-ops included
@@ -293,6 +302,7 @@ local FLOW: { [RiderState]: { [EventKind]: Step } } = {
 		[Event.CarState] = stay,
 		[Event.Go] = stay,
 		[Event.Skip] = stay,
+		[Event.Skipped] = stay,
 	},
 	[State.Seated] = {
 		[Event.Prompt] = press,
@@ -302,6 +312,7 @@ local FLOW: { [RiderState]: { [EventKind]: Step } } = {
 		[Event.CarState] = follow,
 		[Event.Go] = rideNow,
 		[Event.Skip] = stay,
+		[Event.Skipped] = stay,
 	},
 	[State.Locked] = {
 		[Event.Prompt] = stay,
@@ -311,6 +322,7 @@ local FLOW: { [RiderState]: { [EventKind]: Step } } = {
 		[Event.CarState] = follow,
 		[Event.Go] = stay,
 		[Event.Skip] = skip,
+		[Event.Skipped] = skipped,
 	},
 	[State.Landed] = {
 		[Event.Prompt] = ask,
@@ -320,6 +332,7 @@ local FLOW: { [RiderState]: { [EventKind]: Step } } = {
 		[Event.CarState] = follow,
 		[Event.Go] = stay,
 		[Event.Skip] = stay,
+		[Event.Skipped] = stay,
 	},
 }
 
@@ -331,6 +344,9 @@ local function fire(rider: Rider, event: Event, ctx: Ctx, now: number): { Output
 	local from: RiderState = rider.state
 	local to: RiderState, outputs: { Output } = FLOW[from][event.kind](rider, event, ctx)
 	local wasLocked, isLocked = from == State.Locked, to == State.Locked
+	if not isLocked or event.kind == Event.Sat or event.kind == Event.LeftSeat then
+		rider.pending = nil
+	end
 	if isLocked and not wasLocked then
 		table.insert(outputs, { kind = Output.LockJump })
 	elseif wasLocked and not isLocked then
@@ -424,14 +440,19 @@ local function admit(verb: string, who: Who, dests: { string }, arg: any): (bool
 end
 
 local function skipCurrent(
-	trip: Rider,
-	pending: Rider?,
+	request: Output,
+	rider: Rider?,
 	original: unknown,
 	current: unknown,
 	seat: unknown,
 	nowSeated: unknown
 ): boolean
-	return trip == pending and original ~= nil and original == current and seat ~= nil and seat == nowSeated
+	return rider ~= nil
+		and rider.pending == request
+		and original ~= nil
+		and original == current
+		and seat ~= nil
+		and seat == nowSeated
 end
 
 return table.freeze({

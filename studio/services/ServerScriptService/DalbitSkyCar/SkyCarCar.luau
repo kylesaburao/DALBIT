@@ -139,8 +139,11 @@ end
 
 function SkyCarCar.riders(car: Car): number
 	local n = 0
-	for _ in car.occupants do
-		n += 1
+	-- The seat may already have changed before its Occupant signal is delivered.
+	for _, seat in car.seats do
+		if seat.Occupant ~= nil then
+			n += 1
+		end
 	end
 	return n
 end
