@@ -15,6 +15,7 @@
 --   onAir(line, now, events), offAir(line), fill(line, now, events), count(line, now, events)
 --   leaveDecks(line, id, now, events)  -- the DJ, the guest or the incoming DJ gives up the decks; the DJ's TurnEnd, or a B2B
 --                                         host's HostLeft, carries the outcome: Completed after all songs counted, else Left
+--   TurnPending reserves a completed turn's SHIFT until its vote resolves while the incoming DJ starts immediately.
 --   finish(line, outcome, now, events) -- ends the turn; an incoming DJ becomes the turn
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineTurn. Tested through tests/mix_line_rules.luau.
 local MixConfig = require("./MixConfig")
@@ -62,11 +63,16 @@ end
 
 function MixLineTurn.finish(line: Line, outcome: string, now: number, events: { Event })
 	local t = line.turn :: Turn
-	if t.vote ~= nil then
-		emit(events, { kind = Kind.VoteFailed, id = t.dj, reason = Reason.Ended })
-		t.vote = nil
+	local vote = line.vote
+	if vote ~= nil and vote.turn == t and outcome == Outcome.Completed then
+		emit(events, { kind = Kind.TurnPending, id = t.dj, other = t.guest })
+	else
+		if vote ~= nil and vote.turn == t then
+			emit(events, { kind = Kind.VoteFailed, id = t.dj, reason = Reason.Ended })
+			line.vote = nil
+		end
+		emit(events, { kind = Kind.TurnEnd, id = t.dj, other = t.guest, outcome = outcome, count = t.counted })
 	end
-	emit(events, { kind = Kind.TurnEnd, id = t.dj, other = t.guest, outcome = outcome, count = t.counted })
 	line.turn = line.incoming
 	line.incoming = nil
 	local nextTurn = line.turn
@@ -87,10 +93,10 @@ local function rollover(line: Line, now: number, events: { Event })
 	})
 	local fresh = MixLineTurn.newTurn(old.dj, now)
 	fresh.guest, fresh.may, fresh.invite, fresh.dealt = old.guest, old.may, old.invite, old.dealt
-	fresh.vote = old.vote
-	fresh.voteSpent = old.vote ~= nil
-	if fresh.vote ~= nil then
-		fresh.vote.turn = fresh
+	local vote = line.vote
+	if vote ~= nil and vote.turn == old then
+		fresh.voteSpent = true
+		vote.turn = fresh
 	end
 	line.turn = fresh
 end
@@ -117,7 +123,6 @@ function MixLineTurn.newTurn(dj: number, now: number): Turn
 		fills = 0,
 		handover = false,
 		voteSpent = false,
-		vote = nil,
 		invite = nil,
 		declines = {},
 		misses = 0,

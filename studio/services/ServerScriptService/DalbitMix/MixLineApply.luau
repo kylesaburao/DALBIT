@@ -30,6 +30,7 @@
 --                  reading LEFT EARLY (its pay as TurnEnd's)
 --   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) go back from the rear as on HandoverCancelled;
 --                  with no turn the house holds the decks
+--   TurnPending    reserve grades and JOB pay for the outgoing pair until the vote decides their SHIFT
 --   TurnEnd        each of the turn's players gets the turn-end card (MixLineView.SetCard, for MixLineConfig.SetWord.Seconds
 --                  from the turn's end): a Completed turn's set word and its grades, SKIPPED for a Forfeit, LEFT EARLY for a Left
 --                  or Short; the SHIFT pay (deps.pay.shift, the player's multiplier applied) when a Completed turn pays the
@@ -277,15 +278,22 @@ end
 
 -- a turn's card for one of its players: a Completed turn's set word and grades, SKIPPED for a Forfeit, LEFT EARLY otherwise;
 -- SHIFT only when a Completed turn pays the player, and the MOON of the JOBs the shift book paid
-local function setCard(ctx: Ctx, id: number, outcome: string?, word: string?, now: number): MixLineView.SetCard
+local function setCard(
+	ctx: Ctx,
+	score: MixLineTypes.Score,
+	id: number,
+	outcome: string?,
+	word: string?,
+	now: number
+): MixLineView.SetCard
 	local completed = outcome == Outcome.Completed
 	local headline = if word ~= nil then word elseif outcome == Outcome.Forfeit then Words.Skipped else Words.LeftEarly
-	local paid = ctx.jobsMoon[id]
+	local paid = score.jobsMoon[id]
 	return {
 		word = headline,
 		endsAt = now + MixLineConfig.SetWord.Seconds,
 		outcome = if outcome ~= nil then outcome else Outcome.Left,
-		grades = if completed and #ctx.ratings > 0 then table.concat(ctx.ratings, Words.GradeSeparator) else nil,
+		grades = if completed and #score.ratings > 0 then table.concat(score.ratings, Words.GradeSeparator) else nil,
 		shift = if completed and earns(ctx, id) then ctx.deps.pay.shift(id) else 0,
 		jobs = if paid ~= nil then paid else 0,
 	}
@@ -299,7 +307,7 @@ local function onHostLeft(ctx: Ctx, event: Event, now: number)
 	local id = event.id :: number
 	local outcome = shiftOutcome(ctx, event.outcome)
 	if event.gone ~= true then
-		ctx.sets[id] = setCard(ctx, id, outcome, nil, now)
+		ctx.sets[id] = setCard(ctx, ctx, id, outcome, nil, now)
 	end
 	unseat(ctx, id, outcome)
 end
@@ -355,9 +363,23 @@ local function renewShift(ctx: Ctx, id: number): boolean
 	return true
 end
 
+local function holdIfEmpty(ctx: Ctx)
+	if MixLineRules.djOf(ctx.line) == nil then
+		ctx.deps.decks:fadeToHouse()
+		ctx.houseHeld = true
+	end
+end
+
+local function resetSet(ctx: Ctx)
+	ctx.ratings, ctx.jobs, ctx.jobsMoon, ctx.played = {}, {}, {}, {}
+end
+
 local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	local members = turnPair(event)
-	local word = if event.outcome == Outcome.Completed then MixJudge.setWord(ctx.ratings) else nil
+	local score: MixLineTypes.Score = if event.deferred == true
+		then assert(ctx.pending, "MixLineApply: missing outgoing set")
+		else ctx
+	local word = if event.outcome == Outcome.Completed then MixJudge.setWord(score.ratings) else nil
 	local was: { [number]: MixLineRules.Seat } = {}
 	local renewed: { [number]: boolean } = {}
 	for _, id in members do
@@ -365,7 +387,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 		if event.outcome ~= nil then
 			ctx.results[id] = { word = event.outcome, endsAt = now + MixLineConfig.SetWord.Seconds }
 		end
-		ctx.sets[id] = setCard(ctx, id, event.outcome, word, now)
+		ctx.sets[id] = setCard(ctx, score, id, event.outcome, word, now)
 		if word == SetWord.GreatSet or word == SetWord.GoodSet then
 			payGoodSet(ctx, id, word)
 		end
@@ -377,7 +399,11 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 			unseat(ctx, id, shiftOutcome(ctx, event.outcome))
 		end
 	end
-	ctx.ratings, ctx.jobs, ctx.jobsMoon, ctx.played = {}, {}, {}, {}
+	if event.deferred == true then
+		ctx.pending = nil
+		return
+	end
+	resetSet(ctx)
 	if event.carryOn == true then
 		for _, id in members do
 			if renewed[id] ~= true then
@@ -386,10 +412,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 		end
 		return
 	end
-	if MixLineRules.djOf(ctx.line) == nil then
-		ctx.deps.decks:fadeToHouse()
-		ctx.houseHeld = true
-	end
+	holdIfEmpty(ctx)
 end
 
 -- nobody is called any more: a pair the handover sent to the rear comes back
@@ -456,6 +479,10 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 		onIncomingLeft(ctx, event)
 	elseif kind == Kind.HandoverCancelled then
 		onHandoverCancelled(ctx)
+	elseif kind == Kind.TurnPending then
+		ctx.pending = { ratings = ctx.ratings, jobsMoon = ctx.jobsMoon }
+		resetSet(ctx)
+		holdIfEmpty(ctx)
 	elseif kind == Kind.TurnEnd then
 		onTurnEnd(ctx, event, now, more)
 	elseif kind == Kind.SongCounted then

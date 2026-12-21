@@ -219,8 +219,7 @@ function MixLinePanel.hall(line: Line, nameOf: (number) -> string, now: number):
 end
 
 function MixLinePanel.extra(line: Line, id: number, now: number, result: MixLineView.Result?, may: boolean): Extra
-	local turn = line.turn
-	local vote = if turn ~= nil then turn.vote else nil
+	local vote = line.vote
 	local extra: Extra = {
 		place = MixLineRules.placeOf(line, id),
 		voted = vote ~= nil and vote.ballots[id] ~= nil,

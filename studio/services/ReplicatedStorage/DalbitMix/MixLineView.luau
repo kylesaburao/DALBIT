@@ -146,7 +146,7 @@ end
 function MixLineView.mine(line: Line, id: number, now: number, nameOf: (number) -> string): Mine
 	local entry = line.entries[id]
 	local turn = line.turn
-	local vote = if turn ~= nil then turn.vote else nil
+	local vote = line.vote
 	local invite = if turn ~= nil then turn.invite else nil
 	local mine: Mine = {
 		state = MixLineRules.stateOf(line, id),

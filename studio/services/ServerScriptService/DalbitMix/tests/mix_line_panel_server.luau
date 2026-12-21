@@ -42,12 +42,12 @@ local function expect(ok: boolean, what: string)
 	end
 end
 
-type Seen = { mine: { [number]: MixLineView.Mine }, panel: MixLinePanel.Published? }
+type Seen = { closed: { [number]: string }, mine: { [number]: MixLineView.Mine }, panel: MixLinePanel.Published? }
 type Rig = { line: MixLine.MixLine, clock: { now: number }, seen: Seen, locked: { [number]: boolean } }
 
 local function newRig(): Rig
 	local clock = { now = START }
-	local seen: Seen = { mine = {}, panel = nil }
+	local seen: Seen = { closed = {}, mine = {}, panel = nil }
 	local locked: { [number]: boolean } = {}
 	local decks: MixLine.Decks = {
 		take = function(_self, _owner)
@@ -79,7 +79,10 @@ local function newRig(): Rig
 			seat = function(_id, _chipId, _retireNpc)
 				return true
 			end,
-			unseat = function(_id, _lineWord, _outcome) end,
+			unseat = function(id, _lineWord, outcome)
+				assert(seen.closed[id] == nil, "duplicate close")
+				seen.closed[id] = outcome
+			end,
 			job = function(_id)
 				return true
 			end,
@@ -90,6 +93,14 @@ local function newRig(): Rig
 				return locked[id] ~= true
 			end,
 			renew = nil,
+		},
+		pay = {
+			job = function(_id)
+				return 1
+			end,
+			shift = function(_id)
+				return 1
+			end,
 		},
 		outcomes = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" },
 		chipId = "ChipId",
@@ -187,6 +198,69 @@ test("a vote's start marks every listener at its time, never the DJ", function()
 	expect(markAt(rig, 1) ~= rig.clock.now, "the DJ marked by the vote (their own call-up marked them before)")
 	local hall = panelOf(rig).hall
 	eq(hall.skipRefusal, MixLineNames.Refusal.VoteRunning, "SKIP DJ's refusal while the vote runs")
+end)
+
+test("a decisive late ballot before the next tick leaves the DJ playing", function()
+	local rig = newRig()
+	inHall(rig, { 1, 2, 3, 4 })
+	seatDj(rig, 1)
+	rig.clock.now += VoteCfg.NotBeforeSeconds
+	rig.line.voteStart(2)
+	rig.line.vote(3, true)
+	rig.clock.now += VoteCfg.Seconds + 0.01
+	rig.line.vote(4, true)
+	eq(rig.seen.closed[1], nil, "no shift close")
+	eq(rig.line.stateOf(1), LineState.OnDecks, "DJ stays on")
+	eq(rig.seen.mine[1].barEndsAt, nil, "no bar")
+	eq(panelOf(rig).hall.skipRefusal, MixLineNames.Refusal.VoteSpent, "the failed vote is spent")
+end)
+
+test("handover settles the outgoing SHIFT only when the vote resolves", function()
+	local Turns, Rating = MixConfig.Turn, MixNames.Rating
+	for _, delay in { 0, VoteCfg.Seconds, VoteCfg.Seconds + 0.01 } do
+		local pass = delay == 0
+		local rig = newRig()
+		inHall(rig, { 1, 2, 3, 4 })
+		seatDj(rig, 1)
+		rig.line.join(2)
+		local start = rig.clock.now + VoteCfg.NotBeforeSeconds
+		for _ = 1, Turns.Songs - 1 do
+			rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+			rig.line.onLouder(Deck.A)
+			rig.clock.now += Turns.OnAirSeconds
+			rig.line.tick()
+		end
+		rig.clock.now = start - Turns.OnAirSeconds + 1
+		rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+		rig.line.onLouder(Deck.A)
+		rig.clock.now = start
+		rig.line.voteStart(2)
+		rig.line.vote(3, true)
+		rig.clock.now += 1
+		rig.line.tick()
+		rig.line.takeDecks(2)
+		rig.line.onLouder(Deck.B)
+		eq(rig.line.stateOf(2), MixNames.LineState.OnDecks, "the incoming DJ takes over immediately")
+		eq(rig.seen.closed[1], nil, "SHIFT awaits the result")
+		eq(rig.seen.mine[4].canVote, true, "the last voter still sees the ballot")
+		rig.line.onRated(Deck.B, Rating.Rough, { 2 })
+		if pass then
+			rig.line.vote(4, true)
+			eq(rig.seen.mine[1].setShift, 0, "forfeit")
+			eq(rig.seen.mine[1].barEndsAt, rig.clock.now + VoteCfg.BarSeconds, "outgoing bar")
+		else
+			rig.clock.now = start + delay
+			rig.line.vote(4, true)
+			eq(rig.seen.mine[1].barEndsAt, nil, "late ballot rejected")
+			eq(rig.seen.mine[1].setShift, 1, "completed SHIFT")
+			eq(rig.seen.mine[1].setWord, MixNames.SetWord.GreatSet, "outgoing grades only")
+		end
+		local outcome = if pass then Outcome.Forfeit else Outcome.Completed
+		eq(rig.seen.closed[1], outcome, "outgoing shift closed once")
+		eq(rig.line.stateOf(2), MixNames.LineState.OnDecks, "incoming DJ stays on")
+		eq(rig.seen.mine[2].barEndsAt, nil, "no incoming bar")
+		eq(rig.seen.closed[2], nil, "incoming shift remains open")
+	end
 end)
 
 test("a passed vote publishes the DJ's bar and turn result (SKIPPED, DJ LINE BACK IN), and marks them", function()
