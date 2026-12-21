@@ -65,6 +65,15 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
 | 6l | Briefs 70 to 81 | Session dir4 (2026-11-16/17), resumed by dir5 2026-11-17: 70 deferred review fixes and the PlayKit (quality); 71 order progress and 73 grill capacity (food); 72 table meshes (meshes; item 17 NPC bites npc-clock, item 18 drink vessels food); 74 eating depth (food, quality); 75 sky-car exit and 80 HEIGHT readout (sky-car); 76 laser patterns, 77 stadium brightness, 78 camera shake (lasers); 79 GUST park light and 81 old-site junction storey (gust). **Live:** q70 fixes through q70-batch (33983bd86). **Open:** the rest; state in `docs/DIRECTOR-HANDOFF.md` and each area file. | One Play per area batch in its test place; MOONLIGHT turns for q70-ledge/dupes/buildperf, gust and sky-car's Kit rebuild. |
 | 7 | Performance, playtest, publish | **Stopped by the user 2026-11-06. Brief45 implementation delivered to MOONLIGHT via Rojo at43f0dd24; user save/publication pending.** Saved scene numerics replace expensive client warm-up. Isolated34/current168-plan preparation:91.061s baseline to4.816s envelope, zero expensive family planners; natural-arrival improvement unmeasured.44venue/track pairs,68modules,47.824MB source. Source review clear; Rave97/focused60/RaveShow19 and zero-new-debt quality pass.10unchanged geometry failures remain. Geometry/streaming unchanged. | Live current/next integration remains unverified because the MCP probe could not see active registries; follow-up canceled before Studio access. No further work without user request. |
 
+## [Brief 87](prompts/87-gameplay-fixes.md) — Gameplay, UI and performance
+
+The candidate covers sky car occupancy and SKIP, saving equips, daily goal
+swaps, DJ votes and pay, work prompts, VIP welcomes, champagne orders,
+shared rig discovery, fan animation and NPC walking. All 356 selected
+suites passed and the ECLIPSE output comparison matched. The TestPlace
+menu held the tower at one after two presses. Sky car checks use
+MOONLIGHT because this TestPlace has no pads or vehicle template.
+
 ## Status at the 2026-11-13 pause
 
 - **Brief 66** (MOONLIGHT into GUST): done, every turn live and saved, plus the rain mask and the plant turn.
