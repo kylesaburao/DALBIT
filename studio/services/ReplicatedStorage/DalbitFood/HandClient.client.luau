@@ -36,7 +36,7 @@
 -- (HandTools.pourGlow, answer 55). The toast key is FoodClient's alone (one sender).
 --   With a food or drink tool out (brief 37), HandTools has the press first (ToolIntent: a bite or sip, a put back, a
 -- fold, a mix, the grill, the scrap dish; the water bottle's pick and a pour come back as the hand's act),
--- the hover (your table's glow and the ghost of the Tool's model) and a bite's or sip's gesture, while which the IK lets
+-- the hover (the tabletop ring and the ghost of the Tool's model) and a bite's or sip's gesture, while which the IK lets
 -- go; on foot a tool out carries nothing and the arm plays only a click's reach (the server's hold pose has the arm);
 -- seated, with a tool out or not, the arm rests and reaches on hover (HandSeatArm), and others' arms play it so too.
 -- With the seated CHOPSTICKS or SCISSORS out (HandTools.seated, brief 74 item 35) the hand is the empty hand:
@@ -293,13 +293,17 @@ local function probe(l: Life): number
 end
 
 -- the pickable the cursor's ray hits first, and where (l.rayPick, l.rayPoint)
-local function castCursor(l: Life)
+local function cursorHit(l: Life): RaycastResult?
 	local ray = l.ray
 	if ray == nil then
-		return
+		return nil
 	end
 	raycast.FilterDescendantsInstances = { l.character, l.outline.folder }
-	local result = workspace:Raycast(ray.Origin, ray.Direction * E.ClickRange, raycast)
+	return workspace:Raycast(ray.Origin, ray.Direction * E.ClickRange, raycast)
+end
+
+local function castCursor(l: Life)
+	local result = cursorHit(l)
 	if result ~= nil then
 		l.rayPick, l.rayPoint, l.rayHit = l.scene:pickableOf(result.Instance), result.Position, result.Instance
 	end
@@ -361,14 +365,16 @@ end
 -- what the hand would take or touch now, and the glows' levels for it
 local function scan(l: Life)
 	local seat = l.humanoid.SeatPart
-	l.scene:refresh(l.character, seat, placeKey())
+	local place = placeKey()
+	l.scene:refresh(l.character, seat, place)
 	l.still = not reaches(false)
 	l.input.overUi = l.uiUnder or l.still
 	if not touchOnly then
 		aimAt(l, UserInputService:GetMouseLocation()) -- a phone keeps its last tap's ray
 	end
 	-- with a tool out the hand targets as empty-handed, and HandTools gives the hover, the glows' kind and the ghost
-	local kind = if tools.out(l.character) ~= nil then nil else heldState(l).kind
+	local tool = tools.out(l.character)
+	local kind = if tool ~= nil then nil else heldState(l).kind
 	if l.standing then
 		targetStanding(l, kind)
 	else
@@ -384,10 +390,13 @@ local function scan(l: Life)
 	local dark = touchOnly or l.still -- a phone shows no hover; photo mode shows nothing
 	HandGlow.spots(l.levels, if dark then nil else glowKind, l.scene.spots, l.hovered, l.scene.standing, T)
 	local landing, hovered = l.landing, l.hovered
-	l.outline:ghost(
+	local preview = l.outline:ghost(
 		if heldModel ~= nil and heldModel:IsA("Model") and not dark then heldModel else nil,
 		if landing ~= nil and hovered ~= nil then CFrame.new(l.scene:landingWorld(hovered, landing)) else nil
 	)
+	local show = not dark and not l.input.overUi and HandGlow.ring(if tool ~= nil then tool.kind else kind, preview)
+	local hit = if show and not l.standing and kind ~= nil and not HandTarget.POURS[kind] then cursorHit(l) else nil
+	tools.ring(l, place, if hit ~= nil then hit.Position elseif show then l.rayPoint else nil)
 end
 
 -- photo mode: every glow off at once, none fading in the shot
