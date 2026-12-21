@@ -14,7 +14,7 @@
 --   GoalRules.apply(state, event, ctx) -> (State, {Reward})   advances every unfinished goal; a reward for each goal
 --                                                 just done and, once a day or week, for all of them
 --   GoalRules.swap(state, slot, now, ctx) -> (State, boolean)   replaces an unfinished slot's goal, once a slot a day
---   GoalRules.view(state) -> View                 sections of rows { words, have, need, points, done, slot?, swap? }
+--   GoalRules.view(state) -> View                 TONIGHT day and sections of rows { words, have, need, points, done, slot?, swap? }
 -- The state is JSON-safe: { v, first: FirstNight state?, milestones, tonight: { day, slots, allPaid }, week: { week,
 -- goals (an array), allPaid } }. A slot is { goals (one entry, or two for an either-goal), done, swapped }.
 local FirstNightRules = require("./FirstNightRules")
@@ -44,7 +44,7 @@ export type State = {
 }
 export type Row = GoalMatch.Row
 export type Section = { id: string, words: string, rows: { Row }, bonus: number? }
-export type View = { sections: { Section } }
+export type View = { day: number, sections: { Section } }
 
 local GoalRules = {}
 
@@ -332,7 +332,7 @@ function GoalRules.view(state: State): View
 		table.insert(rows, nextNights)
 	end
 	table.insert(sections, { id = GoalsNames.Section.Nights, words = GoalsConfig.Words.NightsOut, rows = rows })
-	return { sections = sections }
+	return { day = state.tonight.day, sections = sections }
 end
 
 return GoalRules

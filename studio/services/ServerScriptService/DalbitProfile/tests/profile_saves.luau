@@ -74,6 +74,7 @@ end
 type Fake = {
 	db: { [string]: any },
 	queue: { thread }, -- the threads waiting to run: a wait, a delay, an UpdateAsync in flight, in order
+	failWrites: number,
 	lostReplies: number, -- the next UpdateAsyncs that commit and then fail
 	failLanded: boolean, -- the landed callback errors
 	warned: { string },
@@ -97,6 +98,7 @@ local function newFake(): Fake
 	f = {
 		db = {},
 		queue = {},
+		failWrites = 0,
 		lostReplies = 0,
 		failLanded = false,
 		warned = {},
@@ -104,6 +106,10 @@ local function newFake(): Fake
 		world = {
 			update = function(key: string, transform: (old: any) -> any)
 				later() -- the request in flight
+				if f.failWrites > 0 then
+					f.failWrites -= 1
+					error("write failed")
+				end
 				f.db[key] = copy(transform(copy(f.db[key])))
 				if f.lostReplies > 0 then
 					f.lostReplies -= 1
@@ -148,16 +154,8 @@ local function go(fn: () -> ())
 	resume(coroutine.create(fn))
 end
 
--- the giver's state (loaded with `balance`, a held gift of the najeon chopsticks to a recipient still here) and the saves; the
--- landed callback does what the server's does with a held gift whose recipient is gone: refunds the giver
-local function giverSaves(f: Fake, balance: number)
-	local stored = ProfileRules.fresh()
-	stored.balance = balance
-	f.db[GIVER] = ProfileRules.encode(stored, R)
-	local giver = ProfileState.new(ProfileRules.session("job:1:0", ProfileRules.decode(f.db[GIVER], R), true, 1))
-	local recipient = ProfileRules.session("job:2:0", nil, true, 2)
-	local ok, _, _, held = ProfileRules.gift(giver.session, recipient, ITEM, "JUN", T0, R, true)
-	truthy(ok and held, "the gift held for its payment")
+-- Saves for one registered player. The landed callback refunds held gifts when the recipient is gone.
+local function playerSaves(f: Fake, giver: ProfileState.State)
 	local states: { [string]: ProfileState.State } = { [GIVER] = giver }
 	local saves = ProfileSaves.new({
 		store = nil,
@@ -183,6 +181,44 @@ local function giverSaves(f: Fake, balance: number)
 	})
 	return saves, giver, states
 end
+
+local function giverSaves(f: Fake, balance: number)
+	local stored = ProfileRules.fresh()
+	stored.balance = balance
+	f.db[GIVER] = ProfileRules.encode(stored, R)
+	local giver = ProfileState.new(ProfileRules.session("job:1:0", ProfileRules.decode(f.db[GIVER], R), true, 1))
+	local recipient = ProfileRules.session("job:2:0", nil, true, 2)
+	local ok, _, _, held = ProfileRules.gift(giver.session, recipient, ITEM, "JUN", T0, R, true)
+	truthy(ok and held, "the gift held for its payment")
+	return playerSaves(f, giver)
+end
+
+test("leave waits through an equip-only save and retries a failure", function()
+	local f = newFake()
+	local stored = ProfileRules.fresh()
+	stored.owned[ITEM] = true
+	f.db[GIVER] = ProfileRules.encode(stored, R)
+	local player = ProfileState.new(ProfileRules.session("job:1:0", stored, true, 1))
+	local saves, _, states = playerSaves(f, player)
+	local slot = Catalogue.Items[ITEM].slot
+	truthy(ProfileRules.equip(player.session, slot, ITEM, T0, R), "owned equip")
+	player.equipsDirty = true
+	saves.schedule(GIVER, player, 0)
+	step(f)
+	local active = assert(table.remove(f.queue, 1))
+	go(function()
+		saves.leave(GIVER, player)
+	end)
+	step(f)
+	eq(states[GIVER], player, "still registered after grace")
+	f.failWrites = SAVES.SaveTries
+	resume(active)
+	drain(f)
+	eq(#f.outcomes, 1, "retry confirmed")
+	eq(ProfileRules.decode(f.db[GIVER], R).equipped[slot], ITEM, "equip saved")
+	eq(player.left, true, "settled")
+	eq(states[GIVER], nil, "released")
+end)
 
 local function storedBalance(f: Fake): number
 	local p = ProfileRules.decode(f.db[GIVER], R)

@@ -4,7 +4,7 @@
 -- GOALS tab and the FIRST NIGHT pill, so neither keeps its own copy. Pure of the remote itself: the listener calls set.
 --   GoalsStore.new() -> Store
 --   store.set(payload) -> boolean   keeps the payload and fires changed; false (nothing kept) for one that is not a payload:
---                                   a table with a view table holding sections, and a pill that is text
+--                                   a table with a view table holding the draw day and sections, and a pill that is text
 --   store.get() -> Payload?          the latest payload; nil until one arrives
 --   store.changed                    a signal fired after each kept payload
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.GoalsStore. Mirror of studio/player/client/GoalsStore.luau in the
@@ -19,7 +19,7 @@ export type Row = {
 	swap: boolean?,
 }
 export type Section = { id: string, words: string, rows: { Row }, bonus: number? }
-export type Payload = { view: { sections: { Section } }, pill: string }
+export type Payload = { view: { day: number, sections: { Section } }, pill: string }
 export type Store = {
 	set: (payload: unknown) -> boolean,
 	get: () -> Payload?,
@@ -36,6 +36,7 @@ local function isPayload(payload: unknown): boolean
 	local view = t.view
 	return type(t.pill) == "string"
 		and type(view) == "table"
+		and type((view :: { [string]: unknown }).day) == "number"
 		and type((view :: { [string]: unknown }).sections) == "table"
 end
 

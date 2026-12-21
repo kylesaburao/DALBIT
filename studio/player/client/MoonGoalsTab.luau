@@ -17,7 +17,7 @@
 -- (as Amount draws it); a placement other than the one drawn draws the tab again. The tab is drawn from the latest
 -- payload (GoalsStore) and again whenever one arrives while it is the tab shown; each drawing's Fusion scope is cleaned
 -- when its root goes.
---   MoonGoalsTab.new(store, request, say) -> Tab   the tab: store the goals' payload; request(action, slot?) sends a
+--   MoonGoalsTab.new(store, request, say) -> Tab   the tab: store the goals' payload; request(action, slot?, day?) sends a
 --                                  request to the goals server; say a SayOnce.Say
 --   tab.render(body, draw)         the render function for MoonTabs.register
 --   tab.fit(room) -> MoonTabFit.Fit?   the content size in that room (MoonTabs' fit); nil until a payload arrives
@@ -57,7 +57,7 @@ local MoonTabs = require("./MoonTabs")
 
 type Draw = MoonLook.Draw
 type Say = (reason: string, message: string) -> ()
-type Request = (action: string, slot: string?) -> ()
+type Request = (action: string, slot: string?, day: number?) -> ()
 type Scope = HudProps.Scope
 export type Tab = { render: MoonTabs.Render, fit: MoonTabs.Fit }
 
@@ -295,7 +295,7 @@ function MoonGoalsTab.new(store: GoalsStore.Store, request: Request, say: Say): 
 		drawn = MoonTabFit.key(m.placement)
 		local scope: Scope = Fusion.scoped(Fusion)
 		local function onSwap(slot: string)
-			request(GoalsNames.Action.Swap, slot)
+			request(GoalsNames.Action.Swap, slot, payload.view.day)
 		end
 		local function onInvite()
 			GoalsInvite.prompt(SocialService, Players.LocalPlayer, say)
