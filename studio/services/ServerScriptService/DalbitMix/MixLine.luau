@@ -23,6 +23,7 @@
 --                             (MixLineRules.seatOf: a phase other than Off) before it and holds none after is carried off
 --                             through deps.carryOff (absent: nobody is moved), however the seat ended; a rollover that closes
 --                             and opens a seat in one act keeps its player on the booth
+--   pendingVote(id)           the vote still owns the player's SHIFT
 --   seatOf(id)                the player's seat record (MixLineRules.Seat: phase, slot, earns), a copy
 --   setInHall(id, inHall)     the one in or out of the music area event (Mix.server feeds it when the player's venue changes)
 --   setAbsent(id, absent)     whether the player has no character to place (Mix.server feeds MixLineAbsence's answer every tick,
@@ -74,6 +75,7 @@ export type MixLine = {
 	remove: (bar: boolean) -> (),
 	refuse: (id: number, reason: string) -> (),
 	seatEnded: (id: number, why: MixLineRules.SeatEnd) -> (),
+	pendingVote: (id: number) -> boolean,
 	seatOf: (id: number) -> MixLineRules.Seat,
 	setInHall: (id: number, inHall: boolean) -> (),
 	setAbsent: (id: number, absent: boolean) -> (),
@@ -334,6 +336,17 @@ function MixLine.new(deps: Deps): MixLine
 				ctx.answered[id] = nil
 			end
 			publish(ctx, now)
+		end,
+		pendingVote = function(id)
+			local t = line.turn
+			return MixLineData.awaitingVote(line, id)
+				or (
+					t ~= nil
+					and t.handover
+					and line.vote ~= nil
+					and line.vote.turn == t
+					and MixLineData.isPair(line, id)
+				)
 		end,
 		seatOf = function(id)
 			return MixLineRules.seatOf(line, id)

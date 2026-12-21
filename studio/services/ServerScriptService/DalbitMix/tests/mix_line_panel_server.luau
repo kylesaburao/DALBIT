@@ -215,35 +215,71 @@ test("a decisive late ballot before the next tick leaves the DJ playing", functi
 	eq(panelOf(rig).hall.skipRefusal, MixLineNames.Refusal.VoteSpent, "the failed vote is spent")
 end)
 
-test("handover settles the outgoing SHIFT only when the vote resolves", function()
+local function votingHandover(pair: boolean): (Rig, number)
 	local Turns, Rating = MixConfig.Turn, MixNames.Rating
-	for _, delay in { 0, VoteCfg.Seconds, VoteCfg.Seconds + 0.01 } do
-		local pass = delay == 0
-		local rig = newRig()
-		inHall(rig, { 1, 2, 3, 4 })
-		seatDj(rig, 1)
-		rig.line.join(2)
-		local start = rig.clock.now + VoteCfg.NotBeforeSeconds
-		for _ = 1, Turns.Songs - 1 do
-			rig.line.onRated(Deck.A, Rating.Clean, { 1 })
-			rig.line.onLouder(Deck.A)
-			rig.clock.now += Turns.OnAirSeconds
-			rig.line.tick()
-		end
-		rig.clock.now = start - Turns.OnAirSeconds + 1
+	local rig = newRig()
+	inHall(rig, { 1, 2, 3, 4 })
+	seatDj(rig, 1)
+	if pair then
+		inHall(rig, { 5 })
+		rig.line.invite(1, 5)
+		rig.line.accept(5)
+	end
+	rig.line.join(2)
+	local start = rig.clock.now + VoteCfg.NotBeforeSeconds
+	for _ = 1, Turns.Songs - 1 do
 		rig.line.onRated(Deck.A, Rating.Clean, { 1 })
 		rig.line.onLouder(Deck.A)
-		rig.clock.now = start
-		rig.line.voteStart(2)
-		rig.line.vote(3, true)
-		rig.clock.now += 1
+		rig.clock.now += Turns.OnAirSeconds
 		rig.line.tick()
+	end
+	rig.clock.now = start - Turns.OnAirSeconds + 1
+	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+	rig.line.onLouder(Deck.A)
+	rig.clock.now = start
+	rig.line.voteStart(2)
+	rig.line.vote(3, true)
+	rig.clock.now += 1
+	rig.line.tick()
+	return rig, start
+end
+
+test("a host who leaves after the final count shares the outgoing vote with the guest", function()
+	for _, pass in { true, false } do
+		local rig, start = votingHandover(true)
+		rig.line.seatEnded(1, MixLineNames.SeatEnd.Asked)
+		eq(rig.seen.closed[1], nil, "host awaits the vote")
+		eq(rig.line.pendingVote(1), true, "host SHIFT protected")
+		eq(rig.line.stateOf(5), LineState.OnDecks, "guest takes over")
+		rig.line.takeDecks(2)
+		rig.line.onLouder(Deck.B)
+		if pass then
+			rig.line.vote(4, true)
+		else
+			rig.clock.now = start + VoteCfg.Seconds
+			rig.line.tick()
+		end
+		for _, id in { 1, 5 } do
+			eq(rig.line.pendingVote(id), false, "hold released")
+			eq(rig.seen.closed[id], if pass then Outcome.Forfeit else Outcome.Completed, "pair outcome")
+			eq(rig.seen.mine[id].barEndsAt, if pass then rig.clock.now + VoteCfg.BarSeconds else nil, "pair bar")
+		end
+		eq(rig.seen.closed[2], nil, "incoming shift remains open")
+	end
+end)
+
+test("handover settles the outgoing SHIFT only when the vote resolves", function()
+	for _, delay in { 0, VoteCfg.Seconds, VoteCfg.Seconds + 0.01 } do
+		local pass = delay == 0
+		local rig, start = votingHandover(false)
 		rig.line.takeDecks(2)
 		rig.line.onLouder(Deck.B)
 		eq(rig.line.stateOf(2), MixNames.LineState.OnDecks, "the incoming DJ takes over immediately")
 		eq(rig.seen.closed[1], nil, "SHIFT awaits the result")
+		eq(rig.line.pendingVote(1), true, "pending shift blocks ordinary clock-out")
+		eq(rig.line.pendingVote(2), false, "incoming shift independent")
 		eq(rig.seen.mine[4].canVote, true, "the last voter still sees the ballot")
-		rig.line.onRated(Deck.B, Rating.Rough, { 2 })
+		rig.line.onRated(Deck.B, MixNames.Rating.Rough, { 2 })
 		if pass then
 			rig.line.vote(4, true)
 			eq(rig.seen.mine[1].setShift, 0, "forfeit")

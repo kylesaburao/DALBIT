@@ -126,6 +126,15 @@ function MixLineVote.check(line: Line, now: number, events: { Event })
 	end
 	line.vote = nil
 	local deferred = t ~= line.turn
+	local departed = vote.departed
+	if departed ~= nil then
+		if passed then
+			bar(line, departed.id :: number, now, events)
+			departed.outcome = MixLineNames.Outcome.Forfeit
+		end
+		departed.deferred = deferred
+		emit(events, departed)
+	end
 	if passed then
 		emit(events, { kind = Kind.VotePassed, id = t.dj, other = t.guest, yes = yes, needed = vote.needed })
 		forfeit(line, t, true, now, events)
@@ -210,6 +219,9 @@ function MixLineVote.remove(line: Line, now: number, barThem: boolean, events: {
 		refuse(events, 0, Refusal.NoTurn)
 	else
 		if line.vote ~= nil and line.vote.turn == t then
+			if line.vote.departed ~= nil then
+				emit(events, line.vote.departed)
+			end
 			line.vote = nil
 		end
 		forfeit(line, t, barThem, now, events)

@@ -300,14 +300,18 @@ local function setCard(
 end
 
 local function onGuestLeft(ctx: Ctx, event: Event)
-	unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
+	unseat(ctx, event.id :: number, shiftOutcome(ctx, event.outcome))
+end
+
+local function scoreOf(ctx: Ctx, event: Event): MixLineTypes.Score
+	return if event.deferred == true then assert(ctx.pending, "MixLineApply: missing outgoing set") else ctx
 end
 
 local function onHostLeft(ctx: Ctx, event: Event, now: number)
 	local id = event.id :: number
 	local outcome = shiftOutcome(ctx, event.outcome)
 	if event.gone ~= true then
-		ctx.sets[id] = setCard(ctx, ctx, id, outcome, nil, now)
+		ctx.sets[id] = setCard(ctx, scoreOf(ctx, event), id, outcome, nil, now)
 	end
 	unseat(ctx, id, outcome)
 end
@@ -376,9 +380,7 @@ end
 
 local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	local members = turnPair(event)
-	local score: MixLineTypes.Score = if event.deferred == true
-		then assert(ctx.pending, "MixLineApply: missing outgoing set")
-		else ctx
+	local score = scoreOf(ctx, event)
 	local word = if event.outcome == Outcome.Completed then MixJudge.setWord(score.ratings) else nil
 	local was: { [number]: MixLineRules.Seat } = {}
 	local renewed: { [number]: boolean } = {}

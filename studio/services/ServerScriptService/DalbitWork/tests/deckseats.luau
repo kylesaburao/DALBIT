@@ -244,6 +244,34 @@ test("attachWork: forwards each call; a stale detach leaves a newer attach alone
 	eq(DeckHooks.active(playerA), false, "detached")
 end)
 
+test("a pending vote owns ClockOut and prevents a second DJ booking until settlement", function()
+	local left = false
+	local unbind = DeckHooks.bind({
+		voteShift = function(player, leave)
+			if player ~= playerA then
+				return false
+			end
+			left = leave
+			return true
+		end,
+	})
+	eq(DeckHooks.voteShift(playerB, true), false, "other shifts unchanged")
+	eq(DeckHooks.voteShift(playerA, false), true, "idle clock-out held")
+	eq(left, false, "idle query leaves the decks alone")
+	local seam = mayDjSeam()
+	seam.seat = function(_player, _chip, _retire, _apart)
+		return true
+	end
+	local detach = DeckHooks.attachWork(seam)
+	eq(DeckHooks.seat(playerA, HALL.id, false, false), false, "pending shift cannot be reused")
+	eq(DeckHooks.seat(playerB, HALL.id, false, false), true, "other seats unaffected")
+	detach()
+	eq(DeckHooks.voteShift(playerA, true), true, "ClockOut handled")
+	eq(left, true, "leave requested")
+	unbind()
+	eq(DeckHooks.voteShift(playerA, true), false, "no hold after unbind")
+end)
+
 test("claimHall: claimed until unclaimed; a stale unclaim leaves a newer claim alone", function()
 	-- catches a claim that never ends, or an old unclaim that frees the hall a newer claim holds
 	eq(DeckHooks.hallClaimed(), false, "nothing claimed")

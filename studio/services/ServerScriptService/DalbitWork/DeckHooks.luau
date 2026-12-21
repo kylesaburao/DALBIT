@@ -10,6 +10,7 @@
 --                                 attached (a warn, once until they attach) or when the deck refuses or isn't held
 --   DeckHooks.attach(decks: HypeSeam) -> () -> ()   Work.server: the decks now running; returns the detach, which the script's
 --                                 Scope runs (a stale detach leaves a newer attach alone)
+--   DeckHooks.voteShift(player, leave)   true if a vote controls this shift. With leave, give up the decks through the line.
 --   DeckHooks.stopped(player)     Work.server's forward into the bound handler (nil-safe)
 --   DeckHooks.line(player) -> boolean   Work.server: a press of the line chip (the WORK panel's HALL DJ, from server start) goes
 --                                 to the bound line handler; false when none is bound (a warn, once until one binds)
@@ -57,6 +58,7 @@
 -- is Work.server for the attaches and detaches, and the binding system (DalbitMix) for bind, unbind, claim and unclaim.
 -- ModuleScript at ServerScriptService.DalbitWork.DeckHooks.
 export type Handlers = {
+	voteShift: ((player: Player, leave: boolean) -> boolean)?,
 	stopped: ((player: Player) -> ())?,
 	line: ((player: Player) -> ())?,
 	remove: ((staffPlayer: Player, bar: boolean) -> ())?,
@@ -150,6 +152,11 @@ function DeckHooks.hype(player: Player): boolean
 	return decks.hype(player)
 end
 
+function DeckHooks.voteShift(player: Player, leave: boolean): boolean
+	local h = bound
+	return h ~= nil and h.voteShift ~= nil and h.voteShift(player, leave)
+end
+
 function DeckHooks.stopped(player: Player)
 	local h = bound
 	if h ~= nil and h.stopped ~= nil then
@@ -192,6 +199,9 @@ function DeckHooks.attachWork(w: WorkSeam): () -> ()
 end
 
 function DeckHooks.seat(player: Player, chipId: string, retireNpc: boolean, apart: boolean): boolean
+	if DeckHooks.voteShift(player, false) then
+		return false
+	end
 	local w = seam("seat")
 	return w ~= nil and w.seat(player, chipId, retireNpc, apart)
 end

@@ -61,6 +61,16 @@ local function softOutcome(t: Turn): string
 	return Outcome.Short
 end
 
+-- The departing player gives up the decks immediately. The vote still covers both shifts.
+local function leavePair(line: Line, t: Turn, event: Event, events: { Event })
+	local vote = line.vote
+	if vote ~= nil and vote.turn == t and t.handover and vote.departed == nil then
+		vote.departed = event
+	else
+		emit(events, event)
+	end
+end
+
 function MixLineTurn.finish(line: Line, outcome: string, now: number, events: { Event })
 	local t = line.turn :: Turn
 	local vote = line.vote
@@ -69,6 +79,9 @@ function MixLineTurn.finish(line: Line, outcome: string, now: number, events: { 
 	else
 		if vote ~= nil and vote.turn == t then
 			emit(events, { kind = Kind.VoteFailed, id = t.dj, reason = Reason.Ended })
+			if vote.departed ~= nil then
+				emit(events, vote.departed)
+			end
 			line.vote = nil
 		end
 		emit(events, { kind = Kind.TurnEnd, id = t.dj, other = t.guest, outcome = outcome, count = t.counted })
@@ -236,7 +249,12 @@ function MixLineTurn.leaveDecks(line: Line, id: number, now: number, events: { E
 		-- leaving after all songs counted is Completed, before it Left
 		local outcome = if t.counted >= Turns.Songs then Outcome.Completed else Outcome.Left
 		if guest ~= nil then
-			emit(events, { kind = Kind.HostLeft, id = id, other = guest, count = t.counted, outcome = outcome })
+			leavePair(
+				line,
+				t,
+				{ kind = Kind.HostLeft, id = id, other = guest, count = t.counted, outcome = outcome },
+				events
+			)
 			t.dj, t.guest = guest, nil
 			t.invite = nil
 		else
@@ -244,7 +262,7 @@ function MixLineTurn.leaveDecks(line: Line, id: number, now: number, events: { E
 		end
 	elseif t ~= nil and t.guest == id then
 		t.guest = nil
-		emit(events, { kind = Kind.GuestLeft, id = id, other = t.dj })
+		leavePair(line, t, { kind = Kind.GuestLeft, id = id, other = t.dj }, events)
 	elseif incoming ~= nil and incoming.dj == id then
 		line.incoming = nil
 		emit(events, { kind = Kind.IncomingLeft, id = id })

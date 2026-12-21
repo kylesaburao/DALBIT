@@ -372,6 +372,19 @@ end))
 
 -- ---------------------------------------------------------------- the WORK chip and the staff tools
 scope:add(DeckHooks.bind({
+	voteShift = function(player, leave)
+		local id = player.UserId
+		for _, venueId in order do
+			local line = venues[venueId].line
+			if line.pendingVote(id) then
+				if leave then
+					line.seatEnded(id, MixLineRules.SeatEnd.Asked)
+				end
+				return true
+			end
+		end
+		return false
+	end,
 	line = function(player)
 		if allowed(player, MixNames.Verb.JoinLine) then
 			hall.line.join(player.UserId)
