@@ -9,6 +9,7 @@
 -- toward its level at GlowBright per GlowFade seconds (fading in over about GlowFade), then holds: no pulse.
 --
 --   HandGlow.spots(out, heldKind, spots, hovered, entries, t)   fills out[spotId] = level (cleared first; none empty-handed)
+--   HandGlow.ring(heldKind, preview) -> boolean             a food or drink in hand with no visible ghost
 --   HandGlow.pickLevel(heldKind, hasPick, t) -> number          the pick target's level (0 holding a non-pourer)
 --   HandGlow.mouthLevel(held, atMouth, t) -> number             your head's level
 --   HandGlow.fade(current, target, dt, t) -> number             one step of an outline's opacity toward its level
@@ -17,6 +18,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandGlow. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandGlow.luau.
 
 local Spots = require("./Spots")
+local HandRules = require("./HandRules")
 local HandTarget = require("./HandTarget")
 
 local HandGlow = {}
@@ -45,6 +47,10 @@ function HandGlow.spots(
 	if hovered ~= nil and out[hovered.id] ~= nil then
 		out[hovered.id] = t.GlowBright
 	end
+end
+
+function HandGlow.ring(heldKind: string?, preview: boolean): boolean
+	return not preview and HandRules.holdsFood(heldKind)
 end
 
 function HandGlow.pickLevel(heldKind: string?, hasPick: boolean, t: Tuning): number

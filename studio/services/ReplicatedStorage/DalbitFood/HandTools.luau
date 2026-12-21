@@ -5,9 +5,7 @@
 --   The tool out (out): the character's equipped Tool carrying Kit.Food.Tools.ToolAttr.Kind of a food or drink kind; gear
 -- is none. While one is out the hand targets as empty-handed (the item under the cursor, for a fold, a mix, a bottle
 -- tool's pour or the water bottle's pick) and hover gives the glows: over your own table (seated: the cursor on its
--- top, HandScene's scene.top; on foot: a listed table's spot or item under the ray, else its top's extent) the table's
--- top outline at GlowDim (the Spots/<key> folder's extent, or at a tablet place the found top's part, HandScene.topPart)
--- and its spots as for a held item, the landing spot bright with a ghost of the Tool's model (its utensil left out,
+-- top, HandScene's scene.top; on foot: a listed table's spot or item under the ray, else its top's extent) its spots as for a held item, the landing spot bright with a ghost of the Tool's model (its utensil left out,
 -- standing on its foot) where ToolIntent puts it (answers 18, 73, 141); off it nothing glows, since a click eats. With
 -- no tool out, the hand-held item's ghost is its model the same way when it rides a utensil (a strip off a platter on
 -- its chopsticks: HandGhost), else the model as it is.
@@ -43,8 +41,9 @@
 --       it out the hand is the empty hand: a click loads food into the chopsticks or the scissors cut, and the arm
 --       follows the cursor (holdsTool is false for it)
 --   tools.hover(sense, heldKind, heldModel) -> glowKind?, ghostModel?   at each scan: with a tool out, sets
---       sense.hovered and sense.landing (ToolIntent's) and the top glow; returns the kind the spots glow for and the
+--       sense.hovered and sense.landing (ToolIntent's) for placement; returns the kind the spots glow for and the
 --       ghost's model; with none, heldKind and the ghost's model of heldModel (the character's held item, if any)
+--   tools.ring(sense, place, point)             update the local table cue after preview resolution (nil point hides)
 --   tools.press(sense?, diner?, input) -> handled, HandIntent.Intent?   sense nil: a press with no cursor (a key)
 --   tools.pausedUntil() -> number?                    the server time the use's gesture ends
 --   tools.company(character) -> ToolReact.Company    whether anyone else sits at the table the hand is on (HandCompany):
@@ -90,6 +89,8 @@ local HandTools = {}
 -- rayPoint: the ray's hit), the item under it, and the hover and landing it shows.
 export type Sense = {
 	character: Model,
+	root: BasePart,
+	humanoid: Humanoid,
 	scene: HandScene.Scene,
 	standing: boolean,
 	input: HandAim.Input,
@@ -113,6 +114,7 @@ export type Tools = {
 	holdsTool: (character: Model) -> boolean,
 	seated: (character: Model) -> ToolNames.SeatGear?,
 	hover: (sense: Sense, heldKind: string?, heldModel: Instance?) -> (string?, Instance?),
+	ring: (sense: Sense, place: string?, point: Vector3?) -> (),
 	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
 	pausedUntil: () -> number?,
 	company: (character: Model) -> ToolReact.Company,
@@ -128,9 +130,6 @@ local ROBLOX = table.freeze({
 	ObjectValue = "ObjectValue",
 	Seat = "Seat",
 })
--- the table top's outline among the hand's spot outlines: its id is Hand.ref(key, TOP), apart from every spot's
-local TOP = "Top"
-
 local I, N, W = ToolIntent.INPUT, ToolIntent.INTENT, ToolIntent.WHY
 local ACT = ToolNames.ACT
 -- the Tool's Grade attribute values by value
@@ -181,9 +180,11 @@ function HandTools.new(deps: Deps): Tools
 	-- the ghost made of `source`, a model in a Tool or under the character; owned: it is a copy made here, to destroy
 	local ghost: { source: Instance?, model: Model?, owned: boolean } = { source = nil, model = nil, owned = false }
 	local warnedEmptyGhost = false
-	local topId: string? = nil
-	local topOutline: HandOutline.Outline? = nil
-	local warnedTop: { [string]: boolean } = {}
+	-- Open tables have no assigned place. Keep only the last seated surface while nearby on foot.
+	local lastKey: string? = nil
+	local lastSeat: BasePart? = nil
+	local lastFrame = CFrame.identity
+	local lastTop: HandAim.Top? = nil
 	local reactCfg: ToolReact.Cfg = {
 		ByKind = E.React.ByKind,
 		Order = E.React.Order,
@@ -353,34 +354,36 @@ function HandTools.new(deps: Deps): Tools
 		return ToolHit.hit(view)
 	end
 
-	-- the table top's faint outline under a tool (answers 73, 141): the Spots/<key> folder's own Pivot and Size, or seated
-	-- at a tablet place the found top's part
-	local function top(s: Sense, key: string?)
-		if s.outline ~= topOutline then
-			topOutline, topId = s.outline, nil -- a new hand: its outlines are new
+	function tools.ring(s: Sense, place: string?, point: Vector3?)
+		local scene = s.scene
+		if not s.standing then
+			lastSeat, lastKey = s.humanoid.SeatPart, scene.key
+			lastFrame, lastTop = scene.frame, scene.top
+		elseif
+			lastSeat ~= nil and (lastSeat.Parent == nil or (lastSeat.Position - s.root.Position).Magnitude > E.Reach)
+		then
+			lastSeat, lastKey, lastTop = nil, nil, nil
 		end
-		local id = if key ~= nil then Hand.ref(key, TOP) else nil
-		if id == topId then
+		local key = place or lastKey
+		if point == nil or key == nil or (not s.standing and key ~= scene.key) then
+			s.outline:ring(nil)
 			return
 		end
-		if topId ~= nil then
-			s.outline:spot(topId, nil, 0)
-			s.outline:top(nil, 0)
+		-- Test the real hit against the surface, independent of placement's snap radius and open-table permissions.
+		local on = false
+		if not s.standing or (key == lastKey and lastSeat ~= nil) then
+			local p = lastFrame:PointToObjectSpace(point)
+			on = math.abs(p.Y) <= Kit.Food.Table.SeatTop.Tol and HandAim.onTop(lastTop, p.X, p.Z)
+		else
+			local folder = folderOf(key)
+			local pivot = if folder ~= nil then folder:GetAttribute(Spots.ATTR.Pivot) else nil
+			local size = if folder ~= nil then folder:GetAttribute(Spots.ATTR.Size) else nil
+			if typeof(pivot) == "CFrame" and typeof(size) == "Vector3" then
+				local p = pivot:PointToObjectSpace(point)
+				on = math.abs(p.Y) <= Kit.Food.Table.SeatTop.Tol and ToolHit.inExtent(p.X, p.Z, size.X, size.Z)
+			end
 		end
-		topId = id
-		if id == nil or key == nil then
-			return
-		end
-		local part = if s.standing then nil else s.scene.topPart
-		local folder = if part == nil then folderOf(key) else nil
-		if part ~= nil then
-			s.outline:top(part, H.GlowDim)
-		elseif folder ~= nil then
-			s.outline:spot(id, folder, H.GlowDim)
-		elseif warnedTop[key] ~= true then
-			warnedTop[key] = true
-			warn("HandTools: table " .. key .. " has no Spots folder and no found top: its top shows no outline")
-		end
+		s.outline:ring(if on and (not s.standing or (point - s.root.Position).Magnitude <= E.Reach) then point else nil)
 	end
 
 	-- the ghost's model for `source` (nil: none), kept while the source stands. A Tool's copy is always a copy at its
@@ -413,11 +416,9 @@ function HandTools.new(deps: Deps): Tools
 	function tools.hover(s: Sense, heldKind: string?, heldModel: Instance?): (string?, Instance?)
 		local rec, tool = tools.out(s.character)
 		if rec == nil or tool == nil then
-			top(s, nil)
 			return heldKind, heldModel
 		end
 		local hit = hitFor(s, nil)
-		top(s, if hit.ownTable then hit.key else nil)
 		if not hit.ownTable then
 			return nil, nil
 		end

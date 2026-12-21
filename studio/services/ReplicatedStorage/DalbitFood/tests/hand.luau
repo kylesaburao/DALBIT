@@ -246,6 +246,14 @@ test("glow: empty-handed, only the pick target", function()
 	eq(HandGlow.pickLevel(I.Water, false, T), 0, "a pourer with no glass under it: no glow")
 end)
 
+test("glow: a tabletop ring only for held food or drink without a visible preview", function()
+	eq(HandGlow.ring(I.Strip, false), true, "hand-held food")
+	eq(HandGlow.ring(I.Glass, false), true, "drink tool")
+	eq(HandGlow.ring(I.Glass, true), false, "placement ghost replaces ring")
+	eq(HandGlow.ring(nil, false), false, "empty hand")
+	eq(HandGlow.ring(I.Card, false), false, "photocard")
+end)
+
 test("glow: holding, every valid spot dim and the hovered bright; full spots dark", function()
 	local spots: { Spots.Spot } = {
 		{ id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 },

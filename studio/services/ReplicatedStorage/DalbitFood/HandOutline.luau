@@ -1,7 +1,7 @@
 --!strict
 -- HandOutline: the glows and the ghost on this client (phase 6b3-A, sub-task A2). Thin Roblox glue over HandGlow's
 -- levels: a thin outline in Kit.Food.Hand.GlowColor (the house brass) with no fill. The pick target, your head and a
--- tablet place's found top (HandScene.topPart) take a Highlight each (three in all, well under a client's Highlight
+-- second work target take a Highlight each (three in all, well under a client's Highlight
 -- limit); a spot, which has no geometry of its own (a Configuration), takes a SelectionBox round a local proxy Part laid
 -- at its Pivot and Size, made when the spot first glows and kept until the hand goes. The ghost is a see-through copy of
 -- the held model at the landing. All of it is local to this client, under one folder.
@@ -9,9 +9,10 @@
 --   HandOutline.new(t) -> Outline
 --   outline:pick(target: Instance?, level)        the pick target's outline at a level (0: none)
 --   outline:mouth(head: Instance?, level)
---   outline:top(part: Instance?, level)           a tablet place's table top's outline (its found part; 0: none)
+--   outline:top(part: Instance?, level)           the work client's second target
 --   outline:spot(id, config, level)               a spot's outline (its proxy made on first use)
---   outline:ghost(held: Model?, at: CFrame?)      the ghost of the held model at a landing (nil: none)
+--   outline:ring(point)                         a steady brass ring at the tabletop hit (nil hides)
+--   outline:ghost(held: Model?, at: CFrame?) -> boolean   whether the ghost is showing at a landing
 --   outline:destroy()
 -- t is Kit.Food.Hand (GlowColor, GlowLine, GlowProxy, GhostTransparency, LocalFolder). ModuleScript at
 -- ReplicatedStorage.DalbitFood.HandOutline. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandOutline.luau.
@@ -25,6 +26,7 @@ HandOutline.__index = HandOutline
 export type Tuning = {
 	GlowColor: Color3,
 	GlowLine: number,
+	GlowDim: number,
 	GlowProxy: number,
 	GhostTransparency: number,
 	LocalFolder: string,
@@ -38,6 +40,7 @@ type Fields = {
 	pickLight: Highlight,
 	mouthLight: Highlight,
 	topLight: Highlight,
+	aimRing: CylinderHandleAdornment?,
 	proxies: { [string]: Proxy },
 	ghostOf: Model?,
 	ghostModel: Model?,
@@ -92,6 +95,37 @@ end
 
 function HandOutline.mouth(self: Outline, head: Instance?, level: number)
 	show(self.mouthLight, head, level)
+end
+
+local AIM_RADIUS = 0.2 -- studs, small enough to leave the target visible
+local FLAT = CFrame.Angles(math.pi / 2, 0, 0) -- the cylinder's Z axis normal to the tabletop
+
+local function newRing(self: Outline): CylinderHandleAdornment
+	local t = self.t
+	local ring = Instance.new("CylinderHandleAdornment")
+	ring.Adornee = workspace.Terrain
+	ring.Radius = AIM_RADIUS
+	ring.InnerRadius = AIM_RADIUS - t.GlowLine
+	ring.Height = t.GlowLine / 2
+	ring.Color3 = t.GlowColor
+	ring.Transparency = HandGlow.transparency(t.GlowDim)
+	ring.Visible = false
+	ring.Parent = self.folder
+	return ring
+end
+
+function HandOutline.ring(self: Outline, point: Vector3?)
+	local ring = self.aimRing
+	if point == nil then
+		if ring ~= nil then
+			ring.Visible = false
+		end
+		return
+	end
+	local visible = ring or newRing(self)
+	self.aimRing = visible
+	visible.CFrame = CFrame.new(point + Vector3.yAxis * self.t.GlowLine) * FLAT
+	visible.Visible = true
 end
 
 function HandOutline.top(self: Outline, part: Instance?, level: number)
@@ -157,7 +191,7 @@ local function ghostCopy(self: Outline, held: Model): Model
 	return copy
 end
 
-function HandOutline.ghost(self: Outline, held: Model?, at: CFrame?)
+function HandOutline.ghost(self: Outline, held: Model?, at: CFrame?): boolean
 	if held ~= self.ghostOf then
 		local old = self.ghostModel
 		if old ~= nil then
@@ -168,16 +202,17 @@ function HandOutline.ghost(self: Outline, held: Model?, at: CFrame?)
 	end
 	local g = self.ghostModel
 	if g == nil then
-		return
+		return false
 	end
 	if at == nil then
 		g.Parent = nil
-		return
+		return false
 	end
 	g:PivotTo(at)
 	if g.Parent ~= self.folder then
 		g.Parent = self.folder
 	end
+	return true
 end
 
 function HandOutline.destroy(self: Outline)
