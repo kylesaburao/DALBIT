@@ -37,6 +37,7 @@ export type Event = {
 	voters: number?,
 	approve: boolean?,
 	may: boolean?,
+	deferred: boolean?, -- TurnEnd settles a handover after the vote
 	carryOn: boolean?, -- the turn ended on a rollover: the same DJ carries on in a new turn
 	rough: boolean?, -- the song counted was a house fill
 	blocked: boolean?,
@@ -56,7 +57,6 @@ export type Turn = {
 	fills: number,
 	handover: boolean,
 	voteSpent: boolean,
-	vote: Vote?,
 	invite: Invite?,
 	declines: { [string]: number },
 	misses: number, -- the call-ups the DJ missed in the line before this take, kept if the decks refuse it (MixLineTurn.untake)
@@ -79,6 +79,7 @@ export type Line = {
 	away: { [number]: number }, -- since when a place holder has been out of the music area (MixLinePresence)
 	absent: { [number]: boolean }, -- the players with no character to place (MixLinePresence.setAbsent), true while absent
 	bars: { [number]: number },
+	vote: Vote?, -- MixLineVote owns the ballot, whose turn can outlast a handover
 	turn: Turn?,
 	incoming: Turn?,
 	seats: { [number]: Seat }, -- the one record of who holds a DJ seat (MixLineSeat)
@@ -97,6 +98,7 @@ function MixLineData.new(): Line
 		away = {},
 		absent = {},
 		bars = {},
+		vote = nil,
 		turn = nil,
 		incoming = nil,
 		seats = {},
@@ -140,6 +142,12 @@ end
 function MixLineData.isPair(line: Line, id: number): boolean
 	local t = line.turn
 	return t ~= nil and (t.dj == id or t.guest == id)
+end
+
+-- An outgoing pair awaiting settlement cannot take another seat on the same line.
+function MixLineData.awaitingVote(line: Line, id: number): boolean
+	local vote = line.vote
+	return vote ~= nil and vote.turn ~= line.turn and (vote.turn.dj == id or vote.turn.guest == id)
 end
 
 function MixLineData.isSpent(t: Turn): boolean

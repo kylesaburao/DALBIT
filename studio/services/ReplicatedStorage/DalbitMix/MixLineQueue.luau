@@ -42,7 +42,7 @@ function MixLineQueue.hasCallable(line: Line): boolean
 		return false
 	end
 	for _, id in line.queue do
-		if not isPair(line, id) then
+		if not isPair(line, id) and not MixLineData.awaitingVote(line, id) then
 			return true
 		end
 	end
@@ -64,7 +64,7 @@ function MixLineQueue.callNext(line: Line, now: number, events: { Event })
 		return
 	end
 	for _, id in line.queue do
-		if not isPair(line, id) then
+		if not isPair(line, id) and not MixLineData.awaitingVote(line, id) then
 			local entry = line.entries[id]
 			entry.calledAt = now
 			emit(events, { kind = Kind.CallUp, id = id, at = now, expiresAt = now + LineCfg.CallUpSeconds })

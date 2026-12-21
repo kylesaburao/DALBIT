@@ -33,7 +33,7 @@ function MixLineB2b.invite(line: Line, host: number, guest: number, now: number,
 		refuse(events, host, Refusal.Handover)
 	elseif guest == host then
 		refuse(events, host, Refusal.Self)
-	elseif t.guest ~= nil or t.invite ~= nil then
+	elseif t.guest ~= nil or t.invite ~= nil or MixLineData.awaitingVote(line, guest) then
 		refuse(events, host, Refusal.Busy, guest)
 	elseif not line.hall[guest] then
 		refuse(events, host, Refusal.NotInHall, guest)

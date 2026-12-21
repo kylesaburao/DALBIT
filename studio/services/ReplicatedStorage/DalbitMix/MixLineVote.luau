@@ -7,7 +7,7 @@
 --   start(line, id, now, events), cast(line, id, approve, now, events), check(line, now, events) (pass at once, fail at the deadline)
 --   tally(line), tallyText(line) -- YES <yes so far> OF <needed> NEEDED
 --   remove(line, now, barThem, events) -- staff: a passed vote without the vote
--- A passed vote and a staff removal end the turn as one seat end of the DJ (MixLineSeat.ended, SeatEnd.Removed: Forfeit).
+-- A deferred vote settles only its outgoing pair. For a current turn, a passed vote and a staff removal end the turn as one seat end of the DJ (MixLineSeat.ended, SeatEnd.Removed: Forfeit).
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineVote. Tested through tests/mix_line_rules.luau.
 local MixConfig = require("./MixConfig")
 local MixLineData = require("./MixLineData")
@@ -52,7 +52,7 @@ function MixLineVote.canStartVote(line: Line, now: number): (boolean, string?)
 		return false, Refusal.NoTurn
 	elseif t.handover or line.incoming ~= nil or isSpent(t) then
 		return false, Refusal.Handover
-	elseif t.vote ~= nil then
+	elseif line.vote ~= nil then
 		return false, Refusal.VoteRunning
 	elseif t.voteSpent then
 		return false, Refusal.VoteSpent
@@ -64,10 +64,10 @@ function MixLineVote.canStartVote(line: Line, now: number): (boolean, string?)
 	return true, nil
 end
 
-local function yesCount(line: Line, vote: Vote): number
+local function yesCount(vote: Vote): number
 	local yes = 0
 	for id, approve in vote.ballots do
-		if approve and vote.voters[id] and not isPair(line, id) then
+		if approve and vote.voters[id] and id ~= vote.turn.dj and id ~= vote.turn.guest then
 			yes += 1
 		end
 	end
@@ -75,12 +75,11 @@ local function yesCount(line: Line, vote: Vote): number
 end
 
 function MixLineVote.tally(line: Line): MixLineData.Tally?
-	local t = line.turn
-	local vote = if t ~= nil then t.vote else nil
+	local vote = line.vote
 	if vote == nil then
 		return nil
 	end
-	return { yes = yesCount(line, vote), needed = vote.needed, voters = vote.voterCount, endsAt = vote.endsAt }
+	return { yes = yesCount(vote), needed = vote.needed, voters = vote.voterCount, endsAt = vote.endsAt }
 end
 
 function MixLineVote.tallyText(line: Line): string?
@@ -109,28 +108,44 @@ local function forfeit(line: Line, t: Turn, barThem: boolean, now: number, event
 			bar(line, guest, now, events)
 		end
 	end
-	MixLineSeat.ended(line, dj, MixLineNames.SeatEnd.Removed, now, events)
+	if t == line.turn then
+		MixLineSeat.ended(line, dj, MixLineNames.SeatEnd.Removed, now, events)
+	end
 end
 
 function MixLineVote.check(line: Line, now: number, events: { Event })
-	local t = line.turn
-	local vote = if t ~= nil then t.vote else nil
-	if t == nil or vote == nil then
+	local vote = line.vote
+	if vote == nil then
 		return
 	end
-	local yes = yesCount(line, vote)
-	if yes >= vote.needed then
-		t.vote = nil
+	local t = vote.turn
+	local yes = yesCount(vote)
+	local passed = now < vote.endsAt and yes >= vote.needed
+	if not passed and now < vote.endsAt then
+		return
+	end
+	line.vote = nil
+	local deferred = t ~= line.turn
+	if passed then
 		emit(events, { kind = Kind.VotePassed, id = t.dj, other = t.guest, yes = yes, needed = vote.needed })
 		forfeit(line, t, true, now, events)
-	elseif now >= vote.endsAt then
-		t.vote = nil
+	else
 		emit(events, {
 			kind = Kind.VoteFailed,
 			id = t.dj,
 			yes = yes,
 			needed = vote.needed,
 			reason = Reason.TooFew,
+		})
+	end
+	if deferred then
+		emit(events, {
+			kind = Kind.TurnEnd,
+			id = t.dj,
+			other = t.guest,
+			count = t.counted,
+			deferred = true,
+			outcome = if passed then MixLineNames.Outcome.Forfeit else MixLineNames.Outcome.Completed,
 		})
 	end
 end
@@ -154,7 +169,7 @@ function MixLineVote.start(line: Line, id: number, now: number, events: { Event 
 			needed = needed,
 			endsAt = now + VoteCfg.Seconds,
 		}
-		t.vote, t.voteSpent = vote, true
+		line.vote, t.voteSpent = vote, true
 		emit(events, {
 			kind = Kind.VoteStarted,
 			id = id,
@@ -168,8 +183,8 @@ function MixLineVote.start(line: Line, id: number, now: number, events: { Event 
 end
 
 function MixLineVote.cast(line: Line, id: number, approve: boolean, now: number, events: { Event })
-	local t = line.turn
-	local vote = if t ~= nil then t.vote else nil
+	MixLineVote.check(line, now, events)
+	local vote = line.vote
 	if vote == nil then
 		refuse(events, id, Refusal.NoVote)
 	elseif not vote.voters[id] then
@@ -182,7 +197,7 @@ function MixLineVote.cast(line: Line, id: number, approve: boolean, now: number,
 			kind = Kind.VoteBallot,
 			id = id,
 			approve = approve,
-			yes = yesCount(line, vote),
+			yes = yesCount(vote),
 			needed = vote.needed,
 		})
 		MixLineVote.check(line, now, events)
@@ -194,7 +209,9 @@ function MixLineVote.remove(line: Line, now: number, barThem: boolean, events: {
 	if t == nil then
 		refuse(events, 0, Refusal.NoTurn)
 	else
-		t.vote = nil
+		if line.vote ~= nil and line.vote.turn == t then
+			line.vote = nil
+		end
 		forfeit(line, t, barThem, now, events)
 	end
 end

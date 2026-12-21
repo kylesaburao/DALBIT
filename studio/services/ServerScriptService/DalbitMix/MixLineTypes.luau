@@ -78,7 +78,13 @@ export type Deps = {
 	-- carries a player whose seat ended (any way: MixLine's one rule) off the booth; nil: nobody is moved (the hall)
 	carryOff: ((id: number) -> ())?,
 }
+export type Score = {
+	ratings: { MixNames.RatingName },
+	jobsMoon: { [number]: number },
+}
+
 export type Ctx = {
+	pending: Score?, -- outgoing set awaiting its vote
 	line: MixLineRules.Line,
 	deps: Deps,
 	ratings: { MixNames.RatingName },

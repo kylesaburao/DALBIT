@@ -1,7 +1,7 @@
 --!strict
 -- MixLineNames: the names the DJ line rules share, defined once (docs/detail-notes/61/dj-workflow.md sections 1, 2 and 4). Pure Luau,
 -- no Roblox API; requires WorkNames (the shift book's names).
---   Kind     -- event kinds: Joined, LeftLine, CallUp, Missed, Dropped, TookDecks, HandoverBegan, HandoverCancelled, TurnEnd,
+--   Kind     -- event kinds: Joined, LeftLine, CallUp, Missed, Dropped, TookDecks, HandoverBegan, HandoverCancelled, TurnPending, TurnEnd,
 --               SongCounted, InviteSent, InviteExpired, InviteDeclined, GuestJoined, GuestLeft, HostLeft, IncomingLeft, VoteStarted,
 --               VoteBallot, VotePassed, VoteFailed, Barred, Refused, LineClosed and LineOpened (the line paused and resumed:
 --               MixLineRules.setClosed; LineClosed's id is the player whose call the pause withdrew, nil with none)
@@ -62,6 +62,7 @@ local Kind = table.freeze({
 	TookDecks = "TookDecks" :: "TookDecks",
 	HandoverBegan = "HandoverBegan" :: "HandoverBegan",
 	HandoverCancelled = "HandoverCancelled" :: "HandoverCancelled",
+	TurnPending = "TurnPending" :: "TurnPending",
 	TurnEnd = "TurnEnd" :: "TurnEnd",
 	SongCounted = "SongCounted" :: "SongCounted",
 	InviteSent = "InviteSent" :: "InviteSent",
