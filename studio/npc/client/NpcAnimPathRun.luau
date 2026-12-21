@@ -12,7 +12,7 @@
 --   NpcAnimPathRun.step(run, now) -> Pose?   -- the pose to write this frame: pathAt(path, now) from the walk's start
 --                                            -- to its end, the end pose once more when it is reached, then nil (the
 --                                            -- end held); nil before the start (the server's start pose stands) and
---                                            -- with no walk
+--                                            -- with no walk. Consume immediately: each leg reuses its interpolated pose.
 --   NpcAnimPathRun.speed(run, now) -> number? -- the walk's flat speed (studs a second) while it runs, for the gait (the
 --                                            -- anchored root's velocity is 0); nil otherwise
 -- now: ListenerClock.now() for a Server path (the clock every client places Server records on).
@@ -22,17 +22,17 @@ local NpcAnimPathRun = {}
 
 export type Pose = { x: number, y: number, z: number, yaw: number }
 export type Path = { clock: string, start: number, duration: number, from: Pose, to: Pose }
-export type PathAt = (path: Path, now: number) -> Pose
+export type PathAt = (path: Path, now: number, out: Pose?) -> Pose
 
-export type Run = { pathAt: PathAt, path: Path?, nextPath: Path?, done: boolean }
+export type Run = { pathAt: PathAt, path: Path?, nextPath: Path?, pose: Pose?, done: boolean }
 
 function NpcAnimPathRun.new(pathAt: PathAt): Run
-	return { pathAt = pathAt, path = nil, nextPath = nil, done = false }
+	return { pathAt = pathAt, path = nil, nextPath = nil, pose = nil, done = false }
 end
 
 function NpcAnimPathRun.set(run: Run, path: Path?)
 	if path == nil then
-		run.path, run.nextPath, run.done = nil, nil, false
+		run.path, run.nextPath, run.pose, run.done = nil, nil, nil, false
 	elseif run.path == nil then
 		run.path, run.done = path, false
 	else
@@ -44,7 +44,7 @@ end
 local function advance(run: Run, now: number)
 	local nextPath = run.nextPath
 	if nextPath ~= nil and now >= nextPath.start then
-		run.path, run.nextPath, run.done = nextPath, nil, false
+		run.path, run.nextPath, run.pose, run.done = nextPath, nil, nil, false
 	end
 end
 
@@ -62,7 +62,8 @@ function NpcAnimPathRun.step(run: Run, now: number): Pose?
 		run.done = true
 		return path.to
 	end
-	return run.pathAt(path, now)
+	run.pose = run.pathAt(path, now, run.pose)
+	return run.pose
 end
 
 function NpcAnimPathRun.speed(run: Run, now: number): number?

@@ -650,6 +650,25 @@ local function walkPath(): any
 	}
 end
 
+test("interpolation storage belongs to one walk and never aliases an endpoint", function()
+	local run = NpcAnimPathRun.new(NpcAnimPlace.pathAt)
+	local other = NpcAnimPathRun.new(NpcAnimPlace.pathAt)
+	local path = walkPath()
+	NpcAnimPathRun.set(run, path)
+	NpcAnimPathRun.set(other, path)
+	local pose = assert(NpcAnimPathRun.step(run, STAMP), "expected walk start")
+	local second = assert(NpcAnimPathRun.step(other, STAMP), "expected second walk start")
+	assert(pose ~= second and pose ~= path.from and pose ~= path.to, "shared pose")
+	eq(NpcAnimPathRun.step(run, STAMP + 1), pose, "same storage")
+	near(pose.x, 3, "updated in place")
+	near(second.x, 0, "other walk stays at start")
+	eq(NpcAnimPathRun.step(run, STAMP + path.duration), path.to, "published endpoint")
+	NpcAnimPathRun.set(run, walkPath())
+	local nextPose = NpcAnimPathRun.step(run, STAMP)
+	assert(nextPose ~= nil and nextPose ~= pose, "new walk needs separate storage")
+	near(pose.x, 3, "new walk leaves the old sample alone")
+end)
+
 test("a walk moves the body from its start to its end, then holds the end written once", function()
 	local run = NpcAnimPathRun.new(NpcAnimPlace.pathAt)
 	eq(NpcAnimPathRun.step(run, STAMP), nil, "no walk")

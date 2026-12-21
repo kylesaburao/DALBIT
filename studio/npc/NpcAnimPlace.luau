@@ -15,8 +15,9 @@
 --                                           -- modulo length; a one-shot at or past length is ended at length. Before
 --                                           -- it starts: 0, not ended. A length of 0 or less (an AnimationTrack's
 --                                           -- Length reads 0 until it loads) gives 0, not ended: place it once loaded
---   NpcAnimPlace.pathAt(path, now) -> Pose  -- an NpcAnimRecord path's pose at now: from to to, linear over duration
---                                           -- and clamped at both ends; the yaw turns the short way round
+--   NpcAnimPlace.pathAt(path, now, out?) -> Pose  -- an NpcAnimRecord path's pose at now: from to to, linear over duration
+--                                           -- and clamped at both ends; the yaw turns the short way round. Pass a separate
+--                                           -- output pose to reuse its storage
 -- ModuleScript at ServerScriptService.DalbitNpcs.NpcAnimPlace and, through the symlink
 -- studio/npc/client/NpcAnimPlace.luau, at ReplicatedStorage.DalbitNpcs.NpcAnimPlace (one source). Tested by
 -- studio/npc/tests/npcanim.luau.
@@ -64,7 +65,7 @@ local function turn(a: number, b: number, u: number): number
 	return a + d * u
 end
 
-function NpcAnimPlace.pathAt(p: PathRecord, now: number): Pose
+function NpcAnimPlace.pathAt(p: PathRecord, now: number, out: Pose?): Pose
 	local u
 	if p.duration <= 0 then
 		u = if now >= p.start then 1 else 0
@@ -72,7 +73,13 @@ function NpcAnimPlace.pathAt(p: PathRecord, now: number): Pose
 		u = math.clamp((now - p.start) / p.duration, 0, 1)
 	end
 	local a, b = p.from, p.to
-	return { x = lerp(a.x, b.x, u), y = lerp(a.y, b.y, u), z = lerp(a.z, b.z, u), yaw = turn(a.yaw, b.yaw, u) }
+	local x, y, z = lerp(a.x, b.x, u), lerp(a.y, b.y, u), lerp(a.z, b.z, u)
+	local yaw = turn(a.yaw, b.yaw, u)
+	if out == nil then
+		return { x = x, y = y, z = z, yaw = yaw }
+	end
+	out.x, out.y, out.z, out.yaw = x, y, z, yaw
+	return out
 end
 
 return table.freeze(NpcAnimPlace)
