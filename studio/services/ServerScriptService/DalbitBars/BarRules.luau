@@ -46,6 +46,10 @@ function BarRules.markOwner(pieces: { { attrs: { [string]: any } } }, ownerAttr:
 end
 
 function BarRules.trayOf(tray, towerItem: string)
+	-- Kitchen shares the basket across lanes. Only the drink ticket carries the tower.
+	if tray.items.Drink == nil then
+		return tray, 0
+	end
 	local payload = tray.payload
 	local basket = type(payload) == "table" and payload.basket
 	local towers = if type(basket) == "table" then basket[towerItem] or 0 else 0

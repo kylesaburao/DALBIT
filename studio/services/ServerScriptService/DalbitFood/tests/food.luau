@@ -1090,6 +1090,28 @@ test("personal: the mover's own drinks only; another's drink, their own meat and
 	eq(FoodRules.personal(entry("Nope", 7), 7, ITEMS, MOVE_T, A), false, "no such item")
 end)
 
+test("ticketMove: keep the whole drink round where the tower can be served", function()
+	local tower = assert(MenuData.find(MenuData.items, Kit.Bars.Tower.Item))
+	local basket = { [tower.key] = 1, Soju = 2 }
+	local player = {}
+	local config = Kit.Food.Table
+	local round = {
+		owner = player,
+		isPlayer = true,
+		items = FoodRules.classes(basket, MenuData.items, config),
+		payload = { basket = basket },
+	}
+	local grill = Kit.Food.Menu.DefaultPlace
+	eq(FoodRules.ticketMove(round, player, false, config, tower, grill), nil, "mixed round stays")
+	eq(FoodRules.ticketMove(round, player, true, config, tower, grill), nil, "shared move respects service")
+	eq(FoodRules.ticketMove(round, player, false, config, tower, tower.places[1]), "all", "compatible booth")
+	eq(basket.Soju, 2, "other drinks preserved")
+	eq(basket[tower.key], 1, "tower preserved")
+	basket[tower.key] = nil
+	round.items = FoodRules.classes(basket, MenuData.items, config)
+	eq(FoodRules.ticketMove(round, player, false, config, tower, grill), "all", "ordinary drinks follow")
+end)
+
 test("ticketMove: the mover's drinks whole or split off; on shared every player's and gift's ticket; never a party's", function()
 	local me, other = "me", "other"
 	local function ticket(owner, items, isPlayer)

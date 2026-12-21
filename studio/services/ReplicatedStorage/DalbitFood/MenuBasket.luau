@@ -63,14 +63,14 @@ function MenuBasket.new(V: any): Basket
 
 	local function canAdd(key: string, open: MenuData.Open?): boolean
 		local total = MenuData.total(items)
-		return count(key) < maxItem
+		return count(key) < MenuData.itemLimit(key, maxItem)
 			and total < maxOrder
 			and (items[key] ~= nil or MenuData.lines(items) < maxLines)
 			and (open == nil or MenuData.full(total + 1, open, V) == nil)
 	end
 
 	local function change(key: string, by: number, open: MenuData.Open?): boolean
-		if by > 0 and not canAdd(key, open) then
+		if by ~= -1 and (by ~= 1 or not canAdd(key, open)) then
 			return false
 		end
 		local n = count(key) + by
