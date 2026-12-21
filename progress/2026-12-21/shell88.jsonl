@@ -1,0 +1,11 @@
+{"id":"shell88:1","writer":"shell88","seq":1,"t":"2026-12-21T18:17:12.763Z","task":"shell88:brief88","kind":"start","owner":"shell88","title":"HUD shell and Settings","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT-hud88","branch":"hud88","host_pid":51596}
+{"id":"shell88:2","writer":"shell88","seq":2,"t":"2026-12-21T18:35:09.169Z","task":"shell88:brief88","kind":"done","result":"pass","sha":"e01698cb0"}
+{"id":"shell88:3","writer":"shell88","seq":3,"t":"2026-12-21T18:37:20.958Z","task":"shell88:brief88rail","kind":"start","owner":"shell88","title":"HUD disc consistency and pane integration","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT-hud88","branch":"hud88","host_pid":11265}
+{"id":"shell88:4","writer":"shell88","seq":4,"t":"2026-12-21T18:44:08.708Z","task":"shell88:brief88rail","kind":"done","result":"pass","sha":"838ea9fdf"}
+{"id":"shell88:5","writer":"shell88","seq":5,"t":"2026-12-21T18:47:49.065Z","task":"shell88:brief88playb","kind":"start","owner":"shell88","title":"Play B phone corrections","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT-hud88","branch":"hud88","host_pid":51596}
+{"id":"shell88:6","writer":"shell88","seq":6,"t":"2026-12-21T18:52:57.739Z","task":"shell88:brief88playb","kind":"done","result":"pass","sha":"6745b652e"}
+{"id":"shell88:7","writer":"shell88","seq":7,"t":"2026-12-21T19:12:22.972Z","task":"shell88:brief88seq","kind":"start","owner":"shell88","title":"Continuous icon spacing","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT-hud88","branch":"hud88","host_pid":90146}
+{"id":"shell88:8","writer":"shell88","seq":8,"t":"2026-12-21T19:21:22.717Z","task":"shell88:brief88seq","kind":"done","result":"pass","sha":"e73b6667a"}
+{"id":"shell88:9","writer":"shell88","seq":9,"t":"2026-12-21T19:25:21.282Z","task":"shell88:brief88e","kind":"start","owner":"shell88","title":"Seat and dormant disc visibility","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT-hud88","branch":"hud88","host_pid":51596}
+{"id":"shell88:10","writer":"shell88","seq":10,"t":"2026-12-21T19:27:25.200Z","task":"shell88:brief88e","kind":"done","result":"pass","sha":"98014d957"}
+{"id":"shell88:11","writer":"shell88","seq":11,"t":"2026-12-21T19:31:26.531Z","task":"shell88:brief88menu","kind":"start","owner":"shell88","title":"Seated menu prompt","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT-hud88","branch":"hud88","host_pid":51596}
