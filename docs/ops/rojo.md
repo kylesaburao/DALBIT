@@ -132,6 +132,9 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
 
 ## The director: serving
 
+In Codex use [Codex command lifetime](#codex-command-lifetime) below
+when running these steps.
+
 Run the launcher from the main clone (`DALBIT` by default). The MOONLIGHT serve
 and auto-pull use the checkout containing the script. Test places use the
 sibling directories listed in its `DIR` table.
@@ -146,6 +149,70 @@ source for ports, checkouts and placeIds. The steps it runs:
    builder's push reaches the place in about 20 s without asking:
    `while true; do git fetch -q origin main && git merge -q --ff-only origin/main; sleep 15; done`
 3. A new or resumed director restarts both at once.
+
+### Codex command lifetime
+
+The launcher checks each port **before** it exits. In a managed Codex
+command, its background processes can disappear as the command session
+ends. `nohup` handles a terminal hangup. It does not move a process out
+of the command's process group or guarantee survival of session cleanup.
+The PID files remain on disk even when the processes have gone.
+
+On 2026-12-21 both ports returned HTTP 200 inside the launcher. The next
+check found both listeners absent, HTTP 000 and auto-pull down. A separate
+`nohup sleep 30` was alive inside its launching command and gone a few
+seconds later, before its timeout. With the command session held open,
+both servers and auto-pull stayed alive in that session's process group
+even after their parent changed to PID 1. This isolates a command-lifetime
+problem without assuming which signal ended the first processes.
+
+1. From the main clone run `tools/director/places.sh status` with access
+   to host processes and localhost. Reuse healthy ports. Run only missing
+   ports through the launcher. Include 34872 if auto-pull needs restoring
+   (the launcher leaves an answering listener alone).
+2. Use a dedicated Codex `exec_command` with `tty: true`, a short initial
+   yield (for example `yield_time_ms: 9000`) and host access where required.
+   Keep a foreground command alive for the lifetime of the services.
+   For example, to start MOONLIGHT and TestPlace together in zsh, use
+   the following command. Adapt the ports to the actual assignment.
+
+   ```zsh
+   set -u
+   ports=(34872 34874)
+   tools/director/places.sh serve "${ports[@]}"
+   logs=/private/tmp/moonlight-director
+   pids=()
+   for port in "${ports[@]}"; do
+     if [[ -r $logs/rojo-$port.pid ]]; then
+       pids+=("$(<"$logs/rojo-$port.pid")")
+     fi
+     if [[ $port == 34872 && -r $logs/autopull.pid ]]; then
+       pids+=("$(<"$logs/autopull.pid")")
+     fi
+   done
+   for pid in "${pids[@]}"; do
+     while kill -0 "$pid" 2>/dev/null; do sleep 30; done
+   done
+   ```
+
+3. The tool should yield a running session ID. Preserve that session.
+   In the same tool invocation, after the yield, run a separate
+   `exec_command` for `tools/director/places.sh status`. Confirm HTTP 200
+   on each requested port and auto-pull up for main. This checks that
+   another command can reach the servers. It does not prove plugin sync.
+   Immediately follow [Connected, and reconnecting](#connected-and-reconnecting)
+   for the newly started listeners. Confirm the lock in each place.
+4. If Studio cannot connect, repeat status from outside the serving
+   session. For HTTP 000 check the recorded PID with `ps` and inspect
+   `rojo-<port>.log` and `autopull.log` in the log directory above.
+   If the process is gone, restart the missing service as above. For
+   HTTP 200 check the plugin's port, place ID and lock before blaming
+   the launcher. Leave healthy listeners running.
+
+Do not interrupt the serving session to free a command slot. On close-up
+use `tools/director/places.sh stop` per [PAUSE](../PAUSE.md). The foreground
+command exits after its services stop. A new Codex session should check
+status before relying on any saved session ID.
 
 ## Rojo quirks (the user, 2026-10-31)
 
