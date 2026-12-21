@@ -61,4 +61,41 @@ local _, release = acquire(arrived)
 assert(table.concat(arrivals) == "ABCD" and connections == 1 and scans == 3, "first subscriber did not get one arrival")
 release()
 assert(connections == 0, "observer left Building connected")
-print("1 passed, 0 failed")
+-- A music reader can populate the cache before RaveRig starts. Each venue
+-- needs its own arrival even when the last script scanned belongs elsewhere.
+local present: { [string]: boolean } = { club = true, second = true }
+local stream: (string) -> () = function(_candidate)
+	error("no subscription")
+end
+local multi = Locator.new(function()
+	return "building"
+end, function(_building: string, found: (string) -> ())
+	stream = found
+	found("club")
+	found("second")
+	return function() end
+end, function(candidate: string, _building: string)
+	return present[candidate] == true
+end, function(candidate: string)
+	return candidate == "club"
+end)
+local readClub, releaseClub = multi()
+table.clear(arrivals)
+local _, releaseAll = multi(arrived)
+assert(table.concat(arrivals, ",") == "club,second", "late observer missed a venue")
+assert(readClub() == "club", "other venue displaced club")
+present.club = false
+assert(readClub() == nil, "other venue supplied missing club beat")
+present.club = true
+stream("club")
+present.second = false
+present.third = true
+stream("third")
+assert(table.concat(arrivals, ",") == "club,second,club,third" and readClub() == "club", "streamed venues lost")
+releaseAll()
+table.clear(arrivals)
+local _, releaseAgain = multi(arrived)
+assert(table.concat(arrivals, ",") == "club,third", "replay retained departed venue")
+releaseAgain()
+releaseClub()
+print("2 passed, 0 failed")
