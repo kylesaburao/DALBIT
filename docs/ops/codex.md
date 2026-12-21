@@ -48,6 +48,15 @@ may see. A handoff records past assignments. Route to IDs active in this session
   their required skill discovery. The parent prepares place context before
   handing a player-only checklist to a fresh playtester.
 
+## Keep Rojo running in Codex
+
+The director uses the [Rojo launcher](rojo.md#codex-command-lifetime)
+in a dedicated, long-running Codex command session. Keep its session ID
+with the active ports in the live handoff. A completed command and PID
+files alone do not establish that Studio can connect. Check the ports
+from a second command before asking the user to connect. Reuse healthy
+serves across turns and compaction.
+
 ## Maintain one contract
 
 Edit behavior once in `.claude/agents/<role>.md`. Claude loads it directly.
