@@ -167,7 +167,12 @@ even after their parent changed to PID 1. This isolates a command-lifetime
 problem without assuming which signal ended the first processes.
 
 1. From the main clone run `tools/director/places.sh status` with access
-   to host processes and localhost. Reuse healthy ports. Run only missing
+   to host processes and localhost. A sandbox that blocks `ps` and local
+   connections can report HTTP 000 and auto-pull down for healthy services.
+   This occurred during the same session while a host check returned 200
+   on both ports and found the original processes. In that case rerun
+   status with `sandbox_permissions: "require_escalated"` before acting.
+   Reuse healthy ports. Run only missing
    ports through the launcher. Include 34872 if auto-pull needs restoring
    (the launcher leaves an answering listener alone).
 2. Use a dedicated Codex `exec_command` with `tty: true`, a short initial
