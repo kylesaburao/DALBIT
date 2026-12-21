@@ -141,6 +141,25 @@ test("a disconnected listener hears nothing more", function()
 	check(heard == 1, "heard " .. heard)
 end)
 
+test("closing one client disconnects its whole wire and leaves another live", function()
+	local one, _, replyOne = wire()
+	local two, _, replyTwo = wire()
+	local first, second = SkyCarPilotRemote.link(one), SkyCarPilotRemote.link(two)
+	local heard = 0
+	first.onRows(function()
+		heard += 1
+	end)
+	second.onRows(function()
+		heard += 1
+	end)
+	replyOne(REPLY.Rows, {}, nil)
+	first.disconnect()
+	replyOne(REPLY.Rows, {}, nil)
+	replyTwo(REPLY.Rows, {}, nil)
+	second.disconnect()
+	check(heard == 2, "stale or missing wire notifications " .. heard)
+end)
+
 print(passed .. " passed, " .. #failed .. " failed")
 if #failed > 0 then
 	error("tests failed: " .. table.concat(failed, ", "))

@@ -13,6 +13,10 @@
 -- in the project folder.
 local HudViewportRules = {}
 
+-- The confining frame is transparent to the layout system, even after the
+-- override is cleared. A nil parent name denotes a direct ScreenGui child.
+HudViewportRules.RootName = "ViewportOverrideRoot"
+
 -- a screen in px and whether it is touch first
 export type Screen = { width: number, height: number, touch: boolean }
 
@@ -34,4 +38,15 @@ function HudViewportRules.area(guiW: number, guiH: number, real: Screen, screen:
 	return math.max(0, guiW - real.width + screen.width), math.max(0, guiH - real.height + screen.height)
 end
 
+-- Move a box between origins in the same absolute GUI coordinate space.
+function HudViewportRules.translate(
+	x: number,
+	y: number,
+	fromX: number,
+	fromY: number,
+	toX: number,
+	toY: number
+): (number, number)
+	return x + fromX - toX, y + fromY - toY
+end
 return table.freeze(HudViewportRules)

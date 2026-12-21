@@ -153,7 +153,7 @@ Play or test-place move started for it.
   and its billboard's live properties, and have the user look if a picture is needed; don't spend Plays chasing it.
 - An Opus verifier compares each capture with its board and the house rules (one row per label, margins and padding,
   12 px text, 44 px targets, nothing clipped or overlapping) and the production UI principles (stage 2), and sends the builder numbered fixes.
-- The builder fixes through an implementer; the playtest recaptures only the states that changed.
+- The builder fixes through an implementer; the playtest recaptures only the states that changed. Combine related corrections in one Play. Report independently verified fixes as soon as they pass, without waiting for unrelated screens.
 - Exit: the verifier passes every state, or 3 rounds. Then the director sends the user the final captures
   (`ops/captures.md`), with anything left open.
 - **Every screen change runs this stage** (the user, 2026-11-11: "Have you been taking screenshots at all for play tests? ... I had to manually tell you about the UI issue", then "just do it"), not only a new screen: a fix, a bug-loop item or any landing that

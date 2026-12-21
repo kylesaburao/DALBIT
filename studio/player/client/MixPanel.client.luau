@@ -8,7 +8,7 @@
 -- Thin wiring: the state it draws, chooses verbs from and hands MixWave is the DJ's merged state, MixEngine.state of the
 -- venue's chain (names.audio), with MixEngine.flags; it reads them again on each MixEngine.changed of that chain and repaints
 -- at once, so a press shows the moment it is made (brief 61 item 193). It re-lays the panel out when the screen size or the
--- input kind (inputKind) changes (both through HudViewport; the DECKS disc also follows the camera, HudViewport.watchCamera), draws the state at MixConfig.Wave.StateHz while the panel is
+-- input kind (inputKind) changes (both through HudViewport; the DECKS disc follows HudHost), draws the state at MixConfig.Wave.StateHz while the panel is
 -- open, shows the rating word MixNames.Remote.Rated brings for MixConfig.Rating.ShowSeconds, and sends the DJ's requests
 -- through MixNames.Remote.Request: every deck verb through MixEngine.press (applied at once, sent stamped) and the continuous
 -- values through MixEngine.set and stamp; LEAVE and INVITE B2B as they are. The panel is one of the edge panels (MixPanelEdge over EdgeSlot.panel, one open
@@ -94,6 +94,7 @@ local MixPanelNames = require("../DalbitMix/MixPanelNames")
 local MixPanelReopenPrompt = require("./MixPanelReopenPrompt")
 local MixPanelText = require("./MixPanelText")
 local MixPanelView = require("./MixPanelView")
+local Console = require("./MixConsoleView")
 local MixState = require("../DalbitMix/MixState")
 local PlayerNames = require("./PlayerNames")
 local Scope = require("../DalbitShared/Scope")
@@ -109,7 +110,6 @@ local DECKS_BOX = EdgeBox.name(D.EdgeBoxAttribute, D.EdgeDecks)
 local InputKind, Tab = MixPanelNames.InputKind, MixPanelNames.Tab
 local Element, DeckPart = MixPanelNames.Element, MixPanelNames.DeckPart
 local Deck, Remote = MixNames.Deck, MixNames.Remote
-local HALF = 0.5
 
 type WaveDeps = {
 	getState: () -> MixState.MixState?,
@@ -297,7 +297,6 @@ local function openConfirm()
 	confirm.open(result.panel, result.scale, inputKind() == InputKind.Gamepad)
 	refreshAccess()
 end
-local keyRow = MixKeyRow.new(gui, scope)
 -- the access the panel follows, one snapshot (the mode, the decks the player owns, the confirm up) taken again on each change
 -- of the state, the line's state or the confirm; the view is repainted only when it changes
 local access: MixPanelAccess.Access = { mode = MixPanelAccess.Mode.Closed, mine = {} }
@@ -428,6 +427,10 @@ local panelHooks: MixPanelInput.PanelHooks = {
 }
 
 local input: MixPanelInput.Input
+local console = Console.new(gui, scope, edge.close, function()
+	page.closeShown(deckShown)
+end, panelHooks.close)
+local keyRow = MixKeyRow.new(console.hints, scope)
 -- the request remote, warned once when it isn't there yet
 local function remoteFor(what: string): RemoteEvent?
 	local remote = requestRemote
@@ -491,7 +494,7 @@ input = MixPanelInput.new({
 	page = page,
 })
 
--- the DECKS edge disc's own GUI, under the topbar's inset as every other edge disc's, so EdgeSlot's column is theirs
+-- the DECKS edge disc's own GUI, with its safe origin translated by HudRail
 local discGui = Instance.new("ScreenGui")
 discGui.Name = DISC_GUI_NAME
 discGui.ResetOnSpawn = false
@@ -517,8 +520,6 @@ local disc = EdgeDisc.new(discGui, {
 	label = MixNames.Words.Mixer,
 	onActivated = panelHooks.toggle,
 })
-disc.root.AnchorPoint = Vector2.new(1, HALF)
-disc.root.Visible = false
 
 -- Kit.Display's spacing EdgeSlot places the disc by, and the HUD scale's clamp
 local SPACING: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
@@ -558,30 +559,14 @@ local function railFit(): (number, MixPanelFit.Safe, number)
 	return safe.right + EdgeSlot.extent(count, HudViewport.area(discGui).Y, s, SPACING, jumpTop, safe.right), safe, s
 end
 
--- the disc's place among the right-edge discs present, at the HUD scale; it only places, never re-lays the panel out
-local function placeDisc()
-	local s, present, jumpTop = railInputs()
-	local guiH, safeRight = HudViewport.area(discGui).Y, safeInsets().right
-	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, guiH, s, SPACING, jumpTop, safeRight)
-	-- while another panel covers the rail on a phone the disc hides (EdgeSlot.shows), as every other disc does
-	local shows = EdgeSlot.shows(D.EdgeDecks, player:GetAttribute(D.EdgeCoverAttribute))
-	disc.root.Visible = discShown and slot ~= nil and shows
-	if slot ~= nil then
-		disc.root.Size = UDim2.fromOffset(slot.size, slot.size)
-		disc.root.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
-	end
-end
 -- a disc coming or going or the jump button moving re-places the disc and re-lays the panel out beside the rail
 for _, connection in
 	EdgeSlot.watch(player, D.EdgePresence, function()
-		placeDisc()
 		relayout()
 	end, D.EdgeJumpAttribute)
 do
 	scope:add(connection)
 end
-scope:add(discGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeDisc))
-scope:add(player:GetAttributeChangedSignal(D.EdgeCoverAttribute):Connect(placeDisc))
 
 local chat = MixPanelChat.new(scope)
 local lists: MixPanelLists.Lists
@@ -738,6 +723,7 @@ local function paint()
 	end
 	local mode = accessMode()
 	extras.title = headerTitle()
+	console.title(headerTitle())
 	extras.tools = page.tools()
 	extras.grid = { [Deck.A] = page.settings(Deck.A), [Deck.B] = page.settings(Deck.B) }
 	-- a deck another player owns names them while the panel is the player's own (a back to back partner's)
@@ -797,7 +783,7 @@ relayout = function()
 		title = { words = words, width = MixPanelView.rowWidth(MixPanelNames.Tone.Value, words) },
 		measure = MixPanelText.rowWidth, -- every word laid out at its measured width, so labels show whole
 	}
-	local result = MixPanelLayout.compute(layoutInput)
+	local result = console.layout(layoutInput)
 	if not open and not built and size.X > 0 and size.Y > 0 then
 		-- the panel's pieces made once, hidden, before any take, so the first open shows a Panel frame that already has
 		-- its size (EdgeBox reads it as the frame shows); the closed layout below then hides them
@@ -820,6 +806,7 @@ relayout = function()
 		GuiService.SelectedObject = nil -- a closed list's row is not left selected
 	end
 	view.layout(result)
+	console.draw(view.frames)
 	refreshAccess() -- TOOLS reads the pages now open
 	input.setLayout(result)
 	input.setOpen(open)
@@ -846,7 +833,6 @@ relayout = function()
 	local shown = hasPanel() and not tabsDisc
 	if shown ~= discShown then
 		discShown = shown
-		placeDisc()
 		player:SetAttribute(D.EdgeDecksAttribute, if shown then true else nil)
 	end
 	reopen.show(hasPanel(), open)
@@ -947,7 +933,6 @@ end)
 scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
 for _, connection in
 	HudViewport.watch(function()
-		placeDisc()
 		relayout()
 	end)
 do
@@ -955,7 +940,6 @@ do
 end
 for _, connection in
 	HudViewport.watchCamera(function()
-		placeDisc()
 		relayout()
 	end)
 do

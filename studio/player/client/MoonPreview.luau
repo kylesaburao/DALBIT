@@ -41,6 +41,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Fusion = require("../Packages/Fusion")
 local Catalogue = require("../DalbitShared/Catalogue")
 local CelebNames = require("../DalbitCeleb/CelebNames")
 local Kit = require("../DalbitShared/Kit")
@@ -629,10 +630,64 @@ local function iconOf(m: Mounted)
 	glyph.Position = UDim2.fromScale(CENTRE.X, CENTRE.Y)
 end
 
--- the mount's content for its kind
+-- The social board uses a flat, diagonal engraving for the shop grid.
+-- Keep product detail interactive with the catalogue's actual 3D model.
+local STICKS = table.freeze({
+	chopsticks_lacquer = { 0x302426, 0xeda775 },
+	chopsticks_red_lacquer = { 0xa83439, 0xffc778 },
+	chopsticks_bangjja_brass = { 0xc79250, 0xffe1a0 },
+	chopsticks_najeon = { 0x0f1216, 0x88e1dc },
+	chopsticks_titanium_2100 = { 0x87949e, 0xdde8f0 },
+	gold_moon_chopsticks = { 0xc79250, 0xffe1a0 },
+	obsidian_chopsticks = { 0x0c0c11, 0xbbcfff },
+})
+local function colour(value: number): Color3
+	return Color3.fromHex(string.format("%06x", value))
+end
+local function engraving(m: Mounted, finish: { number })
+	local scope = Fusion.scoped(Fusion)
+	m.sceneScope.add(function()
+		Fusion.doCleanup(scope)
+	end)
+	-- The board's engraving is 92 units long with the handles 14 apart.
+	local height = 92
+	local ink, trim = colour(finish[1]), colour(finish[2])
+	local scene = scope:New("Frame")({
+		Parent = m.frame,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Rotation = -43,
+	}) :: Frame
+	local function paint(x: number, y: number, w: number, h: number, tint: Color3, angle: number?)
+		scope:New("Frame")({
+			Parent = scene,
+			AnchorPoint = CENTRE,
+			Position = UDim2.fromScale(0.5 + x / height, (y + h / 2) / height),
+			Size = UDim2.fromScale(w / height, h / height),
+			Rotation = angle or 0,
+			BackgroundColor3 = tint,
+			BorderSizePixel = 0,
+		})
+	end
+	for _, x in { -7, 7 } do
+		paint(x, 0, 8, 30, ink)
+		paint(x, 30, 6, 31, ink)
+		paint(x, 61, 4, 31, ink)
+		paint(x - 2, 1, 1, 27, ink:Lerp(NEUTRAL_TINT, 0.5))
+		paint(x - 1, 35, 1, 48, ink:Lerp(NEUTRAL_TINT, 0.5))
+		for _, y in { 8, 11, 25 } do
+			paint(x, y, 8, 2, trim)
+		end
+		paint(x, 16, 5, 5, trim, 45)
+	end
+end
+
 local function fill(state: State, m: Mounted)
 	local kind = m.spec.kind
-	if kind == KIND.Icon then
+	local finish: { number }? = STICKS[m.spec.key]
+	if m.role == ROLE.Card and finish ~= nil then
+		engraving(m, finish)
+	elseif kind == KIND.Icon then
 		iconOf(m)
 	elseif kind == KIND.Card then
 		local living = state.living

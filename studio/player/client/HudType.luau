@@ -8,7 +8,7 @@
 --   HudType.Label(scope, { spec: UsedAs<HudTypes.TextSpec> }) -> TextLabel   one line on spec.tier at spec.strength
 --       (default Full), its words in capitals unless spec.keep (a HudText.Keep reason, fixed at the first spec), aligned
 --       spec.align (default Left); clear, as wide and tall as its words (AutomaticSize XY). A spec of another tier
---       rescales it (HudText.scale, the ratio of the tier's px to the made size's). With `fit` (item 186.3) it is one
+--       resizes it. Supply compact (a boolean or state) for the screen hierarchy, omit for reference tiers. With `fit` (item 186.3) it is one
 --       line in a width (fit.width, px at ReferenceHeight, or with none the width its parent lays it out at, read from
 --       its AbsoluteSize under its ancestors' UIScales): HudTypeRules.fit gives its tier and words (widths
 --       HudFontMetrics', as shown): the spec's tier where its words fit there, else the next tier down, and past that
@@ -81,16 +81,18 @@ local function roomOf(scope: HudProps.Scope, label: TextLabel, fit: HudProps.Tex
 	return own
 end
 
-type Shown = { spec: HudTypes.TextSpec, tier: HudNames.Tier, words: string }
+local COMPACT = HudTypeRules.screenSizes(HudLook.screen(true))
+local REGULAR = HudTypeRules.screenSizes(HudLook.screen(false))
+type Shown = { spec: HudTypes.TextSpec, tier: HudNames.Tier, words: string, pixels: number }
 
 -- the tier and words a spec shows: its own, or with `fit` HudTypeRules.fit's for its words as shown in `width`
-local function shown(spec: HudTypes.TextSpec, width: number?): Shown
+local function shown(spec: HudTypes.TextSpec, width: number?, size: (HudNames.Tier) -> number): Shown
 	if width == nil then
-		return { spec = spec, tier = spec.tier, words = spec.text }
+		return { spec = spec, tier = spec.tier, words = spec.text, pixels = size(spec.tier) }
 	end
 	local words = if spec.keep ~= nil then spec.text else string.upper(spec.text)
-	local tier: HudNames.Tier, fitted = HudTypeRules.fit(spec.tier, words, width, HudFontMetrics.width, tierPx)
-	return { spec = spec, tier = tier, words = fitted }
+	local tier: HudNames.Tier, fitted = HudTypeRules.fit(spec.tier, words, width, HudFontMetrics.width, size)
+	return { spec = spec, tier = tier, words = fitted, pixels = size(tier) }
 end
 
 local function Label(scope: HudProps.Scope, props: HudProps.TextProps): TextLabel
@@ -109,13 +111,15 @@ local function Label(scope: HudProps.Scope, props: HudProps.TextProps): TextLabe
 	end
 	local state = scope:Computed(function(use): Shown
 		local spec: HudTypes.TextSpec = use(props.spec)
-		return shown(spec, if room ~= nil then use(room) else nil)
+		local compact = props.compact
+		local size = if compact == nil then tierPx elseif use(compact) then COMPACT else REGULAR
+		return shown(spec, if room ~= nil then use(room) else nil, size)
 	end)
 	scope:Observer(state):onBind(function()
 		local now = peek(state)
 		local spec = now.spec
 		local l = look(now.tier, spec.strength)
-		HudText.scale(label, px(l.size) / px(made.size))
+		HudText.pixels(label, now.pixels)
 		HudText.role(label, l.role)
 		HudText.text(label, now.words)
 		label.TextXAlignment = ALIGN[if spec.align ~= nil then spec.align else HudNames.Align.Left]

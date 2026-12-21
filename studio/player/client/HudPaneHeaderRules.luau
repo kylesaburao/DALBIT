@@ -27,13 +27,21 @@ local HudPaneHeaderRules = {}
 HudPaneHeaderRules.Part = Part
 HudPaneHeaderRules.Reason = Reason
 
+-- Preserve the immediate return target when its name will not fit.
+function HudPaneHeaderRules.breadcrumb(parent: string?, available: number, needed: number): string
+	if parent == nil or needed > available then
+		return "‹"
+	end
+	return "‹  " .. parent
+end
+
 function HudPaneHeaderRules.parts(spec: HudTypes.HeaderSpec): { Part }
 	local out: { Part } = {}
 	if spec.back ~= nil then
 		table.insert(out, Part.Back)
 	end
 	table.insert(out, Part.Title)
-	if spec.tag ~= nil and spec.tag ~= "" then
+	if spec.tag ~= nil and spec.tag ~= "" and (spec.back == nil or spec.tag ~= spec.parent) then
 		table.insert(out, Part.Tag)
 	end
 	if spec.trailing ~= nil then

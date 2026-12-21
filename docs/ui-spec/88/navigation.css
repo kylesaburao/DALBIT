@@ -1,0 +1,79 @@
+/* A single inline path. The current page keeps the board's title tier. */
+#game .panel .nav-head {
+  justify-content:flex-start;
+  gap:12px;
+  padding-bottom:12px;
+}
+#game .panel .nav-head > .hint {
+  flex:none;
+  margin-left:auto;
+  white-space:nowrap;
+}
+#game .panel .nav-head > .hint:empty {display:none}
+#game .nav-head .nav-title {flex:none;white-space:nowrap}
+#game .panel .nav-head.nav-wrap .nav-title {
+  flex:1 1 auto;
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+#game .panel .nav-head .nav-path {
+  display:flex;
+  align-items:center;
+  flex:none;
+  gap:12px;
+}
+#game .nav-path .nav-link {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  height:44px;
+  padding:0 4px;
+  border-radius:8px;
+  color:var(--dim);
+  font-size:var(--meta,13px);
+  white-space:nowrap;
+}
+#game .nav-path .nav-link[hidden] {display:none}
+#game .nav-path .nav-link:is(:hover,:focus-visible) {
+  color:var(--led);
+  background:none;
+  box-shadow:none;
+}
+#game .nav-path .nav-link:first-child::before,
+#game .nav-path .nav-link[hidden] + .nav-link::before {
+  content:'';
+  width:9px;
+  height:9px;
+  transform:rotate(-45deg);
+  border-top:2px solid var(--led);
+  border-left:2px solid var(--led);
+}
+#game .nav-path .nav-link:not([hidden]) + .nav-link::before,
+#game .nav-path:not(.nav-short)::after {
+  content:'';
+  width:1px;
+  height:16px;
+  background:var(--ring);
+  transform:skew(-18deg);
+}
+#game .nav-path.nav-short .nav-link span {display:none}
+#game.compact .panel .nav-head {
+  margin-top:-8px;
+  padding-bottom:0;
+  gap:8px;
+}
+#game.compact .nav-path .nav-link {font-size:12px}
+
+/* With Back in the header, the action sampler and recipient picker have
+   different row counts. Keep the final visible row whole at phone height. */
+#game.study.compact[data-state=controls] .nav-head + .body .disabled {
+  grid-column:span 2;
+}
+#game.compact[data-state=gift] .nav-head + .body {max-height:212px}
+#game.compact[data-state=gift] .nav-head + .body .soc-tile {
+  padding-block:4px;
+  height:48px;
+}
+#game.study[data-state=controls] .nav-head > .hint {display:none}

@@ -66,6 +66,7 @@ local function viewAt(state: SkyCarRide.RiderState, car: CarState, now: number, 
 	local rider = SkyCarRide.new()
 	rider.state = state
 	local viewCar: SkyCarRide.ViewCar = {
+		owned = false,
 		state = car,
 		countdownEnds = 10,
 		arrivesAt = 30,
@@ -145,6 +146,22 @@ test("a Failed lands on the press it answers, holds, and goes with its view", fu
 	assert(model.result ~= nil and model.result.key == AWAY.key, "the row's Notice")
 	SkyCarHudModel.setView(model, viewAt(S.Seated, CAR.Boarding, 3))
 	assert(model.result == nil, "a new kind of view drops the result")
+end)
+
+test("route follows the actual flight clock and a refusal cannot cross touchdown", function()
+	local model = newModel()
+	local duration = 20
+	local origin = "DEPARTURE"
+	SkyCarHudModel.setView(model, viewAt(S.Locked, CAR.Flying, 20), origin, duration)
+	assert(model.origin == origin and model.progress == 0.5, "halfway route")
+	SkyCarHudModel.skip(model)
+	SkyCarHudModel.setView(model, viewAt(S.Locked, CAR.Flying, 25), origin, duration)
+	assert(model.progress == 0.75 and model.pressed ~= nil, "tick keeps in-flight skip")
+	SkyCarHudModel.setView(model, viewAt(S.Landed, CAR.Landed, 30, AWAY.name), AWAY.name)
+	SkyCarHudModel.fail(model, VERB.Skip)
+	assert(model.result == nil and model.progress == 1 and model.origin == origin, "arrival discards stale refusal")
+	SkyCarHudModel.setView(model, nil)
+	assert(model.origin == "" and model.progress == 0, "route cleared when leaving")
 end)
 
 test("each press reaches its own action", function()

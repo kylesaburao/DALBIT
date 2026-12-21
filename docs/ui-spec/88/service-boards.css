@@ -1,0 +1,61 @@
+/* Carried tools stay inside the free interval between movement controls. */
+#game .carry {position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);max-width:calc(100% - 2 * (var(--side) + 116px))}
+#game .carry.touch {left:calc(50% - 40px);max-width:calc(100% - 2 * var(--side) - 312px)}
+#game .carry-track {display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;position:relative;scroll-snap-type:x mandatory}
+#game .carry-slot {scroll-snap-align:start;flex:none;position:relative;width:56px;height:56px;background:#101316eb;border-radius:14px}
+#game .carry-slot > * {position:absolute;pointer-events:none}
+#game .carry-slot[aria-pressed=true] {background:#32383d}
+#game .carry-ring {inset:0;width:100%;height:100%}
+#game .glow .carry-ring {color:#c0adff}
+#game .shaker .carry-ring {color:var(--brass)}
+#game .carry-key {top:4px;left:8px}
+#game .carry-art {inset:12px 8px 4px;width:40px;height:40px}
+#game .carry-slot.cup .carry-art {opacity:.5;width:28px;height:28px;inset:8px 13px}
+#game .carry-empty {font-size:12px;bottom:5px;left:0;right:0}
+#game .carry-name {position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:8px 16px;border-radius:24px;font-size:13px}
+#game .carry-name[data-full] {font-size:16px}
+#game .drink-meter {position:absolute;bottom:var(--bottom);left:var(--side);color:var(--dim);pointer-events:none}
+#game .drink-meter.touch {bottom:calc(var(--bottom) + 104px);left:calc(var(--side) + 44px)}
+#game .drink-meter div {display:flex;gap:4px;margin-top:4px;justify-content:center}
+#game .drink-meter i {border-radius:50%;width:5px;height:5px;background:#dee4ec33}
+#game .drink-meter i:first-child {background:var(--led)}
+#game .svc-grid {display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px}
+#game .svc-grid button.btn,#game .svc-taps button.btn,#game .svc-jumps button.btn {font-size:13px;padding:0 8px;white-space:normal;line-height:1.15}
+#game.compact .svc-grid button.btn,#game.compact .svc-taps button.btn,#game.compact .svc-jumps button.btn {font-size:12px}
+#game .svc-bar .body>.svc-grid button {border-radius:10px;line-height:1.4}
+#game .svc-bar [data-tap]:disabled {color:var(--dim);box-shadow:inset 0 0 0 1px var(--edge)}
+#game .svc-recipe {display:flex;gap:8px;justify-content:space-between;font-size:14px;min-height:24px;align-items:center}
+#game .svc-recipe>:last-child {color:var(--dim)}
+#game .svc-taps {display:flex;gap:8px;overflow:auto;scrollbar-width:thin}
+#game .svc-taps .btn {flex:none;min-width:68px;background:#dee4ec14;box-shadow:none}
+#game .svc-empty {display:flex;align-items:center;justify-content:center;height:44px}
+#game .svc-tray {border-top:1px solid var(--edge);padding-top:8px}
+#game .svc-tray .svc-grid .btn {font-size:var(--action,14px)}
+#game.compact .svc-bar .head {margin-top:-8px;padding-bottom:0}
+#game.compact .svc-bar .foot {padding:0}
+#game.compact .svc-recipe {font-size:12px}
+#game .svc-jumps {display:grid;grid-template-columns:52px 1fr 52px 1fr 1fr;gap:8px}
+#game .svc-on {background:#dee4ec20;box-shadow:inset 0 0 0 2px var(--led)}
+#game .svc-sr {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+#game .act-deck .svc-bank button.btn {padding:0 4px;font-size:12px}
+#game .svc-vip {min-height:96px}
+#game .svc-vip .notice {display:grid;place-items:center;height:44px;font-size:14px}
+#game .btn.robux {background:#3fa66b;color:#121212;box-shadow:none;font-size:15px}
+#game .btn.robux:hover {background:#68c48c}
+#game .btn.robux:focus-visible {outline-color:#121212}
+
+#game.compact .svc-title.stack {gap:2px}
+#game.compact .svc-title .svc-recipe {gap:12px;font-size:12px;min-height:0;margin-bottom:4px}
+#game.compact .svc-bar .body {max-height:96px}
+#game.compact .svc-bar .body>.svc-grid {grid-auto-rows:44px}
+#game .carry-track {touch-action:pan-x}
+#game .carry-slot:hover .carry-art {transform:rotate(-8deg)}
+@media(prefers-reduced-motion: reduce){#game .carry-slot:hover .carry-art {transform:none}}
+
+#game .carry.touch .carry-art:not(.cup *) {top:8px}
+
+
+@container (max-height:680px) {
+ #game:not(.compact) .act-jog > svg {width:68px;height:68px}
+ #game:not(.compact) .act-deck .act-wave {height:36px}
+}

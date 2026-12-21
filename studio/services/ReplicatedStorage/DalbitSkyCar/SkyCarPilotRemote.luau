@@ -7,6 +7,7 @@
 --   SkyCarPilotRemote.link(wire) -> Client       a client over `wire` { fire(verb, arg?), listen(fn) -> disconnect, warn(message) }
 --   SkyCarPilotRemote.connect(remote) -> Client  a client over a RemoteEvent (SkyCarPilotRemote.link of its FireServer and
 --                                                OnClientEvent)
+--   client.disconnect()              releases this client’s wire subscription at the end of its screen lifetime
 --   client.summon()                  SUMMON SKY CAR
 --   client.sendAway(car)             SEND AWAY: nil sends the sender's own car (instant); a registry number is staff's send of
 --                                    another player's car (Rows' row.car)
@@ -58,6 +59,7 @@ export type Wire = {
 	warn: (message: string) -> (),
 }
 export type Client = {
+	disconnect: () -> (),
 	summon: () -> (),
 	sendAway: (car: number?) -> (),
 	lock: () -> (),
@@ -144,7 +146,7 @@ function SkyCarPilotRemote.link(wire: Wire): Client
 	local sections: Listeners<Section> = {}
 	local rows: Listeners<{ Row }> = {}
 	local failures: Listeners<Failed> = {}
-	wire.listen(function(reply: unknown, a: unknown, b: unknown)
+	local disconnect = wire.listen(function(reply: unknown, a: unknown, b: unknown)
 		if reply == REPLY.Section then
 			local section = SkyCarPilotRemote.parseSection(a)
 			if section == nil then
@@ -169,6 +171,7 @@ function SkyCarPilotRemote.link(wire: Wire): Client
 		end
 	end)
 	local client: Client = {
+		disconnect = disconnect,
 		summon = function()
 			wire.fire(VERB.Summon, nil)
 		end,

@@ -9,9 +9,11 @@
 --   a change of either asks the server for the section again. GET VIP is brief 61's pass purchase: ProfileState.send of
 --   BuyRobux for the VIP pass, the request the STORE tab's BUY R$ sends.
 -- Every connection is in this script's scope; it ends with the script.
+-- A place without a sky car bay can omit the service. Bind once if it arrives.
 local Players = game:GetService("Players")
 
 local ProfileState = require("../DalbitPlayer/ProfileState")
+local whenChild = require("../DalbitPlayer/LineWhenChild")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local SkyCarPilotNames = require("./SkyCarPilotNames")
@@ -49,44 +51,47 @@ local function plate(): SkyCarPilotRules.Plate?
 end
 
 -- the remote is a child of this script's folder (ReplicatedStorage.DalbitSkyCar)
-local remoteEvent = script.Parent:WaitForChild(SkyCarPilotNames.Remote)
-if not remoteEvent:IsA("RemoteEvent") then
-	error("SkyCarVip: " .. SkyCarPilotNames.Remote .. " is not a RemoteEvent")
-end
-local remote = SkyCarPilotRemote.connect(remoteEvent)
-
-local tab = SkyCarVipTab.new({
-	flow = flow,
-	remote = remote,
-	getVip = function()
-		ProfileState.send(Kit.Profile.Actions.BuyRobux, Kit.Store.Kinds.Pass, Kit.Store.VipPass)
-	end,
-	now = now,
-	plate = plate,
-})
-life:add(tab.destroy)
-SkyCarVipFlow.plate(flow, plate())
-SkyCarVipTab.install(tab)
-
-life:add(remote.onSection(function(section: SkyCarPilotRemote.Section)
-	SkyCarVipFlow.section(flow, section, now())
-	tab.changed()
-end))
-life:add(remote.onFailed(function(failed: SkyCarPilotRemote.Failed)
-	if failed.what == VERB.Summon or failed.what == VERB.SendAway then
-		SkyCarVipFlow.failed(flow, failed, now())
-		tab.changed()
+local function attach(remoteEvent: Instance)
+	if not remoteEvent:IsA("RemoteEvent") then
+		error("SkyCarVip: " .. SkyCarPilotNames.Remote .. " is not a RemoteEvent")
 	end
-end))
-for _, attribute in { names.vip, names.staff } do
-	life:add(player:GetAttributeChangedSignal(attribute):Connect(function()
-		SkyCarVipFlow.plate(flow, plate())
-		remote.askSection()
+	local remote = SkyCarPilotRemote.connect(remoteEvent)
+	life:add(remote.disconnect)
+
+	local tab = SkyCarVipTab.new({
+		flow = flow,
+		remote = remote,
+		getVip = function()
+			ProfileState.send(Kit.Profile.Actions.BuyRobux, Kit.Store.Kinds.Pass, Kit.Store.VipPass)
+		end,
+		now = now,
+		plate = plate,
+	})
+	life:add(tab.destroy)
+	SkyCarVipFlow.plate(flow, plate())
+	SkyCarVipTab.install(tab)
+
+	life:add(remote.onSection(function(section: SkyCarPilotRemote.Section)
+		SkyCarVipFlow.section(flow, section, now())
 		tab.changed()
 	end))
+	life:add(remote.onFailed(function(failed: SkyCarPilotRemote.Failed)
+		if failed.what == VERB.Summon or failed.what == VERB.SendAway then
+			SkyCarVipFlow.failed(flow, failed, now())
+			tab.changed()
+		end
+	end))
+	for _, attribute in { names.vip, names.staff } do
+		life:add(player:GetAttributeChangedSignal(attribute):Connect(function()
+			SkyCarVipFlow.plate(flow, plate())
+			remote.askSection()
+			tab.changed()
+		end))
+	end
+	remote.askSection()
 end
-remote.askSection()
 
 life:add(script.Destroying:Connect(function()
 	life:clean()
 end))
+whenChild(script.Parent, SkyCarPilotNames.Remote, life, attach)

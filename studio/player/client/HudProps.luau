@@ -30,25 +30,46 @@ export type UsedAs<T> = Fusion.UsedAs<T>
 -- fit: one line that steps down a tier before it cuts (HudTypeRules.fit) in `width` px at ReferenceHeight, or, with
 -- no width, in the width its parent lays it out at
 export type TextFit = { width: UsedAs<number>? }
-export type TextProps = { spec: UsedAs<HudTypes.TextSpec>, fit: TextFit? }
+export type TextProps = { spec: UsedAs<HudTypes.TextSpec>, fit: TextFit?, compact: UsedAs<boolean>? }
 
-export type AmountProps = { spec: UsedAs<HudTypes.AmountSpec> }
+export type AmountProps = { compact: UsedAs<boolean>?, spec: UsedAs<HudTypes.AmountSpec> }
 
 -- width and compact are the placing group's and fixed for the button's life
-export type ButtonProps = { spec: UsedAs<HudTypes.ButtonSpec>, width: HudNames.Width, compact: boolean? }
+export type ButtonProps = {
+	ringColor: Color3?,
+	spec: UsedAs<HudTypes.ButtonSpec>,
+	width: HudNames.Width,
+	compact: boolean?,
+	screenCompact: UsedAs<boolean>?,
+}
 
-export type ToggleProps = { spec: UsedAs<HudTypes.ToggleSpec> }
+export type EndCapProps = { button: GuiButton, compact: UsedAs<boolean>, content: Fusion.Child, right: boolean? }
+export type ToggleProps = { spec: UsedAs<HudTypes.ToggleSpec>, compact: UsedAs<boolean>? }
+
+export type SliderProps = {
+	accent: Color3?,
+	active: UsedAs<boolean>?,
+	spec: UsedAs<HudTypes.SliderSpec>,
+	compact: UsedAs<boolean>,
+}
+export type TrackProps = {
+	accent: Color3?,
+	labels: { string },
+	selected: UsedAs<number>,
+	onPick: (number) -> (),
+	compact: UsedAs<boolean>,
+}
 
 -- groups
 
-export type NoticeProps = { spec: UsedAs<HudTypes.NoticeSpec> }
+export type NoticeProps = { compact: UsedAs<boolean>?, spec: UsedAs<HudTypes.NoticeSpec> }
 
 -- slots fixes the stack's height for its life; rows swap in place
 export type StackProps = { slots: number, rows: UsedAs<{ HudTypes.StackRow }> }
 
 export type PriceProps = { spec: UsedAs<HudTypes.PriceSpec> }
 
-export type HeaderProps = { spec: UsedAs<HudTypes.HeaderSpec> }
+export type HeaderProps = { accent: Color3?, spec: UsedAs<HudTypes.HeaderSpec>, compact: UsedAs<boolean>? }
 
 -- the caller owns the rows' states (a pick sets its own row Selected); onPick fires for a row that takes a press
 -- columns: an action list's column widths when lists share them (a GOALS group's sections); else the list's own
@@ -94,6 +115,12 @@ export type FadedPaneProps<T> = {
 
 -- an EdgePanel's disc name is fixed for its life; its size is per tab set
 export type EdgePanelProps = {
+	compact: UsedAs<boolean>?,
+	bodyHeight: UsedAs<number>?,
+	tabsVisible: UsedAs<boolean>?, -- defaults to compact on a scrolling panel
+	footer: Fusion.Child?,
+	footerHeight: UsedAs<number>?, -- fixed below the scrolling body, zero hides
+	onScrollFrame: ((ScrollingFrame) -> ())?, -- once on construction, owned by this scope
 	player: Player,
 	name: string, -- its disc's name in Kit.Display.EdgeButtons
 	width: UsedAs<number>,
@@ -109,7 +136,7 @@ export type EdgePanelProps = {
 export type CardProps = { spec: UsedAs<HudTypes.CardSpec>, size: UsedAs<Vector2> }
 
 -- a SlotPill's slot is fixed for its life; a nil spec hides it
-export type SlotPillProps = { slot: HudNames.Slot, spec: UsedAs<HudTypes.SlotPillSpec?> }
+export type SlotPillProps = { compact: UsedAs<boolean>?, slot: HudNames.Slot, spec: UsedAs<HudTypes.SlotPillSpec?> }
 
 -- the components' APIs
 
@@ -122,6 +149,8 @@ export type AmountApi = { Amount: (scope: Scope, props: AmountProps) -> Frame }
 
 export type ButtonApi = { Button: (scope: Scope, props: ButtonProps) -> TextButton }
 
+export type SliderApi = { Slider: (scope: Scope, props: SliderProps) -> TextButton }
+export type TrackApi = { Track: (scope: Scope, props: TrackProps) -> (Frame, { TextButton }) }
 export type ToggleApi = { Toggle: (scope: Scope, props: ToggleProps) -> TextButton }
 
 export type NoticeApi = { Notice: (scope: Scope, props: NoticeProps) -> Frame }

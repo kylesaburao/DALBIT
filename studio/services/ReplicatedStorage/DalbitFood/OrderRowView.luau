@@ -1,20 +1,16 @@
 --!strict
 -- One tablet's order row in the world (brief 71; docs/detail-notes/71/order-row-design.md section 6), a Fusion tree: a
 -- BillboardGui (Adornee the tablet's Screen part, in the player's PlayerGui, a fixed size in studs, always facing the
--- camera) holding a UIScale'd row Frame, in which each shown item is an OrderRowIcon and, past the cap, a +N chip
--- (HudChips) stands at the end. The existing AwayRingGui rings and HudChips are mounted inside the Fusion row as
--- components; the row's own size, scale and visibility are Fusion state.
+-- camera) holding the ServiceRings illustrations, progress arcs and overflow count.
 --
 --   OrderRowView.new(deps) -> View
 --       deps.Kit        ReplicatedStorage.DalbitShared.Kit
 --       deps.adornee    the tablet's Screen part
 --       deps.gui        the player's PlayerGui
 --       deps.lift       studs from the adornee's centre up to the row's centre
---       deps.modelOf    (item key) -> a model template or nil (the one builder's output; never baked here)
 --   View.set(entries, now)   the tablet's decoded entries (OrderRowRules.decode): the row's icons are
 --                            OrderRowRules.row's, up to Kit.Food.OrderRow.MaxIcons, the rest folded into +N
---   View.step(now, yaw)      each icon's ring, opacity and badge from the rules at server time `now`; the models at
---                            `yaw` degrees; a landed icon past its fade is dropped and the row closes up
+--   View.step(now) updates the timed rings and removes landed items after fade.
 --   View.destroy()
 -- Sizes: the row is drawn at design px (an icon is `IconChips` chip heights across) and the UIScale makes that icon
 -- IconStuds across in the world, from the BillboardGui's AbsoluteSize when it changes (OrderRowFit); the row is hidden
@@ -23,10 +19,9 @@
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderRowView. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderRowView.luau in the project folder.
 local Fusion = require("../Packages/Fusion")
-local HudChips = require("../DalbitPlayer/HudChips")
 local HudText = require("../DalbitPlayer/HudText")
 local OrderRowFit = require("./OrderRowFit")
-local OrderRowIcon = require("./OrderRowIcon")
+local Rings = require("./ServiceRings")
 local OrderRowRules = require("./OrderRowRules")
 
 local OrderRowView = {}
@@ -36,11 +31,10 @@ export type Deps = {
 	adornee: BasePart,
 	gui: Instance,
 	lift: number,
-	modelOf: (item: string) -> Model?,
 }
 export type View = {
 	set: (entries: { OrderRowRules.Entry }, now: number) -> (),
-	step: (now: number, yaw: number) -> (),
+	step: (now: number) -> (),
 	destroy: () -> (),
 }
 
@@ -49,7 +43,7 @@ local CLEAR, CENTRE = 1, 0.5
 local NAME = table.freeze({ Gui = "OrderRow", Row = "Row", More = "More", MoreChip = "MoreChip" })
 local MORE_ORDER = 1000 -- after every icon in the row's layout
 
-type Slot = { icon: OrderRowIcon.Icon, data: OrderRowRules.Icon }
+type Slot = { icon: Rings.Order, data: OrderRowRules.Icon }
 
 function OrderRowView.new(deps: Deps): View
 	local Kit = deps.Kit
@@ -101,13 +95,10 @@ function OrderRowView.new(deps: Deps): View
 		},
 	}) :: Frame
 	local moreHost = rowFrame:FindFirstChild(NAME.More) :: Frame
-	local moreChip = HudChips.chip(
-		moreHost,
-		{ text = "", face = HudText.Face.World, size = HudText.Size.Control, height = R.BadgeFraction * side }
-	)
-	moreChip.root.Name = NAME.MoreChip
-	moreChip.root.AnchorPoint = Vector2.new(CENTRE, CENTRE)
-	moreChip.root.Position = UDim2.fromScale(CENTRE, CENTRE)
+	local moreChip = Rings.badge(scope, moreHost, R.BadgeFraction * side)
+	moreChip.Name = NAME.MoreChip
+	moreChip.AnchorPoint = Vector2.new(CENTRE, CENTRE)
+	moreChip.Position = UDim2.fromScale(CENTRE, CENTRE)
 
 	local function fitTo(size: Vector2)
 		local fit = OrderRowFit.fit(size.Y, side)
@@ -139,7 +130,7 @@ function OrderRowView.new(deps: Deps): View
 
 	local cfg = R
 	local look = R.Look
-	local LOOK: { [string]: OrderRowIcon.Look } = {
+	local LOOK: { [string]: Rings.Look } = {
 		Waiting = { lit = false, ring = look.WaitRing, icon = look.WaitDim },
 		Cooking = { lit = false, ring = look.Rest, icon = look.Cooking },
 		Lit = { lit = true, ring = look.Lit, icon = look.Lit },
@@ -178,7 +169,7 @@ function OrderRowView.new(deps: Deps): View
 			local slot = shown[data.item]
 			if slot == nil then
 				slot = {
-					icon = OrderRowIcon.new(rowFrame, { Kit = Kit, side = side, model = deps.modelOf(data.item) }),
+					icon = Rings.order(rowFrame, data.item, side),
 					data = data,
 				}
 				shown[data.item] = slot
@@ -196,7 +187,7 @@ function OrderRowView.new(deps: Deps): View
 		slots:set(#row.shown + (if row.more > 0 then 1 else 0))
 		moreShown:set(row.more > 0)
 		if row.more > 0 then
-			HudChips.text(moreChip, "+" .. row.more)
+			HudText.text(moreChip, "+" .. row.more)
 		end
 	end
 
@@ -205,7 +196,7 @@ function OrderRowView.new(deps: Deps): View
 		entries = next
 		rebuild(now)
 	end
-	function view.step(now: number, yaw: number)
+	function view.step(now: number)
 		for _, item in order do
 			if OrderRowRules.gone(shown[item].data, now, cfg) then
 				rebuild(now)
@@ -225,7 +216,6 @@ function OrderRowView.new(deps: Deps): View
 				elseif data.phase == P.Waiting then LOOK.Waiting
 				else LOOK.Cooking
 			slot.icon.set(fraction, alpha, l, data.count)
-			slot.icon.aim(yaw)
 		end
 	end
 	function view.destroy()

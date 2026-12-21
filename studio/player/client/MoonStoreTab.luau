@@ -444,4 +444,16 @@ function MoonStoreTab.focusOn(draw: Draw, target: MoonPaneRules.Store)
 	draw.render()
 end
 
+MoonStoreTab.InEclipse = IN_ECLIPSE
+function MoonStoreTab.item(draw: Draw, s: MoonStoreRules.Sections, t: Tile): MoonPaneRules.PaneItem
+	local cat = draw.state.catalogue
+	local extra = MoonStoreRules.extras(t, s, {
+		set = if cat ~= nil then MoonStoreRules.vipItems(cat, Catalogue.Sale.Vip) else {},
+		vipPass = Kit.Store.VipPass,
+		photoPass = Kit.PhotoMode.PassKey,
+		filters = FILTERS,
+	}, draw.V)
+	local spec = MoonPreviewRules.spec({ key = t.key, source = MoonStoreRules.source(t.kind) }, Catalogue, KINDS)
+	return MoonStoreRules.paneItem(t, draw.V, spec, extra)
+end
 return table.freeze(MoonStoreTab)

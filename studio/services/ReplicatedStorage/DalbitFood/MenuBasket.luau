@@ -13,6 +13,8 @@
 --   basket.isEmpty() -> boolean
 --   basket.canAdd(key, open?) -> boolean   whether one more of `key` fits the limits and, once the server has sent the
 --                                    table's open items (`open`, MenuData's Open), their caps
+--   basket.canSet(key, quantity, open?), basket.set(key, quantity, open?) -> boolean   checks or commits a draft
+--                                    atomically against current caps. Reductions (including zero) always fit.
 --   basket.change(key, by, open?) -> boolean   adds `by` (one more, or one less) of `key`; false (and nothing changes)
 --                                    when an add does not fit (canAdd)
 --   basket.held(open?) -> string?    why the open-items caps hold the order (MenuData.held), nil while it may go
@@ -38,6 +40,8 @@ export type Basket = {
 	total: () -> number,
 	isEmpty: () -> boolean,
 	canAdd: (key: string, open: MenuData.Open?) -> boolean,
+	canSet: (key: string, quantity: number, open: MenuData.Open?) -> boolean,
+	set: (key: string, quantity: number, open: MenuData.Open?) -> boolean,
 	change: (key: string, by: number, open: MenuData.Open?) -> boolean,
 	held: (open: MenuData.Open?) -> string?,
 	take: () -> MenuData.Basket,
@@ -61,25 +65,35 @@ function MenuBasket.new(V: any): Basket
 		return if n ~= nil then n else 0
 	end
 
-	local function canAdd(key: string, open: MenuData.Open?): boolean
-		local total = MenuData.total(items)
-		return count(key) < MenuData.itemLimit(key, maxItem)
-			and total < maxOrder
-			and (items[key] ~= nil or MenuData.lines(items) < maxLines)
-			and (open == nil or MenuData.full(total + 1, open, V) == nil)
-	end
-
-	local function change(key: string, by: number, open: MenuData.Open?): boolean
-		if by ~= -1 and (by ~= 1 or not canAdd(key, open)) then
+	local function canSet(key: string, quantity: number, open: MenuData.Open?): boolean
+		if quantity < 0 or quantity % 1 ~= 0 then
 			return false
 		end
-		local n = count(key) + by
-		if n > 0 then
-			items[key] = n
+		local delta = quantity - count(key)
+		if delta <= 0 then
+			return true
+		end
+		local total = MenuData.total(items) + delta
+		return quantity <= MenuData.itemLimit(key, maxItem)
+			and total <= maxOrder
+			and (items[key] ~= nil or MenuData.lines(items) < maxLines)
+			and (open == nil or MenuData.full(total, open, V) == nil)
+	end
+
+	local function set(key: string, quantity: number, open: MenuData.Open?): boolean
+		if not canSet(key, quantity, open) then
+			return false
+		end
+		if quantity > 0 then
+			items[key] = quantity
 		else
 			items[key] = nil
 		end
 		return true
+	end
+
+	local function change(key: string, by: number, open: MenuData.Open?): boolean
+		return (by == -1 or by == 1) and set(key, math.max(0, count(key) + by), open)
 	end
 
 	local function take(): MenuData.Basket
@@ -118,7 +132,11 @@ function MenuBasket.new(V: any): Basket
 		isEmpty = function(): boolean
 			return next(items) == nil
 		end,
-		canAdd = canAdd,
+		canAdd = function(key: string, open: MenuData.Open?): boolean
+			return canSet(key, count(key) + 1, open)
+		end,
+		canSet = canSet,
+		set = set,
 		change = change,
 		held = function(open: MenuData.Open?): string?
 			return if open ~= nil then MenuData.held(items, open, V) else nil

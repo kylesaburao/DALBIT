@@ -59,6 +59,19 @@ function MixPanelKnobAim.new(deps: Deps): Aim
 				continue
 			end
 			local size = dial.AbsoluteSize
+			local scroll = frame.Parent
+			if scroll and scroll:IsA("ScrollingFrame") then
+				local point = pos - scroll.AbsolutePosition
+				if
+					not scroll.Visible
+					or point.X < 0
+					or point.Y < 0
+					or point.X > scroll.AbsoluteSize.X
+					or point.Y > scroll.AbsoluteSize.Y
+				then
+					continue
+				end
+			end
 			if not frame.Visible or size.X <= 0 or not deps.available(name) then
 				continue
 			end

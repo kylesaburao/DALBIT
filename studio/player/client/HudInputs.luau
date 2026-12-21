@@ -4,6 +4,7 @@
 -- HudText text, every place from HudLayout (pure). Sizes are px at Kit.Display.ReferenceHeight: put an input under its
 -- panel's UIScale.
 -- API:
+--   HudInputs.drag(band, owner, move, finish) -> stop: pointer capture until release, stop or owner destruction.
 --   HudInputs.stepper(parent, opts: StepperOptions) -> Stepper: a RowActionWidth x ChipHeight capsule (the 85% glass,
 --     a RingWidth ring inside its edge, a RingWidth padding inside that), StepperButtonWidth minus and plus buttons
 --     (HudIcons minus and plus) and the readout between ("2 / 10"). Minus is off (Disabled) at min, plus at max; the
@@ -270,7 +271,13 @@ end
 -- A drag on `band` by mouse or touch: a press anywhere along it starts one and moves to the press, the pointer moves
 -- it while held (on or off the band), and its release ends it. move(x) gets the pointer's screen x; finish() runs once
 -- on release. UserInputService is connected only while a drag lasts; `owner`'s Destroying ends one in progress.
-local function drag(band: GuiButton, owner: Instance, move: (x: number) -> (), finish: () -> ())
+function HudInputs.drag(
+	band: GuiButton,
+	owner: Instance,
+	move: (x: number) -> (),
+	finish: () -> (),
+	accepts: ((number) -> boolean)?
+): () -> ()
 	local dragging: InputObject? = nil -- the touch or the mouse button dragging it
 	local changed: RBXScriptConnection? = nil
 	local ended: RBXScriptConnection? = nil
@@ -317,7 +324,7 @@ local function drag(band: GuiButton, owner: Instance, move: (x: number) -> (), f
 		end
 	end
 	band.InputBegan:Connect(function(input: InputObject)
-		if not isPointer(input) then
+		if not isPointer(input) or (accepts ~= nil and not accepts(input.Position.X)) then
 			return
 		end
 		stop()
@@ -327,6 +334,7 @@ local function drag(band: GuiButton, owner: Instance, move: (x: number) -> (), f
 		move(input.Position.X)
 	end)
 	owner.Destroying:Connect(stop)
+	return stop
 end
 
 local function paintSlider(slider: Slider)
@@ -459,7 +467,7 @@ function HudInputs.slider(parent: Instance?, opts: SliderOptions): Slider
 		notches = notches(r, if opts.notches ~= nil then opts.notches else {}),
 		ticks = ticks(root, rowH + bandH, tickList),
 	}
-	drag(band, root, function(x: number)
+	HudInputs.drag(band, root, function(x: number)
 		local raw = HudLayout.valueAt(x - r.AbsolutePosition.X, r.AbsoluteSize.X, knob.AbsoluteSize.X)
 		local v = HudLayout.snap(raw, slider.snaps)
 		if v == slider.value then

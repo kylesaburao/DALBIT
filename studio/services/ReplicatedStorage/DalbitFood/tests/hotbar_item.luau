@@ -1,3 +1,4 @@
+--!strict
 -- Offline test of a carried Tool as the hotbar sees it (brief 37 answers 16, 35, 39, 44, 146): the pure modules
 -- studio/services/ReplicatedStorage/DalbitFood/HotbarItem.luau (a Tool's attributes to a ring item, its name, its
 -- fallback glyph, a portion's MENU picture, the frame its picture is seen in) and HotbarRingPath.luau (a ring
@@ -10,22 +11,24 @@ local HotbarItem = require("../HotbarItem")
 local HotbarRing = require("../HotbarRing")
 local HotbarRingPath = require("../HotbarRingPath")
 local ToolNames = require("../ToolNames")
+local Work = require("../../DalbitWork/WorkGearNames")
 
 -- ---------------------------------------------------------------- harness
-local passed, failed = 0, {}
+local passed = 0
+local failed: { string } = {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
-	if ok then
+	local result = table.pack(pcall(fn))
+	if result[1] then
 		passed += 1
 		print("ok    " .. name)
 	else
 		table.insert(failed, name)
-		print("FAIL  " .. name .. ": " .. tostring(err))
+		print("FAIL  " .. name .. ": " .. tostring(result[2]))
 	end
 end
 
-local function eq(actual, expected, what: string?)
+local function eq(actual: unknown, expected: unknown, what: string?)
 	if actual ~= expected then
 		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
 	end
@@ -47,7 +50,16 @@ local N: HotbarItem.Names = {
 	GearDance = "Dancey",
 	GearWork = ToolNames.GEAR.Work,
 }
-local ICONS: HotbarItem.Icons = { gear = "gearIcon", vessel = "glassIcon", food = "foodIcon" }
+local ICONS: HotbarItem.Icons = {
+	gear = "gearIcon",
+	vessel = "glassIcon",
+	food = "foodIcon",
+	dance = "dance",
+	chopsticks = "sticks",
+	bottle = "bottle",
+	tray = "tray",
+	work = "work",
+}
 
 local function reader(attrs: { [string]: any }): HotbarItem.Read
 	return function(name: string): any
@@ -100,7 +112,7 @@ test("glowsticks: gear in the DANCE tone (44)", function()
 	eq(problem, nil, "problem")
 	eq(item.gear, true, "gear")
 	eq(item.dance, true, "dance")
-	eq(HotbarItem.icon(item, ICONS), "gearIcon", "icon")
+	eq(HotbarItem.icon(item, ICONS), ICONS.dance, "icon")
 	eq(
 		HotbarRing.ring({
 			Slot = 56,
@@ -123,9 +135,38 @@ test("a work tool: gear in the WORK tone (brief 61)", function()
 	eq(item.gear, true, "gear")
 	eq(item.dance, false, "dance")
 	eq(item.work, true, "work")
-	eq(HotbarItem.icon(item, ICONS), "gearIcon", "icon")
+	eq(HotbarItem.icon(item, ICONS), ICONS.work, "icon")
 	local sticks = HotbarItem.of(reader({ G = "Dancey" }), N)
 	eq(sticks.work, false, "glowsticks are no work tool")
+end)
+
+test("seated gear and glowsticks remain distinct without a preview", function()
+	local function static(gear: string)
+		local item = HotbarItem.of(reader({ G = gear }), N)
+		return HotbarItem.icon(item, ICONS, gear, Work.Tool.Shaker)
+	end
+	local scissors, art = static(ToolNames.GEAR.Scissors)
+	eq(scissors, ToolNames.GEAR.Scissors)
+	assert(art ~= nil and #art.rings == 2, "two scissor handles")
+	eq(static(ToolNames.GEAR.Chopsticks), ICONS.chopsticks)
+	local dance, batons = static(N.GearDance)
+	eq(dance, ICONS.dance)
+	assert(batons ~= nil and batons ~= art, "baton silhouette")
+	eq(static("unknown"), ICONS.gear)
+end)
+
+test("every work tool has its own static art", function()
+	local item = HotbarItem.of(reader({ G = N.GearWork }), N)
+	local seen: { [string]: boolean } = {}
+	for _, key in Work.ToolOrder do
+		local name, art = HotbarItem.icon(item, ICONS, N.GearWork, key)
+		assert(name ~= ICONS.work and not seen[name], "missing or duplicate work icon " .. key)
+		seen[name] = true
+		if name == key then
+			assert(art ~= nil, "custom icon " .. name)
+		end
+	end
+	eq(HotbarItem.icon(item, ICONS, N.GearWork, "unknown"), ICONS.work)
 end)
 
 test("other gear and a Tool with no attributes: plain gear (16)", function()

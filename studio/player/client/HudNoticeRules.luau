@@ -5,6 +5,7 @@
 --   HudNoticeRules.glyph(kind) -> string   the glyph (a HudIconShapes.Name) for a HudNames.NoticeKind, as the drawing
 --       has them: Done the check, Failed the cross, Info the circled i (info). An unknown kind is the caller's error and
 --       raises.
+--   detail(text?) -> string? Omits an empty detail and its layout gap.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudNoticeRules. Mirror of studio/player/client/HudNoticeRules.luau in
 -- the project folder.
 local HudIconShapes = require("./HudIconShapes")
@@ -26,6 +27,10 @@ function HudNoticeRules.glyph(kind: HudNames.NoticeKind): string
 		error("HudNoticeRules.glyph: no notice kind " .. tostring(kind), 2)
 	end
 	return glyph
+end
+
+function HudNoticeRules.detail(text: string?): string?
+	return if text == "" then nil else text
 end
 
 return table.freeze(HudNoticeRules)

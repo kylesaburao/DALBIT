@@ -303,6 +303,27 @@ test("the status block hides when no room is left, and comes back when the pill 
 	expect(status.box() ~= nil, "the status block returns")
 end)
 
+test("a bound stack accepts only the host result and restores a suppressed toast", function()
+	local stack = HudToastStack.new()
+	local updates = 0
+	stack.bind(function()
+		updates += 1
+	end)
+	local size = { w = D.ButtonSize, h = D.ChipHeight }
+	local toast = stack.claim(NAME.Toast, size)
+	toast.show(size)
+	local claim = assert(stack.measure(NAME.Toast, 1, nil))
+	expect(toast.box() == nil and claim.size.w == size.w, "waiting for host")
+	local box = { x = 0, y = D.ScreenMargin, w = size.w, h = size.h }
+	stack.apply(NAME.Toast, box)
+	expect(toast.box() == box, "host placement")
+	stack.apply(NAME.Toast, nil)
+	expect(toast.box() == nil and stack.measure(NAME.Toast, 1, nil) ~= nil, "hidden still measured")
+	stack.apply(NAME.Toast, box)
+	expect(toast.box() == box, "restored")
+	toast.hide()
+	expect(stack.measure(NAME.Toast, 1, nil) == nil and updates == 3, "release invalidates")
+end)
 test("an unknown claim name is refused", function()
 	local stack = HudToastStack.new()
 	expect(not pcall(stack.claim, "Nope", { w = 1, h = 1 }), "refused")

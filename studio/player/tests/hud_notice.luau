@@ -51,6 +51,12 @@ test("glyph: an unknown kind raises", function()
 	eq(ok, false, "an unknown kind")
 end)
 
+test("detail disappearance removes the layout item", function()
+	eq(HudNoticeRules.detail("0"), "0", "keeps a zero value")
+	eq(HudNoticeRules.detail(""), nil, "cleared")
+	eq(HudNoticeRules.detail(nil), nil, "absent")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("hud_notice: " .. table.concat(failed, "; "))

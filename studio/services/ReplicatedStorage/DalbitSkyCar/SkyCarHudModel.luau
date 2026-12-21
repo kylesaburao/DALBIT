@@ -16,7 +16,8 @@
 --   model.result: Press?       the press the server answered Failed, shown in the label's place (or the pick row's)
 --                              until clearResult; it goes when the view goes or changes kind
 --   model.slot: Slot
---   SkyCarHudModel.setView(model, view)      the view; Changed fires only when it differs (its kind, title, words,
+--   model.origin, model.progress   departure name and fraction flown at the current server clock tick
+--   SkyCarHudModel.setView(model, view, origin?, duration?)      the view; Changed fires only when it differs (its kind, title, words,
 --                                            clock, bay, destinations or whether the car carried the rider here)
 --   SkyCarHudModel.openPick(model, dests), .closePick(model)   the pick view; Changed fires when it opens or closes
 --   SkyCarHudModel.fail(model, verb)         the server's Failed for a remote verb (SkyCarNames.Verb): the last press
@@ -50,6 +51,8 @@ export type Actions = {
 export type Press = { verb: SkyCarHudView.Verb, key: string? }
 export type Model = {
 	view: View?,
+	origin: string,
+	progress: number,
 	pick: { Dest }?,
 	pressed: Press?,
 	result: Press?,
@@ -71,7 +74,17 @@ local ANSWERS: { [string]: { [string]: boolean } } = {
 local SkyCarHudModel = {}
 
 function SkyCarHudModel.new(slot: Slot, actions: Actions): Model
-	return { view = nil, pick = nil, pressed = nil, result = nil, slot = slot, actions = actions, listeners = {} }
+	return {
+		origin = "",
+		progress = 0,
+		view = nil,
+		pick = nil,
+		pressed = nil,
+		result = nil,
+		slot = slot,
+		actions = actions,
+		listeners = {},
+	}
 end
 
 local function changed(model: Model)
@@ -115,14 +128,28 @@ local function sameView(a: View?, b: View?): boolean
 	return false
 end
 
-function SkyCarHudModel.setView(model: Model, view: View?)
-	if sameView(model.view, view) then
+function SkyCarHudModel.setView(model: Model, view: View?, departure: string?, duration: number?)
+	local origin, progress = "", 0
+	if view ~= nil then
+		if view.kind == SkyCarRide.Kind.Landed then
+			if view.flown then
+				origin, progress = model.origin, 1
+			end
+		else
+			origin = departure or ""
+			if view.kind == SkyCarRide.Kind.Flying and duration ~= nil and duration > 0 and view.seconds ~= nil then
+				progress = math.clamp(1 - view.seconds / duration, 0, 1)
+			end
+		end
+	end
+	if sameView(model.view, view) and model.origin == origin and model.progress == progress then
 		return
 	end
+	model.origin, model.progress = origin, progress
 	local was = model.view
 	if view == nil or was == nil or was.kind ~= view.kind then
 		-- a result and an open pick view belong to the view they came from
-		model.pick, model.result = nil, nil
+		model.pick, model.result, model.pressed = nil, nil, nil
 	end
 	model.view = view
 	changed(model)
@@ -147,6 +174,7 @@ function SkyCarHudModel.fail(model: Model, verb: string)
 		return
 	end
 	model.result = pressed
+	model.pressed = nil
 	changed(model)
 end
 

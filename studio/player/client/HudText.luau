@@ -17,8 +17,10 @@
 --     following them, AutomaticSize Y, at Kit.Display.LineHeight), keep (a Keep reason), face (a Face: Hud, the
 --     default, or World for an in-world SurfaceGui's text). A TextLabel's background is
 --     clear; a button's or box's is its caller's.
+--   HudText.pixels(inst, px): set the base text size from HudLook.screen, as with new option pixels.
 --   HudText.scale(inst, s): its size at the HUD scale `s` (a text whose parent has no UIScale: an edge disc's word).
 --   HudText.text(inst, text): its words, in capitals unless it was made with `keep`.
+--   HudText.accent(label, colour) applies a Kit-owned accent at the current text role’s opacity.
 --   HudText.role(inst, role, tween?): its role's colour and transparency, faded over TweenInfo `tween` when given.
 --   HudText.show(inst, shown, tween?): its role's transparency or fully clear (a text fading in or out whole).
 --   HudText.placeholder(box, text): a TextBox's hint, in capitals, in the Secondary role over the glass.
@@ -119,6 +121,7 @@ export type Options = {
 	text: string?,
 	role: string?,
 	size: string?,
+	pixels: number?,
 	scaled: boolean?,
 	lines: boolean?,
 	keep: string?,
@@ -258,6 +261,10 @@ function HudText.role(inst: Instance, role: string, tween: TweenInfo?)
 	end)
 end
 
+function HudText.accent(label: TextLabel, colour: Color3)
+	writeLook(label, colour, label.TextTransparency)
+end
+
 function HudText.show(inst: Instance, shown: boolean, tween: TweenInfo?)
 	local role = inst:GetAttribute(ROLE)
 	if type(role) ~= "string" then
@@ -298,7 +305,9 @@ function HudText.new(class: string, parent: Instance?, opts: Options?): any
 	local t: any = Instance.new(class)
 	t.FontFace = font
 	t.TextWrapped = false
-	if o.scaled == true then
+	if o.pixels ~= nil then
+		HudText.pixels(t, o.pixels)
+	elseif o.scaled == true then
 		t.TextScaled = true
 	else
 		local size = if o.size ~= nil then o.size else DEFAULT_SIZE
@@ -326,11 +335,33 @@ function HudText.new(class: string, parent: Instance?, opts: Options?): any
 	return t
 end
 
+local function writePixels(inst: Instance, px: number)
+	if inst:IsA("TextLabel") then
+		local label: TextLabel = inst
+		label.TextScaled = false
+		label.TextSize = px
+	elseif inst:IsA("TextButton") then
+		local button: TextButton = inst
+		button.TextScaled = false
+		button.TextSize = px
+	elseif inst:IsA("TextBox") then
+		local box: TextBox = inst
+		box.TextScaled = false
+		box.TextSize = px
+	else
+		notText(inst)
+	end
+end
+
+function HudText.pixels(inst: Instance, px: number)
+	writePixels(inst, px)
+	inst:SetAttribute(SIZE, px)
+end
+
 function HudText.scale(inst: Instance, s: number)
 	local size = inst:GetAttribute(SIZE)
-	assert(type(size) == "string", "HudText.scale: not made at a text size")
-	local t: any = inst
-	t.TextSize = sizeOf(size) * s
+	assert(type(size) == "string" or type(size) == "number", "HudText.scale: not made at a text size")
+	writePixels(inst, (if type(size) == "number" then size else sizeOf(size)) * s)
 end
 
 -- a RingWidth line round inst's border (never round its text)

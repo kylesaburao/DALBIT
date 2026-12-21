@@ -13,11 +13,18 @@
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudPaneHeader. Mirror of studio/player/client/HudPaneHeader.luau in the
 -- project folder.
 local Fusion = require("../Packages/Fusion")
+local EdgeIcons = require("./EdgeIcons")
+local HudIcons = require("./HudIcons")
+local HudFontMetrics = require("./HudFontMetrics")
 local HudButton = require("./HudButton")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudPaneHeaderRules = require("./HudPaneHeaderRules")
 local HudProps = require("./HudProps")
+local HudText = require("./HudText")
+local Amount = require("./HudAmountRules")
+local AmountRules = require("./AmountRules")
+local Run = require("./Amount")
 local HudType = require("./HudType")
 local HudTypes = require("./HudTypes")
 local Kit = require("../DalbitShared/Kit")
@@ -37,7 +44,11 @@ local function holds(spec: HudTypes.HeaderSpec, part: HudPaneHeaderRules.Part): 
 	return table.find(HudPaneHeaderRules.parts(spec), part) ~= nil
 end
 
-local function back(scope: HudProps.Scope, props: HudProps.HeaderProps): Instance
+local function wallet(value: number): string
+	local figure = Amount.figure(value, Kit.MoonPanel)
+	return AmountRules.amount(figure, string.format(Kit.MoonPanel.AmountAfterFormat, figure))
+end
+local function back(scope: HudProps.Scope, props: HudProps.HeaderProps, width: HudProps.UsedAs<number>): Instance
 	local function press()
 		local spec: HudTypes.HeaderSpec = peek(props.spec)
 		local go = spec.back
@@ -46,8 +57,33 @@ local function back(scope: HudProps.Scope, props: HudProps.HeaderProps): Instanc
 		end
 	end
 	local made = HudButton.Button(scope, {
-		spec = { role = Role.Tertiary, text = BACK, onActivated = press },
+		spec = scope:Computed(function(use): HudTypes.ButtonSpec
+			local spec: HudTypes.HeaderSpec = use(props.spec)
+			local text = BACK
+			local compact = props.compact
+			if compact ~= nil then
+				local style = HudLook.screen(use(compact))
+				local parent = spec.parent or BACK
+				local needed = HudFontMetrics.width("‹  " .. parent, style.Meta) + 2 * HudLook.number(N.ChipPaddingX)
+				local reserved = HudFontMetrics.width(spec.title, style.Title) + style.Gap
+				if spec.tag ~= nil and spec.tag ~= parent then
+					reserved += HudFontMetrics.width(spec.tag, style.Meta) + style.Gap
+				end
+				if spec.balance ~= nil then
+					reserved += HudFontMetrics.width(AmountRules.plain(wallet(spec.balance)), style.Meta) + style.Gap
+				end
+				if spec.trailing ~= nil then
+					reserved += math.max(
+						style.Target,
+						HudFontMetrics.width(spec.trailing.text or "", style.Meta) + 2 * HudLook.number(N.ChipPaddingX)
+					) + style.Gap
+				end
+				text = HudPaneHeaderRules.breadcrumb(parent, (use(width) :: number) - reserved, needed)
+			end
+			return { role = Role.Tertiary, text = text, onActivated = press }
+		end),
 		width = Width.Fit,
+		screenCompact = props.compact,
 	})
 	made.LayoutOrder = ORDER.Back
 	return made
@@ -55,12 +91,21 @@ end
 
 local function title(scope: HudProps.Scope, props: HudProps.HeaderProps): Instance
 	local label = HudType.Label(scope, {
+		compact = props.compact,
 		spec = scope:Computed(function(use): HudTypes.TextSpec
 			local spec: HudTypes.HeaderSpec = use(props.spec)
 			return { tier = Tier.Title, text = spec.title }
 		end),
 		fit = {},
 	})
+	local accent = props.accent
+	if accent ~= nil then
+		local function apply()
+			HudText.accent(label, accent)
+		end
+		apply()
+		table.insert(scope, label:GetPropertyChangedSignal("TextColor3"):Connect(apply))
+	end
 	scope:Hydrate(label)({
 		LayoutOrder = ORDER.Title,
 		AutomaticSize = Enum.AutomaticSize.None,
@@ -72,9 +117,14 @@ end
 
 local function tag(scope: HudProps.Scope, props: HudProps.HeaderProps): Instance
 	local label = HudType.Label(scope, {
+		compact = props.compact,
 		spec = scope:Computed(function(use): HudTypes.TextSpec
 			local spec: HudTypes.HeaderSpec = use(props.spec)
-			return { tier = Tier.Meta, text = if spec.tag ~= nil then spec.tag else "", align = HudNames.Align.Right }
+			return {
+				tier = Tier.Meta,
+				text = if spec.tag ~= nil then spec.tag else "",
+				align = HudNames.Align.Right,
+			}
 		end),
 	})
 	label.LayoutOrder = ORDER.Tag
@@ -88,6 +138,7 @@ local function trailing(scope: HudProps.Scope, props: HudProps.HeaderProps, firs
 			return if spec.trailing ~= nil then spec.trailing else first
 		end),
 		width = Width.Fit,
+		screenCompact = props.compact,
 	})
 	made.LayoutOrder = ORDER.Trailing
 	return made
@@ -120,6 +171,8 @@ local function PaneHeader(scope: HudProps.Scope, props: HudProps.HeaderProps): F
 		end
 		warned = reason
 	end)
+	local width = scope:Value(0)
+	local compact = props.compact
 	local kids: { Fusion.Child } = {
 		scope:New("UIListLayout")({
 			FillDirection = Enum.FillDirection.Horizontal,
@@ -128,11 +181,40 @@ local function PaneHeader(scope: HudProps.Scope, props: HudProps.HeaderProps): F
 			Padding = UDim.new(0, HudLook.number(N.RowGap)),
 		}),
 		optional(scope, props, Part.Back, function(inner)
-			return back(inner, props)
+			return back(inner, props, width)
 		end),
 		title(scope, props),
+		scope:Computed(function(use, inner: HudProps.Scope): Fusion.Child
+			local spec: HudTypes.HeaderSpec = use(props.spec)
+			if spec.icon == nil then
+				return {}
+			end
+			local size = HudLook.screen(if compact ~= nil then use(compact) else false).Symbol
+			local box = inner:New("Frame")({
+				LayoutOrder = ORDER.Trailing + 1,
+				Size = UDim2.fromOffset(size, size),
+				BackgroundTransparency = CLEAR,
+			}) :: Frame
+			HudIcons.new(box, spec.icon, { size = size, glyph = EdgeIcons.Art[spec.icon] })
+			return box
+		end),
 		optional(scope, props, Part.Tag, function(inner)
 			return tag(inner, props)
+		end),
+		scope:Computed(function(use, inner: HudProps.Scope): Fusion.Child
+			local spec: HudTypes.HeaderSpec = use(props.spec)
+			if spec.balance == nil then
+				return {}
+			end
+			local style = HudLook.screen(if compact ~= nil then use(compact) else false)
+			local text = wallet(spec.balance)
+			local label: TextLabel = HudText.new("TextLabel", nil, { pixels = style.Meta, role = HudText.Role.Brass })
+			table.insert(inner, label)
+			label.AutomaticSize = Enum.AutomaticSize.XY
+			label.Size = UDim2.new()
+			label.LayoutOrder = ORDER.Trailing
+			Run.into(label, text, HudType.look(Tier.Meta))
+			return label
 		end),
 		optional(scope, props, Part.Trailing, function(inner, spec)
 			local first = spec.trailing :: HudTypes.ButtonSpec
@@ -142,7 +224,17 @@ local function PaneHeader(scope: HudProps.Scope, props: HudProps.HeaderProps): F
 	return scope:New("Frame")({
 		Name = script.Name,
 		BackgroundTransparency = CLEAR,
-		Size = UDim2.new(1, 0, 0, HudLook.number(N.ButtonHeight)),
+		Size = scope:Computed(function(use): UDim2
+			return UDim2.new(
+				1,
+				0,
+				0,
+				if compact ~= nil then HudLook.screen(use(compact)).Target else HudLook.number(N.ButtonHeight)
+			)
+		end),
+		[Fusion.OnChange("AbsoluteSize")] = function(size: Vector2)
+			width:set(size.X)
+		end,
 		[Children] = kids,
 	}) :: Frame
 end

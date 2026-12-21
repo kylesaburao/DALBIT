@@ -17,6 +17,7 @@
 --   MenuState.endGift(S)             back to ordering (a gift sent, or gift orders gone off)
 --   MenuState.sendGift(S, target) -> string?   a gift table's SEND: the picked item's key (nil with none), kept with the
 --                                    table's name until the server's GiftResult; back to ordering
+--   MenuState.discardPending(S)   release a gift answered after its panel closed, without replacing the current note
 --   MenuState.giftResult(S, sent, words) -> number   the server's GiftResult: a note of kind Sent (the gift that went is
 --                                    `sent` until the note goes) or Refused, holding the title; returns its token
 --   MenuState.gifts(S, on, targets) -> string   the server's Gifts: whether gift orders are on and the tables a gift may
@@ -209,9 +210,13 @@ function MenuState.note(S: State, words: string, kind: string?): number
 	return S.noteToken
 end
 
+function MenuState.discardPending(S: State)
+	S.pending = nil
+end
+
 function MenuState.giftResult(S: State, sent: boolean, words: string): number
 	S.sent = if sent then S.pending else nil
-	S.pending = nil
+	MenuState.discardPending(S)
 	return MenuState.note(S, words, if sent then MenuState.Note.Sent else MenuState.Note.Refused)
 end
 

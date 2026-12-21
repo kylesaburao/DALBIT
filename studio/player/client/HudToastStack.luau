@@ -17,6 +17,7 @@
 --   HudToastStack.Order                      each name's priority
 --   HudToastStack.new() -> Stack             an empty stack
 --   HudToastStack.shared() -> Stack          the client's one stack
+--   stack.bind(refresh) routes changes to HudHost, which reads measure and feeds results to apply.
 --   stack.setScreen(screen, spacing, band)   the screen, Kit.Display's spacing (HudRegions') and the band's bottom (screen y
 --                                            px), set by the glue; boxes are solved from the first call
 --   stack.claim(name, size) -> Handle        a claim by name (one per name; a second returns the first's handle)
@@ -38,6 +39,9 @@ export type Handle = {
 	onBox: (fn: (box: Rect?) -> ()) -> () -> (),
 }
 export type Stack = {
+	bind: (invalidate: () -> ()) -> (),
+	measure: (name: string, priority: number, minimum: number?) -> HudRegions.Claim?,
+	apply: (name: string, box: Rect?) -> (),
 	setScreen: (screen: HudRegions.Screen, spacing: HudRegions.Spacing, band: number) -> (),
 	claim: (name: string, size: Size) -> Handle,
 }
@@ -109,7 +113,33 @@ function HudToastStack.new(): Stack
 	local spacing: HudRegions.Spacing? = nil
 	local band = 0 -- the status block's least top, screen y px
 
+	local invalidate: (() -> ())? = nil
+	local stack = {} :: Stack
+	function stack.bind(refresh: () -> ())
+		invalidate = refresh
+		refresh()
+	end
+	function stack.measure(name: string, priority: number, minimum: number?): HudRegions.Claim?
+		local e = entries[name]
+		if e == nil or not e.visible then
+			return nil
+		end
+		return { region = REGION, size = e.size, priority = priority, visible = true, at = e.at, minTop = minimum }
+	end
+	function stack.apply(name: string, box: Rect?)
+		local e = entries[name]
+		if e ~= nil and not same(box, e.box) then
+			e.box = box
+			for _, fn in table.clone(e.listeners) do
+				fn(box)
+			end
+		end
+	end
 	local function resolve()
+		if invalidate ~= nil then
+			invalidate()
+			return
+		end
 		if screen == nil or spacing == nil then
 			return
 		end
@@ -128,18 +158,10 @@ function HudToastStack.new(): Stack
 				boxes[NAME.Status] = box
 			end
 		end
-		for name, e in entries do
-			local box = boxes[name]
-			if not same(box, e.box) then
-				e.box = box
-				for _, fn in table.clone(e.listeners) do
-					fn(box)
-				end
-			end
+		for name in entries do
+			stack.apply(name, boxes[name])
 		end
 	end
-
-	local stack = {} :: Stack
 
 	function stack.setScreen(s: HudRegions.Screen, sp: HudRegions.Spacing, b: number)
 		screen, spacing, band = s, sp, b

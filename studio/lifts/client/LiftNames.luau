@@ -58,6 +58,7 @@ LiftNames.Module = table.freeze({
 	Doors = "LiftDoors",
 	Displays = "LiftDisplays",
 	Hud = "LiftHud",
+	Travel = "LiftTravel",
 	HudLayout = "LiftHudLayout",
 	Ride = "LiftRide",
 	Prompts = "LiftPrompts",

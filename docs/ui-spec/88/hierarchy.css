@@ -1,0 +1,115 @@
+/* Comparison only. The shell opts the eight study boards in as a group. */
+#game.study {
+  --title: 30px;
+  --feature: 22px;
+  --name: 18px;
+  --figure: 20px;
+  --action: 16px;
+  --support: 14px;
+  --meta: 13px;
+  --symbol: 24px;
+}
+#game.study.compact {
+  --title: 22px;
+  --feature: 18px;
+  --name: 16px;
+  --figure: 16px;
+  --action: 14px;
+  --support: 13px;
+  --meta: 12px;
+  --symbol: 20px;
+}
+
+/* Separate type levels by scale, then contrast. Keep the same medium face. */
+#game.study .panel .head {font-size:var(--title);line-height:1.2}
+#game.study .panel .head > :first-child {overflow-wrap:anywhere}
+#game.study .panel .head > :last-child {flex:none}
+#game.study .panel :is(.hint,.label) {font-size:var(--meta)}
+#game.study .panel :is(.item,.row) {font-size:var(--name);font-weight:500}
+#game.study .panel .value {font-size:var(--figure)}
+#game.study .panel .btn {height:44px;font-size:var(--support)}
+#game.study .panel .btn:is(.primary,.spend) {font-size:var(--action);border-radius:12px}
+#game.study .panel .btn:is(.tertiary,.disabled) {font-size:var(--meta)}
+#game.study .panel .btn.tertiary:not(.tabs *) {color:var(--dim)}
+#game.study .panel .btn.tertiary:hover {color:var(--led)}
+#game.study .panel .tabs button {font-size:var(--support)}
+#game.study .panel .tabs button.selected {font-size:var(--action)}
+#game.study .panel .btn:is(.primary,.spend) svg {width:var(--symbol);height:var(--symbol)}
+#game.study:not(.compact) .panel .foot {padding-top:12px}
+
+/* Dish names lead their descriptions. The featured cut owns the larger tier. */
+#game.study:not(.compact) #dTiles.d-feature .d-tile:first-child .item,
+#game.study .panel .d-hero .item {font-size:var(--feature)}
+#game.study:not(.compact) .d-nav button {font-size:var(--support);font-weight:500}
+#game.study .panel .d-copy {line-height:1.25}
+#game.study.compact #dTiles .d-copy {line-height:1.1}
+#game.study.compact #dTiles .d-tile {padding-block:4px}
+#game.study.compact .d-nav button {font-size:var(--meta);font-weight:500}
+#game.study.compact .d-pair .btn {padding-inline:8px}
+#game.study .panel .d-step output {font-size:var(--feature)}
+#game.study .panel .d-step button {border-radius:50%;height:44px}
+#game.study .panel .d-step button:disabled {color:var(--dim)}
+#game.study .panel .d-step svg {width:var(--symbol);height:var(--symbol)}
+#game.study .d-pair .btn[data-go=menu] {box-shadow:none;color:var(--dim);flex:0 0 30%}
+#game.study .panel .d-pair .btn.primary {flex-grow:2}
+
+/* Values lead the mixer. Individual touch areas retain the control height. */
+#game.study .panel .meter {grid-template-columns:108px 1fr 64px;font-size:var(--action)}
+#game.study .meter output {font-size:var(--figure)}
+#game.study .meter input {background-size:100% 4px}
+#game.study .meter input::-webkit-slider-thumb {height:var(--symbol);width:var(--symbol)}
+#game.study .setting {font-size:var(--action)}
+#game.study .setting em {font-size:var(--meta)}
+#game.study .head > .hint svg {width:var(--symbol);height:var(--symbol)}
+
+/* Wallet and spend use explicit figure tiers, with the unit as context. */
+#game.study .soc-wallet {font-size:40px;font-weight:500;line-height:1.1}
+#game.study .soc-wallet .label {display:block;margin-bottom:8px}
+#game.study .soc-wallet small {font-size:var(--support)}
+#game.study .soc-links button.line {font-size:var(--support)}
+#game.study .soc-links button.line:first-child {font-size:var(--action)}
+#game.study .soc-links button svg {width:var(--symbol);height:var(--symbol)}
+#game.study:not(.compact) .soc-links button.line {height:64px}
+#game.study .soc-night {min-height:284px}
+#game.study .soc-mission .value {font-size:var(--name)}
+#game.study.compact .soc-wallet {font-size:28px}
+#game.study.compact .soc-night {min-height:200px}
+#game.study .head .soc-amount {font-size:var(--action)}
+#game.study .soc-grid .row {font-size:var(--support)}
+#game.study .soc-grid .row .soc-amount {font-size:var(--figure)}
+#game.study .soc-grid .row:last-child .soc-amount {font-size:var(--action);color:var(--led)}
+#game.study .foot .soc-grid:has(.spend) {grid-template-columns:2fr 3fr}
+
+/* Track names and live quantities outrank deck labels and utility actions. */
+#game.study .act-deck .act-tag {font-size:var(--meta);font-weight:500}
+#game.study .act-deck .act-figure {font-size:var(--title);font-weight:500}
+#game.study .act-deck .spread .hint {flex:none}
+#game.study .act-deck .item {letter-spacing:inherit}
+#game.study .act-deck .btn {padding-inline:8px}
+#game.study .act-deck .btn[data-go^=sync],
+#game.study .act-deck .btn[data-go^=crate] {box-shadow:none;background:#dee4ec0e;border-radius:8px;font-size:var(--meta)}
+#game.study.compact .act-deck .btn.primary svg {width:16px;height:16px}
+
+/* Open roles are names. Availability is a secondary status on the same row. */
+#game.study[data-state=work] .body {gap:16px}
+#game.study[data-state=work] .act-tag {font-size:var(--meta);color:var(--dim)}
+#game.study[data-state=work] .row .value {font-size:var(--meta)}
+#game.study[data-state=work] .act-grid button {padding-inline:8px}
+#game.study[data-state=work] .btn.disabled {border-radius:8px}
+
+/* Keep complete rows in the first compact viewport. */
+#game.study.compact #dTiles .d-copy .item {font-size:var(--name)}
+#game.study.compact[data-state=work] .body {gap:8px;max-height:196px}
+#game.study.compact[data-state=work] .head {padding-right:100px;min-height:52px}
+#game.study.compact[data-state=work] .foot {position:absolute;top:var(--pad);right:var(--pad)}
+#game.study.compact[data-state=work] .foot .btn {width:88px}
+#game.study.compact[data-state=controls] .panel {width:min(500px,100% - 2*var(--side))}
+#game.study.compact[data-state=controls] .body {display:grid;grid-template-columns:1fr 1fr}
+#game.study.compact[data-state=controls] .btn.primary {grid-column:span 2}
+
+/* Keep the transport and utility rows together on short desktop displays. */
+@container (max-height: 680px) {
+  #game.study:not(.compact) #dTiles .d-tile {padding-block:6px}
+  #game.study:not(.compact) .act-jog > svg {width:68px;height:68px}
+  #game.study:not(.compact) .act-deck .act-wave {height:36px}
+}

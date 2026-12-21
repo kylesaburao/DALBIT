@@ -136,25 +136,50 @@ local function empty(): any
 	return {}
 end
 local hud = {
-	Size = {},
-	Role = {},
+	Tier = {},
 	PlateRole = {},
-	new = empty,
 	plate = empty,
-	text = empty,
+	corner = empty,
+	Label = empty,
+	watch = empty,
+	snapshot = empty,
+	followCamera = empty,
+	upper = string.upper,
 	width = function()
 		return 1
+	end,
+	screen = function()
+		return { PromptPad = 1, Target = 1 }
+	end,
+	scoped = function()
+		return {
+			New = function(_: any, class: string)
+				return function(props: any)
+					if class == "BillboardGui" then
+						gui = props
+					end
+					return props
+				end
+			end,
+			Value = function(_: any, initial: any)
+				return {
+					value = initial,
+					set = function(self: any, nextValue: any)
+						self.value = nextValue
+					end,
+				}
+			end,
+		}
+	end,
+	peek = function(value: any)
+		return value.value
 	end,
 }
 local wordModule = loadModule(word, {
 	require = function()
 		return hud
 	end,
-	Instance = {
-		new = function(class: string)
-			return if class == "BillboardGui" then gui else {}
-		end,
-	},
+	Enum = { TextXAlignment = { Center = "Center" } },
 	Vector3 = {},
 	Vector2 = { new = empty },
 	UDim = { new = empty },

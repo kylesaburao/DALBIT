@@ -182,7 +182,8 @@ A ride (client, from a lift lobby):
    (fallback: `user_keyboard_input` E).
 2. Poll `game.ReplicatedStorage.DalbitLifts.Cars` for a car with `Floor` this floor and `DoorState` Open; `PivotTo`
    into its `Cab` (`workspace.DalbitLifts[car]:FindFirstChild("Cab", true)`).
-3. Wait for `LocalPlayer:GetAttribute("LiftCar")` to name the car; `PlayerGui.LiftHud.Enabled` is true.
+3. Wait for `LocalPlayer:GetAttribute("LiftCar")` to name the car. Check that the panel directly under
+   `PlayerGui.LiftTravel` is visible (`PlayerGui.LiftTravel:FindFirstChildOfClass("Frame").Visible`).
 4. `game.ReplicatedStorage.DalbitLifts.LiftRequest:FireServer(carName, "Floor", dest)`, with `carName` the car's
    name as a string (the server ignores an Instance).
 

@@ -883,6 +883,14 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		if name ~= nil then
 			paintFocus(name, true)
+			local frame = frames[name]
+			local host = if frame then frame.Parent else nil
+			if frame and host and host:IsA("ScrollingFrame") then
+				local y = frame.Position.Y.Offset
+				local bottom = y + frame.Size.Y.Offset
+				local current = host.CanvasPosition.Y
+				host.CanvasPosition = Vector2.new(0, math.min(y, math.max(current, bottom - host.AbsoluteSize.Y)))
+			end
 		end
 	end
 

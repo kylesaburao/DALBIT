@@ -43,6 +43,7 @@ HudIcons.Child = table.freeze({
 local CHILD = HudIcons.Child
 
 export type Options = {
+	glyph: HudIconShapes.Glyph?, -- component-specific art on the same optical grid
 	size: (HudNames.IconSize | number)?,
 	role: string?,
 	color: Color3?,
@@ -76,12 +77,26 @@ local function optsLook(opts: Options): (Color3, number)
 end
 
 -- a clear or filled Frame centred at (x, y) px, w x h px, turned rot degrees
-local function piece(parent: Frame, name: string, x: number, y: number, w: number, h: number, rot: number): Frame
+local function piece(
+	parent: Frame,
+	name: string,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	rot: number,
+	side: number?
+): Frame
 	local f = Instance.new("Frame")
 	f.Name = name
 	f.AnchorPoint = CENTRE
-	f.Position = UDim2.fromOffset(x, y)
-	f.Size = UDim2.fromOffset(w, h)
+	if side ~= nil and side > 0 then
+		f.Position = UDim2.fromScale(x / side, y / side)
+		f.Size = UDim2.fromScale(w / side, h / side)
+	else
+		f.Position = UDim2.fromOffset(x, y)
+		f.Size = UDim2.fromOffset(w, h)
+	end
 	f.Rotation = rot
 	f.BorderSizePixel = 0
 	f.BackgroundTransparency = 1
@@ -99,13 +114,24 @@ local function outline(f: Frame, colour: Color3, transparency: number, stroke: n
 	s.Name = CHILD.Stroke
 end
 
-local function draw(root: Frame, glyph: HudIconShapes.Glyph, scale: number, colour: Color3, transparency: number)
+local function draw(
+	root: Frame,
+	glyph: HudIconShapes.Glyph,
+	scale: number,
+	colour: Color3,
+	transparency: number,
+	optical: boolean
+)
 	local stroke = math.max(HudLook.number(HudLook.Name.Hairline), HudLook.number(HudLook.Name.IconStroke) * scale)
+	-- Rail and header paths have fractional centres. Use relative dimensions so integer
+	-- offsets cannot shorten a diagonal or shift a join. Give each line a whole-pixel weight.
+	local weight = if optical then math.ceil(stroke) else stroke
+	local side = if optical then HudIconShapes.Grid * scale else nil
 	for _, l in glyph.lines do
 		local dx, dy = (l[3] - l[1]) * scale, (l[4] - l[2]) * scale
 		local x, y = (l[1] + l[3]) / 2 * scale, (l[2] + l[4]) / 2 * scale
 		local len = math.sqrt(dx * dx + dy * dy)
-		local f = piece(root, CHILD.Segment, x, y, len + stroke, stroke, math.deg(math.atan2(dy, dx)))
+		local f = piece(root, CHILD.Segment, x, y, len + weight, weight, math.deg(math.atan2(dy, dx)), side)
 		fill(f, colour, transparency)
 		HudLook.corner(f)
 	end
@@ -131,7 +157,7 @@ end
 
 function HudIcons.new(parent: Instance, name: string, opts: Options?): Frame
 	local o: Options = if opts ~= nil then opts else {}
-	local glyph = HudIconShapes.Glyphs[name]
+	local glyph = if o.glyph ~= nil then o.glyph else HudIconShapes.Glyphs[name]
 	if glyph == nil then
 		error("HudIcons: no glyph " .. tostring(name))
 	end
@@ -142,7 +168,7 @@ function HudIcons.new(parent: Instance, name: string, opts: Options?): Frame
 	root.Size = UDim2.fromOffset(px, px)
 	root.BackgroundTransparency = 1
 	root.BorderSizePixel = 0
-	draw(root, glyph, px / HudIconShapes.Grid, colour, transparency)
+	draw(root, glyph, px / HudIconShapes.Grid, colour, transparency, o.glyph ~= nil)
 	root.Parent = parent
 	return root
 end

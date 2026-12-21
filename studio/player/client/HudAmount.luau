@@ -14,6 +14,8 @@ local AmountRun = require("./Amount")
 local Fusion = require("../Packages/Fusion")
 local HudAmountRules = require("./HudAmountRules")
 local HudProps = require("./HudProps")
+local HudLook = require("./HudLook")
+local HudTypeRules = require("./HudTypeRules")
 local HudType = require("./HudType")
 local HudTypes = require("./HudTypes")
 local Kit = require("../DalbitShared/Kit")
@@ -23,6 +25,8 @@ local peek = Fusion.peek
 local WORDS: HudAmountRules.Words = Kit.MoonPanel
 local CLEAR = 1 -- a fully clear frame (Roblox's transparency scale)
 
+local REGULAR = HudTypeRules.screenSizes(HudLook.screen(false))
+local COMPACT = HudTypeRules.screenSizes(HudLook.screen(true))
 local function Amount(scope: HudProps.Scope, props: HudProps.AmountProps): Frame
 	local holder = scope:New("Frame")({
 		Name = script.Name,
@@ -30,6 +34,8 @@ local function Amount(scope: HudProps.Scope, props: HudProps.AmountProps): Frame
 		AutomaticSize = Enum.AutomaticSize.XY,
 	}) :: Frame
 	local run: AmountRun.Amount? = nil
+	local previousScale: number? = nil
+	local compact = props.compact
 	local drawn: HudTypes.TierLook? = nil
 	table.insert(scope, function()
 		if run ~= nil then
@@ -37,20 +43,27 @@ local function Amount(scope: HudProps.Scope, props: HudProps.AmountProps): Frame
 		end
 	end)
 	-- a new look (tier or strength) draws the run anew at its size; new words alone set it in place
-	scope:Observer(props.spec):onBind(function()
+	local function update()
 		local spec: HudTypes.AmountSpec = peek(props.spec)
 		local l = HudType.look(spec.tier, spec.strength)
 		local words = HudAmountRules.words(spec, WORDS)
-		if run ~= nil and drawn ~= nil and drawn.size == l.size and drawn.role == l.role then
+		local scale = if compact == nil
+			then 1
+			else (if peek(compact) then COMPACT else REGULAR)(spec.tier) / HudLook.number(l.size .. "TextSize")
+		if previousScale == scale and run ~= nil and drawn ~= nil and drawn.size == l.size and drawn.role == l.role then
 			run.set(words)
 			return
 		end
 		if run ~= nil then
 			run.destroy()
 		end
-		local made = AmountRun.new(holder, words, { size = l.size, role = l.role })
-		run, drawn = made, l
-	end)
+		local made = AmountRun.new(holder, words, { size = l.size, role = l.role, scale = scale })
+		run, drawn, previousScale = made, l, scale
+	end
+	scope:Observer(props.spec):onBind(update)
+	if compact ~= nil then
+		scope:Observer(compact):onChange(update)
+	end
 	return holder
 end
 

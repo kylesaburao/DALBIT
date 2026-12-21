@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOONLIGHT — Size and hierarchy</title>
+<style>
+@font-face{font-family:Montserrat;src:url(montserrat.woff2);font-weight:500}
+*{box-sizing:border-box}body{background:#0d0f11;color:#e2e7ed;margin:0 auto;max-width:1860px;padding:24px 3vw 52px;font:500 15px/1.45 Montserrat,sans-serif;color-scheme:dark}
+nav,header,.bar,.switches{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+nav{letter-spacing:.16em;font-size:12px;padding-bottom:16px;border-bottom:1px solid #35383d}
+a{color:inherit;text-decoration:none;letter-spacing:0}a:hover{text-decoration:underline}
+h1,h2,p{margin:0;font-weight:500}h1{font-size:clamp(26px,3vw,46px);letter-spacing:-.04em}header{padding:22px 0 16px}
+button,select{font:inherit;font-size:14px;background:#1a1e23;color:inherit;border:1px solid #42474c;padding:0 16px;border-radius:8px;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{background:#e2e7ed;color:#101216}
+main{display:grid;grid-template-columns:1fr 1fr;gap:20px}article{min-width:0}
+h2{font-size:16px}.bar{padding:10px 0}.bar span,aside{color:#aeb5bd;font-size:13px}
+.crop{overflow:hidden;position:relative;outline:1px solid #34373c;border-radius:12px;background:#17191c}
+iframe{position:absolute;border:0;transform-origin:0 0;pointer-events:none}
+p{max-width:85ch;margin:18px 0 8px;line-height:1.6}aside{margin-bottom:16px}
+@media(max-width:870px){main{grid-template-columns:1fr}body{padding:15px}.switches{gap:6px}button,select{font-size:13px;padding:0 10px}}
+</style>
+<nav><span>MOONLIGHT　 /　 88</span><a href="overview.html">Original gallery ↗</a></nav>
+<header><h1>Size and hierarchy</h1><div class="switches"><select aria-label="Screen" id="screen"></select><button id="desktop">Desktop</button><button id="phone">Phone</button><button id="next">Next →</button></div></header>
+<main></main>
+<p id="why"></p><aside>Matched crops at the same scale. Select either preview to open the full interactive scene.</aside>
+<script>
+const boards=[
+ ['cap','Menu button','Hover or press the proposed arrow. One continuous outline frames the control. The button lights up and the arrow moves inside it.'],
+ ['product','Breadcrumbs','Use the header to go directly to MOON or back to Shop. On a phone the nearest parent stays visible. Open Proposed to try it.'],
+ ['menu','Dining menu','Dish names lead the descriptions. The table number stays quiet while the title anchors the panel.'],
+ ['dish','Dish quantity','The quantity and dish name stand out. Back moves to the header, leaving the main action the full width. The stepper retains its full touch area.'],
+ ['settings','Sound settings','Read the percentages first, then adjust the larger slider handles. The section label recedes.'],
+ ['moon','MOON','The balance and active goal lead. Other destinations remain available without competing with the amount.'],
+ ['giftConfirm','Gift review','Check the recipient and price before sending. The spend action has more room than Cancel.'],
+ ['decks','DJ decks','Track names and transport controls take precedence over channel labels and utility actions.'],
+ ['work','Work','Scan the roles first and their availability second.'],
+ ['controls','Action styles','Compare the filled action, outlined alternative and quiet text action. The touch areas keep the same minimum height.']
+]
+const el=id=>document.getElementById(id), picker=el('screen')
+boards.forEach(([id,name])=>picker.add(new Option(name,id)))
+let phone=false
+function layout(){
+ document.querySelectorAll('.crop').forEach(c=>{
+ const {cw,ch,x,y}=c.dataset,s=c.clientWidth/cw
+ c.style.height=ch*s+'px'
+ c.firstChild.style.transform='translate('+(-x*s)+'px,'+(-y*s)+'px) scale('+s+')'
+ })
+}
+function draw(){
+ const [id,name,why]=boards[picker.selectedIndex],cap=id==='cap',mobile=phone||cap
+ const [w,h]=mobile?[844,390]:[1366,768],state=cap?'menu':id
+ const [cw,ch,x,y]=cap?[180,60,646,0]:mobile?[844,390,0,0]:[806,724,560,22]
+ el('why').textContent=why
+ document.querySelector('aside').textContent=cap?'Try the motion above. Select Proposed ↗ for the full scene.':'Matched crops at the same scale. Select either preview to open the full interactive scene.'
+ for(const device of ['phone','desktop']){el(device).setAttribute('aria-pressed',(device==='phone')===mobile);el(device).hidden=cap}
+ document.querySelector('main').innerHTML=['Original','Proposed'].map((label,i)=>{
+ const q='index.dc.html?w='+w+'&h='+h+'&state='+state+'&study='+i
+ const note=cap?(i?'44 px flush end':'36 px inset'):(mobile?'844 × 390':'1366 × 768')
+ return '<article><a href="'+q+'"><div class="bar"><h2>'+label+' ↗</h2><span>'+note+'</span></div><div class="crop" data-cw="'+cw+'" data-ch="'+ch+'" data-x="'+x+'" data-y="'+y+'"><iframe aria-hidden="true" tabindex="-1" width="'+w+'" height="'+h+'" src="'+q+'&raw=1"></iframe></div></a></article>'
+ }).join('')
+ if(cap){
+  const f=document.querySelectorAll('iframe')[1]
+  f.style.pointerEvents='auto'
+  f.src+='&demo=1'
+ }
+ layout()
+}
+picker.onchange=draw
+el('phone').onclick=()=>{phone=true;draw()}
+el('desktop').onclick=()=>{phone=false;draw()}
+el('next').onclick=()=>{picker.selectedIndex=(picker.selectedIndex+1)%boards.length;draw()}
+window.onresize=layout
+const q=new URLSearchParams(location.search)
+picker.value=q.get('view')||'cap';if(picker.selectedIndex<0)picker.selectedIndex=0
+phone=q.has('phone');draw()
+</script></html>

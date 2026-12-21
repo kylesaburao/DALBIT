@@ -3,6 +3,7 @@
 -- Kit.Display attributes (ReplicatedStorage.DalbitDisplay) the components read, and the small draw helpers they share.
 -- No literal fallback: a value Kit.Display lacks is an error naming it.
 -- API:
+--   HudLook.screen(compact)   immutable screen type, metrics, surfaces and motion in device px and seconds
 --   HudLook.Name.<n>          every Kit.Display attribute name the components read
 --   HudLook.number(name)      a number attribute (a px size at ReferenceHeight, a transparency or seconds)
 --   HudLook.color(name)       a Color3 attribute
@@ -35,6 +36,7 @@ local look = ReplicatedStorage:WaitForChild(P.Display) -- Kit.Display, the house
 local HudLook = {}
 
 HudLook.Name = table.freeze({
+	ScreenReduceMotion = "ScreenReduceMotion",
 	-- the faces
 	HudFont = "HudFont",
 	HudFontWeight = "HudFontWeight",
@@ -186,6 +188,66 @@ end
 
 function HudLook.text(name: string): string
 	return read(name, "string")
+end
+
+-- Display publishes a flat set of attributes. Resolve the two immutable looks once at load.
+local function screenLook(prefix: string)
+	return table.freeze({
+		Title = HudLook.number(prefix .. "Title"),
+		Feature = HudLook.number(prefix .. "Feature"),
+		Name = HudLook.number(prefix .. "Name"),
+		Figure = HudLook.number(prefix .. "Figure"),
+		Action = HudLook.number(prefix .. "Action"),
+		Support = HudLook.number(prefix .. "Support"),
+		Meta = HudLook.number(prefix .. "Meta"),
+		Symbol = HudLook.number(prefix .. "Symbol"),
+		Pad = HudLook.number(prefix .. "Pad"),
+		Inner = HudLook.number(prefix .. "Inner"),
+		Disc = HudLook.number(prefix .. "Disc"),
+		SectionGap = HudLook.number(prefix .. "SectionGap"),
+		Radius = HudLook.number(prefix .. "Radius"),
+		Prompt = HudLook.number(prefix .. "Prompt"),
+		PromptPad = HudLook.number(prefix .. "PromptPad"),
+		PromptText = HudLook.number(prefix .. "PromptText"),
+		Gap = HudLook.number("ScreenGap"),
+		Target = HudLook.number("ScreenTarget"),
+		ControlRadius = HudLook.number("ScreenControlRadius"),
+		MeterLabel = HudLook.number("ScreenMeterLabel"),
+		MeterValue = HudLook.number("ScreenMeterValue"),
+		MeterThickness = HudLook.number("ScreenMeterThickness"),
+		PromptGap = HudLook.number("ScreenPromptGap"),
+		PromptKey = HudLook.number("ScreenPromptKey"),
+		Glass = HudLook.color("ScreenGlass"),
+		GlassTransparency = HudLook.number("ScreenGlassTransparency"),
+		EdgeTransparency = HudLook.number("ScreenEdgeTransparency"),
+		RingTransparency = HudLook.number("ScreenRingTransparency"),
+		Cancel = HudLook.color("ScreenCancel"),
+		FocusWidth = HudLook.number("ScreenFocusWidth"),
+		TintSeconds = HudLook.number("ScreenTintSeconds"),
+		EnterSeconds = HudLook.number("ScreenEnterSeconds"),
+		ExitSeconds = HudLook.number("ScreenExitSeconds"),
+		WaitSeconds = HudLook.number("ScreenWaitSeconds"),
+		NoticeSeconds = HudLook.number("ScreenNoticeSeconds"),
+		EndRest = HudLook.color("ScreenEndRest"),
+		EndHover = HudLook.color("ScreenEndHover"),
+		EndPress = HudLook.color("ScreenEndPress"),
+		EndShift = HudLook.number("ScreenEndShift"),
+		EndScale = HudLook.number("ScreenEndScale"),
+		EndHoverSeconds = HudLook.number("ScreenEndHoverSeconds"),
+		EndPressSeconds = HudLook.number("ScreenEndPressSeconds"),
+		EndScaleSeconds = HudLook.number("ScreenEndScaleSeconds"),
+		EndHoldSeconds = HudLook.number("ScreenEndHoldSeconds"),
+		EndRingTransparency = HudLook.number("ScreenEndRingTransparency"),
+		EndArcTransparency = HudLook.number("ScreenEndArcTransparency"),
+	})
+end
+
+export type Screen = typeof(screenLook(""))
+local REGULAR = screenLook("Screen")
+local COMPACT = screenLook("ScreenCompact")
+
+function HudLook.screen(compact: boolean): Screen
+	return if compact then COMPACT else REGULAR
 end
 
 -- a text role's attributes: Text<Role> (the colour) and Text<Role>Transparency

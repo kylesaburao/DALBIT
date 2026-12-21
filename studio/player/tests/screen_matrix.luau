@@ -33,6 +33,7 @@ end
 ScreenMatrix.Screens = table.freeze({
 	screen("1920x1080", 1920, 1080, KIND.Desk),
 	screen("1510x855 capture", 1510, 855, KIND.Desk),
+	screen("1440x900", 1440, 900, KIND.Desk),
 	screen("1366x768", 1366, 768, KIND.Desk),
 	screen("1280x720", 1280, 720, KIND.Desk),
 	screen("1280x640", 1280, 640, KIND.Desk),

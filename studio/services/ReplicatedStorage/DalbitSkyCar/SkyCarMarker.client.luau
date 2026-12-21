@@ -8,9 +8,11 @@
 --   PrimaryPart while both hold, and goes when either ends or the car does. The words follow the player's distance to the
 --   car each frame and change only when its whole metres do. Photo mode hides it (PartyMarker).
 -- Every Instance is in the marker's scope and every connection in this script's scope; both end with the script.
+-- A place without a sky car bay can omit the service. Bind once if it arrives.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local whenChild = require("../DalbitPlayer/LineWhenChild")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local PlayerNames = require("../DalbitPlayer/PlayerNames")
@@ -24,13 +26,15 @@ local PRIMARY = "PrimaryPart" -- the car's root arrives after the Model
 
 local player = Players.LocalPlayer
 local life = Scope.new()
-local shown = life:add(Scope.new()) -- the marker's parts and its distance clock
+local shown = Scope.new() -- the marker's parts and its distance clock
 local markerCar: Model? = nil
 
 local function hide()
 	markerCar = nil
 	shown:clean()
 end
+
+life:add(hide)
 
 local function distance(root: BasePart): number?
 	local character = player.Character
@@ -39,10 +43,10 @@ local function distance(root: BasePart): number?
 end
 
 -- the marker over `car`'s root
-local function show(car: Model, root: BasePart)
+local function show(car: Model, root: BasePart, gui: Instance)
 	hide()
 	markerCar = car
-	local gui = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
+
 	local words = SkyCarPilotHudView.marker(distance(root) or 0, SCREEN.Words, SCREEN.MetersPerStud)
 	local marker = PartyMarker.show(shown, {
 		player = player,
@@ -67,47 +71,61 @@ local function show(car: Model, root: BasePart)
 end
 
 -- the marker is wanted over a car of the player's that waits outside
-local function settle(car: Model)
+local function settle(car: Model, gui: Instance)
 	local mine = car:GetAttribute(OWNER) == player.UserId and car:GetAttribute(OUTSIDE) == true
 	local root = car.PrimaryPart
 	if mine and root ~= nil then
 		if markerCar ~= car then
-			show(car, root)
+			show(car, root, gui)
 		end
 	elseif markerCar == car then
 		hide()
 	end
 end
 
-local carScope = life:add(Scope.new())
-local function watchCar(inst: Instance)
-	if not inst:IsA("Model") then
-		return
-	end
-	local car = inst :: Model
-	carScope:add(car:GetAttributeChangedSignal(OWNER):Connect(function()
-		settle(car)
-	end))
-	carScope:add(car:GetAttributeChangedSignal(OUTSIDE):Connect(function()
-		settle(car)
-	end))
-	carScope:add(car:GetPropertyChangedSignal(PRIMARY):Connect(function()
-		settle(car)
-	end))
-	carScope:add(car.AncestryChanged:Connect(function()
-		if car.Parent == nil and markerCar == car then
-			hide()
+local function watchFolder(folder: Instance, gui: Instance)
+	local watches: { [Instance]: Scope.Scope? } = {}
+	local function remove(inst: Instance)
+		local watch = watches[inst]
+		if watch ~= nil then
+			watches[inst] = nil
+			watch:clean()
+			if markerCar == inst then
+				hide()
+			end
 		end
-	end))
-	settle(car)
-end
-
-local folder = workspace:WaitForChild(Kit.SkyCar.Names.CarFolder)
-life:add(folder.ChildAdded:Connect(watchCar))
-for _, child in folder:GetChildren() do
-	watchCar(child)
+	end
+	local function watchCar(inst: Instance)
+		if not inst:IsA("Model") or watches[inst] ~= nil then
+			return
+		end
+		local watch = Scope.new()
+		watches[inst] = watch
+		local function update()
+			settle(inst, gui)
+		end
+		watch:add(inst:GetAttributeChangedSignal(OWNER):Connect(update))
+		watch:add(inst:GetAttributeChangedSignal(OUTSIDE):Connect(update))
+		watch:add(inst:GetPropertyChangedSignal(PRIMARY):Connect(update))
+		update()
+	end
+	life:add(function()
+		for inst in watches do
+			remove(inst)
+		end
+	end)
+	life:add(folder.ChildAdded:Connect(watchCar))
+	life:add(folder.ChildRemoved:Connect(remove))
+	for _, child in folder:GetChildren() do
+		watchCar(child)
+	end
 end
 
 life:add(script.Destroying:Connect(function()
 	life:clean()
 end))
+whenChild(player, PlayerNames.Roblox.PlayerGui, life, function(gui)
+	whenChild(workspace, Kit.SkyCar.Names.CarFolder, life, function(folder)
+		watchFolder(folder, gui)
+	end)
+end)

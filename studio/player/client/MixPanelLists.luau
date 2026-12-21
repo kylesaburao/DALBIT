@@ -89,6 +89,8 @@ local function ensureParts(frame: GuiObject, onClose: () -> ())
 	scroll.CanvasSize = UDim2.new()
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
 	scroll.VerticalScrollBarInset = Enum.ScrollBarInset.Always
+	scroll.ScrollBarImageColor3 = HudLook.color(Name.Led)
+	scroll.ScrollBarImageTransparency = 0
 	scroll.Parent = frame
 	local inset = Instance.new("UIPadding") -- the rows' room from the scroll bar, set with the scale
 	inset.Parent = scroll

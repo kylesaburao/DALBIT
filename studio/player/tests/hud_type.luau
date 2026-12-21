@@ -51,6 +51,44 @@ local function tiers(): { string }
 	return string.split(D.TextTiers, ",")
 end
 
+test("both screen densities fit at the displayed tier and keep usable controls", function()
+	local t = HudNames.Tier
+	for _, prefix in { "Screen", "ScreenCompact" } do
+		local size = HudTypeRules.screenSizes({
+			Title = D[prefix .. "Title"],
+			Feature = D[prefix .. "Feature"],
+			Name = D[prefix .. "Name"],
+			Figure = D[prefix .. "Figure"],
+			Action = D[prefix .. "Action"],
+			Support = D[prefix .. "Support"],
+			Meta = D[prefix .. "Meta"],
+		})
+		assert(
+			size(t.Title) > size(t.Figure) and size(t.Figure) > size(t.Value) and size(t.Value) >= size(t.Heading),
+			prefix .. " title and value hierarchy"
+		)
+		assert(
+			size(t.Heading) > size(t.Action) and size(t.Action) > size(t.Control) and size(t.Control) > size(t.Meta),
+			prefix .. " action and support hierarchy"
+		)
+		assert(
+			size(t.Meta) >= D.LabelTextSize and D[prefix .. "Disc"] >= D.TargetHeight,
+			prefix .. " text and disc floors"
+		)
+		assert(
+			D[prefix .. "Prompt"] >= D.TargetHeight and D.ScreenGap >= D.TargetSpacing,
+			prefix .. " prompt and gap floors"
+		)
+		local words = "SETTINGS"
+		local width = HudTypeRules.box(words, D[prefix .. "Figure"], HudFontMetrics.width)
+		local tier, fitted = HudTypeRules.fit(t.Title, words, width, HudFontMetrics.width, size)
+		eq(tier, t.Value, prefix .. " title steps down to figure size")
+		eq(fitted, words, prefix .. " measured and displayed value agree")
+	end
+	eq(D.ScreenReduceMotion, Kit.House.ReduceMotion, "motion setting")
+	eq(D.ScreenGlassTransparency, D.GlassTransparencyDay, "daylight backing")
+end)
+
 test("Full (and no strength) keeps each of the seven tiers' own size and role", function()
 	eq(#tiers(), 7, "Kit.Display.TextTiers")
 	for _, tier in tiers() do

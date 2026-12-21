@@ -11,6 +11,7 @@
 --   LOCK (L) and EXIT (Space, B): SkyCarPilotState.lock and .exit on the press. EXIT is bound one step over the others,
 --     so Space exits (when low) and never jumps; the seat's jump itself is SkyCarClient's lock (its NoJump sink), held
 --     while the local player pilots
+-- A focused text box owns new key presses. Releases still end existing holds.
 -- A key name that isn't an Enum.KeyCode warns once and binds nothing for it; a pilot with no Humanoid at bind warns
 -- once and reads no touch move.
 --   SkyCarPilotInput.new(keys, player) -> PilotInput   keys: Kit.SkyCar.Flight.Keys
@@ -137,6 +138,9 @@ function SkyCarPilotInput.bind(input: PilotInput)
 	findHumanoid(input)
 	-- held from Begin to End or Cancel; an analog trigger's Change while held changes nothing
 	local function hold(name: string, state: Enum.UserInputState): Enum.ContextActionResult
+		if state == BEGIN and UserInputService:GetFocusedTextBox() ~= nil then
+			return Enum.ContextActionResult.Pass
+		end
 		if state == BEGIN then
 			input.held[name] = true
 		elseif state == END or state == CANCEL then
@@ -163,12 +167,18 @@ function SkyCarPilotInput.bind(input: PilotInput)
 		table.unpack(input.codes[ACTION.Stick])
 	)
 	ContextActionService:BindActionAtPriority(ACTION.Lock, function(_: string, state: Enum.UserInputState)
+		if state == BEGIN and UserInputService:GetFocusedTextBox() ~= nil then
+			return Enum.ContextActionResult.Pass
+		end
 		if state == BEGIN then
 			SkyCarPilotState.lock()
 		end
 		return SINK
 	end, false, PRIORITY, table.unpack(input.codes[ACTION.Lock]))
 	ContextActionService:BindActionAtPriority(ACTION.Exit, function(_: string, state: Enum.UserInputState)
+		if state == BEGIN and UserInputService:GetFocusedTextBox() ~= nil then
+			return Enum.ContextActionResult.Pass
+		end
 		if state == BEGIN then
 			SkyCarPilotState.exit()
 		end

@@ -32,6 +32,8 @@
 --   MoonTabs.fit(name) -> Fit?          the tab's fit, nil when it registered none
 --   MoonTabs.names(order) -> { string }   the names in `order` that are registered, in that order
 --   MoonTabs.changed(fn) -> disconnect    fn() after each registration; call the returned function to stop
+--   MoonTabs.onResult(fn) -> disconnect    scoped observer for the validated profile answers
+--   MoonTabs.publishResult(answer)         MoonPane alone publishes these
 -- State: the registry is this module's own (one table of renders, one of sizings, one of fits and the changed
 -- listeners), shared
 -- by every script that
@@ -41,16 +43,46 @@
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonTabFit = require("./MoonTabFit")
+local MoonTabResults = require("./MoonTabResults")
+local Sheet = require("./MoonSheet")
 
 local WARN = "MoonTabs: "
 
 local MoonTabs = {}
+local storeRequest = Instance.new("BindableEvent")
+MoonTabs.storeAsked = storeRequest.Event
+function MoonTabs.openStore(key: string)
+	storeRequest:Fire(key)
+end
+local results = MoonTabResults.new()
+MoonTabs.onResult = results.subscribe
+MoonTabs.publishResult = results.publish
 
 export type Render = (body: Frame, draw: MoonLook.Draw) -> ()
 export type Fit = (room: MoonTabFit.Room) -> MoonTabFit.Fit?
-export type Options = { sizing: MoonLayout.Sizing?, now: (() -> MoonLayout.Sizing?)?, fit: Fit? }
+export type Page = (back: () -> (), invalidate: () -> ()) -> Sheet.Page
+export type Goal = () -> (string?, number?, string?)
+local mission: Goal? = nil
+function MoonTabs.mission(): (string?, number?, string?)
+	if mission ~= nil then
+		return mission()
+	end
+	return nil, nil, nil
+end
+export type Options = {
+	mission: Goal?,
+	page: Page?,
+	updates: RBXScriptSignal?,
+	reset: (() -> ())?,
+	sizing: MoonLayout.Sizing?,
+	now: (() -> MoonLayout.Sizing?)?,
+	fit: Fit?,
+}
 
 local renders: { [string]: Render } = {}
+local pages: { [string]: Page? } = {}
+local updates: { [string]: RBXScriptSignal? } = {}
+local resets: { [string]: (() -> ())? } = {}
 local sizings: { [string]: MoonLayout.Sizing } = {}
 local nows: { [string]: (() -> MoonLayout.Sizing?)? } = {}
 local fits: { [string]: Fit? } = {}
@@ -62,6 +94,12 @@ function MoonTabs.register(name: string, render: Render, opts: Options?)
 		warn(WARN .. "the tab " .. name .. " is registered twice; the later one replaces the earlier")
 	end
 	renders[name] = render
+	if opts ~= nil and opts.mission ~= nil then
+		mission = opts.mission
+	end
+	pages[name] = if opts ~= nil then opts.page else nil
+	updates[name] = if opts ~= nil then opts.updates else nil
+	resets[name] = if opts ~= nil then opts.reset else nil
 	local sizing: MoonLayout.Sizing = MoonLayout.Sizing.Content
 	if opts ~= nil and opts.sizing ~= nil then
 		sizing = opts.sizing
@@ -74,6 +112,18 @@ function MoonTabs.register(name: string, render: Render, opts: Options?)
 	end
 end
 
+function MoonTabs.updates(name: string): RBXScriptSignal?
+	return updates[name]
+end
+function MoonTabs.reset(name: string)
+	local fn = resets[name]
+	if fn ~= nil then
+		fn()
+	end
+end
+function MoonTabs.page(name: string): Page?
+	return pages[name]
+end
 function MoonTabs.get(name: string): Render?
 	return renders[name]
 end

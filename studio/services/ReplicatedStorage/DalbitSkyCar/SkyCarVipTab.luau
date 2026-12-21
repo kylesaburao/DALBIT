@@ -1,37 +1,13 @@
 --!strict
--- The MOON panel's VIP tab on each client (brief 69 items 1, 9, 20, 25, 26, 43, 47, 55; the accepted boards
--- docs/ui-spec/player-sky-car/Menu.dc.html, sky-car-69-boards 78423e104): a Fusion tree of the house components registered
--- with MoonTabs (the goals' own pattern), thin wiring over SkyCarVipFlow (the states) and the pilot remote's typed client.
--- The tab is one pane's content, StackWidth wide: a header row (the title SKY CAR at the left, the plate Tag at the right:
--- VIP, STAFF, or VIP ONLY for a player who may not fly) and the ActionStack of two slots, whose height is fixed so nothing
--- jumps between states: SUMMON SKY CAR PRIMARY in slot 1, in slot 2 nothing, SEND AWAY SECONDARY, GET VIP (the ROBUX
--- role, filled, with the pass's Robux price on the button) or a Notice (CAR SENT AWAY). A refusal reads in slot 1 as a
--- Notice with SUMMON as slot 2's PRIMARY. A button that has no live press looks Unavailable, as the house stacks do, and
--- one filled button stands per view (an Unavailable PRIMARY is drawn as a SECONDARY, so GET VIP is the one filled).
---   SkyCarVipTab.new(deps) -> Tab          the tab: render(body, draw) and fit(room) for MoonTabs.register
---       deps.flow       SkyCarVipFlow.Flow (the states; this tab is its one writer)
---       deps.remote     SkyCarPilotRemote.Client
---       deps.getVip     brief 61's VIP pass purchase (ProfileState.send of BuyRobux for the pass)
---       deps.now        the server's time (workspace:GetServerTimeNow)
---       deps.plate      () -> SkyCarPilotRules.Plate?: the player's plate, nil for a player who may not fly
---   tab.render(body, draw), tab.fit(room)  MoonTabs'; the stack follows the flow in place, the pane is drawn anew only
---                                          when the plate word changes
---   tab.changed()                          the flow changed (a Section, a press, the plate): the stack follows it, and a
---                                          one second tick runs while a clock or a held notice does
---   tab.destroy()                          ends every connection and timer
---   SkyCarVipTab.install(tab)              registers the tab under MoonNames.Tab.Vip with MoonTabs (Content sizing)
--- The clock: SUMMON SKY CAR's Unavailable Button carries the cooldown as its VALUE clock (HudButton's clock slot), and a
--- one second tick runs while a clock or a held notice does.
--- Test: the states are tests/skycar_vip_flow.luau's; this glue is Play's.
--- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarVipTab. Mirror of
--- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarVipTab.luau.
+-- MOON VIP tab. SkyCarVipFlow owns the two slots, the cooldown and the
+-- refusal holds. MoonTabs forwards the profile owner's answers even while
+-- this tab is closed. Its purchase guard survives a redraw.
+local ProfileResult = require("../DalbitProfile/ProfileResult")
+local VipRequest = require("./VipRequest")
+local VipTravel = require("./VipTravel")
 local Fusion = require("../Packages/Fusion")
-local HudActionStack = require("../DalbitPlayer/HudActionStack")
-local HudChips = require("../DalbitPlayer/HudChips")
 local HudNames = require("../DalbitPlayer/HudNames")
 local HudProps = require("../DalbitPlayer/HudProps")
-local HudText = require("../DalbitPlayer/HudText")
-local HudType = require("../DalbitPlayer/HudType")
 local HudTypes = require("../DalbitPlayer/HudTypes")
 local Kit = require("../DalbitShared/Kit")
 local MoonLayout = require("../DalbitPlayer/MoonLayout")
@@ -61,12 +37,8 @@ export type Tab = {
 }
 
 local D = Kit.Display
-local SCREEN = Kit.SkyCar.Screen
-local Children = Fusion.Children
 local Flow = SkyCarVipFlow
 local Role, BState, Tier = HudNames.Role, HudNames.ButtonState, HudNames.Tier
-local CLEAR = 1 -- a clear frame (Roblox's transparency scale)
-local NAME = table.freeze({ Header = "Header", Tag = "Tag" })
 local ROLE: { [string]: HudNames.Role } = {
 	[Flow.Role.Primary] = Role.Primary,
 	[Flow.Role.Secondary] = Role.Secondary,
@@ -115,10 +87,13 @@ local function stackRow(row: SkyCarVipFlow.Row, press: (SkyCarVipFlow.Press) -> 
 end
 
 function SkyCarVipTab.new(deps: Deps): Tab
+	local purchase = VipRequest.new({
+		action = Kit.Profile.Actions.BuyRobux,
+		kind = Kit.Store.Kinds.Pass,
+		item = Kit.Store.VipPass,
+		failed = ProfileResult.Status.Failed,
+	})
 	local flow = deps.flow
-	local slots = 2
-	local stackH = slots * D.ButtonHeight + (slots - 1) * D.RowGap
-	local height = D.ListLineHeight + D.RowGap + stackH
 	local rows: Fusion.Value<{ HudTypes.StackRow }>? = nil
 	local shown: Draw? = nil
 	local drawnPlate = ""
@@ -139,11 +114,17 @@ function SkyCarVipTab.new(deps: Deps): Tab
 						deps.remote.summon()
 					elseif effect == Flow.Effect.SendAway then
 						deps.remote.sendAway(nil)
-					elseif effect == Flow.Effect.GetVip then
+					elseif effect == Flow.Effect.GetVip and VipRequest.begin(purchase) then
 						deps.getVip()
 					end
 					changed()
 				end)
+				if row.press == Flow.Press.GetVip and purchase.waiting then
+					made = {
+						kind = HudNames.StackRowKind.Notice :: "Notice",
+						notice = { kind = HudNames.NoticeKind.Done, text = "WAITING FOR ROBLOX" },
+					}
+				end
 				if made ~= nil then
 					table.insert(list, made)
 				end
@@ -160,10 +141,13 @@ function SkyCarVipTab.new(deps: Deps): Tab
 		changed()
 	end
 
-	function tab.fit(_room: MoonTabFit.Room): MoonTabFit.Fit?
-		return { width = D.StackWidth, height = height, scrolls = false }
+	function tab.fit(room: MoonTabFit.Room): MoonTabFit.Fit?
+		return {
+			width = math.min(D.StackWidth, room.width),
+			height = VipTravel.Height,
+			scrolls = VipTravel.Height > room.height,
+		}
 	end
-
 	function tab.render(body: Frame, draw: Draw)
 		shown = draw
 		deps.remote.askSection()
@@ -172,42 +156,8 @@ function SkyCarVipTab.new(deps: Deps): Tab
 		drawnPlate = show.plate
 		local made: Fusion.Value<{ HudTypes.StackRow }> = scope:Value({})
 		rows = made
-		local title = HudType.Label(scope, {
-			spec = { tier = Tier.Title, text = SCREEN.Words.Title },
-		})
-		scope:Hydrate(title)({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5) })
-		local headerParts: { Instance } = { title }
-		local header = scope:New("Frame")({
-			Name = NAME.Header,
-			BackgroundTransparency = CLEAR,
-			BorderSizePixel = 0,
-			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, D.ListLineHeight),
-			[Children] = headerParts,
-		}) :: Frame
-		-- a held plate (VIP, STAFF) in full Led with its ring; VIP ONLY at the rest strength with no ring (Menu 1 to 9)
-		local tag =
-			HudChips.tag(header, show.plate, if show.held then { role = HudText.Role.Primary } else { ring = false })
-		tag.root.Name = NAME.Tag
-		tag.root.AnchorPoint = Vector2.new(1, 0.5)
-		tag.root.Position = UDim2.fromScale(1, 0.5)
-		local stack = HudActionStack.ActionStack(scope, { slots = slots, rows = made })
-		scope:Hydrate(stack)({ LayoutOrder = 2 })
-		local parts: { Fusion.Child } = {
-			scope:New("UIListLayout")({
-				FillDirection = Enum.FillDirection.Vertical,
-				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, D.RowGap),
-			}),
-			header,
-			stack,
-		}
-		local root = scope:New("Frame")({
-			BackgroundTransparency = CLEAR,
-			BorderSizePixel = 0,
-			Size = UDim2.fromOffset(D.StackWidth, height),
-			[Children] = parts,
-		}) :: Frame
+		local root = VipTravel.panel(scope, draw.mode == MoonLayout.Mode.Compact, show.plate, made)
+
 		table.insert(
 			scope,
 			root.Destroying:Connect(function()
@@ -243,7 +193,16 @@ function SkyCarVipTab.new(deps: Deps): Tab
 			tick()
 		end
 	end
+	local disconnect = MoonTabs.onResult(function(reply)
+		if purchase.waiting then
+			VipRequest.answer(purchase, reply)
+			if not purchase.waiting then
+				changed()
+			end
+		end
+	end)
 	function tab.destroy()
+		disconnect()
 		alive = false
 	end
 	return tab

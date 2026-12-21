@@ -6,7 +6,7 @@
 -- The disc: EdgeDisc (its note icon, EdgeIcons.Dance; the hover label DANCE; the violet ring while lit), at its EdgeSlot
 -- place on the right edge, clear of the thumbstick (bottom left) and on touch over the jump button (bottom right). It sits under the
 -- GUI's UIScale, so its root stays ButtonSize, and its place (EdgeSlot.place in screen px at the HUD scale, as every
--- disc's) is taken into the GUI's own units (EdgeSlot.inUnits).
+-- disc's) uses the shared physical centre (EdgeSlot.relative).
 -- The panel: a plain transparent Frame (no CanvasGroup, so its controls take the pointer at once) PanelWidth wide,
 -- shown at once, holding the ink sheet (PanelColor at PanelTransparency, its BorderThickness edge line at
 -- PanelEdgeTransparency, CornerRadius), inset by the edge line;
@@ -378,7 +378,7 @@ function DanceHudView.build(c: Config, spec: Spec): View
 		accent = c.accent,
 		onActivated = spec.onDisc,
 	})
-	disc.root.AnchorPoint = Vector2.new(1, 0.5)
+	disc.root.AnchorPoint = Vector2.new(0.5, 0.5)
 	local panel, panelScale, glass, head, body, bodyList = sheet(w, c)
 	panel.Parent = gui
 
@@ -453,15 +453,16 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 	local jump = EdgeBox.read(player, c.edgeJumpAttribute, view.gui.AbsolutePosition)
 	local jumpTop, safeRight = if jump ~= nil then jump.y else nil, HudViewport.safeRight(view.gui)
 	local px = EdgeSlot.place(c.edgeButtons, c.disc, shown, screenPx, s, spacing, jumpTop, safeRight)
-	local slot = if px ~= nil then EdgeSlot.inUnits(px, s) else nil -- the GUI's own units, under the UIScale
-	if slot == nil then
+	if px == nil then
 		if not view.placeWarned then
 			view.placeWarned = true
 			warn("DanceHudView.rescale: the disc " .. c.disc .. " has no place among the edge discs; the HUD stays put")
 		end
 		return
 	end
-	view.disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+	local slot = EdgeSlot.inUnits(px, s)
+	view.disc.root.Size = UDim2.fromOffset(slot.size, slot.size)
+	view.disc.root.Position = UDim2.fromScale(EdgeSlot.relative(px, area.X, area.Y))
 	view.disc.root.Visible = EdgeSlot.shows(c.disc, keep)
 	-- the panel's own units: its UIScale on top of the GUI's lays it out at max(PanelMinScale, s), so its text and
 	-- targets draw at their reference size on a phone; its place stays in the GUI's units

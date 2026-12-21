@@ -16,6 +16,7 @@ local ButtonRoles = require("../client/ButtonRoles")
 local HousePromptRules = require("../client/HousePromptRules")
 local HudActionStackRules = require("../client/HudActionStackRules")
 local HudFontMetrics = require("../client/HudFontMetrics")
+local HudTypeRules = require("../client/HudTypeRules")
 local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
 
@@ -118,6 +119,15 @@ test("the Panel width: the lift-slot Pane's content, or its words and padding wh
 	eq(ButtonRoles.width(Width.Panel, SIZES, content), content + 2 * D.ChipPaddingX, "wide words: their Fit")
 end)
 
+test("screen Fit keeps the rounded header word and both insets", function()
+	for _, px in { D.ScreenMeta, D.ScreenCompactMeta } do
+		local box = HudTypeRules.boxOf(HudFontMetrics.width("CLOSE", px))
+		local sizes = table.clone(SIZES)
+		sizes.buttonHeight = D.ScreenTarget
+		assert(ButtonRoles.width(Width.Fit, sizes, box) >= box + 2 * D.ChipPaddingX, "CLOSE clipped")
+	end
+end)
+
 test("a Fit's content: its parts RowGap apart", function()
 	eq(ButtonRoles.contentWidth({}, D.RowGap), 0, "nothing")
 	eq(ButtonRoles.contentWidth({ D.IconSmall }, D.RowGap), D.IconSmall, "one part, no gap")
@@ -139,16 +149,17 @@ end)
 
 test("each state's paint, press and pulse", function()
 	local want: { [HudNames.ButtonState]: ButtonRoles.StateLook } = {
-		[BState.Rest] = { paint = State.Rest, presses = true, pending = false },
-		[BState.Lit] = { paint = State.Lit, presses = true, pending = false },
-		[BState.Unavailable] = { paint = State.Unavailable, presses = false, pending = false },
-		[BState.Pending] = { paint = State.Rest, presses = false, pending = true },
+		[BState.Rest] = { paint = State.Rest, presses = true, pending = false, clock = false },
+		[BState.Lit] = { paint = State.Lit, presses = true, pending = false, clock = false },
+		[BState.Unavailable] = { paint = State.Unavailable, presses = false, pending = false, clock = true },
+		[BState.Pending] = { paint = State.Rest, presses = false, pending = true, clock = false },
 	}
 	for state: HudNames.ButtonState, w: ButtonRoles.StateLook in want do
 		local s = ButtonRoles.state(state)
 		eq(s.paint, w.paint, state .. " paint")
 		eq(s.presses, w.presses, state .. " presses")
 		eq(s.pending, w.pending, state .. " pulses")
+		eq(s.clock, w.clock, state .. " clock")
 	end
 	local nothing: any = "Hidden" -- no state of HudNames'
 	eq(pcall(ButtonRoles.state, nothing), false, "an unknown state raises")

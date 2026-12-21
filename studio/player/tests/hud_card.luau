@@ -49,6 +49,16 @@ local TOKENS: HudTypes.CardTokens = {
 }
 local POINTERS: { ButtonRoles.Interaction } = { Interaction.Idle, Interaction.Hover, Interaction.Press }
 
+test("keyboard activation follows the current card permission without pointer state", function()
+	local presses = 0
+	for _, state in { PickState.Rest, PickState.Unavailable, PickState.Selected } do
+		if HudCardRules.look(state :: HudNames.PickState, Interaction.Idle, TOKENS).presses then
+			presses += 1
+		end
+	end
+	assert(presses == 2, "unavailable cards must reject activation")
+end)
+
 test("Rest: the rest ring on the TrackFill glass, Full name, Rest amount, takes a press", function()
 	local l = HudCardRules.look(PickState.Rest, Interaction.Idle, TOKENS)
 	eq(l.ring, D.RingTransparency, "ring")

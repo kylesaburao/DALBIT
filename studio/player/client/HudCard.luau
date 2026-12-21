@@ -2,6 +2,7 @@
 -- The house Card (brief 61 items 179 and 184; docs/ui-spec/moonlight-hud/components.md section 5 "Card"), a Fusion
 -- component: one item in a grid, pressable as a whole. Its looks per state are HudCardRules' (pure, offline tested);
 -- Roblox's layout objects place its parts. It never places itself: its grid sets its Position or LayoutOrder.
+-- shop(scope, props, compact) lays the picture beside the product name and price.
 -- API (HudProps.CardApi):
 --   HudCard.Card(scope, props: HudProps.CardProps) -> TextButton   the card, cleaned with scope; you parent it. It
 --       follows the spec state (HudTypes.CardSpec) in place:
@@ -24,9 +25,14 @@
 -- folder.
 local ButtonRoles = require("./ButtonRoles")
 local Fusion = require("../Packages/Fusion")
+local Kit = require("../DalbitShared/Kit")
+local Amount = require("./HudAmountRules")
+local AmountRules = require("./AmountRules")
+local Run = require("./Amount")
 local HudAmount = require("./HudAmount")
 local HudCardRules = require("./HudCardRules")
 local HudChips = require("./HudChips")
+local HudFocus = require("./HudFocus")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudProps = require("./HudProps")
@@ -169,7 +175,62 @@ local function words(scope: Scope, spec: Fusion.StateObject<Spec>, look: Fusion.
 	}) :: Frame
 end
 
-local function Card(scope: Scope, props: HudProps.CardProps): TextButton
+local function product(scope: Scope, spec: Fusion.StateObject<Spec>, compact: boolean): Frame
+	local style = HudLook.screen(compact)
+	local gap = style.Gap
+	local art = style.Target + (if compact then gap else 3 * gap)
+	local x = art + 2 * gap
+	local name = HudType.Label(scope, {
+		compact = compact,
+		fit = {},
+		spec = scope:Computed(function(use): HudTypes.TextSpec
+			return { tier = Tier.Action, text = use(spec).name }
+		end),
+	})
+	name.Position = UDim2.new(0, x, 0.5, -style.Action - gap / 2)
+	name.Size = UDim2.new(1, -x - gap, 0, style.Action + gap / 2)
+	local price: TextLabel = HudText.new("TextLabel", nil, { pixels = style.Support })
+	table.insert(scope, price)
+	price.TextXAlignment = Enum.TextXAlignment.Left
+	price.Position = UDim2.new(0, x, 0.5, 0)
+	price.Size = UDim2.new(1, -x - gap, 0, style.Support + gap)
+	scope:Observer(spec):onBind(function()
+		local current = peek(spec)
+		local amount = current.amount
+		local text = current.tag or ""
+		local role = HudText.Role.Primary
+		if amount ~= nil then
+			local figure = Amount.figure(amount.value, Kit.MoonPanel)
+			local moon = amount.currency == HudNames.Currency.Moon
+			text = if moon
+				then AmountRules.amount(figure, string.format(Kit.MoonPanel.AmountAfterFormat, figure))
+				else string.format(Kit.MoonPanel.RobuxFormat, figure)
+			role = if moon then HudText.Role.Brass else HudText.Role.Robux
+		end
+		HudText.role(price, role)
+		Run.into(price, text, HudType.look(Tier.Meta))
+	end)
+	return scope:New("Frame")({
+		BackgroundTransparency = CLEAR,
+		Size = UDim2.fromScale(1, 1),
+		[Children] = {
+			scope:New("Frame")({
+				Name = NAME.Preview,
+				BackgroundTransparency = CLEAR,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, gap, 0.5, 0),
+				Size = UDim2.fromOffset(art, art),
+				[Children] = scope:Computed(function(use): Fusion.Child
+					return use(spec).preview
+				end),
+			}),
+			name,
+			price,
+		},
+	}) :: Frame
+end
+
+local function card(scope: Scope, props: HudProps.CardProps, compact: boolean?): TextButton
 	local given = props.spec
 	local spec = scope:Computed(function(use): Spec
 		return use(given)
@@ -187,13 +248,43 @@ local function Card(scope: Scope, props: HudProps.CardProps): TextButton
 	end)
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
 	table.insert(scope, root)
+	-- Pointer, pad and keyboard use one binding. Read the current permission
+	-- and handler together so an unavailable or replaced card cannot activate.
+	table.insert(
+		scope,
+		HudFocus.bind(root, function()
+			if peek(look).presses then
+				peek(spec).onActivated()
+			end
+		end)
+	)
 	local size = props.size
-	local radius = HudLook.number(N.CornerRadius)
+	local radius = if compact ~= nil then HudLook.screen(compact).ControlRadius else HudLook.number(N.CornerRadius)
 	local pad = UDim.new(0, HudLook.number(N.RowGap))
-	local shownPreview: Fusion.Child = scope:Computed(function(use): Fusion.Child
-		return use(spec).preview
-	end)
-	local preview: { Fusion.Child } = { scope:New("UIFlexItem")({ FlexMode = Enum.UIFlexMode.Fill }), shownPreview }
+	local children: { Fusion.Child } = { scope:New("UICorner")({ CornerRadius = UDim.new(0, radius) }) }
+	if compact ~= nil then
+		table.insert(children, product(scope, spec, compact))
+	else
+		local shownPreview: Fusion.Child = scope:Computed(function(use): Fusion.Child
+			return use(spec).preview
+		end)
+		table.insert(
+			children,
+			scope:New("UIPadding")({ PaddingTop = pad, PaddingBottom = pad, PaddingLeft = pad, PaddingRight = pad })
+		)
+		table.insert(children, list(scope, Enum.FillDirection.Vertical, HudLook.number(N.RowGap)))
+		table.insert(
+			children,
+			scope:New("Frame")({
+				Name = NAME.Preview,
+				BackgroundTransparency = CLEAR,
+				Size = UDim2.fromScale(1, 0),
+				LayoutOrder = ORDER.Preview,
+				[Children] = { scope:New("UIFlexItem")({ FlexMode = Enum.UIFlexMode.Fill }), shownPreview } :: { Fusion.Child },
+			})
+		)
+		table.insert(children, words(scope, spec, look))
+	end
 	scope:Hydrate(root)({
 		Name = script.Name,
 		BackgroundColor3 = HudLook.color(N.Led),
@@ -205,29 +296,12 @@ local function Card(scope: Scope, props: HudProps.CardProps): TextButton
 		BackgroundTransparency = scope:Computed(function(use): number
 			return use(look).face
 		end),
-		[Fusion.OnEvent("Activated")] = function()
-			if peek(look).presses then
-				peek(spec).onActivated()
-			end
-		end,
 		[Fusion.OnChange("GuiState")] = function(now: Enum.GuiState)
 			local over: ButtonRoles.Interaction? = INTERACTION[now]
 			hovered:set(over == Interaction.Hover)
 			pressed:set(over == Interaction.Press)
 		end,
-		[Children] = {
-			scope:New("UICorner")({ CornerRadius = UDim.new(0, radius) }),
-			scope:New("UIPadding")({ PaddingTop = pad, PaddingBottom = pad, PaddingLeft = pad, PaddingRight = pad }),
-			list(scope, Enum.FillDirection.Vertical, HudLook.number(N.RowGap)),
-			scope:New("Frame")({
-				Name = NAME.Preview,
-				BackgroundTransparency = CLEAR,
-				Size = UDim2.fromScale(1, 0),
-				LayoutOrder = ORDER.Preview,
-				[Children] = preview,
-			}),
-			words(scope, spec, look),
-		},
+		[Children] = children,
 	})
 	local ring = HudText.ring(root, HudText.RingRole.Rest)
 	ring.BorderStrokePosition = Enum.BorderStrokePosition.Inner
@@ -240,6 +314,13 @@ local function Card(scope: Scope, props: HudProps.CardProps): TextButton
 	return root
 end
 
-local HudCard: HudProps.CardApi = table.freeze({ Card = Card })
+local HudCard = table.freeze({
+	Card = function(scope: Scope, props: HudProps.CardProps): TextButton
+		return card(scope, props, nil)
+	end,
+	shop = function(scope: Scope, props: HudProps.CardProps, compact: boolean): TextButton
+		return card(scope, props, compact)
+	end,
+})
 
 return HudCard

@@ -1,31 +1,32 @@
--- JOIN MY TABLE's entry point on the client (brief 29; agreed with builder2): the MENU panel shows its JOIN chip, beside
--- CHECK at grill and trench tables, only while this module exists, and a press calls require(PartyClient).openJoin().
--- openJoin opens the picker of the players in the server (ReplicatedStorage.DalbitNpcs.PartyHud draws it through
--- HudText and binds itself here); a pick sends ("invite", userId) over the invite remote ReplicatedStorage.DalbitFood.
--- <Kit.Food.Eat.RemotesName>.<Kit.Party.Remote>, which HostDesk makes. A press before PartyHud has bound waits for it.
---   PartyClient.openJoin()   -- opens the picker (a second press closes it)
---   PartyClient.bind(fn)     -- PartyHud's: fn() opens or closes the picker
--- ModuleScript at ReplicatedStorage.DalbitFood.PartyClient. Mirror of
--- studio/services/ReplicatedStorage/DalbitFood/PartyClient.luau in the project folder.
+--!strict
+-- Client rendezvous for JOIN. The menu supplies a session-bound host so the
+-- guest picker shares its window, back path, anchor and seat lifetime.
+-- State: this module owns the active PartyHud opener and one early JOIN.
+local Page = require("./DiningPage")
+export type Host = { show: (Page.Page) -> (), back: () -> (), live: () -> boolean, location: string }
+type Opener = (Host) -> ()
 local PartyClient = {}
-
-local opener: (() -> ())? = nil
-local waiting = false
-
-function PartyClient.openJoin()
-	if opener then
-		opener()
-	else
-		waiting = true
+local opener: Opener? = nil
+local waiting: Host? = nil
+function PartyClient.openJoin(host: Host)
+	local open = opener
+	if open == nil then
+		waiting = host
+	elseif host.live() then
+		open(host)
 	end
 end
-
-function PartyClient.bind(fn: () -> ())
+function PartyClient.bind(fn: Opener): () -> ()
 	opener = fn
-	if waiting then
-		waiting = false
-		fn()
+	local host = waiting
+	waiting = nil
+	if host ~= nil and host.live() then
+		fn(host)
+	end
+	return function()
+		if opener == fn then
+			opener = nil
+		end
 	end
 end
-
-return PartyClient
+return table.freeze(PartyClient)
