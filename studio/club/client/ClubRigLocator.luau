@@ -1,14 +1,17 @@
 --!strict
 -- The one ECLIPSE Building scan and DescendantAdded subscription per client, shared by
--- ClubShake and DancePlay's music readers. acquire() returns a ClubRig script reader and
--- its release. The last release drops the Building. new supplies the same lifecycle to
+-- ClubShake, DancePlay, ProfileFxClient and RaveRig. acquire(arrived?) returns a ClubRig
+-- script reader and its release. An observer gets the current script and each stream-in.
+-- forWorkspace binds the same discovery to a client world or RaveMock's stand-in.
+-- The last release drops the Building. new supplies the same lifecycle to
 -- tests/club_rig_locator.luau with a stand-in root, discovery and membership check.
 local Locator = {}
-type Acquire<T> = () -> (() -> T?, () -> ())
+type Acquire<T> = (((T) -> ())?) -> (() -> T?, () -> ())
 function Locator.new<T>(find: () -> T?, watch: (T, (T) -> ()) -> () -> (), belongs: (T, T) -> boolean): Acquire<T>
 	local building: T? = nil
 	local rig: T? = nil
 	local stop: (() -> ())? = nil
+	local observers: { [() -> ()]: (T) -> () } = {}
 	local count = 0
 	local function clear()
 		local disconnect = stop
@@ -24,8 +27,11 @@ function Locator.new<T>(find: () -> T?, watch: (T, (T) -> ()) -> () -> (), belon
 			if root ~= nil then
 				building = root
 				stop = watch(root, function(candidate)
-					if building == root then
+					if building == root and belongs(candidate, root) then
 						rig = candidate
+						for _, arrived in observers do
+							arrived(candidate)
+						end
 					end
 				end)
 			end
@@ -35,35 +41,37 @@ function Locator.new<T>(find: () -> T?, watch: (T, (T) -> ()) -> () -> (), belon
 		end
 		return rig
 	end
-	return function()
+	return function(arrived)
 		count += 1
 		local active = true
-		read()
-		return function()
-			return if active then read() else nil
-		end, function()
+		local function release()
 			if active then
 				active = false
+				observers[release] = nil
 				count -= 1
 				if count == 0 then
 					clear()
 				end
 			end
 		end
+		local current = read()
+		if arrived ~= nil then
+			observers[release] = arrived
+			if current ~= nil then
+				arrived(current)
+			end
+		end
+		return function()
+			return if active then read() else nil
+		end, release
 	end
 end
 
-local function make(): Acquire<Instance>
-	local B = require("../DalbitShared/BuildNames")
+function Locator.forWorkspace(world: Instance, names: { Root: string, Building: string }): Acquire<Instance>
+	local fixtures = require("./ClubFixtures")
 	local function watch(root: Instance, found: (Instance) -> ()): () -> ()
 		local function take(candidate: Instance)
-			local parent = candidate.Parent
-			if
-				candidate.Name == B.Templates.ClubRig
-				and parent ~= nil
-				and parent:IsA("Model")
-				and parent.Name == B.Rig.Model
-			then
+			if fixtures.rigOf(candidate) ~= nil then
 				found(candidate)
 			end
 		end
@@ -76,11 +84,10 @@ local function make(): Acquire<Instance>
 		end
 	end
 
-	local P = require("../DalbitShared/PlaceNames")
 	return Locator.new(
 		function(): Instance?
-			local root = workspace:FindFirstChild(P.Root)
-			return if root ~= nil then root:FindFirstChild(P.Building) else nil
+			local root = world:FindFirstChild(names.Root)
+			return if root ~= nil then root:FindFirstChild(names.Building) else nil
 		end,
 		watch,
 		function(candidate: Instance, root: Instance)
@@ -90,13 +97,13 @@ local function make(): Acquire<Instance>
 end
 
 local sharedLocator: Acquire<Instance>? = nil
-function Locator.acquire(): (() -> Instance?, () -> ())
+function Locator.acquire(arrived: ((Instance) -> ())?): (() -> Instance?, () -> ())
 	local existing = sharedLocator
 	if existing ~= nil then
-		return existing()
+		return existing(arrived)
 	end
-	local acquire = make()
+	local acquire = Locator.forWorkspace(workspace, require("../DalbitShared/PlaceNames"))
 	sharedLocator = acquire
-	return acquire()
+	return acquire(arrived)
 end
 return table.freeze(Locator)

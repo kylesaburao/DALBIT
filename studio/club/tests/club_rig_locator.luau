@@ -25,21 +25,40 @@ active.first = "A"
 local blasts, stopBlasts = acquire()
 local shake, stopShake = acquire()
 local music, stopMusic = acquire()
+local arrivals: { string } = {}
+local function arrived(candidate: string)
+	table.insert(arrivals, candidate)
+end
+local _, stopRave = acquire(arrived)
+assert(table.concat(arrivals) == "A", "current rig missed by late subscriber")
 assert(scans == 1 and connections == 1 and blasts() == "A" and shake() == "A" and music() == "A", "duplicate scan")
 table.clear(active)
 assert(shake() == nil and blasts() == nil, "removed rig retained")
 active.first = "B"
 added.first("B")
 assert(music() == "B" and scans == 1, "stream-in missed")
+assert(table.concat(arrivals) == "AB", "stream-in not delivered once")
+local stale = added.first
 root = nil
 assert(music() == nil and connections == 0, "stale Building")
 root = "second"
 active.second = "C"
 assert(shake() == "C" and blasts() == "C" and music() == "C" and scans == 2, "replacement scan")
+stale("B")
+assert(table.concat(arrivals) == "ABC", "replacement missed or stale arrival delivered")
+stopRave()
+stopRave()
+active.second = "D"
+added.second("D")
+assert(table.concat(arrivals) == "ABC" and music() == "D", "released observer notified or reader dropped")
 stopShake()
 stopBlasts()
-assert(music() == "C" and connections == 1, "other readers lost subscription")
+assert(music() == "D" and connections == 1, "other readers lost subscription")
 stopMusic()
 stopMusic()
 assert(connections == 0 and music() == nil and scans == 2, "last release leaked")
+local _, release = acquire(arrived)
+assert(table.concat(arrivals) == "ABCD" and connections == 1 and scans == 3, "first subscriber did not get one arrival")
+release()
+assert(connections == 0, "observer left Building connected")
 print("1 passed, 0 failed")
