@@ -1,8 +1,8 @@
 --!strict
 -- Run from the root:
--- python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitWork/tests/work_lifetime.luau studio/services/ServerScriptService/DalbitWork/WorkRequests.luau studio/player/client/WorkToolsAim.luau
+-- python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitWork/tests/work_lifetime.luau studio/services/ServerScriptService/DalbitWork/WorkRequests.luau studio/player/client/WorkToolsAim.luau studio/player/client/WorkToolsWord.luau
 -- Exercise the actual remote and streaming callbacks with fake Roblox signals.
-local requests, aim = ...
+local requests, aim, word = ...
 local names = require("../../../ReplicatedStorage/DalbitWork/WorkGearNames")
 local gear = require("../../../ReplicatedStorage/DalbitWork/WorkGearRules")
 local sayOnce = require("../../../ReplicatedStorage/DalbitShared/SayOnce")
@@ -128,4 +128,49 @@ folder.DescendantRemoving.fire(parts[1])
 assert(index.partOf(key) == duplicate, "duplicate not promoted")
 folder.DescendantRemoving.fire(duplicate)
 assert(index.partOf(key) == nil and visits == #parts + 1, "stale target or repeated churn")
-print("2 passed, 0 failed")
+
+-- The photo hold may re-enable the billboard after aim has gone.
+local photo = require("../../../../player/client/PhotoRules")
+local gui: any = {}
+local function empty(): any
+	return {}
+end
+local hud = {
+	Size = {},
+	Role = {},
+	PlateRole = {},
+	new = empty,
+	plate = empty,
+	text = empty,
+	width = function()
+		return 1
+	end,
+}
+local wordModule = loadModule(word, {
+	require = function()
+		return hud
+	end,
+	Instance = {
+		new = function(class: string)
+			return if class == "BillboardGui" then gui else {}
+		end,
+	},
+	Vector3 = {},
+	Vector2 = { new = empty },
+	UDim = { new = empty },
+	UDim2 = { fromScale = empty, fromOffset = empty },
+	task = {
+		spawn = function(fn: any, ...: any)
+			fn(...)
+		end,
+	},
+})
+local hover = wordModule.new({}, { ChipPaddingX = 1, ChipHeight = 1 }, scope)
+local held = {}
+hover.show(duplicate, "COOK")
+assert(gui.Enabled and gui.Adornee == duplicate, "initial word missing")
+photo.holdOne(held, gui)
+hover.show(nil, nil)
+photo.release(held)
+assert(gui.Enabled and gui.Adornee == nil, "photo release restored the old target")
+print("3 passed, 0 failed")

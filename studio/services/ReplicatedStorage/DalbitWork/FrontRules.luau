@@ -14,7 +14,7 @@
 --                                           served at place, but those in skip, sorted
 --   FrontRules.rectOf(plan, name) -> { number }?  the plan's rect of that name { x0, y0, x1, y1 }; nil when it is none
 --   FrontRules.numberOf(plan, name) -> number?   the plan's number of that name; nil when it is none
---   FrontRules.inRect(rect, x, y) -> boolean  the plan point (x, y) is in the plan rect { x0, y0, x1, y1 }, edges included
+--   FrontRules.onLedge(rect, x, y, z, floorZ, ceilingZ) -> boolean  inside the ledge rectangle on the lower floor
 --   FrontRules.newRail(slots) -> Rail       an empty rail of slots hooks
 --   FrontRules.hang(rail, owner, wrap) -> Coat?   owner's coat on the first free hook, with the next ticket number (1 to
 --                                           wrap, then again); nil when the rail is full or the owner's coat hangs already
@@ -162,8 +162,15 @@ function FrontRules.numberOf(plan: { [string]: unknown }, name: string): number?
 	return if type(n) == "number" then n else nil
 end
 
-function FrontRules.inRect(rect: { number }, x: number, y: number): boolean
-	return x >= rect[1] and x <= rect[3] and y >= rect[2] and y <= rect[4]
+function FrontRules.onLedge(
+	rect: { number },
+	x: number,
+	y: number,
+	z: number,
+	floorZ: number,
+	ceilingZ: number
+): boolean
+	return z >= floorZ and z < ceilingZ and x >= rect[1] and x <= rect[3] and y >= rect[2] and y <= rect[4]
 end
 
 function FrontRules.newRail(slots: number): Rail

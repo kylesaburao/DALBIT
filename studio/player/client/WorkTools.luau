@@ -72,7 +72,7 @@ type Live = {
 	root: BasePart?,
 	mode: string,
 	overUi: boolean,
-	aimedKey: string?,
+	aimState: WorkToolsRules.AimState,
 	override: string?,
 	overrideBase: string?,
 	lastBase: string?,
@@ -169,12 +169,14 @@ local function wordOf(l: Live, r: WorkToolsRules.Resolved?): string?
 end
 
 local function setAimed(l: Live, key: string?)
-	if key == l.aimedKey then
-		return
+	local resolved = l.aim.resolvedOf(key)
+	local repaint, changed = WorkToolsRules.updateAim(l.aimState, key, resolved)
+	if repaint then
+		l.mark.aim(if key ~= nil then l.aim.partOf(key) else nil, wordOf(l, resolved))
 	end
-	l.aimedKey = key
-	l.mark.aim(if key ~= nil then l.aim.partOf(key) else nil, wordOf(l, l.aim.resolvedOf(key)))
-	l.aimedEvent:Fire(key)
+	if changed then
+		l.aimedEvent:Fire(key)
+	end
 end
 
 local function aimGamepad(l: Live): string?
@@ -195,7 +197,7 @@ local function aimNow(l: Live): string?
 	if InputGate.photo(l.player:GetAttribute(Kit.PhotoMode.Attribute)) then
 		return nil
 	elseif l.mode == MODE.Touch then
-		local k = l.aimedKey
+		local k = l.aimState.aimedKey
 		return if k ~= nil and l.aim.resolvedOf(k) ~= nil then k else nil
 	elseif l.mode == MODE.Gamepad then
 		return aimGamepad(l)
@@ -215,7 +217,7 @@ local function onStick(l: Live, input: InputObject)
 	end
 	local camera = workspace.CurrentCamera
 	if dir ~= 0 and camera ~= nil then
-		l.override = l.rules.step(l.aim.row(camera, l.root), l.aimedKey, dir)
+		l.override = l.rules.step(l.aim.row(camera, l.root), l.aimState.aimedKey, dir)
 		l.overrideBase = l.lastBase
 	end
 end
@@ -258,7 +260,7 @@ local function onBegan(l: Live, input: InputObject, processed: boolean)
 			pressKey(l, key, holdBy(input))
 		end
 	elseif l.use ~= nil and input.KeyCode == l.use then
-		pressKey(l, l.aimedKey, holdBy(input))
+		pressKey(l, l.aimState.aimedKey, holdBy(input))
 	end
 end
 
@@ -453,7 +455,7 @@ local function make(): Tools
 		root = nil,
 		mode = modeOf(UserInputService:GetLastInputType()) or MODE.Mouse,
 		overUi = false,
-		aimedKey = nil,
+		aimState = {},
 		override = nil,
 		overrideBase = nil,
 		lastBase = nil,
@@ -472,7 +474,7 @@ local function make(): Tools
 		Aimed = {
 			changed = l.aimedEvent.Event,
 			get = function(): string?
-				return l.aimedKey
+				return l.aimState.aimedKey
 			end,
 		},
 		Holding = press.Holding,

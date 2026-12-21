@@ -70,6 +70,22 @@ test("any tool on a slip is COOK; the step's own tool is a Do, another tool is W
 	assert(rules.press(food, nil, two).act == Act.Wrong)
 end)
 
+test("a fresh offer on the same food repaints without another aimed-key event", function()
+	local aim: WorkToolsRules.AimState = {}
+	local food = key(T.Food, "7")
+	local first = assert(rules.resolve(food, offers, nil))
+	local repaint, changed = WorkToolsRules.updateAim(aim, food, first)
+	assert(repaint and changed, "initial aim missing")
+	assert(not WorkToolsRules.updateAim(aim, food, first), "unchanged aim repainted")
+	local nextStep = table.clone(offers[3])
+	nextStep.target = food
+	local second = assert(rules.resolve(food, { nextStep }, nil))
+	repaint, changed = WorkToolsRules.updateAim(aim, food, second)
+	assert(repaint and not changed and aim.resolved == second, "same food failed to refresh")
+	repaint, changed = WorkToolsRules.updateAim(aim, nil, nil)
+	assert(repaint and changed and aim.resolved == nil, "stale resolution")
+end)
+
 test("a held step is a Hold press", function()
 	local r = assert(rules.resolve(key(T.Food, "8"), offers, nil))
 	assert(r.held)
