@@ -81,13 +81,29 @@ test("the table has every rider state against every event", function()
 end)
 
 test("SKIP keeps the same rider and occupancy through streaming", function()
-	local trip = SkyCarRide.new()
+	local rider = riderIn(S.Locked)
+	local ctx = { car = CAR.Holding, dest = AWAY.key }
+	local request = SkyCarRide.fire(rider, { kind = E.Skip }, ctx, 0)[1]
 	local h, seat = {}, {}
-	check(SkyCarRide.skipCurrent(trip, trip, h, h, seat, seat), "same trip")
-	check(not SkyCarRide.skipCurrent(trip, trip, h, {}, seat, seat), "respawn")
-	check(not SkyCarRide.skipCurrent(trip, trip, h, h, seat, {}), "changed seats")
-	check(not SkyCarRide.skipCurrent(trip, SkyCarRide.new(), h, h, seat, seat), "new trip")
-	check(not SkyCarRide.skipCurrent(trip, nil, h, h, seat, seat), "left")
+	check(SkyCarRide.skipCurrent(request, rider, h, h, seat, seat), "same trip")
+	check(not SkyCarRide.skipCurrent(request, rider, h, {}, seat, seat), "respawn")
+	check(not SkyCarRide.skipCurrent(request, rider, h, h, seat, {}), "changed seats")
+	check(not SkyCarRide.skipCurrent(request, SkyCarRide.new(), h, h, seat, seat), "new rider")
+	check(not SkyCarRide.skipCurrent(request, nil, h, h, seat, seat), "left")
+	local function change(state: CarState, dest: string?)
+		SkyCarRide.fire(rider, { kind = E.CarState, state = state }, { car = state, dest = dest }, 1)
+	end
+	change(CAR.Flying, AWAY.key)
+	check(SkyCarRide.skipCurrent(request, rider, h, h, seat, seat), "holding and flying share the request")
+	change(CAR.Landed, nil)
+	check(rider.state == S.Landed and rider.pending == nil, "touchdown reconciles a waiting rider")
+	change(CAR.Boarding, HOME.key)
+	change(CAR.Flying, HOME.key)
+	local nextRequest = SkyCarRide.fire(rider, { kind = E.Skip }, { car = CAR.Flying, dest = HOME.key }, 2)[1]
+	check(not SkyCarRide.skipCurrent(request, rider, h, h, seat, seat), "late SKIP from last flight")
+	check(SkyCarRide.skipCurrent(nextRequest, rider, h, h, seat, seat), "return SKIP")
+	SkyCarRide.fire(rider, { kind = E.LeftSeat }, { car = CAR.Flying, dest = HOME.key }, 3)
+	check(not SkyCarRide.skipCurrent(nextRequest, rider, h, h, seat, seat), "reseating invalidates SKIP")
 end)
 
 -- one row per step: the rider's state, the event, the car's state in ctx, the expected state and outputs
@@ -191,8 +207,8 @@ local ROWS: { Row } = {
 	{
 		from = S.Locked,
 		event = { kind = E.Skip },
-		to = S.Outside,
-		out = { O.SkipTo, O.UnlockJump, O.ShowHud },
+		to = S.Locked,
+		out = { O.SkipTo },
 		why = "SKIP moves just that rider to the destination (answer 1)",
 	},
 	{
@@ -267,7 +283,9 @@ test("a ride from the press to the landing, with the clock", function()
 	check(rider.state == S.Locked and rider.since == 8, "locked at 8")
 	out = SkyCarRide.fire(rider, { kind = E.Skip }, ctx, 12)
 	check(out[1].kind == O.SkipTo and out[1].dest == AWAY.key, "SKIP goes to the car's destination")
-	check(rider.state == S.Outside and rider.seat == nil, "out of the flow after SKIP")
+	check(rider.state == S.Locked and rider.seat == seat, "locked while streaming")
+	out = SkyCarRide.fire(rider, { kind = E.Skipped }, ctx, 12)
+	check(out[1].kind == O.UnlockJump and rider.state == S.Outside and rider.seat == nil, "out of the flow after SKIP")
 	out = SkyCarRide.fire(rider, { kind = E.LeftSeat }, ctx, 12)
 	check(#out == 0, "the seat's release after SKIP asks no reseat")
 end)
@@ -385,10 +403,10 @@ end)
 
 test("a player's car (owned) has no fleet view, whatever the rider's state", function()
 	-- catches: the fleet's RIDE TO / SKIP panels showing on a car a player flies (brief 69)
-	local car = viewCar(CAR.Landed, ONE)
-	car.owned = true
-	check(SkyCarRide.view(riderIn(S.Landed), car, 5, WORDS) == nil, "a view for a player's car")
-	check(SkyCarRide.view(riderIn(S.Seated), car, 5, WORDS) == nil, "a seated view for a player's car")
+	local ownedCar = viewCar(CAR.Landed, ONE)
+	ownedCar.owned = true
+	check(SkyCarRide.view(riderIn(S.Landed), ownedCar, 5, WORDS) == nil, "a view for a player's car")
+	check(SkyCarRide.view(riderIn(S.Seated), ownedCar, 5, WORDS) == nil, "a seated view for a player's car")
 end)
 
 test("the clocks round up: the countdown never below 1, the flight's never below 0", function()

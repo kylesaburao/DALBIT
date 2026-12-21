@@ -27,7 +27,7 @@
 --   - occupancy is the truth: a seat's Occupant sets car.occupants and satAt (and SkyCarCar.guardSeats runs again);
 --     choosing a seat reads Seat.Occupant itself; a player's Sat and LeftSeat come only
 --     from it, however they sat or got up; when the last occupant of a Boarding or Landed car leaves, the car's machine
---     gets Emptied;
+--     gets Emptied. A touch sit on a Landed car sends Occupied;
 --   - a press: a player seated in another sky car whose seats are locked is refused; otherwise SkyCarRide's Prompt;
 --   - Seat (a press with several destinations) seats the player with no ride: their panel is the pick view;
 --   - SeatMe fires Ride first and seats the player only when Ride was taken: in the free seat nearest them
@@ -127,35 +127,32 @@ end
 
 function SkyCarRiders.new(state: State, deps: Deps): Riders
 	local self = {} :: Riders
-	local pending: { [Player]: Rider } = {}
 
-	-- The original seat occupancy and rider identify this trip across streaming.
-	local function skipTo(player: Player, pad: Pad, car: Car, trip: Rider)
+	-- Keep the rider in the flow through streaming so touchdown cancels the request.
+	local function skipTo(player: Player, pad: Pad, car: Car, request: SkyCarRide.Output)
 		local h = humanoidOf(player)
 		local seat = if h ~= nil then h.SeatPart else nil
 		if h == nil or seat == nil or not seat:IsA("Seat") or table.find(car.seats, seat) == nil then
 			deps.failed(player, VERB.Skip)
 			return
 		end
-		pending[player] = trip
 		local at = exitFrame(pad, bodies())
 		local ok, err = pcall(player.RequestStreamAroundAsync, player, at.Position, C.StreamWait)
 		if not ok then
 			say(tostring(err), MODULE .. "a SKIP's streaming request failed: " .. tostring(err))
 		end
-		local active = pending[player]
-		if active == trip then
-			pending[player] = nil
-		end
+		local rider = car.riders[player]
 		local model = player.Character
 		if
 			player.Parent == nil
 			or model == nil
 			or not alive(h)
-			or not SkyCarRide.skipCurrent(trip, active, h, humanoidOf(player), seat, h.SeatPart)
+			or not SkyCarRide.skipCurrent(request, rider, h, humanoidOf(player), seat, h.SeatPart)
 		then
 			return
 		end
+		SkyCarRide.fire(rider, { kind = RE.Skipped }, rideCtx(car), deps.now())
+		car.riders[player] = nil
 		LiftBodies.place(model, at)
 	end
 
@@ -233,11 +230,10 @@ function SkyCarRiders.new(state: State, deps: Deps): Riders
 					car.riders[player] = nil
 				end
 			elseif o.kind == RO.SkipTo then
-				-- the pad was found before the rider left the flow (self.event)
+				-- self.event checked that the destination has an Arrival pad.
 				local pad = if o.dest ~= nil then SkyCarPads.arrival(state.bays, o.dest) else nil
-				car.riders[player] = nil
 				if pad ~= nil then
-					task.spawn(skipTo, player, pad, car, rider)
+					task.spawn(skipTo, player, pad, car, o)
 				end
 				did(pad ~= nil)
 			end
@@ -315,7 +311,6 @@ function SkyCarRiders.new(state: State, deps: Deps): Riders
 			car.occupants[i], car.satAt[i] = now, deps.now()
 			local player = Players:GetPlayerFromCharacter(now.Parent)
 			if player ~= nil then
-				pending[player] = nil
 				self.event(car, player, { kind = RE.Sat, seat = seat.Name })
 			end
 		end
@@ -323,6 +318,8 @@ function SkyCarRiders.new(state: State, deps: Deps): Riders
 		local s = car.machine.state
 		if SkyCarCar.riders(car) == 0 and (s == CAR.Boarding or s == CAR.Landed) then
 			deps.fire(car, EVENT.Emptied, nil)
+		elseif s == CAR.Landed and now ~= nil then
+			deps.fire(car, EVENT.Occupied, nil)
 		end
 		self.prompt(car)
 	end
@@ -366,10 +363,13 @@ function SkyCarRiders.new(state: State, deps: Deps): Riders
 
 	function self.setOut(car: Car)
 		local taken = bodies()
-		for _, humanoid in table.clone(car.occupants) do
+		for _, seat in car.seats do
+			local humanoid: Humanoid? = seat.Occupant
+			if humanoid == nil then
+				continue
+			end
 			local player = Players:GetPlayerFromCharacter(humanoid.Parent)
 			if player ~= nil then
-				pending[player] = nil
 				car.riders[player] = nil
 			end
 			local model = humanoid.Parent
@@ -384,7 +384,6 @@ function SkyCarRiders.new(state: State, deps: Deps): Riders
 	end
 
 	function self.forget(player: Player)
-		pending[player] = nil
 		for _, car in state.cars do
 			car.riders[player] = nil
 		end

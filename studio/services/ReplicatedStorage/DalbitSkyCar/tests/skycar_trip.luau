@@ -227,6 +227,7 @@ function applyRider(w: World, rider: Rider, outs: { SkyCarRide.Output })
 		elseif o.kind == RO.SendGo then
 			fireCar(w, EVENT.Go, nil)
 		elseif o.kind == RO.SkipTo then
+			SkyCarRide.fire(rider, { kind = RE.Skipped }, rideCtx(w), w.now)
 			local i = assert(seatOf(w, rider), "a SKIP from a rider with no seat")
 			table.remove(w.seats, i)
 			local bay = assert(o.dest, "a SKIP with no destination")
@@ -284,6 +285,9 @@ local function viewOf(w: World, rider: Rider): SkyCarRide.View?
 		state = w.car.state,
 		countdownEnds = w.countdownEnds,
 		destName = if dest ~= nil then bays[dest].name else "",
+		atName = bays[w.car.bay].name,
+		dests = dests(w),
+		owned = false,
 	}, w.now, WORDS)
 end
 

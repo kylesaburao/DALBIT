@@ -126,7 +126,7 @@
 --                                 ChimeEmitter (the chime on each RideAt), Wind and WindEmitter (on the rider's root part)
 --   SkyCarNames.Role.<r>          a pad's Role values: Home, Arrival
 --   SkyCarNames.State.<s>         the car machine's states: Docked, Boarding, Holding, Flying, Landed, Returning
---   SkyCarNames.Event.<e>         the car machine's events: Ride, Go, CountdownEnd, Emptied (every rider stood up),
+--   SkyCarNames.Event.<e>         the car machine's events: Ride, Go, CountdownEnd, Emptied, Occupied,
 --                                 PadFreed, PathEnd, DwellEnd (empty for Kit.SkyCar.Dwell), StrandEnd (riders still
 --                                 seated after Kit.SkyCar.StrandTimeout)
 -- Test: tests/skycar_names.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarNames. Mirror of
@@ -437,6 +437,7 @@ local SkyCarNames = table.freeze({
 		Go = "Go" :: CarEvent,
 		CountdownEnd = "CountdownEnd" :: CarEvent,
 		Emptied = "Emptied" :: CarEvent,
+		Occupied = "Occupied" :: CarEvent,
 		PadFreed = "PadFreed" :: CarEvent,
 		PathEnd = "PathEnd" :: CarEvent,
 		DwellEnd = "DwellEnd" :: CarEvent,

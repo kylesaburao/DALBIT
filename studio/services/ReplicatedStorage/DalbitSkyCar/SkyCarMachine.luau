@@ -39,7 +39,7 @@
 --   - Go (a seated rider's RIDE NOW) or the countdown's end departs: a trip to another bay reserves its Arrival pad or
 --     waits Holding, seats locked, for PadFreed; a trip home lands on the car's own Home pad, which is never taken.
 --   - A car resting where it stands is Docked on its Home pad, or Landed on an Arrival pad with the dwell (empty) or the
---     strand timeout (riders seated) running. Boarding emptied rests again; Landed emptied starts the dwell.
+--     strand timeout (riders seated) running. Boarding emptied rests again; Landed switches timers when occupancy crosses zero.
 --   - DwellEnd, or StrandEnd after SetOut, flies home empty (Returning); the path's end rests the car where it landed.
 -- Test: tests/skycar_machine.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarMachine. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarMachine.luau.
@@ -268,14 +268,25 @@ local function emptiedLanded(car: Car, _ctx: Ctx, now: number, out: { Output }):
 	return nil
 end
 
+local function occupied(car: Car, ctx: Ctx, now: number, out: { Output }): string?
+	if ctx.riders > 0 and car.timer ~= nil and car.timer.event == Event.DwellEnd then
+		rest(car, ctx.riders, now, out)
+	end
+	return nil
+end
+
 local function goHome(car: Car, out: { Output })
 	table.insert(out, { kind = Out.LockSeats })
 	car.dest = car.homeBay
 	leave(car, homeRef(car), State.Returning, out)
 end
 
-local dwellEnd = timed(Event.DwellEnd, function(car: Car, _ctx: Ctx, _now: number, out: { Output })
-	goHome(car, out)
+local dwellEnd = timed(Event.DwellEnd, function(car: Car, ctx: Ctx, now: number, out: { Output })
+	if ctx.riders > 0 then
+		occupied(car, ctx, now, out)
+	else
+		goHome(car, out)
+	end
 end)
 
 local strandEnd = timed(Event.StrandEnd, function(car: Car, _ctx: Ctx, _now: number, out: { Output })
@@ -312,6 +323,7 @@ local TABLE: { [string]: { [string]: Step } } = {
 	[State.Landed] = {
 		[Event.Ride] = ride,
 		[Event.Emptied] = emptiedLanded,
+		[Event.Occupied] = occupied,
 		[Event.DwellEnd] = dwellEnd,
 		[Event.StrandEnd] = strandEnd,
 	},
