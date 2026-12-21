@@ -10,6 +10,7 @@
 -- their own vocabulary and limits (V, ITEMS), so the expectations don't move when Kit's are tuned; Kit's own are
 -- checked at the end.
 local MenuData = require("../MenuData")
+local MenuBasket = require("../MenuBasket")
 local MenuRules = require("../../../ServerScriptService/DalbitFood/MenuRules")
 
 local planSrc, kitSrc = ...
@@ -738,6 +739,22 @@ test("Kit: the words are upper-case ASCII with no middle dot; the lists and limi
 		eq(type(K["HeldWord" .. reason]), "string", "a held word for " .. reason)
 	end
 	eq(K.StateCooking, nil, "the cooking state's word is its step's")
+end)
+
+test("A booth order holds one tower alongside other drinks in the panel and on the server", function()
+	local tower = Kit.Bars.Tower.Item
+	local place = assert(MenuData.find(MenuData.items, tower)).places[1]
+	local panel = MenuBasket.new(K)
+	eq(panel.change(tower, 2), false, "no multi-step add")
+	eq(panel.change(tower, 1), true, "first tower")
+	eq(panel.canAdd(tower), false, "tower at capacity")
+	eq(panel.change(tower, 1), false, "second tower")
+	eq(panel.change("Soju", 1), true, "another drink")
+	local real = MenuRules.new(MenuData, MenuData.items, K)
+	local basket = panel.take()
+	truthy(real.basket(basket, place), "mixed order")
+	basket[tower] = 2
+	eq(select(2, real.basket(basket, place)), MenuRules.Reason.TooMany, "second tower rejected")
 end)
 
 test("Kit: the rules run on Kit's own limits", function()

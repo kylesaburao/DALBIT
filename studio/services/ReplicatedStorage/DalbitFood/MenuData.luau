@@ -160,6 +160,13 @@ local SIGNATURE = { "SIGNATURE" } -- the house showpieces are listed under SIGNA
 local AFTER_DARK = { "AFTER DARK" }
 local GARLIC, MUSHROOM = { grill = GRILL_SIDE.Garlic }, { grill = GRILL_SIDE.Mushroom } -- the grill sides' extra
 
+local TOWER = "ChampagneTower"
+
+-- The booth has a single tower stand. The panel and server enforce the same per-order limit.
+function MenuData.itemLimit(key: string, maxPerItem: number): number
+	return if key == TOWER then 1 else maxPerItem
+end
+
 -- The items, in the order the panel lists each category.
 MenuData.items = {
 	-- GRILL: raw cuts for the table grill (decision 31)
@@ -325,7 +332,7 @@ MenuData.items = {
 		"glass",
 		{ also = AFTER_DARK }
 	),
-	makeItem("ChampagneTower", "CHAMPAGNE TOWER", "COUPES FOR THE BOOTH", "DRINKS", "Drink", ECLIPSE, "coupe"),
+	makeItem(TOWER, "CHAMPAGNE TOWER", "COUPES FOR THE BOOTH", "DRINKS", "Drink", ECLIPSE, "coupe"),
 
 	-- DESSERTS
 	makeItem("BlackSesameMoon", "BLACK SESAME MOON", "BLACK SESAME PUDDING", "DESSERTS", "Dessert", SWEET, "scoop"),

@@ -149,6 +149,8 @@ test(
 		local tray = trayFor({ [TW.Item] = 1, [drink :: string] = 3 })
 		local rest, towers = BarRules.trayOf(tray, TW.Item)
 		eq(towers, 1, "the tower counted apart")
+		local food = { items = { Plate = 1 }, payload = tray.payload }
+		eq(select(2, BarRules.trayOf(food, TW.Item)), 0, "the food lane cannot deliver the same tower")
 		eq(tray.payload.basket[TW.Item], 1, "the delivered tray untouched")
 		eq(rest.payload.basket[TW.Item], nil, "no tower in the basket laid")
 		local pieces, refill, unknown = FoodRules.layPieces(rest, MenuData.items, Kit, false, noPick)

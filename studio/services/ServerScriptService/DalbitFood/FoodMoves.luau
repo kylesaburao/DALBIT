@@ -52,7 +52,7 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 
 	-- the player's open orders at fromKey: their own drinks, or every one when the shared things follow
 	-- (FoodRules.ticketMove, FoodBus.move). Returns the tickets moved, the ones that should have moved and could not,
-	-- and the player's own that stay at fromKey whole or in part (not a drink)
+	-- and the player's own that stay at fromKey whole or in part (including booth service)
 	local function moveOrders(
 		player: Inst,
 		fromKey: string,
@@ -64,10 +64,11 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 		local k = FoodBus.kitchen
 		if k and FoodBus.move then
 			local place = tablets.placeOf(toKey)
+			local tower = world.menuItem(Kit.Bars.Tower.Item)
 			local tickets: { { key: string, owner: any } } = k.tickets
 			for _, ticket in table.clone(tickets) do
 				if ticket.key == fromKey then
-					local how, classes = FoodRules.ticketMove(ticket, player, shared, T)
+					local how, classes = FoodRules.ticketMove(ticket, player, shared, T, tower, place)
 					if how and FoodBus.move(ticket, classes, toKey, toSeat, place) ~= nil then
 						moved += 1
 					elseif how then

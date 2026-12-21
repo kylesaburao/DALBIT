@@ -99,11 +99,12 @@
 --   FoodRules.personal(attrs, userId, items, T, A) -- whether a table entry (its attributes) is the mover's own: laid
 --                                                -- from their order (A.Owner is their UserId) and of a T.PersonalClasses
 --                                                -- kitchen class (its FoodItem's menu class through T.KitchenClass)
---   FoodRules.ticketMove(ticket, mover, shared, T) -> "all" | "split" | nil, classes?: what of an open ticket at the old
+--   FoodRules.ticketMove(ticket, mover, shared, T, tower, place) -> "all" | "split" | nil, classes?: what of an open ticket at the old
 --                                                -- table goes to the new one: on shared every player's or gift's ticket
 --                                                -- (isPlayer) whole; else only the mover's own, whole when every class
 --                                                -- it holds is personal, split (classes: its personal ones) when some
---                                                -- are, nil when none are; an NPC party's never
+--                                                -- are, nil when none are; an NPC party's never. A tower holds its
+--                                                -- drink class at the booth unless the new place serves it.
 --   FoodRules.footprintOf(attrs, T, A)           -- kind, cutKind?, count?: a laid entry's FoodModels.footprint arguments
 --                                                -- (its Recipe; a MeatPlate's cut by its Class, T.PlatePieces), as
 --                                                -- layPieces gives them, for Setting.spot at the new table
@@ -594,20 +595,31 @@ function FoodRules.personal(attrs: { [string]: any }, userId: number, items, T, 
 	return item ~= nil and T.PersonalClasses[T.KitchenClass[item.class]] == true
 end
 
-function FoodRules.ticketMove(ticket: { owner: any, items: { [string]: number }, isPlayer: boolean? }, mover: any,
-	shared: boolean, T): (string?, { [string]: number }?)
-	if not ticket.isPlayer then
+function FoodRules.ticketMove(
+	ticket: {
+		owner: any,
+		items: { [string]: number },
+		isPlayer: boolean?,
+		payload: { basket: { [string]: number }? }?,
+	},
+	mover: any,
+	shared: boolean,
+	T,
+	tower: { key: string, places: { string } }?,
+	place: string?
+): (string?, { [string]: number }?)
+	if not ticket.isPlayer or (not shared and ticket.owner ~= mover) then
 		return nil, nil
 	end
-	if shared then
-		return "all", nil
-	end
-	if ticket.owner ~= mover then
-		return nil, nil
-	end
+	-- Kitchen splits by class, so other drinks on the same ticket stay with a booth-only tower.
+	local basket = if ticket.payload ~= nil then ticket.payload.basket else nil
+	local holdDrinks = tower ~= nil
+		and basket ~= nil
+		and basket[tower.key] ~= nil
+		and (place == nil or table.find(tower.places, place) == nil)
 	local mine, other = {}, false
 	for class, n in ticket.items do
-		if T.PersonalClasses[class] then
+		if (shared or T.PersonalClasses[class]) and not (holdDrinks and class == T.KitchenClass.Drink) then
 			mine[class] = n
 		else
 			other = true

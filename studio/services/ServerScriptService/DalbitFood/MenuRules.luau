@@ -18,7 +18,7 @@ local MenuRules = {}
 MenuRules.Reason = {
 	BadKey = "BadKey", -- a table's key that is not a short, non-empty string
 	Empty = "Empty", -- a basket with nothing in it
-	TooMany = "TooMany", -- more of one item than MaxPerItem, or more items than MaxPerOrder
+	TooMany = "TooMany", -- more of one item than its limit, or more items than MaxPerOrder
 	TooManyLines = "TooManyLines", -- more different items than MaxLines
 	WrongPlace = "WrongPlace", -- an item that is not served at the table's place
 	Locked = "Locked", -- an item whose unlock attribute the player does not have (or no attribute reader was given)
@@ -91,7 +91,7 @@ function MenuRules.new(data: MenuDataT, items: { any }, V: Values): Rules
 	rules.unlocked = data.unlocked
 
 	-- A basket as sent, as a clean copy, or nil and why: known items with whole counts (MenuData.basket), something in
-	-- it, no item over MaxPerItem, no more than MaxLines different items and MaxPerOrder in all, when `place` is
+	-- it, no item over its limit, no more than MaxLines different items and MaxPerOrder in all, when `place` is
 	-- given every item served there, every item (and its category's tab) unlocked for the player `attribute` reads
 	-- (Locked otherwise), and when `open` is given ({ player, table, seated }: the open items now, MenuData) its items
 	-- within the open-items caps (MenuData.full: PlayerFull, TableFull).
@@ -112,7 +112,7 @@ function MenuRules.new(data: MenuDataT, items: { any }, V: Values): Rules
 			return nil, Reason.TooManyLines
 		end
 		for key, count in clean do
-			if count > V.MaxPerItem then
+			if count > data.itemLimit(key, V.MaxPerItem) then
 				return nil, Reason.TooMany
 			end
 			local item = data.find(items, key)

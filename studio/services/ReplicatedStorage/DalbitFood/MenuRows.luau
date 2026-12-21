@@ -8,7 +8,7 @@
 --     the card (at the Chip size, or shrunk to fit down to NameMinTextSize, at NameMinTextSize on a card with a tag:
 --     MenuCardText.name), and its English line on
 --     one row under it; then the
---     stepper, its count in the basket over MaxPerItem, centred in the footer; a tap on the picture adds one; the card's
+--     stepper, its count in the basket over its item limit, centred in the footer; a tap on the picture adds one; the card's
 --     ring is Lit while the basket holds the item; while a gift's item is being picked a PICK row action stands in the
 --     stepper's place and a tap on the picture picks it too;
 --   a table's row in a gift's list (RowHeight tall): the table icon, its name over how many sit there (SeatedFormat), and
@@ -152,7 +152,7 @@ function MenuRows.new(deps: Deps): Rows
 		local stepper: MenuParts.Stepper
 		stepper = parts.stepper(holder, {
 			value = 0,
-			max = maxItem,
+			max = MenuData.itemLimit(key, maxItem),
 			onChange = function(value: number)
 				actions.change(key, value - shown)
 				parts.setValue(stepper, shown) -- the basket's count, whether or not it took the change
