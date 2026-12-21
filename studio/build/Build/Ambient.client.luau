@@ -42,9 +42,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SHARED = "DalbitShared"
 local BUILD_NAMES = "BuildNames"
 local KIT = "Kit"
+local PARTS = "AmbientParts"
 local GATE = "ProximityGate"
 type BuildNames = typeof(require(ReplicatedStorage.DalbitShared.BuildNames))
 type Kit = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+type AmbientParts = typeof(require(ReplicatedStorage.DalbitShared.AmbientParts))
 type ProximityGate = typeof(require(ReplicatedStorage.DalbitShared.ProximityGate))
 
 if not RunService:IsClient() then
@@ -53,6 +55,7 @@ end
 local shared = ReplicatedStorage:WaitForChild(SHARED)
 local BuildNames = require(shared:WaitForChild(BUILD_NAMES)) :: BuildNames
 local Kit = require(shared:WaitForChild(KIT)) :: Kit
+local AmbientParts = require(shared:WaitForChild(PARTS)) :: AmbientParts
 local ProximityGate = require(shared:WaitForChild(GATE)) :: ProximityGate
 local MOTION = BuildNames.Motion
 local TAGS = MOTION.Tags
@@ -87,10 +90,9 @@ type Rest = {
 	at: Vector3?,
 	-- whether the piece was within Range at the last sort
 	near: boolean?,
-	-- a Fan's or Sway's moving parts: each part's CFrame in the piece's Pivot frame (taken the first time it is seen:
-	-- only this script moves it and only on this client, so a part first seen is at rest) and how many it holds
+	-- A Fan's or Sway's rest offsets, updated as parts stream in and out.
 	offsets: { [BasePart]: CFrame }?,
-	offsetCount: number?,
+	unwatchParts: (() -> ())?,
 	-- an Ember's table's Seats, kept as parts of the table stream in and out, and the watch that keeps them
 	seats: { Seat }?,
 	seatWatch: RBXScriptConnection?,
@@ -107,44 +109,19 @@ type Effect = {
 	stop: (Instance, Rest) -> (),
 }
 
--- put rest's piece's parts (the piece itself when it is a part, else the parts under it, which may stream in one by one)
--- at `turn`, a rotation about the CFrame `pivot`; CFrame.identity puts them back at rest. A part that has gone from
--- under a piece is dropped from its offsets, so they hold no more than the parts the piece has
-local function turnAbout(piece: Instance, rest: Rest, pivot: CFrame, turn: CFrame)
-	local stored = rest.offsets
-	local offsets: { [BasePart]: CFrame } = if stored ~= nil then stored else {}
-	rest.offsets = offsets
-	local held = rest.offsetCount or 0
-	local function place(part: BasePart)
-		local known: CFrame? = offsets[part]
-		local offset = if known ~= nil then known else pivot:ToObjectSpace(part.CFrame)
-		if known == nil then
-			offsets[part] = offset
-			held += 1
-		end
-		part.CFrame = pivot * turn * offset
-	end
-	if piece:IsA("BasePart") then
-		place(piece)
-		rest.offsetCount = held
-		return
-	end
-	local seen = 0
-	for _, d in piece:GetDescendants() do
-		if d:IsA("BasePart") then
-			seen += 1
-			place(d)
-		end
-	end
-	if seen < held then
-		for part in offsets do
-			if not part:IsDescendantOf(piece) then
-				offsets[part] = nil
-				held -= 1
-			end
-		end
-	end
-	rest.offsetCount = held
+local function movingPiece(piece: Instance): Rest
+	local pivot = piece:GetAttribute(MOTION.Pivot) :: CFrame
+	local offsets, unwatch = AmbientParts.watch(piece, pivot)
+	return { pivot = pivot, offsets = offsets, unwatchParts = unwatch, phase = pivot.X + pivot.Z }
+end
+
+local function turnAbout(rest: Rest, turn: CFrame)
+	local frame = (rest.pivot :: CFrame) * turn
+	AmbientParts.place(rest.offsets :: { [BasePart]: CFrame }, frame)
+end
+
+local function stopTurn(_piece: Instance, rest: Rest)
+	turnAbout(rest, CFrame.identity)
 end
 
 -- a flicker's level at time t for a piece at `at`: FlickerMin to 1
@@ -212,8 +189,13 @@ local function occupied(rest: Rest, model: Instance): boolean
 	return false
 end
 
--- what a rest record holds outside itself, ended: its seat watch
+-- End the piece's streaming watches.
 local function release(rest: Rest)
+	local unwatch = rest.unwatchParts
+	if unwatch ~= nil then
+		unwatch()
+		rest.unwatchParts = nil
+	end
 	local watch = rest.seatWatch
 	if watch ~= nil then
 		watch:Disconnect()
@@ -306,11 +288,6 @@ local function puffEffect(tag: string, prefix: string): Effect
 			end
 		end,
 	}
-end
-
--- a Fan's or Sway's pivot, which rest takes from the piece's Pivot attribute
-local function pivotOf(rest: Rest): CFrame
-	return rest.pivot :: CFrame
 end
 
 local effects: { [string]: Effect } = {
@@ -408,29 +385,20 @@ local effects: { [string]: Effect } = {
 	},
 	Fan = {
 		tag = TAGS.Fan,
-		rest = function(piece: Instance): Rest
-			return { pivot = piece:GetAttribute(MOTION.Pivot) :: CFrame }
+		rest = movingPiece,
+		step = function(_piece: Instance, rest: Rest, t: number)
+			turnAbout(rest, CFrame.Angles(0, math.rad(M.FanSpeed) * t, 0))
 		end,
-		step = function(piece: Instance, rest: Rest, t: number)
-			turnAbout(piece, rest, pivotOf(rest), CFrame.Angles(0, math.rad(M.FanSpeed) * t, 0))
-		end,
-		stop = function(piece: Instance, rest: Rest)
-			turnAbout(piece, rest, pivotOf(rest), CFrame.identity)
-		end,
+		stop = stopTurn,
 	},
 	Sway = {
 		tag = TAGS.Sway,
-		rest = function(piece: Instance): Rest
-			local pivot = piece:GetAttribute(MOTION.Pivot) :: CFrame
-			return { pivot = pivot, phase = pivot.X + pivot.Z }
+		rest = movingPiece,
+		step = function(_piece: Instance, rest: Rest, t: number)
+			local lean = math.rad(M.SwayAngle) * math.sin(TURN * t / M.SwayPeriod + (rest.phase :: number))
+			turnAbout(rest, CFrame.Angles(lean, 0, 0))
 		end,
-		step = function(piece: Instance, rest: Rest, t: number)
-			local lean = math.rad(M.SwayAngle) * math.sin(TURN * t / M.SwayPeriod + (rest.phase or 0))
-			turnAbout(piece, rest, pivotOf(rest), CFrame.Angles(lean, 0, 0))
-		end,
-		stop = function(piece: Instance, rest: Rest)
-			turnAbout(piece, rest, pivotOf(rest), CFrame.identity)
-		end,
+		stop = stopTurn,
 	},
 	Steam = puffEffect(TAGS.Steam, "Steam"),
 	-- phase 5c3: a grill's smoke emitter (Furniture.grill with opts.motion), as the steam with the Smoke values
