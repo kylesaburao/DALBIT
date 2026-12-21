@@ -3,6 +3,7 @@
 --     luau studio/services/ReplicatedStorage/DalbitWork/tests/front.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Each test says the
 -- failure it catches.
+local Plan = require("../../../../build/Plan")
 local FrontConfig = require("../FrontConfig")
 local FrontRules = require("../FrontRules")
 local WorkNames = require("../WorkNames")
@@ -88,10 +89,19 @@ test("a plan rect is read by name and a missing or malformed one is nil: a typo 
 end)
 
 test("a point is on the ledge inside its rect, edges included: a guest a stud off must not be welcomed", function()
-	local rect = { 166, 82, 206, 126 }
-	eq(FrontRules.inRect(rect, 166, 126), true)
-	eq(FrontRules.inRect(rect, 165.9, 100), false)
-	eq(FrontRules.inRect(rect, 190, 126.1), false)
+	local rect, lawn = Plan.VIP_LEDGE, Plan.LAWN_RECT
+	local function present(x: number, y: number, z: number): boolean
+		return FrontRules.onLedge(rect, x, y, z, Plan.Z_LOWER, Plan.Z_LOWER_CEIL)
+	end
+	local x, y = (lawn[1] + lawn[3]) / 2, (lawn[2] + lawn[4]) / 2
+	local root = Plan.AVATAR_H / 2
+	eq(present(x, y, Plan.Z_MAIN + root), false, "upstairs over the ledge")
+	eq(present(x, y, Plan.Z_LOWER + root), true, "same guest downstairs")
+	eq(present(x, y, Plan.Z_LOWER - root), false)
+	eq(present(x, y, Plan.Z_LOWER_CEIL), false)
+	eq(present(rect[1], rect[4], Plan.Z_LOWER), true)
+	eq(present(rect[1] - 1, y, Plan.Z_LOWER), false)
+	eq(present(x, rect[4] + 1, Plan.Z_LOWER), false)
 end)
 
 test("the rail hangs coats on the first free hook with rising tickets and refuses a second for one owner", function()

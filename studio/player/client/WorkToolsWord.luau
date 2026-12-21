@@ -62,6 +62,9 @@ function WorkToolsWord.new(playerGui: Instance, D: { [string]: any }, scope: Sco
 		serial += 1
 		if target == nil or text == nil then
 			gui.Enabled = false
+			-- Photo release can re-enable the billboard. The engine accepts a nil target despite the nonoptional stub.
+			local billboard = (gui :: unknown) :: { Adornee: Instance? }
+			billboard.Adornee = nil
 			return
 		end
 		gui.Adornee = target

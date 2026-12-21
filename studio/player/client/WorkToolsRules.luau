@@ -40,6 +40,8 @@
 --       (code ~= none: a key or a gamepad button), else its UserInputType (a mouse button). The glue passes an input's
 --       InputObject, UserInputType and KeyCode, with Enum.UserInputType.Touch and Enum.KeyCode.None, at its begin and
 --       its end; the hold ends when the two agree
+--   WorkToolsRules.updateAim(state, key, resolved) -> repaint, keyChanged   a refreshed resolution can change the word
+--       without changing the key. WorkToolsAim keeps each resolution until the box or State changes.
 --   WorkToolsRules.rootOf(humanoidRoot, namedRoot) -> the character's root for aim and reach: the Humanoid's RootPart,
 --       else the character's own HumanoidRootPart child (the glue reads both again as each child arrives, so a root part
 --       that arrives after the Humanoid is found); nil while neither is there
@@ -109,6 +111,15 @@ export type Rules = {
 	flick: (rest: boolean, x: number, y: number, dead: number) -> (number, boolean),
 	step: (ordered: { string }, current: string?, dir: number) -> string?,
 }
+
+export type AimState = { aimedKey: string?, resolved: Resolved? }
+
+function WorkToolsRules.updateAim(state: AimState, key: string?, resolved: Resolved?): (boolean, boolean)
+	local changed = key ~= state.aimedKey
+	local repaint = changed or resolved ~= state.resolved
+	state.aimedKey, state.resolved = key, resolved
+	return repaint, changed
+end
 
 function WorkToolsRules.rootOf<P>(humanoidRoot: P?, namedRoot: P?): P?
 	return if humanoidRoot ~= nil then humanoidRoot else namedRoot

@@ -625,8 +625,8 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		local rect = ledgeRect
 		local function consider(id: any, root: BasePart?)
 			if root ~= nil then
-				local x, y = BuildingFrame.toPlate(Kit.Building, root.Position)
-				if FrontRules.inRect(rect, x, y) then
+				local x, y, z = BuildingFrame.toPlate(Kit.Building, root.Position)
+				if FrontRules.onLedge(rect, x, y, z, floorZ, ctx.Plan.Z_LOWER_CEIL) then
 					table.insert(out, id)
 				end
 			end
