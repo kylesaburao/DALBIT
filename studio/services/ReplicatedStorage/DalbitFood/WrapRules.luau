@@ -58,7 +58,14 @@ function WrapRules.ingredientOf(src: IngredientSrc, cfg: IngredientCfg): Ingredi
 	if src.kind == Hand.ITEM.Piece then
 		return if src.item then cfg.Items[src.item] else nil
 	elseif src.kind == Hand.ITEM.Side then
-		return if src.class then cfg.Sides[src.class] else nil
+		local side: Ingredient? = if src.class ~= nil then cfg.Sides[src.class] else nil
+		-- An uncooked banchan portion carries its index and its potential grill class.
+		-- A frozen grill side supplies just the class.
+		local kimchi = side == EatDepthNames.INGREDIENT.GrilledKimchi
+		if kimchi and src.food ~= nil and cfg.Banchan[src.food] == EatDepthNames.INGREDIENT.Kimchi then
+			return cfg.Banchan[src.food]
+		end
+		return side
 	elseif src.kind == Hand.ITEM.Morsel then
 		return if src.food then cfg.Banchan[src.food] else nil
 	end

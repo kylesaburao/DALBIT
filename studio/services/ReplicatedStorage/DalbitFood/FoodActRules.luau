@@ -20,6 +20,7 @@
 --       (names.Piece a taken grill piece, names.Stew a spoonful, names.Dish the dishes a morsel comes from)
 --   FoodActRules.entryKind(entry, names) -> ItemKind?   the Hand.ITEM an entry is when picked whole: a leaf by its
 --       recipe, a taken piece, a glass or a bottle; nil for a shared dish (a morsel or a spoonful comes off it)
+--   FoodActRules.wrapKind(entry, names, laid) -> ItemKind?   a whole entry or a laid side or morsel, for folding only
 --   FoodActRules.checkBites(bites) -> ok, why?          Kit.Food.Eat.Bites is usable: a Default and every count a whole
 --       number of at least 1
 --   FoodActRules.bitesFor(kind, bites, portions?) -> number   the bites a held food gives: bites[kind], else
@@ -200,6 +201,14 @@ function FoodActRules.entryKind(entry: EntryFacts, names: Names): ItemKind?
 		return I.Bottle
 	end
 	return nil
+end
+
+function FoodActRules.wrapKind(entry: EntryFacts, names: Names, laid: unknown): ItemKind?
+	local whole = FoodActRules.entryKind(entry, names)
+	if whole == nil and (laid == I.Side or laid == I.Morsel) then
+		return laid :: string
+	end
+	return whole
 end
 
 local function isCount(n: unknown): boolean
