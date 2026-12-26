@@ -39,7 +39,7 @@
 --   Action   -- what the console prompt does for a player: Join, Leave, Take, LeaveDecks (a player on the decks: the DJ, its guest
 --               or the incoming DJ; the client opens the LEAVE THE DECKS? confirm, the server does nothing on the press); None
 --               is no prompt (an empty Action attribute)
---   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone) and Crowd (rating word,
+--   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone, booking token, work-end timestamp) and Crowd (rating word,
 --               zone: the venue's zone, fired for every venue)
 --   Console  -- the runtime prompt's instance names under Workspace: Folder, Part (the JOIN point's), DeckPart (the second part
 --               at the decks, where a venue's booth has one: MixVenues.Booth's deckPrompt) and Prompt (on each part)
