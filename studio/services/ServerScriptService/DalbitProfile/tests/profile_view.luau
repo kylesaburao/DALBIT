@@ -27,6 +27,7 @@ end
 
 local captured: any = nil
 local deps: ProfileView.Deps = {
+	canGiftMoon = false,
 	encode = function(value: any): string
 		captured = value
 		return ""
@@ -66,6 +67,7 @@ test(
 		}
 		ProfileView.json(deps, v, true, false, false, true, false)
 		eq(captured.canGift, true, "canGift")
+		eq(captured.canGiftMoon, false, "Robux policy does not enable MOON gifts")
 		eq(captured.canBuy, false, "canBuy: the player's policy turns Robux buying off")
 		eq(table.concat(captured.passes, ","), "Vip,Chef", "passes in order")
 		eq(#captured.owned, 1, "owned")
@@ -74,7 +76,11 @@ test(
 		eq(captured.saving, true, "saving")
 		eq(captured.balance, 5, "balance")
 		eq(captured.multiplier, 1.5, "the play multiplier")
-		ProfileView.json(deps, v, true, false, true, false, true)
+		ProfileView.json(deps, v, false, false, true, false, true)
+		eq(captured.canGiftMoon, false, "STAFF and a failed read do not enable MOON gifts")
+		deps.canGiftMoon = true
+		ProfileView.json(deps, v, false, false, true, false, true)
+		eq(captured.canGiftMoon, true, "session-only gifts can be available without saving")
 		eq(captured.canBuy, true, "canBuy")
 		eq(captured.multiplier, 1, "STAFF earn none")
 		eq(captured.moments.full, false, "the moments view is in the State")

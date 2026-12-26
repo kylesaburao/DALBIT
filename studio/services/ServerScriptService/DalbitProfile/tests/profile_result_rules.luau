@@ -7,6 +7,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The kinds, items and
 -- players are the tests' own.
 local ProfileResult = require("../../../ReplicatedStorage/DalbitProfile/ProfileResult")
+local ProfileRules = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules")
 local ProfileShop = require("../../../ReplicatedStorage/DalbitProfile/ProfileShop")
 local ProfileResultRules = require("../ProfileResultRules")
 local ProfileResultRuntime = require("../ProfileResultRuntime")
@@ -138,7 +139,7 @@ local function fake(id: number, owned: { [string]: boolean }?): Fake
 	return { UserId = id, ready = true, live = true, owned = owned or {}, staff = false }
 end
 
-local function rig(): Rig
+local function rig(canGiftMoon: boolean?): Rig
 	local r: Rig
 	local function find(userId: number): Fake?
 		for _, p in r.players do
@@ -149,6 +150,7 @@ local function rig(): Rig
 		return nil
 	end
 	local rt = ProfileResultRuntime.new({
+		canGiftMoon = canGiftMoon ~= false,
 		actions = ACTIONS,
 		kinds = KINDS,
 		fire = function(player: Fake, payload: ProfileResult.Payload)
@@ -160,6 +162,7 @@ local function rig(): Rig
 			return player.UserId
 		end,
 		players = function(): { Fake }
+			assert(canGiftMoon ~= false, "disabled gifts must not enumerate players")
 			return r.players
 		end,
 		ready = function(player: Fake): boolean
@@ -331,6 +334,26 @@ test("refused requests: Limited and NotReady name only what the server knows", f
 	local count = #r.sent
 	r.rt.refused(me, "Equip", "HEAD", HAT, R.Limited)
 	eq(#r.sent, count, "an action with no answer")
+end)
+
+test("disabled MOON gifts reject target and direct requests without looking up players", function()
+	local function allowed(sessionOnly: boolean, rules: { [string]: any }): boolean
+		return ProfileResultRules.canGiftMoon(sessionOnly, ProfileRules.settlementEnabled(rules))
+	end
+	local me = fake(1)
+	local r = rig(allowed(false, {}))
+	me.staff = true
+	r.rt.giftTargets(me, HAT, nil)
+	eq(last(r).reason, R.NotReady, "no targets")
+	eq(last(r).targets, nil, "no disclosure")
+	r.rt.giftTargets(me, HAT, {})
+	eq(last(r).reason, R.Unknown, "invalid kind validated first")
+	eq(r.rt.admitMoonGift(me, HAT, 2), false, "refused before debit")
+	eq(last(r).action, ACTIONS.Gift, "gift result")
+	eq(last(r).reason, R.NotReady, "unavailable")
+	eq(allowed(true, {}), true, "no store")
+	eq(allowed(false, { settlement = true, settlementLimit = 1 }), true, "enabled fixture")
+	eq(rig(true).rt.admitMoonGift(me, HAT, 2), true, "available")
 end)
 
 test("GiftTargets: a MOON item leaves out the asker and owners", function()

@@ -17,7 +17,7 @@
 --   MoonRules.state(raw)                   -- the one decoding of State's JSON (after JSONDecode; the profile server's
 --                                          -- shape: balance, owned [{ id, from? }], equipped [{ slot, id }], album
 --                                          -- [{ star, at }], statRows [{ group, name, value }], saving, welcome,
---                                          -- staff, passes [key] or { [key] = true }, canGift, canBuy, multiplier, moments { now,
+--                                          -- staff, passes [key] or { [key] = true }, canGiftMoon, canGift, canBuy, multiplier, moments { now,
 --                                          -- next [{ kind, name }], full, freeConfetti }): the view, each field checked,
 --                                          -- a missing or wrongly typed one its default; nil when raw isn't a table
 --   MoonRules.catalogue(raw)               -- Config's catalogue JSON ({ slots, title, played, items [{ id, name,
@@ -196,6 +196,7 @@ export type View = {
 	welcome: boolean,
 	staff: boolean,
 	passes: { [string]: boolean }, -- the game passes held, by Kit.Store.Passes key
+	canGiftMoon: boolean, -- the server accepts MOON item gifts
 	canGift: boolean, -- the player's own policy lets them gift Robux items
 	canBuy: boolean, -- the player's own policy lets them buy with Robux: true unless State says false (StorePolicy: unknown buys)
 	multiplier: number, -- the MOON multiplier on play earnings (1 until State says)
@@ -266,6 +267,7 @@ function MoonRules.state(raw: any): View?
 		welcome = raw.welcome == true,
 		staff = raw.staff == true,
 		passes = {},
+		canGiftMoon = raw.canGiftMoon == true,
 		canGift = raw.canGift == true,
 		canBuy = raw.canBuy ~= false,
 		multiplier = count(raw.multiplier) or 1,

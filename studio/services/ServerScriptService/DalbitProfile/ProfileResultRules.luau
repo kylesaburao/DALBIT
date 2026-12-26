@@ -4,6 +4,7 @@
 -- the GiftTargets request's checks, and who a gift can go to (brief 61 item 123: never an owner of the item). No Roblox
 -- API, so the offline tests drive it; the profile server's ProfileResultRuntime sends what it decides.
 --
+--   ProfileResultRules.canGiftMoon(sessionOnly, settlementEnabled) -> boolean   the server accepts MOON item gifts
 --   ProfileResultRules.shopReason(why, gift) -> string   a refused MOON Buy (gift false) or Gift (gift true): the
 --                         ProfileShop.Why it gave as a ProfileResult.Reason. A gift's Owned is the recipient's
 --                         (RecipientOwns); anything unknown is Unknown
@@ -27,6 +28,10 @@ local ProfileShop = require("../../ReplicatedStorage/DalbitProfile/ProfileShop")
 local Store = require("./Store")
 
 local ProfileResultRules = {}
+
+function ProfileResultRules.canGiftMoon(sessionOnly: boolean, settlementEnabled: boolean): boolean
+	return sessionOnly or settlementEnabled
+end
 
 local REASON = ProfileResult.Reason
 local STATUS = ProfileResult.Status

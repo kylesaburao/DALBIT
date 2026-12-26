@@ -104,6 +104,20 @@ test("SHOP: sections in slot order with counts, NEW, premium prices; the VIP set
 	eq(list[3].cards[1].equip, false, "a played move is never equipped")
 end)
 
+test("priced MOON cards need explicit gift availability, independently of self buys and Robux", function()
+	local function card(enabled: boolean?, saving: boolean)
+		local v =
+			viewOf({ balance = ITEMS[1].price, saving = saving, staff = true, canGift = true, canGiftMoon = enabled })
+		local row = MoonShopRules.shop(CAT, v, T, STORE, isNew)[1].cards[1]
+		return MoonShopRules.paneItem(row, nil, nil, T, MoonShopRules.Place.Shop)
+	end
+	eq(card(nil, true).giftable, false, "absent capability")
+	eq(card(false, true).giftable, false, "backed")
+	eq(card(false, false).giftable, false, "failed read")
+	eq(card(false, true).saleable, true, "self buy remains")
+	eq(card(true, false).giftable, true, "session only")
+end)
+
 test("SHOP: a premium gift needs the GIFT PASS (or STAFF) and the player's gifting policy", function()
 	local cup = function(fields: { [string]: any }): MoonShopRules.Card
 		return MoonShopRules.shop(CAT, viewOf(fields), T, STORE, isNew)[2].cards[2]

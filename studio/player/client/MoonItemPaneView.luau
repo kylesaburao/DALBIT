@@ -330,6 +330,9 @@ local function stackOf(
 		add(rows, one(equipButton(item, T)))
 		return rows
 	elseif phase == Phase.Failed then
+		if m.recipient ~= nil and MoonPaneRules.isMoon(item) and not item.giftable then
+			return { notice(Notice.Failed, T.DidntGoThrough) }
+		end
 		return {
 			notice(Notice.Failed, T.DidntGoThrough),
 			one(button(Act.TryAgain, T.TryAgain, spendRole(item), true)) :: Row,
@@ -339,8 +342,12 @@ local function stackOf(
 		add(rows, one(giftButton(item, ctx, T)))
 		return rows
 	elseif phase == Phase.Left then
+		local left = notice(Notice.Info, string.format(T.LeftFormat, recipientName(m)))
+		if MoonPaneRules.isMoon(item) and not item.giftable then
+			return { left }
+		end
 		return {
-			notice(Notice.Info, string.format(T.LeftFormat, recipientName(m))),
+			left,
 			one(button(Act.PickAgain, T.PickAgain, Role.Secondary)) :: Row,
 		}
 	end

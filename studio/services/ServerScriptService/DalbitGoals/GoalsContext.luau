@@ -81,6 +81,7 @@ function GoalsContext.build(
 		daySeconds = daySeconds,
 		seed = userId,
 		roles = view.roles,
+		canGiftMoon = view.canGiftMoon == true,
 		umbraFound = view.umbraFound == true,
 		missingCard = missingCard(view, sets, rules.Names.Set.All),
 		nextRank = rank,

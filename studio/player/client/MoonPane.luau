@@ -405,8 +405,8 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	function pane.present(shown, send)
 		if m.key ~= shown.key then
 			pane.clear()
-			MoonPaneRules.reset(m, shown.key)
 		end
+		MoonPaneRules.reconcile(m, shown)
 		item = shown
 		present = send
 		redraw()
@@ -421,6 +421,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 			discard() -- the same item in the other layout: its tree made anew, its state kept
 			d = nil
 		end
+		MoonPaneRules.reconcile(m, shown)
 		item = shown
 		showOpts = opts
 		local made = if d ~= nil then d else make(shown)
