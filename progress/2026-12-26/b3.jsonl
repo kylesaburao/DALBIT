@@ -11,3 +11,5 @@
 {"id":"b3:17","writer":"b3","seq":17,"t":"2026-12-26T22:00:26.735Z","task":"b3:brief90gameplay","kind":"done","result":"pass","sha":"f8d9fd141"}
 {"id":"b3:18","writer":"b3","seq":18,"t":"2026-12-26T22:01:13.328Z","task":"b3:brief90warning","kind":"start","owner":"b3","title":"Flash notice production fitting","cwd":"/private/tmp/brief90-warning","branch":"brief90-warning","host_pid":94809}
 {"id":"b3:19","writer":"b3","seq":19,"t":"2026-12-26T22:08:40.907Z","task":"b3:brief90warning","kind":"done","result":"pass","sha":"0109ef1bd"}
+{"id":"b3:20","writer":"b3","seq":20,"t":"2026-12-26T22:19:29.449Z","task":"b3:brief90guest","kind":"start","owner":"b3","title":"VP-10 celebrity loan","cwd":"/private/tmp/brief90-guest","branch":"brief90-guest","host_pid":16735}
+{"id":"b3:21","writer":"b3","seq":21,"t":"2026-12-26T22:19:29.580Z","task":"b3:brief90worker","kind":"start","owner":"b3","title":"LIFE-63 worker re-entry","cwd":"/private/tmp/brief90-worker","branch":"brief90-worker","host_pid":16735}
