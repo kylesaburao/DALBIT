@@ -50,6 +50,7 @@ type Diner = { name: string, key: string? }
 
 type Harness = {
 	bond: FoodBond.FoodBond,
+	step: (keys: { string }, now: number) -> (),
 	reacts: { string },
 	grants: { { any } },
 	said: { string },
@@ -111,7 +112,17 @@ local function harness(): Harness
 			table.insert(said, why)
 		end,
 	})
+	local states: { [string]: FoodState.Meal } = {}
 	local out: Harness = {
+		step = function(keys, now)
+			clock = now
+			local st = FoodState.new()
+			for _, key in keys do
+				states[key] = states[key] or FoodState.newMeal(key, now, P1.UserId)
+				st.meals[key] = states[key]
+			end
+			bond.step(st, now)
+		end,
 		bond = bond,
 		reacts = reacts,
 		grants = grants,
@@ -128,12 +139,6 @@ local function harness(): Harness
 			return glass
 		end,
 	}
-	-- time moves by stepping: the harness's clock is the step's `now`
-	local step = bond.step
-	bond.step = function(keys: { string }, now: number)
-		clock = now
-		step(keys, now)
-	end
 	return out
 end
 
@@ -157,14 +162,14 @@ test("a live table's glass is watched once; the table dropping or resetting stop
 	-- catches a connection per pass, and a connection that outlives the sitting
 	local h = harness()
 	local glass = h.glass(1)
-	h.bond.step({ KEY }, 0)
-	h.bond.step({ KEY }, 1)
+	h.step({ KEY }, 0)
+	h.step({ KEY }, 1)
 	assert(glass.onFill ~= nil, "not watched")
 	eq(glass.stops, 0, "kept while live")
-	h.bond.step({ OTHER }, 2)
+	h.step({ OTHER }, 2)
 	eq(glass.stops, 1, "stopped once the table is not live")
 	local again = h.glass(1)
-	h.bond.step({ KEY }, 3)
+	h.step({ KEY }, 3)
 	assert(again.onFill ~= nil, "watched again when live again")
 	h.bond.reset()
 	eq(again.stops, 1, "reset stops it")
@@ -174,13 +179,13 @@ test("a glass that empties and is not refilled inside the window breaches once",
 	-- catches an empty glass that costs nothing, and one that keeps costing every pass
 	local h = harness()
 	local glass = h.glass(1)
-	h.bond.step({ KEY }, 0)
+	h.step({ KEY }, 0)
 	fill(glass, 0)
-	h.bond.step({ KEY }, window)
+	h.step({ KEY }, window)
 	eq(h.bond.bondOf(KEY), 0, "still inside the window")
-	h.bond.step({ KEY }, window + 1)
+	h.step({ KEY }, window + 1)
 	eq(h.bond.bondOf(KEY), -B.Breach, "breached")
-	h.bond.step({ KEY }, window + 2)
+	h.step({ KEY }, window + 2)
 	eq(h.bond.bondOf(KEY), -B.Breach, "once")
 	eq(h.reacts[1], EatDepthNames.NPC_REACT.Tilt, "the table's NPCs raise an eyebrow")
 end)
@@ -189,11 +194,11 @@ test("a glass refilled inside the window is polite", function()
 	-- catches a prompt refill that earns nothing
 	local h = harness()
 	local glass = h.glass(1)
-	h.bond.step({ KEY }, 0)
+	h.step({ KEY }, 0)
 	fill(glass, 0)
-	h.bond.step({ KEY }, 1)
+	h.step({ KEY }, 1)
 	fill(glass, 0.5)
-	h.bond.step({ KEY }, window + 5)
+	h.step({ KEY }, window + 5)
 	eq(h.bond.bondOf(KEY), B.Polite, "polite, with no breach after")
 	eq(h.reacts[1], EatDepthNames.NPC_REACT.Laugh, "a laugh")
 end)
@@ -203,12 +208,12 @@ test("a glass laid empty is never a breach, and a glass that is gone is forgotte
 	local h = harness()
 	local laid = h.glass(0)
 	local cleared = h.glass(1)
-	h.bond.step({ KEY }, 0)
+	h.step({ KEY }, 0)
 	fill(cleared, 0)
 	assert(cleared.onGone ~= nil, "no gone callback")
 	cleared.onGone()
 	eq(cleared.stops, 1, "its watch stops")
-	h.bond.step({ KEY }, window * 10)
+	h.step({ KEY }, window * 10)
 	eq(h.bond.bondOf(KEY), 0, "no breach")
 	eq(laid.stops, 0, "the laid glass is still watched")
 end)
@@ -243,6 +248,24 @@ test("a toast counts for its table; a drink before it breaches and a first drink
 	eq(h.bond.bondOf(KEY), -B.Breach + B.Polite, "a first drink after it")
 	h.bond.drank(me)
 	eq(h.bond.bondOf(KEY), -B.Breach + B.Polite, "once")
+end)
+
+test("a replacement party in one step inherits neither bond nor toasts", function()
+	local h = harness()
+	local st = FoodState.new()
+	st.meals[P1] = FoodState.newMeal(KEY, 0, P1.UserId)
+	h.bond.step(st, 0)
+	h.bond.toasted(KEY)
+	st.meals[P2] = FoodState.newMeal(KEY, 1, P2.UserId)
+	h.bond.step(st, 1)
+	st.meals[P1] = nil
+	h.bond.step(st, 2)
+	eq(h.bond.toastsAt(KEY), 1, "another diner remains")
+	st.meals[P2] = nil
+	st.meals[P1] = FoodState.newMeal(KEY, 3, P1.UserId)
+	h.bond.step(st, 3)
+	eq(h.bond.toastsAt(KEY), 0, "fresh toast count")
+	eq(h.bond.bondOf(KEY), 0, "fresh bond")
 end)
 
 test("a table with no state has no bond, no toasts and no MOON", function()

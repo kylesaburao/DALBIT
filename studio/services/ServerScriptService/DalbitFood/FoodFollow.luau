@@ -10,6 +10,7 @@
 --   FoodFollow.follows(fromKey, toKey, fromIsPlace, open) -> boolean   whether the meal at fromKey follows the player
 --       to toKey: another key, fromKey a tablet place (fromIsPlace), and `open` (the player's open items there, sent,
 --       cooking or on its way) above 0. Otherwise the meal at fromKey ends as usual
+--   FoodFollow.endsChecked(checked, key, seatKey)   an unreordered CHECK holds only until the diner stands
 --   FoodFollow.holdFor(fromIsPlace, open, grace, hold) -> number   seconds the meal at a table lasts after the player
 --       last sat there: a grill's their place's hold (`hold`, Kit.Food.Place.Hold); a tablet place's `grace`
 --       (Kit.Food.Table.SittingGrace), or `hold` while orders are open there (`open` above 0), so the walk to the next
@@ -53,6 +54,10 @@ FoodFollow.SLOT = table.freeze({ Meal = "Meal" :: Slot, Tab = "Tab" :: Slot })
 
 function FoodFollow.follows(fromKey: string, toKey: string, fromIsPlace: boolean, open: number): boolean
 	return fromKey ~= toKey and fromIsPlace and open > 0
+end
+
+function FoodFollow.endsChecked(checked: boolean, key: string, seatKey: string?): boolean
+	return checked and key ~= seatKey
 end
 
 function FoodFollow.holdFor(fromIsPlace: boolean, open: number, grace: number, hold: number): number

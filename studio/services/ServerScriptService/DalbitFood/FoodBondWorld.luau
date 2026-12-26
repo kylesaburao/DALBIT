@@ -282,7 +282,8 @@ function FoodBondWorldModule.new(m: any, world: any, st: FoodState.State): FoodB
 				summary.spilled(player, count)
 			end)
 		end
-		bond.step(FoodState.heldKeys(st), world.now())
+		bond.step(st, world.now())
+		summary.prune()
 	end
 
 	return {

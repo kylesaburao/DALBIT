@@ -143,8 +143,8 @@ test("a CHECK writes the table's totals over every player's meal, with the serve
 	seat(h, A, 1000, { Pork = 2, Rice = 1 })
 	seat(h, B, 2000, { Beer = 3 })
 	h.bond.value, h.bond.toasts = 4, 2
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 1 })
-	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 1 })
+	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 1 })
+	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[B].origin.id .. ":1", points = 1 })
 	h.summary.granted(A, { kind = PLAY, id = GRANT.Wrap .. WRAP.id, points = 5 })
 	h.summary.spilled(B, 2)
 	eq(h.summary.write(KEY), true, "written")
@@ -164,7 +164,7 @@ test("the shared attribute holds no player's own MOON, under any name", function
 	-- catches a private figure on the tablet Model, which every client reads
 	local h = harness()
 	seat(h, A, 1000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 7 })
+	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 7 })
 	h.summary.write(KEY)
 	for name in h.tablet.attrs do
 		assert(name == ATTR.Summary or name == ATTR.SummaryAt, "an extra attribute: " .. name)
@@ -179,17 +179,18 @@ test("a CHECK sends the player their own MOON alone, and a later grant of that m
 	local h = harness()
 	seat(h, A, 1000, { Pork = 1 })
 	seat(h, B, 2000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 3 })
-	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 9 })
+	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 3 })
+	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[B].origin.id .. ":1", points = 9 })
 	eq(#h.sent, 0, "nothing sent before a CHECK")
 	eq(h.summary.checked(A, KEY), true, "checked")
 	eq(#h.sent, 1, "one send at the CHECK")
 	eq(h.sent[1].player, A, "to the checking player")
 	eq(h.sent[1].at, h.tablet.attrs[ATTR.SummaryAt], "for the summary just written")
 	eq(h.sent[1].moon, 3, "their own MOON")
+	local id = h.st.meals[A].origin.id
 	h.st.meals[A] = nil -- the meal ends
 	h.clock.value += LATE - 1
-	h.summary.granted(A, { kind = "Meal", id = "meal:1", points = 20 })
+	h.summary.granted(A, { kind = "Meal", id = "meal:" .. id, points = 20 })
 	eq(#h.sent, 2, "the late MEAL grant is sent")
 	eq(h.sent[2].moon, 23, "added to the meal's MOON")
 	eq(h.sent[2].at, h.sent[1].at, "for the same summary")
@@ -204,11 +205,36 @@ test("a grant after the card's life, or of a kind that earns nothing at a meal, 
 	h.summary.checked(A, KEY)
 	h.summary.granted(A, { kind = "Fixed", id = "goal:1", points = 50 })
 	eq(#h.sent, 1, "a Fixed grant is not sent")
+	local id = h.st.meals[A].origin.id
 	h.st.meals[A] = nil
 	h.clock.value += LATE + 1
-	h.summary.granted(A, { kind = "Chef", id = "chef:1", points = 8 })
+	h.summary.granted(A, { kind = "Chef", id = "chef:" .. id, points = 8 })
 	eq(#h.sent, 1, "a grant past the card's life is not sent")
 	eq(h.summary.moonOf(A), 0, "nor counted")
+end)
+
+test("new party sees fresh dishes and late grants stay on the old card after a same-key reseat", function()
+	local h = harness()
+	seat(h, A, 1000, { Pork = 4 })
+	local id = h.st.meals[A].origin.id
+	h.summary.checked(A, KEY)
+	h.st.meals[A] = nil
+	h.clock.value += 1
+	seat(h, B, 2000, { Tea = 1 })
+	h.summary.checked(B, KEY)
+	eq(written(h).dishes, 1, "new party")
+	seat(h, A, 3000, {})
+	h.summary.checked(A, KEY)
+	h.summary.prune()
+	h.summary.granted(A, { kind = ProfileKinds.Kind.Chef, id = "chef:" .. id, points = 8 })
+	eq(h.sent[#h.sent].at, h.sent[1].at, "old card")
+	eq(h.sent[#h.sent].moon, 8, "old grant")
+	eq(h.summary.moonOf(A), 0, "new visit")
+	h.clock.value += LATE
+	h.summary.prune()
+	local n = #h.sent
+	h.summary.granted(A, { kind = ProfileKinds.Kind.Meal, id = "meal:" .. id, points = 20 })
+	eq(#h.sent, n, "expired")
 end)
 
 test("a second diner's CHECK re-sends the first diner's MOON for the table's new summary", function()
@@ -216,8 +242,8 @@ test("a second diner's CHECK re-sends the first diner's MOON for the table's new
 	local h = harness()
 	seat(h, A, 1000, { Pork = 1 })
 	seat(h, B, 2000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 3 })
-	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 9 })
+	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 3 })
+	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[B].origin.id .. ":1", points = 9 })
 	h.summary.checked(A, KEY)
 	h.clock.value += 5
 	h.summary.checked(B, KEY)
@@ -244,7 +270,7 @@ test("a new meal starts the player's tally again, and a grant with no meal or an
 	local h = harness()
 	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "x:1", points = 1 })
 	seat(h, A, 1000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 1 })
+	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 1 })
 	h.summary.granted(A, { kind = "Meal", id = GRANT.Perfect .. "m:2", points = 20 })
 	h.summary.granted(A, { kind = PLAY, id = "other:1", points = 1 })
 	h.summary.write(KEY)
@@ -277,7 +303,7 @@ end)
 test("reset forgets the tallies and the warnings", function()
 	local h = harness()
 	seat(h, A, 1000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 1 })
+	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 1 })
 	h.summary.reset()
 	h.summary.write(KEY)
 	eq(written(h).perfect, 0, "no tally after reset")

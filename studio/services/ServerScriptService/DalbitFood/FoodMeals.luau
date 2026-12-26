@@ -1,6 +1,6 @@
 --!strict
 -- The players' meals and open orders (part of the food loop, Food.server). A meal is a player's sitting at a grill
--- table, from their first sit there to Kit.Food.Place.Hold after they last sat there (their place's hold;
+-- table, from their first sit there until standing after CHECK without reordering, otherwise to Kit.Food.Place.Hold after they last sat there (their place's hold;
 -- Table.SittingGrace at a tablet place, which holds no place, or the place's hold while orders are open there:
 -- FoodFollow.holdFor); seated at any grill, the meal is their place's table
 -- (Setting.placeOf), so it stays there while they sit in another table's chair on an offer or after KEEP, and follows a
@@ -550,7 +550,16 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		local seatKey, seat = world.seatOf(player)
 		local placeKey = Setting.placeOf(player)
 		local at = FoodFollow.tableAt(seatKey, isPlace(seatKey), placeKey)
-		local meal = meals[player]
+		-- End a checked visit before the same key can be reused or a tab promoted.
+		local tab = tabs[player]
+		if tab ~= nil and FoodFollow.endsChecked(tab.checked, tab.key, seatKey) then
+			closeTab(player, at ~= nil)
+		end
+		local meal: Meal? = meals[player]
+		if meal ~= nil and FoodFollow.endsChecked(meal.checked, meal.key, seatKey) then
+			closeMeal(player, true, at ~= nil)
+			meal = nil
+		end
 		local plan = FoodFollow.plan({
 			at = at,
 			atIsPlace = isPlace(at),

@@ -29,6 +29,13 @@ end
 local R = FoodNotice.REASON
 
 -- ---------------------------------------------------------------- FoodFollow
+test("a checked visit ends on standing but a seated diner or accepted reorder keeps it", function()
+	eq(FoodFollow.endsChecked(true, "A", "A"), false, "still seated")
+	eq(FoodFollow.endsChecked(true, "A", nil), true, "stood")
+	eq(FoodFollow.endsChecked(true, "A", "B"), true, "moved")
+	eq(FoodFollow.endsChecked(false, "A", nil), false, "unchecked or reordered")
+end)
+
 test("follows: a tablet place's meal with open orders follows to another table", function()
 	eq(FoodFollow.follows("Cart_1", "GrillTable_3", true, 2), true, "cart to a grill")
 	eq(FoodFollow.follows("Cart_1", "GlassBar_1", true, 1), true, "cart to a bar")
