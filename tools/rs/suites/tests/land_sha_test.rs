@@ -17,23 +17,7 @@
 //!   clears it.
 //! - `a_bad_command_line_or_commit_stops`: `--sha` with no value or beside a branch exits 2; a name that is no commit
 //!   stops at step 1.
-//! - `a_signal_leaves_the_landing_tree_detached_and_clean`: a TERM while the gate runs ends the landing with STOPPED
-//!   and exit 143, and the landing worktree is detached at the tested main, clean, with no temporary branch.
-//! - `two_landings_reuse_the_landing_tree`: both landings run their checks in the same folder, an ignored file in it
-//!   survives, an untracked file, a modified tracked file and a stale temporary branch are gone.
-//! - `a_folder_that_is_no_worktree_is_recreated`: the landing folder holds a stray file and is no worktree; the landing
-//!   replaces it with a worktree and lands.
-//! - `a_tree_that_lost_its_git_record_is_recreated_and_then_kept`: the repo's record of the landing worktree is deleted
-//!   after a landing; the next landing recreates the worktree and lands, and the one after reuses it (an ignored file
-//!   survives).
-//! - `a_record_lost_during_a_landing_is_noted`: the record vanishes while the gate runs; the landing ends with one
-//!   `no longer a worktree` note and no temporary branch.
-//! - `a_second_landing_waits_for_the_lock`: with the lock held, a landing prints one `waiting:` line, then lands once
-//!   the holder lets go.
-//!
-//! Every landing ends with the landing worktree detached at the tested main (origin's main before the landing), clean
-//! and with no temporary branch; its folder stays.
-//!
+//! Detached verification, interrupted landings, retries and invalid paths preserve caller state and unrelated refs.
 //! Run: cargo test -p suites --test land_sha_test
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -56,7 +40,7 @@ const LOCK_HOLD_S: &str = "3";
 const LOCK_WAIT: Duration = Duration::from_secs(30);
 const WAITING_LINE: &str = "waiting: another --sha landing holds ";
 /// land.sh's note when the landing worktree lost its git record.
-const LOST_NOTE: &str = "no longer a worktree";
+const LOST_NOTE: &str = "cannot verify or reset landing worktree";
 const ONE_FILE: &str = "studio/x/One.luau";
 const TWO_FILE: &str = "studio/x/Two.luau";
 const GENERATED_FILE: &str = "studio/z/Page.luau";
@@ -66,8 +50,7 @@ const SUBJECT_ONE: &str = "builder: One";
 const SUBJECT_TWO: &str = "builder: Two";
 const SUBJECT_GENERATED: &str = "builder: Page";
 const SUBJECT_MAIN: &str = "main: Main";
-/// land.sh's temporary branch names start with this.
-const TEMP_PREFIX: &str = "land-sha-";
+const BYSTANDER: &str = "land-sha-999";
 /// The stubs that record their calls, each to `<name>.calls` (arguments) and `<name>.pwd` (its folder) in the fixture's
 /// folder.
 const RECORDED: [&str; 3] = ["gate", "which", "suites"];
@@ -113,6 +96,7 @@ struct Fixture {
     two: String,
     generated: String,
     moved: String,
+    state: Vec<String>,
 }
 
 /// What a landing printed and how it ended.
@@ -207,7 +191,13 @@ fn fixture(name: &str, moved_path: &str, moved_text: &str) -> Fixture {
     write(&stubs.join("generate.py"), "");
     // land.sh's list of the page sources outside tools/rs that its Rust check reads: none in the fixture.
     write(&stubs.join("outside.txt"), "");
-    Fixture {
+    git(&main, &["branch", BYSTANDER, &moved]);
+    git(&main, &["branch", "land-sha-unmerged", &generated]);
+    write(&main.join(OLD_FILE), "staged");
+    git(&main, &["add", OLD_FILE]);
+    write(&main.join(OLD_FILE), "unstaged");
+    let mut fixture = Fixture {
+        state: vec![],
         dir,
         main,
         origin,
@@ -216,7 +206,9 @@ fn fixture(name: &str, moved_path: &str, moved_text: &str) -> Fixture {
         two,
         generated,
         moved,
-    }
+    };
+    fixture.state = fixture.caller_state();
+    fixture
 }
 
 /// A fixture whose main moved by a file of its own.
@@ -253,6 +245,12 @@ impl Fixture {
             git(&self.main, &["branch", "--show-current"]),
             git(&self.main, &["rev-parse", "HEAD"]),
             git(&self.main, &["status", "--porcelain"]),
+            git(&self.main, &["ls-files", "--stage"]),
+            git(&self.main, &["diff"]),
+            git(
+                &self.main,
+                &["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads"],
+            ),
         ]
     }
 
@@ -297,11 +295,10 @@ impl Fixture {
     }
 
     /// The landing worktree after a landing: every folder a stub ran in is it, its HEAD is detached at origin's main
-    /// before the landing (`moved`), it has no change and the repo has no temporary branch.
+    /// before the landing (`moved`), it has no change and the repo retains all local branches.
     fn assert_tree_idle(&self, context: &str) {
         let tree = fs::canonicalize(self.tree()).unwrap();
-        let branches = git(&self.main, &["branch", "--list", &format!("{TEMP_PREFIX}*")]);
-        assert!(branches.is_empty(), "{context}: temporary branch left: {branches}");
+        assert_eq!(self.caller_state(), self.state, "{context}");
         assert_eq!(git(&tree, &["rev-parse", "HEAD"]), self.moved, "{context}: HEAD");
         let attached = isolated("git", &tree)
             .args(["symbolic-ref", "-q", "HEAD"])
@@ -326,6 +323,7 @@ impl Fixture {
     }
 
     fn done(self) {
+        assert_eq!(self.caller_state(), self.state);
         fs::remove_dir_all(&self.dir).unwrap();
     }
 }
@@ -512,10 +510,8 @@ fn a_signal_leaves_the_landing_tree_detached_and_clean() {
         std::thread::sleep(Duration::from_millis(50));
     }
     let tree = fs::canonicalize(f.tree()).unwrap();
-    assert!(
-        git(&tree, &["branch", "--show-current"]).starts_with(TEMP_PREFIX),
-        "the gate runs on the temporary branch"
-    );
+    assert_eq!(git(&tree, &["branch", "--show-current"]), "");
+    assert!(tree.join(TWO_FILE).exists());
     Command::new("kill")
         .args(["-TERM", &child.id().to_string()])
         .status()
@@ -540,7 +536,7 @@ fn two_landings_reuse_the_landing_tree() {
     write(&tree.join(IGNORED_FILE), "kept");
     write(&tree.join(UNTRACKED_FILE), "removed");
     write(&tree.join(OLD_FILE), "modified");
-    git(&tree, &["checkout", "-q", "-b", &format!("{TEMP_PREFIX}999")]);
+    git(&tree, &["checkout", "-q", BYSTANDER]);
     let before = f.origin_main();
     let second = f.land(&["--sha", &f.two]);
     assert_eq!(second.code, 0, "{}", second.out);
@@ -559,19 +555,59 @@ fn two_landings_reuse_the_landing_tree() {
     // the tree is detached at the main the second landing tested, which the first landing pushed
     assert_eq!(git(&tree, &["rev-parse", "HEAD"]), before);
     assert_eq!(git(&tree, &["status", "--porcelain"]), "");
-    assert!(git(&f.main, &["branch", "--list", &format!("{TEMP_PREFIX}*")]).is_empty());
     f.done();
 }
 
 #[test]
-fn a_folder_that_is_no_worktree_is_recreated() {
-    let f = plain("stray");
-    write(&f.tree().join("junk.txt"), "not a worktree");
-    let landing = f.land(&["--sha", &f.two]);
-    assert_eq!(landing.code, 0, "{}", landing.out);
-    assert!(!f.tree().join("junk.txt").exists());
-    assert_eq!(f.subjects(), [SUBJECT_TWO, SUBJECT_MAIN]);
-    f.assert_tree_idle("stray");
+fn refuses_unverified_paths() {
+    for case in ["stray", "foreign", "link", "copied-link"] {
+        let f = plain(case);
+        let tree = f.tree();
+        fs::create_dir_all(tree.parent().unwrap()).unwrap();
+        let builder = f.dir.join("builder");
+        if case == "link" {
+            std::os::unix::fs::symlink(&builder, &tree).unwrap();
+        } else {
+            fs::create_dir(&tree).unwrap();
+            if case == "foreign" {
+                git(&tree, &["init", "-q"]);
+            }
+            if case == "copied-link" {
+                fs::copy(builder.join(".git"), tree.join(".git")).unwrap();
+            }
+        }
+        write(&tree.join("junk.txt"), "keep");
+        let landing = f.land(&["--sha", &f.two]);
+        assert_eq!(landing.code, 1, "{case}: {}", landing.out);
+        assert_eq!(fs::read_to_string(tree.join("junk.txt")).unwrap(), "keep");
+        assert_eq!(git(&builder, &["rev-parse", "HEAD"]), f.generated);
+        assert_eq!(f.origin_main(), f.moved);
+        assert!(f.called().is_empty());
+        f.done();
+    }
+}
+
+#[test]
+fn rejected_push_retries_with_the_rebased_sha() {
+    let f = plain("retry");
+    let peer = f.dir.join("peer");
+    git(
+        &f.dir,
+        &["clone", "-q", f.origin.to_str().unwrap(), peer.to_str().unwrap()],
+    );
+    commit(&peer, "peer.txt", "peer", "concurrent");
+    stub(
+        &f.main.join(".git/hooks/pre-push"),
+        &format!(
+            "#!/bin/zsh\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\ngit -C '{}' push -q origin main || exit 0\n",
+            peer.display()
+        ),
+    );
+    let result = f.land(&["--sha", &f.two]);
+    assert_eq!(result.code, 0, "{}", result.out);
+    assert_eq!(f.subjects(), [SUBJECT_TWO, "concurrent", SUBJECT_MAIN]);
+    assert_eq!(fs::read_to_string(f.dir.join("gate.pwd")).unwrap().lines().count(), 1);
+    f.assert_tree_idle("retry");
     f.done();
 }
 
@@ -601,30 +637,15 @@ fn a_second_landing_waits_for_the_lock() {
 }
 
 #[test]
-fn a_tree_that_lost_its_git_record_is_recreated_and_then_kept() {
+fn a_tree_that_lost_its_record_is_preserved() {
     let f = plain("record");
-    let first = f.land(&["--sha", &f.one]);
-    assert_eq!(first.code, 0, "{}", first.out);
-    let record = f.record();
-    assert!(record.exists(), "the repo records the landing worktree");
-    fs::remove_dir_all(&record).unwrap();
-    write(&f.tree().join(IGNORED_FILE), "old");
+    assert_eq!(f.land(&["--sha", &f.one]).code, 0);
+    fs::remove_dir_all(f.record()).unwrap();
+    write(&f.tree().join(IGNORED_FILE), "keep");
     let second = f.land(&["--sha", &f.two]);
-    assert_eq!(second.code, 0, "{}", second.out);
-    assert!(record.exists(), "the recreated worktree has its record");
-    assert!(!f.tree().join(IGNORED_FILE).exists(), "the folder was recreated");
-    write(&f.tree().join(IGNORED_FILE), "kept");
-    let before_third = f.origin_main();
-    let third = f.land(&["--director", "--sha", &f.generated]);
-    assert_eq!(third.code, 0, "{}", third.out);
-    assert!(!third.out.contains(LOST_NOTE), "{}", third.out);
-    assert_eq!(fs::read_to_string(f.tree().join(IGNORED_FILE)).unwrap(), "kept");
-    assert_eq!(
-        f.subjects(),
-        [SUBJECT_GENERATED, SUBJECT_TWO, SUBJECT_ONE, SUBJECT_MAIN]
-    );
-    assert_eq!(git(&f.tree(), &["rev-parse", "HEAD"]), before_third);
-    assert_eq!(git(&f.tree(), &["status", "--porcelain"]), "");
+    assert_eq!(second.code, 1, "{}", second.out);
+    assert_eq!(fs::read_to_string(f.tree().join(IGNORED_FILE)).unwrap(), "keep");
+    assert_eq!(f.subjects(), [SUBJECT_ONE, SUBJECT_MAIN]);
     f.done();
 }
 
@@ -638,9 +659,20 @@ fn a_record_lost_during_a_landing_is_noted() {
     );
     let landing = f.land(&["--dry-run", "--sha", &f.two]);
     assert_eq!(landing.out.matches(LOST_NOTE).count(), 1, "{}", landing.out);
-    assert!(
-        git(&f.main, &["branch", "--list", &format!("{TEMP_PREFIX}*")]).is_empty(),
-        "the temporary branch is deleted even then"
-    );
+    assert_ne!(landing.code, 0);
+    f.done();
+}
+
+#[test]
+fn refuses_caller_index_override() {
+    let f = plain("index");
+    let out = f
+        .driver_command(false, &["--sha", &f.one])
+        .env("GIT_INDEX_FILE", f.main.join(".git/index"))
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(!f.tree().exists());
+    assert_eq!(f.origin_main(), f.moved);
     f.done();
 }
