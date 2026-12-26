@@ -1,0 +1,526 @@
+Severity	Original IDs	Category	Audit confidence	Plan references	Remediation status	Evidence
+High	ACCOUNT-01, VD-01, UI-23	Bug	Confirmed	plan-accounts.md	Landed	8665facb8 code-review.md, gate and 66 suites passed. MOONLIGHT mapped sizes matched. Play pending.
+High	ACCOUNT-05, VD-07	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
+High	FOOD-05	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	FOOD-07	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	FOOD-09, VD-20	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	FOOD-15	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	FOOD-18, VD-15	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	FOOD-31	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	FOOD-32	Bug	Strong evidence	plan-play.md	Referenced in plan	Pending
+High	LIFE-01	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	LIFE-07	Bug	Strong evidence	plan-play.md	Referenced in plan	Pending
+High	LIFE-18	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	LIFE-22	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	MOTION-10, VP-23	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	MOTION-11	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	MOTION-47	Bug	Strong evidence	plan-play.md	Referenced in plan	Pending
+High	OPS-01, VO-01	Bug	Confirmed	plan-ops.md	Referenced in plan	Pending
+High	OPS-30, VO-52	Bug	Confirmed	plan-ops.md	Referenced in plan	Pending
+High	OPS-31, VO-53	Bug	Confirmed	plan-ops.md	Referenced in plan	Pending
+High	OPS-42	Bug	Confirmed	plan-ops.md	Referenced in plan	Pending
+High	SHOW-01, VP-01	Bug	Confirmed	plan-accounts.md, plan-play.md	Referenced in plan	Pending
+High	SHOW-02, VP-06	Bug	Confirmed	plan-play.md	Landed	2d6e614e4 code-review.md, gate and 66 suites passed. MOONLIGHT mapped sizes matched. Play pending.
+High	SHOW-03, VP-04	Bug	Confirmed	plan-accounts.md, plan-play.md	Referenced in plan	Pending
+High	SHOW-04, VP-02	Bug	Confirmed	plan-play.md	Landed	6c08cb4f1 code-review.md, gate and 66 suites passed. MOONLIGHT mapped sizes matched. Play pending.
+High	UI-03	Bug	Strong evidence	plan-play.md	Live evidence required	Portrait rendering unverified
+High	VD-06, ACCOUNT-06	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
+High	VD-22	Bug	Confirmed	plan-play.md	Referenced in plan	Pending
+High	VP-07	Bug	Strong evidence	plan-play.md	Referenced in plan	Pending
+High	MOTION-12	Performance	Confirmed	plan-play.md	Measurement required	No live timing conclusion
+High	ACCOUNT-16	Reliability	Confirmed	plan-accounts.md	Referenced in plan	Pending
+High	ACCOUNT-17, VD-13	Reliability	Confirmed	plan-accounts.md	Referenced in plan	Pending
+High	BUILD-31	Reliability	Strong evidence	plan-ops-followup.md, plan-ops.md	Referenced in plan	Pending
+High	LIFE-14	Reliability	Confirmed	plan-play.md	Referenced in plan	Pending
+High	LIFE-16, VP-21	Reliability	Strong evidence	plan-play.md	Referenced in plan	Pending
+High	LIFE-63	Reliability	Strong evidence	plan-play.md	Referenced in plan	Pending
+High	OPS-15	Reliability	Confirmed	plan-ops.md	Blocked	Gate source protected by AGENTS.md
+High	OPS-29, VO-51	Reliability	Confirmed	plan-ops.md	Referenced in plan	Pending
+High	OPS-43, VO-60	Reliability	Confirmed	plan-ops.md	Referenced in plan	Pending
+High	VD-10, ACCOUNT-03	Reliability	Confirmed	plan-accounts.md	Landed	088c8b0e2 code-review.md, gate and 59 suites passed. MOONLIGHT mapped sizes matched. Admission only. Live pay untested.
+High	VD-12	Reliability	Confirmed	plan-accounts.md, plan-play.md	Guard landed	0e8b7b428 code-review.md, gate and 66 suites passed. MOONLIGHT mapped sizes matched. Outage replay open.
+High	VD-23	Reliability	Strong evidence	plan-play.md	Referenced in plan	Pending
+High	VP-10	Reliability	Strong evidence	plan-play.md	Referenced in plan	Pending
+High	VP-12, UI-01	Reliability	Confirmed	plan-play.md	Landed	3050ae172 code-review.md, gate and 59 suites passed. MOONLIGHT mapped sizes matched. Stalled dependencies tested offline.
+Medium	ACCOUNT-07	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-08	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-09, VD-09	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-11	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-14, VD-11	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-20, VD-03	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-31	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-37	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-40, VD-30	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-51, VD-14	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-53	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-54	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-55	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-61	Bug	Strong evidence	plan-accounts-followup.md, plan-accounts.md	Referenced in plan	Pending
+Medium	ASSETS-01, VO-36	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	ASSETS-08	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	ASSETS-32	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-01	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-03	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-06	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-07	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-10	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-18	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-29, VO-34	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-33	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-38	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-39	Bug	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-02	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-15	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-24	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	FOOD-01	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-03	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-04, VD-18	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-06	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-16	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-22, VD-28	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-23	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-25	Bug	Confirmed	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	FOOD-28	Bug	Confirmed	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	FOOD-29	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-30	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-02	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-04	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-09	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-10	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-12	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-15	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-23	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-34	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-35	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-41	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-52	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-53	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-56	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-57	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-58	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-61	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-68	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-03, VP-18	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-06	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-09	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-14	Bug	Confirmed	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	MOTION-17	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-24	Bug	Confirmed	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	MOTION-36	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-43	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-44	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-46	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	OPS-05, VO-03	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-06, VO-04	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-11	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-12	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-13	Bug	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-18	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-24, VO-49	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-36	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-39	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-61	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-65	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	SHOW-08	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-13	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-15	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-18	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-28	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-30	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	UI-04	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	UI-05, VP-16	Bug	Confirmed	plan-accounts-followup.md, plan-play-followup.md	Referenced in plan	Pending
+Medium	UI-06	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	UI-10	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	UI-15	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	UI-16	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	UI-22	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	UI-24	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	VD-04	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	VD-05	Bug	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	VD-16	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	VD-19	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	VD-25	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	VD-29	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	VD-38	Bug	Strong evidence	plan-accounts-followup.md, plan-play-followup.md	Referenced in plan	Pending
+Medium	VD-41	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	VO-21	Bug	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-27, ASSETS-14	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-28	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-40, ASSETS-34	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-41, ASSETS-24	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VP-03	Bug	Confirmed	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	VP-08	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	VP-13	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	VP-24	Bug	Strong evidence	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	VP-30, MOTION-26	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	VP-33	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	VP-36	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	VP-37	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	VP-38	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-04, VD-08	Performance	Confirmed		Open	Pending
+Medium	ACCOUNT-15	Performance	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-23	Performance	Confirmed		Open	Pending
+Medium	ACCOUNT-30	Performance	Confirmed		Open	Pending
+Medium	ACCOUNT-32	Performance	Confirmed		Open	Pending
+Medium	ACCOUNT-38	Performance	Confirmed		Open	Pending
+Medium	ACCOUNT-44	Performance	Confirmed		Open	Pending
+Medium	ACCOUNT-56	Performance	Confirmed		Open	Pending
+Medium	ACCOUNT-57	Performance	Confirmed		Open	Pending
+Medium	ACCOUNT-59, VD-33	Performance	Confirmed		Open	Pending
+Medium	ASSETS-09	Performance	Confirmed		Open	Pending
+Medium	ASSETS-13, CITY-10, VO-26	Performance	Confirmed		Open	Pending
+Medium	ASSETS-21	Performance	Confirmed		Open	Pending
+Medium	ASSETS-22	Performance	Confirmed		Open	Pending
+Medium	CITY-05	Performance	Confirmed		Open	Pending
+Medium	CITY-11	Performance	Confirmed		Open	Pending
+Medium	CITY-13, VO-29	Performance	Confirmed		Open	Pending
+Medium	CITY-17	Performance	Confirmed		Open	Pending
+Medium	CITY-21	Performance	Confirmed		Open	Pending
+Medium	CITY-31	Performance	Confirmed		Open	Pending
+Medium	FOOD-08, VD-17	Performance	Confirmed		Open	Pending
+Medium	FOOD-10, VD-24	Performance	Confirmed		Open	Pending
+Medium	FOOD-11	Performance	Confirmed		Open	Pending
+Medium	FOOD-14	Performance	Confirmed		Open	Pending
+Medium	FOOD-26	Performance	Confirmed		Open	Pending
+Medium	FOOD-33	Performance	Confirmed		Open	Pending
+Medium	FOOD-35	Performance	Confirmed		Open	Pending
+Medium	MOTION-01, VP-19	Performance	Confirmed		Open	Pending
+Medium	MOTION-18	Performance	Confirmed		Open	Pending
+Medium	MOTION-19	Performance	Confirmed		Open	Pending
+Medium	MOTION-33	Performance	Confirmed		Open	Pending
+Medium	MOTION-38	Performance	Confirmed		Open	Pending
+Medium	OPS-08, VO-08	Performance	Confirmed		Open	Pending
+Medium	OPS-25, VO-50	Performance	Confirmed		Open	Pending
+Medium	OPS-28	Performance	Confirmed		Open	Pending
+Medium	OPS-33	Performance	Confirmed		Open	Pending
+Medium	OPS-40, VO-56	Performance	Confirmed		Open	Pending
+Medium	SHOW-06	Performance	Confirmed		Open	Pending
+Medium	SHOW-09	Performance	Confirmed		Open	Pending
+Medium	SHOW-12	Performance	Confirmed		Open	Pending
+Medium	SHOW-17	Performance	Confirmed		Open	Pending
+Medium	SHOW-24	Performance	Confirmed		Open	Pending
+Medium	VO-24	Performance	Confirmed		Open	Pending
+Medium	VO-33	Performance	Confirmed		Open	Pending
+Medium	VP-05	Performance	Confirmed		Open	Pending
+Medium	ACCOUNT-24	Quality	Confirmed		Open	Pending
+Medium	BUILD-20	Quality	Confirmed		Open	Pending
+Medium	BUILD-26	Quality	Confirmed		Open	Pending
+Medium	CITY-09, VO-17	Quality	Confirmed		Open	Pending
+Medium	FOOD-20	Quality	Confirmed		Open	Pending
+Medium	FOOD-21	Quality	Confirmed		Open	Pending
+Medium	LIFE-20	Quality	Confirmed		Open	Pending
+Medium	LIFE-21, VD-26	Quality	Confirmed		Open	Pending
+Medium	LIFE-36	Quality	Confirmed		Open	Pending
+Medium	MOTION-28	Quality	Confirmed		Open	Pending
+Medium	OPS-38	Quality	Confirmed		Open	Pending
+Medium	OPS-56	Quality	Confirmed		Open	Pending
+Medium	OPS-57	Quality	Confirmed		Open	Pending
+Medium	SHOW-26	Quality	Confirmed		Open	Pending
+Medium	UI-09	Quality	Confirmed		Open	Pending
+Medium	VO-46, ASSETS-16	Quality	Confirmed		Open	Pending
+Medium	VO-48	Quality	Confirmed		Open	Pending
+Medium	VP-15	Quality	Confirmed	plan-play.md	Referenced in plan	Pending
+Medium	ACCOUNT-02, VD-02	Reliability	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-10, VD-21	Reliability	Confirmed	plan-accounts-followup.md, plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-13	Reliability	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-18, VD-37	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-19	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-21, VD-34	Reliability	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-25, VD-35	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-27	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-33	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-35	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-39	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-41, VD-31	Reliability	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-43	Reliability	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-48	Reliability	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-50	Reliability	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-58, FOOD-02, VD-39	Reliability	Confirmed	plan-accounts-followup.md, plan-play-followup.md	Referenced in plan	Pending
+Medium	ACCOUNT-62	Reliability	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ASSETS-03, VO-63	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	ASSETS-05	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	ASSETS-07, VO-42	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	ASSETS-11, VO-39	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	ASSETS-19, VO-47	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	ASSETS-23, VO-43	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-02	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-05	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-08	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-13	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-23	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-25	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	BUILD-27	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-03, VO-15	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-04, VO-18	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-14	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-18	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-19	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-22	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-25	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	CITY-29	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	DIR-01, UI-02, VD-32	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	DIR-02	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	DIR-11	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-12	Reliability	Confirmed	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	FOOD-24	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-34	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-03, VP-26	Reliability	Strong evidence	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	LIFE-11	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-17	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-19, VP-22	Reliability	Confirmed	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	LIFE-24	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-25	Reliability	Confirmed	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	LIFE-28, VP-34	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-29	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-40	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-46	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-47	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-49	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-50	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-59	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-60	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	LIFE-64	Reliability	Strong evidence	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
+Medium	MOTION-04	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-05	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-07	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-13	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-20, LIFE-05, VP-27	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-22	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-25, VP-31	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-27	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-34	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-39	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-40	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-41, VP-29	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	MOTION-50	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	OPS-02, VO-02	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-03	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-04, VO-07	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-10	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-14	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-16, VO-14	Reliability	Strong evidence	plan-ops-followup.md, plan-ops.md	Referenced in plan	Pending
+Medium	OPS-20	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-21	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-23, VO-31	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-26	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-32, VO-55	Reliability	Confirmed	plan-ops-followup.md, plan-ops.md	Referenced in plan	Pending
+Medium	OPS-37, VO-58	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-44	Reliability	Confirmed	plan-ops-followup.md, plan-ops.md	Referenced in plan	Pending
+Medium	OPS-45	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-46, VO-61	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-55	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-62	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-64	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-66	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	OPS-68	Reliability	Strong evidence	plan-ops-followup.md, plan-ops.md	Referenced in plan	Pending
+Medium	OPS-70	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	SHOW-05	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-07	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-11	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-16	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-20	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-21, OPS-54	Reliability	Confirmed	plan-ops-followup.md, plan-play-followup.md	Referenced in plan	Pending
+Medium	SHOW-22, OPS-53, DIR-04	Reliability	Strong evidence	plan-ops-followup.md, plan-play-followup.md	Referenced in plan	Pending
+Medium	UI-13	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	UI-20	Reliability	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	UI-21	Reliability	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	UI-27	Reliability	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	UI-28	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	VD-36	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Medium	VO-06	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-10	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-12	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-13	Reliability	Confirmed	plan-ops-followup.md, plan-ops.md	Referenced in plan	Pending
+Medium	VO-19	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-20	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-22	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-23	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-30	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-32	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-37, ASSETS-33	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-38, ASSETS-35	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-45, BUILD-16	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-62	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Medium	VO-66	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	ACCOUNT-12	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Low	ACCOUNT-36	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Low	ACCOUNT-46	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Low	ASSETS-02	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	ASSETS-04, VO-64	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	ASSETS-06	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	ASSETS-12	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	ASSETS-17	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	ASSETS-25	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	ASSETS-26	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	ASSETS-27	Bug	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Low	BUILD-09	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	BUILD-19	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	BUILD-30	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	BUILD-34	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	BUILD-35	Bug	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Low	BUILD-37	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-06	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-20	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-23	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-32	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-33	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	DIR-09	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	DIR-10	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	FOOD-17	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	FOOD-27	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	LIFE-38	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	LIFE-39	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-08	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-15	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-23	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-29	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-30	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-31	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-37	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-45	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Low	OPS-35	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	OPS-51	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	OPS-58	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	SHOW-29	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	UI-08	Bug	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Low	UI-25	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Low	UI-31	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Low	UI-35	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Low	VD-40	Bug	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Low	VO-35	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	VP-09	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	VP-14	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	ACCOUNT-26	Performance	Confirmed		Open	Pending
+Low	ACCOUNT-42	Performance	Confirmed		Open	Pending
+Low	ACCOUNT-45	Performance	Confirmed		Open	Pending
+Low	ACCOUNT-60	Performance	Confirmed		Open	Pending
+Low	ASSETS-10	Performance	Confirmed		Open	Pending
+Low	ASSETS-20	Performance	Confirmed		Open	Pending
+Low	ASSETS-28	Performance	Confirmed		Open	Pending
+Low	BUILD-12	Performance	Confirmed		Open	Pending
+Low	BUILD-15	Performance	Confirmed		Open	Pending
+Low	BUILD-17, VO-44	Performance	Confirmed		Open	Pending
+Low	BUILD-21	Performance	Confirmed		Open	Pending
+Low	BUILD-28	Performance	Confirmed		Open	Pending
+Low	BUILD-36	Performance	Confirmed		Open	Pending
+Low	CITY-28	Performance	Confirmed		Open	Pending
+Low	DIR-03	Performance	Confirmed		Open	Pending
+Low	DIR-05, UI-14, VP-25	Performance	Confirmed		Open	Pending
+Low	FOOD-19, VD-27	Performance	Confirmed	plan-play.md	Referenced in plan	Pending
+Low	FOOD-37	Performance	Confirmed		Open	Pending
+Low	LIFE-08	Performance	Confirmed		Open	Pending
+Low	LIFE-13	Performance	Confirmed		Open	Pending
+Low	LIFE-26	Performance	Confirmed		Open	Pending
+Low	LIFE-27	Performance	Confirmed		Open	Pending
+Low	LIFE-30	Performance	Confirmed		Open	Pending
+Low	LIFE-37	Performance	Confirmed		Open	Pending
+Low	LIFE-42	Performance	Confirmed		Open	Pending
+Low	LIFE-43	Performance	Confirmed		Open	Pending
+Low	LIFE-44	Performance	Confirmed		Open	Pending
+Low	LIFE-51	Performance	Confirmed		Open	Pending
+Low	LIFE-54	Performance	Confirmed		Open	Pending
+Low	LIFE-62	Performance	Confirmed		Open	Pending
+Low	LIFE-65	Performance	Confirmed		Open	Pending
+Low	MOTION-35	Performance	Confirmed		Open	Pending
+Low	MOTION-49	Performance	Confirmed		Open	Pending
+Low	OPS-07, VO-05	Performance	Confirmed		Open	Pending
+Low	OPS-17	Performance	Confirmed	plan-ops.md	Referenced in plan	Pending
+Low	OPS-27	Performance	Confirmed		Open	Pending
+Low	OPS-34, VO-54	Performance	Confirmed	plan-ops.md	Referenced in plan	Pending
+Low	OPS-41	Performance	Confirmed		Open	Pending
+Low	OPS-48	Performance	Confirmed		Open	Pending
+Low	OPS-59	Performance	Confirmed		Open	Pending
+Low	OPS-63	Performance	Confirmed		Open	Pending
+Low	SHOW-10	Performance	Confirmed		Open	Pending
+Low	SHOW-25	Performance	Confirmed		Open	Pending
+Low	UI-07	Performance	Confirmed		Open	Pending
+Low	UI-18	Performance	Confirmed		Open	Pending
+Low	UI-26	Performance	Confirmed		Open	Pending
+Low	UI-29	Performance	Confirmed		Open	Pending
+Low	UI-32	Performance	Confirmed		Open	Pending
+Low	UI-33	Performance	Confirmed		Open	Pending
+Low	VO-25	Performance	Confirmed		Open	Pending
+Low	VP-11	Performance	Confirmed		Open	Pending
+Low	VP-17	Performance	Confirmed		Open	Pending
+Low	VP-35	Performance	Confirmed		Open	Pending
+Low	ACCOUNT-22	Quality	Confirmed		Open	Pending
+Low	ACCOUNT-29	Quality	Strong evidence		Open	Pending
+Low	ACCOUNT-34	Quality	Confirmed		Open	Pending
+Low	ACCOUNT-49	Quality	Confirmed		Open	Pending
+Low	ACCOUNT-63	Quality	Confirmed		Open	Pending
+Low	ACCOUNT-64	Quality	Confirmed		Open	Pending
+Low	ACCOUNT-65	Quality	Confirmed		Open	Pending
+Low	ASSETS-15	Quality	Confirmed		Open	Pending
+Low	ASSETS-29	Quality	Confirmed		Open	Pending
+Low	ASSETS-30	Quality	Confirmed		Open	Pending
+Low	BUILD-14	Quality	Confirmed		Open	Pending
+Low	BUILD-22	Quality	Confirmed		Open	Pending
+Low	BUILD-32	Quality	Confirmed		Open	Pending
+Low	CITY-27	Quality	Confirmed		Open	Pending
+Low	CITY-30	Quality	Confirmed		Open	Pending
+Low	DIR-07	Quality	Confirmed		Open	Pending
+Low	FOOD-13	Quality	Confirmed		Open	Pending
+Low	LIFE-32	Quality	Confirmed		Open	Pending
+Low	LIFE-33	Quality	Confirmed		Open	Pending
+Low	LIFE-48	Quality	Confirmed		Open	Pending
+Low	LIFE-55	Quality	Confirmed		Open	Pending
+Low	LIFE-66	Quality	Confirmed		Open	Pending
+Low	LIFE-67	Quality	Confirmed		Open	Pending
+Low	MOTION-16	Quality	Confirmed		Open	Pending
+Low	MOTION-21	Quality	Confirmed		Open	Pending
+Low	MOTION-48	Quality	Confirmed		Open	Pending
+Low	OPS-09, VO-09	Quality	Confirmed		Open	Pending
+Low	OPS-19	Quality	Confirmed		Open	Pending
+Low	OPS-22	Quality	Confirmed		Open	Pending
+Low	OPS-47	Quality	Confirmed		Open	Pending
+Low	OPS-49	Quality	Confirmed		Open	Pending
+Low	OPS-50	Quality	Confirmed		Open	Pending
+Low	OPS-52	Quality	Confirmed		Open	Pending
+Low	OPS-60	Quality	Confirmed	plan-ops.md	Referenced in plan	Pending
+Low	OPS-69	Quality	Confirmed	plan-ops.md	Referenced in plan	Pending
+Low	SHOW-14	Quality	Confirmed		Open	Pending
+Low	SHOW-27	Quality	Confirmed		Open	Pending
+Low	SHOW-32	Quality	Confirmed		Open	Pending
+Low	SHOW-33	Quality	Confirmed		Open	Pending
+Low	UI-17	Quality	Confirmed		Open	Pending
+Low	UI-19	Quality	Confirmed		Open	Pending
+Low	UI-30	Quality	Confirmed		Open	Pending
+Low	UI-34	Quality	Confirmed		Open	Pending
+Low	VD-43	Quality	Confirmed		Open	Pending
+Low	VO-11	Quality	Confirmed		Open	Pending
+Low	VP-32	Quality	Confirmed		Open	Pending
+Low	ACCOUNT-28	Reliability	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Low	ACCOUNT-47	Reliability	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Low	ACCOUNT-52, VD-42	Reliability	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Low	ASSETS-18	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Low	ASSETS-31	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	BUILD-04	Reliability	Strong evidence	plan-ops-followup.md	Referenced in plan	Pending
+Low	BUILD-11	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	BUILD-24	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-01, VO-16	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-07	Reliability	Hypothesis	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-08	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-12	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-16	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-26	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	CITY-34	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	DIR-06	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	DIR-08	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	FOOD-36	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Low	FOOD-38	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Low	LIFE-06	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	LIFE-31	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	LIFE-45	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-02	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-32	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	MOTION-42	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Low	OPS-67	Reliability	Strong evidence	plan-ops-followup.md, plan-ops.md	Referenced in plan	Pending
+Low	SHOW-19	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	SHOW-23	Reliability	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Low	UI-11	Reliability	Strong evidence	plan-accounts-followup.md	Referenced in plan	Pending
+Low	UI-12	Reliability	Confirmed	plan-accounts-followup.md	Referenced in plan	Pending
+Low	VO-57	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	VO-59	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	VO-65	Reliability	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
+Low	VP-20	Reliability	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
+Low	VP-28	Reliability	Strong evidence	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
