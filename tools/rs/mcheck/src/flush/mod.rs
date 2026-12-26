@@ -19,11 +19,13 @@ pub mod due;
 pub mod git;
 pub mod lock;
 pub mod run;
+mod snapshot;
 pub mod tree;
 pub mod when;
 
 use std::ffi::OsString;
 use std::fmt;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -124,6 +126,9 @@ pub struct FlushPaths {
 impl FlushPaths {
     /// The paths of a flush of `root`, with the lock at `lock_override` (the [`FLUSH_LOCK_ENV`] value) when set.
     pub fn new(root: &Path, lock_override: Option<OsString>) -> Result<Self, FlushError> {
+        let root = root
+            .canonicalize()
+            .map_err(|source| FlushError::io("resolve main checkout", source))?;
         let name = root
             .file_name()
             .ok_or_else(|| FlushError::Setup(format!("the root {} has no folder name", root.display())))?;
@@ -134,13 +139,16 @@ impl FlushPaths {
             Some(path) => PathBuf::from(path),
             None => PathBuf::from(format!("{FULL_RUN_LOCK}{FLUSH_LOCK_SUFFIX}")),
         };
+        // Each clone has its own deadline and pending waiter. The exclusion lock remains machine-wide.
+        let mut key = DefaultHasher::new();
+        root.hash(&mut key);
         let beside = |suffix: &str| {
             let mut path = lock.as_os_str().to_owned();
-            path.push(suffix);
+            path.push(format!(".{:016x}{suffix}", key.finish()));
             PathBuf::from(path)
         };
         Ok(Self {
-            root: root.to_path_buf(),
+            root,
             tree,
             stamp: beside(STAMP_SUFFIX),
             pending: beside(PENDING_SUFFIX),

@@ -1,14 +1,14 @@
 //! The progress worktree and its branch: made when missing (from the local `progress` branch, else tracking
 //! `origin/progress`, else a new orphan branch), committed when its files changed, and pushed when ahead of
-//! `origin/progress`. A rejected push fetches, rebases the flush's own commits (each writer appends only its own
-//! files, so they can't conflict) and tries again a bounded number of times. Never a force push, never a merge.
+//! `origin/progress`. A rejected push fetches and retries independent journal additions after a clean rebase.
+//! Never a force push, never a merge.
 
 use std::path::Path;
 
 use super::FlushError;
-use super::copy::PROGRESS_DIR;
+use super::copy::{Journals, Plan};
 use super::git::{self, GitOutput};
-use crate::journal::JOURNAL_EXTENSION;
+use super::snapshot::{self, Files};
 
 /// The branch the events go to.
 pub const BRANCH: &str = "progress";
@@ -28,11 +28,6 @@ pub const PUSH_TRIES: usize = 3;
 const LS_REMOTE_NOT_FOUND: i32 = 2;
 /// The marker of a worktree's checkout.
 const DOT_GIT: &str = ".git";
-/// The commit message's prefix: `progress: <n> events, <writers>`.
-const MESSAGE_PREFIX: &str = "progress: ";
-/// Joins the writers in the commit message.
-const WRITER_SEPARATOR: &str = ", ";
-
 /// A flush's commit.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Commit {
@@ -51,21 +46,92 @@ fn path_arg(path: &Path) -> Result<&str, FlushError> {
         .ok_or_else(|| FlushError::Setup(format!("{} is not UTF-8", path.display())))
 }
 
-/// Makes the progress worktree `tree` of the repository at `root` when it is missing, and checks it is on
-/// [`BRANCH`].
-pub fn ensure(root: &Path, tree: &Path) -> Result<(), FlushError> {
-    if tree.join(DOT_GIT).exists() {
-        let branch = git::ok(tree, &["symbolic-ref", "--quiet", "--short", "HEAD"])?;
-        if branch != BRANCH {
-            return Err(FlushError::Setup(format!(
-                "{} is on {branch:?}, not {BRANCH}",
-                tree.display()
-            )));
-        }
-        return Ok(());
+fn unexpected() -> FlushError {
+    FlushError::Setup("invalid progress checkout, branch or origin".into())
+}
+
+fn destination(dir: &Path, push: bool) -> Result<String, FlushError> {
+    let mut args = vec!["remote", "get-url", "--all"];
+    if push {
+        args.push("--push");
     }
+    args.push(REMOTE);
+    let bytes = git::bytes(dir, &args, None).map_err(|_| unexpected())?;
+    let value = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(|s| s.strip_suffix('\n'))
+        .ok_or_else(unexpected)?;
+    if value.is_empty() || value.contains(['\n', '\r']) {
+        return Err(unexpected());
+    }
+    if value.starts_with("file:") && !value.starts_with("file:/") {
+        return Err(unexpected());
+    }
+    if value.contains(':') && !value.starts_with(['/', '.']) {
+        return Ok(value.to_owned());
+    }
+    let path = dir.join(value).canonicalize().map_err(|_| unexpected())?;
+    Ok(path_arg(&path)?.to_owned())
+}
+
+fn canonical(path: impl AsRef<Path>) -> Result<std::path::PathBuf, FlushError> {
+    path.as_ref().canonicalize().map_err(|_| unexpected())
+}
+
+fn validate(root: &Path, tree: &Path) -> Result<(), FlushError> {
+    if tree.is_symlink() || canonical(tree)? != tree {
+        return Err(unexpected());
+    }
+    let common = canonical(root.join(DOT_GIT))?;
+    let record = canonical(git::ok(tree, &["rev-parse", "--absolute-git-dir"])?)?;
+    let backlink = std::fs::read_to_string(record.join("gitdir")).map_err(|_| unexpected())?;
+    if tree.join(DOT_GIT).is_symlink()
+        || record.parent() != Some(common.join("worktrees").as_path())
+        || canonical(record.join(backlink.trim_end_matches('\n')))? != tree.join(DOT_GIT)
+        || canonical(git::ok(
+            tree,
+            &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        )?)? != common
+        || canonical(git::ok(tree, &["rev-parse", "--show-toplevel"])?)? != tree
+        || git::ok(tree, &["symbolic-ref", "--quiet", "HEAD"])? != LOCAL_REF
+        || destination(root, false)? != destination(tree, false)?
+        || destination(root, true)? != destination(tree, true)?
+    {
+        return Err(unexpected());
+    }
+    Ok(())
+}
+
+/// Make only a missing worktree. Reuse requires the exact registered sibling, including an unborn progress branch.
+pub fn ensure(root: &Path, tree: &Path) -> Result<(), FlushError> {
+    let root = canonical(root)?;
+    let mut expected = root.as_os_str().to_owned();
+    expected.push(super::TREE_SUFFIX);
+    if tree.is_symlink()
+        || tree.parent().map(canonical).transpose()?.as_deref() != root.parent()
+        || tree.file_name() != Path::new(&expected).file_name()
+        || canonical(git::ok(&root, &["rev-parse", "--show-toplevel"])?)? != root
+        || canonical(git::ok(&root, &["rev-parse", "--absolute-git-dir"])?)? != root.join(DOT_GIT)
+    {
+        return Err(unexpected());
+    }
+    let tree = Path::new(&expected);
+    if !tree.try_exists().map_err(|_| unexpected())? {
+        destination(&root, false)?;
+        destination(&root, true)?;
+        create(&root, tree)?;
+    }
+    validate(&root, tree)
+}
+
+fn fetch(dir: &Path) -> Result<(), FlushError> {
+    git::ok(dir, &["fetch", "--quiet", REMOTE, FETCH_REFSPEC])
+        .map_err(|_| FlushError::Setup("cannot fetch origin/progress".into()))?;
+    Ok(())
+}
+
+fn create(root: &Path, tree: &Path) -> Result<(), FlushError> {
     let tree_arg = path_arg(tree)?;
-    git::ok(root, &["worktree", "prune"])?;
     if exists(root, LOCAL_REF)? {
         git::ok(root, &["worktree", "add", "--quiet", tree_arg, BRANCH])?;
         return Ok(());
@@ -73,7 +139,7 @@ pub fn ensure(root: &Path, tree: &Path) -> Result<(), FlushError> {
     let remote = git::run(root, &["ls-remote", "--exit-code", "--heads", REMOTE, BRANCH])?;
     match remote {
         GitOutput { success: true, .. } => {
-            git::ok(root, &["fetch", "--quiet", REMOTE, FETCH_REFSPEC])?;
+            fetch(root)?;
             git::ok(
                 root,
                 &[
@@ -90,103 +156,120 @@ pub fn ensure(root: &Path, tree: &Path) -> Result<(), FlushError> {
                 &["worktree", "add", "--quiet", "--orphan", "-b", BRANCH, tree_arg],
             )?;
         }
-        GitOutput { stderr, .. } => {
-            return Err(FlushError::Git {
-                command: format!("ls-remote {REMOTE} {BRANCH}"),
-                detail: stderr,
-            });
-        }
+        _ => return Err(FlushError::Setup("cannot read origin/progress".into())),
     }
     Ok(())
 }
 
-/// The writer of a progress file's path (`progress/<date>/<writer>.jsonl`).
-fn writer_of(path: &str) -> Option<&str> {
-    let name = path.strip_prefix(PROGRESS_DIR)?.rsplit('/').next()?;
-    name.strip_suffix(JOURNAL_EXTENSION)?.strip_suffix('.')
+pub(super) fn head(tree: &Path) -> Result<Files, FlushError> {
+    if exists(tree, LOCAL_REF)? {
+        snapshot::tracked(tree, Some(LOCAL_REF))
+    } else {
+        Ok(Files::new())
+    }
 }
 
-/// Stages every change in `tree` and commits it as `progress: <n> events, <writers>`, counting the lines added;
-/// none when nothing changed (an interrupted flush's copied files are committed here too).
-pub fn commit(tree: &Path) -> Result<Option<Commit>, FlushError> {
-    git::ok(tree, &["add", "--all"])?;
-    let numstat = git::ok(tree, &["diff", "--cached", "--numstat"])?;
-    if numstat.is_empty() {
+pub(super) fn commit(tree: &Path, plan: &Plan) -> Result<Option<Commit>, FlushError> {
+    if plan.changes.events == 0 {
         return Ok(None);
     }
-    let mut events = 0_u64;
-    let mut writers = std::collections::BTreeSet::new();
-    for row in numstat.lines() {
-        let mut cells = row.split('\t');
-        events += cells.next().and_then(|added| added.parse::<u64>().ok()).unwrap_or(0);
-        if let Some(writer) = cells.nth(1).and_then(writer_of) {
-            writers.insert(writer.to_owned());
-        }
+    let mut args = vec!["--literal-pathspecs", "add", "--"];
+    args.extend(plan.changes.paths.iter().map(String::as_str));
+    git::ok(tree, &args)?;
+    if snapshot::tracked(tree, None)? != plan.end || snapshot::working(tree)? != plan.end {
+        return Err(unexpected());
     }
-    let writers: Vec<&str> = writers.iter().map(String::as_str).collect();
-    let message = format!("{MESSAGE_PREFIX}{events} events, {}", writers.join(WRITER_SEPARATOR));
-    git::ok(tree, &["commit", "--quiet", "-m", &message])?;
+    let message = plan.changes.message();
+    let mut commit = vec![
+        "--literal-pathspecs",
+        "commit",
+        "--only",
+        "--quiet",
+        "-m",
+        &message,
+        "--",
+    ];
+    commit.extend(plan.changes.paths.iter().map(String::as_str));
+    git::ok(tree, &commit)?;
     let sha = git::ok(tree, &["rev-parse", "HEAD"])?;
+    if snapshot::tracked(tree, Some(&sha))? != plan.end
+        || snapshot::tracked(tree, None)? != plan.end
+        || snapshot::working(tree)? != plan.end
+        || git::ok(tree, &["show", "-s", "--format=%B", &sha])? != message
+    {
+        return Err(FlushError::Setup("progress files changed during commit".into()));
+    }
     Ok(Some(Commit { sha, message }))
 }
 
-/// Commits on the branch not yet on `origin/progress` (all of them when the remote has no branch yet).
-fn ahead(tree: &Path) -> Result<u64, FlushError> {
-    if !exists(tree, "HEAD")? {
-        return Ok(0);
+/// Check every unpublished commit, including those left by a failed push, against its own parent.
+pub(super) fn ahead(tree: &Path, journals: &Journals) -> Result<Option<(String, u64)>, FlushError> {
+    if !exists(tree, LOCAL_REF)? {
+        return Ok(None);
     }
+    let tip = git::ok(tree, &["rev-parse", "--verify", LOCAL_REF])?;
     let range = if exists(tree, REMOTE_REF)? {
-        format!("{UPSTREAM}..HEAD")
+        format!("{REMOTE_REF}..{tip}")
     } else {
-        "HEAD".to_owned()
+        tip.clone()
     };
-    let count = git::ok(tree, &["rev-list", "--count", &range])?;
-    count.parse().map_err(|_| FlushError::Git {
-        command: format!("rev-list --count {range}"),
-        detail: format!("not a count: {count:?}"),
-    })
+    let commits = git::ok(tree, &["rev-list", "--parents", &range])?;
+    for row in commits.lines() {
+        let mut ids = row.split_whitespace();
+        let commit = ids.next().ok_or_else(unexpected)?;
+        let base = match ids.next() {
+            Some(parent) => snapshot::tracked(tree, Some(parent))?,
+            None => Files::new(),
+        };
+        if ids.next().is_some() {
+            return Err(unexpected());
+        }
+        let files = snapshot::tracked(tree, Some(commit))?;
+        let changes = journals.changes(&base, &files)?;
+        if changes.events == 0 || git::ok(tree, &["show", "-s", "--format=%B", commit])? != changes.message() {
+            return Err(FlushError::Setup(format!("unverified progress commit {commit}")));
+        }
+    }
+    Ok((!commits.is_empty()).then_some((tip, commits.lines().count() as u64)))
 }
 
-/// Pushes the branch when it is ahead of `origin/progress`; the commits pushed (0 when none were waiting).
-pub fn push(tree: &Path) -> Result<u64, FlushError> {
-    let mut last = String::new();
+pub(super) fn push(root: &Path, tree: &Path, journals: &Journals) -> Result<u64, FlushError> {
     for attempt in 1..=PUSH_TRIES {
-        let waiting = ahead(tree)?;
-        if waiting == 0 {
+        validate(root, tree)?;
+        let Some((tip, waiting)) = ahead(tree, journals)? else {
             return Ok(0);
-        }
-        let pushed = git::run(tree, &["push", "--quiet", "--set-upstream", REMOTE, BRANCH])?;
+        };
+        let pushed = git::run(
+            tree,
+            &[
+                "push",
+                "--quiet",
+                "--no-follow-tags",
+                REMOTE,
+                &format!("{tip}:{LOCAL_REF}"),
+            ],
+        )?;
         if pushed.success {
             return Ok(waiting);
         }
-        last = pushed.stderr;
         if attempt == PUSH_TRIES {
             break;
         }
-        git::ok(tree, &["fetch", "--quiet", REMOTE, FETCH_REFSPEC])?;
-        let rebased = git::run(tree, &["rebase", "--quiet", UPSTREAM])?;
+        validate(root, tree)?;
+        if git::ok(tree, &["rev-parse", "--verify", LOCAL_REF])? != tip {
+            return Err(unexpected());
+        }
+        fetch(tree)?;
+        journals.check(&snapshot::tracked(tree, Some(REMOTE_REF))?)?;
+        validate(root, tree)?;
+        let rebased = git::run(tree, &["rebase", "--quiet", "--no-update-refs", REMOTE_REF])?;
         if !rebased.success {
             let _ = git::run(tree, &["rebase", "--abort"]);
-            return Err(FlushError::Git {
-                command: format!("rebase {UPSTREAM}"),
-                detail: rebased.stderr,
-            });
+            return Err(FlushError::Setup("progress rebase failed".into()));
         }
+        journals.check(&head(tree)?)?;
     }
-    Err(FlushError::Git {
-        command: format!("push {REMOTE} {BRANCH} ({PUSH_TRIES} tries)"),
-        detail: last,
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_progress_path_names_its_writer() {
-        assert_eq!(writer_of("progress/2026-11-11/b4.jsonl"), Some("b4"));
-        assert_eq!(writer_of("progress/2026-11-11/run_suites.jsonl"), Some("run_suites"));
-        assert_eq!(writer_of("README"), None);
-    }
+    Err(FlushError::Setup(format!(
+        "progress push failed after {PUSH_TRIES} tries"
+    )))
 }
