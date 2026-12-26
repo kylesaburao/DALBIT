@@ -33,6 +33,9 @@
 --                           like a grant's counter; fires stat, and an earned title the count reaches is owned from then
 --                           on; false with a warning for an unknown stat, a bad delta or a player with no loaded profile
 --   Saved sections
+--     discoverWrap(player, classic) queues a validated discovery and reports known novelty only.
+--     goal(player, operation) submits a goal event in ledger mode. refreshed fires after a successful save.
+--     stat, fed and purchased accept trailing Source metadata for replayable events.
 --     ProfileApi.section(player, name) -> { [string]: any }?        the section's saved table (a copy), nil when none
 --     ProfileApi.setSection(player, name, data) -> boolean          save a JSON-safe table; the last write in a session
 --                           wins per section; false for a bad name or value, or data equal to what is saved
@@ -58,9 +61,13 @@ local ProfileSignal = require("./ProfileSignal")
 local ProfileApi = {}
 
 export type Grant = ProfileGrant.Grant
+export type Source = { token: string, at: number }
+export type GoalOperation = { token: string, paymentId: string? }
 export type Rank = { shifts: number, rank: string, nextAt: number? }
 export type Read = {
 	authoritative: boolean,
+	sessionId: string,
+	goalLedger: boolean,
 	sessionOnly: boolean,
 	canGiftMoon: boolean,
 	acceptingWork: boolean,
@@ -80,18 +87,21 @@ export type Backend = {
 	section: (player: Player, name: string) -> { [string]: any }?,
 	setSection: (player: Player, name: string, data: { [string]: any }) -> boolean,
 	read: (player: Player) -> Read?,
-	bump: (player: Player, stat: string, delta: number) -> boolean,
+	discoverWrap: (player: Player, classic: string) -> boolean,
+	goal: (player: Player, op: GoalOperation) -> boolean,
+	bump: (player: Player, stat: string, delta: number, source: Source?) -> boolean,
 }
 
 ProfileApi.Kind = ProfileKinds.Kind
 ProfileApi.Currency = table.freeze({ Moon = "Moon", Robux = "Robux" })
 
+ProfileApi.refreshed = ProfileSignal.new() :: ProfileSignal.Signal<Player>
 ProfileApi.closed = ProfileSignal.new() :: ProfileSignal.Signal<Player>
 ProfileApi.loaded = ProfileSignal.new() :: ProfileSignal.Signal<Player>
 ProfileApi.granted = ProfileSignal.new() :: ProfileSignal.Signal<Player, Grant>
-ProfileApi.stat = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, number>
-ProfileApi.fed = ProfileSignal.new() :: ProfileSignal.Signal<Player, Player, number>
-ProfileApi.purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean, string?>
+ProfileApi.stat = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, number, Source?>
+ProfileApi.fed = ProfileSignal.new() :: ProfileSignal.Signal<Player, Player, number, Source?>
+ProfileApi.purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean, string?, Source?>
 
 -- the working side, set once by the profile server (bind); until then every call warns
 local backend: Backend? = nil
@@ -132,12 +142,28 @@ function ProfileApi.grantTitle(player: Player, titleId: string): boolean
 	return backend.grantTitle(player, titleId)
 end
 
-function ProfileApi.bump(player: Player, stat: string, delta: number): boolean
+function ProfileApi.discoverWrap(player: Player, classic: string): boolean
+	if backend == nil then
+		unbound("discoverWrap")
+		return false
+	end
+	return backend.discoverWrap(player, classic)
+end
+
+function ProfileApi.goal(player: Player, op: GoalOperation): boolean
+	if backend == nil then
+		unbound("goal")
+		return false
+	end
+	return backend.goal(player, op)
+end
+
+function ProfileApi.bump(player: Player, stat: string, delta: number, source: Source?): boolean
 	if backend == nil then
 		unbound("bump")
 		return false
 	end
-	return backend.bump(player, stat, delta)
+	return backend.bump(player, stat, delta, source)
 end
 
 function ProfileApi.section(player: Player, name: string): { [string]: any }?
