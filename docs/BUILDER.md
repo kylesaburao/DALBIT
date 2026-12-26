@@ -82,7 +82,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      deleted key, 2026-11-13: "Narrow the re-tests"). `which_suites` picks these by Kit section (the block a reader
      names) whose evaluated values differ between the base and the head, so a change that keeps every value (a move between
      Kit files, a comment) runs no Kit reader; a deletion adds its keys' namers and every reader Kit's names can't clear.
-     Its `Kit values:` and `kit:` lines name the rule.
+     For a new Kit link, use the committed range's `Kit values:` result to drop unrelated readers selected by `--files`.
      **A landing by hand pushes only when every step passed** (g2, 2026-11-11, after a push went out with its suites
      never run: the suite runner had moved and the chain checked only the rebase and the gate). Chain every step with
      `&&` (or `set -e`): rebase, `tools/rs/bin/run_suites --cache --only ...`, the gate, then `git push`; never `;` or a

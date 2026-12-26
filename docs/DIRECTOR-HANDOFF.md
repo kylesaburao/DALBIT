@@ -3,9 +3,22 @@
 ## Priority one for the next session
 
 The user put the [26 December engineering audit](reviews/astra-persistent-4437a1708-20261226T054101Z/summary.md)
-ahead of the older open items below. **Plan the fixes, implement them and verify
-the implementation.** The audit ended at investigation and documentation.
-No fixes have been made as part of it.
+ahead of the older open items below. [Brief 90](prompts/90-audit.md) is active.
+Use the [finding register](reviews/astra-persistent-4437a1708-20261226T054101Z/remediation.tsv)
+for decisions and evidence. A plan reference alone does not close a finding.
+The accounts, operations and gameplay plans reference all 43 High findings
+and all 362 bug and reliability rows. The follow-ups cover lower severities.
+Read [independent validation](reviews/astra-persistent-4437a1708-20261226T054101Z/plan-validation.md)
+before releasing a change. Keep settlement off and protected gate code untouched.
+
+Current assignments for this session only: b1 profile and work (TestPlace),
+b2 repository tools (offline), b3 gameplay (TestPlace3). TestPlace2 is
+available for additional checks. The director holds MOONLIGHT. Rojo command
+39372 serves 34872–34875 with auto-pull. All four connected through Rojo
+7.8.1. Recheck before reuse. At 3050ae172 MOONLIGHT and TestPlace matched
+all mapped sizes. TestPlace3 also had six unmapped ScratchNeedle modules.
+TestPlace2 connected at ada8f6128. The user said “Set a standing rule to
+default to the newest ROJO version.” See docs/ops/rojo.md.
 
 Start with the [verification record](reviews/astra-persistent-4437a1708-20261226T054101Z/verification.md)
 and summary sections 6, 14 and 15. Recheck findings against current main since

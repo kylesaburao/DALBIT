@@ -1,0 +1,89 @@
+# Protect landing candidates and progress history
+
+Planning only. This file grants no implementation, deployment, Git publication, machine configuration or Studio access.
+Handoff workflow: assessed applicable (multi-phase audit); excluded at the user's request.
+
+Use paths from the DALBIT root. Before implementation read AGENTS.md, docs/ops/rules.md (opening, Code quality, Tooling is Rust, Hooks and global rules), docs/BUILDER.md (landing and runs), tools/rs/README.md (build, machine pool and mcheck), and docs/prompts/63-status-dashboard.md items 1–4 and 7–9 for journal compatibility. Reconcile `git status --short --branch`, `git rev-parse HEAD` and `git worktree list` with the assigned checkout. Preserve unrelated edits. Source inspection rechecked main 3bbb9e388 against [the register](summary.md), its §§6, 14–15 and [verification](verification.md). The original reports use 4437a1708. Recheck named symbols on drift. No actual deletion, disclosure, loss, hang or cache contamination is established.
+
+## Highest priority
+
+### 1. Keep SHA landings detached — OPS-01 / VO-01
+
+In tools/land.sh, land_tree deletes every matching prefix ref before dry-run handling. temp_clean also deletes a PID-based name even when checkout failed. Neither prefix nor PID proves ownership.
+
+* Remove the stale-ref sweep, PID ref creation and both ref deletions. Keep the existing exclusive lock and persistent tree detached at the tested commit. Arm tree cleanup only after successful setup and verify canonical common directory and top level before reset or cleanup. Refuse an unknown existing directory or symlink without removing it. Check the candidate cd before picking. Do not operate on the caller on any setup failure.
+* Cherry-pick, validate and rebase detached HEAD. Give land_steps an explicit push source for SHA mode (the current verified candidate SHA after each catch_up, targeting refs/heads/main). Preserve branch mode, main movement handling per docs/DECISIONS.md lines 2492–2497, dry-run boundary, gate, fast-forward-only push, post-push comparison, signal handling and target reuse. Update the script contract and docs/BUILDER.md landing section. Leave legacy refs for their owner.
+* In tools/rs/suites/tests/land_sha_test.rs replace assumptions about an attached gate and an empty namespace with snapshots of bystander ref names and OIDs, including numeric, nonnumeric and unmerged examples. Check caller HEAD, index and files, detached candidate at verification, cleanup, lock reuse and ignored target survival across dry run, conflict, TERM, successful retry after main moved and stale tree recovery. Replace a_folder_that_is_no_worktree_is_recreated and the lost-registration recreation fixture with refusal and intact bystander assertions. Preserve the interrupted registration diagnostic and creation when the path is absent. Wrong repository or failed setup must leave the foreign tree intact. Use the existing disposable local-origin harness only.
+
+### 2. Validate the publisher before touching files — OPS-29 / VO-51
+
+In tools/rs/mcheck/src/flush, run.rs checks the source but tree.rs::ensure trusts an existing sibling's branch name. Route both creation and reuse through one validator. Keep the machine lock. Check canonical main root and expected sibling path, exact registered worktree and matching canonical Git common directory, top level, symbolic refs/heads/progress (including unborn), and matching effective origin fetch and push destinations with the source. Reject ambiguous overrides, links escaping the expected path, missing registration and foreign directories before repair, staging or contacting that destination. Resolve relative local URLs in each checkout. Keep creation from local, tracked or orphan branches. Avoid blanket pruning of unrelated worktrees. Revalidate before publish and on each retry. Propagate setup failures through FlushError without printing credentials.
+
+Extend tools/rs/mcheck/tests/flush.rs Setup with two independent local bare origins and a stale sibling on progress, wrong branch, genuine linked tree, symlink alias to foreign tree and per-worktree push override. Assert failure before any destination writes, including partial-tail repair, unchanged indexes and refs in both repos, no calls to a foreign transport, and usual success on valid initialization and reuse. Preserve documented failure stamp semantics.
+
+### 3. Prove the bytes being published — OPS-30 / VO-52
+
+tree.rs::commit currently stages everything and run.rs calls it even on zero copy. Make copy.rs produce an exact per-path append plan from committed bytes plus a fixed snapshot of local whole JSONL rows. Validate writer, file, UTC day, identity and source bytes. Reject symlink components and nonregular files. Before writing, compare HEAD (empty for unborn), index and working files against this plan. Refuse unrelated staged changes, deletions, modifications or untracked files without touching them. Recover interrupted appends only when every staged or working suffix is a prefix of the expected append, including partial final bytes. Never truncate arbitrary history.
+
+Stage literal verified paths alone, compare staged blobs to planned results and commit only that scope with counts and sorted writers derived from actual additions. Extend flush/git.rs for untrimmed binary and NUL-separated path output where needed. No additions means no commit. Before pushing, validate **all** local ahead commits including a prior interrupted publication against journal-backed append-only history. Reject foreign or unprovable commits even on an idle flush. After rejected push, preserve bounded fetch/rebase for verified independent additions and revalidate the resulting history before retry. Surface conflicting identities and leave journals recoverable. Never force or merge.
+
+Test zero and nonzero additions with staged, untracked, deleted, unrelated ahead and forged journal rows. Snapshot index entries, file bytes and local and remote tips before each refusal. Test an authorized interrupted staged append, partial tail and committed but unpushed retry. Require exact message, bytes, one commit and no second publication on replay.
+
+### 4. Give each journal a durable identity — OPS-31 / VO-53, OPS-67, OPS-34 / VO-54
+
+call.rs chooses reusable writer names. journal.rs restarts numbering after local loss. copy.rs treats the greatest sequence on any day as proof of every earlier delivery. This fails for a fresh clone and for a clock reversal with a partially copied batch.
+
+* First replace maximum-only exclusion with per-event reconciliation in the append planner. Build one historical index across active writers, visiting each dated directory once. Match complete (writer, seq) records by full bytes. Skip only identical records. Reject conflicting equal IDs, ambiguous records and impossible append order before mutation. Append missing rows per date in sequence order. A higher row in a different date cannot hide a hole. Preserve snapshot length under concurrent writes, incomplete local tail handling and deterministic output. Measure warm and cold file opens, bytes read and elapsed time for one day and one year with equal pending rows. Avoid rescanning all local history on every warm call by retaining the tail fast path only when continuity is proven, falling back to full reconciliation on uncertainty. Report cost before claiming a speedup.
+* Before changing the writer contract, retain flag, environment, owner and anonymous precedence as the **logical** writer. Use a fresh generation-qualified physical writer for each independent new journal, allocated once under a logical-writer lock with OS randomness and persisted atomically under ignored status/. Keep a bounded readable prefix and unique suffix within names.rs limits. Reuse it across linked worktrees, rotate on missing or truncated journal, and recover interrupted initialization without reusing a sequence. Keep owner and task unchanged. Use the physical name consistently for file stem, event.writer, id, notifications, snapshots and progress. Existing history stays verbatim, existing unsent legacy rows remain eligible for reconciliation. On legacy ID conflict stop explicitly and preserve both sources for owner reconciliation. Never overwrite or silently renumber published data.
+* This changes the observable writer label and filename contract in tools/rs/README.md. Confirm that change with the owner before rollout. If exact labels are required, hold generation rollout and retain explicit collision failure pending a compatible identity decision. Inspect tools/dash/{events,journal,fold,speed}.py as frozen consumers. Prove acceptance and deduplication against existing readers without editing Python. Update Rust CLI and embedded CheckIn tests, docs and consumers relying on literal filenames together. Keep writes local and offline, fsynced before best-effort notify. Never require a remote read to check in.
+* Test fresh independent clones using the same logical writer, two concurrent first appends, restart, deleted journal, existing history, max-length and dotted names, identical retry and divergent equal ID. Simulate sequence 22 copied on the earlier date before 21 on the later date, then retry twice. Verify exact bytes, unique IDs and both records visible once in replay and speed input. Preserve interrupted-copy, lost-tree, rejected-push and concurrent append tests.
+
+### 5. Isolate delayed flushes — OPS-32 / VO-55
+
+FlushPaths::new currently derives stamp and pending filenames solely from the machine lock. Scope those two files by canonical main root while retaining one shared exclusion lock and the test override. Use the same paths in due.rs and when.rs, including self-flush and manual callers. Extend fake-clock tests with two clones sharing one machine lock and no subsequent event. Each final event must reach its own local origin. Linked trees of one root should coalesce. Keep the brief's interval and lock release ordering.
+
+## High engineering priority
+
+### 6. Validate the container checkout — OPS-43 / VO-60 and OPS-44
+
+Complete step 1 first with the same tools/land.sh owner.
+
+container_step binds a physical path but uses a logical cd followed by a semicolon. docker/compose.yaml starts in main. Compute canonical root and candidate once, capture candidate HEAD on the host, ensure Compose mounts expose the physical checkout and common Git directory, including the outside-root SHA tree. Preserve build-only and documented skip paths. Pass the path, SHA and target as separate quoted arguments after a placeholder argv[0] to zsh -lc. Require successful cd -P, matching physical top level and exact expected HEAD with an && chain before the existing selected checks. Missing metadata or mounts must reach the existing failure return, with no fallback to main.
+
+Use tools/rs/bin/tree_path's tree_name with the same PATH_MARK convention as run_suites for the volume-local target. Quote the resulting assignment including spaces. Do not run sweep_trees or delete legacy targets. Test with tools/rs/suites/tests/land_container_test.rs, extending the Docker stub to execute only the generated check chain against stub suites and check.sh from a passing fake main. Assert no checks and a failing status for missing tree, stale SHA, wrong top or unavailable common directory. A valid detached tree and logical alias with spaces must run exactly the selected checks in the candidate. Distinct trees a-b/c and a/b-c must have distinct Cargo targets. No real daemon required for this proof.
+
+### 7. Reject damaged profile blocks — OPS-42
+
+docker/wsl-setup.sh::write_profile_block streams an unmatched opening marker to EOF and overwrites the original. In this existing shell bootstrap, split preparation from publication. Validate both inputs before changing either. Accept absent files or zero or one balanced managed block. Fail with file and reason on nested, repeated, reversed, stray or unterminated markers and unsafe file types. Preserve all unrelated bytes, including blank lines and missing final newline, inserting only the managed block and its owned separator. Prepare unique same-directory temporary files with preserved permissions, check every write and rename atomically per file. On failure clean only owned temporaries and report which file, if any, was replaced. A pair of renames is not transactional.
+
+Add tools/rs/suites/tests/wsl_profile_test.rs to load only the marked function definitions into sh with generated test paths and synthetic block variables. Never source the installer body, install tools or read actual profiles. Exercise both files with each malformed pattern, including damage only in the second. Assert nonzero and byte-for-byte unchanged originals. Check valid reruns, absent files, interactive guards, permissions, symlink refusal, write error and idempotence.
+
+### 8. Give a batch one queue turn — BUILD-31
+
+This is a conditional scheduling trace, with no measured hang. In tools/rs/common/src/machine_lock/pool.rs, take_many keeps partial slots across separate queue acquisitions. With four CPUs the frozen studio/gates/machine_lock.py can wait holding the queue for the first four slots while Rust still needs the queue to claim the last two.
+
+Preserve both capacities and Python unchanged. Factor queue acquisition out of take_machine_slot. In take_many keep the existing multi lock and retain one queue descriptor through the entire machine-slot portion of a batch, including waits. Consume inherited slots first, avoiding the queue if they suffice. Single take uses the same acquisition logic. Hold the short gate only during nonblocking probes, never while waiting on the queue or a slot. Exclude already claimed slots from the batch's own await set. Keep existing waiting lines, one-time taken notification, zero/one/oversize behavior and error rollback including inherited credits and descriptors. Document ordering in tools/rs/README.md. This may delay single jobs behind a batch. Measure wait time under mixed load.
+
+Extend common/tests/pool.rs and interop.rs under tools/rs. Use isolated lock paths and coordinated processes. Hold the last two of six slots, let Rust claim the first four and wait, then start a four-slot-view single client. Verify it cannot seize the queue mid-batch. Release the blockers, observe all six held exactly once, release the batch and require single-client completion. Use existing timeout guards and reap fixture children. Exercise inherited credits, partial errors and competing batches. Use the existing Python interop path unchanged, simulating the smaller pool with Rust where new fixture logic is needed.
+
+### 9. Escalate protected gate defects — OPS-15 and OPS-68
+
+**Blocked under current rules.** Report to the user via the director. No project agent should edit tools/rs/gate/ (including tests), tools/rs/bin/code_quality, studio/gates/code_quality_exceptions.txt, cache/gate/ or gate builds. No alternate wrapper, raising counts, changing baselines, suppressing diagnostics or manual cache repair. A general implementation instruction does not remove this restriction. The same boundary applies to OPS-16 / VO-14, OPS-17, OPS-60, VO-13 and the gate portion of OPS-69, which remain separate backlog work.
+
+For an authorized gate maintainer, proc.rs returns Done with negative code on signal, lint/stylua.rs::parse initializes zero counts, and lint/mod.rs can retain them via store.rs. Require confirmed successful completion or a normal pinned formatter difference status with corresponding valid diagnostics before admitting counts. Reject signal, reader failure, unexplained nonzero status, malformed or truncated output and timeout for the entire invocation before memo.keep. Preserve genuine differences, parse errors and clean empty success. Existing entries of uncertain provenance need maintainer-controlled version invalidation. In proc.rs bound the whole child and pipe lifetime using the existing timeout, with owned child group cleanup and cancellable reads so an inherited pipe cannot strand a join. Preserve ordinary completion and diagnostics.
+
+Maintainer acceptance in the protected crash and incremental fixtures should include interrupted empty and partial output, a descendant holding a pipe, regular differences, parse failures and clean success. Require bounded failure, no reusable count for failed inputs and identical cold and warm results on healthy rerun. Check existing parity and self-test expectations. Until separately resolved, report this limitation with gate evidence.
+
+## Execution checks for permitted slices
+
+The following are future checks in an authorized isolated worktree. From the root, use `zsh -n tools/land.sh` and `sh -n docker/wsl-setup.sh` for their respective changes. From tools/rs use the checkout's own target, the documented machine pool and background run procedure. Run only the corresponding focused commands after each slice, then `./check.sh` for the final affected set and confirm the selection includes changed crates and dependent tests.
+
+```sh
+bin/mhold slots check -- cargo test -p suites --test land_sha_test
+bin/mhold slots check -- cargo test -p mcheck
+bin/mhold slots check -- cargo test -p suites --test land_container_test
+bin/mhold slots check -- cargo test -p suites --test wsl_profile_test
+bin/mhold slots check -- cargo test -p common --test pool --test interop
+```
+
+Require exit zero, intended tests actually run and check.sh: PASS. Compare fixture state before and after failures. Use only isolated fixture remotes, local test notification endpoints, synthetic profile targets and disposable locks. Do not invoke real landing, flush, installer or deployment to validate these changes. Stop the affected slice on any unexpected mutation or ownership mismatch and retain failure evidence. No production or Studio exercise is needed for these source-level regressions.
