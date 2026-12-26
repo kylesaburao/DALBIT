@@ -13,7 +13,7 @@
 -- content that gives no ingredient token is left out of WrapOf, warned.
 --   mintGiven(owner, recipe, attrs): a drink handed over (Eat.give), made there with its attributes.
 --   lay(entry, key, at, spotId): a carried entry onto a table: Tables/<key> (EatHandWorld's tablesFolder), its Pivot the
--- landing, its Spot the spot, held no more.
+-- landing, its Spot the spot, its surface the destination top (cleared elsewhere), held no more.
 --   forget(owner): the player's folder and every entry in it go (leaving, answer 77).
 --   depth (ToolActs.Depth, world.depth through ToolWorld): sauceAt(spot, at), the dipping dish's well under the world
 -- point at (WrapRules.sauceAt along the Dip spot's pivot X, where SettingModels.dish puts the wells: -X Gireum, +X
@@ -27,8 +27,6 @@
 -- Kit.Food.Setting.Pieces.Dish.
 -- ModuleScript at ServerScriptService.DalbitFood.CarriedItems. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/CarriedItems.luau.
-local CollectionService = game:GetService("CollectionService")
-local ServerStorage = game:GetService("ServerStorage")
 
 local EatHandWorld = require("./EatHandWorld")
 local ToolActs = require("./ToolActs")
@@ -51,7 +49,7 @@ export type Deps = {
 	Spots: SpotsT,
 	Hand: HandT,
 	ToolRules: ToolRulesT,
-	tablesFolder: (key: string) -> Instance?,
+	tablesFolder: (key: string) -> (Instance?, string?),
 }
 
 export type Items = {
@@ -68,6 +66,8 @@ local CarriedItems = {}
 local FOLDER = "Folder" -- the class of the carried folders
 
 function CarriedItems.new(m: Deps): Items
+	local ServerStorage = game:GetService("ServerStorage")
+	local CollectionService = game:GetService("CollectionService")
 	local Kit, TableItems = m.Kit, m.TableItems
 	local T, A = Kit.Food.Tools, Kit.Food.Detail.Attr
 	local SA = m.Spots.ATTR
@@ -229,12 +229,17 @@ function CarriedItems.new(m: Deps): Items
 	end
 
 	local function lay(entry: Instance, key: string, at: CFrame, spotId: string): boolean
-		local home = m.tablesFolder(key)
+		local home, surface = m.tablesFolder(key)
 		if home == nil or not TableItems.rehome(entry, home) then
 			warn("CarriedItems: " .. entry.Name .. " can't be laid at " .. key .. ": it stays carried")
 			return false
 		end
-		TableItems.set(entry, { [A.Pivot] = at, [SA.Spot] = spotId, [A.Held] = TableItems.NONE })
+		TableItems.set(entry, {
+			[A.Pivot] = at,
+			[SA.Spot] = spotId,
+			[A.Held] = TableItems.NONE,
+			[Kit.Food.Table.SurfaceAttribute] = surface or TableItems.NONE,
+		})
 		return true
 	end
 

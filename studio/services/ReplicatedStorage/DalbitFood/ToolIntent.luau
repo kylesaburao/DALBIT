@@ -67,7 +67,8 @@ export type Tool = { kind: string, empty: boolean, fullShot: boolean, grillSide:
 export type Held = { tool: Tool?, bottle: boolean, busy: boolean }
 
 -- What the cursor or the tap is on. ownTable: on the player's own table (its key, spots and the entries standing on
--- them); spot: the spot under the cursor; at: the cursor's point on the table top; item, itemKind: the entry under the
+-- them); itemKey: the picked entry's TABLE folder; spot: the spot under the cursor; at: the cursor's point on the
+-- table top; item, itemKind: the entry under the
 -- cursor and its Hand.ITEM kind; ownPlate: that entry lies on the player's own plate; beer: the glass under the cursor
 -- (an entry or a held-out glass) is a beer glass; dinerName: another diner holding out a glass tool there; pours: the
 -- bottle in hand (the water bottle, or a bottle tool) pours into that held-out glass (water into a cup, soju into a shot
@@ -80,6 +81,7 @@ export type Hit = {
 	spot: Spots.Spot?,
 	at: Spots.Point?,
 	item: string?,
+	itemKey: string?,
 	itemKind: string?,
 	ownPlate: boolean,
 	beer: boolean,
@@ -172,6 +174,13 @@ function ToolIntent.landing(
 	return nil, nil
 end
 
+-- Entry actions address Tables/<group>. Spot actions keep the physical surface key.
+local function picked(name: IntentName, hit: Hit): Intent
+	local i = make(name)
+	i.key, i.id = hit.itemKey or hit.key, hit.item
+	return i
+end
+
 -- an intent onto a spot on the table: the spot and its landing
 local function onto(name: IntentName, hit: Hit, spot: Spots.Spot, at: Spots.Point): Intent
 	local i = make(name)
@@ -205,9 +214,7 @@ local function mix(hit: Hit): Intent?
 		return i
 	end
 	if hit.ownTable and hit.itemKind == I.Glass and hit.item ~= nil then
-		local i = make(N.Mix)
-		i.key, i.id = hit.key, hit.item
-		return i
+		return picked(N.Mix, hit)
 	end
 	return nil
 end
@@ -225,9 +232,7 @@ end
 local function ownTable(tool: Tool, hit: Hit): Intent
 	local kind, spot = tool.kind, hit.spot
 	if kind == I.Piece and hit.itemKind == I.Leaf and hit.ownPlate and hit.item ~= nil then
-		local i = make(N.Fold)
-		i.key, i.id = hit.key, hit.item
-		return i
+		return picked(N.Fold, hit)
 	end
 	if spot ~= nil and spot.kind == K.Grill and (kind == I.Piece or (kind == I.Side and tool.grillSide == true)) then
 		return onto(N.Grill, hit, spot, Spots.landing(spot, hit.at))
@@ -255,9 +260,7 @@ local function bottlePour(hit: Hit): Intent?
 		return pour(hit)
 	end
 	if hit.ownTable and hit.itemPours and hit.item ~= nil then
-		local i = make(N.Pour)
-		i.key, i.id = hit.key, hit.item
-		return i
+		return picked(N.Pour, hit)
 	end
 	return nil
 end
@@ -273,8 +276,8 @@ local function withTool(tool: Tool, hit: Hit): Intent
 	local itemKind = hit.itemKind
 	if itemKind ~= nil and HandTarget.POURS[itemKind] == true and hit.item ~= nil then
 		local one = ToolRules.oneThing(false, true, ToolRules.PICKED.Bottle)
-		local i = make(N.Pick)
-		i.key, i.id, i.stow = hit.key, hit.item, one == ToolRules.ONE.PutToolAway
+		local i = picked(N.Pick, hit)
+		i.stow = one == ToolRules.ONE.PutToolAway
 		return i
 	end
 	if tool.fullShot then
