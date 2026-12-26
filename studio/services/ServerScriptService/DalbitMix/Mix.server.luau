@@ -122,6 +122,13 @@ if table.find(Kit.Profile.Counters, MixLineNames.Stat.GreatSets) == nil then
 	say("stat", MODULE .. MixLineNames.Stat.GreatSets .. " is not in Kit.Profile.Counters: a good set counts nothing")
 end
 
+-- The attached seam carries an explicit legacy or candidate selection for every venue.
+local work = DeckHooks.awaitWork()
+if work == nil then
+	return
+end
+local bookings = work.bookings
+
 -- ---------------------------------------------------------------- what the other systems reach
 local bus = Instance.new("Folder")
 bus.Name = MixLineNames.Bus.Folder
@@ -256,7 +263,6 @@ end
 -- the line chip's deck's one claim, held while any venue's decks hold theirs
 local claim = MixVenueShare.counted(DeckHooks.claimHall)
 
-local bookings = DeckHooks.bookings()
 local plans: { [MixVenueNames.VenueId]: unknown } = {}
 for _, entry in entries do
 	local plan = MixVenueProbe.plan(entry, say)

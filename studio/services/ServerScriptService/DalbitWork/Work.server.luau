@@ -84,6 +84,14 @@ local ProfileParts =
 local ProfileApi =
 	require(ServerScriptService:WaitForChild(WorkPaths.ProfileServer):WaitForChild(WorkPaths.ProfileApi)) :: ProfileApiT
 
+local selection = ProfileApi.awaitBookings(DeckHooks.AttachWaitSeconds, DeckHooks.delay, function(waiter)
+	task.defer(waiter)
+end)
+if selection == nil then
+	warn("DalbitWork: Profile did not bind within the startup deadline, shifts unavailable")
+	return
+end
+
 local W = WorkConfig.build(Kit :: WorkConfig.KitView, Plan)
 local chips, leftOut = WorkRules.chips(W, Kit.Npc.Staff)
 for _, id in leftOut do
@@ -288,7 +296,7 @@ local views = WorkView.new({
 })
 view = views
 local shifts = WorkShifts.new({
-	profile = ProfileApi.bookings(),
+	profile = selection.bookings,
 	state = state,
 	roster = Kit.Npc.Staff,
 	staffBus = StaffBus,

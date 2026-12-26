@@ -3,6 +3,7 @@
 -- session. This registry pins it until resolution and joins active work and ballots before final save.
 -- The deadline driver is independent of Work and venue ticks. No production driver is installed.
 -- Offline tests: DalbitMix/tests/mix_vote_profile.luau.
+local ProfileSignal = require("./ProfileSignal")
 local ProfileState = require("./ProfileState")
 
 type State = ProfileState.State
@@ -42,6 +43,47 @@ type Entry = {
 	settled: boolean,
 }
 local ProfileBookings = {}
+
+-- A bound selection with no bookings is legacy. An absent selection is pending and
+-- cannot be used to start Work. The first ProfileApi binding owns this decision.
+export type Selection = { bookings: Api? }
+export type Startup = {
+	bind: (Api?) -> (),
+	await: (number, (number, () -> ()) -> (), (thread) -> ()) -> Selection?,
+}
+
+function ProfileBookings.startup(): Startup
+	local selected: Selection? = nil
+	local ready = ProfileSignal.new() :: ProfileSignal.Signal<Selection>
+	local function bind(api: Api?)
+		assert(selected == nil, "ProfileBookings: startup already bound")
+		local choice: Selection = table.freeze({ bookings = api })
+		selected = choice
+		ready:Fire(choice)
+	end
+	local function await(limit: number, delay: (number, () -> ()) -> (), wake: (thread) -> ()): Selection?
+		if selected ~= nil or not coroutine.isyieldable() then
+			return selected
+		end
+		local waiter = coroutine.running()
+		local result: Selection? = nil
+		local connection: ProfileSignal.Connection
+		connection = ready:Connect(function(choice)
+			connection:Disconnect()
+			result = choice
+			wake(waiter)
+		end)
+		delay(limit, function()
+			if connection.Connected then
+				connection:Disconnect()
+				wake(waiter)
+			end
+		end)
+		coroutine.yield()
+		return result
+	end
+	return table.freeze({ bind = bind, await = await })
+end
 
 function ProfileBookings.new(driver: Driver, open: Open): Api
 	assert(
