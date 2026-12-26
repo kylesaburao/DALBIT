@@ -18,6 +18,7 @@ type Seen = {
 }
 export type Rig = { line: MixLine.MixLine, clock: { now: number }, seen: Seen, locked: { [number]: boolean } }
 
+local JOB = 1
 local CHIP = "ChipId"
 local function new(candidate: MixLineTypes.Candidate?, clock: { now: number }): Rig
 	local seen: Seen = { closed = {}, bumps = {}, rated = {}, renewals = 0, mine = {}, panel = nil }
@@ -74,7 +75,7 @@ local function new(candidate: MixLineTypes.Candidate?, clock: { now: number }): 
 		},
 		pay = {
 			job = function(_id)
-				return 1
+				return JOB
 			end,
 			shift = function(_id)
 				return 1
@@ -113,4 +114,4 @@ local function new(candidate: MixLineTypes.Candidate?, clock: { now: number }): 
 	return { line = line, clock = clock, seen = seen, locked = locked }
 end
 
-return table.freeze({ new = new, chipId = CHIP })
+return table.freeze({ new = new, chipId = CHIP, job = JOB })

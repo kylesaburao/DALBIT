@@ -15,17 +15,24 @@ local Bookings = {}
 -- The incoming DJ already owns the mixer before the outgoing turn closes.
 -- Partners share one set, with individual JOB limits and credited amounts.
 function Bookings.score(ctx: Ctx, id: number): Types.LiveScore
-	if ctx.candidate == nil then
-		return ctx
+	local seat = ctx.line.seats[id]
+	local score = if seat ~= nil and seat.token ~= nil then ctx.scores[seat.token] else nil
+	if score ~= nil then
+		return score
 	end
-	local token = assert(ctx.line.seats[id].token, "MixLine: missing score token")
-	return assert(ctx.scores[token], "MixLine: missing live score")
+	-- Default active sets live on the line through external seat closes.
+	assert(ctx.candidate == nil, "MixLine: missing live score")
+	return ctx
+end
+
+function Bookings.newScore(): Types.LiveScore
+	return { ratings = {}, jobs = {}, jobsMoon = {} }
 end
 
 function Bookings.admit(ctx: Ctx, id: number, token: string, earns: boolean, partner: Types.LiveScore?): Types.LiveScore
 	Rules.seated(ctx.line, id, earns)
 	ctx.line.seats[id].token = token
-	local score: Types.LiveScore = if partner ~= nil then partner else { ratings = {}, jobs = {}, jobsMoon = {} }
+	local score: Types.LiveScore = if partner ~= nil then partner else Bookings.newScore()
 	ctx.scores[token] = score
 	return score
 end
