@@ -7308,8 +7308,14 @@ Moving       Moving a place to another table (brief 22 item 38; Food's
              SWITCH.
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              prompt (shown to and taken from the table's diners only, brief
-             22 item 32; a bar's tablet place keeps its seated rule) or the
-             panel opens MENU (MenuPanel, through HudText).
+             22 item 32) or the panel opens MENU (MenuPanel, through HudText).
+             At bars, carts and lounges one service key can cover several
+             physical tops. Seats select their local top. Only existing Open
+             devices also offer MENU standing, within Kit.Food.Open.Reach
+             on the same floor. The visit, delivery and CHECK use that top.
+             YOU and TABLE still count orders across the service group.
+             An Open top clears independently after vacancy and staff
+             service. Assigned horseshoes share one sitting and grace.
              An order goes to the kitchen as tickets (studio/npc/Kitchen):
              the rail, cooks, the pass, then a server's Carry, two trays a
              trip; a lower-floor tray rides the service car (ServiceLift:
@@ -7325,7 +7331,8 @@ Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              is held (YOUR SHARE IS FULL, TABLE FULL). Its title row shows
              where the player sits (TABLE 12 | SEAT 3, or a place's name
              and seat); JOIN beside CHECK opens builder1's JOIN MY TABLE
-             at a grill table. Leaving the seat closes the panel; the
+             at a grill table. Leaving the seat or walking out of range
+             during a standing visit closes the panel. The
              unsent basket waits for that table until the meal ends. Its
              boxes come from MenuLayout (tests/menulayout.luau): the item
              list and the orders' window show whole rows only; on a short
@@ -7453,7 +7460,10 @@ Drinks       Hold the click over a glass to pour (EatDrinks, PourRules,
              and Chaser events; studio/player TipsyTracker).
 Tray         A server carries the order's real items on a walnut tray
              (FoodBus.trayFor, then setDown at the table; two trays a trip,
-             Kit.Food.Tray), and Delivered lays them at their spots.
+             Kit.Food.Tray). At a tablet place the server commits the
+             reserved spots before Delivered. A seat without a top uses
+             SeatServe's search and handoff, never the routing marker.
+             Elsewhere Delivered lays the items at their spots.
 Cards        Every ordering screen (the MENU panel at grill tables, bars,
              the cart and lounges) and the MOON panel's SHOP list items as
              cards: the item's real model (FoodModels through FoodRecipes)
