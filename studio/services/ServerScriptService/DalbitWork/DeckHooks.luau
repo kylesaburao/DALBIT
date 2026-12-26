@@ -272,8 +272,14 @@ local function awaitSeam(call: string, scope: Scope.Scope?): WorkSeam?
 		end
 	end)
 	local w: WorkSeam? = coroutine.yield()
-	if cancelled then
-		return nil
+	if scope ~= nil then
+		-- A deferred wake reports an attachment that may already have gone. Select at
+		-- construction, rejoining the same wait list if the next Work has yet to attach.
+		while not cancelled and work == nil do
+			table.insert(waiting, thread)
+			coroutine.yield()
+		end
+		return if cancelled then nil else work
 	end
 	if w == nil or work ~= w then
 		refuse(
