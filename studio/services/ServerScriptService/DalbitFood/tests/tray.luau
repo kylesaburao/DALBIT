@@ -423,6 +423,28 @@ local function groupTray(bus: any): any
 	return FoodTray.new(mg, emptyPlan, { TableDetail = noRecipes, Spots = jobSpots })
 end
 
+test("an explicit bar tray defers the entire lay and cannot become a grill delivery", function()
+	local mBar = table.clone(m2)
+	mBar.Tables = table.clone(m2.Tables)
+	local destination = {}
+	local current = destination
+	mBar.Tables.current = function(d)
+		return d == current
+	end
+	local t = FoodTray.new(mBar, emptyPlan, { TableDetail = noRecipes, Spots = jobSpots })
+	local ticket = { id = 100, key = "G1", bar = true, destination = destination }
+	local before = placed
+	local model = t.trayFor(ticket)[1]
+	local laid, diner = t.setDown(ticket, model)
+	eq(laid, true, "handoff deferred")
+	eq(diner, nil, "no FEED receipt")
+	eq(t.setDown(ticket, model), false, "duplicate handoff")
+	model = t.trayFor(ticket)[1]
+	current = {}
+	eq(t.setDown(ticket, model), false, "replaced anchor")
+	eq(placed, before, "no grill lay")
+end)
+
 test("only a real lay on a current tray for a seated player confirms a diner", function()
 	local diner = {}
 	local seated = "G1"

@@ -115,4 +115,116 @@ for step = 2, 5 do
 	Kitchen.update(kitchen, step)
 end
 assert(#q.jobs == 0 and #kitchen.batches == 0 and #kitchen.tickets == 0, "remaining work completed")
-print("1 passed, 0 failed")
+
+-- A tablet is a destination independent of who prepares each class. No jobs or
+-- pending reservations can escape a refused basket or a failed partial move.
+local Bus = require("../FoodBus")
+local Carry = require("../TrayCarry")
+local active: { [number]: any } = {}
+local serial, limit, committed = 0, math.huge, 0
+local anchor = {}
+local function cancelBar(token: number): boolean
+	local pending = active[token] ~= nil
+	active[token] = nil
+	return pending
+end
+local function reserve(ticket: any): number?
+	if serial >= limit then
+		return nil
+	end
+	serial += 1
+	active[serial] = table.clone(ticket.items)
+	return serial
+end
+Bus.current = function(d: any)
+	return d.anchor == anchor
+end
+local function commit(tray: any): (boolean, boolean)
+	if not cancelBar(tray.barToken) then
+		return false, false
+	end
+	committed += 1
+	return true, false
+end
+Bus.setBars({
+	reserve = reserve,
+	cancel = cancelBar,
+	commit = commit,
+	reset = function()
+		table.clear(active)
+	end,
+	trim = function(ticket: any)
+		active[ticket.barToken] = table.clone(ticket.items)
+	end,
+})
+local destination = { anchor = anchor }
+local spec: Kitchen.OrderSpec = {
+	owner = party,
+	items = { Rice = 1, Drink = 1 },
+	key = "cart",
+	place = "Cart",
+	zone = "Hall",
+	destination = destination,
+	bus = Bus,
+}
+limit = 1
+assert(#Kitchen.order(kitchen, spec, 6) == 0 and next(active) == nil, "rollback across production lanes")
+assert(#q.jobs == 0 and #kitchen.tickets == 0 and #kitchen.batches == 0, "rejected before publication")
+limit = math.huge
+local warmBar = Kitchen.served(kitchen, spec, 7)
+assert(#warmBar == 2 and #kitchen.tickets == 0 and #q.jobs == 0, "warm bar tickets already retired")
+for _, tray in warmBar do
+	assert(
+		tray.bar
+			and tray.destination.anchor == destination.anchor
+			and table.isfrozen(tray.destination)
+			and tray.owner == party,
+		"retained destination and original owner"
+	)
+	assert(Bus.finishBar(tray, true), "one lay")
+	local again, lost = Bus.finishBar(tray, true)
+	assert(not again and not lost, "duplicate ignored")
+end
+assert(committed == #warmBar and next(active) == nil, "all reservations committed")
+local mixed = table.clone(spec)
+mixed.place = nil
+local original = Kitchen.order(kitchen, mixed, 8)[1]
+local before = assert(original.barToken, "original token")
+local to: Kitchen.Target = { key = "patio", zone = "Hall", destination = { anchor = anchor }, bus = Bus }
+limit = serial
+assert(Kitchen.move(kitchen, original, { Drink = 1 }, to, 9) == nil, "destination full")
+assert(#kitchen.tickets == 1 and original.items.Drink == 1 and active[before].Drink == 1, "failed move untouched")
+limit = math.huge
+local moved = assert(Kitchen.move(kitchen, original, { Drink = 1 }, to, 10))
+local after = assert(moved.barToken, "split token")
+assert(after ~= before and moved.items.Rice == nil and active[after].Drink == 1, "new token per split")
+assert(active[before].Rice == 1 and active[before].Drink == nil, "old footprint reduced")
+Kitchen.drop(kitchen, party, moved.key, moved.id)
+assert(active[after] == nil and active[before] ~= nil, "split cancellation isolated")
+local grill = assert(Kitchen.move(kitchen, original, nil, { key = "grill", zone = "Hall" }, 11))
+assert(not grill.bar and grill.barToken == nil and next(active) == nil, "grill retarget releases the reservation")
+Kitchen.drop(kitchen, party)
+local trays = Kitchen.served(kitchen, spec, 12)
+local empty: any = { laid = true, carried = false }
+local laid, lost = Bus.finishBar(trays[1], Carry.delivery(empty) ~= Carry.DELIVERY.None)
+assert(not laid and lost, "None releases despite retirement")
+Bus.commitBar = nil
+laid, lost = Bus.finishBar(trays[2], true)
+assert(not laid and lost and next(active) == nil, "missing commit still releases")
+assert(#Kitchen.served(kitchen, spec, 13) == 0, "no admission without commit")
+Bus.commitBar = commit
+local stale = Kitchen.served(kitchen, spec, 14)
+anchor = {}
+laid, lost = Bus.finishBar(stale[1], true)
+assert(not laid and lost, "replacement anchor")
+assert(Bus.resetBars, "registered reset")()
+assert(not Bus.finishBar(stale[2], true) and next(active) == nil, "reset")
+destination.anchor = anchor
+refresh({ server, bar, pass, cook })
+local pending = Kitchen.order(kitchen, mixed, 15)
+assert(#pending == 1 and next(active) ~= nil, "new reservation after reset")
+refresh({ server, bar, cook })
+cancel()
+assert(next(active) == nil and #kitchen.tickets == 0, "loss of coverage frees the footprint")
+Bus.setBars(nil)
+print("2 passed, 0 failed")

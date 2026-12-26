@@ -39,21 +39,41 @@ local ST = Staff.STATE
 local EV = Staff.EVENT
 local CFG = {
 	Priority = { Party = 0, Player = 1, Bill = 2 },
-	ActTime = { Order = 6, Bill = 4, WipeSpill = 3, SwapGrate = 5, ReplaceWater = 2, EmptyScrap = 3, ClearPot = 3,
-		ClearOpenTable = 4 },
+	ActTime = {
+		Order = 6,
+		Bill = 4,
+		WipeSpill = 3,
+		SwapGrate = 5,
+		ReplaceWater = 2,
+		EmptyScrap = 3,
+		ClearPot = 3,
+		ClearOpenTable = 4,
+	},
 	JobRoles = {
-		Order = { Server = true }, Bill = { Server = true },
-		WipeSpill = { Server = true }, SwapGrate = { Server = true }, ReplaceWater = { Server = true },
-		EmptyScrap = { Server = true }, ClearPot = { Server = true }, ClearOpenTable = { Server = true },
+		Order = { Server = true },
+		Bill = { Server = true },
+		WipeSpill = { Server = true },
+		SwapGrate = { Server = true },
+		ReplaceWater = { Server = true },
+		EmptyScrap = { Server = true },
+		ClearPot = { Server = true },
+		ClearOpenTable = { Server = true },
 	},
 }
 local ZONES = { Dining = true }
 
 -- a spec for TableJobs.post at table T1 in the Dining area, its finished payloads collected in done
 local function spec(kind: string, spot: string?, now: number, done: { any }, zone: string?)
-	return { kind = kind, key = "T1", spot = spot, zone = zone, now = now, onDone = function(d)
-		table.insert(done, d)
-	end }
+	return {
+		kind = kind,
+		key = "T1",
+		spot = spot,
+		zone = zone,
+		now = now,
+		onDone = function(d)
+			table.insert(done, d)
+		end,
+	}
 end
 
 -- ---------------------------------------------------------------- the kinds
@@ -294,13 +314,21 @@ end)
 test("a ride-along table job (job.ride) rides first, as a ride-along Bill", function()
 	local q, done = Service.new(), {}
 	local s = Staff.newServer("s1", ZONES, 0)
-	local job = TableJobs.post(q, { kind = K.WipeSpill, key = "G1", spot = nil, zone = "Dining", now = 0,
-		ride = "Garden", onDone = function(d)
+	local job = TableJobs.post(q, {
+		kind = K.WipeSpill,
+		key = "G1",
+		spot = nil,
+		zone = "Dining",
+		now = 0,
+		ride = "Garden",
+		onDone = function(d)
 			table.insert(done, d)
-		end })
+		end,
+	})
 	eq(job.ride, "Garden")
 	Staff.update(s, q, 0, CFG)
 	eq(s.state, ST.Riding)
+	eq(#done, 0, "no completion before arrival")
 end)
 
 -- ---------------------------------------------------------------- JobDone and the warnings
@@ -338,6 +366,29 @@ local function at(p, x: number, y: number, z: number, what: string)
 	near(p.y, y, what .. ".y")
 	near(p.z, z, what .. ".z")
 end
+
+test("Open routes use a group on the actual floor or leave the detached place to its own staff", function()
+	local function floorAt(point)
+		return point.floor
+	end
+	local other = { centre = { X = 0, Z = 0, floor = "upper" }, zone = "loft" }
+	local closest = { centre = { X = 2, Z = 1, floor = "cart" }, zone = "terrace", venue = "outside" }
+	local far = { centre = { X = 8, Z = 1, floor = "cart" }, zone = "hall" }
+	local function route(level, place)
+		local top: any = { X = 0, Z = 0, floor = level }
+		return TableJobs.service({ other, far, closest }, top, place, floorAt, function(floor)
+			return floor == "closed"
+		end)
+	end
+	local area, venue, level = route("cart", "cart")
+	eq(area, "terrace")
+	eq(venue, "outside")
+	eq(level, "cart")
+	eq(route("park", "tea"), "tea", "detached service")
+	eq(route("park", nil), nil, "unknown service")
+	eq(route("closed", "tea"), nil, "closed floor")
+	eq(route(nil, "tea"), nil, "unknown floor")
+end)
 
 test("standPoints: a box on the world axes, each side's middle reach past its edge", function()
 	local pts = TableJobs.standPoints({ x = 10, y = 3, z = -4 }, { x = 1, z = 0 }, { x = 0, z = 1 }, 2, 1, 1.5)
@@ -394,22 +445,25 @@ test("skipGrillFor: no other kind is ever passed over", function()
 	end
 end)
 
-test("Staff.update: a server at its post leaves a passed-over GrillFor open and takes it once not passed over", function()
-	local q = Service.new()
-	local s = Staff.newServer(1, ZONES, 0)
-	Staff.update(s, q, 0, CFG)
-	Service.post(q, K.GrillFor, "G1", "Dining", 100, { priority = CFG.Priority.Player })
-	local cfg = { Priority = CFG.Priority, ActTime = CFG.ActTime, JobRoles = { GrillFor = { Server = true } } }
-	local pass = function(job)
-		return TableJobs.skipGrillFor(job, 100, true, 90)
+test(
+	"Staff.update: a server at its post leaves a passed-over GrillFor open and takes it once not passed over",
+	function()
+		local q = Service.new()
+		local s = Staff.newServer(1, ZONES, 0)
+		Staff.update(s, q, 0, CFG)
+		Service.post(q, K.GrillFor, "G1", "Dining", 100, { priority = CFG.Priority.Player })
+		local cfg = { Priority = CFG.Priority, ActTime = CFG.ActTime, JobRoles = { GrillFor = { Server = true } } }
+		local pass = function(job)
+			return TableJobs.skipGrillFor(job, 100, true, 90)
+		end
+		Staff.update(s, q, 100, cfg, pass)
+		eq(s.job, nil, "passed over")
+		Staff.update(s, q, 190, cfg, function(job)
+			return TableJobs.skipGrillFor(job, 190, true, 90)
+		end)
+		truthy(s.job ~= nil, "taken once cover old")
 	end
-	Staff.update(s, q, 100, cfg, pass)
-	eq(s.job, nil, "passed over")
-	Staff.update(s, q, 190, cfg, function(job)
-		return TableJobs.skipGrillFor(job, 190, true, 90)
-	end)
-	truthy(s.job ~= nil, "taken once cover old")
-end)
+)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
