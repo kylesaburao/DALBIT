@@ -18,6 +18,7 @@
 --   TurnPending reserves a completed turn's SHIFT until its vote resolves while the incoming DJ starts immediately.
 --   finish(line, outcome, now, events) -- ends the turn; an incoming DJ becomes the turn
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineTurn. Tested through tests/mix_line_rules.luau.
+local MixBallot = require("./MixBallot")
 local MixConfig = require("./MixConfig")
 local MixLineData = require("./MixLineData")
 local MixLineNames = require("./MixLineNames")
@@ -61,13 +62,37 @@ local function softOutcome(t: Turn): string
 	return Outcome.Short
 end
 
+-- Bind the work end before changing controllers, even if the verdict lands on the same tick.
+local function endWork(line: Line, event: Event, events: { Event })
+	if line.candidate then
+		local vote = line.vote
+		local state = if vote ~= nil then vote.subject else nil
+		local closes: { MixBallot.Close } = {}
+		local function close(id: number?)
+			if id == nil then
+				return
+			end
+			local seat = line.seats[id]
+			if seat ~= nil and seat.token ~= nil then
+				table.insert(closes, MixBallot.detach(state, id, seat.token, event.outcome))
+			end
+		end
+		close(event.id)
+		if event.kind == Kind.TurnEnd then
+			close(event.other)
+		end
+		event.closes = closes
+	end
+	emit(events, event)
+end
+
 -- The departing player gives up the decks immediately. The vote still covers both shifts.
 local function leavePair(line: Line, t: Turn, event: Event, events: { Event })
 	local vote = line.vote
 	if vote ~= nil and vote.turn == t and t.handover and vote.departed == nil then
 		vote.departed = event
 	else
-		emit(events, event)
+		endWork(line, event, events)
 	end
 end
 
@@ -84,7 +109,7 @@ function MixLineTurn.finish(line: Line, outcome: string, now: number, events: { 
 			end
 			line.vote = nil
 		end
-		emit(events, { kind = Kind.TurnEnd, id = t.dj, other = t.guest, outcome = outcome, count = t.counted })
+		endWork(line, { kind = Kind.TurnEnd, id = t.dj, other = t.guest, outcome = outcome, count = t.counted }, events)
 	end
 	line.turn = line.incoming
 	line.incoming = nil
@@ -96,14 +121,14 @@ end
 
 local function rollover(line: Line, now: number, events: { Event })
 	local old = line.turn :: Turn
-	emit(events, {
+	endWork(line, {
 		kind = Kind.TurnEnd,
 		id = old.dj,
 		other = old.guest,
 		outcome = Outcome.Completed,
 		count = old.counted,
 		carryOn = true,
-	})
+	}, events)
 	local fresh = MixLineTurn.newTurn(old.dj, now)
 	fresh.guest, fresh.may, fresh.invite, fresh.dealt = old.guest, old.may, old.invite, old.dealt
 	local vote = line.vote
@@ -260,11 +285,11 @@ function MixLineTurn.leaveDecks(line: Line, id: number, now: number, events: { E
 			MixLineTurn.finish(line, outcome, now, events)
 		end
 	elseif t ~= nil and t.guest == id then
+		leavePair(line, t, { kind = Kind.GuestLeft, id = id, other = t.dj, count = t.counted }, events)
 		t.guest = nil
-		leavePair(line, t, { kind = Kind.GuestLeft, id = id, other = t.dj }, events)
 	elseif incoming ~= nil and incoming.dj == id then
 		line.incoming = nil
-		emit(events, { kind = Kind.IncomingLeft, id = id })
+		endWork(line, { kind = Kind.IncomingLeft, id = id }, events)
 	else
 		refuse(events, id, Refusal.NotDj)
 	end

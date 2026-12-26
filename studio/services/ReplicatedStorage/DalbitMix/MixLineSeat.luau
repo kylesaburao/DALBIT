@@ -104,7 +104,7 @@ function MixLineSeat.ended(line: Line, id: number, why: SeatEnd, now: number, ev
 	if seat ~= nil and seat.phase == Phase.Ending then
 		return
 	end
-	if rule.closed then
+	if rule.closed and not line.candidate then
 		if seat == nil then
 			return
 		end
@@ -122,7 +122,7 @@ function MixLineSeat.ended(line: Line, id: number, why: SeatEnd, now: number, ev
 	if rule.gone then
 		for at = from, #events do
 			local event = events[at]
-			if event.kind == Kind.HostLeft and event.id == id then
+			if (line.candidate or event.kind == Kind.HostLeft) and event.id == id then
 				event.gone = true
 			end
 		end

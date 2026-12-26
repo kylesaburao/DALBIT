@@ -59,6 +59,7 @@ local MixLinePanel = require("../../ReplicatedStorage/DalbitMix/MixLinePanel")
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
+local Bookings = require("./MixLineBookings")
 local MixLineApply = require("./MixLineApply")
 local MixLineTypes = require("./MixLineTypes")
 
@@ -77,7 +78,7 @@ export type MixLine = {
 	remove: (bar: boolean) -> (),
 	tenure: () -> number?,
 	refuse: (id: number, reason: string) -> (),
-	seatEnded: (id: number, why: MixLineRules.SeatEnd) -> (),
+	seatEnded: (id: number, why: MixLineRules.SeatEnd, token: string?) -> (),
 	pendingVote: (id: number) -> boolean,
 	seatOf: (id: number) -> MixLineRules.Seat,
 	setInHall: (id: number, inHall: boolean) -> (),
@@ -100,8 +101,30 @@ local MODULE = "DalbitMix.MixLine: "
 local MixLine = {}
 
 local function newCtx(deps: Deps): Ctx
+	local book = deps.candidate
+	local line = MixLineRules.new()
+	if book ~= nil then
+		assert(
+			type(book.zone) == "string"
+				and book.zone ~= ""
+				and type(book.seat) == "function"
+				and type(book.hold) == "function"
+				and type(book.job) == "function"
+				and type(book.busy) == "function"
+				and type(book.detach) == "function"
+				and type(book.resolve) == "function"
+				and type(book.release) == "function"
+				and type(book.active) == "function"
+				and type(book.present) == "function",
+			"MixLine: incomplete booking capability"
+		)
+		line.candidate = true
+	end
 	return {
-		line = MixLineRules.new(),
+		candidate = if book ~= nil then table.freeze(table.clone(book)) else nil,
+		receipts = {},
+		serial = 0,
+		line = line,
 		deps = deps,
 		ratings = {},
 		played = {},
@@ -224,7 +247,7 @@ local function stampBusy(ctx: Ctx)
 	for _, id in owners do
 		local distance = deps.distanceToSpot(id)
 		if distance ~= nil and distance <= MixConfig.Afk.StandRadiusStuds then
-			deps.hooks.busy(id)
+			Bookings.busy(ctx, id)
 		end
 	end
 end
@@ -351,7 +374,28 @@ function MixLine.new(deps: Deps): MixLine
 		end,
 		voteStart = function(id)
 			act(function(now)
-				return MixLineRules.voteStart(line, id, now)
+				local prior = line.vote
+				local events = MixLineRules.voteStart(line, id, now)
+				local vote, book = line.vote, ctx.candidate
+				if prior == nil and vote ~= nil and book ~= nil then
+					local tokens: { string } = {}
+					for _, subject in assert(vote.subject, "MixLine: missing ballot subject").subjects do
+						table.insert(tokens, subject.token)
+					end
+					if
+						not book.hold(tokens, vote.endsAt, function()
+							if line.vote == vote and deps.now() >= vote.endsAt then
+								act(MixLineRules.deadlineFor(line))
+							end
+						end)
+					then
+						line.vote = nil
+						assert(line.turn, "MixLine: missing turn").voteSpent = false
+						table.clear(events)
+						MixLineData.refuse(events, id, MixLineNames.Refusal.Busy)
+					end
+				end
+				return events
 			end)
 		end,
 		vote = function(id, approve)
@@ -364,13 +408,30 @@ function MixLine.new(deps: Deps): MixLine
 				return MixLineRules.remove(line, now, bar)
 			end)
 		end,
-		seatEnded = function(id, why)
+		seatEnded = function(id, why, token)
+			local seat = line.seats[id]
+			if ctx.candidate ~= nil then
+				if token ~= nil and (seat == nil or seat.token ~= token) then
+					return
+				end
+				if seat ~= nil and seat.phase == MixLineRules.SeatPhase.Ending then
+					return
+				end
+				if token == nil and (why == MixLineRules.SeatEnd.ShiftEnded or why == MixLineRules.SeatEnd.Idle) then
+					return
+				end
+			elseif token ~= nil then
+				return
+			end
 			local now = deps.now()
 			local before = seated()
 			settle(MixLineRules.seatEnded(line, id, why, now), before, now)
 			if MixLineRules.gone(why) then
 				ctx.marks[id], ctx.notices[id], ctx.results[id], ctx.kept[id] = nil, nil, nil, nil
 				ctx.answered[id] = nil
+				if ctx.candidate ~= nil then
+					ctx.sets[id] = nil
+				end
 			end
 			publish(ctx, now)
 		end,
@@ -408,6 +469,18 @@ function MixLine.new(deps: Deps): MixLine
 			stampBusy(ctx)
 		end,
 		onRated = function(deckId, rating, owners)
+			local book = ctx.candidate
+			if book ~= nil then
+				for _, id in owners do
+					local seat = line.seats[id]
+					if seat == nil or seat.token == nil or not book.active(seat.token) then
+						return
+					end
+				end
+				if #owners == 0 then
+					return
+				end
+			end
 			MixLineApply.rated(ctx, deckId, rating, owners)
 		end,
 		onLouder = function(deckId)
@@ -425,7 +498,7 @@ function MixLine.new(deps: Deps): MixLine
 			end)
 		end,
 		onRequest = function(id)
-			deps.hooks.busy(id)
+			Bookings.busy(ctx, id)
 		end,
 		pressed = function(id)
 			ctx.answered[id] = (ctx.answered[id] or 0) + 1

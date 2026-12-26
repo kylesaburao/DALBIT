@@ -53,6 +53,10 @@ function MixLineB2b.accept(line: Line, guest: number, now: number, events: { Eve
 	local invite = if t ~= nil then t.invite else nil
 	if t == nil or invite == nil or invite.guest ~= guest then
 		refuse(events, guest, Refusal.NoInvite)
+	elseif line.candidate and MixLineData.isBarred(line, guest, now) then
+		refuse(events, guest, Refusal.Barred)
+	elseif line.candidate and MixLineData.awaitingVote(line, guest) then
+		refuse(events, guest, Refusal.Busy)
 	elseif now >= invite.expiresAt then
 		refuse(events, guest, Refusal.Expired)
 	elseif t.handover or line.incoming ~= nil then

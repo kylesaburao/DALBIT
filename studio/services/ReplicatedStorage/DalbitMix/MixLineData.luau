@@ -15,6 +15,7 @@
 --   longestTrack(keys, lengthOf) -- the longest length lengthOf gives among keys (nil for a key without one), nil with none
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineData. Tested through tests/mix_line_rules.luau and, for the turn cap and
 -- longestTrack, ServerScriptService/DalbitMix/tests/mix_line_cap.luau.
+local MixBallot = require("./MixBallot")
 local MixConfig = require("./MixConfig")
 local MixLineNames = require("./MixLineNames")
 local MixLineSpot = require("./MixLineSpot")
@@ -24,6 +25,9 @@ local Kind = MixLineNames.Kind
 
 export type Event = {
 	kind: string,
+	closes: { MixBallot.Close }?,
+	verdicts: { MixBallot.Verdict }?,
+	suppressCard: boolean?,
 	id: number?, -- the player the event is about
 	other: number?, -- the second player: the guest or host, the next DJ
 	place: number?,
@@ -63,6 +67,7 @@ export type Turn = {
 	dealt: Dealt?, -- the guest's deck; it counts only while its guest is the turn's guest
 }
 export type Vote = {
+	subject: MixBallot.State?,
 	departed: Event?, -- host or guest who left a completed pair before its vote settled
 	turn: Turn,
 	voters: { [number]: boolean },
@@ -72,8 +77,9 @@ export type Vote = {
 	endsAt: number,
 }
 -- a DJ seat: its phase (never Off: an Off seat has no record), where its player stands (nil until placed) and whether they earn
-export type Seat = { phase: MixLineNames.SeatPhase, slot: MixLineSpot.SideName?, earns: boolean }
+export type Seat = { token: string?, phase: MixLineNames.SeatPhase, slot: MixLineSpot.SideName?, earns: boolean }
 export type Line = {
+	candidate: boolean?,
 	entries: { [number]: Entry },
 	queue: { number },
 	hall: { [number]: boolean },
@@ -148,6 +154,9 @@ end
 -- An outgoing pair awaiting settlement cannot take another seat on the same line.
 function MixLineData.awaitingVote(line: Line, id: number): boolean
 	local vote = line.vote
+	if vote ~= nil and vote.subject ~= nil then
+		return MixBallot.pending(vote.subject, id)
+	end
 	return vote ~= nil
 		and (
 			(vote.departed ~= nil and vote.departed.id == id)

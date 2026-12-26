@@ -227,6 +227,16 @@ function MixLineRules.voteCast(line: Line, id: number, approve: boolean, now: nu
 	return events
 end
 
+-- The booking holder also drives expiry when the venue tick is gone.
+function MixLineRules.deadlineFor(line: Line): (number) -> { Event }
+	return function(now: number)
+		local events: { Event } = {}
+		MixLineVote.check(line, now, events)
+		settle(line, now, events)
+		return events
+	end
+end
+
 function MixLineRules.tick(line: Line, now: number): { Event }
 	local events: { Event } = {}
 	MixLineB2b.expire(line, now, events)

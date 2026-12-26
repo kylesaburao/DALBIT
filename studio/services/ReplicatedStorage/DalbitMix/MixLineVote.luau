@@ -9,6 +9,8 @@
 --   remove(line, now, barThem, events) -- staff: a passed vote without the vote
 -- A deferred vote settles only its outgoing pair. For a current turn, a passed vote and a staff removal end the turn as one seat end of the DJ (MixLineSeat.ended, SeatEnd.Removed: Forfeit).
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineVote. Tested through tests/mix_line_rules.luau.
+local MixBallot = require("./MixBallot")
+local MixLineTurn = require("./MixLineTurn")
 local MixConfig = require("./MixConfig")
 local MixLineData = require("./MixLineData")
 local MixLineNames = require("./MixLineNames")
@@ -48,7 +50,9 @@ end
 
 function MixLineVote.canStartVote(line: Line, now: number): (boolean, string?)
 	local t = line.turn
-	if t == nil then
+	if line.candidate and line.vote ~= nil then
+		return false, Refusal.VoteRunning
+	elseif t == nil then
 		return false, Refusal.NoTurn
 	elseif t.handover or line.incoming ~= nil or isSpent(t) then
 		return false, Refusal.Handover
@@ -113,6 +117,17 @@ local function forfeit(line: Line, t: Turn, barThem: boolean, now: number, event
 	end
 end
 
+-- Stop the voted performer, preserving any unrelated DJ, incoming player or new booking.
+local function leaveSubject(line: Line, member: MixBallot.Verdict, now: number, events: { Event })
+	if not MixLineData.isPair(line, member.id) then
+		return
+	end
+	MixLineTurn.leaveDecks(line, member.id, now, events)
+	local event = events[#events]
+	event.suppressCard = member.detached
+	event.outcome = if member.detached then MixLineNames.Outcome.Left else MixLineNames.Outcome.Forfeit
+end
+
 function MixLineVote.check(line: Line, now: number, events: { Event })
 	local vote = line.vote
 	if vote == nil then
@@ -125,6 +140,26 @@ function MixLineVote.check(line: Line, now: number, events: { Event })
 		return
 	end
 	line.vote = nil
+	local state = vote.subject
+	if state ~= nil then
+		local verdicts = MixBallot.finish(state)
+		if passed then
+			for _, member in verdicts do
+				bar(line, member.id, now, events)
+				leaveSubject(line, member, now, events)
+			end
+		end
+		emit(events, {
+			kind = if passed then Kind.VotePassed else Kind.VoteFailed,
+			id = t.dj,
+			other = t.guest,
+			yes = yes,
+			needed = vote.needed,
+			reason = if passed then nil else Reason.TooFew,
+			verdicts = verdicts,
+		})
+		return
+	end
 	local deferred = t ~= line.turn
 	local departed = vote.departed
 	if departed ~= nil then
@@ -178,6 +213,15 @@ function MixLineVote.start(line: Line, id: number, now: number, events: { Event 
 			needed = needed,
 			endsAt = now + VoteCfg.Seconds,
 		}
+		if line.candidate then
+			local function subject(member: number): MixBallot.Subject
+				return { id = member, token = assert(line.seats[member].token, "MixLine: missing ballot token") }
+			end
+			vote.subject = MixBallot.start(subject(t.dj), if t.guest ~= nil then subject(t.guest) else nil)
+			vote.turn = table.freeze(table.clone(t))
+			table.freeze(voters)
+			table.freeze(vote)
+		end
 		line.vote, t.voteSpent = vote, true
 		emit(events, {
 			kind = Kind.VoteStarted,
@@ -225,6 +269,15 @@ function MixLineVote.remove(line: Line, now: number, barThem: boolean, events: {
 			line.vote = nil
 		end
 		forfeit(line, t, barThem, now, events)
+		local vote = line.vote
+		if vote ~= nil and vote.subject ~= nil then
+			for _, member in vote.subject.subjects do
+				if MixBallot.pending(vote.subject, member.id) then
+					return
+				end
+			end
+			line.vote = nil
+		end
 	end
 end
 

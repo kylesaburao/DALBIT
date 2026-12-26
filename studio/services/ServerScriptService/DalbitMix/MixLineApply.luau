@@ -68,6 +68,7 @@ local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineSpot = require("../../ReplicatedStorage/DalbitMix/MixLineSpot")
 local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
+local Bookings = require("./MixLineBookings")
 local MixLineTypes = require("./MixLineTypes")
 
 type Ctx = MixLineTypes.Ctx
@@ -118,8 +119,26 @@ local function earns(ctx: Ctx, id: number): boolean
 	return MixLineRules.seatOf(ctx.line, id).earns
 end
 
+-- Offline rigs can omit the GUID mint. Each rig owns its sequence.
+local function mint(ctx: Ctx, id: number)
+	local generate = ctx.deps.mint
+	ctx.serial += 1
+	ctx.line.seats[id].token = if generate ~= nil then generate() else tostring(ctx.serial)
+end
+
 -- the shift book takes the player's seat, earning `earning`; false (warned) when it refuses
-local function seatIn(ctx: Ctx, id: number, retireNpc: boolean, earning: boolean): boolean
+local function seatIn(ctx: Ctx, id: number, retireNpc: boolean, earning: boolean, guest: boolean?): boolean
+	local book = ctx.candidate
+	if book ~= nil then
+		local token, paid = book.seat(id, ctx.deps.chipId, retireNpc, ctx.deps.retiresNpc == false, guest == true)
+		if token == nil then
+			ctx.deps.say("seat", MODULE .. "booking refused for " .. ctx.deps.nameOf(id))
+			return false
+		end
+		MixLineRules.seated(ctx.line, id, paid)
+		ctx.line.seats[id].token = token
+		return true
+	end
 	local ok, seated = pcall(ctx.deps.hooks.seat, id, ctx.deps.chipId, retireNpc, ctx.deps.retiresNpc == false)
 	if not ok or seated ~= true then
 		ctx.deps.say(
@@ -129,6 +148,7 @@ local function seatIn(ctx: Ctx, id: number, retireNpc: boolean, earning: boolean
 		return false
 	end
 	MixLineRules.seated(ctx.line, id, earning)
+	mint(ctx, id)
 	return true
 end
 
@@ -197,7 +217,21 @@ local function untake(ctx: Ctx, id: number, now: number, more: { Event })
 			.. ctx.deps.nameOf(id)
 			.. ", so they are called again at the head of the line"
 	)
-	unseat(ctx, id, ctx.deps.outcomes.Left)
+	if ctx.candidate ~= nil then
+		Bookings.close(ctx, {
+			kind = Kind.IncomingLeft,
+			closes = {
+				{
+					id = id,
+					token = (assert(ctx.line.seats[id].token, "MixLine: missing seat token")),
+					pending = false,
+					release = false,
+				},
+			},
+		}, now, more)
+	else
+		unseat(ctx, id, ctx.deps.outcomes.Left)
+	end
 	for _, event in MixLineRules.untake(ctx.line, id, now) do
 		table.insert(more, event)
 	end
@@ -267,7 +301,7 @@ end
 local function onGuestJoined(ctx: Ctx, event: Event, now: number, more: { Event })
 	local guest = event.id :: number
 	-- a guest earns only when they may DJ (the invite's may) and the role lock agrees
-	if not seatIn(ctx, guest, false, event.may == true and ctx.deps.hooks.may(guest)) then
+	if not seatIn(ctx, guest, false, event.may == true and ctx.deps.hooks.may(guest), true) then
 		rollBack(ctx, guest, now, more)
 		return
 	end
@@ -318,7 +352,9 @@ end
 
 -- the turn's DJ (and guest) come back from the rear; with no turn left the house holds the decks
 local function onIncomingLeft(ctx: Ctx, event: Event)
-	unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
+	if ctx.candidate == nil then
+		unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
+	end
 	local turn = ctx.line.turn
 	if turn == nil then
 		ctx.deps.say("incomingleft", MODULE .. "an incoming DJ left with no turn on, so the house holds the decks")
@@ -329,15 +365,16 @@ local function onIncomingLeft(ctx: Ctx, event: Event)
 	stepForward(ctx, turn.dj, turn.guest)
 end
 
-local function payGoodSet(ctx: Ctx, id: number, word: string)
+local function payGoodSet(ctx: Ctx, id: number, word: string, now: number)
 	if not earns(ctx, id) then
 		return
 	end
-	local ok, counted = pcall(ctx.deps.bump, id, MixLineNames.Stat.GreatSets)
+	local source = table.freeze({ token = (assert(ctx.line.seats[id].token, "MixLine: missing seat token")), at = now })
+	local ok, counted = pcall(ctx.deps.bump, id, MixLineNames.Stat.GreatSets, source)
 	if not ok or counted ~= true then
 		ctx.deps.say("bump", MODULE .. "a " .. word .. " was not counted for " .. ctx.deps.nameOf(id))
 	end
-	ctx.deps.setRated(id, word)
+	ctx.deps.setRated(id, word, source)
 end
 
 -- a rollover's player seated again with what their closed seat had: its earning and where they stand
@@ -391,11 +428,14 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 		end
 		ctx.sets[id] = setCard(ctx, score, id, event.outcome, word, now)
 		if word == SetWord.GreatSet or word == SetWord.GoodSet then
-			payGoodSet(ctx, id, word)
+			payGoodSet(ctx, id, word, now)
 		end
 		local seated = was[id].phase == MixLineRules.SeatPhase.Seated
 		if event.carryOn == true and event.outcome == Outcome.Completed and seated then
 			renewed[id] = renewShift(ctx, id)
+			if renewed[id] then
+				mint(ctx, id)
+			end
 		end
 		if renewed[id] ~= true then
 			unseat(ctx, id, shiftOutcome(ctx, event.outcome))
@@ -469,7 +509,15 @@ end
 
 local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 	local kind = event.kind
-	if kind == Kind.TookDecks then
+	if event.closes ~= nil then
+		Bookings.close(ctx, event, now, more)
+		if kind == Kind.TurnEnd then
+			resetSet(ctx)
+			holdIfEmpty(ctx)
+		elseif kind == Kind.IncomingLeft then
+			onIncomingLeft(ctx, event)
+		end
+	elseif kind == Kind.TookDecks then
 		onTookDecks(ctx, event, now, more)
 	elseif kind == Kind.GuestJoined then
 		onGuestJoined(ctx, event, now, more)
@@ -492,6 +540,7 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 			table.insert(ctx.ratings, Rating.Rough)
 		end
 	elseif kind == Kind.VotePassed or kind == Kind.VoteFailed then
+		Bookings.verdict(ctx, event, now)
 		onVote(ctx, event, now)
 	elseif kind == Kind.Missed or kind == Kind.Dropped then
 		onLineNotice(ctx, event, now)
@@ -545,9 +594,15 @@ function MixLineApply.rated(ctx: Ctx, deckId: string, rating: string, owners: { 
 		local paid = ctx.jobs[id] or 0
 		if earns(ctx, id) and paid < Songs then
 			ctx.jobs[id] = paid + 1
-			if ctx.deps.hooks.job(id) then
-				local moon = ctx.jobsMoon[id]
-				ctx.jobsMoon[id] = (if moon ~= nil then moon else 0) + ctx.deps.pay.job(id)
+			local book = ctx.candidate
+			local amount: number? = nil
+			if book ~= nil then
+				amount = book.job((assert(ctx.line.seats[id].token, "MixLine: missing seat token")))
+			elseif ctx.deps.hooks.job(id) then
+				amount = ctx.deps.pay.job(id)
+			end
+			if amount ~= nil then
+				ctx.jobsMoon[id] = (ctx.jobsMoon[id] or 0) + amount
 			end
 		end
 	end
