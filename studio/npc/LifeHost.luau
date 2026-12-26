@@ -48,17 +48,39 @@ local LifeHost = {}
 -- a host's greeting record: S.host, or a sky car bay's (LifeSkyCar.hosts)
 type Host = { [string]: any }
 
--- a host's queue without the arrivals gone on: a party no longer in Greet or out of the house, a player gone
-local function pruneOf(h: Host)
-	local queue = h.m.queue
-	for i = #queue, 1, -1 do
-		local a = queue[i]
-		local gone = if a.party ~= nil
-			then a.party.state ~= N.State.Greet or not S.partySet[a.party]
-			else a.key.Parent == nil
-		if gone then
-			table.remove(queue, i)
+-- Distinguish a hall exit from a lift leaving the same horizontal footprint.
+local function location(player: Player): (boolean?, boolean)
+	local root = player.Character and player.Character:FindFirstChild(N.Inst.HumanoidRootPart)
+	if player.Parent ~= Players or not root or not root:IsA("BasePart") then
+		return nil, false
+	end
+	local pos = root.Position
+	local lo, hi = LifePlaces.coreMin, LifePlaces.coreMax
+	local _, _, z = LifeGeo.planOf(pos)
+	return within(pos, lo, hi), z >= lo.Z and z <= hi.Z and (flat(pos) - flat(S.hostPost.at)).Magnitude <= C.GreetReach
+end
+
+local function waiting(key: any, party: any): boolean
+	if party ~= nil then
+		return S.partySet[party] == true
+			and party.state == N.State.Greet
+			and (party.deadline == nil or os.clock() < party.deadline)
+	end
+	local inside, atDesk = location(key)
+	return inside == false and atDesk
+end
+
+local function holder(): Player?
+	local record = S.host.record
+	return if record then StaffBus.holder(S.staffBook, record) else nil
+end
+
+local function endBow(h: Host)
+	if h.greeting and (h.greeting ~= h.m.current or (h.record and h.record.retired)) then
+		if h.npc then
+			overlay(h.npc, nil)
 		end
+		h.greeting = nil
 	end
 end
 
@@ -80,13 +102,12 @@ end
 local function greetWith(h: Host, now: number)
 	local record = h.record
 	local done = if record ~= nil and record.retired == true then nil else Staff.updateHost(h.m, now, C)
-	if done then
-		if S.partySet[done.party] then
-			Machine.handle(done.party, Event.Greeted, now, C, S.rng)
-		end
-		if h.npc then
-			overlay(h.npc, nil)
-		end
+	if done and S.partySet[done.party] then
+		Machine.handle(done.party, Event.Greeted, now, C, S.rng)
+	end
+	endBow(h)
+	if record and record.retired then
+		return
 	end
 	-- a greeting begins: the bow, and the line over the host on every client (not while it leads a party away)
 	local current = h.m.current
@@ -102,54 +123,44 @@ end
 
 local function hostStep(now: number)
 	-- a player stepping out of the main lift core onto the hall is queued; one who walked on out of reach is skipped
+	local taker = holder()
 	for _, player in Players:GetPlayers() do
-		local root = player.Character and player.Character:FindFirstChild(N.Inst.HumanoidRootPart)
-		if root then
-			local inside = within(root.Position, LifePlaces.coreMin, LifePlaces.coreMax)
-			if S.inCore[player] and not inside then
-				Staff.arrive(S.host.m, player, nil)
-			end
-			S.inCore[player] = inside
-			if (flat(root.Position) - flat(S.hostPost.at)).Magnitude > C.GreetReach then
-				Staff.leave(S.host.m, player)
-			end
-		end
+		local inside, atDesk = location(player)
+		Staff.crossCore(S.host.m, player, taker, S.inCore[player], inside, atDesk)
+		S.inCore[player] = inside == true
 	end
 	local bays = LifeSkyCar.hosts()
 	toBays(bays)
 	greetWith(S.host, now)
 	for _, h in bays do
-		pruneOf(h)
+		Staff.pruneHost(h.m, nil, waiting)
 		greetWith(h, now)
 	end
 end
 
 function LifeHost.prune()
-	pruneOf(S.host)
+	Staff.pruneHost(S.host.m, holder(), waiting)
+	endBow(S.host)
 end
 
 function LifeHost.greet(taker: Player): number?
 	local record = S.host.record
-	if record == nil or record.retired ~= true or StaffBus.holder(S.staffBook, record) ~= taker then
+	if record == nil or record.retired ~= true or holder() ~= taker then
 		return nil
 	end
-	LifeHost.prune()
-	toBays(LifeSkyCar.hosts()) -- the car's parties are their bay host's to greet
-	local m = S.host.m
-	local arrival = m.current or table.remove(m.queue, 1)
-	m.current, m.deadline, m.state = nil, nil, Staff.STATE.AtPost
-	if arrival == nil then
+	toBays(LifeSkyCar.hosts())
+	local size = Staff.takeGuest(S.host.m, taker, waiting, function(party: any): boolean
+		return Machine.handle(party, Event.Greeted, os.clock(), C, S.rng)
+	end)
+	endBow(S.host)
+	if size == nil then
 		return nil
 	end
 	local head = if taker.Character ~= nil then taker.Character:FindFirstChild(N.Inst.Head) else nil
 	if head ~= nil then
 		StaffSpeech.send(S.hostLine, head)
 	end
-	if S.partySet[arrival.party] then
-		Machine.handle(arrival.party, Event.Greeted, os.clock(), C, S.rng)
-		return arrival.party.size
-	end
-	return 0
+	return size
 end
 
 -- a host's lead (brief 29, HostDesk): asked to lead a party or an invitee to a seat on its floor, the host walks to
