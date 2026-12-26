@@ -64,45 +64,50 @@ local function body(name: string)
 	return { name = name, model = { Name = name } }
 end
 
-test("the board: one ask per star with its body; next takes the oldest; a stop drops an untaken ask, ends a taken one",
+test(
+	"the board: one ask per star with its body; next takes the oldest; a stop drops an untaken ask, ends a taken one",
 	function()
-	local hexa = body("HEXA")
-	truthy(not pcall(GuestSet.start, "Hexa", "hexa"), "a look key instead of a body is refused")
-	eq(GuestSet.start(hexa, "hexa"), true, "asked")
-	eq(GuestSet.start(hexa, "hexa"), false, "asked already")
-	eq(GuestSet.stop("hexa"), true, "stopped before the club took it")
-	eq(GuestSet.next(), nil, "dropped: nothing to end")
-	eq(GuestSet.stop("hexa"), false, "nothing left to stop")
-	GuestSet.start(hexa, "hexa")
-	local req = GuestSet.next() :: any
-	eq(req.star, "hexa", "the club takes it")
-	eq(req.body, hexa, "with the house's own body")
-	eq(GuestSet.stop("hexa"), true, "stopped while taken")
-	eq(GuestSet.next(), req, "still the club's to end (it hands the deck back first)")
-	eq(req.stopped, true, "marked stopped")
-	eq(GuestSet.start(hexa, "hexa"), true, "a new ask while the old one ends")
-	eq(GuestSet.next(), req, "the ending one first")
-	GuestSet.finish(req)
-	local again = GuestSet.next() :: any
-	truthy(again ~= req and again.star == "hexa" and not again.stopped, "then the new one")
-end)
+		local hexa = body("HEXA")
+		local invalidBody: any = "Hexa" -- untyped caller at the adapter boundary
+		truthy(not pcall(GuestSet.start, invalidBody, "hexa"), "a look key instead of a body is refused")
+		eq(GuestSet.start(hexa, "hexa"), true, "asked")
+		eq(GuestSet.start(hexa, "hexa"), false, "asked already")
+		eq(GuestSet.stop("hexa"), true, "stopped before the club took it")
+		eq(GuestSet.next(), nil, "dropped: nothing to end")
+		eq(GuestSet.stop("hexa"), false, "nothing left to stop")
+		GuestSet.start(hexa, "hexa")
+		local req = GuestSet.next() :: any
+		eq(req.star, "hexa", "the club takes it")
+		eq(req.body, hexa, "with the house's own body")
+		eq(GuestSet.stop("hexa"), true, "stopped while taken")
+		eq(GuestSet.next(), req, "still the club's to end (it hands the deck back first)")
+		eq(req.stopped, true, "marked stopped")
+		eq(GuestSet.start(hexa, "hexa"), true, "a new ask while the old one ends")
+		eq(GuestSet.next(), req, "the ending one first")
+		GuestSet.finish(req)
+		eq(GuestSet.showing("hexa"), true, "the new loan still owns its request")
+		local again = GuestSet.next() :: any
+		truthy(again ~= req and again.star == "hexa" and not again.stopped, "then the new one")
+	end
+)
 
-test("showing: the club has the star's body from start till it gives it back; a stop before it took it gives it back",
+test(
+	"showing: the club has the star's body from start till it gives it back; a stop before it took it gives it back",
 	function()
-	eq(GuestSet.showing("hexa"), false, "none at first")
-	GuestSet.start(body("HEXA"), "hexa")
-	eq(GuestSet.showing("hexa"), true, "lent at the hand-over point: the club's")
-	GuestSet.stop("hexa")
-	eq(GuestSet.showing("hexa"), false, "dropped untaken: given back where it stands")
-	GuestSet.start(body("HEXA"), "hexa")
-	local req = GuestSet.next() :: any
-	GuestSet.stop("hexa")
-	eq(GuestSet.showing("hexa"), true, "a taken set stopped: the club's till it walks it back out")
-	GuestSet.show("hexa", false)
-	eq(GuestSet.showing("hexa"), false, "given back at the hand-over point")
-	GuestSet.finish(req)
-	eq(GuestSet.next(), nil, "the board empty")
-end)
+		eq(GuestSet.showing("hexa"), false, "none at first")
+		GuestSet.start(body("HEXA"), "hexa")
+		eq(GuestSet.showing("hexa"), true, "lent at the hand-over point: the club's")
+		GuestSet.stop("hexa")
+		eq(GuestSet.showing("hexa"), false, "dropped untaken: given back where it stands")
+		GuestSet.start(body("HEXA"), "hexa")
+		local req = GuestSet.next() :: any
+		GuestSet.stop("hexa")
+		eq(GuestSet.showing("hexa"), true, "a taken set stopped: the club's till it walks it back out")
+		GuestSet.finish(req)
+		eq(GuestSet.showing("hexa"), false, "given back at the hand-over point")
+		eq(GuestSet.next(), nil, "the board empty")
+	end
+)
 
 test("the hand-over point (Kit.ClubLife.GuestSet.Front): B2B.route's last navmesh point, on both sides", function()
 	local B, front = Kit.ClubLife.B2B, Kit.ClubLife.GuestSet.Front
@@ -228,40 +233,49 @@ test("the hand-back: after the tracks-th new track, at its swap (the mix done)",
 end)
 
 -- ---------------------------------------------------------------- the rail
-test("the rail spots (Kit.ClubLife.GuestSet.Rail): one per rail member, behind the stools, clear of the inlay", function()
-	local G, CL = Kit.ClubLife.GuestSet, Kit.ClubLife
-	local set = Kit.Celeb.Stars.hexa.guestSet
-	local group = Kit.Celeb.Groups[set.rail]
-	truthy(set.tracks >= 1, "HEXA's set has tracks")
-	truthy(#G.Rail >= #group.members, #G.Rail .. " rail spots for " .. #group.members .. " members")
-	local stoolEdge = Plan.VIP_RAIL_STOOL_Y - Plan.STOOL_HALF
-	local inlay = Plan.CLUB_VIP_DANCE
-	for i, p in G.Rail do
-		-- behind the stools' approaches by a body's room, and between the inlay's dancers and them
-		truthy(stoolEdge - CL.ApproachGap - p[2] >= G.Room, "spot " .. i .. " off the stools' approaches")
-		truthy(p[2] - G.Room >= inlay[4], "spot " .. i .. " off the inlay")
-		local onTable = false
-		for _, t in Plan.VIP_RAIL_TABLE do
-			onTable = onTable or (p[1] > t[1] and p[1] < t[3])
+test(
+	"the rail spots (Kit.ClubLife.GuestSet.Rail): one per rail member, behind the stools, clear of the inlay",
+	function()
+		local G, CL = Kit.ClubLife.GuestSet, Kit.ClubLife
+		local set = Kit.Celeb.Stars.hexa.guestSet
+		local group = Kit.Celeb.Groups[set.rail]
+		truthy(set.tracks >= 1, "HEXA's set has tracks")
+		truthy(#G.Rail >= #group.members, #G.Rail .. " rail spots for " .. #group.members .. " members")
+		local stoolEdge = Plan.VIP_RAIL_STOOL_Y - Plan.STOOL_HALF
+		local inlay = Plan.CLUB_VIP_DANCE
+		for i, p in G.Rail do
+			-- behind the stools' approaches by a body's room, and between the inlay's dancers and them
+			truthy(stoolEdge - CL.ApproachGap - p[2] >= G.Room, "spot " .. i .. " off the stools' approaches")
+			truthy(p[2] - G.Room >= inlay[4], "spot " .. i .. " off the inlay")
+			local onTable = false
+			for _, t in Plan.VIP_RAIL_TABLE do
+				onTable = onTable or (p[1] > t[1] and p[1] < t[3])
+			end
+			truthy(onTable, "spot " .. i .. " behind a rail table")
+			for j, q in G.Rail do
+				truthy(
+					j == i or math.abs(p[1] - q[1]) >= CL.SpotSpacing,
+					"spots " .. i .. " and " .. j .. " a body apart"
+				)
+			end
 		end
-		truthy(onTable, "spot " .. i .. " behind a rail table")
-		for j, q in G.Rail do
-			truthy(j == i or math.abs(p[1] - q[1]) >= CL.SpotSpacing, "spots " .. i .. " and " .. j .. " a body apart")
+		for _, name in G.RailMoves do
+			truthy((Kit.Npc.Anim[name] or 0) ~= 0, "RailMoves " .. name .. " uploaded (Kit.Npc.Anim)")
+		end
+		local key = Kit.Celeb.GuestSet.railKey .. 1
+		eq(Kit.Celeb.GuestSet.railKey, G.RailKey, "the house claims the club's rail keys")
+		local venue = Kit.ClubLife.Venue
+		eq(key, ClubSpots.railKey(venue, 1), "the house's rail key is ClubSpots.railKey's for ECLIPSE")
+		truthy(
+			key ~= ClubSpots.vipKey(venue, 1) and key ~= ClubSpots.key(venue, 1),
+			"the rail's Claims keys apart from the VIP inlay's and the pit's"
+		)
+		for i, spot in Kit.Celeb.GuestSet.rail do
+			eq(spot.at, G.Rail[i], "the house's rail spot " .. i)
+			eq(spot.face, Kit.ClubLife.B2B.Deck, "spot " .. i .. " faces the deck")
 		end
 	end
-	for _, name in G.RailMoves do
-		truthy((Kit.Npc.Anim[name] or 0) ~= 0, "RailMoves " .. name .. " uploaded (Kit.Npc.Anim)")
-	end
-	local key = Kit.Celeb.GuestSet.railKey .. 1
-	eq(Kit.Celeb.GuestSet.railKey, G.RailKey, "the house claims the club's rail keys")
-	local venue = Kit.ClubLife.Venue
-	eq(key, ClubSpots.railKey(venue, 1), "the house's rail key is ClubSpots.railKey's for ECLIPSE")
-	truthy(key ~= ClubSpots.vipKey(venue, 1) and key ~= ClubSpots.key(venue, 1), "the rail's Claims keys apart from the VIP inlay's and the pit's")
-	for i, spot in Kit.Celeb.GuestSet.rail do
-		eq(spot.at, G.Rail[i], "the house's rail spot " .. i)
-		eq(spot.face, Kit.ClubLife.B2B.Deck, "spot " .. i .. " faces the deck")
-	end
-end)
+)
 
 test("GuestSetFlag.on: on from the take-up to the hand-back (Wait, In, Deck), off at Out and with none", function()
 	local P = ClubLifeNames.Phase

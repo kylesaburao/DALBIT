@@ -173,14 +173,20 @@ local function standAside(S: S, nextStart: number)
 	end
 	local wait = B.Wait[S.geo.NorthSide]
 	local back = { B.Back, wait[2] }
+	local request = d.guestRequest
 	d.aside = true
 	Dj.djWalk(S, d, { S.geo.djSpot(wait), S.geo.djSpot(back) }, S.geo.boothFacing)
 	task.wait(math.max(0, to - workspace:GetServerTimeNow()))
+	if request ~= d.guestRequest then
+		return
+	end
 	if gen == S.eventGen and d.slot == S.geo.NorthSide and not d.moving and d.model.Parent ~= nil then
 		Dj.djWalk(S, d, { S.geo.djSpot(back), S.geo.djSpot(wait) }, S.geo.boothFacing)
 	end
-	d.aside = nil
-	Dj.showSlot(d)
+	if request == d.guestRequest then
+		d.aside = nil
+		Dj.showSlot(d)
+	end
 end
 
 -- a trip for each B2B DJ wanted in the club

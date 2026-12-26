@@ -12,15 +12,15 @@
 --       -- where key's body is wanted (ClubLifeRules.wanted): the guest in the booth while its set is under way; a B2B DJ
 --       -- in the booth while the event is on (unless benched for the guest set), in the lounge while early (EarlyDjs),
 --       -- else gone
---   ClubLifeTrip.trip(S, key, side, body?)
+--   ClubLifeTrip.trip(S, key, side, guest?)
 --       -- a trip (a B2B DJ's, its key its look; or the guest's, its key the star's): a B2B DJ appears unseen at the
---       -- service lift; a lent body (body given: the guest's, the house's own NPC for that star) starts where the house
+--       -- service lift; a lent body (guest given: the guest's, the house's own NPC for that star) starts where the house
 --       -- left it, at the hand-over point. Each walks where wantedFor says, to the booth, or to the lounge (an early
 --       -- DJ's), or out, turning round at the next route point when that changes; in the booth it is a hype DJ (in
 --       -- S.djs), leaving it once it no longer has the deck; in the lounge it stands on a claimed VIP spot (while the
 --       -- inlay is under VipMax), facing the pit, and now and then plays a LoungeMoves gesture (Kit.Npc.Anim); out at
 --       -- the lift it is removed once no player sees it. A lent body goes out only as far as the hand-over point and
---       -- is given back there (GuestSet.show(star, false)), unanchored, with nothing of the club's left on it. A body
+--       -- is given back there (ClubLifeGuest completes the request), unanchored, with nothing of the club's left on it. A body
 --       -- gone from under it (the house removed a lent one) leaves the booth too, and when it held the deck Hina
 --       -- takes it (ClubLifeBooth.leave)
 -- Mirror of studio/club/ClubLifeTrip.luau in the project folder.
@@ -36,8 +36,7 @@ local Sight = require("./ClubLifeSight")
 local Doors = require("./ClubLifeDoors")
 local ClubAnim = require("./ClubAnim")
 
-local Kit, NpcBody, NpcWalk, Claims, B2B, EarlyDjs, GuestSet =
-	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.B2B, D.EarlyDjs, D.GuestSet
+local Kit, NpcBody, NpcWalk, Claims, B2B, EarlyDjs = D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.B2B, D.EarlyDjs
 local C = Kit.ClubLife
 local CL = C.Client
 local B = C.B2B
@@ -55,6 +54,7 @@ type Gesture = { track: AnimationTrack, id: number }
 -- a trip under way: its body, route and place on it, and its lounge spot
 type Trip = {
 	key: State.TripKey,
+	closed: boolean,
 	side: number,
 	body: State.Npc?,
 	npc: State.Npc,
@@ -125,13 +125,10 @@ local function gapLegsBut(S: S, npc: State.Npc): { D.Leg }
 	return out
 end
 
--- the trip's body: a lent one moved into the crowd folder, or a B2B DJ's spawned unseen at the lift; nil when it is no
+-- the trip's body: a lent one, or a B2B DJ's spawned unseen at the lift; nil when it is no
 -- longer wanted before it could appear, or could not be built (warned by ClubLifeSpots)
 local function bodyFor(S: S, key: State.TripKey, route: { D.Point }, start: Vector3, body: State.Npc?): State.Npc?
 	if body ~= nil then
-		-- the house's body, lent: in the crowd folder while the club has it (the clients' DjGear finds DJs there)
-		body.cfg = S.cfg
-		body.model.Parent = S.crowd
 		return body
 	end
 	while wantedFor(S, key) ~= WANT.Gone and not unseen(S, start) do
@@ -249,8 +246,10 @@ local function nextLeg(S: S, t: Trip, want: string, booth: number?)
 		else
 			leg()
 		end
-		S.gapLegs[t.npc] = nil
-		t.pos = to
+		if not t.closed then
+			S.gapLegs[t.npc] = nil
+			t.pos = to
+		end
 	else
 		task.wait(C.Tick)
 	end
@@ -296,11 +295,13 @@ end
 
 -- a lent body given back as the house lent it: its own folder and values, unanchored, nothing of the club's on it
 local function giveBack(S: S, npc: State.Npc, home: Instance?, homeCfg: unknown)
-	npc.djStop = true
-	Dj.cancelWalk(npc)
-	NpcBody.setAction(npc, nil)
-	for _, name in { CL.DjRole, CL.DjSlot, CL.DjNext } do
-		npc.model:SetAttribute(name, nil)
+	npc.aside = nil
+	if npc.model.Parent ~= nil then
+		Dj.cancelWalk(npc)
+		NpcBody.setAction(npc, nil)
+		for _, name in { CL.DjRole, CL.DjSlot, CL.DjNext } do
+			npc.model:SetAttribute(name, nil)
+		end
 	end
 	npc.role, npc.slot, npc.moving, npc.area, npc.look = nil, nil, nil, nil, nil
 	local d = table.find(S.clubDance.npcs, npc) -- out of ClubDance's dancers (its moments and pairs draw on them)
@@ -339,24 +340,23 @@ local function endTrip(S: S, t: Trip, home: Instance?, homeCfg: unknown)
 	end
 end
 
--- the trip's books cleared; a lent body's star (its kind, as the trip began) shown as the house's again
-local function done(S: S, key: State.TripKey, kind: State.TripKind?)
-	S.trips[key], S.bodies[key], S.tripSide[key] = nil, nil, nil
-	if kind ~= nil then
-		GuestSet.show(kind.star, false)
-		S.kinds[key] = nil
-	end
+-- A closed trip has no more writes, including after a walk woken by cancelWalk.
+local function done(S: S, key: State.TripKey)
+	S.trips[key], S.bodies[key], S.tripSide[key], S.kinds[key] = nil, nil, nil, nil
 end
 
-function ClubLifeTrip.trip(S: S, key: State.TripKey, side: number, body: State.Npc?)
+function ClubLifeTrip.trip(S: S, key: State.TripKey, side: number, guest: State.Guest?)
+	if guest ~= nil and S.guest ~= guest then
+		return
+	end
+	local body: State.Npc? = if guest ~= nil then guest.req.body else nil
 	local route = S.geo.route(side)
 	local start = S.geo.routeFeet(route[1])
-	local kind = S.kinds[key]
 	local home = if body ~= nil then body.model.Parent else nil
 	local homeCfg = if body ~= nil then body.cfg else nil
 	local npc = bodyFor(S, key, route, start, body)
 	if npc == nil then
-		done(S, key, kind)
+		done(S, key)
 		return
 	end
 	npc.look = key
@@ -364,6 +364,7 @@ function ClubLifeTrip.trip(S: S, key: State.TripKey, side: number, body: State.N
 	npc.area = S.geo.loungeArea
 	local t: Trip = {
 		key = key,
+		closed = false,
 		side = side,
 		body = body,
 		npc = npc,
@@ -375,13 +376,36 @@ function ClubLifeTrip.trip(S: S, key: State.TripKey, side: number, body: State.N
 		nextGesture = 0,
 		gestures = {},
 	}
+	local function close()
+		if guest ~= nil and guest.releaseTrip ~= close then
+			return
+		end
+		-- Keep the release reachable for retry until restoration has completed.
+		t.closed = true
+		if guest ~= nil then
+			npc.guestRequest = nil
+		end
+		endTrip(S, t, home, homeCfg)
+		done(S, key)
+		if guest ~= nil then
+			guest.releaseTrip = nil
+		end
+	end
+	if guest ~= nil then
+		guest.releaseTrip = close
+		npc.guestRequest = guest.req
+		-- DjGear finds the guest in the crowd. Its release is live before the parent change.
+		npc.cfg = S.cfg
+		npc.model.Parent = S.crowd
+	end
 	t.gestures = loadGestures(t)
 	local going = true
-	while going and npc.model.Parent ~= nil do
+	while not t.closed and going and npc.model.Parent ~= nil do
 		going = tripStep(S, t)
 	end
-	endTrip(S, t, home, homeCfg)
-	done(S, key, kind)
+	if not t.closed then
+		close()
+	end
 end
 
 return table.freeze(ClubLifeTrip)

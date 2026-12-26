@@ -89,10 +89,30 @@ end
 -- with no trip under way, is given back where it stands; and the end is announced
 local function endGuest(S: S, g: State.Guest, played: boolean)
 	g.phase = PHASE.Out
-	if not S.trips[g.key] then
-		GuestSet.show(g.star, false)
-	end
 	S.guestEnded:Fire(g.star, played)
+end
+
+local function playedSet(g: State.Guest): boolean
+	return g.tracks ~= nil and g.changes >= g.tracks and not g.req.stopped
+end
+
+-- All exits converge here. A forced exit can interrupt an anchored walk, a held deck or the walk out.
+local function release(S: S, g: State.Guest)
+	if S.guest ~= g then
+		return
+	end
+	local announce = g.phase ~= PHASE.Out
+	if g.releaseTrip ~= nil then
+		g.releaseTrip()
+	end
+	g.phase = PHASE.Out
+	table.clear(S.benched)
+	S.guest = nil
+	ClubLifeGuest.flag(S, false)
+	if announce then
+		S.guestEnded:Fire(g.star, playedSet(g))
+	end
+	GuestSet.finish(g.req)
 end
 
 -- the board's next request taken up, or nil when there is none
@@ -113,6 +133,9 @@ local function begin(S: S): State.Guest?
 		clock = CueClock.new(), -- counted from once its body has the deck (toDeck)
 	}
 	S.guest = g
+	req.release = function()
+		release(S, g)
+	end
 	if g.tracks == nil then
 		warn("ClubLifeGuest: no guest set for " .. tostring(req.star) .. ": no guestSet tracks")
 		endGuest(S, g, false)
@@ -155,7 +178,7 @@ local function stepWait(S: S, g: State.Guest)
 		S.kinds[g.key] = { kind = N.TripKind.Guest, star = g.star }
 		S.tripSide[g.key] = side
 		S.trips[g.key] = true
-		task.spawn(Trip.trip, S, g.key, side, g.req.body)
+		task.spawn(Trip.trip, S, g.key, side, g)
 	end
 end
 
@@ -182,7 +205,7 @@ local function stepIn(S: S, g: State.Guest)
 		and not Aside.guestWaits(Hold.handed(S), Deck.lineAway(S))
 	then
 		Booth.handover(S, table.find(S.djs, body) :: number)
-		if S.djs[S.primary] == body then
+		if S.guest == g and S.djs[S.primary] == body then
 			toDeck(g)
 		end
 	end
@@ -196,7 +219,7 @@ local function stepDeck(S: S, g: State.Guest)
 	local i = if body ~= nil then table.find(S.djs, body) else nil
 	if i == nil or S.djs[S.primary] ~= body then
 		-- off the deck another way (the event ended mid-hand-back: Hina took it; or its body gone)
-		endGuest(S, g, g.changes >= tracks and not g.req.stopped)
+		endGuest(S, g, playedSet(g))
 		return
 	end
 	local p = Music.playing(S)
@@ -215,9 +238,12 @@ local function stepDeck(S: S, g: State.Guest)
 	if over and taker ~= nil and not taker.moving and not taker.aside then
 		if body ~= nil then
 			Speech.setEnd(S, body)
+			if S.guest ~= g then
+				return
+			end
 		end
 		Booth.handover(S, table.find(S.djs, taker) :: number)
-		if S.djs[S.primary] ~= g.npc then
+		if S.guest == g and S.djs[S.primary] ~= g.npc then
 			endGuest(S, g, not g.req.stopped)
 		end
 	end
@@ -255,8 +281,7 @@ local function stepOut(S: S, g: State.Guest)
 		table.clear(S.benched)
 	end
 	if not S.trips[g.key] then
-		GuestSet.finish(g.req)
-		S.guest = nil
+		release(S, g)
 	end
 end
 
@@ -280,6 +305,9 @@ local function stepGuest(S: S)
 		stepIn(S, g)
 	elseif g.phase == PHASE.Deck then
 		stepDeck(S, g)
+	end
+	if S.guest ~= g then
+		return
 	end
 	if S.eventOn and (g.phase == PHASE.In or g.phase == PHASE.Deck) then
 		benchHeld(S, g)

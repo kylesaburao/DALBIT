@@ -11,7 +11,7 @@
 --   ClubLifeDj.atSpot(S, feet) -> CFrame -- a DJ at a spot faces the crowd exactly (B.Facing, plan -x), so its gear
 --                                    -- animations' targets hold
 --   ClubLifeDj.djLoop(S, npc)           -- the DJ's act, by its role, each Tick, till its body goes or the club gives a
---                                    -- lent body back (npc.djStop): below
+--                                    -- lent body back (npc.guestRequest): below
 --   ClubLifeDj.djWalk(S, npc, pts, face?)
 --       -- walks a DJ along pts (feet positions, the first where it stands) at WalkSpeed, its walk playing at the
 --       -- stride's rate, facing the way it goes, or the world direction face throughout when given (a sidestep: the
@@ -183,11 +183,14 @@ local function actTick(S: S, npc: State.Npc, a: Act)
 end
 
 function ClubLifeDj.djLoop(S: S, npc: State.Npc)
+	local request = npc.guestRequest
 	local a = loadAct(npc)
+	if npc.guestRequest ~= request then
+		return
+	end
 	NpcBody.animate(npc)
-	npc.djStop = nil
-	-- a lent body (the guest set's) stops once the club gives it back (djStop)
-	while npc.model.Parent ~= nil and not npc.djStop do
+	-- a lent body (the guest set's) stops once the club gives it back, even if the same body returns
+	while npc.model.Parent ~= nil and npc.guestRequest == request do
 		if npc.moving or npc.role == nil or npc.role == LEAVING then
 			-- walking, or on its way in or out: the walk animates it
 			a.acting, a.playing = nil, nil
@@ -221,6 +224,9 @@ local function walkLegs(S: S, npc: State.Npc, id: number, pts: { Vector3 }, face
 	local done = ClubAnim.walk(npc, legs, function(): boolean
 		return npc.walkId == id and npc.model.Parent ~= nil
 	end)
+	if npc.walkId ~= id then
+		return false
+	end
 	if done and npc.model.Parent ~= nil then
 		ClubAnim.pose(npc, pts[#pts], S.geo.boothFacing)
 	end

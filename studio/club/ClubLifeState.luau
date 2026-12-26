@@ -72,7 +72,7 @@ type StaffSpeech = typeof(require(game:GetService("ServerScriptService").DalbitN
 
 -- An NPC: NpcBody's record (model, root, humanoid, animator, align, name, cfg, baseTracks...) with the club's fields:
 -- group, area, spot, seat, approach, clubber, dances, glass, dropTrack, role, slot, moving, aside, walkId, tween,
--- djStop, look, castKind and castSlot (the fixed cast's: ClubLifeNames.CastKind, and its place in castLooks or
+-- guestRequest (the current loan), look, castKind and castSlot (the fixed cast's: ClubLifeNames.CastKind, and its place in castLooks or
 -- vipLooks), leaving (an extra dancer on its way out), outside (ClubLifeExit's: past the venue's door). A table keyed by name, its values any: a typed record (NpcBody's fields and these) would check every
 -- read, and ClubLifeDancer reads area, spot and glass with no nil check and hands the record to ClubDance as its Npc.
 export type Npc = { [string]: any }
@@ -80,6 +80,7 @@ export type Npc = { [string]: any }
 export type TripKey = Cast.DancerLook | string
 export type Guest = {
 	req: GuestSet.Request,
+	releaseTrip: (() -> ())?,
 	key: string,
 	star: string,
 	tracks: number?,
