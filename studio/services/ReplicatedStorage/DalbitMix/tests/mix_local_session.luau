@@ -325,6 +325,26 @@ test(
 	end
 )
 
+test("a B2B guest can monitor only the owned deck in the control venue", function()
+	local s, pub = session()
+	pub.decks[Deck.A].owner = STRANGER
+	expect(MixLocalSession.publish(s, attributes(pub, REV + 1, nil), AT) == nil)
+	expect(MixLocalSession.controls(s, true, nil), "guest lost the DJ clock")
+	expect(not MixLocalSession.controls(s, true, Deck.A), "other DJ cue leaked")
+	expect(MixLocalSession.controls(s, true, Deck.B), "guest lost PHONES")
+	expect(not MixLocalSession.controls(s, false, Deck.B), "background PHONES leaked")
+	expect(not MixLocalSession.controls(s, false, nil), "background took DJ clock")
+end)
+
+test("control transfer discards unacknowledged private changes in a retained public graph", function()
+	local s = session()
+	button(s, DeckPart.Play, Deck.B, AT)
+	expect(deck(s, Deck.B).playing, "no prediction")
+	MixLocalSession.release(s, AT + GAP)
+	expect(MixLocalSession.pending(s) == 0 and not deck(s, Deck.B).playing, "prediction leaked")
+	expect(deck(s, Deck.A).playing, "public deck stopped")
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

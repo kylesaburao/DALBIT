@@ -15,9 +15,8 @@
 --     MixOnAir instance on a client (one per rig) runs its own prediction; they agree because each reads the same
 --     engine's state for the venue;
 --   - otherwise the house source it was given;
---   - while handed on a client that has no deck audio for the venue (MixBound bound it elsewhere, or its chain isn't built
---     yet), the house source, warned once.
---   Prepare on LOAD: while this client is bound to the venue (MixBound), each key a deck of the venue's state loads (its Track
+--   - while handed on a client that has no deck audio for the venue (its chain isn't built yet), the house source, warned once.
+--   Prepare on LOAD: while the venue's chain exists, each key a deck of the venue's state loads (its Track
 --   attribute set to a key), and each already loaded as it binds, is handed to the rig's prepare once.
 --   MixOnAir.new(zone, scope, engine?) -> OnAir?   nil when no enabled venue plays that zone (the rig then follows the house
 --       alone). Its watches live in scope: the caller cleans it when the rig's session stops. engine: the DJ's engine for
@@ -26,9 +25,7 @@
 -- Types: Source, OnAir (RigStadium's, by shape), Engine. ModuleScript at ReplicatedStorage.DalbitPlayer.MixOnAir. Mirror of
 -- studio/player/client/MixOnAir.luau. Its pure parts are tested by ReplicatedStorage's DalbitMix/tests/mix_on_air_rules.luau and
 -- mix_on_air_local.luau.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local LineWhenChild = require("./LineWhenChild")
+local MusicBinding = require("../DalbitSound/MusicBinding")
 local MixBound = require("./MixBound")
 local ListenerClock = require("../DalbitMix/ListenerClock")
 local MixEngine = require("./MixEngine")
@@ -91,79 +88,59 @@ function MixOnAir.new(zone: string, scope: Scope.Scope, engine: Engine?): OnAir?
 	local names = entry.names
 	local showDeck: unknown, showAt: unknown = nil, nil -- the state's published switch, as last read
 	local handAt: unknown = nil
-	local here = false -- this client is bound to the venue
+	local localDj = false
 	local state: Instance? = nil
-	local view = MixOnAirLocal.new(deckEngine, names.audio) -- the deck lit and each deck's loaded key while bound
+	local view = MixOnAirLocal.new(deckEngine, names.audio) -- the deck lit and each deck's loaded key while active
 	local players: { [string]: AudioPlayer } = {} -- each deck's local player, as last found
 	local prepare: ((trackKey: string) -> boolean)? = nil
 	local warned = false
 
-	local function readShow()
-		local config = state
-		showDeck = if config ~= nil then config:GetAttribute(SHOW.ShowDeck) else nil
-		showAt = if config ~= nil then config:GetAttribute(SHOW.ShowAt) else nil
-	end
-	local function readTrack(deck: string)
-		local config = state
-		local value = if config ~= nil then config:GetAttribute(TRACKS[deck]) else nil
-		MixOnAirLocal.loadPublished(view, deck, value, prepare)
-	end
 	-- the engine changed the venue's merged state: the published values read now, so the hand-back reads the echo's burst
 	local function readEngine(container: string)
 		if container ~= names.audio then
 			return
 		end
-		local config = state
+		local config = MixEngine.configuration(container)
+		if state ~= config then
+			state = config
+			MixOnAirLocal.reset(view)
+			table.clear(players)
+		end
+		showDeck = if config ~= nil then config:GetAttribute(SHOW.ShowDeck) else nil
+		showAt = if config ~= nil then config:GetAttribute(SHOW.ShowAt) else nil
 		local tracks: { [string]: unknown } = {}
 		for deck, name in TRACKS do
 			tracks[deck] = if config ~= nil then config:GetAttribute(name) else nil
+			MixOnAirLocal.loadPublished(view, deck, tracks[deck], prepare)
 		end
 		local published: MixOnAirLocal.Published = {
-			showDeck = if config ~= nil then config:GetAttribute(SHOW.ShowDeck) else nil,
-			showAt = if config ~= nil then config:GetAttribute(SHOW.ShowAt) else nil,
+			showDeck = showDeck,
+			showAt = showAt,
 			tracks = tracks,
 		}
 		MixOnAirLocal.update(view, published, ListenerClock.now(), prepare)
 	end
 
-	LineWhenChild(ReplicatedStorage, SoundNames.Inst.SoundSync, scope, function(sync: Instance)
+	scope:add(MusicBinding.watchSync(function(sync, current)
 		local key = SoundNames.Prefix.HandAt .. zone
+		local djKey = SoundNames.Prefix.LocalDj .. zone
 		local function readHanded()
-			handAt = sync:GetAttribute(key)
-		end
-		readHanded()
-		scope:add(sync:GetAttributeChangedSignal(key):Connect(readHanded))
-	end)
-
-	MixBound.watch(scope, function(bound: MixBound.Entry, session: Scope.Scope)
-		if bound.id ~= entry.id then
-			return
-		end
-		here = true
-		session:add(function()
-			here, state, showDeck, showAt = false, nil, nil, nil
-			MixOnAirLocal.reset(view)
-			table.clear(players)
-		end)
-		session:add(deckEngine.changed:Connect(readEngine))
-		LineWhenChild(ReplicatedStorage, names.state, session, function(config: Instance)
-			state = config
-			readShow()
-			for _, deck in Deck.Ids do
-				readTrack(deck)
+			if current() then
+				handAt = sync:GetAttribute(key)
+				localDj = sync:GetAttribute(djKey) == true
 			end
-			session:add(config.AttributeChanged:Connect(function(attribute: string)
-				if attribute == SHOW.ShowDeck or attribute == SHOW.ShowAt then
-					readShow()
-				end
-				for deck, name in TRACKS do
-					if attribute == name then
-						readTrack(deck)
-					end
-				end
-			end))
-		end)
-	end)
+		end
+		local hand = sync:GetAttributeChangedSignal(key):Connect(readHanded)
+		local dj = sync:GetAttributeChangedSignal(djKey):Connect(readHanded)
+		readHanded()
+		return function()
+			hand:Disconnect()
+			dj:Disconnect()
+			handAt, localDj = nil, false
+		end
+	end))
+	scope:add(deckEngine.changed:Connect(readEngine))
+	readEngine(names.audio)
 
 	-- the deck's local player, found again once it has gone
 	local function playerOf(deck: string): AudioPlayer?
@@ -187,13 +164,13 @@ function MixOnAir.new(zone: string, scope: Scope.Scope, engine: Engine?): OnAir?
 		end
 		return function(): (AudioPlayer?, string?)
 			local now = ListenerClock.now()
-			local handed = Transport.handDelay(handAt, now, here and ListenerClock.holdsDeck()) == 0
+			local handed = Transport.handDelay(handAt, now, localDj) == 0
 			if not handed then
 				return house()
 			end
 			local deck = MixOnAirLocal.lit(view, showDeck, showAt, now)
-			local player = if here and deck ~= nil then playerOf(deck) else nil
-			local pick = MixOnAirRules.pick(handed, here and (deck == nil or player ~= nil), deck)
+			local player = if state ~= nil and deck ~= nil then playerOf(deck) else nil
+			local pick = MixOnAirRules.pick(handed, state ~= nil and (deck == nil or player ~= nil), deck)
 			if pick == Pick.Deck and deck ~= nil then
 				return player, MixEngine.playingTrack(names.audio, deck) or MixOnAirLocal.key(view, deck)
 			elseif pick == Pick.Dark then

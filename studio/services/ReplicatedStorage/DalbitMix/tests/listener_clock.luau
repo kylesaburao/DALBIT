@@ -196,6 +196,31 @@ test("a press during takeover cannot overlap house audio, including on a fresh b
 	expect(due[A].playing and s.wakeAt == nil and Transport.handDelay(handAt, handAt, false) == 0)
 end)
 
+test("owning another venue reschedules house and deck together without stealing the DJ shortcut", function()
+	local s = MixLocalSession.new(1, function()
+		return nil
+	end, false)
+	local incoming = jumpState()
+	local hand = incoming.decks[A].anchor + MixConfig.Takeback.HandLeadSeconds
+	local server = hand + BUFFER / 2
+	expect(MixLocalSession.publish(s, MixState.encode(incoming), server) == nil)
+	local calls = 0
+	local off = ListenerClock.onChange(function()
+		calls += 1
+		local now = ListenerClock.shifted(server, ListenerClock.holdsDeck(), BUFFER)
+		local targets = assert(MixLocalSession.targets(s, now, {}, true, hand))
+		expect(targets[A].playing == (Transport.handDelay(hand, now, false) == 0), "house and deck disagree")
+		expect(targets[A].playing == (calls == 1), "other venue jumped the lead")
+	end)
+	ListenerClock.setHoldsDeck(true)
+	ListenerClock.setHoldsDeck(true)
+	ListenerClock.setHoldsDeck(false)
+	off()
+	ListenerClock.setHoldsDeck(true)
+	ListenerClock.setHoldsDeck(false)
+	expect(calls == 2, "stale or duplicate clock subscription")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

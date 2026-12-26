@@ -1,5 +1,5 @@
 --!strict
--- MixLocalSession: one bound venue's mix as the DJ's client holds it (brief 61 item 193; docs/detail-notes/61/dj-latency-audit.md
+-- MixLocalSession: one active venue's mix as the DJ's client holds it (brief 61 item 193; docs/detail-notes/61/dj-latency-audit.md
 -- "Local-first contract" section 2): the venue's published state decoded from its attributes, this player's echo applied to a
 -- MixLocal, and the merged state every reader plays, draws and chooses verbs from. Pure Luau, no Roblox API; requires
 -- MixAudioRules, MixJudge, MixLocal, MixNames and MixState. MixEngine holds one per built venue chain and is its only
@@ -10,6 +10,7 @@
 --       MixNames.Echo (Attr.ack) at the published Attr.Rev into the MixLocal (the first publish is the echo before the first
 --       press), resets the MixLocal when the published state shows the player owns neither deck, then merges
 --   MixLocalSession.setCap(s, capEndsAt, now)   the line strip's CapEndsAt for the running turn (nil: none)
+--   MixLocalSession.release(s, now)   drop private predictions on loss of control, keeping published transport
 --   MixLocalSession.press(s, wire, now) -> (Wire?, string?)   MixLocal.press over the published state, then merges: the stamped
 --       request to send, or nil and why (Refusal.NoState before any publish)
 --   MixLocalSession.set(s, wire, now) -> string?             MixLocal.set, then merges: nil when the value applies, else why
@@ -23,6 +24,7 @@
 --   MixLocalSession.targets(s, now, durations, listener?, handAt?) -> { [deck]: DeckTarget }?   refresh, then MixAudioRules.targets of the merged
 --       state: what the engine plays (nil before any publish). transport holds each audible deck until the next
 --       anchor on listener time. wakeAt is the earliest outstanding anchor, superseded on each pass.
+--   MixLocalSession.controls(s, bound, deck?) -> boolean   local DJ for this venue or this particular PHONES branch
 --   MixLocalSession.owns(state, userId) -> boolean   the player owns a deck of the state
 --   MixLocalSession.lights(merged, published, userId) -> MixState?   the state a venue's lights follow on this client: the
 --       merged state while it shows the player owning a deck (the DJ's own lights at once, item 193.5), else the published one
@@ -79,6 +81,14 @@ function MixLocalSession.owns(state: MixState.MixState, userId: number): boolean
 		end
 	end
 	return false
+end
+
+function MixLocalSession.controls(s: Session, bound: boolean, deck: string?): boolean
+	local state = s.published
+	if not bound or state == nil then
+		return false
+	end
+	return if deck ~= nil then state.decks[deck].owner == s.ctx.userId else MixLocalSession.owns(state, s.ctx.userId)
 end
 
 function MixLocalSession.lights(
@@ -144,6 +154,12 @@ end
 
 function MixLocalSession.setCap(s: Session, capEndsAt: number?, now: number)
 	s.ctx.capEndsAt = capEndsAt
+	MixLocalSession.refresh(s, now)
+end
+
+function MixLocalSession.release(s: Session, now: number)
+	MixLocal.reset(s.l)
+	table.clear(s.transport)
 	MixLocalSession.refresh(s, now)
 end
 

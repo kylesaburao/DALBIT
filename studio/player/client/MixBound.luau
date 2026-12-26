@@ -1,6 +1,6 @@
 --!strict
 -- MixBound: the venue this client's player DJ parts are bound to (brief 61 items 140 and 146 to 148), the one general rebind
--- the DJ panel (MixPanel), the decks' audio (MixEngine), the line's HUD (MixLineHud), the DJ LINE panel (DjLine) and the venue
+-- the DJ panel (MixPanel), the decks' controls (MixEngine), the line's HUD (MixLineHud), the DJ LINE panel (DjLine) and the venue
 -- rig's on-air source (MixOnAir) share. The choice is MixBind's (pure): the venue whose decks the player owns a deck of, or whose
 -- line holds them (MixVenueNames.Attr.LineVenue), else the one Kit.DjLine.MusicAreaAttribute names, else the venue bound now,
 -- else the first (the hall). Roblox glue: it reads each enabled venue's state Configuration (MixVenues' names.state under
@@ -126,7 +126,12 @@ function MixBound.watch(scope: Scope.Scope, onBind: OnBind)
 				configs[id] = nil
 				watching[id]:clean()
 				watching[id] = nil
-				update()
+				local replacement = ReplicatedStorage:FindFirstChild(child.Name)
+				if replacement ~= nil then
+					track(replacement)
+				else
+					update()
+				end
 			end
 		end
 	end

@@ -21,8 +21,9 @@
 --                                             -- (TimePosition), playing (IsPlaying) and tolerance; returns stop,
 --                                             -- play (booleans) and seek (the TimePosition to set, or nil)
 --   Transport.preload(read, load)           -- reconcile the initial and changed NextAsset, returning refresh and cleanup
+--   Transport.handAt(value) -- a finite published handoff stamp or nil
 --   Transport.handDelay(at, now, dj)        -- remaining time on this client's music clock, nil for house, zero for decks
---   Transport.held(handed, mark, seen)        -- whether a client holds its copy stopped for a player DJ's hand-over
+--   Transport.held(remaining, mark, seen)        -- whether a client holds its copy stopped for a player DJ's hand-over
 --                                             -- (SoundSync's Handed_<zone>, Playlists.hand), and the mark it keeps:
 --                                             -- seen is the copy's { start (TrackStart), asset } now; while handed it
 --                                             -- holds, marking the track it had; after, it holds on while the copy
@@ -109,15 +110,24 @@ function Transport.preload(read: () -> (unknown, string), load: (string) -> () -
 	return refresh, clear
 end
 
-function Transport.handDelay(at: unknown, now: number, dj: boolean): number?
-	if type(at) ~= "number" then
-		return nil
-	end
-	return if dj then 0 else math.max(0, at - now)
+function Transport.handAt(value: unknown): number?
+	return if type(value) == "number" and math.abs(value) < math.huge then value else nil
 end
 
-function Transport.held(handed: boolean, mark: Mark?, seen: Mark): (boolean, Mark?)
-	if handed then
+function Transport.handDelay(at: unknown, now: number, dj: boolean): number?
+	local stamp = Transport.handAt(at)
+	if stamp == nil then
+		return nil
+	end
+	return if dj then 0 else math.max(0, stamp - now)
+end
+
+function Transport.held(remaining: number?, mark: Mark?, seen: Mark): (boolean, Mark?)
+	-- A change of clock mode can move us back into the lead. The house still owns that interval.
+	if remaining ~= nil and remaining > 0 then
+		return false, nil
+	end
+	if remaining == 0 then
 		return true, if mark ~= nil then mark else seen
 	end
 	if mark ~= nil and mark.start == seen.start and mark.asset == seen.asset then
