@@ -460,18 +460,18 @@ local trayOps: TrayCarry.Ops = {
 		end
 		return got
 	end,
-	setDown = function(ticket: any, tray: any): boolean
+	setDown = function(ticket: any, tray: any): (boolean, Player?)
 		local fn = FoodBus.setDown
 		if fn == nil then
 			warnOnce(TrayCarry.WARN.NotLaid, "LifeJobs: FoodBus.setDown is not filled: the tray keeps its pieces")
-			return false
+			return false, nil
 		end
-		local ok, laid = pcall(fn, ticket, tray)
+		local ok, laid, diner = pcall(fn, ticket, tray)
 		if not ok then
 			warnOnce(TrayCarry.WARN.NotLaid, "LifeJobs: FoodBus.setDown failed: " .. tostring(laid))
-			return false
+			return false, nil
 		end
-		return laid == true
+		return laid == true, diner
 	end,
 	measure = measureTray,
 	placeHeld = function(who: any, tray: any)

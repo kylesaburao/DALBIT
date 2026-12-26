@@ -66,7 +66,7 @@ export type StaffBusApi = {
 	unload: ((ticketId: number) -> ())?,
 	greet: ((taker: any) -> number?)?,
 	carry: ((taker: any, ticketId: number) -> boolean)?,
-	setDown: ((taker: any, ticketId: number) -> boolean?)?,
+	setDown: ((taker: any, ticketId: number) -> (boolean?, { ticket: any, diner: Player }?))?,
 	setPlayerTickets: ((fn: ((taker: any) -> ({ number }, boolean))?) -> ())?,
 }
 export type Ctx = {
@@ -82,6 +82,7 @@ export type Ctx = {
 	menu: { [string]: string },
 	held: () -> { [string]: boolean },
 	done: (player: Player, verb: string) -> (),
+	fed: (worker: Player, diner: Player, ticket: number) -> (),
 	front: FrontJobs.FrontJobs,
 	team: WorkTeam.Team,
 	tableParty: (kind: string, key: string) -> string,

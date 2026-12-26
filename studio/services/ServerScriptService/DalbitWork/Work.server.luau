@@ -226,6 +226,9 @@ local jobs = Jobs.new({
 		return held
 	end,
 	done = done,
+	fed = function(worker, diner, ticket)
+		ProfileApi.fed:Fire(worker, diner, ticket)
+	end,
 	front = front,
 	team = team,
 	heldTool = WorkGear.held,

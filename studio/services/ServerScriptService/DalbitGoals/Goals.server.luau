@@ -9,7 +9,7 @@
 -- GoalsWorkId (that goal's id, the GoalsConfig key, nil with none; set and cleared with GoalsWork) and takes
 -- ReplicatedStorage.DalbitGoals.Request (RemoteEvent, (action, slot?, day?): SWAP a TONIGHT slot, HIDE the FIRST NIGHT pill;
 -- GoalsRequests admits it, one per GoalsConfig.Request.Gap a player and action). Names: GoalsNames.
--- Expects of ProfileApi (mb1's): the signals granted, stat and purchased, and the functions GoalsTypes.Api names. A player's
+-- Expects of ProfileApi (mb1's): the signals granted, fed, stat and purchased, and the functions GoalsTypes.Api names. A player's
 -- goals load on the first authoritative read or save. Earlier signals wait in GoalsRun.
 -- DANCE IN ECLIPSE: GoalsDanceWatch (the character's Dancing attribute, SoundSync's ECLIPSE track, and each Enter or Visit
 -- grant's area) makes the Song events; ProfileApi grants nothing for it.
@@ -220,6 +220,7 @@ task.spawn(function()
 end)
 
 -- ---------------------------------------------------------------- the signals
+scope:add(ProfileApi.fed:Connect(run.fed))
 scope:add(ProfileApi.granted:Connect(function(player: Player, grant: GoalsTypes.Grant)
 	local areaEntry = grant.kind == ProfileApi.Kind[N.Grant.Enter] or grant.kind == ProfileApi.Kind[N.Grant.Visit]
 	if dance ~= nil and areaEntry and grant.area ~= nil then

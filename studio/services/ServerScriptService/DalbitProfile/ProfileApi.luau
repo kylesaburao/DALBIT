@@ -16,6 +16,7 @@
 --     ProfileApi.loaded     (player)   once per session, when the player's saved profile has loaded (at join, or later
 --                           when a retry or a save succeeded)
 --     ProfileApi.closed     (player)   after leave saves settle, including shutdown
+--     ProfileApi.fed        (worker, diner, ticket)   once on a verified Carry to a seated player. No grant.
 --     ProfileApi.stat       (player, statName, delta)   on every stat bump (a counter a grant carries)
 --     ProfileApi.purchased  (player, itemId, currency, gift, paymentId?)   a shop item bought: currency ProfileApi.Currency.Moon or
 --                           Robux; gift true when the buyer paid for another player. For a Robux pack itemId is the pack
@@ -89,6 +90,7 @@ ProfileApi.closed = ProfileSignal.new() :: ProfileSignal.Signal<Player>
 ProfileApi.loaded = ProfileSignal.new() :: ProfileSignal.Signal<Player>
 ProfileApi.granted = ProfileSignal.new() :: ProfileSignal.Signal<Player, Grant>
 ProfileApi.stat = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, number>
+ProfileApi.fed = ProfileSignal.new() :: ProfileSignal.Signal<Player, Player, number>
 ProfileApi.purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean, string?>
 
 -- the working side, set once by the profile server (bind); until then every call warns

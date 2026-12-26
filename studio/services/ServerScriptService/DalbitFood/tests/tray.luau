@@ -423,6 +423,38 @@ local function groupTray(bus: any): any
 	return FoodTray.new(mg, emptyPlan, { TableDetail = noRecipes, Spots = jobSpots })
 end
 
+test("only a real lay on a current tray for a seated player confirms a diner", function()
+	local diner = {}
+	local seated = "G1"
+	local entries = { {} }
+	local t = FoodTray.new(m2, {
+		plan = function(ticket)
+			return { pieces = {}, owner = ticket.owner }
+		end,
+		place = function()
+			return entries
+		end,
+	}, { TableDetail = noRecipes, Spots = jobSpots }, function()
+		return seated, nil
+	end)
+	local ticket = { id = 90, key = "G1", owner = diner }
+	local function layOne()
+		local trayModel = t.trayFor(ticket)[1]
+		local laid, player = t.setDown(ticket, trayModel)
+		eq(laid, true, "normal tray handoff")
+		return player
+	end
+	local old = t.trayFor(ticket)[1]
+	eq(layOne(), diner, "current tray")
+	local _, stale = t.setDown(ticket, old)
+	eq(stale, nil, "replaced tray")
+	seated = "G2"
+	eq(layOne(), nil, "moved away")
+	seated = "G1"
+	entries = {}
+	eq(layOne(), nil, "empty lay")
+end)
+
 test("setDown at a seat group found by its holder path empties the tray and lays nothing", function()
 	local t = groupTray({})
 	local before = placed

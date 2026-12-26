@@ -71,14 +71,14 @@ local function world(fills: { [number]: any }, downs: { [string]: boolean }?)
 			end
 			return if type(f) == "table" then f.raw else nil
 		end,
-		setDown = function(_, t)
+		setDown = function(order, t)
 			table.insert(w.laid, t.name)
 			local d = downs and downs[t.name]
 			local laid = if d == nil then true else d
 			if laid then
 				t.pieces = {}
 			end
-			return laid
+			return laid, order.owner
 		end,
 		measure = function(t)
 			if t.noBoard then
@@ -220,10 +220,14 @@ end)
 test("two trays are stacked on the one grip, set down one by one; any true carries", function()
 	local w = world({ [1] = 2 }, { ["T1.2"] = false })
 	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
-	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
+	local order = ticket(1)
+	order.owner = {}
+	TrayCarry.handStep(hand, who, carryStep({ order }), sets, w.ops)
 	eq(#w.gripped, 2, "both gripped")
 	eq(w.stacked, 1, "the second on the first")
-	eq(TrayCarry.setDown(hand, 1, w.ops), true, "one true")
+	local carried, receipt = TrayCarry.setDown(hand, 1, w.ops)
+	eq(carried, true, "one true")
+	eq(receipt, nil, "a partial lay never confirms a delivery")
 	eq(#w.laid, 2, "setDown per tray")
 	eq(TrayCarry.finish(sets, 1, w.ops), D.Carried, "carried after the last true")
 end)

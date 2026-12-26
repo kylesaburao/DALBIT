@@ -243,23 +243,55 @@ local function pressDeliver(
 	env: JobTypes.Env,
 	p: JobTypes.PlayerJob,
 	q: { jobs: { JobTypes.Job } },
-	k: JobTypes.Kitchen
+	k: JobTypes.Kitchen,
+	offered: number?
 )
 	local ctx = env.ctx
-	local t = if p.ticket ~= nil then ctx.KitchenModule.get(k, p.ticket) else nil
+	local job, id = p.job, p.ticket
+	if job == nil or id == nil or offered ~= id or job.kind ~= Kind.Carry or job.ticket ~= id then
+		return
+	end
+	local t = ctx.KitchenModule.get(k, id)
+	local function current(): boolean
+		return t ~= nil
+			and t.job == job
+			and job.staff == p.player
+			and not job.done
+			and env.players[p.player] == p
+			and p.job == job
+			and p.ticket == id
+			and ctx.kitchen() == k
+			and k.q == q
+			and table.find(q.jobs, job) ~= nil
+			and ctx.KitchenModule.get(k, id) == t
+	end
+	if not current() then
+		return
+	end
+	local diner: Player? = nil
 	-- only a kitchen tray is the player's set; a bar lane's drink is laid by Food as it always is
 	local ticket = if t ~= nil and JobRules.carryFrom(t, ctx.Kit.Food.Kitchen.Zone) ~= nil then p.ticket else nil
 	local setDown = ctx.StaffBus.setDown
 	if ticket ~= nil and setDown == nil then
 		env.ctx.say(SAY.NoSetDown, "DalbitWork.JobPress: no StaffBus.setDown, so the tray is not laid by the player")
 	elseif ticket ~= nil and setDown ~= nil then
-		local ok, laid = pcall(setDown, p.player, ticket)
+		local ok, laid, receipt = pcall(setDown, p.player, ticket)
 		if not ok or laid == nil then
 			env.ctx.say(SAY.SetDown, "DalbitWork.JobPress: StaffBus.setDown laid no set: " .. tostring(laid))
+		elseif laid and receipt and receipt.ticket == t and receipt.diner == t.owner and t.owner ~= p.player then
+			diner = receipt.diner
 		end
-		PlayerBody.bow(p.player, env.ctx.Kit.Npc.Anim.TraySetDown, env.ctx.say)
+		if not current() then
+			return
+		end
 	end
 	finish(env, p, q, Verb.Carry)
+	if diner and job.done and env.players[p.player] == p then
+		ctx.fed(p.player, diner, id)
+	end
+	if ticket ~= nil and setDown ~= nil then
+		PlayerBody.bow(p.player, env.ctx.Kit.Npc.Anim.TraySetDown, env.ctx.say)
+	end
 end
 
 -- the tool check: an offer with a target needs a work tool out, and its own tool when it names one
@@ -335,7 +367,7 @@ local function press(
 	elseif verb == Offer.Carry then
 		pressCarry(env, p, q, k, offer)
 	elseif verb == Offer.Deliver then
-		pressDeliver(env, p, q, k)
+		pressDeliver(env, p, q, k, offer.ticket)
 	elseif verb == Offer.Mix then
 		if p.mix ~= nil then
 			return

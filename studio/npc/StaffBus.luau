@@ -28,7 +28,7 @@
 --                                   -- hand (the left for a LEFT-HANDED player), stacked as an NPC's, the CarryTray
 --                                   -- animation playing; true when it is in hand now, false while it waits on the rack
 --                                   -- (the next step takes it) or there is no such ticket (warned)
---   StaffBus.setDown(taker, ticketId) -> boolean? -- TrayCarry.setDown for that hand: FoodBus.setDown per board, the set
+--   StaffBus.setDown(taker, ticketId) -> boolean?, Receipt? -- TrayCarry.setDown for that hand: FoodBus.setDown per board, the set
 --                                   -- marked carried, so the ticket's delivery fires Delivered with carried = true; nil
 --                                   -- when the hand holds no such set
 --   StaffBus.stow(taker, tool)      -- the TRAY Tool put away: the held trays ride hidden inside tool (parented there,
@@ -54,7 +54,7 @@
 --   StaffBus.stepHand(book, taker, step, sets, ops) -- TrayCarry.handStep for the taker's hand. A stowed hand is skipped
 --                                          -- while step still lists every set it holds; when a job of one ended, only
 --                                          -- the ended sets are let go (it takes nothing while stowed)
---   StaffBus.lower(book, taker, id, ops) -> boolean? -- TrayCarry.setDown on the taker's hand; nil with no hand or set
+--   StaffBus.lower(book, taker, id, ops) -> boolean?, Receipt? -- TrayCarry.setDown on the taker's hand; nil with no hand or set
 --   StaffBus.stowHand(book, taker, tool)   -- the hand marked stowed in tool (the caller moves the trays)
 --   StaffBus.unstowHand(book, taker)       -- the hand out again, marked to re-grip on its next step
 --   StaffBus.bodyGone(book, taker, ops)    -- the taker's character removed: every tray of the hand loosed (ops.loose,
@@ -85,7 +85,7 @@ StaffBus.postOf = nil :: ((name: string) -> (Vector3?, Vector3?))?
 StaffBus.liftLoad = nil :: (() -> Vector3?)?
 StaffBus.lowerPickup = nil :: (() -> Vector3?)?
 StaffBus.carry = nil :: ((taker: any, ticketId: number) -> boolean)?
-StaffBus.setDown = nil :: ((taker: any, ticketId: number) -> boolean?)?
+StaffBus.setDown = nil :: ((taker: any, ticketId: number) -> (boolean?, TrayCarry.Receipt?))?
 StaffBus.stow = nil :: ((taker: any, tool: any) -> ())?
 StaffBus.unstow = nil :: ((taker: any) -> ())?
 StaffBus.playerTickets = nil :: PlayerTickets?
@@ -206,10 +206,10 @@ function StaffBus.hold(
 	return holdsId(book.hands[taker].hand, ticket.id)
 end
 
-function StaffBus.lower(book: Book, taker: any, id: number, ops: TrayCarry.Ops): boolean?
+function StaffBus.lower(book: Book, taker: any, id: number, ops: TrayCarry.Ops): (boolean?, TrayCarry.Receipt?)
 	local holder = book.hands[taker]
 	if holder == nil then
-		return nil
+		return nil, nil
 	end
 	return TrayCarry.setDown(holder.hand, id, ops)
 end
