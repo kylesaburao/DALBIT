@@ -12,20 +12,23 @@ Read [independent validation](reviews/astra-persistent-4437a1708-20261226T054101
 before releasing a change. Keep settlement off. The one gate exception in
 brief 90 was used for the formatter repair at 96f3c98b1.
 
-Through 96f3c98b1, 26 High findings have fixes on main and VD-12 has a
+Through ca0bd6966, 28 High and seven Medium findings have fixes on main and VD-12 has a
 partial safeguard. Wrap history survives a failed read, but a bite during
 the outage still needs recovery. See the [code review](reviews/astra-persistent-4437a1708-20261226T054101Z/code-review.md)
 for test scope and unresolved cases. For ACCOUNT-17 preserve incomplete
 progress and honor the next legitimate completion once. Do not activate a
 new writer while older writers can replace its evidence. No production
-data changes or Roblox publication.
+data changes or Roblox publication. The local, test-only proof at 4a3f543f6
+passed 14 cases. It is separate from the runtime. Use the review's remaining
+writer scenarios before integrating production code. Keep the current project
+handoff process.
 
-Current assignments for this session only: b1 profile and work (TestPlace),
-b2 repository tools (offline), b3 gameplay (TestPlace3). TestPlace2 is
-available for additional checks. The director holds MOONLIGHT. Rojo command
+The first deliveries covered profile and work (TestPlace), repository tools
+(offline), gameplay and HUD (TestPlace3). Reassign on resume. Rojo command
 39372 serves 34872–34875 with auto-pull. All four connected through Rojo
-7.8.1. Recheck before reuse. At dba9cef6f MOONLIGHT and TestPlace matched
-all mapped sizes. TestPlace3 also had six unmapped ScratchNeedle modules.
+7.8.1. Recheck before reuse. At ca0bd6966 MOONLIGHT and TestPlace3 matched
+all mapped sizes. TestPlace3 retained six unmapped ScratchNeedle modules.
+TestPlace at dba9cef6f passed dining turnover with a free order.
 TestPlace2 connected at ada8f6128. The user said “Set a standing rule to
 default to the newest ROJO version.” See docs/ops/rojo.md.
 
