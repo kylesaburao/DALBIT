@@ -1,0 +1,2 @@
+{"id":"director:1","writer":"director","seq":1,"t":"2026-12-26T23:34:40.042Z","task":"director:brief90-kitchen","kind":"start","owner":"director","title":"FOOD-07 VD-22 service routing","cwd":"/private/tmp/b90c-kitchen","branch":"b90c-kitchen","host_pid":30931}
+{"id":"director:2","writer":"director","seq":2,"t":"2026-12-26T23:41:55.563Z","task":"director:brief90-kitchen","kind":"step","stage":"tests","n":3,"total":4}
