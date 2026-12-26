@@ -123,7 +123,10 @@ if table.find(Kit.Profile.Counters, MixLineNames.Stat.GreatSets) == nil then
 end
 
 -- The attached seam carries an explicit legacy or candidate selection for every venue.
-local work = DeckHooks.awaitWork()
+scope:add(script.Destroying:Connect(function()
+	scope:clean()
+end))
+local work = DeckHooks.awaitWork(scope)
 if work == nil then
 	return
 end
@@ -502,6 +505,3 @@ scope:add(function()
 		showArea(player, nil)
 	end
 end)
-scope:add(script.Destroying:Connect(function()
-	scope:clean()
-end))

@@ -152,15 +152,11 @@ local function grant(player: Player, state: State.State, ok: boolean, e: any): b
 end
 local scope = Scope.new()
 roles.start({ H = {}, scope = scope, watch = function() end, toast = function() end, stateOf = stateOf, grant = grant })
-local function delayStartup(seconds: number, run: () -> ())
-	schedule(now() + seconds, run)
-end
 local workSelection: ProfileBookings.Selection? = nil
-local waiting = coroutine.create(function()
-	workSelection = ProfileApi.awaitBookings(DeckHooks.AttachWaitSeconds, delayStartup, resume)
-end)
-resume(waiting)
-eq(coroutine.status(waiting), "suspended", "pending Profile")
+scope:add(ProfileApi.onBookingsReady(function(choice)
+	workSelection = choice
+end))
+eq(workSelection, nil, "pending Profile")
 runtime = Runtime.new({
 	api = ProfileApi,
 	bookings = profile,
@@ -310,20 +306,18 @@ local function startupOrders()
 					binding.bind(if injected then profile else nil)
 				end,
 				W = function()
-					local choice = assert(
-						binding.await(DeckHooks.AttachWaitSeconds, DeckHooks.delay, resume),
-						"Profile unavailable"
-					)
-					eq(choice.bookings, if injected then profile else nil, "Work choice " .. order)
-					local attached = table.clone(seamCtx)
-					attached.seat = function()
-						return true
-					end
-					attached.bookings = if choice.bookings ~= nil then api else nil
-					cleanup:add(DeckHooks.attachWork(DeckSeats.new(attached)))
+					cleanup:add(binding.watch(function(choice)
+						eq(choice.bookings, if injected then profile else nil, "Work choice " .. order)
+						local attached = table.clone(seamCtx)
+						attached.seat = function()
+							return true
+						end
+						attached.bookings = if choice.bookings ~= nil then api else nil
+						cleanup:add(DeckHooks.attachWork(DeckSeats.new(attached)))
+					end))
 				end,
 				M = function()
-					selected = DeckHooks.awaitWork()
+					selected = DeckHooks.awaitWork(cleanup)
 					calls += 1
 				end,
 			}
@@ -349,31 +343,64 @@ local function startupOrders()
 			cleanup:clean()
 		end
 	end
-	local binding = ProfileBookings.startup()
-	local blocked = 0
-	resume(coroutine.create(function()
-		if binding.await(DeckHooks.AttachWaitSeconds, DeckHooks.delay, resume) == nil then
-			blocked += 1
+
+	-- No Profile binding and no attached Work by the request deadline. Ordinary Work can
+	-- keep its book while the DJ seam is pending, and the late attachment initializes Mix once.
+	for _, injected in { false, true } do
+		local cleanup = Scope.new()
+		local binding = ProfileBookings.startup()
+		local calls = 0
+		local mix = coroutine.create(function()
+			local selected = assert(DeckHooks.awaitWork(cleanup), "late Work")
+			eq(selected.bookings, if injected then api else nil, "late selection")
+			calls += 1
+		end)
+		resume(mix)
+		local worker = join(2, true)
+		local ordinary = table.clone(chip)
+		ordinary.id = "ordinary"
+		ordinary.line = false
+		ordinary.role = "Server"
+		ordinary.names = { "roster2" }
+		cleanup:add(binding.watch(function(choice)
+			local attached = table.clone(seamCtx)
+			attached.seat = function()
+				return true
+			end
+			attached.bookings = if choice.bookings ~= nil then api else nil
+			cleanup:add(DeckHooks.attachWork(DeckSeats.new(attached)))
+		end))
+		local pending = coroutine.create(function()
+			eq(DeckHooks.may(worker, role), false, "individual request expires")
+		end)
+		resume(pending)
+		fireTimers()
+		eq(coroutine.status(pending), "dead", "bounded request")
+		eq(coroutine.status(mix), "suspended", "startup still listening")
+		eq(DeckHooks.seat(worker, chip.id, true, false), false, "no premature admission")
+		local saved =
+			assert(WorkRules.clockIn(work, worker, ordinary, ordinary.names[1], now(), { 0, 0, 0 }), "ordinary ready")
+		binding.bind(if injected then profile else nil)
+		eq(calls, 1, "late Mix initialization")
+		eq(work.shifts[worker], saved, "ordinary session survives DJ startup")
+		eq(WorkRules.clockOut(work, worker), saved, "ordinary close")
+		eq(DeckHooks.seat(worker, chip.id, true, false), not injected, "late legacy access")
+		if injected then
+			local handle = assert(api.seat(worker, chip.id, true, false, false), "late candidate admission")
+			api.detach(handle, Line.Outcome.Left, false)
+			api.resolve(handle, false, nil, zone, now())
 		end
-	end))
-	resume(coroutine.create(function()
-		if DeckHooks.awaitWork() == nil then
-			blocked += 1
-		end
-	end))
-	fireTimers()
-	binding.bind(profile)
-	local detach = DeckHooks.attachWork(seam)
-	eq(blocked, 2, "startup timeout cannot select legacy")
-	detach()
+		cleanup:clean()
+		states[worker] = nil
+	end
 	DeckHooks.delay, DeckHooks.wake, DeckHooks.warn = oldDelay, oldWake, oldWarn
-	print("PASS all six startup orders in both modes and timeout before admission")
+	print("PASS all six startup orders in both modes and late binding with ordinary work")
 end
 startupOrders()
 scope:add(DeckHooks.attachWork(seam))
 local function venue(p: Player): Rig.Rig
 	local candidate = Types.bind(
-		assert(assert(DeckHooks.awaitWork(), "Work startup").bookings, "Work binding"),
+		assert(assert(DeckHooks.awaitWork(scope), "Work startup").bookings, "Work binding"),
 		zone,
 		function(id: number): Player?
 			return if id == p.UserId then p else nil
