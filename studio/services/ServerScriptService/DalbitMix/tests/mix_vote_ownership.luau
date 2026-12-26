@@ -394,46 +394,77 @@ print("PASS teardown with independent expiry")
 
 -- The judge reports a blend before the louder-deck change commits the handover.
 local ratings: { N.RatingName } = { N.Rating.Clean, N.Rating.Rough }
-for _, rating in ratings do
-	for _, cancel in { true, false } do
-		local r = setup(true, false)
-		local old = r.live[1]
-		r.line.join(2)
-		r.line.takeDecks(2)
-		local first = r.live[2]
-		r.line.onRated(B, rating, { 2 })
-		if cancel then
-			r.line.seatEnded(2, End.Asked)
-			eq(r.detached[first], Outcome.Left, "cancelled incoming close")
+for _, candidate in { false, true } do
+	local job = if candidate then JOB else Rig.job
+	for _, rating in ratings do
+		for _, cancel in { true, false } do
+			local r = setup(candidate, false)
+			local old = r.live[1]
 			r.line.join(2)
 			r.line.takeDecks(2)
-			assert(r.live[2] ~= first, "re-admission needs a fresh booking")
-		end
-		local incoming = r.live[2]
-		r.line.onLouder(B)
-		r.line.onRated(A, N.Rating.Clean, { 2 })
-		r.verdict(false)
-		eq(r.results[old].word, N.SetWord.GreatSet, "incoming rating changed outgoing grade")
-		eq(r.seen.mine[1].setJobs, JOB * Turn.Songs, "incoming JOB changed outgoing pay")
-		local grades: { string } = { N.Rating.Clean }
-		if not cancel then
-			table.insert(grades, 1, rating)
-		end
-		for song = 1, Turn.Songs do
-			if song > 1 then
-				r.line.onLouder(A)
+			local first = assert(r.line.seatOf(2).token, "missing first seat")
+			r.line.onRated(B, rating, { 2 })
+			if cancel then
+				r.line.seatEnded(2, End.Asked)
+				if candidate then
+					eq(r.detached[first], Outcome.Left, "cancelled incoming close")
+				else
+					eq(r.seen.closed[2], Outcome.Left, "default cancelled close")
+				end
+				r.line.join(2)
+				r.line.takeDecks(2)
+				assert(r.line.seatOf(2).token ~= first, "re-admission needs a fresh booking")
 			end
-			r.clock.now += Turn.OnAirSeconds
-			r.line.tick()
+			local incoming = r.live[2]
+			r.line.onLouder(B)
+			r.line.onRated(A, N.Rating.Clean, { 2 })
+			r.verdict(false)
+			eq(r.seen.mine[1].setWord, N.SetWord.GreatSet, "incoming rating changed outgoing grade")
+			if candidate then
+				eq(r.results[old].word, N.SetWord.GreatSet, "deferred grade")
+			else
+				eq(r.seen.rated[1], r.seen.bumps[1], "default metadata")
+			end
+			eq(r.seen.mine[1].setJobs, job * Turn.Songs, "incoming JOB changed outgoing pay")
+			local grades: { string } = { N.Rating.Clean }
+			if not cancel then
+				table.insert(grades, 1, rating)
+			end
+			for song = 1, Turn.Songs do
+				if song > 1 then
+					r.line.onLouder(A)
+				end
+				r.clock.now += Turn.OnAirSeconds
+				r.line.tick()
+			end
+			r.line.seatEnded(2, End.Asked)
+			eq(r.seen.mine[2].setGrades, table.concat(grades, N.Words.GradeSeparator), "incoming booking grade history")
+			eq(
+				r.seen.mine[2].setJobs,
+				if not cancel and rating == N.Rating.Clean then job * 2 else job,
+				"incoming credited JOBs"
+			)
+			if candidate then
+				eq(r.results[incoming].forfeit, false, "unrelated forfeit")
+			else
+				eq(r.seen.closed[2], Outcome.Completed, "default incoming close")
+			end
 		end
-		r.line.seatEnded(2, End.Asked)
-		eq(r.seen.mine[2].setGrades, table.concat(grades, N.Words.GradeSeparator), "incoming booking grade history")
-		eq(
-			r.seen.mine[2].setJobs,
-			if not cancel and rating == N.Rating.Clean then JOB * 2 else JOB,
-			"incoming credited JOBs"
-		)
-		eq(r.results[incoming].forfeit, false, "unrelated forfeit")
 	end
+	print("PASS incoming ratings before and after transfer or cancellation", candidate)
 end
-print("PASS incoming ratings before and after transfer or cancellation")
+
+-- An ordinary handover with no outstanding ballot closes through TurnEnd.
+do
+	local r = setup(false, false)
+	r.verdict(false)
+	r.line.join(2)
+	r.line.takeDecks(2)
+	r.line.onRated(B, N.Rating.Clean, { 2 })
+	r.line.onLouder(B)
+	eq(r.seen.closed[1], Outcome.Completed, "ordinary outgoing close")
+	eq(r.seen.mine[1].setJobs, Rig.job * Turn.Songs, "ordinary outgoing JOBs")
+	r.line.seatEnded(2, End.Asked)
+	eq(r.seen.mine[2].setJobs, Rig.job, "first incoming JOB retained")
+end
+print("PASS default handover without a pending ballot")

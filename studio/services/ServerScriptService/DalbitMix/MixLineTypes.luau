@@ -118,7 +118,7 @@ export type Receipt = {
 export type Ctx = {
 	candidate: Candidate?,
 	receipts: { [string]: Receipt },
-	scores: { [string]: LiveScore }, -- active candidate tokens, B2B partners share one score
+	scores: { [string]: LiveScore }, -- incoming bookings and all candidate seats, B2B partners share one score
 	shutdown: boolean?,
 	serial: number,
 

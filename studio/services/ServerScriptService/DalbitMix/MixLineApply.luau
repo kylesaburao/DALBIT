@@ -288,7 +288,14 @@ local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 		rollBack(ctx, id, now, more)
 		return
 	end
+	if outgoing ~= nil and ctx.candidate == nil then
+		local token = assert(ctx.line.seats[id].token, "MixLine: missing incoming token")
+		ctx.scores[token] = Bookings.newScore()
+	end
 	if not ctx.deps.decks:take(id) then
+		if ctx.candidate == nil then
+			table.clear(ctx.scores)
+		end
 		untake(ctx, id, now, more)
 		return
 	end
@@ -356,6 +363,7 @@ end
 -- the turn's DJ (and guest) come back from the rear; with no turn left the house holds the decks
 local function onIncomingLeft(ctx: Ctx, event: Event)
 	if ctx.candidate == nil then
+		table.clear(ctx.scores)
 		unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
 	end
 	local turn = ctx.line.turn
@@ -419,7 +427,14 @@ local function holdIfEmpty(ctx: Ctx)
 end
 
 local function resetSet(ctx: Ctx)
-	ctx.ratings, ctx.jobs, ctx.jobsMoon, ctx.played = {}, {}, {}, {}
+	-- Default handover switches the active set only after capturing the outgoing
+	-- results. The incoming booking may have earned a JOB before the switch.
+	local dj = MixLineRules.djOf(ctx.line)
+	local seat = if dj ~= nil then ctx.line.seats[dj] else nil
+	local incoming = if seat ~= nil and seat.token ~= nil then ctx.scores[seat.token] else nil
+	local score = if incoming ~= nil then incoming else Bookings.newScore()
+	ctx.ratings, ctx.jobs, ctx.jobsMoon, ctx.played = score.ratings, score.jobs, score.jobsMoon, {}
+	table.clear(ctx.scores)
 end
 
 local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
