@@ -49,6 +49,7 @@ function GoalsSignals.eventOfGrant(rules: Rules, kinds: { [string]: string }, gr
 		delta = 1,
 		area = grant.area,
 		role = grant.role,
+		stat = if kind == rules.Names.Kind.Job then grant.jobStat else nil,
 		star = grant.star,
 		item = grant.item,
 		count = grant.count,

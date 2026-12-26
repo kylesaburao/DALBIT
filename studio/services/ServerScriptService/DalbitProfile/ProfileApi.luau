@@ -6,7 +6,7 @@
 --
 --   Signals (ProfileSignal; connect with :Connect and keep the connection)
 --     ProfileApi.granted    (player, Grant)   after every grant lands in the session ledger, its points final (after
---                           the play multiplier); Grant (ProfileGrant): { kind, points, id, area?, role?, rank?, star?,
+--                           the play multiplier); Grant (ProfileGrant): { kind, points, id, area?, role?, jobStat?, rank?, star?,
 --                           item?, tableKey?, count? }. Kinds are ProfileApi.Kind: Meal, Toast, Job, Shift, Visit,
 --                           Daily, Celeb, Card, Umbra, Chef, Spill, Fixed, Play, Buy, Gift, GiftReceived, Refund, Pack,
 --                           Premium, Title and Unlock fire as grants land. Enter (points 0, area) fires on every entry to an
@@ -46,7 +46,7 @@
 --                           ids, sorted), titles (the title ids the player can use: owned,
 --                           earned, VIP's through the pass), roles (the roster roles usable: the free ones, those a role
 --                           lock or its pass opened, those with a saved shift, every role for STAFF), ranks ({ [role] =
---                           { shifts, rank, nextAt } } for each ladder), owns(itemId) -> boolean (whether the profile
+--                           { shifts, rank, nextAt, nextName } } for each ladder), owns(itemId) -> boolean (whether the profile
 --                           owns the Catalogue item: the record the SHOP and OWNED tabs read, bought, given, earned or
 --                           unlocked; never true for an item only usable through STAFF or the VIP pass; false for a
 --                           non-string id; as of this read) }; nil without a ready session
@@ -66,7 +66,7 @@ local ProfileApi = {}
 export type Grant = ProfileGrant.Grant
 export type Source = { token: string, at: number }
 export type GoalOperation = { token: string, paymentId: string? }
-export type Rank = { shifts: number, rank: string, nextAt: number? }
+export type Rank = { shifts: number, rank: string, nextAt: number?, nextName: string? }
 export type Read = {
 	authoritative: boolean,
 	sessionId: string,

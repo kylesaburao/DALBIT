@@ -6,8 +6,8 @@
 --   ProfileGrant.enter(id, area) -> Grant   the Enter grant: points 0, the area entered
 --   ProfileGrant.order(id, tableKey) -> Grant   the Order grant: points 0, the table ordered at
 --   ProfileGrant.stats(e) -> { [string]: number }   the stat increments an entry carries (empty when none)
--- Grant: { kind (ProfileKinds.Kind), points (final, after the multiplier), id, area?, role?, rank?, star?, item?,
--- tableKey?, count? }. From the entry: points its points (0 when none); area a Visit's or Meal's area; role a Shift's or Job's role; star
+-- Grant: { kind (ProfileKinds.Kind), points (final, after the multiplier), id, area?, role?, jobStat?, rank?, star?, item?,
+-- tableKey?, count? }. From the entry: points its points (0 when none); area a Visit's or Meal's area; role a Shift's or Job's role; jobStat a Job's sole unit counter; star
 -- a Celeb's or Card's star; item the item a purchase, gift or title names; tableKey a Meal's seat key; count a Toast's
 -- people at the table. A Gifted entry (an item given to this player) is kind GiftReceived.
 -- Types: Grant. Owner: ProfileApi. Offline test: tests/profile_api.luau.
@@ -24,6 +24,7 @@ export type Grant = {
 	at: number?,
 	area: string?,
 	role: string?,
+	jobStat: string?,
 	rank: string?,
 	star: string?,
 	item: string?,
@@ -47,6 +48,21 @@ local function stringOf(x: any): string?
 	return if type(x) == "string" then x else nil
 end
 
+-- ProfileShift.job carries at most one counter. Ambiguous entries prove no specific job.
+local function jobStat(stats: unknown): string?
+	if type(stats) ~= "table" then
+		return nil
+	end
+	local result: string? = nil
+	for name, delta in stats :: { [unknown]: unknown } do
+		if result ~= nil or type(name) ~= "string" or delta ~= 1 then
+			return nil
+		end
+		result = name
+	end
+	return result
+end
+
 function ProfileGrant.of(e: any): Grant?
 	if type(e) ~= "table" or type(e.kind) ~= "string" or ProfileKinds.Silent[e.kind] == true then
 		return nil
@@ -60,6 +76,7 @@ function ProfileGrant.of(e: any): Grant?
 		id = e.id,
 		area = if kind == K.Visit then onceKey elseif kind == K.Meal then stringOf(e.area) else nil,
 		role = if kind == K.Shift then firstKey(e.shifts) elseif kind == K.Job then stringOf(e.role) else nil,
+		jobStat = if kind == K.Job then jobStat(e.stats) else nil,
 		star = star,
 		item = stringOf(e.item) or stringOf(e.gave),
 		tableKey = stringOf(e.tableKey),

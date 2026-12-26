@@ -74,7 +74,15 @@ local K = {
 	VisitAreas = { "HwaMain", "Umbra" },
 	Stats = { Table = { "meals" } },
 	StatGroups = { "Table" },
-	Counters = { "meals", "toasts", "greatSets", "nightsOut", "skyGardenNights" },
+	Counters = {
+		"meals",
+		"toasts",
+		"greatSets",
+		"nightsOut",
+		"skyGardenNights",
+		WorkNames.JobStat.Mix,
+		WorkNames.JobStat.Decks,
+	},
 	Best = { "toastTable" },
 }
 local STORE = { Multiplier = { Vip = 1.5, DoubleMoon = 2, Both = 3 }, VipPass = "Vip", DoublePass = "DoubleMoon" }
@@ -298,17 +306,20 @@ test("real job entries carry each qualifying role through the matcher", function
 		if table.find(def.kinds, N.Kind.Job) ~= nil and def.roles ~= nil then
 			countJobs += 1
 			for _, role in def.roles do
-				local function amount(active: string): number
+				local function amount(active: string, stat: string?): number
 					local _, s = rig(1, true)
 					assert(ProfileRules.clockIn(s.session, active, NOW))
-					local ok, e = ProfileRules.job(s.session, {}, NOW, R)
+					local ok, e = ProfileRules.job(s.session, { stat = stat }, NOW, R)
 					assert(ok, "grant accepted")
 					ProfileRules.clockOut(s.session, NOW, R)
 					local event = assert(GoalsSignals.eventOfGrant(rules, ProfileApi.Kind, grantOf(e)))
 					return GoalMatch.amount(def, event)
 				end
-				eq(amount(role), 1, role)
-				eq(amount("other"), 0, "wrong role")
+				eq(amount(role, def.stat), 1, role)
+				eq(amount("other", def.stat), 0, "wrong role")
+				if def.stat ~= nil then
+					eq(amount(role, nil), 0, "generic job")
+				end
 			end
 		end
 	end

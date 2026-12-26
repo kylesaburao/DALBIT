@@ -4,7 +4,7 @@
 -- ServerScriptService.DalbitGoals.GoalsContext.
 --
 --   GoalsContext.build(rules, view, userId, now, daySeconds, sets) -> Ctx   the seed is the UserId; the next rank is the
---                                  usable role's nearest one (fewest shifts to go), nil with no ranks to climb
+--                                  nearest promotion across all ladders (fewest shifts to go), nil with no ranks to climb
 --   GoalsContext.sets(rules, celeb) -> { [Set]: {cardId} }   celeb is Kit.Celeb ({ Stars, Groups }): the All set is every
 --                                  star id, the others their Kit.Celeb.Groups members (GoalsConfig.SetGroups)
 local GoalsTypes = require("./GoalsTypes")
@@ -52,12 +52,11 @@ local function missingCard(view: View, sets: Sets, all: string): boolean
 end
 
 -- the next rank of the role nearest to it: its name and the shifts to go
-local function nextRank(rules: Rules, ranks: { [string]: GoalsTypes.RankInfo }): (string?, number?)
+local function nextRank(ranks: { [string]: GoalsTypes.RankInfo }): (string?, number?)
 	local best: string?, bestShifts: number? = nil, nil
 	for _, info in ranks do
 		if info.nextAt ~= nil then
-			local index = table.find(rules.Config.RankOrder, info.rank)
-			local name = if index ~= nil then rules.Config.RankOrder[index + 1] else nil
+			local name = info.nextName
 			local togo = math.max(0, info.nextAt - info.shifts)
 			if name ~= nil and (bestShifts == nil or togo < bestShifts) then
 				best, bestShifts = name, togo
@@ -75,7 +74,7 @@ function GoalsContext.build(
 	daySeconds: number,
 	sets: Sets
 ): GoalsTypes.Ctx
-	local rank, togo = nextRank(rules, view.ranks)
+	local rank, togo = nextRank(view.ranks)
 	return {
 		now = now,
 		daySeconds = daySeconds,

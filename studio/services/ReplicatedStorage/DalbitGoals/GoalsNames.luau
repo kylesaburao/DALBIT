@@ -1,11 +1,11 @@
 --!strict
 -- GoalsNames: every name the retention rules (GoalRules, FirstNightRules, MilestoneRules, GoalMatch) and GoalsConfig
--- share, each defined once and frozen. Pure data, requires nothing. ReplicatedStorage.DalbitGoals.GoalsNames.
+-- share, each defined once and frozen. Pure data, shares roster roles with WorkNames. ReplicatedStorage.DalbitGoals.GoalsNames.
 --
 --   Section    the profile section the goals' state is saved under, and the view's section ids
 --   Kind       the normalized event kinds the runtime turns each profile signal into (GoalRules.apply)
 --   Slot       TONIGHT's slots, one per pool
---   Role       the work roles' ids: copied from DalbitWork's WorkConfig.Roles (the chips' ids)
+--   Role       roster role ids and station ids used for work hints
 --   Zone       the sound zone whose track changes are songs (Kit.Sound.Playlists' key)
 --   Area       the visit areas the goals name: Kit.Profile.VisitAreas' own spellings
 --   Stat       the counted stats the goals read: Kit.Profile.Counters' own spellings (PhotoTaken has no server producer)
@@ -22,6 +22,7 @@
 --              saved section's fields and the Player attributes the WORK client reads (Work the open work goal's
 --              words, WorkId its id, the GoalsConfig key, nil with none)
 --   Module     the modules and folders the runtime finds by name
+local Work = require("../DalbitWork/WorkNames")
 local GoalsNames = table.freeze({
 	Section = table.freeze({
 		Saved = "goals",
@@ -100,6 +101,8 @@ local GoalsNames = table.freeze({
 		Server = "Server",
 		LowerServer = "LowerServer",
 		Runner = "Runner",
+		Bartender = Work.Role.Bartender,
+		Dj = Work.Role.Dj,
 		GlassBar = "GlassBar",
 		UmbraBar = "UmbraBar",
 		Cart = "Cart",
@@ -120,7 +123,7 @@ local GoalsNames = table.freeze({
 		SkyGardenNights = "skyGardenNights",
 	}),
 	Currency = table.freeze({ Moon = "Moon", Robux = "Robux" }),
-	Rank = table.freeze({ Crew = "CREW", Senior = "SENIOR", Lead = "LEAD" }),
+	Rank = table.freeze({ New = "NEW", Crew = "CREW", Senior = "SENIOR", Lead = "LEAD" }),
 	Set = table.freeze({ Unbroken = "unbroken", All = "all" }),
 	Title = table.freeze({ Local = "title_local" }),
 	Need = table.freeze({
