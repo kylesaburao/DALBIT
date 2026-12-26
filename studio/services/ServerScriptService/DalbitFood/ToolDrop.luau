@@ -274,7 +274,7 @@ function ToolDrop.install(world: any, m: Deps): Drops
 				entry = carried.entry,
 				kind = carried.kind,
 				utensil = carried.utensil,
-				mealKey = carried.mealKey,
+				origin = carried.origin,
 				build = carried.build,
 			},
 			clean = function() end,

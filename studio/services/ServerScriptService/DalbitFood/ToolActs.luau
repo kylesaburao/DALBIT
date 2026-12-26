@@ -91,6 +91,7 @@
 local EatHold = require("./EatHold")
 local ToolHold = require("./ToolHold")
 local ToolSeats = require("./ToolSeats")
+local MealMoon = require("./MealMoon")
 local ToolStore = require("./ToolStore")
 -- pure shared rules, run here: the entry attribute names and the dippable kinds
 local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames")
@@ -117,6 +118,7 @@ export type Depth = {
 }
 
 export type World = ToolHold.World & ToolSeats.World & {
+	originAt: ((owner: any, key: string) -> ToolStore.Origin?)?,
 	-- the carried folder: a whole entry moved there (a live setting's copied, its own left hidden); a laid-style entry
 	-- made there from its source (a dish, a leaf) for a hand kind; a given drink made there
 	carry: (owner: any, entry: Entry) -> Entry?,
@@ -185,7 +187,7 @@ export type Dropped = {
 	entry: Entry,
 	kind: string,
 	utensil: string?,
-	mealKey: string?,
+	origin: ToolStore.Origin?,
 	build: (() -> any?)?,
 }
 
@@ -199,6 +201,7 @@ export type Deps = ToolHold.Deps & {
 }
 
 export type Tools = {
+	carries: (owner: any, origin: ToolStore.Origin, source: Entry?) -> boolean,
 	gate: (char: Diner, kind: string) -> (boolean, string?),
 	adopt: (char: Diner, into: any?) -> boolean,
 	equip: (char: Diner, tool: any) -> (boolean, string?),
@@ -373,7 +376,8 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		local whole = rec.whole == true
 		local copy = whole and rec.model == source
 		local utensil = if copy then nil elseif rec.utensil ~= nil then rec.utensil else hold.utensilFor(kind)
-		local mealKey = world.tableOf(source)
+		local key, originAt = world.tableOf(source), world.originAt
+		local origin = if key ~= nil and originAt ~= nil then originAt(owner, key) else nil
 		-- a wrap's contents are given up before the hand empties, so they don't show again on the plate
 		local wrapped = if kind == I.Wrap and not whole then deps.food.takeWrap(char) else nil
 		ctx.finish(char)
@@ -393,7 +397,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		return carry(
 			char,
 			owner,
-			{ owner = owner, entry = entry, kind = kind, utensil = utensil, mealKey = mealKey },
+			{ owner = owner, entry = entry, kind = kind, utensil = utensil, origin = origin },
 			into
 		)
 	end
@@ -685,7 +689,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 			entry = entry,
 			kind = dropped.kind,
 			utensil = dropped.utensil,
-			mealKey = dropped.mealKey,
+			origin = dropped.origin,
 			build = dropped.build,
 		}
 		if not carry(char, owner, carried, nil) then
@@ -903,6 +907,18 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 
 	return {
 		gate = gate,
+		carries = function(owner: any, origin: ToolStore.Origin, source: Entry?): boolean
+			if source ~= nil then
+				local item = store.byEntry(owner, source)
+				return item ~= nil and MealMoon.keeps(origin, item.origin)
+			end
+			for _, item in store.list(owner) do
+				if MealMoon.keeps(origin, item.origin) then
+					return true
+				end
+			end
+			return false
+		end,
 		adopt = adopt,
 		equip = equip,
 		unequip = unequip,

@@ -32,10 +32,10 @@ local function eq(actual: any, expected: any, what: string?)
 	end
 end
 
-local KEY, FULL, CAP, SIP_AT, NOW = "t1", 3, 2, "SipAt", 42
+local KEY, FULL, CAP, NOW = "t1", 3, 2, 42
 local MEAL_FULL_AT = EatDepthNames.ATTR.MealFullAt
 
--- a player stand-in with a character whose SipAt signal the test fires, and the attributes the meals set on it
+-- a player stand-in with the attributes the meals set on it
 type Diner = {
 	Name: string,
 	UserId: number,
@@ -45,25 +45,9 @@ type Diner = {
 	[string]: any,
 }
 local function diner(): Diner
-	local handlers: { () -> () } = {}
-	local self: any = { Name = "Diner", UserId = 1, attrs = {} }
-	self.Character = {
-		GetAttributeChangedSignal = function(_self: any, _name: string): any
-			return {
-				Connect = function(_signal: any, fn: () -> ())
-					table.insert(handlers, fn)
-				end,
-			}
-		end,
-	}
-	self.CharacterAdded = { Connect = function() end }
+	local self: any = { Name = "Diner", UserId = 1, attrs = {}, key = KEY, done = {} }
 	self.SetAttribute = function(_self: any, name: string, value: any)
 		self.attrs[name] = value
-	end
-	self.bite = function()
-		for _, fn in handlers do
-			fn()
-		end
 	end
 	return self
 end
@@ -98,7 +82,7 @@ local function meals(player: Diner): any
 			Models = { Levels = {} },
 			Place = { Hold = 1 },
 			Tools = { ToolAttr = {}, CarriedFolder = "Carried" },
-			Eat = { SipAtAttribute = SIP_AT, Full = { Bites = FULL } },
+			Eat = { Full = { Bites = FULL } },
 		},
 		Profile = { Perfect = { Cap = CAP } },
 	}
@@ -127,9 +111,7 @@ local function meals(player: Diner): any
 			mealId = function(key: string, userId: number, startMs: number): string
 				return key .. ":" .. userId .. ":" .. startMs
 			end,
-			mealComplete = function()
-				return false
-			end,
+			mealComplete = require("../FoodRules").mealComplete,
 			giftSignature = function()
 				return ""
 			end,
@@ -154,7 +136,7 @@ local function meals(player: Diner): any
 			return NOW
 		end,
 		seatOf = function()
-			return KEY, {}
+			return player.key, {}
 		end,
 		menuItems = {},
 		occupiedSeats = function()
@@ -166,6 +148,9 @@ local function meals(player: Diner): any
 			end,
 		},
 		mealEvent = {
+			Fire = function(_, _, id, info)
+				table.insert(player.done, { id = id, info = info })
+			end,
 			Parent = {
 				FindFirstChild = function()
 					return nil
@@ -174,8 +159,12 @@ local function meals(player: Diner): any
 		},
 	}
 	local FoodState = require("../FoodState")
-	local api = FoodMeals.new(m, world, FoodState.new())
-	api.joined(player)
+	local st = FoodState.new()
+	player.st = st
+	local api = FoodMeals.new(m, world, st)
+	player.bite = function()
+		api.bite(player, {})
+	end
 	api.step(0)
 	return api
 end
@@ -193,6 +182,48 @@ test("the bite that reaches Full.Bites sets MealFullAt to the server clock, once
 	player.attrs[MEAL_FULL_AT] = -1
 	player.bite()
 	eq(player.attrs[MEAL_FULL_AT], -1, "later bites leave it")
+end)
+
+test("a stowed item survives repeated SWITCH and credits its first bite after expiry once", function()
+	local player = diner()
+	local api = meals(player)
+	local stage = require("./tool_stage")
+	local w = stage.newWorld()
+	local char = stage.player("diner")
+	local tools = stage.toolsOf(w)
+	w.world.originAt = function(owner, key)
+		assert(owner == char.owner and key == stage.KEY, "source meal")
+		return api.originAt(player, player.key)
+	end
+	w.world.setSipAt = function(_, _, entry)
+		api.bite(player, entry)
+	end
+	api.setCarries(function(_, origin, entry)
+		return tools.carries(char.owner, origin, entry)
+	end)
+	api.served({ owner = player, key = KEY })
+	local piece = w.entry("Piece", "Piece", { Frozen = true, FoodItem = "Brisket" })
+	eq(w.api.handPick(char, stage.KEY, piece.Name), true)
+	local tool = stage.carried(w, char).tool
+	tools.putAway(char)
+	local meal = player.st.meals[player]
+	meal.key = "B"
+	meal.key = "C"
+	player.key = nil
+	api.step(2)
+	eq(player.st.meals[player], nil, "physical hold ended")
+	api.bite(player, {})
+	eq(meal.bites, 0, "unrelated item")
+	eq(tools.equip(char, tool), true)
+	for _ = 1, tool.attrs.total do
+		w.clock += 2
+		eq(tools.use(char), true)
+	end
+	api.step(3)
+	api.step(4)
+	eq(#player.done, 1, "one completion")
+	eq(player.done[1].id, KEY .. ":1:0", "unchanged origin")
+	eq(player.done[1].info.left, NOW, "original departure")
 end)
 
 test("a new meal clears MealFullAt", function()

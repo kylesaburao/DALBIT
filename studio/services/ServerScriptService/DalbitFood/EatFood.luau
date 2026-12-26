@@ -125,7 +125,7 @@ export type FoodWorld = {
 	recipeOf: (entry: Entry) -> string?,
 	level: (entry: Entry) -> string?,
 	setLevel: (entry: Entry, level: string) -> (),
-	setSipAt: (char: Diner, t: number) -> (),
+	setSipAt: (char: Diner, t: number, source: Entry) -> (),
 	consume: (entry: Entry) -> (),
 	holdFood: (char: Diner, source: Entry, utensil: string?, kind: string?) -> Entry?, -- a Hand.UTENSIL; its Hand.ITEM
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
@@ -429,7 +429,7 @@ local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: st
 	local source = rec.source
 	local live = source ~= nil and source.Parent ~= nil
 	ctx.gesture(eater, ACT.bite)
-	world.setSipAt(eater, world.now())
+	world.setSipAt(eater, world.now(), source)
 	rec.bites += 1
 	local step = d.Rules.biteStep({
 		kind = kind,

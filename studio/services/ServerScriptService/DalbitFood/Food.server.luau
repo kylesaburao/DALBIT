@@ -189,10 +189,6 @@ meals.setFollow(moves.followFromTablet)
 
 world.grillRemote.OnServerEvent:Connect(grill.onRemote)
 
-for _, p in Players:GetPlayers() do
-	meals.joined(p)
-end
-Players.PlayerAdded:Connect(meals.joined)
 Players.PlayerRemoving:Connect(function(player: any)
 	xpcall(meals.endMeal, function(err: any)
 		local why = "Food: " .. player.Name .. "'s meal: " .. tostring(err)
@@ -216,7 +212,7 @@ local eatConnected = false
 do
 	local eatApi: any = nil
 	local ok, err = pcall(function()
-		eatApi = Eat.connect(world.remotes, Tables, Setting, notice, meals.mealIdOf)
+		eatApi = Eat.connect(world.remotes, Tables, Setting, notice, meals.mealIdOf, meals)
 	end)
 	eatConnected = ok
 	if ok then
@@ -224,6 +220,7 @@ do
 		-- an equip rebuilds the player's seat CHOPSTICKS in their new look (brief 74 item 35)
 		local tools = eatApi.tools
 		if tools ~= nil then
+			meals.setCarries(tools.carries)
 			Setting.onFlair(tools.flair)
 			-- a player already equipped when this connects has their look kept too
 			for _, player in Players:GetPlayers() do

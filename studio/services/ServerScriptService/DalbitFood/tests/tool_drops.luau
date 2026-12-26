@@ -45,7 +45,7 @@ end
 local function droppedOf(w, n: number?)
 	local loose = w.loose[n or #w.loose]
 	local c = loose.carried
-	return { entry = c.entry, kind = c.kind, utensil = c.utensil, mealKey = c.mealKey, build = c.build }
+	return { entry = c.entry, kind = c.kind, utensil = c.utensil, origin = c.origin, build = c.build }
 end
 
 test("a drop puts the tool away, takes the entry out of the carried folder and lets the Tool go", function()
@@ -136,8 +136,12 @@ end)
 test("a TAKE makes the dropped item the taker's tool, in the taker's carried folder (answers 12, 132)", function()
 	local w = newWorld()
 	local me, you = player("a"), player("b")
+	w.world.originAt = function()
+		return { id = "meal", paid = false }
+	end
 	local p = pieceOut(w, me)
-	local mealKey = carried(w, me).mealKey
+	local origin = carried(w, me).origin
+	assert(origin ~= nil, "origin captured")
 	eq(toolsOf(w).drop(me), true)
 	eq(toolsOf(w).take(you, droppedOf(w)), true)
 	local c = carried(w, you)
@@ -146,7 +150,7 @@ test("a TAKE makes the dropped item the taker's tool, in the taker's carried fol
 	eq(c.owner, you.owner, "the taker owns it")
 	eq(p.carried, you.owner, "in the taker's carried folder")
 	eq(c.kind, I.Piece)
-	eq(c.mealKey, mealKey, "it keeps the meal it came from")
+	eq(c.origin, origin, "it keeps the meal it came from")
 	eq(you.equipped, c.tool, "a Tool equipped for the taker")
 	eq(carried(w, me), nil, "nothing back for the dropper")
 end)
