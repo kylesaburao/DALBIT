@@ -62,6 +62,7 @@
 -- Actions are data: the caller applies Take and Cut through Grill.take and Grill.cut (a Cut's `at`), with the NPC's key
 -- as the actor, and acts on Burn (a puff of smoke, a laugh; sent once per piece, the first step that sees it burnt). npcStep keeps its random draws on the pieces (piece.plan, piece.distracted), so repeated
 -- calls agree whatever their spacing; those fields are server-local and never encoded.
+local Hand = require("./Hand")
 local GrillPiece = require("./GrillPiece")
 local GrillCuts = require("./GrillCuts")
 local GrillFlare = require("./GrillFlare")
@@ -300,6 +301,7 @@ function Grill.adopt(grill: GrillRecord, piece: Piece, now: number, actor: Actor
 		cutBy = piece.cutBy,
 		pos = copyPos(pos),
 		axis = if axis ~= nil then { x = axis.x, z = axis.z, length = axis.length } else nil,
+		sideBites = if piece.sideBites ~= nil and GrillPiece.isSide(piece, grill.cfg) then piece.sideBites else nil,
 		grilled = piece.grilled,
 		burned = piece.burned,
 		clean = piece.clean,
@@ -372,6 +374,7 @@ function Grill.encode(piece: Piece): { [string]: any }
 		[A.CutIndex] = piece.cutIndex,
 		[A.Length] = piece.len,
 		[A.Slots] = piece.slots,
+		[Hand.ATTR.EntryBitesLeft] = piece.sideBites,
 		[A.Grilled] = piece.grilled == true,
 		[A.Burned] = piece.burned == true,
 		[A.Clean] = piece.clean == true,
@@ -415,6 +418,7 @@ function Grill.decode(attrs: { [string]: any }): Piece?
 		cutIndex = num(attrs[A.CutIndex], 0),
 		len = num(attrs[A.Length], 1),
 		slots = num(attrs[A.Slots], 1),
+		sideBites = if type(attrs[Hand.ATTR.EntryBitesLeft]) == "number" then attrs[Hand.ATTR.EntryBitesLeft] else nil,
 		grilled = attrs[A.Grilled] == true,
 		burned = attrs[A.Burned] == true,
 		clean = attrs[A.Clean] == true,

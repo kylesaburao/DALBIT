@@ -160,7 +160,7 @@ test("on your table: a free spot that can't take the tool does nothing (answer 1
 	eq(sc.intent, N.None, "a glass over the scrap dish")
 	eq(sc.why, W.Full)
 	local side = ToolIntent.press(held(tool(I.Side)), own(4, 0, GRILL), IN.Click)
-	eq(side.intent, N.None, "a side over the grill")
+	eq(side.intent, N.None, "a side with no mapped class")
 	eq(side.why, W.Full)
 end)
 
@@ -223,6 +223,16 @@ test("a cooked piece on your leaf folds a wrap; only a piece, only your plate (a
 	eq(ToolIntent.press(held(tool(I.Side)), h, IN.Click).intent, N.PutBack, "a side on the leaf: a put back")
 	h.ownPlate = false
 	eq(ToolIntent.press(held(PIECE), h, IN.Click).intent, N.PutBack, "a leaf off your plate: a put back")
+end)
+
+test("a grillable side lands at the cursor on the grill", function()
+	local side = tool(I.Side)
+	side.grillSide = true
+	local intent = ToolIntent.press(held(side), own(4.2, 0, GRILL), IN.Tap)
+	eq(intent.intent, N.Grill)
+	eq(intent.spot, GRILL)
+	assert(intent.at ~= nil, "the side has a landing point")
+	eq(intent.at.x, 4.2)
 end)
 
 test("a cooked piece on the grill goes back on it (answer 71)", function()

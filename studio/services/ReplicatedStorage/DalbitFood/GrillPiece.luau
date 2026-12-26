@@ -77,6 +77,7 @@ export type Piece = {
 	pos: Pos?, -- its centre on the grate, when the caller gave one
 	axis: Axis?, -- a strip piece's lie, when the caller gave one
 	boost: Boost?, -- the flare-up over it, if any
+	sideBites: number?, -- bites left on a partly eaten side
 	grilled: boolean?, -- CHEF Done credit already accepted
 	burned: boolean?, -- CHEF burn already accepted
 	clean: boolean?, -- its burn was already counted as grate dirt (or swapped away)

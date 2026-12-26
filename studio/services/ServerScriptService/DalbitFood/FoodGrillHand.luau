@@ -15,6 +15,7 @@
 --   hand.land(key, piece, at?, actor) -> ok, full?   the held piece back on (Grill.adopt) at `at`, else where it lay
 --   hand.placeStrip(key, platter, at?, actor) -> ok, full?  a strip off a MeatPlate entry (Kit.Food.Hand.StripPieces
 --                                                    of its Pieces; the platter goes at none left)
+--   hand.placeSlice(key, item, cls, at?, actor, left?) -> ok, full? a slice already taken from its dish
 --   hand.placeSide(key, dish, cls, at?, actor) -> ok, full? a side (cls a Kit.Food.Grill.Classes key); a dish with
 --                                                    Pieces (the mushroom plate) gives one
 --   hand.cut(key, pieceId, at, actor) -> ok, full?   Grill.cut at a 0..1 fraction along the strip; both pieces re-shown
@@ -257,30 +258,41 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		return true, nil
 	end
 
-	function hand.placeSide(key: string, dish: Inst, cls: string, at: any?, actor: any): (boolean, boolean?)
+	function hand.placeSlice(
+		key: string,
+		item: string,
+		cls: string,
+		at: any?,
+		actor: any,
+		left: number?
+	): (boolean, boolean?)
 		local rec = Tables.grillOf(key)
-		if rec == nil or G.Classes[cls] == nil then
-			return false, GONE
-		end
-		local pieces = dish:GetAttribute(A.Pieces)
-		if pieces ~= nil and pieces <= 0 then
+		if rec == nil or G.Classes[cls] == nil or G.Classes[cls].Kind ~= Grill.KIND.Side then
 			return false, GONE
 		end
 		local pos = posOf(key, at)
 		if pos == nil then
 			pos = mirrors.freeAt(key, cls, 1)
 		end
-		local piece = if pos ~= nil
-			then Grill.place(rec, dish:GetAttribute(A.FoodItem) or cls, cls, now(), actor, pos)
-			else nil
+		local piece = if pos ~= nil then Grill.place(rec, item, cls, now(), actor, pos) else nil
 		if piece == nil then
 			return false, FULL
 		end
-		if pieces ~= nil then
-			TableItems.set(dish, { [A.Pieces] = pieces - 1 })
-		end
+		piece.sideBites = left
 		mirrors.mirrorPlace(key, piece)
 		return true, nil
+	end
+
+	function hand.placeSide(key: string, dish: Inst, cls: string, at: any?, actor: any): (boolean, boolean?)
+		local pieces = dish:GetAttribute(A.Pieces)
+		if pieces ~= nil and pieces <= 0 then
+			return false, GONE
+		end
+		local ok, full = hand.placeSlice(key, dish:GetAttribute(A.FoodItem) or cls, cls, at, actor, nil)
+		if ok and pieces ~= nil then
+			TableItems.set(dish, { [A.Pieces] = pieces - 1 })
+		end
+		return ok, full
 	end
 
 	function hand.cut(key: string, pieceId: number, at: number, actor: any): (boolean, boolean?)

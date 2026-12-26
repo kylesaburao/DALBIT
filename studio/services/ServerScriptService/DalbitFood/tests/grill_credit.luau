@@ -10,6 +10,7 @@ local FoodState = require("../FoodState")
 local FoodGrillHand = require("../FoodGrillHand")
 local Grill = require("../../../ReplicatedStorage/DalbitFood/Grill")
 
+local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local Stage = require("./tool_stage")
 local Spots = require("../../../ReplicatedStorage/DalbitFood/Spots")
 
@@ -133,6 +134,142 @@ test("a piece taken before it is Done, a side, or one nobody placed counts none"
 	nobody.actor = nil
 	hand.noteTaken(nobody, true)
 	eq(#notes, 0, "no actor")
+end)
+
+-- Grilling a Tool spends the already adopted slice. Use the real grill codec at both entry boundaries.
+local function sideWorld(hand: any)
+	local w = Stage.newWorld(hand)
+	w.spot("Grill", Spots.KIND.Grill, 0)
+	w.spot("Plate", Spots.KIND.Plate, 1)
+	local mint = w.world.mintPiece
+	w.world.mintPiece = function(c: any, key: string, p: Grill.Piece)
+		local entry = mint(c, key, p)
+		for k, v in Grill.encode(p) do
+			entry.attrs[k] = v
+		end
+		return entry
+	end
+	w.world.pieceOf = function(e: any)
+		return Grill.decode(e.attrs)
+	end
+	return w
+end
+
+local function roundTrip(recipe: string, cls: string, rawBite: boolean, stow: boolean)
+	local notes, hand = setup()
+	G.Classes[cls] = table.clone(G.Classes.Garlic)
+	local w = sideWorld(hand)
+	local diner = Stage.player("other")
+	local tools = Stage.toolsOf(w)
+	local kimchi = recipe == "Banchan"
+	local counted = recipe == "MushroomPlate"
+	local dish = w.entry(recipe, if kimchi then "Banchan" else "Side", {
+		FoodItem = cls,
+		Kimchi = kimchi,
+		Pieces = if counted then 3 else nil,
+		Level = if counted then nil else "full",
+	})
+	local before = w.api.portionsLeft(dish)
+	assert(w.api.handPick(diner, Stage.KEY, dish.Name))
+	eq(Stage.carried(w, diner).kind, Hand.ITEM.Side, "raw side")
+	eq(w.api.portionsLeft(dish), before - 1, "pick debit")
+	local function land()
+		return tools.grill(diner, Stage.KEY, "Grill", nil)
+	end
+	local function lift()
+		w.clock += 2
+		assert(w.api.handPick(diner, Stage.KEY, "", tostring(grate.pieces[1].id)))
+		eq(Stage.carried(w, diner).kind, Hand.ITEM.Side, "lifted side")
+	end
+	local first = 0
+	w.api.onAct(function(_char: any, _act: string, _item: string?, info: any)
+		if info ~= nil and info.first == true then
+			first += 1
+		end
+	end)
+	local function bite()
+		assert(tools.use(diner))
+		if stow then
+			local tool = Stage.carried(w, diner).tool
+			diner.equipped = nil
+			tools.unequip(diner, tool)
+			diner.equipped = tool
+			assert(tools.equip(diner, tool))
+		end
+	end
+	if rawBite then
+		bite()
+	end
+	local current = Stage.carried(w, diner)
+	eq(tools.grill(diner, Stage.KEY, "Missing", nil), false, "stale spot")
+	diner.equipped = nil
+	eq(land(), false, "stale equipped tool")
+	diner.equipped = current.tool
+	local cap = grate.cap
+	grate.cap = Grill.slotsOf(G, cls) - 1
+	eq(land(), false, "full grill")
+	eq(#grate.pieces, 0, "nothing placed")
+	eq(Stage.carried(w, diner).kind, Hand.ITEM.Side, "retained")
+	grate.cap = cap
+	assert(land())
+	eq(land(), false, "duplicate click")
+	eq(#grate.pieces, 1, "one slice")
+	eq(grate.pieces[1].cls, cls, "mapped class")
+	eq(Grill.state(grate.pieces[1], clock, G), Grill.STATE.Raw, "starts raw")
+	clock = Grill.times(cls, G).done
+	lift()
+	if not rawBite then
+		bite()
+	end
+	eq(diner.BitesLeft, 1, "after bite")
+	grate.cap = Grill.slotsOf(G, cls) - 1
+	eq(land(), false, "no room for the lifted side")
+	eq(diner.BitesLeft, 1, "failed return keeps the bite")
+	grate.cap = cap
+	assert(land())
+	eq(Grill.state(grate.pieces[1], clock, G), Grill.STATE.Done, "retained cooking")
+	lift()
+	eq(diner.BitesLeft, 1, "frozen return")
+	local entry = Stage.carried(w, diner).entry
+	assert(tools.putBack(diner, Stage.KEY, "Plate", nil))
+	w.clock += 2
+	assert(w.api.handPick(diner, Stage.KEY, entry.Name))
+	eq(Stage.carried(w, diner).kind, Hand.ITEM.Piece, "plate relift")
+	assert(land())
+	lift()
+	eq(diner.BitesLeft, 1, "plated return")
+	eq(diner.scale, 0.5, "trimmed")
+	assert(tools.use(diner))
+	eq(Stage.carried(w, diner), nil, "finished")
+	eq(w.api.portionsLeft(dish), before - 1, "no second debit")
+	eq(first, 1, "first-bite event")
+	eq(#notes, 0, "no side credit")
+end
+
+for recipe, cls in Stage.sideClass do
+	for _, raw in { true, false } do
+		for _, stow in { true, false } do
+			local name = recipe
+				.. (if raw then " raw" else " cooked")
+				.. (if stow then " after stowing" else " still equipped")
+			test(name .. " keeps one debit and one remaining bite through grill and plate", function()
+				roundTrip(recipe, cls, raw, stow)
+			end)
+		end
+	end
+end
+
+test("an unmapped side cannot be grilled even with a meat class on its entry", function()
+	local _, hand = setup()
+	local w = sideWorld(hand)
+	local diner = Stage.player("other")
+	local dish = w.entry("Other", "Side", { Level = "full" })
+	assert(w.api.handPick(diner, Stage.KEY, dish.Name))
+	local carried = Stage.carried(w, diner)
+	carried.entry.attrs.Class = "Thin"
+	eq(Stage.toolsOf(w).grill(diner, Stage.KEY, "Grill", nil), false, "unsupported")
+	eq(Stage.carried(w, diner), carried, "retained")
+	eq(#grate.pieces, 0, "nothing placed")
 end)
 
 -- The tool entry carries only encoded attributes. A second diner returns it.
