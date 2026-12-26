@@ -203,7 +203,7 @@ function HandTools.new(deps: Deps): Tools
 			kind = t:GetAttribute(A.Kind),
 			empty = t:GetAttribute(A.Empty),
 			fill = t:GetAttribute(A.Fill),
-			id = t:GetAttribute(A.Id),
+			item = t.Name, -- ToolWorld refreshes the menu key on refill. ToolAttr.Id identifies the entry.
 		}
 		return ToolHit.tool(attrs, Kit.Food.Pour.SomaekFrom), t
 	end
@@ -323,10 +323,10 @@ function HandTools.new(deps: Deps): Tools
 		if diner == nil or t == nil then
 			return
 		end
-		local kind, item = t:GetAttribute(A.Kind), t:GetAttribute(A.Id)
+		local kind = t:GetAttribute(A.Kind)
 		view.dinerName = diner.Name
 		view.dinerKind = if type(kind) == "string" then kind else nil
-		view.dinerItem = if type(item) == "string" then item else nil
+		view.dinerItem = t.Name
 	end
 
 	local function hitFor(s: Sense, diner: Model?): ToolIntent.Hit
@@ -481,11 +481,10 @@ function HandTools.new(deps: Deps): Tools
 			useOwn(character, tool, kind) -- a kind ToolReact has no type for (Rice, Bottle): the use's own gesture and sound
 			return
 		end
-		local item = tool:GetAttribute(A.Id)
 		local left = isLeft()
 		local react = ToolReact.of({
 			kind = kind,
-			item = if type(item) == "string" then item else nil,
+			item = tool.Name,
 			grade = gradeOf(tool),
 			now = workspace:GetServerTimeNow(),
 			left = left,

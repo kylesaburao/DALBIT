@@ -2,7 +2,7 @@
 -- ToolHit: what the hand client reads off the place, turned into ToolIntent's records (brief 37 T9). Pure Luau with no
 -- Roblox API: attribute values and the hand's scene records are passed in, so the offline tests (tests/tool_hit.luau)
 -- drive it. HandTools wires it.
---   The tool out (tool): a Tool's attributes (Kit.Food.Tools.ToolAttr's Kind, Empty, Fill, Id) as a ToolIntent.Tool, nil
+--   The tool out (tool): a Tool's menu key (Name) and attributes (Kind, Empty, Fill) as a ToolIntent.Tool, nil
 -- for a Tool of no food or drink kind (ToolNames.KINDS). A full soju shot (fullShot, answer 63) is a Glass whose item
 -- makes somaek (Kit.Food.Pour.SomaekFrom) and whose Fill is FULL.
 --   The table under the cursor: seated, the hand's own table when the cursor's point is on its top; on foot, the table
@@ -40,7 +40,7 @@ local ToolHit = {}
 ToolHit.FULL = 1
 
 -- a Tool's attribute values as read, any type (checked here)
-export type Attrs = { kind: any, empty: any, fill: any, id: any }
+export type Attrs = { kind: any, empty: any, fill: any, item: string? }
 
 -- What the hand client found under the cursor or the tap. ownTable: on a table you may put back on (key, its spots and
 -- standing entries; at: the point on its top, in the scene's frame; radius: Kit.Food.Hand.SpotRadius). pick: the
@@ -72,8 +72,8 @@ function ToolHit.tool(attrs: Attrs, somaekFrom: { [string]: boolean }): ToolInte
 	end
 	local empty = attrs.empty == true
 	local fill = if type(attrs.fill) == "number" then attrs.fill else 0
-	local id = attrs.id
-	local shot = kind == I.Glass and type(id) == "string" and somaekFrom[id] == true
+	local item = attrs.item
+	local shot = kind == I.Glass and item ~= nil and somaekFrom[item] == true
 	return { kind = kind, empty = empty, fullShot = shot and not empty and fill >= ToolHit.FULL }
 end
 

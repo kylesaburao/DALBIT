@@ -53,19 +53,19 @@ local function view(): ToolHit.View
 end
 
 test("a Tool's attributes make the tool out; a gear or a strip's is none", function()
-	local t = ToolHit.tool({ kind = I.Piece, empty = nil, fill = nil, id = "Samgyeopsal" }, SOMAEK_FROM)
+	local t = ToolHit.tool({ kind = I.Piece, empty = nil, fill = nil, item = "Samgyeopsal" }, SOMAEK_FROM)
 	assert(t ~= nil, "a piece is a tool")
 	eq(t.kind, I.Piece)
 	eq(t.empty, false)
 	eq(t.fullShot, false)
-	eq(ToolHit.tool({ kind = I.Strip, empty = nil, fill = nil, id = nil }, SOMAEK_FROM), nil, "a strip")
-	eq(ToolHit.tool({ kind = nil, empty = nil, fill = nil, id = nil }, SOMAEK_FROM), nil, "gear")
-	eq(ToolHit.tool({ kind = 3, empty = nil, fill = nil, id = nil }, SOMAEK_FROM), nil, "a bad kind")
+	eq(ToolHit.tool({ kind = I.Strip, empty = nil, fill = nil, item = nil }, SOMAEK_FROM), nil, "a strip")
+	eq(ToolHit.tool({ kind = nil, empty = nil, fill = nil, item = nil }, SOMAEK_FROM), nil, "gear")
+	eq(ToolHit.tool({ kind = 3, empty = nil, fill = nil, item = nil }, SOMAEK_FROM), nil, "a bad kind")
 end)
 
 test("a full soju shot is a full shot; a sipped, empty or beer glass is not (answer 63)", function()
 	local function shot(fill: number, empty: boolean, id: string): boolean
-		local t = ToolHit.tool({ kind = I.Glass, empty = empty, fill = fill, id = id }, SOMAEK_FROM)
+		local t = ToolHit.tool({ kind = I.Glass, empty = empty, fill = fill, item = id }, SOMAEK_FROM)
 		return t ~= nil and t.fullShot
 	end
 	eq(shot(ToolHit.FULL, false, "Soju"), true, "full")
@@ -110,12 +110,12 @@ end)
 test("the glass under the cursor is one a bottle tool pours into, on your table (answer 151)", function()
 	local v = view()
 	v.ownTable, v.key, v.at = true, "T1", { x = 0, z = 0 }
-	v.pick = { key = "T1", id = "g1", kind = I.Glass, x = 0, z = 0, top = 0, radius = 0.1, ownPlate = false }
+	v.pick = { key = "T1", id = "g1", kind = I.Glass :: string?, x = 0, z = 0, top = 0, radius = 0.1, ownPlate = false }
 	v.bottleKind = I.Bottle
 	local h = ToolHit.hit(v)
 	eq(h.itemPours, true)
 	local held: ToolIntent.Held =
-		{ tool = { kind = I.Bottle, empty = false, fullShot = false }, bottle = false, busy = false }
+		{ tool = { kind = I.Bottle :: string, empty = false, fullShot = false }, bottle = false, busy = false }
 	local i = ToolIntent.press(held, h, ToolIntent.INPUT.Click)
 	eq(i.intent, ToolIntent.INTENT.Pour)
 	eq(i.id, "g1")
@@ -135,7 +135,7 @@ test("a diner holding out a beer glass is a pour target and a somaek glass (answ
 	local held: ToolIntent.Held = { bottle = true, busy = false }
 	eq(ToolIntent.press(held, h, ToolIntent.INPUT.Click).intent, ToolIntent.INTENT.Pour, "the water bottle pours")
 	local tool: ToolIntent.Held =
-		{ tool = { kind = I.Bottle, empty = false, fullShot = false }, bottle = false, busy = false }
+		{ tool = { kind = I.Bottle :: string, empty = false, fullShot = false }, bottle = false, busy = false }
 	eq(ToolIntent.press(tool, h, ToolIntent.INPUT.Click).intent, ToolIntent.INTENT.Pour, "a bottle tool pours")
 	v.dinerKind = I.Piece
 	eq(ToolHit.hit(v).dinerName, nil, "food held out is no glass")
@@ -150,7 +150,7 @@ test(
 		eq(h.ownTable, true)
 		eq(h.spot, PLATE)
 		local held: ToolIntent.Held =
-			{ tool = { kind = I.Piece, empty = false, fullShot = false }, bottle = false, busy = false }
+			{ tool = { kind = I.Piece :: string, empty = false, fullShot = false }, bottle = false, busy = false }
 		local i = ToolIntent.press(held, h, ToolIntent.INPUT.Click)
 		eq(i.intent, ToolIntent.INTENT.PutBack)
 		eq(i.spot, PLATE)
@@ -169,16 +169,45 @@ test(
 	end
 )
 
+test("numeric entry ids stay separate from a refilled drink's menu key for both mix targets", function()
+	local shot = { Name = "Soju", Id = "41" }
+	local glass = { Name = BEER, Id = "42" }
+	local v = view()
+	local function click(fill: number)
+		local tool = ToolHit.tool({ kind = I.Glass, fill = fill, empty = false, item = shot.Name }, SOMAEK_FROM)
+		return ToolIntent.press({ tool = tool, busy = false, bottle = false }, ToolHit.hit(v), ToolIntent.INPUT.Click)
+	end
+	v.ownTable, v.key = true, "T1"
+	v.pick =
+		{ key = "T1", id = glass.Id, kind = I.Glass :: string?, x = 0, z = 0, top = 0, radius = 0.1, ownPlate = false }
+	v.pickItem = glass.Name
+	local tableMix = click(ToolHit.FULL)
+	eq(tableMix.intent, ToolIntent.INTENT.Mix)
+	eq(tableMix.id, glass.Id)
+	v.ownTable, v.pick, v.pickItem = false, nil, nil
+	v.dinerName, v.dinerKind, v.dinerItem = "Mina", I.Glass, glass.Name
+	local heldMix = click(ToolHit.FULL)
+	eq(heldMix.intent, ToolIntent.INTENT.Mix)
+	eq(heldMix.id, v.dinerName)
+	eq(click(ToolHit.FULL / 2).intent == ToolIntent.INTENT.Mix, false, "sipped")
+	shot.Name = BEER
+	eq(click(ToolHit.FULL).intent == ToolIntent.INTENT.Mix, false, "refilled with beer")
+	shot.Name = "Soju"
+	glass.Name = "Somaek"
+	v.dinerItem = glass.Name
+	eq(click(ToolHit.FULL).intent == ToolIntent.INTENT.Mix, false, "stale beer")
+end)
+
 test("a beer glass on your table under a full shot mixes (answer 63)", function()
 	local v = view()
 	v.ownTable, v.key, v.spots = true, "T1", { PLATE }
-	v.pick = { key = "T1", id = "g1", kind = I.Glass, x = 0, z = 0, top = 0, radius = 0.1, ownPlate = false }
+	v.pick = { key = "T1", id = "g1", kind = I.Glass :: string?, x = 0, z = 0, top = 0, radius = 0.1, ownPlate = false }
 	v.pickItem = BEER
 	local h = ToolHit.hit(v)
 	eq(h.item, "g1")
 	eq(h.beer, true)
 	local held: ToolIntent.Held =
-		{ tool = { kind = I.Glass, empty = false, fullShot = true }, bottle = false, busy = false }
+		{ tool = { kind = I.Glass :: string, empty = false, fullShot = true }, bottle = false, busy = false }
 	eq(ToolIntent.press(held, h, ToolIntent.INPUT.Click).intent, ToolIntent.INTENT.Mix)
 end)
 
