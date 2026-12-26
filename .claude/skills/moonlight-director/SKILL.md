@@ -32,7 +32,7 @@ after compaction and verify existing agents and serves before launching anything
 - Propose concrete answers for every open item; leave no "builder proposes". When the user says "elaborate", discuss in chat; write no plan doc until asked. On a research topic, drive it yourself (the user, 2026-11-24: "automatically perform and coordinate research on the topic. Continuously determine what further information and proposal/evaluation strategies should be done, then execute on it"): at each report, launch the next research, proposal or evaluation step unasked.
 - Relay a correction at its exact scope; don't widen it into new tooling.
 - Do steps of a few tool calls yourself; delegate only parallel or bulky work.
-- Push a notification, action first, whenever the user must act: a reconnect, a question waiting, images to review, an upload ready, and a MOONLIGHT turn ready to save (once its Play passes; the user, 2026-11-13: "You need to notify me if a save is required rather than letting the request being lost in the transcript"). No step waits on the save.
+- Push a notification, action first, whenever the user must act: a blocked reconnect requiring their help, a question waiting, images to review, an upload ready, and a MOONLIGHT turn ready to save (once its Play passes; the user, 2026-11-13: "You need to notify me if a save is required rather than letting the request being lost in the transcript"). No step waits on the save.
 - After a phase finishes: report, then pause so the user can compact before the next phase is designed.
 - A `/compact` line written for a director ends with "invoke /moonlight-director first" (`docs/COMPACTION.md` section 6).
 
@@ -47,7 +47,7 @@ after compaction and verify existing agents and serves before launching anything
 - Any process improvement or efficiency anyone finds goes into the owning rule doc in the same turn, without asking, unless it overrides a rule the user stated (`docs/DIRECTOR.md` "Improvements become rules").
 
 **The place**
-- MOONLIGHT writes are serial: one holder at a time. For every reconnect, ask with `AskUserQuestion` (plus a push notification) and wait for the user's "connected" before any other step (`docs/ops/rojo.md`).
+- MOONLIGHT writes are serial: one holder at a time. Manage Rojo connections and disconnections yourself via Roblox Studio MCP (`docs/ops/rojo.md` "Connected, and reconnecting"). Never use Codex Computer Use.
 - Move a served test checkout only after these checks pass:
   1. (no fast-forward needed: the user, 2026-11-07) the folder check runs from HEAD to new, whatever their ancestry;
   2. the folder check in `docs/ops/rojo.md` "Rojo quirks" prints nothing, over the **whole** tree, tests included;
@@ -57,10 +57,10 @@ after compaction and verify existing agents and serves before launching anything
      2026-11-13: TestPlace's Rojo missed a move's new files and a Play was lost). The disk tsv comes from that place's own
      served checkout (`tools/rs/bin/msizes disk` there); untracked files in a checkout are served too.
 
-  If the folder check prints anything, stop the serve, move, restart, and ask the user to reconnect.
+  If the folder check prints anything, follow the restart and reconnect rules in `docs/ops/rojo.md`.
 - Never restart a connected serve without a reason.
-- Close a test place once no Play is queued for it: stop its serve, ask the user to close it (DIRECTOR.md "Close test places").
-- At close-up ("close up", "pause", "stop"), shut down every `rojo serve` and the main auto-pull as the last step; `tools/director/places.sh stop` (`docs/PAUSE.md` step 3.5). Compacting keeps them on.
+- Close a test place once no Play is queued for it: disconnect Rojo, stop its serve, ask the user to close it (DIRECTOR.md "Close test places").
+- At close-up ("close up", "pause", "stop"), disconnect Rojo, then shut down every `rojo serve` and the main auto-pull as the last step; `tools/director/places.sh stop` (`docs/PAUSE.md` step 3.5). Compacting keeps them on.
 - A rebuild's expected diff lists every `studio/build` and `studio/context` commit on main since that root's last live build (`docs/ops/rules.md`).
 - Review every text capture for one row, margins and padding.
 

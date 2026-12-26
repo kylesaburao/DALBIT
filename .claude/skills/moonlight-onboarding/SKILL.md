@@ -25,10 +25,9 @@ is the order of work and its limits.
    fine), with what each is for (onboarding.md section 4). Then confirm them: load the tool with ToolSearch
    (`select:mcp__Roblox_Studio__list_roblox_studios`), call `list_roblox_studios`, and match each open window to
    its placeId from the table. Report any place that is missing or unexpected; never pick by name or position.
-5. **Rojo.** Explain onboarding.md section 5: the director serves with `tools/director/places.sh`; the developer
-   connects the Rojo plugin in each open place to `localhost` and that place's port, with Two-Way Sync off. If no
-   director is running, the next step is `/moonlight-director`, which starts the serves and asks for the connect. Once
-   the plugin connects, setup.md's last "Verify" check is done. The read-only `places.sh status` shows what is served.
+5. **Rojo.** The director manages serves and plugin connections through `tools/director/places.sh` and Roblox Studio MCP
+   (docs/ops/rojo.md). If no director is running, the next step is `/moonlight-director`. Once the director verifies
+   sync, setup.md’s last "Verify" check is done. The read-only `places.sh status` shows what is served.
    Name the quirks (a vanishing folder, the probe file, the size compare) and why the main checkout is never written
    to.
 6. **How work flows and the rules.** Summarize onboarding.md sections 7 and 8 in a few lines, with their links.

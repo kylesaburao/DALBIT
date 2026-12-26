@@ -3,6 +3,25 @@
 Open before your first Studio call in a session, or when a Studio tool
 behaves oddly. The rules for using the place are in [place.md](place.md).
 
+## Plugin windows
+
+Use Roblox Studio MCP for plugin interaction. The [Rojo procedure](rojo.md#connected-and-reconnecting)
+is director-only. The [Codex Computer Use ban](../../AGENTS.md#working-in-codex) applies even if MCP fails.
+
+- After selecting the Studio instance, call `list_roblox_skills` and load
+  `rbx-plugins` with `get_roblox_skill`. Keep the same `studio_id` throughout.
+- For an installed plugin, use `execute_luau` in Edit to identify its widget
+  by Title and owner under `PluginGuiService`, including hidden copies.
+  If hidden, set only that widget's `Enabled` to true. For built-ins only,
+  choose by label in `list_plugin_actions` and pass that row's four IDs to `open_plugin`.
+- Match the visible widget and data model in `list_plugin_guis`. Pass its
+  `plugin_gui_id` to `capture_plugin_gui`, `user_mouse_input` and `user_keyboard_input`.
+  Inspect the capture and use `execute_luau` to locate the visible control.
+  Click at `AbsolutePosition + AbsoluteSize / 2` in widget coordinates.
+  Focus fields before typing. Recheck after each action and rediscover IDs
+  after reloads or window changes. If ambiguous or unreadable, stop and
+  report the blocker. Never guess coordinates or send unscoped input.
+
 ## Picking the instance
 
 - Studio is reached through the `Roblox_Studio` MCP server. Its tools are

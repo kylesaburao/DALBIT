@@ -71,7 +71,7 @@ context, or one resumed after compaction. To take it on, read this file and
 - **Nothing the user asked for goes untracked** (the user, 2026-11-06): placeholders get an owner when written, narrowed scope lists what it leaves out, and an answer check closes each brief (`ops/briefs.md`).
 - **Builders are the director's subagents** (the user, 2026-10-31: "transition the seperate builder sessions to instead become subagents (a new subagent role) of the director. The builder subagents are then allowed to spawn their own subagents such as implementer, play tester, and general"). The director starts each builder with the Agent tool, `subagent_type: "builder"` (`.claude/agents/builder.md`, the director's model), named b1, b2 and so on, in the background, and resumes it with `SendMessage` to its name or id. A builder's turn ends with its step report; the completion notice replaces the idle notice. Builders spawn their own `implementer`, `playtest` and `general-purpose` helpers and message each other and the director (`main`) directly. They never talk to the user; every question comes through the director.
 - **Builders are ephemeral** (the user, 2026-11-01: "Please never assume briefs for future sessions name the same builders. Builders are ephemeral."). A brief, prompt or handoff step meant for a later session names the area and its folders (food and ordering, `DalbitFood`; NPCs, `studio/npc`), never a builder name; that session's director routes it to its own builders. A brief for the current session may name the running builders.
-- **Rojo is the director's and always on.** The director runs `rojo serve` from the main checkout and never stops or repoints it. Builders work in their own worktree and go live by merging into main (the user: "BUILDERS WORK ON WORKTREE, THEN THEIR CHANGES ARE MERGED INTO MAIN"). Builders never start, stop or repoint Rojo; "Starting Rojo" (now "Connected, and reconnecting" in [`ops/rojo.md`](ops/rojo.md)) applies only to the director, and only to send `ROJO CONNECT NEEDED` when the plugin drops.
+- **Rojo is the director's and always on.** The director runs `rojo serve` from the main checkout and never stops or repoints it. Builders work in their own worktree and go live by merging into main (the user: "BUILDERS WORK ON WORKTREE, THEN THEIR CHANGES ARE MERGED INTO MAIN"). Builders report drops with `ROJO CONNECT NEEDED`. Only the director [controls the plugin](ops/rojo.md#connected-and-reconnecting) through Roblox Studio MCP.
 - **Standing yes in scope** (the user's answer, rec): once a phase brief is answered, the builder merges, builds and swaps without asking. Ask the user (through the director) only for things outside the brief: Palette, Finish or Lighting changes, and anything destructive beyond the builder's own backups.
 - **Backups:** the builder deletes its own `Building_*` and `DalbitBuild_*` backups once its phase gate passes, without asking.
 - **No mirror checksums.** Rojo syncs from main, so don't compare modules or the README with their mirrors by checksum.
@@ -110,9 +110,8 @@ context, or one resumed after compaction. To take it on, read this file and
    place instances"). Call `list_roblox_studios` and confirm MOONLIGHT (placeId `104997607967276`) is
    connected; if not, ask the user to open it. Then ask the user (`AskUserQuestion`) how many test places
    are open, and which, and check each by placeId (the ports table in [`ops/rojo.md`](ops/rojo.md)).
-4. Restart Rojo and the auto-pull loop from the main checkout at once, and a serve for each test place named:
-   `tools/director/places.sh serve 34872 <test ports>` ([`ops/rojo.md`](ops/rojo.md) for the rules); the user
-   reconnects each.
+4. Reuse healthy serves and auto-pull. Start missing services from the main checkout and
+   [connect each assigned place via Roblox Studio MCP](ops/rojo.md#connected-and-reconnecting).
 5. **Builders: one per test place, at least one, each owning a topic area.** Builders are subagents of this
    session ("Builders are the director's subagents" above) and long-term orchestrators of a topic area (the user,
    2026-10-31: "builders act as long term persistent orchestrators that own a topic area"). The count is one per
@@ -130,7 +129,7 @@ context, or one resumed after compaction. To take it on, read this file and
    test places changes, add or wind down builders to match.
    **Close test places that are no longer needed** (the user, 2026-11-17: "Ideally we shutdown Roblox TestPlaces as
    they are no longer required, to conserve on memory usage"): after each Play report, if no area (either director's)
-   has a Play queued for that place, stop its serve (kill its pid from `places.sh status`) and ask the user to close it;
+   has a Play queued for that place, disconnect Rojo, stop its serve (kill its pid from `places.sh status`) and ask the user to close it;
    ask to reopen one when a Play needs it, always with a push notification (the user, 2026-11-17: "Make sure to use push
    notification if you need it restarted"), and the same for each close request. Queue Plays onto places already open rather than holding extra ones open.
    **Cut test scope** (the user, 2026-11-17: "Directors should automatically question testing scope and reduce to
@@ -175,8 +174,7 @@ context, or one resumed after compaction. To take it on, read this file and
 - **Ask the user** every question yourself with `AskUserQuestion`, in rounds
   of up to four, recommended option first; relay the answers verbatim into
   the brief ([`ops/questions.md`](ops/questions.md)).
-- **Hold Rojo** and relay `ROJO CONNECT NEEDED` and Studio restarts to the
-  user at once ([`ops/rojo.md`](ops/rojo.md)).
+- **Manage Rojo** per [the connection procedure](ops/rojo.md#connected-and-reconnecting). Relay Studio restart requests to the user.
 - **Review** each phase after its push, independently; a report is a claim,
   not evidence ([`ops/review.md`](ops/review.md)).
 - **Keep the user informed**: show them each capture or render they must

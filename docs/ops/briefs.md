@@ -46,9 +46,8 @@ forms, so nothing lives only in one session's context. Compaction is in
   first, as a numbered item that quotes the user and marks against-rec
   choices. Then a short message tells the builder which item to re-read. The
   builder never has to reconstruct scope from a chain of messages.
-- When a builder sends `ROJO CONNECT NEEDED`, or a Studio restart is due, ask
-  the user right away and relay the reply ([rojo.md](rojo.md),
-  [place.md](place.md)). These block the builder's module pushes.
+- On `ROJO CONNECT NEEDED`, [reconnect and verify](rojo.md#connected-and-reconnecting)
+  before releasing module pushes. [Studio restarts](place.md) still require the user.
 
 ## A phase ends (builder to director)
 

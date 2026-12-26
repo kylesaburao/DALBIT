@@ -8,7 +8,7 @@ Paste the block below into a new session.
 Start:
 1. Read docs/DIRECTOR.md, then docs/DIRECTOR-HANDOFF.md "Live state" in full, then docs/builders/README.md.
 2. Confirm MOONLIGHT (placeId 104997607967276) through the Roblox_Studio MCP, ask me how many test places are open,
-   start Rojo for each and the main auto-pull (docs/ops/rojo.md), and ask me to reconnect. Wait for my answer.
+   start Rojo for each and the main auto-pull (docs/ops/rojo.md), then connect and verify via Roblox Studio MCP.
 3. Start only the builders these two jobs need, from their docs/builders/<name>.md: b2 owns the hand code; the HUD
    pass touches every area's screen UI (split below).
 
