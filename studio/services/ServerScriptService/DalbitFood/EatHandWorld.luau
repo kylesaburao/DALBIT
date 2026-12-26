@@ -10,8 +10,8 @@
 --       holdWhole; nil, its entry gone again and warned, when no held copy can be made), pieceOf, classOf (the grill Class a laid side
 --       carries), isHeld, moveEntry, settingKey, layEntry, setHand, positionOf, distanceTo and scissorsOut (a Tool
 --       under the character whose Kit.Food.Tools.GearAttribute is ToolNames.GEAR.Scissors: the seated SCISSORS out)
---       (EatHand.HandWorld), and tablesFolder(key) -> Folder? (Tables/<key>, made when missing; the carried tools lay
---       there); m: { V (Kit.Food.Eat), A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots, ToolNames,
+--       (EatHand.HandWorld), and tablesFolder(key) -> Folder?, surface? (Tables/<group>, made when missing; carried tools lay
+--       there and stamp the resolved physical surface, nil off a registered top); m: { V (Kit.Food.Eat), A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots, ToolNames,
 --       ToolRules, FoodModels }
 --   world.laidOf(kind, source) -> recipe?, attrs?   what a lay of that Hand.ITEM kind becomes (laidAttrs over
 --       ToolRules.laysAs, with no spot)
@@ -115,9 +115,12 @@ function EatHandWorld.install(world: any, m: any)
 		return if f ~= nil then f:FindFirstChild(key) else nil
 	end
 	local surfaceAttr = Kit.Food.Table.SurfaceAttribute
-	local function groupOf(id: string): string
+	local function groupOf(id: string): (string, string?)
 		local surface = Tables.surface(id)
-		return if surface ~= nil then surface.key else id
+		if surface ~= nil then
+			return surface.key, surface.surface
+		end
+		return id, nil
 	end
 
 	local function tableFolders(key: string): { Inst }
@@ -135,15 +138,17 @@ function EatHandWorld.install(world: any, m: any)
 	end
 	-- the Tables/<key> folder: the one there, else made with the grill plane's centre (a tablet place's, none: judged
 	-- per entry); nil without the Tables root
-	local function tablesFolder(key: string): Inst?
+	local function tablesFolder(key: string): (Inst?, string?)
 		local root = workspace:FindFirstChild(V.WorkspaceFolder)
 		local tables = if root ~= nil then root:FindFirstChild(V.TablesFolder) else nil
 		if tables == nil then
-			return nil
+			return nil, nil
 		end
-		key = groupOf(key)
-		local plane = Tables.plane(key)
-		return tables:FindFirstChild(key) or TableItems.table(tables, key, if plane ~= nil then plane.Position else nil)
+		local group, surface = groupOf(key)
+		local plane = Tables.plane(group)
+		local folder = tables:FindFirstChild(group)
+			or TableItems.table(tables, group, if plane ~= nil then plane.Position else nil)
+		return folder, surface
 	end
 
 	world.tablesFolder = tablesFolder
@@ -290,14 +295,15 @@ function EatHandWorld.install(world: any, m: any)
 
 	-- to its landing on the spot; an entry of another key's Tables folder goes to Tables/<key> with it
 	function world.moveEntry(key: string, entry: Inst, at: any, spotId: string)
+		local group, surface = groupOf(key)
 		TableItems.set(entry, {
 			[A.Pivot] = at,
 			[SA.Spot] = spotId,
-			[surfaceAttr] = if Tables.surface(key) ~= nil then key else TableItems.NONE,
+			[surfaceAttr] = surface or TableItems.NONE,
 		})
 		local f = entry.Parent
 		local root = if f ~= nil then f.Parent else nil
-		if f == nil or f.Name == groupOf(key) or root == nil or root.Name ~= V.TablesFolder then
+		if f == nil or f.Name == group or root == nil or root.Name ~= V.TablesFolder then
 			return
 		end
 		local home = tablesFolder(key)
@@ -317,14 +323,12 @@ function EatHandWorld.install(world: any, m: any)
 	function world.layEntry(key: string, kind: string, source: Inst, at: any, spotId: string): Inst?
 		local from = { item = world.item(source), food = source:GetAttribute(A.Food), recipe = world.recipeOf(source) }
 		local recipe, attrs = EatHandWorld.laidAttrs(kind, from, spotId, layNames)
-		local f = tablesFolder(key)
+		local f, surface = tablesFolder(key)
 		if recipe == nil or attrs == nil or f == nil then
 			warn("EatHandWorld: nothing to lay a " .. kind .. " as at " .. key)
 			return nil
 		end
-		if Tables.surface(key) ~= nil then
-			attrs[surfaceAttr] = key
-		end
+		attrs[surfaceAttr] = surface
 		return TableItems.add(f, recipe, at, attrs)
 	end
 

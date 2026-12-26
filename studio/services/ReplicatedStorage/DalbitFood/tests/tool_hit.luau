@@ -109,7 +109,7 @@ end)
 
 test("the glass under the cursor is one a bottle tool pours into, on your table (answer 151)", function()
 	local v = view()
-	v.ownTable, v.key, v.at = true, "T1", { x = 0, z = 0 }
+	v.ownTable, v.key, v.at = true, "booth", { x = 0, z = 0 }
 	v.pick = { key = "T1", id = "g1", kind = I.Glass :: string?, x = 0, z = 0, top = 0, radius = 0.1, ownPlate = false }
 	v.bottleKind = I.Bottle
 	local h = ToolHit.hit(v)
@@ -119,6 +119,8 @@ test("the glass under the cursor is one a bottle tool pours into, on your table 
 	local i = ToolIntent.press(held, h, ToolIntent.INPUT.Click)
 	eq(i.intent, ToolIntent.INTENT.Pour)
 	eq(i.id, "g1")
+	eq(i.key, "T1", "pour addresses the picked TABLE folder")
+	eq(h.key, "booth", "spot landings still address the local top")
 	v.bottleKind = I.Glass
 	eq(ToolHit.hit(v).itemPours, false, "a glass tool pours into nothing")
 	v.bottleKind = nil
@@ -177,13 +179,14 @@ test("numeric entry ids stay separate from a refilled drink's menu key for both 
 		local tool = ToolHit.tool({ kind = I.Glass, fill = fill, empty = false, item = shot.Name }, SOMAEK_FROM)
 		return ToolIntent.press({ tool = tool, busy = false, bottle = false }, ToolHit.hit(v), ToolIntent.INPUT.Click)
 	end
-	v.ownTable, v.key = true, "T1"
+	v.ownTable, v.key = true, "booth"
 	v.pick =
 		{ key = "T1", id = glass.Id, kind = I.Glass :: string?, x = 0, z = 0, top = 0, radius = 0.1, ownPlate = false }
 	v.pickItem = glass.Name
 	local tableMix = click(ToolHit.FULL)
 	eq(tableMix.intent, ToolIntent.INTENT.Mix)
 	eq(tableMix.id, glass.Id)
+	eq(tableMix.key, "T1", "mix addresses the picked TABLE folder")
 	v.ownTable, v.pick, v.pickItem = false, nil, nil
 	v.dinerName, v.dinerKind, v.dinerItem = "Mina", I.Glass, glass.Name
 	local heldMix = click(ToolHit.FULL)

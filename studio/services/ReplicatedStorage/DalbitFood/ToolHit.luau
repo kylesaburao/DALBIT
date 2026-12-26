@@ -120,7 +120,7 @@ function ToolHit.hit(view: View): ToolIntent.Hit
 	local h = ToolIntent.emptyHit()
 	local pick = view.pick
 	if pick ~= nil then
-		h.item, h.itemKind, h.ownPlate = pick.id, pick.kind, pick.ownPlate
+		h.itemKey, h.item, h.itemKind, h.ownPlate = pick.key, pick.id, pick.kind, pick.ownPlate
 		h.beer = pick.kind == I.Glass and view.pickItem == view.beerItem
 		h.itemPours = ToolHit.pours(view.bottleKind, pick.kind)
 	end
