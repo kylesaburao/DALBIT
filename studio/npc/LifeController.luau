@@ -19,7 +19,7 @@
 --   LifeController.teardown()    -- Life.server destroyed: the house stops (S.alive), FoodBus.postJob is cleared
 --                                -- (LifeJobs.teardown) after the trays reset (Food.resetTrays: none is left on the
 --                                -- service car's rack), its connections go, the doors it
---                                -- holds open are let go, its parties' claims freed, their lift tickets handed back and
+--                                -- holds open are let go, its parties' claims freed, their waiting sky cars and lift tickets handed back and
 --                                -- a visit's place freed (Celeb.gone), its folders destroyed, the event dancers' count 0
 -- Kit values: Kit.Npc (CrowdFolder, Event).
 -- Mirror of studio/npc/LifeController.luau in the project folder.
@@ -325,6 +325,7 @@ function LifeController.teardown()
 		pcall(door.SetAttribute, door, N.Attr.HoldOpen, nil)
 	end
 	for _, p in S.parties do
+		LifeParties.releaseCar(p)
 		Claims.releaseAll(p)
 		for _, m in p.members do
 			Claims.releaseAll(m)

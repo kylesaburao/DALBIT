@@ -26,7 +26,9 @@ local Kit = KitLoad.load(kitSrc, stubsHostSrc, PlanModule)
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -451,6 +453,96 @@ test("greetSpot: on the host's line, its rows step away from the stand, and nil 
 	eq(Rules.greetSpot(POST, { x = 0, y = 0 }, DESK, C.AisleGap, CLEAR), nil, "a post that faces nowhere")
 	eq(Rules.greetSpot(POST, { x = 0, y = 1 }, POST, C.AisleGap, CLEAR), nil, "a desk not past the stand's back face")
 end)
+
+test("an immediate departure watcher stays live until the party disappears", function()
+	local party: { [string]: any } = {}
+	local present, finishes = true, 0
+	local car = {
+		finish = function()
+			finishes += 1
+		end,
+	}
+	local watch = coroutine.wrap(function()
+		Rules.watch(party, car, function()
+			return present
+		end, function()
+			coroutine.yield()
+		end)
+	end)
+	truthy(
+		Rules.hold(party, car, function()
+			watch()
+			return true
+		end),
+		"waiting"
+	)
+	eq(finishes, 0, "still walking")
+	present = false
+	watch()
+	eq(finishes, 1, "swap releases the car")
+	Rules.release(party, car)
+	eq(finishes, 1, "teardown is idempotent")
+end)
+
+test(
+	"a waiting departure releases once on removal, delayed watch, failed setup or walk, never after transfer",
+	function()
+		local party: { [string]: any } = {}
+		local finishes = 0
+		local function booking()
+			return {
+				finish = function()
+					finishes += 1
+				end,
+			}
+		end
+		for _, immediate in { true, false } do
+			local car = booking()
+			local before = finishes
+			local function watch()
+				Rules.watch(party, car, function()
+					return false
+				end, function()
+					error("removed party kept waiting")
+				end)
+			end
+			local waiting = Rules.hold(party, car, function()
+				eq(party.skyCarLeave, car, "published before spawn")
+				if immediate then
+					watch()
+				end
+				return true
+			end)
+			eq(waiting, not immediate, "setup cannot restore a finished car")
+			Rules.release(party, car)
+			eq(finishes, before + 1, "teardown after swap or failed walk")
+			local nextCar = booking()
+			truthy(
+				Rules.hold(party, nextCar, function()
+					return true
+				end),
+				"rebook"
+			)
+			watch()
+			truthy(Rules.transfer(party, nextCar), "old watch left the new booking alone")
+			Rules.release(party, nextCar)
+			eq(finishes, before + 1, "ride owns the boarded trip")
+		end
+		local before = finishes
+		eq(
+			Rules.hold(party, booking(), function()
+				return false
+			end),
+			false,
+			"missing door"
+		)
+		local ok = pcall(Rules.hold, party, booking(), function(): boolean
+			error("walk setup")
+		end)
+		eq(ok, false, "setup error reaches controller")
+		eq(finishes, before + 2, "both setup failures returned their holds")
+	end
+)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
