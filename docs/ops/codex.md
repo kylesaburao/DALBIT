@@ -5,6 +5,8 @@ The director is the user-facing session. Use the shared director skill and
 the user takes up that workflow. Reading, testing or editing these instructions
 does not launch the team or authorize a Studio operation.
 
+The [Codex Computer Use ban](../../AGENTS.md#working-in-codex) applies to every role and fallback.
+
 ## Delegate
 
 Follow [the delegation rules](subagents.md). Use the exact role as
@@ -54,7 +56,7 @@ The director uses the [Rojo launcher](rojo.md#codex-command-lifetime)
 in a dedicated, long-running Codex command session. Keep its session ID
 with the active ports in the live handoff. A completed command and PID
 files alone do not establish that Studio can connect. Check the ports
-from a second command before asking the user to connect. Reuse healthy
+from a second command before [connecting via Studio MCP](rojo.md#connected-and-reconnecting). Reuse healthy
 serves across turns and compaction.
 
 ## Maintain one contract

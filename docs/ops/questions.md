@@ -95,7 +95,7 @@ arrives, or when the director updates the user.
   push notification when you need my attention. For example, when to reconnect
   ROJO because an agent made a mistake"; they step away while builders run).
   Send a PushNotification, action first, in the same response as the ask: a
-  Rojo reconnect ("Reconnect TestPlace2 Rojo to 34873"), a question waiting, a
+  Rojo blocker requiring user intervention, a question waiting, a
   Studio setting to change, images to review, uploads ready, a finished phase.
   Not for routine progress, and never for a save (`DIRECTOR.md` "No save
   gates").

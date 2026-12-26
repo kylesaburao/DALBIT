@@ -25,6 +25,11 @@ source inspection and Git checks for that role.
 
 ## Working in Codex
 
+**Codex Computer Use is banned for all project work**, including subagents,
+browser and desktop automation via `cua_repl`, and fallback attempts. Never
+delegate it. Roblox Studio MCP plugin and player input are allowed within
+the assigned role. Report blockers when permitted tools cannot proceed.
+
 For a direct request, stay within its scope. Reading a handoff does not start
 a phase, assign place access or authorize a push. Keep existing Claude workflows
 intact. Claude slash commands, model names, tool names and hooks are specific
@@ -111,7 +116,8 @@ Before delegating or acting as a project agent, follow [Codex delegation](docs/o
   trials. For an authorized MOONLIGHT rebuild, compare the trial against the
   expected diff before swapping. Stop on unexpected changes. Keep HTTP disabled
   except for the documented [band logger](docs/ops/adding-music.md) procedure.
-- Only the director manages [Rojo](docs/ops/rojo.md). Use the main clone's
+- Only the director manages [Rojo](docs/ops/rojo.md#connected-and-reconnecting),
+  including autonomous plugin connects and disconnects via Roblox Studio MCP. Use the main clone's
   `tools/director/places.sh`. The default GitHub clone name `DALBIT` works
   as-is. Test worktrees have separate names in the script. Never move served
   checkouts manually or use Git stash. Coordinate any change that removes a

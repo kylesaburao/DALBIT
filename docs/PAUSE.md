@@ -77,7 +77,7 @@ their current call (the dashboard agent included), then leave them idle.
    half-built, open questions, and **"Save the place in Studio now"**
    (only the user can save it).
 4. While paused, incoming messages are recorded, not acted on.
-5. **Shut Rojo down** (the user, 2026-11-04: "You need to shutdown rojo during closing up. Document this rule."): once every builder has replied and the handoff is pushed, stop every `rojo serve`
+5. **Shut Rojo down** (the user, 2026-11-04: "You need to shutdown rojo during closing up. Document this rule."): once every builder has replied and the handoff is pushed, [disconnect Rojo](ops/rojo.md#connected-and-reconnecting), then stop every `rojo serve`
    (MOONLIGHT's and each test place's) and the main auto-pull with `tools/director/places.sh stop`, which ends by
    checking that no `rojo serve` is left; `places.sh stop` also flushes the check-in log and stops the dashboard. They run detached and outlive the session. Record it in the handoff; the next director starts
    them again (`docs/ops/rojo.md`).
@@ -121,8 +121,7 @@ DIRECTOR.md "Taking the role" and reads the handoff's pause section first.
    before continuing (the place may have been edited or not saved).
 3. Start each new builder with its area file's pause record, anything decided during the pause, the record's first
    action and the brief pointer, as at a phase start.
-4. The director restarts Rojo and the auto-pull loop and, if the plugin
-   dropped, asks the user to press Connect ([`ops/rojo.md`](ops/rojo.md)).
+4. The director restores missing serves and auto-pull and [reconnects through Studio MCP](ops/rojo.md#connected-and-reconnecting).
    Each builder re-reads `BUILDER.md`, its brief and its pause record, checks
    the place, and replies `RESUMED: <step>`. The director updates the
    dashboard and removes the pause section from the handoff (it stays in

@@ -111,12 +111,8 @@ The director owns every serve, keeps them on while the session runs and stops th
 
 ### Connecting the plugin
 
-Only the user presses Connect. In each place's Studio window: the Plugins tab, the Rojo plugin, address `localhost`
-and that place's port (from `places.sh` or [rojo.md](rojo.md) "Ports"), Two-Way Sync off, then Connect and accept the patch
-([container.md](container.md) "Windows from scratch" step 5; the first-connect checks are in
-[`rojo-setup.md`](../detail-notes/rojo-setup.md) "First connect"). After every serve start the director asks you to
-connect and waits for your answer before any other step ([rojo.md](rojo.md) "Connected, and reconnecting"). A console
-line `Rojo Disconnected from an error: WebSocket error: 400` is transient: don't act on it.
+The director [connects and disconnects Rojo](rojo.md#connected-and-reconnecting) through Roblox Studio MCP.
+Keep Two-Way Sync off. A transient WebSocket 400 alone needs no action.
 
 ### The project files
 

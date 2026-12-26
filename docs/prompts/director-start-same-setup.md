@@ -15,22 +15,9 @@ Setup, in this order:
    - TestPlace3 115358272845375
    - TestPlace4 132261704591630
    Then ask me with AskUserQuestion whether these are the test places open this session (I may open fewer or more).
-2. Rojo is stopped everywhere. For each test place I confirm, check its checkout is clean and an ancestor of
-   origin/main (git merge-base --is-ancestor HEAD origin/main), move it with git checkout -q --detach origin/main,
-   and regenerate its testplace.project.json from default.project.json with that place's placeId in
-   servePlaceIds:
-   - TestPlace:  ../k-bbq-roblox-testplace,  port 34874
-   - TestPlace2: ../k-bbq-roblox-testplace2, port 34873
-   - TestPlace3: ../k-bbq-roblox-testplace3, port 34875
-   - TestPlace4: ../k-bbq-roblox-testplace4, port 34876
-3. Start the serves in the background with logs in your scratchpad:
-   - main checkout: rojo serve default.project.json --port 34872 (MOONLIGHT)
-   - each test checkout: rojo serve testplace.project.json --port <its port>
-   - the auto-pull in the main checkout:
-     while true; do git fetch -q origin main && git merge -q --ff-only origin/main; sleep 15; done
-   Check each with curl -s localhost:<port>/api/rojo (200).
-4. Push a notification and ask me with AskUserQuestion to press Connect in each place's Rojo plugin (Two-Way Sync
-   off). Wait for my answer before any other step.
+2. Check that each confirmed test checkout is clean and an ancestor of origin/main.
+   Use tools/director/places.sh per docs/ops/rojo.md to move those checkouts to origin/main,
+   serve the confirmed places, keep auto-pull running and verify each connection via Roblox Studio MCP.
 
 Then start one builder per open test place (and at least one), owning the areas the scope needs
 (docs/builders/README.md; route by area, not by last session's builder names), and carry out the scope:

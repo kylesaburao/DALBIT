@@ -95,7 +95,7 @@ run detached and outlive the session otherwise.
   `studio/sky/Sky.server.luau` is `ServerScriptService.DalbitSky.Sky`.
 - **Only a project-file change needs a serve restart.** Rojo serve does not
   reload `default.project.json`: a project change needs the director to
-  restart `rojo serve` and the user to reconnect. Files and directories added
+  restart `rojo serve` and reconnect. Files and directories added
   inside mapped directories never do.
 - **Rojo never deletes what it doesn't map** under the folders and services
   (`$ignoreUnknownInstances`). A script whose file is deleted is removed
@@ -148,7 +148,7 @@ source for ports, checkouts and placeIds. The steps it runs:
 2. Run the auto-pull loop in the background in the main checkout, so a
    builder's push reaches the place in about 20 s without asking:
    `while true; do git fetch -q origin main && git merge -q --ff-only origin/main; sleep 15; done`
-3. A new or resumed director restarts both at once.
+3. Reuse healthy services on resume. Start only missing ones.
 
 ### Codex command lifetime
 
@@ -222,8 +222,7 @@ status before relying on any saved session ID.
 ## Rojo quirks (the user, 2026-10-31)
 
 - **WebSocket 400 is transient.** A Studio console line `Rojo Disconnected from an error: WebSocket error: 400`
-  doesn't mean the place lost Rojo: the plugin stays connected. Don't act on it, restart a serve or ask the
-  user to reconnect.
+  alone needs no action. Leave the serve and connection alone.
 - **A folder vanishing crashes the serve; a file delete doesn't** (the user, 2026-11-06, on the research below). Files
   may be deleted or renamed and merged normally while their folder survives, with no restart or reconnect. Any range
   where a directory disappears crashes `rojo serve` 7.7.x as it reaches a served checkout: deleting a folder, removing a
@@ -255,12 +254,12 @@ status before relying on any saved session ID.
   every mapped script's Source size in the place with the disk, not just the touched folder. Take the disk sizes from a
   one-shot `rojo sourcemap`; the place side is `PlayKitSizes.digest(<opts>)` and `.folder(path, opts)` in Edit, with
   `msizes snippet <disk.tsv> --kit-opts` giving the opts. If any differ, add a probe file to each affected folder, recheck, then delete the probes. After a clean full compare, a later move that only edits or adds files in existing folders checks just those folders (`msizes snippet <disk.tsv> --folder <name>`).
-  If that doesn't heal it, the user reconnects. Anything that requires the missing or stale modules fails until then, so
+  If that doesn't heal it, the director reconnects. Anything that requires the missing or stale modules fails until then, so
   Play and publishing wait until every size matches.
 - **Two Rojo plugins loaded double every add** (MOONLIGHT, 2026-11-25: two "Rojo 7.7.1" widgets in PluginGuiService;
   brief 85's landing arrived as 61 duplicate scripts with identical Source, edits single). A size compare with extra
-  same-name scripts in the folders a range added points to it. The user restarts the serve and reconnects through one
-  plugin; a single probe file then gives one instance, and one copy of each pair is deleted before the compare.
+  same-name scripts in the folders a range added points to it. Resolve duplicate plugins with the user before the director reconnects through one
+  plugin. A single probe file then gives one instance, and one copy of each pair is deleted before the compare.
 - **A stale duplicate can hide beside a synced script** (TestPlace3, 2026-11-09): ServerStorage.DalbitContext held two
   ModuleScripts named StreetKit, the Rojo one and an unmapped older copy left by an earlier build. Rojo keeps unknown
   instances, so the copy survives every sync, and a require by name may get it. When comparing the place with disk,
@@ -274,44 +273,50 @@ status before relying on any saved session ID.
   `called Result::unwrap() on an Err value: Os { code: 2, kind: NotFound }`. Rojo 7.6.1 lacks those calls. It's known
   upstream (rojo-rbx/rojo #1305, #1309, #1314, #1321, #1324, #1338, #1349; fix PRs #1319, #1350 unmerged) and unfixed in
   7.7.1. Move to a release whose changelog names the fix. No project setting prevents it.
-- **A crashed serve can come back.** It restarts on the same port at once, and the user presses Connect and accepts the
-  diff. The plugin doesn't retry by itself. Keeping connections up still saves the user that step.
+- **After a crash** the director restarts the same port and reconnects. The plugin does not retry.
 
 - **An edit to a symlink's target doesn't sync under a running serve either** (MOONLIGHT, 2026-11-16, npc-clock E: `studio/npc/client/NpcAnimNames.luau` links to `../NpcAnimNames.luau`; the target synced, the link kept its old Source). Every landing that edits a symlinked file's target needs the probe-file remedy in the link's folder on each served checkout, and the Source-size check finds any it missed. `find studio -type l` lists the links.
 - **A new symlink doesn't sync under a running serve** (b6's TestPlace3 Play run, 2026-11-01): a symlink added under a mapped path after `rojo serve` started never reached the place (the regular file beside it did). Don't add symlinks under mapped paths; use a regular file. A new symlink that is already on a served checkout reaches the place with the probe-file remedy above, no restart (brief 66 step 1's `DalbitShared/BuildingFrame`, MOONLIGHT 2026-11-12); the Source-size check before the next write finds it.
 
 ## No more disconnects (the user, 2026-10-31)
 
-"you cannot allow a disconnect again. If a disconnect occurs, consider the ROJO connection lost." Once a place is connected, nothing may stop or restart its serve without a reason. Test-place checkouts move to any commit whose range from the current one passes the folder check in "Rojo quirks", fast-forward or not (the user, 2026-11-07: "Move it", on a checkout sitting on a branch commit main never took in); otherwise they stay put and builders write sources through MCP. Changes to `default.project.json`, and any range where a folder vanishes, need the user's explicit yes first. If a serve dies anyway, the director restarts it and asks the user to reconnect.
+"you cannot allow a disconnect again. If a disconnect occurs, consider the ROJO connection lost." Once a place is connected, nothing may stop or restart its serve without a reason. Test-place checkouts move to any commit whose range from the current one passes the folder check in "Rojo quirks", fast-forward or not (the user, 2026-11-07: "Move it", on a checkout sitting on a branch commit main never took in); otherwise they stay put and builders write sources through MCP. Changes to `default.project.json`, and any range where a folder vanishes, need the user's explicit yes first. If a serve dies anyway, the director restarts it and reconnects.
 
 ## Connected, and reconnecting
 
-Only the user can press Connect in Studio's Rojo plugin, and Rojo's
-connection ends when Studio closes or `rojo serve` stops.
+The director connects, reconnects and disconnects Rojo directly through
+[Roblox Studio MCP](studio-mcp.md#plugin-windows) without a routine user
+prompt. Builders send `ROJO CONNECT NEEDED` and wait for verified sync.
+Connection controls do not grant permission to change the game, restart
+Studio, save or publish.
 
-- **Connected** means all three hold: the session lock
-  `ServerStorage.__Rojo_SessionLock` exists, `curl -s localhost:34872/api/rojo`
-  answers, and the lock's Value is set.
-- **A stale session lock.** If the place was saved while connected, the lock
-  is saved with it and is still there after a restart, with its Value nil:
-  no session is live. Leave it, don't delete it; the plugin takes it over on
-  Connect (seen at the 5c1 resume).
-- **When the plugin drops** (a builder sends `ROJO CONNECT NEEDED`, or a Studio
-  restart is due), the director:
-  1. checks the three conditions above;
-  2. makes sure `rojo serve` is running (step 1 of serving);
-  3. asks the user right away, with `AskUserQuestion`, to press Connect in
-     the Rojo plugin (Plugins tab) with Two-Way Sync off, and to reply when
-     it is connected; then relays the reply. These block the builder's
-     module pushes.
-- **Wait for the answer** (the user, 2026-10-31, after the director asked for
-  a reconnect and then committed and pushed: "You never waited for my
-  answer"). At every serve start or restart, the next tool call is that
-  `AskUserQuestion`, and nothing else happens (commits, builders) until the
-  user says it's connected. A chat line or a push notification is not a
-  question.
-- Until Rojo is connected, push no modules and build nothing that depends on
-  a module change. Never retype modules through a tool call as a stand-in.
+1. **Target.** Follow [place access](place.md) in Edit with the holder between
+   writes. Match `list_roblox_studios` by placeId to the launcher table,
+   checkout and project's `servePlaceIds`. Inspect the Rojo widget and
+   session lock. Stop on duplicate widgets, an unexpected endpoint or another
+   active session. Reuse a verified connection.
+2. **Connect.** On startup, restart or a confirmed drop, verify HTTP 200 at
+   `localhost:<port>/api/rojo` for that checkout. In the plugin check
+   Two-Way Sync is off and sync confirmation is on. Set and read back
+   `localhost` and the assigned port. Click Connect. Review any proposed
+   patch against the authorized checkout and mapped paths. Accept only
+   expected changes. Cancel and report unexpected or unreadable changes.
+   Never override a lock or approve an unknown diff.
+3. **Verify.** Require the connected plugin on the intended endpoint, the
+   responding serve and a non-nil `ServerStorage.__Rojo_SessionLock.Value`.
+   Leave a stale nil lock for Rojo to reclaim. Run the applicable Source-size
+   checks above and report the result to the holder. No module pushes or
+   dependent builds until verified. Never retype modules to bypass a drop.
+4. **Disconnect.** On request, before an authorized restart or at close-up,
+   click Disconnect on the matching session if connected. Confirm the plugin returns to
+   Connect and the lock is absent or nil. Hiding the widget does not disconnect.
+   Leave the server running for a plugin-only disconnect. At shutdown still
+   stop the serves and auto-pull per [PAUSE](../PAUSE.md), even if Studio closed.
+   Keep connections through compaction.
+
+If MCP cannot act safely, tell the user the place, port and exact blocker.
+Ask for the missing action only when needed, then verify again before
+resuming dependent work. Never use Codex Computer Use.
 
 ## Worktrees and main
 
@@ -325,10 +330,10 @@ connection ends when Studio closes or `rojo serve` stops.
 
 ## The test places' project files
 
-Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that changes `default.project.json` (only the director's batched changes do; a new, moved or renamed file or directory in a mapped directory needs none) needs the director to restart that port, and the user then reconnects the place. The same holds for MOONLIGHT on 34872 when such a change merges to main: the director pauses the auto-pull loop, merges, restarts `rojo serve`, and asks the user to reconnect.
+Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that changes `default.project.json` (only the director's batched changes do; a new, moved or renamed file or directory in a mapped directory needs none) needs the director to restart that port and reconnect the place. The same holds for MOONLIGHT on 34872 when such a change merges to main: the director pauses the auto-pull loop, merges, restarts `rojo serve`, and reconnects.
 
 - A worktree or branch cleanup never removes a `k-bbq-roblox-testplace*` checkout, served or not: `places.sh serve` expects it (2026-11-16: a merged-worktree cleanup removed testplace4, 5 and 8; the director recreated them with `git worktree add --detach`).
 - Rojo syncs scripts, not built geometry: a test place's Building stays as last built. A Play that reads build output (tables, rig attributes, spots) first rebuilds that place's Building from the checkout under test; a runtime error that MOONLIGHT's Building doesn't show is checked for this before any code guard is written (2026-11-16: RigCache:133 nil on test places built before 2861384e6).
-- A move `places.sh move` refuses for a vanishing folder: stop that serve (`kill $(cat /private/tmp/moonlight-director/rojo-<port>.pid)`), `git worktree remove` the clean checkout and `git worktree add --detach` it at the target (a `git checkout` there is hook-blocked), `places.sh serve <port>`, then the user reconnects and the place holder runs the size compare by hand (2026-11-16, TestPlace6). A vanishing folder on main blocks every open test place behind it, so restart them all in one step for one reconnect round (2026-11-19).
-- Only the director moves a test-place checkout, after the folder check in "Rojo quirks" passes; a range that fails it means stopping and restarting that place's serve in the same step, which costs the user a reconnect. To try other code in a test place without moving the checkout, write the script sources through MCP; the test place isn't saved.
-- A folder vanishing on main crashes a live `rojo serve` the same way, which costs the user a reconnect. Builders tell the director before merging such a change. File deletes and renames that leave their folder in place, and adding and editing files, are safe.
+- A move `places.sh move` refuses for a vanishing folder: stop that serve (`kill $(cat /private/tmp/moonlight-director/rojo-<port>.pid)`), `git worktree remove` the clean checkout and `git worktree add --detach` it at the target (a `git checkout` there is hook-blocked), `places.sh serve <port>`, then the director reconnects and the place holder runs the size compare by hand (2026-11-16, TestPlace6). A vanishing folder on main blocks every open test place behind it, so restart them all in one step for one reconnect round (2026-11-19).
+- Only the director moves a test-place checkout, after the folder check in "Rojo quirks" passes; a range that fails it means stopping and restarting that place's serve in the same step, requiring a reconnect. To try other code in a test place without moving the checkout, write the script sources through MCP; the test place isn't saved.
+- A folder vanishing on main crashes a live `rojo serve` the same way, requiring a reconnect. Builders tell the director before merging such a change. File deletes and renames that leave their folder in place, and adding and editing files, are safe.

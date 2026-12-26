@@ -1,7 +1,7 @@
 #!/bin/zsh
 # The director's Rojo serves, the main auto-pull and served checkout moves (docs/ops/rojo.md explains the rules).
 #   places.sh serve <port>...   start a serve per port (34872 also starts the main auto-pull), verify each answers
-#                               200 and pins its own placeId; then the user presses Connect in each place
+#                               200 and pins its own placeId; then the director connects each plugin via Roblox Studio MCP
 #   places.sh move <port> <sha> run the folder check and the project-file check; on a pass, detach the checkout
 #                               at <sha>, verify the serve answers, then run the disk side of the Source-size check
 #                               (msizes, docs/ops/rojo.md "Rojo quirks"), which prints its TSV and the compare
@@ -140,8 +140,8 @@ move() {
   # a vanishing folder crashes only a running serve: with the serve stopped the move goes ahead, then serve and reconnect
   if [[ -n $bad ]]; then
     echo "$bad"
-    [[ $(code $p) == 000 ]] || { echo "NOT MOVED: a folder vanishes; stop this port's serve, rerun the move, then serve it and reconnect"; return 1 }
-    echo "serve down: moving; then places.sh serve $p and ask the user to reconnect"
+    [[ $(code $p) == 000 ]] || { echo "NOT MOVED: a folder vanishes; disconnect Rojo via Studio MCP, stop this port's serve, rerun the move, then serve it and reconnect"; return 1 }
+    echo "serve down: moving; then places.sh serve $p and reconnect via Roblox Studio MCP (docs/ops/rojo.md)"
   fi
   git -C $d diff --quiet $old $new -- default.project.json || { echo "NOT MOVED: default.project.json changes; needs a serve restart and the user's yes"; return 1 }
   local dirty

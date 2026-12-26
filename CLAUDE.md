@@ -99,9 +99,9 @@ Then open a topic doc only when your task needs it:
   move one to a tracked path. A doc or report that cites a capture gives its path and says in words what it shows,
   since the file may be gone later. Committed images are only design material: `docs/ui-spec/`,
   `reference-images/`, `docs/detail-notes/` and the plan render.
-- Rojo quirks (the user, `docs/ops/rojo.md` "Rojo quirks"):
+- Only the director [connects and disconnects Rojo](docs/ops/rojo.md#connected-and-reconnecting) through Roblox Studio MCP.
   - A Studio console line `Rojo Disconnected from an error: WebSocket error: 400` is transient: the plugin stays
-    connected. Don't act on it, restart a serve or ask the user to reconnect.
+    connected. Don't act on it, restart a serve or reconnect.
   - A folder vanishing crashes the serve; a file delete doesn't. Files may be deleted or renamed while their folder
     survives, with no restart or reconnect. Deleting a folder, removing a folder's last file or swapping `Mod/init.luau`
     for `Mod.luau` crashes `rojo serve` as it reaches a served checkout, so check each range first (the one-line check

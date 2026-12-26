@@ -12,8 +12,7 @@ Start:
    lists, and note any that's missing in the handoff.
 3. Rojo is stopped. Start the six serves on the checkouts the handoff lists (34872 main → MOONLIGHT, 34874 TestPlace,
    34873 TestPlace2, 34875 TestPlace3, 34876 TestPlace4, 34877 TestPlace5) plus the main auto-pull, per
-   docs/ops/rojo.md. Check each answers /api/rojo. The reconnect is the one question that can't be skipped: push a
-   notification, ask it with AskUserQuestion, and wait for the answer before anything else.
+   docs/ops/rojo.md. Connect and verify each via Roblox Studio MCP.
 4. Start six `builder` subagents, b1 to b6, from their docs/builders/<name>.md, in the background. Give each the
    others' ids and the unattended rules below. Each builder checks its branches and worktrees for commits and
    uncommitted work before redoing anything.
@@ -50,7 +49,7 @@ Unattended mode (the user, 2026-11-01):
 - Test-checkout moves: run the four checks. A move that isn't a fast-forward is fine when the unfiltered
   `--diff-filter=DR` list (also with --no-renames) is empty, the project files are unchanged and the tree is clean
   (the user approved this twice on 2026-10-31/11-01). Confirm the serve answers afterwards.
-- Push notifications only for: the reconnect, brief 31 publish-ready, an upload that's ready
+- Push notifications only for: a Rojo blocker needing my help, brief 31 publish-ready, an upload that's ready
   (USER_REQUIRED_ACTIONS.md), or a stopped serve.
 - Keep the noise down. Builders message the director only at step ends: a sha to move, a FAIL they can't fix, or a
   held question. Each self-wake ends only on a DONE or FAIL line, with no polling and no per-helper reports.
