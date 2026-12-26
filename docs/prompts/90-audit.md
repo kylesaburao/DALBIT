@@ -35,3 +35,14 @@ Handoff workflow: assessed applicable (multi-phase audit); excluded at the user'
 
 No changes to other gate behavior, stored results, wrappers, thresholds,
 exceptions or baselines. Run the regular delivery checks.
+
+## OPS-31 and VO-53
+
+“A fresh checkout can silently lose progress updates when it reuses an old writer name and numbering starts over. The current fix stops on a conflict. Should new journals get a unique suffix on their writer label and filename so they can publish without colliding? Existing history would stay unchanged.”
+
+“Do whatever is recommended by you”
+
+Director decision: give each new independent journal a unique suffix that
+survives restarts. Preserve existing records and owner grouping. Check new
+and returning writers, linked worktrees, retries and dashboard consumers
+with isolated fixtures.
