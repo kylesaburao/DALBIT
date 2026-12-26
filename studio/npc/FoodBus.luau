@@ -8,20 +8,20 @@
 --   FoodBus.kitchen                 -- its Kitchen (studio/npc/Kitchen.luau), on its service queue; replaced with the queue
 --                                   -- on a new Building. Kitchen time is Life's clock, os.clock()
 --   FoodBus.order(spec)             -- a player's order: spec { owner (the Player), key (the grill key or the TabletPlace
---                                   -- Key), seat (the player's Seat), items ({ [kitchen class] = n }), payload, place (the
+--                                   -- Key), seat (optional), destination (tablet only), items ({ [kitchen class] = n }), payload, place (the
 --                                   -- tablet's Place, a Kit.Food.Menu.Places key; nil reads as the kitchen's route) };
 --                                   -- Life adds the table's service area and floor and prints the tickets (Kitchen.order,
 --                                   -- isPlayer): at a place with a bar, what the bar makes goes in its lane
 --                                   -- (Kitchen.lane) while a bartender covers it, else everything is the kitchen's.
 --                                   -- Returns them, or nil when a ticket would have nobody to carry it (no server
 --                                   -- covers the seat's table, and the bar does not make it all)
---   FoodBus.bill(seat)              -- a player's CHECK: a server brings the check to that seat's table (a Bill job at
+--   FoodBus.bill(seat?, destination?)              -- a player's CHECK: a server brings the check to that seat's table (a Bill job at
 --                                   -- Kit.Npc.Priority.Bill, above every other job), the table an order from the seat
 --                                   -- gets (FoodBus.placeOf's place: a seat in no seat group is a one-seat table whose
 --                                   -- area is its place). Posted in that area where a server covers it; on a ride-along
 --                                   -- floor with nobody there, in Kit.Food.Kitchen.RideZone with the floor to ride to,
 --                                   -- so a main-floor server rides up with it. False where nobody can bring it
---   FoodBus.move(ticket, classes?, key, seat, place) -- a player's open ticket going to another table (brief 22 item
+--   FoodBus.move(ticket, classes?, key, seat?, place, destination?) -- a player's open ticket going to another table (brief 22 item
 --                                   -- 38): classes ({ [kitchen class] = n }) split off it first (Kitchen.split; nil
 --                                   -- moves it whole), then re-keyed to key and seat with the area and floor an order
 --                                   -- there gets (Kitchen.rekey), its Carry walking there (a server already walking it
@@ -47,12 +47,16 @@
 --                                   -- isPlayer, items, payload, born, lift, lane, place, seat, times, complete,
 --                                   -- carried }; owner is the Player for a player's tray and nil for a party's (a party
 --                                   -- record does not cross the event); lane is Kit.Food.Kitchen.Zone or a bar's
---                                   -- "Bar:<Place>"; seat the order's Seat (nil for a party's). carried is true when a
+--                                   -- "Bar:<Place>"; seat the order's Seat, if seated. carried is true when a
 --                                   -- server carried the ticket on its trays (trayFor at the pickup, setDown at the
 --                                   -- table) and some setDown returned true: the food side lays nothing more. When
 --                                   -- none returned true Life fires nothing for that ticket; a ticket with no trays
 --                                   -- (trayFor not filled, nil or empty, warned) fires with carried nil and is laid as
 --                                   -- before (Life's TrayCarry)
+--   Delivered also carries bar, barToken and destination. A bar tray fires only after commitBar succeeds.
+--   setBars(ops?) registers synchronous reserve(ticket), trim(remaining ticket), cancel(token), commit(tray)
+--   and reset() callbacks. cancel returns true only when it released a pending reservation.
+--   The food runtime supplies destinationFor(key, seat?), current(destination) and surface(id) from Tables.
 -- The food runtime fills (the grills' state and models are its own):
 --   FoodBus.visit(key)              -- an NPC server's finished GrillFor job at that grill (TABLESIDE GRILL): FoodGrill.visit grills,
 --                                   -- then takes the done pieces onto the diners' plates; the pieces taken. Life calls it just before
@@ -196,6 +200,73 @@ function FoodBus.gift(from, key: string, itemKey: string): (boolean, string?)
 		return false, "NotRunning"
 	end
 	return FoodBus.sendGift(from, key, itemKey, FoodBus.giftPayload(from, itemKey))
+end
+
+export type Destination = {
+	key: string,
+	surface: string,
+	anchor: Attachment,
+	place: string,
+	class: string,
+	pivot: CFrame,
+	size: Vector3,
+	seat: Seat?,
+	tablet: boolean,
+}
+export type Bars = {
+	reserve: (ticket: any) -> number?,
+	trim: (ticket: any) -> (),
+	cancel: (token: number) -> boolean,
+	commit: (tray: any) -> (boolean, boolean?),
+	reset: () -> (),
+}
+
+FoodBus.destinationFor = nil :: ((key: string, seat: Seat?) -> Destination?)?
+FoodBus.current = nil :: ((destination: Destination) -> boolean)?
+FoodBus.surface = nil :: ((id: string) -> Destination?)?
+FoodBus.move = nil :: ((
+	ticket: any,
+	classes: { [string]: number }?,
+	key: string,
+	seat: Seat?,
+	place: string?,
+	destination: Destination?
+) -> any)?
+FoodBus.bill = nil :: ((seat: Seat?, destination: Destination?) -> boolean)?
+FoodBus.reserveBar = nil :: ((ticket: any) -> number?)?
+FoodBus.cancelBar = nil :: ((token: number) -> boolean)?
+FoodBus.trimBar = nil :: ((ticket: any) -> ())?
+FoodBus.commitBar = nil :: ((tray: any) -> (boolean, boolean?))?
+FoodBus.resetBars = nil :: (() -> ())?
+
+function FoodBus.setBars(ops: Bars?)
+	local reset = FoodBus.resetBars
+	if reset ~= nil then
+		reset()
+	end
+	FoodBus.reserveBar = if ops ~= nil then ops.reserve else nil
+	FoodBus.cancelBar = if ops ~= nil then ops.cancel else nil
+	FoodBus.trimBar = if ops ~= nil then ops.trim else nil
+	FoodBus.commitBar = if ops ~= nil then ops.commit else nil
+	FoodBus.resetBars = if ops ~= nil then ops.reset else nil
+end
+
+-- The kitchen may already have retired this ticket. A repeated completion is neither a lay nor a new loss.
+function FoodBus.finishBar(tray: any, canLay: boolean): (boolean, boolean)
+	local token, cancel = tray.barToken, tray.cancelBar
+	if token == nil or cancel == nil then
+		return false, false
+	end
+	local commit, current = FoodBus.commitBar, FoodBus.current
+	if canLay and commit ~= nil and current ~= nil and tray.destination ~= nil and current(tray.destination) then
+		local ok, laid, lost = pcall(commit, tray)
+		if ok then
+			return laid, lost == true or (not laid and cancel(token))
+		end
+		local say: (string) -> () = warn or print
+		say("FoodBus: bar delivery failed: " .. tostring(laid))
+	end
+	return false, cancel(token)
 end
 
 FoodBus.kitchen = nil :: any
