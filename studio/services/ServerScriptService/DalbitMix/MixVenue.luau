@@ -42,6 +42,8 @@ local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's 
 
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
+local HallDj = require(ReplicatedStorage.DalbitSky.HallDj)
+local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local DeckHooks = require(ServerScriptService.DalbitWork.DeckHooks)
@@ -371,6 +373,17 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 		end,
 	})
 
+	-- SoundSync already drives the staff row's refresh. Only Mix owns its tenure.
+	local attribute = HallDj.TenurePrefix .. zone
+	local function publishTenure(value: number?)
+		local sync = ReplicatedStorage:FindFirstChild(SoundNames.Inst.SoundSync)
+		if sync ~= nil and sync:GetAttribute(attribute) ~= value then
+			sync:SetAttribute(attribute, value)
+		end
+	end
+	scope:add(function()
+		publishTenure(nil)
+	end)
 	local real = MixLine.new({
 		decks = decks,
 		hooks = hooks,
@@ -405,7 +418,11 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 		end),
 		distanceToSpot = distanceToSpot,
 		place = place,
-		publish = publish,
+		publish = function(strip, mine, panel)
+			local current = line
+			publishTenure(if current ~= nil then current.tenure() else nil)
+			publish(strip, mine, panel)
+		end,
 		say = say,
 		longestTrackSeconds = longestTrack(),
 		retiresNpc = entry.retiresNpc,

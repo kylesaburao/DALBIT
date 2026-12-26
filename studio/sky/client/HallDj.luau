@@ -6,7 +6,8 @@
 -- offline tests (studio/sky/tests/halldj.luau) read one rule.
 --   HallDj.Commands         -- the staff chat command whose alias the sky keeps here, by SkyNames.Command key
 --   HallDj.Value.<v>        -- the ("Dj", value) request's values: Remove (REMOVE DJ) and Bar (REMOVE AND BAR)
---   HallDj.ok(value) -> string?   a request's value as read: one of HallDj.Value exactly, else nil
+--   encode(action, zone, tenure) and read(value, current) bind a request to a live SoundSync tenure.
+--   current(zone) returns nil for unsupported zones and zones without a player DJ.
 --   HallDj.bars(value) -> boolean whether a read value also bars the DJ (Bar)
 --   HallDj.chat(rest) -> string?  the chat command's words after its alias, any case: "remove" reads Remove, "remove bar"
 --                                 Bar; anything else nil
@@ -25,11 +26,37 @@ HallDj.Value = table.freeze({
 -- the chat command's words, matched in lower case
 local WORD = table.freeze({ remove = "remove", bar = "bar" })
 
-function HallDj.ok(value: unknown): string?
-	if value == HallDj.Value.Remove or value == HallDj.Value.Bar then
-		return value :: string
+HallDj.TenurePrefix = "DjTenure_"
+export type Target = { zone: string, tenure: number, bar: boolean }
+
+function HallDj.encode(action: string, zone: string, tenure: unknown): string?
+	if
+		(action ~= HallDj.Value.Remove and action ~= HallDj.Value.Bar)
+		or string.match(zone, "^%w+$") == nil
+		or type(tenure) ~= "number"
+		or tenure <= 0
+		or tenure % 1 ~= 0
+	then
+		return nil
 	end
-	return nil
+	return action .. " " .. zone .. " " .. tostring(tenure)
+end
+
+-- Sky's staff admission bounds the packet in bytes before dispatch. Only an exact
+-- round trip through a currently published zone can reach the work seam.
+function HallDj.read(value: unknown, current: (string) -> unknown): Target?
+	if type(value) ~= "string" then
+		return nil
+	end
+	local action, zone = string.match(value, "^(%a+) (%w+) %d+$")
+	if action == nil or zone == nil then
+		return nil
+	end
+	local tenure = current(zone)
+	if type(tenure) ~= "number" or HallDj.encode(action, zone, tenure) ~= value then
+		return nil
+	end
+	return { zone = zone, tenure = tenure, bar = HallDj.bars(action) }
 end
 
 function HallDj.bars(value: string): boolean

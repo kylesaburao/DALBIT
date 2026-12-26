@@ -2,12 +2,12 @@
 -- The staff's REMOVE DJ and REMOVE AND BAR on the server (brief 61, docs/detail-notes/61/dj-workflow.md section 4 item 5):
 -- the ("Dj", value) staff request, from the STAFF panel's MUSIC (a handed zone's player DJ row, PanelMusic) or "/dj
 -- remove" and "/dj remove bar" in chat, read by ReplicatedStorage.DalbitSky.HallDj, asks the DJ decks' seam
--- (ServerScriptService.DalbitWork.DeckHooks.remove(staffPlayer, bar)) to remove the player DJ, barring them for Bar; the
+-- (ServerScriptService.DalbitWork.DeckHooks.remove(staffPlayer, bar, zone, tenure)) to remove the player DJ, barring them for Bar; the
 -- DJ line bound behind it decides the rest. Where DalbitWork or its DeckHooks is absent the press does nothing, with a
 -- warning once.
---   SkyDj.target() -> Target   the request for Sky's targets: ok reads the value (HallDj.ok), chat the command's words
+--   SkyDj.target() -> Target   the request for Sky's targets: ok reads the value (HallDj.read), chat the command's words
 --                              (HallDj.chat), no control of its own (the request is one control), and set(value, player)
---                              forwards the staff player and whether it bars
+--                              forwards the staff player, bar, zone and current tenure
 -- Types: Target.
 -- ModuleScript at ServerScriptService.DalbitSky.SkyDj. Mirror of studio/sky/SkyDj.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,7 +25,17 @@ export type Target = {
 	control: ((string) -> string?)?,
 }
 
+local MixConfig = require(ReplicatedStorage.DalbitMix.MixConfig)
+local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
 local SkyDj = {}
+
+local function current(zone: string): unknown
+	local sync = ReplicatedStorage:FindFirstChild(SoundNames.Inst.SoundSync)
+	if sync == nil or sync:GetAttribute(SoundNames.Prefix.Handed .. zone) ~= true then
+		return nil
+	end
+	return sync:GetAttribute(HallDj.TenurePrefix .. zone)
+end
 
 function SkyDj.target(): Target
 	local warned = false -- the absent seam, said once
@@ -44,15 +54,18 @@ function SkyDj.target(): Target
 	end
 	return {
 		ok = function(value: string): string?
-			return HallDj.ok(value)
+			return if HallDj.read(value, current) ~= nil then value else nil
 		end,
 		chat = function(rest: string): string?
-			return HallDj.chat(rest)
+			local action = HallDj.chat(rest)
+			local hall = MixConfig.Audio.HallZone
+			return if action ~= nil then HallDj.encode(action, hall, current(hall)) else nil
 		end,
 		set = function(value: string, player: Player)
 			local seam = hooks()
-			if seam ~= nil then
-				seam.remove(player, HallDj.bars(value))
+			local target = HallDj.read(value, current)
+			if seam ~= nil and target ~= nil then
+				seam.remove(player, target.bar, target.zone, target.tenure)
 			end
 		end,
 		control = nil,

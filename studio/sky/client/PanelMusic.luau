@@ -13,7 +13,7 @@
 -- unpaused; PanelLayout.skipPends).
 -- A zone handed to a player DJ's decks (SoundSync's Handed_<zone> true; DalbitSound.Playlists.hand): over its TRACKS
 -- the zone shows PLAYER DJ ON with REMOVE DJ and REMOVE AND BAR as action pills, each asking for ("Dj", HallDj.Value's
--- Remove or Bar), its outline pending until Handed_<zone> changes; SKIP, PAUSE and a row are refused there
+-- Remove or Bar, zone and tenure), pending until the hand or tenure changes; SKIP, PAUSE and a row are refused there
 -- (HallDj.refuses): nothing is sent and the refusal (PanelUi.WORDS.DjRefused) stands on one line in the Disabled role
 -- under TRACKS until the zone is handed back. Both rows are built at the start and shown or hidden.
 --   PanelMusic.new(ui, page, titles, changed, here) -> PanelUi.Section
@@ -58,6 +58,7 @@ type Zone = {
 	dj: Frame,
 	refusal: TextLabel,
 	handed: boolean,
+	tenure: number?,
 }
 
 -- the refusal line under TRACKS, hidden until a refused press
@@ -71,16 +72,27 @@ local function refusalOf(ui: PanelUi.Ui, box: Frame): TextLabel
 end
 
 -- the player DJ's row: PLAYER DJ ON with REMOVE DJ and REMOVE AND BAR, each asking the sky server to remove the DJ
-local function djOf(ui: PanelUi.Ui, box: Frame, zone: string, changed: () -> (), reads: Reads): Frame
+local function djOf(
+	ui: PanelUi.Ui,
+	box: Frame,
+	zone: string,
+	changed: () -> (),
+	reads: Reads,
+	displayed: () -> number?
+): Frame
 	local W = PanelUi.WORDS
 	local dj = PanelControls.group(ui, box)
 	dj.Visible = false
 	local pills: { PanelUi.Chip }
 	pills = PanelControls.headed(ui, dj, W.PlayerDj, { W.RemoveDj, W.RemoveBar }, function(index: number)
+		local packet = HallDj.encode(if index == 1 then HallDj.Value.Remove else HallDj.Value.Bar, zone, displayed())
+		if packet == nil or not box.Visible then
+			return
+		end
 		ui.pending.chip(dj, pills[index], function(): string
 			return reads.handed(zone)
 		end)
-		ui.ask(N.Request.Dj, if index == 1 then HallDj.Value.Remove else HallDj.Value.Bar)
+		ui.ask(N.Request.Dj, packet)
 		changed()
 	end)
 	return dj
@@ -110,7 +122,9 @@ local function zoneOf(
 		end
 		return false
 	end
-	local dj = djOf(ui, box, zone, changed, reads)
+	local dj = djOf(ui, box, zone, changed, reads, function()
+		return z.tenure
+	end)
 	local pills = PanelControls.headed(ui, box, W.Tracks, { v.MusicSkip, v.MusicPause }, function(index: number)
 		if refused() then
 			return
@@ -151,6 +165,7 @@ local function zoneOf(
 		dj = dj,
 		refusal = refusal,
 		handed = false,
+		tenure = nil,
 	}
 	return z
 end
@@ -185,7 +200,7 @@ function PanelMusic.new(
 			return PendingRules.token(soundAttr(PAUSED .. zone))
 		end,
 		handed = function(zone: string): string
-			return PendingRules.token(soundAttr(HANDED .. zone))
+			return PendingRules.token(soundAttr(HANDED .. zone), soundAttr(HallDj.TenurePrefix .. zone))
 		end,
 	}
 	local rows: { [string]: Zone } = {}
@@ -237,7 +252,9 @@ function PanelMusic.new(
 		refresh = function()
 			for zone, z in rows do
 				z.handed = soundAttr(HANDED .. zone) == true
-				z.dj.Visible = z.handed
+				local tenure = soundAttr(HallDj.TenurePrefix .. zone)
+				z.tenure = if z.handed and type(tenure) == "number" then tenure else nil
+				z.dj.Visible = z.tenure ~= nil
 				if not z.handed then
 					z.refusal.Visible = false
 				end
