@@ -35,6 +35,7 @@ export type View = {
 	umbraFound: boolean?,
 	authoritative: boolean?,
 	sessionOnly: boolean?,
+	canGiftMoon: boolean?,
 	ranks: { [string]: RankInfo },
 }
 
@@ -64,6 +65,7 @@ export type Ctx = {
 	roles: { string },
 	umbraFound: boolean,
 	missingCard: boolean,
+	canGiftMoon: boolean,
 	nextRank: string?,
 	shiftsToRank: number?,
 }

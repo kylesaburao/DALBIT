@@ -118,6 +118,7 @@ local ProfileAreaRun = require("./ProfileAreaRun")
 local ProfileApi = require("./ProfileApi")
 local ProfileApiRuntime = require("./ProfileApiRuntime")
 local ProfileRoles = require("./ProfileRoles")
+local ProfileResultRules = require("./ProfileResultRules")
 local ProfileResultRuntime = require("./ProfileResultRuntime")
 local ProfileOwedRun = require("./ProfileOwedRun")
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
@@ -171,6 +172,7 @@ local okStore, store = pcall(DataStoreService.GetDataStore, DataStoreService, K.
 if not okStore then
 	store = nil
 end
+local canGiftMoon = ProfileResultRules.canGiftMoon(store == nil, ProfileRules.settlementEnabled(R))
 
 local scope = Scope.new() -- the server's connections to 6b's events; the server lives as long as they do
 local watcher = ProfileWatch.new(scope, warn)
@@ -261,6 +263,7 @@ local moments: Moments.Moments? = nil
 local NO_MOMENTS = MomentRules.view(nil, {}, false, false)
 
 local viewDeps: ProfileView.Deps = {
+	canGiftMoon = canGiftMoon,
 	encode = function(value)
 		return HttpService:JSONEncode(value)
 	end,
@@ -525,6 +528,7 @@ owed = ProfileOwedRun.new({
 	say = SayOnce.new(warn),
 })
 result = ProfileResultRuntime.new({
+	canGiftMoon = canGiftMoon,
 	actions = Kit.Profile.Actions,
 	kinds = Kit.Store.Kinds,
 	fire = function(player: Player, payload)
@@ -615,6 +619,7 @@ local roles = ProfileRoles.new({
 
 -- ProfileApi: its grants and sections through this server's grant and changed, and its signals fired as they land
 api = ProfileApiRuntime.new({
+	canGiftMoon = canGiftMoon,
 	api = ProfileApi,
 	sessionOnly = store == nil,
 	Rules = ProfileRules,
@@ -730,8 +735,7 @@ end
 
 -- a GIFT request: the sender pays for an item to a player in this server (ProfileRules.gift)
 local function giftTo(player: Player, s, id: string, userId: number, t: number)
-	if store ~= nil and not ProfileRules.settlementEnabled(R) then
-		result.refused(player, Kit.Profile.Actions.Gift, id, userId, ProfileResult.Reason.NotReady)
+	if not result.admitMoonGift(player, id, userId) then
 		return
 	end
 	local target = Players:GetPlayerByUserId(userId)

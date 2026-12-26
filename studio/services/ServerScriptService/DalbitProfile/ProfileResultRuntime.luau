@@ -31,6 +31,7 @@
 --   rt.passFinished(player, passKey, purchased)        Roblox's pass prompt closed (passKey nil: not ours)
 --   rt.productFinished(userId, product, purchased)     Roblox's product prompt closed (product nil: not ours)
 --   rt.refused(player, action, a, b, reason)           a request refused before it applied (Limited, NotReady)
+--   rt.admitMoonGift(player, item, recipient) -> boolean   refuses unavailable gifts before recipient lookup
 --   rt.giftTargets(player, key, kind)                  answers GiftTargets
 -- Types: Deps, Product, Runtime. Owner: the profile server (ServerScriptService.DalbitProfile.Profile wires it). Offline
 -- test: tests/profile_result_rules.luau.
@@ -45,6 +46,7 @@ local STATUS, REASON, NAMES = ProfileResult.Status, ProfileResult.Reason, Profil
 
 export type Product = { kind: string, key: string }
 export type Deps<P> = {
+	canGiftMoon: boolean,
 	actions: { Buy: string, Gift: string, BuyRobux: string },
 	kinds: { [string]: string }, -- Kit.Store.Kinds
 	fire: (player: P, payload: ProfileResult.Payload) -> (),
@@ -65,6 +67,7 @@ export type Deps<P> = {
 	say: (reason: string, message: string) -> (),
 }
 export type Runtime<P> = {
+	admitMoonGift: (player: P, item: string, recipient: number) -> boolean,
 	moonBuy: (player: P, item: string, ok: boolean, why: unknown) -> (),
 	moonGift: (
 		player: P,
@@ -235,6 +238,8 @@ function ProfileResultRuntime.new<P>(d: Deps<P>): Runtime<P>
 					hasPass = d.store.holds(askerId, d.giftPass),
 					isStaff = d.isStaff(player),
 				})
+			elseif not d.canGiftMoon then
+				p.reason = REASON.NotReady
 			end
 			if p.reason == nil then
 				p.status = STATUS.Ok
@@ -252,6 +257,13 @@ function ProfileResultRuntime.new<P>(d: Deps<P>): Runtime<P>
 				p.item = if known(item) then item else nil
 			end
 			send(player, p)
+		end,
+		admitMoonGift = function(player: P, item: string, recipient: number): boolean
+			if not d.canGiftMoon then
+				refused(player, A.Gift, item, recipient, REASON.NotReady)
+				return false
+			end
+			return true
 		end,
 		moonGift = moonGift,
 		giftLeft = function(player: P, item: string, to: number)

@@ -282,6 +282,58 @@ local function giftList(ids: { number }?): (MoonPaneRules.Machine, MoonPaneRules
 	return m, item
 end
 
+test("loss of MOON gifts clears target requests, fallback, selections and confirmation", function()
+	local m, item = giftList(nil)
+	item.giftable = false
+	MoonPaneRules.reconcile(m, item)
+	eq(m.phase, PHASE.Browse, "closed")
+	eq(m.asking, false, "no request")
+	eq(
+		MoonPaneRules.answer(
+			m,
+			{ action = ProfileResult.Names.GiftTargets, status = STATUS.Ok, item = item.key, targets = { MINJI.id } },
+			item,
+			ctx(0)
+		),
+		false,
+		"late answer"
+	)
+	MoonPaneRules.tick(m, item, ctx(T.BuyAnswerSeconds))
+	eq(m.targets, nil, "no fallback")
+	eq(MoonPaneRules.press(m, ACT.Gift, item, ctx(0)), nil, "no request")
+	eq(string.find(acts(view(m, item, ctx(0))), ACT.Gift), nil, "no button")
+	local list, shown = giftList(nil)
+	MoonPaneRules.tick(list, shown, ctx(T.BuyAnswerSeconds))
+	MoonPaneRules.choose(list, MINJI.id)
+	shown.giftable = false
+	MoonPaneRules.press(list, ACT.Send, shown, ctx(T.BuyAnswerSeconds))
+	eq(list.fallback, false, "fallback cleared")
+	eq(list.chosen, nil, "selection cleared")
+	eq(list.phase, PHASE.Browse, "send blocked")
+	local review, current = giftList({ MINJI.id })
+	MoonPaneRules.press(review, ACT.Send, current, ctx(0), MINJI.id)
+	current.giftable = false
+	eq(MoonPaneRules.press(review, ACT.Confirm, current, ctx(T.ConfirmGuardSeconds)), nil, "confirm blocked")
+	eq(review.recipient, nil, "recipient cleared")
+end)
+
+test("loss of MOON gifts keeps a submitted gift until its result", function()
+	local m, item = giftList({ MINJI.id })
+	MoonPaneRules.press(m, ACT.Send, item, ctx(0), MINJI.id)
+	MoonPaneRules.press(m, ACT.Confirm, item, ctx(T.ConfirmGuardSeconds))
+	item.giftable = false
+	MoonPaneRules.reconcile(m, item)
+	eq(m.action, A.Gift, "pending")
+	eq(assert(m.recipient).id, MINJI.id, "recipient retained")
+	truthy(
+		MoonPaneRules.answer(m, { action = A.Gift, status = STATUS.Left, item = item.key }, item, ctx(1)),
+		"terminal"
+	)
+	eq(m.phase, PHASE.Left, "left")
+	eq(MoonPaneRules.press(m, ACT.PickAgain, item, ctx(1)), nil, "cannot reopen")
+	eq(#MoonItemPaneView.buttons(view(m, item, ctx(1))), 0, "no retry button")
+end)
+
 test("H: GIFT TO: the server's list (owners left out), a row picked, SEND confirms it; GIFT again closes it", function()
 	local asking, item0 = giftList(nil)
 	eq(view(asking, item0, ctx(0)).body.rows, nil, "no rows while the list is asked for")

@@ -3,7 +3,7 @@
 -- private). Pure Luau on the values passed in: the encoder is a function, so the offline tests drive it.
 --
 --   ProfileView.json(d, v, saving, welcome, staff, canGift, canBuy) -> string
---       d: { encode, Catalogue, Rules, R, passKeys, multiplier, momentsOf } (Rules: ProfileRules' statRows and R its
+--       d: { canGiftMoon (server accepts MOON gifts), encode, Catalogue, Rules, R, passKeys, multiplier, momentsOf } (Rules: ProfileRules' statRows and R its
 --       values; passKeys: the game passes in the order they are listed; multiplier: ProfileMultiplier's; momentsOf: the
 --       bought moments' view); v: ProfileRules.view's value; saving: the store is known, so this
 --       session saves; welcome: true in the one State that first shows the welcome; staff: STAFF, every sold item usable,
@@ -13,7 +13,7 @@
 -- the catalogue's order, equipped: [{ slot, id }] in Catalogue.Slots' order, album: [{ star, at (the card's time) }]
 -- oldest first, statRows: [{ group, name, value }] in the STATS tab's order, passes: [pass key] the game passes held, in
 -- passKeys' order, multiplier (the factor on MOON earned by play: 1, 1.5, 2 or 3, ProfileMultiplier; 1 for STAFF),
--- moments: d.momentsOf(v, staff) (MomentRules.View), saving, welcome, staff, canGift, canBuy }. Arrays throughout: JSON
+-- moments: d.momentsOf(v, staff) (MomentRules.View), saving, welcome, staff, canGiftMoon, canGift, canBuy }. Arrays throughout: JSON
 -- makes an empty table an array.
 -- Types: Deps. Owner: the profile server. Offline test: tests/profile_view.luau.
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileView. Mirror of
@@ -23,6 +23,7 @@ local ProfileMultiplier = require("../../ReplicatedStorage/DalbitProfile/Profile
 local ProfileView = {}
 
 export type Deps = {
+	canGiftMoon: boolean,
 	encode: (value: any) -> string,
 	Catalogue: any,
 	Rules: any,
@@ -76,6 +77,7 @@ function ProfileView.json(
 		saving = saving,
 		welcome = welcome,
 		staff = staff,
+		canGiftMoon = d.canGiftMoon,
 		canGift = canGift,
 		canBuy = canBuy,
 	})

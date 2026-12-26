@@ -9,6 +9,7 @@
 --   nobody is left), GiftConfirm (G), Sent (R), Left (S).
 --   MoonPaneRules.new(names, V) -> Machine     names: the request and answer names (Names); V: Kit.MoonPanel's timing
 --   MoonPaneRules.reset(m, key)                 Browse on item `key` (nil: no item), everything else dropped
+--   MoonPaneRules.reconcile(m, item)   discard unavailable MOON gift drafts while keeping submitted requests
 --   MoonPaneRules.press(m, act, item, ctx, target?) -> Effect?   a press on the pane's button `act` (Act): the phase
 --       moves and the request or STORE hand-off to make is returned (nil: none). CONFIRM is ignored until
 --       ConfirmGuardSeconds after it appeared; a press the phase has no button for is ignored
@@ -276,6 +277,18 @@ local function isMoon(item: PaneItem): boolean
 	return item.currency == Currency.Moon
 end
 
+function MoonPaneRules.reconcile(m: Machine, item: PaneItem)
+	if m.key ~= item.key then
+		MoonPaneRules.reset(m, item.key)
+	elseif isMoon(item) and not item.giftable then
+		if m.phase == Phase.GiftList or m.phase == Phase.GiftConfirm then
+			MoonPaneRules.reset(m, item.key)
+		else
+			m.asking, m.askDeadline, m.targets, m.fallback, m.chosen = false, nil, nil, false, nil
+		end
+	end
+end
+
 local function affordable(item: PaneItem, ctx: Ctx): boolean
 	return not isMoon(item) or (item.price ~= nil and ctx.balance >= item.price)
 end
@@ -294,7 +307,10 @@ local function storeKind(m: Machine, item: PaneItem): string
 end
 
 -- GIFT TO opened: the list asked for (GiftTargets), empty until it answers
-local function openList(m: Machine, item: PaneItem, ctx: Ctx): Effect
+local function openList(m: Machine, item: PaneItem, ctx: Ctx): Effect?
+	if not item.giftable then
+		return nil
+	end
 	enter(m, Phase.GiftList, ctx.now)
 	m.targets, m.fallback, m.recipient, m.asking, m.chosen = nil, false, nil, true, nil
 	m.askDeadline = ctx.now + m.V.BuyAnswerSeconds
@@ -396,7 +412,7 @@ local function pressIn(m: Machine, act: Act, item: PaneItem, ctx: Ctx, target: n
 		stepBack(m, ctx.now)
 		return nil
 	elseif act == Act.Gift and (phase == Phase.Browse or phase == Phase.Bought or phase == Phase.Sent) then
-		return if item.giftable then openList(m, item, ctx) else nil
+		return openList(m, item, ctx)
 	elseif act == Act.Send and phase == Phase.GiftList then
 		return pick(m, if target ~= nil then target else m.chosen, ctx)
 	elseif act == Act.Confirm and (phase == Phase.Confirm or phase == Phase.GiftConfirm) then
@@ -434,9 +450,7 @@ function MoonPaneRules.back(m: Machine, now: number): boolean
 end
 
 function MoonPaneRules.press(m: Machine, act: Act, item: PaneItem, ctx: Ctx, target: number?): Effect?
-	if m.key ~= item.key then
-		MoonPaneRules.reset(m, item.key)
-	end
+	MoonPaneRules.reconcile(m, item)
 	return pressIn(m, act, item, ctx, target)
 end
 
@@ -486,6 +500,7 @@ function MoonPaneRules.answer(m: Machine, a: Answer, item: PaneItem, ctx: Ctx): 
 		return false
 	end
 	if a.action == m.names.giftTargets then
+		MoonPaneRules.reconcile(m, item)
 		return targetsAnswer(m, a, ctx)
 	end
 	if a.action ~= m.action then
@@ -513,7 +528,9 @@ function MoonPaneRules.answer(m: Machine, a: Answer, item: PaneItem, ctx: Ctx): 
 end
 
 function MoonPaneRules.tick(m: Machine, item: PaneItem, ctx: Ctx): boolean
-	local changed = false
+	local phase = m.phase
+	MoonPaneRules.reconcile(m, item)
+	local changed = phase ~= m.phase
 	if m.asking and m.askDeadline ~= nil and ctx.now >= m.askDeadline then
 		m.asking, m.askDeadline, m.targets, m.fallback = false, nil, ctx.others, true
 		changed = true

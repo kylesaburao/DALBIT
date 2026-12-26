@@ -89,7 +89,7 @@ local function mark(owned: boolean, worn: boolean, T: MoonRules.Words): string?
 	return if worn then T.Worn elseif owned then T.Owned else nil
 end
 
--- a SHOP card: MOON items always sold and giftable (NEEDS MOON shows when short); a premium item sold while it has a
+-- a SHOP card: MOON items sold, giftable when the server allows it (NEEDS MOON shows when short); a premium item sold while it has a
 -- product id, giftable with the player's gifting policy on and the GIFT PASS (or STAFF)
 local function shopCard(
 	item: MoonRules.Item,
@@ -114,7 +114,7 @@ local function shopCard(
 		isNew = isNew(item.id),
 		dim = false,
 		sale = true,
-		gift = true,
+		gift = view.canGiftMoon == true,
 		needsPass = false,
 		equip = not cat.played[item.slot] and (owned or view.staff),
 		from = nil,

@@ -124,6 +124,7 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 	runtime = ProfileApiRuntime.new({
 		api = fake,
 		sessionOnly = sessionOnly,
+		canGiftMoon = sessionOnly == true,
 		Rules = ProfileRules,
 		R = R,
 		Catalogue = Catalogue,
@@ -267,6 +268,7 @@ local function recovery(byRead: boolean, leaving: boolean, sessionOnly: boolean?
 	local stored = ProfileRules.fresh()
 	local clock = NOW
 	local ctx = GoalsContext.build(rules, b.read(player), player.UserId, clock, K.DaySeconds, {})
+	eq(ctx.canGiftMoon, sessionOnly == true, "MOON gift availability reaches goals")
 	local state = rules.GoalRules.ensure(nil, clock, ctx)
 	state.week.goals = { GoalMatch.newEntry(N.Week.Meals) }
 	state.week.goals[1].have = 1
