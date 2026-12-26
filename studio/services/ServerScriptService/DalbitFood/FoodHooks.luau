@@ -1,6 +1,6 @@
 --!strict
 -- The MENU panel's hooks, gifts and delivered trays (part of the food loop, Food.server). A player orders and asks for
--- the check at a table they sit at or hold a place at (a grill's or a tablet place's: Tables.mayOrder, mayCheckAt); the
+-- the check at a selected Open tablet or a table they sit at or hold a place at (a grill's or a tablet place's: Tables.mayOrder, mayCheckAt); the
 -- panel and the Order remote take the table's place (a tablet place's own, else its tablet's: FoodTablets.placeOf); an
 -- order's basket goes to the kitchen as its classes (FoodRules.classes) through FoodBus.order, with the basket as its
 -- payload and the table's place as its `place` (a gift's too); a refill item (MenuData's `refill`) fills the table's
@@ -21,7 +21,7 @@
 --   FoodHooks.new(m, world, st, lay, meals, tablets) -> FoodHooks   m: { Kit, Tables, Setting, FoodRules, MenuServer,
 --       FoodBus, notice (FoodNotice's) }; world: FoodWorld's; st: FoodState's (its meals); lay: FoodLay's; meals:
 --       FoodMeals'; tablets: FoodTablets'
---   install()                   sets MenuServer.hooks: mayOrderAt (Tables.mayOrder, C8), mayCheckAt, onOrder, placeOf,
+--   install()                   sets MenuServer.hooks: selectAt (FoodMeals), mayOrderAt (Tables.mayOrder, C8), mayCheckAt, onOrder, placeOf,
 --       whereOf, openOf, onOpen, onCheck, onGift, onRefused. onOrder returns true only when the kitchen took a ticket
 --       (false for NoKitchen and NotServed), which MenuServer answers the panel with, so it puts a refused basket back;
 --       only a taken order reopens a checked record and holds the place again (Setting.ordered)
@@ -42,6 +42,7 @@
 -- Values: Kit.Food.Table, Kit.Food.Menu (GiftMaxOpen).
 local FoodNames = require("./FoodNames")
 local FoodState = require("./FoodState")
+local TableSurfaces = require("./TableSurfaces")
 local FoodNotice = require("./FoodNotice")
 
 -- the shared state's types (FoodState's)
@@ -107,9 +108,24 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		return seat
 	end
 
+	-- A standing visit belongs to the precise surface selected by MENU or ORDER.
+	local function activeDestination(player: Inst, key: string): TableSurfaces.Destination?
+		local dest = world.destination(player, key)
+		if dest == nil or FoodState.mealAt(st, player, key) == nil then
+			return nil
+		end
+		return if dest.seat ~= nil or FoodState.selected(st, player, dest) then dest else nil
+	end
+
 	-- the order to the kitchen: true when it took a ticket, else false (the player is told why)
 	local function toKitchen(player: Inst, key: string, items: any, payload: any): boolean
-		local seat = seatFor(player, key)
+		local tablet = Tables.placeOf(key) ~= nil
+		local destination = if tablet then activeDestination(player, key) else nil
+		if tablet and destination == nil then
+			notice.tell(player, FoodNotice.REASON.NotServed)
+			return false
+		end
+		local seat = if destination ~= nil then destination.seat else seatFor(player, key)
 		if not FoodBus.order then
 			say("no kitchen running for " .. player.Name .. "'s order")
 			notice.tell(player, FoodNotice.REASON.NoKitchen)
@@ -119,6 +135,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			owner = player,
 			key = key,
 			seat = seat,
+			destination = destination,
 			items = items,
 			payload = payload,
 			place = tablets.placeOf(key),
@@ -145,9 +162,15 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 				return (seatOf(player)) == key
 			end
 		end
+		function hooks.selectAt(player: Inst, key: string): boolean
+			return if Tables.placeOf(key) ~= nil then meals.selectAt(player, key) else hooks.mayOrderAt(player, key)
+		end
 		-- the check: seated there, or their place is there (a CHECK the server takes just after its diner stood still
 		-- reaches the meal, item 41)
 		function hooks.mayCheckAt(player: Inst, key: string): boolean
+			if Tables.placeOf(key) ~= nil then
+				return activeDestination(player, key) ~= nil
+			end
 			return (seatOf(player)) == key or Setting.assigned(player, key)
 		end
 		-- an order the kitchen took reopens a checked record there (its CHECK works again and brings a new bill; its
@@ -161,7 +184,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			if meal ~= nil and meal.checked then
 				meal.checked, meal.billed, meal.sent = false, false, nil
 			end
-			if Setting.ordered then
+			if Tables.placeOf(key) == nil and Setting.ordered ~= nil then
 				Setting.ordered(player, key)
 			end
 			world.orderEvent:Fire(player, key)
@@ -205,19 +228,34 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			end
 			-- where the check is brought: their seat there, or, stood already, their place's seat (read before the
 			-- release)
+			local tablet = Tables.placeOf(key) ~= nil
+			local destination = if tablet then activeDestination(player, key) else nil
 			local seatKey, seat = seatOf(player)
-			if seatKey ~= key then
+			if tablet then
+				if destination == nil then
+					notice.tell(player, FoodNotice.REASON.NotServed)
+					return
+				end
+				seat = destination.seat
+			elseif seatKey ~= key then
 				local placeKey, placeSeat = Setting.placeOf(player)
 				seat = if placeKey == key then placeSeat else nil
 			end
 			if not meal.checked then
 				meal.checked = true
 				meal.sent = nil
-				Setting.release(key, player) -- their place is no longer theirs (item 27)
-				lay.clearFinished(key)
+				if destination == nil then
+					Setting.release(key, player)
+				end
+				lay.clearFinished(
+					key,
+					if destination ~= nil and destination.class == T.Class.Open then destination.surface else nil
+				)
 			end
 			if not meal.billed then
-				meal.billed = FoodBus.bill ~= nil and seat ~= nil and FoodBus.bill(seat) == true
+				meal.billed = FoodBus.bill ~= nil
+					and (seat ~= nil or destination ~= nil)
+					and FoodBus.bill(seat, destination) == true
 			end
 			-- the table's bond is paid as it stands and its summary written (a meal with nothing served has no id: no pay)
 			tablets.checked(player, key, if meal.served > meal.foldedServed then meal.origin else nil)
@@ -264,7 +302,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 
 	local function onDelivered(tray: any)
 		local laidOk = true
-		if tray.carried ~= true then
+		if tray.carried ~= true and tray.bar ~= true then
 			local ok, err = pcall(lay.lay, tray)
 			if not ok then
 				laidOk = false

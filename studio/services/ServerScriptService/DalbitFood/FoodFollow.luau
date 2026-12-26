@@ -10,7 +10,7 @@
 --   FoodFollow.follows(fromKey, toKey, fromIsPlace, open) -> boolean   whether the meal at fromKey follows the player
 --       to toKey: another key, fromKey a tablet place (fromIsPlace), and `open` (the player's open items there, sent,
 --       cooking or on its way) above 0. Otherwise the meal at fromKey ends as usual
---   FoodFollow.endsChecked(checked, key, seatKey)   an unreordered CHECK holds only until the diner stands
+--   FoodFollow.endsChecked(checked, key, seatKey)   an unreordered CHECK lasts until the diner leaves the visit
 --   FoodFollow.holdFor(fromIsPlace, open, grace, hold) -> number   seconds the meal at a table lasts after the player
 --       last sat there: a grill's their place's hold (`hold`, Kit.Food.Place.Hold); a tablet place's `grace`
 --       (Kit.Food.Table.SittingGrace), or `hold` while orders are open there (`open` above 0), so the walk to the next
@@ -22,9 +22,9 @@
 -- are served there as if the player never left; the cart or bar order is a separate small tab; the MENU shows the table
 -- you're at. Nothing is dropped."). While a player's grill place holds, sitting at a tablet place opens a tab there
 -- beside the grill meal instead of ending it; FoodMeals asks these each pass:
---   FoodFollow.tableAt(seatKey, seatIsPlace, placeKey) -> string?   the table the player is at: seated at a grill, their
---       place's table (placeKey) when they have one, else the seat's; at a tablet place (seatIsPlace) its own key; nil
---       standing
+--   FoodFollow.tableAt(seatKey, seatIsPlace, placeKey, standing?) -> string?   the table the player is at: seated at a grill, their
+--       place's table (placeKey) when they have one, else the seat's; at a tablet place (seatIsPlace) its own key; the selected in-reach tablet
+--       when standing, otherwise nil
 --   FoodFollow.plan(p: PlanIn) -> Plan   which of the player's records is the table they are at, and what happens to
 --       the tab first. PlanIn: { at, atIsPlace, placeKey, mealKey, mealIsPlace, hasTab } (at: tableAt's; mealKey the
 --       meal's table or nil). Plan: { slot, promote, tabReturns }:
@@ -64,11 +64,11 @@ function FoodFollow.holdFor(fromIsPlace: boolean, open: number, grace: number, h
 	return if fromIsPlace and open <= 0 then grace else hold
 end
 
-function FoodFollow.tableAt(seatKey: string?, seatIsPlace: boolean, placeKey: string?): string?
+function FoodFollow.tableAt(seatKey: string?, seatIsPlace: boolean, placeKey: string?, standing: string?): string?
 	if seatKey ~= nil and not seatIsPlace and placeKey ~= nil then
 		return placeKey
 	end
-	return seatKey
+	return if seatKey ~= nil then seatKey else standing
 end
 
 function FoodFollow.plan(p: PlanIn): Plan

@@ -7,6 +7,9 @@
 -- The values are the tests' own (not Kit's). It prints one line per test and ends with the totals; it exits with an
 -- error when a test fails.
 local FoodFollow = require("../FoodFollow")
+local FoodMoves = require("../FoodMoves")
+local FoodRules = require("../FoodRules")
+local FoodState = require("../FoodState")
 local FoodNotice = require("../FoodNotice")
 
 local passed, failed = 0, {}
@@ -29,6 +32,69 @@ end
 local R = FoodNotice.REASON
 
 -- ---------------------------------------------------------------- FoodFollow
+test("a selected tablet extends the visit only while standing", function()
+	eq(FoodFollow.tableAt(nil, false, "G", "A"), "A", "selected beside a held grill")
+	eq(FoodFollow.tableAt("B", true, "G", "A"), "B", "actual seat wins")
+	eq(FoodFollow.tableAt("G", false, "G", "A"), "G", "return to grill")
+end)
+
+test("an explicit tablet switch splits the drink onto its own top without toggling MENU", function()
+	local st = FoodState.new()
+	local player = {}
+	local from, to = "A", "B"
+	st.meals[player] = FoodState.newMeal(from, 0, 1)
+	local dest = { key = to, surface = to }
+	local ticket = { key = from, owner = player, isPlayer = true, items = { drink = 1, side = 1 } }
+	local function noop() end
+	local request
+	local m = {
+		Kit = {
+			Food = { Table = { PersonalClasses = { drink = true } }, Detail = { Attr = {} } },
+			Bars = { Tower = {} },
+		},
+		Tables = {
+			placeOf = function()
+				return to
+			end,
+		},
+		FoodRules = FoodRules,
+		FoodBus = {
+			kitchen = { tickets = { ticket } },
+			move = function(source, classes, key, seat, place, destination)
+				request = {
+					source = source,
+					classes = classes,
+					key = key,
+					seat = seat,
+					place = place,
+					destination = destination,
+				}
+				return source
+			end,
+		},
+		MenuServer = {
+			follow = function()
+				error("explicit selection already opens MENU")
+			end,
+		},
+		notice = { tell = noop },
+	}
+	local world = {
+		menuItem = noop,
+		destination = function()
+			return dest
+		end,
+	}
+	local moves = FoodMoves.new(m, world, st, {}, {}, m.Tables)
+	moves.followFromTablet(player, from, to, nil, true)
+	eq(request.source, ticket, "ticket")
+	eq(request.classes.drink, 1, "drink follows")
+	eq(request.classes.side, nil, "side stays")
+	eq(request.key, to, "group")
+	eq(request.seat, nil, "standing")
+	eq(request.destination, dest, "physical destination")
+end)
+
 test("a checked visit ends on standing but a seated diner or accepted reorder keeps it", function()
 	eq(FoodFollow.endsChecked(true, "A", "A"), false, "still seated")
 	eq(FoodFollow.endsChecked(true, "A", nil), true, "stood")

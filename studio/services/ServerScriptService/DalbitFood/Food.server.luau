@@ -292,6 +292,9 @@ local function stewBeat()
 	end
 end
 FoodBus.keyOf = Tables.grillKeyOf
+FoodBus.destinationFor = Tables.destinationFor
+FoodBus.current = Tables.current
+FoodBus.surface = Tables.surface
 -- the key and menu place of a Seat's table (a grill's or a tablet place's), or nil
 FoodBus.placeOf = function(seat: any): (string?, string?)
 	local key = Tables.ofSeat(seat)

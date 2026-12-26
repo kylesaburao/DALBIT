@@ -18,6 +18,7 @@
 -- The runtime's parts are the test's own stand-ins. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_hooks.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local FoodRules = require("../FoodRules")
 local FoodHooks = require("../FoodHooks")
 local FoodMeals = require("../FoodMeals")
 local FoodNames = require("../FoodNames")
@@ -53,7 +54,8 @@ local function eq(actual: any, expected: any, what: string?)
 	end
 end
 
-local PLAYER = { Name = "Diner", UserId = 1 }
+local function noop() end
+local PLAYER = { Parent = {}, SetAttribute = noop, Name = "Diner", UserId = 1 }
 local KEY = "t1"
 local OTHER = "t2"
 local SEAT = { Name = "Seat" }
@@ -71,10 +73,12 @@ local ATTR = { FoodItem = "FoodItem", FoodKind = "FoodKind", Owner = "Owner", Gi
 -- table's delivered entries as attribute maps (TableItems.entries)
 type Options = {
 	order: ((any) -> any)?,
+	destination: ((any, string) -> any)?,
+	now: number?,
 	seatOf: (any) -> (string?, any),
 	placeOf: (any) -> (string?, any),
 	occupied: { any },
-	bill: ((any) -> boolean)?,
+	bill: ((any, any) -> boolean)?,
 	players: { any },
 	assigned: (any, string) -> boolean,
 	seats: { any },
@@ -84,6 +88,9 @@ type Options = {
 
 -- what the stand-ins record: the reasons the player was told, Setting's ordered and release calls
 type Seen = {
+	closed: number,
+	published: { string },
+	laid: number,
 	told: { string },
 	orders: { { any } },
 	ordered: number,
@@ -153,12 +160,35 @@ end
 
 -- the hooks installed over stand-ins, with the real FoodMeals as their meals (openOf); returns the hooks, the shared
 -- state, what the stand-ins saw and the FoodHooks (its sendGift)
-local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.FoodHooks, any)
-	local seen: Seen = { told = {}, orders = {}, ordered = 0, released = 0, checked = {}, pouredTo = {}, eatTo = {} }
-	local MenuServer = { hooks = {} :: any }
+local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.FoodHooks, any, FoodMeals.FoodMeals)
+	local seen: Seen = {
+		closed = 0,
+		published = {},
+		laid = 0,
+		told = {},
+		orders = {},
+		ordered = 0,
+		released = 0,
+		checked = {},
+		pouredTo = {},
+		eatTo = {},
+	}
+	local MenuServer = {
+		hooks = {} :: any,
+		showMenu = function(_, key)
+			if key == nil then
+				seen.closed += 1
+			end
+		end,
+		showOrders = function(_, key)
+			table.insert(seen.published, key)
+		end,
+		showGifts = noop,
+	}
 	local Kit = {
 		Food = {
-			Table = { Class = CLASS, SpillEvent = "Spill" },
+			Place = { Hold = 10 },
+			Table = { SittingGrace = 2, Class = CLASS, SpillEvent = "Spill" },
 			Menu = { GiftMaxOpen = GIFT_MAX },
 			Open = { CapDiners = CAP_DINERS },
 			Detail = { Attr = ATTR },
@@ -173,8 +203,14 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 			mayOrder = function()
 				return true
 			end,
-			classOf = function()
-				return CLASS.Assigned
+			all = function()
+				return {}
+			end,
+			placeOf = function(key)
+				return if o.destination ~= nil and key == OTHER then OTHER else nil
+			end,
+			classOf = function(key)
+				return if o.destination ~= nil and key == OTHER then CLASS.Open else CLASS.Assigned
 			end,
 			seatsOf = function(key: string)
 				return if key == KEY then o.seats else {}
@@ -194,6 +230,8 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 			assigned = o.assigned,
 		},
 		FoodRules = {
+			mealComplete = FoodRules.mealComplete,
+			giftSignature = FoodRules.giftSignature,
 			classes = function(basket)
 				return basket
 			end,
@@ -207,6 +245,7 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 		MenuServer = MenuServer,
 		FoodBus = { order = o.order, bill = o.bill, kitchen = { tickets = o.tickets } },
 		Kitchen = {
+			drop = noop,
 			of = function()
 				return {}
 			end,
@@ -228,6 +267,10 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 		},
 	}
 	local world = {
+		destination = o.destination,
+		now = function()
+			return o.now or 0
+		end,
 		seatOf = o.seatOf,
 		menuItems = {},
 		menuItem = function()
@@ -269,6 +312,9 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 		end,
 	}
 	local lay = {
+		lay = function()
+			seen.laid += 1
+		end,
 		clearFinished = function() end,
 	}
 	local st = FoodState.new()
@@ -276,7 +322,7 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 	local meals = FoodMeals.new(m, world, st)
 	local foodHooks = FoodHooks.new(m, world, st, lay, meals, tablets)
 	foodHooks.install()
-	return MenuServer.hooks, st, seen, foodHooks, m.FoodBus
+	return MenuServer.hooks, st, seen, foodHooks, m.FoodBus, meals
 end
 
 -- ---------------------------------------------------------------- tests: the kitchen's answer
@@ -589,6 +635,114 @@ test("CHECK with no record at the table calls nothing", function()
 	local hooks, _, seen = installed(options())
 	hooks.onCheck(PLAYER, KEY)
 	eq(#seen.checked, 0, "nothing")
+end)
+
+test("one selected standing surface beside a held grill gets its own orders, credit and CHECK", function()
+	local o = options()
+	local dest = { key = OTHER, surface = OTHER, anchor = {}, class = CLASS.Open }
+	local near = true
+	o.seatOf = seatedAt(nil, nil)
+	o.destination = function(_, key)
+		return if near and key == OTHER then dest else nil
+	end
+	local sent, bill
+	o.order = function(spec)
+		sent = spec
+		return { {} }
+	end
+	o.bill = function(seat, destination)
+		eq(seat, nil, "standing bill")
+		bill = destination
+		return true
+	end
+	local hooks, st, seen, api, _, meals = installed(o)
+	local grill = FoodState.newMeal(KEY, 0, PLAYER.UserId)
+	st.meals[PLAYER] = grill
+	meals.step(0)
+	eq(st.tabs[PLAYER], nil, "proximity alone")
+	eq(hooks.mayCheckAt(PLAYER, OTHER), false)
+	eq(hooks.selectAt(PLAYER, OTHER), true)
+	hooks.onOpen(PLAYER, OTHER)
+	local tab = assert(st.tabs[PLAYER], "standing order needs a tab")
+	eq(st.meals[PLAYER], grill)
+	eq(hooks.onOrder(PLAYER, OTHER, { a = 1 }), true)
+	eq(sent.seat, nil, "no borrowed grill seat")
+	eq(sent.destination, dest)
+	eq(seen.ordered, 0)
+	api.onDelivered({ bar = true, owner = PLAYER, key = OTHER })
+	eq(seen.laid, 0)
+	eq(tab.served, 1)
+	eq(grill.served, 0)
+	meals.step(1)
+	eq(seen.published[1], OTHER)
+	eq(hooks.openOf(PLAYER, OTHER).seated, CAP_DINERS)
+	eq(hooks.mayCheckAt(PLAYER, OTHER), true)
+	hooks.onCheck(PLAYER, OTHER)
+	eq(bill, dest)
+	eq(seen.released, 0)
+	eq(grill.checked, false)
+	meals.step(2)
+	eq(st.tabs[PLAYER], tab, "checked visit still active")
+	o.now = 2
+	eq(hooks.selectAt(PLAYER, OTHER), true)
+	eq(hooks.onOrder(PLAYER, OTHER, { a = 1 }), true)
+	eq(tab.checked, false)
+	near = false
+	eq(hooks.mayCheckAt(PLAYER, OTHER), false)
+	eq(hooks.onOrder(PLAYER, OTHER, { a = 1 }), false)
+	meals.step(3)
+	eq(st.standing[PLAYER], nil)
+	eq(seen.closed, 1, "close immediately on departure")
+	eq(st.meals[PLAYER], grill)
+	meals.step(4)
+	eq(st.tabs[PLAYER], nil)
+	eq(grill.served, 1, "fold exactly once")
+end)
+
+test("a replaced tablet cannot inherit the standing selection or a checked meal", function()
+	local o = options()
+	o.seatOf = seatedAt(nil, nil)
+	o.placeOf = seatedAt(nil, nil)
+	local dest = { key = OTHER, surface = OTHER, anchor = {}, class = CLASS.Open }
+	o.destination = function()
+		return dest
+	end
+	local hooks, st, _, _, _, meals = installed(o)
+	eq(hooks.selectAt(PLAYER, OTHER), true)
+	hooks.onCheck(PLAYER, OTHER)
+	dest.anchor = {}
+	eq(hooks.mayCheckAt(PLAYER, OTHER), false)
+	eq(hooks.selectAt(PLAYER, OTHER), false)
+	meals.step(1)
+	eq(st.meals[PLAYER], nil)
+	eq(st.standing[PLAYER], nil)
+	eq(hooks.selectAt(PLAYER, OTHER), true)
+	meals.endMeal(PLAYER)
+	eq(st.standing[PLAYER], nil)
+end)
+
+test("seating at the held grill closes an idle standing tab and blocks its CHECK", function()
+	local o = options()
+	local seated = false
+	o.seatOf = function()
+		if seated then
+			return KEY, SEAT
+		end
+		return nil, nil
+	end
+	local dest = { key = OTHER, surface = OTHER, anchor = {}, class = CLASS.Open }
+	o.destination = function()
+		return if seated then nil else dest
+	end
+	local hooks, st, seen, _, _, meals = installed(o)
+	st.meals[PLAYER] = FoodState.newMeal(KEY, 0, PLAYER.UserId)
+	eq(hooks.selectAt(PLAYER, OTHER), true)
+	seated = true
+	meals.step(1)
+	eq(st.standing[PLAYER], nil)
+	eq(hooks.mayCheckAt(PLAYER, OTHER), false)
+	eq(seen.closed, 1)
+	eq(seen.published[1], KEY)
 end)
 
 -- ---------------------------------------------------------------- totals

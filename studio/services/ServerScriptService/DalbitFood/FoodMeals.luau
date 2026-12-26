@@ -31,6 +31,7 @@
 --
 --   FoodMeals.new(m, world, st) -> FoodMeals   m: { Kit, Tables, Setting, FoodRules, MenuServer, FoodBus, Kitchen };
 --       world: FoodWorld's; st: FoodState's (its meals and tabs)
+--   selectAt(player, key)       begin the authorized tablet visit before opening MENU or counting an order
 --   step(t) -> Says             one pass over the players: meals and tabs begun, kept, ended, the orders and gifts of
 --       the table each sits at sent; returns key -> { onItsWay, checked } over the records seated now
 --       (FoodTablets.notes)
@@ -60,7 +61,7 @@
 --       numbers, warns once until their next meal. MealComplete's `chef` is the meal's { grilled, burnt } (MealMoon)
 --   setOnShift(fn)              fn(player) -> boolean: whether the player is on shift (DalbitWork's); a staff actor's CHEF note
 --       with no meal is then skipped with no warning (MealMoon.staffSkips). Unset, no one is on shift
---   setFollow(fn)               the follow from a tablet place: fn(player, fromKey, toKey, toSeat?) moves the meal to
+--   setFollow(fn)               the follow from a tablet place: fn(player, fromKey, toKey, toSeat?, selecting) moves the meal to
 --       toKey (FoodMoves.followFromTablet); unset, such a meal ends as any other. An error in it warns, and the meal
 --       ends unless it had moved
 --   noteSpill(player) -> number?   SPILL (item 43, C7): one more spill in the player's meal; fires the Spill event
@@ -104,11 +105,12 @@ export type Say = { onItsWay: boolean, checked: boolean }
 export type Says = { [string]: Say }
 -- one step's pass over the players: its Says, the grill rows (made once, when a record first needs them) and the
 -- panels to refresh together once transfers and cancellations are settled
-type Pass = { says: Says, rows: { any }?, panels: { [Inst]: Meal } }
-export type Follow = (player: Inst, fromKey: string, toKey: string, toSeat: Inst?) -> ()
+type Pass = { selecting: boolean?, says: Says, rows: { any }?, panels: { [Inst]: Meal } }
+export type Follow = (player: Inst, fromKey: string, toKey: string, toSeat: Inst?, selecting: boolean) -> ()
 
 export type Carries = (player: Inst, origin: FoodState.Origin, source: Inst?) -> boolean
 export type FoodMeals = {
+	selectAt: (player: Inst, key: string) -> boolean,
 	step: (t: number) -> Says,
 	endMeal: (player: Inst) -> (),
 	openAt: (player: Inst, key: string) -> Open,
@@ -236,7 +238,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		end
 	end
 
-	local function endMeal(player: Inst)
+	local function endRecords(player: Inst)
 		closeTab(player, false)
 		closeMeal(player, false, false)
 		endKept(player)
@@ -400,7 +402,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 
 	-- a meal at a tablet place with orders open there follows the player to `key` (FoodFollow.follows) through the
 	-- follow hook; true when the meal is at `key` now. toSeat: the seat they sit on there, else their place's seat
-	local function followed(player: Inst, meal: Meal, key: string, seatKey: string?, seat: Inst?): boolean
+	local function followed(player: Inst, meal: Meal, key: string, seatKey: string?, seat: Inst?, pass: Pass): boolean
 		local fromKey = meal.key
 		if
 			follow == nil
@@ -420,7 +422,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 					.. ": "
 					.. tostring(err)
 			)
-		end, player, fromKey, key, toSeat)
+		end, player, fromKey, key, toSeat, pass.selecting == true)
 		return meal.key == key
 	end
 
@@ -484,9 +486,9 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 
 	-- the tab follows the player back to their meal's table `at` when its orders are open (FoodFollow.follows; the
 	-- drinks' tickets move with it) and joins the meal; otherwise it waits on its own hold
-	local function returnTab(player: Inst, at: string, seatKey: string?, seat: Inst?)
+	local function returnTab(player: Inst, at: string, seatKey: string?, seat: Inst?, pass: Pass)
 		local tab, meal = tabs[player], meals[player]
-		if tab ~= nil and meal ~= nil and followed(player, tab, at, seatKey, seat) then
+		if tab ~= nil and meal ~= nil and followed(player, tab, at, seatKey, seat, pass) then
 			tabs[player] = nil
 			FoodState.fold(meal, tab)
 		end
@@ -496,8 +498,8 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	-- from a tablet place, or ends and a new one begins; away, it lasts its hold. A tab beside it waits on its own hold
 	local function visitMeal(player: Inst, at: string?, seatKey: string?, seat: Inst?, t: number, pass: Pass)
 		local meal: Meal? = meals[player]
-		if at ~= nil and meal ~= nil and meal.key ~= at and not followed(player, meal, at, seatKey, seat) then
-			endMeal(player)
+		if at ~= nil and meal ~= nil and meal.key ~= at and not followed(player, meal, at, seatKey, seat, pass) then
+			endRecords(player)
 			meal = nil
 		end
 		if at ~= nil and meal == nil then
@@ -525,7 +527,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	-- grill, and lasts its hold
 	local function visitTab(player: Inst, at: string, seatKey: string?, seat: Inst?, t: number, pass: Pass)
 		local was = tabs[player]
-		if was ~= nil and was.key ~= at and not followed(player, was, at, seatKey, seat) then
+		if was ~= nil and was.key ~= at and not followed(player, was, at, seatKey, seat, pass) then
 			closeTab(player, false)
 		end
 		local tab = tabs[player]
@@ -544,19 +546,45 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		end
 	end
 
-	-- one player's pass: which of their records is the table they are at (FoodFollow.plan), then that record, the
-	-- other, and their kept meal
+	-- Revalidate the exact standing surface on each visit pass.
+	local function standingAt(player: Inst, seatKey: string?, seat: Inst?): string?
+		local selected = st.standing[player]
+		if selected ~= nil then
+			local dest = world.destination(player, selected.key)
+			if seat == nil and dest ~= nil and FoodState.selected(st, player, dest) then
+				return selected.key
+			else
+				st.standing[player] = nil
+				local record = FoodState.mealAt(st, player, selected.key)
+				-- An automatic transfer carries the open MENU. Otherwise close it now,
+				-- even when a held grill will keep the tab for a little longer.
+				if player.Parent ~= nil and seatKey ~= selected.key and record ~= nil then
+					if seatKey == nil and record.checked then
+						return nil
+					end
+					if seatKey ~= nil and not record.checked and openItems(player, selected.key) > 0 then
+						return nil
+					end
+					MenuServer.showMenu(player, nil)
+				end
+			end
+		end
+		return nil
+	end
+
 	local function stepPlayer(player: Inst, t: number, pass: Pass)
 		local seatKey, seat = world.seatOf(player)
 		local placeKey = Setting.placeOf(player)
-		local at = FoodFollow.tableAt(seatKey, isPlace(seatKey), placeKey)
+		local standing = standingAt(player, seatKey, seat)
+		local active = if seatKey ~= nil then seatKey else standing
+		local at = FoodFollow.tableAt(seatKey, isPlace(seatKey), placeKey, standing)
 		-- End a checked visit before the same key can be reused or a tab promoted.
 		local tab = tabs[player]
-		if tab ~= nil and FoodFollow.endsChecked(tab.checked, tab.key, seatKey) then
+		if tab ~= nil and FoodFollow.endsChecked(tab.checked, tab.key, active) then
 			closeTab(player, at ~= nil)
 		end
 		local meal: Meal? = meals[player]
-		if meal ~= nil and FoodFollow.endsChecked(meal.checked, meal.key, seatKey) then
+		if meal ~= nil and FoodFollow.endsChecked(meal.checked, meal.key, active) then
 			closeMeal(player, true, at ~= nil)
 			meal = nil
 		end
@@ -569,19 +597,44 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 			hasTab = tabs[player] ~= nil,
 		})
 		if plan.slot == SLOT.Tab and at ~= nil then
-			visitTab(player, at, seatKey, seat, t, pass)
+			visitTab(player, at, active, seat, t, pass)
 		else
 			if plan.promote then
 				promote(player, at)
 			elseif plan.tabReturns and at ~= nil then
-				returnTab(player, at, seatKey, seat)
+				returnTab(player, at, active, seat, pass)
 			end
-			visitMeal(player, at, seatKey, seat, t, pass)
+			visitMeal(player, at, active, seat, t, pass)
 		end
 		local k = kept[player]
 		if k ~= nil and not carries(player, k.meal.origin, nil) then
 			endKept(player)
 		end
+	end
+
+	-- Resolve only the explicitly requested tablet. The same pass as the regular visit tick
+	-- reconciles holds and transfers before the kitchen can accept the order.
+	local function selectAt(player: Inst, key: string): boolean
+		local dest = world.destination(player, key)
+		if dest == nil then
+			return false
+		end
+		local selected = st.standing[player]
+		if
+			selected ~= nil
+			and selected.key == key
+			and dest.seat == nil
+			and not FoodState.selected(st, player, dest)
+		then
+			return false
+		end
+		if dest.seat == nil then
+			st.standing[player] = { key = key, anchor = dest.anchor, surface = dest.surface }
+		else
+			st.standing[player] = nil
+		end
+		stepPlayer(player, world.now(), { selecting = true, says = {}, panels = {} })
+		return FoodState.mealAt(st, player, key) ~= nil
 	end
 
 	local function step(t: number): Says
@@ -698,8 +751,12 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	end
 
 	return {
+		selectAt = selectAt,
 		step = step,
-		endMeal = endMeal,
+		endMeal = function(player: Inst)
+			st.standing[player] = nil
+			endRecords(player)
+		end,
 		openAt = openAt,
 		giftsAt = giftsAt,
 		bite = bite,

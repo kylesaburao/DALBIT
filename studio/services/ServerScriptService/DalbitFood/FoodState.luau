@@ -7,6 +7,7 @@
 --   FoodState.stateOf(st, key)  the key's record, made empty when it has none
 --   FoodState.drop(st, key)     forgets the key's record (a tablet place built again or gone)
 --   FoodState.reset(st)         forgets every table's record (a new Building); meals stay
+--   State.standing[player]      one explicitly selected tablet surface, revalidated and cleared by FoodMeals
 --   State.meals[player]         the player's meal (FoodMeals makes and ends it; FoodHooks and FoodMoves read it)
 --   State.tabs[player]          the player's tab at a tablet place beside their grill meal while its place holds (bug 1,
 --                               decision B: FoodFollow.plan); a Meal record with its own orders, check and panel. Only
@@ -66,14 +67,16 @@ export type Meal = {
 	giftSent: string?,
 }
 
+export type Standing = { key: string, surface: string, anchor: Attachment }
 export type State = {
+	standing: { [Inst]: Standing },
 	tables: { [string]: TableState },
 	meals: { [Inst]: Meal },
 	tabs: { [Inst]: Meal },
 }
 
 function FoodState.new(): State
-	return { tables = {}, meals = {}, tabs = {} }
+	return { standing = {}, tables = {}, meals = {}, tabs = {} }
 end
 
 function FoodState.stateOf(st: State, key: string): TableState
@@ -119,6 +122,14 @@ function FoodState.newMeal(key: string, t: number, userId: number): Meal
 		lastAt = t,
 		sent = nil,
 	}
+end
+
+function FoodState.selected(st: State, player: Inst, dest: Standing): boolean
+	local selected = st.standing[player]
+	return selected ~= nil
+		and selected.key == dest.key
+		and selected.anchor == dest.anchor
+		and selected.surface == dest.surface
 end
 
 function FoodState.mealAt(st: State, player: Inst, key: string): Meal?

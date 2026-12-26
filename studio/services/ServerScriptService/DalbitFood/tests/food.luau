@@ -690,6 +690,12 @@ test("each abandoned lounge round returns the full TABLE allowance to the next d
 	local grillDiner, atGrill
 	local grillKey = "grill"
 	local world = {
+		destination = function(player, k)
+			if k == key and table.find(seats, player) then
+				return { seat = player, key = key, class = Kit.Food.Table.Class.Assigned }
+			end
+			return nil
+		end,
 		now = function()
 			return clock
 		end,
