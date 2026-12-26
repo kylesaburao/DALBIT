@@ -9,7 +9,7 @@
 --   locks.keyOf(role) -> string?           the lock key covering a roster role, nil for a free role
 --   locks.lock(key) -> Lock?               a lock by key
 --   locks.usable(roster, held) -> { string }   the roster roles (in the roster's order) the profile may work; held: the
---                                          profile's { unlocked, passes, shifts } as the view has them, and whether it is STAFF
+--                                          profile's { unlocked, passes, shifts } with acknowledged locks and shifts, and whether it is STAFF
 --   locks.unlock(session, key, R) -> (boolean, any)   spend the lock's MOON to open it: a ledger entry of Kind.Unlock that
 --                                          the merge refuses (as a purchase) when the stored balance can't cover it; (true,
 --                                          entry), or (false, why), why one of ProfileLocks.Why: Lock (no such key), Owned
@@ -75,6 +75,13 @@ function ProfileLocks.new(cfg: Config, Rules: any?): Locks
 		local lock = cfg[key]
 		if lock == nil or Rules == nil then
 			return false, Why.Lock
+		end
+		-- A previous save can change the balance under a still-pending debit,
+		-- removing it from the merged view before its own write has settled.
+		for _, pending in session.ledger.entries do
+			if pending.unlock == key then
+				return false, Why.Owned
+			end
 		end
 		local v = Rules.view(session, R)
 		if v.unlocked[key] ~= nil or v.passes[key] ~= nil then

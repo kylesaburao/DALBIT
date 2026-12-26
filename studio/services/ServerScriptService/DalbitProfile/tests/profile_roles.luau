@@ -14,7 +14,10 @@ local Catalogue = require("../../../../build/Catalogue")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local err: any = nil
+	local ok = xpcall(fn, function(e: any)
+		err = e
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -84,6 +87,9 @@ local fixed: { { id: string, points: number, word: string } } = {}
 local fixedResult = true -- what the stub's grantFixed answers
 local rankEvents: { any } = {}
 ProfileApi.bind({
+	bump = function()
+		return true
+	end,
 	grantFixed = function(_p: Player, id: string, points: number, word: string): boolean
 		table.insert(fixed, { id = id, points = points, word = word })
 		return fixedResult
@@ -113,6 +119,10 @@ end)
 local clock = 1000000
 local said: { string } = {}
 local roles = ProfileRoles.new({
+	sessionOnly = true,
+	isStaff = function()
+		return false
+	end,
 	K = K :: ProfileRoles.Config,
 	Rules = ProfileRules,
 	R = R,
@@ -220,8 +230,8 @@ test("a shift that pays nothing grants no rank and does not move the ladder", fu
 end)
 
 test("usable and ranksOf: STAFF and saved shifts open a lock; ranks are each ladder's", function()
-	eq(table.concat(roles.usable(view(), false), ","), "Host,Server", "the Dj lock holds")
-	eq(table.concat(roles.usable(view(), true), ","), "Host,Server,Dj", "STAFF")
+	eq(table.concat(roles.usable(view(), false, state.session), ","), "Host,Server", "the Dj lock holds")
+	eq(table.concat(roles.usable(view(), true, state.session), ","), "Host,Server,Dj", "STAFF")
 	local r = roles.ranksOf(view())
 	eq(r.Host.rank, "LEAD", "Host")
 	eq(r.Server.rank, "NEW", "Server")
@@ -237,7 +247,7 @@ test(
 		eq(#state.session.ledger.entries, entries, "nothing recorded")
 		state.session.stored.balance = 3000
 		eq(roles.unlock(player, state, "Dj", false), true, "covered")
-		eq(table.concat(roles.usable(view(), false), ","), "Host,Server,Dj", "the lock is open")
+		eq(table.concat(roles.usable(view(), false, state.session), ","), "Host,Server,Dj", "the lock is open")
 		eq(roles.unlock(player, state, "Dj", false), false, "again")
 		eq(roles.unlock(player, state, "Nope", false), false, "an unknown key")
 	end

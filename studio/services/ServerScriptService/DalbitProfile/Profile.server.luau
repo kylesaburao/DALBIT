@@ -317,6 +317,12 @@ end
 
 -- a landed save's outcome (ProfileSaves): NOT ENOUGH MOON for a refused purchase or gift, the paid gifts delivered
 local function landed(player: Player, s, outcome)
+	for _, entry in outcome.unlocks do
+		api.landed(player, entry)
+		if not s.leaving then
+			toast(player, string.format(K.DebitToast, entry.price, K.ToastWords[entry.kind] or ""))
+		end
+	end
 	if outcome.notEnough and not s.leaving then
 		toast(player, K.RefusedToast)
 	end
@@ -586,6 +592,10 @@ local function grant(player: Player, s, ok, e, quiet: boolean?): boolean
 	if not ok then
 		return false
 	end
+	if store ~= nil and type(e) == "table" and e.kind == ProfileApi.Kind.Unlock then
+		changed(player, s) -- publish the pending balance, with the role still locked
+		return true
+	end
 	api.landed(player, e)
 	if s.leaving or quiet == true then
 		changed(player, s) -- counted and saved (by the leave when leaving); no toast: nobody to see it, or none asked
@@ -602,6 +612,8 @@ end
 
 -- the shift pay, ranks and role locks (ProfileRoles); started with the shift event below
 local roles = ProfileRoles.new({
+	sessionOnly = store == nil,
+	isStaff = isStaff,
 	K = K,
 	Rules = ProfileRules,
 	R = R,

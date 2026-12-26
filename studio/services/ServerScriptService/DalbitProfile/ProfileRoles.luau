@@ -6,7 +6,7 @@
 -- whatever the shift's length and jobs, Forfeit pays none; ProfileShift.How). Each is checked here before a rule sees it.
 --
 --   ProfileRoles.new(d) -> Roles         d: Deps; the parts that need no server function (made before ProfileApi binds)
---   roles.usable(v, staff) -> { string } the roster roles the profile may work: free ones, opened locks, held passes, roles
+--   roles.usable(v, staff, session) -> { string } the roster roles the profile may work: free ones, opened locks, held passes, roles
 --                                        with a saved shift, every role for STAFF (v: ProfileRules.view's value)
 --   roles.ranksOf(v) -> { [role]: Rank } each ladder's { shifts, rank, nextAt } (ProfileApi.read's ranks)
 --   roles.start(s)                       the shift event hooked: JOB and SHIFT pay, the rank-up grants; s: Start below
@@ -54,6 +54,8 @@ export type Deps = {
 	K: Config, -- Kit.Profile
 	Rules: Rules,
 	R: Resolved,
+	sessionOnly: boolean,
+	isStaff: (player: Player) -> boolean,
 	roster: { string }, -- the roster roles, in order
 	now: () -> number,
 	say: (key: string, message: string) -> (),
@@ -68,7 +70,7 @@ export type Start = {
 }
 export type Grant = (player: Player, s: ProfileState.State, ok: boolean, e: any) -> boolean
 export type Roles = {
-	usable: (v: any, staff: boolean) -> { string },
+	usable: (v: any, staff: boolean, session: any) -> { string },
 	ranksOf: (v: any) -> { [string]: ProfileRanks.Rank },
 	start: (s: Start) -> (),
 	handle: (s: Start, player: Player, kind: unknown, arg: unknown) -> (),
@@ -99,8 +101,23 @@ function ProfileRoles.new(d: Deps): Roles
 	local roles = {} :: Roles
 	local started: Start? = nil -- set by start: the server's grant, which an unlock's entry goes through
 
-	function roles.usable(v: any, staff: boolean): { string }
-		return locks.usable(d.roster, { unlocked = v.unlocked, passes = v.passes, shifts = v.shifts, staff = staff })
+	function roles.usable(v: any, staff: boolean, session: any): { string }
+		-- Pass ownership is live. On backed servers only saved unlocks or
+		-- saved shifts can open a role, even while its debit is pending.
+		local confirmed = if d.sessionOnly then v else session.stored
+		return locks.usable(d.roster, {
+			unlocked = if confirmed then confirmed.unlocked else {},
+			passes = v.passes,
+			shifts = if confirmed then confirmed.shifts else {},
+			staff = staff,
+		})
+	end
+
+	local function mayWork(player: Player, s: ProfileState.State, role: string): boolean
+		if locks.keyOf(role) == nil or d.isStaff(player) then
+			return true
+		end
+		return table.find(roles.usable(Rules.view(s.session, R), false, s.session), role) ~= nil
 	end
 	function roles.ranksOf(v: any): { [string]: ProfileRanks.Rank }
 		return ranks.read(v.shifts)
@@ -141,6 +158,9 @@ function ProfileRoles.new(d: Deps): Roles
 	local function clockOut(player: Player, s: ProfileState.State, grant: Grant, how: string?)
 		local shift = s.session.memory.shift
 		local role = if shift ~= nil then shift.role else nil
+		if role and not mayWork(player, s, role) then
+			how = ProfileShift.How.Forfeit
+		end
 		local before = if role ~= nil then shiftsIn(s, role) else 0
 		local ok, e = Rules.clockOut(s.session, d.now(), R, how)
 		if not ok then
@@ -163,11 +183,18 @@ function ProfileRoles.new(d: Deps): Roles
 			return
 		end
 		if kind == Shift.ClockIn and type(arg) == "string" and ranks.has(arg) then
+			if not mayWork(player, s, arg) then
+				return -- an unpaid guest turn opens no paid shift
+			end
 			local ok, why = Rules.clockIn(s.session, arg, d.now())
 			if not ok then
 				refused("ClockIn", player, why)
 			end
 		elseif kind == Shift.Job and (arg == nil or type(arg) == "string") then
+			local shift = s.session.memory.shift
+			if shift and not mayWork(player, s, shift.role) then
+				return
+			end
 			local ok, e = Rules.job(s.session, { stat = arg }, d.now(), R)
 			if ok then
 				st.grant(player, s, ok, e)
@@ -175,6 +202,9 @@ function ProfileRoles.new(d: Deps): Roles
 				refused("Job", player, e)
 			end
 		elseif kind == Shift.ClockOut then
+			if s.session.memory.shift == nil then
+				return
+			end
 			local how = if type(arg) == "string" then HOW[arg] else nil
 			if arg ~= nil and how == nil then
 				d.say(

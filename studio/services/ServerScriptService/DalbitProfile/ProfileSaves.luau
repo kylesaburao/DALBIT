@@ -52,6 +52,7 @@ local SAVE_WARNING = "save" -- the warned key of a failed scheduled save
 export type State = ProfileState.State
 -- what a landed write settled (ProfileRules.saved): a refusal to toast, the held gifts delivered or cancelled
 export type Outcome = {
+	unlocks: { any }?,
 	notEnough: boolean,
 	deliver: { any },
 	cancelled: { any },
@@ -188,16 +189,29 @@ function ProfileSaves.new<P>(d: Deps<P>): Saves<P>
 			equips = table.clone(ledger.equips),
 		}
 		local out, welcomed, refused = nil, false, {}
+		local previous = nil
 		local ok, err = StoreRetry.save(function()
 			return update(d.key(player), function(old: any): any
-				out, welcomed, refused = Rules.merge(Rules.decode(old, R), snap, R)
+				previous = Rules.decode(old, R)
+				out, welcomed, refused = Rules.merge(previous, snap, R)
 				return Rules.encode(out, R)
 			end)
 		end, retry, world.wait)
 		local landed = ok and out ~= nil
 		local outcome: Outcome? = nil
 		if landed then
-			outcome = Rules.saved(session, out, covered, refused)
+			local saved = Rules.saved(session, out, covered, refused)
+			-- Only the final transform knows which locks this write actually
+			-- opened. Another server may already have paid for the same lock.
+			local unlocks = {}
+			for _, entry in snap.entries do
+				local key = entry.unlock
+				if key and out.unlocked[key] and not (previous and previous.unlocked[key]) then
+					table.insert(unlocks, entry)
+				end
+			end
+			saved.unlocks = unlocks
+			outcome = saved
 			s.welcomeSaved = s.welcomeSaved or welcomed
 		else
 			s.equipsDirty = s.equipsDirty or equipsDirty
