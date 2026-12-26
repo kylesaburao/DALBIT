@@ -1,3 +1,4 @@
+--!strict
 -- Sit on any seat (phase 5q, brief 18 §1 item 4, README section 14 "HOUSE LIFE"): a ProximityPrompt ("Sit") on every
 -- Seat under Kit.Seats.Roots (the Building, the ground district, the Seoul development), shown only
 -- while the seat is free, and on a press the server sits the player there. Values come from Kit.Seats (Kit.Npc for the bench slide, Kit.Lifts
@@ -19,7 +20,8 @@
 -- themselves, for a swap (below).
 --
 -- A held VIP booth (VipBooths, brief 61 item 32): its seats are player holds in Claims, so the prompt stays shown, and a
--- press by a player who is neither a VIP holder nor staff is refused (VipBooth.maySit).
+-- press by a player who is neither a VIP holder nor staff is refused (VipBooth.maySit). Eligible players sit
+-- directly on the requested seat. Slides never enter a VIP hold or a disabled seat.
 --
 -- A seated player sees no sit prompt (brief 28, the user: "when seated, sit down prompt for other seats should not
 -- appear"): each prompt carries the CollectionService tag Kit.Seats.Name, and ReplicatedStorage.DalbitNpcs the attribute
@@ -43,7 +45,7 @@
 --
 -- A player seated here is a seated player as any other: Life finds seated players by Seat.Occupant on a player's
 -- character (its visits and the evictions of NPC parties at players' tables) and ClubLife skips an occupied seat.
--- Nothing here writes Claims.
+-- Only a slide writes Claims.
 --
 -- Roots and swaps: each root is looked up by its path every Tick; a new instance there (a rebuild or a swap, as Life
 -- detects a new Building) is scanned and watched for Seats added later (a swap moves a big root in in chunks). A seat
@@ -55,15 +57,17 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
-local DalbitNpcs = script.Parent
-local SeatPrompt = require(DalbitNpcs:WaitForChild("SeatPrompt"))
-local SeatGroups = require(DalbitNpcs:WaitForChild("SeatGroups"))
-local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
-
-local Claims = require(DalbitNpcs:WaitForChild("Claims"))
-local HostRules = require(DalbitNpcs:WaitForChild("HostRules"))
-
+local Kit = require(ServerStorage.DalbitBuild.Kit)
+local Scope = require(ReplicatedStorage.DalbitShared.Scope)
+local VipSeats = require("./VipSeats")
+local SeatPrompt = require("./SeatPrompt")
+local SeatGroups = require("./SeatGroups")
+local NpcWalk = require("./NpcWalk")
+local Claims = require("./Claims")
+local HostRules = require("./HostRules")
+local session = Scope.new()
+local V = Kit.VipBooths
+local COUNT = "Seats"
 local S = Kit.Seats
 
 -- the NPCs' shared names (the clients' folder, which Rojo maps, holds them)
@@ -82,29 +86,30 @@ local cfg = SeatPrompt.benchCfg(Kit.Npc)
 npcShared:SetAttribute(NpcNames.Attr.SitPromptName, S.Name)
 
 local alive = true
-local roots = {} -- index in S.Roots -> { inst, added (its DescendantAdded connection) }
-local prompts = {} -- seat -> { prompt, root (the instance it was found under), conns }
+local roots: { [number]: { inst: Instance?, added: RBXScriptConnection? } } = {} -- index in S.Roots -> { inst, added (its DescendantAdded connection) }
+local prompts: { [Seat]: { root: Instance, point: Attachment, prompt: ProximityPrompt, conns: { RBXScriptConnection } } } =
+	{} -- seat -> { prompt, root (the instance it was found under), conns }
 local count = 0
-local sliding = {} -- humanoid -> true while it slides
-local lastPress = {} -- player -> os.clock() of their last press
+local sliding: { [Humanoid]: boolean } = {} -- humanoid -> true while it slides
+local lastPress: { [Player]: number } = {} -- player -> os.clock() of their last press
 local noBench = setmetatable({}, { __mode = "k" }) -- seat -> true once its bench lookup threw: sat on directly
-local calls = {} -- lift call panel -> its prompt's point
-local callPoints = {} -- calls' points, as a list (SeatPrompt.offered)
+local calls: { [BasePart]: Vector3 } = {} -- lift call panel -> its prompt's point
+local callPoints: { Vector3 } = {} -- calls' points, as a list (SeatPrompt.offered)
 
 -- an instance under root by a dotted path ("Dalbit.Building"), or nil
-local function find(root, path)
-	local node = root
+local function find(root: Instance, path: string): Instance?
+	local node: Instance? = root
 	for _, name in string.split(path, ".") do
 		node = node and node:FindFirstChild(name)
 	end
 	return node
 end
 
-local function offered(seat, point)
+local function offered(seat: Seat, point: Attachment): boolean
 	return SeatPrompt.offered(seat, point.WorldPosition, callPoints, S.CallClear, HostRules.isPlayerHold)
 end
 
-local function refresh(seat)
+local function refresh(seat: Seat)
 	local entry = prompts[seat]
 	if entry then
 		local want = offered(seat, entry.point)
@@ -114,7 +119,7 @@ local function refresh(seat)
 	end
 end
 
-local function drop(seat)
+local function drop(seat: Seat)
 	local entry = prompts[seat]
 	if not entry then
 		return
@@ -130,7 +135,7 @@ end
 
 -- the instances a seat's own furniture group stops at: the Workspace and the roots (a Model is climbed no further)
 local function boundaries()
-	local out = { [workspace] = true }
+	local out: { [Instance]: boolean } = { [workspace] = true }
 	for _, r in roots do
 		if r.inst then
 			out[r.inst] = true
@@ -140,7 +145,7 @@ local function boundaries()
 end
 
 -- every body (the NPC folders' and every player's character) the slide's room-to-stand check leaves out
-local function bodies()
+local function bodies(): { Instance }
 	local out = {}
 	for _, name in BODY_FOLDERS do
 		local folder = workspace:FindFirstChild(name)
@@ -156,7 +161,19 @@ local function bodies()
 	return out
 end
 
-local function sit(player, seat)
+local function heldSeat(seat: Seat): boolean
+	return seat:GetAttribute(V.HeldAttribute) == true
+end
+
+local function vipClaim(owner: any): boolean
+	return VipSeats.isClaim(owner, V.HoldKind)
+end
+
+local function slideOpen(owner: any): boolean
+	return HostRules.isPlayerHold(owner) and not vipClaim(owner)
+end
+
+local function sit(player: Player, seat: Seat, prompt: ProximityPrompt)
 	local now = os.clock()
 	if lastPress[player] and now - lastPress[player] < S.Tick then
 		return
@@ -164,23 +181,30 @@ local function sit(player, seat)
 	lastPress[player] = now
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not humanoid or not root or humanoid.Health <= 0 or sliding[humanoid] or humanoid.SeatPart ~= nil then
+	local root = character and character:FindFirstChild(Kit.Food.Hand.Root)
+	if
+		not humanoid
+		or not root
+		or not root:IsA("BasePart")
+		or humanoid.Health <= 0
+		or sliding[humanoid]
+		or humanoid.SeatPart ~= nil
+	then
 		return
 	end
 	local entry = prompts[seat]
-	if not entry or not offered(seat, entry.point) then
+	if
+		not entry
+		or entry.prompt ~= prompt
+		or prompt.Parent ~= entry.point
+		or entry.point.Parent ~= seat
+		or not seat:IsDescendantOf(entry.root)
+		or not entry.root:IsDescendantOf(workspace)
+		or not offered(seat, entry.point)
+	then
 		return
 	end
 	if not SeatPrompt.within(root.Position, seat.Position, S.Distance + S.Reach) then
-		return
-	end
-	-- a VIP booth's seat while its booth is held (VipBooths) is for VIP holders and staff alone; its prompt reads
-	-- Reserved for the others on their client (VipBoothClient)
-	local held = seat:GetAttribute(Kit.VipBooths.HeldAttribute) == true
-	local vip = player:GetAttribute(Kit.VipBooths.VipAttribute) == true
-	local staff = player:GetAttribute(Kit.Atmosphere.Staff.attribute) == true
-	if not VipBooth.maySit(held, vip, staff) then
 		return
 	end
 	-- a clear line from the player to the prompt's point (the client's line of sight, checked again): nothing but the
@@ -191,6 +215,16 @@ local function sit(player, seat)
 	params.RespectCanCollide = true
 	local point = entry.point.WorldPosition
 	if workspace:Raycast(root.Position, point - root.Position, params) then
+		return
+	end
+	-- A VIP claim cannot be transferred to a slide. Place only on the verified target.
+	local held, claimed = heldSeat(seat), vipClaim(Claims.owner(seat))
+	if held or claimed then
+		local vip = player:GetAttribute(V.VipAttribute) == true
+		local staff = player:GetAttribute(Kit.Atmosphere.Staff.attribute) == true
+		if held and claimed and VipBooth.maySit(held, vip, staff) and seat.Occupant == nil and not seat.Disabled then
+			seat:Sit(humanoid)
+		end
 		return
 	end
 	-- a bench seat is taken from its open end (raycasts and box checks only: nothing below yields before the sit)
@@ -207,9 +241,7 @@ local function sit(player, seat)
 			)
 		end
 	end
-	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid, HostRules.isPlayerHold)
-		then bench.from
-		else seat
+	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid, slideOpen, heldSeat) then bench.from else seat
 	from:Sit(humanoid)
 	if from == seat then
 		return
@@ -233,7 +265,7 @@ local function sit(player, seat)
 	Claims.releaseAll(humanoid)
 end
 
-local function add(seat, root)
+local function add(seat: Seat, root: Instance)
 	if prompts[seat] or not SeatPrompt.eligible(seat) then
 		return
 	end
@@ -259,7 +291,9 @@ local function add(seat, root)
 	prompt:AddTag(S.Name)
 	local conns = {
 		prompt.Triggered:Connect(function(player)
-			local ok, err = pcall(sit, player, seat)
+			local ok, err = pcall(function()
+				sit(player, seat, prompt)
+			end)
 			if not ok then
 				warn("SeatPrompts: " .. seat:GetFullName() .. ": " .. tostring(err))
 			end
@@ -286,7 +320,7 @@ local function add(seat, root)
 end
 
 -- a root's instance changed: watch the new one (or none) for Seats added later
-local function track(i, inst)
+local function track(i: number, inst: Instance?)
 	local was = roots[i]
 	if was and was.added then
 		was.added:Disconnect()
@@ -301,7 +335,7 @@ local function track(i, inst)
 	end
 end
 
-local function isRoot(inst)
+local function isRoot(inst: Instance)
 	for _, r in roots do
 		if r.inst == inst then
 			return true
@@ -311,17 +345,19 @@ local function isRoot(inst)
 end
 
 -- a reservation changed: just that seat's prompt (a Claims key that is no seat with a prompt is not ours)
-Claims.watch(function(key)
+session:add(Claims.watch(function(key)
 	if prompts[key] then
-		local ok, err = pcall(refresh, key)
+		local ok, err = pcall(function()
+			refresh(key)
+		end)
 		if not ok then
 			warn("SeatPrompts: " .. tostring(err))
 		end
 	end
-end)
+end))
 
 -- a lift call panel's prompt point: its ProximityPrompt's Attachment (as LiftBuild makes it), else the panel
-local function callPoint(panel)
+local function callPoint(panel: BasePart): Vector3
 	local prompt = panel:FindFirstChildWhichIsA("ProximityPrompt", true)
 	local holder = prompt and prompt.Parent
 	if holder and holder:IsA("Attachment") then
@@ -331,11 +367,15 @@ local function callPoint(panel)
 end
 
 -- the panels changed: the list again, and every seat's prompt
-local function setCall(panel, point)
+local function setCall(panel: BasePart, point: Vector3?)
 	if calls[panel] == point then
 		return
 	end
-	calls[panel] = point
+	if point == nil then
+		calls[panel] = nil
+	else
+		calls[panel] = point
+	end
 	callPoints = {}
 	for _, p in calls do
 		table.insert(callPoints, p)
@@ -345,7 +385,7 @@ local function setCall(panel, point)
 	end
 end
 
-local function callAdded(panel)
+local function callAdded(panel: Instance)
 	if alive and panel:IsA("BasePart") and panel:IsDescendantOf(workspace) then
 		local ok, err = pcall(function()
 			setCall(panel, callPoint(panel))
@@ -356,22 +396,24 @@ local function callAdded(panel)
 	end
 end
 
-CollectionService:GetInstanceAddedSignal(Kit.Lifts.CallTag):Connect(callAdded)
-CollectionService:GetInstanceRemovedSignal(Kit.Lifts.CallTag):Connect(function(panel)
-	if alive and calls[panel] then
-		local ok, err = pcall(setCall, panel, nil)
+session:add(CollectionService:GetInstanceAddedSignal(Kit.Lifts.CallTag):Connect(callAdded))
+session:add(CollectionService:GetInstanceRemovedSignal(Kit.Lifts.CallTag):Connect(function(panel: Instance)
+	if alive and panel:IsA("BasePart") and calls[panel] then
+		local ok, err = pcall(function()
+			setCall(panel, nil)
+		end)
 		if not ok then
 			warn("SeatPrompts: " .. tostring(err))
 		end
 	end
-end)
+end))
 for _, panel in CollectionService:GetTagged(Kit.Lifts.CallTag) do
 	callAdded(panel)
 end
 
-Players.PlayerRemoving:Connect(function(player)
+session:add(Players.PlayerRemoving:Connect(function(player: Player)
 	lastPress[player] = nil
-end)
+end))
 
 -- the roots' swaps alone: a root (a rebuild, a swap, a backup swapped back in) that is a new instance is scanned
 local function pass()
@@ -402,12 +444,13 @@ local function pass()
 			end
 		end
 	end
-	if script:GetAttribute("Seats") ~= count then
-		script:SetAttribute("Seats", count)
+	if script:GetAttribute(COUNT) ~= count then
+		script:SetAttribute(COUNT, count)
 	end
 end
 
-script.Destroying:Connect(function()
+session:add(script.Destroying:Connect(function()
+	session:clean()
 	alive = false
 	for i in roots do
 		track(i, nil)
@@ -415,10 +458,12 @@ script.Destroying:Connect(function()
 	for seat in table.clone(prompts) do
 		drop(seat)
 	end
-end)
+end))
 
 while alive do
-	local ok, err = pcall(pass)
+	local ok, err = pcall(function()
+		pass()
+	end)
 	if not ok then
 		warn("SeatPrompts: " .. tostring(err))
 	end

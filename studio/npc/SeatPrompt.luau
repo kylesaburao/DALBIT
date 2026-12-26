@@ -1,3 +1,4 @@
+--!strict
 -- Sit on any seat (phase 5q): the rules SeatPrompts goes by, over seats as plain values (Occupant, Disabled, Parent,
 -- ClassName, Position), so the offline tests drive them. Reservations are read from the shared Claims, the one table
 -- Life and ClubLife write; a player sitting is never a claim (Claims' header).
@@ -15,8 +16,8 @@
 --   SeatPrompt.ignore(seat, bodies, boundaries) -- what a press's line of sight to the seat leaves out: bodies (a
 --                                        -- list: every character and NPC folder) and the seat's furniture
 --   SeatPrompt.within(from, to, limit)   -- whether two points (X, Y, Z) are at most limit apart
---   SeatPrompt.pathFree(path, humanoid, open?) -- whether a bench slide along path (SeatGroups.bench's, from the open
---                                        -- end to the seat) passes no one: every seat on it empty or humanoid's and
+--   SeatPrompt.pathFree(path, humanoid, open?, held?) -- whether a bench slide along path (SeatGroups.bench's, from the open
+--                                        -- end to the seat) passes no one: every seat on it enabled, not VIP-held, empty or humanoid's and
 --                                        -- free in Claims, or held by an owner open(owner) passes (a player hold)
 --   SeatPrompt.nearCall(point, calls, clear) -- whether a seat's prompt point is within clear (Kit.Seats.CallClear) of
 --                                        -- any lift call prompt's point in calls (a list), so the call keeps its key
@@ -29,19 +30,23 @@
 local SeatPrompt = {}
 
 -- the shared claims: by instance in the place, by path in the offline tests
-local Claims = require(if script then script.Parent.Claims else "./Claims")
+local Claims = require("./Claims")
 
-function SeatPrompt.eligible(inst): boolean
+function SeatPrompt.eligible(inst: Instance | { ClassName: string }): boolean
 	return inst.ClassName == "Seat"
 end
 
-function SeatPrompt.shown(seat, open: ((any) -> boolean)?): boolean
+export type SeatView = Seat | { Occupant: unknown, Disabled: boolean, Parent: unknown }
+export type Point = Vector3 | { X: number, Y: number, Z: number }
+function SeatPrompt.shown(seat: SeatView, open: ((any) -> boolean)?): boolean
 	local owner = Claims.owner(seat)
-	return seat.Occupant == nil and not seat.Disabled and seat.Parent ~= nil
+	return seat.Occupant == nil
+		and not seat.Disabled
+		and seat.Parent ~= nil
 		and (owner == nil or (open ~= nil and open(owner)))
 end
 
-function SeatPrompt.furniture(seat, boundaries: { [any]: boolean })
+function SeatPrompt.furniture(seat: any, boundaries: { [any]: boolean }): any
 	local node = seat
 	while node.Parent and node.Parent.ClassName == "Model" and not boundaries[node.Parent] do
 		node = node.Parent
@@ -49,28 +54,38 @@ function SeatPrompt.furniture(seat, boundaries: { [any]: boolean })
 	return node
 end
 
-function SeatPrompt.ignore(seat, bodies: { any }, boundaries: { [any]: boolean }): { any }
+function SeatPrompt.ignore(seat: any, bodies: { any }, boundaries: { [any]: boolean }): { any }
 	local out = table.clone(bodies)
 	table.insert(out, SeatPrompt.furniture(seat, boundaries))
 	return out
 end
 
-function SeatPrompt.within(from, to, limit: number): boolean
+function SeatPrompt.within(from: Point, to: Point, limit: number): boolean
 	local dx, dy, dz = from.X - to.X, from.Y - to.Y, from.Z - to.Z
 	return dx * dx + dy * dy + dz * dz <= limit * limit
 end
 
-function SeatPrompt.pathFree(path: { any }, humanoid: any, open: ((any) -> boolean)?): boolean
+function SeatPrompt.pathFree(
+	path: { any },
+	humanoid: any,
+	open: ((any) -> boolean)?,
+	held: ((any) -> boolean)?
+): boolean
 	for _, s in path do
 		local owner = Claims.owner(s)
-		if (s.Occupant ~= nil and s.Occupant ~= humanoid) or (owner ~= nil and not (open ~= nil and open(owner))) then
+		if
+			s.Disabled
+			or (held ~= nil and held(s))
+			or (s.Occupant ~= nil and s.Occupant ~= humanoid)
+			or (owner ~= nil and not (open ~= nil and open(owner)))
+		then
 			return false
 		end
 	end
 	return true
 end
 
-function SeatPrompt.nearCall(point, calls: { any }, clear: number): boolean
+function SeatPrompt.nearCall(point: Point, calls: { any }, clear: number): boolean
 	for _, c in calls do
 		if SeatPrompt.within(point, c, clear) then
 			return true
@@ -79,7 +94,13 @@ function SeatPrompt.nearCall(point, calls: { any }, clear: number): boolean
 	return false
 end
 
-function SeatPrompt.offered(seat, point, calls: { any }, clear: number, open: ((any) -> boolean)?): boolean
+function SeatPrompt.offered(
+	seat: SeatView,
+	point: Point,
+	calls: { any },
+	clear: number,
+	open: ((any) -> boolean)?
+): boolean
 	return SeatPrompt.shown(seat, open) and not SeatPrompt.nearCall(point, calls, clear)
 end
 
