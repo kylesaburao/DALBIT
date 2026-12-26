@@ -445,11 +445,11 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		return if top ~= nil then loose(top.key, id) else loose(id)
 	end
 
-	local anchors: { [string]: Inst } = {}
 	local function activeAnchor(id: string): Inst?
 		local ledge = Tables.setDownOf(id)
 		local a = if ledge ~= nil then ledge.anchor else Tables.anchorOf(id)
-		return if a ~= nil and a:IsDescendantOf(workspace) then a else nil
+		local tag = if ledge ~= nil then T.SetDownTag else T.TabletPlaceTag
+		return if a ~= nil and a:IsDescendantOf(workspace) and a:HasTag(tag) then a else nil
 	end
 
 	local function anyoneNear(key: string): boolean
@@ -485,9 +485,8 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		end
 		local entries = looseAt(key)
 		local open = Tables.classOf(key) == Tables.CLASS.Open
-			and anchors[key] ~= nil
-			and activeAnchor(key) == anchors[key]
-		if TableWatch.finish(rec, done.id, entries, not open or anyoneNear(key)) then
+
+		if TableWatch.finish(rec, done.id, entries, not open or anyoneNear(key), activeAnchor(key)) then
 			for _, entry in entries do
 				TableItems.remove(entry)
 			end
@@ -517,8 +516,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		end
 		local open = TableWatch.clearKeys(openPlaces, Tables.setDownKeys())
 		for key, rec in clears do
-			if not table.find(open, key) or anchors[key] ~= activeAnchor(key) then
-				anchors[key] = nil
+			if not table.find(open, key) or rec.anchor ~= activeAnchor(key) then
 				cancel(key, rec)
 				clears[key] = nil
 			end
@@ -545,8 +543,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 			if anchor == nil then
 				continue
 			end
-			anchors[key] = anchor
-			local rec = clears[key] or TableWatch.newClear()
+			local rec = clears[key] or TableWatch.newClear(anchor)
 			clears[key] = rec
 			local entries = looseAt(key)
 			local near = #entries > 0 and anyoneNear(key)
@@ -599,7 +596,6 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 				cancel(key, rec)
 			end
 			table.clear(clears)
-			table.clear(anchors)
 		end,
 	}
 end
