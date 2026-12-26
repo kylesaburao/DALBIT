@@ -1,13 +1,13 @@
 --!strict
--- The grill tables' settings and sittings (part of the food loop, Food.server).
+-- Table sittings and the grill tables' settings (part of the food loop, Food.server).
 --
 --   FoodSittings.isSettingChunk(name, prefix, named) -> boolean   pure: whether a Model by this name is an empty
 --       setting chunk: its name starts with prefix (Table.SettingPrefix) or is one of named (the built names that carry
 --       no prefix: BuildNames.GrillTables.SobanSetting)
 --   FoodSittings.ownerOf(values) -> string?   pure: the grill key a setting chunk is already marked as, from its pieces'
 --       Kit.Grills.SettingOf values (the first string among them), or nil
---   FoodSittings.new(m, world, st, grill, tablets) -> FoodSittings   m: { Kit, BuildNames, Tables, Setting, FoodRules };
---       world: FoodWorld's; st: FoodState's; grill: FoodGrill's (clearTable); tablets: FoodTablets' (placeTablet)
+--   FoodSittings.new(m, world, st, grill, tablets) -> FoodSittings   m: { Kit, BuildNames, Tables, Setting, FoodRules, TableItems };
+--       world: FoodWorld's; st: FoodState's; grill: FoodGrill's (clearTable); tablets: FoodTablets' (placeTablet, loose, stillLoose)
 --   matchSettings(building)     each grill table's empty setting registered with Setting (Setting.register): a chunk
 --       whose pieces are marked Kit.Grills.SettingOf (the soban's SobanSetting) goes whole to the key they name (its
 --       unmarked parts, the number plate, with it) and to no other table; else the chunk Table.SettingPrefix<x>_<y>
@@ -18,6 +18,8 @@
 --       other tables go on): a grill whose seats have any occupant is sat (Setting.seat lays a place per diner); while a
 --       player's place is held there (Setting.held) the sitting stays; once none has sat for Table.SittingGrace its
 --       sitting ends (Setting.clear, FoodGrill.clearTable); a table not yet tried gets its tablet
+--   assigned(t)                 after tablet sync and meals.step: clear loose entries at the opted-in Assigned
+--       bar groups once the whole group is vacant past SittingGrace and no meal, tab or setting holds it.
 -- Values: Kit.Food.Table (SettingPrefix, SettingReach, SittingGrace). Names: BuildNames.GrillTables.SobanSetting,
 -- Kit.Grills.SettingOf.
 local FoodState = require("./FoodState")
@@ -32,6 +34,7 @@ type Inst = any
 export type FoodSittings = {
 	matchSettings: (building: Inst) -> (),
 	sittings: (t: number) -> (),
+	assigned: (t: number) -> (),
 }
 
 local FoodSittingsModule = {}
@@ -49,7 +52,13 @@ function FoodSittingsModule.ownerOf(values: { any }): string?
 	return nil
 end
 
-function FoodSittingsModule.new(m: any, world: any, st: State, grill: any, tablets: any): FoodSittings
+type Tablets = {
+	placeTablet: (string) -> (),
+	loose: (string) -> { Inst },
+	stillLoose: (string, Inst) -> boolean,
+}
+
+function FoodSittingsModule.new(m: any, world: any, st: State, grill: any, tablets: Tablets): FoodSittings
 	local Kit, Tables, Setting, FoodRules = m.Kit, m.Tables, m.Setting, m.FoodRules
 	local T = Kit.Food.Table
 	-- the setting chunks built without T.SettingPrefix
@@ -173,9 +182,66 @@ function FoodSittingsModule.new(m: any, world: any, st: State, grill: any, table
 		end
 	end
 
+	local groups: { [string]: string } = {}
+	for _, bar in Kit.Bars.Places do
+		for _, group in bar.groups do
+			if group.clearAssigned == true then
+				groups[group.key] = bar.place
+			end
+		end
+	end
+
+	local function registered(key: string): Inst?
+		if Tables.classOf(key) == Tables.CLASS.Assigned and Tables.placeOf(key) == groups[key] then
+			return Tables.anchorOf(key)
+		end
+		return nil
+	end
+
+	-- FoodMeals has reconciled follow tickets and closed expired visits. Kept credit is outside both maps.
+	local function held(key: string): boolean
+		local _, members = FoodState.heldKeys(st)
+		return members[key] ~= nil or Setting.held(key)
+	end
+
+	-- Sync drops the TableState on unregister or replacement. A first loose delivery to an idle group
+	-- starts its own grace. A visit held longer than grace can clear as soon as the hold ends.
+	local function assigned(t: number)
+		for key in groups do
+			local anchor = registered(key)
+			if anchor == nil then
+				continue
+			end
+			local s = FoodState.stateOf(st, key)
+			if #world.occupiedSeats(key) > 0 then
+				s.sat, s.lastSat = true, t
+				continue
+			end
+			if not s.sat then
+				if #tablets.loose(key) > 0 then
+					s.sat, s.lastSat = true, t
+				end
+				continue
+			end
+			if t - s.lastSat < T.SittingGrace or held(key) then
+				continue
+			end
+			s.sat = false
+			for _, entry in tablets.loose(key) do
+				if st.tables[key] ~= s or registered(key) ~= anchor or #world.occupiedSeats(key) > 0 or held(key) then
+					break
+				end
+				if tablets.stillLoose(key, entry) then
+					m.TableItems.remove(entry)
+				end
+			end
+		end
+	end
+
 	return {
 		matchSettings = matchSettings,
 		sittings = sittings,
+		assigned = assigned,
 	}
 end
 

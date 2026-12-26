@@ -653,6 +653,107 @@ local PLACES6B2 = {
 	{ "Jeongja_1", "Jeongja", "SKY GARDEN", 4, true },
 }
 
+test("each abandoned lounge round returns the full TABLE allowance to the next diner", function()
+	local FoodMeals = require("../FoodMeals")
+	local FoodState = require("../FoodState")
+	local FoodSittings = require("../FoodSittings")
+	local env = getfenv(FoodMeals.new)
+	env.game = {
+		GetService = function()
+			return {
+				GetPlayers = function()
+					return {}
+				end,
+			}
+		end,
+	}
+	env.Instance = {
+		new = function()
+			return {}
+		end,
+	}
+	local key, place
+	for _, bar in Kit.Bars.Places do
+		for _, group in bar.groups do
+			if group.clearAssigned == true then
+				eq(key, nil, "only the lounge")
+				key, place = group.key, bar.place
+			end
+		end
+	end
+	eq(key, "GlassBar_Lounge")
+	local entries, seats, anchor = {}, {}, {}
+	local function noop() end
+	local root = { FindFirstChild = noop }
+	local world = {
+		mealEvent = { Parent = root },
+		tablesRoot = root,
+		occupiedSeats = function()
+			return seats
+		end,
+	}
+	local function snapshot()
+		return table.clone(entries)
+	end
+	local m = {
+		Kit = Kit,
+		BuildNames = require("../../../../build/BuildNames"),
+		FoodRules = FoodRules,
+		FoodBus = {},
+		Tables = {
+			CLASS = Kit.Food.Table.Class,
+			classOf = function()
+				return Kit.Food.Table.Class.Assigned
+			end,
+			placeOf = function()
+				return place
+			end,
+			anchorOf = function()
+				return anchor
+			end,
+		},
+		Setting = {
+			held = function()
+				return false
+			end,
+		},
+		TableItems = {
+			entries = snapshot,
+			remove = function(e)
+				table.remove(entries, assert(table.find(entries, e)))
+			end,
+		},
+	}
+	local tablets = {
+		placeTablet = noop,
+		loose = snapshot,
+		stillLoose = function(_, e)
+			return table.find(entries, e) ~= nil
+		end,
+	}
+	local st = FoodState.new()
+	local meals = FoodMeals.new(m, world, st)
+	local tick = FoodSittings.new(m, world, st, {}, tablets).assigned
+	local attr = Kit.Food.Detail.Attr
+	local attrs = { [attr.FoodKind] = EatNames.KIND.Glass, [attr.FoodItem] = "drink", [attr.Fill] = 1 }
+	local grace = Kit.Food.Table.SittingGrace
+	for n = 1, Kit.Food.Menu.MaxOpenPerDiner + 1 do
+		local diner = { UserId = n }
+		seats = { diner }
+		tick(n * grace)
+		eq(meals.openAt(diner, key).table, 0, "fresh sitting")
+		table.insert(entries, {
+			GetAttribute = function(_, name)
+				return attrs[name]
+			end,
+		})
+		eq(meals.openAt(diner, key).table, 1, "unfinished glass")
+		seats = {}
+		tick((n + 1) * grace)
+		eq(#entries, 0, "vacated")
+	end
+end)
+
 test("tabletPlace with 6b2's Attachments: Name and Tablet read; a long or empty Name refused; Tablet only false turns it off", function()
 	local K, M = Kit.Food.Table, Kit.Food.Menu
 	for _, p in PLACES6B2 do

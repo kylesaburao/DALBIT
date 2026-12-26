@@ -37,6 +37,8 @@
 --   syncPlaceTablets()          the tablet places' tablets and every tablet place seat's MENU prompt, made to match
 --       Tables.syncPlaces, and the set-down anchors' Spots made to match Tables.syncSetDowns (LedgeSpots.sync)
 --   placeOf(key) -> string      the place a table serves: a tablet place's own, else its tablet's, else the default
+--   loose(key)                  snapshot of delivered entries outside hands
+--   stillLoose(key, entry)      the same entry is still loose at this table
 --   notes(says)                 one pass: each tablet's Screen (and a TableNumber not yet known), its order row, then the
 --       Open tables' clearing and the bonds' step; says: key -> { onItsWay, checked } over the meals seated now (only
 --       checked is read)
@@ -98,6 +100,8 @@ export type FoodTablets = {
 	placeTablet: (key: string) -> (),
 	syncPlaceTablets: () -> (),
 	placeOf: (key: string) -> string,
+	loose: (key: string) -> { Inst },
+	stillLoose: (key: string, entry: Inst) -> boolean,
 	notes: (says: Says) -> (),
 	usePickups: (pickup: (id: number) -> FoodOrderRow.Pick?) -> (),
 	reset: () -> (),
@@ -415,10 +419,16 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	end
 
 	-- the entries on the table not in a hand
+	local function stillLoose(key: string, entry: Inst): boolean
+		return entry.Parent ~= nil
+			and entry.Parent == world.tablesRoot:FindFirstChild(key)
+			and entry:GetAttribute(A.Held) ~= true
+	end
+
 	local function loose(key: string): { Inst }
 		local out = {}
 		for _, entry in TableItems.entries(world.tablesRoot:FindFirstChild(key)) do
-			if entry:GetAttribute(A.Held) ~= true then
+			if stillLoose(key, entry) then
 				table.insert(out, entry)
 			end
 		end
@@ -541,6 +551,8 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		placeTablet = placeTablet,
 		syncPlaceTablets = syncPlaceTablets,
 		placeOf = placeOf,
+		loose = loose,
+		stillLoose = stillLoose,
 		notes = notes,
 		usePickups = orderRow.usePickups,
 		poured = bondWorld.poured,

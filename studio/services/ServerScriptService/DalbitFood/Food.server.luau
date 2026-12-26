@@ -31,7 +31,7 @@
 -- the state reset, the registry started (Tables.start) and the empty settings matched.
 -- Every Table.Tick: FoodSittings.sittings, then FoodGrill.step (Grill v2's clock: flare-ups, the grate's dirt and its
 -- SwapGrate, each grill Part's Grill.encodeGrill attributes, a burn's CHEF), FoodTablets.syncPlaceTablets (with the Open
--- tables' extents), then FoodMeals.step, whose seated meals set the tablets' notes (FoodTablets.notes), then
+-- tables' extents), then FoodMeals.step, FoodSittings.assigned, the seated meals' notes (FoodTablets.notes), then
 -- Eat.stewStep on every Stew entry under Tables (each pot's ClearPot once it has boiled dry).
 -- Once Eat has connected, Setting.onFlair gets the tools' flair (tools.flair), so an equip rebuilds the player's seat
 -- CHOPSTICKS in their new look (brief 74 item 35).
@@ -434,7 +434,9 @@ while true do
 				grillStep(t)
 			end
 			tablets.syncPlaceTablets()
-			tablets.notes(meals.step(t))
+			local says = meals.step(t)
+			sittings.assigned(t)
+			tablets.notes(says)
 			if eatConnected then
 				stewBeat()
 			end
