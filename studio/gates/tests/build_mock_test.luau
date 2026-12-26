@@ -951,8 +951,17 @@ do
 			for _, z in g.zones do
 				table.insert(sources, { zone = B.System .. "." .. z })
 			end
-			table.insert(places, { place = bar.place, key = g.key, name = g.name, tablet = g.tablet ~= false,
-				sources = sources, assigned = g.clearAssigned })
+			table.insert(
+				places,
+				{
+					place = bar.place,
+					key = g.key,
+					name = g.name,
+					tablet = g.tablet ~= false,
+					sources = sources,
+					assigned = g.clearAssigned,
+				}
+			)
 		end
 	end
 	local C = Kit.Cart
@@ -975,18 +984,23 @@ do
 		local primary = nil
 		for _, a in found do
 			local id = a:GetAttribute(TP.SurfaceAttribute)
-			assert(type(id) == "string" and #id <= Kit.Food.Menu.MaxKeyLength and not bySurface[id],
-				pl.key .. ": missing, overlong or duplicate surface")
+			assert(
+				type(id) == "string" and #id <= Kit.Food.Menu.MaxKeyLength and not bySurface[id],
+				pl.key .. ": missing, overlong or duplicate surface"
+			)
 			bySurface[id] = a
 			if id == pl.key then
 				primary = a
 			end
 			local tablet = pl.tablet and id == pl.key
-			assert(a.Name == TP.TabletPlaceName and a:GetAttribute(TP.TabletPlaceAttribute) == pl.place
-				and a:GetAttribute(TP.TabletPlaceTitleAttribute) == pl.name
-				and a:GetAttribute(TP.ClassAttribute) == (if pl.assigned then TP.Class.Assigned else TP.Class.Open)
-				and a:GetAttribute(TP.TabletPlaceTabletAttribute) == (if tablet then nil else false),
-				id .. ": incorrect group, class or tablet")
+			assert(
+				a.Name == TP.TabletPlaceName
+					and a:GetAttribute(TP.TabletPlaceAttribute) == pl.place
+					and a:GetAttribute(TP.TabletPlaceTitleAttribute) == pl.name
+					and a:GetAttribute(TP.ClassAttribute) == (if pl.assigned then TP.Class.Assigned else TP.Class.Open)
+					and a:GetAttribute(TP.TabletPlaceTabletAttribute) == (if tablet then nil else false),
+				id .. ": incorrect group, class or tablet"
+			)
 			local part, size = a.Parent, a:GetAttribute(TP.SurfaceSizeAttribute)
 			local top = part.CFrame * a.CFrame * a:GetAttribute(TP.SurfaceFrameAttribute)
 			if part:IsA("Seat") then
@@ -994,9 +1008,14 @@ do
 			else
 				local round = part.Shape == Enum.PartType.Cylinder
 				local height = if round then part.Size.X else part.Size.Y
-				assert(math.abs(top.Position.Y - part.Position.Y - height / 2) < Kit.Detail.JOINT_TOL
-					and top.UpVector.Y > 1 - Kit.Detail.JOINT_TOL and size.X > 0 and size.Y == 0 and size.Z > 0,
-					id .. ": tilted, empty or off the top")
+				assert(
+					math.abs(top.Position.Y - part.Position.Y - height / 2) < Kit.Detail.JOINT_TOL
+						and top.UpVector.Y > 1 - Kit.Detail.JOINT_TOL
+						and size.X > 0
+						and size.Y == 0
+						and size.Z > 0,
+					id .. ": tilted, empty or off the top"
+				)
 			end
 		end
 		assert(primary, pl.key .. ": missing primary")
@@ -1050,8 +1069,13 @@ do
 			if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
 				local id = d:GetAttribute(TP.SurfaceAttribute)
 				local old = bySurface[id]
-				assert(old and old.Parent == nil and old ~= d and (old.CFrame.Position - d.CFrame.Position).Magnitude < Kit.Detail.JOINT_TOL,
-					id .. ": stale or moved anchor")
+				assert(
+					old
+						and old.Parent == nil
+						and old ~= d
+						and (old.CFrame.Position - d.CFrame.Position).Magnitude < Kit.Detail.JOINT_TOL,
+					id .. ": stale or moved anchor"
+				)
 				for _, v in methods.GetChildren(methods.FindFirstChild(d, TP.TabletPlaceSeats).Value) do
 					assert(seen[v.Value] == d.Parent, id .. ": seat changed top")
 					seen[v.Value] = nil
@@ -1063,7 +1087,8 @@ do
 			end
 		end
 		assert(fresh == #found and next(seen) == nil, pl.key .. ": lost a seat or surface on refresh")
-		counts[#counts + 1] = string.format("%s %q %d over %d surfaces (%s)", pl.key, pl.name, got, fresh, table.concat(perZone, ", "))
+		counts[#counts + 1] =
+			string.format("%s %q %d over %d surfaces (%s)", pl.key, pl.name, got, fresh, table.concat(perZone, ", "))
 	end
 	-- every Seat a grill or a place names, by how many name it
 	local named = {}
@@ -1716,13 +1741,21 @@ do
 		local function checkTea()
 			local top = part.CFrame * a.CFrame * a:GetAttribute(t.SurfaceFrameAttribute)
 			local size = a:GetAttribute(t.SurfaceSizeAttribute)
-			assert(a:GetAttribute(t.ClassAttribute) == t.Class.Open and a:GetAttribute(t.SurfaceAttribute) == garden.Key
-				and a.CFrame == foot and size.X == 6 and size.Z == 4 and a:HasTag(t.TabletPlaceTag)
-				and (top.Position - (part.CFrame * Vector3.new(0, 0.5, 0))).Magnitude < Kit.Detail.JOINT_TOL
-				and (top.RightVector - part.CFrame.RightVector).Magnitude < Kit.Detail.JOINT_TOL,
-				"Jeongja: tablet offset leaked into surface frame")
-			assert(methods.FindFirstChild(a, t.TabletPlaceSeats).Value:GetChildren()[1].Value:IsA("Seat"),
-				"Jeongja: lost cushion")
+			assert(
+				a:GetAttribute(t.ClassAttribute) == t.Class.Open
+					and a:GetAttribute(t.SurfaceAttribute) == garden.Key
+					and a.CFrame == foot
+					and size.X == 6
+					and size.Z == 4
+					and a:HasTag(t.TabletPlaceTag)
+					and (top.Position - (part.CFrame * Vector3.new(0, 0.5, 0))).Magnitude < Kit.Detail.JOINT_TOL
+					and (top.RightVector - part.CFrame.RightVector).Magnitude < Kit.Detail.JOINT_TOL,
+				"Jeongja: tablet offset leaked into surface frame"
+			)
+			assert(
+				methods.FindFirstChild(a, t.TabletPlaceSeats).Value:GetChildren()[1].Value:IsA("Seat"),
+				"Jeongja: lost cushion"
+			)
 		end
 		checkTea()
 		for _, key in { t.ClassAttribute, t.SurfaceAttribute, t.SurfaceFrameAttribute, t.SurfaceSizeAttribute } do
