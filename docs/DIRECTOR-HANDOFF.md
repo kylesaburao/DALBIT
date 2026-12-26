@@ -1,5 +1,18 @@
 # Director handoff
 
+## Priority one for the next session
+
+The user put the [26 December engineering audit](reviews/astra-persistent-4437a1708-20261226T054101Z/summary.md)
+ahead of the older open items below. **Plan the fixes, implement them and verify
+the implementation.** The audit ended at investigation and documentation.
+No fixes have been made as part of it.
+
+Start with the [verification record](reviews/astra-persistent-4437a1708-20261226T054101Z/verification.md)
+and summary sections 6, 14 and 15. Recheck findings against current main since
+the audit baseline was `4437a1708`. Track decisions and verification evidence
+by original finding ID across the 525 consolidated findings. Distinguish
+confirmed defects from cases that still need live evidence or profiling.
+
 ## Shut down (2026-11-27; the user: "shutdown session")
 
 - Brief 86 items 1 to 7 all landed; nothing in flight, no branch unlanded. Builders sound, meshes and g4 stopped at

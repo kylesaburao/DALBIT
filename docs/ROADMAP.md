@@ -1,5 +1,11 @@
 # Roadmap
 
+## Priority one for the next session
+
+Plan, implement and verify fixes for the [26 December engineering audit](reviews/astra-persistent-4437a1708-20261226T054101Z/summary.md)
+before resuming other roadmap work. See the [director handoff](DIRECTOR-HANDOFF.md#priority-one-for-the-next-session)
+for scope and evidence. Remediation has not started.
+
 The order of work from the vertical slice to a published game. Each phase
 runs in its own builder session, started from a prompt written by the
 director session; the director reviews the result before the next phase
