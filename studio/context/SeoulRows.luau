@@ -39,7 +39,7 @@
 --     by Kit.fitLine at SeoulRowsRead.signLine's height: "plate" lit as the wordmark (WORDMARK_LIGHT), "exit" self-lit
 --     as Circulation's exit signs; the font a Kit.Display key naming a family (LabelFont, at LabelFontWeight) or an
 --     Enum.Font name); Interiors (the part made Kit.Palette.Invisible and decor, then Kit.interior with the
---     Kit.Atmosphere.Interiors entry of that name); TabletPlaces (Kit.tabletPlace on the part, at the part's own
+--     Kit.Atmosphere.Interiors entry of that name); TabletPlaces (Kit.tabletPlace or a seat-only Kit.tabletMarker on the part, at the part's own
 --     CFrame, or at the row's offset from it when it has one: the row's part is the place's parent, the table the
 --     food runtime reads) and TabletSeats (Kit.tabletSeat into that place's seat Folder);
 --     Gates (kit.Walls.park(leaf model, hx, hy, openYaw), then kit.Walls.swing(leaf, hx, hy, Root.z + hz, width,
@@ -405,16 +405,22 @@ local function buildFixtures(set: Set, kit: SeoulKit, parts: { BasePart }, pace:
 	for i, row in set.tabletPlaces do
 		local part = parts[row.part]
 		local at = if row.offset ~= nil then row.offset else CFrame.new()
-		local _, list = kit.Kit.tabletPlace({
-			part = part,
-			foot = if row.tablet then at else nil,
-			place = row.place,
-			key = row.key,
-			name = row.name,
-			class = kit.Kit.Food.Table.Class.Open,
-			surface = row.key,
-		})
-		lists[i] = list
+		if row.key == kit.Kit.SkyGarden.Key then
+			local _, list = kit.Kit.tabletPlace({
+				part = part,
+				foot = if row.tablet then at else nil,
+				place = row.place,
+				key = row.key,
+				name = row.name,
+				class = kit.Kit.Food.Table.Class.Open,
+				surface = row.key,
+			})
+			lists[i] = list
+		else
+			assert(not row.tablet, "SeoulRows: unregistered tablet " .. row.key)
+			local _, list = kit.Kit.tabletMarker({ part = part, place = row.place, key = row.key, name = row.name }, at)
+			lists[i] = list
+		end
 		pace.tick()
 	end
 	for _, row in set.tabletSeats do

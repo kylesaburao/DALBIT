@@ -1763,6 +1763,25 @@ do
 		end
 		Kit.tabletSurface(a, part, t.Class.Open, garden.Key)
 		checkTea()
+
+		-- The sky car bay serves seats only. The marker offset is independent of the tabletop.
+		local bay, bar = new("Model"), Kit.SkyCar.Bar
+		data.Strings[4], data.Strings[5], data.Strings[6] = bar.Place, bar.Key, bar.Name
+		data.TabletPlaces[1][5] = 0
+		rows.build(bay, data, { Root = { z = 0, chunk = 10 } }, { Kit = Kit })
+		local marker = methods.FindFirstChild(bay, t.TabletPlaceName, true)
+		assert(
+			marker:HasTag(t.TabletPlaceTag)
+				and marker:GetAttribute(t.TabletPlaceKeyAttribute) == bar.Key
+				and marker:GetAttribute(t.TabletPlaceTabletAttribute) == false
+				and (marker.CFrame.Position - foot.Position).Magnitude < Kit.Detail.JOINT_TOL
+				and (marker.CFrame.LookVector - foot.LookVector).Magnitude < Kit.Detail.JOINT_TOL
+				and marker:FindFirstChild(t.TabletPlaceSeats).Value:GetChildren()[1].Value:IsA("Seat"),
+			"sky car bay: lost seat-only registration or marker pose"
+		)
+		for _, key in { t.ClassAttribute, t.SurfaceAttribute, t.SurfaceFrameAttribute, t.SurfaceSizeAttribute } do
+			assert(marker:GetAttribute(key) == nil, "sky car bay: unexpected " .. key)
+		end
 	end
 	local Build5o = requireModule(methods.FindFirstChild(ctx, "Build5o"))
 	local kinds = {}
