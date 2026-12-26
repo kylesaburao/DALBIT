@@ -8,6 +8,11 @@ local P = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules")
 local Kinds = require("../../../ReplicatedStorage/DalbitProfile/ProfileKinds")
 local Sections = require("../../../ReplicatedStorage/DalbitProfile/ProfileSections")
 local Retry = require("../../../ReplicatedStorage/DalbitShared/StoreRetry")
+local Ledger = require("../../../ReplicatedStorage/DalbitGoals/GoalLedger")
+local DanceWatch = require("../../DalbitGoals/GoalsDanceWatch")
+local Scope = require("../../../ReplicatedStorage/DalbitShared/Scope")
+local Direct = require("../StoreSaves")
+local WrapDiscovery = require("../WrapDiscovery")
 local Api = require("../ProfileApi")
 local Runtime = require("../ProfileApiRuntime")
 local State = require("../ProfileState")
@@ -27,11 +32,13 @@ local rules: Types.Rules = {
 local C, N, K = rules.Config, rules.Names, Kit.Profile
 local S, D = N.Slot, N.Tonight
 local R = P.new(K, Catalogue, Kit.Celeb.Stars, Kit.Store.VipPass, Kit.Store)
+R.goals = Ledger
 R.purchaseSection = N.Section.Saved
 R.purchaseField = N.Field.Purchases
 local USER, DAY = 13, 20813
+local offset = 0
 local function now(): number
-	return DAY * K.DaySeconds
+	return (DAY + offset) * K.DaySeconds
 end
 local function unexpected(message: string)
 	error(message, 2)
@@ -65,6 +72,9 @@ local function world(store: Store): Saves.World
 				error("before commit")
 			end
 			local nextRaw = attempt()
+			if nextRaw == nil then
+				return
+			end
 			freeze(nextRaw)
 			store.raw = nextRaw
 			store.writes += 1
@@ -86,13 +96,14 @@ local function world(store: Store): Saves.World
 		warn = unexpected,
 	}
 end
-local function join(store: Store, id: string)
+local function join(store: Store, id: string, outage: boolean?, localOnly: boolean?)
 	local player: Player = ({ UserId = USER, Name = id } :: unknown) :: Player
-	local state = State.new(P.session(id, read(store), true))
+	local state = State.new(P.session(id, if outage then nil else read(store), not outage))
 	state.ready = true
 	local states = { [player] = state }
 	local api = table.clone(Api)
 	api.granted = Signal.new(unexpected)
+	api.refreshed = Signal.new(unexpected)
 	api.loaded = Signal.new(unexpected)
 	api.fed = Signal.new(unexpected)
 	api.stat = Signal.new(unexpected)
@@ -104,6 +115,7 @@ local function join(store: Store, id: string)
 	local runtime: Runtime.Runtime
 	runtime = Runtime.new({
 		api = api,
+		sessionOnly = localOnly,
 		canGiftMoon = false,
 		Rules = P,
 		R = R,
@@ -130,7 +142,10 @@ local function join(store: Store, id: string)
 			return true
 		end,
 		changed = function() end,
-		say = function(_, message)
+		say = function(reason, message)
+			if outage and reason == GoalsRun.reasons.NoView then
+				return
+			end
 			unexpected(message)
 		end,
 	})
@@ -139,6 +154,7 @@ local function join(store: Store, id: string)
 	local run = GoalsRun.new(rules, {
 		api = {
 			Kind = Api.Kind,
+			goal = backend.goal,
 			grantFixed = backend.grantFixed,
 			grantPlay = backend.grantPlay,
 			section = backend.section,
@@ -168,19 +184,23 @@ local function join(store: Store, id: string)
 		spawn = function(fn)
 			fn()
 		end,
-		say = function(_, message)
+		say = function(reason, message)
+			if outage and reason == GoalsRun.reasons.NoView then
+				return
+			end
 			unexpected(message)
 		end,
 	})
 	local connections = {
+		api.refreshed:Connect(run.refresh),
 		api.granted:Connect(run.granted),
 		api.stat:Connect(run.stat),
 		api.fed:Connect(run.fed),
 		api.loaded:Connect(function(who)
 			assert(run.load(who))
 		end),
-		api.purchased:Connect(function(who, _, currency, gift, paymentId)
-			run.purchased(who, currency, gift, paymentId)
+		api.purchased:Connect(function(who, _, currency, gift, paymentId, source)
+			run.purchased(who, currency, gift, paymentId, source)
 		end),
 	}
 	local landed = 0
@@ -190,7 +210,9 @@ local function join(store: Store, id: string)
 			return tostring(who.UserId)
 		end,
 		publish = function() end,
-		landed = function()
+		landed = function(who, s, outcome)
+			runtime.refreshed(who, s, outcome)
+			runtime.loaded(who, s)
 			landed += 1
 		end,
 		states = states,
@@ -205,9 +227,12 @@ local function join(store: Store, id: string)
 	}
 	local saves = Saves.new(deps)
 	runtime.loaded(player, state)
-	assert(#payloads == 1 and #hints == 1, "single load publish")
+	assert(#payloads == (if outage then 0 else 1) and #hints == #payloads, "single load publish")
 	return {
 		player = player,
+		backend = backend,
+		runtime = runtime,
+		api = api,
 		state = state,
 		run = run,
 		payloads = payloads,
@@ -283,6 +308,7 @@ local function scenario(reverse: boolean, lost: boolean, trim: boolean, real: bo
 	assert(a.player ~= b.player and a.state.session ~= b.state.session, "independent sessions")
 	a.meals(NEED, real)
 	b.work()
+	assert(P.view(b.state.session, R).balance == 0, "no provisional Work funds")
 	local first, last = if reverse then b else a, if reverse then a else b
 	store.lost = lost
 	local ok, reason = first.flush()
@@ -337,11 +363,18 @@ local function scenario(reverse: boolean, lost: boolean, trim: boolean, real: bo
 		before.stats[Kinds.Stat.Meals],
 		after.stats[Kinds.Stat.Meals]
 	)
+	local extraMeals = after.stats[Kinds.Stat.Meals] - before.stats[Kinds.Stat.Meals]
+	local extraBase = extraMeals * K.Earn.Meal
+	if real then
+		print("source meal replay excluding fixed goals", extraMeals, extraBase)
+	else
+		assert(extraMeals == 0, "synthetic meal control")
+	end
 	return slots[S.Table].done
 		and slots[S.Work].done
 		and weekly == NEED
-		and before.balance == after.balance
-		and before.earned == after.earned
+		and before.balance + extraBase == after.balance
+		and before.earned + extraBase == after.earned
 end
 local store = newStore()
 local a = join(store, "control")
@@ -355,11 +388,23 @@ local inFlight = coroutine.create(function()
 end)
 assert(coroutine.resume(inFlight))
 assert(a.state.saving, "paused write")
-a.run.song(a.player)
+local song = { token = "boundary", at = now() }
+a.run.song(a.player, song)
+a.run.song(a.player, song)
+local b = join(store, "other")
+b.work()
+assert(b.flush())
+b.close()
 assert(coroutine.resume(inFlight))
 assert(coroutine.status(inFlight) == "dead", "save resumed")
 local covered = read(store).sections[N.Section.Saved].state.tonight.slots
 assert(covered[S.Table].goals[1].have == 1 and covered[S.Night].goals[1].have == 0, "covered prefix only")
+assert(covered[S.Work].done and a.hints[#a.hints] == "", "Work refresh")
+local projected = a.payloads[#a.payloads].view.sections[1].rows
+assert(
+	projected[1].have == 1 and projected[2].done and projected[3].have == 1,
+	"projection includes tail and other writer"
+)
 assert(a.flush())
 assert(read(store).sections[N.Section.Saved].state.tonight.slots[S.Night].goals[1].have == 1, "uncovered song flushed")
 assert(#a.payloads == #a.hints and #a.hints >= 3, "published payload and work hint")
@@ -372,7 +417,291 @@ local results = {
 	scenario(false, true, true),
 	scenario(false, true, true, true),
 }
--- Report unresolved scenarios independently of the passing save controls.
+
 for index, ok in results do
-	print(if ok then "PASS" else "OPEN", "goal overlap scenario", index)
+	assert(ok, "goal replay failed " .. index)
+	print("PASS goal overlap scenario", index)
 end
+
+local function joint()
+	R.wraps = WrapDiscovery.new(Kit.Food.Wraps.Classics, false)
+	local key = newStore()
+	local delayed = join(key, "offline", true)
+	local writer = join(key, "writer")
+	local recipe = Kit.Food.Wraps.Classics[1].id
+	assert(not delayed.backend.discoverWrap(delayed.player, recipe), "uncertain novelty")
+	delayed.meals(1)
+	assert(#delayed.payloads == 0, "pending meal waits for load")
+	writer.work()
+	assert(writer.flush())
+	assert(delayed.flush())
+	assert(#delayed.payloads == 1 and delayed.hints[1] == "", "save-first publishes current Work")
+	local saved = read(key)
+	assert(saved.sections[R.wraps.name][R.wraps.found][recipe], "wrap survives overlapping Work")
+	assert(saved.balance == K.Earn.Wrap + C.Points.Tonight, "one Work and wrap award")
+	local fake = world(key)
+	local update = assert(fake.update, "missing fake store")
+	local direct = Direct.new({
+		data = {
+			get = function()
+				return key.raw
+			end,
+			update = function(k, cb)
+				update(k, cb)
+				return key.raw
+			end,
+		},
+		key = function(id)
+			return tostring(id)
+		end,
+		Rules = P,
+		R = R,
+		StoreRetry = { attempt = Retry.attempt },
+		wait = fake.wait,
+		retry = { tries = K.SaveTries, gap = K.LeaveGap },
+	})
+	local other = join(key, "other-meal")
+	key.pause = true
+	local pending = coroutine.create(function()
+		assert(delayed.flush())
+	end)
+	assert(coroutine.resume(pending))
+	assert(delayed.state.saving, "queued meal covered")
+	delayed.run.song(delayed.player, { token = "track", at = now() })
+	other.meals(1)
+	assert(other.flush())
+	local ok, _, reason = direct.write(USER, function()
+		return { { id = "direct", points = 1, kind = Api.Kind.Fixed } }
+	end)
+	assert(ok, reason)
+	assert(coroutine.resume(pending))
+	assert(delayed.flush())
+	local final = read(key)
+	local rows = final.sections[Ledger.name].state.tonight.slots
+	assert(rows[S.Table].done and rows[S.Work].done and rows[S.Night].goals[1].have == 1, "joint progress")
+	assert(final.balance == saved.balance + C.Points.Tonight + 1, "unrelated write and Table")
+	assert(final.sections[R.wraps.name][R.wraps.found][recipe], "joint membership")
+	assert(
+		delayed.hints[#delayed.hints] == "" and delayed.payloads[#delayed.payloads].view.sections[1].rows[1].done,
+		"joint refresh"
+	)
+	print("PASS joint outage, direct update and uncovered tail, writes", key.writes)
+	delayed.close()
+	writer.close()
+	other.close()
+	R.wraps = nil
+end
+joint()
+
+local function retries()
+	local key = newStore()
+	local one = join(key, "one")
+	local two = join(key, "two")
+	one.meals(1)
+	key.lost = true
+	assert(not one.flush(), "partial reply lost")
+	two.trim()
+	assert(two.flush())
+	assert(one.flush())
+	local row = read(key).sections[Ledger.name].state.tonight.slots[S.Table]
+	assert(row.goals[1].have == 1 and not row.done, "one partial despite trim")
+	two.meals(1)
+	assert(two.flush())
+	local endBalance = read(key).balance
+	assert(endBalance == R.grantMemory + 1 + C.Points.Tonight, "one fixed payment after trim")
+	assert(one.backend.grantFixed(one.player, "another", 1, "unrelated"))
+	assert(one.flush())
+	assert(one.payloads[#one.payloads].view.sections[1].rows[1].done, "unrelated save refreshes completion")
+	one.close()
+	two.close()
+	for i = 1, 20 do
+		local nextSession = join(key, "rejoin" .. i)
+		nextSession.meals(1)
+		assert(nextSession.flush())
+		nextSession.close()
+	end
+	assert(read(key).balance == endBalance + 1 + C.Points.Week, "weekly paid once across joins")
+	print("PASS partial retry after trim, unrelated refresh, repeated joins, writes", key.writes)
+end
+retries()
+
+local function localReplay()
+	local key = newStore()
+	local session = join(key, "solo", false, true)
+	session.meals(NEED)
+	session.meals(NEED)
+	local view = P.view(session.state.session, R)
+	assert(view.balance == C.Points.Tonight and read(key).balance == 0, "one local-only fixed reward")
+	session.close()
+	print("PASS session-only goal replay")
+end
+localReplay()
+
+local function sources()
+	local key = newStore()
+	local performer = join(key, "performer")
+	local diner = join(key, "diner")
+	local player, run = performer.player, performer.run
+	local booking = { token = "booking", at = now() }
+	local function deliver()
+		performer.meals(1)
+		performer.runtime.landed(player, { id = "flight", stats = { [K.SkyCounters[N.Flight.FirstFlight]] = 1 } })
+		performer.api.fed:Fire(player, diner.player, 1, nil)
+		run.setRated(player, booking)
+		run.song(player, booking)
+	end
+	deliver()
+	local entries = performer.state.session.ledger.entries
+	local count = #entries
+	deliver()
+	assert(#entries == count, "repeated delivery before rollover")
+	assert(performer.flush())
+	offset = C.Day.WeekDays
+	assert(run.load(player), "week advanced")
+	assert(performer.flush())
+	deliver()
+	assert(#performer.state.session.ledger.entries == 0, "no duplicate source rebound after rollover")
+	run.setRated(player, { token = "next-booking", at = now() })
+	assert(#performer.state.session.ledger.entries == 1, "later booking accepted")
+	local published = #performer.payloads
+	performer.close()
+	run.refresh(player)
+	run.setRated(player, booking)
+	assert(#performer.state.session.ledger.entries == 1, "closed session cannot receive verdict")
+	assert(#performer.payloads == published, "closed player's refresh suppressed")
+	offset = 0
+	diner.close()
+	print("PASS grant, stat, delivery, booking and song duplicate across UTC week")
+end
+sources()
+
+local function purchase()
+	local profile = P.fresh()
+	local item = Catalogue.List[1].id
+	profile.purchaseCredits.receipt = { item = item, gift = true }
+	local key: Store = { raw = P.encode(profile, R), writes = 0, fail = false, lost = false, pause = false }
+	freeze(key.raw)
+	local left, right = join(key, "left"), join(key, "right")
+	for _, buyer in { left, right } do
+		buyer.runtime.purchased(buyer.player, item, Api.Currency.Moon, true, "receipt")
+	end
+	assert(left.flush())
+	assert(right.flush())
+	local record = read(key)
+	assert(record.purchaseCredits.receipt == nil and record.sections[Ledger.name].purchases.receipt, "atomic receipt")
+	assert(record.balance == C.Points.Step, "one FIRST NIGHT purchase")
+	left.close()
+	right.close()
+	print("PASS concurrent purchase credit consumption")
+end
+purchase()
+
+local function dance()
+	local track = Signal.new(unexpected)
+	local changed = Signal.new(unexpected)
+	local respawn = Signal.new(unexpected)
+	local current = "first"
+	local function instance(value: () -> any): any
+		return {
+			GetAttribute = function()
+				return value()
+			end,
+			GetAttributeChangedSignal = function()
+				return changed
+			end,
+		}
+	end
+	local sync = instance(function()
+		return current
+	end)
+	sync.GetAttributeChangedSignal = function()
+		return track
+	end
+	local function player(name: string): Player
+		return (
+			{ Name = name, CharacterAdded = respawn, Character = instance(function()
+				return true
+			end) } :: unknown
+		) :: Player
+	end
+	local first, second = player("one"), player("two")
+	local songs: { [Player]: { Types.Source } } = { [first] = {}, [second] = {} }
+	local watch = DanceWatch.new({
+		sync = sync,
+		trackAttribute = "track",
+		dancingAttribute = "dance",
+		eclipse = N.Area.Eclipse,
+		newScope = Scope.new,
+		now = now,
+		session = function(who)
+			return who.Name
+		end,
+		onSong = function(who, event)
+			assert(event ~= nil, "missing song source")
+			table.insert(songs[who], event)
+		end,
+	})
+	for _, who in { first, second } do
+		watch.add(who)
+		watch.area(who, N.Area.Eclipse)
+	end
+	current = "next"
+	track:Fire()
+	track:Fire()
+	watch.remove(second)
+	current = "first"
+	track:Fire()
+	watch.destroy()
+	assert(#songs[first] == 2 and #songs[second] == 1, "one callback per transition and player")
+	assert(
+		songs[first][1].token ~= songs[first][2].token and songs[first][1].token ~= songs[second][1].token,
+		"distinct members and repeats"
+	)
+	assert(table.isfrozen(songs[first][1]) and songs[first][1].at == now(), "frozen original song metadata")
+	print("PASS real dance watch: distinct players, duplicate signal, repeated track")
+end
+dance()
+
+local function firstAuthoritativeUpdate()
+	for _, missing in { false, true } do
+		local profile = P.fresh()
+		profile.stats[Kinds.Stat.Meals] = 1
+		if not missing then
+			local ctx = Context.build(
+				rules,
+				{ meals = 1, nightsOut = 0, album = {}, roles = { N.Role.Host, N.Role.Server }, ranks = {} },
+				USER,
+				now() - K.DaySeconds,
+				K.DaySeconds,
+				{}
+			)
+			profile.sections[Ledger.name] = { state = rules.GoalRules.ensure(nil, ctx.now, ctx) }
+		end
+		local id = string.lower(Api.Kind.Fixed) .. ":" .. string.format(N.RewardId.Slot, DAY, S.Table)
+		profile.grants = { id }
+		local key: Store = { raw = P.encode(profile, R), writes = 0, fail = false, lost = false, pause = false }
+		freeze(key.raw)
+		local entries = {}
+		for i = 1, R.grantMemory + 1 do
+			table.insert(entries, { id = "unrelated" .. i, kind = Api.Kind.Fixed, points = 1 })
+		end
+		local unrelated = P.merge(read(key), { entries = entries, equips = {} }, R)
+		key.raw = P.encode(unrelated, R)
+		freeze(key.raw)
+		assert(
+			table.find(key.raw.grants, id) == nil and Ledger.marked(key.raw.sections[Ledger.name]),
+			"first write imports before trim"
+		)
+		local player = join(key, "returning")
+		player.meals(NEED)
+		assert(player.flush())
+		local result = read(key)
+		assert(
+			result.balance == unrelated.balance and result.sections[Ledger.name].state.tonight.slots[S.Table].done,
+			"imported payment survives trim"
+		)
+		player.close()
+	end
+	print("PASS first unrelated write imports payment evidence before trim")
+end
+firstAuthoritativeUpdate()

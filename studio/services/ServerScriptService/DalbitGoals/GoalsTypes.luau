@@ -13,7 +13,9 @@
 --   Payload    what the owning client is sent: GoalRules.view and the FIRST NIGHT pill's words ("" for none)
 export type Who = Player
 
+export type Source = { token: string, at: number }
 export type Grant = {
+	at: number?,
 	kind: string,
 	points: number,
 	id: string,
@@ -34,12 +36,15 @@ export type View = {
 	roles: { string },
 	umbraFound: boolean?,
 	authoritative: boolean?,
+	goalLedger: boolean?,
+	sessionId: string?,
 	sessionOnly: boolean?,
 	canGiftMoon: boolean?,
 	ranks: { [string]: RankInfo },
 }
 
 export type Api = {
+	goal: ((player: Who, op: { token: string, paymentId: string? }) -> boolean)?,
 	Kind: { [string]: string },
 	grantFixed: (player: any, id: string, points: number, word: string) -> boolean,
 	grantPlay: (player: any, id: string, points: number, word: string) -> boolean,

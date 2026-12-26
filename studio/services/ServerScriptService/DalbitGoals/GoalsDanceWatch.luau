@@ -23,7 +23,9 @@ export type Deps = {
 	dancingAttribute: string,
 	eclipse: string,
 	newScope: () -> Scope,
-	onSong: (player: Player) -> (),
+	now: () -> number,
+	session: (player: Player) -> string?,
+	onSong: (player: Player, source: { token: string, at: number }?) -> (),
 }
 
 export type Watch = {
@@ -48,10 +50,27 @@ function GoalsDanceWatch.new(deps: Deps): Watch
 		end))
 	end
 
+	local boundary = 0
+	local current = deps.sync:GetAttribute(deps.trackAttribute)
 	own:add(deps.sync:GetAttributeChangedSignal(deps.trackAttribute):Connect(function()
+		local track = deps.sync:GetAttribute(deps.trackAttribute)
+		if current == track then
+			return
+		end
+		current = track
+		boundary += 1
+		local at = deps.now()
 		for player, entry in entries do
 			if entry.tracker.trackChanged() then
-				deps.onSong(player)
+				local session = deps.session(player)
+				if session == nil then
+					deps.onSong(player, nil)
+				else
+					deps.onSong(
+						player,
+						table.freeze({ token = string.format("%s:song:%d", session, boundary), at = at })
+					)
+				end
 			end
 		end
 	end))

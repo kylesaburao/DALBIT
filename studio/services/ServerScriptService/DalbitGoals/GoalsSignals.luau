@@ -6,7 +6,7 @@
 --                                  spellings the grant's kind is matched against), nil for a kind no goal reads (Fixed, Gift,
 --                                  Chef, Pack and the rest, and Daily, which only moves NIGHTS OUT). Its delta is one grant,
 --                                  whatever its points (Enter carries none). Only the kinds in GoalsConfig.GrantEvents map
---   GoalsSignals.eventOfStat(rules, stat, delta) -> Event?   a counted stat's event (nil for a delta of nothing or less)
+--   GoalsSignals.eventOfStat(rules, stat, delta) -> Event?   a counted stat's event (nil unless the delta is a finite positive integer)
 --   GoalsSignals.eventOfDelivery(rules, worker, diner) -> Event?   a verified delivery to another player
 --   GoalsSignals.eventOfPurchase(rules, currency, gift) -> Event?   a bought item's event (nil for a currency that is not MOON
 --                                  or ROBUX)
@@ -56,7 +56,7 @@ function GoalsSignals.eventOfGrant(rules: Rules, kinds: { [string]: string }, gr
 end
 
 function GoalsSignals.eventOfStat(rules: Rules, stat: string, delta: number): Event?
-	if delta <= 0 then
+	if delta <= 0 or delta >= math.huge or delta ~= math.floor(delta) then
 		return nil
 	end
 	return { kind = rules.Names.Kind.Stat, delta = delta, stat = stat }
