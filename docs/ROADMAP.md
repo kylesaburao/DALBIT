@@ -10,6 +10,11 @@ preserves original IDs and separates planned changes from verified fixes.
 The first delivery covers loading, gift availability, shifts, goals, dining,
 host and DJ behavior, sky cars and repository tools. Goal write conflicts
 and lost actions during outages still require recovery work.
+The second delivery covers returning staff, grill sides, fresh-ballot
+eligibility, guest handoff, public DJ routing and supported sky-car exits.
+Payment and penalty handling across DJ changes remains open.
+The [performance draft](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md)
+groups the 99 findings by subsystem and suggests checks for each group.
 
 The order of work from the vertical slice to a published game. Each phase
 runs in its own builder session, started from a prompt written by the

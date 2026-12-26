@@ -13,10 +13,13 @@ before releasing a change. Keep settlement off. The one gate exception in
 brief 90 was used for the formatter repair at 96f3c98b1.
 
 The user confirmed “Published” on 26 December 2026 after MOONLIGHT synced
-ca0bd6966. Live server behavior has not been independently verified.
+ca0bd6966. Later changes are separate from that publication. Live server
+behavior has not been independently verified.
 
-Through ca0bd6966, 28 High and seven Medium findings have fixes on main and VD-12 has a
-partial safeguard. Wrap history survives a failed read, but a bite during
+Through 95bb20cb5, 34 High and seven Medium findings have fixes on main.
+Two additional High findings have partial fixes. SHOW-01 allows a fresh
+ballot after rollover but retains the original settlement risks with SHOW-03.
+For VD-12 wrap history survives a failed read, but a bite during
 the outage still needs recovery. See the [code review](reviews/astra-persistent-4437a1708-20261226T054101Z/code-review.md)
 for test scope and unresolved cases. For ACCOUNT-17 preserve incomplete
 progress and honor the next legitimate completion once. Do not activate a
@@ -24,15 +27,23 @@ new writer while older writers can replace its evidence. The release excludes
 the goal migration. The local, test-only proof at 4a3f543f6
 passed 14 cases. It is separate from the runtime. Use the review's remaining
 writer scenarios before integrating production code. Keep the current project
-handoff process.
+handoff process. The [performance ideas](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md)
+cover all 99 performance findings. No measured gains are claimed.
 
 The first deliveries covered profile and work (TestPlace), repository tools
 (offline), gameplay and HUD (TestPlace3). Reassign on resume. Rojo command
 39372 serves 34872–34875 with auto-pull. All four connected through Rojo
-7.8.1. Recheck before reuse. At ca0bd6966 MOONLIGHT and TestPlace3 matched
-all mapped sizes. TestPlace3 retained six unmapped ScratchNeedle modules.
-TestPlace at dba9cef6f passed dining turnover with a free order.
-TestPlace2 connected at ada8f6128. The user said “Set a standing rule to
+7.8.1. Recheck before reuse. TestPlace3 retained six unmapped ScratchNeedle
+modules. MOONLIGHT matched mapped script sizes at 95bb20cb5.
+TestPlace passed dining turnover at dba9cef6f and a server shift,
+kimchi placement, regrilling and hover preview at 3bcf62025.
+Use TestPlace2 for the sky-car trial. It and MOONLIGHT have six tagged
+pads and the car template. TestPlace3 has neither, even when its scripts
+match. TestPlace3 remains at 9e5df6496. TestPlace2 passed the repeat Gust
+flight at eb6ea7fe9. The tester saw a placement retry before a supported
+exit. TestPlace2 moved to 95bb20cb5 for the seat follow-up. Multiple
+passengers and permanently blocked routes remain unverified.
+The user said “Set a standing rule to
 default to the newest ROJO version.” See docs/ops/rojo.md.
 
 Start with the [verification record](reviews/astra-persistent-4437a1708-20261226T054101Z/verification.md)
