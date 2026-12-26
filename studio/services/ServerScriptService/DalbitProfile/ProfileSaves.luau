@@ -29,6 +29,7 @@
 -- studio/services/ServerScriptService/DalbitProfile/ProfileSaves.luau. Offline test: tests/profile_saves.luau.
 local ProfileLeave = require("./ProfileLeave")
 local ProfileState = require("./ProfileState")
+local StoreSaves = require("./StoreSaves")
 
 type Retry = { tries: number, gap: number } -- StoreRetry's Retry
 -- the shared retry (ReplicatedStorage.DalbitShared.StoreRetry), passed in by the server
@@ -37,7 +38,6 @@ export type StoreRetry = {
 }
 
 local NO_STORE = "no DataStore"
-local NO_TRANSFORM = "UpdateAsync returned without running the transform"
 local LANDED_FAILED = "DalbitProfile: a landed save's outcome for %s failed (%s)"
 -- the warnings: a refused purchase (the item, the player, its price), a failed scheduled save (the player, the error,
 -- AutosaveEvery) and a failed leave (the player, the error)
@@ -52,6 +52,7 @@ local SAVE_WARNING = "save" -- the warned key of a failed scheduled save
 export type State = ProfileState.State
 -- what a landed write settled (ProfileRules.saved): a refusal to toast, the held gifts delivered or cancelled
 export type Outcome = {
+	effects: { any }?,
 	unlocks: { any }?,
 	notEnough: boolean,
 	deliver: { any },
@@ -70,7 +71,7 @@ export type World = {
 export type Rules = {
 	decode: (raw: any, R: any) -> any,
 	encode: (p: any, R: any) -> any,
-	merge: (stored: any, ledger: any, R: any, staff: boolean?) -> (any, boolean, { any }),
+	merge: (stored: any, ledger: any, R: any, staff: boolean?) -> (any, boolean, { any }, { any }?),
 	saved: (session: any, stored: any, covered: number, refused: { any }) -> Outcome,
 	release: (session: any) -> { any },
 }
@@ -139,6 +140,14 @@ local function robloxWorld(store: DataStore?): World
 	}
 end
 
+type Candidate = {
+	previous: any,
+	out: any,
+	welcomed: boolean,
+	refused: { any },
+	effects: { any }?,
+}
+
 local ProfileSaves = {}
 
 function ProfileSaves.new<P>(d: Deps<P>): Saves<P>
@@ -188,52 +197,57 @@ function ProfileSaves.new<P>(d: Deps<P>): Saves<P>
 			entries = table.move(ledger.entries, 1, covered, 1, {}),
 			equips = table.clone(ledger.equips),
 		}
-		local out, welcomed, refused = nil, false, {}
-		local previous = nil
+		local function prepare(old: any): (any, Candidate)
+			local previous = Rules.decode(old, R)
+			local out, welcomed, refused, effects = Rules.merge(previous, snap, R)
+			return Rules.encode(out, R),
+				{
+					previous = previous,
+					out = out,
+					welcomed = welcomed,
+					refused = refused,
+					effects = effects,
+				}
+		end
+		local candidate: Candidate? = nil
+		local failure: string? = nil
 		local ok, err = StoreRetry.save(function()
-			return update(d.key(player), function(old: any): any
-				previous = Rules.decode(old, R)
-				out, welcomed, refused = Rules.merge(previous, snap, R)
-				return Rules.encode(out, R)
-			end)
+			candidate, failure = StoreSaves.transform(update, d.key(player), prepare)
+			return candidate
 		end, retry, world.wait)
-		local landed = ok and out ~= nil
-		local outcome: Outcome? = nil
-		if landed then
+		local landed = ok and candidate ~= nil
+		if ok and candidate ~= nil then
+			local out, previous, refused = candidate.out, candidate.previous, candidate.refused
 			local saved = Rules.saved(session, out, covered, refused)
 			-- Only the final transform knows which locks this write actually
 			-- opened. Another server may already have paid for the same lock.
 			local unlocks = {}
 			for _, entry in snap.entries do
 				local key = entry.unlock
-				if key and out.unlocked[key] and not (previous and previous.unlocked[key]) then
+				if key ~= nil and out.unlocked[key] and not (previous ~= nil and previous.unlocked[key]) then
 					table.insert(unlocks, entry)
 				end
 			end
 			saved.unlocks = unlocks
-			outcome = saved
-			s.welcomeSaved = s.welcomeSaved or welcomed
-		else
-			s.equipsDirty = s.equipsDirty or equipsDirty
-		end
-		if outcome ~= nil then
+			saved.effects = candidate.effects
+			s.welcomeSaved = s.welcomeSaved or candidate.welcomed
+
 			-- the outcome goes into the ledger while this write still holds it (a refund the leave's next look must see)
 			warnRefused(player, refused)
-			local ran: boolean, why: unknown = pcall(d.landed, player, s, outcome)
+			local ran: boolean, why: unknown = pcall(d.landed, player, s, saved)
 			if not ran then
 				world.warn(string.format(LANDED_FAILED, tostring(player), tostring(why)))
 			end
+		else
+			s.equipsDirty = s.equipsDirty or equipsDirty
 		end
 		-- the ledger is settled: a write waiting on this one may start (before the publish, which may fail)
 		s.saving = false
 		wakeAll(s.saveWaiters)
-		if outcome ~= nil then
+		if landed then
 			d.publish(player, s)
 		end
-		if ok and out == nil then
-			return false, NO_TRANSFORM
-		end
-		return ok, err
+		return landed, if ok then failure else err
 	end
 
 	local schedule: (player: P, s: State, delay: number) -> ()

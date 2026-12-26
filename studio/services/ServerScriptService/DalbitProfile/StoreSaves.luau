@@ -40,31 +40,56 @@ export type Saves = {
 	write: (userId: number, entryFor: (stored: any) -> { any }) -> (boolean, any, string?),
 }
 
+-- One transport attempt for either writer. UpdateAsync may rerun the callback on a different
+-- value. Only expose the last prepared result after the transport returns successfully.
+function StoreSaves.transform<T>(
+	update: (string, (any) -> any) -> (),
+	key: string,
+	prepare: (any) -> (any, T)
+): (T?, string?)
+	local result: T? = nil
+	local failure: string? = "UpdateAsync returned without running the transform"
+	update(key, function(old: any): any
+		result = nil
+		failure = nil
+		local ok, encoded, candidate = pcall(prepare, old)
+		if not ok or encoded == nil or candidate == nil then
+			failure = if ok then "profile transform rejected" else tostring(encoded)
+			return nil
+		end
+		result = candidate
+		return encoded
+	end)
+	return result, failure
+end
+
 function StoreSaves.new(d: Deps): Saves
 	local function read(userId: number): (boolean, any, string?)
-		local ok, raw, err = d.StoreRetry.attempt(function()
-			return d.data.get(d.key(userId))
+		local ok, decoded, err = d.StoreRetry.attempt(function()
+			local raw = d.data.get(d.key(userId))
+			return d.Rules.decode(raw, d.R)
 		end, d.retry, d.wait)
 		if not ok then
 			return false, nil, err
 		end
-		return true, d.Rules.decode(raw, d.R), nil
+		return true, decoded, nil
 	end
 
 	local function write(userId: number, entryFor: (stored: any) -> { any }): (boolean, any, string?)
-		local written: any = nil
-		local ok, _, err = d.StoreRetry.attempt(function()
-			return d.data.update(d.key(userId), function(old: any): any
+		local failure: string? = nil
+		local ok, written, err = d.StoreRetry.attempt(function()
+			local written: any
+			written, failure = StoreSaves.transform(d.data.update, d.key(userId), function(old: any): (any, any)
 				local stored = d.Rules.decode(old, d.R)
 				local merged = d.Rules.merge(stored, { entries = entryFor(stored), equips = {} }, d.R)
-				written = merged
-				return d.Rules.encode(merged, d.R)
+				return d.Rules.encode(merged, d.R), merged
 			end)
+			return written
 		end, d.retry, d.wait)
 		if not ok then
 			return false, nil, err
 		end
-		return true, written, nil
+		return failure == nil, written, failure
 	end
 
 	return { read = read, write = write }

@@ -392,7 +392,10 @@ test("new work waits for the initial read, pays one job after readiness and clos
 					end
 					return ProfileRules.fresh()
 				end,
-			load = ProfileRules.loaded,
+			load = function(session, raw)
+				ProfileRules.loaded(session, raw)
+				return true, nil
+			end,
 		})
 		local initial = coroutine.create(function()
 			loader.initial(player, s)
@@ -463,6 +466,7 @@ local function recovery(byRead: boolean, leaving: boolean, sessionOnly: boolean?
 			end,
 		load = function(session, raw)
 			ProfileRules.loaded(session, ProfileRules.decode(raw, R))
+			return true, nil
 		end,
 	})
 	eq(loader.initial(player, s), false, "initial outage")
