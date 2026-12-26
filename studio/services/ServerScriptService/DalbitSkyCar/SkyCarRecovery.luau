@@ -95,6 +95,20 @@ function Recovery.safe(glue: Glue, car: Car, extra: Humanoid?): { Place.Exit }?
 	return Landing.exits(glue, car, Flights.heldFrame(car), #riders, height)
 end
 
+local function ownSeat(car: Car, h: Humanoid): Seat?
+	for _, seat in car.seats do
+		if h.SeatPart == seat then
+			return seat
+		end
+	end
+	return nil
+end
+
+local function canRelease(car: Car, h: Humanoid): boolean
+	local seat = ownSeat(car, h)
+	return if h.SeatPart == nil then not aboard(car, h) else seat ~= nil and seat.Occupant == h
+end
+
 local function roster(car: Car, op: Operation): ({ Humanoid }?, number, number)
 	local standing = Cabin.standing(car)
 	if standing == nil then
@@ -102,17 +116,32 @@ local function roster(car: Car, op: Operation): ({ Humanoid }?, number, number)
 	end
 	local people: { Humanoid } = {}
 	local height = Kit.Plan.AVATAR_H
+	local retired: { [Humanoid]: boolean } = {}
 	local function add(h: Humanoid?)
-		if h ~= nil and h.Health > 0 and h.Parent ~= nil and table.find(people, h) == nil then
+		if
+			h ~= nil
+			and retired[h] ~= true
+			and h.Health > 0
+			and h.Parent ~= nil
+			and (h.SeatPart == nil or ownSeat(car, h) ~= nil)
+			and table.find(people, h) == nil
+		then
 			table.insert(people, h)
 			height = math.max(height, heightOf(h))
 		end
 	end
 	for h, model in op.unresolved do
-		if live(h, model) and h.SeatPart == nil and not aboard(car, h) then
-			add(h)
-		else
+		local seat = ownSeat(car, h)
+		if not live(h, model) or (h.SeatPart ~= nil and seat == nil) then
 			op.unresolved[h] = nil
+			retired[h] = true
+		elseif not canRelease(car, h) then
+			-- Neither the stale SeatPart nor its replacement occupant authorizes a release.
+			return nil, 0, 0
+		elseif seat then
+			op.unresolved[h] = nil
+		else
+			add(h)
 		end
 	end
 	for _, model in standing do
@@ -132,12 +161,7 @@ end
 
 local function place(glue: Glue, car: Car, op: Operation, h: Humanoid, exit: Place.Exit)
 	local model = h.Parent
-	if
-		not current(glue, car, op)
-		or model == nil
-		or not model:IsA("Model")
-		or (h.SeatPart ~= nil and not aboard(car, h))
-	then
+	if not current(glue, car, op) or model == nil or not model:IsA("Model") or not canRelease(car, h) then
 		return
 	end
 	local player = Players:GetPlayerFromCharacter(model)
@@ -153,7 +177,7 @@ local function place(glue: Glue, car: Car, op: Operation, h: Humanoid, exit: Pla
 			and live(h, model)
 			and (player == nil or player.Character == model)
 			and h.RootPart == root
-			and (h.SeatPart == nil or aboard(car, h))
+			and canRelease(car, h)
 			and Landing.valid(glue, car, exit, model, heightOf(h))
 	end
 	LiftBodies.place(model, CFrame.new(floor), nil, {
