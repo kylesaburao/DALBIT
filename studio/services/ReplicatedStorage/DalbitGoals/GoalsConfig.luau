@@ -175,10 +175,16 @@ local GoalsConfig = {
 		[T.Call] = def("CALL 8 PLATES", 8, { K.Job }, { roles = { R.Pass }, requires = N.Need.Roles }),
 		[T.Play] = def("PLAY 3 TRACKS", 3, { K.Job }, { roles = { R.HallDj }, requires = N.Need.Roles }),
 		[T.Feed] = def("FEED A PLAYER", 1, { K.Team }, { requires = N.Need.Roles }),
-		[T.Photo] = def("TAKE A PHOTO", 1, { K.Stat }, { stat = N.Stat.PhotoTaken }),
+		-- Completed saved rows still display Photo. No server event verifies it.
+		[T.Photo] = def("TAKE A PHOTO", 1, {}, { requires = N.Need.Unavailable }),
 		[T.SkyGarden] = def("SEE THE SKY GARDEN AT NIGHT", 1, { K.Stat }, { stat = N.Stat.SkyGardenNights }),
 		[T.Star] = def("MEET A STAR", 1, { K.Celeb }, { either = true }),
-		[T.Gift] = def("GIFT SOMEONE", 1, { K.Purchase }, { gift = true }),
+		[T.Gift] = def(
+			"GIFT SOMEONE",
+			1,
+			{ K.Purchase },
+			{ gift = true, currency = N.Currency.Moon, requires = N.Need.MoonGift }
+		),
 		[T.Dance] = def("DANCE IN ECLIPSE FOR 2 SONGS", 2, { K.Song }),
 	},
 	WeekOrder = { W.Shifts, W.Roles, W.Meals, W.Venues, W.Card, W.Rank, W.PerfectDishes, W.Set },

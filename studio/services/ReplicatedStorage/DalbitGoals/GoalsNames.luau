@@ -8,7 +8,7 @@
 --   Role       the work roles' ids: copied from DalbitWork's WorkConfig.Roles (the chips' ids)
 --   Zone       the sound zone whose track changes are songs (Kit.Sound.Playlists' key)
 --   Area       the visit areas the goals name: Kit.Profile.VisitAreas' own spellings
---   Stat       the counted stats the goals read: Kit.Profile.Counters' own spellings (PhotoTaken is the photo mode's)
+--   Stat       the counted stats the goals read: Kit.Profile.Counters' own spellings (PhotoTaken has no server producer)
 --   Currency   the purchase currencies (ProfileApi.purchased)
 --   Rank       the work ranks, lowest first
 --   Set        the photocard sets
@@ -125,6 +125,8 @@ local GoalsNames = table.freeze({
 	Set = table.freeze({ Unbroken = "unbroken", All = "all" }),
 	Title = table.freeze({ Local = "title_local" }),
 	Need = table.freeze({
+		MoonGift = "MoonGift",
+		Unavailable = "Unavailable",
 		UmbraFound = "UmbraFound",
 		Roles = "Roles",
 		ManyRoles = "ManyRoles",

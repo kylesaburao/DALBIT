@@ -52,6 +52,7 @@ local function ctx(now: number, extra: { [string]: any }?): GoalRules.Ctx
 		roles = ALL_ROLES,
 		umbraFound = true,
 		missingCard = true,
+		canGiftMoon = false,
 		nextRank = GoalsNames.Rank.Senior,
 		shiftsToRank = 1,
 	}
@@ -227,6 +228,79 @@ test("the other half of an either-goal also completes the slot, paid once", func
 	error("no either-goal found")
 end)
 
+test("NIGHT draw, either partner and one free swap use only reachable producers", function()
+	local at = 20813 * DAY
+	for _, enabled in { false, true } do
+		local seen, partners = {}, {}
+		local function check(slot: GoalRules.Slot)
+			local goals = slot.goals
+			local star = goals[1].id == T.Star
+			expect(#goals == (if star then 2 else 1), "star must have an alternative")
+			local plain = goals[#goals].id
+			expect(plain == T.Dance or plain == T.SkyGarden or (plain == T.Gift and enabled), "unreachable " .. plain)
+			seen[goals[1].id] = true
+			if star then
+				partners[plain] = true
+			end
+		end
+		for seed = 10033, 10233 do
+			local c =
+				ctx(at, { seed = seed, roles = {}, missingCard = false, umbraFound = false, canGiftMoon = enabled })
+			c.nextRank, c.shiftsToRank = nil, nil
+			local s = GoalRules.ensure(nil, at, c)
+			local slot = s.tonight.slots[S.Night]
+			check(slot)
+			local first = slot.goals
+			local _, swapped = GoalRules.swap(s, S.Night, at, c)
+			expect(swapped, "one free swap")
+			check(slot)
+			for _, old in first do
+				for _, new in slot.goals do
+					expect(old.id ~= new.id, "swap repeated an option")
+				end
+			end
+			local _, again = GoalRules.swap(s, S.Night, at, c)
+			expect(not again, "second swap refused")
+		end
+		for _, id in { T.Dance, T.SkyGarden, T.Gift } do
+			if id ~= T.Gift or enabled then
+				expect(seen[id] and partners[id], "missing draw or pairing for " .. id)
+			end
+		end
+	end
+end)
+
+test("same-day NIGHT repair preserves progress, either choices, swap use and payment identity", function()
+	local c = ctx(MONDAY)
+	local s = GoalRules.ensure(nil, MONDAY, c)
+	local slot = s.tonight.slots[S.Night]
+	local dance = GoalMatch.newEntry(T.Dance)
+	dance.have = 1
+	slot.goals = { GoalMatch.newEntry(T.Photo), dance }
+	GoalRules.ensure(s, MONDAY, c)
+	expect(#slot.goals == 1 and slot.goals[1] == dance and dance.have == 1, "preserve valid progress")
+	local star = GoalMatch.newEntry(T.Star)
+	slot.goals = { star, GoalMatch.newEntry(T.Gift) }
+	slot.swapped = true
+	GoalRules.ensure(s, MONDAY, c)
+	expect(slot.goals[1] == star and #slot.goals == 2, "replace only the unavailable partner")
+	local other = slot.goals[2].id
+	expect(other == T.Dance or other == T.SkyGarden, "reachable replacement")
+	slot.goals = { GoalMatch.newEntry(T.Gift) }
+	GoalRules.ensure(s, MONDAY, c)
+	local replacement = slot.goals[#slot.goals].id
+	expect(slot.swapped and (replacement == T.Dance or replacement == T.SkyGarden), "spent swap stays spent")
+	slot.goals = { GoalMatch.newEntry(T.Photo) }
+	GoalRules.ensure(s, MONDAY, c)
+	expect(slot.goals[#slot.goals].id == replacement, "deterministic repair")
+	local paid = drain(s, replacement, c)
+	expect(#paid == 1 and paid[1] == string.format(GoalsNames.RewardId.Slot, s.tonight.day, S.Night), "same reward")
+	slot.goals = { GoalMatch.newEntry(T.Photo) }
+	s.tonight.allPaid = true
+	GoalRules.ensure(s, MONDAY, c)
+	expect(slot.done and slot.goals[1].id == T.Photo and s.tonight.allPaid, "completed row and paid bonus survive")
+end)
+
 test("a goal pays at its need, not before, with a stable unique id", function()
 	local s = GoalRules.ensure(nil, MONDAY, ctx(MONDAY, { seed = 7 }))
 	s.tonight.slots[S.Table].goals = { GoalMatch.newEntry(T.Meals) }
@@ -245,7 +319,9 @@ test("matching: toast needs the people, Umbra meal the area, gift the flag, a jo
 	expect(GoalMatch.amount(d[T.UmbraMeal], ev(K.Meal, { area = GoalsNames.Area.Terrace })) == 0)
 	expect(GoalMatch.amount(d[T.UmbraMeal], ev(K.Meal, { area = GoalsNames.Area.Umbra })) == 1)
 	expect(GoalMatch.amount(d[T.Gift], ev(K.Purchase, { gift = false })) == 0)
-	expect(GoalMatch.amount(d[T.Gift], ev(K.Purchase, { gift = true })) == 1)
+	expect(GoalMatch.amount(d[T.Gift], ev(K.Purchase, { gift = true, currency = GoalsNames.Currency.Moon })) == 1)
+	expect(GoalMatch.amount(d[T.Gift], ev(K.Purchase, { gift = true, currency = GoalsNames.Currency.Robux })) == 0)
+	expect(GoalMatch.amount(d[T.Photo], ev(K.Stat, { stat = GoalsNames.Stat.PhotoTaken })) == 0)
 	expect(GoalMatch.amount(d[T.Coats], ev(K.Job, { role = GoalsNames.Role.Host })) == 0)
 	expect(GoalMatch.amount(d[T.Coats], ev(K.Job, { role = GoalsNames.Role.CoatCheck })) == 1)
 	expect(GoalMatch.amount(d[T.Perfect], ev(K.Stat, { stat = GoalsNames.Stat.PhotoTaken, delta = 3 })) == 0)
