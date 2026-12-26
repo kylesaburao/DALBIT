@@ -81,7 +81,7 @@
 --                               -- on one of its seats
 --   Tables.staffReach(character, key) -- the root within Kit.Food.Open.Reach of the table's edge, standing or not, seated or
 --                               -- not (the staff presses of TABLESIDE GRILL); Tables.staffReachOf(distance?, O) is its pure rule
---   Tables.near(character, key) -- Assigned: seated at key. Open: the root within Kit.Food.Open.Reach of the surface's
+--   Tables.near(character, key) -- Assigned: seated at key. Open: an occupant at that exact top, or a root within Kit.Food.Open.Reach of its
 --                               -- edge (boxOf), standing still or not (who keeps an Open table from clearing)
 --   Tables.inReach(character, key) -- near, and at an Open table standing still (the root's flat speed under
 --                               -- Kit.Food.Open.StillSpeed): the hand's reach
@@ -461,7 +461,7 @@ function Tables.reachOf(class: Class, seatedHere: boolean, distance: number?, sp
 	if class ~= classes().Open then
 		return seatedHere
 	end
-	if distance == nil or distance > o.Reach then
+	if distance == nil or (not seatedHere and distance > o.Reach) then
 		return false
 	end
 	return speed == nil or speed < o.StillSpeed
@@ -531,7 +531,13 @@ end
 local function seatedAt(character: Inst, key: string): boolean
 	local humanoid = if character ~= nil then character:FindFirstChildOfClass(RIG.Humanoid) else nil
 	local seat = if humanoid ~= nil then humanoid.SeatPart else nil
-	return seat ~= nil and (seatKey[seat] == key or registry.atSeat[seat] == key)
+	if seat == nil or seat.Occupant ~= humanoid then
+		return false
+	end
+	if registry.tops[key] ~= nil then
+		return registry.atSeat[seat] == key
+	end
+	return seatKey[seat] == key
 end
 
 -- the root's flat distance to key's edge and its flat speed, or nil (no root, no footprint)
@@ -561,6 +567,10 @@ function Tables.isMember(player: Inst, key: string): boolean
 	end
 	if class == classes().Open then
 		return true
+	end
+	if placeEntries[key] ~= nil then
+		local d = Tables.destination(player, key)
+		return d ~= nil and d.seat ~= nil
 	end
 	return Tables.memberOf(class, settingModule().assigned(player, key) == true, seatedAt(player.Character, key))
 end
