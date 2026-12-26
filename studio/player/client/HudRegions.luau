@@ -20,7 +20,7 @@
 --   Action     bottom centre, up and sideways   the emergency action pill (item 173.1); it alone may cover a Panel
 --   Hotbar     bottom centre, up and sideways   the tools' hotbar
 --   Touch      bottom right, sliding left       Roblox's jump button and thumbstick (pinned), the RUN disc; on touch only
---   Band       top centre, sliding down         the MOON toast and the staff banner
+--   Band       top centre, down (warnings may also slide sideways)         the MOON toast and the staff banner
 --   Corner     bottom left, sliding up          the shift pill (item 173.2) and the tipsy indicator
 -- and the gap (a Kit.Display spacing name) of the region, at the HUD scale and never under TargetSpacing device px (ui-loop
 -- metric 6): two placed boxes keep the larger of their regions' gaps, a placed box beside a pinned one its own region's,
@@ -88,6 +88,7 @@ export type Claim = {
 	disc: string?,
 	startX: number?, -- horizontal extent measured by stack owners
 	minTop: number?, -- minimum start for a stack below a reserved band
+	bandSides: boolean?, -- let an entry warning use the strip beside a pinned panel
 	reservation: boolean?, -- external pinned geometry participates even where two reservations intersect
 }
 -- a region's anchor (across, down), its slide, its gap, whether it also slides sideways, and the one region it may cover
@@ -293,7 +294,7 @@ end
 
 -- every move worth trying from `start`, nearest first: along the slide to the anchor or `gap` past each box of `others`,
 -- and, for a region that also slides sideways, across it to the anchor or `gap` beside each box
-local function moves(start: Rect, region: Region, others: { Placed }, gaps: Gaps): { Move }
+local function moves(start: Rect, region: Region, others: { Placed }, gaps: Gaps, bandSides: boolean?): { Move }
 	local spec = SPEC[region]
 	local ds, sides = { 0 }, { 0 }
 	for _, o in others do
@@ -302,7 +303,7 @@ local function moves(start: Rect, region: Region, others: { Placed }, gaps: Gaps
 		if d > 0 then
 			table.insert(ds, d)
 		end
-		if spec.sideways then
+		if spec.sideways or (bandSides and region == HudRegions.Region.Band) then
 			local a, b = aside(start, o.rect, spec.slide, gap)
 			table.insert(sides, a)
 			table.insert(sides, b)
@@ -403,7 +404,7 @@ local function placeOne(
 	local spec = SPEC[claim.region]
 	local all = table.clone(placed)
 	table.move(lower, 1, #lower, #all + 1, all)
-	local tries = moves(start, claim.region, all, gaps)
+	local tries = moves(start, claim.region, all, gaps, claim.bandSides)
 	-- the first move that fits among `others`, from index `from`; nil when none
 	local function first(from: number, others: { Placed }): number?
 		for k = from, #tries do

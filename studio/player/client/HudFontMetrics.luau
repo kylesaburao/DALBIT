@@ -27,6 +27,8 @@
 -- Pure: no Roblox API. ModuleScript at ReplicatedStorage.DalbitPlayer.HudFontMetrics. Mirror of
 -- studio/player/client/HudFontMetrics.luau in the project folder.
 local HudFontMetrics = {}
+-- Shared with HudText so preflight uses the exact default display case.
+HudFontMetrics.upper = string.upper
 
 export type Row = { Height: number, Advance: { number }, Widest: number }
 export type Key = { HudFont: string, HudFontWeight: string, Sizes: { [string]: number } }

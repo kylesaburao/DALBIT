@@ -5,9 +5,8 @@
 -- (toast.notice). Counted, it marks the venue's hidden flag through the settings' remote, there and then; a notice still
 -- queued has marked nothing. Not counted, it warns once per venue, the venue stays unmarked and it asks again at once.
 -- While a notice is out (queued or on screen, in view or hidden) its venue gets no second one. Before the player's
--- settings have loaded it watches them and asks once when they have. While no form of its words fits beside the
--- open MOON panel it holds, warning once per venue: the venue stays unmarked and the next ask (MoonHud's as the panel
--- closes, or a later entry) shows it.
+-- settings have loaded it watches them and asks once when they have. While no form fits the available space, it holds
+-- unmarked and retries on the next HUD solve.
 --   FlashNotice.new(deps) -> Notice
 --       deps { player; folder (ReplicatedStorage.DalbitPlayer, the remote's parent); notice (Kit.Settings.FlashNotice);
 --       remote, prefix (Kit.Settings.Client's Remote and Prefix); reduceMotion (Kit.House.ReduceMotion); show, fits
@@ -20,6 +19,7 @@
 -- project folder.
 local FlashNoticeRules = require("./FlashNoticeRules")
 local DanceHudNames = require("../DalbitClub/DanceHudNames")
+local Host = require("./HudHost")
 local Scope = require("../DalbitShared/Scope")
 
 local MODULE = "FlashNotice"
@@ -87,6 +87,7 @@ function FlashNotice.new(deps: Deps): Notice
 	end
 
 	local check: () -> ()
+	local waiting = false
 
 	-- the toast's report on a notice sent for venue
 	local function settled(venue: string, counted: boolean)
@@ -105,7 +106,11 @@ function FlashNotice.new(deps: Deps): Notice
 	end
 
 	function check()
-		if measuring or due() == nil then
+		if ended or measuring then
+			return
+		end
+		waiting = false
+		if due() == nil then
 			return
 		end
 		measuring = true
@@ -116,9 +121,10 @@ function FlashNotice.new(deps: Deps): Notice
 			return
 		end
 		if not fits then
+			waiting = true
 			if not held[venue] then
 				held[venue] = true
-				warn(MODULE .. ": held for " .. venue .. ": its words don't fit beside the open panel")
+				warn(MODULE .. ": held for " .. venue .. ": no visible space for its words")
 			end
 			return
 		end
@@ -142,6 +148,11 @@ function FlashNotice.new(deps: Deps): Notice
 			loading:add(player:GetAttributeChangedSignal(names.prefix .. flag):Connect(settingArrived))
 		end
 	end
+	scope:add(Host.watch(function()
+		if waiting then
+			check()
+		end
+	end))
 	task.spawn(check) -- a venue entered before this script ran
 
 	return table.freeze({
