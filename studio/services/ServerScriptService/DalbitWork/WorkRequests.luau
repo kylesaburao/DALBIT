@@ -95,7 +95,7 @@ function WorkRequests.new(ctx: Ctx)
 		if verb == Request.ClockIn then
 			ctx.shifts.clockIn(player, a :: string)
 		elseif verb == Request.ClockOut then
-			if not DeckHooks.voteShift(player, true) then
+			if ctx.shifts.bookings ~= nil or not DeckHooks.voteShift(player, true) then
 				ctx.shifts.clockOut(player, nil)
 			end
 		elseif verb == Request.Close then
@@ -156,7 +156,7 @@ function WorkRequests.new(ctx: Ctx)
 		listen(player)
 	end
 	ctx.scope:add(Players.PlayerRemoving:Connect(function(player)
-		if DeckHooks.hallClaimed() and DeckHooks.active(player) then
+		if ctx.shifts.bookings == nil and DeckHooks.hallClaimed() and DeckHooks.active(player) then
 			task.defer(forgetAfterLine, player)
 			return
 		end

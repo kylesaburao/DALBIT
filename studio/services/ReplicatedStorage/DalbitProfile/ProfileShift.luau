@@ -9,6 +9,8 @@
 --     deps.newId(session, kind)       a session-unique grant id
 --     deps.view(session, R)           the session's merged view
 --     deps.stat(view, name)           a stat of a view
+--   shift.capture(session, now, R, how?) freezes a close without appending it. Resolve once with
+--   shift.resolve(session, receipt, forfeit), even if a new shift is underway.
 --   shift.clockIn(session, role, now) -> (boolean, reason?)
 --   shift.job(session, ev, now, R) / shift.clockOut(session, now, R, how?) -> (true, entry) or (false, reason)
 --     how (ProfileShift.How, nil for a plain clock-out): Completed (a player DJ's completed turn, brief 61 item 78) pays
@@ -34,13 +36,31 @@ local Why = ProfileShift.Why
 
 type Memory = { role: string, start: number, jobs: number }
 
+export type Receipt = {
+	role: string,
+	elapsed: number,
+	ended: number,
+	jobs: number,
+	loaded: boolean,
+	first: boolean,
+	how: string?,
+	refusal: string?,
+	factor: number?,
+	points: number,
+	id: string?,
+	consume: (session: any) -> boolean,
+}
 export type Deps = {
+	scale: (session: any, kind: string, points: number, R: any) -> (number, number?),
+	append: (session: any, e: any) -> (boolean, any),
 	credit: (session: any, e: any, R: any) -> (boolean, any),
 	newId: (session: any, kind: string) -> string,
 	view: (session: any, R: any) -> any,
 	stat: (view: any, name: string) -> number,
 }
 export type Shift = {
+	capture: (session: any, now: number, R: any, how: string?) -> Receipt?,
+	resolve: (session: any, receipt: Receipt, forfeit: boolean) -> (boolean, any),
 	clockIn: (session: any, role: string, now: number) -> (boolean, any?),
 	job: (session: any, ev: any, now: number, R: any) -> (boolean, any),
 	clockOut: (session: any, now: number, R: any, how: string?) -> (boolean, any),
@@ -77,37 +97,88 @@ function ProfileShift.new(deps: Deps): Shift
 		}, R)
 	end
 
-	-- clocking out (or the idle clock-out): SHIFT (decision 18) when clocked in MinMinutes with MinJobs jobs at least,
-	-- counted for the role; a profile with no shift saved yet is held to FirstShift's lower bar (brief 61 item 44). A
-	-- Completed turn skips the bar, a Forfeit one pays nothing. The jobs' points have counted already either way.
-	local function clockOut(session, now: number, R, how: string?)
+	local function refusal(shift: Memory, elapsed: number, bar: any, how: string?): string?
+		if how == ProfileShift.How.Forfeit then
+			return Why.Forfeit
+		end
+		if how == ProfileShift.How.Completed then
+			return nil
+		end
+		if elapsed < bar.MinMinutes * ProfileShift.Time.SecondsPerMinute then
+			return Why.Short
+		end
+		if shift.jobs < bar.MinJobs then
+			return Why.Jobs
+		end
+		return nil
+	end
+
+	local function capture(session: any, now: number, R: any, how: string?): Receipt?
 		local shift: Memory? = session.memory.shift
 		if shift == nil then
-			return false, Why.Shift
+			return nil
 		end
 		session.memory.shift = nil
-		if how == ProfileShift.How.Forfeit then
+		local loaded = session.ledger.loaded == true
+		local first = loaded and deps.stat(deps.view(session, R), "shifts") == 0
+		local elapsed = now - shift.start
+		local reason = refusal(shift, elapsed, if first then R.firstShift else R.shift, how)
+		local id: string? = nil
+		local factor: number? = nil
+		local points = 0
+		if reason == nil then
+			id = deps.newId(session, "shift")
+			points, factor = deps.scale(session, KIND.Shift, R.earn.Shift, R)
+		end
+		local consumed = false
+		return table.freeze({
+			role = shift.role,
+			elapsed = elapsed,
+			ended = now,
+			jobs = shift.jobs,
+			loaded = loaded,
+			first = first,
+			how = how,
+			refusal = reason,
+			factor = factor,
+			points = points,
+			id = id,
+			consume = function(owner: any): boolean
+				if consumed or owner ~= session then
+					return false
+				end
+				consumed = true
+				return true
+			end,
+		})
+	end
+
+	local function resolve(session: any, receipt: Receipt, forfeit: boolean): (boolean, any)
+		if not receipt.consume(session) then
+			return false, Why.Shift
+		end
+		if forfeit then
 			return false, Why.Forfeit
 		end
-		if how ~= ProfileShift.How.Completed then
-			-- the lower bar needs the stored profile known: a blind session (failed load) views a blank one
-			local first = session.ledger.loaded and deps.stat(deps.view(session, R), "shifts") == 0
-			local bar = if first then R.firstShift else R.shift
-			if now - shift.start < bar.MinMinutes * ProfileShift.Time.SecondsPerMinute then
-				return false, Why.Short
-			end
-			if shift.jobs < bar.MinJobs then
-				return false, Why.Jobs
-			end
+		if receipt.refusal ~= nil then
+			return false, receipt.refusal
 		end
-		return deps.credit(session, {
-			id = deps.newId(session, "shift"),
+		return deps.append(session, {
+			id = receipt.id,
 			kind = KIND.Shift,
-			points = R.earn.Shift,
-			shifts = { [shift.role] = 1 },
-		}, R)
+			points = receipt.points,
+			shifts = { [receipt.role] = 1 },
+		})
 	end
-	return { clockIn = clockIn, job = job, clockOut = clockOut }
+
+	local function clockOut(session: any, now: number, R: any, how: string?): (boolean, any)
+		local receipt = capture(session, now, R, how)
+		if receipt == nil then
+			return false, Why.Shift
+		end
+		return resolve(session, receipt, false)
+	end
+	return { clockIn = clockIn, job = job, clockOut = clockOut, capture = capture, resolve = resolve }
 end
 
 return ProfileShift

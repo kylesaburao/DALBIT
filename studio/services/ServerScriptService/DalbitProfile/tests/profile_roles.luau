@@ -7,6 +7,7 @@
 -- own, so a change to Kit's never changes what the code is held to.
 local ProfileApi = require("../ProfileApi")
 local ProfileRoles = require("../ProfileRoles")
+local ProfileShift = require("../../../ReplicatedStorage/DalbitProfile/ProfileShift")
 local ProfileState = require("../ProfileState")
 local ProfileRules = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules")
 local WorkNames = require("../../../ReplicatedStorage/DalbitWork/WorkNames")
@@ -297,6 +298,39 @@ test(
 		eq(state.session.memory.shift, nil, "and still ends the shift")
 	end
 )
+
+test("a detached plain close matches an immediate close and cannot consume a successor", function()
+	local function fixture(id: string): any
+		local session = ProfileRules.session(id, ProfileRules.decode({}, R), true)
+		ProfileRules.setFactor(session, function()
+			return 2
+		end)
+		ProfileRules.clockIn(session, WorkNames.Role.Dj, clock)
+		for _ = 1, K.FirstShift.MinJobs do
+			ProfileRules.job(session, {}, clock, R)
+		end
+		return session
+	end
+	local finish = clock + K.FirstShift.MinMinutes * ProfileShift.Time.SecondsPerMinute
+	local original, control = fixture("original"), fixture("control")
+	local ok, entry = ProfileRules.clockOut(control, finish, R, nil)
+	eq(ok, true, "ordinary close qualified")
+	local receipt = assert(ProfileRules.captureShift(original, finish, R, nil), "capture")
+	eq(receipt.first, true, "first-shift threshold frozen")
+	eq(receipt.points, entry.points, "same pay")
+	eq(ProfileRules.resolveShift(control, receipt, false), false, "wrong owner")
+	ProfileRules.setFactor(original, nil)
+	ProfileRules.clockIn(original, "Server", finish)
+	ProfileRules.clockOut(original, finish, R, ProfileShift.How.Completed)
+	ProfileRules.clockIn(original, "Host", finish)
+	local successor = original.memory.shift
+	local paid, landed = ProfileRules.resolveShift(original, receipt, false)
+	eq(paid, true, "still qualified")
+	eq(landed.points, entry.points, "original multiplier once")
+	eq(landed.id, receipt.id, "original grant")
+	eq(original.memory.shift, successor, "new shift intact")
+	eq(ProfileRules.resolveShift(original, receipt, false), false, "only once")
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
