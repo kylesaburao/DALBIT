@@ -235,3 +235,146 @@ On fresh first entry to ECLIPSE with the 844 by 390 override the reviewer
 confirmed the full one-line wording, padding and clearance from both rails
 and RUN. The compact portrait variant still has only offline coverage.
 The tester restored the desktop layout, closed PlayKit and stopped Play.
+
+## LIFE-63 · Pass at 9ebababbf
+
+I reviewed the final six-file diff from `f60177f31` (SHA-256 prefix `53554892b4f3`), including WorkerShift and tests/workerShift. The branch was clean. The worker stays retired through the real NpcBody.enter yield and setup. The controller, takeover, tidy and active worker coverage checks exclude the returning worker. Parking and repost callbacks verify the walk, house and body. A failed current queue return destroys the unusable model and releases the existing LifeStaff thread to give back jobs and trays before bounded recovery. A failed non-queue return stays unavailable.
+
+I ran luau on workerShift (PASS), staffbus (12 passed), kitchen_coverage (1) and buildretry (8) and ran git diff --check. The coroutine fixture exercises the actual WorkerShift adapter with Staff, Service and StaffBus, including a controller pass and attempted takeover during entry, one Carry completion with either worker, stale parking, interrupted returns, host repost and shutdown. Delivery here is a completed Service job. Physical tray handoff, engine scheduling and actual rebuild after a failed return remain unverified in Play.
+
+## SHOW-01 / VP-01 · Rollover eligibility passes at f22c9fe55
+
+The two-file diff from `f60177f31` matches the reviewed patch (SHA-256 prefix `a8d154a55956`). The only runtime change removes `fresh.voteSpent = true` in MixLineTurn.rollover. The old vote still blocks another ballot while running. A timeout leaves the new turn eligible at its own opening time, and a successful start spends that opportunity. Both the strip and the panel derive eligibility from canStartVote.
+
+I ran the new panel test source in memory with its dependencies preloaded from the unchanged baseline DalbitMix modules. It reproduced 11 passes and one failure, “vote spent ~= too early”. Direct Luau runs on the patch passed mix_line_rules (45) and mix_line_panel_server (12). The scenarios include louder-deck and fill rollovers, original deadline and tally, no overlapping vote, carried pass, timeout at equality, delayed reopening, a second timeout or pass, and queued handover. The committed range passed whitespace checks.
+
+**SHOW-01 and SHOW-03 remain open for settlement.** Rollover still retargets the ballot. Early payout, original pair identity, departures and outcome side effects are unchanged. This review covers the narrow eligibility change only, with no Studio run.
+
+## FOOD-32 at c897d3cc6
+
+The grill reviewer reran hand_acts, tool_acts, grill_credit, tool_intent
+and hand_rules (182 checks) plus a 19-case temporary fixture with the Kit
+side classes. The implementer reproduced refusal after the first debit on
+garlic, mushroom and kimchi, then tested fresh and frozen portions, held
+and stowed returns, refusal on short space and plated relift. The fix
+landed at 1aa6b2021 with 64 delivery suites and the gate passing.
+The first Play at ca0bd6966 left the menu open while the dish was in
+transit and could not confirm pickup. That run cannot establish the defect.
+FOOD-28 remains open for partly eaten meat.
+
+## VP-10 at defa5156e
+
+The guest reviewer reproduced premature return when releasing a claim
+threw. The retry skipped cleanup even though the model was still anchored.
+The final patch keeps the request until release completes and guards stale
+callbacks, occupied booth positions and interrupted handovers. The reviewer
+reran guestloan (9 groups), guest (11) and celebrity runtime (27) with two
+expected injected errors. The implementer passed 23 selected suites.
+These checks exercise the 600-second boundary, missing bodies, interrupted
+cleanup and immediate reloan with simulated motion and player turns.
+Live movement through the full loan interval is unverified.
+
+## VP-07 · Public routing passes offline at 91fca389b
+
+I reviewed the 15-file range from `f60177f31` to `91fca389b` (diff SHA-256 prefix `c41eef1c34bf`). The worktree was clean and the range passed git diff --check. Each enabled venue with matching state gets one MusicBinding.venue slot for control or a finite handoff stamp, including future stamps. MixEngine uses published ownership in the bound session for the shared clock, zone marker and deck-specific PHONES. Background callbacks cannot write panel status. The public route compares the current zone player's terminal target identities. MixOnAir follows the matching graph even while another venue holds control.
+
+**Review findings resolved.** In the working patch I reproduced a silent interval with handoff at 100, server time 100.1 and buffer 0.2. Losing control elsewhere moved the clock back before the handoff. The deck disconnected but the old house mark still blocked playback. My focused rerun passed after Transport.held distinguished a positive delay from a nil release, which still waits for a fresh start or asset. MixBound now finds a replacement already present on removal. The graph renews its player watch across SoundSync changes, and superseded cleanup cannot clear the replacement sync.
+
+I reran mix_bind (10), mix_local_session (12), mix_audio_rules (13), mix_on_air_local (15), mix_on_air_rules (1), listener_clock (10) and transport (16). All 77 passed. The fixtures exercise the production venue slots, staggered demand, repeated transfers, stale callbacks, target comparison, prediction release, B2B guest monitoring and handoff timing. I checked the Roblox attribute and wire operations by source. No Studio or audio access. Opposite HWA door approaches, door closure, hall queue entry to ECLIPSE, audible transitions, actual node and wire counts and frame cost remain unverified in Play.
+
+## MOTION-10 / VP-23 and MOTION-47 at 1e1aff754
+
+The implementer reproduced unsupported and repeated exit positions using
+stubbed probes. The reviewer found late reseating after dismissal, stranded
+unseated riders after a lost ledge, missing lateral options for a single
+rider and insufficient checks on rotated or occupied space. The final
+revision passed independent runs of skycar_pilot_glue (34), skycar_spots
+(13) and lift_holds (6). The implementer passed 20 affected suites. Injected
+geometry covers a full car at four corners of the city limits and a route
+that reopens after every initial approach failed. The car holds and retries
+if no supported route is available. These checks do not establish a route
+out of a permanently enclosed area or simulate actual Studio seat physics.
+
+## Second delivery Play evidence
+
+TestPlace and TestPlace3 both reported a 1 by 1 camera during the first
+attempts. No meaningful player input was possible. The user reported the
+computer had resumed from sleep. At 3bcf62025 the fresh TestPlace run used
+a 1019 by 591 viewport. E opened WORK, the Server shift parked Minho,
+and CLOCK OUT with confirmation returned a single worker. The lower-floor
+worker stayed in place. This verifies ordinary shift turnover. The
+interleaved Carry claim is covered by the offline regression.
+
+At 3bcf62025 in TestPlace the diner received the free order, picked up
+kimchi and placed it on the grate. A lift and return preserved 17.76 seconds
+of cooking. A separate player test ate one bite of two, put the side back
+on the grill and verified one remaining bite on the grill and after pickup.
+The initial hover checks looked at seat mat lines or a single DalbitHand
+folder. The work and food tools create separate folders with that name.
+
+## Sky-car trial at 9e5df6496
+
+TestPlace3 lacked the tagged pads and template needed to start a fleet.
+TestPlace2 had all six pads and the template. On the first trial there,
+the player took SkyCar1 at Gust with F and used SEND AWAY. The pilot stayed
+seated in recovery for at least 28 seconds. No route was found. The reader
+checked the deck at Y32.60 below the car at (1440.953, 81.668, -6.918),
+with a ceiling at Y91.40 to 92. The original lateral path climbed through
+that ceiling. The nearest Home lay about 23.5 studs away, so its exclusion
+also ruled out the vertical path. This trial failed before landing on main.
+
+In a separate fresh TestPlace hover check the tester enumerated both
+DalbitHand folders. The second held the preview and three visible
+SelectionBoxes. The center outline had zero transparency. The ghost
+showed the kimchi portion. Clicking created Piece_1 with both meshes
+and cleared the preview. The earlier missing-preview report resulted
+from inspecting the wrong folder. No preview change was needed.
+The tester also saw a separate missing smoke and sizzle warning at
+Communal_8. No server script error appeared.
+
+### Recovery under the overhang
+
+The reader found a clear path at local X −12 in TestPlace2. The other
+direction intersects four parts. The revised path at 04f58d18e descends
+before turning, checks turn room in the car's frame and compares oriented
+footprints against the pads. The reviewer confirmed that a parallel
+vertical drop would overlap the nearest Home and that the transferred
+position clears all three pad footprints. The independent rerun passed
+35 pilot glue and 13 spot tests. The implementer's gate passed. The
+combined trial revision is eb6ea7fe9.
+
+TestPlace2 at eb6ea7fe9 passed the repeat flight. The player used SEND
+AWAY once at (1440.789, 81.949, -6.543). At 10.02 seconds the car switched
+from vertical descent to lateral transfer with the pilot still seated.
+At 24.62 seconds the pilot was standing on concrete and the car returning.
+At 40.98 seconds the car was gone and both feet were within 0.008 studs of
+the Gust deck. No game-script errors appeared. The console logged a section
+request rate limit and one incomplete placement retry. The revision passed
+the delivery gate and 21 suites.
+
+The warning prompted a separate test of a failed placement with a stale
+SeatPart, empty occupant cache and empty cabin query. The implementer and
+reviewer each reproduced premature completion with zero confirmed stands.
+The live run did not establish which guard triggered the retry.
+
+### Conflicting seat updates at 95bb20cb5
+
+The independent reviewer reran 40 pilot tests on 40384b799. A stale seat
+pointer or stale occupant now pauses the release. After agreement returns,
+the reproduced failure produces exactly one supported stand and one
+completion. A delayed callback cannot release a rider who transferred
+to another seat. The delivery gate and four selected suites passed.
+
+The repeat Play at 95bb20cb5 could not complete the formal startup log
+check. Automatic approval review identified the PlayKit setup as targeting
+TestPlace3 while Studio listed only TestPlace2 in Play. The tester stopped
+without starting PlayKit. A supplemental player-only run using Studio's
+console could not find a walking route from street level to Gust Door1.
+These attempts provide no additional evidence of a rooftop dismissal.
+
+In a separate player-only check at street spawn MOON displayed staff access
+and SUMMON SKY CAR. No accessible car arrived. Four cars remained more than
+240 studs away. The console reported a rate-limited Section request. The
+cause of the failed summon is unconfirmed. Track this with MOTION-12
+before interpreting blocked searches as a performance issue. Final seat
+guard verification is offline. All test places returned to Edit.
