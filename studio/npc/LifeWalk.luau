@@ -13,7 +13,7 @@
 --   LifeWalk.go(r, goal, reach, to, keep, opts, path, direct) -> (arrived, why) -- walk r to goal, from the venue it is
 --                                -- in toward venue to, while keep() says so, along path when given (see below)
 --   LifeWalk.lose(r, why)        -- r's body is lost (warned once): something other than the house holds or moves it
---   LifeWalk.placed(r, feet)     -- whether r's body stands on feet (within SpotReach, flat)
+--   LifeWalk.placed(r, feet)     -- whether r's body stands on feet (within SpotReach and StandStep)
 --   LifeWalk.setOnto(r, feet, toward, why, what) -- the reset: set r onto feet after a walk gave up; false (lost) when
 --                                -- the body is not there after
 --   LifeWalk.face(r, toward)     -- turn r where it stands to face a point
@@ -53,6 +53,7 @@ local LifeSetup = require(DalbitNpcs.LifeSetup) :: any
 local LifeBuilding = require(DalbitNpcs.LifeBuilding) :: any
 local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
 local BenchMemo = require("./BenchMemo")
+local NpcPlan = require("./NpcPlan")
 local NpcSlide = require("./NpcSlide")
 
 local NpcBody, NpcWalk, SeatGroups, Claims, HouseRules = D.NpcBody, D.NpcWalk, D.SeatGroups, D.Claims, D.HouseRules
@@ -145,6 +146,10 @@ local function walkIn(npc: any, goal: any, reach: number, keep: (() -> boolean)?
 	return pcall(NpcWalk.walkTo, npc, goal, reach, nil, straight, keep, nil, quiet({ manners = false }))
 end
 
+local function atGoal(npc: any, goal: Vector3, reach: number): boolean
+	return NpcPlan.reached(npc.root.Position, goal, reach, C.StandStep, rootHeight(npc))
+end
+
 -- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
 -- says so, along path (a route's floor points to goal, Vector3s: FoodBus.route's, or a run of followRoute's)
 -- instead of a planned one when given, as NpcWalk.walkTo's kept waypoints (records with a Position, the walker's own
@@ -172,11 +177,8 @@ local function go(
 	direct: boolean?
 ): (boolean, string?)
 	local npc = r.npc
-	if not npc.humanoid.SeatPart then
-		local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
-		if (flat(feet) - flat(goal)).Magnitude <= reach and math.abs(feet.Y - goal.Y) <= C.StandStep then
-			return true, nil
-		end
+	if not npc.humanoid.SeatPart and atGoal(npc, goal, reach) then
+		return true, nil
 	end
 	local venues = doorVenues(r.at, to)
 	-- a walk that ended short of the venue it headed into may have left the body inside it (r.mayBeIn, walkWant): that
@@ -250,6 +252,9 @@ local function go(
 		warn("Life: " .. tostring(r.name) .. " could not walk: " .. tostring(arrived))
 		return false, N.Why.Error
 	end
+	if arrived and not atGoal(npc, goal, reach) then
+		return false, NpcWalk.Why.Stuck
+	end
 	NpcWalk.reportFail(npc, goal, arrived, why, fail, tries, stepped)
 	return arrived, why
 end
@@ -266,9 +271,9 @@ local function lose(r: Walker, why: string)
 	warn(string.format("Life: %s lost: %s (at %.0f,%.0f,%.0f, at %s)", tostring(r.name), why, x, y, z, tostring(r.at)))
 end
 
--- whether r's body stands on feet (within SpotReach, flat): a set onto it took
+-- whether r's body stands on feet (within SpotReach and StandStep): a set onto it took
 local function placed(r: Walker, feet: any): boolean
-	return (flat(r.npc.root.Position) - flat(feet)).Magnitude <= C.SpotReach
+	return atGoal(r.npc, feet, C.SpotReach)
 end
 
 -- set r onto feet (a floor point), facing toward when given: the reset, the only move without walking, made only
@@ -424,12 +429,11 @@ local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: a
 		at = points[1] or (first.Position - Vector3.new(0, first.Size.Y / 2, 0))
 		setOnto(r, at, first.Position)
 	end
-	r.approach = at
-	r.at, r.mayBeIn = to, nil
-	-- sat from where it stands: within SitReach of the approach it got to
-	if (flat(npc.root.Position) - flat(at)).Magnitude > C.SitReach then
+	if not atGoal(npc, at, C.SitReach) then
 		return false
 	end
+	r.approach = at
+	r.at, r.mayBeIn = to, nil
 	local function blocked()
 		return seat.Occupant ~= nil or (bench ~= nil and not SeatGroups.clear(bench, nil)) or behind(r, seat)
 	end
@@ -440,7 +444,7 @@ local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: a
 	while blocked() and waiting() do
 		task.wait(C.Tick)
 	end
-	if seat.Occupant then
+	if seat.Occupant or not atGoal(npc, at, C.SitReach) then
 		return false
 	end
 	if bench and not SeatGroups.clear(bench, nil) then

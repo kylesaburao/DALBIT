@@ -39,6 +39,7 @@ local NpcCast = require("./NpcCast")
 local NpcDrive = require("./NpcDrive")
 local NpcFormation = require("./NpcFormation")
 local NpcManners = require("./NpcManners")
+local NpcPlan = require("./NpcPlan")
 local NpcSense = require("./NpcSense")
 local WalkStats = require("./WalkStats")
 
@@ -281,7 +282,7 @@ function NpcParty.follow(
 			return End.Released, movedAt
 		end
 		local g = (flat(pos) - flat(goal)).Magnitude
-		if g <= reach then
+		if NpcPlan.reached(pos, goal, reach, cfg.StandStep, NpcBody.rootHeight(npc)) then
 			return End.Arrived, movedAt
 		end
 		if g <= F.Release or (flat(leader.root.Position) - flat(partyGoal)).Magnitude <= F.Release then
