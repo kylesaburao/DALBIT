@@ -3,7 +3,7 @@ High	ACCOUNT-01, VD-01, UI-23	Bug	Confirmed	plan-accounts.md	Landed	8665facb8 ga
 High	ACCOUNT-05, VD-07	Bug	Confirmed	plan-accounts.md	Landed	31a80d6b5 ab238c334 code-review.md, gate and 42 suites passed. MOONLIGHT mapped sizes matched. Play pending.
 High	FOOD-05	Bug	Confirmed	plan-play.md	Landed	fbcaaa352 gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
 High	FOOD-07	Bug	Confirmed	plan-play.md	Open	Coordinate standing bar access with VD-22 and VD-23.
-High	FOOD-09, VD-20	Bug	Confirmed	plan-play.md	Landed	248fd838e 69091ce72 gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
+High	FOOD-09, VD-20	Bug	Confirmed	plan-play.md	Landed	248fd838e 69091ce72 gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits. TestPlace at dba9cef6f reset the meal summary from one dish to zero after CHECK and reseating. Free dish only.
 High	FOOD-15	Bug	Confirmed	plan-play.md	Landed	8de9251b3 code-review.md, gate and 42 suites passed. MOONLIGHT mapped sizes matched. Play pending.
 High	FOOD-18, VD-15	Bug	Confirmed	plan-play.md	Landed	e4932234f gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
 High	FOOD-31	Bug	Confirmed	plan-play.md	Landed	922bc700b code-review.md, gate and 42 suites passed. MOONLIGHT mapped sizes matched. Play pending.
@@ -23,15 +23,15 @@ High	SHOW-01, VP-01	Bug	Confirmed	plan-accounts.md, plan-play.md	Open	Retain out
 High	SHOW-02, VP-06	Bug	Confirmed	plan-play.md	Landed	2d6e614e4 code-review.md, gate and 66 suites passed. MOONLIGHT mapped sizes matched. Play pending.
 High	SHOW-03, VP-04	Bug	Confirmed	plan-accounts.md, plan-play.md	Open	Verify pair exit and shift identity through outcome delivery.
 High	SHOW-04, VP-02	Bug	Confirmed	plan-play.md	Landed	6c08cb4f1 code-review.md, gate and 66 suites passed. MOONLIGHT mapped sizes matched. Play pending.
-High	UI-03	Bug	Strong evidence	plan-play.md	Live evidence required	Portrait rendering unverified
+High	UI-03	Bug	Strong evidence	plan-play.md	Landed	ca0bd6966 gate and 88 suites passed. TestPlace3 fit and seen confirmed desktop and phone landscape. Portrait solver only.
 High	VD-06, ACCOUNT-06	Bug	Confirmed	plan-accounts.md	Landed	2e65f0d2a gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
 High	VD-22	Bug	Confirmed	plan-play.md	Open	Coordinate standing bar order access with retained anchors.
 High	VP-07	Bug	Strong evidence	plan-play.md	Open	Confirm audible routing in Play.
 High	MOTION-12	Performance	Confirmed	plan-play.md	Measurement required	No live timing conclusion
 High	ACCOUNT-16	Reliability	Confirmed	plan-accounts.md	Landed	e0808b108 gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
-High	ACCOUNT-17, VD-13	Reliability	Confirmed	plan-accounts.md	Reproduced	Lost response and aged-out grant IDs can duplicate pay. Production merge withheld. See plan-validation.md.
+High	ACCOUNT-17, VD-13	Reliability	Confirmed	plan-accounts.md	Isolated proof	4a3f543f6 local test-only proof passed 14/14 including owner decision. Production writer, retries, migration and cutover remain open.
 High	BUILD-31	Reliability	Strong evidence	plan-ops-followup.md, plan-ops.md	Landed	b000d2ec5 full Rust workspace, gate and 9 suites passed at d29966ed3. Docker offline. Synthetic fixtures only.
-High	LIFE-14	Reliability	Confirmed	plan-play.md	Reviewed	f8d9fd141 single Pass recovery, 156 checks. See LIFE-09 for moved orders.
+High	LIFE-14	Reliability	Confirmed	plan-play.md	Landed	75fc56f19 single Pass recovery, 156 focused checks. Gate + 88 suites at ca0bd6966. Worker loss in Play unverified. See LIFE-09 for moved orders.
 High	LIFE-16, VP-21	Reliability	Strong evidence	plan-play.md	Landed	40a53cc03 code-review.md, gate and 42 suites passed. MOONLIGHT mapped sizes matched. Play pending.
 High	LIFE-63	Reliability	Strong evidence	plan-play.md	Open	Check scheduler readiness during worker reentry.
 High	OPS-15	Reliability	Confirmed	plan-ops.md	Landed	96f3c98b1 authorized repair only. 8 focused tests, 3 suites, Rust checks and gate passed. Docker offline.
@@ -219,7 +219,7 @@ Medium	SHOW-26	Quality	Confirmed		Open	Pending
 Medium	UI-09	Quality	Confirmed		Open	Pending
 Medium	VO-46, ASSETS-16	Quality	Confirmed		Open	Pending
 Medium	VO-48	Quality	Confirmed		Open	Pending
-Medium	VP-15	Quality	Confirmed	plan-play.md	Referenced in plan	Pending
+Medium	VP-15	Quality	Confirmed	plan-play.md	Landed	ca0bd6966 gate and 88 suites passed. TestPlace3 fit and seen confirmed desktop and phone landscape. Portrait solver only.
 Medium	ACCOUNT-02, VD-02	Reliability	Confirmed	plan-accounts.md	Referenced in plan	Pending
 Medium	ACCOUNT-10, VD-21	Reliability	Confirmed	plan-accounts-followup.md, plan-accounts.md	Referenced in plan	Pending
 Medium	ACCOUNT-13	Reliability	Confirmed	plan-accounts.md	Referenced in plan	Pending

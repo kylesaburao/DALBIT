@@ -4,6 +4,8 @@ Base `ada8f6128`. I reviewed the changes against the original reports and the br
 
 **Open acceptance gap — VD-12.** The interim guard protects saved wraps. A new discovery during an outage still requires a repeat bite.
 
+**Offline proof only — ACCOUNT-17 / VD-13.** Retain the goal replay model. Production writers, migration and rollout remain on hold.
+
 **Resolved findings.** OPS-01's caller index, OPS-30's staging and tag issues, and FOOD-09's Play grant attribution were corrected and rechecked. Numbered findings in these sections describe the earlier revisions. Play and environment limits are recorded separately for each check.
 
 ## VD-12 · Interim guard passes at 01cd9fd34
@@ -186,3 +188,50 @@ From `497533fa0`, I traced new orders through role and zone checks for Cook, Pla
 I ran luau on kitchen_coverage (1 passed), buildretry (8), kitchen (61), run (66) and food_hooks (20) in the gameplay checkout. I checked range whitespace. The patch passed `git apply --check` against main `dba9cef6f`. Only FoodBus, FoodHooks and tests/food_hooks overlap, with disjoint changes to FEED receipts and CHECK attribution. These are branch tests and a read-only patch check. Multiplayer, actual body loss and the combined test run remain unverified here.
 
 **Adjacent limitation — pre-existing, outside the single Pass fix.** A moved order can still enter an unavailable delivery zone. In `studio/npc/LifeFood.luau:222–252`, `Food.orderAt(seat, specPlace)` supplies the destination and `Kitchen.rekey` accepts a nonempty zone without a staffing check. If the lower servers have already exhausted recovery and no player covers them, an unplated move from main to lower can leave a future Carry with no taker. The exhaustion callback already ran. Check destination service before splitting or rekeying as part of the table-move work alongside LIFE-09.
+
+## ACCOUNT-17 / VD-13 · Retain the offline proof at 4a3f543f6, hold production
+
+Against `8bb48fde0`, only `studio/services/ReplicatedStorage/DalbitGoals/tests/goal_replay.luau` changed. I ran that file with luau (14 passed) and checked range whitespace. The fixture's day length and grant window match current KitProfile. It exercises real draws, GoalMatch, fixed grants, section safety and ProfileRules encode/decode. Both synthetic write orders retain independent rows. Replaying partial work after 1,001 unrelated grants adds nothing. Swap races, rollover, distinct rows, weekly positions, combined bonuses and either-slot retirement have explicit assertions. The selected draw retains 22 additive keys at 32 bytes each. The 704 bytes count only raw keys, excluding serialization, distinct values, other evidence and write volume.
+
+The legacy case implements the decision in `a04b1e0c4` for a valid Table row. Import preserves progress without paying. The next legitimate completion pays once when historical payment is unknowable. A retained fixed grant or completed row suppresses repayment after trimming. An older payment with no surviving evidence can still be duplicated, as the owner accepted.
+
+**Production remains open.** The test copies and reduces plain profiles using its own acceptance and commit functions. Its serial tokens assume producers preserve source identity. Replaying an operation simulates a lost acknowledgment. The test never yields in ProfileSaves or injects an exception after a durable write. Its prefix and tail are sliced manually, and GoalsText builds the expected payload directly. The 100 iterations reuse one frozen record. They do not test real joins, same-ID player replacement, stale callbacks or publication to live GoalsRun caches.
+
+Before enabling writers, the remaining evidence includes the current overlapping-writer failure and corrected interleavings through ProfileApiRuntime, GoalsRun and ProfileSaves, real signal deduplication, payment consumption, lifetime progression, capability repair with retained partners, malformed and future records, migration against the latest durable state, compatible rollback and exclusion of legacy writers. Measure full serialized size and write volume. The model leaves production behavior unchanged.
+
+## LIFE-14 integration and dining Play
+
+The reviewer checked the merged FoodBus, FoodHooks and food_hooks tests at
+ef95b40a4. The patch retained the seated receipt and served-origin guards.
+At dba9cef6f in TestPlace a player ordered one free Samgyeopsal at table 12,
+seat 4. The tablet showed Cooking and Carrying. CHECK counted one dish and
+0 WON. After checkout, standing and reseating, the new summary counted zero
+dishes and 0 WON. This tests FOOD-09. Nonzero balance reset, physical plate
+placement and loss of a worker were outside this run. Studio reported API
+access and texture packing failures, no game script errors. Play stopped.
+
+## UI-03 / VP-15 at 0109ef1bd
+
+The independent reviewer passed the eight files including shared HUD
+placement and text sizing. The reviewer reran flash_notice (20), hud_regions
+(28 including 130 cases) and hud_rail_layout (6) with bundled dependencies.
+The implementer also passed hud_font_metrics, hud_slot_pill and hud_type.
+Two dependency diagnostics remain in Fusion. Offline cases include 375 and
+390 px portrait and 568 by 320 landscape. Runtime sizing and exposure need
+Play. The tests copy three HudHost priority values. A future priority change
+could invalidate the fixture without failing the test. Keep this low-priority
+maintenance issue open.
+
+The TestPlace3 run at ca0bd6966 started with both seen flags false.
+ECLIPSE desktop rendered the full warning at 386 by 18 with TextFits true.
+The flag changed after 3.027 seconds. On the 844 by 390 override, Hanmadang
+rendered at 344 by 16 with TextFits true, visible and opaque. The flag changed
+after 4.317 seconds. These are observed intervals from label appearance.
+The reviewer confirmed the desktop still. The first phone still missed the
+notice. The existing words-only pill lacks the Settings icon and tap action
+shown in design 88. The sizing change leaves that separate discrepancy open.
+
+On fresh first entry to ECLIPSE with the 844 by 390 override the reviewer
+confirmed the full one-line wording, padding and clearance from both rails
+and RUN. The compact portrait variant still has only offline coverage.
+The tester restored the desktop layout, closed PlayKit and stopped Play.
