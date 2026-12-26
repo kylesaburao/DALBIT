@@ -338,7 +338,9 @@ local function onGuestLeft(ctx: Ctx, event: Event)
 end
 
 local function scoreOf(ctx: Ctx, event: Event): MixLineTypes.Score
-	return if event.deferred == true then assert(ctx.pending, "MixLineApply: missing outgoing set") else ctx
+	return if event.deferred == true
+		then assert(ctx.pending, "MixLineApply: missing outgoing set")
+		else { ratings = ctx.ratings, jobsMoon = ctx.jobsMoon }
 end
 
 local function onHostLeft(ctx: Ctx, event: Event, now: number)
