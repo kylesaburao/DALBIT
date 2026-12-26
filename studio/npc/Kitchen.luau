@@ -92,6 +92,7 @@
 --                                   -- The taker finishes it with Service.finish (update moves it on as any plate)
 --   Kitchen.unclaim(k, t)           -- a claimed plate given back to the pass, unmarked
 --   Kitchen.move(k, t, classes?, to, now) -- reserves before splitting or rekeying. to also has destination? and bus.
+--                                   -- A finished Carry awaits update at its original destination.
 --   Kitchen.split(k, t, classes, now) -- moving a place (brief 22 item 38): those classes of t become a ticket of their
 --                                   -- own, in a batch of its own, at t's step (its job open, posted now; a riding
 --                                   -- tray's arrives by the ride timer), with t's owner, table, seat, payload and
@@ -740,6 +741,10 @@ export type Target = {
 }
 
 local function canRekey(k: Kitchen, t: Ticket, to: Target): boolean
+	local job = t.job
+	if job ~= nil and job.kind == Service.KIND.Carry and job.done then
+		return false
+	end
 	return t.lane ~= k.cfg.Zone
 		or to.floor == t.floor
 		or t.stage == STAGE.Held

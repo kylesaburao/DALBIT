@@ -226,5 +226,31 @@ assert(#pending == 1 and next(active) ~= nil, "new reservation after reset")
 refresh({ server, bar, cook })
 cancel()
 assert(next(active) == nil and #kitchen.tickets == 0, "loss of coverage frees the footprint")
+-- A worker has handed off a kitchen-made bar order. Until the pass advances,
+-- a returning diner must not redirect the deferred lay to their grill.
+local returning = table.clone(mixed)
+returning.owner, returning.isPlayer = "diner", true
+local ticket = Kitchen.order(kitchen, returning, 16)[1]
+local token = assert(ticket.barToken, "deferred reservation")
+local plateJob = assert(ticket.job, "plate")
+Service.finish(q, plateJob)
+Kitchen.update(kitchen, 17)
+local carryJob = assert(ticket.job, "carry")
+assert(carryJob.kind == Service.KIND.Carry, "worker has the delivery")
+local hand: any = { sets = { { ticket = ticket, id = ticket.id, trays = { {} }, laid = false } } }
+local ops: any = {
+	setDown = function()
+		return true, nil
+	end,
+}
+local carried, receipt = Carry.setDown(hand, ticket.id, ops)
+assert(carried and receipt == nil, "bar tray defers placement")
+Service.finish(q, carryJob)
+local target: Kitchen.Target = { key = "grill", zone = "Hall", bus = Bus }
+assert(Kitchen.move(kitchen, ticket, nil, target, 18) == nil, "completed Carry cannot move")
+assert(Kitchen.move(kitchen, ticket, { Drink = 1 }, target, 18) == nil, "completed Carry cannot split")
+local delivered = Kitchen.update(kitchen, 19)
+assert(#delivered == 1 and delivered[1].key == mixed.key and delivered[1].barToken == token, "original delivery")
+assert(Bus.finishBar(delivered[1], true) and next(active) == nil, "pending lay commits at its reserved top")
 Bus.setBars(nil)
-print("2 passed, 0 failed")
+print("3 passed, 0 failed")
