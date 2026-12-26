@@ -144,6 +144,16 @@ function ToolRules.laysAs(kind: string): string
 	return if kind == ToolNames.KIND.Spoonful then ToolNames.KIND.Morsel else kind
 end
 
+-- Only classes mapped from a side dish by Kit.Food.Table.SideGrillClass can go onto the grill as slices.
+function ToolRules.isGrillSide(class: unknown, sideClass: { [string]: string }): boolean
+	for _, allowed in sideClass do
+		if class == allowed then
+			return true
+		end
+	end
+	return false
+end
+
 function ToolRules.isGear(gear: string?): boolean
 	return gear ~= nil and gear ~= ""
 end

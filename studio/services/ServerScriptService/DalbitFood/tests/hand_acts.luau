@@ -64,7 +64,7 @@ local KEY = "G1"
 -- the grill slots a strip takes (Kit.Food.Grill.Strip.Pieces' role), the tests' own; the stand-in grill holds as many
 local STRIP_SLOTS = 4
 -- the slots a side takes on the grill (Kit.Food.Grill.Classes' Slots' role), the tests' own, by grill class
-local SIDE_SLOTS = { Garlic = 2, Kimchi = 1 }
+local SIDE_SLOTS = { Garlic = 2, Mushroom = 2, Kimchi = 1 }
 -- the names a lay writes (EatHandWorld.laidAttrs): Kit.Food.Detail.Attr's shape, the tests' own values
 local LAY_NAMES = {
 	A = { FoodKind = "FoodKind", FoodItem = "FoodItem", Food = "Food", Class = "Class" },
@@ -503,7 +503,7 @@ local function newWorld()
 					},
 				},
 				snap = 0.6,
-				sideClass = { GarlicDish = "Garlic", Banchan = "Kimchi" },
+				sideClass = LAY_NAMES.sideClass,
 				stripSlots = STRIP_SLOTS,
 				slotsOf = function(cls: string): number
 					return SIDE_SLOTS[cls]
@@ -962,15 +962,21 @@ test("the seated SCISSORS: a cut at the hand's fraction only with them out; the 
 	eq(select(2, w.api.handReturn(me)), R.Gone, "nothing to send back")
 end)
 
-test("a side off the garlic dish goes on the grill as its class; a kimchi morsel as Kimchi", function()
+test("the garlic, mushroom and kimchi dishes grill as their side classes", function()
 	local w = newWorld()
 	local me = diner("a")
 	w.spot("Grill", K.Grill, 0)
+	w.slots = SIDE_SLOTS.Garlic + SIDE_SLOTS.Mushroom + SIDE_SLOTS.Kimchi
 	local garlic = w.entry("GarlicDish", "Side")
 	eq(w.api.handPick(me, KEY, garlic.Name), true)
 	eq(me.HeldKind, I.Side)
 	eq(w.api.handPlace(me, KEY, "Grill"), true)
 	eq(w.side, "Garlic")
+	local mushroom = w.entry("MushroomPlate", "Side", { Pieces = 3 })
+	eq(w.api.handPick(me, KEY, mushroom.Name), true)
+	eq(me.HeldKind, I.Side)
+	eq(w.api.handPlace(me, KEY, "Grill"), true)
+	eq(w.side, "Mushroom")
 	local kimchi = w.entry("Banchan", "Banchan", { Kimchi = true })
 	eq(w.api.handPick(me, KEY, kimchi.Name), true)
 	eq(me.HeldKind, I.Side)

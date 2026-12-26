@@ -17,7 +17,7 @@
 --      61); a soju or beer bottle under it is like a glass: a tool's click on the table (answer 150);
 --   5. a full soju shot on a beer glass on your table, or one another diner holds out, mixes somaek (Mix, answer 63);
 --   6. on your own table (the whole top glows, answers 18, 73): a cooked piece on a leaf on your plate folds a wrap
---      (Fold, 70); a cooked piece on the grill goes back on it (Grill, 71); any food on the scrap dish is scrapped (Scrap,
+--      (Fold, 70); a cooked piece or grillable side goes onto the grill (Grill, 71); any food on the scrap dish is scrapped (Scrap,
 --      72; any food kind, past Spots.ACCEPTS); a piece or a wrap on the dipping dish's Dip spot is dipped in its sauce (Dip,
 --      brief 74: decided here, since Spots.ACCEPTS lets the Dip spot take no kind, so it is never a put back); off every
 --      spot (the bare top, or a top with no spots) it is step 7's
@@ -60,7 +60,7 @@ export type Why = Hand.Reason | "Full" | "Empty" | "Mismatch" | "Nothing"
 export type Input = "Click" | "Tap" | "Gamepad" | "Backspace"
 
 -- The tool out: its Hand.ITEM kind, whether it is an empty glass or cup, and whether it is a full soju shot.
-export type Tool = { kind: string, empty: boolean, fullShot: boolean }
+export type Tool = { kind: string, empty: boolean, fullShot: boolean, grillSide: boolean? }
 
 -- What is held: the tool out (nil: none), whether the hand holds the steel water bottle, and whether a bite, sip or swig
 -- is still playing.
@@ -229,7 +229,7 @@ local function ownTable(tool: Tool, hit: Hit): Intent
 		i.key, i.id = hit.key, hit.item
 		return i
 	end
-	if spot ~= nil and spot.kind == K.Grill and kind == I.Piece then
+	if spot ~= nil and spot.kind == K.Grill and (kind == I.Piece or (kind == I.Side and tool.grillSide == true)) then
 		return onto(N.Grill, hit, spot, Spots.landing(spot, hit.at))
 	end
 	if spot ~= nil and spot.kind == K.Scrap and not Hand.isDrink(kind :: Hand.ItemKind) then

@@ -229,6 +229,7 @@ local function toolsOf(
 		},
 		drinks = { sip = drinks.sip, swig = drinks.swig, mix = drinks.mix, spillAt = drinks.spillAt },
 		grill = handRules.grill,
+		sideClass = handRules.cfg.sideClass,
 	})
 end
 

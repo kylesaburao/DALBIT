@@ -67,7 +67,7 @@ local LAY_NAMES = {
 	A = { FoodKind = "FoodKind", FoodItem = "FoodItem", Food = "Food", Class = "Class" },
 	spot = Spots.ATTR.Spot,
 	item = Hand.ENTRY.Item,
-	sideClass = { GarlicDish = "Garlic", Banchan = "Kimchi" },
+	sideClass = { GarlicDish = "Garlic", MushroomPlate = "Mushroom", Banchan = "Kimchi" },
 }
 local KIT = {
 	Food = {
@@ -293,7 +293,7 @@ local function newWorld(grillOverride)
 			recipe = e.attrs.Recipe,
 			item = e.attrs.FoodItem,
 			frozenPiece = e.attrs.Frozen == true,
-			kimchi = false,
+			kimchi = e.attrs.Kimchi == true,
 			laid = e.attrs[Hand.ENTRY.Item],
 		}
 	end
@@ -327,6 +327,9 @@ local function newWorld(grillOverride)
 		e.piece = piece
 		e.holder = c
 		return e
+	end
+	function world.classOf(e)
+		return e.attrs.Class
 	end
 	function world.pieceOf(e)
 		return e.piece
@@ -704,7 +707,7 @@ local function newWorld(grillOverride)
 				slotsOf = function()
 					return 1
 				end,
-				sideClass = { GarlicDish = "Garlic", Banchan = "Kimchi" },
+				sideClass = LAY_NAMES.sideClass,
 			},
 			grill = function()
 				return grillOverride or grill
@@ -734,6 +737,7 @@ local function carried(w, c)
 end
 
 return {
+	sideClass = LAY_NAMES.sideClass,
 	newWorld = newWorld,
 	player = player,
 	toolsOf = toolsOf,

@@ -60,6 +60,9 @@ test("a morsel off a shared dish becomes a carried morsel, the dish's portion ta
 	local c = carried(w, me)
 	assert(c ~= nil, "a morsel tool")
 	eq(c.kind, I.Morsel)
+	w.spot("Grill", K.Grill, 0)
+	eq(toolsOf(w).grill(me, KEY, "Grill", nil), false, "ordinary banchan stays off the grill")
+	eq(carried(w, me), c, "still equipped")
 	assert(c.entry ~= dish, "made apart from the dish")
 	eq(c.entry.carried, me.owner)
 	eq(c.entry.attrs.FoodItem, "Kimchi", "made of the dish's food")
@@ -195,6 +198,8 @@ test("a mushroom slice off its plate takes one of the plate's pieces", function(
 	eq(w.api.handPick(me, KEY, plate.Name), true)
 	assert(carried(w, me) ~= nil, "a side tool")
 	eq(plate.attrs.Pieces, 2, "a slice gone")
+	eq(carried(w, me).entry.attrs.Class, Stage.sideClass.MushroomPlate, "grill class")
+	eq(carried(w, me).entry.attrs.Pieces, nil, "the slice is not a plate")
 end)
 
 test(

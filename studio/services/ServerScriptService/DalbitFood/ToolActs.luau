@@ -19,7 +19,7 @@
 --   PutBack (answers 18, 76, 99): onto a spot of a table that takes its kind and has room, appearing at once; an empty
 -- vessel is tagged for the servers' tidy (world.tagEmpty: Kit.Food.Tools.EmptyTag and SpotKeyAttribute, answers 29, 81).
 -- A look no recipe makes (the tower's coupe) can't be laid: refused Spot.
---   Grill (71): a cooked piece back on the grill at the spot, cooking on. Scrap (72): any food into the scrap dish (room
+--   Grill (71): a slice onto the grill or a frozen piece back on to cook further. Scrap (72): any food into the scrap dish (room
 -- by its capacity; a full one posts EmptyScrap). Fold (70): the piece goes onto the leaf's plate spot and the leaf folds
 -- it into a wrap, equipped in the piece's own Tool (its slot). Mix (63): a full soju shot into a beer glass makes somaek;
 -- the shot glass stays as an empty tool.
@@ -89,6 +89,7 @@
 -- ModuleScript at ServerScriptService.DalbitFood.ToolActs. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/ToolActs.luau.
 local EatHold = require("./EatHold")
+local EatNames = require("./EatNames")
 local ToolHold = require("./ToolHold")
 local ToolSeats = require("./ToolSeats")
 local MealMoon = require("./MealMoon")
@@ -155,6 +156,7 @@ export type World = ToolHold.World & ToolSeats.World & ToolReissue.World & {
 	landing: (spot: SpotInfo, at: any) -> any,
 	positionOf: (at: any) -> any,
 	pieceOf: (entry: Entry) -> any,
+	classOf: (entry: Entry) -> string?,
 	actor: (char: Diner) -> any,
 	-- an entry's attributes written (EatFoodWorld's), server time (EatWorld's)
 	setAttrs: (entry: Entry, attrs: { [string]: any }) -> (),
@@ -197,6 +199,7 @@ export type Deps = ToolHold.Deps & {
 	drinks: Drinks,
 	-- FoodGrillHand's acts (EatGrill.get): land(key, piece, at, actor) -> ok, full
 	grill: () -> any?,
+	sideClass: { [string]: string },
 }
 
 export type Tools = {
@@ -549,12 +552,40 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 			return false, why
 		end
 		local g = deps.grill()
-		local piece = if carried.kind == I.Piece then world.pieceOf(carried.entry) else nil
-		local spot = if piece ~= nil then spotFor(key, spotId, carried.kind, K.Grill) else nil
+		local spot = spotFor(key, spotId, carried.kind, K.Grill)
 		if g == nil or spot == nil then
 			return false, R.Spot
 		end
-		local ok, full = g.land(key, piece, world.positionOf(world.landing(spot, at)), world.actor(char))
+		local entry = carried.entry
+		local piece = world.pieceOf(entry)
+		local cls = if piece ~= nil then piece.cls else world.classOf(entry)
+		local side = ToolRules.isGrillSide(cls, deps.sideClass)
+		if carried.kind ~= I.Piece and (carried.kind ~= I.Side or not side) then
+			return false, R.Spot
+		end
+		local pos, actor = world.positionOf(world.landing(spot, at)), world.actor(char)
+		local ok, full
+		if side then
+			-- A plated frozen side comes back as Piece. Read the live hold before putAway saves its bites.
+			if carried.tool == nil or not world.toolOut(char, carried.tool) or entry.Parent == nil then
+				return false, R.Gone
+			end
+			local rec = ctx.held[char]
+			local total = if rec.bitesTotal ~= nil then rec.bitesTotal else deps.bitesFor(carried.kind, entry)
+			local left = FoodActRules.keptAfter(total, rec.bites)
+			if piece ~= nil and piece.frozen then
+				piece.sideBites = left
+				ok, full = g.land(key, piece, pos, actor)
+			elseif piece == nil and carried.kind == I.Side and world.recipeOf(entry) == EatNames.RECIPE.Side then
+				ok, full = g.placeSlice(key, world.item(entry) or cls, cls, pos, actor, left)
+			else
+				return false, R.Spot
+			end
+		elseif piece ~= nil then
+			ok, full = g.land(key, piece, pos, actor)
+		else
+			return false, R.Spot
+		end
 		if not ok then
 			return false, if full then R.Spot else R.Gone
 		end

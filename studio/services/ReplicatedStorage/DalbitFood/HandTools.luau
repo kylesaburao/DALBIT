@@ -205,7 +205,12 @@ function HandTools.new(deps: Deps): Tools
 			fill = t:GetAttribute(A.Fill),
 			item = t.Name, -- ToolWorld refreshes the menu key on refill. ToolAttr.Id identifies the entry.
 		}
-		return ToolHit.tool(attrs, Kit.Food.Pour.SomaekFrom), t
+		local tool = ToolHit.tool(attrs, Kit.Food.Pour.SomaekFrom)
+		if tool ~= nil and tool.kind == Hand.ITEM.Side then
+			tool.grillSide =
+				ToolRules.isGrillSide(t:GetAttribute(Kit.Food.Detail.Attr.Class), Kit.Food.Table.SideGrillClass)
+		end
+		return tool, t
 	end
 
 	function tools.holdsTool(character: Model): boolean
