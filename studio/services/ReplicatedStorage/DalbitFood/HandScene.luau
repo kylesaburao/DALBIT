@@ -593,13 +593,19 @@ end
 -- by its listed id (Hand.ref(key, spotId))
 local function readStanding(self: Scene, key: string)
 	local listed = self.key == nil
+	local extent = tableFolder(self.spotsFolder, key)
+	local group = if extent ~= nil then extent:GetAttribute(Kit.Food.Table.TabletPlaceKeyAttribute) else nil
 	for _, rootName in { E.TablesFolder, Kit.Food.Table.SettingsFolder } do
-		local f = tableFolder(rootName, key)
+		local f = tableFolder(rootName, if rootName == E.TablesFolder and type(group) == "string" then group else key)
 		if f ~= nil then
 			for _, entry in f:GetChildren() do
 				local spotId = entry:GetAttribute(SA.Spot)
 				-- a lifted entry (in a hand) no longer stands on its spot
-				if type(spotId) == "string" and entry:GetAttribute(D.Attr.Held) ~= true then
+				if
+					(entry:GetAttribute(Kit.Food.Table.SurfaceAttribute) or f.Name) == key
+					and type(spotId) == "string"
+					and entry:GetAttribute(D.Attr.Held) ~= true
+				then
 					table.insert(self.standing, { spot = if listed then Hand.ref(key, spotId) else spotId })
 				end
 			end

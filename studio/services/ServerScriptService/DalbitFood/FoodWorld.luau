@@ -19,6 +19,7 @@
 --                                so each client judges its entries one by one (TableDetail)
 --   World.hasFood(key)           whether anything lies under Tables/<key>
 --   World.seatOf(player)         -> key?, Seat?: the table key (a grill's or a tablet place's) of the seat they sit on
+--   World.destination(player, key)   the authorized local tablet destination, if any
 --   World.occupiedSeats(key)     the key's seats with an occupant
 --   World.seatedPlayers(key)     the Players on them
 --   World.menuItems, menuItem(itemKey)   MenuServer.items, and the item of a key or nil
@@ -26,6 +27,7 @@
 -- Values: Kit.Food.Eat (WorkspaceFolder, GrillsFolder, TablesFolder, RemoteGrill, ServerFolder), Kit.Food.Table
 -- (TabletsFolder, SettingsFolder, MealEvent, GiftEvent), Kit.Food.Menu.RemotesName, Kit.Building.
 local FoodNames = require("./FoodNames")
+local TablesModule = require("./Tables")
 
 local RIG = FoodNames.RIG
 
@@ -51,6 +53,7 @@ export type World = {
 	tableFolder: (key: string) -> Inst,
 	grillFolder: (key: string) -> Inst,
 	hasFood: (key: string) -> boolean,
+	destination: (player: Player, key: string) -> TablesModule.Destination?,
 	seatOf: (player: Inst) -> (string?, Inst?),
 	occupiedSeats: (key: string) -> { Inst },
 	seatedPlayers: (key: string) -> { Inst },
@@ -161,6 +164,7 @@ function FoodWorld.new(m: any): World
 		hasFood = function(key: string): boolean
 			return #TableItems.entries(tablesRoot:FindFirstChild(key)) > 0
 		end,
+		destination = Tables.destination,
 		seatOf = function(player: Inst): (string?, Inst?)
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass(RIG.Humanoid)

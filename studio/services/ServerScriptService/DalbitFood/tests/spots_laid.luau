@@ -121,7 +121,10 @@ local function world(box: any, anchor: any, seats: { any }, ledges: { [string]: 
 			anchorOf = function(_key: string): any
 				return anchor
 			end,
-			seatsOf = function(_key: string): { any }
+			surface = function()
+				return nil
+			end,
+			surfaceSeats = function(_key: string): { any }
 				return seats
 			end,
 		},

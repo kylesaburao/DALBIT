@@ -12,11 +12,11 @@
 --     their utensils' rest (Rest) and their dipping dish (Dip), each naming the Seat.
 -- An Open table (a tablet place Tables.classOf calls Open) has no setting and no plane, so Setting never lays it: the
 -- food server writes its extent alone (SettingSpots.open, from FoodTablets as the place is registered), its Pivot at
--- the centre of its surface's top (Tables.boxOf, turned as the surface; the top the anchor's parent Part's top face,
+-- the centre of its surface's top (Tables.boxOf, turned as the surface; its built top frame,
 -- else the anchor's height) and its Size the surface's width and depth (0 by 0 for an anchor with no Part).
 -- An Open surface also gets what its extent frames, when the food server hands over its Settings root (FoodTablets): one
 -- scrap dish (a ScrapDish entry in Settings/<key> with its Scrap spot, SpotPlans.dish: the surface's centre, clear of the
--- tablet's stand) and one Stand spot per seat of the key (Stand_<the seat's number in Tables.seatsOf>, naming its Seat),
+-- tablet's stand) and one Stand spot per seat of the key (Stand_<the seat's number in Tables.surfaceSeats>, naming its Seat),
 -- the part of the surface within Kit.Food.Spot.StandReach of the seat (SpotPlans.stand). A seat with no part of the
 -- key's surface within reach takes the nearest bare ledge or rail (Tables.setDownOf) within reach instead
 -- (SpotPlans.nearestStand): its Stand spot is still the key's, on that ledge's top. A surface with no room for the dish,
@@ -324,7 +324,8 @@ local function layDish(m: Mods, key: string, box: any, anchor: Inst, top: number
 	local G, K = geomOf(m), spotsOf(m).KIND
 	local r = dishRadius(m)
 	local clear = m.Kit.Food.Models.Tablet.W / 2 + r + m.Kit.Food.Setting.Gap
-	local at, why = SpotPlans.dish(box, { x = anchor.WorldPosition.X, z = anchor.WorldPosition.Z }, r, clear)
+	local foot = if anchor ~= nil then { x = anchor.WorldPosition.X, z = anchor.WorldPosition.Z } else nil
+	local at, why = SpotPlans.dish(box, foot, r, clear)
 	if at == nil then
 		say(key .. " gets no scrap dish: " .. tostring(why))
 		return
@@ -356,7 +357,7 @@ local function layStands(m: Mods, key: string, box: any, top: number)
 	local own: SpotPlans.Surface = { box = box, top = top }
 	local ledges: { SpotPlans.Surface }? = nil
 	local without = 0
-	for n, seat in m.Tables.seatsOf(key) do
+	for n, seat in m.Tables.surfaceSeats(key) do
 		local at = { x = seat.Position.X, z = seat.Position.Z }
 		local surface: SpotPlans.Surface?, area = own, SpotPlans.stand(box, at, reach)
 		if area == nil then
@@ -383,13 +384,20 @@ function SettingSpots.open(m: Mods, key: string, root: Inst?): (boolean, string?
 		return false, key .. " has no surface or anchor in Tables; it gets no extent"
 	end
 	local G = geomOf(m)
-	local top = topOf(anchor)
+	local surface = m.Tables.surface(key)
+	local top = if surface ~= nil then surface.pivot.Position.Y else topOf(anchor)
 	if root ~= nil then
 		m.TableItems.unspot(key, nil) -- the spots written before go with the extent below
 		removeDishes(m, key, root)
 	end
 	local pivot = G.frame(G.vec(box.cx, top, box.cz), G.vec(box.ax, 0, box.az), G.vec(0, 1, 0))
-	m.TableItems.spotsExtent(key, pivot, G.vec(2 * box.hx, 0, 2 * box.hz), classFor(m, key))
+	m.TableItems.spotsExtent(
+		key,
+		pivot,
+		G.vec(2 * box.hx, 0, 2 * box.hz),
+		classFor(m, key),
+		if surface ~= nil then surface.key else nil
+	)
 	if root == nil then
 		return true, nil
 	end
@@ -398,7 +406,14 @@ function SettingSpots.open(m: Mods, key: string, root: Inst?): (boolean, string?
 		say(key .. " is anchored on a seat, not a surface; it gets no scrap dish and no Stand spots")
 		return true, nil
 	end
-	layDish(m, key, box, anchor, top, m.TableItems.table(root, key, nil))
+	layDish(
+		m,
+		key,
+		box,
+		if surface ~= nil and not surface.tablet then nil else anchor,
+		top,
+		m.TableItems.table(root, key, nil)
+	)
 	layStands(m, key, box, top)
 	return true, nil
 end
