@@ -50,10 +50,12 @@
 --                           owns the Catalogue item: the record the SHOP and OWNED tabs read, bought, given, earned or
 --                           unlocked; never true for an item only usable through STAFF or the VIP pass; false for a
 --                           non-string id; as of this read) }; nil without a ready session
+--   ProfileApi.bookings()             optional DJ booking authority, fixed at bind
 --   ProfileApi.bind(backend)             the profile server's, once at start
 -- Types: Grant, Read, Rank, Backend. Owner: the profile server. Offline test: tests/profile_api.luau.
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileApi. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileApi.luau.
+local ProfileBookings = require("./ProfileBookings")
 local ProfileGrant = require("./ProfileGrant")
 local ProfileKinds = require("../../ReplicatedStorage/DalbitProfile/ProfileKinds")
 local ProfileSignal = require("./ProfileSignal")
@@ -81,6 +83,7 @@ export type Read = {
 	owns: (itemId: string) -> boolean,
 }
 export type Backend = {
+	bookings: ProfileBookings.Api?,
 	grantFixed: (player: Player, id: string, points: number, word: string) -> boolean,
 	grantPlay: (player: Player, id: string, points: number, word: string, quiet: boolean?) -> boolean,
 	grantTitle: (player: Player, titleId: string) -> boolean,
@@ -108,6 +111,10 @@ local backend: Backend? = nil
 
 local function unbound(call: string)
 	warn("DalbitProfile: ProfileApi." .. call .. " before the profile server has started")
+end
+
+function ProfileApi.bookings(): ProfileBookings.Api?
+	return if backend ~= nil then backend.bookings else nil
 end
 
 function ProfileApi.bind(b: Backend)

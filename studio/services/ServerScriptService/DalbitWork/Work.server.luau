@@ -288,6 +288,7 @@ local views = WorkView.new({
 })
 view = views
 local shifts = WorkShifts.new({
+	profile = ProfileApi.bookings(),
 	state = state,
 	roster = Kit.Npc.Staff,
 	staffBus = StaffBus,

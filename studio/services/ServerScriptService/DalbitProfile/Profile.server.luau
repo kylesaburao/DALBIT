@@ -335,6 +335,7 @@ end
 
 -- the saves (ProfileSaves): scheduled, on leaving and at shutdown
 local saves = ProfileSaves.new({
+	bookings = ProfileApi.bookings,
 	store = store,
 	key = keyOf,
 	publish = publish,

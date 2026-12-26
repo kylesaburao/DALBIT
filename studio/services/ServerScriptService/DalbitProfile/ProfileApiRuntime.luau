@@ -30,6 +30,7 @@
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileApiRuntime. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileApiRuntime.luau.
 -- refreshed announces committed sections before delivering their verified grant effects.
+local ProfileBookings = require("./ProfileBookings")
 local ProfileApi = require("./ProfileApi")
 local ProfileGrant = require("./ProfileGrant")
 local ProfileKinds = require("../../ReplicatedStorage/DalbitProfile/ProfileKinds")
@@ -38,6 +39,7 @@ local ProfileState = require("./ProfileState")
 local ProfileApiRuntime = {}
 
 export type Deps = {
+	bookings: ProfileBookings.Api?,
 	api: typeof(ProfileApi),
 	sessionOnly: boolean?,
 	canGiftMoon: boolean,
@@ -323,6 +325,7 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		d.api.purchased:Fire(player, item, currency, gift, paymentId, source)
 	end
 	d.api.bind({
+		bookings = d.bookings,
 		goal = goal,
 		discoverWrap = discoverWrap,
 		grantFixed = earn("grantFixed", Rules.fixed),

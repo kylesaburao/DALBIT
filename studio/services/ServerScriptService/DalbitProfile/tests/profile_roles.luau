@@ -88,6 +88,12 @@ local fixed: { { id: string, points: number, word: string } } = {}
 local fixedResult = true -- what the stub's grantFixed answers
 local rankEvents: { any } = {}
 ProfileApi.bind({
+	discoverWrap = function()
+		return false
+	end,
+	goal = function()
+		return false
+	end,
 	bump = function()
 		return true
 	end,

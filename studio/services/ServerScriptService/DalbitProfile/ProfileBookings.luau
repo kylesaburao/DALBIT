@@ -24,6 +24,7 @@ export type Seat = {
 }
 export type Open = (Player, boolean) -> Seat?
 export type Api = {
+	limit: number,
 	accept: (Player, string, boolean, () -> ()) -> (boolean, boolean),
 	job: (string, string?) -> number?,
 	hold: ({ string }, number, () -> ()) -> boolean,
@@ -50,6 +51,7 @@ function ProfileBookings.new(driver: Driver, open: Open): Api
 	local entries: { [string]: Entry } = {}
 	local waiting: { [State]: thread } = {}
 	local api = {} :: Api
+	api.limit = driver.limit
 
 	local function empty(state: State): boolean
 		for _, entry in entries do
