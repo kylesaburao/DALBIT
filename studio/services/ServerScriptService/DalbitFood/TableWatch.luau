@@ -1,13 +1,13 @@
 --!strict
 -- The tables' per-pass rules that FoodTablets applies (brief 22 item 44; docs/detail-notes/6b/interfaces.md "6b3" C6 and
 -- C8): what a tablet's screen shows, and when an Open table with food and nobody near is sent a server to clear it.
--- Pure Luau with no Roblox API and no requires: values are passed in, so the offline test (tests/tablewatch.luau)
+-- Pure Luau with no Roblox API and no requires: values are passed in, so the offline test (tests/open_tables.luau)
 -- drives every transition.
 --
 --   TableWatch.screenFor(coming, checked, SCREEN) -> screen
 --       SCREEN: TabletScreen.SCREEN. ThankYou once a meal there asked for the check (checked wins), else OnItsWay while
 --       an order to the table is in progress (ordered, not yet delivered), else Menu (nothing coming, or delivered)
---   TableWatch.newClear() -> Clear   an Open table's clearing record: since (when it last had food and nobody near
+--   TableWatch.newClear(anchor?) -> Clear   an Open table's clearing record: since (when it last had food and nobody near
 --       began, or nil) and posted (the ClearOpenTable job is out)
 --   TableWatch.clearStep(rec, hasFood, anyoneNear, now, after) -> boolean
 --       one pass: true exactly once when the table has held food with nobody near for `after` seconds
@@ -25,7 +25,14 @@
 local TableWatch = {}
 
 export type Screens<S = string> = { Menu: S, OnItsWay: S, ThankYou: S }
-export type Clear = { since: number?, posted: boolean, id: number?, entries: { [any]: boolean }?, count: number? }
+export type Clear = {
+	anchor: unknown?,
+	since: number?,
+	posted: boolean,
+	id: number?,
+	entries: { [any]: boolean }?,
+	count: number?,
+}
 export type Line = { count: number, name: string }
 
 function TableWatch.screenFor<S>(coming: boolean, checked: boolean, SCREEN: Screens<S>): S
@@ -37,8 +44,8 @@ function TableWatch.screenFor<S>(coming: boolean, checked: boolean, SCREEN: Scre
 	return SCREEN.Menu
 end
 
-function TableWatch.newClear(): Clear
-	return { since = nil, posted = false }
+function TableWatch.newClear(anchor: unknown?): Clear
+	return { anchor = anchor, since = nil, posted = false }
 end
 
 function TableWatch.track(rec: Clear, id: number, entries: { any })
@@ -66,11 +73,11 @@ function TableWatch.cancel(rec: Clear)
 	rec.since, rec.posted, rec.id, rec.entries, rec.count = nil, false, nil, nil, nil
 end
 
-function TableWatch.finish(rec: Clear, id: number, entries: { any }, near: boolean): boolean
+function TableWatch.finish(rec: Clear, id: number, entries: { any }, near: boolean, anchor: unknown?): boolean
 	if rec.id == nil or rec.id ~= id then
 		return false
 	end
-	local eligible = rec.posted and not near and TableWatch.current(rec, entries)
+	local eligible = rec.posted and rec.anchor == anchor and not near and TableWatch.current(rec, entries)
 	TableWatch.cancel(rec)
 	return eligible
 end

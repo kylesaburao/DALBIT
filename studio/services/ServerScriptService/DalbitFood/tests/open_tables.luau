@@ -314,6 +314,22 @@ test("screen: MENU, ON ITS WAY once ordered, MENU again once delivered, THANK YO
 end)
 
 -- ---------------------------------------------------------------- TableWatch: the Open table's clearing
+test("clear: terminal jobs must match anchor generation as well as entries and ID", function()
+	local anchor, replacement, glass = {}, {}, {}
+	local rec = TableWatch.newClear(anchor)
+	TableWatch.clearStep(rec, true, false, 1, 2)
+	eq(TableWatch.clearStep(rec, true, false, 3, 2), true, "first vacancy")
+	TableWatch.track(rec, 5, { glass })
+	eq(TableWatch.finish(rec, 5, { glass }, false, replacement), false, "stale generation")
+	rec = TableWatch.newClear(replacement)
+	TableWatch.clearStep(rec, true, false, 3, 2)
+	eq(TableWatch.clearStep(rec, true, false, 5, 2), true, "new vacancy")
+	TableWatch.track(rec, 6, { glass })
+	eq(TableWatch.finish(rec, 5, { glass }, false, anchor), false, "late duplicate")
+	eq(TableWatch.finish(rec, 6, { glass }, false, replacement), true, "fresh job")
+	eq(TableWatch.finish(rec, 6, { glass }, false, replacement), false, "duplicate")
+end)
+
 test("clear: food with nobody near posts once after the wait; someone near or no food starts it again", function()
 	local rec = TableWatch.newClear()
 	eq(TableWatch.clearStep(rec, false, false, 0, 180), false, "no food")
