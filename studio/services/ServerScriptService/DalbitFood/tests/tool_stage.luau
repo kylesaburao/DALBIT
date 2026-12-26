@@ -98,6 +98,11 @@ local SHARED = {
 local function newWorld(grillOverride)
 	local w = {
 		clock = 0,
+		noTools = false,
+		carryFails = false,
+		noPark = false,
+		noDrop = false,
+		landing = nil,
 		entries = {},
 		spots = {},
 		pieces = {},
@@ -187,7 +192,7 @@ local function newWorld(grillOverride)
 	function world.ref(a, b)
 		return a .. Hand.SEP .. b
 	end
-	function world.drink(c, info)
+	function world.drink(_c, info)
 		table.insert(w.drinks, info)
 		return true
 	end
@@ -257,7 +262,7 @@ local function newWorld(grillOverride)
 	function world.keptBites(e)
 		return e.attrs[Hand.ATTR.EntryBitesLeft]
 	end
-	function world.spot(key, id)
+	function world.spot(_key, id)
 		local sp = w.spots[id]
 		return if sp ~= nil then { id = id, kind = sp.kind, capacity = sp.capacity } else nil
 	end
@@ -295,7 +300,7 @@ local function newWorld(grillOverride)
 	function world.nearestFree()
 		return nil
 	end
-	function world.spotInfo(key, id)
+	function world.spotInfo(_key, id)
 		return w.spots[id]
 	end
 	function world.standing(key, id)
@@ -317,7 +322,7 @@ local function newWorld(grillOverride)
 		e.holder = c
 		return { tool = true, utensil = utensil, holder = c, source = e }
 	end
-	function world.mintPiece(c, key, piece)
+	function world.mintPiece(c, _key, piece)
 		local e = w.entry("Piece", "Piece", { Frozen = true, FoodItem = piece.cut })
 		e.piece = piece
 		e.holder = c
@@ -414,6 +419,15 @@ local function newWorld(grillOverride)
 	-- a Tool out on the character: equipped there and not destroyed; a destroyed one is gone
 	function world.toolOut(c, tool)
 		return c.equipped == tool and tool.gone ~= true
+	end
+	function world.backpackOf(owner)
+		return owner.char
+	end
+	function world.currentTool(owner, tool)
+		return tool.gone ~= true and tool.character == owner.char
+	end
+	function world.retryTool(callback)
+		world.delay(0, callback)
 	end
 	function world.toolAlive(tool)
 		return tool.gone ~= true
@@ -547,7 +561,7 @@ local function newWorld(grillOverride)
 		if w.noTools then
 			return nil
 		end
-		local tool = { carried = carried, attrs = {} }
+		local tool = { carried = carried, attrs = {}, character = carried.owner.char }
 		dressGrade(tool, carried)
 		table.insert(w.tools, tool)
 		return tool
@@ -611,7 +625,7 @@ local function newWorld(grillOverride)
 		w.spots[id] = { id = id, kind = kind, capacity = capacity }
 	end
 	local grill = {}
-	function grill.facts(key, id)
+	function grill.facts(_key, id)
 		local p = w.pieces[id]
 		return if p ~= nil then { side = false, done = p.done == true } else nil
 	end
@@ -622,15 +636,15 @@ local function newWorld(grillOverride)
 	function grill.at()
 		return 0
 	end
-	function grill.lift(key, id)
+	function grill.lift(_key, id)
 		local p = w.pieces[id]
 		w.pieces[id] = nil
 		return p
 	end
-	function grill.room(key, slots)
+	function grill.room(_key, slots)
 		return w.used + slots <= w.slots
 	end
-	function grill.land(key, piece, at, actor)
+	function grill.land(_key, piece, at, actor)
 		if w.used + piece.slots > w.slots then
 			return false, true
 		end
@@ -686,6 +700,10 @@ local function newWorld(grillOverride)
 					},
 				},
 				snap = 0.6,
+				stripSlots = w.slots,
+				slotsOf = function()
+					return 1
+				end,
 				sideClass = { GarlicDish = "Garlic", Banchan = "Kimchi" },
 			},
 			grill = function()

@@ -333,11 +333,13 @@ function ToolServer.connect(
 	end
 	prepared.drops.take = tools.take
 
+	local active: { [Player]: Model } = {}
 	local function joined(player: Player)
 		local playerScope = Scope.new()
 		local charScope = Scope.new()
 		-- each character: its StowFood watched, the carried items' Tools given again once its Backpack is there
 		local function character(char: Model)
+			active[player] = char
 			charScope:add(char:GetAttributeChangedSignal(T.StowFoodAttribute):Connect(function()
 				tools.stowFood(char, char:GetAttribute(T.StowFoodAttribute) == true)
 			end))
@@ -362,7 +364,10 @@ function ToolServer.connect(
 			end
 			task.defer(function()
 				local backpack = player:WaitForChild(ROBLOX.Backpack, T.ReissueWait)
-				if backpack == nil then
+				if active[player] ~= char or player.Parent ~= Players or player.Character ~= char then
+					return
+				end
+				if backpack == nil or backpack ~= player:FindFirstChildOfClass(ROBLOX.Backpack) then
 					warn("ToolServer: " .. player.Name .. " has no Backpack: the carried items get no Tools")
 					return
 				end
@@ -381,6 +386,7 @@ function ToolServer.connect(
 			character(char)
 		end))
 		playerScope:add(player.CharacterRemoving:Connect(function(char: Model)
+			active[player] = nil
 			tools.seat(char, nil)
 			charScope:clean()
 		end))
@@ -399,6 +405,7 @@ function ToolServer.connect(
 		joined(player)
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
+		active[player] = nil
 		tools.forget(player)
 		prepared.items.forget(player)
 		limiter.forget(player)
