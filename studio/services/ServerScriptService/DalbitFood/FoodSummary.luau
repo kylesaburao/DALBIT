@@ -170,6 +170,13 @@ function FoodSummaryModule.new(deps: Deps): FoodSummary
 		if deps.earnKinds[grant.kind] ~= true then
 			return
 		end
+		-- ProfileRules.outside namespaces each Play id before ProfileGrant publishes it.
+		if grant.kind == deps.playKind then
+			local prefix = string.lower(deps.playKind) .. ":"
+			if string.sub(grant.id, 1, #prefix) == prefix then
+				grant = { kind = grant.kind, id = string.sub(grant.id, #prefix + 1), points = grant.points }
+			end
+		end
 		local tally = earningTally(player, grant)
 		if tally == nil then
 			return

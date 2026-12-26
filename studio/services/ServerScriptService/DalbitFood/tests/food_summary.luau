@@ -21,6 +21,7 @@ local ATTR, GRANT = EatDepthNames.ATTR, EatDepthNames.GRANT
 local KEY = "t1"
 local A, B = { UserId = 1 }, { UserId = 2 }
 local PLAY = ProfileKinds.Kind.Play
+local PLAY_PREFIX = string.lower(PLAY) .. ":"
 local WRAP = Kit.Food.Wraps.Classics[1]
 
 local passed, failed = 0, {}
@@ -143,9 +144,15 @@ test("a CHECK writes the table's totals over every player's meal, with the serve
 	seat(h, A, 1000, { Pork = 2, Rice = 1 })
 	seat(h, B, 2000, { Beer = 3 })
 	h.bond.value, h.bond.toasts = 4, 2
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 1 })
-	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[B].origin.id .. ":1", points = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Wrap .. WRAP.id, points = 5 })
+	h.summary.granted(
+		A,
+		{ kind = PLAY, id = PLAY_PREFIX .. GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 1 }
+	)
+	h.summary.granted(
+		B,
+		{ kind = PLAY, id = PLAY_PREFIX .. GRANT.Perfect .. h.st.meals[B].origin.id .. ":1", points = 1 }
+	)
+	h.summary.granted(A, { kind = PLAY, id = PLAY_PREFIX .. GRANT.Wrap .. WRAP.id, points = 5 })
 	h.summary.spilled(B, 2)
 	eq(h.summary.write(KEY), true, "written")
 	local s = written(h)
@@ -164,7 +171,10 @@ test("the shared attribute holds no player's own MOON, under any name", function
 	-- catches a private figure on the tablet Model, which every client reads
 	local h = harness()
 	seat(h, A, 1000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 7 })
+	h.summary.granted(
+		A,
+		{ kind = PLAY, id = PLAY_PREFIX .. GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 7 }
+	)
 	h.summary.write(KEY)
 	for name in h.tablet.attrs do
 		assert(name == ATTR.Summary or name == ATTR.SummaryAt, "an extra attribute: " .. name)
@@ -179,8 +189,14 @@ test("a CHECK sends the player their own MOON alone, and a later grant of that m
 	local h = harness()
 	seat(h, A, 1000, { Pork = 1 })
 	seat(h, B, 2000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 3 })
-	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[B].origin.id .. ":1", points = 9 })
+	h.summary.granted(
+		A,
+		{ kind = PLAY, id = PLAY_PREFIX .. GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 3 }
+	)
+	h.summary.granted(
+		B,
+		{ kind = PLAY, id = PLAY_PREFIX .. GRANT.Perfect .. h.st.meals[B].origin.id .. ":1", points = 9 }
+	)
 	eq(#h.sent, 0, "nothing sent before a CHECK")
 	eq(h.summary.checked(A, KEY), true, "checked")
 	eq(#h.sent, 1, "one send at the CHECK")
@@ -237,13 +253,36 @@ test("new party sees fresh dishes and late grants stay on the old card after a s
 	eq(#h.sent, n, "expired")
 end)
 
+test("profile Play bond ids go only to the checked tab or grill", function()
+	local h = harness()
+	seat(h, A, 1000, {})
+	local grill = h.st.meals[A]
+	local tab = FoodState.newMeal("bar", 2, A.UserId)
+	h.st.tabs[A] = tab
+	h.summary.granted(A, { kind = PLAY, id = PLAY_PREFIX .. GRANT.Bond .. tab.origin.id, points = 5 })
+	h.summary.checked(A, tab.key)
+	eq(h.sent[1].moon, 5, "bar bond")
+	h.clock.value += 1
+	h.summary.checked(A, KEY)
+	eq(h.sent[2].moon, 0, "grill starts empty")
+	h.summary.granted(A, { kind = PLAY, id = PLAY_PREFIX .. GRANT.Bond .. grill.origin.id, points = 2 })
+	eq(h.sent[3].moon, 2, "grill bond")
+	eq(h.sent[3].at, h.sent[2].at, "grill card")
+end)
+
 test("a second diner's CHECK re-sends the first diner's MOON for the table's new summary", function()
 	-- catches the first diner's MOON EARNED row vanishing when the table's SummaryAt is rewritten by the second CHECK
 	local h = harness()
 	seat(h, A, 1000, { Pork = 1 })
 	seat(h, B, 2000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 3 })
-	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[B].origin.id .. ":1", points = 9 })
+	h.summary.granted(
+		A,
+		{ kind = PLAY, id = PLAY_PREFIX .. GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 3 }
+	)
+	h.summary.granted(
+		B,
+		{ kind = PLAY, id = PLAY_PREFIX .. GRANT.Perfect .. h.st.meals[B].origin.id .. ":1", points = 9 }
+	)
 	h.summary.checked(A, KEY)
 	h.clock.value += 5
 	h.summary.checked(B, KEY)
@@ -268,9 +307,12 @@ end)
 test("a new meal starts the player's tally again, and a grant with no meal or another kind counts nothing", function()
 	-- catches last meal's PERFECT pieces in this meal's summary, and a MEAL or CHEF grant counted as PERFECT
 	local h = harness()
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "x:1", points = 1 })
+	h.summary.granted(A, { kind = PLAY, id = PLAY_PREFIX .. GRANT.Perfect .. "x:1", points = 1 })
 	seat(h, A, 1000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 1 })
+	h.summary.granted(
+		A,
+		{ kind = PLAY, id = PLAY_PREFIX .. GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 1 }
+	)
 	h.summary.granted(A, { kind = "Meal", id = GRANT.Perfect .. "m:2", points = 20 })
 	h.summary.granted(A, { kind = PLAY, id = "other:1", points = 1 })
 	h.summary.write(KEY)
@@ -283,7 +325,7 @@ end)
 test("a wrap grant for an unknown classic is said and not listed", function()
 	local h = harness()
 	seat(h, A, 1000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Wrap .. "NoSuchWrap", points = 5 })
+	h.summary.granted(A, { kind = PLAY, id = PLAY_PREFIX .. GRANT.Wrap .. "NoSuchWrap", points = 5 })
 	h.summary.write(KEY)
 	eq(#written(h).wraps, 0, "not listed")
 	eq(#h.said, 1, "said")
@@ -303,7 +345,10 @@ end)
 test("reset forgets the tallies and the warnings", function()
 	local h = harness()
 	seat(h, A, 1000, { Pork = 1 })
-	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 1 })
+	h.summary.granted(
+		A,
+		{ kind = PLAY, id = PLAY_PREFIX .. GRANT.Perfect .. h.st.meals[A].origin.id .. ":1", points = 1 }
+	)
 	h.summary.reset()
 	h.summary.write(KEY)
 	eq(written(h).perfect, 0, "no tally after reset")
