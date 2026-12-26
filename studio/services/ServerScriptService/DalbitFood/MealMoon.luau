@@ -11,10 +11,8 @@
 --   MealMoon.chef(rec?) -> Chef                    a copy of the tally (zeros for no record), MealComplete's `chef`
 --   MealMoon.userIdOf(actor) -> number?            the player's UserId a grill actor names (GrillPiece.Actor): a whole
 --       number above 0; nil for an NPC's key (a string), nobody (nil or 0) or anything else
---   MealMoon.keeps(mealKey, carriedKeys, pending) -> boolean   whether an ended meal is kept (brief 37 answers 79, 80):
---       its table side ends on time, but its MealComplete waits while the player carries a food or drink tool from it
---       (a carried key, Kit.Food.Tools.ToolAttr.MealKey, equal to the meal's) or their tools' reissue is pending
---       (`pending`: carried entries with no Tool yet, after a respawn)
+--   MealMoon.keeps(origin, carried) -> boolean   a carried entry belongs to this meal or a tab folded into it.
+--       Origins are unique per diner and visit. The same entry lives through a pending Tool reissue.
 --   MealMoon.creditOf(hasOpen, hasKept) -> Credit?   which of the eater's meals a bite, sip, spill or CHEF note goes
 --       to (answers 21, 79, 132): their open meal, else their kept meal, else none (nil). The eater's, whoever's
 --       seating the food came from
@@ -30,6 +28,8 @@
 --       15): true only when `before` is under fullBites and `after` has reached it, so FoodMeals marks MealFullAt once
 --   MealMoon.CREDIT                                 the Credit names: Open, Kept
 
+local FoodState = require("./FoodState")
+export type Origin = FoodState.Origin
 export type Chef = { grilled: number, burnt: number }
 export type Record = { chef: Chef, spills: number, perfect: number }
 export type Credit = "Open" | "Kept"
@@ -74,16 +74,8 @@ function MealMoon.userIdOf(actor: any): number?
 	return nil
 end
 
-function MealMoon.keeps(mealKey: string, carriedKeys: { string }, pending: boolean): boolean
-	if pending then
-		return true
-	end
-	for _, key in carriedKeys do
-		if key == mealKey then
-			return true
-		end
-	end
-	return false
+function MealMoon.keeps(origin: Origin, carried: Origin?): boolean
+	return carried ~= nil and (carried == origin or carried.parent == origin)
 end
 
 function MealMoon.creditOf(hasOpen: boolean, hasKept: boolean): Credit?

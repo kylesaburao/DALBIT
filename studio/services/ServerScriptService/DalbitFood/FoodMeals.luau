@@ -18,9 +18,8 @@
 -- When a meal ends it drops the player's open tickets at its table and closes their panel, and fires MealComplete
 -- (player, mealId, { items, bites, checked, chef, left }; left: when it ended, the server clock's seconds) if it had a served ticket and a bite or sip (FoodRules.mealComplete;
 -- a bite or sip is a change of the character's SipAt). A meal whose hold runs out while the player carries a food or
--- drink tool from it (a Tool in their Backpack or character with Kit.Food.Tools.ToolAttr.MealKey its key, or carried
--- entries in ServerStorage.<CarriedFolder>/<UserId> waiting for a respawn's Tools) is kept (MealMoon.keeps, brief 37
--- answers 79, 80): its table side ends on time and the hold is not lengthened (MealComplete's `left` is then), its
+-- drink tool from it (a matching ToolStore entry, including one awaiting reissue) is kept (brief 37
+-- answers 79, 80): its table side ends on time and the hold is not lengthened (MealComplete's left is then), its
 -- MealComplete waits until no such
 -- tool is left, the player begins another meal, or they leave. A bite or sip, spill or CHEF note goes to the eater's
 -- open meal, else their kept meal (MealMoon.creditOf; a taken drop's bites are the eater's, answer 132); a bite with
@@ -48,7 +47,9 @@
 --   giftsAt(key) -> number      the table's unfinished gifts (F1-02): its gift tickets in the kitchen
 --       (TableHolds.giftsInFlight) and its laid gift entries not finished (TableHolds.gifts); FoodHooks.sendGift holds
 --       a table to Kit.Food.Menu.GiftMaxOpen of them
---   joined(player)              watches the player's characters' SipAt for the meal's bites and sips
+--   bite(player, source)        one bite or sip, before the source entry leaves the hand
+--   originAt(player, key)       the active meal or tab a new carried entry comes from
+--   setCarries(fn)              ToolActs' lookup of matching entries, including those awaiting reissue
 --   served(tray)                a player's delivered tray counts toward their tab when laid at its table, else their
 --       meal wherever it was laid
 --   noteChef(actor, grilled, burnt) -> boolean   CHEF (brief 22 item 43, interfaces C7): `grilled` pieces taken off
@@ -77,7 +78,7 @@
 -- noteChef also fires world.perfectEvent (ServerStorage.DalbitFood.PerfectPiece, player) once per grilled piece of a
 -- player seated with an open meal (MealMoon.perfectPieces): a perfectly grilled piece, the profile's GRILL MASTER count.
 -- Values: Kit.Food.Table (SittingGrace, SpillEvent), Kit.Food.Place.Hold, Kit.Food.Eat (SipAtAttribute, Full.Bites), Kit.Profile.Perfect.Cap, Kit.Food.Menu,
--- Kit.Food.Tools (CarriedFolder, ToolAttr: Id, MealKey).
+-- ToolActs.carries owns the carried entry lookup.
 local FoodState = require("./FoodState")
 local FoodFollow = require("./FoodFollow")
 local MealMoon = require("./MealMoon")
@@ -94,9 +95,6 @@ type Meal = FoodState.Meal
 -- real problems
 type Inst = any
 
--- the class names a carried tool is found by
-local CLASS = table.freeze({ Tool = "Tool", Backpack = "Backpack" })
-
 -- an ended meal kept for its carried tools (MealMoon.keeps), with its MOON record
 type Kept = { meal: Meal, rec: MealMoon.Record?, left: number }
 
@@ -109,12 +107,15 @@ export type Says = { [string]: Say }
 type Pass = { says: Says, rows: { any }?, panels: { [Inst]: Meal } }
 export type Follow = (player: Inst, fromKey: string, toKey: string, toSeat: Inst?) -> ()
 
+export type Carries = (player: Inst, origin: FoodState.Origin, source: Inst?) -> boolean
 export type FoodMeals = {
 	step: (t: number) -> Says,
 	endMeal: (player: Inst) -> (),
 	openAt: (player: Inst, key: string) -> Open,
 	giftsAt: (key: string) -> number,
-	joined: (player: Inst) -> (),
+	bite: (player: Inst, source: Inst) -> (),
+	originAt: (player: Inst, key: string) -> FoodState.Origin?,
+	setCarries: (fn: Carries) -> (),
 	served: (tray: any) -> (),
 	noteChef: (actor: any, grilled: number, burnt: number) -> boolean,
 	noteSpill: (player: Inst) -> number?,
@@ -140,8 +141,9 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	local warned: { [Inst]: boolean } = {}
 	-- each player's ended meal kept for the tools they carry from it (one at most, and only while they have no meal)
 	local kept: { [Inst]: Kept } = {}
-	local TA = Kit.Food.Tools.ToolAttr
-	local ServerStorage = game:GetService("ServerStorage")
+	local carries: Carries = function(_player, _origin, _source)
+		return false
+	end
 	-- whether a player is on shift (setOnShift: DalbitWork's), false until the runtime sets it
 	local onShiftFn: ((player: Inst) -> boolean)? = nil
 	local function onShift(player: Inst): boolean
@@ -162,33 +164,6 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		spillEvent = Instance.new("BindableEvent")
 		spillEvent.Name = T.SpillEvent
 		spillEvent.Parent = parent
-	end
-
-	-- the food and drink Tools under `holder` (ToolAttr.Id set): how many, their meal keys added to `keys`
-	local function toolsIn(holder: Inst?, keys: { string }): number
-		if holder == nil then
-			return 0
-		end
-		local n = 0
-		for _, child in holder:GetChildren() do
-			if child:IsA(CLASS.Tool) and child:GetAttribute(TA.Id) ~= nil then
-				n += 1
-				local key = child:GetAttribute(TA.MealKey)
-				if type(key) == "string" then
-					table.insert(keys, key)
-				end
-			end
-		end
-		return n
-	end
-
-	-- the meal keys of the player's carried tools, and whether a reissue is pending (more carried entries than Tools)
-	local function carried(player: Inst): ({ string }, boolean)
-		local keys = {}
-		local tools = toolsIn(player:FindFirstChildOfClass(CLASS.Backpack), keys) + toolsIn(player.Character, keys)
-		local root = ServerStorage:FindFirstChild(Kit.Food.Tools.CarriedFolder)
-		local mine = if root ~= nil then root:FindFirstChild(tostring(player.UserId)) else nil
-		return keys, #m.TableItems.entries(mine) > tools
 	end
 
 	-- MealComplete for an ended meal, when it earned one; `left`: when its table side ended
@@ -226,7 +201,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		warned[player] = nil
 		endKept(player)
 		local left = world.now()
-		if mayKeep and MealMoon.keeps(meal.key, carried(player)) then
+		if mayKeep and carries(player, meal.origin, nil) then
 			kept[player] = { meal = meal, rec = rec, left = left }
 		else
 			complete(player, meal, rec, left)
@@ -595,7 +570,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 			visitMeal(player, at, seatKey, seat, t, pass)
 		end
 		local k = kept[player]
-		if k ~= nil and not MealMoon.keeps(k.meal.key, carried(player)) then
+		if k ~= nil and not carries(player, k.meal.origin, nil) then
 			endKept(player)
 		end
 	end
@@ -622,30 +597,22 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		end
 	end
 
-	-- a bite or sip: the character's SipAt changes (the Eat slice and the tools' Use set it), counted on the eater's
-	-- meal (creditMeal); the connection goes with the character
-	local function watch(player: Inst, character: Inst)
-		character:GetAttributeChangedSignal(E.SipAtAttribute):Connect(function()
-			local meal = creditMeal(player)
-			if meal ~= nil then
-				local before = meal.bites
-				meal.bites += 1
-				if MealMoon.fullness(before, meal.bites, E.Full.Bites) then
-					player:SetAttribute(EatDepthNames.ATTR.MealFullAt, world.now())
-				end
-			else
-				lost(player, "a bite or sip outside a meal")
-			end
-		end)
-	end
-	-- the connection goes with the player
-	local function joined(player: Inst)
-		if player.Character then
-			watch(player, player.Character)
+	-- An open meal counts the eater's bites. After departure only a bite from the retained meal qualifies.
+	local function bite(player: Inst, source: Inst)
+		local meal = creditMeal(player)
+		if meal == nil then
+			lost(player, "a bite or sip outside a meal")
+			return
 		end
-		player.CharacterAdded:Connect(function(c)
-			watch(player, c)
-		end)
+		if meals[player] == nil and (source == nil or not carries(player, meal.origin, source)) then
+			lost(player, "a bite or sip unrelated to the kept meal")
+			return
+		end
+		local before = meal.bites
+		meal.bites += 1
+		if MealMoon.fullness(before, meal.bites, E.Full.Bites) then
+			player:SetAttribute(EatDepthNames.ATTR.MealFullAt, world.now())
+		end
 	end
 
 	local function served(tray: any)
@@ -726,7 +693,14 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		endMeal = endMeal,
 		openAt = openAt,
 		giftsAt = giftsAt,
-		joined = joined,
+		bite = bite,
+		setCarries = function(fn: Carries)
+			carries = fn
+		end,
+		originAt = function(player: Inst, key: string): FoodState.Origin?
+			local meal = FoodState.mealAt(st, player, key)
+			return if meal ~= nil then meal.origin else nil
+		end,
 		served = served,
 		noteChef = noteChef,
 		noteSpill = noteSpill,

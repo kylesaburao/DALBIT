@@ -314,7 +314,8 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		local N = T.ToolAttr
 		tool:SetAttribute(N.Id, entry.Name)
 		tool:SetAttribute(N.Kind, carried.kind)
-		tool:SetAttribute(N.MealKey, carried.mealKey)
+		local origin = carried.origin
+		tool:SetAttribute(N.MealKey, if origin ~= nil then origin.id else nil)
 		tool:SetAttribute(T.BurntAttribute, burnt(carried))
 		local grade = nil
 		if carried.kind == m.Hand.ITEM.Piece then

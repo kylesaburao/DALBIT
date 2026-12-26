@@ -79,12 +79,17 @@ test("userIdOf names a player only by a whole UserId above 0", function()
 	eq(MealMoon.userIdOf(math.huge), nil, "infinity")
 end)
 
-test("keeps: an ended meal is kept while a carried tool came from it or a reissue is pending", function()
-	eq(MealMoon.keeps("t1", { "t1" }, false), true, "a tool from the meal")
-	eq(MealMoon.keeps("t1", { "t2", "t1" }, false), true, "one of several")
-	eq(MealMoon.keeps("t1", { "t2" }, false), false, "a tool from another meal (a taken drop)")
-	eq(MealMoon.keeps("t1", {}, false), false, "nothing carried")
-	eq(MealMoon.keeps("t1", {}, true), true, "a respawn's reissue pending")
+test("keeps: diner and visit are part of origin, even on the same table", function()
+	local state = require("../FoodState")
+	local meal = state.newMeal("t1", 1, 1)
+	local tab = state.newMeal("bar", 2, 1)
+	meal.key = "t2"
+	eq(MealMoon.keeps(meal.origin, meal.origin), true, "after switch")
+	eq(MealMoon.keeps(meal.origin, state.newMeal("t1", 1, 2).origin), false, "another diner")
+	eq(MealMoon.keeps(meal.origin, state.newMeal("t1", 2, 1).origin), false, "later visit")
+	eq(MealMoon.keeps(meal.origin, nil), false, "no eligible meal")
+	state.fold(meal, tab)
+	eq(MealMoon.keeps(meal.origin, tab.origin), true, "folded tab")
 end)
 
 test("creditOf: the eater's open meal, else their kept meal, else none", function()
@@ -105,7 +110,11 @@ test("a meal's late tool bites count once: the kept meal's bites, then completio
 		end
 	end
 	eq(bites, 5, "each late bite on the kept meal, once")
-	eq(MealMoon.keeps("t1", {}, false), false, "the last tool eaten: the meal completes")
+	eq(
+		MealMoon.keeps(require("../FoodState").newMeal("t1", 1, 1).origin, nil),
+		false,
+		"the last tool eaten: the meal completes"
+	)
 end)
 
 test("perfectPieces: grilled pieces count only for the open meal", function()

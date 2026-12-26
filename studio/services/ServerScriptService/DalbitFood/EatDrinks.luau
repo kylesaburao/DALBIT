@@ -104,7 +104,7 @@ export type DrinkWorld = {
 	setFill: (entry: Entry, f: number) -> (),
 	item: (entry: Entry) -> string?,
 	recipeOf: (entry: Entry) -> string?,
-	setSipAt: (char: Diner, t: number) -> (),
+	setSipAt: (char: Diner, t: number, source: Entry) -> (),
 	seats: (key: string) -> { any },
 	occupant: (seat: any) -> Diner?,
 	glassFor: (key: string, char: Diner) -> Entry?,
@@ -309,7 +309,7 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		local after = Interact.sip(before, Interact.sipsFor(sipsKey, cfg))
 		world.setFill(glass, after)
 		ctx.gesture(char, ACT.sip)
-		world.setSipAt(char, world.now())
+		world.setSipAt(char, world.now(), rec.source)
 		local item = world.item(glass)
 		ctx.emit(char, ACT.sip, item)
 		local servings = PourRules.measure(item, rec.recipe, PourRules.servings(before, after), mixed[glass] ~= true, P)
@@ -614,7 +614,7 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		end
 		world.setFill(bottle, f)
 		ctx.gesture(char, ACT.sip)
-		world.setSipAt(char, now)
+		world.setSipAt(char, now, rec.source)
 		local item = itemOfBottle(bottle, recipe)
 		ctx.emit(char, ACT.sip, item)
 		drank(char, HELD.Bottle, item, P.SwigShots, nil)

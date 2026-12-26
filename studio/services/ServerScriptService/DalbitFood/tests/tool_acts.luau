@@ -410,6 +410,29 @@ test("a half-eaten piece put back keeps its bites left; picked again it resumes"
 	eq(me.BitesLeft, 1)
 end)
 
+test("only the matching carried entry keeps its diner’s meal during reissue", function()
+	local w = newWorld()
+	local me = player("a")
+	local tools = toolsOf(w)
+	local state = require("../FoodState")
+	local meal = state.newMeal(KEY, 1, 1)
+	w.world.originAt = function(owner, key)
+		assert(owner == me.owner and key == KEY, "source meal")
+		return meal.origin
+	end
+	local p = w.entry("Piece", "Piece", { Frozen = true, FoodItem = "Brisket" })
+	eq(w.api.handPick(me, KEY, p.Name), true)
+	local item = carried(w, me)
+	tools.putAway(me)
+	item.tool = nil
+	eq(tools.carries(me.owner, meal.origin, p), true)
+	eq(tools.carries(me.owner, state.newMeal(KEY, 2, 1).origin, nil), false)
+	tools.reissue(me.owner)
+	eq(tools.carries(me.owner, meal.origin, p), true)
+	tools.forget(me.owner)
+	eq(tools.carries(me.owner, meal.origin, nil), false)
+end)
+
 test("a respawn gives every carried item a new Tool; nothing else (gear is never carried here)", function()
 	local w = newWorld()
 	local me = player("a")

@@ -133,7 +133,11 @@ function EatWorld.new(m: any): any
 			pairIn(char, PairInHand.SOURCE.Load, PairInHand.loadOnPair(kind))
 		end
 	end
-	function world.setSipAt(char: Diner, t: number)
+	function world.setSipAt(char: Diner, t: number, source: Entry)
+		local player = Players:GetPlayerFromCharacter(char)
+		if player ~= nil and world.bite ~= nil then
+			world.bite(player, source)
+		end
 		char:SetAttribute(V.SipAtAttribute, t)
 	end
 	function world.play(char: Diner, act: string)

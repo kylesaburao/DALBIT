@@ -19,6 +19,8 @@
 -- ModuleScript at ServerScriptService.DalbitFood.ToolStore. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/ToolStore.luau.
 
+local FoodState = require("./FoodState")
+export type Origin = FoodState.Origin
 local ToolStore = {}
 
 -- a Player (or a test's stand-in)
@@ -27,14 +29,14 @@ type Owner = any
 type Entry = any
 
 -- one carried item: its owner, its carried entry, its Hand.ITEM kind, the utensil it rides on (nil: the item's own copy,
--- a glass or a whole piece), the table or place key whose MOON meal it came from, the Tool made for it (nil between a
+-- a glass or a whole piece), the original diner's meal identity, the Tool made for it (nil between a
 -- respawn and its reissue), and a builder for a look no recipe makes (the tower's coupe, Eat.give)
 export type Carried = {
 	owner: Owner,
 	entry: Entry,
 	kind: string,
 	utensil: string?,
-	mealKey: string?,
+	origin: Origin?,
 	tool: any?,
 	build: (() -> any?)?,
 }

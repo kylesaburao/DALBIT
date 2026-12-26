@@ -9,7 +9,7 @@
 -- marks the entry Held (the clients hide theirs); a sip or a pour writes the entry's Fill and shows it on the copy; the
 -- put-back destroys the copy and clears Held. Food is eaten with chopsticks from the dish where it lies.
 --
---   Eat.connect(remotes, Tables, Setting, notice?, mealOf?) -> api   publishes Kit.Food.Eat (Eat.publish), binds Toast
+--   Eat.connect(remotes, Tables, Setting, notice?, mealOf?, meals?) -> api   publishes Kit.Food.Eat (Eat.publish), binds Toast
 --       to remotes.ToastCue (mealOf, FoodMeals.mealIdOf, names each player's served meal in ToastDone),
 --       wires remotes.Act (the client's ("toast") only, Eat.remoteAct over Eat.REMOTE_ACT; any other act is refused
 --       with no state change and warned once per act), puts a held item back when its holder's character goes, and
@@ -454,7 +454,8 @@ function Eat.connect(
 	Tables: any,
 	Setting: any,
 	notice: FoodNotice.Notice?,
-	mealOf: ((player: Player) -> string?)?
+	mealOf: ((player: Player) -> string?)?,
+	meals: { originAt: (any, string) -> ToolStore.Origin?, bite: (any, any) -> () }?
 ): Api
 	local here, say = script.Parent, warn
 	local Players = game:GetService("Players")
@@ -522,6 +523,10 @@ function Eat.connect(
 	local EatWorld = require("./EatWorld")
 	local EatHeldModel = require("./EatHeldModel")
 	local world = EatWorld.new(modules)
+	if meals ~= nil then
+		world.originAt = meals.originAt
+		world.bite = meals.bite
+	end
 	EatHeldModel.install(world, modules)
 	-- a hand holding a pair (the seat CHOPSTICKS out, or a food on the chopsticks) hides the diner's laid pair
 	local inHand = PairInHand.new()
