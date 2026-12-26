@@ -713,8 +713,8 @@ test("mix: a full soju shot into a beer glass on the table makes somaek; the sho
 	eq(shot.attrs.Fill, 0)
 	eq(carried(w, me).tool.attrs.empty, true)
 	w.clock += 2
-	local water = w.entry("BeerGlass", "Glass", { FoodItem = "Water", Fill = 1 })
-	eq(toolsOf(w).mix(me, water), false, "an empty shot mixes nothing")
+	eq(toolsOf(w).mix(me, beer), false, "repeated click on a changed glass")
+	eq(toolsOf(w).mix(me, w.entry("BeerGlass", "Glass", { FoodItem = "Water", Fill = 1 })), false, "empty shot")
 end)
 
 test("grill: a cooked piece goes back on the grill; scrap: food goes into the scrap dish", function()
