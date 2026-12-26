@@ -35,24 +35,46 @@ function Landing.pads(glue: Glue): { Types.Pad }
 	return all
 end
 
-local function others(glue: Glue, car: Car): { Vec }
-	local points: { Vec } = {}
+local function others(glue: Glue, car: Car): { Types.Pose }
+	local list: { Types.Pose } = {}
+	local function add(cf: CFrame)
+		table.insert(list, { pos = vec(cf.Position), look = vec(cf.LookVector), up = vec(cf.UpVector) })
+	end
 	for _, other in glue.state.cars do
 		if other ~= car then
-			table.insert(points, vec(other.root.Position))
+			add(other.root.CFrame)
 		end
 	end
 	for _, other in glue.fleet.state.cars do
-		table.insert(points, vec(other.root.Position))
+		add(other.root.CFrame)
 	end
-	return points
+	return list
 end
 
-function Landing.clear(glue: Glue, car: Car, path: { Vec }): boolean
+local function apart(vehicles: { Types.Pose }, a: Vec, b: Vec, look: Vec, size: Vec, otherSize: Vec): boolean
+	for _, pose in vehicles do
+		if not Place.passes(a, b, look, size, pose, otherSize) then
+			return false
+		end
+	end
+	return true
+end
+
+function Landing.clear(glue: Glue, car: Car, path: { Vec }, fixed: Vec?): boolean
 	local size = glue.state.size
-	local across = math.sqrt(size.X ^ 2 + size.Z ^ 2)
-	return Place.pathClear(path, others(glue, car), vec(size), 0)
-		and glue.probe.sweep(path, Vector3.new(across, size.Y, across))
+	local dimensions, heading = Place.sweepHull(vec(size), car.restLook, fixed)
+	local hull = Landing.vector(dimensions)
+	local vehicles = others(glue, car)
+	for i = 2, #path do
+		if not apart(vehicles, path[i - 1], path[i], heading, dimensions, vec(size)) then
+			return false
+		end
+	end
+	local rotation = CFrame.lookAt(Vector3.zero, Landing.vector(heading))
+	if fixed == nil and not glue.probe.open(Landing.vector(path[1]), hull, rotation) then
+		return false
+	end
+	return glue.probe.sweep(path, hull, rotation)
 end
 
 local function bounds(car: Car, name: string): (Vector3?, Vector3?)
@@ -69,11 +91,11 @@ local function deck(glue: Glue, car: Car, frame: CFrame): boolean
 	local p = frame.Position
 	local ground = glue.probe.below(p + Vector3.yAxis * F.ProbeLift, F.ExitDrop + F.ProbeLift)
 	local extents = glue.state.size
-	local across = math.sqrt(extents.X ^ 2 + extents.Z ^ 2)
+
 	if
 		ground == nil
 		or ground.Y > p.Y + F.LegLevel
-		or not glue.probe.open(p, Vector3.new(across, extents.Y, across))
+		or not glue.probe.open(p + Vector3.yAxis * math.max(0, ground.Y + C.HoverLow - p.Y), extents, frame.Rotation)
 	then
 		return false
 	end
@@ -98,7 +120,7 @@ local function deck(glue: Glue, car: Car, frame: CFrame): boolean
 	return true
 end
 
-local function support(glue: Glue, vehicles: { Vec }, ignore: Model?, height: number): Place.Support
+local function support(glue: Glue, vehicles: { Types.Pose }, ignore: Model?, height: number): Place.Support
 	return function(door: Vec, point: Vec): Vec?
 		local floor = glue.probe.stand(Landing.vector(door), Landing.vector(point), height)
 		if floor == nil then
@@ -112,8 +134,8 @@ local function support(glue: Glue, vehicles: { Vec }, ignore: Model?, height: nu
 			end
 		end
 		local size = glue.state.size
-		local clearance = Vector3.new(size.X / 2, size.Y, size.Z / 2)
-		if not Place.pathClear({ door, vec(floor) }, vehicles, vec(clearance), C.ExitGap / 2) then
+		local clearance = V.new(C.ExitGap, height, C.ExitGap)
+		if not apart(vehicles, door, vec(floor), V.new(0, 0, -1), clearance, vec(size)) then
 			return nil
 		end
 		return vec(floor)
@@ -123,7 +145,14 @@ end
 function Landing.exits(glue: Glue, car: Car, frame: CFrame, count: number, height: number): { Place.Exit }?
 	local vehicles = others(glue, car)
 	if
-		not Place.pathClear({ vec(frame.Position) }, vehicles, vec(glue.state.size), 0) or not deck(glue, car, frame)
+		not apart(
+			vehicles,
+			vec(frame.Position),
+			vec(frame.Position),
+			vec(frame.LookVector),
+			vec(glue.state.size),
+			vec(glue.state.size)
+		) or not deck(glue, car, frame)
 	then
 		return nil
 	end
@@ -144,7 +173,16 @@ end
 
 function Landing.valid(glue: Glue, car: Car, exit: Place.Exit, model: Model, height: number): boolean
 	local vehicles = others(glue, car)
-	if not Place.pathClear({ vec(car.root.Position) }, vehicles, vec(glue.state.size), 0) then
+	if
+		not apart(
+			vehicles,
+			vec(car.root.Position),
+			vec(car.root.Position),
+			vec(car.root.CFrame.LookVector),
+			vec(glue.state.size),
+			vec(glue.state.size)
+		)
+	then
 		return false
 	end
 	local floor = support(glue, vehicles, model, height)(exit.door, V.new(exit.floor.x, exit.door.y, exit.floor.z))

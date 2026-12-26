@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
 local SayOnce = require("../../ReplicatedStorage/DalbitShared/SayOnce")
+local SkyCarTypes = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarTypes")
 local Names = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
 local PilotNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilotNames")
 local Pilots = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilots")
@@ -220,6 +221,36 @@ local function secure(glue: Glue, car: Car, op: Operation, h: Humanoid)
 	say(car.id .. "loose", "SkyCarRecovery: holding car " .. car.id .. " for a safe cabin exit")
 end
 
+-- If a ceiling prevents a level turn, descend in the original column first.
+-- Prove the lower turn and transfer as well. After the descent, tick rechecks
+-- the whole site and the roster before committing the next leg.
+local function stage(glue: Glue, car: Car, plan: Path.Plan, heading: SkyCarTypes.Vec, size: SkyCarTypes.Vec): Path.Plan?
+	local at = plan.liftFrom
+	local level = plan.to.pos.y + C.Climb
+	if level >= at.y then
+		return nil
+	end
+	local lower = V.new(at.x, level, at.z)
+	local nextFrom = Place.spotPad(lower, car.restLook, C)
+	local nextTo = table.clone(plan.to)
+	if not Place.transfer(nextFrom, nextTo, lower, C) then
+		return nil
+	end
+	local config = Place.moveConfig(C, P.SetDownTime)
+	local ok, transfer = pcall(Path.plan, nextFrom, nextTo, config, car.restLook)
+	if
+		not ok
+		or not Landing.clear(glue, car, { at, lower }, car.restLook)
+		or not Landing.clear(glue, car, { lower, lower }, nil)
+		or not Landing.clear(glue, car, Place.corridor(transfer, transfer.liftTime, size), heading)
+	then
+		return nil
+	end
+	local target = Place.spotPad(V.sub(lower, V.scale(V.UP, C.HoverLow)), car.restLook, C)
+	local accepted, descent = pcall(Path.plan, Flights.here(car, C.HoverLow), target, config, car.restLook, true)
+	return if accepted then descent else nil
+end
+
 local function search(glue: Glue, car: Car, op: Operation, count: number, height: number)
 	local size = vec(glue.state.size)
 	local at = vec(car.root.Position)
@@ -229,7 +260,7 @@ local function search(glue: Glue, car: Car, op: Operation, count: number, height
 		if #op.points > 0 then
 			say(car.id .. "held", "SkyCarRecovery: no clear route for car " .. car.id .. ", retrying")
 		end
-		op.points = Place.destinations(at, pads, P, room)
+		op.points = Place.destinations(at, pads, P, room, car.restLook)
 		op.index = 1
 	end
 	local point = op.points[op.index]
@@ -239,45 +270,61 @@ local function search(glue: Glue, car: Car, op: Operation, count: number, height
 		return
 	end
 	local to = Place.spotPad(vec(ground), car.restLook, C)
-	for _, pad in pads do
-		if not Place.pathClear({ to.pos }, { pad.pos }, size, 0) then
-			return
-		end
-	end
 	local vertical = ground.X == car.root.Position.X and ground.Z == car.root.Position.Z
 	local from = Flights.here(car, C.HoverLow)
-	if not vertical then
-		from.pos = V.sub(at, V.scale(V.UP, C.HoverLow))
-		-- A level transfer, then descent. A short lateral move over a deep drop
-		-- must not grow a long horizontal curve from the vertical separation.
-		local top = math.max(from.pos.y, to.pos.y) + C.Climb
-		from.climb, to.climb = top - from.pos.y, top - to.pos.y
-		local heading = V.unit(V.flat(V.sub(to.pos, at)))
-		if heading == nil then
-			return
-		end
-		from.out, to.out = heading, V.scale(heading, -1)
+	if not vertical and not Place.transfer(from, to, at, C) then
+		return
 	end
 	local ok, plan = pcall(Path.plan, from, to, Place.moveConfig(C, P.SetDownTime), car.restLook, vertical)
 	if not ok then
 		say(car.id .. "plan", "SkyCarRecovery: refused path for car " .. car.id .. ": " .. tostring(plan))
 		return
 	end
-	local destination = Frames.restFrame(to, C.HoverLow, Path.restLook(plan))
-	if
-		Landing.exits(glue, car, destination, count, height) == nil
-		or not Landing.clear(glue, car, Place.corridor(plan, 0, size))
-	then
+	local heading = Path.restLook(plan)
+	for _, pad in pads do
+		if
+			not Place.passes(
+				plan.landTo,
+				plan.landTo,
+				heading,
+				size,
+				{ pos = pad.pos, look = pad.out, up = V.UP },
+				size
+			)
+		then
+			return
+		end
+	end
+	local destination = Frames.restFrame(to, C.HoverLow, heading)
+	if Landing.exits(glue, car, destination, count, height) == nil then
 		return
 	end
+	if
+		(not vertical and not Landing.clear(glue, car, { at, plan.p0 }, nil))
+		or not Landing.clear(glue, car, Place.corridor(plan, plan.liftTime, size), heading)
+	then
+		if vertical then
+			return
+		end
+		local descent = stage(glue, car, plan, heading, size)
+		if descent == nil then
+			return
+		end
+		plan, heading, vertical = descent, car.restLook, true
+	end
 	op.points = {}
-	Flights.recover(car, plan, glue.now(), vertical, function(nextPosition: Vector3)
+	Flights.recover(car, plan, glue.now(), vertical, function(nextPosition: Vector3, since: number)
 		local standing = Cabin.standing(car)
 		return current(glue, car, op)
 			and standing ~= nil
 			and #standing == 0
 			and next(op.unresolved) == nil
-			and Landing.clear(glue, car, { vec(car.root.Position), vec(nextPosition) })
+			and Landing.clear(
+				glue,
+				car,
+				{ vec(car.root.Position), vec(nextPosition) },
+				if vertical or since >= plan.liftTime then heading else nil
+			)
 	end)
 end
 

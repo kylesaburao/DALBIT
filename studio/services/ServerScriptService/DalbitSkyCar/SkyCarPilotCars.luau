@@ -44,7 +44,13 @@ type Vec = SkyCarTypes.Vec
 type Pad = SkyCarTypes.Pad
 
 -- a scripted flight (a drop-in, a set-down, a sink, a fly-off): its plan from Start, the pad it ends on and what follows
-export type Flight = { plan: SkyCarPath.Plan, start: number, to: Pad, done: () -> (), clear: ((Vector3) -> boolean)? }
+export type Flight = {
+	plan: SkyCarPath.Plan,
+	start: number,
+	to: Pad,
+	done: () -> (),
+	clear: ((Vector3, number) -> boolean)?,
+}
 export type Recovery = {
 	dismiss: boolean,
 	points: { Vec },

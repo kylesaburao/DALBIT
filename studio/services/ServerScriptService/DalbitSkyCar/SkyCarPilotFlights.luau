@@ -132,7 +132,7 @@ function SkyCarPilotFlights.recover(
 	plan: SkyCarPath.Plan,
 	now: number,
 	vertical: boolean,
-	clear: (Vector3) -> boolean
+	clear: (Vector3, number) -> boolean
 )
 	launch(car, plan, STATE.Flying, now, function() end, vertical)
 	local flight = car.flight
@@ -150,7 +150,7 @@ function SkyCarPilotFlights.tick(car: PilotCar, now: number)
 	local clear = flight.clear
 	if clear ~= nil then
 		local p = SkyCarPath.pose(flight.plan, since).pos
-		if not clear(Vector3.new(p.x, p.y, p.z)) then
+		if not clear(Vector3.new(p.x, p.y, p.z), since) then
 			car.flight = nil
 			SkyCarPilotFlights.hold(car)
 			return
