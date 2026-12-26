@@ -42,7 +42,12 @@ local function expect(ok: boolean, what: string)
 	end
 end
 
-type Seen = { closed: { [number]: string }, mine: { [number]: MixLineView.Mine }, panel: MixLinePanel.Published? }
+type Seen = {
+	strip: MixLineView.Strip?,
+	closed: { [number]: string },
+	mine: { [number]: MixLineView.Mine },
+	panel: MixLinePanel.Published?,
+}
 type Rig = { line: MixLine.MixLine, clock: { now: number }, seen: Seen, locked: { [number]: boolean } }
 
 local function newRig(): Rig
@@ -92,7 +97,9 @@ local function newRig(): Rig
 			may = function(id)
 				return locked[id] ~= true
 			end,
-			renew = nil,
+			renew = function(_id)
+				return true
+			end,
 		},
 		pay = {
 			job = function(_id)
@@ -119,12 +126,17 @@ local function newRig(): Rig
 		distanceToSpot = function(_id)
 			return nil
 		end,
-		publish = function(_strip, mine, panel)
+		publish = function(strip, mine, panel)
+			seen.strip = strip
 			seen.mine, seen.panel = mine, panel
 		end,
 		say = function(_reason, _message) end,
 	})
 	return { line = line, clock = clock, seen = seen, locked = locked }
+end
+
+local function stripOf(rig: Rig): MixLineView.Strip
+	return assert(rig.seen.strip, "no strip was published")
 end
 
 local function panelOf(rig: Rig): MixLinePanel.Published
@@ -215,7 +227,7 @@ test("a decisive late ballot before the next tick leaves the DJ playing", functi
 	eq(panelOf(rig).hall.skipRefusal, MixLineNames.Refusal.VoteSpent, "the failed vote is spent")
 end)
 
-local function votingHandover(pair: boolean): (Rig, number)
+local function finalSongVote(pair: boolean, waiter: boolean): (Rig, number)
 	local Turns, Rating = MixConfig.Turn, MixNames.Rating
 	local rig = newRig()
 	inHall(rig, { 1, 2, 3, 4 })
@@ -225,7 +237,9 @@ local function votingHandover(pair: boolean): (Rig, number)
 		rig.line.invite(1, 5)
 		rig.line.accept(5)
 	end
-	rig.line.join(2)
+	if waiter then
+		rig.line.join(2)
+	end
 	local start = rig.clock.now + VoteCfg.NotBeforeSeconds
 	for _ = 1, Turns.Songs - 1 do
 		rig.line.onRated(Deck.A, Rating.Clean, { 1 })
@@ -244,9 +258,67 @@ local function votingHandover(pair: boolean): (Rig, number)
 	return rig, start
 end
 
+local function rolloverVote(fill: boolean): (Rig, number)
+	local rig, start = finalSongVote(false, false)
+	local original = stripOf(rig)
+	local tenure = rig.line.tenure()
+	if fill then
+		rig.line.onFilled(Deck.B)
+	else
+		rig.line.onLouder(Deck.B)
+	end
+	eq(rig.line.stateOf(1), LineState.OnDecks, "the DJ carries on")
+	expect(rig.line.tenure() ~= tenure, "a fresh turn starts")
+	rig.line.voteStart(4)
+	eq(panelOf(rig).hall.skipRefusal, MixLineNames.Refusal.VoteRunning, "no overlapping vote")
+	eq(panelOf(rig).mine[4].voted, false, "the refused start casts no ballot")
+	local strip = stripOf(rig)
+	eq(strip.voteText, original.voteText, "the original tally survives")
+	eq(strip.voteEndsAt, start + VoteCfg.Seconds, "the original deadline survives")
+	return rig, start + VoteCfg.Seconds
+end
+
+test("a carried vote can still pass before its deadline", function()
+	local rig = rolloverVote(false)
+	rig.line.vote(4, true)
+	eq(stripOf(rig).result, Words.DjSkipped, "the original vote passes")
+	eq(rig.seen.mine[1].barEndsAt, rig.clock.now + VoteCfg.BarSeconds, "the DJ is barred")
+end)
+
+test("a carried timeout leaves one vote for the fresh turn after its own opening delay", function()
+	for _, fill in { false, true } do
+		local rig, deadline = rolloverVote(fill)
+		local opens = rig.clock.now + VoteCfg.NotBeforeSeconds
+		rig.clock.now = deadline
+		rig.line.tick()
+		eq(stripOf(rig).result, Words.VoteFailed, "the carried vote expires at its deadline")
+		eq(panelOf(rig).hall.skipRefusal, MixLineNames.Refusal.TooEarly, "the fresh vote is unspent")
+		eq(panelOf(rig).hall.skipOpensAt, opens, "opening measured from rollover")
+		rig.clock.now = opens - 1
+		rig.line.voteStart(2)
+		eq(panelOf(rig).hall.skipRefusal, MixLineNames.Refusal.TooEarly, "refused just before opening")
+		rig.clock.now = opens
+		rig.line.tick()
+		eq(stripOf(rig).canSkip, true, "the server permits a new vote")
+		eq(panelOf(rig).hall.skipRefusal, nil, "the panel permits a new vote")
+		rig.line.voteStart(2)
+		eq(stripOf(rig).voteEndsAt, opens + VoteCfg.Seconds, "a new ballot starts")
+		if fill then
+			rig.line.vote(3, true)
+			rig.line.vote(4, true)
+			eq(stripOf(rig).result, Words.DjSkipped, "the new vote passes")
+		else
+			rig.clock.now += VoteCfg.Seconds
+			rig.line.tick()
+			eq(stripOf(rig).result, Words.VoteFailed, "the new vote expires")
+			eq(panelOf(rig).hall.skipRefusal, MixLineNames.Refusal.VoteSpent, "only one vote per turn")
+		end
+	end
+end)
+
 test("a host who leaves after the final count shares the outgoing vote with the guest", function()
 	for _, pass in { true, false } do
-		local rig, start = votingHandover(true)
+		local rig, start = finalSongVote(true, true)
 		rig.line.seatEnded(1, MixLineNames.SeatEnd.Asked)
 		eq(rig.seen.closed[1], nil, "host awaits the vote")
 		eq(rig.line.pendingVote(1), true, "host SHIFT protected")
@@ -271,7 +343,7 @@ end)
 test("handover settles the outgoing SHIFT only when the vote resolves", function()
 	for _, delay in { 0, VoteCfg.Seconds, VoteCfg.Seconds + 0.01 } do
 		local pass = delay == 0
-		local rig, start = votingHandover(false)
+		local rig, start = finalSongVote(false, true)
 		rig.line.takeDecks(2)
 		rig.line.onLouder(Deck.B)
 		eq(rig.line.stateOf(2), MixNames.LineState.OnDecks, "the incoming DJ takes over immediately")

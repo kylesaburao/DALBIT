@@ -108,7 +108,6 @@ local function rollover(line: Line, now: number, events: { Event })
 	fresh.guest, fresh.may, fresh.invite, fresh.dealt = old.guest, old.may, old.invite, old.dealt
 	local vote = line.vote
 	if vote ~= nil and vote.turn == old then
-		fresh.voteSpent = true
 		vote.turn = fresh
 	end
 	line.turn = fresh
