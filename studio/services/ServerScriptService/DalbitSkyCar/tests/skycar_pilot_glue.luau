@@ -268,29 +268,48 @@ test("candidates: beside, then the other side, then rings nearest first within S
 	check(last > P.SpotReach - P.SpotStep, "the rings stop short of SpotReach")
 end)
 
-test(
-	"the sky point: SkyOut out and SkyHeight up, facing the spot; drop-in and set-down plans pose on their pads",
-	function()
-		local away = V.new(0, 0, 1)
-		local sky = SkyCarPilotPlace.skyPad(AT, away, C)
-		near(sky.pos, V.new(AT.x, AT.y + P.SkyHeight, AT.z + P.SkyOut), "the sky point")
-		near(sky.out, V.scale(away, -1), "the sky point does not face the spot")
-		local spot = SkyCarPilotPlace.spotPad(AT, away, C)
-		for _, pair in { { sky, spot }, { spot, sky } } do
-			local plan = SkyCarPath.plan(pair[1], pair[2], C, pair[1].out)
-			local endPose = SkyCarPath.pose(plan, SkyCarPath.duration(plan))
-			near(endPose.pos, V.add(pair[2].pos, V.new(0, C.HoverLow, 0)), "a plan that does not end on its pad")
-		end
-		-- a set-down: from where the car hovers to the ground straight below it
-		local hover = SkyCarPilotPlace.spotPad(V.add(AT, V.new(0, 40, 0)), away, C)
-		hover.climb = C.HoverLow
-		local plan = SkyCarPath.plan(hover, spot, C, away)
-		for t = 0, SkyCarPath.duration(plan), 0.5 do
-			local p = SkyCarPath.pose(plan, t).pos
-			check(p.x == p.x and p.y == p.y and p.z == p.z, "a straight-down set-down poses NaN at " .. t)
-		end
+test("the sky point: SkyOut out and SkyHeight up, facing the spot; ordinary plans pose on their pads", function()
+	local away = V.new(0, 0, 1)
+	local sky = SkyCarPilotPlace.skyPad(AT, away, C)
+	near(sky.pos, V.new(AT.x, AT.y + P.SkyHeight, AT.z + P.SkyOut), "the sky point")
+	near(sky.out, V.scale(away, -1), "the sky point does not face the spot")
+	local spot = SkyCarPilotPlace.spotPad(AT, away, C)
+	for _, pair in { { sky, spot }, { spot, sky } } do
+		local plan = SkyCarPath.plan(pair[1], pair[2], C, pair[1].out)
+		local endPose = SkyCarPath.pose(plan, SkyCarPath.duration(plan))
+		near(endPose.pos, V.add(pair[2].pos, V.new(0, C.HoverLow, 0)), "a plan that does not end on its pad")
 	end
-)
+end)
+
+test("set-down and sink: server and replicated poses descend in place without reversing", function()
+	local look = V.new(1, 0, 0)
+	local ground = SkyCarPilotPlace.spotPad(AT, look, C)
+	local seconds = P.SetDownTime
+	for _, height in { 10, 300, 790 } do
+		local from = SkyCarPilotPlace.spotPad(V.add(AT, V.new(0, height, 0)), look, C)
+		from.climb = C.HoverLow
+		local server = SkyCarPath.plan(from, ground, SkyCarPilotPlace.moveConfig(C, seconds), look, true)
+		local client = SkyCarPath.replan(from, ground, C, look, seconds, true)
+		eq(SkyCarPath.duration(server), seconds, "configured duration")
+		near(SkyCarPath.pose(server, 0).pos, from.pos, "starts at the held root")
+		local previous = SkyCarPath.pose(server, 0)
+		for i = 0, 900 do
+			local t = seconds * i / 900
+			local pose, motion = SkyCarPath.pose(server, t)
+			local replica = SkyCarPath.pose(client, t)
+			eq(motion.phase, SkyCarPath.Phase.Descent, "no lift or glide")
+			near(pose.pos, V.new(AT.x, pose.pos.y, AT.z), "straight down")
+			check(pose.pos.y <= previous.pos.y + EPS, "upward movement")
+			check(V.dot(pose.look, previous.look) > 1 - EPS, "heading reversed")
+			near(pose.look, look, "held heading")
+			near(replica.pos, pose.pos, "replicated position")
+			near(replica.look, pose.look, "replicated heading")
+			previous = pose
+		end
+		near(previous.pos, V.add(AT, V.new(0, C.HoverLow, 0)), "final flying hover")
+		near(SkyCarPath.restLook(server), look, "landing heading")
+	end
+end)
 
 test("seats: the pilot takes a free centre seat nearest them; a passenger never takes the last free centre", function()
 	local centres = SkyCarPilotPlace.centres(C.Seats, C.SeatsPerBench)
@@ -345,7 +364,7 @@ test("moves' times: each scripted move lasts its own Kit time, the fleet's Fligh
 	local clone = table.clone(C)
 	clone.FlightTime = P.DropTime
 	local server = SkyCarPath.plan(sky, spot, SkyCarPilotPlace.moveConfig(C, P.DropTime), sky.out)
-	local client = SkyCarPath.plan(sky, spot, clone, sky.out)
+	local client = SkyCarPath.replan(sky, spot, C, sky.out, clone.FlightTime, false)
 	for _, t in { 0, P.DropTime / 3, P.DropTime / 2, P.DropTime } do
 		near(SkyCarPath.pose(server, t).pos, SkyCarPath.pose(client, t).pos, "client and server disagree at " .. t)
 	end
