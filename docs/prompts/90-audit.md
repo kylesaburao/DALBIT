@@ -46,3 +46,14 @@ Director decision: give each new independent journal a unique suffix that
 survives restarts. Preserve existing records and owner grouping. Check new
 and returning writers, linked worktrees, retries and dashboard consumers
 with isolated fixtures.
+
+## ACCOUNT-17 and VD-13
+
+“For the goal-save fix, some old incomplete goals may have been paid before the record was overwritten. Which migration rule should I plan for? This won’t change live data or publish the game.”
+
+“Preserve progress and honor the next legitimate completion once, accepting a possible historical duplicate”
+
+Keep known payment evidence, including completed goals. For an incomplete
+legacy goal whose payment is unknowable, grant once on its next legitimate
+completion. No retroactive credit or profile wipe. Production rollout still
+requires compatible writers and verified retry behavior.
