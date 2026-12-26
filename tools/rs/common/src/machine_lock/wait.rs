@@ -13,7 +13,7 @@ struct State {
     /// Set once the caller has taken its slot; a thread that locks after that frees its file.
     done: bool,
     /// Files locked while `done` was unset, in lock order.
-    collected: Vec<File>,
+    collected: Vec<(usize, File)>,
     /// Threads whose lock call failed.
     failed: usize,
     /// The first such failure.
@@ -33,7 +33,7 @@ fn poisoned() -> io::Error {
 /// thread per file blocks on its lock; the first to lock is kept, and a thread whose lock succeeds after that unlocks
 /// and closes its file. The threads own their files. Fails when `busy` is empty or every thread's lock failed (the
 /// Python waits forever there).
-pub(super) fn await_any(busy: Vec<File>) -> io::Result<File> {
+pub(super) fn await_any(busy: Vec<(usize, File)>) -> io::Result<(usize, File)> {
     let total = busy.len();
     if total == 0 {
         return Err(io::Error::new(
@@ -42,11 +42,18 @@ pub(super) fn await_any(busy: Vec<File>) -> io::Result<File> {
         ));
     }
     let shared: Shared = Arc::new((Mutex::new(State::default()), Condvar::new()));
-    for file in busy {
-        let shared = Arc::clone(&shared);
-        thread::Builder::new()
+    for (index, file) in busy {
+        let waiter = Arc::clone(&shared);
+        if let Err(error) = thread::Builder::new()
             .name(WAITER_NAME.to_owned())
-            .spawn(move || wait_slot(file, &shared))?;
+            .spawn(move || wait_slot(index, file, &waiter))
+        {
+            // Existing waiters may outlive this call. Release any wins and reject later ones.
+            let mut state = shared.0.lock().map_err(|_| poisoned())?;
+            state.done = true;
+            state.collected.clear();
+            return Err(error);
+        }
     }
     let (mutex, cond) = &*shared;
     let mut state = mutex.lock().map_err(|_| poisoned())?;
@@ -60,14 +67,14 @@ pub(super) fn await_any(busy: Vec<File>) -> io::Result<File> {
     let mut collected = std::mem::take(&mut state.collected).into_iter();
     drop(state);
     let kept = collected.next().ok_or_else(poisoned)?;
-    for extra in collected {
+    for (_, extra) in collected {
         release(extra);
     }
     Ok(kept)
 }
 
 /// One waiter thread: blocks on `file`'s lock, then hands it over or, once the wait is over, frees it.
-fn wait_slot(file: File, shared: &Shared) {
+fn wait_slot(index: usize, file: File, shared: &Shared) {
     let (mutex, cond) = &**shared;
     let locked = lock(&file, Mode::Exclusive);
     let Ok(mut state) = mutex.lock() else {
@@ -80,7 +87,7 @@ fn wait_slot(file: File, shared: &Shared) {
             cond.notify_all();
         }
         Ok(()) if !state.done => {
-            state.collected.push(file);
+            state.collected.push((index, file));
             cond.notify_all();
         }
         Ok(()) => {

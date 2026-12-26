@@ -341,3 +341,36 @@ fn multi_slot_takers_do_not_deadlock() {
     b.join().unwrap();
     wait_until("every slot to be free", || single.probe_held().unwrap().is_empty());
 }
+
+#[test]
+fn inherited_batch_never_opens_queue() {
+    let path = pool_path("inherited_batch_never_opens_queue");
+    let pool = Pool::new(&path, Some(2), 2).unwrap();
+    let slots = pool.take_many(2).unwrap();
+    assert_eq!(slots.len(), 2);
+    assert!(slots.iter().all(common::machine_lock::Slot::is_inherited));
+    assert!(!path.exists());
+    for slot in slots {
+        pool.release(slot).unwrap();
+    }
+}
+
+#[test]
+fn partial_error_returns_inherited_credit_machine_slot_and_locks() {
+    let path = pool_path("partial_error_returns_inherited_credit_machine_slot_and_locks");
+    let pool = Pool::new(&path, Some(3), 1).unwrap();
+    let broken = slot_path(&path, 1);
+    fs::create_dir(&broken).unwrap();
+    pool.take_many(3).unwrap_err();
+    assert!(has_contents(&slot_path(&path, 0)), "first slot was claimed");
+    for lock in [&path, &multi_path(&path), &slot_path(&path, 0)] {
+        fs::File::open(lock).unwrap().try_lock().unwrap();
+    }
+    fs::remove_dir(broken).unwrap();
+    let slots = pool.take_many(3).unwrap();
+    assert!(slots[0].is_inherited());
+    assert_eq!(pool.probe_held().unwrap().len(), 2);
+    for slot in slots {
+        pool.release(slot).unwrap();
+    }
+}
