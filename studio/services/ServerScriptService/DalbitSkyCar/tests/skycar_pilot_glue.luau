@@ -880,6 +880,130 @@ test("Gust overhang: refuse overlapping parallel drop and sweep a turned lateral
 	check(not SkyCarPilotPlace.passes(plan.p3, plan.landTo, heading, size, atEnd, size), "crosswise car ignored")
 end)
 
+test("delayed placement rejects a foreign SeatPart despite stale local Occupant", function()
+	local w = recoveryWorld(1)
+	local h = w.car.occupants[1]
+	local seat = h.SeatPart
+	local foreign = recoveryWorld(1).car.seats[1]
+	w.floor, w.low = true, true
+	w.start(true)
+	w.tick()
+	seat.Occupant = h
+	h.SeatPart = foreign
+	foreign.Occupant = h
+	w.pending[1]()
+	w.tick()
+	check(w.stood == 0 and #w.pending == 1 and foreign.Occupant == h and h.SeatPart == foreign, "foreign rider moved")
+end)
+
+test("a stale Occupant alone cannot authorize a delayed stand or drop the unresolved rider", function()
+	local w = recoveryWorld(1)
+	local h = w.car.occupants[1]
+	local seat = h.SeatPart
+	w.floor, w.low = true, true
+	w.start(true)
+	w.tick()
+	seat.Occupant = h
+	w.pending[1]()
+	w.tick()
+	w.tick()
+	check(w.stood == 0 and #w.pending == 1 and w.done == 0, "released during disagreement")
+	seat.Occupant = nil
+	w.tick()
+	w.pending[2]()
+	w.tick()
+	check(w.stood == 1 and #w.pending == 2 and w.done == 1, "missing or duplicate stand")
+end)
+
+local function interrupted()
+	local w = recoveryWorld(1)
+	local h = w.car.occupants[1]
+	local seat = h.SeatPart
+	w.floor, w.low = true, true
+	w.start(true)
+	w.tick()
+	w.floor = false
+	w.pending[1]()
+	w.floor = true
+	h.SeatPart = seat
+	check(seat.Occupant == nil and next(w.car.occupants) == nil and #w.standing == 0, "uncleared fixture")
+	return w, h, seat
+end
+
+test("stale own SeatPart holds until detachment, then stands once before departure", function()
+	local w, h = interrupted()
+	for _ = 1, 2 do
+		w.tick()
+		check(
+			w.done == 0 and w.stood == 0 and #w.pending == 1 and w.car.flight == nil and w.casts == 0,
+			"disagreement released rider"
+		)
+	end
+	h.SeatPart = nil
+	w.tick()
+	w.tick()
+	check(w.done == 0 and #w.pending == 2, "retry missing or duplicated")
+	w.pending[2]()
+	w.tick()
+	w.tick()
+	check(w.done == 1 and w.stood == 1 and #w.pending == 2, "wrong terminal counts")
+end)
+
+test("stale rider cannot unseat the replacement, reclaim a foreign seat or move a departed body", function()
+	local w, h, seat = interrupted()
+	local replacement = recoveryWorld(1).car.occupants[1]
+	seat.Occupant = replacement
+	replacement.SeatPart = seat
+	w.car.occupants[1] = replacement
+	w.tick()
+	w.tick()
+	check(w.done == 0 and #w.pending == 1 and seat.Occupant == replacement, "replacement released on stale claim")
+	h.SeatPart = nil
+	w.tick()
+	check(#w.pending == 3 and w.done == 0, "fresh roster omitted rider")
+	for _, reason in { "death", "replacement", "transfer" } do
+		local stale, old = interrupted()
+		local model = old.Parent
+		local foreign = recoveryWorld(1).car.seats[1]
+		if reason == "death" then
+			old.Health = 0
+		elseif reason == "replacement" then
+			old.Parent = {}
+		else
+			old.SeatPart = foreign
+			foreign.Occupant = old
+		end
+		stale.car.occupants[1] = old
+		stale.standing = { model }
+		stale.tick()
+		check(#stale.pending == 1 and stale.done == 1 and stale.stood == 0, reason)
+		if reason == "transfer" then
+			check(foreign.Occupant == old and old.SeatPart == foreign, "foreign rider stolen")
+		end
+	end
+end)
+
+test("Sink waits for conflicting pointers and keeps a genuinely reseated passenger", function()
+	local w = recoveryWorld(1)
+	local h = w.car.occupants[1]
+	local seat = h.SeatPart
+	w.start(false)
+	w.floor, w.low = true, true
+	w.car.recovery.unresolved[h] = h.Parent
+	seat.Occupant = nil
+	w.car.occupants[1] = nil
+	w.tick()
+	w.tick()
+	check(not w.prompts and w.car.recovery ~= nil, "Sink unlocked while seat unknown")
+	seat.Occupant = h
+	w.car.occupants[1] = h
+	w.tick()
+	check(
+		w.prompts and seat.Occupant == h and #w.pending == 0 and w.record().reserveAt == nil,
+		"reseated passenger ejected"
+	)
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("skycar_pilot_glue: " .. table.concat(failed, ", "))
