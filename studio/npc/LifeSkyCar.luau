@@ -530,42 +530,49 @@ local function rideOut(members: { Member }, trip: Trip, ride: Rules.Ride, door: 
 end
 
 -- a leaving party's car held while it walks to the board points: finished if the party leaves the house first
-local function holdWatch(p: Party, car: { [string]: any })
-	while S.alive and S.partySet[p] and p.skyCarLeave == car and car.ride.phase == Rules.Phase.Board do
+local function holdWatch(p: Party, car: Rules.Booking)
+	Rules.watch(p, car, function()
+		return S.alive and S.partySet[p] == true
+	end, function()
 		task.wait(C.Tick)
-	end
-	if car.ride.phase == Rules.Phase.Board and p.skyCarLeave == car then
-		carApi().finish(car.trip)
-	end
+	end)
 end
 
--- a leaving party's car, booked: its claims go and it walks to the board points; nil when no car or door
-local function bookOut(p: Party, now: number): { [string]: any }?
+-- a leaving party's car, booked: its claims go and it walks to the board points; false when no car or door
+local function bookOut(p: Party, now: number): boolean
 	local h = houseHost()
 	if h == nil or carsOff() or not eligible(p, h) or p.leaveFloor ~= nil or p.calling or p.depart ~= nil then
-		return nil
+		return false
 	end
 	if #p.members == 0 or LifeParties.floorOf(p) ~= h.floor or not Rules.takes(SC.LeaveShare, S.rng:NextNumber()) then
-		return nil
+		return false
 	end
 	local api = trips()
 	local trip = if api ~= nil and api.ready(SC.HouseBay, SC.ParkBay)
 		then api.book(SC.HouseBay, SC.ParkBay, #p.members)
 		else nil
 	if trip == nil then
-		return nil
+		return false
 	end
-	local door = doorFor(trip.exitPoints)
-	if door == nil then
-		carApi().finish(trip)
-		return nil
-	end
-	Claims.releaseAll(p)
-	p.group, p.area = nil, nil
-	walkTo(p, trip.boardPoints, What.Board)
-	local car = { trip = trip, ride = Rules.new(now), door = door }
-	task.spawn(holdWatch, p, car)
-	return car
+	local car = {
+		trip = trip,
+		ride = Rules.new(now),
+		door = nil :: Door?,
+		finish = function()
+			carApi().finish(trip)
+		end,
+	}
+	return Rules.hold(p, car, function()
+		car.door = doorFor(trip.exitPoints)
+		if car.door == nil or not S.alive or not S.partySet[p] then
+			return false
+		end
+		Claims.releaseAll(p)
+		p.group, p.area = nil, nil
+		walkTo(p, trip.boardPoints, What.Board)
+		task.spawn(holdWatch, p, car)
+		return true
+	end)
 end
 
 function LifeSkyCar.leaveStep(p: Party, now: number): boolean
@@ -573,9 +580,8 @@ function LifeSkyCar.leaveStep(p: Party, now: number): boolean
 		return false
 	end
 	if p.skyCarLeave == nil then
-		local car = bookOut(p, now)
-		p.skyCarLeave = if car ~= nil then car else false
-		return car ~= nil
+		p.skyCarLeave = false
+		return bookOut(p, now)
 	end
 	local car = p.skyCarLeave
 	local trip: Trip = car.trip
@@ -585,17 +591,24 @@ function LifeSkyCar.leaveStep(p: Party, now: number): boolean
 		end,
 		out = function() end, -- not before go: the ride's own (rideOut)
 		back = function()
-			carApi().finish(trip)
-			p.skyCarLeave = false
+			Rules.release(p, car)
 			warn(MODULE .. "party " .. tostring(p.id) .. "'s car did not leave MOONLIGHT; it takes the lift")
 		end,
 	}
-	local action = runTrip(car.ride, trip, now, allDone(p), fx)
-	if action == ACTION.Go then
+	local count = 0
+	for _, result in LifeParties.results(p) do
+		count += 1
+		if not result.ok then
+			fx.back()
+			return false
+		end
+	end
+	local action = runTrip(car.ride, trip, now, count == #p.members, fx)
+	if action == ACTION.Go and Rules.transfer(p, car) then
 		local riders = p.members
 		p.members, p.boarding = {}, true
-		Machine.handle(p, Event.Arrived, now, C, S.rng)
 		task.spawn(rideOut, riders, trip, car.ride, car.door)
+		Machine.handle(p, Event.Arrived, now, C, S.rng)
 	end
 	return action ~= ACTION.Back
 end

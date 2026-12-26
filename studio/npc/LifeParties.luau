@@ -15,6 +15,7 @@
 --   LifeParties.removeParty(p, keepGuests) -- out of the books: claims, jobs, the host's queue, its lift tickets, its
 --                             -- visit (Celeb.gone); its guests go too unless a lift takes them, and always the guests
 --                             -- its walk out went on without (p.lateGuests, LifeLeave)
+--   LifeParties.releaseCar(p) -- return a waiting departure, leaving a boarded trip to its ride
 --   LifeParties.finishArrival(p) -- hand an arrival's lift ticket back (ticket.done)
 --   LifeParties.despawn(m), handOver(m, guests, out) -- a guest gone (its claims, held food and look freed), or handed
 --                             -- to the street with its step out of the car (StreetGuests.hand)
@@ -34,6 +35,7 @@
 -- Kit values: Kit.Npc (ClubberUmbra, ClubberDancerLooks, CrowdFolder, VipLookAttribute, FloorBand, PartyGap, PartyRow,
 -- Venues).
 -- Mirror of studio/npc/LifeParties.luau in the project folder.
+local SkyCarPartyRules = require("./SkyCarPartyRules")
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
 local S = require(DalbitNpcs.LifeState) :: any
@@ -247,6 +249,13 @@ local function newParty(a: any, now: number, event: boolean?): Party
 	return p
 end
 
+function LifeParties.releaseCar(p: Party)
+	local car = p.skyCarLeave
+	if type(car) == "table" then
+		SkyCarPartyRules.release(p, car)
+	end
+end
+
 -- the party leaves the house's books: claims, jobs, the host's queue and its lift tickets (an arrival's, or a hold on a
 -- car it was boarding); its guests go too unless a lift takes them
 local function removeParty(p: Party, keepGuests: boolean?)
@@ -254,6 +263,7 @@ local function removeParty(p: Party, keepGuests: boolean?)
 		return
 	end
 	S.partySet[p] = nil
+	LifeParties.releaseCar(p)
 	local i = table.find(S.parties, p)
 	if i then
 		table.remove(S.parties, i)

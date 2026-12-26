@@ -4,6 +4,8 @@
 -- keep-out. Pure Luau, no Roblox API: values, the trip's state names and the roster come in, so the offline tests drive
 -- it (studio/npc/tests/skycarlife.luau). LifeSkyCar is its runtime glue.
 --
+--   hold(party, car, setup): publish the pending departure before setup can schedule its watcher.
+--   release(party, car): finish a still-owned booking once. transfer gives it to the ride instead.
 --   SkyCarPartyRules.takes(share, u) -> boolean  -- a party drawn u (0 to 1) takes a car at share (Kit.Npc.SkyCar's
 --                                    -- ArriveShare or LeaveShare): u under share
 --   SkyCarPartyRules.new(now) -> Ride            -- a trip's steps for a party, from booking: Board, since now
@@ -103,6 +105,44 @@ local AXIS = table.freeze({ X = "x", Y = "y" })
 
 SkyCarPartyRules.Phase = PHASE
 SkyCarPartyRules.Action = ACTION
+
+-- Parties are extensible Life records. The booking itself is the identity,
+-- so a delayed cleanup cannot finish the next trip on the same vehicle.
+type Party = { [string]: any }
+export type Booking = { finish: () -> () }
+
+function SkyCarPartyRules.transfer(party: Party, car: Booking): boolean
+	if party.skyCarLeave ~= car then
+		return false
+	end
+	party.skyCarLeave = false
+	return true
+end
+
+function SkyCarPartyRules.release(party: Party, car: Booking)
+	if SkyCarPartyRules.transfer(party, car) then
+		car.finish()
+	end
+end
+
+function SkyCarPartyRules.watch(party: Party, car: Booking, present: () -> boolean, step: () -> ())
+	while party.skyCarLeave == car and present() do
+		step()
+	end
+	SkyCarPartyRules.release(party, car)
+end
+
+function SkyCarPartyRules.hold(party: Party, car: Booking, setup: () -> boolean): boolean
+	party.skyCarLeave = car
+	local ok, started = pcall(setup)
+	if not ok or not started then
+		SkyCarPartyRules.release(party, car)
+		if not ok then
+			error(tostring(started))
+		end
+	end
+	return party.skyCarLeave == car
+end
 
 function SkyCarPartyRules.takes(share: number, u: number): boolean
 	return u < share
