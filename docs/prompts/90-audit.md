@@ -14,7 +14,7 @@ Start with the highest risk of loss. Profile, gifts and work use TestPlace,
 repository tools work offline, and gameplay uses TestPlace2 and TestPlace3.
 The director assigns each Play and holds MOONLIGHT. Never change HttpEnabled,
 never load code over HTTP. No production purchases, data writes, enabling
-settlement, protected gate changes, or changes to approved visual designs.
+settlement, protected gate changes outside the exception below, or changes to approved visual designs.
 Use isolated stores and disposable Git fixtures. Keep every unrelated ref,
 file and staged change intact. No Computer Use.
 
@@ -26,3 +26,12 @@ results, remaining uncertainty and any Play checklist to the director.
 Handoff workflow: assessed applicable (multi-phase audit); excluded at the user's request.
 “No, keep the existing project process”
 ```
+
+## OPS-15 only
+
+“The audit found that an interrupted formatter can be cached as a clean result. AGENTS.md forbids changes to the gate itself. Do you authorize a narrow exception for OPS-15 to reject interrupted or invalid formatter results and add regression tests, keeping thresholds, exceptions and baselines unchanged?”
+
+“Yes, authorize that specific gate repair”
+
+No changes to other gate behavior, stored results, wrappers, thresholds,
+exceptions or baselines. Run the regular delivery checks.
