@@ -11,7 +11,7 @@
 --   GoalRules.dayKey(now, daySeconds) -> number, GoalRules.weekKey(now, daySeconds) -> number
 --   GoalRules.ensure(state?, now, ctx) -> State   a new state, or the state with TONIGHT drawn afresh on a new day and
 --                                                 THIS WEEK on a new week (mutates and returns it)
---   GoalRules.apply(state, event, ctx) -> (State, {Reward})   advances every unfinished goal; a reward for each goal
+--   GoalRules.apply(state, event, ctx, targets?) -> (State, {Reward})   advances unfinished goals in targets (default all); a reward for each goal
 --                                                 just done and, once a day or week, for all of them
 --   GoalRules.swap(state, slot, now, ctx) -> (State, boolean)   replaces an unfinished slot's goal, once a slot a day
 --   GoalRules.view(state) -> View                 TONIGHT day and sections of rows { words, have, need, points, done, slot?, swap? }
@@ -218,14 +218,19 @@ function GoalRules.ensure(state: State?, now: number, ctx: Ctx): State
 	return state
 end
 
-local function applyTonight(state: State, event: GoalMatch.Event, day: number, rewards: { Reward })
+type Targets = { [GoalMatch.Entry]: boolean }
+
+local function applyTonight(state: State, event: GoalMatch.Event, day: number, rewards: { Reward }, targets: Targets?)
 	local tonight = state.tonight
 	local allDone = true
 	for _, name in GoalsConfig.SlotOrder do
 		local slot = tonight.slots[name]
 		if slot ~= nil and not slot.done then
 			for _, entry in slot.goals do
-				if GoalMatch.advance(entry, GoalsConfig.Tonight[entry.id], event, day) then
+				if
+					(targets == nil or targets[entry] == true)
+					and GoalMatch.advance(entry, GoalsConfig.Tonight[entry.id], event, day)
+				then
 					slot.done = true
 					table.insert(rewards, {
 						id = string.format(GoalsNames.RewardId.Slot, tonight.day, name),
@@ -250,11 +255,14 @@ local function applyTonight(state: State, event: GoalMatch.Event, day: number, r
 	end
 end
 
-local function applyWeek(state: State, event: GoalMatch.Event, day: number, rewards: { Reward })
+local function applyWeek(state: State, event: GoalMatch.Event, day: number, rewards: { Reward }, targets: Targets?)
 	local week = state.week
 	local allDone = true
 	for n, entry in week.goals do
-		if GoalMatch.advance(entry, GoalsConfig.Week[entry.id], event, day) then
+		if
+			(targets == nil or targets[entry] == true)
+			and GoalMatch.advance(entry, GoalsConfig.Week[entry.id], event, day)
+		then
 			table.insert(rewards, {
 				id = string.format(GoalsNames.RewardId.Week, week.week, n),
 				points = GoalsConfig.Points.Week,
@@ -275,11 +283,11 @@ local function applyWeek(state: State, event: GoalMatch.Event, day: number, rewa
 	end
 end
 
-function GoalRules.apply(state: State, event: GoalMatch.Event, ctx: Ctx): (State, { Reward })
+function GoalRules.apply(state: State, event: GoalMatch.Event, ctx: Ctx, targets: Targets?): (State, { Reward })
 	local rewards: { Reward } = {}
 	local day = GoalRules.dayKey(ctx.now, ctx.daySeconds)
-	applyTonight(state, event, day, rewards)
-	applyWeek(state, event, day, rewards)
+	applyTonight(state, event, day, rewards, targets)
+	applyWeek(state, event, day, rewards, targets)
 	return state, rewards
 end
 
