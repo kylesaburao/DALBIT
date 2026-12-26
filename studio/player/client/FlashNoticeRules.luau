@@ -9,12 +9,8 @@
 --   FlashNoticeRules.shouldShow(venue, seen, reduceMotion, loaded) -> boolean
 --       whether an entry to venue (nil: outside them all) shows the notice: never before the load, never with reduce
 --       motion on, once per venue
---   FlashNoticeRules.pick(forms, fullW, tightW, tightSmallW, room, panelOpen) -> (words?, small)
---       which of forms { full, tight } a pill shows on one row and whether at the house's smaller text size: the first to
---       fit room of full (fullW), tight (tightW), then tight at the smaller size (tightSmallW, small true), all in the px
---       of room (MoonRules.toastWidth, MoonRules.toastRoom). None fitting: nil to hold it while an edge panel is open
---       (closing the panel gives it the screen), and tight at the smaller size with none open, where it spills least,
---       since nothing would ever release it
+--   FlashNoticeRules.pick tries full, tight, then small tight through the host's real Band solve.
+--       Measured row sizes replace estimates, so a rejected row stays rejected until the layout admits it.
 --   FlashNoticeRules.sighting(minimum) -> Sighting
 --       one notice's time in view, added up over its spells: sighting.note(visible, now) records whether it is in view
 --       at the time now and returns the seconds left until it has been for minimum (at or below 0: it counts as seen, and
@@ -26,6 +22,10 @@
 --       it leaves the session unmarked, due again at the next ask
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.FlashNoticeRules. Mirror of studio/player/client/FlashNoticeRules.luau
 -- in the project folder.
+local Metrics = require("./HudFontMetrics")
+local Names = require("./HudNames")
+local TypeRules = require("./HudTypeRules")
+local Regions = require("./HudRegions")
 local FlashNoticeRules = {}
 
 export type Names = { seen: { [string]: string }, prefix: string, reduce: string }
@@ -56,24 +56,35 @@ function FlashNoticeRules.shouldShow(
 	return venue ~= nil and loaded and not reduceMotion and seen[venue] ~= true
 end
 
+function FlashNoticeRules.claim(size: Regions.Size, priority: number): Regions.Claim
+	return { region = Regions.Region.Band, priority = priority, visible = true, size = size, bandSides = true }
+end
+
 function FlashNoticeRules.pick(
 	forms: Forms,
-	fullW: number,
-	tightW: number,
-	tightSmallW: number,
-	room: number,
-	panelOpen: boolean
-): (string?, boolean)
-	if fullW <= room then
-		return forms.full, false
+	style: TypeRules.ScreenSizes,
+	display: { SectionGap: number, PillToastHeight: number },
+	priority: number,
+	measured: { [number]: Regions.Size },
+	fits: (Regions.Claim) -> boolean
+): (number?, string?, boolean)
+	local pixels = TypeRules.screenSizes(style)
+	for index, words in { forms.full, forms.tight, forms.tight } do
+		local small = index == 3
+		local size = measured[index]
+		if size == nil then
+			local px = pixels(if small then Names.Tier.Meta else Names.Tier.Heading)
+			-- A words-only Toast has SectionGap padding at each end (HudSlotPillRules.row).
+			size = {
+				w = TypeRules.box(Metrics.upper(words), px, Metrics.width) + 2 * display.SectionGap,
+				h = display.PillToastHeight,
+			}
+		end
+		if fits(FlashNoticeRules.claim(size, priority)) then
+			return index, words, small
+		end
 	end
-	if tightW <= room then
-		return forms.tight, false
-	end
-	if tightSmallW > room and panelOpen then
-		return nil, false
-	end
-	return forms.tight, true
+	return nil, nil, false
 end
 
 function FlashNoticeRules.sighting(minimum: number): Sighting

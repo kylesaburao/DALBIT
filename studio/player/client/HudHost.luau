@@ -27,6 +27,28 @@ local life = Scope.new()
 local player = Players.LocalPlayer
 local D = Kit.Display
 
+local latest: { [string]: HudRegions.Claim } = {}
+local observers: { [() -> ()]: boolean } = {}
+-- Test a replacement against the same reservations and rail packing without publishing intermediate boxes.
+function HudHost.preview(key: string, screen: Snapshot, claim: HudRegions.Claim): boolean
+	local trial = table.clone(latest)
+	trial[key] = claim
+	return Layout.solve(
+		screen,
+		trial,
+		D,
+		EdgeSlot.shown(player, D.EdgePresence),
+		player:GetAttribute(D.EdgeCoverAttribute)
+	)[key] ~= nil
+end
+
+function HudHost.watch(callback: () -> ()): () -> ()
+	observers[callback] = true
+	return function()
+		observers[callback] = nil
+	end
+end
+
 local legacy = Reservations.new()
 local function solve()
 	local screen = HudViewport.snapshot()
@@ -71,6 +93,7 @@ local function solve()
 			}
 		end
 	end
+	latest = claims
 	local boxes = Layout.solve(
 		screen,
 		claims,
@@ -82,6 +105,9 @@ local function solve()
 		if clients[key] == client then
 			client.apply(boxes[key], screen)
 		end
+	end
+	for callback in observers do
+		callback()
 	end
 end
 

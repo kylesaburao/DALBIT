@@ -187,7 +187,7 @@ local function sizeOf(size: string): number
 end
 
 function HudText.upper(text: string): string
-	return string.upper(text)
+	return HudFontMetrics.upper(text)
 end
 
 -- props tweened over `tween` when given, else `apply` (which writes the same values at once)
