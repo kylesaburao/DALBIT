@@ -126,7 +126,7 @@ local function harness(): Harness
 end
 
 local function seat(h: Harness, player: any, startMs: number, items: { [string]: number })
-	local meal = FoodState.newMeal(KEY, startMs / 1000)
+	local meal = FoodState.newMeal(KEY, startMs / 1000, player.UserId)
 	meal.items = items
 	h.st.meals[player] = meal
 end

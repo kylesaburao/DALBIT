@@ -46,7 +46,7 @@
 --   poured(char, target)        a pour's end (FoodHooks.poured): a table's bond hears it (FoodBond)
 --   eatConnected(eat, meals)    Eat has connected (FoodHooks.eatConnected; meals is FoodMeals'): the bond hears the sips, and
 --       each bite gets its moment and each wrap its book (EatMomentsWorld)
---   checked(player, key, mealId?)   a CHECK (FoodHooks.onCheck): the player's bond MOON is paid and the table's meal summary
+--   checked(player, key, origin?)   a CHECK (FoodHooks.onCheck): the player's bond MOON is paid and the table's meal summary
 --       written on its tablet (FoodBondWorld.checked)
 -- The tables' bonds and meal summaries are FoodBondWorld's (FoodBond, FoodSummary): built here, stepped by notes and reset.
 -- Values: Kit.Food.Table (PromptName, ActionText, ObjectText, HoldDuration, Distance, Reach, SeatPromptTag,
@@ -103,7 +103,7 @@ export type FoodTablets = {
 	reset: () -> (),
 	poured: (char: Inst, target: Inst) -> (),
 	eatConnected: (eat: Inst, meals: Inst) -> (),
-	checked: (player: Inst, key: string, mealId: string?) -> (),
+	checked: (player: Inst, key: string, origin: FoodState.Origin?) -> (),
 }
 
 local FoodTabletsModule = {}

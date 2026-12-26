@@ -13,6 +13,7 @@ assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/
 local KitLoad = require("../../../../npc/tests/kitload")
 local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../../../build/Plan"))
 local EatDepthNames = require("../../../ReplicatedStorage/DalbitFood/EatDepthNames")
+local FoodState = require("../FoodState")
 local FoodBond = require("../FoodBond")
 
 local B = Kit.Profile.Bond
@@ -258,32 +259,60 @@ test("a CHECK pays the bond clamped to Cap once per player's meal", function()
 	for _ = 1, B.Cap + 3 do
 		h.bond.poured(me, { owner = you })
 	end
-	eq(h.bond.pay(P1, "meal1", KEY), B.Cap, "clamped")
+	local first = FoodState.newMeal(KEY, 1, P1.UserId).origin
+	eq(h.bond.pay(P1, first, KEY), B.Cap, "clamped")
 	eq(#h.grants, 1, "one grant")
-	eq(h.grants[1][2], EatDepthNames.GRANT.Bond .. "meal1", "its id")
+	eq(h.grants[1][2], EatDepthNames.GRANT.Bond .. first.id, "its id")
 	eq(h.grants[1][3], B.Cap, "its points")
 	eq(h.grants[1][4], Kit.Profile.ToastWords.Bond, "its word")
-	eq(h.bond.pay(P1, "meal1", KEY), 0, "not twice")
-	eq(h.bond.pay(P2, "meal1", KEY), B.Cap, "another player's own CHECK")
-	eq(h.bond.pay(P1, "meal2", KEY), B.Cap, "another meal")
+	eq(h.bond.pay(P1, first, KEY), 0, "not twice")
+	eq(h.bond.pay(P2, FoodState.newMeal(KEY, 1, P2.UserId).origin, KEY), B.Cap, "another player's own CHECK")
+	eq(h.bond.pay(P1, FoodState.newMeal(KEY, 2, P1.UserId).origin, KEY), B.Cap, "another meal")
+	eq(h.bond.pay(P1, first, KEY), 0, "still paid after another CHECK")
 	eq(#h.grants, 3, "three grants")
+end)
+
+test("alternating grill and bar CHECK pays each score once in either order", function()
+	for _, reverse in { true, false } do
+		local h = harness()
+		local me, you = h.diner("me"), h.diner("you")
+		local grill = FoodState.newMeal(KEY, 1, P1.UserId)
+		local tab = FoodState.newMeal(OTHER, 2, P1.UserId)
+		h.bond.poured(me, { owner = you })
+		me.key = OTHER
+		h.bond.poured(me, { owner = you })
+		h.bond.poured(me, { owner = you })
+		local first, second = grill, tab
+		if reverse then
+			first, second = tab, grill
+		end
+		for _, rec in { first, second } do
+			eq(h.bond.pay(P1, rec.origin, rec.key), h.bond.moonFor(rec.key), rec.key)
+		end
+		eq(h.grants[1][3] ~= h.grants[2][3], true, "different scores")
+		eq(h.bond.pay(P1, first.origin, first.key), 0, "repeat")
+		FoodState.fold(grill, tab)
+		eq(h.bond.pay(P1, grill.origin, grill.key), 0, "after fold")
+		eq(#h.grants, 2, "two accepted grants")
+	end
 end)
 
 test("a CHECK pays nothing for no meal or an empty or negative bond, and a refused grant is tried again", function()
 	-- catches a grant of 0 or less, a grant with no meal, and a refusal remembered as paid
 	local h = harness()
 	local me, you = h.diner("me"), h.diner("you")
-	eq(h.bond.pay(P1, "m", KEY), 0, "bond 0")
+	local origin = FoodState.newMeal(KEY, 1, P1.UserId).origin
+	eq(h.bond.pay(P1, origin, KEY), 0, "bond 0")
 	h.bond.drank(me)
-	eq(h.bond.pay(P1, "m", KEY), 0, "bond below 0")
+	eq(h.bond.pay(P1, origin, KEY), 0, "bond below 0")
 	h.bond.poured(me, { owner = you })
 	h.bond.poured(me, { owner = you })
 	eq(h.bond.pay(P1, nil, KEY), 0, "no meal id")
 	h.grantOk.value = false
-	eq(h.bond.pay(P1, "m", KEY), 0, "refused")
+	eq(h.bond.pay(P1, origin, KEY), 0, "refused")
 	eq(#h.said, 1, "the refusal is said")
 	h.grantOk.value = true
-	eq(h.bond.pay(P1, "m", KEY), h.bond.moonFor(KEY), "tried again at the next CHECK")
+	eq(h.bond.pay(P1, origin, KEY), h.bond.moonFor(KEY), "tried again at the next CHECK")
 	eq(#h.grants, 2, "the refused try and the one that landed")
 end)
 

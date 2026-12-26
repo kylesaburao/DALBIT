@@ -6,7 +6,7 @@
 --   FoodBondWorld.new(m, world, st) -> FoodBondWorld   m: { Kit, Tables, TableItems }; world: FoodWorld's; st: FoodState's
 --   poured(char, target)        a pour's end (FoodHooks.poured): FoodBond.poured
 --   eatConnected(eat)           Eat has connected (FoodHooks.eatConnected): eat.onAct's sips are FoodBond.drank
---   checked(player, key, mealId?)   a CHECK (FoodHooks.onCheck): pays the table's bond as it stands to the player (once per
+--   checked(player, key, origin?)   a CHECK (FoodHooks.onCheck): pays the table's bond as it stands to the player (once per
 --       their meal, a Play grant: the profile's multipliers apply), writes the table's summary on its tablet and sends the
 --       player their own MOON for it
 --   step()                      one pass over the tables a meal or tab is at (FoodState.heldKeys: seated, or held after the diner
@@ -46,7 +46,7 @@ type Inst = any
 export type FoodBondWorld = {
 	poured: (char: Inst, target: Inst) -> (),
 	eatConnected: (eat: Inst) -> (),
-	checked: (player: Inst, key: string, mealId: string?) -> (),
+	checked: (player: Inst, key: string, origin: FoodState.Origin?) -> (),
 	step: () -> (),
 	reset: () -> (),
 }
@@ -288,8 +288,8 @@ function FoodBondWorldModule.new(m: any, world: any, st: FoodState.State): FoodB
 	return {
 		poured = bond.poured,
 		eatConnected = eatConnected,
-		checked = function(player: Inst, key: string, mealId: string?)
-			bond.pay(player, mealId, key)
+		checked = function(player: Inst, key: string, origin: FoodState.Origin?)
+			bond.pay(player, origin, key)
 			summary.checked(player, key)
 		end,
 		step = step,

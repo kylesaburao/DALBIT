@@ -264,8 +264,8 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 		eatConnected = function(eat: any)
 			table.insert(seen.eatTo, eat)
 		end,
-		checked = function(player: any, key: string, mealId: string?)
-			table.insert(seen.checked, { player, key, mealId })
+		checked = function(player: any, key: string, origin: FoodState.Origin?)
+			table.insert(seen.checked, { player, key, if origin ~= nil then origin.id else nil })
 		end,
 	}
 	local lay = {
@@ -321,7 +321,7 @@ test("order, CHECK, order again: the meal reopens and the next CHECK bills again
 		return true
 	end
 	local hooks, st, seen = installed(o)
-	local meal = FoodState.newMeal(KEY, 0)
+	local meal = FoodState.newMeal(KEY, 0, PLAYER.UserId)
 	st.meals[PLAYER] = meal
 	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "first order taken")
 	hooks.onCheck(PLAYER, KEY)
@@ -350,7 +350,7 @@ test("a refused order after CHECK: the meal stays checked and the place released
 		return true
 	end
 	local hooks, st, seen = installed(o)
-	local meal = FoodState.newMeal(KEY, 0)
+	local meal = FoodState.newMeal(KEY, 0, PLAYER.UserId)
 	st.meals[PLAYER] = meal
 	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "first order taken")
 	eq(seen.ordered, 1, "the taken order holds the place")
@@ -544,7 +544,7 @@ end)
 test("CHECK hands the tablets the player, the table and the meal's id once a ticket is served", function()
 	-- catches a CHECK that never reaches the bond's payment and the summary, and one that names a meal nothing was served in
 	local hooks, st, seen = installed(options())
-	local meal = FoodState.newMeal(KEY, 0)
+	local meal = FoodState.newMeal(KEY, 0, PLAYER.UserId)
 	st.meals[PLAYER] = meal
 	hooks.onCheck(PLAYER, KEY)
 	eq(#seen.checked, 1, "one call")
@@ -555,6 +555,27 @@ test("CHECK hands the tablets the player, the table and the meal's id once a tic
 	hooks.onCheck(PLAYER, KEY)
 	eq(#seen.checked, 2, "a second CHECK calls again (the payment is once per meal there)")
 	eq(seen.checked[2][3], KEY .. ":1:" .. meal.startMs, "the served meal's id")
+end)
+
+test("CHECK selects the served record even after a switch and fold", function()
+	local hooks, st, seen = installed(options())
+	local meal = FoodState.newMeal(KEY, 1, PLAYER.UserId)
+	local tab = FoodState.newMeal("bar", 2, PLAYER.UserId)
+	st.meals[PLAYER], st.tabs[PLAYER] = meal, tab
+	meal.served = 1
+	hooks.onCheck(PLAYER, tab.key)
+	eq(seen.checked[1][3], nil, "unserved bar")
+	tab.served = 1
+	hooks.onCheck(PLAYER, tab.key)
+	eq(seen.checked[2][3], tab.origin.id, "bar")
+	meal.key = "next"
+	hooks.onCheck(PLAYER, meal.key)
+	eq(seen.checked[3][3], KEY .. ":1:1000", "grill origin")
+	local empty = FoodState.newMeal(KEY, 3, PLAYER.UserId)
+	st.meals[PLAYER], st.tabs[PLAYER] = empty, nil
+	FoodState.fold(empty, tab)
+	hooks.onCheck(PLAYER, KEY)
+	eq(seen.checked[4][3], nil, "folded service alone cannot pay the grill")
 end)
 
 test("CHECK with no record at the table calls nothing", function()
