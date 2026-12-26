@@ -12,13 +12,16 @@ Read [independent validation](reviews/astra-persistent-4437a1708-20261226T054101
 before releasing a change. Keep settlement off. The one gate exception in
 brief 90 was used for the formatter repair at 96f3c98b1.
 
+The user confirmed “Published” on 26 December 2026 after MOONLIGHT synced
+ca0bd6966. Live server behavior has not been independently verified.
+
 Through ca0bd6966, 28 High and seven Medium findings have fixes on main and VD-12 has a
 partial safeguard. Wrap history survives a failed read, but a bite during
 the outage still needs recovery. See the [code review](reviews/astra-persistent-4437a1708-20261226T054101Z/code-review.md)
 for test scope and unresolved cases. For ACCOUNT-17 preserve incomplete
 progress and honor the next legitimate completion once. Do not activate a
-new writer while older writers can replace its evidence. No production
-data changes or Roblox publication. The local, test-only proof at 4a3f543f6
+new writer while older writers can replace its evidence. The release excludes
+the goal migration. The local, test-only proof at 4a3f543f6
 passed 14 cases. It is separate from the runtime. Use the review's remaining
 writer scenarios before integrating production code. Keep the current project
 handoff process.
