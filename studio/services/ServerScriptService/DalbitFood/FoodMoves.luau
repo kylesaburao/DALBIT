@@ -17,7 +17,7 @@
 --   connect()                   registers placeMoved with Setting.onMoved and placeEnded with Setting.onEnded (when
 --       Setting has it), each in a pcall that warns
 --   placeMoved(player, fromKey, toKey, toSeat, info)   / placeEnded(diner, key, seat?)
---   followFromTablet(player, fromKey, toKey, toSeat?)   the follow from a tablet place (FoodMeals calls it when
+--   followFromTablet(player, fromKey, toKey, toSeat?, selecting)   the follow from a tablet place (FoodMeals calls it when
 --       FoodFollow.follows); toSeat the seat at toKey the player sits on or holds
 -- Values: Kit.Food.Table, Kit.Food.Eat (HeldName, Piece), Kit.Food.Detail (Attr, SeatRef).
 local FoodNames = require("./FoodNames")
@@ -38,7 +38,7 @@ export type FoodMoves = {
 	connect: () -> (),
 	placeMoved: (player: Inst, fromKey: string, toKey: string, toSeat: Inst, info: any) -> (),
 	placeEnded: (diner: Inst, key: string, seat: Inst?) -> (),
-	followFromTablet: (player: Inst, fromKey: string, toKey: string, toSeat: Inst?) -> (),
+	followFromTablet: (player: Inst, fromKey: string, toKey: string, toSeat: Inst?, selecting: boolean) -> (),
 }
 
 local FoodMovesModule = {}
@@ -62,16 +62,22 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 	): (number, number, number)
 		local moved, failed, stayed = 0, 0, 0
 		local k = FoodBus.kitchen
-		if k and FoodBus.move then
+		if k ~= nil and FoodBus.move ~= nil then
 			local place = tablets.placeOf(toKey)
+			local tablet = Tables.placeOf(toKey) ~= nil
+			local destination = if tablet then world.destination(player, toKey) else nil
 			local tower = world.menuItem(Kit.Bars.Tower.Item)
 			local tickets: { { key: string, owner: any } } = k.tickets
 			for _, ticket in table.clone(tickets) do
 				if ticket.key == fromKey then
 					local how, classes = FoodRules.ticketMove(ticket, player, shared, T, tower, place)
-					if how and FoodBus.move(ticket, classes, toKey, toSeat, place) ~= nil then
+					if
+						how ~= nil
+						and (not tablet or destination ~= nil)
+						and FoodBus.move(ticket, classes, toKey, toSeat, place, destination) ~= nil
+					then
 						moved += 1
-					elseif how then
+					elseif how ~= nil then
 						failed += 1
 					end
 					-- a split leaves the rest of the ticket (its classes are the part that moved)
@@ -207,13 +213,16 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 	-- FoodFollow's move (FoodMeals.step, when the player sits at toKey with orders open at the tablet place fromKey):
 	-- the meal goes to toKey, the panel follows, their own drinks' tickets follow (a tablet place shares nothing, so
 	-- nothing else follows), and the player is told what followed and what stayed
-	local function followFromTablet(player: Inst, fromKey: string, toKey: string, toSeat: Inst?)
+	local function followFromTablet(player: Inst, fromKey: string, toKey: string, toSeat: Inst?, selecting: boolean)
 		local meal = FoodState.mealAt(st, player, fromKey)
 		if meal ~= nil then
 			meal.key = toKey
 			meal.sent, meal.giftSent = nil, nil
 		end
-		MenuServer.follow(player, fromKey, toKey)
+		-- Explicit MENU opens the new panel itself. A second OpenMenu would toggle it shut.
+		if not selecting then
+			MenuServer.follow(player, fromKey, toKey)
+		end
 		local moved, failed, stayed = moveOrders(player, fromKey, toKey, toSeat, false)
 		warnLost(player, fromKey, toKey, failed)
 		for _, reason in FoodFollow.notices(moved, failed, stayed, FoodNotice.REASON) do

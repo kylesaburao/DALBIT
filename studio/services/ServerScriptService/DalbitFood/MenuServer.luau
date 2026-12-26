@@ -113,6 +113,7 @@ local grill, grillState = remote(V.RemoteGrill), remote(V.RemoteGrillState)
 
 -- ---------------------------------------------------------------- hooks for the kitchen and the tables
 export type Hooks = {
+	selectAt: (player: Player, tableKey: string) -> boolean,
 	mayOrderAt: (player: Player, tableKey: string) -> boolean,
 	mayCheckAt: (player: Player, tableKey: string) -> boolean,
 	mayGrillAt: (player: Player, tableKey: string) -> boolean,
@@ -130,6 +131,10 @@ export type Hooks = {
 local MenuServer = {}
 local hooks: Hooks
 hooks = {
+	-- Explicit selection precedes opening or counting an order. A follow only refreshes the existing panel.
+	selectAt = function(_player: Player, _tableKey: string): boolean
+		return false
+	end,
 	-- Whether `player` may order or ask for the check at the table `tableKey`.
 	mayOrderAt = function(_player: Player, _tableKey: string): boolean
 		return true
@@ -199,6 +204,10 @@ end
 function MenuServer.showMenu(player: Player, tableKey: string?)
 	if tableKey == nil then
 		openMenu:FireClient(player, nil)
+		return
+	end
+	if not hooks.selectAt(player, tableKey) then
+		hooks.onRefused(player, KIND.Order, REASON.NotHere)
 		return
 	end
 	openMenu:FireClient(player, tableKey, hooks.placeOf(tableKey), hooks.whereOf(player, tableKey))
@@ -288,8 +297,16 @@ order.OnServerEvent:Connect(function(player: Player, tableKey: any, basket: any,
 		answer(player, seq, false)
 		return
 	end
-	local clean, bad = rules.basket(basket, hooks.placeOf(key), attributesOf(player), hooks.openOf(player, key))
-	if clean == nil then
+	local clean, bad = rules.basket(basket, hooks.placeOf(key), attributesOf(player))
+	-- A visit can transfer open drink tickets. Count the resulting TABLE before admission.
+	if clean ~= nil then
+		if not hooks.selectAt(player, key) then
+			bad = REASON.NotHere
+		else
+			bad = MenuData.full(MenuData.total(clean), hooks.openOf(player, key), V)
+		end
+	end
+	if clean == nil or bad ~= nil then
 		refuse(player, KIND.Order, bad or REASON.Empty)
 		answer(player, seq, false)
 		return
