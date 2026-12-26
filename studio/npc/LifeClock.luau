@@ -16,8 +16,8 @@
 --                         -- host's body unset, a walker loop of its own started once
 --   LifeClock.repost(r, want) -- a posted worker's walk back: when the walk is over and it is still its own again, held
 --                         -- at its post, its work loop's pause (r.returning) over and the host greeting again
--- A staff record's fields this adds: retired (a player stands in for it), returning (a posted worker walking back to its
--- post: its work loop waits for it), walker (its walker loop is running).
+-- A staff record's fields this adds: retired (a player stands in or it is re-entering), returning (a posted worker walking back to its
+-- post: its work loop waits for it), walker (its walker loop is running), restoring (the pending return walk).
 -- Kit values: Kit.Npc (SpotReach, Tick, BusyAttribute, AgentRadius and VoxelSize: the booth's stand off the slot's
 -- mouth), Kit.Lifts (MAIN, Floors); Plan's booth (DjWay).
 -- Mirror of studio/npc/LifeClock.luau in the project folder.
@@ -35,6 +35,7 @@ local Food = require("./LifeFood")
 local TrayCarry = require("./TrayCarry")
 local StaffBus = require("./StaffBus")
 local DjWay = require("./DjWay")
+local WorkerShift = require("./WorkerShift")
 
 local Kit, Plan, Service, NpcBody = D.Kit, D.Plan, D.Service, D.NpcBody
 local C = Kit.Npc
@@ -43,6 +44,10 @@ local hold, facing, setAction = NpcBody.hold, NpcBody.facing, NpcBody.setAction
 local overlay = LifeBodies.overlay
 
 local LifeClock = {}
+
+local function pause()
+	task.wait(C.Tick)
+end
 
 function LifeClock.unpost(r: any)
 	setAction(r.npc, nil)
@@ -60,10 +65,7 @@ end
 function LifeClock.repost(r: any, want: any)
 	r.returning = true
 	task.spawn(function()
-		while want.done ~= true and r.retired ~= true and S.alive do
-			task.wait(C.Tick)
-		end
-		if r.retired == true then
+		if not WorkerShift.arrived(S, r, want, pause) then
 			return
 		end
 		hold(r.npc, true)
@@ -103,9 +105,8 @@ end
 -- attendant, LifePlaces' site posts) has none, so no player stands in for it
 local function free(r: any): boolean
 	local post = LifePlaces.POSTS[r.entry.post]
-	return r.npc ~= nil
-		and r.retired ~= true
-		and not (r.m ~= nil and r.m.away)
+	return WorkerShift.ready(S, r)
+		and not (r.m ~= nil and r.m.away == true)
 		and post ~= nil
 		and Kit.Lifts.Floors[post.floor] ~= nil
 end
@@ -145,10 +146,7 @@ local function clockIn(taker: any, who: StaffBus.Who): string?
 	end
 	r.want = want
 	task.spawn(function()
-		while r.retired == true and want.done ~= true and S.alive do
-			task.wait(C.Tick)
-		end
-		if r.retired == true and r.npc.model.Parent ~= nil then
+		if WorkerShift.arrived(S, r, want, pause) then
 			hold(r.npc, true)
 			r.npc.model.Parent = S.parked
 		end
@@ -156,28 +154,36 @@ local function clockIn(taker: any, who: StaffBus.Who): string?
 	return r.name
 end
 
+local RESTORE: WorkerShift.Ops = {
+	enter = function(r)
+		NpcBody.enter(r.npc, facing(Food.doorOf(r), r.post.at), S.house)
+	end,
+	prepare = function(r)
+		hold(r.npc, false)
+		if r.m ~= nil then
+			Food.freshMachine(r)
+		end
+	end,
+	failed = function(r, reason)
+		warn("LifeClock: " .. tostring(r.name) .. " could not return: " .. reason)
+		r.npc.model:Destroy()
+	end,
+	refresh = Food.refresh,
+	repost = LifeClock.repost,
+}
+
 local function clockOut(taker: any)
 	local r = StaffBus.give(S.staffBook, taker)
 	if r == nil or r.retired ~= true then
 		return
 	end
-	r.retired = false
-	if r.npc.model.Parent == S.parked then
-		NpcBody.enter(r.npc, facing(Food.doorOf(r), r.post.at), S.house)
-	end
-	hold(r.npc, false)
 	local want: any =
 		{ kind = Want.Walk, points = { r.post.at }, reach = C.SpotReach, reset = true, face = r.post.face }
 	local way = boothWay(r)
 	if way ~= nil then
 		want.path, want.hops = onBuilding(way.points, r.post.at), way.hops
 	end
-	r.want = want
-	if r.m ~= nil then
-		Food.freshMachine(r)
-	else
-		LifeClock.repost(r, want)
-	end
+	WorkerShift.restore(S, r, want, RESTORE)
 end
 
 -- where a roster entry works, for the player standing in for it: its post's stand on the floor and its pickup

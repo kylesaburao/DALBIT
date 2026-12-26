@@ -27,6 +27,7 @@
 -- JobRoles, JobWarnGap).
 -- Mirror of studio/npc/LifeTidy.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
+local WorkerShift = require("./WorkerShift")
 
 local D = require("./LifeDeps")
 local S = require("./LifeState")
@@ -116,8 +117,7 @@ end
 -- a server free for its rounds: at its post with no job and nothing at the post, a body, a role that tidies
 local function idle(s: any): boolean
 	local m = s.m
-	return not s.retired
-		and s.npc ~= nil
+	return WorkerShift.ready(S, s)
 		and m ~= nil
 		and m.state == AT_POST
 		and m.job == nil

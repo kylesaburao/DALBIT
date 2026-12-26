@@ -37,6 +37,7 @@ local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 
 local DalbitNpcs = script.Parent
+local WorkerShift = require("./WorkerShift")
 local D = require(DalbitNpcs.LifeDeps) :: any
 local S = require(DalbitNpcs.LifeState) :: any
 local N = require(DalbitNpcs.LifeNames) :: any
@@ -72,11 +73,11 @@ local served = coverage[N.Job.Carry]
 Food.served = served
 
 local function active(r: Staffer): boolean
-	if r.retired then
+	if r.retired == true then
 		local holder = D.StaffBus.holder(S.staffBook, r)
 		return holder ~= nil and holder.Parent == Players
 	end
-	return r.npc ~= nil and r.npc.model.Parent ~= nil
+	return WorkerShift.ready(S, r)
 end
 
 function Food.refresh()
