@@ -150,6 +150,54 @@ test("ingredientOf maps a piece by item, a side by class and a morsel by banchan
 	end
 end)
 
+test("a laid raw kimchi side retains its banchan token until actually grilled", function()
+	local class = Kit.Food.Table.SideGrillClass.Banchan
+	local raw = { kind = Hand.ITEM.Side, class = class, food = Kit.Food.Hand.KimchiBanchan }
+	for other, token in W.Ingredients.Sides do
+		if other ~= class then
+			eq(
+				WrapRules.ingredientOf({ kind = Hand.ITEM.Side, class = other, food = raw.food }, W.Ingredients),
+				token,
+				other
+			)
+		end
+	end
+	eq(WrapRules.ingredientOf(raw, W.Ingredients), N.INGREDIENT.Kimchi)
+	eq(WrapRules.ingredientOf({ kind = Hand.ITEM.Side, class = class }, W.Ingredients), N.INGREDIENT.GrilledKimchi)
+end)
+
+test("NAMUL SSAM from portions picked, put back on one plate, folded, dipped and eaten", function()
+	local stage = require("../../../ServerScriptService/DalbitFood/tests/tool_stage")
+	local spots = require("../Spots")
+	local w, me = stage.newWorld(), stage.player("guest")
+	local tools = stage.toolsOf(w)
+	local plate, dip = "plate", "dip"
+	local classic = byId("NamulSsam")
+	w.spot(plate, spots.KIND.Plate, #classic.extras + 1)
+	w.spot(dip, spots.KIND.Dip, 0)
+	local leaf = w.entry("Leaf", "Leaf", { Spot = plate })
+	for _, token in classic.extras do
+		local index = assert(table.find(W.Ingredients.Banchan, token), "missing banchan")
+		local dish = w.entry("Banchan", "Banchan", { Food = index, FoodItem = token, Level = "full" })
+		eq(w.api.handPick(me, stage.KEY, dish.Name), true, "pick " .. token)
+		eq(tools.putBack(me, stage.KEY, plate), true, "lay " .. token)
+		w.clock += 1
+	end
+	local ingredients = stage.DEPTH.Ingredients
+	stage.DEPTH.Ingredients = W.Ingredients
+	local folded = w.api.wrap(me, leaf)
+	stage.DEPTH.Ingredients = ingredients
+	eq(folded, true, "fold")
+	local wrap = stage.carried(w, me)
+	eq(tools.dip(me, stage.KEY, dip, 1), true, "ssamjang")
+	local attrs = wrap.entry.attrs
+	local contents = WrapRules.decode(attrs[N.ATTR.WrapOf])
+	eq(#contents, #classic.extras)
+	eq(WrapRules.match(contents, attrs[N.ATTR.Sauce], W.Classics), classic.id)
+	w.clock += 1
+	eq(tools.use(me), true, "bite")
+end)
+
 test("ingredientOf gives nil for an unknown key, a missing field and a kind that is not wrappable", function()
 	eq(WrapRules.ingredientOf({ kind = Hand.ITEM.Piece, item = "NoSuchCut" }, W.Ingredients), nil, "unknown piece")
 	eq(WrapRules.ingredientOf({ kind = Hand.ITEM.Piece }, W.Ingredients), nil, "piece without item")

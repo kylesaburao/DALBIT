@@ -141,7 +141,7 @@ local function newWorld(withBus: boolean?)
 		m.attrs.Held, m.holder = true, c
 		return m
 	end
-	function world.holdFood(c, source, utensil, kind)
+	function world.holdFood(_c, source, utensil, kind)
 		w.utensil, w.heldAs = utensil, kind -- what the held model is told: the Hand.ITEM it builds at the tips
 		return { chopsticks = true, attrs = {}, source = source }
 	end
@@ -608,6 +608,25 @@ test("wrap: the leaf and what is on its plate fold into a held wrap, eaten in it
 	eq(me.HeldKind, nil)
 	eq(me.Wrap, nil)
 	eq(me.Dipped, nil)
+end)
+
+test("wrap: mixed plate takes a side and morsel alongside pieces but leaves the dish and folded wrap", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1")
+	local leaf = wrapTable(w)
+	local function portion(kind, item)
+		return w.item(kind, "Morsel", "T1", 1, { Spot = "P1", [Hand.ENTRY.Item] = kind, FoodItem = item })
+	end
+	local side = portion(I.Side, "Garlic")
+	local morsel = portion(I.Morsel, "Spinach")
+	local folded = portion(I.Wrap, "Wrap")
+	local dish = w.item("Banchan", "Banchan", "T1", 1, { Spot = "P1", [Hand.ENTRY.Item] = I.Morsel })
+	eq(w.api.wrap(me, leaf), true)
+	eq(me.Wrap, Rules.joinWrap({ "SAMGYEOPSAL", "GALBI", "Garlic", "Spinach" }))
+	eq(side.attrs.Held, true)
+	eq(morsel.attrs.Held, true)
+	eq(folded.attrs.Held, nil)
+	eq(dish.attrs.Held, nil)
 end)
 
 test("wrap: put back unshown, its leaf and contents show on the plate again", function()

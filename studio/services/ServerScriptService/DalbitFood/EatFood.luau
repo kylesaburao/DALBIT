@@ -557,10 +557,12 @@ local function contentsOf(s: Shared, d: Deps, leaf: Entry, key: string?, spotId:
 	end
 	local candidates = {}
 	for _, e in world.entriesOf(key) do
+		local foodKind = world.kindOf(e)
+		local laid = if foodKind == KIND.Morsel then world.attrs(e)[d.Hand.ENTRY.Item] else nil
 		table.insert(candidates, {
 			entry = e,
 			id = world.idOf(e),
-			kind = d.Rules.entryKind({ foodKind = world.kindOf(e), recipe = world.recipeOf(e) }, d.names),
+			kind = d.Rules.wrapKind({ foodKind = foodKind, recipe = world.recipeOf(e) }, d.names, laid),
 			spot = world.spotOf(e),
 			taken = world.holderOf(e) ~= nil or world.hidden(e),
 		})

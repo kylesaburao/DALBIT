@@ -9,7 +9,9 @@ local Rules = require("../FoodActRules")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -54,6 +56,17 @@ test("entryKind: a leaf by recipe, a piece, drinks; a shared dish is none", func
 	eq(Rules.entryKind({ foodKind = "Piece", recipe = "Piece" }, NAMES), I.Piece)
 	eq(Rules.entryKind({ foodKind = "Glass", recipe = "SojuGlass" }, NAMES), I.Glass)
 	eq(Rules.entryKind({ foodKind = "Banchan", recipe = "Banchan" }, NAMES), nil)
+end)
+
+test("a laid portion folds without changing whole-entry pickup", function()
+	local entry: Rules.EntryFacts = { foodKind = "Morsel", recipe = "Morsel" }
+	eq(Rules.entryKind(entry, NAMES), nil)
+	for _, kind in { I.Morsel, I.Side } do
+		eq(Rules.wrapKind(entry, NAMES, kind), kind)
+	end
+	for _, kind in { I.Leaf, I.Wrap, I.Piece } do
+		eq(Rules.wrapKind(entry, NAMES, kind), nil)
+	end
 end)
 
 test("bites: by kind, Default when unnamed, every food more than one; morsels by dish", function()
@@ -241,7 +254,7 @@ test("checkDip: a held piece or wrap on a Dip spot at your table", function()
 end)
 
 test("checkWrap: an empty hand, a free leaf on a plate with something on it", function()
-	local base = {
+	local base: Rules.WrapFacts = {
 		alive = true,
 		held = nil,
 		leafKind = I.Leaf,
@@ -274,7 +287,7 @@ test("checkWrap: an empty hand, a free leaf on a plate with something on it", fu
 end)
 
 test("checkSpoon: an empty hand, a pot nobody holds, at the table", function()
-	local base = { alive = true, held = nil, isPot = true, potTaken = false, atTable = true }
+	local base: Rules.SpoonFacts = { alive = true, held = nil, isPot = true, potTaken = false, atTable = true }
 	eq(Rules.checkSpoon(base), true)
 	local f = table.clone(base)
 	f.held = I.Piece
@@ -292,7 +305,7 @@ end)
 
 test("wrapContents: wrappables on the leaf's plate, not taken, by id", function()
 	local leaf = { name = "leaf" }
-	local cands = {
+	local cands: { Rules.Candidate } = {
 		{ entry = leaf, id = "5", kind = I.Leaf, spot = "P1", taken = false },
 		{ entry = {}, id = "9", kind = I.Piece, spot = "P1", taken = false },
 		{ entry = {}, id = "3", kind = I.Morsel, spot = "P1", taken = false },
