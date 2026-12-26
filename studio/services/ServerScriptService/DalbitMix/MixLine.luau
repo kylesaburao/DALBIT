@@ -124,6 +124,7 @@ local function newCtx(deps: Deps): Ctx
 	return {
 		candidate = if book ~= nil then table.freeze(table.clone(book)) else nil,
 		receipts = {},
+		scores = {},
 		serial = 0,
 		line = line,
 		deps = deps,

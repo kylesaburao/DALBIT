@@ -12,6 +12,24 @@ type Event = Rules.Event
 local Kind, Outcome = Rules.Kind, Rules.Outcome
 local Bookings = {}
 
+-- The incoming DJ already owns the mixer before the outgoing turn closes.
+-- Partners share one set, with individual JOB limits and credited amounts.
+function Bookings.score(ctx: Ctx, id: number): Types.LiveScore
+	if ctx.candidate == nil then
+		return ctx
+	end
+	local token = assert(ctx.line.seats[id].token, "MixLine: missing score token")
+	return assert(ctx.scores[token], "MixLine: missing live score")
+end
+
+function Bookings.admit(ctx: Ctx, id: number, token: string, earns: boolean, partner: Types.LiveScore?): Types.LiveScore
+	Rules.seated(ctx.line, id, earns)
+	ctx.line.seats[id].token = token
+	local score: Types.LiveScore = if partner ~= nil then partner else { ratings = {}, jobs = {}, jobsMoon = {} }
+	ctx.scores[token] = score
+	return score
+end
+
 local function show(ctx: Ctx, receipt: Types.Receipt, outcome: string, word: string?, paid: number, now: number)
 	local id = receipt.id
 	local completed = outcome == Outcome.Completed
@@ -64,9 +82,10 @@ end
 
 local function snapshot(ctx: Ctx, id: number, event: Event, earns: boolean, now: number): Types.Receipt
 	local outcome = event.outcome or Outcome.Left
+	local live = Bookings.score(ctx, id)
 	local score: Types.Score = {
-		ratings = table.freeze(table.clone(ctx.ratings)),
-		jobsMoon = table.freeze({ [id] = ctx.jobsMoon[id] or 0 }),
+		ratings = table.freeze(table.clone(live.ratings)),
+		jobsMoon = table.freeze({ [id] = live.jobsMoon[id] or 0 }),
 	}
 	local card = event.gone ~= true and event.suppressCard ~= true
 	local receipt: Types.Receipt = {
@@ -94,6 +113,7 @@ end
 
 function Bookings.close(ctx: Ctx, event: Event, now: number, more: { Event })
 	local book = assert(ctx.candidate, "MixLine: missing booking capability")
+	local renewed: Types.LiveScore? = nil
 	for _, close in assert(event.closes, "MixLine: missing booking closures") do
 		local id, token = close.id, close.token
 		local was = Rules.seatOf(ctx.line, id)
@@ -112,10 +132,11 @@ function Bookings.close(ctx: Ctx, event: Event, now: number, more: { Event })
 			book.release(token)
 		end
 		Rules.closed(ctx.line, id)
-		ctx.jobs[id], ctx.jobsMoon[id] = nil, nil
+		local live = ctx.scores[token]
+		live.jobs[id], live.jobsMoon[id] = nil, nil
+		ctx.scores[token] = nil
 		if nextToken ~= nil then
-			Rules.seated(ctx.line, id, earns)
-			ctx.line.seats[id].token = nextToken
+			renewed = Bookings.admit(ctx, id, nextToken, earns, renewed)
 			if was.slot ~= nil then
 				Rules.placed(ctx.line, id, was.slot)
 			end
