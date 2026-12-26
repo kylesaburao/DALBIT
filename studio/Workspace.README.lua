@@ -6740,7 +6740,7 @@ Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               (the catalogue and the star roster as JSON), State (the
               player's view as JSON: balance, owned with gift ribbons,
               equipped, album, statRows, saving, welcome, staff, passes,
-              multiplier, moments, canGift), Toast
+              multiplier, moments, canGift, canGiftMoon), Toast
               (finished words) and Request (Kit.Profile.Actions: Buy, Gift,
               Equip, Hold, BuyRobux, FreeMoment, UnlockRole; sent in order, at most one each RequestGap; the
               server, ProfileRequests and DalbitShared.Limiter, drops any
@@ -6874,7 +6874,11 @@ SHOP          The priced items by slot (an earned title isn't sold; the
               unavailable when it can't be bought); FOR SOMEONE HERE with
               GIFT (lit while open, unavailable when it can't be given); for
               STAFF (State's staff: every sold item usable without buying)
-              FOR STAFF with EQUIP, or WORN lit. While GIFT is open: a
+              FOR STAFF with EQUIP, or WORN lit. For items priced in MOON,
+              GIFT requires canGiftMoon. It is available in session-only
+              play and off while saved gift payments are on hold. Losing
+              it closes the picker or review. BUY remains separate.
+              While GIFT is open: a
               rule, GIFT TO, then each other player in this server (display
               name as typed) with SEND, which sends the gift, or NO ONE
               ELSE HERE. A tap on a dimmed
@@ -7008,6 +7012,15 @@ GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
               (EdgeBox.clearOf), and the hotbar hides where no room is
               left beside it (HotbarRules.visible's covered; board-check
               R3-7); the rail's discs stay beside it.
+              TONIGHT uses the same choices for a draw, SWAP and both
+              alternatives. NIGHT leaves out TAKE A PHOTO and offers GIFT
+              SOMEONE only when players can give MOON-priced items. MEET
+              A STAR always has an alternative. An unavailable unfinished
+              NIGHT goal gets a replacement without spending the free SWAP.
+              FEED A PLAYER is for SERVER, LOWER SERVER and RUNNER. The
+              worker must deliver a kitchen order to another player seated
+              at the grill table. Every tray must put food on the table.
+              Only the worker advances the goal. TEAM pay is unchanged.
 Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
 and flair     or HAND item is built from Parts (built-in materials; its
               uploaded meshes instead once an item's ids are set, section 34) and
@@ -7413,6 +7426,11 @@ Eating       Take a food or drink tool out and press (a click, a tap or
              HeldKind, SipAt and the welded Held model). The toast (T, or
              LeftAlt and a click) raises what each diner holds on one cue
              with one clink at the centre (Toast); ToastDone fires for 6c.
+Wrap book    The first bite of a new classic earns NEW WRAP and counts
+             toward SSAM MASTER. The book waits for a successful profile
+             read or save, except in session-only play. Once it returns,
+             take a fresh first bite to discover a classic missed while
+             the book was unavailable.
 Drinks       Hold the click over a glass to pour (EatDrinks, PourRules,
              Kit.Food.Pour): a shot glass fills in about 1 s, a beer glass
              in about 2; holding 0.5 s past full spills a puddle (the Spill
@@ -9214,7 +9232,8 @@ PolicyService GIFT for premium items and for Gift MOON hides when the buyer's or
               recipient's IsPaidItemTradingAllowed is false, and
               IsEligibleToPurchaseCommerceProduct is checked before any prompt
               (Kit.Store.PolicyKeys; StorePolicy.mayGift, mayBuy). The MOON
-              cosmetic gift is unchanged. No paid random items exist.
+              cosmetic gift follows canGiftMoon (section 30). No paid
+              random items exist.
 Passes        Kit.Store.Passes (PassOrder): VIP 499, DOUBLE MOON 299, GIFT PASS
               99, PHOTO EXTRAS 149, BARTENDER PASS 149, CHEF PASS 199, DJ PASS 299.
               Ownership is checked at join and again when a pass purchase
@@ -9339,14 +9358,14 @@ Table meshes  The table items (food, drinks, the setting, the tray, the tablet)
               (docs/detail-notes/72/runtime-switch.md section 4).
 ProfileApi    ServerScriptService.DalbitProfile.ProfileApi is the profile's
               owner API for other server systems (the goals, the titles). Signals
-              granted, loaded, stat, purchased; grants grantFixed (never
+              granted, loaded, stat, purchased and fed (a verified delivery
+              for FEED A PLAYER). Grants include grantFixed (never
               multiplied, each id once), grantPlay (multiplied) and grantTitle
               (an earned title); the saved sections section and setSection;
               read; bump(player, stat, delta) adds to a counted stat with no MOON
               (MIX's greatSets, HEADLINER at 10). Grant kinds are
-              ProfileApi.Kind; Enter and Rank fire,
-              Order and Team are declared and not fired (Team grants arrive as
-              Play). Offline tests: ReplicatedStorage/DalbitProfile/tests/store*.luau,
+              ProfileApi.Kind. Enter, Order and Rank fire. TEAM grants
+              arrive as Play. Offline tests: ReplicatedStorage/DalbitProfile/tests/store*.luau,
               profile_earn, profile_api, moments, mesh_*, fx and the rest of
               DalbitProfile's tests.
 Open          Nothing here has run in a place: the purchases, gifts, moments,
@@ -9371,6 +9390,9 @@ Time clocks   One brass punch clock per floor, built at run time under
               one ProximityPrompt (the HUD shows the clock-out words on its own
               copy while the player is on shift). A press opens the WORK panel
               or clocks the player out. Shift times are the server clock.
+              A new shift waits for the profile to accept earnings. WORK
+              refreshes when ready, even if the first read failed. Players
+              leaving can finish a shift but cannot start another.
 WORK panel    WorkHud, BarHud, HostHud and DecksHud (studio/player/client)
               with WorkState, WorkUi, WorkPills, WorkPrompts, WorkCard: the
               chips by group (Kitchen, Floor, Bars, Club, Front), each OPEN,
@@ -9604,8 +9626,12 @@ Role locks    Host, server, runner, coat check, security and VIP host are free;
               UnlockRole action spends the MOON, never charging twice). No trial.
               A locked chip shows LOCKED with UNLOCK, its price (a MOON
               amount: the coin and the figure) and its pass.
-              A profile with a saved shift in a role keeps it; STAFF use every
-              role. WorkAccess.may is the only gate to a shift.
+              A profile with a saved shift in a role keeps it. STAFF use
+              every role. A MOON unlock opens a role once the save accepts
+              the charge, immediately in session-only play. A refused charge
+              leaves the role locked. ProfileRoles checks access at the
+              start and before credit. A guest can still take an unpaid
+              DJ turn without the unlock.
 Idle          A player with no job done and no move past WorkConfig.IdleMove
 clock-out     for WorkConfig.IdleSeconds (300) is clocked out softly (the
               pill's last line CLOCKED OUT). A job a player took and left goes
