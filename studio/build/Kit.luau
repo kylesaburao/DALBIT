@@ -13106,12 +13106,14 @@ local applyFood = require(script.Parent.KitFood)
 applyFood(Kit, Plan, { SkyCarBar = SKY_CAR_BAR })
 -- One physical destination in a TABLE group. The device, when present, stands at foot in part space.
 -- Seat-only anchors stand on the top itself. A seat without a top is a routing marker only.
-export type TabletSurface = {
+export type TabletAnchor = {
 	part: BasePart,
-	foot: CFrame?,
 	place: string,
 	key: string,
 	name: string,
+}
+export type TabletSurface = TabletAnchor & {
+	foot: CFrame?,
 	class: string,
 	surface: string,
 }
@@ -13145,18 +13147,21 @@ function Kit.tabletSurface(a: Attachment, part: BasePart, class: string, surface
 	a:SetAttribute(TP.SurfaceFrameAttribute, a.CFrame:ToObjectSpace(top))
 end
 
-function Kit.tabletPlace(spec: TabletSurface): (Attachment, Folder)
+-- A seat-only service marker such as the sky car bay keeps its authored offset and has no
+-- physical destination. Supplying a surface registers the geometry alongside the service group.
+local function tabletAnchor(spec: TabletAnchor, at: CFrame, surface: TabletSurface?): (Attachment, Folder)
 	local TP = Kit.Food.Table
 	local part = spec.part
-	assert(spec.foot == nil or not part:IsA("Seat"), "Kit.tabletPlace: a seat cannot hold a tablet")
 	local a = Instance.new("Attachment")
 	a.Name = TP.TabletPlaceName
-	a.CFrame = if spec.foot ~= nil then spec.foot else Kit.tabletTop(part, spec.key)
+	a.CFrame = at
 	a:SetAttribute(TP.TabletPlaceAttribute, spec.place)
 	a:SetAttribute(TP.TabletPlaceKeyAttribute, spec.key)
 	a:SetAttribute(TP.TabletPlaceTitleAttribute, spec.name)
-	Kit.tabletSurface(a, part, spec.class, spec.surface)
-	if spec.foot == nil then
+	if surface ~= nil then
+		Kit.tabletSurface(a, part, surface.class, surface.surface)
+	end
+	if surface == nil or surface.foot == nil then
 		a:SetAttribute(TP.TabletPlaceTabletAttribute, false)
 	end
 	a:AddTag(TP.TabletPlaceTag)
@@ -13169,6 +13174,16 @@ function Kit.tabletPlace(spec: TabletSurface): (Attachment, Folder)
 	ref.Parent = a
 	a.Parent = part
 	return a, list
+end
+
+function Kit.tabletPlace(spec: TabletSurface): (Attachment, Folder)
+	assert(spec.foot == nil or not spec.part:IsA("Seat"), "Kit.tabletPlace: a seat cannot hold a tablet")
+	local at = if spec.foot ~= nil then spec.foot else Kit.tabletTop(spec.part, spec.key)
+	return tabletAnchor(spec, at, spec)
+end
+
+function Kit.tabletMarker(spec: TabletAnchor, at: CFrame): (Attachment, Folder)
+	return tabletAnchor(spec, at, nil)
 end
 -- Set-down anchors (Kit.Food.Table's SetDown names, docs/detail-notes/6b/interfaces.md C8) on `top`, the Part of a bare
 -- ledge's or rail's top (a box whose Y is up: Kit.box, Kit.boxAt, a Kit.run member with a z0/z1 section): its longer
