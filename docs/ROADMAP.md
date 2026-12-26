@@ -7,6 +7,9 @@ before resuming other roadmap work. See the [director handoff](DIRECTOR-HANDOFF.
 for scope and evidence. [Brief 90](prompts/90-audit.md) is in progress.
 The [register](reviews/astra-persistent-4437a1708-20261226T054101Z/remediation.tsv)
 preserves original IDs and separates planned changes from verified fixes.
+The first delivery covers loading, gift availability, shifts, goals, dining,
+host and DJ behavior, sky cars and repository tools. Goal write conflicts
+and lost actions during outages still require recovery work.
 
 The order of work from the vertical slice to a published game. Each phase
 runs in its own builder session, started from a prompt written by the
