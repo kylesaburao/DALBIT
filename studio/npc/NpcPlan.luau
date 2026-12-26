@@ -15,6 +15,8 @@
 --   NpcPlan.legReach(cfg)            -- how far from a goal no plan reaches a final leg's stand point may be (below)
 --   NpcPlan.finalLeg(goal, cfg, turn, q, keep?) -- the final leg to a goal no plan reaches (below): its stand point, the
 --                                    -- path's points there and the path, or nil
+--   NpcPlan.reached(at, goal, reach, step, rootHeight?) -- within flat reach and step of the goal's floor
+--                                    -- at is feet or a path endpoint unless the root's height is supplied
 --   NpcPlan.Way                      -- how a way reaches its goal past a plan (NpcPlan.way): Leg, Short; each value is
 --                                    -- also the count it adds to (WalkStats.stats: finalLegs, shortPaths)
 --   NpcPlan.way(goal, tolerance, cfg, turn, at, plan, q, keep?) -- a walk's way to goal (below): its points, path, how (a
@@ -24,7 +26,7 @@
 -- table hold no walkable floor while floor a stud or two off does) is reached by a path to the nearest stand point
 -- that one reaches within legReach, then a straight walk in, when that leg is clear. NpcWalk.walkTo and the
 -- pathfinding gate take it through the way (below), after every radius of plan finds no path or a short one.
--- The way: plan() (the caller's NpcPlan.plan to goal) is kept when its path ends within tolerance (flat) of goal (the
+-- The way: plan() (the caller's NpcPlan.plan to goal) is kept when its path ends within flat tolerance and StandStep of goal (the
 -- walk's reach; the gate's END_TOLERANCE), since a walk arrives there. A path ending short of goal (PathfindingService
 -- reports Success for a path that stops a voxel off a goal its cells miss) takes the leg in from its end when that end
 -- is a stand point (on goal's floor within StandStep, within legReach, its leg in clear: Leg); else, as with no path,
@@ -151,6 +153,10 @@ local function gap(p: Point, q: Point): number
 	return math.sqrt((p.X - q.X) ^ 2 + (p.Z - q.Z) ^ 2)
 end
 
+function NpcPlan.reached(at: Point, goal: Point, reach: number, step: number, rootHeight: number?): boolean
+	return math.abs(at.Y - (rootHeight or 0) - goal.Y) <= step and gap(at, goal) <= reach
+end
+
 -- at(w) is a waypoint's point; plan() the plan to goal (its points, path and how, NpcPlan.plan's); q the final leg's
 -- queries (pathTo the plan to a stand point)
 function NpcPlan.way<W, P>(
@@ -169,11 +175,11 @@ function NpcPlan.way<W, P>(
 	end
 	if points ~= nil then
 		local last = at(points[#points])
-		if gap(last, goal) <= tolerance then
+		if NpcPlan.reached(last, goal, tolerance, cfg.StandStep) then
 			return points, path, how, nil
 		end
 		local f = q.floorOf(last.X, goal.Y, last.Z)
-		local onFloor = f ~= nil and math.abs(f.Y - goal.Y) <= cfg.StandStep
+		local onFloor = f ~= nil and math.abs(f.Y - goal.Y) <= cfg.StandStep and math.abs(last.Y - f.Y) <= cfg.StandStep
 		if f ~= nil and onFloor and gap(f, goal) <= NpcPlan.legReach(cfg) and q.legClear(f, goal) then
 			return points, path, WAY.Leg, f
 		end
@@ -183,7 +189,7 @@ function NpcPlan.way<W, P>(
 		legClear = q.legClear,
 		pathTo = function(to: Point): ({ W }?, P?)
 			local found, foundPath = q.pathTo(to)
-			if found ~= nil and gap(at(found[#found]), to) <= tolerance then
+			if found ~= nil and NpcPlan.reached(at(found[#found]), to, tolerance, cfg.StandStep) then
 				return found, foundPath
 			end
 			return nil, nil

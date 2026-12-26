@@ -234,6 +234,34 @@ local function off(dx: number): NpcPlan.Point
 	return { X = GOAL.X + dx, Y = GOAL.Y, Z = GOAL.Z }
 end
 
+test("stacked goal: neither an overhead path nor an overhead stand path reaches the lower floor", function()
+	local above = { X = GOAL.X, Y = GOAL.Y + 20, Z = GOAL.Z }
+	local q, plan = wayWorld(above, true, nil)
+	q.pathTo = function(to: NpcPlan.Point)
+		return { { X = to.X, Y = above.Y, Z = to.Z } }, "upstairs"
+	end
+	local _, _, how = NpcPlan.way(GOAL, TOL, CFG, 0, pointAt, plan, q)
+	eq(how, NpcPlan.Way.Short, "no final leg through the ceiling")
+	local down = wayWorld(nil, true, 0)
+	local _, path, retry = NpcPlan.way(GOAL, TOL, CFG, 0, pointAt, plan, down)
+	eq(retry, NpcPlan.Way.Leg, "reroute via the lower floor")
+	eq(path, "standPath", "correct level")
+end)
+
+test("walkers of different heights pass over a goal and reach it after the stairs", function()
+	for _, height in { 2, 3.5 } do
+		local function arrives(rise: number): boolean
+			local root = { X = GOAL.X, Y = GOAL.Y + height + rise, Z = GOAL.Z }
+			return NpcPlan.reached(root, GOAL, TOL, CFG.StandStep, height)
+		end
+		eq(arrives(20), false, "overhead")
+		eq(arrives(2 * CFG.StandStep), false, "stairs")
+		eq(arrives(CFG.StandStep), true, "slope")
+		eq(arrives(CFG.StandStep / 2), true, "rug")
+		eq(arrives(0), true, "floor")
+	end
+end)
+
 test("a superseded walk stops before another radius, stand search or fallback", function()
 	local q, asks = legWorld(math.huge, true)
 	local probes = 0

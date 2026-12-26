@@ -670,7 +670,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 				h:MoveTo(npc.root.Position)
 				return false, WHY.Halted
 			end
-			if (flat(npc.root.Position) - flat(goal)).Magnitude <= reach then
+			if NpcPlan.reached(npc.root.Position, goal, reach, cfg.StandStep, up.Y) then
 				arrived = true
 				break
 			end
