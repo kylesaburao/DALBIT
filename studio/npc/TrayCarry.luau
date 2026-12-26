@@ -46,7 +46,7 @@
 --   TrayCarry.handStep(hand, who, step, sets, ops)   step: { tickets (the ticket records it carries now), lift (they
 --                                       are a Lift's), atPost }; the hand as above, re-gripped (re-stacked) when it
 --                                       changed or a set in it was set down
---   TrayCarry.setDown(hand, id, ops) -> boolean?    at TraySetDown, the held set of ticket id: Ops.setDown once per
+--   TrayCarry.setDown(hand, id, ops) -> boolean?, Receipt? (only on the first complete lay)    at TraySetDown, the held set of ticket id: Ops.setDown once per
 --                                       tray, the hand marked to re-stack; whether any returned true, or nil when the
 --                                       hand holds no such set
 --   TrayCarry.delivery(set?) -> Delivery
@@ -77,7 +77,7 @@ export type Ops = {
 	-- FoodBus.trayFor(ticket)'s result, or nil when the food side is not running (an error is warned and nil)
 	fill: (ticket: any) -> any,
 	-- FoodBus.setDown(ticket, tray): true when its pieces are laid (an error is warned and false)
-	setDown: (ticket: any, tray: Tray) -> boolean,
+	setDown: (ticket: any, tray: Tray) -> (boolean, Player?),
 	-- a tray's board half thickness and the tops (over the board's centre) of the pieces on it now; nil with no board
 	measure: (tray: Tray) -> Measure?,
 	-- the tray moved whole (its board and every piece on it) so its board sits where the grip's weld holds it at who's
@@ -360,22 +360,32 @@ function TrayCarry.handStep(hand: Hand, who: any, step: Step, sets: { [number]: 
 	end
 end
 
-function TrayCarry.setDown(hand: Hand, id: number, ops: Ops): boolean?
+export type Receipt = { ticket: any, diner: Player }
+
+function TrayCarry.setDown(hand: Hand, id: number, ops: Ops): (boolean?, Receipt?)
 	for _, set in hand.sets do
 		if set.id == id then
 			if not set.laid then
 				set.laid = true
 				hand.restack = true
+				local complete = not set.missing and #set.trays > 0
 				for _, tray in set.trays do
-					if ops.setDown(set.ticket, tray) then
+					local laid, diner = ops.setDown(set.ticket, tray)
+					if laid then
 						set.carried = true
 					end
+					if not laid or diner == nil or diner ~= set.ticket.owner then
+						complete = false
+					end
+				end
+				if complete then
+					return true, { ticket = set.ticket, diner = set.ticket.owner }
 				end
 			end
-			return set.carried
+			return set.carried, nil
 		end
 	end
-	return nil
+	return nil, nil
 end
 
 function TrayCarry.delivery(set: Set?): Delivery

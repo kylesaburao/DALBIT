@@ -305,7 +305,7 @@ FoodBus.placeOf = function(seat: any): (string?, string?)
 end
 -- the visible tray (interfaces.md C6): a ticket's pieces on one or two trays, laid at the set-down
 local FoodTray = require("./FoodTray")
-local foodTray = FoodTray.new(m, lay)
+local foodTray = FoodTray.new(m, lay, nil, world.seatOf)
 FoodBus.trayFor = foodTray.trayFor
 FoodBus.trayForJob = foodTray.trayForJob
 tablets.usePickups(foodTray.pickup)

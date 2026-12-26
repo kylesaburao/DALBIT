@@ -210,9 +210,9 @@ local function carry(player: Player, ticketId: number): boolean
 	return held
 end
 
-local function setDown(player: Player, ticketId: number): boolean?
+local function setDown(player: Player, ticketId: number): (boolean?, TrayCarry.Receipt?)
 	if type(ticketId) ~= "number" then
-		return nil
+		return nil, nil
 	end
 	return StaffBus.lower(S.staffBook, player, ticketId, S.trayOps)
 end

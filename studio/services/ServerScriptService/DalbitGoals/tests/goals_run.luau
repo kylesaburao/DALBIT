@@ -4,6 +4,7 @@
 -- Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitGoals/tests/goals_run.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local ProfileApi = require("../../DalbitProfile/ProfileApi")
 local GoalsContext = require("../GoalsContext")
 local GoalsDance = require("../GoalsDance")
 local GoalsFriends = require("../GoalsFriends")
@@ -561,16 +562,42 @@ test("context: next rank is the nearest role's next name; empty ranks give none;
 	expect(GoalsContext.build(rules, view, 7, NOW, 86400, sets).nextRank == nil, "none")
 end)
 
+test("run: a seated delivery pays FEED and the last-slot bonus once to the worker", function()
+	local env = newEnv(3, { N.Role.Server })
+	env.run.load(me)
+	local tonight = env.sections[N.Section.Saved][N.Field.State].tonight
+	local work = tonight.slots[N.Slot.Work]
+	work.goals = { { id = N.Tonight.Feed, have = 0, done = false } }
+	tonight.slots[N.Slot.Table].done = true
+	tonight.slots[N.Slot.Night].done = true
+	env.run.granted(me, { kind = "Play", points = 5, id = "team" })
+	env.run.granted(me, { kind = G.Job, role = N.Role.Server, points = 5, id = "carry" })
+	env.run.fed(me, me, 7)
+	expect(not work.done, "no self, generic TEAM or job credit")
+	local conn = ProfileApi.fed:Connect(env.run.fed)
+	ProfileApi.fed:Fire(me, pal, 8)
+	ProfileApi.fed:Fire(me, pal, 8)
+	conn:Disconnect()
+	expect(work.done and tonight.allPaid, "FEED closed the day")
+	local expected = {
+		[string.format(N.RewardId.Slot, tonight.day, N.Slot.Work)] = C.Points.Tonight,
+		[string.format(N.RewardId.TonightAll, tonight.day)] = C.Points.TonightAll,
+	}
+	for _, pay in env.paid do
+		expect(pay.kind == "fixed" and pay.points == expected[pay.id], "unexpected pay " .. pay.id)
+		expected[pay.id] = nil
+	end
+	expect(next(expected) == nil, "slot and bonus")
+end)
+
 test("run: finishing the work goal pays its slot once and clears GoalsWork", function()
 	local env = newEnv(3, { N.Role.Server, N.Role.Host })
 	env.run.load(me)
 	local state = (env.sections[N.Section.Saved][N.Field.State] :: any) :: GoalsTypes.State
 	local entry = state.tonight.slots[N.Slot.Work].goals[1]
+	entry.id = N.Tonight.Carry
 	local def = C.Tonight[entry.id]
 	local role = (def.roles :: { string })[1]
-	if def.kinds[1] == N.Kind.Team then
-		return -- a FEED goal has no role to feed; its draw is covered by the rules' own tests
-	end
 	for n = 1, def.need + 2 do
 		env.run.granted(me, { kind = G.Job, points = 5, id = "j" .. tostring(n), role = role })
 	end

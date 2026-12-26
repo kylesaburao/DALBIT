@@ -47,6 +47,7 @@ export type Extra = {
 local T, W, F = N.Tonight, N.Week, N.First
 local K = N.Kind
 local R = N.Role
+local carryRoles = { R.Server, R.LowerServer, R.Runner }
 
 local function def(words: string, need: number, kinds: { string }, extra: Extra?): Def
 	local d: Def = { words = words, need = need, kinds = kinds }
@@ -101,7 +102,6 @@ local GoalsConfig = {
 		[N.Grant.Enter] = K.Enter,
 		[N.Grant.Celeb] = K.Celeb,
 		[N.Grant.Card] = K.Card,
-		[N.Grant.Team] = K.Team,
 		[N.Grant.Order] = K.Order,
 		[N.Grant.Rank] = K.Rank,
 	},
@@ -155,12 +155,7 @@ local GoalsConfig = {
 		[T.ToastThree] = def("TOAST WITH 3 PEOPLE", 1, { K.Toast }, { minCount = 3 }),
 		[T.UmbraMeal] = def("EAT IN UMBRA", 1, { K.Meal }, { area = N.Area.Umbra, requires = N.Need.UmbraFound }),
 		[T.TerraceMeal] = def("EAT ON THE TERRACE", 1, { K.Meal }, { area = N.Area.Terrace }),
-		[T.Carry] = def(
-			"CARRY 8 TRAYS",
-			8,
-			{ K.Job },
-			{ roles = { R.Server, R.LowerServer, R.Runner }, requires = N.Need.Roles }
-		),
+		[T.Carry] = def("CARRY 8 TRAYS", 8, { K.Job }, { roles = carryRoles, requires = N.Need.Roles }),
 		[T.Seat] = def("SEAT 4 PARTIES", 4, { K.Job }, { roles = { R.Host }, requires = N.Need.Roles }),
 		[T.Coats] = def("TAKE 6 COATS", 6, { K.Job }, { roles = { R.CoatCheck }, requires = N.Need.Roles }),
 		[T.Wave] = def("WAVE IN 6 GROUPS", 6, { K.Job }, { roles = { R.Security }, requires = N.Need.Roles }),
@@ -174,7 +169,12 @@ local GoalsConfig = {
 		[T.Cook] = def("COOK 6 DISHES", 6, { K.Job }, { roles = { R.Cook }, requires = N.Need.Roles }),
 		[T.Call] = def("CALL 8 PLATES", 8, { K.Job }, { roles = { R.Pass }, requires = N.Need.Roles }),
 		[T.Play] = def("PLAY 3 TRACKS", 3, { K.Job }, { roles = { R.HallDj }, requires = N.Need.Roles }),
-		[T.Feed] = def("FEED A PLAYER", 1, { K.Team }, { requires = N.Need.Roles }),
+		[T.Feed] = def(
+			"FEED A PLAYER",
+			1,
+			{ K.Delivery },
+			{ drawRoles = table.clone(carryRoles), requires = N.Need.Roles }
+		),
 		-- Completed saved rows still display Photo. No server event verifies it.
 		[T.Photo] = def("TAKE A PHOTO", 1, {}, { requires = N.Need.Unavailable }),
 		[T.SkyGarden] = def("SEE THE SKY GARDEN AT NIGHT", 1, { K.Stat }, { stat = N.Stat.SkyGardenNights }),

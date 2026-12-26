@@ -92,7 +92,8 @@
 --                                   -- { Model }, one tray as trayFor's carrying the clean grate (SwapGrate, tagged for
 --                                   -- the Grill spot) or the full steel water bottle (ReplaceWater, for the Bottle
 --                                   -- spot); {} and a warning for a kind that carries nothing (DalbitFood.FoodTray)
---   FoodBus.setDown(ticket, tray)   -- at TraySetDown (Kit.Npc.StaffAct.Carry, as the server's act ends), once per tray
+--   FoodBus.setDown(ticket, tray) -> boolean, Player? (seated diner on a real lay)
+--                                   -- at TraySetDown (Kit.Npc.StaffAct.Carry, as the server's act ends), once per tray
 --                                   -- (the ticket's id and key are read): its pieces
 --                                   -- laid at the ticket's table (the delivery's entries and marks) and gone from the
 --                                   -- tray; true. False, warned, when the table is
@@ -213,7 +214,7 @@ FoodBus.dropJob = nil :: ((kind: string, key: string, spotId: string?) -> ())?
 FoodBus.postJob = nil :: ((kind: string, key: string, spotId: string?, opts: { priority: number? }?) -> number?)?
 FoodBus.trayFor = nil :: ((ticket: any) -> { any })?
 FoodBus.trayForJob = nil :: ((kind: string, key: string, spotId: string?) -> { any })?
-FoodBus.setDown = nil :: ((ticket: any, tray: any) -> boolean)?
+FoodBus.setDown = nil :: ((ticket: any, tray: any) -> (boolean, Player?))?
 FoodBus.collectEmpty = nil :: ((npc: Model, vessel: Configuration) -> boolean)?
 
 -- a seat group as FoodBus.groupFor gives it: the part of SeatGroups' Group the food side reads

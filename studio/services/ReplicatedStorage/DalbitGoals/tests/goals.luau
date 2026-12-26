@@ -168,7 +168,7 @@ test("WORK goals are drawn only for usable roles", function()
 		local c = ctx(MONDAY, { seed = seed, roles = { GoalsNames.Role.Cook } })
 		local s = GoalRules.ensure(nil, MONDAY, c)
 		local id = s.tonight.slots[S.Work].goals[1].id
-		expect(id == T.Cook or id == T.Feed, "only COOK or FEED A PLAYER for a cook, got " .. id)
+		expect(id == T.Cook, "only COOK for a cook, got " .. id)
 	end
 	local none = GoalRules.ensure(nil, MONDAY, ctx(MONDAY, { roles = {} }))
 	expect(none.tonight.slots[S.Work] == nil, "no role, no WORK slot")

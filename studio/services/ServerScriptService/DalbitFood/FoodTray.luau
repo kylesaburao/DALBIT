@@ -9,7 +9,7 @@
 --
 --   FoodTray.NAME                       the shared modules it finds under ReplicatedStorage.DalbitFood, the NPC runtime's
 --       Service, its welds' name, the grate's and the MeatPlate kind (FoodRules.layPieces' piece kind)
---   FoodTray.new(m, lay, deps?) -> FoodTray   m: { Kit, Tables, FoodModels, TableItems, shared (ReplicatedStorage.
+--   FoodTray.new(m, lay, deps?, seatOf?) -> FoodTray   m: { Kit, Tables, FoodModels, TableItems, shared (ReplicatedStorage.
 --       DalbitFood), npcs (ServerScriptService.DalbitNpcs), FoodBus?, root? (where a seat group's holder path starts;
 --       default the DataModel) }; lay: FoodLay's; deps: { TableDetail, Spots, FoodModelKit?, FoodMeshModels?, JobKinds?,
 --       Clock? } (default: required from m.shared by NAME; JobKinds Service.KIND from m.npcs' NAME.Service; Clock
@@ -33,7 +33,8 @@
 --       (TrayRules.jobLoad) at the board's centre tagged with its spot kind: SwapGrate the clean grate (Kit.Npc.JobProps'
 --       fresh SwapGrate blocks) for Grill, ReplaceWater the full steel bottle (its recipe's full model, filled) for Bottle.
 --       {} with a warning for any other kind, a key that is not a string or no job kinds (Life not running)
---   setDown(ticket, tray) -> boolean    at TraySetDown, once per tray. A tray trayForJob filled takes the job record
+--   setDown(ticket, tray) -> boolean, Player?    The second result confirms a seated diner on a nonempty lay.
+--       Called at TraySetDown, once per tray. A tray trayForJob filled takes the job record
 --       (JobDone's { kind, key, spot, id } or Service's job; TrayRules.jobMatches) in place of the ticket: its load
 --       leaves the tray and nothing on the table changes here (the job's end is FoodBus.JobDone's: EatDrinks.jobDone
 --       fills the table's steel bottle again); true. False, with a warning, when the record is another job's or its table is gone (the
@@ -79,7 +80,7 @@ export type FoodTray = {
 	trayFor: (ticket: any) -> { Inst },
 	pickup: (id: number) -> Pickup?,
 	trayForJob: (kind: string, key: string, spotId: string?) -> { Inst },
-	setDown: (ticket: any, tray: Inst) -> boolean,
+	setDown: (ticket: any, tray: Inst) -> (boolean, Player?),
 }
 
 -- the table job a tray was filled for (trayForJob)
@@ -133,7 +134,7 @@ local FULL = 1
 -- a quarter turn in the degrees TableItems.pivot takes: a turned slot's yaw
 local QUARTER_TURN = 90
 
-function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
+function FoodTrayModule.new(m: any, lay: any, deps: Deps?, seatOf: ((Player) -> (string?, Inst?))?): FoodTray
 	local Kit, Tables, FoodModels, TableItems = m.Kit, m.Tables, m.FoodModels, m.TableItems
 	local d: Deps
 	if deps ~= nil then
@@ -456,39 +457,52 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 		return node ~= nil
 	end
 
-	local function setDown(ticket: any, tray: Inst): boolean
+	local function setDown(ticket: any, tray: Inst): (boolean, Player?)
 		local held = records[tray]
 		if held ~= nil and held.job ~= nil then
-			return setDownJob(ticket, tray, held, held.job)
+			return setDownJob(ticket, tray, held, held.job), nil
 		end
 		local who = ticketName(ticket)
 		if type(ticket) ~= "table" or type(ticket.key) ~= "string" then
 			say("FoodTray: setDown(" .. who .. "): not a ticket with a table key; the tray stays")
-			return false
+			return false, nil
 		end
 		local key = ticket.key
 		local target = TrayRules.target(Tables.grillOf(key) ~= nil, Tables.placeOf(key) ~= nil, isSeatGroup(key))
 		if target == TARGET.Gone then
 			say("FoodTray: " .. who .. ": its table " .. key .. " is gone; the tray stays with its server")
-			return false
+			return false, nil
 		end
 		local rec = records[tray]
 		if rec == nil then
 			say("FoodTray: " .. who .. ": a tray trayFor did not fill, or one set down already; nothing laid")
-			return false
+			return false, nil
 		end
+		local diner: Player? = nil
 		if target == TARGET.Lay then
-			local ok, err = pcall(lay.place, key, rec.plan, rec.indices)
+			local ok, entries = pcall(lay.place, key, rec.plan, rec.indices)
 			if not ok then
-				say("FoodTray: " .. who .. ": laying the tray at " .. key .. ": " .. tostring(err))
-				return false
+				say("FoodTray: " .. who .. ": laying the tray at " .. key .. ": " .. tostring(entries))
+				return false, nil
+			end
+			local owner = rec.plan.owner
+			if
+				seatOf
+				and owner
+				and owner == ticket.owner
+				and trayTicket[tray] == ticket.id
+				and type(entries) == "table"
+				and #entries > 0
+				and seatOf(owner) == key
+			then
+				diner = owner
 			end
 		end
 		for _, piece in rec.models do
 			piece:Destroy()
 		end
 		forget(tray)
-		return true
+		return true, diner
 	end
 
 	return {

@@ -14,6 +14,7 @@
 --                                   the milestones; a Meal at a table also checks WITH FRIENDS (once per meal)
 --   run.stat(player, stat, delta)   a ProfileApi.stat payload: the first count of a sky car stat (deps.flightStats) pays that
 --                                   one-time goal (FlightRules) with a toast, then the stat is an event as any other
+--   run.fed(worker, diner, ticket)   a ProfileApi.fed payload, credited to the worker only
 --   run.purchased(player, currency, gift, paymentId?)   a ProfileApi.purchased payload
 --   run.song(player)                a danced ECLIPSE song (GoalsDance): a Song event
 --   run.setRated(player)            a set rated GOOD or better (DalbitMix): a Set event
@@ -50,6 +51,7 @@ export type Run = {
 	load: (player: Who) -> boolean,
 	granted: (player: Who, grant: GoalsTypes.Grant) -> (),
 	stat: (player: Who, stat: string, delta: number) -> (),
+	fed: (worker: Who, diner: Who, ticket: number) -> (),
 	purchased: (player: Who, currency: string, gift: boolean, paymentId: string?) -> (),
 	song: (player: Who) -> (),
 	setRated: (player: Who) -> (),
@@ -333,6 +335,13 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		local event = GoalsSignals.eventOfStat(rules, stat, delta)
 		if event ~= nil then
 			receive(player, { at = deps.now(), event = event })
+		end
+	end
+
+	function run.fed(worker: Who, diner: Who, _ticket: number)
+		local event = GoalsSignals.eventOfDelivery(rules, worker, diner)
+		if event then
+			receive(worker, { at = deps.now(), event = event })
 		end
 	end
 

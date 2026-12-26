@@ -253,6 +253,7 @@ local function harness(): any
 		table.insert(q.jobs, { kind = kind, ticket = id, zone = ZONE, posted = 0, priority = 0 })
 		local t = ticket or {}
 		t.id = id
+		t.job = q.jobs[#q.jobs]
 		k.tickets[id] = t
 	end
 	function h.press(verb: string, a: unknown, b: unknown): boolean
@@ -547,6 +548,47 @@ test("TAKE TRAY: carry holds the set; at the rack the tray comes off the car fir
 	eq(h.p.ticket, 4)
 	eq(h.unloaded[1], 4, "off the rack")
 	eq(h.carried[2], 4, "then held")
+end)
+
+test("DELIVER credits only the current worker on a verified ticket once", function()
+	for _, mode in { "ok", "failed", "self", "stale", "reassigned", "exit", "cancel", "npc" } do
+		local h = harness()
+		local diner = if mode == "self" then h.player else { UserId = 2 }
+		local ticket: any = { lift = false, lane = ZONE, owner = diner }
+		h.post(Kind.Carry, 6, ticket)
+		local pass = key(Target.PassTray)
+		h.tool = T.Tray
+		h.offers = { { id = pass, verb = Offer.Carry, at = POINT, tool = T.Tray, target = pass } }
+		h.press(Request.Do, Offer.Carry, pass)
+		local count = 0
+		h.env.ctx.fed = function(worker: any, recipient: any, id: number)
+			eq(worker, h.player)
+			eq(recipient, diner)
+			eq(id, 6)
+			eq(ticket.job.done, true)
+			count += 1
+		end
+		h.env.ctx.StaffBus.setDown = function(): (boolean, any)
+			if mode == "reassigned" then
+				ticket.job.staff = diner
+			elseif mode == "exit" then
+				h.env.players[h.player] = nil
+			elseif mode == "cancel" then
+				h.k.tickets[6] = nil
+			elseif mode == "npc" then
+				return true, nil
+			end
+			return mode ~= "failed", { ticket = if mode == "stale" then {} else ticket, diner = diner }
+		end
+		local d = deliverOffer(6)
+		h.offers = { d }
+		h.press(Request.Do, d.verb, d.id)
+		h.press(Request.Do, d.verb, d.id)
+		eq(count, if mode == "ok" then 1 else 0, mode)
+		if mode == "failed" then
+			eq(h.done[1], Verb.Carry, "ordinary carry fallback preserved")
+		end
+	end
 end)
 
 test("a bar lane's Carry stays on its prompt: no carry on the take, no set-down on the delivery", function()

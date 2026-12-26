@@ -88,10 +88,10 @@ local function trayWorld(fills: { [number]: number })
 			end
 			return out
 		end,
-		setDown = function(_, t)
+		setDown = function(ticket, t)
 			table.insert(w.laid, t.name)
 			t.pieces = {}
-			return true
+			return true, ticket.owner
 		end,
 		measure = function(t)
 			return { half = 0.125, tops = table.clone(t.pieces) }
@@ -217,9 +217,15 @@ end)
 
 test("setDown: per board, marked carried; delivery says Carried after the job ends", function()
 	local book, sets, w = StaffBus.new(), {}, trayWorld({ [7] = 2 })
-	local a = { id = 7 }
+	local a = { id = 7, owner = {} }
 	StaffBus.hold(book, "p1", a, stepFor({ a }), sets, w.ops)
-	eq(StaffBus.lower(book, "p1", 7, w.ops), true, "laid")
+	local laid, receipt = StaffBus.lower(book, "p1", 7, w.ops)
+	eq(laid, true, "laid")
+	eq(receipt and receipt.ticket, a)
+	eq(receipt and receipt.diner, a.owner)
+	local carried, duplicate = StaffBus.lower(book, "p1", 7, w.ops)
+	eq(carried, true)
+	eq(duplicate, nil, "no second confirmation")
 	eq(#w.laid, 2, "FoodBus.setDown once per board")
 	eq(StaffBus.lower(book, "p1", 8, w.ops), nil, "no such set")
 	eq(StaffBus.lower(book, "p2", 7, w.ops), nil, "no such hand")

@@ -7,6 +7,7 @@
 --                                  Chef, Pack and the rest, and Daily, which only moves NIGHTS OUT). Its delta is one grant,
 --                                  whatever its points (Enter carries none). Only the kinds in GoalsConfig.GrantEvents map
 --   GoalsSignals.eventOfStat(rules, stat, delta) -> Event?   a counted stat's event (nil for a delta of nothing or less)
+--   GoalsSignals.eventOfDelivery(rules, worker, diner) -> Event?   a verified delivery to another player
 --   GoalsSignals.eventOfPurchase(rules, currency, gift) -> Event?   a bought item's event (nil for a currency that is not MOON
 --                                  or ROBUX)
 --   GoalsSignals.eventOfSong(rules) -> Event   one ECLIPSE song danced (GoalsDance decides which track changes count)
@@ -59,6 +60,13 @@ function GoalsSignals.eventOfStat(rules: Rules, stat: string, delta: number): Ev
 		return nil
 	end
 	return { kind = rules.Names.Kind.Stat, delta = delta, stat = stat }
+end
+
+function GoalsSignals.eventOfDelivery(rules: Rules, worker: Player, diner: Player): Event?
+	if diner == worker then
+		return nil
+	end
+	return { kind = rules.Names.Kind.Delivery, delta = 1 }
 end
 
 function GoalsSignals.eventOfPurchase(rules: Rules, currency: string, gift: boolean): Event?
