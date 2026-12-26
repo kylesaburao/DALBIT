@@ -346,36 +346,93 @@ install_venv
 install_path_tools
 
 # --- 3. the profile block ---------------------------------------------------------------------------------------------
-write_profile_block() { # file: the marked block goes first, above any interactive-only guard (Ubuntu's ~/.bashrc
-  # returns early for a non-interactive shell, and Claude's Bash tool sources it non-interactively); a rerun removes the
-  # old block wherever it is and writes it first again
-  f=$1
-  [ -f "$f" ] || : >"$f"
-  awk -v begin="$PROFILE_BEGIN" -v end="$PROFILE_END" '
-    $0 == begin { skip = 1; next }
-    $0 == end { skip = 0; dropblank = 1; next }
-    dropblank && $0 == "" { dropblank = 0; next }
-    { dropblank = 0 }
-    !skip { print }' "$f" >"$WORK/profile.rest" || return 1
-  { cat "$WORK/profile.block"; [ -s "$WORK/profile.rest" ] && echo; cat "$WORK/profile.rest"; } >"$WORK/profile.new" || return 1
-  cat "$WORK/profile.new" >"$f"
+# BEGIN profile functions
+# Locate one block and its single optional blank separator. Copy the surrounding
+# lines directly so even a missing final newline survives the refresh.
+profile_ranges() {
+  LC_ALL=C awk -v begin="$PROFILE_BEGIN" -v end="$PROFILE_END" '
+    function reject(reason) { print reason; bad = 1; exit 1 }
+    { sub(/\r$/, "") }
+    $0 == begin {
+      if (last) reject("repeated block")
+      if (first) reject("nested opening marker")
+      first = NR
+    }
+    $0 == end {
+      if (!first || last) reject("unexpected closing marker")
+      last = NR
+    }
+    last && NR == last + 1 && !separator && $0 == "" { separator = 1 }
+    END {
+      if (bad) exit 1
+      if (first && !last) reject("unterminated block")
+      print first ? first - 1 : 0, last + separator, NR
+    }' "$1"
 }
-{
-  echo "$PROFILE_BEGIN"
-  echo "# written by docker/wsl-setup.sh; rerun it to refresh"
-  echo "export MOONLIGHT_ROOT='$MOONLIGHT_ROOT'"
-  echo 'for d in "$HOME/.local/share/moonlight/venv/bin" "$HOME/.cargo/bin" "$HOME/.local/bin"; do'
-  echo '  case ":$PATH:" in *":$d:"*) ;; *) PATH="$d:$PATH" ;; esac'
-  echo 'done'
-  echo 'export PATH'
-  if [ -n "$BLENDER_BIN" ]; then
-    case $BLENDER_BIN in "$HOME"/*) b="\$HOME${BLENDER_BIN#"$HOME"}" ;; *) b=$BLENDER_BIN ;; esac
-    echo "export TABLEMESHES_BLENDER=\"$b\""
+
+render_profile() { # source, prefix line count, last managed line, total lines
+  cat "$WORK/profile.block" || return 1
+  if [ "$2" -gt 0 ] || [ "$3" -lt "$4" ]; then
+    printf '\n' || return 1
+    if [ "$2" -gt 0 ]; then head -n "$2" "$1" || return 1; fi
+    if [ "$3" -lt "$4" ]; then tail -n "+$(($3 + 1))" "$1" || return 1; fi
   fi
-  echo "$PROFILE_END"
-} >"$WORK/profile.block"
-write_profile_block "$HOME/.profile" || die profile "could not write ~/.profile"
-write_profile_block "$HOME/.bashrc" || die profile "could not write ~/.bashrc"
+}
+
+prepare_profile() { # source, same-directory temporary
+  if [ -L "$1" ] || { [ -e "$1" ] && [ ! -f "$1" ]; }; then
+    profile_error "unsafe file type"
+  fi
+  ranges="0 0 0"
+  if [ -f "$1" ]; then
+    ranges=$(profile_ranges "$1") || profile_error "${ranges:-cannot read markers}"
+  fi
+  # The scanner returns exactly three whitespace-separated line numbers.
+  render_profile "$1" $ranges >"$2" || profile_error "cannot write temporary"
+  if [ -f "$1" ]; then
+    mode=$(stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1") || profile_error "cannot read mode"
+    chmod "$mode" "$2" || profile_error "cannot preserve mode"
+  fi
+}
+
+profile_error() {
+  printf 'FAIL profile: %s: %s; replaced: %s\n' "$target" "$1" "$replaced" >&2
+  exit 1
+}
+
+write_profiles() ( # isolate cleanup from the installer's WORK trap
+  first_tmp= second_tmp= replaced=none target=$1
+  trap 'if [ -n "$first_tmp" ]; then rm -f "$first_tmp"; fi
+        if [ -n "$second_tmp" ]; then rm -f "$second_tmp"; fi' EXIT
+  trap 'profile_error interrupted' HUP INT TERM
+  first_tmp=$(mktemp "$1.XXXXXX") || profile_error "cannot create temporary"
+  prepare_profile "$1" "$first_tmp"
+  target=$2
+  second_tmp=$(mktemp "$2.XXXXXX") || profile_error "cannot create temporary"
+  prepare_profile "$2" "$second_tmp"
+
+  # Each rename is atomic. A failure on the second leaves the first installed.
+  target=$1
+  mv -f "$first_tmp" "$1" || profile_error "cannot replace"
+  first_tmp= replaced=$1 target=$2
+  mv -f "$second_tmp" "$2" || profile_error "cannot replace"
+  second_tmp=
+)
+# END profile functions
+
+blender_export=
+if [ -n "$BLENDER_BIN" ]; then
+  case $BLENDER_BIN in "$HOME"/*) b="\$HOME${BLENDER_BIN#"$HOME"}" ;; *) b=$BLENDER_BIN ;; esac
+  blender_export="export TABLEMESHES_BLENDER=\"$b\"
+"
+fi
+printf '%s\n' "$PROFILE_BEGIN" \
+  "# written by docker/wsl-setup.sh; rerun it to refresh" \
+  "export MOONLIGHT_ROOT='$MOONLIGHT_ROOT'" \
+  'for d in "$HOME/.local/share/moonlight/venv/bin" "$HOME/.cargo/bin" "$HOME/.local/bin"; do' \
+  '  case ":$PATH:" in *":$d:"*) ;; *) PATH="$d:$PATH" ;; esac' \
+  'done' 'export PATH' "$blender_export$PROFILE_END" >"$WORK/profile.block" || die profile "cannot prepare block; replaced: none"
+write_profiles "$HOME/.profile" "$HOME/.bashrc" || exit 1
 say "PASS profile"
 
 # --- 4. the check -----------------------------------------------------------------------------------------------------
