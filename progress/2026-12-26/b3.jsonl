@@ -2,3 +2,9 @@
 {"id":"b3:8","writer":"b3","seq":8,"t":"2026-12-26T21:45:45.631Z","task":"b3:brief90meals","kind":"start","owner":"b3","title":"Brief 90 meal identity and turnover","cwd":"/private/tmp/brief90-gameplay","branch":"brief90-gameplay","host_pid":67529}
 {"id":"b3:9","writer":"b3","seq":9,"t":"2026-12-26T21:48:00.052Z","task":"b3:brief90gameplay","kind":"step","stage":"LIFE-22","n":8,"total":9}
 {"id":"b3:10","writer":"b3","seq":10,"t":"2026-12-26T21:48:16.807Z","task":"b3:brief90meals","kind":"step","stage":"FOOD-18","n":2,"total":4}
+{"id":"b3:11","writer":"b3","seq":11,"t":"2026-12-26T21:50:47.514Z","task":"b3:brief90gameplay","kind":"step","stage":"MOTION-11","n":9,"total":9}
+{"id":"b3:12","writer":"b3","seq":12,"t":"2026-12-26T21:51:15.350Z","task":"b3:brief90gameplay","kind":"step","stage":"LIFE-01","n":10,"total":11}
+{"id":"b3:13","writer":"b3","seq":13,"t":"2026-12-26T21:51:15.360Z","task":"b3:brief90meals","kind":"step","stage":"FOOD-09","n":3,"total":4}
+{"id":"b3:14","writer":"b3","seq":14,"t":"2026-12-26T21:54:07.101Z","task":"b3:brief90gameplay","kind":"step","stage":"LIFE-14","n":11,"total":11}
+{"id":"b3:15","writer":"b3","seq":15,"t":"2026-12-26T21:54:07.112Z","task":"b3:brief90meals","kind":"step","stage":"FOOD-12","n":4,"total":4}
+{"id":"b3:16","writer":"b3","seq":16,"t":"2026-12-26T21:57:03.271Z","task":"b3:brief90meals","kind":"done","result":"pass","sha":"16525da93"}
