@@ -365,11 +365,15 @@ local function onIncomingLeft(ctx: Ctx, event: Event)
 	stepForward(ctx, turn.dj, turn.guest)
 end
 
-local function payGoodSet(ctx: Ctx, id: number, word: string, now: number)
+local function sourceOf(ctx: Ctx, id: number, now: number): MixLineTypes.Source
+	return table.freeze({ token = assert(ctx.line.seats[id].token, "MixLine: missing seat token"), at = now })
+end
+
+local function payGoodSet(ctx: Ctx, id: number, word: string, now: number, score: MixLineTypes.Score)
 	if not earns(ctx, id) then
 		return
 	end
-	local source = table.freeze({ token = (assert(ctx.line.seats[id].token, "MixLine: missing seat token")), at = now })
+	local source = if score.sources ~= nil then score.sources[id] else sourceOf(ctx, id, now)
 	local ok, counted = pcall(ctx.deps.bump, id, MixLineNames.Stat.GreatSets, source)
 	if not ok or counted ~= true then
 		ctx.deps.say("bump", MODULE .. "a " .. word .. " was not counted for " .. ctx.deps.nameOf(id))
@@ -428,7 +432,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 		end
 		ctx.sets[id] = setCard(ctx, score, id, event.outcome, word, now)
 		if word == SetWord.GreatSet or word == SetWord.GoodSet then
-			payGoodSet(ctx, id, word, now)
+			payGoodSet(ctx, id, word, now, score)
 		end
 		local seated = was[id].phase == MixLineRules.SeatPhase.Seated
 		if event.carryOn == true and event.outcome == Outcome.Completed and seated then
@@ -511,6 +515,9 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 	local kind = event.kind
 	if event.closes ~= nil then
 		Bookings.close(ctx, event, now, more)
+		if ctx.shutdown then
+			return
+		end
 		if kind == Kind.TurnEnd then
 			resetSet(ctx)
 			holdIfEmpty(ctx)
@@ -530,7 +537,13 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 	elseif kind == Kind.HandoverCancelled then
 		onHandoverCancelled(ctx)
 	elseif kind == Kind.TurnPending then
-		ctx.pending = { ratings = ctx.ratings, jobsMoon = ctx.jobsMoon }
+		local sources: { [number]: MixLineTypes.Source } = {}
+		for _, id in turnPair(event) do
+			if earns(ctx, id) then
+				sources[id] = sourceOf(ctx, id, now)
+			end
+		end
+		ctx.pending = { ratings = ctx.ratings, jobsMoon = ctx.jobsMoon, sources = sources }
 		resetSet(ctx)
 		holdIfEmpty(ctx)
 	elseif kind == Kind.TurnEnd then
@@ -572,6 +585,9 @@ function MixLineApply.run(ctx: Ctx, events: { Event }, now: number)
 	while at <= #pending do
 		handle(ctx, pending[at], now, pending)
 		at += 1
+	end
+	if ctx.shutdown then
+		return
 	end
 	settle(ctx, now)
 	for _, mark in MixLineDisc.marks(ctx.line, pending) do

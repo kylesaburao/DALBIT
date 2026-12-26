@@ -33,6 +33,7 @@
 --       forget(player) (the decks forget a player who left), poll() (the closed feed read, once per Mix.server tick), destroy()
 -- Types: Venue, Shared. ModuleScript at ServerScriptService.DalbitMix.MixVenue. Runtime only: its parts are tested on their own
 -- (tests/mix_line.luau, mix_decks.luau, mix_presence.luau, ReplicatedStorage's mix_venues.luau and mix_line_stand.luau).
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -74,6 +75,7 @@ type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
 type ProfileApiT = typeof(require(ServerScriptService.DalbitProfile.ProfileApi))
 
 export type Shared = {
+	bookings: typeof(DeckHooks.bookings()),
 	kit: KitT,
 	plan: PlanT,
 	show: MixVenues.ShowPlan?, -- the entry's show plan (MixVenueProbe.plan), nil for the hall
@@ -133,7 +135,7 @@ local renewHooks = DeckHooks :: typeof(DeckHooks) & RenewHooks
 local hooks: MixLine.Hooks = {
 	seat = function(id, chipId, retireNpc, apart)
 		local player = playerOf(id)
-		return player ~= nil and DeckHooks.seat(player, chipId, retireNpc, apart)
+		return player ~= nil and DeckHooks.bookings() == nil and DeckHooks.seat(player, chipId, retireNpc, apart)
 	end,
 	unseat = function(id, lineWord, outcome)
 		local player = playerOf(id)
@@ -317,10 +319,19 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 		return longest
 	end
 
+	local bookings = shared.bookings
 	local realDecks = MixDecks.new({
 		env = env,
 		onRated = function(deckId, rating, owners)
 			if line ~= nil then
+				if bookings ~= nil then
+					for _, player in owners do
+						local token = line.seatOf(player.UserId).token
+						if token == nil or not bookings.matches(token, player) then
+							return
+						end
+					end
+				end
 				line.onRated(deckId, rating, idsOf(owners))
 			end
 		end,
@@ -385,6 +396,10 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 		publishTenure(nil)
 	end)
 	local real = MixLine.new({
+		candidate = if bookings ~= nil then MixLineTypes.bind(bookings, zone, playerOf) else nil,
+		mint = function()
+			return HttpService:GenerateGUID(false)
+		end,
 		decks = decks,
 		hooks = hooks,
 		outcomes = DeckHooks.Outcome,
@@ -403,14 +418,14 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 			return workspace:GetServerTimeNow()
 		end,
 		nameOf = nameOf,
-		bump = function(id, stat)
+		bump = function(id, stat, source)
 			local player = playerOf(id)
-			return player ~= nil and shared.profile.bump(player, stat, 1)
+			return player ~= nil and shared.profile.bump(player, stat, 1, source)
 		end,
-		setRated = function(id, setWord)
+		setRated = function(id, setWord, source)
 			local player = playerOf(id)
 			if player ~= nil then
-				shared.setRated:Fire(player, setWord, zone)
+				shared.setRated:Fire(player, setWord, zone, source.token, source.at)
 			end
 		end,
 		crowd = MixVenues.crowd(entry, function(rating, crowdZone)
@@ -467,6 +482,9 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 		end,
 		poll = MixVenues.closedPoll(entry, mixLine.setClosed),
 		destroy = function()
+			if bookings ~= nil then
+				mixLine.shutdown()
+			end
 			scope:clean()
 		end,
 	}

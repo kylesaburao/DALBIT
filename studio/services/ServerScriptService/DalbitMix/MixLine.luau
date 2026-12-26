@@ -86,6 +86,7 @@ export type MixLine = {
 	setClosed: (closed: boolean) -> (),
 	stateOf: (id: number) -> string?,
 	tick: () -> (),
+	shutdown: () -> (),
 	onRated: (deckId: string, rating: string, owners: { number }) -> (),
 	onLouder: (deckId: string?) -> (),
 	onFilled: (deckId: string) -> (),
@@ -321,6 +322,9 @@ function MixLine.new(deps: Deps): MixLine
 
 	-- runs one of the rules' acts: its events are settled, then the view is published
 	local function act(rules: (now: number) -> { Event })
+		if ctx.shutdown then
+			return
+		end
 		local now = deps.now()
 		local before = seated()
 		settle(rules(now), before, now)
@@ -385,7 +389,13 @@ function MixLine.new(deps: Deps): MixLine
 					if
 						not book.hold(tokens, vote.endsAt, function()
 							if line.vote == vote and deps.now() >= vote.endsAt then
-								act(MixLineRules.deadlineFor(line))
+								local deadline = MixLineRules.deadlineFor(line)
+								if ctx.shutdown then
+									local at = deps.now()
+									MixLineApply.run(ctx, deadline(at), at)
+								else
+									act(deadline)
+								end
 							end
 						end)
 					then
@@ -461,6 +471,16 @@ function MixLine.new(deps: Deps): MixLine
 				MixLineRules.setClosed(line, closed, now, events)
 				return events
 			end)
+		end,
+		shutdown = function()
+			if ctx.candidate == nil or ctx.shutdown then
+				return
+			end
+			ctx.shutdown = true
+			local now = deps.now()
+			for id in seated() do
+				MixLineApply.run(ctx, MixLineRules.seatEnded(line, id, MixLineRules.SeatEnd.Left, now), now)
+			end
 		end,
 		tick = function()
 			act(function(now)

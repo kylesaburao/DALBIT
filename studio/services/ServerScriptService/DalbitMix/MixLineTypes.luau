@@ -95,6 +95,7 @@ export type Deps = {
 	carryOff: ((id: number) -> ())?,
 }
 export type Score = {
+	sources: { [number]: Source }?,
 	ratings: { MixNames.RatingName },
 	jobsMoon: { [number]: number },
 }
@@ -112,6 +113,7 @@ export type Receipt = {
 export type Ctx = {
 	candidate: Candidate?,
 	receipts: { [string]: Receipt },
+	shutdown: boolean?,
 	serial: number,
 
 	pending: Score?, -- outgoing set awaiting its vote
@@ -132,6 +134,7 @@ export type Ctx = {
 }
 
 export type Book<P> = {
+	matches: (string, P) -> boolean,
 	seat: (P, string, boolean, boolean, boolean) -> (string?, boolean),
 	job: (string) -> number?,
 	busy: (string) -> boolean,

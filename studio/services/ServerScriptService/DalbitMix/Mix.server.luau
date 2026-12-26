@@ -47,7 +47,7 @@
 -- venue's plan module (without it nobody counts as in that venue).
 -- Publishes: each venue's strip (ReplicatedStorage.HallMixLine for the hall: MixLineNames.Strip's attributes), the Player
 -- attributes MixLineNames.Mine names, MixVenueNames.Attr.LineVenue and Kit.DjLine.MusicAreaAttribute, and under ServerStorage.DalbitMix the BindableEvents
--- MixLineNames.Bus names: SetRated (player, set word, zone: a GOOD or GREAT SET, the Goals bus; the venue's zone) and Crowd (rating
+-- MixLineNames.Bus names: SetRated (player, set word, zone, booking token, work-end timestamp: a GOOD or GREAT SET, the Goals bus; the venue's zone) and Crowd (rating
 -- word, zone: the venue's zone, fired for every venue; a listener reacts only to its own zone).
 -- Connections: every one is held in `scope`, cleaned when the script is destroyed.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitMix.Mix. Mirror of
@@ -256,6 +256,7 @@ end
 -- the line chip's deck's one claim, held while any venue's decks hold theirs
 local claim = MixVenueShare.counted(DeckHooks.claimHall)
 
+local bookings = DeckHooks.bookings()
 local plans: { [MixVenueNames.VenueId]: unknown } = {}
 for _, entry in entries do
 	local plan = MixVenueProbe.plan(entry, say)
@@ -270,6 +271,7 @@ for _, entry in entries do
 		plan = Plan,
 		show = if plan ~= nil then plan :: MixVenues.ShowPlan else nil,
 		profile = ProfileApi,
+		bookings = bookings,
 		say = say,
 		limiter = limiter,
 		setRated = setRatedBus,
@@ -377,6 +379,9 @@ end))
 -- ---------------------------------------------------------------- the WORK chip and the staff tools
 scope:add(DeckHooks.bind({
 	voteShift = function(player, leave)
+		if bookings ~= nil then
+			return false
+		end
 		local id = player.UserId
 		for _, venueId in order do
 			local line = venues[venueId].line
@@ -401,7 +406,17 @@ scope:add(DeckHooks.bind({
 			say("expiredDj", MODULE .. "staff DJ removal expired before it reached the selected set")
 		end
 	end,
-	stopped = function(player)
+	stopped = function(player, token)
+		if bookings ~= nil then
+			if token ~= nil and bookings.matches(token, player) then
+				for _, venueId in order do
+					venues[venueId].line.seatEnded(player.UserId, MixLineRules.SeatEnd.ShiftEnded, token)
+				end
+			end
+			return
+		elseif token ~= nil then
+			return
+		end
 		local venue = venueOf(player.UserId)
 		if venue ~= nil then
 			venue.line.seatEnded(player.UserId, MixLineRules.SeatEnd.ShiftEnded)
@@ -429,10 +444,20 @@ local function syncOwner(id: number)
 	owners.sync(id, if venue ~= nil then venue.id else nil)
 end
 scope:add(Players.PlayerRemoving:Connect(function(player: Player)
+	local current = playerOf(player.UserId)
+	if bookings ~= nil and current ~= nil and current ~= player then
+		limiter.forget(player)
+		return
+	end
 	owners.forget(player.UserId)
 	for _, venueId in order do
 		local venue = venues[venueId]
-		venue.line.seatEnded(player.UserId, MixLineRules.SeatEnd.Left)
+		local token = venue.line.seatOf(player.UserId).token
+		if bookings == nil then
+			venue.line.seatEnded(player.UserId, MixLineRules.SeatEnd.Left)
+		elseif token == nil or bookings.matches(token, player) then
+			venue.line.seatEnded(player.UserId, MixLineRules.SeatEnd.Left, token)
+		end
 		venue.forget(player)
 	end
 	presence.forget(player)
