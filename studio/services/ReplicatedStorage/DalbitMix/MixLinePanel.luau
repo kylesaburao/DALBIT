@@ -195,7 +195,7 @@ function MixLinePanel.hall(line: Line, nameOf: (number) -> string, now: number):
 	local first: number? = nil
 	local more = 0
 	for _, id in line.queue do
-		if not MixLineData.isPair(line, id) then
+		if not MixLineData.isPair(line, id) and not (line.candidate and MixLineData.awaitingVote(line, id)) then
 			if first == nil then
 				first = id
 			else

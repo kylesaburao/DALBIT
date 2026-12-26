@@ -1,6 +1,6 @@
 --!strict
 -- MixLineTypes: the types the hall DJ line's server modules share (MixLine, MixLineApply, the wiring in Mix.server): the seams
--- the line calls (the decks, the shift book) and the state it keeps. Types only, no runtime values; requires the rules' and the
+-- the line calls (the decks, the shift book) and the state it keeps. Binds a server booking API to one zone and the current Player resolver; requires the rules' and the
 -- view's types. Every player is a user id; Mix.server maps a Player to its id and back.
 --   Decks    -- MixDecks' interface as the line uses it (by user id: MixLineDecks wraps the real one): take(owner),
 --               apply(holds) (who owns each deck and who is locked: MixLineRules.decksOf, applied after every change),
@@ -53,7 +53,23 @@ export type Hooks = {
 }
 export type Outcomes = { Completed: string, Forfeit: string, Left: string }
 export type Pay = { shift: (id: number) -> number, job: (id: number) -> number }
+export type Candidate = {
+	zone: string,
+	seat: (number, string, boolean, boolean, boolean) -> (string?, boolean),
+	job: (string) -> number?,
+	busy: (string) -> boolean,
+	hold: ({ string }, number, () -> ()) -> boolean,
+	detach: (string, string, boolean) -> (string?, boolean),
+	resolve: (string, boolean, string?, string, number) -> number,
+	release: (string) -> (),
+	present: (string) -> boolean,
+	active: (string) -> boolean,
+}
+export type Source = { token: string, at: number }
 export type Deps = {
+	candidate: Candidate?,
+	mint: (() -> string)?,
+
 	decks: Decks,
 	hooks: Hooks,
 	outcomes: Outcomes,
@@ -62,8 +78,8 @@ export type Deps = {
 	lineWord: string?,
 	now: () -> number,
 	nameOf: (id: number) -> string,
-	bump: (id: number, stat: string) -> boolean,
-	setRated: (id: number, setWord: string) -> (),
+	bump: (id: number, stat: string, source: Source) -> boolean,
+	setRated: (id: number, setWord: string, source: Source) -> (),
 	crowd: (rating: string) -> (),
 	distanceToSpot: (id: number) -> number?,
 	-- panel: the DJ LINE panel's part (MixLinePanel.Published)
@@ -83,7 +99,21 @@ export type Score = {
 	jobsMoon: { [number]: number },
 }
 
+export type Receipt = {
+	id: number,
+	at: number,
+	count: number,
+	outcome: string,
+	earns: boolean,
+	score: Score,
+	show: boolean,
+	goodSet: boolean,
+}
 export type Ctx = {
+	candidate: Candidate?,
+	receipts: { [string]: Receipt },
+	serial: number,
+
 	pending: Score?, -- outgoing set awaiting its vote
 	line: MixLineRules.Line,
 	deps: Deps,
@@ -101,4 +131,36 @@ export type Ctx = {
 	marks: { [number]: MixLinePanel.PublishedMark }, -- the player's DJ LINE disc mark, kept while they are in the server
 }
 
-return {}
+export type Book<P> = {
+	seat: (P, string, boolean, boolean, boolean) -> (string?, boolean),
+	job: (string) -> number?,
+	busy: (string) -> boolean,
+	hold: ({ string }, number, () -> ()) -> boolean,
+	detach: (string, string, boolean) -> (string?, boolean),
+	resolve: (string, boolean, string?, string, number) -> number,
+	release: (string) -> (),
+	present: (string) -> boolean,
+	active: (string) -> boolean,
+}
+
+local function bind<P>(book: Book<P>, zone: string, playerOf: (number) -> P?): Candidate
+	return {
+		zone = zone,
+		seat = function(id, chip, retire, apart, guest)
+			local player = playerOf(id)
+			if player == nil then
+				return nil, false
+			end
+			return book.seat(player, chip, retire, apart, guest)
+		end,
+		job = book.job,
+		busy = book.busy,
+		hold = book.hold,
+		detach = book.detach,
+		resolve = book.resolve,
+		release = book.release,
+		present = book.present,
+		active = book.active,
+	}
+end
+return table.freeze({ bind = bind })
