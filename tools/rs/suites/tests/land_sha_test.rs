@@ -17,6 +17,7 @@
 //!   clears it.
 //! - `a_bad_command_line_or_commit_stops`: `--sha` with no value or beside a branch exits 2; a name that is no commit
 //!   stops at step 1.
+//!
 //! Detached verification, interrupted landings, retries and invalid paths preserve caller state and unrelated refs.
 //! Run: cargo test -p suites --test land_sha_test
 #![allow(clippy::unwrap_used, clippy::expect_used)]
