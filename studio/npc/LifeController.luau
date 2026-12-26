@@ -26,6 +26,7 @@
 local Players = game:GetService("Players")
 
 local DalbitNpcs = script.Parent
+local WorkerShift = require("./WorkerShift")
 local D = require(DalbitNpcs.LifeDeps) :: any
 local LifeState = require(DalbitNpcs.LifeState)
 local S = LifeState :: any
@@ -266,7 +267,7 @@ local function pass()
 		end
 	end
 	for _, s in S.servers do
-		if not s.retired then
+		if WorkerShift.ready(S, s) then
 			local ok, err = pcall(serverStep, s, now)
 			if not ok then
 				warn("Life: server " .. tostring(s.name) .. ": " .. tostring(err))
