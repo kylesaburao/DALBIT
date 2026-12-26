@@ -13,6 +13,8 @@ and lost actions during outages still require recovery work.
 The second delivery covers returning staff, grill sides, fresh-ballot
 eligibility, guest handoff, public DJ routing and supported sky-car exits.
 Payment and penalty handling across DJ changes remains open.
+The third delivery shares one music reading across a synchronous crowd retime.
+See the audit code review for the offline action comparison.
 The [performance draft](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md)
 groups the 99 findings by subsystem and suggests checks for each group.
 

@@ -378,3 +378,30 @@ and SUMMON SKY CAR. No accessible car arrived. Four cars remained more than
 cause of the failed summon is unconfirmed. Track this with MOTION-12
 before interpreting blocked searches as a performance issue. Final seat
 guard verification is offline. All test places returned to Edit.
+
+## Third batch from ee584a0e6
+
+### MOTION-10 and VP-23
+
+A fresh player test in TestPlace2 at 95bb20cb5 used the live Gust Door1
+at (1447.754, 32.6, 24.564). F seated the pilot in SeatB2. One SEND AWAY
+kept seat, occupant and weld through descent to seat Y 37.8. After a placement
+retry the player stood on Concrete above Gust. SeatPart, Occupant and weld
+cleared and Sit was false. The same car departed. No game-script errors.
+This does not reproduce a forced conflict, multiple riders or permanent blockage.
+
+At street spawn (1463.613, -1995.996, -233.434), Ready followed by one
+SUMMON returned Failed/Summon/NoSpot. Four docked cars had no owner. The
+nearest was 1,831.52 studs away. A Section request was throttled. The
+separate Summon allowance was not exhausted. This does not establish which
+clearance check refused the approach.
+
+### SHOW-12 independent review
+
+Reviewed b90c-dance at a73a90449 against ee584a0e6. No findings. The diff touches only studio/club/DanceCrowd.luau and studio/club/tests/venuedance.luau.
+
+I checked git diff ee584a0e6 a73a90449 and traced ClubDance, VenueDance, NpcBody and DanceRecord. Lock passes local raw and heard timing plus the hype decision through synchronous publication. Active moves already have their tracks. Standalone calls sample after track and animation ID checks. Clock fallback, lag, cycle, delay and placement remain intact.
+
+I ran python3 -B feeding luau over stdin from studio/club/tests. I used luau_bundle.bundle_text with kit and studio/npc/tests/kit.luau, inlined each git show revision of DanceCrowd into the new venuedance harness with its relative DanceRecord import adjusted, and printed counts. For the baseline only I changed the expected reads to 1 + 2N. Both runs passed 24/24. Steady reads stayed at 1 for zero actions. Full BPM and key changes each went from 241 reads to 1 for 120 actions. Partial went from 237 to 1 for 118 actions. A second instrumented run compared all 367 checked publications in order, including every record field, dancer, track, effective speed and position. Both traces matched. luau studio/club/tests/dancerecord.luau passed 6/6.
+
+The stdin harness avoided a temporary filesystem mirror. Handoff, delayed calls and timing used fake providers and bodies. No Studio, live scheduling, frame-time measurement, broader suites or gates in this focused review.
