@@ -270,6 +270,10 @@ local function rig(key: Key, id: string, marked: boolean, localOnly: boolean?)
 		quiet = quiet,
 		log = log,
 		load = load,
+		tryInitial = function()
+			available = true
+			return loader.initial(player, s)
+		end,
 		flush = flush,
 		pending = pending,
 		close = function()
@@ -491,3 +495,86 @@ do
 	stale.close()
 end
 print("PASS wrap_recovery: both orders, writers, retries, leave, replacement and rollback")
+
+-- A server running the unmarked format must refuse unreadable data before
+-- announcing authority and before either writer commits even unrelated work.
+local GoalRules = require("../../../ReplicatedStorage/DalbitGoals/GoalRules")
+local Goals = require("../../../ReplicatedStorage/DalbitGoals/GoalsNames")
+local GOALS = Goals.Section.Saved
+local function legacyPage(): any
+	local now = K.DaySeconds
+	local state = GoalRules.ensure(nil, now, {
+		now = now,
+		daySeconds = K.DaySeconds,
+		seed = 13,
+		roles = { Goals.Role.Host, Goals.Role.Server },
+		umbraFound = false,
+		missingCard = false,
+		canGiftMoon = false,
+	})
+	return { state = state, hidden = false, flight = {} }
+end
+
+local function legacyProtection()
+	local valid = Sections.copy(seed())
+	local original = legacyPage()
+	original.extension = { owner = "latest" }
+	valid.sections[GOALS] = original
+	local key: Key = { raw = freeze(valid) }
+	local h = rig(key, "legacy", false)
+	h.load()
+	local incoming = legacyPage()
+	incoming.hidden = true
+	assert(h.api.setSection(h.player, GOALS, incoming), "valid legacy write")
+	h.eat(3)
+	local store = direct(key, config(false))
+	local future = legacyPage()
+	future.state.v += 1
+	local broken = legacyPage()
+	broken.state.week.goals[1].have = -1
+	local marked = legacyPage()
+	marked.goalLedgerVersion = true
+	for _, page in { future, broken, marked } do
+		local record = Sections.copy(seed())
+		record.sections[GOALS] = page
+		key.raw = freeze(record)
+		assert(not store.read(h.player.UserId), "incompatible page read")
+		local join = rig(key, "reject", false)
+		local accepted, why = join.tryInitial()
+		assert(
+			not accepted and why ~= nil and not join.s.session.ledger.loaded,
+			"incompatible load became authoritative"
+		)
+		join.quiet()
+		join.close()
+		assert(not h.api.setSection(h.player, GOALS, page), "invalid snapshot queued")
+		assert(not h.flush() and #h.s.session.ledger.entries == 2, "incompatible write acknowledged")
+		assert(not store.write(h.player.UserId, function()
+			return {}
+		end), "direct write accepted")
+		assert(key.raw == record and h.log.grants == 0, "incompatible save changed data or paid")
+	end
+	key.raw = valid
+	assert(h.flush(), "retry failed")
+	local saved = key.raw.sections[GOALS]
+	assert(
+		saved.hidden and saved.goalLedgerVersion == nil and Sections.equal(saved.extension, original.extension),
+		"legacy sibling lost"
+	)
+	local stale = legacyPage()
+	stale.extension = { owner = "stale" }
+	assert(
+		store.write(h.player.UserId, function()
+			return { { id = "direct", sections = { [GOALS] = stale } } }
+		end),
+		"legacy direct snapshot"
+	)
+	local page = key.raw.sections[GOALS]
+	assert(
+		page.hidden == false and page.goalLedgerVersion == nil and Sections.equal(page.extension, original.extension),
+		"direct snapshot lost sibling"
+	)
+	h.close()
+end
+legacyProtection()
+print("PASS legacy goals preflight and sibling preservation on both writers")

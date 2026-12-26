@@ -6,12 +6,37 @@ local WrapDiscovery = require("./WrapDiscovery")
 local ProfileLoad = require("./ProfileLoad")
 local ProfileState = require("./ProfileState")
 local Names = require("../../ReplicatedStorage/DalbitGoals/GoalsNames")
+local Decode = require("../../ReplicatedStorage/DalbitGoals/GoalDecode")
 local Session = {}
+
+-- Decode with the same checks as ledger mode, but write only the legacy fields.
+-- A goals snapshot owns these fields alone. Keep unknown siblings from the latest
+-- durable page even if a stale writer also carries a copy.
+local function legacyPage(data: any, current: any): any
+	if data == nil then
+		return nil
+	end
+	assert(type(data) == "table" and data.goalLedgerVersion == nil, "ProfileSession: incompatible goals")
+	local checked = Decode.read(data)
+	local nextPage = table.clone(data)
+	if current ~= nil then
+		for key, value in current do
+			nextPage[key] = value
+		end
+	end
+	local fields = Names.Field
+	nextPage[fields.State] = checked.state
+	nextPage[fields.Hidden] = checked.hidden
+	nextPage[fields.Flight] = checked.flight
+	nextPage[fields.Purchases] = checked.purchases
+	return nextPage
+end
 
 function Session.configure(R: any, kit: any)
 	R.purchaseSection = Names.Section.Saved
 	R.purchaseField = Names.Field.Purchases
 	R.legacyGoals = Names.Section.Saved
+	R.legacyPage = legacyPage
 	R.wraps = WrapDiscovery.new(kit.Food.Wraps.Classics, false)
 end
 

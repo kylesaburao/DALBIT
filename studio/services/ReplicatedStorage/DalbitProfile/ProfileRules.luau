@@ -848,6 +848,9 @@ function ProfileRules.setSection(session, name: string, data, R)
 	if type(name) ~= "string" or name == "" or type(data) ~= "table" or not ProfileSections.safe(data) then
 		return false, "event"
 	end
+	if R.legacyGoals ~= nil and name == R.legacyGoals and not pcall(R.legacyPage, data, nil) then
+		return false, "event"
+	end
 	local current = ProfileRules.view(session, R).sections[name]
 	if current ~= nil and ProfileSections.equal(current, data) then
 		return false, "same"
