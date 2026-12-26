@@ -2,6 +2,10 @@
 
 Base `ada8f6128`. I reviewed the changes against the original reports and the brief. Scope covers the revisions below only.
 
+**Open acceptance gap — VD-12.** The interim guard protects saved wraps. A new discovery during an outage still requires a repeat bite.
+
+**Resolved findings.** OPS-01's caller index, OPS-30's staging and tag issues, and FOOD-09's Play grant attribution were corrected and rechecked. Numbered findings in these sections describe the earlier revisions. Play and environment limits are recorded separately for each check.
+
 ## VD-12 · Interim guard passes at 01cd9fd34
 
 `DalbitFood/FoodProfile.luau` accepts an authoritative read or deliberate session-only mode. `EatMomentsWorld.luau` forwards the read, and `FoodWraps.luau` applies that predicate before either book publication or discovery. I checked the flags against ProfileApiRuntime and Profile.server. The loaded signal still sends the book.
@@ -38,6 +42,8 @@ I reviewed all 18 changed files since `01cd9fd34`. The tested diff matched the c
 
 I ran `luau` on `studio/services/ServerScriptService/DalbitProfile/tests/{profile_result_rules,profile_view,profile_api,store}.luau` (15, 1, 29, 32 passed), `studio/services/ReplicatedStorage/DalbitProfile/tests/profile_owed.luau` (12 passed), and `studio/player/tests/moon_shop_detail.luau` (passed). I ran `python3 -B studio/gates/luau_bundle.py <test> kit studio/npc/tests/kit.luau` for `studio/player/tests/{moon_pane,moon_shop}.luau` (25 and 15 passed). The disabled runtime test supplies an empty rules table. I also checked the constructor defaults in source. In isolated Play, confirm a funded persistent profile sees no MOON gift action and retains self-buy, then compare session-only availability with a second player.
 
+I inspected the three TestPlace SHOP captures under `docs/90-captures/`. Both funded views (`shop90desktop.jpg`, `shop90phone.jpg`) show Lacquer Chopsticks priced at 150 with a single BUY action. The compact description ends in an ellipsis. `shop90needdesktop.jpg` shows NEED 115 and GOALS. No GIFT action or overlapping action was visible. The fixture changed the display balance. The images alone cannot establish storage mode or a transaction result. Profile.server allows SAVING OFF both after an initial read failure with a backing store and without a store. Only the latter bypasses the settlement hold.
+
 ## SHOW-02 / VP-06 · Pass at 71f33ed3a
 
 I reviewed all 11 changed files since `e2deaf296`. PanelMusic sends a zone and tenure with the selected action. SkyDj checks the token again after the staff limiter can delay a request. DeckHooks forwards it to Mix, where the zone must still be handed and the live line must have the same tenure. A changed pair or turn invalidates the selection. Chat resolves the hall explicitly. I checked the mapped HallDj module, SoundSync attribute publication, pending state, staff admission and the final forfeit path.
@@ -68,7 +74,27 @@ Against `d1a6b7801`, I checked HandTools and ToolHit against ToolWorld's creatio
 
 I ran `luau` on `studio/services/ReplicatedStorage/DalbitFood/tests/{tool_hit,tool_intent}.luau` (11 and 26 passed) and `studio/services/ServerScriptService/DalbitFood/tests/tool_acts.luau` (50 passed). Direct tool_react execution lacked Kit arguments. The documented `python3 -B studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/tool_react.luau kit studio/npc/tests/kit.luau` passed 6. The numeric fixture supplies the menu name itself. In Play, verify a full shot against table and held beer, an empty shot after mixing and a changed name after refill.
 
-## OPS-29 / VO-51, OPS-30 / VO-52 and OPS-32 / VO-55 · Initial working diff
+## FOOD-31 · Pass at 9eb9d077a
+
+I checked the six-file working diff (SHA-256 prefix `e50ccaa78663`) in the DalbitFood trees. EatFood consults the laid hand kind for Morsel records only. FoodActRules.wrapKind preserves existing whole-entry pickup and filtering. I checked the field against EatHandWorld.laidAttrs and TableItems.read. WrapRules distinguishes raw kimchi by banchan index from a frozen grill side, whose CarriedItems record supplies just the class.
+
+I ran `luau` on `studio/services/ReplicatedStorage/DalbitFood/tests/foodactrules.luau` (20 passed) and `studio/services/ServerScriptService/DalbitFood/tests/{eat_food,tool_acts}.luau` (28 and 50 passed), then `python3 -B studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/wrap_rules.luau studio/build/Plan.luau kit` (20 passed). The stand-in world exercises picking, laying, folding, dipping and biting NAMUL SSAM. In Play, check the physical controls, consumption of the three portions and book recognition.
+
+## ACCOUNT-05 / VD-07 · Pass at 9e6bd168e plus af251f185
+
+I reviewed the changes from `e14520333` through `af251f185`. GoalRules filters the initial draw, the alternative to Star and the swap. Photo stays available for completed saved rows. Gift requires the server capability and a qualifying MOON purchase event. Same-day repair preserves a valid partner and progress, the swap flag and the original reward ID. The follow-up handles a retired NIGHT identifier before looking up its requirements.
+
+I ran `luau` on `studio/services/ReplicatedStorage/DalbitGoals/tests/goals.luau` (33 passed), `studio/services/ServerScriptService/DalbitGoals/tests/goals_run.luau` (42 passed) and `studio/services/ServerScriptService/DalbitProfile/tests/profile_api.luau` (30 passed). The regression covers day 20813 and 201 seeds including 10033 with gifts enabled and disabled. The session-only fixture delivers an item through ProfileRules, checks recipient ownership and passes the purchase to the goals runtime. TestPlace should show no unavailable NIGHT option on a saving server. I did not make a live purchase.
+
+## BUILD-31 · Source review passes at 782d02381
+
+Against `ff4e68a34`, I traced the four-of-six interleaving through Rust pool.rs and wait.rs and Python's unchanged machine_lock.py. The Rust batch takes inherited credits first, then holds the same queue file through all remaining claims. Each probe excludes previously acquired indices. Waiting releases the short gate and failure unwinds partial reservations. A four-slot client cannot take the queue between the fourth and fifth claims. Single jobs can now wait longer behind a batch.
+
+I ran `git diff --check ff4e68a34 782d02381` and inspected the interop and pool fixtures, including the prefix child process, staggered blocker releases, inherited-only acquisition and partial-error rollback. I did not manipulate lock files, reproduce scheduling under load or measure elapsed time. Nested holders are a separate case.
+
+## OPS-29 / VO-51, OPS-30 / VO-52 and OPS-32 / VO-55 · Source review passes after corrections
+
+The revised tracked diff SHA-256 prefix is `4a383e8d56f3`. Revised tree.rs (`455e5a6a80cd`) restricts commit to literal planned paths with `--only`, rechecks the resulting tree, index, working files and message, and pushes the verified tip with `--no-follow-tags`. I inspected both added regression fixtures in tests/flush.rs (`6430ae3db57d`) and reran the range whitespace check. These changes resolve both initial findings below.
 
 Against `639ad3a34`, I reviewed `tools/rs/mcheck/src/flush` including untracked snapshot.rs (SHA-256 prefix `2b6a4f5d7c96`), its dependencies, README and flush tests. Initial tracked diff SHA-256 prefix `b6813e00a343`, tree.rs `6bb254e87f74`. The destination check follows the registered worktree link both ways and compares effective fetch and push destinations. The plan compares both staged and working bytes with committed prefixes and a fixed journal snapshot, including the case where staging reached a later prefix than disk. Waiters and stamps use the canonical main path while the exclusion lock stays shared.
 
@@ -77,4 +103,86 @@ Against `639ad3a34`, I reviewed `tools/rs/mcheck/src/flush` including untracked 
 
 I verified the relevant Git switches via `git commit -h` and `git push -h` and ran `git diff --check 639ad3a34`. The two findings are conditional source traces. I inspected the disposable Git fixtures without running them.
 
-No Studio, real stores, Docker, landing or Git-writing fixtures were run in this read-only review. Runtime and container results remain outside this evidence. No layout or geometry changed.
+I verified `69d22d72b` from `c797744a8` matches the revised diff and separate snapshot.rs hash. `git range-diff` confirmed equivalent landing, WSL and batch patches at `c797744a8`, `94dda460e` and `252bf6981`.
+
+I did not run Studio, real stores, Docker, landing or Git-writing fixtures in this read-only review. I inspected the supplied SHOP images separately. No layout or geometry changed.
+
+## SHOP evidence and LIFE-16 / VP-21
+
+The director relayed Play's DalbitProfile GetAsync denial. This identifies a failed read with an existing store handle, so the settlement capability correctly stayed false under SAVING OFF. The display-only fixture provided no transaction evidence.
+
+I reviewed the five NPC files against `9eb9d077a` (diff SHA-256 prefix `3d6ec49ec3a9`). SkyCarPartyRules publishes the booking before setup. Failed setup, unsuccessful current-epoch walk results, party removal and controller teardown share identity-checked release. Transfer clears the hold before the ride starts, protecting the boarded trip and any later booking from stale watchers. No new defect found. I ran the bundled skycarlife suite (14 passed) and range whitespace check. The tests drive watcher timing and ownership with stand-ins. Actual scheduling, prompt restoration and another successful booking after abandonment remain Play checks.
+
+I confirmed the reviewed NPC diff at `00cedc8d0` and verified the mcheck patch at `6b386b0e4` equals `69d22d72b` with git range-diff.
+
+## VD-06 / ACCOUNT-06 · Pass at b5c3d332b
+
+From `af251f185`, JobPress checks Carry identity, claimant, queue, offer and ticket before set-down and again after it. FoodLay filters the owner to a Player. FoodTray requires the active ticket, a nonempty lay and the owner's live seat at that table. TrayCarry emits the receipt on the first complete set only. Job completion signals FEED for the carrier without paying another work grant or changing the TEAM chain. Delivery to self, missing set, bar fallback, deferred tablet lay and NPC work supply no qualifying signal. Goal draw now requires a carry role.
+
+I ran the bundled DalbitWork jobpress suite (20 passed), DalbitFood tray (29) and DalbitGoals goals_run (43) plus the range whitespace check. The tests cover stale identity, reassignment, cancellation, failed set-down, duplicate press, self, generic grants and fixed slot and daily bonus payouts. These separate fixtures verify the contracts at each boundary. A live two-player delivery remains unverified.
+
+## LIFE-18 / 19 / 68 and VP-22 · Pass at 97b96a8fa
+
+LifeHost checks that players exit the core onto the hall floor near the desk. Staff drops self and stale current and queued arrivals, preserving zero for another player and nil for nobody. A party rejected by Machine.handle yields no credit. I ran the bundled JobPress suite (20 passed). Its greeting fixture observes the completion callback and guest count. The actual profile payout and physical desk reach were outside the fixture.
+
+## FOOD-05 · Pass at d1d1b78ed
+
+FoodHooks uses the requested meal's own served count excluding folded portions. FoodState assigns the original ID at creation and FoodBond marks that origin paid only after successful grant. I checked the two newMeal call sites and ran bundled food_bond (11 passed), food_hooks (20) and food_state (7), including alternating CHECK order and refusal then retry. I checked range whitespace. Carried food attribution after moves belongs to the separate FOOD-18 review.
+
+I compared `252bf6981..ec7ca9002`. Only a blank Rust documentation line changed in land_sha_test.rs.
+
+## OPS-15 · Pass at 6ed16fa11
+
+I checked the full diff from the narrow authorization in `089271ce4` (SHA-256 prefix `ddbafcac365b`) and ran git diff --check. It changes only the StyLua parser, process reader result handling and regression tests. Only StyLua propagates a reader failure. Other tools retain the prior behavior. No changes to thresholds, baselines, stored counts, exceptions, wrappers or other gate behavior found.
+
+The parser returns failure before the lint memo loop on exit by signal, unexpected status, malformed output or disagreement between hunks and status. I inspected the crash fixtures for empty SIGKILL and SIGSEGV with one complete diff, malformed stdout and stderr, duplicate paths, bad schemas, timeout and zero memo writes. The success cases include ordinary hunks, mixed diagnostics and cold to warm cache reuse. I inspected the reader regression and did not run Rust or Docker. The implementer reported focused checks using StyLua 2.7.0. This review does not establish parity with Docker's pinned 2.6.0 or repair previously stored results.
+
+## LIFE-22 · Pass at 5f39ec3a1
+
+I traced endpoint and stand-path acceptance, final leg height, leader and formation arrival, placement and seat approach. NpcPlan.reached subtracts root height for live walkers and uses path points directly. Steering stays flat. I ran luau studio/npc/tests/npcplan.luau (18 passed) and checked whitespace. The fixtures cover stacked endpoints, lower reroutes, differing root heights, slopes and stairs. The runtime formation and a physical venue transition remain unobserved.
+
+## MOTION-11 · Pass at a1f4930e3
+
+I traced Sink and SetDown through the held root position, server planning, publication before Start and client reconstruction. The vertical-only path has no lift or glide intervals. Other pilot flights explicitly clear the flag. NPC bookings use fleet trips, with no new path from the LIFE-16 hold logic to pilot mode. A pilot adoption removes the fleet car and calls for a replacement. I ran the bundled skycar_pilot_glue suite (28 passed) and range whitespace check. The descent fixture compares 901 server and reconstructed poses at each of 10, 300 and 790 studs. It tests the shared decoder, not live attribute replication or rendered movement.
+
+## FOOD-18 / VD-15 · Pass at 158299cc9
+
+I checked the integration with FOOD-05. ToolStore retains the same server-side origin while the meal's table key changes. Taken drops retain their original attribution. A folded tab resolves to its parent for late bites, while its CHECK grant state remains its own. Retained credit checks the actual consumed entry against the eater's store before removal. An unrelated diner or a later visit to the same key has a different origin. I ran meal_bites (5 passed), meal_moon (13), tool_acts (51) and tool_drops (9) and checked whitespace. The repeated SWITCH fixture changes the meal key directly and uses the real tool actions to stow and eat after expiry. It checks one completion and original departure time. It does not exercise physical table movement or failed Tool reconstruction.
+
+## ACCOUNT-16 · Pass at 5a18460ed
+
+Backed access uses saved locks and shifts, with live pass and staff access preserved. Session-only access uses the session view. The ledger rejects another pending debit. I traced admission, Job and late ClockOut including a provisional shift after refusal. The last save transform supplies the unlocked list, so an already-open lock after a lost reply refreshes ownership without a second debit toast. I ran profile_api (31 passed), profile_roles (9), profile_saves (7) and range whitespace. The tests use fake storage and an already-open case rather than inducing a real lost reply.
+
+## FOOD-09 / VD-20 · Pass after correction at ea18a6ff0
+
+FoodMeals ends a checked visit at the first pass after standing. The bond pass follows the meal pass. Comparing whole sets of origins protects same-step reuse without an empty pass and preserves a continuing diner or genuine hold. MEAL and CHEF route by original id to the old summary during its late window. I ran food_follow (15 passed), meal_bites (6), bundled food_summary (11) and bundled food_bond (12), and checked whitespace.
+
+1. **Medium — the real Play grant namespace bypasses attribution.** `studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau:918` uses `string.lower(kind) .. ":" .. ev.id`. ServerScriptService/DalbitProfile/ProfileGrant.luau:59 preserves `id = e.id`. DalbitFood/FoodSummary.luau:134–159 tests `string.sub(grant.id, 1, #GRANT.Bond) == GRANT.Bond` and similar bare prefixes. A bar CHECK while a grill meal remains open sends `play:bond:...` to the grill tally. PERFECT and wrap classifications also miss. Decode the Play namespace in the summary and test the real signal shape for concurrent grill and tab.
+
+**FOOD-09 finding resolved in the two-file follow-up** (diff SHA-256 prefix `395b7e59840d`). FoodSummary normalizes the Play namespace before origin routing and classification. I reran the bundled summary suite, 12 passed, including simultaneous bar and grill balances with production-shaped grant IDs.
+
+## LIFE-01 / 25 · Pass at 497533fa0
+
+I traced HostDesk.bookingOf through the assignment, walk, seat and bench slide. A walking party invalidates old wants before releasing its own holds to active bookings. Already seated parties retain their assignment. The check uses the live booking, so release before polling does not trigger a redirect. I ran the bundled hostdesk_runtime fixture (2 passed), npc/tests/run (66) and range whitespace. The test drives Claims and HostDesk with a paired group, a different holder, stale want and a booking arriving after seating. It does not drive physical seat welds during Play.
+
+The FOOD-09 follow-up hash matches `ea18a6ff0` exactly. I checked the README-only diff at `8bb48fde0` against the account changes above. It describes the interim wrap limitation, capability-gated gifts, goal eligibility, verified delivery and backed versus session-only unlocks.
+
+## OPS-31 / VO-53 · Pass at 386839370
+
+From `99b556a9b` I checked generation selection, writer precedence, local reservation, append, the existing progress planner and Python dashboard reader contracts. A logical writer lock covers generation choice and append. The random suffix keeps the physical name within 64 ASCII characters. The reserved sequence and expected length are persisted before append. Missing journals, truncated acknowledged rows and interrupted reservations select a new physical journal. An intact final object missing its newline retains its sequence. Legacy rows remain under their own names. A truncated published prefix fails reconciliation explicitly and requires recovery of the original history.
+
+I reviewed the concurrent append, independent checkout, torn line, case-sensitive and dotted writer, interrupted initialization, replay and truncated history fixtures. The frozen event parser accepts the physical name and ID form. Fold and speed deduplicate on ID. I ran range whitespace and inspected tests and consumers. I did not execute the Rust write fixtures, a dashboard replay or timing measurements.
+
+## FOOD-12 · Pass at 16525da93
+
+ToolReissue retains the authoritative carried entry and fill after a failed rebuild. Healing and reissue share a bounded retry. Character, Backpack, current Tool and entry ownership checks protect against stale callbacks and duplicate replacements. ToolActs ignores consumed entries for late meal credit. A second failure leaves the item pending until a later reissue. Initial adoption remains outside this repair.
+
+I reran tool_reissue (7 passed), tool_acts (51), tool_drops (9) and meal_bites (6) on the committed revision and checked range whitespace. These fixtures cover thrown and nil constructors, leave, respawn, changed Backpack, consumption and an unaffected sibling. I did not observe a live respawn.
+
+## LIFE-14 · Single Pass loss passes at f8d9fd141
+
+From `497533fa0`, I traced new orders through role and zone checks for Cook, Plate, Lift and Carry. A missing Pass blocks ordinary kitchen orders during startup, while a staffed bar can still handle its own classes. One thread per post handles bounded retries. After a lost worker it returns queue jobs and hands before rebuilding. Exhaustion removes affected tickets and their jobs, decrements batch counts and notifies affected player owners. The player-cover check uses StaffBus.holder on the retired record.
+
+I ran luau on kitchen_coverage (1 passed), buildretry (8), kitchen (61), run (66) and food_hooks (20) in the gameplay checkout. I checked range whitespace. The patch passed `git apply --check` against main `dba9cef6f`. Only FoodBus, FoodHooks and tests/food_hooks overlap, with disjoint changes to FEED receipts and CHECK attribution. These are branch tests and a read-only patch check. Multiplayer, actual body loss and the combined test run remain unverified here.
+
+**Adjacent limitation — pre-existing, outside the single Pass fix.** A moved order can still enter an unavailable delivery zone. In `studio/npc/LifeFood.luau:222–252`, `Food.orderAt(seat, specPlace)` supplies the destination and `Kitchen.rekey` accepts a nonempty zone without a staffing check. If the lower servers have already exhausted recovery and no player covers them, an unplated move from main to lower can leave a future Carry with no taker. The exhaustion callback already ran. Check destination service before splitting or rekeying as part of the table-move work alongside LIFE-09.
