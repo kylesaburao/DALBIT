@@ -18,7 +18,7 @@
 --                               cfg.Pour.SpillAfter past full, which spills: a spill entry (world.laySpill) where the
 --                               glass stands (a carried glass's at its holder's feet), the WipeSpill job posted
 --                               (world.postJob) at the table laySpill names (none named: no job, the world clears it),
---                               and world.noteSpill(char). The pour's end (and an instant pour) calls
+--                               and world.noteSpill(char). Only a positive transfer calls
 --                               world.poured(char, target): the glass entry, or the diner holding it
 --     pourEnd(char)             the running pour stops where it is
 --     mix(char, target)         the held full shot dropped into a glass of beer (a glass entry, or a diner whose held
@@ -381,14 +381,17 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 			return false, WHY.emptyBottle
 		end
 		local recipe = world.recipeOf(from)
-		mixInto(glass, world.item(glass), world.fill(glass), itemOfBottle(from, recipe))
+		local before = world.fill(glass)
+		mixInto(glass, world.item(glass), before, itemOfBottle(from, recipe))
 		world.setFill(from, f)
 		world.setFill(glass, 1)
 		pours[glass] = (pours[glass] or 0) + 1
 		ctx.gesture(char, ACT.pour)
 		ctx.emit(char, ACT.pour, world.item(glass))
 		checkWater(from, recipe)
-		notePoured(char, glass)
+		if before < 1 then
+			notePoured(char, glass)
+		end
 		return true, nil
 	end
 
@@ -454,7 +457,9 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 			spill(char, r)
 		end
 		checkWater(r.bottle, r.bottleRecipe)
-		notePoured(char, r.glass)
+		if r.poured then
+			notePoured(char, r.glass)
+		end
 		return s
 	end
 

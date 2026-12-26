@@ -44,7 +44,8 @@ local function eq(actual: any, expected: any, what: string?)
 end
 
 -- a glass stand-in: its Fill and the callbacks its watch was given
-type Glass = { fill: number, onFill: ((number) -> ())?, onGone: (() -> ())?, stops: number }
+type Listener = { onFill: (number) -> (), onGone: () -> () }
+type Glass = { fill: number, key: string?, listeners: { Listener }, stops: number }
 -- a diner stand-in: whom they are, where they sit
 type Diner = { name: string, key: string? }
 
@@ -52,6 +53,7 @@ type Harness = {
 	bond: FoodBond.FoodBond,
 	step: (keys: { string }, now: number) -> (),
 	reacts: { string },
+	reactionKeys: { string },
 	grants: { { any } },
 	said: { string },
 	glasses: { Glass },
@@ -63,6 +65,7 @@ type Harness = {
 
 local function harness(): Harness
 	local reacts: { string } = {}
+	local reactionKeys: { string } = {}
 	local grants: { { any } } = {}
 	local said: { string } = {}
 	local glasses: { Glass } = {}
@@ -89,19 +92,30 @@ local function harness(): Harness
 			return seated.count
 		end,
 		glasses = function(key: string): { any }
-			return if key == KEY then glasses else {}
+			local entries = {}
+			for _, glass in glasses do
+				if glass.key == key then
+					table.insert(entries, glass)
+				end
+			end
+			return entries
+		end,
+		belongs = function(key: string, glass: Glass): boolean
+			return glass.key == nil or glass.key == key
 		end,
 		fillOf = function(glass: any): number
 			return glass.fill
 		end,
-		watch = function(glass: any, onFill: (number) -> (), onGone: () -> ()): () -> ()
-			glass.onFill, glass.onGone = onFill, onGone
+		watch = function(_key: string, glass: Glass, onFill: (number) -> (), onGone: () -> ()): () -> ()
+			local listener = { onFill = onFill, onGone = onGone }
+			table.insert(glass.listeners, listener)
 			return function()
 				glass.stops += 1
-				glass.onFill, glass.onGone = nil, nil
+				table.remove(glass.listeners, assert(table.find(glass.listeners, listener)))
 			end
 		end,
-		react = function(_key: string, reaction: string)
+		react = function(key: string, reaction: string)
+			table.insert(reactionKeys, key)
 			table.insert(reacts, reaction)
 		end,
 		grant = function(player: any, id: string, points: number, word: string): boolean
@@ -125,6 +139,7 @@ local function harness(): Harness
 		end,
 		bond = bond,
 		reacts = reacts,
+		reactionKeys = reactionKeys,
 		grants = grants,
 		said = said,
 		glasses = glasses,
@@ -134,7 +149,7 @@ local function harness(): Harness
 			return { name = name, key = KEY }
 		end,
 		glass = function(fill: number): Glass
-			local glass: Glass = { fill = fill, onFill = nil, onGone = nil, stops = 0 }
+			local glass: Glass = { fill = fill, key = KEY, listeners = {}, stops = 0 }
 			table.insert(glasses, glass)
 			return glass
 		end,
@@ -144,8 +159,8 @@ end
 
 local function fill(glass: Glass, to: number)
 	glass.fill = to
-	assert(glass.onFill ~= nil, "the glass is not watched")
-	glass.onFill(to)
+	assert(#glass.listeners == 1, "the glass is not watched")
+	glass.listeners[1].onFill(to)
 end
 
 test("a Fill change is Emptied only from above 0 to 0 or below, Refilled only the other way", function()
@@ -164,13 +179,13 @@ test("a live table's glass is watched once; the table dropping or resetting stop
 	local glass = h.glass(1)
 	h.step({ KEY }, 0)
 	h.step({ KEY }, 1)
-	assert(glass.onFill ~= nil, "not watched")
+	assert(#glass.listeners == 1, "not watched")
 	eq(glass.stops, 0, "kept while live")
 	h.step({ OTHER }, 2)
 	eq(glass.stops, 1, "stopped once the table is not live")
 	local again = h.glass(1)
 	h.step({ KEY }, 3)
-	assert(again.onFill ~= nil, "watched again when live again")
+	assert(#again.listeners == 1, "watched again when live again")
 	h.bond.reset()
 	eq(again.stops, 1, "reset stops it")
 end)
@@ -210,12 +225,82 @@ test("a glass laid empty is never a breach, and a glass that is gone is forgotte
 	local cleared = h.glass(1)
 	h.step({ KEY }, 0)
 	fill(cleared, 0)
-	assert(cleared.onGone ~= nil, "no gone callback")
-	cleared.onGone()
+	cleared.key = nil
+	cleared.listeners[1].onGone()
 	eq(cleared.stops, 1, "its watch stops")
 	h.step({ KEY }, window * 10)
 	eq(h.bond.bondOf(KEY), 0, "no breach")
 	eq(laid.stops, 0, "the laid glass is still watched")
+end)
+
+test("a moved glass scores only at its destination and carries no timer back", function()
+	local h = harness()
+	local glass = h.glass(1)
+	local both = { KEY, OTHER }
+	h.step(both, 0)
+	local old = glass.listeners[1]
+	glass.key = OTHER
+	h.step(both, 1) -- ancestry notification still queued
+	eq(#glass.listeners, 1, "one listener pair")
+	eq(glass.stops, 1)
+	fill(glass, 0)
+	fill(glass, 1)
+	eq(h.bond.bondOf(KEY), 0)
+	eq(h.bond.bondOf(OTHER), B.Polite)
+	eq(#h.reacts, 1)
+	eq(h.reactionKeys[1], OTHER)
+	eq(h.reacts[1], EatDepthNames.NPC_REACT.Laugh)
+	fill(glass, 0)
+	glass.key = KEY
+	h.step(both, window + 2)
+	old.onFill(0)
+	old.onFill(1)
+	old.onGone()
+	h.step(both, window * 2 + 3)
+	eq(glass.stops, 2, "stale removal leaves the new watch")
+	eq(#glass.listeners, 1)
+	eq(h.bond.bondOf(KEY), 0)
+	eq(h.bond.bondOf(OTHER), B.Polite)
+	eq(#h.reacts, 1)
+	h.step({ KEY }, window * 2 + 4)
+	eq(#glass.listeners, 1)
+	h.bond.reset()
+	eq(#glass.listeners, 0)
+end)
+
+test("a move to an inactive table retires before Fill or Tick", function()
+	local h = harness()
+	local first, second = h.glass(1), h.glass(1)
+	h.step({ KEY }, 0)
+	fill(first, 0)
+	fill(second, 0)
+	first.key, second.key = OTHER, OTHER
+	fill(first, 1)
+	eq(first.stops, 1)
+	h.step({ KEY }, window + 1)
+	eq(second.stops, 1)
+	eq(#h.reacts, 0)
+end)
+
+test("pickup and return to the same table keep the refill window", function()
+	local h = harness()
+	local glass = h.glass(1)
+	h.step({ KEY }, 0)
+	glass.key = nil -- carried
+	h.step({ KEY }, 1)
+	fill(glass, 0)
+	glass.key = KEY
+	h.step({ KEY }, 1 + window / 2)
+	fill(glass, 1)
+	eq(glass.stops, 0)
+	eq(h.bond.bondOf(KEY), B.Polite)
+end)
+
+test("a pour without a known recipient has no etiquette reaction", function()
+	local h = harness()
+	h.bond.poured(h.diner("me"), {})
+	eq(#h.reacts, 0)
+	eq(h.bond.bondOf(KEY), 0)
 end)
 
 test("a pour for another is polite, a pour into your own glass is a breach only with others seated", function()

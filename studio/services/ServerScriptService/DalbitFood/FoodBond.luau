@@ -5,13 +5,13 @@
 -- Roblox API: FoodBondWorld wires the real ones, the offline test its own.
 --
 --   FoodBond.new(deps) -> FoodBond
---   poured(char, target)    a pour's end (FoodHooks.poured: target a glass entry or a diner): Poured by the pourer, into
+--   poured(char, target)    a positive pour to a known diner (FoodHooks.poured: target a glass entry or a diner): Poured by the pourer, into
 --       their own glass when the target is theirs, with others seated when more than one diner sits there
 --   drank(char)             a sip (Eat.onAct): Drank by that diner at the table they sit at
 --   toasted(key)            a toast done at the table (ToastDone's key; nil for a standing toast is ignored): Toasted, and
 --       the table's toast count one higher
 --   step(st, now)         the pass over the live tables' keys: each gets a Tick and its glasses' Fill signals connected
---       (a signal per glass entry, connected once and kept while the table stays live, however the glass moves); a table
+--       (a signal per glass entry, kept through pickup until removal or transfer to another table); a table
 --       without any continuing diner or hold forgets its state and drops its connections
 --   bondOf(key) -> number, toastsAt(key) -> number   the table's bond now and its toasts this sitting (0 for no state)
 --   moonFor(key) -> number  the MOON a CHECK pays now (BondRules.moonFor)
@@ -45,7 +45,8 @@ export type Deps = {
 	seated: (key: string) -> number, -- the diners seated at the table, NPCs included
 	glasses: (key: string) -> { Inst }, -- the glass entries the table has now
 	fillOf: (glass: Inst) -> number,
-	watch: (glass: Inst, onFill: (fill: number) -> (), onGone: () -> ()) -> () -> (), -- connects; returns the disconnect
+	belongs: (key: string, glass: Inst) -> boolean, -- still here or carried off-table
+	watch: (key: string, glass: Inst, onFill: (fill: number) -> (), onGone: () -> ()) -> () -> (), -- connects; returns the disconnect
 	react: (key: string, reaction: string) -> (), -- plays an NPC diners' reaction at the table
 	grant: (player: Inst, id: string, points: number, word: string) -> boolean,
 	say: (why: string) -> (),
@@ -63,7 +64,7 @@ export type FoodBond = {
 }
 
 -- a glass's watch: the id its emptying goes by in the rules, its last Fill, the disconnect
-type Watch = { id: string, fill: number, stop: () -> () }
+type Watch = { key: string, id: string, fill: number, stop: () -> () }
 type Table = { rules: BondRules.State, watched: { [Inst]: Watch }, toasts: number }
 
 local FoodBondModule = {}
@@ -79,14 +80,26 @@ end
 
 function FoodBondModule.new(deps: Deps): FoodBond
 	local tables: { [string]: Table } = {}
+	local active: { [Inst]: Watch } = {}
 	local glassCount = 0
 	local previous: FoodState.Members = {}
+
+	local function retire(glass: Inst, watch: Watch)
+		if active[glass] ~= watch then
+			return -- delayed callback from an earlier placement
+		end
+		local rec = tables[watch.key]
+		active[glass] = nil
+		rec.watched[glass] = nil
+		BondRules.forget(rec.rules, watch.id)
+		watch.stop()
+	end
 
 	local function drop(key: string)
 		local rec = tables[key]
 		if rec ~= nil then
-			for _, watch in rec.watched do
-				watch.stop()
+			for glass, watch in rec.watched do
+				retire(glass, watch)
 			end
 			tables[key] = nil
 		end
@@ -123,27 +136,39 @@ function FoodBondModule.new(deps: Deps): FoodBond
 		end
 	end
 
-	local function onGone(key: string, glass: Inst)
-		local rec = tables[key]
-		local watch = if rec ~= nil then rec.watched[glass] else nil
-		if rec ~= nil and watch ~= nil then
-			BondRules.forget(rec.rules, watch.id)
-			watch.stop()
-			rec.watched[glass] = nil
+	local function validateWatch(glass: Inst, watch: Watch): boolean
+		if active[glass] ~= watch then
+			return false
 		end
+		if not deps.belongs(watch.key, glass) then
+			retire(glass, watch)
+			return false
+		end
+		return true
 	end
 
-	-- the table's glasses not yet watched get their Fill signal
 	local function sync(key: string, rec: Table)
+		-- A move can precede its ancestry signal and the destination's next pass.
+		for glass, watch in rec.watched do
+			validateWatch(glass, watch)
+		end
 		for _, glass in deps.glasses(key) do
 			if rec.watched[glass] == nil then
+				local prior = active[glass]
+				if prior ~= nil then
+					retire(glass, prior)
+				end
 				glassCount += 1
-				local watch: Watch = { id = tostring(glassCount), fill = deps.fillOf(glass), stop = function() end }
+				local watch: Watch =
+					{ key = key, id = tostring(glassCount), fill = deps.fillOf(glass), stop = function() end }
+				active[glass] = watch
 				rec.watched[glass] = watch
-				watch.stop = deps.watch(glass, function(fill: number)
-					onFill(key, watch, fill)
+				watch.stop = deps.watch(key, glass, function(fill: number)
+					if validateWatch(glass, watch) then
+						onFill(key, watch, fill)
+					end
 				end, function()
-					onGone(key, glass)
+					retire(glass, watch)
 				end)
 			end
 		end
@@ -154,7 +179,11 @@ function FoodBondModule.new(deps: Deps): FoodBond
 		if key == nil then
 			return -- a pour away from every table is no one's etiquette
 		end
-		local intoOwner = deps.ownerOf(target) == char
+		local owner = deps.ownerOf(target)
+		if owner == nil then
+			return -- no diner to attribute the pour to
+		end
+		local intoOwner = owner == char
 		feed(
 			key,
 			recordOf(key),
