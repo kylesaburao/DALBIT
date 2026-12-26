@@ -8,3 +8,4 @@
 {"id":"b3:14","writer":"b3","seq":14,"t":"2026-12-26T21:54:07.101Z","task":"b3:brief90gameplay","kind":"step","stage":"LIFE-14","n":11,"total":11}
 {"id":"b3:15","writer":"b3","seq":15,"t":"2026-12-26T21:54:07.112Z","task":"b3:brief90meals","kind":"step","stage":"FOOD-12","n":4,"total":4}
 {"id":"b3:16","writer":"b3","seq":16,"t":"2026-12-26T21:57:03.271Z","task":"b3:brief90meals","kind":"done","result":"pass","sha":"16525da93"}
+{"id":"b3:17","writer":"b3","seq":17,"t":"2026-12-26T22:00:26.735Z","task":"b3:brief90gameplay","kind":"done","result":"pass","sha":"f8d9fd141"}
