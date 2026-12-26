@@ -15535,7 +15535,13 @@ do
 				pickup = Plan.GLASS_BAR_PICKUP,
 				groups = {
 					{ key = "GlassBar_1", name = "GLASS BAR", zones = { "Bar" } },
-					{ key = "GlassBar_Lounge", name = "BAR LOUNGE", zones = { "BarLounge" }, tablet = false },
+					{
+						key = "GlassBar_Lounge",
+						name = "BAR LOUNGE",
+						zones = { "BarLounge" },
+						tablet = false,
+						clearAssigned = true,
+					},
 				},
 			},
 			{
