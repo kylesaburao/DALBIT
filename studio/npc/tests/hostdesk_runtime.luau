@@ -3,6 +3,7 @@
 -- python3 studio/gates/luau_bundle.py studio/npc/tests/hostdesk_runtime.luau studio/npc/HostDesk.luau
 local source = ...
 local Claims = require("../Claims")
+local SeatAssignment = require("../SeatAssignment")
 local HostRules = require("../HostRules")
 local function noop() end
 local function empty()
@@ -113,6 +114,40 @@ local run: any = chunk
 local desk, pending, invites, stepRooms, membership, stepHolds, inject = run()
 inject(m)
 local a, b, c, d = player(), player(), player(), player()
+-- Two joined tables share a walking party. The second table is outside the booking.
+local bench = {}
+local walking: any = { state = "ToSeats", epoch = 1, group = { seats = { chair, other, bench } } }
+local want = { seat = bench, epoch = 1 }
+local guest: any = { party = walking, want = want, npc = { humanoid = {} } }
+walking.members = { guest }
+for _, seat in walking.group.seats do
+	assert(Claims.claim(seat, walking))
+end
+assert(SeatAssignment.current(guest, want, desk.bookingOf))
+assert(desk.book(a, "room"))
+assert(Claims.owner(chair) == walking and not SeatAssignment.current(guest, want, desk.bookingOf), "pending booking")
+assert(desk.release(a))
+assert(not SeatAssignment.taken(walking, desk.bookingOf), "released before polling")
+assert(SeatAssignment.current(guest, want, desk.bookingOf))
+assert(desk.book(a, "room"))
+assert(SeatAssignment.taken(walking, desk.bookingOf), "booked while walking")
+walking.state = "Stay"
+assert(SeatAssignment.current(guest, want, desk.bookingOf), "seated party keeps its seats")
+walking.state = "ToSeats"
+guest.want = { seat = bench, epoch = 2 }
+assert(not SeatAssignment.current(guest, want, nil), "callback from the old assignment")
+Claims.release(bench, walking)
+local playerHold = {}
+assert(Claims.claim(bench, playerHold))
+SeatAssignment.release(walking, desk.bookingOf)
+assert(Claims.owner(bench) == playerHold, "never steal another claim")
+assert(
+	Claims.owner(chair) == desk.bookingOf(chair) and Claims.owner(other) == desk.bookingOf(other),
+	"returned to booking"
+)
+assert(#Claims.held(walking) == 0, "abandoned claim")
+assert(desk.release(a))
+Claims.release(bench, playerHold)
 assert(desk.book(a, "room"), "book room")
 scans = 0
 stepRooms()
@@ -144,4 +179,4 @@ assert(accept(d), "released invite seat")
 pending[1] = { id = 2, players = { c }, size = 1 }
 local ok, reason = desk.assign(2, key)
 assert(not ok and reason == HostRules.Reason.NoRequest, "empty picker")
-print("1 passed, 0 failed")
+print("2 passed, 0 failed")

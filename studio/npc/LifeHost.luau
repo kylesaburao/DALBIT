@@ -221,6 +221,7 @@ function LifeHost.init()
 	-- (LifeSkyCar.HOUSE_DESK). A host desk that fails to load is warned about and the house runs on without the lead
 	xpcall(function()
 		local HostDesk = require("./HostDesk")
+		S.host.bookingOf = HostDesk.bookingOf
 		HostDesk.setLeader(leader(S.host, function()
 			return S.hostPost
 		end))

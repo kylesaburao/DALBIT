@@ -4,7 +4,7 @@
 -- name. Values come from the sitter's cfg: SlideTime (seconds one seat's slide takes), SlidingAttribute (the body's mark
 -- while it slides) and Tick.
 --
---   NpcSlide.slide(npc, from, to, path) -- seated on from: slide along the bench to to through the seats of path (the
+--   NpcSlide.slide(npc, from, to, path, keep?) -- seated on from: slide along the bench to to through the seats of path (the
 --                                       -- bench's, either way; nil: straight to to), seated all the way, and sit in
 --                                       -- to; true when seated there, false at once if it leaves from on the way (a
 --                                       -- player jumping off). npc: any { humanoid, cfg } (an NPC's record, or a
@@ -80,7 +80,7 @@ local function wayFrom(from: Seat, to: Seat, path: { Seat }?): { Seat }
 	return way
 end
 
-local function slideAlong(npc: any, from: Seat, to: Seat, path: { Seat }?): boolean
+local function slideAlong(npc: any, from: Seat, to: Seat, path: { Seat }?, keep: (() -> boolean)?): boolean
 	local found = from:FindFirstChild(NAMES.SeatWeld)
 	if npc.humanoid.SeatPart ~= from or found == nil or not found:IsA(NAMES.Weld) then
 		return false
@@ -101,7 +101,7 @@ local function slideAlong(npc: any, from: Seat, to: Seat, path: { Seat }?): bool
 	local time = NpcSlide.duration(#way - 1, npc.cfg.SlideTime)
 	local t0 = os.clock()
 	while true do
-		if npc.humanoid.SeatPart ~= from or weld.Parent == nil then
+		if (keep and not keep()) or npc.humanoid.SeatPart ~= from or weld.Parent == nil then
 			return false
 		end
 		local u = if time > 0 then math.min((os.clock() - t0) / time, 1) else 1
@@ -130,11 +130,11 @@ local function slideAlong(npc: any, from: Seat, to: Seat, path: { Seat }?): bool
 	return npc.humanoid.SeatPart == to
 end
 
-function NpcSlide.slide(npc: any, from: Seat, to: Seat, path: { Seat }?): boolean
+function NpcSlide.slide(npc: any, from: Seat, to: Seat, path: { Seat }?, keep: (() -> boolean)?): boolean
 	local body = npc.humanoid.Parent
 	local mark = npc.cfg.SlidingAttribute
 	body:SetAttribute(mark, true)
-	local ok, seated = pcall(slideAlong, npc, from, to, path)
+	local ok, seated = pcall(slideAlong, npc, from, to, path, keep)
 	body:SetAttribute(mark, nil)
 	if not ok then
 		error(seated, 0)

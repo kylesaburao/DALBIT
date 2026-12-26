@@ -26,6 +26,7 @@ local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeClub = require(DalbitNpcs.LifeClub) :: any
 local LifeParties = require(DalbitNpcs.LifeParties) :: any
 local Visit = require(DalbitNpcs.LifeCelebParty) :: any
+local SeatAssignment = require("./SeatAssignment")
 local LifeWalk = require("./LifeWalk")
 
 local Kit, Machine, Seating = D.Kit, D.Machine, D.Seating
@@ -180,22 +181,15 @@ end
 local function toSeatsStep(p: Party, now: number)
 	-- the table taken on the way (a player sat on one of its seats, or a player hold or booking claimed one): the party
 	-- picks again (Seek, no try spent; NoSeats there moves it on), never failing or being set onto a taken seat
-	if p.group then
-		local mine, seats = {}, {}
-		for _, m in p.members do
-			if m.npc then
-				mine[m.npc.humanoid] = true
-			end
-		end
-		for _, s in p.group.seats do
-			table.insert(seats, { occupant = s.Occupant, owner = Claims.owner(s) })
-		end
-		if Seating.taken(seats, p, function(h)
-			return mine[h] == true
-		end) then
-			Machine.handle(p, Event.Taken, now, C, S.rng)
-			return
-		end
+	if p.group and SeatAssignment.taken(p, S.host.bookingOf) then
+		setWants(p, function(m)
+			m.seatTarget, m.forcedSeat = nil, nil
+			return { kind = Want.Stand }
+		end)
+		SeatAssignment.release(p, S.host.bookingOf)
+		p.group, p.area = nil, nil
+		Machine.handle(p, Event.Taken, now, C, S.rng)
+		return
 	end
 	local v = verdict(p, now, C.RegroupWait)
 	if not v then

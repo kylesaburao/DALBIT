@@ -35,6 +35,7 @@
 -- Also:
 --   HostDesk.setLeader(fn, desk?)         -- a desk's host (Life's for the main desk): fn(seat) walks to the table and
 --                                         -- back, true when it set off; one leader per desk
+--   HostDesk.bookingOf(seat)              -- the active booking owner, even while an NPC still holds the seat
 --   HostDesk.book(player, room) / release(player) / rooms() -- the private rooms (below)
 --   HostDesk.invite(from, to) / accept(player, id) / decline(player, id) -- JOIN MY TABLE (below)
 --   HostDesk.isPlayerHold(owner) (HostRules'); HostDesk.vipBound / seatVip (HostDeskVip's); HostDesk.start() -- the runtime, once
@@ -598,6 +599,11 @@ local function holdRoom(id: string, keys: { string }?)
 			end
 		end
 	end
+end
+
+function HostDesk.bookingOf(seat: any): any
+	local id = bookedSeat[seat]
+	return if id then bookOwner[id] else nil
 end
 
 function HostDesk.rooms(): { { id: string, name: string, booker: Player? } }
