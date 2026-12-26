@@ -98,8 +98,7 @@ local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
 local ProfileFlair = require(folder:WaitForChild(NAME.Flair))
 local StoreRules = require(folder:WaitForChild(NAME.StoreRules))
 local ProfileResult = require(folder:WaitForChild(NAME.Result))
-local ProfileLoad = require("./ProfileLoad")
-local GoalsNames = require("../../ReplicatedStorage/DalbitGoals/GoalsNames")
+local ProfileSession = require("./ProfileSession")
 local Tables = require("../DalbitFood/Tables")
 local ProfileSaves = require("./ProfileSaves")
 local ProfileRequests = require("./ProfileRequests")
@@ -134,8 +133,7 @@ local H = K.Hooks
 local stars = Kit.Celeb and Kit.Celeb.Stars or nil
 local storeRules = StoreRules.new(Kit.Store)
 local R = ProfileRules.new(K, Catalogue, stars, Kit.Store.VipPass, Kit.Store)
-R.purchaseSection = GoalsNames.Section.Saved
-R.purchaseField = GoalsNames.Field.Purchases
+ProfileSession.configure(R, Kit)
 
 -- the area boxes: the Building's on the building frame, the park's on its own frame, the site's on Kit.world
 -- (ProfileAreas)
@@ -303,6 +301,9 @@ local owed: ProfileOwedRun.Run<Player> -- the MOON owed back for dropped gifts (
 
 local api: ProfileApiRuntime.Runtime
 local function settled(player: Player, s: ProfileState.State, outcome: ProfileSaves.Outcome?)
+	if outcome ~= nil then
+		api.refreshed(player, s, outcome)
+	end
 	api.loaded(player, s)
 	for id, credit in ProfileRules.purchaseCredits(s.session) do
 		api.purchased(player, credit.item, ProfileApi.Currency.Moon, credit.gift, id)
@@ -637,6 +638,9 @@ api = ProfileApiRuntime.new({
 	viewOf = function(player: Player, s)
 		return (viewOf(player, s))
 	end,
+	notify = function(player, entry)
+		toast(player, string.format(K.PointsToast, entry.points, entry.word))
+	end,
 	isStaff = isStaff,
 	grant = grant,
 	changed = changed,
@@ -657,24 +661,7 @@ local function met(player, star)
 	end
 end
 
-local loader = ProfileLoad.new({
-	K = K,
-	key = keyOf,
-	read = if store ~= nil
-		then function(key: string)
-			return store:GetAsync(key)
-		end
-		else nil,
-	wait = function(seconds: number)
-		task.wait(seconds)
-	end,
-	load = function(session, raw)
-		ProfileRules.loaded(session, ProfileRules.decode(raw, R))
-	end,
-	active = function(player, s)
-		return states[player] == s
-	end,
-})
+local loader = ProfileSession.server(store, ProfileRules, R, K, keyOf, states)
 
 local function retryLoad(player: Player, s: ProfileState.State)
 	if loader.retry(player, s) then

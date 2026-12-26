@@ -33,6 +33,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau in the project folder.
 local ProfileStoreFields = require("./ProfileStoreFields")
+local Progress = require("./ProfileProgress")
 local ProfileGrantMemory = require("./ProfileGrantMemory")
 local ProfileKinds = require("./ProfileKinds")
 local ProfileMultiplier = require("./ProfileMultiplier")
@@ -124,6 +125,7 @@ function ProfileRules.new(K, catalogue, stars, vipPass: string?, store: any?)
 	local R = {
 		version = K.Version,
 		earn = K.Earn,
+		wrapWord = if K.ToastWords ~= nil then K.ToastWords.Wrap else nil,
 		spend = K.Spend,
 		chef = K.Chef,
 		spill = K.Spill,
@@ -216,6 +218,7 @@ end
 -- first-ever profile, so it gets no welcome). An older format is upgraded first (Upgrades); a newer one is read as
 -- this one. A missing or wrongly typed field becomes its default; an unknown field is kept in `extra` and written back.
 function ProfileRules.decode(raw, R)
+	Progress.preflight(raw, R)
 	if raw == nil then
 		return nil
 	end
@@ -246,6 +249,9 @@ function ProfileRules.decode(raw, R)
 	p.umbra = count(raw.umbra)
 	p.lastDaily = count(raw.lastDaily)
 	ProfileGrantMemory.decode(raw, p)
+	if R.goals ~= nil then
+		Progress.prepare(p, set(p.grants), R)
+	end
 	for k, x in raw do
 		if not KNOWN[k] then
 			p.extra[k] = deepCopy(x)
@@ -385,150 +391,16 @@ end
 
 -- ---------------------------------------------------------------- the merge
 
--- whether an entry still applies to `out` (a once-ever grant not yet there, an item not yet owned), marking it there
-local function claim(out, e): boolean
-	if
-		(e.once and out[e.once.set][e.once.key] ~= nil)
-		or (e.day and out.lastDaily and out.lastDaily >= e.day)
-		or (e.umbra and out.umbra)
-		or (e.unlock and out.unlocked[e.unlock]) -- a role lock opened already: no charge
-		or (e.item and out.owned[e.item]) -- owned already (bought or given on another server meanwhile): no charge,
-	then -- no ribbon
-		return false
-	end
-	if e.once then
-		out[e.once.set][e.once.key] = if e.once.value ~= nil then e.once.value else true
-	end
-	if e.day then
-		out.lastDaily = e.day
-	end
-	if e.umbra then
-		out.umbra = e.umbra
-	end
-	return true
-end
-
--- whether an entry is a purchase checked against the stored balance: a BUY or a GIFT's payment made while the store
--- was known (not `blind`)
-local function checked(e): boolean
-	return e.price ~= nil and (e.item ~= nil or e.gave ~= nil or e.unlock ~= nil) and e.blind ~= true
-end
-
--- The stored value after a session: the ledger's entries merged onto `stored` (a decoded profile, or nil when the store
--- holds none), whether this merge granted the welcome, and the purchases it refused (their entries in order: a stored
--- balance that can't cover them, as when another server spent it meanwhile; their ids are remembered, so a refused
--- purchase is never charged later, and in `refusals`, so a merge that meets it again returns it again). A first-ever
--- profile (stored nil) gets the welcome, whether or not the session's load succeeded: the save's transform sees what
--- the store really holds. An equip applies when the item is usable (usable): owned, or, in a STAFF player's view
--- (`staff`), sold in the shop; the save merges without `staff`, so an equip of an item not owned (a refused purchase's
--- too) is never stored. `stored` is never changed.
+local ProfileMerge = require("./ProfileMerge")
+local mergeDeps = table.freeze({
+	fresh = ProfileRules.fresh,
+	unlocked = ProfileRules.unlocked,
+	usable = ProfileRules.usable,
+	set = set,
+	copy = deepCopy,
+})
 function ProfileRules.merge(stored, ledger, R, staff: boolean?)
-	local out = if stored then deepCopy(stored) else ProfileRules.fresh()
-	local earned = 0
-	local refused = {}
-	local welcomed = stored == nil
-	if welcomed then
-		earned += R.earn.Welcome
-	end
-	local balance = out.balance + earned
-	local seen, wasRefused = set(out.grants), set(out.refusals)
-	for _, e in ledger.entries do
-		local delta = Payments.apply(out, e, balance, R, refused)
-		if delta ~= nil then
-			balance += delta
-			continue
-		end
-		if seen[e.id] then
-			if wasRefused[e.id] then
-				table.insert(refused, e) -- refused where it was first merged: refused again, never read as paid
-			end
-			continue
-		end
-		if
-			e.receipt ~= nil
-			and e.item ~= nil
-			and e.skipOwned == true
-			and out.owned[e.item] ~= nil
-			and out.receipts[e.receipt] == nil
-		then
-			continue -- a gift the stored profile already owns: no receipt, no grant (the store sends it to the buyer)
-		end
-		seen[e.id] = true
-		table.insert(out.grants, e.id)
-		if e.receipt ~= nil then
-			if out.receipts[e.receipt] ~= nil then
-				continue -- a receipt already granted: nothing more
-			end
-			out.receipts[e.receipt] = true
-		end
-		if e.item ~= nil and e.ownedBought ~= nil and out.owned[e.item] ~= nil then
-			-- a paid item the stored profile already owns: its MOON instead (decided against what the store holds)
-			e = table.clone(e)
-			e.item, e.from = nil, nil
-			e.bought = e.ownedBought
-		end
-		if ProfileOwed.settling(e) then
-			e = ProfileOwed.take(out, e) -- settled from the stored record, or nothing when it is gone
-			if e == nil then
-				continue
-			end
-		end
-		if not claim(out, e) then
-			if e.kind == KIND.Buy then
-				table.insert(refused, e)
-				table.insert(out.refusals, e.id)
-			end
-			ProfileOwed.dropped(out, e) -- a dropped MOON gift: its giver is owed (ProfileOwed)
-			continue
-		end
-		local points, price = e.points or 0, e.price or 0
-		if checked(e) and balance + points < price then
-			table.insert(refused, e)
-			table.insert(out.refusals, e.id)
-			continue
-		end
-		earned += points
-		-- a refund gives MOON back, and bought MOON arrives, without earning it
-		balance += points - price + (e.refund or 0) + (e.bought or 0)
-		local acknowledged = Payments.sections(out, e, R)
-		ProfileStoreFields.apply(out, e)
-		if acknowledged ~= nil then
-			out.sections[R.purchaseSection][R.purchaseField] = acknowledged
-		end
-		if e.kind == KIND.Buy and Payments.enabled(R) then
-			out.purchaseCredits[e.id] = { item = e.item, gift = false }
-		end
-		if e.item then
-			out.owned[e.item] = true
-			out.gifts[e.item] = e.from
-		end
-		for name, n in e.stats or {} do
-			out.stats[name] = (out.stats[name] or 0) + n
-		end
-		for role, n in e.shifts or {} do
-			out.shifts[role] = (out.shifts[role] or 0) + n
-		end
-		for name, n in e.best or {} do
-			out.best[name] = math.max(out.best[name] or 0, n)
-		end
-		for _, star in e.met or {} do
-			out.met[star] = true
-		end
-	end
-	out.balance = math.max(0, balance)
-	out.earned += earned
-	for _, id in ProfileRules.unlocked(out, R) do
-		out.owned[id] = true
-	end
-	for slot, id in ledger.equips do
-		if id == false then
-			out.equipped[slot] = nil
-		elseif ProfileRules.usable(out, id, staff, R) then
-			out.equipped[slot] = id
-		end
-	end
-	ProfileGrantMemory.trim(out, R.grantMemory)
-	return out, welcomed, refused
+	return ProfileMerge.run(mergeDeps, stored, ledger, R, staff, false)
 end
 
 -- ---------------------------------------------------------------- the session
@@ -571,7 +443,7 @@ function ProfileRules.view(session, R, staff: boolean?)
 	if stored == nil and not session.ledger.loaded then
 		stored = ProfileRules.fresh()
 	end
-	return ProfileRules.merge(stored, session.ledger, R, staff)
+	return ProfileMerge.run(mergeDeps, stored, session.ledger, R, staff, session.memory.localProgress ~= true)
 end
 
 -- STAFF revoked: the session's equips of items it doesn't own are dropped, so each such slot shows its stored equip
@@ -610,6 +482,11 @@ local function newId(session, kind: string): string
 	session.memory.seq += 1
 	return session.id .. ":" .. kind .. ":" .. session.memory.seq
 end
+
+function ProfileRules.discoverWrap(session, classic: string, R)
+	return Progress.discover(session, classic, newId(session, "wrap"), R)
+end
+ProfileRules.goal = Progress.goal
 
 local function add(session, e)
 	table.insert(session.ledger.entries, e)
@@ -915,7 +792,7 @@ local function outside(session, kind: string, ev, R)
 	if points == nil or points <= 0 or points ~= math.floor(points) then
 		return false, "event"
 	end
-	local id = string.lower(kind) .. ":" .. ev.id
+	local id = Progress.grantId(kind, ev.id)
 	if known(session, id) then
 		return false, "granted"
 	end
@@ -954,6 +831,9 @@ end
 -- save a section: a JSON-safe table under a name, replacing the section whole when it differs from what is saved
 -- ("event" for a bad name or value, "same" when nothing would change)
 function ProfileRules.setSection(session, name: string, data, R)
+	if Progress.owned(name, R) then
+		return false, "event"
+	end
 	if type(name) ~= "string" or name == "" or type(data) ~= "table" or not ProfileSections.safe(data) then
 		return false, "event"
 	end
