@@ -417,6 +417,10 @@ local function recovery(byRead: boolean, leaving: boolean, sessionOnly: boolean?
 			end,
 		},
 	})
+	if sessionOnly then
+		state.tonight.slots[N.Slot.Night].goals = { GoalMatch.newEntry(N.Tonight.Gift) }
+		assert(ProfileRules.setSection(s.session, N.Section.Saved, original, R))
+	end
 	local ok, daily = ProfileRules.daily(s.session, clock, R)
 	assert(ok, "grant accepted")
 	rt.landed(player, daily)
@@ -427,7 +431,18 @@ local function recovery(byRead: boolean, leaving: boolean, sessionOnly: boolean?
 			run.purchased(p, currency, gift, id)
 		end)
 		rt.purchased(player, "item", ProfileApi.Currency.Moon, false)
-		rt.purchased(player, "gift", ProfileApi.Currency.Moon, true)
+		local function giftDone(): boolean
+			return ProfileRules.section(s.session, N.Section.Saved, R)[N.Field.State].tonight.slots[N.Slot.Night].done
+		end
+		eq(giftDone(), false, "ordinary purchase is not a gift")
+		local item = Catalogue.Items.chopsticks_lacquer
+		local recipient = ProfileRules.session("recipient", nil, false)
+		assert(ProfileRules.fixed(s.session, { id = "funds", points = item.price, word = item.name }, R))
+		local gave, _, _, held = ProfileRules.gift(s.session, recipient, item.id, player.Name, clock, R, false)
+		assert(gave and not held, "session gift delivered")
+		eq(ProfileRules.owns(recipient, item.id, R), true, "recipient owns it")
+		rt.purchased(player, item.id, ProfileApi.Currency.Moon, true)
+		eq(giftDone(), true, "confirmed session gift completes NIGHT")
 		eq(sends, 3, "session purchases reach goals")
 		eq(ProfileRules.section(s.session, N.Section.Saved, R) ~= nil, true, "session progress")
 		eq(loader.retry(player, s), false, "no background retries")

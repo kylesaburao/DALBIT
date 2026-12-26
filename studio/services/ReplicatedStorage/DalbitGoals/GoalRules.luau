@@ -5,7 +5,7 @@
 --
 -- Context (Ctx), read by the runtime from the profile and Kit and passed in:
 --   now, daySeconds (Kit.Profile.DaySeconds), seed (the player's id: draws are a seeded hash per player and period, no
---   Random), roles (the usable work role ids), umbraFound, missingCard (a photocard is still missing), nextRank and
+--   Random), roles (the usable work role ids), umbraFound, canGiftMoon (a working MOON gift route), missingCard (a photocard is still missing), nextRank and
 --   shiftsToRank (the next rank and the shifts to reach it; nil at the top rank).
 --
 --   GoalRules.dayKey(now, daySeconds) -> number, GoalRules.weekKey(now, daySeconds) -> number
@@ -30,6 +30,7 @@ export type Ctx = {
 	roles: { string },
 	umbraFound: boolean,
 	missingCard: boolean,
+	canGiftMoon: boolean,
 	nextRank: string?,
 	shiftsToRank: number?,
 }
@@ -70,6 +71,10 @@ local function qualifies(def: GoalsConfig.Def, ctx: Ctx): boolean
 	local need = def.requires
 	if need == nil then
 		return true
+	elseif need == GoalsNames.Need.Unavailable then
+		return false
+	elseif need == GoalsNames.Need.MoonGift then
+		return ctx.canGiftMoon == true
 	elseif need == GoalsNames.Need.UmbraFound then
 		return ctx.umbraFound
 	elseif need == GoalsNames.Need.Roles then
@@ -112,6 +117,21 @@ local function candidates(
 	return out
 end
 
+local function partner(
+	name: string,
+	ctx: Ctx,
+	day: number,
+	label: string,
+	skip: { string },
+	id: string
+): GoalMatch.Entry?
+	local plain = candidates(GoalsConfig.Pools[name], GoalsConfig.Tonight, ctx, skip, true)
+	if #plain == 0 then
+		return nil
+	end
+	return GoalMatch.newEntry(plain[hash(ctx.seed, day, label .. name .. id) % #plain + 1])
+end
+
 local function drawSlot(slotName: string, ctx: Ctx, day: number, label: string, skip: { string }): { GoalMatch.Entry }?
 	local list = candidates(GoalsConfig.Pools[slotName], GoalsConfig.Tonight, ctx, skip, false)
 	if #list == 0 then
@@ -120,12 +140,11 @@ local function drawSlot(slotName: string, ctx: Ctx, day: number, label: string, 
 	local id = list[hash(ctx.seed, day, label .. slotName) % #list + 1]
 	local goals = { GoalMatch.newEntry(id) }
 	if GoalsConfig.Tonight[id].either == true then
-		local others = candidates(GoalsConfig.Pools[slotName], GoalsConfig.Tonight, ctx, skip, true)
-		if #others > 0 then
-			table.insert(goals, GoalMatch.newEntry(others[hash(ctx.seed, day, label .. slotName .. id) % #others + 1]))
-		else
-			goals = { GoalMatch.newEntry(id) }
+		local other = partner(slotName, ctx, day, label, skip, id)
+		if other == nil then
+			return nil -- never offer an either-goal alone
 		end
+		table.insert(goals, other)
 	end
 	return goals
 end
@@ -153,6 +172,28 @@ local function drawWeek(week: number, ctx: Ctx): { week: number, goals: { GoalMa
 	return { week = week, goals = goals, allPaid = false }
 end
 
+-- Keep valid entries in place, including their progress. A missing partner for an
+-- either-goal must be a plain choice. Repair never consumes or restores a swap.
+local function repairNight(slot: Slot?, day: number, ctx: Ctx)
+	if slot == nil or slot.done then
+		return
+	end
+	local name = GoalsNames.Slot.Night
+	local valid = slot.goals
+	for i = #valid, 1, -1 do
+		if not qualifies(GoalsConfig.Tonight[valid[i].id], ctx) then
+			table.remove(valid, i)
+		end
+	end
+	local label = if slot.swapped then GoalsConfig.Labels.Swap else GoalsConfig.Labels.Draw
+	if #valid == 0 then
+		slot.goals = assert(drawSlot(name, ctx, day, label, {}), "NIGHT requires a reachable goal")
+	elseif #valid == 1 and GoalsConfig.Tonight[valid[1].id].either == true then
+		local other = assert(partner(name, ctx, day, label, {}, valid[1].id), "NIGHT requires a plain goal")
+		table.insert(valid, other)
+	end
+end
+
 function GoalRules.ensure(state: State?, now: number, ctx: Ctx): State
 	local day, week = GoalRules.dayKey(now, ctx.daySeconds), GoalRules.weekKey(now, ctx.daySeconds)
 	local s: State
@@ -167,6 +208,8 @@ function GoalRules.ensure(state: State?, now: number, ctx: Ctx): State
 	end
 	if state.tonight.day ~= day then
 		state.tonight = drawTonight(day, ctx)
+	else
+		repairNight(state.tonight.slots[GoalsNames.Slot.Night], day, ctx)
 	end
 	if state.week.week ~= week then
 		state.week = drawWeek(week, ctx)
