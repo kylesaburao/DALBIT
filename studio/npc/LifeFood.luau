@@ -7,10 +7,8 @@
 --
 -- Its functions sit on the module's table, read as Food.x by the Life modules that require it:
 --   Food.FOOD                     -- Kit.Food.Kitchen
---   Food.served                   -- the service areas some server covers (HouseRules.covered): a player's visit, a
---                                 -- ticket or a bill is posted only there
---   Food.postEmpty(entry)         -- a roster entry's post has no body (staffMain's, after BuildRetry gave up): the areas
---                                 -- only it covered leave Food.served, warned, so no order is taken that no body works
+--   Food.served, Food.refresh()   -- live Carry zones, refreshed on post changes and before taking orders
+--   Food.postEmpty(machine)       -- recovery exhausted: cancel tickets still needing the lost coverage
 --   Food.foodSpec(p), Food.orderFood(p, now) -- a seated party's order (keyed by its grill, its tablet's place or its
 --                                 -- table; no raw meat without a grill; its drinks the bar's at a bar place), sent
 --   Food.barPlace(place)          -- a place whose bar lane a bartender covers (Kitchen.lane), else nil
@@ -35,6 +33,7 @@
 -- Kit values: Kit.Food.Kitchen (PartyOrder, Zone, RideZone, Bar), Kit.Food.Table.HelpChance, Kit.Npc (Staff,
 -- Priority.Bill, GrillAnim, GrillActTime, SpotReach, Tick).
 -- Mirror of studio/npc/LifeFood.luau in the project folder.
+local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 
 local DalbitNpcs = script.Parent
@@ -46,6 +45,7 @@ local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
 local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
 local TrayCarry = require(DalbitNpcs.TrayCarry) :: any
+local Coverage = require("./KitchenCoverage")
 local TicketGroups = require("./TicketGroups")
 local StaffSites = require("./StaffSites")
 
@@ -67,21 +67,30 @@ Food.FOOD = Kit.Food.Kitchen
 
 local MODULE = "LifeFood: "
 
--- the service areas some server covers: a player's visit is posted only there
-local served = HouseRules.covered(C.Staff)
+local coverage = Coverage.new()
+local served = coverage[N.Job.Carry]
 Food.served = served
--- the roster entries whose post has no body, as postEmpty's
-local emptyPosts: { [any]: boolean } = {}
 
-function Food.postEmpty(entry: { name: string })
-	emptyPosts[entry] = true
-	local covered = HouseRules.covered(C.Staff, emptyPosts)
-	for area in served do
-		if not covered[area] then
-			served[area] = nil
-			warn(MODULE .. tostring(area) .. " is served by no body: " .. entry.name .. " has none")
-		end
+local function active(r: Staffer): boolean
+	if r.retired then
+		local holder = D.StaffBus.holder(S.staffBook, r)
+		return holder ~= nil and holder.Parent == Players
 	end
+	return r.npc ~= nil and r.npc.model.Parent ~= nil
+end
+
+function Food.refresh()
+	Coverage.refresh(coverage, S.servers, C, active)
+end
+
+function Food.postEmpty(machine: any)
+	Food.refresh()
+	Coverage.cancelLost(coverage, S.kitchen, machine, C, function(ticket: any)
+		local player = ticket.owner
+		if typeof(player) == "Instance" and player.Parent == Players and FoodBus.cancelled then
+			FoodBus.cancelled(player)
+		end
+	end)
 end
 
 -- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf), its tablet's place
@@ -117,10 +126,9 @@ end
 
 -- a seated party's order to the kitchen
 function Food.orderFood(p: Party, now: number)
-	local spec = Food.foodSpec(p)
-	if spec then
-		Kitchen.order(S.kitchen, spec, now)
-	end
+	Food.refresh()
+	p.pendingFood = Food.foodSpec(p)
+	Coverage.resume(coverage, S.kitchen, p, now)
 end
 
 -- a place whose bar lane a bartender covers (Kitchen.lane), else nil: an order's place as Kitchen.order takes it, so a
@@ -181,14 +189,13 @@ end
 -- one a server rides to with the tray (Kitchen.ride) from an area some server covers (Kit.Food.Kitchen.RideZone), and
 -- the bar does not make it all)
 local function order(spec: any): { any }?
+	Food.refresh()
 	local g, area, floor, rides, place = Food.orderAt(spec.seat, spec.place)
 	if Food.closed(floor) then
 		return nil -- the lifts do not serve its floor: the player is told the house does not serve the table
 	end
-	for class in spec.items do
-		if not Kitchen.barMakes(Food.FOOD, place, class) and not (area and served[area]) and not rides then
-			return nil
-		end
+	if not Coverage.accepts(coverage, Food.FOOD, spec.items, place, area, floor) then
+		return nil
 	end
 	local tickets = Kitchen.order(S.kitchen, {
 		owner = spec.owner,
@@ -378,6 +385,11 @@ function Food.resetTrays()
 end
 
 function Food.kitchenStep(now: number)
+	for _, party in S.parties do
+		if party.pendingFood then
+			Coverage.resume(coverage, S.kitchen, party, now)
+		end
+	end
 	local delivered, loaded = Kitchen.update(S.kitchen, now)
 	for _, tray in delivered do
 		Food.deliver(tray, now, false)

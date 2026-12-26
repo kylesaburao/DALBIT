@@ -22,11 +22,13 @@
 --                                 -- route, FoodBus.route's way to the table, the pickup and the post), and its animation
 --                                 -- (CarryTray with a table job's thing in hand, StaffAct[kind] acting)
 --   LifeStaff.workLoop(r), staffMain(r, look), zoneSet(list) -- a posted worker's loop, a staff member's thread, a set
--- Kit values: Kit.Npc (Staff, Work, Errands, JobRoles, StaffAct, ActTime, CarryAttribute, BusyAttribute, Once,
+-- Kit values: Kit.Npc (Staff, BuildRetry, Work, Errands, JobRoles, StaffAct, ActTime, CarryAttribute, BusyAttribute, Once,
 -- ServeGap, StandStep, NarrowVenues, SpotReach, SitReach, SpawnGap), Kit.Food.Kitchen (Bar.Role, Zone, Slots,
 -- CarryTrays), Kit.Food.Table.HelpChance.
 -- Mirror of studio/npc/LifeStaff.luau in the project folder.
 
+local BuildRetry = require("./BuildRetry")
+local TrayCarry = require("./TrayCarry")
 local D = require("./LifeDeps")
 local S = require("./LifeState")
 local N = require("./LifeNames")
@@ -303,6 +305,9 @@ local function markIf(model: Model, name: string, on: boolean)
 end
 
 local function serverStep(s: Staffer, now: number)
+	if s.npc.model.Parent == nil then
+		return
+	end
 	-- the walk the machine waits on reports
 	local w = s.want
 	if w and w.done and w.since == s.m.since then
@@ -500,22 +505,27 @@ local function workLoop(r: Staffer)
 	end
 end
 
-local function staffMain(r: Staffer, look: any)
+local function enterPost(r: Staffer, look: any): boolean
 	local npc = makeBody(look, r.name, N.Group.Staff)
 	if not npc then
-		Food.postEmpty(r.entry)
-		return
-	elseif not S.alive then
-		return
+		return false
 	end
-	r.npc = npc
+	if not S.alive then
+		npc.model:Destroy()
+		return false
+	end
 	local ok, err = pcall(NpcBody.enter, npc, facing(r.post.at, r.post.face), S.house)
-	if not ok then
+	if not ok or not S.alive or npc.model.Parent == nil then
 		warn("Life: " .. tostring(r.name) .. " could not enter: " .. tostring(err))
 		npc.model:Destroy()
-		Food.postEmpty(r.entry)
-		return
+		return false
 	end
+	r.npc = npc
+	return true
+end
+
+local function postWorker(r: Staffer)
+	local npc = r.npc
 	local e = r.entry
 	-- a bartender whose roster zones cover a bar's lane works the queue there; one with none keeps its work loop
 	local bar = e.role == Food.FOOD.Bar.Role and e.zones ~= nil
@@ -540,6 +550,7 @@ local function staffMain(r: Staffer, look: any)
 		local pickupPlace = if pickup then place(pickup, 1, 1, nil, r.name) else r.post
 		r.pickup, r.pickupOut = pickupPlace.at, pickupPlace.out
 		table.insert(S.servers, r)
+		Food.refresh()
 		LifeWalkerTick.run(r, animateOnly, LifeWalkers.runWant)
 	else
 		hold(npc, true)
@@ -551,6 +562,45 @@ local function staffMain(r: Staffer, look: any)
 		else
 			workLoop(r)
 		end
+	end
+end
+
+-- A single thread owns the post across retries. A lost queue worker returns its jobs before rebuilding.
+local function staffMain(r: Staffer, look: any)
+	local retry = C.BuildRetry
+	local function alive(): boolean
+		return S.alive and not r.dead
+	end
+	local function enter(): boolean
+		return enterPost(r, look)
+	end
+	while alive() do
+		if not BuildRetry.post(retry.Tries, retry.Gap, alive, enter, task.wait) then
+			if alive() and r.m then
+				Food.postEmpty(r.m)
+			end
+			return
+		end
+		postWorker(r)
+		if not r.m or not alive() then
+			return
+		end
+		while r.retired and alive() do
+			task.wait(C.Tick)
+		end
+		if not alive() then
+			return
+		end
+		local index = table.find(S.servers, r)
+		if index then
+			table.remove(S.servers, index)
+		end
+		D.Service.giveBack(S.q, r)
+		if r.trayHand then
+			TrayCarry.handStep(r.trayHand, r, { tickets = {}, lift = false, atPost = true }, S.trays, S.trayOps)
+		end
+		r.npc, r.want, r.prevState, r.trayHand = nil, nil, nil, nil
+		Food.refresh()
 	end
 end
 

@@ -97,6 +97,37 @@ test("a look and its plain body both failing gives nil and two warnings", functi
 	eq(#said, 2, "the fall-back, then the give-up")
 end)
 
+test("staff post: entry failure after fallback backs off, stops on success, exhaustion or teardown", function()
+	local attempts, waits, alive = 0, {}, true
+	local function live(): boolean
+		return alive
+	end
+	local function enter(): boolean
+		attempts += 1
+		return attempts == 3
+	end
+	local function wait(seconds: number)
+		table.insert(waits, seconds)
+	end
+	eq(BuildRetry.post(3, 2, live, enter, wait), true, "restored")
+	eq(attempts, 3, "no duplicate")
+	eq(table.concat(waits, ","), "2,4", "bounded backoff")
+	attempts = 0
+	eq(BuildRetry.post(1, 2, live, enter, wait), false, "exhausted")
+	eq(attempts, 2, "bounded attempts")
+	eq(
+		BuildRetry.post(3, 2, live, function()
+			attempts += 1
+			return false
+		end, function()
+			alive = false
+		end),
+		false,
+		"house gone"
+	)
+	eq(attempts, 3, "no entry after teardown")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

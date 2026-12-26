@@ -1,3 +1,4 @@
+--!strict
 -- The kitchen's tickets (phase 6b1, docs/detail-notes/6b-design.md decisions 10, 11, 13, 45): what a table ordered,
 -- from the rail to the table. Pure Luau, no Roblox API, so the offline tests drive it; the runtime (DalbitFood) walks
 -- and animates, and passes the time in. Every step is a job in Service's one queue, taken by whoever may take it
@@ -104,8 +105,8 @@
 --                                   -- follows when t was its only open ticket; else t takes a batch of its own at the new
 --                                   -- table (as split gives one), so a batch's tickets always share its table. True when
 --                                   -- moved
---   Kitchen.drop(k, owner, key?)    -- removes the owner's tickets and their jobs (the party left or went on); with
---                                   -- key, only those at that table (a player's meal ending: the food orders they left
+--   Kitchen.drop(k, owner, key?, id?)    -- removes the owner's tickets and their jobs (the party left or went on); with
+--                                   -- key, only those at that table; id limits it to one ticket (a player's meal ending: the food orders they left
 --                                   -- at another table when they moved their place are that table's, item 38). A batch
 --                                   -- goes with its last ticket, so the table's open orders count only what is left
 --   Kitchen.rail(k)                 -- the kitchen's tickets still on the rail (Held to Plating), in the order they will
@@ -117,23 +118,50 @@
 --   Kitchen.counts(k)               -- { [state] = tickets in it }
 --   Kitchen.partyOrder(cfg, size, rng) -- the items a party of size orders: per class cfg.PartyOrder
 -- Mirror of studio/npc/Kitchen.luau in the project folder.
-local Service = require(if script then script.Parent.Service else "./Service")
+local Service = require("./Service")
 
 local Kitchen = {}
 
 export type Ticket = {
-	id: number, batch: number, owner: any, key: any, zone: string, lane: string, place: string?, seat: any,
-	floor: string?, rideAlong: boolean?, rider: any?, isPlayer: boolean, priority: number,
-	items: { [string]: number }, cooks: boolean, lift: boolean, payload: any, state: string, born: number,
-	times: { [string]: number }, stage: string, job: Service.Job?, arriveAt: number?, cookTime: number?,
-	plateTime: number, chefPlate: boolean?,
+	id: number,
+	batch: number,
+	owner: any,
+	key: any,
+	zone: string,
+	lane: string,
+	place: string?,
+	seat: any,
+	floor: string?,
+	rideAlong: boolean?,
+	rider: any?,
+	isPlayer: boolean,
+	priority: number,
+	items: { [string]: number },
+	cooks: boolean,
+	lift: boolean,
+	payload: any,
+	state: string,
+	born: number,
+	times: { [string]: number },
+	stage: string,
+	job: Service.Job?,
+	arriveAt: number?,
+	cookTime: number?,
+	plateTime: number,
+	chefPlate: boolean?,
 }
 type Batch = { id: number, owner: any, key: any, released: boolean, open: number }
-export type Kitchen = { q: Service.Queue, cfg: any, tickets: { Ticket }, batches: { Batch }, nextTicket: number,
-	nextBatch: number }
+export type Kitchen = {
+	q: Service.Queue,
+	cfg: any,
+	tickets: { Ticket },
+	batches: { Batch },
+	nextTicket: number,
+	nextBatch: number,
+}
 
-local STATE_LIST = { "Held", "Rail", "Cooking", "Ready", "Plating", "Plated", "Loading", "InLift", "Arrived", "Carried",
-	"Served" }
+local STATE_LIST =
+	{ "Held", "Rail", "Cooking", "Ready", "Plating", "Plated", "Loading", "InLift", "Arrived", "Carried", "Served" }
 local stateNames: { [string]: string } = {}
 for _, name in STATE_LIST do
 	stateNames[name] = name
@@ -222,19 +250,26 @@ local function post(k: Kitchen, t: Ticket, now: number)
 		kind, zone, duration = "Plate", t.lane, t.plateTime
 	elseif t.stage == "lift" then
 		-- a ride-along tray is loaded by a server who rides with it, so its Lift is in the servers' area, not the pass's
-		kind, zone = "Lift", if t.rideAlong then assert(k.cfg.RideZone, "Kitchen: a ride-along floor needs cfg.RideZone")
-			else k.cfg.Zone
+		kind, zone =
+			"Lift",
+			if t.rideAlong then assert(k.cfg.RideZone, "Kitchen: a ride-along floor needs cfg.RideZone") else k.cfg.Zone
 	else
 		kind, zone = "Carry", t.zone
 	end
 	-- a Carry posted while its tray still rides waits for the car's report; a ride-along tray's is its rider's
-	t.job = Service.post(k.q, kind, t.owner, zone, now, { ticket = t.id, priority = t.priority, duration = duration,
-		waiting = t.stage == "ride" or nil, ride = kind == "Lift" and t.rideAlong or nil,
-		taker = if kind == "Carry" then t.rider else nil })
+	local opts: Service.PostOpts = {
+		ticket = t.id,
+		priority = t.priority,
+		duration = duration,
+		waiting = t.stage == "ride" or nil,
+		ride = kind == "Lift" and t.rideAlong or nil,
+		taker = if kind == "Carry" then t.rider else nil,
+	}
+	t.job = Service.post(k.q, kind, t.owner, zone, now, opts)
 end
 
 function Kitchen.ride(cfg, floor: string?): (number?, boolean)
-	local entry = floor and cfg.LiftRide[floor]
+	local entry: (number | { Seconds: number, RideAlong: boolean? })? = floor and cfg.LiftRide[floor]
 	if type(entry) == "table" then
 		return entry.Seconds, entry.RideAlong == true
 	end
@@ -262,12 +297,32 @@ end
 
 -- a served ticket as the tray update (and served) hands on
 local function trayOf(t: Ticket, complete: boolean)
-	return { owner = t.owner, key = t.key, ticket = t.id, batch = t.batch, isPlayer = t.isPlayer, items = t.items,
-		payload = t.payload, born = t.born, lift = t.lift, lane = t.lane, place = t.place, seat = t.seat, times = t.times,
-		complete = complete }
+	return {
+		owner = t.owner,
+		key = t.key,
+		ticket = t.id,
+		batch = t.batch,
+		isPlayer = t.isPlayer,
+		items = t.items,
+		payload = t.payload,
+		born = t.born,
+		lift = t.lift,
+		lane = t.lane,
+		place = t.place,
+		seat = t.seat,
+		times = t.times,
+		complete = complete,
+	}
 end
 
-function Kitchen.lane(cfg, place: string?): string?
+type Bar = {
+	Prefix: string,
+	Places: { [string]: boolean },
+	Classes: { [string]: boolean },
+	All: { [string]: boolean }?,
+}
+
+function Kitchen.lane(cfg: { Bar: Bar? }, place: string?): string?
 	local bar = cfg.Bar
 	if bar == nil or place == nil or not bar.Places[place] then
 		return nil
@@ -275,9 +330,12 @@ function Kitchen.lane(cfg, place: string?): string?
 	return bar.Prefix .. place
 end
 
-function Kitchen.barMakes(cfg, place: string?, class: string): boolean
-	return Kitchen.lane(cfg, place) ~= nil and ((cfg.Bar.All ~= nil and cfg.Bar.All[place :: string] == true)
-		or cfg.Bar.Classes[class] == true)
+function Kitchen.barMakes(cfg: { Bar: Bar? }, place: string?, class: string): boolean
+	local bar = cfg.Bar
+	if not bar or not place or not Kitchen.lane(cfg, place) then
+		return false
+	end
+	return (bar.All ~= nil and bar.All[place] == true) or bar.Classes[class] == true
 end
 
 function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
@@ -311,15 +369,32 @@ function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 				plateTime = math.max(plateTime, c.plate + (if bar then c.cook or 0 else 0))
 			end
 			local isPlayer = spec.isPlayer == true
-			local t: Ticket = { id = k.nextTicket, batch = batch.id, owner = spec.owner, key = spec.key,
-				zone = if bar then barLane :: string else spec.zone, lane = if bar then barLane :: string else k.cfg.Zone,
-				place = spec.place, seat = spec.seat, floor = spec.floor, isPlayer = isPlayer,
-				priority = if isPlayer then k.cfg.Priority.Player else k.cfg.Priority.Party, items = table.clone(items),
+			local t: Ticket = {
+				id = k.nextTicket,
+				batch = batch.id,
+				owner = spec.owner,
+				key = spec.key,
+				zone = if bar then barLane :: string else spec.zone,
+				lane = if bar then barLane :: string else k.cfg.Zone,
+				place = spec.place,
+				seat = spec.seat,
+				floor = spec.floor,
+				isPlayer = isPlayer,
+				priority = if isPlayer then k.cfg.Priority.Player else k.cfg.Priority.Party,
+				items = table.clone(items),
 				cooks = cookTime ~= nil,
 				lift = not bar and Kitchen.ride(k.cfg, spec.floor) ~= nil,
-				rideAlong = not bar and select(2, Kitchen.ride(k.cfg, spec.floor)) or nil, payload = spec.payload,
-				state = "Held", born = now, times = {}, stage = "held", job = nil, arriveAt = nil, cookTime = cookTime,
-				plateTime = plateTime }
+				rideAlong = not bar and select(2, Kitchen.ride(k.cfg, spec.floor)) or nil,
+				payload = spec.payload,
+				state = "Held",
+				born = now,
+				times = {},
+				stage = "held",
+				job = nil,
+				arriveAt = nil,
+				cookTime = cookTime,
+				plateTime = plateTime,
+			}
 			k.nextTicket += 1
 			batch.open += 1
 			table.insert(k.tickets, t)
@@ -554,8 +629,12 @@ function Kitchen.split(k: Kitchen, t: Ticket, classes: { [string]: number }, now
 	return n
 end
 
-function Kitchen.rekey(k: Kitchen, t: Ticket, to: { key: any, seat: any, zone: string, floor: string?, place: string? },
-	now: number): boolean
+function Kitchen.rekey(
+	k: Kitchen,
+	t: Ticket,
+	to: { key: any, seat: any, zone: string, floor: string?, place: string? },
+	_now: number
+): boolean
 	local bar = t.lane ~= k.cfg.Zone
 	local floor = if bar then t.floor else to.floor
 	if floor ~= t.floor then
@@ -595,10 +674,10 @@ function Kitchen.rekey(k: Kitchen, t: Ticket, to: { key: any, seat: any, zone: s
 	return true
 end
 
-function Kitchen.drop(k: Kitchen, owner: any, key: any?)
+function Kitchen.drop(k: Kitchen, owner: any, key: any?, id: number?)
 	for i = #k.tickets, 1, -1 do
 		local t = k.tickets[i]
-		if t.owner == owner and (key == nil or t.key == key) then
+		if t.owner == owner and (key == nil or t.key == key) and (id == nil or t.id == id) then
 			remove(k, t)
 			local b = batchOf(k, t.batch)
 			if b ~= nil then
@@ -608,7 +687,7 @@ function Kitchen.drop(k: Kitchen, owner: any, key: any?)
 	end
 	for i = #k.batches, 1, -1 do
 		local b = k.batches[i]
-		if b.owner == owner and (key == nil or b.open <= 0) then
+		if b.owner == owner and ((key == nil and id == nil) or b.open <= 0) then
 			table.remove(k.batches, i)
 		end
 	end
@@ -669,7 +748,11 @@ end
 
 -- a party of size's items: each class in cfg.PartyOrder is ordered with its chance, perGuest of them per guest
 -- (rounded up, at least one); a party that orders nothing orders the likeliest class once
-function Kitchen.partyOrder(cfg, size: number, rng): { [string]: number }
+function Kitchen.partyOrder(
+	cfg: { PartyOrder: { [string]: { chance: number, perGuest: number } } },
+	size: number,
+	rng: { NextNumber: (any) -> number }
+): { [string]: number }
 	local names = {}
 	for class in cfg.PartyOrder do
 		table.insert(names, class)
