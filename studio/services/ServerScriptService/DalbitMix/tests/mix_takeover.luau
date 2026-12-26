@@ -414,10 +414,12 @@ test(
 		run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
 		press(rig, DJ, Verb.Pause, Deck.A)
 		run(rig, PAUSE_FILL + LINE_TICK)
+		run(rig, MixConfig.Turn.OnAirSeconds + LINE_TICK)
 		expect(#rig.filled == 1 and playing(rig, Deck.A) == true, "the first fill did not play on deck A")
 		press(rig, DJ, Verb.Pause, Deck.A)
 		run(rig, PAUSE_FILL + LINE_TICK)
 		expect(#rig.filled == 2 and #rig.unseated == 1, "the second fill did not end the turn")
+		expect(rig.unseated[1] == DJ .. ":Left", "the fill counted again as an ordinary song")
 		local info = trackInfo(rig.attrs[Attr.key(Deck.A, Attr.Deck.Track)] :: string)
 		local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
 		local pos = rig.attrs[Attr.key(Deck.A, Attr.Deck.Pos)] :: number
@@ -713,6 +715,29 @@ test(
 		expect(table.find(rig.unseated, NEXT .. ":Left") == nil, "the next DJ's turn ended at its first fill")
 	end
 )
+
+test("a handover fill waits for the incoming DJ's own transition", function()
+	local rig = withLine()
+	rig.clock.now += MixConfig.Turn.CapFallbackTrackSeconds * MixConfig.Turn.Songs + MixConfig.Turn.CapExtraSeconds
+	lineOf(rig).tick()
+	lineOf(rig).takeDecks(NEXT)
+	run(rig, MixConfig.Silence.FillSeconds + LINE_TICK)
+	expect(#rig.filled == 1 and playing(rig, Deck.A) == true, "the outgoing track did not fill")
+	expect(rig.attrs[Attr.Shared.Louder] == Deck.A, "the fill was not published")
+	expect(#rig.unseated == 0 and rig.louder == nil, "the fill handed over as a player song")
+	send(rig, NEXT, {
+		[Field.Verb] = Verb.Load,
+		[Field.Deck] = Deck.B,
+		[Field.Track] = HOUSE_KEY,
+		[Field.At] = rig.clock.now,
+	})
+	run(rig, OFF_PHASE)
+	press(rig, NEXT, Verb.Play, Deck.B)
+	run(rig, OFF_PHASE)
+	send(rig, NEXT, { [Field.Verb] = Verb.Crossfader, [Field.Value] = MixDecksFade.crossfaderToward(Deck.B) })
+	run(rig, MixConfig.Judge.HoldSeconds * 2)
+	expect(rig.louder == Deck.B and rig.unseated[1] == DJ .. ":Completed", "player transition did not hand over")
+end)
 
 test(
 	"one gradual crossfade between two decks of the same track changes the louder deck once and rates at most one blend (the louder deck and the judge flapped at Silence.Audible every few ticks)",

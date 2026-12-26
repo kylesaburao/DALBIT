@@ -17,8 +17,7 @@
 --                               pause at the earliest; an audible sample or a fill ends that grace) loads Env.nextTrack onto the
 --                               stopped or quieter deck, plays it with its strip flat
 --                               and the crossfader at it from where its level holds (MixJudge.heldFrom; from 0, warned once per
---                               track, when it never holds), makes it the louder deck and calls deps.onFilled(deck), then (while the
---                               players still hold the hall) deps.onLouder(deck)
+--                               track, when it never holds), makes it the louder deck and calls deps.onFilled(deck) only.
 -- Types are MixDecksTypes'.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
 local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
@@ -206,9 +205,6 @@ local function fill<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [str
 		return
 	end
 	deps.onFilled(id)
-	if core.active then
-		deps.onLouder(id)
-	end
 end
 
 -- Silence.FillSeconds of summed level under Silence.Audible fills (after a DJ's PAUSE or stopping CUE, not before its grace is over)
