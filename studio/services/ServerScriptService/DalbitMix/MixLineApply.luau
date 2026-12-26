@@ -135,8 +135,9 @@ local function seatIn(ctx: Ctx, id: number, retireNpc: boolean, earning: boolean
 			ctx.deps.say("seat", MODULE .. "booking refused for " .. ctx.deps.nameOf(id))
 			return false
 		end
-		MixLineRules.seated(ctx.line, id, paid)
-		ctx.line.seats[id].token = token
+		local host = MixLineRules.djOf(ctx.line)
+		local partner = if guest == true and host ~= nil then Bookings.score(ctx, host) else nil
+		Bookings.admit(ctx, id, token, paid, partner)
 		return true
 	end
 	local ok, seated = pcall(ctx.deps.hooks.seat, id, ctx.deps.chipId, retireNpc, ctx.deps.retiresNpc == false)
@@ -521,7 +522,7 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 			return
 		end
 		if kind == Kind.TurnEnd then
-			resetSet(ctx)
+			ctx.played = {}
 			holdIfEmpty(ctx)
 		elseif kind == Kind.IncomingLeft then
 			onIncomingLeft(ctx, event)
@@ -552,7 +553,10 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 		onTurnEnd(ctx, event, now, more)
 	elseif kind == Kind.SongCounted then
 		if event.rough == true then
-			table.insert(ctx.ratings, Rating.Rough)
+			local id = event.id
+			if ctx.candidate == nil or (id ~= nil and ctx.line.seats[id] ~= nil) then
+				table.insert(Bookings.score(ctx, id :: number).ratings, Rating.Rough)
+			end
 		end
 	elseif kind == Kind.VotePassed or kind == Kind.VoteFailed then
 		Bookings.verdict(ctx, event, now)
@@ -600,7 +604,7 @@ end
 function MixLineApply.rated(ctx: Ctx, deckId: string, rating: string, owners: { number })
 	local good = rating == Rating.Clean or rating == Rating.Smooth
 	if rating == Rating.Clean or rating == Rating.Smooth or rating == Rating.Rough then
-		table.insert(ctx.ratings, rating :: MixNames.RatingName)
+		table.insert(Bookings.score(ctx, owners[1]).ratings, rating :: MixNames.RatingName)
 	else
 		ctx.deps.say("rating", MODULE .. "deck " .. deckId .. " reported an unknown rating " .. tostring(rating))
 		return
@@ -609,9 +613,10 @@ function MixLineApply.rated(ctx: Ctx, deckId: string, rating: string, owners: { 
 		return
 	end
 	for _, id in owners do
-		local paid = ctx.jobs[id] or 0
+		local score = Bookings.score(ctx, id)
+		local paid = score.jobs[id] or 0
 		if earns(ctx, id) and paid < Songs then
-			ctx.jobs[id] = paid + 1
+			score.jobs[id] = paid + 1
 			local book = ctx.candidate
 			local amount: number? = nil
 			if book ~= nil then
@@ -620,7 +625,7 @@ function MixLineApply.rated(ctx: Ctx, deckId: string, rating: string, owners: { 
 				amount = ctx.deps.pay.job(id)
 			end
 			if amount ~= nil then
-				ctx.jobsMoon[id] = (ctx.jobsMoon[id] or 0) + amount
+				score.jobsMoon[id] = (score.jobsMoon[id] or 0) + amount
 			end
 		end
 	end

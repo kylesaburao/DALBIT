@@ -391,3 +391,49 @@ do
 	eq(r.results[guest].forfeit, false, "guest deadline")
 end
 print("PASS teardown with independent expiry")
+
+-- The judge reports a blend before the louder-deck change commits the handover.
+local ratings: { N.RatingName } = { N.Rating.Clean, N.Rating.Rough }
+for _, rating in ratings do
+	for _, cancel in { true, false } do
+		local r = setup(true, false)
+		local old = r.live[1]
+		r.line.join(2)
+		r.line.takeDecks(2)
+		local first = r.live[2]
+		r.line.onRated(B, rating, { 2 })
+		if cancel then
+			r.line.seatEnded(2, End.Asked)
+			eq(r.detached[first], Outcome.Left, "cancelled incoming close")
+			r.line.join(2)
+			r.line.takeDecks(2)
+			assert(r.live[2] ~= first, "re-admission needs a fresh booking")
+		end
+		local incoming = r.live[2]
+		r.line.onLouder(B)
+		r.line.onRated(A, N.Rating.Clean, { 2 })
+		r.verdict(false)
+		eq(r.results[old].word, N.SetWord.GreatSet, "incoming rating changed outgoing grade")
+		eq(r.seen.mine[1].setJobs, JOB * Turn.Songs, "incoming JOB changed outgoing pay")
+		local grades: { string } = { N.Rating.Clean }
+		if not cancel then
+			table.insert(grades, 1, rating)
+		end
+		for song = 1, Turn.Songs do
+			if song > 1 then
+				r.line.onLouder(A)
+			end
+			r.clock.now += Turn.OnAirSeconds
+			r.line.tick()
+		end
+		r.line.seatEnded(2, End.Asked)
+		eq(r.seen.mine[2].setGrades, table.concat(grades, N.Words.GradeSeparator), "incoming booking grade history")
+		eq(
+			r.seen.mine[2].setJobs,
+			if not cancel and rating == N.Rating.Clean then JOB * 2 else JOB,
+			"incoming credited JOBs"
+		)
+		eq(r.results[incoming].forfeit, false, "unrelated forfeit")
+	end
+end
+print("PASS incoming ratings before and after transfer or cancellation")

@@ -100,6 +100,11 @@ export type Score = {
 	jobsMoon: { [number]: number },
 }
 
+export type LiveScore = {
+	ratings: { MixNames.RatingName },
+	jobs: { [number]: number },
+	jobsMoon: { [number]: number },
+}
 export type Receipt = {
 	id: number,
 	at: number,
@@ -113,6 +118,7 @@ export type Receipt = {
 export type Ctx = {
 	candidate: Candidate?,
 	receipts: { [string]: Receipt },
+	scores: { [string]: LiveScore }, -- active candidate tokens, B2B partners share one score
 	shutdown: boolean?,
 	serial: number,
 
