@@ -6,6 +6,7 @@
 --     luau studio/services/ServerScriptService/DalbitProfile/tests/profile_saves.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The profile's design
 -- values and the save values are the tests' own; the catalogue is the real one (the najeon chopsticks' MOON price).
+local ProfileLocks = require("../../../ReplicatedStorage/DalbitProfile/ProfileLocks")
 local ProfileSaves = require("../ProfileSaves")
 local ProfileState = require("../ProfileState")
 local ProfileRules = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules")
@@ -192,6 +193,37 @@ local function giverSaves(f: Fake, balance: number)
 	truthy(ok and held, "the gift held for its payment")
 	return playerSaves(f, giver)
 end
+
+test("only an unlock charged by this save confirms a debit", function()
+	local price = 1000
+	local locks = ProfileLocks.new({ Bartender = { Moon = price, Roles = { "Bartender" } } }, ProfileRules)
+	for _, mode in { "accepted", "refused", "already opened" } do
+		local f = newFake()
+		local original = ProfileRules.fresh()
+		original.balance = price
+		local s = ProfileState.new(ProfileRules.session("later", original, true))
+		local saves = playerSaves(f, s)
+		assert(locks.unlock(s.session, "Bartender", R))
+		go(function()
+			saves.flush(GIVER, s)
+		end)
+		eq(s.session.stored.unlocked.Bartender, nil, "not acknowledged in flight")
+		eq(#f.outcomes, 0, "no early publication")
+		local latest = ProfileRules.fresh()
+		latest.balance = if mode == "accepted" then price else 0
+		if mode == "already opened" then
+			latest.unlocked.Bartender = true
+		end
+		f.db[GIVER] = ProfileRules.encode(latest, R)
+		drain(f)
+		eq(#f.outcomes, 1, "one save outcome")
+		local outcome = f.outcomes[1]
+		eq(outcome.notEnough, mode == "refused", "refusal toast")
+		eq(#assert(outcome.unlocks, "unlock outcomes"), if mode == "accepted" then 1 else 0, "debit toast")
+		eq(s.session.stored.unlocked.Bartender == true, mode ~= "refused", "published ownership")
+		eq(#s.session.ledger.entries, 0, "no repeated debit")
+	end
+end)
 
 test("leave waits through an equip-only save and retries a failure", function()
 	local f = newFake()

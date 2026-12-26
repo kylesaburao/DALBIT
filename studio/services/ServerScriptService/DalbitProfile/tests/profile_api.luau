@@ -5,6 +5,8 @@
 --     luau studio/services/ServerScriptService/DalbitProfile/tests/profile_api.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ProfileApi = require("../ProfileApi")
+local ProfileRoles = require("../ProfileRoles")
+local WorkNames = require("../../../ReplicatedStorage/DalbitWork/WorkNames")
 local ProfileApiRuntime = require("../ProfileApiRuntime")
 local ProfileGrant = require("../ProfileGrant")
 local ProfileSignal = require("../ProfileSignal")
@@ -39,6 +41,15 @@ local function eq(actual: any, expected: any, what: string)
 end
 
 local K = {
+	Ranks = {
+		Roles = { "Host", "Server", "Bartender" },
+		Steps = { { Name = "NEW", At = 0 }, { Name = "CREW", At = 5 } },
+		Piping = {},
+		UpMoon = 25,
+		UpWord = "RANK UP",
+	},
+	RoleLocks = { Bartender = { Moon = 1000, Roles = { "Bartender" } } },
+	RefusedToast = "NOT ENOUGH MOON",
 	Version = 1,
 	DaySeconds = 86400,
 	GrantMemory = 1000,
@@ -121,6 +132,20 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 			backend = b
 		end,
 	}, { __index = api })
+	local roles = ProfileRoles.new({
+		K = K,
+		sessionOnly = sessionOnly == true,
+		isStaff = function()
+			return player.staff == true
+		end,
+		Rules = ProfileRules,
+		R = R,
+		roster = K.Ranks.Roles,
+		now = function()
+			return NOW
+		end,
+		say = function() end,
+	})
 	local runtime
 	runtime = ProfileApiRuntime.new({
 		api = fake,
@@ -132,12 +157,8 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 		now = function(): number
 			return NOW
 		end,
-		usable = function(_v: any, _staff: boolean): { string }
-			return { "Host", "Server" }
-		end,
-		ranksOf = function(_v: any): { [string]: ProfileApi.Rank }
-			return { Host = { shifts = 0, rank = "NEW", nextAt = 5 } }
-		end,
+		usable = roles.usable,
+		ranksOf = roles.ranksOf,
 		stateOf = function(_p: Player): ProfileState.State?
 			return if s.ready then s else nil
 		end,
@@ -145,7 +166,7 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 			return (ProfileRules.view(st.session, R))
 		end,
 		isStaff = function(_p: Player): boolean
-			return false
+			return player.staff == true
 		end,
 		grant = function(p: Player, _st: ProfileState.State, ok: boolean, e: any, quiet: boolean?): boolean
 			if ok then
@@ -163,7 +184,7 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 			table.insert(log.warns, message)
 		end,
 	})
-	return player, s, backend, runtime, log, api
+	return player, s, backend, runtime, log, api, roles
 end
 
 local GoalsRun = require("../../DalbitGoals/GoalsRun")
@@ -185,6 +206,91 @@ local rules = {
 	Names = require("../../../ReplicatedStorage/DalbitGoals/GoalsNames"),
 }
 local N = rules.Names
+
+test("a concurrent spend cannot turn a pending Bartender debit into a paid or grandfathered shift", function()
+	local player, s, b, _, _, _, roles = rig(1, true)
+	local lock = "Bartender"
+	local price = K.RoleLocks.Bartender.Moon
+	local initial = ProfileRules.fresh()
+	initial.balance = price
+	s.session = ProfileRules.session("later", initial, true)
+	local other = ProfileRules.session("earlier", initial, true)
+	local shift = WorkNames.ShiftEvent
+	local start: ProfileRoles.Start = {
+		H = {},
+		watch = function() end,
+		scope = nil :: any,
+		stateOf = function()
+			return s
+		end,
+		grant = function(_, _, ok)
+			return ok
+		end,
+		toast = function() end,
+	}
+	roles.start(start)
+	player.GetAttribute = function()
+		return player.staff
+	end
+	local access = WorkAccess.new({
+		api = b,
+		say = function() end,
+		kit = { Profile = K, Atmosphere = { Staff = { attribute = "staff" } }, Store = { Passes = {}, PassOrder = {} } } :: any,
+	})
+	local function check(open: boolean)
+		local read = b.read(player)
+		local ctx = GoalsContext.build(rules, read, player.UserId, NOW, K.DaySeconds, {})
+		eq(table.find(ctx.roles, lock) ~= nil, open, "goals")
+		eq(access.mayRole(player, lock), open, "work admission")
+		local locked = access.locks(read, { { id = "bar", role = lock } } :: any)
+		eq(locked.bar == nil, open, "lock panel")
+	end
+	check(false)
+	assert(roles.unlock(player, s, lock, false))
+	eq(roles.unlock(player, s, lock, false), false, "repeat pending spend")
+	eq(#s.session.ledger.entries, 1, "one debit")
+	check(false)
+	roles.handle(start, player, shift.ClockIn, lock)
+	eq(s.session.memory.shift, nil, "not clocked in")
+	assert(ProfileRules.record(other, ProfileApi.Kind.Unlock, { unlock = "other", price = price }))
+	local spent = ProfileRules.merge(initial, other.ledger, R)
+	local refused, _, errors = ProfileRules.merge(spent, s.session.ledger, R)
+	eq(#errors, 1, "stored balance refusal")
+	ProfileRules.saved(s.session, refused, 1, errors)
+	check(false)
+	-- An old provisional clock-in cannot bank jobs or even a completed close.
+	assert(ProfileRules.clockIn(s.session, lock, NOW - 3600))
+	for _ = 1, 3 do
+		roles.handle(start, player, shift.Job, nil)
+	end
+	roles.handle(start, player, shift.ClockOut, WorkNames.ClockOutWhy.Completed)
+	eq(s.session.memory.shift, nil, "cleared on final credit check")
+	local final = ProfileRules.merge(refused, s.session.ledger, R)
+	s.session = ProfileRules.session("rejoin", ProfileRules.decode(ProfileRules.encode(final, R), R), true)
+	check(false)
+	eq(final.balance, 0, "no pay")
+	eq(final.shifts[lock], nil, "no grandfathering")
+	eq(b.read(player).ranks[lock].shifts, 0, "no rank progress")
+	player.staff = true
+	check(true)
+	player.staff = false
+	s.session.stored.passes[lock] = true
+	check(true)
+	s.session.stored.passes[lock] = nil
+	s.session.stored.shifts[lock] = 1
+	check(true)
+	s.session = ProfileRules.session("accepted", initial, true)
+	assert(roles.unlock(player, s, lock, false))
+	check(false)
+	local paid, _, declined = ProfileRules.merge(initial, s.session.ledger, R)
+	ProfileRules.saved(s.session, paid, 1, declined)
+	check(true)
+	roles.handle(start, player, shift.ClockIn, lock)
+	roles.handle(start, player, shift.Job, nil)
+	s.leaving = true
+	roles.handle(start, player, shift.ClockOut, WorkNames.ClockOutWhy.Completed)
+	eq(ProfileRules.view(s.session, R).shifts[lock], 1, "accepted shift settled on leave")
+end)
 
 test("real job entries carry each qualifying role through the matcher", function()
 	local countJobs = 0

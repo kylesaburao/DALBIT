@@ -23,7 +23,7 @@
 -- bump(player, stat, delta) (ProfileApi's) counts through Rules.count: a counter of Kit.Profile.Counters, delta a whole
 -- number above 0, no MOON; the stat signal fires as the entry lands.
 -- d: { api (ProfileApi), Rules, R, Catalogue, now, usable, ranksOf, stateOf, viewOf, isStaff, grant, changed, say }: usable(v,
--- staff) the roster roles a view may work and ranksOf(v) its ladders (ProfileRoles'); grant and changed the server's: the
+-- staff, session) the roster roles a view may work and ranksOf(v) its ladders (ProfileRoles'); grant and changed the server's: the
 -- toast and the save; stateOf(player) the state of a player whose profile is loaded here, else nil; say(key, message) a
 -- warning, once per key. A call for a player with no loaded profile warns and gives false or nil.
 -- Types: Deps, Runtime. Owner: the profile server. Offline test: tests/profile_api.luau.
@@ -44,7 +44,7 @@ export type Deps = {
 	R: any,
 	Catalogue: any,
 	now: () -> number,
-	usable: (v: any, staff: boolean) -> { string },
+	usable: (v: any, staff: boolean, session: any) -> { string },
 	ranksOf: (v: any) -> { [string]: ProfileApi.Rank },
 	stateOf: (player: Player) -> ProfileState.State?,
 	viewOf: (player: Player, s: ProfileState.State) -> any,
@@ -214,7 +214,7 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			umbraFound = v.umbra ~= nil,
 			album = album,
 			titles = titles,
-			roles = d.usable(v, staff),
+			roles = d.usable(v, staff, s.session),
 			ranks = d.ranksOf(v),
 			owns = function(itemId: string): boolean
 				return type(itemId) == "string" and owned[itemId] == true
