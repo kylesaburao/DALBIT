@@ -340,7 +340,12 @@ function Store.new(d: Deps): Store
 			return false
 		end
 		local moon = if hadIt then rules.moonForItem(key) else nil
-		tell(buyerId, { kind = if moon ~= nil then EVENT.Moon else EVENT.Item, item = key, moon = moon })
+		tell(buyerId, {
+			receiptId = receiptId(pid),
+			kind = if moon ~= nil then EVENT.Moon else EVENT.Item,
+			item = key,
+			moon = moon,
+		})
 		return true
 	end
 
@@ -356,7 +361,10 @@ function Store.new(d: Deps): Store
 		if not recorded then
 			return grantBuyer(info, key, buyerP, product)
 		end
-		tell(intent.recipient, { kind = EVENT.Item, item = key, from = intent.from, buyer = buyerId })
+		tell(
+			intent.recipient,
+			{ receiptId = receiptId(pid), kind = EVENT.Item, item = key, from = intent.from, buyer = buyerId }
+		)
 		-- the buyer's receipt and the intent cleared in one write: a replay finds the receipt
 		local marker = {
 			kind = KIND.Receipt,
@@ -387,14 +395,21 @@ function Store.new(d: Deps): Store
 			if not grant(buyerId, { kind = KIND.Pack, id = receiptId(pid), fields = fields }, pid) then
 				return false
 			end
-			tell(buyerId, { kind = EVENT.Moon, item = key, moon = moon })
+			tell(buyerId, { receiptId = receiptId(pid), kind = EVENT.Moon, item = key, moon = moon })
 			return true
 		end
 		local fields = { receipt = pid, bought = moon }
 		if not grant(intent.recipient, { kind = KIND.Pack, id = receiptId(pid), fields = fields }, pid) then
 			return false
 		end
-		tell(intent.recipient, { kind = EVENT.Moon, item = key, moon = moon, from = intent.from, buyer = buyerId })
+		tell(intent.recipient, {
+			receiptId = receiptId(pid),
+			kind = EVENT.Moon,
+			item = key,
+			moon = moon,
+			from = intent.from,
+			buyer = buyerId,
+		})
 		local marker = {
 			kind = KIND.Receipt,
 			id = receiptId(pid),

@@ -13,10 +13,10 @@
 --   runtime.enter(player, state, area)     the player entered an area: fires granted with an Enter grant
 --   runtime.order(player, state, tableKey)   a tablet order was accepted: fires granted with an Order grant (points 0)
 --   runtime.purchased(player, itemId, currency, gift, paymentId?)   fires purchased
---   runtime.storeItem(player, state, itemId, gifted, buyer)   a Robux store item landed for the player: fires granted
+--   runtime.storeItem(player, state, itemId, gifted, buyer, receiptId)   a Robux store item landed for the player: fires granted
 --                                          (GiftReceived for a gift, else Premium) and purchased for its buyer (the
 --                                          player; for a gift, `buyer`, nil when they are not in this server)
---   runtime.storeMoon(player, state, moon, itemId)   MOON bought with Robux landed (a pack, or a premium item the player
+--   runtime.storeMoon(player, state, moon, itemId, receiptId)   MOON bought with Robux landed (a pack, or a premium item the player
 --                                          already owned, itemId): fires granted (Pack) and purchased
 -- grantPlay(player, id, points, word, quiet?) passes quiet on to grant (the server skips the points toast for true; the
 -- points land, count and fire granted as for any grant).
@@ -64,8 +64,15 @@ export type Runtime = {
 	enter: (player: Player, s: ProfileState.State, area: string) -> (),
 	order: (player: Player, s: ProfileState.State, tableKey: string) -> (),
 	purchased: (player: Player, itemId: string, currency: string, gift: boolean, paymentId: string?) -> (),
-	storeItem: (player: Player, s: ProfileState.State, itemId: string, gifted: boolean, buyer: Player?) -> (),
-	storeMoon: (player: Player, s: ProfileState.State, moon: number, itemId: string?) -> (),
+	storeItem: (
+		player: Player,
+		s: ProfileState.State,
+		itemId: string,
+		gifted: boolean,
+		buyer: Player?,
+		receiptId: string
+	) -> (),
+	storeMoon: (player: Player, s: ProfileState.State, moon: number, itemId: string?, receiptId: string) -> (),
 }
 
 -- the rule reasons that are not worth a warning: a repeat of a grant already counted
@@ -314,15 +321,25 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 	end
 
 	local purchases = 0
-	local function purchased(player: Player, item: string, currency: string, gift: boolean, paymentId: string?)
+	local function purchased(
+		player: Player,
+		item: string,
+		currency: string,
+		gift: boolean,
+		paymentId: string?,
+		receiptId: string?
+	)
 		local state = d.stateOf(player)
 		local source: ProfileApi.Source? = nil
 		if state ~= nil then
 			purchases += 1
-			local token = paymentId or string.format("%s:purchase:%d", state.session.id, purchases)
+			local token = receiptId or paymentId or string.format("%s:purchase:%d", state.session.id, purchases)
 			source = table.freeze({ token = token, at = d.now() })
 		end
-		d.api.purchased:Fire(player, item, currency, gift, paymentId, source)
+		-- Receipt retries keep their ledger identity across sessions. Only the
+		-- opt-in reducer persists Robux acknowledgments in the goal section.
+		local acknowledgment = if R.goals ~= nil and receiptId ~= nil then receiptId else paymentId
+		d.api.purchased:Fire(player, item, currency, gift, acknowledgment, source)
 	end
 	d.api.bind({
 		bookings = d.bookings,
@@ -356,18 +373,25 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			d.api.granted:Fire(player, ProfileGrant.order(string.format("%s:order:%d", s.session.id, orders), tableKey))
 		end,
 		purchased = purchased,
-		storeItem = function(player: Player, s: ProfileState.State, itemId: string, gifted: boolean, buyer: Player?)
+		storeItem = function(
+			player: Player,
+			s: ProfileState.State,
+			itemId: string,
+			gifted: boolean,
+			buyer: Player?,
+			receiptId: string
+		)
 			storeGrant(player, s, if gifted then K.GiftReceived else K.Premium, 0, itemId)
 			if not gifted then
-				purchased(player, itemId, d.api.Currency.Robux, false, nil)
+				purchased(player, itemId, d.api.Currency.Robux, false, nil, receiptId)
 			elseif buyer ~= nil then
-				purchased(buyer, itemId, d.api.Currency.Robux, true, nil)
+				purchased(buyer, itemId, d.api.Currency.Robux, true, nil, receiptId)
 			end
 		end,
-		storeMoon = function(player: Player, s: ProfileState.State, moon: number, itemId: string?)
+		storeMoon = function(player: Player, s: ProfileState.State, moon: number, itemId: string?, receiptId: string)
 			storeGrant(player, s, K.Pack, moon, itemId)
 			if itemId ~= nil then
-				purchased(player, itemId, d.api.Currency.Robux, false, nil)
+				purchased(player, itemId, d.api.Currency.Robux, false, nil, receiptId)
 			end
 		end,
 	}

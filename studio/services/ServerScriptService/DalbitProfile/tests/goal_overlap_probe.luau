@@ -705,3 +705,32 @@ local function firstAuthoritativeUpdate()
 	print("PASS first unrelated write imports payment evidence before trim")
 end
 firstAuthoritativeUpdate()
+
+local function giftedReceipt()
+	local key = newStore()
+	local buyer = join(key, "gift-buyer")
+	local receipt = "gift-source"
+	local recipient: Player = ({ UserId = USER + 1 } :: unknown) :: Player
+	local recipientState = State.new(P.session("recipient", P.fresh(), true))
+	local function notify(session: typeof(buyer), token: string)
+		session.runtime.storeItem(recipient, recipientState, Catalogue.List[1].id, true, session.player, token)
+	end
+	notify(buyer, receipt)
+	local beforeRetry = #buyer.state.session.ledger.entries
+	notify(buyer, receipt)
+	assert(#buyer.state.session.ledger.entries == beforeRetry, "retry keeps gift source")
+	assert(buyer.flush())
+	buyer.close()
+	local stored = read(key).sections[Ledger.name]
+	assert(stored.purchases[receipt], "receipt acknowledged")
+	local replacement = join(key, "gift-retry")
+	notify(replacement, receipt)
+	assert(replacement.flush())
+	assert(Sections.equal(read(key).sections[Ledger.name], stored), "same receipt after rejoin")
+	notify(replacement, "another")
+	assert(replacement.flush())
+	assert(read(key).sections[Ledger.name].purchases.another, "separate purchase keeps its own identity")
+	replacement.close()
+	print("PASS gift source reused across buyer marker retries and rejoin")
+end
+giftedReceipt()

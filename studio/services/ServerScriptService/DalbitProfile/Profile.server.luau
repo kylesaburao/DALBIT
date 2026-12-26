@@ -459,9 +459,9 @@ local robux = Store.new({
 			publish(player, s)
 			if event.kind == EVENT_ITEM and event.item ~= nil then
 				local buyer = if event.buyer ~= nil then Players:GetPlayerByUserId(event.buyer) else nil
-				api.storeItem(player, s, event.item, event.from ~= nil, buyer)
+				api.storeItem(player, s, event.item, event.from ~= nil, buyer, event.receiptId)
 			elseif event.kind == EVENT_MOON and event.moon ~= nil then
-				api.storeMoon(player, s, event.moon, event.item)
+				api.storeMoon(player, s, event.moon, event.item, event.receiptId)
 			end
 		end,
 		isStaff = function(userId)
