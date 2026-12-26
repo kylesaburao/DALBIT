@@ -174,7 +174,9 @@ test("one TABLE, local seat destinations, standing tablet only and floor-aware v
 	local lay = FoodLay.new({
 		Tables = Tables,
 		FoodRules = FoodRules,
-		Kit = { Food = { Table = names, Detail = { Attr = { Fill = "Fill", Held = "Held" } }, Models = { Levels = {} } } },
+		Kit = {
+			Food = { Table = names, Detail = { Attr = { Fill = "Fill", Held = "Held" } }, Models = { Levels = {} } },
+		},
 		TableItems = {
 			entries = function()
 				return { nearGlass, farGlass, heldGlass }
@@ -204,7 +206,16 @@ test("one TABLE, local seat destinations, standing tablet only and floor-aware v
 	human.SeatPart = foreign
 	eq(Tables.mayOrder(player, "group"), false, "unrelated seat")
 	human.SeatPart = b
-	eq(Tables.mayOrder(player, "group"), false, "too far from actual seat")
+	b.Occupant = nil
+	eq(Tables.mayOrder(player, "group"), false, "stale seat reference")
+	b.Occupant = human
+	root.Position.X = 40 + OPEN.Reach + 2
+	eq(Tables.mayOrder(player, "group"), true, "actual booth occupant beyond a standing visitor's reach")
+	eq(Tables.inReach(player.Character, "other"), true, "own booth surface")
+	eq(Tables.near(player.Character, "group"), false, "distant primary stays vacant")
+	root.Position.Y = 2
+	eq(Tables.mayOrder(player, "group"), false, "no seated bypass between floors")
+	root.Position.Y = 1
 	root.Position.X = 40
 	local d = assert(Tables.destination(player, "group"))
 	eq(d.surface, "other", "seated at sibling")

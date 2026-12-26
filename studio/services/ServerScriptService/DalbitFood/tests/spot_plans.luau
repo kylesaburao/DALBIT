@@ -32,6 +32,14 @@ local WIDE: SpotPlans.Box = { cx = 100, cz = 50, ax = 1, az = 0, hx = 5, hz = 2 
 -- the same surface turned a quarter: its X along world Z
 local TURNED: SpotPlans.Box = { cx = 100, cz = 50, ax = 0, az = 1, hx = 5, hz = 2 }
 
+test("the VIP dish sits across the service axis on turned tops, or stays off a full top", function()
+	local marker = { x = 100, z = 53 }
+	local side = assert(SpotPlans.flank(TURNED, marker, 0.5, 3))
+	near(side.x, 98.5, "sideways to the edge")
+	near(side.z, 50, "not toward the tray")
+	check(SpotPlans.flank(TURNED, marker, 0.5, 4) == nil, "no room beside the tower")
+end)
+
 -- ---------------------------------------------------------------- dish
 test("dish: the surface's centre with no anchor, or an anchor clear of it", function()
 	local at = SpotPlans.dish(WIDE, nil, 0.5, 1)

@@ -9,6 +9,7 @@
 --       clear of it while the dish still lies whole on the surface (r in from its ends). nil and the reason (a string)
 --       when the surface has no room for a dish of radius r (a point, a surface narrower than the dish, or no clear
 --       spot on its longer side)
+--   SpotPlans.flank(box, marker, r, clear) -> Point?, string?   beside the service axis of a reserved top
 --   SpotPlans.stand(box, seat, reach) -> Area?
 --       a seat's Stand area on a surface: the part of the surface within reach of the seat along each of the surface's
 --       axes (a rectangle on the surface's axes); nil when the seat is further than reach past the surface's edge on
@@ -64,6 +65,24 @@ function SpotPlans.dish(box: Box, anchor: Point?, r: number, clear: number): (Po
 		return nil, "no clear spot on the surface for the scrap dish beside the tablet"
 	end
 	return { x = box.cx + away * t * ux, z = box.cz + away * t * uz }, nil
+end
+
+-- The bottle tray and tower stand on opposite ends of the same axis. Keep the dish on the other axis.
+function SpotPlans.flank(box: Box, marker: Point, r: number, clear: number): (Point?, string?)
+	local dx, dz = marker.x - box.cx, marker.z - box.cz
+	local u = dx * box.ax + dz * box.az
+	local v = -dx * box.az + dz * box.ax
+	local across = math.abs(u) > math.abs(v)
+	local ax, az = if across then -box.az else box.ax, if across then box.ax else box.az
+	local side = (if across then box.hz else box.hx) - r
+	if math.min(box.hx, box.hz) < r then
+		return nil, "the dish does not fit beside the service area"
+	end
+	local x, z = box.cx + ax * side, box.cz + az * side
+	if (x - marker.x) ^ 2 + (z - marker.z) ^ 2 < clear ^ 2 then
+		return nil, "the tower needs the available space"
+	end
+	return { x = x, z = z }, nil
 end
 
 function SpotPlans.stand(box: Box, seat: Point, reach: number): Area?

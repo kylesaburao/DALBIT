@@ -326,6 +326,15 @@ local function layDish(m: Mods, key: string, box: any, anchor: Inst, top: number
 	local clear = m.Kit.Food.Models.Tablet.W / 2 + r + m.Kit.Food.Setting.Gap
 	local foot = if anchor ~= nil then { x = anchor.WorldPosition.X, z = anchor.WorldPosition.Z } else nil
 	local at, why = SpotPlans.dish(box, foot, r, clear)
+	if anchor == nil then
+		local tower = m.Kit.Bars.Tower
+		local model = m.Tables.anchorOf(key):FindFirstAncestorOfClass("Model")
+		local mark = if model ~= nil then model:FindFirstChild(tower.PlaceName, true) else nil
+		if mark ~= nil and mark:IsA("Attachment") then
+			local p = mark.WorldPosition
+			at, why = SpotPlans.flank(box, { x = p.X, z = p.Z }, r, tower.Footprint + r + m.Kit.Food.Setting.Gap)
+		end
+	end
 	if at == nil then
 		say(key .. " gets no scrap dish: " .. tostring(why))
 		return
