@@ -261,6 +261,66 @@ local function harness(): any
 	return h
 end
 
+test("host earns a greeting only for another present player or a waiting party", function()
+	local Staff = require("../../../../npc/Staff")
+	local h = harness()
+	local m = Staff.newHost(0)
+	local other, party = {}, { size = 3 }
+	local waiting: { [any]: boolean } = { [other] = true, [party] = true, [h.player] = true }
+	local guests, size = 0, nil :: number?
+	h.env.ctx.Kit.Npc.Anim.Bow = 33
+	h.env.ctx.W.Client.NoGuest = "empty"
+	h.p.verbs[Verb.Greet] = true
+	h.offers = { { id = Offer.Greet, verb = Offer.Greet, at = POINT } }
+	h.env.ctx.StaffBus.greet = function(taker: any): number?
+		size = Staff.takeGuest(m, taker, function(guest: any): boolean
+			return waiting[guest] == true
+		end, function(p: any): boolean
+			if p ~= party then
+				return false
+			end
+			guests += p.size
+			return true
+		end)
+		return size
+	end
+	local function press(count: number, expected: number?)
+		eq(h.press(Request.Do, Offer.Greet, Offer.Greet), true)
+		eq(size, expected)
+		eq(#h.done, count)
+		eq(#h.gestures, count)
+	end
+
+	for _ = 1, 3 do
+		Staff.crossCore(m, h.player, h.player, true, false, true)
+		eq(#m.queue, 0)
+		press(0, nil)
+	end
+	Staff.crossCore(m, other, h.player, true, false, false) -- descending out of the lobby
+	eq(#m.queue, 0)
+	Staff.crossCore(m, h.player, nil, true, false, true)
+	Staff.updateHost(m, 0, { GreetTime = 1 })
+	Staff.arrive(m, {}, {})
+	press(0, nil)
+	eq(m.deadline, nil)
+	Staff.arrive(m, other, nil)
+	Staff.updateHost(m, 0, { GreetTime = 1 })
+	waiting[other] = false
+	Staff.arrive(m, h.player, nil)
+	press(0, nil)
+	waiting[other] = true
+	Staff.crossCore(m, other, h.player, true, false, true)
+	press(1, 0)
+	local refused = {}
+	waiting[refused] = true
+	Staff.arrive(m, refused, refused)
+	Staff.arrive(m, party, party)
+	press(2, party.size)
+	press(2, nil)
+	eq(guests, party.size)
+	eq(h.done[1], Verb.Greet)
+end)
+
 local function deliverOffer(ticket: number): any
 	return {
 		id = string.format(WorkNames.OfferId.Deliver, tostring(ticket)),

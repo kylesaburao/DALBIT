@@ -89,7 +89,10 @@
 --   Staff.fetches(kind)                  -- whether a job of kind starts with a fetch at the pickup (it never rides)
 --   Staff.STATE, Staff.EVENT, Staff.GOAL -- its states, the walk's events (Arrived, Failed) and the goals, by name
 --   Staff.newHost(now)
---   Staff.arrive(h, key, party)          -- queues an arrival (party: its id, or nil for a player)
+--   Staff.arrive(h, key, party)          -- queues an arrival (party: a record or id, or nil for a player)
+--   Staff.crossCore(h, key, holder, wasInside, inside, atDesk) -- queue a guest exiting onto the hall
+--   Staff.pruneHost(h, holder, waiting) -- discard stale and self greetings, including the current one
+--   Staff.takeGuest(h, holder, waiting, serve) -- next valid guest's size, zero for a player, nil for none
 --   Staff.leave(h, key)                  -- drops an arrival that went on without a greeting
 --   Staff.updateHost(h, now, cfg)        -- the host's next greeting; returns { key, party } when one ends, else nil
 -- Mirror of studio/npc/Staff.luau in the project folder.
@@ -135,9 +138,10 @@ export type Server = {
 	away: boolean?,
 	held: Held?,
 }
+type Arrival = { key: any, party: any }
 export type Host = {
-	queue: { { key: any, party: number? } },
-	current: { key: any, party: number? }?,
+	queue: { Arrival },
+	current: Arrival?,
 	deadline: number?,
 	state: string,
 }
@@ -500,11 +504,11 @@ function Staff.handle(s: Server, event: string, now: number, q: any, cfg: any): 
 	return true
 end
 
-function Staff.newHost(now: number): Host
+function Staff.newHost(_now: number): Host
 	return { queue = {}, current = nil, deadline = nil, state = STATE.AtPost }
 end
 
-function Staff.arrive(h: Host, key: any, party: number?)
+function Staff.arrive(h: Host, key: any, party: any)
 	if h.current and h.current.key == key then
 		return
 	end
@@ -516,7 +520,14 @@ function Staff.arrive(h: Host, key: any, party: number?)
 	table.insert(h.queue, { key = key, party = party })
 end
 
+local function clearGreeting(h: Host)
+	h.current, h.deadline, h.state = nil, nil, STATE.AtPost
+end
+
 function Staff.leave(h: Host, key: any)
+	if h.current and h.current.key == key then
+		clearGreeting(h)
+	end
 	for i = #h.queue, 1, -1 do
 		if h.queue[i].key == key then
 			table.remove(h.queue, i)
@@ -524,10 +535,49 @@ function Staff.leave(h: Host, key: any)
 	end
 end
 
-function Staff.updateHost(h: Host, now: number, cfg: any): { key: any, party: number? }?
+function Staff.crossCore(h: Host, key: any, holder: any, wasInside: boolean?, inside: boolean?, atDesk: boolean)
+	if key == holder or not atDesk or inside ~= false then
+		Staff.leave(h, key)
+	elseif wasInside then
+		Staff.arrive(h, key, nil)
+	end
+end
+
+type Waiting = (any, any) -> boolean
+
+function Staff.pruneHost(h: Host, holder: any, waiting: Waiting)
+	local current = h.current
+	if current and (current.key == holder or not waiting(current.key, current.party)) then
+		clearGreeting(h)
+	end
+	for i = #h.queue, 1, -1 do
+		local a = h.queue[i]
+		if a.key == holder or not waiting(a.key, a.party) then
+			table.remove(h.queue, i)
+		end
+	end
+end
+
+function Staff.takeGuest(h: Host, holder: any, waiting: Waiting, serve: (any) -> boolean): number?
+	Staff.pruneHost(h, holder, waiting)
+	while h.current or #h.queue > 0 do
+		local arrival = h.current or table.remove(h.queue, 1)
+		clearGreeting(h)
+		if arrival then
+			if arrival.party == nil then
+				return 0
+			elseif serve(arrival.party) then
+				return arrival.party.size
+			end
+		end
+	end
+	return nil
+end
+
+function Staff.updateHost(h: Host, now: number, cfg: any): Arrival?
 	if h.current and h.deadline and now >= h.deadline then
 		local done = h.current
-		h.current, h.deadline, h.state = nil, nil, STATE.AtPost
+		clearGreeting(h)
 		return done
 	end
 	if not h.current and #h.queue > 0 then
