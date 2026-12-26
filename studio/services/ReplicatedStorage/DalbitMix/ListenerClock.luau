@@ -8,6 +8,7 @@
 --   ListenerClock.shifted(serverNow, holdsDeck, bufferSeconds) -> number   serverNow less the buffer, serverNow itself for the DJ
 --   ListenerClock.setHoldsDeck(holds)    the flag's one writer (MixEngine): whether this client's player holds a deck of the
 --                                        venue it is bound to; false until set and again when the chain is torn down
+--   ListenerClock.onChange(callback) -> cleanup   reschedule a house handoff when the clock changes mode
 --   ListenerClock.holdsDeck() -> boolean   the flag
 --   ListenerClock.isListener() -> boolean   not holdsDeck()
 --   ListenerClock.now() -> number        workspace:GetServerTimeNow() shifted by the flag and MixConfig.Listener.BufferSeconds
@@ -21,13 +22,27 @@ local ListenerClock = {}
 
 -- the shared state of the clock (owner: MixEngine, its only writer, through setHoldsDeck)
 local holds = false
+local callbacks: { [() -> ()]: boolean } = {}
 
 function ListenerClock.shifted(serverNow: number, holdsDeck: boolean, bufferSeconds: number): number
 	return if holdsDeck then serverNow else serverNow - bufferSeconds
 end
 
 function ListenerClock.setHoldsDeck(value: boolean)
+	if holds == value then
+		return
+	end
 	holds = value
+	for callback in callbacks do
+		callback()
+	end
+end
+
+function ListenerClock.onChange(callback: () -> ()): () -> ()
+	callbacks[callback] = true
+	return function()
+		callbacks[callback] = nil
+	end
 end
 
 function ListenerClock.holdsDeck(): boolean

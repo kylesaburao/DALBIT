@@ -4,6 +4,7 @@
 --     luau studio/sound/tests/transport.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The times, lengths
 -- and tolerance are the tests' own.
+local MusicBinding = require("../client/MusicBinding")
 local Transport = require("../client/Transport")
 
 local passed, failed = 0, {}
@@ -152,20 +153,20 @@ end)
 
 test("a handed zone's copy holds on its marked track until the release's new start or asset arrives", function()
 	local old = { start = 1000, asset = "rbxassetid://1" }
-	local hold, mark = Transport.held(true, nil, old)
+	local hold, mark = Transport.held(0, nil, old)
 	assert(hold, "handed: held")
 	assert(mark == old, "the track it had, marked")
-	hold, mark = Transport.held(true, mark, { start = 1000, asset = "rbxassetid://1" })
+	hold, mark = Transport.held(0, mark, { start = 1000, asset = "rbxassetid://1" })
 	assert(hold and mark == old, "still handed: the first mark kept")
-	hold, mark = Transport.held(false, old, { start = 1000, asset = "rbxassetid://1" })
+	hold, mark = Transport.held(nil, old, { start = 1000, asset = "rbxassetid://1" })
 	assert(hold and mark == old, "the mark cleared first: the old track is never restarted")
-	hold, mark = Transport.held(false, old, { start = 1500, asset = "rbxassetid://1" })
+	hold, mark = Transport.held(nil, old, { start = 1500, asset = "rbxassetid://1" })
 	assert(not hold and mark == nil, "a new start: let go")
-	hold, mark = Transport.held(false, old, { start = 1000, asset = "rbxassetid://2" })
+	hold, mark = Transport.held(nil, old, { start = 1000, asset = "rbxassetid://2" })
 	assert(not hold and mark == nil, "a new asset (the built track looping): let go")
-	hold, mark = Transport.held(false, nil, old)
+	hold, mark = Transport.held(nil, nil, old)
 	assert(not hold and mark == nil, "never handed: nothing held")
-	hold, mark = Transport.held(true, nil, { start = nil, asset = "" })
+	hold, mark = Transport.held(0, nil, { start = nil, asset = "" })
 	assert(hold and mark ~= nil and mark.start == nil, "handed before any start: held")
 end)
 
@@ -206,6 +207,36 @@ test("the house stops at the listener anchor or immediately for its DJ", functio
 	eq(Transport.handDelay(100, 100, false), 0, "anchor")
 	eq(Transport.handDelay(100, 99, true), 0, "DJ")
 	eq(Transport.handDelay(nil, 101, false), nil, "released")
+end)
+
+test("pending hand after clock rollback is distinct from hand-back", function()
+	local old = { start = 10, asset = "old" }
+	local held, mark = Transport.held(0, nil, old)
+	eq(held, true, "taken")
+	eq(Transport.held(nil, mark, old), true, "release waits for fresh start")
+	eq(Transport.held(1, mark, old), false, "lead needs house")
+	eq(Transport.handDelay(math.huge, 10, true), nil, "invalid stamp")
+end)
+
+test("replacement invalidates old SoundSync callbacks before releasing their watches", function()
+	local active, cleaned = 0, 0
+	local function attach(value, current)
+		active += 1
+		eq(active, 1, "duplicate watches")
+		return function()
+			eq(current(), false, "stale callback")
+			active -= 1
+			cleaned += value
+		end
+	end
+	local set = MusicBinding.slot(attach)
+	set(1)
+	set(1)
+	set(2)
+	set(nil)
+	set(nil)
+	eq(active, 0, "remaining watches")
+	eq(cleaned, 3, "one cleanup per identity")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

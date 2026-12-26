@@ -6,6 +6,7 @@
 -- failure it catches. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_bind.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
+local MusicBinding = require("../../../../sound/client/MusicBinding")
 local MixBind = require("../MixBind")
 local MixVenueNames = require("../MixVenueNames")
 
@@ -106,6 +107,51 @@ test(
 
 test("no venue enabled binds none", function()
 	expect(MixBind.choose({}, seen(NOBODY, HALL, HALL, HALL)) == nil, "bound with no venue")
+end)
+
+test("a hall queue keeps controls while staggered handoffs independently own their graphs", function()
+	local bound = MixBind.choose(ALL, seen(NOBODY, HALL, CLUB, nil))
+	local live: { [string]: number } = {}
+	local callbacks: { [number]: () -> boolean } = {}
+	local builds = 0
+	local function slot(id: string)
+		return MusicBinding.venue(function(config: number, current: () -> boolean)
+			expect(live[id] == nil, "duplicate " .. id)
+			live[id] = config
+			builds += 1
+			callbacks[config] = current
+			return function()
+				expect(not current(), "callback survived teardown")
+				live[id] = nil
+			end
+		end)
+	end
+	local hall, club = slot(HALL), slot(CLUB)
+	hall(1, bound == HALL, nil)
+	club(2, bound == CLUB, nil)
+	expect(live[HALL] == 1 and live[CLUB] == nil, "queue")
+	club(nil, false, 100)
+	expect(live[CLUB] == nil, "no configuration")
+	club(2, false, 100)
+	hall(1, true, 102)
+	expect(live[CLUB] == 2 and live[HALL] == 1, "missing public graph")
+	for _ = 1, 10 do
+		hall(1, false, 102)
+		club(2, true, 100)
+		hall(1, true, 102)
+		club(2, false, 100)
+	end
+	expect(builds == 2, "transfers rebuilt handed graphs")
+	club(3, false, 100)
+	expect(not callbacks[2]() and callbacks[3](), "stale callback")
+	hall(1, false, nil)
+	expect(live[HALL] == nil and live[CLUB] == 3, "hall release")
+	hall(4, false, 105)
+	club(3, false, nil)
+	expect(live[HALL] == 4 and live[CLUB] == nil, "club release")
+	hall(nil, true, 105)
+	club(5, false, math.huge)
+	expect(next(live) == nil, "teardown or invalid handoff")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

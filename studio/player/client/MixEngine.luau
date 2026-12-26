@@ -1,11 +1,10 @@
 --!strict
--- MixEngine: the player DJ's audio on this client (docs/detail-notes/61/dj-workflow.md section 3), for the one venue this
--- client is bound to (MixBound: the hall, or HANMADANG while the player is there or holds its line or decks). While that
--- venue's state Configuration (its MixVenues names.state under ReplicatedStorage: HallMix for the hall) exists, it builds a
+-- MixEngine: the player DJ's audio on this client (docs/detail-notes/61/dj-workflow.md section 3), for the control venue and each
+-- enabled venue with a scheduled or active public handoff. Each available Configuration gets one
 -- local copy of both decks in the venue's chain folder (names.audio) and keeps it on the state: per deck an AudioPlayer,
 -- AudioPitchShifter, AudioEqualizer, low-pass and high-pass AudioFilter, channel AudioFader and crossfader AudioFader, the
--- last wired to what the venue zone's player is wired to (MusicFade.outputs), so the zone's fader still scales the mix. A
--- change of venue tears the chain down (its folder and the Player attributes below cleared) and builds the new venue's.
+-- last wired to what the venue zone's player is wired to (MusicFade.outputs), so the zone's fader still scales the mix.
+-- Only the control venue owns panel feedback, private monitoring, predictions and the clock mode.
 -- Each deck also has a scrub one-shot player (MixScrubShot) wired into its channel fader, played from the merged deck's
 -- scrubSerial and scrubKind: the DJ's predicted event and the published one share a serial, so each sounds once on any client.
 -- Each chain wire lives under its target node, so the Channel-to-Crossfader wire is a child of the crossfader; the
@@ -21,7 +20,7 @@
 -- module is the Roblox glue: it applies them on each burst, on each local press or value and on a Listener.CheckSeconds tick
 -- that lives as long as the scope, and on a MixConfig.Brake.StepSeconds step while a deck winds down or spins up (a BRAKE and the PLAY
 -- after it). The chain sits in a local Folder under SoundService; nothing here replicates.
---   MixEngine.start(scope)                  follow the bound venue (MixBound.watch) and its Configuration for the scope's life
+--   MixEngine.start(scope)                  follow control and public venues for the scope's life
 --   MixEngine.setHeadphone(deck, on, level) PHONES for a deck, local to this client: it is heard only while this player
 --                                           owns the deck and it is on, as a branch from the shifter's output (after the
 --                                           key-lock shifter, before the equalizer) to an AudioDeviceOutput. level is the
@@ -39,7 +38,7 @@
 --                                           when it stops): what the two-client sync check reads
 --   MixEngine.deckPlayer(deck, container)   the deck's local AudioPlayer in a venue's chain (SoundService's folder named
 --                                           container, a MixVenues names.audio; the deck's folder, its Player node); nil
---                                           while that chain isn't built (this client is bound to another venue, or the
+--                                           while that chain isn't built (no public or control demand, or the
 --                                           state isn't there), and nil warned for no such deck: what the venue rig's
 --                                           on-air source reads
 --   MixEngine.press(container, request) -> Request?   a discrete press (every MixDecks verb) applied to that venue's merged
@@ -48,6 +47,7 @@
 --   MixEngine.set(container, request) -> string?   a continuous value (Tempo, Channel, Crossfader) applied at once and kept
 --                                           unsent: nil when it applies, else the refusal (warned once per reason)
 --   MixEngine.stamp(container, key) -> Request?   the throttled send of a control's latest unsent value (key: MixNames.controlKey)
+--   MixEngine.configuration(container) -> Instance?   the current graph's published state source
 --   MixEngine.state(container) -> MixState?  the merged state (MixLocalSession.state): the published state while nothing is
 --                                           kept or the player owns no deck; nil while that venue's chain isn't built
 --   MixEngine.playingTrack(container, deck)  the active transport key for the rig while a replacement is pending
@@ -82,6 +82,8 @@ local MixLocalSession = require("../DalbitMix/MixLocalSession")
 local MixNames = require("../DalbitMix/MixNames")
 local MixScrubShot = require("./MixScrubShot")
 local MixState = require("../DalbitMix/MixState")
+local MusicBinding = require("../DalbitSound/MusicBinding")
+local Transport = require("../DalbitSound/Transport")
 local MusicFade = require("../DalbitSound/MusicFade")
 local MusicState = require("../DalbitSound/MusicState")
 local SoundNames = require("../DalbitSound/SoundNames")
@@ -91,9 +93,10 @@ local whenChild = require("./LineWhenChild")
 local WARN = "DalbitPlayer.MixEngine: "
 
 -- one built chain's local layer and the pass that applies it to the chain
-type Live = { session: MixLocalSession.Session, apply: () -> () }
+type Live = { config: Instance, session: MixLocalSession.Session, apply: () -> () }
 -- the shared state of the DJ's mix on this client (owner: MixEngine, its only writer): the built chain's session by container
 local sessions: { [string]: Live } = {}
+local control: string? = nil -- the only container with local input and panel feedback
 local changedEvent = Instance.new("BindableEvent")
 local refused: { [string]: boolean } = {} -- the refusals already warned of
 
@@ -148,11 +151,16 @@ local function warnRefused(reason: string)
 end
 
 local function live(container: string, what: string): Live?
-	local found = sessions[container]
+	local found = if control == container then sessions[container] else nil
 	if found == nil then
-		warnRefused(what .. " for " .. container .. ", whose chain isn't built: nothing was applied or sent")
+		warnRefused(what .. " for " .. container .. " without an active control session: nothing was applied or sent")
 	end
 	return found
+end
+
+function MixEngine.configuration(container: string): Instance?
+	local found = sessions[container]
+	return if found ~= nil then found.config else nil
 end
 
 -- a local change applied: the chain at once, then the change signal
@@ -190,7 +198,7 @@ function MixEngine.set(container: string, request: MixLocal.Wire): string?
 end
 
 function MixEngine.stamp(container: string, key: string): MixLocal.Wire?
-	local found = sessions[container]
+	local found = if control == container then sessions[container] else nil
 	return if found ~= nil then MixLocalSession.stamp(found.session, key, workspace:GetServerTimeNow()) else nil
 end
 
@@ -206,12 +214,12 @@ function MixEngine.playingTrack(container: string, deck: string): string?
 end
 
 function MixEngine.flags(container: string): MixLocalSession.PanelFlags?
-	local found = sessions[container]
+	local found = if control == container then sessions[container] else nil
 	return if found ~= nil then MixLocalSession.flags(found.session) else nil
 end
 
 function MixEngine.pending(container: string): number
-	local found = sessions[container]
+	local found = if control == container then sessions[container] else nil
 	return if found ~= nil then MixLocalSession.pending(found.session) else 0
 end
 
@@ -223,15 +231,18 @@ end
 -- a venue's analyses (MixBound.tracks) read as MixJudge.TrackInfo through MixBeat.track, cached per key; onBad(key, reason)
 -- once for one that can't be read
 local function trackReader(
-	tracks: MixBound.Tracks,
+	entry: MixBound.Entry,
 	onBad: (key: string, reason: string) -> ()
 ): (key: string) -> MixJudge.TrackInfo?
 	local cache: { [string]: MixJudge.TrackInfo } = {}
 	local bad: { [string]: boolean } = {}
 	return function(key: string): MixJudge.TrackInfo?
-		local analysis = tracks[key]
-		if cache[key] ~= nil or bad[key] == true or analysis == nil then
+		if cache[key] ~= nil or bad[key] == true then
 			return cache[key]
+		end
+		local analysis = MixBound.tracks(entry)[key]
+		if analysis == nil then
+			return nil
 		end
 		local curves = analysis.curves
 		local track = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high)
@@ -346,18 +357,44 @@ function MixEngine.start(scope: Scope.Scope)
 		end
 	end
 
-	local session: Scope.Scope? = nil -- the built chain's lifetime: ends when the Configuration goes or the venue changes
-	local function run(config: Instance, entry: MixBound.Entry, zone: MusicState.Watch)
-		local mine = Scope.new()
-		session = mine
-		local folder = placed(Instance.new("Folder"), entry.names.audio, SoundService)
-		mine:add(folder)
-		mine:add(function()
-			for _, id in MixNames.Deck.Ids do
-				Players.LocalPlayer:SetAttribute(MixEngine.loadAttribute(id), nil)
-				Players.LocalPlayer:SetAttribute(MixEngine.errorAttribute(id), nil)
+	local entries = MixBound.entries()
+	local sync: Instance? = nil
+	local function clearPanel()
+		for _, id in MixNames.Deck.Ids do
+			Players.LocalPlayer:SetAttribute(MixEngine.loadAttribute(id), nil)
+			Players.LocalPlayer:SetAttribute(MixEngine.errorAttribute(id), nil)
+		end
+	end
+	local function isDj(container: string): boolean
+		local found = sessions[container]
+		return found ~= nil and MixLocalSession.controls(found.session, control == container, nil)
+	end
+	local function refresh()
+		local holds = control ~= nil and isDj(control)
+		local server = sync
+		if server ~= nil then
+			for _, entry in entries do
+				server:SetAttribute(
+					SoundNames.Prefix.LocalDj .. entry.zone,
+					if isDj(entry.names.audio) then true else nil
+				)
 			end
+		end
+		ListenerClock.setHoldsDeck(holds)
+		for _, found in sessions do
+			found.apply()
+		end
+	end
+	local function run(config: Instance, entry: MixBound.Entry, current: () -> boolean): () -> ()
+		local mine = Scope.new()
+		local container = entry.names.audio
+		local zone = MusicState.watch(entry.zone)
+		local zoneSync = sync
+		mine:add(function()
+			zone.destroy()
 		end)
+		local folder = placed(Instance.new("Folder"), container, SoundService)
+		mine:add(folder)
 		local chains: { [string]: Chain } = {}
 		for _, id in MixNames.Deck.Ids do
 			chains[id] = build(id, folder, windowSize)
@@ -366,29 +403,28 @@ function MixEngine.start(scope: Scope.Scope)
 		local zonePlayer: AudioPlayer? = nil
 		local outputs: { Instance } = {}
 		-- the crossfaders are wired to the venue zone player's targets, again when its player or a target changes
-		local function route()
-			local music = zone.player()
-			if music == nil then
-				warnOnce(
-					"the " .. entry.zone .. " zone's player isn't on this client; the mix is not heard until it is"
-				)
+		local function route(public: boolean)
+			if zoneSync ~= sync then
+				zone.destroy()
+				zone = MusicState.watch(entry.zone)
+				zoneSync = sync
+			end
+			local music = if public then zone.player() else nil
+			local targets: { Instance } = {}
+			if music ~= nil then
+				for _, target in MusicFade.outputs(music) do
+					if target.Parent ~= nil then
+						table.insert(targets, target)
+					end
+				end
+			end
+			if public and #targets == 0 then
+				warnOnce("the " .. entry.zone .. " zone has no live player outputs yet; the mix waits for them")
+			end
+			if MixAudioRules.routeIntact(music == zonePlayer, outputs, targets) then
 				return
 			end
-			local alive: { boolean } = {}
-			for i, target in outputs do
-				alive[i] = target.Parent ~= nil
-			end
-			if MixAudioRules.routeIntact(music == zonePlayer, alive) then
-				return
-			end
-			zonePlayer, outputs = music, MusicFade.outputs(music)
-			if #outputs == 0 then
-				warnOnce(
-					"the "
-						.. entry.zone
-						.. " zone's player has no outputs on this client yet; the mix is not heard until it does"
-				)
-			end
+			zonePlayer, outputs = music, targets
 			for _, chain in chains do
 				for _, w in chain.outs do
 					w:Destroy()
@@ -422,6 +458,11 @@ function MixEngine.start(scope: Scope.Scope)
 			local knob = if type(level) == "number" then level else MixConfig.Audio.HeadphoneLevel
 			chain.phones.fader.Volume = DeckMath.phonesGain(chain.level, makeup, knob)
 			return knob
+		end
+		local function reportError(id: string, value: number?)
+			if control == container then
+				Players.LocalPlayer:SetAttribute(MixEngine.errorAttribute(id), value)
+			end
 		end
 		-- one deck: its track, its transport against the target, its nodes, its error
 		local function deckStep(id: string, chain: Chain, target: MixAudioRules.DeckTarget, owned: boolean)
@@ -464,12 +505,14 @@ function MixEngine.start(scope: Scope.Scope)
 			elseif chain.startedAt ~= nil and MixAudioRules.loadFailed(chain.startedAt, true, clock) then
 				chain.failedAt, chain.startedAt = clock, nil
 			end
-			local_:SetAttribute(
-				MixEngine.loadAttribute(id),
-				MixAudioRules.loadStatus(chain.startedAt, chain.failedAt, ready, clock)
-			)
+			if control == container then
+				local_:SetAttribute(
+					MixEngine.loadAttribute(id),
+					MixAudioRules.loadStatus(chain.startedAt, chain.failedAt, ready, clock)
+				)
+			end
 			if not ready or target.track == MixNames.Encoding.NoTrack then
-				local_:SetAttribute(MixEngine.errorAttribute(id), nil)
+				reportError(id, nil)
 				return
 			end
 			if target.playing and target.position < chain.player.TimeLength then
@@ -482,24 +525,22 @@ function MixEngine.start(scope: Scope.Scope)
 					MixDeckFade.gate(chain, clock)
 					chain.player.TimePosition = decision.seekTo :: number
 				end
-				local_:SetAttribute(MixEngine.errorAttribute(id), decision.errorMs)
+				reportError(id, decision.errorMs)
 				return
 			end
 			if chain.player.IsPlaying then
 				MixDeckFade.stop(chain, clock) -- the frame step stops it at silence and applies again
-				local_:SetAttribute(MixEngine.errorAttribute(id), nil)
+				reportError(id, nil)
 				return
 			end
 			if decision.action == Action.Seek then
 				chain.player.TimePosition = decision.seekTo :: number
 			end
-			local_:SetAttribute(MixEngine.errorAttribute(id), nil)
+			reportError(id, nil)
 		end
-		local container = entry.names.audio
-		local tracks = MixBound.tracks(entry)
 		local mix = MixLocalSession.new(
 			Players.LocalPlayer.UserId,
-			trackReader(tracks, function(key: string, reason: string)
+			trackReader(entry, function(key: string, reason: string)
 				warnOnce(
 					"track "
 						.. key
@@ -515,12 +556,9 @@ function MixEngine.start(scope: Scope.Scope)
 		-- the micro-fades' frame step (MixDeckFade): connected while a ramp runs or a stop waits on one
 		local fadeBeat: RBXScriptConnection? = nil
 		local stepFades: () -> ()
-		local alive = true
 		local stepping = false
 		local apply: () -> ()
-		local sync: Instance? = nil
 		local handKey = SoundNames.Prefix.HandAt .. entry.zone
-		local djKey = SoundNames.Prefix.LocalDj .. entry.zone
 		local wake: thread? = nil
 		local function cancelWake()
 			if wake ~= nil then
@@ -537,13 +575,15 @@ function MixEngine.start(scope: Scope.Scope)
 			stepping = true
 			task.delay(MixConfig.Brake.StepSeconds, function()
 				stepping = false
-				if alive then
+				if current() then
 					apply()
 				end
 			end)
 		end
 		function apply()
-			route()
+			if not current() then
+				return
+			end
 			local durations: { [string]: number } = {}
 			for id, chain in chains do
 				if chain.player.TimeLength > 0 then
@@ -551,28 +591,18 @@ function MixEngine.start(scope: Scope.Scope)
 				end
 			end
 			local state = MixLocalSession.state(mix)
-			if state ~= nil then
-				ListenerClock.setHoldsDeck(MixLocalSession.owns(state, Players.LocalPlayer.UserId))
-			end
 			local server = sync
 			local handAt = if server ~= nil then server:GetAttribute(handKey) else nil
-			if server ~= nil then
-				server:SetAttribute(djKey, if ListenerClock.holdsDeck() then true else nil)
-			end
 			local now = ListenerClock.now()
-			local targets = MixLocalSession.targets(
-				mix,
-				now,
-				durations,
-				ListenerClock.isListener(),
-				if type(handAt) == "number" then handAt else nil
-			)
+			local dj = isDj(container)
+			route(Transport.handDelay(handAt, now, dj) == 0)
+			local targets = MixLocalSession.targets(mix, now, durations, not dj, Transport.handAt(handAt))
 			cancelWake()
 			local at = mix.wakeAt
 			if at ~= nil then
 				wake = task.delay(at - now, function()
 					wake = nil
-					if alive then
+					if current() then
 						apply()
 					end
 				end)
@@ -583,7 +613,7 @@ function MixEngine.start(scope: Scope.Scope)
 			end
 			local ramping = false
 			for id, chain in chains do
-				deckStep(id, chain, targets[id], state.decks[id].owner == Players.LocalPlayer.UserId)
+				deckStep(id, chain, targets[id], MixLocalSession.controls(mix, control == container, id))
 				local active = mix.transport[id]
 				if active ~= nil then
 					MixScrubShot.step(chain.shot, active.scrubSerial, active.scrubKind)
@@ -601,6 +631,9 @@ function MixEngine.start(scope: Scope.Scope)
 			stepWhileRamping(ramping)
 		end
 		stepFades = function()
+			if not current() then
+				return
+			end
 			local now, stopped, running = os.clock(), false, false
 			for _, chain in chains do
 				stopped = MixDeckFade.step(chain, now) or stopped
@@ -615,7 +648,6 @@ function MixEngine.start(scope: Scope.Scope)
 			end
 		end
 		mine:add(function()
-			ListenerClock.setHoldsDeck(false)
 			if fadeBeat ~= nil then
 				fadeBeat:Disconnect()
 				fadeBeat = nil
@@ -625,7 +657,7 @@ function MixEngine.start(scope: Scope.Scope)
 		local dirty = false
 		local function burst()
 			dirty = false
-			if session ~= mine then
+			if not current() then
 				return -- a deferred pass of a chain torn down since
 			end
 			local bad = MixLocalSession.publish(mix, config:GetAttributes(), ListenerClock.now())
@@ -639,25 +671,15 @@ function MixEngine.start(scope: Scope.Scope)
 				)
 				return
 			end
-			apply()
+			if control == container then
+				refresh()
+			else
+				apply()
+			end
 			changedEvent:Fire(container)
 		end
-		local own: Live = { session = mix, apply = apply }
+		local own: Live = { config = config, session = mix, apply = apply }
 		sessions[container] = own
-		mine:add(function()
-			if sessions[container] == own then
-				sessions[container] = nil
-				changedEvent:Fire(container)
-			end
-		end)
-		whenChild(ReplicatedStorage, SoundNames.Inst.SoundSync, mine, function(sound)
-			sync = sound
-			mine:add(sound:GetAttributeChangedSignal(handKey):Connect(apply))
-			mine:add(function()
-				sound:SetAttribute(djKey, nil)
-			end)
-			apply()
-		end)
 		whenChild(ReplicatedStorage, entry.names.line, mine, function(line: Instance)
 			local function read()
 				local strip = MixLineView.stripOf(function(name: string): unknown
@@ -682,22 +704,25 @@ function MixEngine.start(scope: Scope.Scope)
 		for _, chain in chains do
 			mine:add(chain.player:GetPropertyChangedSignal(READY):Connect(apply))
 		end
-		mine:add(config.Destroying:Connect(function()
-			mine:clean()
-			session = nil
-		end))
-		mine:add(function()
-			alive = false
-		end)
 		burst()
 		task.spawn(function()
-			while alive do
+			while current() do
 				task.wait(MixConfig.Listener.CheckSeconds)
-				if alive then
+				if current() then
 					apply()
 				end
 			end
 		end)
+		return function()
+			if sessions[container] == own then
+				sessions[container] = nil
+				if control == container then
+					clearPanel()
+				end
+			end
+			mine:clean()
+			changedEvent:Fire(container)
+		end
 	end
 
 	-- the bound venue's crate (the tracks its decks can load) preloaded when the player arrives, off the critical path, so a Load
@@ -722,27 +747,78 @@ function MixEngine.start(scope: Scope.Scope)
 		end)
 	end
 
-	-- the bound venue's chain: built while its state is there, torn down when the venue changes
-	MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
-		preload(entry)
-		local zone = MusicState.watch(entry.zone)
-		bound:add(zone.destroy)
-		local function watchFor(child: Instance)
-			if child.Name == entry.names.state and session == nil then
-				run(child, entry, zone)
-			end
-		end
-		bound:add(ReplicatedStorage.ChildAdded:Connect(watchFor))
-		bound:add(function()
-			if session ~= nil then
-				session:clean()
-				session = nil
-			end
+	local slots: { [string]: (Instance?, boolean, unknown) -> () } = {}
+	for _, entry in entries do
+		slots[entry.names.audio] = MusicBinding.venue(function(config: Instance, current)
+			return run(config, entry, current)
 		end)
-		local existing = ReplicatedStorage:FindFirstChild(entry.names.state)
-		if existing ~= nil then
-			run(existing, entry, zone)
+	end
+	local function reconcile()
+		for _, entry in entries do
+			local server = sync
+			local name = entry.names.audio
+			local hand = if server ~= nil then server:GetAttribute(SoundNames.Prefix.HandAt .. entry.zone) else nil
+			local config = ReplicatedStorage:FindFirstChild(entry.names.state)
+			slots[name](config, control == name, hand)
 		end
+		refresh()
+	end
+	local function configChanged(child: Instance)
+		for _, entry in entries do
+			if child.Name == entry.names.state then
+				reconcile()
+				return
+			end
+		end
+	end
+	scope:add(function()
+		control = nil
+		clearPanel()
+		for _, set in slots do
+			set(nil, false, nil)
+		end
+		refresh()
+	end)
+	scope:add(ReplicatedStorage.ChildAdded:Connect(configChanged))
+	scope:add(ReplicatedStorage.ChildRemoved:Connect(configChanged))
+	scope:add(MusicBinding.watchSync(function(sound, current)
+		local watching = Scope.new()
+		sync = sound
+		for _, entry in entries do
+			local key = SoundNames.Prefix.HandAt .. entry.zone
+			watching:add(sound:GetAttributeChangedSignal(key):Connect(function()
+				if current() then
+					reconcile()
+				end
+			end))
+		end
+		reconcile()
+		return function()
+			watching:clean()
+			if sync ~= sound then
+				return
+			end
+			sync = nil
+			for _, entry in entries do
+				sound:SetAttribute(SoundNames.Prefix.LocalDj .. entry.zone, nil)
+			end
+			reconcile()
+		end
+	end))
+	MixBound.watch(scope, function(entry: MixBound.Entry)
+		local old = control
+		control = entry.names.audio
+		if old ~= nil then
+			clearPanel()
+			local previous = sessions[old]
+			if previous ~= nil then
+				MixLocalSession.release(previous.session, ListenerClock.now())
+				previous.apply()
+				changedEvent:Fire(old)
+			end
+		end
+		reconcile()
+		preload(entry)
 	end)
 end
 

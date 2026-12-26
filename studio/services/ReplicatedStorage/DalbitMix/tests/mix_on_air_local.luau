@@ -385,6 +385,19 @@ test("a reset forgets the session (catches a key or a feed outliving the venue)"
 	expect(MixOnAirLocal.lit(view, A, 0, T0) == A, "the published pair")
 end)
 
+test("a background rig follows its own published deck while the control venue predicts", function()
+	local fake, engine = fakeEngine()
+	fake.mix, fake.pending = base(), 1
+	local view = MixOnAirLocal.new(engine, CONTAINER .. "Other")
+	MixOnAirLocal.loadPublished(view, B, KEY_C, nil)
+	MixOnAirLocal.update(view, published(B, 0, base()), T0, nil)
+	expect(not MixOnAirLocal.predicting(view), "other venue predicted")
+	expect(
+		MixOnAirLocal.lit(view, B, 0, T0) == B and MixOnAirLocal.key(view, B) == KEY_C,
+		"background rig lost public state"
+	)
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("mix_on_air_local: " .. table.concat(failed, ", "))
