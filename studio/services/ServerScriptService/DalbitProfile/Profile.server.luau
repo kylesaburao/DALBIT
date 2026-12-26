@@ -210,14 +210,7 @@ local function viewOf(player: Player, s)
 	return ProfileRules.view(s.session, R, isStaff(player))
 end
 
--- the state of a player in this server whose load has been tried, from a value another script passed
-local function stateOf(player)
-	if typeof(player) ~= "Instance" or not player:IsA("Player") then
-		return nil
-	end
-	local s = states[player]
-	return if s and s.ready then s else nil
-end
+local stateOf = ProfileState.reader(states)
 
 -- the state a MOON event's grant goes to (stateOf's), or nil with a warning, once per event (`hook`, its Kit path)
 local function grantState(player, hook: string)

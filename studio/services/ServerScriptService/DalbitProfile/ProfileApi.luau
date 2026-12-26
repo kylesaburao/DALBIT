@@ -36,7 +36,8 @@
 --     ProfileApi.setSection(player, name, data) -> boolean          save a JSON-safe table; the last write in a session
 --                           wins per section; false for a bad name or value, or data equal to what is saved
 --   Reading
---     ProfileApi.read(player) -> Read?   { authoritative (saved sections known), sessionOnly (no backing store), canGiftMoon (MOON gifts available), nightsOut, meals (the saved meals-eaten count), umbraFound (UMBRA found
+--     ProfileApi.read(player) -> Read?   { authoritative (saved sections known), sessionOnly (no backing store), canGiftMoon (MOON gifts available),
+--                           acceptingWork (can book a new paid shift), nightsOut, meals (the saved meals-eaten count), umbraFound (UMBRA found
 --                           once ever, the flag UMBRA INITIATE reads), album (the card ids, the star
 --                           ids, sorted), titles (the title ids the player can use: owned,
 --                           earned, VIP's through the pass), roles (the roster roles usable: the free ones, those a role
@@ -61,6 +62,7 @@ export type Read = {
 	authoritative: boolean,
 	sessionOnly: boolean,
 	canGiftMoon: boolean,
+	acceptingWork: boolean,
 	nightsOut: number,
 	meals: number,
 	umbraFound: boolean,

@@ -6,7 +6,7 @@
 -- back. ModuleScript at ServerScriptService.DalbitWork.WorkShifts.
 --
 --   WorkShifts.new(ctx) -> Shifts   ctx: Ctx below
---   shifts.clockIn(player, chipId)  an OPEN chip the player may take (access.may), when the house has an entry free (no house
+--   shifts.clockIn(player, chipId)  an OPEN chip the ready player may take, when the house has an entry free (no house
 --                                   running: the first free name); the panel closes. A chip reading Line (the line chip,
 --                                   always) the player may take goes to ctx.line instead: nothing is booked here
 --   shifts.seat(player, chip, retireNpc, apart) -> boolean   a DJ seat booked with no role lock and no OPEN check
@@ -129,6 +129,9 @@ function WorkShifts.new(ctx: Ctx): Shifts
 
 	-- whether the player may take the chip (its role lock); a refusal is warned and clears the passing line
 	local function mayTake(player: Player, chip: WorkConfig.Chip): boolean
+		if not ctx.access.canBook(player) then
+			return false
+		end
 		if ctx.access.may(player, chip) then
 			return true
 		end

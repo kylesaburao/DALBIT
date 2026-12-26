@@ -67,6 +67,9 @@ local function seats()
 		renew = function(player: any, why: string?)
 			table.insert(log.renews, { player = player, why = why })
 		end,
+		canBook = function(): boolean
+			return log.blocked ~= true
+		end,
 		mayRole = function(player: any, role: string): boolean
 			return player == playerA and role == WorkNames.Role.Dj
 		end,
@@ -317,6 +320,25 @@ test("line and remove: forwarded to the bound handlers; refused with one warn wh
 end)
 
 -- ---------------------------------------------------------------- DeckSeats
+test("a new DJ booking waits for the profile before replacing or renewing a shift", function()
+	local s, book, log = seats()
+	WorkRules.seat(book, playerA, COOK, COOK.names[1], 0, AT, false)
+	log.blocked = true
+	eq(s.seat(playerA, HALL.id, true, false), false, "no takeover")
+	eq(s.seat(playerB, HALL.id, false, false), false, "unknown entitlement")
+	eq(#log.outs, 0, "no clock-out")
+	eq(#log.seats, 0, "no new seat")
+	eq(book.shifts[playerA].chip, COOK.id, "retained")
+	log.blocked = false
+	eq(s.seat(playerA, HALL.id, true, false), true, "ready")
+	log.blocked = true
+	eq(s.renew(playerA), false, "no renewal while leaving")
+	eq(#log.renews, 0, "no renewal events")
+	s.unseat(playerA, nil, DeckHooks.Outcome.Completed)
+	eq(#log.outs, 2, "clock-out allowed")
+	eq(log.outs[2].why, WorkNames.ClockOutWhy.Completed, "completion retained")
+end)
+
 test("seat: the line chip only; another shift ended first; the same chip is true at once", function()
 	-- catches a seat on an off-line deck's or a cook's chip, a player booked on two shifts, or a reseat that books again
 	local s, book, log = seats()

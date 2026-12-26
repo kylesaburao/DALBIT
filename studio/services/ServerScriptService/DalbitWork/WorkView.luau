@@ -46,6 +46,7 @@ function WorkView.new(ctx: Ctx): View
 		local read = ctx.access.read(player)
 		local locked, rows = ctx.access.locks(read, state.chips)
 		return WorkViewRules.build({
+			acceptingWork = WorkAccess.accepting(read),
 			panel = WorkRules.view(state.book, state.chips, player, seat.open),
 			seat = seat,
 			now = os.clock(),

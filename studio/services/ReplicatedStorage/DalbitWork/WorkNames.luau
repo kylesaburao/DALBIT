@@ -7,7 +7,7 @@
 --                      SHIFT whatever its length and jobs) or Forfeit (a turn voted off or removed: no SHIFT)
 --   WorkNames.SeatName a string.format pattern of a DJ seat booked with no NPC stepping aside: the chip's id, the UserId
 --   WorkNames.Request, Panel the Request remote's verbs and its panels
---   WorkNames.State    a chip's state as WorkRules.state returns it (WorkConfig.Open, Full and JoinLine are its words)
+--   WorkNames.State    a chip's state from WorkRules, or Loading until the profile accepts new shifts
 --   WorkNames.Role     the roster role of the DJ chip's entries (Dj), the profile's Dj ladder
 --   WorkNames.Refusal  why WorkRules.clockIn refuses: already on a shift, the entry not free, a chip with no role
 --   WorkNames.Kind     the job kinds of the NPC job queue (Service.KINDS; Kit.Npc.JobRoles has a key for each)
@@ -25,7 +25,7 @@ local WorkNames = table.freeze({
 	-- a seat's shift name, never a roster name, so a second player DJ books beside the one the NPC stepped aside for
 	SeatName = "%s:%d",
 	-- Line: the hall's DJ chip while another system runs its DJ line (DeckHooks.claimHall): a press joins the line
-	State = table.freeze({ Open = "Open", Full = "Full", Line = "Line" }),
+	State = table.freeze({ Open = "Open", Full = "Full", Line = "Line", Loading = "Loading" }),
 	-- the Request remote's first argument (client to server), and its second for Close
 	Request = table.freeze({
 		ClockIn = "ClockIn",

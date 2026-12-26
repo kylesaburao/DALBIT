@@ -64,6 +64,7 @@ local seat: WorkViewRules.Seat = { line = nil, lineAt = 0 }
 local function state(player: any, book: any, open: boolean, job: any, host: any, locks: any?): any
 	local held = locks or { locked = {}, rows = {}, rank = nil }
 	return R.state(WorkViewRules.build({
+		acceptingWork = held.acceptingWork ~= false,
 		panel = WorkRules.view(book, chips, player, open),
 		seat = seat,
 		now = now,
@@ -87,6 +88,20 @@ local function onShift(chipId: string): (any, any)
 	assert(WorkRules.clockIn(book, player, chip, chip.names[1], now, { 0, 0, 0 }))
 	return book, player
 end
+
+test("the WORK panel shows LOADING until the ledger accepts work, then allows retry", function()
+	local book, player = WorkRules.new(), {}
+	local view = state(player, book, true, nil, nil, { acceptingWork = false, locked = {}, rows = {} })
+	eq(#view.chips, #chips, "chips retained")
+	for _, group in R.groups(view) do
+		for _, chip in group.chips do
+			eq(chip.tap, nil, "no booking")
+			eq(chip.state, T.Loading, "loading")
+		end
+	end
+	local ready = state(player, book, true, nil, nil)
+	assert(R.groups(ready)[1].chips[1].tap ~= nil, "retry available on the next State")
+end)
 
 test("the WORK panel: every OPEN chip's tap sends a ClockIn the server accepts", function()
 	local book, player = WorkRules.new(), {}
@@ -113,7 +128,7 @@ end)
 test("on shift the State names the chip and a switch sends ClockOut then ClockIn", function()
 	local book, player = onShift(chips[1].id)
 	local view = state(player, book, false, nil, nil)
-	assert(view ~= nil and view.shift ~= nil)
+	assert(view ~= nil and view.shift ~= nil, "shift is present")
 	eq(view.shift.chip, chips[1].id)
 	eq(view.shift.since, now)
 	for _, g in R.groups(view) do
@@ -126,46 +141,53 @@ test("on shift the State names the chip and a switch sends ClockOut then ClockIn
 	end
 end)
 
-test("role locks: a locked chip reads LOCKED with no tap, its row reads whole, and the rank word joins the pill's role", function()
-	local locked = WorkLocks.chipLocks(chips, function(role: string): string?
-		return if role == "Bartender" then "Bartender" else nil
-	end, {})
-	local expected = 0
-	for _ in locked do
-		expected += 1
-	end
-	assert(expected > 0, "a bartender chip is locked")
-	local rows = WorkLocks.rows(
-		locked,
-		{ Bartender = { Moon = 1000, Roles = { "Bartender" } } },
-		{ Bartender = { Robux = 149, Id = nil } },
-		{ "Bartender" }
-	)
-	local book, player = WorkRules.new(), {}
-	local view = state(player, book, true, nil, nil, { locked = locked, rows = rows, rank = nil })
-	assert(view ~= nil)
-	eq(#view.locks, 1, "one row")
-	eq(view.locks[1].key, "Bartender", "its key")
-	eq(view.locks[1].moon, 1000, "its MOON")
-	eq(view.locks[1].robux, 149, "its Robux")
-	eq(view.locks[1].pass, false, "a pass with no Id is unavailable")
-	local lockedChips = 0
-	for _, g in R.groups(view) do
-		for _, c in g.chips do
-			if locked[c.id] ~= nil then
-				lockedChips += 1
-				eq(c.state, T.Locked, c.id .. " reads LOCKED")
-				eq(c.tap, nil, c.id .. " takes no tap")
+test(
+	"role locks: a locked chip reads LOCKED with no tap, its row reads whole, and the rank word joins the pill's role",
+	function()
+		local locked = WorkLocks.chipLocks(chips, function(role: string): string?
+			return if role == "Bartender" then "Bartender" else nil
+		end, {})
+		local expected = 0
+		for _ in locked do
+			expected += 1
+		end
+		assert(expected > 0, "a bartender chip is locked")
+		local rows = WorkLocks.rows(
+			locked,
+			{ Bartender = { Moon = 1000, Roles = { "Bartender" } } },
+			{ Bartender = { Robux = 149, Id = nil } },
+			{ "Bartender" }
+		)
+		local book, player = WorkRules.new(), {}
+		local view = state(player, book, true, nil, nil, { locked = locked, rows = rows, rank = nil })
+		assert(view ~= nil, "panel is available")
+		eq(#view.locks, 1, "one row")
+		eq(view.locks[1].key, "Bartender", "its key")
+		eq(view.locks[1].moon, 1000, "its MOON")
+		eq(view.locks[1].robux, 149, "its Robux")
+		eq(view.locks[1].pass, false, "a pass with no Id is unavailable")
+		local lockedChips = 0
+		for _, g in R.groups(view) do
+			for _, c in g.chips do
+				if locked[c.id] ~= nil then
+					lockedChips += 1
+					eq(c.state, T.Locked, c.id .. " reads LOCKED")
+					eq(c.tap, nil, c.id .. " takes no tap")
+				end
 			end
 		end
+		eq(lockedChips, expected, "every locked chip is in a group")
+		local on, p2 = onShift(chips[1].id)
+		local ranked = state(p2, on, false, nil, nil, { locked = {}, rows = {}, rank = "SENIOR" })
+		eq(
+			R.shiftWord(ranked),
+			string.format(T.RankFormat, "SENIOR", chips[1].word),
+			"the pill's role word carries the rank"
+		)
+		eq(R.shiftWord(state(p2, on, false, nil, nil)), chips[1].word, "NEW shows the role word alone")
+		eq(R.shiftWord(state(player, book, false, nil, nil)), nil, "no shift, no word")
 	end
-	eq(lockedChips, expected, "every locked chip is in a group")
-	local on, p2 = onShift(chips[1].id)
-	local ranked = state(p2, on, false, nil, nil, { locked = {}, rows = {}, rank = "SENIOR" })
-	eq(R.shiftWord(ranked), string.format(T.RankFormat, "SENIOR", chips[1].word), "the pill's role word carries the rank")
-	eq(R.shiftWord(state(p2, on, false, nil, nil)), chips[1].word, "NEW shows the role word alone")
-	eq(R.shiftWord(state(player, book, false, nil, nil)), nil, "no shift, no word")
-end)
+)
 
 local places = { rail = { 1, 2, 3 }, lift = { 4, 5, 6 }, pickup = { 7, 8, 9 }, bar = { 1, 1, 1 }, desk = { 2, 2, 2 } }
 local function stationOf(_: string): any
@@ -175,7 +197,7 @@ local function offersFor(s: any): any
 	local all = JobRules.offers(s, W)
 	local view = { offers = all }
 	local read = state({}, WorkRules.new(), false, view, nil)
-	assert(read ~= nil and read.job ~= nil)
+	assert(read ~= nil and read.job ~= nil, "job is present")
 	eq(#read.job.offers, #all, "every offer is read")
 	return read.job.offers
 end
@@ -188,7 +210,7 @@ test("every station prompt the server offers is read and its press is accepted",
 	for _, o in free do
 		seen[o.verb] = true
 		sends(Request.Do, o.verb, o.id)
-		assert(R.offerWord(o) ~= nil)
+		assert(R.offerWord(o) ~= nil, "offer has a label")
 	end
 	for _, name in { "Cook", "Run", "Carry", "Mix", "Greet" } do
 		assert(seen[name], "no " .. name .. " offer")
@@ -212,16 +234,23 @@ end)
 test("the job card and the PASS card are read; MATCH and CALL are accepted", function()
 	local ticket = { id = 7, key = "grill_1", items = { MeatSet = 1 } }
 	local card = JobRules.card({ kind = "Cook", ticket = 7 }, ticket, JobRules.newCook("Meat"), {}, W, 12, nil)
-	local pass = JobRules.passCard({ ticket, { id = 9, key = "grill_2", items = { Drink = 1 }, isPlayer = true } }, {}, 55, function()
-		return 3
-	end, nil, { 9 })
+	local pass = JobRules.passCard(
+		{ ticket, { id = 9, key = "grill_2", items = { Drink = 1 }, isPlayer = true } },
+		{},
+		55,
+		function()
+			return 3
+		end,
+		nil,
+		{ 9 }
+	)
 	local book, player = onShift("Pass")
 	local view = state(player, book, false, { offers = {}, card = card, pass = pass, mix = {}, line = "x" }, nil)
 	assert(view ~= nil and view.job ~= nil and view.job.card ~= nil, "the card is read")
 	local shown = R.card(view.job.card, {})
 	assert(shown ~= nil and #shown.steps > 0 and shown.dish ~= nil and shown.table ~= nil, "the card has its parts")
 	local passView = R.pass(view.job.pass, nil, {})
-	assert(passView ~= nil)
+	assert(passView ~= nil, "pass card is readable")
 	eq(#passView.plates, 2)
 	eq(#passView.tickets, 2)
 	eq(passView.tickets[1].player, false, "the party's ticket")
@@ -257,7 +286,7 @@ test("the HOST panel reads the pending parties and an ASSIGN is accepted", funct
 		{ open = true, pending = { { id = 3, party = "Ann", size = 2, tables = { { key = "grill_1", number = 4 } } } } }
 	local view = state({}, WorkRules.new(), false, nil, host)
 	local read = R.host(view ~= nil and view.host or nil)
-	assert(read ~= nil and read.open and #read.parties == 1)
+	assert(read ~= nil and read.open and #read.parties == 1, "host sees one party")
 	for _, p in read.parties do
 		eq(p.party, "Ann")
 		for _, t in p.tables do
@@ -268,7 +297,7 @@ end)
 
 test("the server's gap is under the client's send gap, so queued requests are not dropped", function()
 	assert(T.ServerGap < T.RequestGap, "ServerGap must be under RequestGap")
-	assert(T.ServerGap > 0)
+	assert(T.ServerGap > 0, "server gap must be positive")
 end)
 
 test("a malformed request is still refused", function()

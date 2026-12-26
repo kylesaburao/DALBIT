@@ -90,6 +90,7 @@ type Log = {
 local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 	local player: any = { Name = "p", UserId = 7 }
 	local s = ProfileState.new(ProfileRules.session("sid", ProfileRules.decode({}, R), true))
+	s.ready = loaded
 	ProfileRules.setFactor(s.session, function(): number
 		return factor
 	end)
@@ -138,7 +139,7 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 			return { Host = { shifts = 0, rank = "NEW", nextAt = 5 } }
 		end,
 		stateOf = function(_p: Player): ProfileState.State?
-			return if loaded then s else nil
+			return if s.ready then s else nil
 		end,
 		viewOf = function(_p: Player, st: ProfileState.State): any
 			return (ProfileRules.view(st.session, R))
@@ -171,6 +172,7 @@ local GoalsContext = require("../../DalbitGoals/GoalsContext")
 local ProfileHooks = require("../ProfileHooks")
 local FoodRules = require("../../DalbitFood/FoodRules")
 local GoalMatch = require("../../../ReplicatedStorage/DalbitGoals/GoalMatch")
+local WorkAccess = require("../../DalbitWork/WorkAccess")
 local ProfileLoad = require("../ProfileLoad")
 local ProfileSaves = require("../ProfileSaves")
 local StoreRetry = require("../../../ReplicatedStorage/DalbitShared/StoreRetry")
@@ -259,6 +261,59 @@ test("meal assignment reaches the matcher and discovery gates UMBRA", function()
 			local def = rules.Config.Tonight[id]
 			eq(GoalMatch.amount(def, event), if def.area == area then 1 else 0, id)
 		end
+	end
+end)
+
+test("new work waits for the initial read, pays one job after readiness and closes during leave", function()
+	for _, mode in { "loaded", "failed", "session" } do
+		local player, s, backend = rig(1, false, mode == "session")
+		s.session = ProfileRules.session("work", nil, false, player.UserId)
+		local loader = ProfileLoad.new({
+			K = { LoadTries = 1, LoadRetry = 0, RetryEvery = 0 },
+			key = function()
+				return player.Name
+			end,
+			wait = function() end,
+			active = function()
+				return true
+			end,
+			read = if mode == "session"
+				then nil
+				else function()
+					coroutine.yield()
+					if mode == "failed" then
+						error("offline")
+					end
+					return ProfileRules.fresh()
+				end,
+			load = ProfileRules.loaded,
+		})
+		local initial = coroutine.create(function()
+			loader.initial(player, s)
+			s.ready = true
+		end)
+		local function book(): boolean
+			local read = backend.read(player)
+			if not WorkAccess.accepting(read) then
+				return false
+			end
+			return (ProfileRules.clockIn(s.session, read.roles[1], NOW))
+		end
+		assert(coroutine.resume(initial))
+		if mode ~= "session" then
+			eq(book(), false, "load held")
+			eq(s.session.memory.shift, nil, "no clock-in")
+			assert(coroutine.resume(initial))
+		end
+		eq(backend.read(player).authoritative, mode == "loaded", "read outcome")
+		eq(book(), true, "clocked in")
+		local before = ProfileRules.view(s.session, R).balance
+		assert(ProfileRules.job(s.session, {}, NOW, R))
+		eq(ProfileRules.view(s.session, R).balance, before + K.Earn.Job, "one job")
+		s.leaving = true
+		ProfileRules.clockOut(s.session, NOW, R)
+		eq(s.session.memory.shift, nil, "clock-out")
+		eq(book(), false, "no new shift while leaving")
 	end
 end)
 

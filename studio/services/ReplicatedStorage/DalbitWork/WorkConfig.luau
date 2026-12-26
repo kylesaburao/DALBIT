@@ -537,6 +537,7 @@ local function clientWords(): { [string]: ClientValue }
 		RecipesAttribute = "Recipes",
 		OnShift = "ON SHIFT", -- the pill at top centre
 		RankFormat = "%s %s", -- the pill's role word with its rank word before it: string.format(rank, chip word)
+		Loading = "LOADING", -- the profile cannot take a new shift yet
 		Locked = "LOCKED", -- a chip the player's roles don't open (a lock: brief 61 item 35)
 		Unlock = "UNLOCK", -- the UNLOCK row's MOON chip: its word (the price is its state)
 		PassUnavailable = "UNAVAILABLE", -- the pass chip's state while its game pass has no Id (its word is the pass's name)
