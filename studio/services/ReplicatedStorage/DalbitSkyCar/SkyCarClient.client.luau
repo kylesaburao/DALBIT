@@ -195,7 +195,10 @@ local lock = SkyCarRiderLock.new({
 -- the one rule: the prompt gate held exactly while the rider sits in the car, the jump lock while also Locked or
 -- piloting
 local function settleLock(exit: SkyCarRiderLock.Exit)
-	local held = rider.state == RIDER.Locked or SkyCarPilot.piloting(pilot) ~= nil
+	local entry = riding
+	local held = rider.state == RIDER.Locked
+		or SkyCarPilot.piloting(pilot) ~= nil
+		or (entry ~= nil and attr(entry, SkyCarPilotNames.Attr.Recovering) == true)
 	SkyCarRiderLock.settle(lock, riding ~= nil, held, exit)
 end
 
@@ -410,6 +413,8 @@ local function addCar(inst: Instance)
 	entry.scope:add(model.AttributeChanged:Connect(function(name: string)
 		if name == ATTR.State then
 			onCarState(entry)
+		elseif name == SkyCarPilotNames.Attr.Recovering and riding == entry then
+			settleLock(EXIT.Unlocked)
 		elseif name == ATTR.Piloted and riding == entry then
 			settlePilot()
 			settleLock(EXIT.Unlocked)

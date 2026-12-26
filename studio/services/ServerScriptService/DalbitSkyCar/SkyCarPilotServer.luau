@@ -47,6 +47,7 @@ local SkyCarVec = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarVec")
 local ProfileApi = require("../DalbitProfile/ProfileApi")
 local SkyCarBuild = require("./SkyCarBuild")
 local SkyCarFleet = require("./SkyCarFleet")
+local SkyCarRecovery = require("./SkyCarRecovery")
 local SkyCarPilotApply = require("./SkyCarPilotApply")
 local SkyCarPilotBoard = require("./SkyCarPilotBoard")
 local SkyCarPilotCars = require("./SkyCarPilotCars")
@@ -163,7 +164,7 @@ local function observe(glue: Glue, car: SkyCarPilotCars.PilotCar)
 		or i == nil
 		or car.seats[i].Occupant ~= pilot
 		or car.flight ~= nil
-		or car.settingOut
+		or car.recovery ~= nil
 		or car.root.Anchored
 	then
 		return
@@ -357,13 +358,15 @@ local function tick(glue: Glue)
 	local reg = glue.state.reg
 	for _, id in SkyCarPilots.due(reg, t) do
 		local record = SkyCarPilots.car(reg, id)
-		if record ~= nil then
+		local car = glue.state.cars[id]
+		if record ~= nil and (car == nil or car.recovery == nil) then
 			glue.fire(EVENT.ReserveEnd, { player = record.owner, car = id })
 		end
 	end
 	for _, car in glue.state.cars do
 		observe(glue, car)
 		SkyCarPilotFlights.tick(car, t)
+		SkyCarRecovery.tick(glue, car)
 	end
 	replaceWhenClear(glue)
 end
@@ -424,8 +427,11 @@ function SkyCarPilotServer.start(fleet: SkyCarFleet.Fleet, remoteFolder: Instanc
 			entry.clean()
 		end
 		for _, car in glue.state.cars do
+			car.recovery = nil
+			car.seating = nil
 			car.clean()
 		end
+		table.clear(glue.state.cars)
 	end)
 	return function()
 		scope:clean()

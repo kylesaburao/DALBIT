@@ -31,7 +31,7 @@
 --                                                -- the floor it stands at, that floor's level, that frame)
 --   LiftBodies.stand(model, root, cf)            -- a character stood at cf on a floor, still, the place streamed in (a
 --                                                -- failed streaming request warned once per message)
---   LiftBodies.place(who, cf, keep?)             -- the one step that moves a player or character anywhere: freed first
+--   LiftBodies.place(who, cf, keep?, guard?)             -- the one step that moves a player or character anywhere: freed first
 --       from whatever holds it, then stood at cf as stand does (LiftHolds.look, its contract; the wait Kit.Lifts.FreeSeconds).
 --       who: a Player (their character) or a character Model. keep: the holder doing the placing, whose own hold stays.
 --       A Seat (sitting, or a joint or constraint from one of its parts to an anchored part outside it, each found by
@@ -40,6 +40,8 @@
 --       it, or places it anyway at the wait's end. A free character moves within the call. A later place of the same
 --       character replaces one still waiting. Not moved, warned once per reason: no living character, or a hold whose
 --       owner gave no free
+--       With a guard, check the same live body and reservation before every release or stand.
+--       Report exactly once, including supersession, and never force a still-held body through a timeout.
 --   LiftBodies.holdBy(holder, hold)              -- the owner of a Lift or Dance hold names it: hold.holds(model) whether
 --       it holds the character, hold.free(model) lets go (nil: it cannot, and place leaves the character where it is).
 --       Lifts.start names the Lift hold (a player the lifts carry, let go by forgetting them); Emotes the Dance hold
@@ -363,11 +365,18 @@ local function free(model: Model, humanoid: Humanoid?, plan: LiftHolds.Plan): bo
 	return true
 end
 
-function LiftBodies.place(who: Player | Model, cf: CFrame, keep: Holder?)
+export type Placement = { valid: () -> boolean, done: (stood: boolean) -> () }
+function LiftBodies.place(who: Player | Model, cf: CFrame, keep: Holder?, guard: Placement?)
+	local function finish(stood: boolean)
+		if guard ~= nil then
+			guard.done(stood)
+		end
+	end
 	local model: Model? = if who:IsA(CLASS.Player) then (who :: Player).Character else who :: Model
 	if model == nil then
 		local plan = LiftHolds.look(GONE, keep, 0, L.FreeSeconds)
 		say(plan.step, MODULE .. tostring(plan.reason))
+		finish(false)
 		return
 	end
 	local humanoid, root = LiftBodies.rootOf(model)
@@ -376,7 +385,16 @@ function LiftBodies.place(who: Player | Model, cf: CFrame, keep: Holder?)
 	local started = os.clock()
 	local function step()
 		if placing[model] ~= token then
+			finish(false)
 			return -- a later place took over
+		end
+		if guard ~= nil then
+			local current, part = LiftBodies.rootOf(model)
+			if current ~= humanoid or part ~= root or not guard.valid() then
+				placing[model] = nil
+				finish(false)
+				return
+			end
 		end
 		local plan = LiftHolds.look(bodyOf(model, humanoid), keep, os.clock() - started, L.FreeSeconds)
 		if plan.step == Step.Free then
@@ -386,10 +404,17 @@ function LiftBodies.place(who: Player | Model, cf: CFrame, keep: Holder?)
 			end
 			placing[model] = nil
 			say(plan.holder, MODULE .. "a character to place is held by its " .. plan.holder .. ", which cannot let go")
+			finish(false)
 			return
 		elseif plan.step == Step.Skip or root == nil then
 			placing[model] = nil
 			say(Step.Skip, MODULE .. tostring(plan.reason))
+			finish(false)
+			return
+		elseif plan.step == Step.GiveUp and guard ~= nil then
+			placing[model] = nil
+			say(plan.step, MODULE .. "guarded placement still held")
+			finish(false)
 			return
 		elseif plan.step == Step.GiveUp then
 			free(model, humanoid, plan)
@@ -397,6 +422,7 @@ function LiftBodies.place(who: Player | Model, cf: CFrame, keep: Holder?)
 		end
 		placing[model] = nil
 		LiftBodies.stand(model, root, cf)
+		finish(true)
 	end
 	step()
 end

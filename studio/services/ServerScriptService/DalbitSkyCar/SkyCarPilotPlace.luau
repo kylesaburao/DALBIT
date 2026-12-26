@@ -67,6 +67,8 @@
 --       cfg with its FlightTime seconds (a scripted move's whole time, Kit.SkyCar.Pilot.DropTime, SetDownTime or
 --       FlyOffTime), its LiftTime, DescentTime and the rest as they are: the config a scripted move's SkyCarPath flight
 --       is planned with, so a fleet flight (cfg itself) keeps its own time. seconds must leave the glide time
+-- Recovery: depth resolves a deep search's lower bound, destinations visits one column per tick,
+-- and exits reserves distinct supported floor points, including the inner edge of each door.
 -- Types: PilotPlace, Config, Plan.
 -- Test: tests/skycar_pilot_glue.luau. ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotPlace. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotPlace.luau.
@@ -103,7 +105,13 @@ local PEAK = 15 / 8
 local SkyCarPilotPlace = {}
 
 function SkyCarPilotPlace.candidates(at: Vec, side: Vec, gap: number, pilot: PilotPlace): { Vec }
-	local out = { V.add(at, V.scale(side, gap)), V.add(at, V.scale(side, -gap)) }
+	local out: { Vec } = {}
+	if gap > 0 then
+		table.insert(out, V.add(at, V.scale(side, gap)))
+		table.insert(out, V.add(at, V.scale(side, -gap)))
+	else
+		table.insert(out, at)
+	end
 	local r = pilot.SpotStep
 	while r <= pilot.SpotReach do
 		local n = math.max(1, math.floor(2 * math.pi * r / pilot.SpotStep))
@@ -299,6 +307,79 @@ function SkyCarPilotPlace.moveConfig(cfg: SkyCarTypes.Config, seconds: number): 
 	local timed = table.clone(cfg)
 	timed.FlightTime = seconds
 	return table.freeze(timed)
+end
+
+export type Exit = { door: Vec, floor: Vec }
+export type Support = (door: Vec, point: Vec) -> Vec?
+
+function SkyCarPilotPlace.depth(y: number, street: number?, lift: number): number?
+	if street == nil or not (street <= y) or street == -math.huge or y == math.huge then
+		return nil
+	end
+	return y - street + 2 * lift
+end
+
+-- Actual RideAt points in the proposed frame. Try the doors first, then alternating
+-- offsets along each side. Leave half a stride between the inner row and the door.
+function SkyCarPilotPlace.exits(
+	doors: { Vec },
+	centre: Vec,
+	out: number,
+	gap: number,
+	count: number,
+	span: number,
+	support: Support
+): { Exit }?
+	local exits: { Exit } = {}
+	if count == 0 then
+		return exits
+	end
+	local offsets = SkyCarPilotPlace.exitPoses(doors, centre, out)
+	for k = 0, 2 * math.ceil(span / gap) do
+		local shift = math.ceil(k / 2) * gap * (if k % 2 == 0 then -1 else 1)
+		for _, reach in { out, gap / 2 } do
+			for i, pose in offsets do
+				local point = V.add(V.add(doors[i], V.scale(pose.look, reach)), V.scale(V.cross(pose.look, UP), shift))
+				local floor = support(doors[i], point)
+				if floor == nil then
+					continue
+				end
+				local free = true
+				for _, other in exits do
+					if V.len(V.flat(V.sub(other.floor, floor))) + V.TINY < gap then
+						free = false
+						break
+					end
+				end
+				if free then
+					table.insert(exits, { door = doors[i], floor = floor })
+					if #exits == count then
+						return exits
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+function SkyCarPilotPlace.destinations(at: Vec, pads: { Pad }, pilot: PilotPlace, clearance: number): { Vec }
+	local points = SkyCarPilotPlace.candidates(at, FORWARD, 0, pilot)
+	local approaches: { Vec } = {}
+	for _, padAt in pads do
+		-- Both directions along each pad axis.
+		local axes = 2
+		for _, away in SkyCarPilotPlace.bearings(padAt.out, 2 * axes) do
+			table.insert(approaches, V.add(padAt.pos, V.scale(away, clearance)))
+		end
+	end
+	table.sort(approaches, function(a, b)
+		return V.len(V.sub(a, at)) < V.len(V.sub(b, at))
+	end)
+	for _, approach in approaches do
+		table.insert(points, approach)
+	end
+	return points
 end
 
 return table.freeze(SkyCarPilotPlace)

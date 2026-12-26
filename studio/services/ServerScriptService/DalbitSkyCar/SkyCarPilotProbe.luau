@@ -29,6 +29,9 @@
 --                                                part: its box (size, axis-aligned with its footprint squared to the
 --                                                longer side, so any heading fits) cast along each chord, its bottom
 --                                                LIFT over the Root, as probe.open stands it
+--   probe.deep(at)   first flat floor down to the published street, never beyond a steep obstruction
+--   probe.level(frame, offset, size, deck)   same-deck hull and leg footprint
+--   probe.stand(door, point, height)   supported exit with a clear path and headroom
 --   probe.friends(player, owner) -> boolean      Player:IsFriendsWithAsync under pcall with one retry, the answer cached
 --                                                per pair; an unreadable answer is not friends (warned) and is asked
 --                                                again next time
@@ -44,9 +47,13 @@ local SkyCarFlightNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarFl
 local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
 local SkyCarProbe = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarProbe")
 local SkyCarTypes = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarTypes")
+local SkyCarPilotPlace = require("./SkyCarPilotPlace")
 local SkyCarPilotCheck = require("./SkyCarPilotCheck")
 
 export type Probe = {
+	deep: (at: Vector3) -> Vector3?,
+	level: (frame: CFrame, offset: Vector3, size: Vector3, deck: number) -> boolean,
+	stand: (door: Vector3, point: Vector3, height: number) -> Vector3?,
 	below: (at: Vector3, depth: number, anySlope: boolean?) -> Vector3?,
 	height: (root: BasePart) -> number,
 	low: (root: BasePart) -> boolean,
@@ -99,10 +106,48 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 
 	function probe.below(at: Vector3, depth: number, anySlope: boolean?): Vector3?
 		local hit = SkyCarProbe.ray(rayParams(), at, -UP * depth, F.ProbePeople)
-		if hit == nil or (anySlope ~= true and hit.Normal.Y < P.FlatNormal) then
+		if
+			hit == nil
+			or SkyCarProbe.person(hit.Instance) ~= nil
+			or (anySlope ~= true and hit.Normal.Y < P.FlatNormal)
+		then
 			return nil
 		end
 		return hit.Position
+	end
+
+	function probe.deep(at: Vector3): Vector3?
+		local street = folder:GetAttribute(SkyCarFlightNames.Attr.Street)
+		local depth = SkyCarPilotPlace.depth(at.Y, if type(street) == "number" then street else nil, F.ProbeLift)
+		if depth == nil then
+			return nil
+		end
+		local from = at + UP * F.ProbeLift
+		local params = rayParams()
+		for _ = 1, math.ceil(depth / F.HeightProbe) do
+			local span = math.min(depth, F.HeightProbe)
+			local by = -UP * span
+			local hit = SkyCarProbe.ray(params, from, by, F.ProbePeople)
+			if hit ~= nil then
+				return if hit.Normal.Y >= P.FlatNormal
+						and hit.Position.Y <= at.Y
+						and SkyCarProbe.person(hit.Instance) == nil
+					then hit.Position
+					else nil
+			end
+			from += by
+			depth -= span
+		end
+		return nil
+	end
+
+	function probe.level(frame: CFrame, offset: Vector3, size: Vector3, deck: number): boolean
+		local mid = probe.below(frame:PointToWorldSpace(offset) + UP * F.ProbeLift, F.ExitDrop + F.ProbeLift)
+		if mid == nil or math.abs(mid.Y - deck) > F.LegLevel then
+			return false
+		end
+		local top = SkyCarProbe.footprint(rayParams(), frame, offset, size, F.ExitDrop, F)
+		return math.abs(top - deck) <= F.LegLevel
 	end
 
 	function probe.height(root: BasePart): number
@@ -136,13 +181,67 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 		return SkyCarProbe.ray(rayParams(), from.Position, UP * P.IndoorsProbe, F.ProbePeople) ~= nil
 	end
 
-	function probe.open(ground: Vector3, size: Vector3): boolean
+	local function room(ground: Vector3, size: Vector3, lift: number): boolean
 		local overlap = OverlapParams.new()
 		overlap.FilterType = Enum.RaycastFilterType.Exclude
 		overlap.FilterDescendantsInstances = ignored()
 		overlap.RespectCanCollide = true
-		local centre = ground + UP * (LIFT + size.Y / 2)
+		local centre = ground + UP * (lift + size.Y / 2)
 		return not SkyCarProbe.things(workspace:GetPartBoundsInBox(CFrame.new(centre), size, overlap))
+	end
+
+	function probe.open(ground: Vector3, size: Vector3): boolean
+		return room(ground, size, LIFT)
+	end
+
+	function probe.stand(door: Vector3, point: Vector3, height: number): Vector3?
+		local gap = Kit.SkyCar.ExitGap
+		local params = rayParams()
+		local function floorAt(p: Vector3): Vector3?
+			local hit = SkyCarProbe.ray(params, p + UP * F.ProbeLift, -UP * (F.ProbeLift + F.ExitDrop), F.ProbePeople)
+			if
+				hit == nil
+				or hit.Normal.Y < P.FlatNormal
+				or hit.Position.Y > p.Y + F.LegLevel
+				or SkyCarProbe.person(hit.Instance) ~= nil
+			then
+				return nil
+			end
+			return hit.Position
+		end
+		local floor = floorAt(point)
+		if floor == nil then
+			return nil
+		end
+		for _, x in { -gap / 2, gap / 2 } do
+			for _, z in { -gap / 2, gap / 2 } do
+				local edge = floorAt(point + Vector3.new(x, 0, z))
+				if edge == nil or math.abs(edge.Y - floor.Y) > F.LegLevel then
+					return nil
+				end
+			end
+		end
+		-- Keep the foot plane out of the overlap query. The step band is checked by the support rays.
+		local box = Vector3.new(gap, height - F.LandHeight, gap)
+		local start = door + UP * math.max(0, floor.Y - door.Y)
+		local dir = floor - start
+		if not room(floor, box, F.LandHeight) or not room(start, box, F.LandHeight) then
+			return nil
+		end
+		if
+			dir.Magnitude > 0
+			and SkyCarProbe.block(
+					params,
+					CFrame.new(start + UP * (F.LandHeight + box.Y / 2)),
+					box,
+					dir,
+					F.ProbePeople
+				)
+				~= nil
+		then
+			return nil
+		end
+		return floor
 	end
 
 	function probe.sweep(points: { SkyCarTypes.Vec }, size: Vector3): boolean
@@ -154,8 +253,13 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 			local a, b = points[i - 1], points[i]
 			local from = Vector3.new(a.x, a.y, a.z) + rise
 			local by = Vector3.new(b.x, b.y, b.z) + rise - from
-			if by.Magnitude > 0 and SkyCarProbe.block(params, CFrame.new(from), box, by, F.ProbePeople) ~= nil then
-				return false
+			-- Long vertical recovery casts use the same bounded span as the height ray.
+			local segments = math.ceil(by.Magnitude / F.HeightProbe)
+			for k = 1, segments do
+				local delta = by / segments
+				if SkyCarProbe.block(params, CFrame.new(from + delta * (k - 1)), box, delta, F.ProbePeople) ~= nil then
+					return false
+				end
 			end
 		end
 		return true

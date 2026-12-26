@@ -2,6 +2,7 @@
 -- A sky car's cabin cleared of anyone standing in it (brief 68 item 98 for the fleet's departures, brief 69 for a player
 -- car's set-downs, sink and fly-offs): the anchored car would shove them. One module for both, so the cabin's volume,
 -- who counts as standing in it and where they are set out are decided once.
+--   SkyCarCabin.standing(car) -> {Model}?   current unseated bodies, nil if bounds cannot be checked.
 --   SkyCarCabin.clear(car, spots)   every character (a player's or an NPC's: a Model with a Humanoid) whose root stands in
 --                               the car's cabin and that is not seated in this car is moved (DalbitLifts' LiftBodies.place)
 --                               to the exit spots, each the first with no body within EXIT_CLEAR of it (SkyCarSpots.
@@ -61,7 +62,7 @@ function SkyCarCabin.bodies(): { Vec }
 end
 
 -- the part's bounds in Root's frame (root at rootCf), by SkyCarSpots.boxOf
-local function boxIn(rootCf: CFrame, part: BasePart): SkyCarSpots.Box
+function SkyCarCabin.boxIn(rootCf: CFrame, part: BasePart): SkyCarSpots.Box
 	local rel = rootCf:ToObjectSpace(part.CFrame)
 	return SkyCarSpots.boxOf(
 		vec(rel.Position),
@@ -95,13 +96,13 @@ local function bodyPart(car: Cabin, name: string): BasePart?
 	return found :: BasePart
 end
 
-function SkyCarCabin.clear(car: Cabin, spots: { Pose })
+function SkyCarCabin.standing(car: Cabin): { Model }?
 	local floor, dome = bodyPart(car, PART.Body.Floor), bodyPart(car, PART.Body.Dome)
 	if floor == nil or dome == nil then
-		return
+		return nil
 	end
 	local rootCf = car.root.CFrame
-	local cabin = SkyCarSpots.cabin(boxIn(rootCf, floor), boxIn(rootCf, dome))
+	local cabin = SkyCarSpots.cabin(SkyCarCabin.boxIn(rootCf, floor), SkyCarCabin.boxIn(rootCf, dome))
 	local lo, hi = cabin.min, cabin.max
 	local centre = Vector3.new((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2)
 	local size = Vector3.new(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
@@ -122,12 +123,20 @@ function SkyCarCabin.clear(car: Cabin, spots: { Pose })
 			seated = humanoid ~= nil and seatedIn(car, humanoid),
 		})
 	end
-	local standers = SkyCarSpots.standers(cabin, list)
-	if #standers == 0 then
+	local standing: { Model } = {}
+	for _, index in SkyCarSpots.standers(cabin, list) do
+		table.insert(standing, models[index])
+	end
+	return standing
+end
+
+function SkyCarCabin.clear(car: Cabin, spots: { Pose })
+	local standers = SkyCarCabin.standing(car)
+	if standers == nil or #standers == 0 then
 		return
 	end
 	for k, i in SkyCarSpots.setOutSpots(spots, SkyCarCabin.bodies(), SkyCarCabin.EXIT_CLEAR, #standers) do
-		LiftBodies.place(models[standers[k]], SkyCarCar.frame(spots[i]))
+		LiftBodies.place(standers[k], SkyCarCar.frame(spots[i]))
 	end
 end
 

@@ -71,6 +71,7 @@ return table.freeze({
 	}),
 	Attr = table.freeze({
 		Owner = "Owner",
+		Recovering = "Recovering",
 		Plate = "Plate",
 		Locked = "Locked",
 		Outside = "Outside",

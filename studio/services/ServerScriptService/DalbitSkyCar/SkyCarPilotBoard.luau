@@ -9,8 +9,8 @@
 --                                            (SkyCarPilotPlace.pilotSeat, item 29) becomes car.pilotSeat and they are
 --                                            sat in it; when they are not sat there after Kit.SkyCar.Pilot.SitWait, the
 --                                            car counts as left (PilotLeft)
---   SkyCarPilotBoard.exit(glue, player)      the pilot's EXIT (item 18): low by the server's ray, they are placed on the
---                                            exit spot nearest them; else Failed TooHigh
+--   SkyCarPilotBoard.exit(glue, player)      the pilot's EXIT (item 18): after validating the car and exits, they are placed on a
+--                                            supported spot; else Failed TooHigh
 --   SkyCarPilotBoard.pilotCar(glue, player) -> PilotCar?   the car the player sits in at the controls
 --   SkyCarPilotBoard.settle(glue, car)       the car's FLY and RIDE prompts by the one rule, SkyCarPilotCheck.promptsOn:
 --                                            shown exactly while it has no scripted flight and its record is not Leaving
@@ -35,7 +35,6 @@
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotBoard. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotBoard.luau.
 local Players = game:GetService("Players")
-local ServerScriptService = game:GetService("ServerScriptService")
 
 local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
 local SayOnce = require("../../ReplicatedStorage/DalbitShared/SayOnce")
@@ -53,7 +52,7 @@ local SkyCarPilotFlights = require("./SkyCarPilotFlights")
 local SkyCarPilotPlace = require("./SkyCarPilotPlace")
 local SkyCarPilotSeats = require("./SkyCarPilotSeats")
 local SkyCarSpots = require("./SkyCarSpots")
-local LiftBodies = require(ServerScriptService.DalbitLifts.LiftBodies)
+local SkyCarRecovery = require("./SkyCarRecovery")
 
 type Glue = SkyCarPilotCars.Glue
 type PilotCar = SkyCarPilotCars.PilotCar
@@ -139,7 +138,7 @@ end
 local function ride(glue: Glue, car: PilotCar, player: Player)
 	local record = SkyCarPilots.car(glue.state.reg, car.id)
 	local h = humanoidOf(player)
-	if record == nil or record.state == CARSTATE.Leaving or car.flight ~= nil or h == nil then
+	if record == nil or record.state == CARSTATE.Leaving or car.flight ~= nil or car.recovery ~= nil or h == nil then
 		glue.failed(player, PROMPT.Ride, REASON.NoCar)
 		return
 	end
@@ -173,7 +172,7 @@ local function ride(glue: Glue, car: PilotCar, player: Player)
 			not SkyCarPilotCheck.boardable(
 				record,
 				SkyCarPilots.car(glue.state.reg, car.id),
-				car.flight ~= nil or car.settingOut,
+				car.flight ~= nil or car.recovery ~= nil,
 				same,
 				near
 			)
@@ -212,6 +211,11 @@ local function ride(glue: Glue, car: PilotCar, player: Player)
 end
 
 function SkyCarPilotBoard.seatPilot(glue: Glue, car: PilotCar, player: Player)
+	local token = {}
+	car.seating = token
+	local function current(): boolean
+		return glue.state.cars[car.id] == car and car.seating == token and car.recovery == nil
+	end
 	local h = humanoidOf(player)
 	local root = if h ~= nil then h.RootPart else nil
 	local i = if root ~= nil
@@ -219,19 +223,28 @@ function SkyCarPilotBoard.seatPilot(glue: Glue, car: PilotCar, player: Player)
 		else nil
 	if h ~= nil and i ~= nil then
 		car.pilotSeat = i
-		SkyCarPilotSeats.sit(car, i, h)
+		SkyCarPilotSeats.sit(car, i, h, function()
+			return current() and humanoidOf(player) == h
+		end)
 	else
 		say(car.id .. "seat", MODULE .. "car " .. car.id .. ": no pilot to seat or no free bench centre")
 	end
 	task.delay(P.SitWait, function()
 		local record = SkyCarPilots.car(glue.state.reg, car.id)
-		if car.pilot == nil and record ~= nil and record.state == CARSTATE.Piloted then
-			glue.fire(EVENT.PilotLeft, { player = car.owner, car = car.id, riders = SkyCarPilotCars.passengers(car) })
+		if current() and car.pilot == nil and record ~= nil and record.state == CARSTATE.Piloted then
+			car.seating = nil
+			glue.fire(EVENT.PilotLeft, {
+				player = car.owner,
+				car = car.id,
+				riders = SkyCarPilotCars.passengers(car),
+				high = SkyCarRecovery.safe(glue, car, nil) == nil,
+			})
 		end
 	end)
 end
 
 local function pilotLeft(glue: Glue, car: PilotCar)
+	car.seating = nil
 	car.pilot = nil
 	car.motion = nil
 	if not car.root.Anchored then
@@ -243,7 +256,7 @@ local function pilotLeft(glue: Glue, car: PilotCar)
 			player = car.owner,
 			car = car.id,
 			riders = SkyCarPilotCars.passengers(car),
-			high = not glue.probe.low(car.root),
+			high = SkyCarRecovery.safe(glue, car, nil) == nil,
 		})
 	end
 end
@@ -261,7 +274,7 @@ local function sat(glue: Glue, car: PilotCar, i: number, h: Humanoid)
 		car.pilot = h
 		car.motion = { moving = false, travelling = false }
 		car.restPosition = car.root.Position
-		car.flight = nil -- a sink under way ends: the pilot flies the car
+		car.flight = nil
 		SkyCarPilotBoard.settle(glue, car)
 		car.model:SetAttribute(ATTR.Outside, nil)
 		car.model:SetAttribute(ATTR.Tail, SkyCarPilotPlace.tailEnd(i, C.SeatsPerBench))
@@ -277,21 +290,39 @@ local function left(glue: Glue, car: PilotCar, i: number, h: Humanoid)
 	if character ~= nil and character:IsA(SkyCarNames.Class.Model) then
 		SkyCarBuild.riderMass(character :: Model, false)
 	end
-	if h == car.pilot then
+	local op = car.recovery
+	if op ~= nil and (op.releasing[h] == true or op.confirmed[h] == true) then
+		return
+	end
+	local owner = if h == car.pilot then Players:GetPlayerByUserId(car.owner) else nil
+	local allowed = alive(h) and SkyCarRecovery.safe(glue, car, h) ~= nil
+	if h == car.pilot and (not alive(h) or owner == nil or owner.Character ~= character or allowed) then
 		pilotLeft(glue, car)
 		return
 	end
-	local record = SkyCarPilots.car(glue.state.reg, car.id)
-	local leaving = record == nil or record.state == CARSTATE.Leaving
-	if not car.settingOut and not leaving and alive(h) and not glue.probe.low(car.root) then
-		SkyCarPilotSeats.sit(car, i, h)
+	if alive(h) and not allowed then
+		if op ~= nil and character ~= nil and character:IsA("Model") then
+			op.unresolved[h] = character
+		end
+		local player = if character ~= nil then Players:GetPlayerFromCharacter(character) else nil
+		SkyCarPilotSeats.sit(car, i, h, function()
+			return glue.state.cars[car.id] == car
+				and SkyCarPilots.car(glue.state.reg, car.id) ~= nil
+				and h.Parent == character
+				and (player == nil or player.Character == character)
+				and car.recovery == op
+				and (op == nil or (op.releasing[h] ~= true and op.confirmed[h] ~= true))
+				and h.SeatPart == nil
+		end)
 	end
 end
 
 function SkyCarPilotBoard.attach(glue: Glue, car: PilotCar)
 	SkyCarPilotSeats.attach(car, {
 		fly = function(player: Player)
-			take(glue, player, { kind = TARGET.Player, car = car.id })
+			if car.recovery == nil and car.flight == nil and glue.state.cars[car.id] == car then
+				take(glue, player, { kind = TARGET.Player, car = car.id })
+			end
 		end,
 		ride = function(player: Player)
 			ride(glue, car, player)
@@ -313,7 +344,7 @@ end
 function SkyCarPilotBoard.settle(glue: Glue, car: PilotCar)
 	local record = SkyCarPilots.car(glue.state.reg, car.id)
 	local leaving = record == nil or record.state == CARSTATE.Leaving
-	SkyCarPilotSeats.prompts(car, SkyCarPilotCheck.promptsOn(car.flight ~= nil, leaving))
+	SkyCarPilotSeats.prompts(car, SkyCarPilotCheck.promptsOn(car.flight ~= nil or car.recovery ~= nil, leaving))
 end
 
 function SkyCarPilotBoard.pilotCar(glue: Glue, player: Player): PilotCar?
@@ -335,21 +366,10 @@ function SkyCarPilotBoard.exit(glue: Glue, player: Player)
 		glue.failed(player, SkyCarPilotNames.Verb.Exit, REASON.NoCar)
 		return
 	end
-	local refusal = SkyCarPilotRules.canExit(glue.probe.low(car.root))
+	local pilot = car.pilot
+	local refusal = SkyCarPilotRules.canExit(pilot ~= nil and SkyCarRecovery.exit(glue, car, pilot))
 	if refusal ~= nil then
 		glue.failed(player, SkyCarPilotNames.Verb.Exit, SkyCarPilotCheck.reason(refusal))
-		return
-	end
-	local points: { Vec } = {}
-	for _, at in car.rideAts do
-		table.insert(points, vec(at.WorldPosition))
-	end
-	local spots = SkyCarPilotPlace.exitSpots(points, vec(car.root.Position), P.ExitOut)
-	local root = (car.pilot :: Humanoid).RootPart
-	local k = if root ~= nil then SkyCarSpots.nearest(spots, vec(root.Position)) else nil
-	local spot = spots[if k ~= nil then k else 1]
-	if spot ~= nil then
-		LiftBodies.place(player, CFrame.new(spot.x, spot.y, spot.z))
 	end
 end
 
