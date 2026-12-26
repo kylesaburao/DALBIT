@@ -699,7 +699,7 @@ test("miss, blocked sweep, staff during Sink, stale flight and deferred full-car
 	local stale = assert(w.car.flight, "no lateral flight")
 	check(not stale.vertical, "lateral approach")
 	w.start(true)
-	check(not stale.clear(w.car.root.Position), "stale sink")
+	check(not stale.clear(w.car.root.Position, 0), "stale sink")
 	w.tick()
 	check(w.car.flight.vertical and w.car.flight.now == w.time, "vertical retry")
 	w.car.flight = nil
@@ -791,7 +791,7 @@ test("flight envelope: no approaches holds every rider, then an open pad approac
 			check(w.car.flight ~= nil and not w.car.flight.vertical and #w.warnings == 1, "open approach after retry")
 			check(w.casts <= pass * 2, "unbounded retry")
 			w.clear = false
-			check(not w.car.flight.clear(w.car.root.Position), "new obstacle ignored")
+			check(not w.car.flight.clear(w.car.root.Position, 0), "new obstacle ignored")
 		end
 	end
 end)
@@ -829,6 +829,55 @@ test("a refused plan or unseated stander cannot start a flight", function()
 	w.standing = {}
 	w.tick()
 	check(w.car.flight ~= nil, "no retry once cabin clear")
+end)
+
+test("Gust overhang: refuse overlapping parallel drop and sweep a turned lateral recovery", function()
+	-- Measured at held SeatA2, with the replacement occupying the Home below.
+	local held = V.new(1440.95312, 81.668129, -6.91796827)
+	local look = V.new(-0.513773859, 0, 0.857925594)
+	local size = V.new(11, 10.04, 27)
+	local turn, axis = SkyCarPilotPlace.sweepHull(size, look, nil)
+	near(axis, look, "world-aligned square clips the overhang supports")
+	check(turn.x == turn.z and math.abs(turn.x ^ 2 - size.x ^ 2 - size.z ^ 2) < EPS, "turn diagonal")
+	local ceiling = 92
+	local parked = { pos = V.new(1428.88196, 32.6, 13.257), look = V.new(-0.5139606, 0, 0.857813776), up = V.UP }
+	local deck = V.new(held.x, parked.pos.y + C.HoverLow, held.z)
+	check(not SkyCarPilotPlace.passes(held, deck, look, size, parked, size), "direct drop intersects parked car")
+	local w = recoveryWorld(C.Seats)
+	w.floor, w.deck = true, parked.pos.y
+	w.turnCeiling = 91.4 - size.y -- lower edge of the overhang at the back of the car
+	w.state.size = vector.create(size.x, size.y, size.z)
+	w.car.root.Position = vector.create(held.x, held.y, held.z)
+	w.car.restLook = look
+	w.pads = { SkyCarPilotPlace.spotPad(parked.pos, parked.look, C) }
+	w.start(true)
+	w.tick()
+	check(w.car.flight == nil, "occupied column accepted")
+	w.tick()
+	check(w.car.flight.vertical and w.car.flight.plan.landTo.y < w.turnCeiling, "turn under low wedge")
+	local staged = w.car.flight.plan.landTo
+	w.car.root.Position = vector.create(staged.x, staged.y, staged.z)
+	w.car.flight = nil
+	w.tick()
+	w.tick()
+	check(
+		not w.car.flight.vertical and w.car.flight.plan.p0.y < w.turnCeiling and #w.pending == 0,
+		"no transfer below wedge"
+	)
+	local candidates = SkyCarPilotPlace.destinations(held, {}, P, 0, look)
+	local at = candidates[3]
+	local from = SkyCarPilotPlace.spotPad(held, look, C)
+	local to = SkyCarPilotPlace.spotPad(V.new(at.x, parked.pos.y, at.z), look, C)
+	check(SkyCarPilotPlace.transfer(from, to, held, C), "no transfer")
+	local plan = SkyCarPath.plan(from, to, SkyCarPilotPlace.moveConfig(C, P.SetDownTime), look)
+	local heading = SkyCarPath.restLook(plan)
+	local points = SkyCarPilotPlace.corridor(plan, 0, size)
+	for i, b in points do
+		check(b.y + size.y < ceiling, "hit slab")
+		check(SkyCarPilotPlace.passes(points[i - 1] or b, b, heading, size, parked, size), "blocked by Home")
+	end
+	local atEnd = { pos = to.pos, look = look, up = V.UP }
+	check(not SkyCarPilotPlace.passes(plan.p3, plan.landTo, heading, size, atEnd, size), "crosswise car ignored")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

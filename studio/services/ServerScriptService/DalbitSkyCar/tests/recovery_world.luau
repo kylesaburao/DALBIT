@@ -81,7 +81,9 @@ local function new(
 			end,
 			deep = function(p: any)
 				world.casts += 1
-				return if world.floor or (world.approach and p.Y == HOME.pos.y) then vector.create(p.X, 0, p.Z) else nil
+				return if world.floor or (world.approach and p.Y == HOME.pos.y)
+					then vector.create(p.X, world.deck or 0, p.Z)
+					else nil
 			end,
 		},
 		now = function()
@@ -125,6 +127,7 @@ local function new(
 		[shared .. "DalbitSkyCar/SkyCarPilotNames"] = SkyCarPilotNames,
 		[shared .. "DalbitSkyCar/SkyCarPilots"] = SkyCarPilots,
 		[shared .. "DalbitSkyCar/SkyCarPath"] = SkyCarPath,
+		[shared .. "DalbitSkyCar/SkyCarTypes"] = SkyCarTypes,
 		[shared .. "DalbitSkyCar/SkyCarVec"] = V,
 		["./SkyCarCabin"] = {
 			vec = function(p: any)
@@ -161,7 +164,11 @@ local function new(
 				return car.root.CFrame
 			end,
 			here = function()
-				return SkyCarPilotPlace.spotPad(V.new(0, car.root.Position.Y, 0), SIDE, C)
+				return SkyCarPilotPlace.spotPad(
+					V.new(car.root.Position.X, car.root.Position.Y, car.root.Position.Z),
+					car.restLook,
+					C
+				)
 			end,
 			recover = function(_: any, plan: any, now: number, vertical: boolean, clear: any)
 				car.flight = { plan = plan, now = now, vertical = vertical, clear = clear }
@@ -185,9 +192,9 @@ local function new(
 			valid = function()
 				return world.floor and world.headroom
 			end,
-			clear = function(pathGlue: any, _car: any, path: { Vec })
+			clear = function(pathGlue: any, _car: any, path: { Vec }, heading: Vec?)
 				assert(pathGlue == glue and #path >= 2, "missing sweep")
-				return world.clear
+				return world.clear and (heading ~= nil or world.turnCeiling == nil or path[1].y < world.turnCeiling)
 			end,
 		},
 		LiftBodies = {
@@ -230,6 +237,7 @@ local function new(
 	setfenv(chunk, env)
 	local recovery = chunk()
 	world.car = car
+	world.state = glue.state
 	world.exit = function()
 		return recovery.exit(glue, car, car.occupants[1])
 	end

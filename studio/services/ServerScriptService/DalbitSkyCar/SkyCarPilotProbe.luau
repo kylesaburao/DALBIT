@@ -60,8 +60,8 @@ export type Probe = {
 	stopped: (root: BasePart) -> boolean,
 	roof: (root: BasePart) -> boolean,
 	indoors: (character: Model) -> boolean,
-	open: (ground: Vector3, size: Vector3) -> boolean,
-	sweep: (points: { SkyCarTypes.Vec }, size: Vector3) -> boolean,
+	open: (ground: Vector3, size: Vector3, rotation: CFrame?) -> boolean,
+	sweep: (points: { SkyCarTypes.Vec }, size: Vector3, rotation: CFrame?) -> boolean,
 	friends: (player: Player, owner: number) -> boolean,
 	forget: (player: Player) -> (),
 }
@@ -181,17 +181,19 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 		return SkyCarProbe.ray(rayParams(), from.Position, UP * P.IndoorsProbe, F.ProbePeople) ~= nil
 	end
 
-	local function room(ground: Vector3, size: Vector3, lift: number): boolean
+	local function room(ground: Vector3, size: Vector3, lift: number, rotation: CFrame?): boolean
 		local overlap = OverlapParams.new()
 		overlap.FilterType = Enum.RaycastFilterType.Exclude
 		overlap.FilterDescendantsInstances = ignored()
 		overlap.RespectCanCollide = true
 		local centre = ground + UP * (lift + size.Y / 2)
-		return not SkyCarProbe.things(workspace:GetPartBoundsInBox(CFrame.new(centre), size, overlap))
+		return not SkyCarProbe.things(
+			workspace:GetPartBoundsInBox(CFrame.new(centre) * (rotation or CFrame.identity), size, overlap)
+		)
 	end
 
-	function probe.open(ground: Vector3, size: Vector3): boolean
-		return room(ground, size, LIFT)
+	function probe.open(ground: Vector3, size: Vector3, rotation: CFrame?): boolean
+		return room(ground, size, if rotation ~= nil then 0 else LIFT, rotation)
 	end
 
 	function probe.stand(door: Vector3, point: Vector3, height: number): Vector3?
@@ -244,10 +246,10 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 		return floor
 	end
 
-	function probe.sweep(points: { SkyCarTypes.Vec }, size: Vector3): boolean
+	function probe.sweep(points: { SkyCarTypes.Vec }, size: Vector3, rotation: CFrame?): boolean
 		local across = math.max(size.X, size.Z)
-		local box = Vector3.new(across, size.Y, across)
-		local rise = UP * (LIFT + size.Y / 2)
+		local box = if rotation ~= nil then size else Vector3.new(across, size.Y, across)
+		local rise = UP * ((if rotation ~= nil then 0 else LIFT) + size.Y / 2)
 		local params = rayParams()
 		for i = 2, #points do
 			local a, b = points[i - 1], points[i]
@@ -257,7 +259,15 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 			local segments = math.ceil(by.Magnitude / F.HeightProbe)
 			for k = 1, segments do
 				local delta = by / segments
-				if SkyCarProbe.block(params, CFrame.new(from + delta * (k - 1)), box, delta, F.ProbePeople) ~= nil then
+				if
+					SkyCarProbe.block(
+						params,
+						CFrame.new(from + delta * (k - 1)) * (rotation or CFrame.identity),
+						box,
+						delta,
+						F.ProbePeople
+					) ~= nil
+				then
 					return false
 				end
 			end

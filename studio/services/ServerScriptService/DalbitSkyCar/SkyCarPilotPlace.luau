@@ -299,6 +299,56 @@ function SkyCarPilotPlace.pathClear(points: { Vec }, cars: { Vec }, size: Vec, m
 	return true
 end
 
+-- A turn needs the full diagonal on both axes. Keep the square aligned
+-- with the held frame so its corners stay inside the same deck corridor.
+function SkyCarPilotPlace.sweepHull(size: Vec, held: Vec, fixed: Vec?): (Vec, Vec)
+	if fixed ~= nil then
+		return size, fixed
+	end
+	local across = math.sqrt(size.x ^ 2 + size.z ^ 2)
+	return V.new(across, size.y, across), held
+end
+
+-- Project the moving hull and a parked vehicle or reserved footprint onto
+-- their axes. An axis separating the entire chord proves that pass clear.
+-- The moving hull stays level. A tilted neighbour contributes its real up axis.
+function SkyCarPilotPlace.passes(a: Vec, b: Vec, look: Vec, size: Vec, other: Pose, otherSize: Vec): boolean
+	local right = V.cross(look, UP)
+	local side = V.cross(other.look, other.up)
+	local centre = V.add(other.pos, V.scale(other.up, otherSize.y / 2))
+	local from = V.sub(V.add(a, V.scale(UP, size.y / 2)), centre)
+	local to = V.sub(V.add(b, V.scale(UP, size.y / 2)), centre)
+	for _, axis in { UP, right, look, side, other.look, other.up } do
+		local span = (
+			math.abs(V.dot(axis, look)) * size.z
+			+ math.abs(V.dot(axis, right)) * size.x
+			+ math.abs(axis.y) * size.y
+			+ math.abs(V.dot(axis, other.look)) * otherSize.z
+			+ math.abs(V.dot(axis, side)) * otherSize.x
+			+ math.abs(V.dot(axis, other.up)) * otherSize.y
+		) / 2
+		local first, last = V.dot(from, axis), V.dot(to, axis)
+		if math.min(first, last) > span or math.max(first, last) < -span then
+			return true
+		end
+	end
+	return false
+end
+
+-- Transfer without climbing into an overhang when the held altitude already
+-- clears the destination climb. The glide's endpoints are level.
+function SkyCarPilotPlace.transfer(from: Pad, to: Pad, at: Vec, config: Config): boolean
+	local heading = V.unit(V.flat(V.sub(to.pos, at)))
+	if heading == nil then
+		return false
+	end
+	from.pos = V.sub(at, V.scale(UP, config.HoverLow))
+	local top = math.max(at.y, to.pos.y + config.Climb)
+	from.climb, to.climb = top - from.pos.y, top - to.pos.y
+	from.out, to.out = heading, V.scale(heading, -1)
+	return true
+end
+
 function SkyCarPilotPlace.heldStart(start: number, pausedAt: number, t: number): number
 	return start + (t - pausedAt)
 end
@@ -363,8 +413,19 @@ function SkyCarPilotPlace.exits(
 	return nil
 end
 
-function SkyCarPilotPlace.destinations(at: Vec, pads: { Pad }, pilot: PilotPlace, clearance: number): { Vec }
+function SkyCarPilotPlace.destinations(
+	at: Vec,
+	pads: { Pad },
+	pilot: PilotPlace,
+	clearance: number,
+	look: Vec?
+): { Vec }
 	local points = SkyCarPilotPlace.candidates(at, FORWARD, 0, pilot)
+	if look ~= nil then
+		local step = V.scale(V.cross(look, UP), pilot.SpotStep)
+		table.insert(points, 2, V.add(at, step))
+		table.insert(points, 3, V.sub(at, step))
+	end
 	local approaches: { Vec } = {}
 	for _, padAt in pads do
 		-- Both directions along each pad axis.
