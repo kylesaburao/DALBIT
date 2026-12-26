@@ -32,7 +32,8 @@ end
 local PLACE = {} -- a stand-in parent: the seat is in the place
 local function seat(fields: { [string]: any }?)
 	local s = { ClassName = "Seat", Occupant = nil, Disabled = false, Parent = PLACE }
-	for k, v in fields or {} do
+	local values: { [string]: any } = fields or {}
+	for k, v in values do
 		s[k] = v
 	end
 	return s
@@ -121,6 +122,34 @@ test("pathFree: a seat on the way held in Claims (an NPC's, or another slide's) 
 	eq(SeatPrompt.pathFree({ a, b, c }, {}), true, "none")
 end)
 
+test("pathFree: disabled or held entry and intermediate seats cannot be used to start a slide", function()
+	local path = { seat(), seat(), seat() }
+	local function open()
+		return true
+	end
+	for _, s in path do
+		s.Disabled = true
+		eq(SeatPrompt.pathFree(path, {}, open), false, "disabled")
+		s.Disabled = false
+		Claims.claim(s, {})
+		eq(
+			SeatPrompt.pathFree(path, {}, open, function(candidate)
+				return candidate == s
+			end),
+			false,
+			"VIP hold"
+		)
+		eq(
+			SeatPrompt.pathFree(path, {}, open, function()
+				return false
+			end),
+			true,
+			"ordinary player hold"
+		)
+		Claims.reset()
+	end
+end)
+
 -- ---------------------------------------------------------------- a U booth (brief 66 answer 27: players slide in too)
 -- Booth_168's nine seats as Fitout.booth lays them (plan positions from the mock build): the back run (1-3), the west
 -- arm (4-6) and the east arm (7-9), each facing in. SeatGroups' joined bench and seating groups say where a seat is
@@ -182,13 +211,16 @@ local function node(class: string, parent)
 	return { ClassName = class, Parent = parent }
 end
 
-test("furniture: a chair's seat climbs the Models to the table group, below the Folder that holds the tables", function()
-	local folder = node("Folder", PLACE)
-	local table_ = node("Model", folder)
-	local chair = node("Model", table_)
-	local s = node("Seat", chair)
-	eq(SeatPrompt.furniture(s, {}), table_, "the table group")
-end)
+test(
+	"furniture: a chair's seat climbs the Models to the table group, below the Folder that holds the tables",
+	function()
+		local folder = node("Folder", PLACE)
+		local table_ = node("Model", folder)
+		local chair = node("Model", table_)
+		local s = node("Seat", chair)
+		eq(SeatPrompt.furniture(s, {}), table_, "the table group")
+	end
+)
 
 test("furniture: a seat under a Folder, or no parent, is its own furniture", function()
 	local s = node("Seat", node("Folder", PLACE))

@@ -3,6 +3,7 @@
 -- Kit.VipBooths). A booth with nobody seated in it is held while at least one VIP holder (a Player whose
 -- Kit.VipBooths.VipAttribute is true) is in ECLIPSE (Kit.clubPlate: a plate box, the player's root taken into the
 -- plate through the building frame, Kit.Building). While a booth is held:
+--   - automatic seating by touch is suppressed until release, without changing collision or Disabled;
 --   - its seats are claimed in Claims with one player hold (HostRules.hold), so NPC parties skip the booth (SeatGroups
 --     counts a player hold as taken but not an NPC party's) while SeatPrompts still shows the Sit prompt;
 --   - each of its Seats carries the attribute Kit.VipBooths.HeldAttribute (true), which SeatPrompts checks on a press
@@ -25,7 +26,7 @@ local Kit = require(ServerStorage.DalbitBuild.Kit)
 local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
 local DalbitNpcs = script.Parent
 local Claims = require(DalbitNpcs.Claims)
-local HostRules = require(DalbitNpcs.HostRules)
+local VipSeats = require("./VipSeats")
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 
 local npcShared = ReplicatedStorage.DalbitNpcs
@@ -35,12 +36,10 @@ local V = Kit.VipBooths
 local STAFF = Kit.Atmosphere.Staff.attribute
 local WARN = "VipBooths: "
 
-type Booth = { seats: { [Seat]: boolean }, owner: { [string]: any }, held: boolean, queued: boolean }
-
+type Booth = VipSeats.Booth<Instance, Seat, Instance>
 local session = Scope.new()
-local booths: { [Instance]: Booth } = {}
-local boothOf: { [Seat]: Booth } = {}
-local watches: { [Seat]: Scope.Scope } = {} -- a registered seat's property watches
+local registry: VipSeats.Registry<Instance, Seat, Instance> = VipSeats.new()
+local booths, boothOf = registry.booths, registry.boothOf
 local vipInClub = false
 
 -- a world point in the plate's terms (plan x, y, z), as the club's plate box is
@@ -62,8 +61,22 @@ local function chunkOf(seat: Instance): Instance?
 	return nil
 end
 
+local function apply(booth: Booth, seat: Seat, held: boolean)
+	local touch = VipSeats.apply(booth, seat, held, seat.CanTouch)
+	if touch ~= seat.CanTouch then
+		seat.CanTouch = touch
+	end
+	local mark = if held then true else nil
+	if seat:GetAttribute(V.HeldAttribute) ~= mark then
+		seat:SetAttribute(V.HeldAttribute, mark)
+	end
+end
+
 local function evaluate(booth: Booth)
 	booth.queued = false
+	if not VipSeats.current(registry, booth) then
+		return
+	end
 	local views: { VipBooth.Seat } = {}
 	for seat in booth.seats do
 		local owner = Claims.owner(seat)
@@ -75,17 +88,8 @@ local function evaluate(booth: Booth)
 		})
 	end
 	local held = VipBooth.held(views, vipInClub)
-	booth.held = held
 	for seat in booth.seats do
-		if held then
-			Claims.claim(seat, booth.owner)
-		else
-			Claims.release(seat, booth.owner)
-		end
-		local mark = if held then true else nil
-		if seat:GetAttribute(V.HeldAttribute) ~= mark then
-			seat:SetAttribute(V.HeldAttribute, mark)
-		end
+		apply(booth, seat, held)
 	end
 end
 
@@ -117,40 +121,29 @@ local function forget(seat: Seat)
 	if booth == nil then
 		return
 	end
-	boothOf[seat] = nil
-	local own = watches[seat]
-	booth.seats[seat] = nil
-	watches[seat] = nil
-	if own then
-		own:clean()
+	apply(booth, seat, false)
+	VipSeats.forget(registry, seat)
+	if VipSeats.current(registry, booth) then
+		queue(booth)
 	end
-	Claims.release(seat, booth.owner)
-	if seat:GetAttribute(V.HeldAttribute) ~= nil then
-		seat:SetAttribute(V.HeldAttribute, nil)
-	end
-	queue(booth)
 end
 
-local function register(seat: Seat)
+local function register(seat: Seat, prompt: Instance)
 	local chunk = chunkOf(seat)
-	if chunk == nil or boothOf[seat] ~= nil then
+	if chunk == nil or not seat:IsDescendantOf(workspace) or registry.seatOf[prompt] == seat then
 		return
 	end
-	local booth = booths[chunk]
-	if booth == nil then
-		booth = { seats = {}, owner = HostRules.hold(V.HoldKind, nil), held = false, queued = false }
-		booths[chunk] = booth
-	end
+	forget(seat)
 	local own = Scope.new()
+	local booth = VipSeats.register(registry, chunk, seat, prompt, V.HoldKind, function()
+		own:clean()
+	end)
 	own:add(seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		queue(booth)
 	end))
 	own:add(seat:GetPropertyChangedSignal("Disabled"):Connect(function()
 		queue(booth)
 	end))
-	booth.seats[seat] = true
-	watches[seat] = own
-	boothOf[seat] = booth
 	queue(booth)
 end
 
@@ -197,11 +190,11 @@ npcShared:SetAttribute(VipBooth.Names.ReservedText, V.Reserved)
 session:add(CollectionService:GetInstanceAddedSignal(Kit.Seats.Name):Connect(function(prompt: Instance)
 	local seat = seatOfPrompt(prompt)
 	if seat ~= nil then
-		register(seat)
+		register(seat, prompt)
 	end
 end))
 session:add(CollectionService:GetInstanceRemovedSignal(Kit.Seats.Name):Connect(function(prompt: Instance)
-	local seat = seatOfPrompt(prompt)
+	local seat: Seat? = registry.seatOf[prompt]
 	if seat ~= nil then
 		forget(seat)
 	end
@@ -209,7 +202,7 @@ end))
 for _, prompt in CollectionService:GetTagged(Kit.Seats.Name) do
 	local seat = seatOfPrompt(prompt)
 	if seat ~= nil then
-		register(seat)
+		register(seat, prompt)
 	end
 end
 
@@ -235,14 +228,10 @@ end
 local alive = true
 session:add(script.Destroying:Connect(function()
 	alive = false
-	vipInClub = false
-	for _, booth in booths do
-		evaluate(booth)
-	end
+	session:clean()
 	for seat in table.clone(boothOf) do
 		forget(seat)
 	end
-	session:clean()
 end))
 
 while alive do

@@ -2,6 +2,8 @@
 --     luau studio/npc/tests/vipbooth.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Each test names the
 -- failure it catches. A seat is the plain table the rules read: { occupied, disabled, owner, ours }.
+local VipSeats = require("../VipSeats")
+local Claims = require("../Claims")
 local VipBooth = require("../client/VipBooth")
 
 local passed, failed = 0, {}
@@ -92,6 +94,54 @@ test(
 		eq(VipBooth.inBox({ X = -1, Y = 5, Z = 5 }, lo, hi), false)
 	end
 )
+
+test("contact restoration tracks only our changes across repeated evaluations and release", function()
+	for _, prior in { true, false } do
+		local state: VipSeats.Registry<string, string, string> = VipSeats.new()
+		local b = VipSeats.register(state, "chunk", "seat", "prompt", "test hold", function() end)
+		local touch = VipSeats.apply(b, "seat", true, prior)
+		eq(touch, false)
+		eq(VipSeats.apply(b, "seat", true, touch), false)
+		eq(Claims.owner("seat"), b.owner)
+		eq(VipSeats.isClaim(b.owner, "test hold"), true)
+		eq(VipSeats.isClaim(b.owner, "foreign"), false)
+		eq(VipSeats.apply(b, "seat", false, false), prior)
+		eq(Claims.owner("seat"), nil)
+		eq(VipSeats.apply(b, "seat", false, false), false, "later external suppression preserved")
+	end
+end)
+
+test("retirement disconnects watches, invalidates deferred work and ignores old prompt removal", function()
+	local state: VipSeats.Registry<string, string, string> = VipSeats.new()
+	local removed = 0
+	local function disconnect()
+		removed += 1
+	end
+	local old = VipSeats.register(state, "chunk", "seat", "old", "test hold", disconnect)
+	old.queued = true
+	eq(VipSeats.apply(old, "seat", true, true), false)
+	eq(state.seatOf.old, "seat", "detached prompt still identifies seat")
+	eq(VipSeats.apply(old, "seat", false, false), true)
+	VipSeats.forget(state, "seat")
+	eq(removed, 1)
+	eq(next(state.booths), nil)
+	local new = VipSeats.register(state, "chunk", "seat", "new", "test hold", disconnect)
+	eq(VipSeats.current(state, old), false)
+	eq(VipSeats.current(state, new), true)
+	eq(state.seatOf.old, nil)
+	eq(state.seatOf.new, "seat")
+	eq(VipSeats.apply(new, "seat", true, true), false)
+	local foreign = {}
+	Claims.release("seat", new.owner)
+	Claims.claim("seat", foreign)
+	eq(VipSeats.apply(new, "seat", false, false), true)
+	VipSeats.forget(state, "seat")
+	eq(Claims.owner("seat"), foreign)
+	Claims.release("seat", foreign)
+	eq(removed, 2)
+	eq(next(state.seatOf), nil)
+	eq(next(state.boothOf), nil)
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
