@@ -25,7 +25,7 @@
 --   Visit.starOf(p, starId), Visit.away(p, starId, spot, floor, holds, opts), Visit.arrived(p, starId),
 --   Visit.back(p, starId)      -- a star's walk away from its party (its guards following and holding), its outcome
 --                              -- (nil while walking), and its way back (its seat, its club dancing, or its newer walk)
---   Visit.inClub(p), Visit.lend(p, starId), Visit.lent(p) -- the party in its ECLIPSE leg; a star's body lent to the
+--   Visit.inClub(p), Visit.lend(p, starId, loan), Visit.lent(p) -- the party in its ECLIPSE leg; a star's body lent to the
 --                              -- club (no wants started, no idle, the stay held) and whether any is
 --   Visit.reclaim(p, now)      -- each body lent to the club longer than Kit.Celeb.LentLimit goes back to its party
 --                              -- (Visit.back); the number
@@ -591,13 +591,28 @@ end
 -- if its party gave it a newer want meanwhile (it moved on, or leaves) it carries that out, else back to its seat (set
 -- onto it once if no walk gets there: seatStragglers), or to its club dancing, or it stands. Its bodyguards that
 -- followed it follow it back, on to their stands at the table when it sits
-function Visit.back(p: Party, starId: any)
+type Loan = { revoke: () -> boolean }
+function Visit.back(p: Party, starId: any, loan: Loan?)
 	local m = Visit.starOf(p, starId)
-	if not m then
+	if m == nil and loan ~= nil then
+		for _, member in p.members do
+			if member.lent ~= nil and member.lent.loan == loan then
+				member.lent = nil
+			end
+		end
+	end
+	if m == nil or (if m.lent ~= nil then m.lent.loan else nil) ~= loan then
 		return
 	end
 	local lent, w = m.lent, m.want
+	if lent ~= nil then
+		-- An ended anchored path holds its last pose on clients until cleared.
+		NpcAnimSlots.clearPath(m.npc)
+	end
 	m.lent = nil
+	if lent ~= nil and lent.leaving then
+		return
+	end
 	if m.claim then
 		Claims.release(m.claim, p)
 		m.claim = nil
@@ -644,12 +659,12 @@ end
 
 -- the star's body lent to the club (GuestSet, 6b2 interfaces 15): the house stops driving it (no wants started, no
 -- idle) and holds its party's stay till Visit.back; its body, or nil when it is not in the house
-function Visit.lend(p: Party, starId: any): any
+function Visit.lend(p: Party, starId: any, loan: Loan): any
 	local m = Visit.starOf(p, starId)
-	if not m or m.lent then
+	if m == nil or m.lent ~= nil then
 		return nil
 	end
-	m.lent = { want = m.want, at = os.clock() }
+	m.lent = { want = m.want, at = os.clock(), loan = loan }
 	overlay(m.npc, nil)
 	setAction(m.npc, nil)
 	return m.npc
@@ -669,10 +684,13 @@ end
 -- goes (Visit.back); the number taken back
 function Visit.reclaim(p: Party, now: number): number
 	local due = HouseRules.lentToReclaim(p.members, now, CELEB.LentLimit)
+	local count = 0
 	for _, m in due do
-		Visit.back(p, m.star)
+		if m.lent ~= nil and m.lent.loan.revoke() then
+			count += 1
+		end
 	end
-	return #due
+	return count
 end
 
 -- the party leaving (LifePartyStep, on entering Leave): a body still lent to the club starts no want (LifeWalkers'
@@ -681,7 +699,10 @@ end
 function Visit.takeBack(p: Party)
 	for _, m in p.members do
 		if m.lent ~= nil then
-			m.lent = nil
+			m.lent.leaving = true
+			if not m.lent.loan.revoke() then
+				continue
+			end
 			warn("LifeCelebParty: " .. tostring(m.name) .. " taken back from the club as its party leaves")
 		end
 		local w = m.want
@@ -754,8 +775,8 @@ function Visit.handleFor(p: Party): { [string]: any }
 		arrived = function(starId)
 			return Visit.arrived(p, starId)
 		end,
-		back = function(starId)
-			Visit.back(p, starId)
+		back = function(starId, loan)
+			Visit.back(p, starId, loan)
 		end,
 		lobby = function()
 			return Visit.lobbyBodies(p)
@@ -766,8 +787,8 @@ function Visit.handleFor(p: Party): { [string]: any }
 		inClub = function()
 			return Visit.inClub(p)
 		end,
-		lend = function(starId)
-			return Visit.lend(p, starId)
+		lend = function(starId, loan)
+			return Visit.lend(p, starId, loan)
 		end,
 	}
 end

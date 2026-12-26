@@ -32,8 +32,8 @@
 -- The club's side (ClubLife):
 --   GuestSet.next()                         -- the oldest request on the board (one set at a time; a stopped one the
 --                                           -- club took up stays its own to end), marked taken; or nil
---   GuestSet.show(starKey, false)           -- the club gives that star's body back (at the hand-over point)
---   GuestSet.finish(req)                    -- the set is over: that request leaves the board
+--   GuestSet.revoke(opts)                   -- synchronously withdraw this loan and return its body
+--   GuestSet.finish(req)                    -- the set is over: remove that request and notify its lender once
 --   GuestSet.reset()                        -- an empty board (the tests)
 -- The rules:
 --   GuestSet.replaced(primary, n)           -- in the event, with the booth full, the B2B DJ the guest takes the place
@@ -59,21 +59,21 @@ local GuestSet = {}
 -- the star's body: the house's NPC (NpcBody's record), lent to the club; the board reads only its model, and the club
 -- takes it on as one of its own NPCs
 export type Body = { model: Model }
--- the caller's options, kept on the request as given: nothing on the board reads them
-export type Opts = { [string]: unknown }
-export type Request = { body: Body, star: string, opts: Opts, stopped: boolean, taken: boolean }
+-- The caller supplies a fresh options table for each loan, with its hand-back callback.
+export type Opts = { returned: (() -> ())?, [string]: unknown }
+export type Request = { body: Body, star: string, opts: Opts, stopped: boolean, taken: boolean, release: (() -> ())? }
 
--- this server's board: the requests in the order asked, and the stars whose bodies the club has
-local board: { list: { Request }, shown: { [string]: boolean } } = { list = {}, shown = {} }
+-- Each request owns its loan until completion, even during a stopped set's walk out.
+local board: { Request } = {}
 
--- the request for star still asked for (not stopped), and its place
-local function asked(star: string): (Request?, number?)
-	for i, r in board.list do
+-- the request for star still asked for (not stopped)
+local function asked(star: string): Request?
+	for _, r in board do
 		if r.star == star and not r.stopped then
-			return r, i
+			return r
 		end
 	end
-	return nil, nil
+	return nil
 end
 
 function GuestSet.start(body: Body, star: string, opts: Opts?): boolean
@@ -86,55 +86,78 @@ function GuestSet.start(body: Body, star: string, opts: Opts?): boolean
 		return false
 	end
 	table.insert(
-		board.list,
+		board,
 		{ body = body, star = star, opts = if opts ~= nil then opts else {}, stopped = false, taken = false }
 	)
-	board.shown[star] = true
 	return true
 end
 
-function GuestSet.stop(star: string): boolean
-	local r, i = asked(star)
-	if r == nil then
+function GuestSet.finish(req: Request)
+	local i = table.find(board, req)
+	if i == nil then
+		return
+	end
+	table.remove(board, i)
+	req.release = nil
+	if req.opts.returned ~= nil then
+		req.opts.returned()
+	end
+end
+
+function GuestSet.stop(star: string, opts: Opts?): boolean
+	local r = asked(star)
+	if r == nil or (opts ~= nil and r.opts ~= opts) then
 		return false
 	end
 	r.stopped = true
-	if r.taken == false then
-		table.remove(board.list, i) -- the club never took it up: nothing to end, its body given back where it stands
-		board.shown[star] = nil
+	if not r.taken then
+		GuestSet.finish(r)
 	end
 	return true
 end
 
-function GuestSet.showing(star: string): boolean
-	return board.shown[star] == true
+function GuestSet.showing(star: string, opts: Opts?): boolean
+	for _, r in board do
+		if r.star == star and (opts == nil or r.opts == opts) then
+			return true
+		end
+	end
+	return false
+end
+
+function GuestSet.revoke(opts: Opts): boolean
+	for _, req in board do
+		if req.opts == opts then
+			if req.release ~= nil then
+				req.release()
+			elseif req.taken then
+				return false
+			else
+				GuestSet.finish(req)
+			end
+			return table.find(board, req) == nil
+		end
+	end
+	return false
+end
+
+-- The club owner is going away. Include requests still waiting behind the current trip.
+function GuestSet.shutdown()
+	for _, req in table.clone(board) do
+		assert(GuestSet.revoke(req.opts), "GuestSet: could not release " .. req.star)
+	end
 end
 
 function GuestSet.next(): Request?
-	local r = board.list[1] -- the oldest: a stopped one the club took is still its own until it finishes it
+	local r = board[1] -- the oldest: a stopped one the club took is still its own until it finishes it
 	if r ~= nil then
 		r.taken = true
 	end
 	return r
 end
 
-function GuestSet.show(star: string, on: boolean)
-	if on then
-		board.shown[star] = true
-	else
-		board.shown[star] = nil
-	end
-end
-
-function GuestSet.finish(req: Request)
-	local i = table.find(board.list, req)
-	if i ~= nil then
-		table.remove(board.list, i)
-	end
-end
-
 function GuestSet.reset()
-	board.list, board.shown = {}, {}
+	table.clear(board)
 end
 
 local HINA = 1 -- djs[1], always (B2B's rotation)

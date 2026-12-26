@@ -35,8 +35,8 @@
 --          Kitchen.claimPlate on FoodBus.kitchen (the live Kitchen), its claim's finish Service.finish(k.q, ticket.job)
 --          and unclaim Kitchen.unclaim(k, ticket), each skipped once FoodBus.kitchen is another (a new Building
 --          dropped the ticket); nil where any of them is absent or fails, so the chef finds no plate and nods
---   guestSet: the club's guest set (56, 72; 6b2 interfaces 15), ServerScriptService.DalbitClub.GuestSet's start, stop
---          and showing, found on each call; nil where it is absent or fails (showing nil: no club to lend a body to)
+--   guestSet: the club's guest set (56, 72; 6b2 interfaces 15), ServerScriptService.DalbitClub.GuestSet's start, stop,
+--          revoke and showing, found on each call; nil where it is absent or fails (showing nil: no club to lend a body to)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -263,7 +263,12 @@ local function clubGuest(name: string): (...unknown) -> unknown
 		return res
 	end
 end
-local guestSet = { start = clubGuest("start"), stop = clubGuest("stop"), showing = clubGuest("showing") }
+local guestSet = {
+	start = clubGuest("start"),
+	stop = clubGuest("stop"),
+	revoke = clubGuest("revoke"),
+	showing = clubGuest("showing"),
+}
 
 -- the star prompts' presses go to the runtime made below (its interact, set once it is made)
 type Interact = (player: Player, starId: string, action: string) -> unknown
@@ -290,6 +295,7 @@ local Celeb = CelebRuntime.new({
 	prompts = prompts,
 	kitchen = kitchen,
 	guestSet = guestSet,
+	warn = warn,
 })
 interact = Celeb.interact
 

@@ -16,7 +16,7 @@
 --                                 -- (builder2's Kitchen.claimPlate, 6b2 interfaces 13: a claim { seconds (the
 --                                 -- ticket's plate seconds), finish() (Service.finish), unclaim() }; without it no
 --                                 -- star goes into the kitchen), now() (seconds, the kitchen's clock too; os.clock
---                                 -- where absent) and guestSet { start(body, star, opts), stop(star), showing(star) }
+--                                 -- where absent), warn(message) and guestSet { start(body, star, opts), stop(star, loan), showing(star, loan), revoke(loan) }
 --                                 -- (the club's GuestSet, 56 and 72, 6b2 interfaces 15: the set star's own body lent
 --                                 -- to the club at its hand-over point; showing nil where there is no club)
 -- A runtime R:
@@ -85,7 +85,7 @@
 -- or with its party's own walk where that moved on meanwhile; the bodyguards that followed it follow it back to their
 -- stands), and optionally lobby() (the bodies of its fans and photographer standing in the lobby, a list of Models; nil
 -- or empty where none stands) and stepBack(back, hold) (those bodies step back studs and return after hold seconds,
--- returning how many stepped), and optionally inClub() (its party staying in its ECLIPSE leg) and lend(starId) (the star's body, the
+-- returning how many stepped), and optionally inClub() (its party staying in its ECLIPSE leg) and lend(starId, loan) (the star's body, the
 -- house's NPC, handed to the club: the house leaves it alone and holds its party's stay till back(starId));
 -- play(name, starId, weight) plays at weight (0..1).
 local CelebRuntime = {}
@@ -195,7 +195,7 @@ function CelebRuntime.new(deps)
 	local function stopSet(v)
 		local s = v.set
 		if s and s.phase == "Lent" and deps.guestSet then
-			deps.guestSet.stop(s.star)
+			deps.guestSet.stop(s.star, s.loan)
 		end
 		if s then
 			railBack(s)
@@ -274,9 +274,12 @@ function CelebRuntime.new(deps)
 	end
 
 	function R.gone(v)
-		stopSet(v)
-		if v.set then
-			v.set.phase = "Done"
+		local set = v.set
+		if set and set.loan ~= nil then
+			set.loan.revoke()
+			railBack(set)
+		elseif set then
+			set.phase = "Done"
 		end
 		local i = table.find(visits, v)
 		if i then
@@ -680,7 +683,7 @@ function CelebRuntime.new(deps)
 	-- club has it, the rail group's members (the star's guestSet.rail) of the visits staying in the house (seated or in
 	-- the club) and not sent home walk to the rail spots (cfg.GuestSet.rail, one each, claimed as railKey .. i) and play
 	-- one of cfg.GuestSet.moves every cfg.GuestSet.gap seconds there; rail[id] = { visit, spot, phase (Walk, There or
-	-- Done), at }. Once the club gives the body back (showing false) the star rejoins its party (back: its stay, or the
+	-- Done), at }. Once the club calls returned the star rejoins its party (back: its stay, or the
 	-- party's leave), and the members theirs
 	local function staying(w)
 		local h = w.handle
@@ -742,6 +745,38 @@ function CelebRuntime.new(deps)
 		end
 	end
 
+	-- One table travels with the loan through the house, the adapter and the club's board.
+	-- Only its completion can hand control back. A refused start never left the house.
+	local function lend(s, h, gs)
+		local loan = { warned = false }
+		s.loan = loan
+		local function returned()
+			if s.loan ~= loan then
+				return
+			end
+			s.phase, s.loan = "Done", nil
+			railBack(s)
+			h.back(s.star, loan)
+		end
+		loan.returned = returned
+		function loan.revoke(): boolean
+			if s.loan == loan and gs.revoke(loan) ~= true and not loan.warned then
+				loan.warned = true
+				deps.warn("CelebRuntime: club did not release " .. s.star)
+			end
+			return s.loan ~= loan
+		end
+		local body = h.lend(s.star, loan)
+		if body == nil then
+			s.phase, s.loan = "Done", nil
+			h.back(s.star)
+		elseif gs.start(body, s.star, loan) == true then
+			s.phase = "Lent"
+		else
+			returned()
+		end
+	end
+
 	local function setStep(v, t)
 		local s, h, gs = v.set, v.handle, deps.guestSet
 		if s == false or (s and s.phase == "Done") then
@@ -772,25 +807,17 @@ function CelebRuntime.new(deps)
 			if there == nil then
 				return
 			end
-			local body = there and h.lend(s.star)
-			if body and gs.start(body, s.star, {}) == true then
-				s.phase = "Lent"
+			if there then
+				lend(s, h, gs)
 			else
 				h.back(s.star)
 				s.phase = "Done"
 			end
 		elseif s.phase == "Lent" then
-			if gs.showing(s.star) then
-				if v.home then
-					railBack(s)
-				else
-					railStep(v, s, t)
-				end
-			else
-				-- given back at the hand-over point: the star rejoins its party, the members theirs
+			if v.home then
 				railBack(s)
-				h.back(s.star)
-				s.phase = "Done"
+			else
+				railStep(v, s, t)
 			end
 		end
 	end

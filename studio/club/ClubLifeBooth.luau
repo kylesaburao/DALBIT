@@ -104,20 +104,31 @@ function ClubLifeBooth.handover(S: S, to: number)
 	if inc == nil or inc == out then
 		return
 	end
+	local incoming, outgoing = inc.guestRequest, out.guestRequest
+	local gen = S.endGen
+	local function interrupted(): boolean
+		return gen ~= S.endGen or incoming ~= inc.guestRequest or outgoing ~= out.guestRequest
+	end
 	if S.primary ~= ClubLifeBooth.guestIndex(S) then
 		Speech.setEnd(S, out)
 	end
-	local gen = S.endGen
+	if interrupted() then
+		return
+	end
 	local slots, after, up, trader = handoverPlan(S, to)
 	local deck, wait = B.Deck, B.Wait[slots[to]]
 	local line = if trader ~= nil then B.Lane else B.Back
 	local into = B.Wait[after[S.primary]]
 	-- the slots first: each DJ's DjSlot shows its new one as its walk ends
 	for i, d in S.djs do
-		d.slot = after[i]
+		if d == out and trader ~= nil then
+			d.slot = slots[to]
+		elseif d ~= trader then
+			d.slot = after[i]
+		end
 	end
 	Dj.djWalk(S, out, { S.geo.djSpot(deck), S.geo.djSpot({ line, deck[2] }) }, S.geo.boothFacing)
-	if gen ~= S.endGen then
+	if interrupted() then
 		return -- the event ended under it (eventEnded takes over)
 	end
 	-- a trading outgoing DJ waits on the lane for the trader to clear the back line, then steps forward
@@ -130,6 +141,9 @@ function ClubLifeBooth.handover(S: S, to: number)
 		{ npc = out, pts = outPts, face = S.geo.boothFacing },
 	}
 	if trader ~= nil then
+		-- Until this coordinated step the trader is still standing on its original side.
+		out.slot = slots[up]
+		trader.slot = after[up]
 		local from, to2 = B.Wait[slots[up]], B.Wait[after[up]]
 		local pts = {
 			S.geo.djSpot(from),
@@ -141,12 +155,12 @@ function ClubLifeBooth.handover(S: S, to: number)
 		table.insert(walks, w)
 	end
 	Dj.djWalks(S, walks)
-	if gen ~= S.endGen then
+	if interrupted() then
 		return
 	end
 	if trader ~= nil then
 		Dj.djWalk(S, out, { S.geo.djSpot({ line, into[2] }), S.geo.djSpot(into) }, S.geo.boothFacing)
-		if gen ~= S.endGen then
+		if interrupted() then
 			return
 		end
 	end
@@ -210,8 +224,12 @@ end
 local function leadToDeck(S: S, lead: State.Npc, wait: number)
 	local at = feetPlan(S, lead)
 	if math.abs(at[1] - B.Deck[1]) + math.abs(at[2] - B.Deck[2]) > 0 then
+		local request = lead.guestRequest
 		lead.moving = true
 		task.wait(wait)
+		if request ~= lead.guestRequest or S.djs[S.primary] ~= lead then
+			return
+		end
 		Dj.djWalk(S, lead, { S.geo.djSpot(at), S.geo.djSpot(B.Deck) }, S.geo.boothFacing)
 	else
 		standStill(lead)
@@ -224,16 +242,25 @@ function ClubLifeBooth.leave(S: S, booth: number)
 		slots[i] = d.slot
 	end
 	local held = booth == S.primary
+	local incoming = slots[booth] == DECK
 	local after, primary = B2B.leave(slots, S.primary, booth, DECK)
 	table.remove(S.djs, booth)
 	S.primary = primary
 	local lead = S.djs[primary]
-	if not held or lead == nil or lead.slot == DECK then
-		return -- the primary stays, or a handover under way already walks the new one to the deck
+	if lead == nil or (not held and not incoming) then
+		return
+	end
+	if lead.slot == DECK then
+		-- The outgoing guest left mid-handover. The incoming walk may still be under way.
+		Dj.setRole(lead, PRIMARY)
+		if not lead.moving then
+			task.spawn(leadToDeck, S, lead, 0)
+		end
+		return
 	end
 	-- the deck's holder gone: nobody to clear the deck, so the new primary walks to it at once
 	Dj.cancelWalk(lead)
-	lead.slot = after[primary]
+	lead.slot = if incoming then DECK else after[primary]
 	Dj.setRole(lead, PRIMARY)
 	task.spawn(leadToDeck, S, lead, 0)
 end

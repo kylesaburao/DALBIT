@@ -656,27 +656,39 @@ test(
 -- nil with no club
 local function clubStub(present: boolean)
 	local c = { calls = {}, shown = {}, body = nil :: any, refuse = false }
-	function c.start(body, star)
+	function c.start(body, star, loan)
 		table.insert(c.calls, "start:" .. star)
 		if c.refuse then
 			return nil
 		end
 		c.body = body
-		c.shown[star] = true
+		c.shown[star] = loan
 		return true
 	end
 	function c.stop(star)
 		table.insert(c.calls, "stop:" .. star)
-		return c.shown[star] == true
+		return c.shown[star] ~= nil
 	end
 	function c.showing(star)
 		if not present then
 			return nil
 		end
-		return c.shown[star] == true
+		return c.shown[star] ~= nil
 	end
 	function c.give(star)
+		local loan = c.shown[star]
 		c.shown[star] = nil
+		loan.returned()
+	end
+	function c.revoke(loan)
+		for star, request in c.shown do
+			if request == loan then
+				table.insert(c.calls, "revoke:" .. star)
+				c.give(star)
+				return true
+			end
+		end
+		return false
 	end
 	return c
 end
@@ -840,7 +852,7 @@ test(
 		h2.walks.hexa.there = true
 		R2.step(nil)
 		R2.gone(v2)
-		eq(club2.calls[2], "stop:hexa", "its party gone: stopped")
+		eq(club2.calls[2], "revoke:hexa", "its party gone: revoked")
 	end
 )
 

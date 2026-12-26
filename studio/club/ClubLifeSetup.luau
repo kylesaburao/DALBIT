@@ -25,7 +25,7 @@
 --       -- S.eventGen, each end in S.endGen, which starts ClubLifeBooth.eventEnded but while the zone is handed to a
 --       -- player DJ (ClubLifeHold.handed: Hina stays aside and the B2B DJs' trips take them out; her walk back at the
 --       -- release, ClubLifeDeck, makes her primary), the drop signal and the guest set's end
---   ClubLifeSetup.teardown(S)         -- the Script is going: the crowd and the client values removed, its NPCs'
+--   ClubLifeSetup.teardown(S)         -- the Script is going: loans returned first, the crowd and the client values removed, its NPCs'
 --       -- seats and spots freed, its held doors let go (ClubLifeDoors.stop), its connections disconnected, the thrown
 --       -- sticks taken down (ClubThrow.stop), the guest set's flag cleared on the event's folder, which outlives the
 --       -- Script (ClubLifeGuest.flag)
@@ -162,6 +162,7 @@ function ClubLifeSetup.event(S: S)
 end
 
 function ClubLifeSetup.teardown(S: S)
+	D.GuestSet.shutdown()
 	S.crowd:Destroy()
 	S.config:Destroy()
 	for _, npc in S.npcs do
