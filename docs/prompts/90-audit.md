@@ -1,0 +1,28 @@
+# Brief 90 — December engineering audit
+
+```text
+“Resume with priority one bug planning and fixing. Use Astra 6.3 Medium agents for planning implementation, seperate astra for validating plans, seperate astra for implementing plans, seperate astra for code reviewing.”
+
+Use docs/BUILDER.md, docs/ops/rules.md and docs/ops/codex.md. Read
+docs/reviews/astra-persistent-4437a1708-20261226T054101Z/summary.md
+sections 6, 14 and 15, verification.md and the linked reports. Base 3bbb9e388
+has no studio or tools changes from 4437a1708. Track all 525 register rows
+by original IDs. Recheck against current code, retain aliases and distinguish
+reproduced failures from conditions requiring Play or measurement.
+
+Start with the highest risk of loss. Profile, gifts and work use TestPlace,
+repository tools work offline, and gameplay uses TestPlace2 and TestPlace3.
+The director assigns each Play and holds MOONLIGHT. Never change HttpEnabled,
+never load code over HTTP. No production purchases, data writes, enabling
+settlement, protected gate changes, or changes to approved visual designs.
+Use isolated stores and disposable Git fixtures. Keep every unrelated ref,
+file and staged change intact. No Computer Use.
+
+Use distinct Astra 6.3 Medium agents for each of the four stages per fix.
+Validate each plan against current source before implementation in its own
+worktree. Run focused regressions and required checks, then independently
+review the diff. Report original IDs, files, revision, test commands and
+results, remaining uncertainty and any Play checklist to the director.
+Handoff workflow: assessed applicable (multi-phase audit); excluded at the user's request.
+“No, keep the existing project process”
+```
