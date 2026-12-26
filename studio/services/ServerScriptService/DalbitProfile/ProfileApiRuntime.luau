@@ -208,6 +208,7 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			authoritative = s.session.ledger.loaded,
 			sessionOnly = d.sessionOnly == true,
 			canGiftMoon = d.canGiftMoon,
+			acceptingWork = s.ready and not s.leaving,
 			nightsOut = Rules.stat(v, ProfileKinds.Stat.NightsOut),
 			meals = Rules.stat(v, ProfileKinds.Stat.Meals),
 			umbraFound = v.umbra ~= nil,

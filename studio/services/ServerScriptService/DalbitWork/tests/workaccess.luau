@@ -67,7 +67,20 @@ local function access(reads: { [any]: any }): (WorkAccess.Access, { string })
 		said
 end
 
-test("STAFF may work a locked role before their profile loads", function()
+test("a free role and STAFF both need an accepting ledger to book", function()
+	local reads: { [any]: any } = {}
+	local a = access(reads)
+	for _, worker in { player("Fresh", false), player("Staff", true) } do
+		eq(a.mayRole(worker, FREE_ROLE), true, "eligible")
+		eq(a.canBook(worker), false, "no profile yet")
+		reads[worker] = { acceptingWork = true, authoritative = false }
+		eq(a.canBook(worker), true, "ready after failed read")
+		reads[worker].acceptingWork = false
+		eq(a.canBook(worker), false, "leaving")
+	end
+end)
+
+test("STAFF are eligible for a locked role before their profile loads", function()
 	-- catches a staff player refused the DJ line by start-up order (the profile still loading)
 	local staff = player("Staff", true)
 	local a, said = access({})

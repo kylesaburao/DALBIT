@@ -6,7 +6,7 @@
 --
 --   DeckSeats.new(ctx) -> DeckHooks.WorkSeam   ctx: Ctx below
 --   seat(player, chipId, retireNpc, apart) -> boolean   a line chip (WorkConfig.Chips' line) only: true at once when the
---                                 player is on it already; a player on another shift is clocked out of it (the plain
+--                                 player is on it already; once the profile accepts bookings, another shift ends (the plain
 --                                 clock-out) first; then ctx.seat books it (WorkShifts.seat). Every refusal is warned
 --   unseat(player, line, outcome)  a DJ shift on a line chip ends: Completed and Forfeit clock out with that
 --                                 WorkNames.ClockOutWhy, Left with none (the plain clock-out); an unknown outcome is warned
@@ -35,6 +35,7 @@ export type Ctx = {
 	seat: (player: Player, chip: WorkConfig.Chip, retireNpc: boolean, apart: boolean) -> boolean, -- WorkShifts.seat
 	clockOut: (player: Player, line: string?, why: string?) -> (), -- WorkShifts.clockOut
 	renew: (player: Player, why: string?) -> (), -- WorkShifts.renew
+	canBook: (player: Player) -> boolean, -- WorkAccess.canBook, separate from DJ earnings eligibility
 	mayRole: (player: Player, role: string) -> boolean, -- WorkAccess.mayRole
 	done: (player: Player, verb: string) -> (), -- Work.server's: a job's stat and MOON, the idle clock restarted
 	say: (key: string, message: string) -> (),
@@ -72,6 +73,8 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 		local shift = ctx.book.shifts[player]
 		if shift ~= nil and shift.chip == chip.id then
 			return true
+		elseif not ctx.canBook(player) then
+			return false
 		elseif shift ~= nil then
 			ctx.clockOut(player, nil, nil)
 		end
@@ -103,6 +106,9 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 	local function renew(player: Player): boolean
 		if djChip(player) == nil then
 			ctx.say("renew:off", MODULE .. "renew asked for a player on no DJ shift; nothing changed")
+			return false
+		end
+		if not ctx.canBook(player) then
 			return false
 		end
 		ctx.renew(player, completedWhy(player))

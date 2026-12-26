@@ -2,14 +2,16 @@
 -- WorkAccess: the one seam between a WORK shift and the profile (brief 61 items 34 and 35, no trial): which chips a player
 -- may take (the role locks), the rank word of a role, the piping its uniform wears. It reads ProfileApi.read(player) (the
 -- roster roles the profile reports usable, and each ladder's rank) and nowhere else in the profile. A role with no lock
--- is free and needs no profile; STAFF (the Player attribute Kit.Atmosphere.Staff.attribute, the profile's own staff test)
--- may work every role, profile loaded or not; any other locked role is usable once the profile says so (opened with MOON,
+-- is free; STAFF (the Player attribute Kit.Atmosphere.Staff.attribute, the profile's own staff test)
+-- is eligible for every role; any other locked role is usable once the profile says so (opened with MOON,
 -- held by its pass, with a saved shift) and is not while the profile has not loaded. ModuleScript at
 -- ServerScriptService.DalbitWork.WorkAccess. Offline test: tests/workaccess.luau.
 --
 --   WorkAccess.new(ctx) -> Access   ctx: { api (ProfileApi: read), kit (Kit.Profile's RoleLocks and Ranks, Kit.Store's Passes
 --                                   and PassOrder, Kit.Atmosphere.Staff's attribute), say }
 --   access.read(player) -> Read?    the profile's read, nil while it has none; callers read once and pass it on
+--   WorkAccess.accepting(read) -> boolean   a ready ledger can earn even after a failed read, until departure
+--   access.canBook(player) -> boolean   checks the current ledger before a new booking, including a DJ takeover
 --   access.may(player, chip) -> boolean   whether the player may take the chip: a free role, or a usable one
 --   access.mayRole(player, role) -> boolean   the same for a roster role (DeckHooks.may: a DJ who may not earns nothing)
 --   access.locks(read, chips) -> ({ [chipId]: lockKey }, { WorkLocks.Row })   the chips locked for the player and the UNLOCK
@@ -33,6 +35,7 @@ export type Chip = WorkLocks.Chip
 export type Ctx = { api: Api, kit: Kit, say: (reason: string, message: string) -> () }
 export type Access = {
 	read: (player: Player) -> Read?,
+	canBook: (player: Player) -> boolean,
 	may: (player: Player, chip: Chip) -> boolean,
 	mayRole: (player: Player, role: string) -> boolean,
 	locks: (read: Read?, chips: { Chip }) -> ({ [string]: string }, { WorkLocks.Row }),
@@ -53,6 +56,10 @@ local function usableSet(read: Read?): { [string]: boolean }?
 	return set
 end
 
+function WorkAccess.accepting(read: Read?): boolean
+	return read ~= nil and read.acceptingWork == true
+end
+
 function WorkAccess.new(ctx: Ctx): Access
 	local locks = ProfileLocks.new(ctx.kit.Profile.RoleLocks)
 	local ranks = ProfileRanks.new(ctx.kit.Profile.Ranks)
@@ -61,12 +68,22 @@ function WorkAccess.new(ctx: Ctx): Access
 	function access.read(player: Player): Read?
 		return ctx.api.read(player)
 	end
+	function access.canBook(player: Player): boolean
+		if WorkAccess.accepting(access.read(player)) then
+			return true
+		end
+		ctx.say(
+			"booking:" .. player.Name,
+			"DalbitWork.WorkAccess: profile not accepting new shifts for " .. player.Name
+		)
+		return false
+	end
 	function access.mayRole(player: Player, role: string): boolean
 		if locks.keyOf(role) == nil then
 			return true
 		end
 		if player:GetAttribute(ctx.kit.Atmosphere.Staff.attribute) == true then
-			return true -- STAFF works every role, before and after the profile loads
+			return true -- STAFF bypasses role locks
 		end
 		local read = access.read(player)
 		if read == nil then

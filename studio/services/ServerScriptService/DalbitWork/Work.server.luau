@@ -299,6 +299,7 @@ scope:add(DeckHooks.attachWork(DeckSeats.new({
 	seat = shifts.seat,
 	clockOut = shifts.clockOut,
 	renew = shifts.renew,
+	canBook = access.canBook,
 	mayRole = access.mayRole,
 	done = done,
 	say = say,

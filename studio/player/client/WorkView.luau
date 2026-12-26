@@ -14,7 +14,7 @@
 --                                          nil when raw is no State
 --   rules.groups(view, barred?) -> { Group }   the WORK panel: each group in T.Groups' order with its chips { id, word,
 --                                          state, look (a HudNames state: Lit the chip on shift, Rest an OPEN chip,
---                                          Unavailable a FULL or a LOCKED chip: T.Locked), tap (a Tap name, or nil) }; a group
+--                                          Unavailable while loading, FULL or LOCKED), tap (a Tap name, or nil) }; a group
 --                                          without chips left out. A chip in N.State.Line (the line chip, always) reads
 --                                          T.JoinLine at rest and its tap is ClockIn from any shift (the server sends it to
 --                                          the line); while the player is barred from the line after a skip (barred: the bar's
@@ -366,6 +366,7 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 					end
 					local state = if locked
 						then T.Locked
+						elseif s.state == N.State.Loading then T.Loading
 						elseif isBarred then string.format(T.BackIn, barred)
 						elseif isLine then T.JoinLine
 						elseif isOpen then T.Open
