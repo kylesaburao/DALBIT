@@ -219,7 +219,7 @@ function FoodSittingsModule.new(m: any, world: any, st: State, grill: any, table
 	end
 
 	local function retire(key: string, s: FoodState.TableState, anchor: Inst, prior: FoodState.Vacancy?)
-		local entries = if prior ~= nil then prior.entries else tablets.loose(key)
+		local entries: { Inst } = if prior ~= nil then prior.entries else tablets.loose(key)
 		for _, entry in entries do
 			if st.tables[key] ~= s or registered(key) ~= anchor or protected(key, prior) then
 				break
