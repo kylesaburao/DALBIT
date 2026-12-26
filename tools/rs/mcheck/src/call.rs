@@ -68,13 +68,12 @@ pub fn write(mut request: Request, caller: &Caller, env: &Env) -> Result<Written
         start.branch = root::branch(&caller.cwd);
     }
     let writer = writer(&request, env, &root)?;
-    let journal = journal::path(&root, &writer);
     let task = request.task.as_deref();
-    let line = journal::append(&journal, |seq| {
-        event::render(&writer, seq, &event::now(), task, &request.kind)
+    let (journal, line) = journal::write(&root, &writer, |physical, seq| {
+        event::render(physical, seq, &event::now(), task, &request.kind)
     })
     .map_err(|source| McheckError::Journal {
-        path: journal.clone(),
+        path: journal::dir(&root),
         source,
     })?;
     Ok(Written { root, journal, line })

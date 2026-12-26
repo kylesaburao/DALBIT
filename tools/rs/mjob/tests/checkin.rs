@@ -44,7 +44,7 @@ fn run(fixture: &Fixture, settings: Settings) -> (runner::Outcome, Vec<String>) 
     };
     let outcome = runner::run(&config, &request, &mut std::io::sink()).unwrap();
     let root = Path::new(settings.root.as_ref().unwrap());
-    let journal = root.join("status/journal").join(format!("{CHECKIN_WRITER}.jsonl"));
+    let journal = mcheck::journal::current_path(root, CHECKIN_WRITER).unwrap().unwrap();
     let lines = fs::read_to_string(journal)
         .unwrap()
         .lines()

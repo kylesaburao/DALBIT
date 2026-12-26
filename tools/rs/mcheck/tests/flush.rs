@@ -340,12 +340,25 @@ fn if_due_skips_silently_while_the_lock_is_held_or_a_flush_is_recent() {
     assert!(due::read_stamp(&s.stamp()).unwrap() > old);
 }
 
-/// Every journal line of `a` is on the branch, in order.
+/// Each journal's complete rows appear byte-for-byte in the matching progress file, in order.
 fn all_flushed(s: &Setup) {
-    let journal_text = fs::read_to_string(journal(&s.root, "a")).unwrap();
+    let mut expected = std::collections::BTreeMap::<String, String>::new();
+    for file in fs::read_dir(mcheck::journal::dir(&s.root)).unwrap() {
+        let path = file.unwrap().path();
+        let name = path.file_name().unwrap().to_str().unwrap();
+        for row in fs::read_to_string(&path).unwrap().split_inclusive('\n') {
+            let day = &mcheck::json::plain_string_field(row, "t").unwrap()[..10];
+            expected
+                .entry(format!("progress/{day}/{name}"))
+                .or_default()
+                .push_str(row);
+        }
+    }
     let files = git(&s.origin, &["ls-tree", "-r", "--name-only", "progress"]);
-    let all: String = files.lines().map(|path| s.shown(path)).collect();
-    assert_eq!(all, journal_text);
+    assert_eq!(files.lines().count(), expected.len());
+    for path in files.lines() {
+        assert_eq!(s.shown(path), expected[path]);
+    }
 }
 
 /// Catches a due call that starts no self-flush, or whose self-flush waits an interval first: the interval is longer
@@ -733,4 +746,59 @@ fn progress_push_does_not_follow_unrelated_tags() {
     s.flush(&[]);
     assert_eq!(git(&s.origin, &["tag", "--list"]), "");
     assert_eq!(s.commits(), 2);
+}
+
+fn local_note(s: &Setup) -> mcheck::call::Written {
+    use mcheck::{call, cli};
+    let caller = cli::Caller {
+        cwd: s.root.clone(),
+        host_pid: std::process::id(),
+    };
+    let args = ["note", "task", "event", "--writer", "a"].map(str::to_owned);
+    let cli::Command::Event(request) = cli::parse(&args, &caller).unwrap() else {
+        unreachable!()
+    };
+    call::write(request, &caller, &call::Env::default()).unwrap()
+}
+
+#[test]
+fn independent_checkouts_publish_new_and_legacy_rows_once() {
+    let a = Setup::new("generations-a");
+    let mut b = Setup::new("generations-b");
+    git(&b.root, &["remote", "set-url", "origin", a.origin.to_str().unwrap()]);
+    b.origin = a.origin.clone();
+    let legacy = line("a", 1, FIRST);
+    append(&a.root, "a", std::slice::from_ref(&legacy));
+    let one = local_note(&a);
+    a.flush(&[]);
+    let two = local_note(&b);
+    b.flush(&[]);
+    b.flush(&[]);
+    assert_ne!(one.journal.file_name(), two.journal.file_name());
+    assert_eq!(a.shown(FILE_A), legacy);
+    assert_eq!(a.commits(), 2);
+    for row in [one, two] {
+        let day = &mcheck::json::plain_string_field(&row.line, "t").unwrap()[..10];
+        let path = format!("progress/{day}/{}", row.journal.file_name().unwrap().to_str().unwrap());
+        assert_eq!(a.shown(&path), row.line);
+    }
+}
+
+#[test]
+fn truncated_published_history_is_preserved_and_blocks_flush_after_rotation() {
+    let s = Setup::new("truncated-generation");
+    let first = local_note(&s);
+    let second = local_note(&s);
+    s.flush(&[]);
+    fs::write(&first.journal, &first.line).unwrap();
+    let third = local_note(&s);
+    assert_ne!(first.journal, third.journal);
+    let before = state(&s);
+    s.refuse();
+    assert_eq!(state(&s), before);
+    assert_eq!(fs::read_to_string(first.journal).unwrap(), first.line);
+    assert_eq!(fs::read_to_string(third.journal).unwrap(), third.line);
+    let files = git(&s.origin, &["ls-tree", "-r", "--name-only", "progress"]);
+    let all: String = files.lines().map(|path| s.shown(path)).collect();
+    assert_eq!(all, first.line + &second.line);
 }

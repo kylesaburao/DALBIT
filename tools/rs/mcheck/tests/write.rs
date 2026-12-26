@@ -33,28 +33,34 @@ fn concurrent_writers_with_one_name_get_strictly_increasing_seqs_and_whole_lines
         handle.join().unwrap();
     }
     let lines = lines(&root, "w");
+    let file = journal(&root, "w");
+    let physical = file.file_stem().unwrap().to_str().unwrap();
+    assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1);
     assert_eq!(lines.len(), THREADS * CALLS);
     for (index, line) in lines.iter().enumerate() {
         assert!(mcheck::json::is_object(line), "{line}");
         let seq = int(line, "seq");
         assert_eq!(seq, index as u64 + 1, "{line}");
-        assert!(line.starts_with(&format!("{{\"id\":\"w:{seq}\",\"writer\":\"w\",\"seq\":{seq},")));
+        assert!(line.starts_with(&format!(
+            "{{\"id\":\"{physical}:{seq}\",\"writer\":\"{physical}\",\"seq\":{seq},"
+        )));
     }
 }
 
 #[test]
 fn a_trailing_half_written_line_is_left_alone_and_the_new_line_starts_fresh() {
     let root = test_dir("partial");
-    let whole = "{\"id\":\"w:4\",\"writer\":\"w\",\"seq\":4,\"t\":\"2026-11-11T00:00:00.000Z\",\"task\":\"t\",\"kind\":\"note\",\"text\":\"x\"}\n";
+    assert!(run(&root, &["note", "t", "first", "--writer", "w"]).status.success());
+    let file = journal(&root, "w");
+    let whole = fs::read_to_string(&file).unwrap();
     let partial = "{\"id\":\"w:5\",\"writer\":\"w\",\"se";
-    fs::create_dir_all(journal(&root, "w").parent().unwrap()).unwrap();
-    fs::write(journal(&root, "w"), format!("{whole}{partial}")).unwrap();
+    fs::write(&file, format!("{whole}{partial}")).unwrap();
     let output = run(&root, &["note", "t", "after the cut", "--writer", "w"]);
     assert_eq!(output.status.code(), Some(WRITTEN_EXIT));
     let lines = lines(&root, "w");
     assert_eq!(lines.len(), 3);
     assert_eq!(lines[1], partial);
-    assert_eq!(int(&lines[2], "seq"), 5);
+    assert_eq!(int(&lines[2], "seq"), 2);
     assert!(lines[2].ends_with("\"text\":\"after the cut\"}"));
     let text = fs::read_to_string(journal(&root, "w")).unwrap();
     assert!(text.ends_with("}\n"));
@@ -136,23 +142,37 @@ fn the_writer_comes_from_the_flag_the_env_the_start_owner_or_anon() {
     assert_eq!(output.status.code(), Some(WRITTEN_EXIT));
     let needs = &lines(&root, "main")[0];
     assert!(needs.contains("\"seq\":1,\"t\":"));
-    assert!(needs.ends_with("\"kind\":\"needs-user\",\"nid\":\"main:1\",\"text\":\"upload the decal\"}"));
+    let id = mcheck::json::plain_string_field(needs, "id").unwrap();
+    assert!(needs.ends_with(&format!(
+        "\"kind\":\"needs-user\",\"nid\":\"{id}\",\"text\":\"upload the decal\"}}"
+    )));
     assert!(!needs.contains("\"task\""));
-    let clear = ["needs-user", "--clear", "main:1", "--writer", "main"];
-    assert_eq!(run(&root, &clear).status.code(), Some(WRITTEN_EXIT));
-    assert!(lines(&root, "main")[1].ends_with("\"kind\":\"needs-user-clear\",\"nid\":\"main:1\"}"));
+    for nid in [id, "main:1"] {
+        let clear = ["needs-user", "--clear", nid, "--writer", "main"];
+        assert_eq!(run(&root, &clear).status.code(), Some(WRITTEN_EXIT));
+        assert!(
+            lines(&root, "main")
+                .last()
+                .unwrap()
+                .ends_with(&format!("\"kind\":\"needs-user-clear\",\"nid\":\"{nid}\"}}"))
+        );
+    }
 }
 
 #[test]
 fn a_writer_with_a_dot_keeps_its_whole_name_and_dot_names_are_refused() {
     let root = test_dir("dotted");
-    for writer in ["a", "a.b", "a.c"] {
+    for writer in ["a", "a.b", "a.c", "A"] {
         let output = run(&root, &["note", "t", writer, "--writer", writer]);
         assert_eq!(output.status.code(), Some(WRITTEN_EXIT));
     }
-    for writer in ["a", "a.b", "a.c"] {
+    for writer in ["a", "a.b", "a.c", "A"] {
         let lines = lines(&root, writer);
         assert_eq!(lines.len(), 1, "{writer}");
+        let path = journal(&root, writer);
+        let physical = path.file_stem().unwrap().to_str().unwrap();
+        assert!(physical.starts_with(&format!("{writer}-")));
+        let writer = physical;
         assert!(lines[0].starts_with(&format!("{{\"id\":\"{writer}:1\",\"writer\":\"{writer}\",")));
     }
     for writer in [".", ".."] {
@@ -174,4 +194,26 @@ fn torn_final_newline_reserves_the_completed_event_id() {
     assert_eq!(int(&events[0], "seq"), 1);
     assert_eq!(int(&events[1], "seq"), 2);
     assert!(events[1].contains("\"kind\":\"done\""));
+}
+
+#[test]
+fn independent_roots_and_a_lost_file_get_distinct_names() {
+    let writer = "x".repeat(mcheck::names::WRITER_MAX);
+    let mut names = std::collections::BTreeSet::new();
+    for name in ["new-a", "new-b"] {
+        let root = test_dir(name);
+        for _ in 0..2 {
+            assert!(
+                run(&root, &["note", "task", "hello", "--writer", &writer])
+                    .status
+                    .success()
+            );
+            let path = journal(&root, &writer);
+            let physical = path.file_stem().unwrap().to_str().unwrap();
+            assert!(mcheck::names::is_writer(physical));
+            assert_eq!(physical.len(), mcheck::names::WRITER_MAX);
+            assert!(names.insert(physical.to_owned()));
+            fs::remove_file(path).unwrap();
+        }
+    }
 }
