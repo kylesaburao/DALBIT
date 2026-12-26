@@ -34,6 +34,7 @@ local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
 local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
 local LifeClub = require(DalbitNpcs.LifeClub) :: any
 local Visit = require(DalbitNpcs.LifeCelebParty) :: any
+local SeatAssignment = require("./SeatAssignment")
 local LifePoses = require("./LifePoses")
 local LifeBites = require("./LifeBites")
 
@@ -214,7 +215,9 @@ local function runWant(r: Walker, want: WantRecord): boolean
 	elseif want.kind == Want.Ride then
 		return ride(r, want)
 	elseif want.kind == Want.Seat then
-		return takeSeat(r, want.seat, want.force, want.to, walkOpts(want))
+		return takeSeat(r, want.seat, want.force, want.to, walkOpts(want), function()
+			return S.alive and SeatAssignment.current(r, want, S.host.bookingOf)
+		end)
 	elseif want.kind == Want.Club then
 		clubCycle(r, want)
 		return true

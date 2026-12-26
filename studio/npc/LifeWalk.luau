@@ -19,7 +19,7 @@
 --   LifeWalk.face(r, toward)     -- turn r where it stands to face a point
 --   LifeWalk.standUp(r)          -- off its seat (a bench seat the way it was taken, off by its end), its club seat's
 --                                -- claim given up
---   LifeWalk.takeSeat(r, seat, force, to, opts) -- walk to one of seat's approaches and sit (true when seated)
+--   LifeWalk.takeSeat(r, seat, force, to, opts, keep?) -- walk to one of seat's approaches and sit (true when seated)
 --   LifeWalk.benchOf(r, seat, fresh, leaving) -- seat's bench lookup (SeatGroups.bench) for r's sitting (BenchMemo,
 --                                -- on r.benchMemo): found afresh when fresh (a seat want), else the one kept for seat;
 --                                -- leaving (a stand-up) takes it, leaving the next seat's as it was; one sitting finds
@@ -403,9 +403,9 @@ end
 -- taken from its bench's seat with a near approach and slid into (NpcWalk.slide). Before sitting it waits its turn
 -- (the header's bench wait at most): a seat on a partymate's way further in waits for that one to slide past, and a
 -- slide waits for no one to sit on its way; a forced guest whose way is still taken is sat straight in.
-local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: any): boolean
+local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: any, keep: (() -> boolean)?): boolean
 	local npc = r.npc
-	if not seat.Parent then
+	if not seat.Parent or (keep and not keep()) then
 		return false
 	end
 	local bench = benchOf(r, seat, false)
@@ -415,7 +415,10 @@ local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: a
 	local at = nil
 	if not force then
 		for k = 1, math.min(#points, C.TargetTries) do
-			if go(r, points[k], C.SitReach, to, nil, opts) then
+			if keep and not keep() then
+				return false
+			end
+			if go(r, points[k], C.SitReach, to, keep, opts) then
 				at = points[k]
 				break
 			end
@@ -429,7 +432,7 @@ local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: a
 		at = points[1] or (first.Position - Vector3.new(0, first.Size.Y / 2, 0))
 		setOnto(r, at, first.Position)
 	end
-	if not atGoal(npc, at, C.SitReach) then
+	if (keep and not keep()) or not atGoal(npc, at, C.SitReach) then
 		return false
 	end
 	r.approach = at
@@ -441,10 +444,10 @@ local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: a
 	local function waiting(): boolean
 		return os.clock() < start + NpcSlide.queueWait(C.RegroupWait, C.SlideTime, NpcSlide.through(seat, slidesOf(r)))
 	end
-	while blocked() and waiting() do
+	while blocked() and waiting() and (not keep or keep()) do
 		task.wait(C.Tick)
 	end
-	if seat.Occupant or not atGoal(npc, at, C.SitReach) then
+	if (keep and not keep()) or seat.Occupant or not atGoal(npc, at, C.SitReach) then
 		return false
 	end
 	if bench and not SeatGroups.clear(bench, nil) then
@@ -455,7 +458,11 @@ local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: a
 	end
 	sitDown(npc, first)
 	task.wait(C.Tick)
-	if npc.humanoid.SeatPart == first and (not bench or NpcWalk.slide(npc, first, seat, bench.path)) then
+	local seated = (not keep or keep()) and npc.humanoid.SeatPart == first
+	if seated and bench then
+		seated = NpcWalk.slide(npc, first, seat, bench.path, keep) and (not keep or keep())
+	end
+	if seated then
 		r.seat = seat
 		animate(npc)
 		return true
@@ -465,8 +472,8 @@ local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: a
 end
 
 -- sitAt, with the sitting's bench lookup (benchOf) forgotten when it does not sit, so a later try finds it afresh
-local function takeSeat(r: Walker, seat: any, force: boolean?, to: string?, opts: any): boolean
-	local seated = sitAt(r, seat, force, to, opts)
+local function takeSeat(r: Walker, seat: any, force: boolean?, to: string?, opts: any, keep: (() -> boolean)?): boolean
+	local seated = sitAt(r, seat, force, to, opts, keep)
 	if not seated and r.benchMemo ~= nil then
 		BenchMemo.forget(r.benchMemo)
 	end
