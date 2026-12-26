@@ -256,10 +256,9 @@ status before relying on any saved session ID.
   `msizes snippet <disk.tsv> --kit-opts` giving the opts. If any differ, add a probe file to each affected folder, recheck, then delete the probes. After a clean full compare, a later move that only edits or adds files in existing folders checks just those folders (`msizes snippet <disk.tsv> --folder <name>`).
   If that doesn't heal it, the director reconnects. Anything that requires the missing or stale modules fails until then, so
   Play and publishing wait until every size matches.
-- **Two Rojo plugins loaded double every add** (MOONLIGHT, 2026-11-25: two "Rojo 7.7.1" widgets in PluginGuiService;
-  brief 85's landing arrived as 61 duplicate scripts with identical Source, edits single). A size compare with extra
-  same-name scripts in the folders a range added points to it. Resolve duplicate plugins with the user before the director reconnects through one
-  plugin. A single probe file then gives one instance, and one copy of each pair is deleted before the compare.
+- **Duplicate copies of one Rojo version** can double additions (brief 85, 61 duplicate scripts).
+  Resolve duplicate copies of the selected version with the user. Verify one instance per added script
+  in the size comparison. An older hidden widget alone does not establish duplicate sync.
 - **A stale duplicate can hide beside a synced script** (TestPlace3, 2026-11-09): ServerStorage.DalbitContext held two
   ModuleScripts named StreetKit, the Rojo one and an unmapped older copy left by an earlier build. Rojo keeps unknown
   instances, so the copy survives every sync, and a require by name may get it. When comparing the place with disk,
@@ -292,9 +291,10 @@ Studio, save or publish.
 
 1. **Target.** Follow [place access](place.md) in Edit with the holder between
    writes. Match `list_roblox_studios` by placeId to the launcher table,
-   checkout and project's `servePlaceIds`. Inspect the Rojo widget and
-   session lock. Stop on duplicate widgets, an unexpected endpoint or another
-   active session. Reuse a verified connection.
+   checkout and project's `servePlaceIds`. Reuse a verified connection. For a new
+   connection default to the newest installed Rojo version (compare version numbers).
+   Ignore hidden older widgets. Stop on duplicate copies of the selected version,
+   an unexpected endpoint or another active session. Never override a lock.
 2. **Connect.** On startup, restart or a confirmed drop, verify HTTP 200 at
    `localhost:<port>/api/rojo` for that checkout. In the plugin check
    Two-Way Sync is off and sync confirmation is on. Set and read back
