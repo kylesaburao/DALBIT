@@ -94,6 +94,49 @@ local function history(h: any, rows: { [string]: number }, daily: boolean)
 		)
 	end
 end
+-- Only GoalRules.ensure has the context to redraw NIGHT. An unfinished
+-- retired choice carries no payable completion and may precede a valid
+-- partner. Keep both entries until ensure can preserve that partner.
+local function choices(name: string, slot: Rules.Slot, pool: { string }, day: number, rows: { [string]: number })
+	local first = slot.goals[1]
+	assert(first ~= nil, "missing slot goal")
+	local primary = C.Tonight[first.id]
+	local repairable = name == N.Slot.Night and slot.done == false
+	local retired = repairable and (primary == nil or primary.requires == N.Need.Unavailable)
+	local either = primary ~= nil and primary.either == true
+	local size = #slot.goals
+	assert(size == (if either then 2 else 1) or (retired and size == 2), "invalid alternatives")
+	local done = false
+	for index, e in slot.goals do
+		local def = C.Tonight[e.id]
+		if repairable and def == nil then
+			assert(
+				type(e.id) == "string"
+					and e.id ~= ""
+					and C.Week[e.id] == nil
+					and C.First[e.id] == nil
+					and e.done == false
+					and e.have == 0
+					and e.seen == nil
+					and e.day == nil
+					and (index == 1 or either),
+				"ambiguous retired NIGHT entry"
+			)
+			continue
+		end
+		assert(
+			table.find(pool, e.id) ~= nil and (index == 1 or (e.id ~= first.id and def.either ~= true)),
+			"invalid slot goal"
+		)
+		entry(e, def, day)
+		assert(not (done and e.done), "multiple completed alternatives")
+		done = done or e.done
+		if not slot.done then
+			rows[e.id] = e.have
+		end
+	end
+	assert(slot.done == done, "slot completion mismatch")
+end
 local function daily(s: any): { [string]: number }
 	local t = s.tonight
 	assert(integer(t.day), "invalid day")
@@ -104,24 +147,8 @@ local function daily(s: any): { [string]: number }
 		local pool = C.Pools[name]
 		assert(pool ~= nil and type(slot.swapped) == "boolean", "invalid slot")
 		array(slot.goals)
-		local first = slot.goals[1]
-		assert(first ~= nil and C.Tonight[first.id] ~= nil, "missing slot goal")
-		assert(#slot.goals == (if C.Tonight[first.id].either then 2 else 1), "invalid alternatives")
-		local done = false
-		for index, e in slot.goals do
-			assert(
-				table.find(pool, e.id) ~= nil and (index == 1 or C.Tonight[e.id].either ~= true),
-				"invalid slot goal"
-			)
-			entry(e, C.Tonight[e.id], t.day)
-			assert(not (done and e.done), "multiple completed alternatives")
-			done = done or e.done
-			if not slot.done then
-				rows[e.id] = e.have
-			end
-		end
-		assert(slot.done == done, "slot completion mismatch")
-		all = all and done
+		choices(name, slot, pool, t.day, rows)
+		all = all and slot.done
 	end
 	assert(
 		t.slots[N.Slot.Table] ~= nil and t.slots[N.Slot.Night] ~= nil and t.allPaid == all,
