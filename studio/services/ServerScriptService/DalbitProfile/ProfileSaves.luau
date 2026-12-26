@@ -9,6 +9,8 @@
 --   schedule(player, s, delay): a save due `delay` seconds from now, unless one is due sooner. A scheduled save writes
 --     with Kit.Profile.SaveTries tries; a failed one warns (once until a save lands) and is due again AutosaveEvery
 --     later while the player stays.
+--   bookings (optional): drain the original session before leave. A missed deadline is reported,
+--     never an early verdict or release. Shutdown joins running leaves within the driver budget.
 --   leave(player, s): the leave (and shutdown) saves (ProfileLeave.settle: LeaveGrace, then up to LeaveRounds writes of
 --     LeaveTries tries LeaveGap apart). The state stays in `states`, taking grants, until they settle; a leave that
 --     can't save warns. Then the state goes with its gifts still held released (ProfileRules.release: their recipients
@@ -27,6 +29,7 @@
 -- Owner: the profile server. Values: Kit.Profile (SaveTries, AutosaveEvery, LeaveGrace, LeaveTries, LeaveGap,
 -- LeaveRounds). ModuleScript at ServerScriptService.DalbitProfile.ProfileSaves. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileSaves.luau. Offline test: tests/profile_saves.luau.
+local ProfileBookings = require("./ProfileBookings")
 local ProfileLeave = require("./ProfileLeave")
 local ProfileState = require("./ProfileState")
 local StoreSaves = require("./StoreSaves")
@@ -76,6 +79,7 @@ export type Rules = {
 	release: (session: any) -> { any },
 }
 export type Deps<P> = {
+	bookings: (() -> ProfileBookings.Api?)?,
 	store: DataStore?,
 	world: World?,
 	key: (player: P) -> string,
@@ -288,11 +292,27 @@ function ProfileSaves.new<P>(d: Deps<P>): Saves<P>
 		end)
 	end
 
+	local blocked: { [State]: boolean } = {}
 	local function leave(player: P, s: State)
 		if s.leaving then
 			return
 		end
 		s.leaving = true
+		local bookings = if d.bookings ~= nil then d.bookings() else nil
+		if bookings ~= nil then
+			local ok, drained = pcall(bookings.drain, s)
+			if not ok or not drained then
+				blocked[s] = true
+				world.warn(
+					"ProfileSaves: DJ drain failed for "
+						.. tostring(player)
+						.. ", session retained: "
+						.. tostring(drained)
+				)
+				wakeAll(s.leftWaiters)
+				return
+			end
+		end
 		local update = world.update
 		if update ~= nil then
 			local ok, err = ProfileLeave.settle({
@@ -322,13 +342,30 @@ function ProfileSaves.new<P>(d: Deps<P>): Saves<P>
 
 	local function closeAll()
 		local all = table.clone(d.states)
+		local bookings = if d.bookings ~= nil then d.bookings() else nil
+		local expired = false
+		if bookings ~= nil then
+			local waiter = coroutine.running()
+			world.delay(bookings.limit, function()
+				expired = true
+				for _, state in all do
+					local index = table.find(state.leftWaiters, waiter)
+					if index ~= nil then
+						table.remove(state.leftWaiters, index)
+						world.warn("ProfileSaves: shutdown budget insufficient for DJ settlement and final save")
+						world.resume(waiter)
+						return
+					end
+				end
+			end)
+		end
 		for player, s in all do
 			world.resume(coroutine.create(function()
 				leave(player, s)
 			end))
 		end
 		for _, s in all do
-			while not s.left do
+			while not s.left and not expired and not blocked[s] do
 				park(s.leftWaiters)
 			end
 		end
