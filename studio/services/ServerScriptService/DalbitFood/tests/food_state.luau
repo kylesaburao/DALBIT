@@ -50,14 +50,14 @@ test("drop forgets one key; reset forgets every table and keeps the meals", func
 	eq(st.tables.A, nil, "A dropped")
 	eq(st.tables.B ~= nil, true, "B kept")
 	local player = {}
-	st.meals[player] = FoodState.newMeal("B", 1)
+	st.meals[player] = FoodState.newMeal("B", 1, 1)
 	FoodState.reset(st)
 	eq(next(st.tables), nil, "tables reset")
 	eq(st.meals[player].key, "B", "meal kept")
 end)
 
 test("newMeal starts empty at the table, its start in ms", function()
-	local meal = FoodState.newMeal("G1", 12.3456)
+	local meal = FoodState.newMeal("G1", 12.3456, 1)
 	eq(meal.key, "G1", "key")
 	eq(meal.startMs, 12345, "startMs")
 	eq(meal.lastAt, 12.3456, "lastAt")
@@ -73,8 +73,8 @@ test("mealAt: the grill meal or the tab at that table; CHECK at the tab leaves t
 	local st = FoodState.new()
 	local player = {}
 	eq(FoodState.mealAt(st, player, "G1"), nil, "no meal")
-	local meal = FoodState.newMeal("G1", 1)
-	local tab = FoodState.newMeal("Cart_1", 2)
+	local meal = FoodState.newMeal("G1", 1, 1)
+	local tab = FoodState.newMeal("Cart_1", 2, 1)
 	st.meals[player] = meal
 	st.tabs[player] = tab
 	eq(FoodState.mealAt(st, player, "G1"), meal, "the grill's")
@@ -91,11 +91,15 @@ test("mealAt: the grill meal or the tab at that table; CHECK at the tab leaves t
 end)
 
 test("fold: a tab's served trays and items join the meal; its panel signatures go", function()
-	local meal = FoodState.newMeal("G1", 1)
+	local meal = FoodState.newMeal("G1", 1, 1)
 	meal.served, meal.items.Soju, meal.sent, meal.giftSent = 1, 1, "x", "y"
-	local tab = FoodState.newMeal("Cart_1", 2)
+	local tab = FoodState.newMeal("Cart_1", 2, 1)
 	tab.served, tab.items.Soju, tab.items.Coffee, tab.bites = 2, 2, 1, 1
+	tab.origin.paid = true
 	FoodState.fold(meal, tab)
+	eq(tab.origin.parent, meal.origin, "tab food follows the meal")
+	eq(tab.origin.paid, true, "paid tab stays paid")
+	eq(meal.origin.paid, false, "grill has its own entitlement")
 	eq(meal.served, 3, "served")
 	eq(meal.items.Soju, 3, "Soju")
 	eq(meal.items.Coffee, 1, "Coffee")
@@ -109,9 +113,9 @@ test("heldKeys: every table a meal or a tab is at, once, whether or not anyone s
 	-- catches a table whose diner stood up (the meal held) dropping out, which would wipe its bond before their CHECK
 	local st = FoodState.new()
 	eq(#FoodState.heldKeys(st), 0, "none")
-	st.meals.a = FoodState.newMeal("A", 0)
-	st.meals.b = FoodState.newMeal("A", 0)
-	st.tabs.a = FoodState.newMeal("B", 0)
+	st.meals.a = FoodState.newMeal("A", 0, 1)
+	st.meals.b = FoodState.newMeal("A", 0, 1)
+	st.tabs.a = FoodState.newMeal("B", 0, 1)
 	local keys = FoodState.heldKeys(st)
 	table.sort(keys)
 	eq(table.concat(keys, ","), "A,B", "the meals' and tabs' tables once each")

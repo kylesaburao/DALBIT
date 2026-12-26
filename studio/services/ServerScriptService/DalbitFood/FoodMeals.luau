@@ -194,7 +194,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	-- MealComplete for an ended meal, when it earned one; `left`: when its table side ended
 	local function complete(player: Inst, meal: Meal, rec: MealMoon.Record?, left: number)
 		if FoodRules.mealComplete(meal) then
-			world.mealEvent:Fire(player, FoodRules.mealId(meal.key, player.UserId, meal.startMs), {
+			world.mealEvent:Fire(player, meal.origin.id, {
 				items = meal.items,
 				bites = meal.bites,
 				checked = meal.checked,
@@ -483,7 +483,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	-- a meal begun at the table `key`
 	local function beginMeal(player: Inst, key: string, t: number): Meal
 		endKept(player)
-		local meal = FoodState.newMeal(key, t)
+		local meal = FoodState.newMeal(key, t, player.UserId)
 		meals[player] = meal
 		moon[player] = MealMoon.new()
 		warned[player] = nil
@@ -555,7 +555,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		end
 		local tab = tabs[player]
 		if tab == nil then
-			tab = FoodState.newMeal(at, t)
+			tab = FoodState.newMeal(at, t, player.UserId)
 			tabs[player] = tab
 		end
 		here(player, tab, t, pass)
@@ -703,7 +703,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 			return nil
 		end
 		local count = MealMoon.addSpill(rec)
-		spillEvent:Fire(player, FoodRules.mealId(meal.key, player.UserId, meal.startMs), count)
+		spillEvent:Fire(player, meal.origin.id, count)
 		return count
 	end
 
@@ -718,7 +718,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		if not MealMoon.perfectBite(rec, Kit.Profile.Perfect.Cap) then
 			return nil
 		end
-		return FoodRules.mealId(meal.key, player.UserId, meal.startMs) .. ":" .. tostring(rec.perfect)
+		return meal.origin.id .. ":" .. tostring(rec.perfect)
 	end
 
 	return {
@@ -742,7 +742,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 			if meal == nil or meal.served < 1 then
 				return nil
 			end
-			return FoodRules.mealId(meal.key, player.UserId, meal.startMs)
+			return meal.origin.id
 		end,
 	}
 end

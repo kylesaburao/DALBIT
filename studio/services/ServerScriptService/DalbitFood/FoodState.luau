@@ -1,6 +1,6 @@
 --!strict
 -- Food's shared state (part of the food loop; its owner is Food.server, which makes the one State and hands it to its
--- modules): each table's record, a grill's or a tablet place's, and each player's meal and tab. Pure, no requires.
+-- modules): each table's record, a grill's or a tablet place's, and each player's meal and tab. Pure Luau.
 --
 --   FoodState.new() -> State
 --   State.tables[key]           the raw record or nil (a read that makes nothing: the served place, the tablet sync)
@@ -12,7 +12,7 @@
 --                               decision B: FoodFollow.plan); a Meal record with its own orders, check and panel. Only
 --                               with a meal beside it. FoodMeals makes, folds, promotes and ends it; FoodHooks and
 --                               FoodMoves reach it by mealAt
---   FoodState.newMeal(key, t)   a meal (or a tab) begun at time t (seconds) at the table `key`
+--   FoodState.newMeal(key, t, userId)   a meal (or a tab) begun at time t (seconds) at the table `key`
 --   FoodState.mealAt(st, player, key) -> Meal?   the player's record at the table `key`: their meal, else their tab
 --   FoodState.heldKeys(st) -> { string }   the keys of the tables a meal or a tab is at now, each once: seated there or held
 --                               away from it within the place's hold (the tables whose bond and summary are still live)
@@ -20,6 +20,7 @@
 --                               back to the meal's table, or ended beside it); the meal's panel signatures go, so its
 --                               orders and gifts are sent again
 -- Types: TableState, Meal, State.
+local FoodRules = require("./FoodRules")
 local FoodState = {}
 
 -- a slab Part, a tablet Model, a note handle: Instances, typed as any so the offline luau-analyze, which has no Roblox
@@ -44,7 +45,12 @@ export type TableState = {
 -- a player's meal at a table: its key, when it began (ms), what was served (itemKey -> n), bites and sips, trays served,
 -- whether the check was asked for and a server asked to bring it (billed), when they last sat there, and the
 -- signatures of the orders and the gift state last sent to their panel
+-- The id includes the original key and eligible diner. Only a folded tab points to its parent,
+-- so carrying its food keeps the alias alive without retaining a history of tabs on the meal.
+export type Origin = { id: string, paid: boolean, parent: Origin? }
 export type Meal = {
+	origin: Origin,
+	foldedServed: number,
 	key: string,
 	startMs: number,
 	items: { [string]: number },
@@ -95,10 +101,13 @@ function FoodState.reset(st: State)
 end
 
 -- a meal begun now at the table `key` (t in seconds)
-function FoodState.newMeal(key: string, t: number): Meal
+function FoodState.newMeal(key: string, t: number, userId: number): Meal
+	local startMs = math.floor(t * 1000)
 	return {
+		origin = { id = FoodRules.mealId(key, userId, startMs), paid = false },
+		foldedServed = 0,
 		key = key,
-		startMs = math.floor(t * 1000),
+		startMs = startMs,
 		items = {},
 		bites = 0,
 		served = 0,
@@ -136,6 +145,8 @@ function FoodState.heldKeys(st: State): { string }
 end
 
 function FoodState.fold(meal: Meal, tab: Meal)
+	tab.origin.parent = meal.origin
+	meal.foldedServed += tab.served
 	meal.served += tab.served
 	meal.bites += tab.bites
 	for itemKey, n in tab.items do

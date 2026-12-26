@@ -15,7 +15,7 @@
 --       not in `live` forgets its state and drops its connections
 --   bondOf(key) -> number, toastsAt(key) -> number   the table's bond now and its toasts this sitting (0 for no state)
 --   moonFor(key) -> number  the MOON a CHECK pays now (BondRules.moonFor)
---   pay(player, mealId, key) -> number   the CHECK's payment: moonFor(key) through deps.grant as the id Grant.Bond..mealId,
+--   pay(player, origin, key) -> number   the CHECK's payment: moonFor(key) through deps.grant as the id Grant.Bond..origin.id,
 --       once per player's meal; 0 (nothing granted, nothing remembered) for no meal id, a bond at or below 0 or a refused grant
 --   reset()                 forgets every table and drops every connection (a new Building)
 --   FoodBond.fillEvent(before, after) -> "Emptied" | "Refilled" | nil   what a glass's Fill change was: Emptied only on a
@@ -25,6 +25,7 @@
 -- Breach, deps.cap Kit.Profile.Bond.Cap, deps.word Kit.Profile.ToastWords.Bond; the grant id prefix is EatDepthNames.GRANT.Bond.
 -- ModuleScript at ServerScriptService.DalbitFood.FoodBond. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/FoodBond.luau.
+local FoodState = require("./FoodState")
 local BondRules = require("./BondRules")
 local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames")
 
@@ -57,7 +58,7 @@ export type FoodBond = {
 	bondOf: (key: string) -> number,
 	toastsAt: (key: string) -> number,
 	moonFor: (key: string) -> number,
-	pay: (player: Inst, mealId: string?, key: string) -> number,
+	pay: (player: Inst, origin: FoodState.Origin?, key: string) -> number,
 	reset: () -> (),
 }
 
@@ -78,7 +79,6 @@ end
 
 function FoodBondModule.new(deps: Deps): FoodBond
 	local tables: { [string]: Table } = {}
-	local paid: { [number]: string } = {} -- player's UserId -> the meal id paid
 	local glassCount = 0
 
 	local function drop(key: string)
@@ -201,16 +201,16 @@ function FoodBondModule.new(deps: Deps): FoodBond
 		return BondRules.moonFor(bondOf(key), deps.cap)
 	end
 
-	local function pay(player: Inst, mealId: string?, key: string): number
+	local function pay(player: Inst, origin: FoodState.Origin?, key: string): number
 		local moon = moonFor(key)
-		if mealId == nil or moon <= 0 or paid[player.UserId] == mealId then
+		if origin == nil or moon <= 0 or origin.paid then
 			return 0
 		end
-		if not deps.grant(player, EatDepthNames.GRANT.Bond .. mealId, moon, deps.word) then
+		if not deps.grant(player, EatDepthNames.GRANT.Bond .. origin.id, moon, deps.word) then
 			deps.say("the table bond of " .. key .. " was not granted to a player (no loaded profile or no ProfileApi)")
 			return 0
 		end
-		paid[player.UserId] = mealId
+		origin.paid = true
 		return moon
 	end
 
@@ -230,7 +230,6 @@ function FoodBondModule.new(deps: Deps): FoodBond
 			for key in tables do
 				drop(key)
 			end
-			table.clear(paid)
 		end,
 	}
 end

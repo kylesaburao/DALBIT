@@ -6,7 +6,7 @@
 -- payload and the table's place as its `place` (a gift's too); a refill item (MenuData's `refill`) fills the table's
 -- banchan dishes again when its tray arrives (FoodLay.lay). CHECK marks the meal checked, shows THANK YOU and 0 WON on
 -- the tablet and takes the table's finished dishes away; a server brings it (FoodBus.bill); it also hands the tablets the
--- player, the table and the meal's id (FoodTablets.checked: the table's bond MOON paid as it stands, its meal summary
+-- player, the table and the served record's origin (FoodTablets.checked: the table's bond MOON paid as it stands, its meal summary
 -- written). An order the kitchen takes
 -- on a checked record reopens it (not checked, not billed), so CHECK works again and brings a second bill. An order
 -- goes to the kitchen with the player's seat at that table, else their place's seat when their place is there
@@ -217,7 +217,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 				meal.billed = FoodBus.bill ~= nil and seat ~= nil and FoodBus.bill(seat) == true
 			end
 			-- the table's bond is paid as it stands and its summary written (a meal with nothing served has no id: no pay)
-			tablets.checked(player, key, meals.mealIdOf(player))
+			tablets.checked(player, key, if meal.served > meal.foldedServed then meal.origin else nil)
 		end
 		-- a gift to another table's seated party (FoodBus.gift runs the rule 6c sets)
 		function hooks.onGift(player: Inst, toKey: string, itemKey: string): (boolean, string?)
