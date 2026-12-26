@@ -34,7 +34,7 @@ local function input(token: string, kind: string?, offset: number?): Ledger.Inpu
 	}
 end
 type Section = Decode.Section
-local function apply(section: Section?, op: Ledger.Operation): (Section, number)
+local function apply(section: Ledger.Prepared?, op: Ledger.Operation): (Section, number)
 	local before = Sections.copy(section)
 	local page, awards = Ledger.apply(section, op)
 	assert(Sections.equal(before, section), "mutated previous value")
@@ -169,3 +169,162 @@ assert(
 	"lifetime evidence"
 )
 print("PASS purchase replay, FIRST NIGHT, milestone, set, flight and hidden")
+
+-- JSON length for these ASCII-only fixtures. Empty maps and arrays both use
+-- two bytes. Not a measurement of Roblox's wire encoding or storage budget.
+local function json(value: any): string
+	if type(value) == "string" then
+		assert(not string.find(value, "%c"), "control character in fixture")
+		return string.format("%q", value)
+	end
+	if type(value) ~= "table" then
+		return tostring(value)
+	end
+	local parts: { string } = {}
+	if #value > 0 then
+		for _, child in ipairs(value) do
+			table.insert(parts, json(child))
+		end
+		return "[" .. table.concat(parts, ",") .. "]"
+	end
+	for key, child in value do
+		table.insert(parts, json(key) .. ":" .. json(child))
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+local function measure(page: Section, full: boolean)
+	local p = P.fresh()
+	p.sections[Ledger.name] = page
+	if full then
+		for i = 1, R.grantMemory do
+			p.grants[i] = string.format("%036d", i)
+		end
+	end
+	local count = 0
+	for _, history in { page.daily, page.weekly } do
+		for _, keys in history.keys do
+			count += #keys
+		end
+	end
+	local encoded = P.encode(p, R)
+	assert(Sections.equal(P.decode(encoded, R).sections, p.sections), "all witnesses survive profile codec")
+	print("full profile compact JSON bytes", #json(encoded), "witnesses", count, "grant IDs", #p.grants)
+end
+measure(first, false)
+local function maximal()
+	local fixture = input("max")
+	fixture.context.roles = { N.Role.Server, N.Role.Cook }
+	local base: Section? = nil
+	for i = 1, 10000 do
+		fixture.context.seed = i
+		local draw = apply(nil, Ledger.bind(nil, fixture))
+		local slots = draw.state.tonight.slots
+		if
+			slots[S.Table].goals[1].id == D.Perfect
+			and slots[S.Work].goals[1].id == D.Carry
+			and slots[S.Night].goals[#slots[S.Night].goals].id == D.Dance
+		then
+			base = draw
+			break
+		end
+	end
+	local page = assert(base, "maximal additive draw")
+	local seq = 0
+	local function fill(id: string, def: typeof(C.Tonight[D.Carry]))
+		if def.distinct ~= nil then
+			return
+		end
+		for _ = 1, def.need - 1 do
+			seq += 1
+			fixture.token = string.rep("0", Decode.MaxToken - #tostring(seq)) .. tostring(seq)
+			fixture.event = { kind = def.kinds[1], role = N.Role.Server, delta = 1, stat = def.stat }
+			page = apply(page, Ledger.bind(page, fixture))
+		end
+		if def.need > 1 then
+			local keys = page.daily.keys[id] or page.weekly.keys[id]
+			assert(#keys == def.need - 1, "maximum unfinished additive witnesses")
+		end
+	end
+	for _, slot in page.state.tonight.slots do
+		for _, row in slot.goals do
+			fill(row.id, C.Tonight[row.id])
+		end
+	end
+	for _, row in page.state.week.goals do
+		fill(row.id, C.Week[row.id])
+	end
+	measure(page, true)
+end
+maximal()
+
+local function alternatives()
+	local fixture = input("either")
+	for i = 1, 1000 do
+		fixture.context.seed = i
+		local page = apply(nil, Ledger.bind(nil, fixture))
+		local rows = page.state.tonight.slots[S.Night].goals
+		if #rows ~= 2 or rows[2].id ~= D.Dance then
+			continue
+		end
+		local song = input("partial", K.Song)
+		song.context = fixture.context
+		local partial = apply(page, Ledger.bind(page, song))
+		assert(#partial.daily.keys[D.Dance] == 1, "partner retained source")
+		local finish = input("other", K.Celeb)
+		finish.context = fixture.context
+		local done = apply(partial, Ledger.bind(page, finish))
+		assert(done.state.tonight.slots[S.Night].done and done.daily.keys[D.Dance] == nil, "either closes both")
+		local legacy: any = { state = Sections.copy(page.state) }
+		legacy.state.tonight.slots[S.Night].goals[2].id = D.Gift
+		local old = Ledger.prepare(legacy, {})
+		local repairedPage = apply(old, Ledger.bind(old, fixture))
+		local repairedSlot = repairedPage.state.tonight.slots[S.Night]
+		assert(repairedSlot.goals[1].id == D.Star and repairedSlot.goals[2].id ~= D.Gift, "retained eligible partner")
+		assert(repairedPage.daily.generation[repairedSlot.goals[2].id] == fixture.token, "repair incarnation")
+		local otherDraw = input("other-draw")
+		otherDraw.context.roles = { N.Role.Cook }
+		local staleDraw = Ledger.bind(nil, otherDraw)
+		local concurrent = apply(page, staleDraw)
+		assert(Sections.equal(page.state.week, concurrent.state.week), "first committed weekly order")
+		print("PASS either retirement, repair identity and differing weekly draws")
+		return
+	end
+	error("no either draw")
+end
+alternatives()
+
+local function retainedBeforeDraw()
+	local old = apply(nil, Ledger.bind(nil, input("older", nil, -C.Day.WeekDays)))
+	local legacy = { state = old.state }
+	local position = 0
+	for i, e in seed.state.week.goals do
+		if e.id == N.Week.Meals then
+			position = i
+		end
+	end
+	local fixed = string.lower(Kinds.Kind.Fixed) .. ":"
+	local week = fixed .. string.format(N.RewardId.Week, seed.state.week.week, position)
+	local grantMap = { [evidence] = true, [week] = true }
+	for _, missing in { false, true } do
+		local prepared = Ledger.prepare(if missing then nil else legacy, grantMap)
+		local p = P.fresh()
+		p.sections[Ledger.name] = prepared
+		local decoded = P.decode(P.encode(p, R), R)
+		local trimmed = Ledger.prepare(decoded.sections[Ledger.name], {})
+		local finish = input("finish")
+		finish.event = { kind = K.Meal, delta = C.Week[N.Week.Meals].need }
+		local advanced, award = apply(trimmed, Ledger.bind(trimmed, finish))
+		assert(
+			award == 0 and advanced.state.tonight.slots[S.Table].done and weekly(advanced, N.Week.Meals).done,
+			"retained grant from newer draw"
+		)
+		local later = apply(advanced, Ledger.bind(advanced, input("future", nil, C.Day.WeekDays)))
+		assert(next(later.daily.paid) == nil and next(later.weekly.paid) == nil, "expired payment evidence retired")
+	end
+	print("PASS retained newer daily and weekly grants with missing and stale legacy section")
+end
+retainedBeforeDraw()
+local impossible = Sections.copy(raw)
+impossible.state.week.goals = { { id = N.Week.Shifts, have = 0, done = false } }
+assert(not pcall(Decode.read, impossible), "impossible short week rejected before bonus")

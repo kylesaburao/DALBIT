@@ -42,14 +42,63 @@ function Ledger.marked(raw: any): boolean
 	return type(raw) == "table" and raw.goalLedgerVersion ~= nil
 end
 
-function Ledger.prepare(raw: any, paid: Flags): Section?
-	if raw == nil then
+-- A legacy snapshot may lag its rolling grants or be missing entirely. Keep
+-- matching evidence until the draw catches up, without inventing a draw on a
+-- direct write that knows neither the player context nor the event time.
+type Pending = { goalLedgerVersion: number, pendingPaid: Flags, state: nil }
+export type Prepared = Section | Pending
+
+local function pattern(format: string): string
+	local numbers = string.gsub(format, "%%d", "(%%d+)")
+	return "^" .. string.gsub(numbers, "%%s", "(.+)") .. "$"
+end
+local SLOT, DAY_ALL, WEEK, WEEK_ALL = pattern(ID.Slot), pattern(ID.TonightAll), pattern(ID.Week), pattern(ID.WeekAll)
+local function period(id: string, daily: boolean): number?
+	if daily then
+		local day, slot = string.match(id, SLOT)
+		if slot ~= nil and table.find(C.SlotOrder, slot) ~= nil then
+			return tonumber(day)
+		end
+		return tonumber((string.match(id, DAY_ALL)))
+	end
+	local week, index = string.match(id, WEEK)
+	local n = tonumber(index)
+	if n ~= nil and n >= 1 and n <= C.WeekGoals then
+		return tonumber(week)
+	end
+	return tonumber((string.match(id, WEEK_ALL)))
+end
+local function carry(history: History, daily: boolean, at: number): History
+	local nextHistory = Decode.history()
+	for id, paid in history.paid do
+		local when = period(id, daily)
+		if paid and when ~= nil and when >= at then
+			nextHistory.paid[id] = true
+		end
+	end
+	return nextHistory
+end
+local function pending(paid: Flags): Pending?
+	local evidence: Flags = {}
+	for full, value in paid do
+		if value and string.sub(full, 1, #FIXED) == FIXED then
+			local id = string.sub(full, #FIXED + 1)
+			local formats: { [string]: string } = ID
+			for _, format in formats do
+				if string.match(id, pattern(format)) ~= nil then
+					evidence[full] = true
+					break
+				end
+			end
+		end
+	end
+	if next(evidence) == nil then
 		return nil
 	end
-	local page = Decode.read(raw)
-	if Ledger.marked(raw) then
-		return page
-	end
+	return { goalLedgerVersion = Decode.Version, pendingPaid = evidence }
+end
+
+local function import(page: Section, paid: Flags): Section
 	local state = page.state
 	local function remember(map: Flags, id: string, done: boolean?)
 		if done == true or paid[FIXED .. id] == true then
@@ -57,6 +106,18 @@ function Ledger.prepare(raw: any, paid: Flags): Section?
 		end
 	end
 	local t, w = state.tonight, state.week
+	for full, value in paid do
+		if value and string.sub(full, 1, #FIXED) == FIXED then
+			local id = string.sub(full, #FIXED + 1)
+			local day, week = period(id, true), period(id, false)
+			if day ~= nil and day >= t.day then
+				page.daily.paid[id] = true
+			end
+			if week ~= nil and week >= w.week then
+				page.weekly.paid[id] = true
+			end
+		end
+	end
 	for name, slot in t.slots do
 		remember(page.daily.paid, string.format(ID.Slot, t.day, name), slot.done)
 	end
@@ -86,6 +147,22 @@ function Ledger.prepare(raw: any, paid: Flags): Section?
 	return page
 end
 
+function Ledger.prepare(raw: any, paid: Flags): Prepared?
+	if raw == nil then
+		return pending(paid)
+	end
+	if raw.pendingPaid ~= nil then
+		local known = pending(raw.pendingPaid)
+		assert(known ~= nil and Sections.equal(raw, known), "invalid pending goals")
+		return known
+	end
+	local page = Decode.read(raw)
+	if Ledger.marked(raw) then
+		return page
+	end
+	return import(page, paid)
+end
+
 local function freeze(t: any)
 	if type(t) ~= "table" or table.isfrozen(t) then
 		return
@@ -107,12 +184,15 @@ local function targets(page: Section, name: string): { Target }
 	return list
 end
 
-local function project(section: Section?, input: Input): Section
+local function project(section: Prepared?, input: Input): Section
 	local ctx = input.context
-	if section == nil then
+	if section == nil or section.state == nil then
 		local state = Rules.ensure(nil, ctx.now, ctx)
 		state.first = First.start({ hasSection = false, meals = input.meals })
-		return Decode.read({ state = state })
+		if section == nil then
+			return Decode.read({ state = state })
+		end
+		return import(Decode.read({ state = state }), (section :: Pending).pendingPaid)
 	end
 	local page: Section = Sections.copy(section)
 	local state = page.state
@@ -120,9 +200,9 @@ local function project(section: Section?, input: Input): Section
 	local week = Rules.weekKey(ctx.now, ctx.daySeconds)
 	if day > state.tonight.day then
 		local draw = Rules.ensure(nil, ctx.now, ctx)
-		state.tonight, page.daily = draw.tonight, Decode.history()
+		state.tonight, page.daily = draw.tonight, carry(page.daily, true, day)
 		if week > state.week.week then
-			state.week, page.weekly = draw.week, Decode.history()
+			state.week, page.weekly = draw.week, carry(page.weekly, false, week)
 		else
 			for _, entry in state.week.goals do
 				if not entry.done and C.Week[entry.id].perDay then
@@ -177,7 +257,7 @@ local function repair(page: Section, op: Operation)
 	end
 end
 
-function Ledger.bind(section: Section?, input: Input): Operation
+function Ledger.bind(section: Prepared?, input: Input): Operation
 	assert(#input.token > 0 and #input.token <= Decode.MaxToken, "invalid goal source")
 	local e = input.event
 	assert(e == nil or (e.delta > 0 and e.delta < math.huge and e.delta == math.floor(e.delta)), "invalid goal amount")
@@ -290,7 +370,7 @@ local function lifetime(page: Section, op: Operation): { Reward }
 	return rewards
 end
 
-function Ledger.apply(section: Section?, op: Operation): (Section, { Reward })
+function Ledger.apply(section: Prepared?, op: Operation): (Section, { Reward })
 	local page = project(section, op)
 	local payment = op.paymentId
 	if payment ~= nil then

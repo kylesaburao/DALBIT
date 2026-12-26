@@ -62,11 +62,10 @@ local function entry(e: any, def: C.Def?, day: number)
 	assert(def ~= nil and integer(e.have) and e.have <= def.need, "unknown goal or invalid count")
 	assert(e.done == (e.have == def.need), "ambiguous completion")
 	if def.distinct ~= nil then
-		if e.seen == nil and e.have == 0 then
-			e.seen = {}
+		if e.seen ~= nil or e.have > 0 then
+			distinct(e.seen, def.need)
+			assert(#e.seen == e.have, "ambiguous distinct progress")
 		end
-		distinct(e.seen, def.need)
-		assert(#e.seen == e.have, "ambiguous distinct progress")
 		if def.perDay and (e.day ~= nil or e.have > 0) then
 			assert(integer(e.day) and e.day <= day, "invalid venue day")
 		else
@@ -130,11 +129,31 @@ local function daily(s: any): { [string]: number }
 	)
 	return rows
 end
+local function checkedDraw(goals: { any })
+	assert(#goals <= C.WeekGoals, "invalid weekly size")
+	if #goals == C.WeekGoals then
+		return
+	end
+	-- The draw drops candidates only above the configured cap. A shorter
+	-- list must include every unconditional goal.
+	for _, id in C.WeekOrder do
+		if C.Week[id].requires == nil then
+			local found = false
+			for _, row in goals do
+				if row.id == id then
+					found = true
+					break
+				end
+			end
+			assert(found, "missing unconditional weekly goal")
+		end
+	end
+end
 local function weekly(s: any): { [string]: number }
 	local w = s.week
 	assert(integer(w.week) and w.week == Rules.weekKey(s.tonight.day, 1), "invalid week")
 	array(w.goals)
-	assert(#w.goals > 0 and #w.goals <= C.WeekGoals, "invalid weekly size")
+	checkedDraw(w.goals)
 	local rows: { [string]: number } = {}
 	local previous = 0
 	local all = true
