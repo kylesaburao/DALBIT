@@ -18,6 +18,9 @@
 -- opacity at the middle and fade out step by step, a soft haze round the words and never a second copy of them.
 --
 -- API:
+--   run(deps, maxWait): arm a deadline before starting one isolated worker. A late
+--   dependency can finish loading for other clients of the module but never mount the sheet or mark.
+--   show returns the time until fully held. fade returns its duration, independent of Tween completion.
 --   LoadingRules.fadeTime(seconds, reduced) -> seconds: reduced motion shows the mark immediately.
 --   LoadingRules.ready(facts) -> boolean: the world is in round the spawn.
 --   LoadingRules.box(marks) -> (width, height): the wordmark's box, px at the reference height.
@@ -63,6 +66,93 @@ export type Rect = {
 	width: number,
 	height: number,
 }
+
+export type Lifecycle = {
+	now: () -> number,
+	after: (number, () -> ()) -> (),
+	spawn: (() -> ()) -> (),
+	step: () -> (),
+	playerGui: () -> boolean,
+	mount: () -> (),
+	loaded: () -> boolean,
+	load: () -> boolean,
+	show: () -> number,
+	ready: () -> boolean,
+	fade: () -> number,
+	destroy: () -> (),
+	report: (string) -> (),
+}
+
+local function run(deps: Lifecycle, maxWait: number)
+	local deadline = deps.now() + maxWait
+	local closed = false
+	local function close(reason: string?)
+		if closed then
+			return
+		end
+		closed = true
+		deps.destroy()
+		if reason ~= nil then
+			deps.report(reason)
+		end
+	end
+	local function timeout()
+		close("loading deadline reached")
+	end
+	local function available(): boolean
+		if deps.now() >= deadline then
+			timeout()
+		end
+		return not closed
+	end
+	local function await(check: () -> boolean): boolean
+		while available() do
+			if check() then
+				return available()
+			end
+			deps.step()
+		end
+		return false
+	end
+	local function start()
+		if not await(deps.playerGui) then
+			return
+		end
+		deps.mount()
+		if not await(deps.loaded) then
+			return
+		end
+		if not deps.load() then
+			close("missing display or HUD dependencies")
+			return
+		end
+		if not available() then
+			return
+		end
+		local held = deps.now() + deps.show()
+		if await(function()
+			return deps.now() >= held and deps.ready()
+		end) then
+			local duration = deps.fade()
+			if duration > 0 then
+				deps.after(duration, function()
+					close(nil)
+				end)
+			else
+				close(nil)
+			end
+		end
+	end
+	deps.after(maxWait, timeout)
+	deps.spawn(function()
+		local ok, err = pcall(function()
+			start()
+		end)
+		if not ok then
+			close(tostring(err))
+		end
+	end)
+end
 
 local function fadeTime(seconds: number, reduced: boolean): number
 	return if reduced then 0 else seconds
@@ -116,6 +206,7 @@ local function glowTransparency(peak: number, layers: number): number
 end
 
 return table.freeze({
+	run = run,
 	ready = ready,
 	fadeTime = fadeTime,
 	box = box,

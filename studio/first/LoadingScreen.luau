@@ -4,20 +4,10 @@
 -- the spawn and the wordmark has held at full for Kit.Loading.HoldTime; then it fades out over Kit.Loading.FadeTime and
 -- is gone.
 --
--- The first frame. ReplicatedFirst runs before the rest of the game has replicated, so no Kit value can be on the
--- client yet. The script draws a plain black sheet at once (black is no look at all: the absence of the world),
--- removes Roblox's default loading screen under it, and only then waits for the game to load (game:IsLoaded(), its
--- Loaded event): then ReplicatedStorage.DalbitDisplay (Kit.Display) and its child Loading (Kit.Loading), which
--- ServerScriptService.DalbitDisplay.Display publishes, and the screen text helper
--- ReplicatedStorage.DalbitPlayer.HudText are there with everything HudText requires (its sibling modules, which its string requires don't wait for), so its
--- require can't meet a sibling still on its way. That matters past this screen: a ModuleScript that errors while
--- loading stays failed for every later require, every HUD's too. The require runs in a pcall all the same. It then lays
--- the glass over the black (Kit.Display's ScreenGlass at ScreenGlassTransparency) and fades the wordmark in. Kit stays the one
--- source of every value: nothing is copied into ReplicatedFirst, so there is no generated copy to drift.
--- Once the game has loaded they are there or the server never published them; without them, or when HudText fails to
--- load, the screen has nothing to show or hold for, so it goes at once, with a warning naming why.
--- The wait for the world (Ready, below) polls each frame (task.wait()), bounded by MaxWait: the character it reads
--- comes and goes, and its floor has no event of its own.
+-- ReplicatedFirst maps the same KitLoading source as DalbitShared. LoadingRules starts the deadline before
+-- waiting for PlayerGui. Only a mounted sheet replaces Roblox's loader. After game load the isolated
+-- worker checks HudText's sibling modules before requiring it. A failed require would also affect later
+-- HUDs. Timeout removes this run's sheet even if replication, require or a tween never completes.
 --
 -- The wordmark (the HUD spec's panel 18; its geometry and glow in LoadingRules). Kit.Loading's Korean line over its
 -- Latin line, LineGap apart, both through HudText: in HudText's face (the HUD face; the Hangul falls back to Roblox's
@@ -38,7 +28,7 @@
 -- the local character's Humanoid stands on a floor (its FloorMaterial is not Air) or sits in a seat (its SeatPart is
 -- set; a seated Humanoid's FloorMaterial reads Air). Workspace.StreamingEnabled is on (README section 20): a part
 -- streams to the client before the character can stand or sit on it, so either means the floor round the spawn is
--- in. At most Kit.Loading.MaxWait seconds from this script's start: past it the screen fades whatever has streamed.
+-- in. At most Kit.Loading.MaxWait seconds from this script's start: past it the screen is gone whatever has streamed.
 -- However soon it is ready, the wordmark first fades in and holds at full for Kit.Loading.HoldTime.
 -- ModuleScript at ReplicatedFirst.LoadingScreen, returning the screen's run function; the LocalScript
 -- ReplicatedFirst.Loading (studio/first/Loading.model.json) calls it at once. A LocalScript, so it runs from the
@@ -51,6 +41,7 @@ local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText)) -- a type only, never run
+local Bootstrap = require("./KitLoading")()
 local LoadingRules = require("./LoadingRules")
 
 local MODULE = "LoadingScreen"
@@ -67,7 +58,6 @@ local KEY = table.freeze({
 	Latin = "Latin",
 	FadeTime = "FadeTime",
 	HoldTime = "HoldTime",
-	MaxWait = "MaxWait",
 	DisplayOrder = "DisplayOrder",
 	ReferenceHeight = "ReferenceHeight",
 	KoreanTextSize = "KoreanTextSize",
@@ -107,8 +97,7 @@ type Source = {
 }
 
 -- The first frame: a black sheet over the whole screen, in place of Roblox's default loading screen.
-local function firstFrame(player: Player): (ScreenGui, Frame)
-	local gui = Instance.new("ScreenGui")
+local function firstFrame(gui: ScreenGui, parent: Instance): Frame
 	gui.Name = NAME.Gui
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
@@ -116,34 +105,41 @@ local function firstFrame(player: Player): (ScreenGui, Frame)
 	local black = Instance.new("Frame")
 	black.Name = NAME.Black
 	black.Size = UDim2.fromScale(1, 1)
-	black.BackgroundColor3 = Color3.new() -- black: the first frame's, before any Kit value is on the client
+	black.BackgroundColor3 = Color3.new()
 	black.BorderSizePixel = 0
 	black.Parent = gui
-	gui.Parent = player:WaitForChild(PLAYER_GUI)
+	gui.Parent = parent
 	ReplicatedFirst:RemoveDefaultLoadingScreen()
-	return gui, black
+	return black
 end
 
--- Kit.Loading's Configuration and HudText once the game has loaded, or nil (with a warning) when it loaded without
--- either.
-local function awaitKit(): (Instance?, ModuleScript?)
-	if not game:IsLoaded() then
-		game.Loaded:Wait()
-	end
+-- HudText and HudLook use relative requires. Do not start either against an incomplete sibling tree.
+local SIBLINGS =
+	table.freeze({ "HudFontMetrics", "HudLayout", "HudLook", "PlayerNames", "ButtonRoles", "HudNames", "HudTypes" })
+local function source(): Source?
 	local ui = ReplicatedStorage:FindFirstChild(DISPLAY)
 	local loading = if ui ~= nil then ui:FindFirstChild(LOADING) else nil
 	local folder = ReplicatedStorage:FindFirstChild(PLAYER)
 	local hudText = if folder ~= nil then folder:FindFirstChild(HUD_TEXT) else nil
-	if loading == nil or hudText == nil or not hudText:IsA("ModuleScript") then
-		warn(
-			MODULE
-				.. ": the game loaded without ReplicatedStorage."
-				.. (if loading == nil then DISPLAY .. "." .. LOADING else PLAYER .. "." .. HUD_TEXT)
-				.. "; no wordmark, the screen goes at once"
-		)
-		return nil, nil
+	if ui == nil or loading == nil or folder == nil or hudText == nil or not hudText:IsA("ModuleScript") then
+		return nil
 	end
-	return loading, hudText :: ModuleScript
+	for _, name in SIBLINGS do
+		local sibling = folder:FindFirstChild(name)
+		if sibling == nil or not sibling:IsA("ModuleScript") then
+			return nil
+		end
+	end
+	local helper = require(hudText :: ModuleScript) :: HudTextT
+	return {
+		kit = function(name: string): any
+			return loading:GetAttribute(name)
+		end,
+		look = function(name: string): any
+			return ui:GetAttribute(name)
+		end,
+		HudText = helper,
+	}
 end
 
 -- A line of the wordmark: `name`'s words TextScaled into a band `band` px high (at ReferenceHeight) centred on
@@ -199,17 +195,23 @@ local function sizePlates(l: Line, draw: number)
 end
 
 -- Fades a line and its glow in or out over `fade`.
-local function showLine(src: Source, l: Line, shown: boolean, fade: TweenInfo)
+local function play(tweens: { Tween }, frame: Frame, fade: TweenInfo, goal: { [string]: number })
+	local tween = TweenService:Create(frame, fade, goal)
+	table.insert(tweens, tween)
+	tween:Play()
+end
+
+local function showLine(src: Source, l: Line, shown: boolean, fade: TweenInfo, tweens: { Tween })
 	src.HudText.show(l.label, shown, fade)
 	local goal = { BackgroundTransparency = if shown then l.transparency else 1 }
 	for _, plate in l.plates do
-		TweenService:Create(plate, fade, goal):Play()
+		play(tweens, plate, fade, goal)
 	end
 end
 
--- The wordmark on the glass: its box, centred and scaled to the screen, and its two lines with their glows. Returns
--- the lines and the connections to drop when the screen goes.
-local function wordmark(src: Source, gui: ScreenGui, glass: Frame): ({ Line }, { RBXScriptConnection })
+-- The wordmark on the glass: its box, centred and scaled to the screen, and its two lines with their glows. Registers
+-- each connection immediately so partial construction is safe to tear down.
+local function wordmark(src: Source, gui: ScreenGui, glass: Frame, connections: { RBXScriptConnection }): { Line }
 	local marks: LoadingRules.Marks = {
 		korean = src.kit(KEY.KoreanTextSize),
 		latin = src.kit(KEY.LatinTextSize),
@@ -236,7 +238,7 @@ local function wordmark(src: Source, gui: ScreenGui, glass: Frame): ({ Line }, {
 			scale.Scale = s
 		end
 	end
-	local connections = { gui:GetPropertyChangedSignal(ABSOLUTE_SIZE):Connect(fit) }
+	table.insert(connections, gui:GetPropertyChangedSignal(ABSOLUTE_SIZE):Connect(fit))
 	fit()
 
 	local koreanAt, latinAt = LoadingRules.lineCentres(marks)
@@ -253,7 +255,7 @@ local function wordmark(src: Source, gui: ScreenGui, glass: Frame): ({ Line }, {
 		)
 		sizePlates(l, marks.drawScale)
 	end
-	return lines, connections
+	return lines
 end
 
 -- Whether the world is in round the spawn (LoadingRules.ready on the local character).
@@ -269,41 +271,15 @@ local function ready(player: Player): boolean
 end
 
 return function()
-	local start = os.clock()
 	local player = Players.LocalPlayer
-	local gui, black = firstFrame(player)
-	local loading, hudText = awaitKit()
-	if loading == nil or hudText == nil then
-		gui:Destroy()
-		return
-	end
-	local ok, helper = pcall(function(): HudTextT
-		return require(hudText) :: HudTextT
-	end)
-	if not ok then
-		warn(
-			MODULE
-				.. ": "
-				.. PLAYER
-				.. "."
-				.. HUD_TEXT
-				.. " failed to load ("
-				.. tostring(helper)
-				.. "); the screen goes"
-		)
-		gui:Destroy()
-		return
-	end
-	local ui = loading.Parent :: Instance
-	local src: Source = {
-		kit = function(name: string): any
-			return loading:GetAttribute(name)
-		end,
-		look = function(name: string): any
-			return ui:GetAttribute(name)
-		end,
-		HudText = helper,
-	}
+	local parent: Instance? = nil
+	local mounted: ScreenGui? = nil
+	local black: Frame
+	local glass: Frame
+	local src: Source
+	local lines: { Line }
+	local connections: { RBXScriptConnection } = {}
+	local tweens: { Tween } = {}
 	-- ReplicatedFirst cannot depend on the settings client. Respect the platform preference
 	-- and any house preference that has arrived by each transition.
 	local function transition(): TweenInfo
@@ -314,40 +290,84 @@ return function()
 			Enum.EasingDirection.Out
 		)
 	end
-	local fade = transition()
-	gui.DisplayOrder = src.kit(KEY.DisplayOrder)
+	LoadingRules.run({
+		now = os.clock,
+		after = function(seconds, fn)
+			task.delay(seconds, fn)
+		end,
+		spawn = function(fn)
+			task.spawn(fn)
+		end,
+		step = function()
+			task.wait()
+		end,
+		playerGui = function()
+			parent = player:FindFirstChild(PLAYER_GUI)
+			return parent ~= nil
+		end,
+		mount = function()
+			local gui = Instance.new("ScreenGui")
+			mounted = gui
+			assert(parent, "missing PlayerGui")
+			black = firstFrame(gui, parent)
+		end,
+		loaded = function()
+			return game:IsLoaded()
+		end,
+		load = function()
+			local loaded = source()
+			if loaded == nil then
+				return false
+			end
+			src = loaded
+			return true
+		end,
+		show = function()
+			local gui = assert(mounted, "missing sheet")
+			local fade = transition()
+			gui.DisplayOrder = src.kit(KEY.DisplayOrder)
 
-	local glass = Instance.new("Frame")
-	glass.Name = NAME.Glass
-	glass.Size = UDim2.fromScale(1, 1)
-	glass.BackgroundColor3 = src.look(KEY.Glass)
-	glass.BackgroundTransparency = src.look(KEY.GlassTransparency)
-	glass.BorderSizePixel = 0
-	glass.Parent = black
-	local lines, connections = wordmark(src, gui, glass)
-	for _, l in lines do
-		showLine(src, l, true, fade)
-	end
+			glass = Instance.new("Frame")
+			glass.Name = NAME.Glass
+			glass.Size = UDim2.fromScale(1, 1)
+			glass.BackgroundColor3 = src.look(KEY.Glass)
+			glass.BackgroundTransparency = src.look(KEY.GlassTransparency)
+			glass.BorderSizePixel = 0
+			glass.Parent = black
+			lines = wordmark(src, gui, glass, connections)
+			for _, l in lines do
+				showLine(src, l, true, fade, tweens)
+			end
 
-	-- Ready and held (faded in, then held at full), or MaxWait.
-	local held = os.clock() + fade.Time + src.kit(KEY.HoldTime)
-	local deadline = start + src.kit(KEY.MaxWait)
-	while (not ready(player) or os.clock() < held) and os.clock() < deadline do
-		task.wait()
-	end
-
-	fade = transition()
-	if fade.Time > 0 then
-		for _, l in lines do
-			showLine(src, l, false, fade)
-		end
-		TweenService:Create(glass, fade, { BackgroundTransparency = 1 }):Play()
-		local last = TweenService:Create(black, fade, { BackgroundTransparency = 1 })
-		last:Play()
-		last.Completed:Wait()
-	end
-	for _, c in connections do
-		c:Disconnect()
-	end
-	gui:Destroy()
+			return fade.Time + src.kit(KEY.HoldTime)
+		end,
+		ready = function()
+			return ready(player)
+		end,
+		fade = function()
+			local fade = transition()
+			if fade.Time > 0 then
+				for _, l in lines do
+					showLine(src, l, false, fade, tweens)
+				end
+				play(tweens, glass, fade, { BackgroundTransparency = 1 })
+				play(tweens, black, fade, { BackgroundTransparency = 1 })
+			end
+			return fade.Time
+		end,
+		destroy = function()
+			for _, connection in connections do
+				connection:Disconnect()
+			end
+			for _, tween in tweens do
+				tween:Cancel()
+			end
+			if mounted ~= nil then
+				mounted:Destroy()
+			end
+		end,
+		report = function(reason)
+			warn(MODULE .. ": " .. reason)
+		end,
+	}, Bootstrap.MaxWait)
 end
