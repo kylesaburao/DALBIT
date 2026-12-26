@@ -274,6 +274,9 @@ test("same-day NIGHT repair preserves progress, either choices, swap use and pay
 	local c = ctx(MONDAY)
 	local s = GoalRules.ensure(nil, MONDAY, c)
 	local slot = s.tonight.slots[S.Night]
+	slot.goals = { GoalMatch.newEntry("removed-night-goal") }
+	GoalRules.ensure(s, MONDAY, c)
+	expect(GoalsConfig.Tonight[slot.goals[1].id] ~= nil and not slot.swapped, "retired NIGHT id replaced for free")
 	local dance = GoalMatch.newEntry(T.Dance)
 	dance.have = 1
 	slot.goals = { GoalMatch.newEntry(T.Photo), dance }

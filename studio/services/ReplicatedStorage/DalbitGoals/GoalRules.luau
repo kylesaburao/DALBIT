@@ -181,7 +181,8 @@ local function repairNight(slot: Slot?, day: number, ctx: Ctx)
 	local name = GoalsNames.Slot.Night
 	local valid = slot.goals
 	for i = #valid, 1, -1 do
-		if not qualifies(GoalsConfig.Tonight[valid[i].id], ctx) then
+		local definition = GoalsConfig.Tonight[valid[i].id]
+		if definition == nil or not qualifies(definition, ctx) then
 			table.remove(valid, i)
 		end
 	end
