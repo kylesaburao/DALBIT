@@ -78,13 +78,13 @@ function StoreSaves.new(d: Deps): Saves
 	local function write(userId: number, entryFor: (stored: any) -> { any }): (boolean, any, string?)
 		local failure: string? = nil
 		local ok, written, err = d.StoreRetry.attempt(function()
-			local written: any
-			written, failure = StoreSaves.transform(d.data.update, d.key(userId), function(old: any): (any, any)
+			local candidate: any
+			candidate, failure = StoreSaves.transform(d.data.update, d.key(userId), function(old: any): (any, any)
 				local stored = d.Rules.decode(old, d.R)
 				local merged = d.Rules.merge(stored, { entries = entryFor(stored), equips = {} }, d.R)
 				return d.Rules.encode(merged, d.R), merged
 			end)
-			return written
+			return candidate
 		end, d.retry, d.wait)
 		if not ok then
 			return false, nil, err
