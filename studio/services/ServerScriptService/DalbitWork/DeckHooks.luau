@@ -11,7 +11,7 @@
 --   DeckHooks.attach(decks: HypeSeam) -> () -> ()   Work.server: the decks now running; returns the detach, which the script's
 --                                 Scope runs (a stale detach leaves a newer attach alone)
 --   DeckHooks.voteShift(player, leave)   true if a vote controls this shift. With leave, give up the decks through the line.
---   DeckHooks.awaitWork()        wait for the attached seam before constructing a venue; nil on timeout or stale wake
+--   DeckHooks.awaitWork(scope)   wait for attachment until teardown; the access check deadline only warns here
 --   DeckHooks.bookings()         the optional server-only booking capability, retained by a venue at construction
 --   DeckHooks.stopped(player, token?)     Work.server's forward into the bound handler (nil-safe)
 --   DeckHooks.line(player) -> boolean   Work.server: a press of the line chip (the WORK panel's HALL DJ, from server start) goes
@@ -59,6 +59,7 @@
 -- State (the bound handlers, the attached decks and shift seam, the threads waiting in may, the claim, the warn flags) lives in this module; its owner
 -- is Work.server for the attaches and detaches, and the binding system (DalbitMix) for bind, unbind, claim and unclaim.
 -- ModuleScript at ServerScriptService.DalbitWork.DeckHooks.
+local Scope = require("../../ReplicatedStorage/DalbitShared/Scope")
 local WorkBookings = require("./WorkBookings")
 export type Handlers = {
 	voteShift: ((player: Player, leave: boolean) -> boolean)?,
@@ -241,8 +242,8 @@ function DeckHooks.active(player: Player): boolean
 	return w ~= nil and w.active(player)
 end
 
--- the shift seam, waiting for Work's attach (bounded, woken by attachWork) while none is attached; nil when the bound passes
-local function awaitSeam(call: string): WorkSeam?
+-- One access request can expire. Venue startup stays subscribed until attachment or teardown.
+local function awaitSeam(call: string, scope: Scope.Scope?): WorkSeam?
 	if work ~= nil then
 		return work
 	end
@@ -251,14 +252,29 @@ local function awaitSeam(call: string): WorkSeam?
 	end
 	local thread = coroutine.running()
 	table.insert(waiting, thread)
+	local cancelled = false
+	if scope ~= nil then
+		scope:add(function()
+			cancelled = true
+			local at = table.find(waiting, thread)
+			if at ~= nil then
+				table.remove(waiting, at)
+			end
+		end)
+	end
 	DeckHooks.delay(DeckHooks.AttachWaitSeconds, function()
 		local at = table.find(waiting, thread)
-		if at ~= nil then -- else attachWork woke it already
+		if at ~= nil and scope ~= nil then
+			refuse(warnedWork, call, "still waiting for DJ shifts to attach")
+		elseif at ~= nil then -- else attachWork woke it already
 			table.remove(waiting, at)
 			DeckHooks.wake(thread, nil)
 		end
 	end)
 	local w: WorkSeam? = coroutine.yield()
+	if cancelled then
+		return nil
+	end
 	if w == nil or work ~= w then
 		refuse(
 			warnedWork,
@@ -270,8 +286,8 @@ local function awaitSeam(call: string): WorkSeam?
 	return w
 end
 
-function DeckHooks.awaitWork(): WorkSeam?
-	return awaitSeam("awaitWork")
+function DeckHooks.awaitWork(scope: Scope.Scope): WorkSeam?
+	return awaitSeam("awaitWork", scope)
 end
 
 function DeckHooks.may(player: Player, role: string): boolean

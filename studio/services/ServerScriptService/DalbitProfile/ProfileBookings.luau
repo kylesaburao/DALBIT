@@ -45,11 +45,11 @@ type Entry = {
 local ProfileBookings = {}
 
 -- A bound selection with no bookings is legacy. An absent selection is pending and
--- cannot be used to start Work. The first ProfileApi binding owns this decision.
+-- cannot be used to attach DJ seats. The first ProfileApi binding owns this decision.
 export type Selection = { bookings: Api? }
 export type Startup = {
 	bind: (Api?) -> (),
-	await: (number, (number, () -> ()) -> (), (thread) -> ()) -> Selection?,
+	watch: ((Selection) -> ()) -> () -> (),
 }
 
 function ProfileBookings.startup(): Startup
@@ -61,28 +61,21 @@ function ProfileBookings.startup(): Startup
 		selected = choice
 		ready:Fire(choice)
 	end
-	local function await(limit: number, delay: (number, () -> ()) -> (), wake: (thread) -> ()): Selection?
-		if selected ~= nil or not coroutine.isyieldable() then
-			return selected
+	local function watch(fn: (Selection) -> ()): () -> ()
+		if selected ~= nil then
+			fn(selected)
+			return function() end
 		end
-		local waiter = coroutine.running()
-		local result: Selection? = nil
 		local connection: ProfileSignal.Connection
 		connection = ready:Connect(function(choice)
 			connection:Disconnect()
-			result = choice
-			wake(waiter)
+			fn(choice)
 		end)
-		delay(limit, function()
-			if connection.Connected then
-				connection:Disconnect()
-				wake(waiter)
-			end
-		end)
-		coroutine.yield()
-		return result
+		return function()
+			connection:Disconnect()
+		end
 	end
-	return table.freeze({ bind = bind, await = await })
+	return table.freeze({ bind = bind, watch = watch })
 end
 
 function ProfileBookings.new(driver: Driver, open: Open): Api
