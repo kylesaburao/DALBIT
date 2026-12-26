@@ -110,7 +110,7 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 		loaded = ProfileSignal.new() :: ProfileSignal.Signal<Player>,
 		granted = ProfileSignal.new() :: ProfileSignal.Signal<Player, ProfileGrant.Grant>,
 		stat = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, number>,
-		purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean, string?>,
+		purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean, string?, ProfileApi.Source?>,
 		Currency = ProfileApi.Currency,
 		bind = ProfileApi.bind,
 	}
@@ -123,8 +123,8 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 	api.stat:Connect(function(_p, name, n)
 		table.insert(log.stat, { name = name, n = n })
 	end)
-	api.purchased:Connect(function(_p, item, currency, gift)
-		table.insert(log.purchased, { item = item, currency = currency, gift = gift })
+	api.purchased:Connect(function(_p, item, currency, gift, id, source)
+		table.insert(log.purchased, { item = item, currency = currency, gift = gift, id = id, source = source })
 	end)
 	local backend: any = nil
 	local fake: any = setmetatable({
@@ -825,17 +825,22 @@ test("purchased and the store's events: Robux item for the buyer, gift for the b
 	local player, s, _, rt, log = rig(1, true)
 	rt.purchased(player, "obsidian_chopsticks", "Moon", false)
 	eq(log.purchased[1].currency, "Moon", "currency")
-	rt.storeItem(player, s, "aurora_scarf", false, nil)
+	rt.storeItem(player, s, "aurora_scarf", false, nil, "self")
 	eq(log.granted[1].kind, "Premium", "premium")
 	eq(log.purchased[2].currency, "Robux", "robux")
 	local buyer: any = { Name = "b" }
-	rt.storeItem(player, s, "neon_fan", true, buyer)
+	rt.storeItem(player, s, "neon_fan", true, buyer, "gift")
 	eq(log.granted[2].kind, "GiftReceived", "gift received")
 	eq(log.purchased[3].gift, true, "gift flag")
-	rt.storeMoon(player, s, 500, "Moon500")
+	rt.storeMoon(player, s, 500, "Moon500", "pack")
 	eq(log.granted[3].kind, "Pack", "pack")
 	eq(log.granted[3].points, 500, "pack points")
 	eq(log.purchased[4].item, "Moon500", "pack key")
+	eq(log.purchased[4].source.token, "pack", "pack receipt")
+	rt.storeItem(player, s, "neon_fan", true, buyer, "gift")
+	eq(log.purchased[5].source.token, log.purchased[3].source.token, "stable gift receipt")
+	eq(log.purchased[5].id, nil, "legacy purchase acknowledgment unchanged")
+	eq(log.purchased[5].source.token, "gift", "gift receipt")
 end)
 
 test(

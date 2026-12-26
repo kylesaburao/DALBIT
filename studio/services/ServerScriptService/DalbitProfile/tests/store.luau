@@ -353,18 +353,29 @@ test("a gift to a recipient who left lands in their stored profile and the repla
 end)
 
 test("a gift whose first write landed but whose buyer write did not replays to the recipient once", function()
-	local w = newWorld()
-	w.db[KEY .. FRIEND] = ProfileRules.encode(ProfileRules.fresh(), R)
-	w.join(BUYER)
-	w.intent(BUYER, PREMIUM_PRODUCT, FRIEND)
-	w.failAt = 2 -- the buyer's write fails after the recipient's landed (the buyer is live, the friend direct)
-	eq(w.receipt(BUYER, PREMIUM_PRODUCT, "g2"), DECISION.NotProcessedYet, "the buyer's write failed")
-	truthy(w.stored(FRIEND).owned.obsidian_chopsticks, "the recipient already has it")
-	eq(w.receipt(BUYER, PREMIUM_PRODUCT, "g2"), DECISION.Granted, "the delivery after")
-	local friend = w.stored(FRIEND)
-	eq(friend.stats.meals, nil, "no stray stats")
-	eq(w.stored(BUYER).pendingGifts[tostring(PREMIUM_PRODUCT)], nil, "intent cleared by the second delivery")
-	truthy(not w.stored(BUYER).owned.obsidian_chopsticks, "the buyer was not granted the gift too")
+	for _, restart in { false, true } do
+		local w = newWorld()
+		w.db[KEY .. FRIEND] = ProfileRules.encode(ProfileRules.fresh(), R)
+		w.join(BUYER)
+		w.intent(BUYER, PREMIUM_PRODUCT, FRIEND)
+		w.failAt = 2 -- the buyer's write fails after the recipient's landed (the buyer is live, the friend direct)
+		eq(w.receipt(BUYER, PREMIUM_PRODUCT, "g2"), DECISION.NotProcessedYet, "the buyer's write failed")
+		truthy(w.stored(FRIEND).owned.obsidian_chopsticks, "the recipient already has it")
+		if restart then
+			w.join(BUYER).id = "restart" -- no in-memory marker to finish on the next route write
+		end
+		eq(w.receipt(BUYER, PREMIUM_PRODUCT, "g2"), DECISION.Granted, "the delivery after")
+		if restart then
+			eq(#w.notes, 2, "both gift notifications delivered")
+			eq(w.notes[1].event.receiptId, w.notes[2].event.receiptId, "gift receipt source survives marker retry")
+		end
+		truthy(w.stored(FRIEND).receipts.g2, "recipient receipt durable")
+		truthy(table.find(w.stored(FRIEND).grants, w.notes[1].event.receiptId), "source uses recipient ledger identity")
+		local friend = w.stored(FRIEND)
+		eq(friend.stats.meals, nil, "no stray stats")
+		eq(w.stored(BUYER).pendingGifts[tostring(PREMIUM_PRODUCT)], nil, "intent cleared by the second delivery")
+		truthy(not w.stored(BUYER).owned.obsidian_chopsticks, "the buyer was not granted the gift too")
+	end
 end)
 
 test("a gift to a recipient with nothing stored credits the welcome once and keeps the receipt", function()
@@ -863,6 +874,12 @@ test("pack receipt keeps its first destination across a restart and new intent",
 	w.intent(BUYER, PACK_PRODUCT, STRANGER)
 	eq(w.receipt(BUYER, PACK_PRODUCT, "sticky"), DECISION.Granted, "retry")
 	eq(w.stored(BUYER).pendingGifts[tostring(PACK_PRODUCT)].recipient, STRANGER, "new intent remains")
+	eq(#w.notes, 2, "both pack notifications delivered")
+	eq(w.notes[1].event.receiptId, w.notes[2].event.receiptId, "pack receipt source survives marker retry")
+	truthy(
+		table.find(w.stored(FRIEND).grants, w.notes[1].event.receiptId),
+		"pack source uses recipient ledger identity"
+	)
 	eq(w.stored(STRANGER), nil, "no redirection")
 	eq(w.stored(BUYER).balance, K.Earn.Welcome, "no self grant")
 	eq(w.stored(FRIEND).balance, K.Earn.Welcome + CFG.Packs.Moon500.Moon, "one grant")
