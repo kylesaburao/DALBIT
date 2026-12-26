@@ -1529,7 +1529,15 @@ function Service.cart(m)
 	local carrier = Kit.box(fittings, "CartLight", xR - c, yl - c, zl - c, xR + c, yl + c, zl + c, P.Invisible, PROP)
 	Kit.light(carrier, "CartCanopy")
 	-- the stools, and the tablet place (its seats named by Build.placeSeats once the zones it serves are built)
-	Kit.tabletPlace(top, Service.cartTabletAt(L), Kit.Cart.Place, Kit.Cart.Key, Kit.Cart.Name)
+	Kit.tabletPlace({
+		part = top,
+		foot = top.CFrame:ToObjectSpace(Service.cartTabletAt(L)),
+		place = Kit.Cart.Place,
+		key = Kit.Cart.Key,
+		name = Kit.Cart.Name,
+		class = Kit.Food.Table.Class.Open,
+		surface = Kit.Cart.Key,
+	})
 	for i, q in L.stools do
 		Furniture.stool(stools, "Stool_" .. i, q[1], q[2], Plan.FACE_E, zM, zM + Plan.BAR_SEAT_Z, "counter", CART_STOOL)
 	end

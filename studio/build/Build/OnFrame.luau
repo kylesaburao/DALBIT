@@ -95,6 +95,10 @@ local PLACELESS: { string } = table.freeze({
 	BuildNames.TabletPlace.Key,
 	BuildNames.TabletPlace.Title,
 	BuildNames.TabletPlace.Tablet,
+	Kit.Food.Table.ClassAttribute,
+	Kit.Food.Table.SurfaceAttribute,
+	Kit.Food.Table.SurfaceSizeAttribute,
+	Kit.Food.Table.SurfaceFrameAttribute, -- relative to its attachment
 	-- the set-down anchors' key and Ledge spot area (a size in the anchor's own axes)
 	BuildNames.SetDown.Key,
 	BuildNames.SetDown.Size,

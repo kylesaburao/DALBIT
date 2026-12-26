@@ -13104,20 +13104,59 @@ Kit.Atmosphere.Banner.CoveredBy = Kit.MoonPanel.EdgeSelf
 -- Kit.Food: the food loop's values (the module KitFood, run here); the food functions and later Food lines below.
 local applyFood = require(script.Parent.KitFood)
 applyFood(Kit, Plan, { SkyCarBar = SKY_CAR_BAR })
--- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
--- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
--- menu place, its key and its MENU title `name`, tagged, and TabletPlaceTabletAttribute false when `tablet` is false
--- (no tablet: then `cf` only marks its seats' group); and the Folder (Kit.Grills.SeatList) its ObjectValue
--- TabletPlaceSeats names, which Kit.tabletSeat fills. Returns the Attachment and the Folder.
-function Kit.tabletPlace(part, cf, place, key, name, tablet)
+-- One physical destination in a TABLE group. The device, when present, stands at foot in part space.
+-- Seat-only anchors stand on the top itself. A seat without a top is a routing marker only.
+export type TabletSurface = {
+	part: BasePart,
+	foot: CFrame?,
+	place: string,
+	key: string,
+	name: string,
+	class: string,
+	surface: string,
+}
+-- Supported frame relative to the parent, and usable extent.
+function Kit.tabletTop(part: BasePart, key: string): (CFrame, Vector3)
+	local top, size = CFrame.new(0, part.Size.Y / 2, 0), Vector3.new(part.Size.X, 0, part.Size.Z)
+	if part:IsA("Seat") then
+		top, size = CFrame.new(), Vector3.zero
+	elseif key == Kit.Cart.Key then
+		-- Service.cartLayout keeps the urns, taps and broth on the staff half. Diners face east.
+		top *= CFrame.new(-size.X / 4, 0, 0)
+		size = Vector3.new(size.X / 2, 0, size.Z)
+	elseif part:IsA("Part") and part.Shape == Enum.PartType.Cylinder then
+		-- Kit.cylinder has local X up. Use the square inscribed in its top, so every corner is supported.
+		top = CFrame.new(part.Size.X / 2, 0, 0) * CFrame.Angles(0, 0, -math.pi / 2)
+		size = Vector3.new(part.Size.Y, 0, part.Size.Z) / math.sqrt(2)
+	end
+	return top, size
+end
+
+-- Stamp geometry without moving the device or changing seat references. Also used for a retained
+-- tablet on the Sky Garden tea table in Edit, where only the anchor attributes change.
+function Kit.tabletSurface(a: Attachment, part: BasePart, class: string, surface: string)
 	local TP = Kit.Food.Table
+	local key = a:GetAttribute(TP.TabletPlaceKeyAttribute)
+	assert(type(key) == "string", "Kit.tabletSurface: missing group")
+	local top, size = Kit.tabletTop(part, key)
+	a:SetAttribute(TP.ClassAttribute, class)
+	a:SetAttribute(TP.SurfaceAttribute, surface)
+	a:SetAttribute(TP.SurfaceSizeAttribute, size)
+	a:SetAttribute(TP.SurfaceFrameAttribute, a.CFrame:ToObjectSpace(top))
+end
+
+function Kit.tabletPlace(spec: TabletSurface): (Attachment, Folder)
+	local TP = Kit.Food.Table
+	local part = spec.part
+	assert(spec.foot == nil or not part:IsA("Seat"), "Kit.tabletPlace: a seat cannot hold a tablet")
 	local a = Instance.new("Attachment")
 	a.Name = TP.TabletPlaceName
-	a.CFrame = part.CFrame:ToObjectSpace(cf)
-	a:SetAttribute(TP.TabletPlaceAttribute, place)
-	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
-	a:SetAttribute(TP.TabletPlaceTitleAttribute, name)
-	if tablet == false then
+	a.CFrame = if spec.foot ~= nil then spec.foot else Kit.tabletTop(part, spec.key)
+	a:SetAttribute(TP.TabletPlaceAttribute, spec.place)
+	a:SetAttribute(TP.TabletPlaceKeyAttribute, spec.key)
+	a:SetAttribute(TP.TabletPlaceTitleAttribute, spec.name)
+	Kit.tabletSurface(a, part, spec.class, spec.surface)
+	if spec.foot == nil then
 		a:SetAttribute(TP.TabletPlaceTabletAttribute, false)
 	end
 	a:AddTag(TP.TabletPlaceTag)
@@ -15268,13 +15307,16 @@ Kit.Food.Menu.Card = {
 	GlyphOnly = { coupe = true, lightstick = true },
 }
 -- ---- 6b3-B the table classes and the Open tables (brief 31 B4; brief 22 items 44 and 46; docs/detail-notes/6b/
--- interfaces.md "6b3" C8). Gameplay values only, none read by a Build or context constructor.
+-- interfaces.md "6b3" C8).
 -- A table's class (ServerScriptService.DalbitFood.Tables.CLASS re-exports it): Assigned (the grill tables and the bar
 -- lounge's horseshoe booths: only a member orders) or Open (open seating, side and standing tables: anyone within
 -- Kit.Food.Open.Reach orders and the food is shared). ClassAttribute carries it on a tablet place's Attachment (one of
 -- Class; a tablet place without it is Assigned) and on the tablet Model.
 Kit.Food.Table.Class = { Assigned = "Assigned", Open = "Open" }
 Kit.Food.Table.ClassAttribute = "Class"
+Kit.Food.Table.SurfaceAttribute = "Surface" -- physical destination within a TABLE group, also on its loose items
+Kit.Food.Table.SurfaceSizeAttribute = "SurfaceSize" -- flat full extent in the surface frame
+Kit.Food.Table.SurfaceFrameAttribute = "SurfaceFrame" -- top centre relative to the anchor, follows the building frame
 Kit.Food.Open = {
 	Reach = 4, -- studs from the surface's edge (its footprint, flattened) within which a player orders and shares
 	StillSpeed = 1, -- studs a second: a root slower than this stands still (the hand's reach at an Open table)
@@ -15713,6 +15755,15 @@ do
 	local TW, C = B.Tower, B.Coupe
 	TW.Footprint = (TW.Tiers - 1) * (2 * C.BowlR + TW.Gap) / 2 * math.sqrt(2) + C.BowlR + TW.Tray.Margin + TW.Tray.Rim
 	assert(TW.Footprint <= Plan.BOOTH_TABLE_HALF, "Kit.Bars.Tower: the tower is wider than a VIP booth's table")
+end
+
+-- Distances from the VIP booth table centre toward the tower and, opposite, the bottle service.
+-- Divide the spare depth evenly at both edges and between their two footprints.
+function Kit.vipTableOffsets(): (number, number)
+	local h, rt, rs = Plan.BOOTH_TABLE_HALF, Kit.Bars.Tower.Footprint, Kit.Detail.TRAY_W / 2 + Kit.Detail.TRAY_RIM
+	local gap = (2 * h - 2 * rt - 2 * rs) / 3
+	assert(gap > 0, "vipTableOffsets: a VIP booth's table holds the tower and the bottle service")
+	return h - gap - rt, h - gap - rs
 end
 
 -- ======================================================================================================

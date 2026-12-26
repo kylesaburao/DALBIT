@@ -404,8 +404,16 @@ local function buildFixtures(set: Set, kit: SeoulKit, parts: { BasePart }, pace:
 	local lists: { Folder } = {}
 	for i, row in set.tabletPlaces do
 		local part = parts[row.part]
-		local at = if row.offset ~= nil then part.CFrame * row.offset else part.CFrame
-		local _, list = kit.Kit.tabletPlace(part, at, row.place, row.key, row.name, row.tablet)
+		local at = if row.offset ~= nil then row.offset else CFrame.new()
+		local _, list = kit.Kit.tabletPlace({
+			part = part,
+			foot = if row.tablet then at else nil,
+			place = row.place,
+			key = row.key,
+			name = row.name,
+			class = kit.Kit.Food.Table.Class.Open,
+			surface = row.key,
+		})
 		lists[i] = list
 		pace.tick()
 	end

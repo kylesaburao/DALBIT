@@ -2,6 +2,7 @@
 -- The lower floor's bars and communal counter (split from Build/init): zones Lower.Bar, Lower.Communal and
 -- Lower.BarLounge, and the bar and booth layouts the club, UMBRA and the props read. Owned by the Build's owner
 -- (studio/build).
+--   ZonesLowerBars.seatGroups()                     shared grouping rules for communal grills and tablet seats
 --   ZonesLowerBars.zones: Common.Registry               its part of Build.ZONES; Build/init merges it
 --   ZonesLowerBars.lowerBars(): { Bar, Service, Umbra }  the three bars; lowerBar(f, name, b) builds one
 --   ZonesLowerBars.barStools(b), barTabletAt(b)          a bar's stool centres and its tablet place's CFrame
@@ -302,7 +303,16 @@ local function lowerBar(f: Instance, name: string, b: Bar)
 		local bar = barPlace(b.tablet)
 		local top = assert(m:FindFirstChild(BuildNames.Pieces.CounterTop), "lowerBar: " .. name .. " has no CounterTop")
 		local g = bar.groups[1]
-		Kit.tabletPlace(top, barTabletAt(b), bar.place, g.key, g.name)
+		assert(top:IsA("BasePart"), "lowerBar: expected counter part")
+		Kit.tabletPlace({
+			part = top,
+			foot = top.CFrame:ToObjectSpace(assert(barTabletAt(b), "lowerBar: missing tablet foot")),
+			place = bar.place,
+			key = g.key,
+			name = g.name,
+			class = Kit.Food.Table.Class.Open,
+			surface = g.key,
+		})
 	end
 	flush(f)
 	m, flush = Kit.chunk(name .. "Stools")
@@ -377,6 +387,16 @@ local function communal(): Communal
 	return C
 end
 
+local function seatGroups(): SeatGroups
+	local npcs = game:GetService("ServerScriptService"):FindFirstChild(BuildNames.Runtime.Npcs)
+	local module = if npcs ~= nil then npcs:FindFirstChild(BuildNames.Runtime.SeatGroups) else nil
+	assert(
+		module ~= nil and module:IsA("ModuleScript"),
+		"seatGroups: no ServerScriptService.DalbitNpcs.SeatGroups (the grill sections are its groups)"
+	)
+	return require(module) :: SeatGroups
+end
+
 -- The communal counter's grill sections (6b1, brief 22 item 7): the NPCs' seat groups at the counter, so a section and
 -- a party's group are the same stools. SeatGroups.rows (ServerScriptService.DalbitNpcs.SeatGroups, the one owner of
 -- the grouping) over the rows' stools along the counter, Kit.Npc.CommunalRun facing pairs a section, as
@@ -385,13 +405,7 @@ end
 -- trench's ends at the counter's ends, else half way between its end stools and its neighbours')}, and of[row][stool],
 -- the stool's section number.
 local function communalSections(C: Communal): ({ Section }, { { number } })
-	local npcs = game:GetService("ServerScriptService"):FindFirstChild(BuildNames.Runtime.Npcs)
-	local module = if npcs ~= nil then npcs:FindFirstChild(BuildNames.Runtime.SeatGroups) else nil
-	assert(
-		module ~= nil and module:IsA("ModuleScript"),
-		"communalSections: no ServerScriptService.DalbitNpcs.SeatGroups (the grill sections are its groups)"
-	)
-	local SeatGroups = require(module) :: SeatGroups
+	local SeatGroups = seatGroups()
 	local positions: { { number } }, of: { { number } } = {}, {}
 	for r, row in C.rows do
 		positions[r], of[r] = {}, {}
@@ -444,10 +458,8 @@ end
 -- (the table's edge, between them, the table's edge).
 local function vipTablePlaces(x0: number): (Point, Point)
 	local c = Fitout.boothTable(booth(x0, Plan.VIP_BOOTH_Y), "S")
-	local h, rt, rs = Plan.BOOTH_TABLE_HALF, Kit.Bars.Tower.Footprint, D.TRAY_W / 2 + D.TRAY_RIM
-	local gap = (2 * h - 2 * rt - 2 * rs) / 3
-	assert(gap > 0, "vipTablePlaces: a VIP booth's table holds the tower and the bottle service")
-	return { c[1], c[2] + h - gap - rt }, { c[1], c[2] - h + gap + rs }
+	local tower, service = Kit.vipTableOffsets()
+	return { c[1], c[2] + tower }, { c[1], c[2] - service }
 end
 
 -- Glass bar (F13): the walnut counter with its brass line and foot rail, seven stools, the walnut
@@ -677,6 +689,7 @@ end
 
 return {
 	zones = Zones,
+	seatGroups = seatGroups,
 	lowerBars = lowerBars,
 	barStools = barStools,
 	barTabletAt = barTabletAt,

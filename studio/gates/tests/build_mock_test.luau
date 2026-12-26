@@ -929,10 +929,9 @@ end
 
 -- the tablet places' seats (6b2, Build.placeSeats; brief 23 answer 11: each group its own TABLE): every group of the
 -- lower bars (Kit.Bars.Places: every Seat of its zones) and of the cart (Kit.Cart.Home, its own stools in the terrace
--- zone, and each of Kit.Cart.Serves, the wind portal's loungers and the hall lounge): one Attachment of its key in its
--- zones, tagged, with its Place, Key and title (Name), and Tablet false where it has no tablet; one with no tablet at its
--- seats' centre on a Kit.Lifts floor; its seat Folder naming every Seat of its zones (under a holder, the Seat's
--- outermost Model in the zone, matching the zone's pattern where one is given) once and nothing else, with seats from
+-- zone, and each of Kit.Cart.Serves, the wind portal's loungers and the hall lounge): unique local
+-- surfaces under each key, exactly one primary, a device only on a primary that already has one.
+-- Each seat belongs to one local surface of its own group, with seats from
 -- every zone. No Seat is named by two places, or by a place and a grill (a trench section's Seats, or a grill table's
 -- model, Kit.Food.Table.Kinds). And the champagne tower's place on every VIP booth
 local tabletPlaces = {} -- key -> { attachment, seats }: the facing check below reads them
@@ -953,7 +952,7 @@ do
 				table.insert(sources, { zone = B.System .. "." .. z })
 			end
 			table.insert(places, { place = bar.place, key = g.key, name = g.name, tablet = g.tablet ~= false,
-				sources = sources })
+				sources = sources, assigned = g.clearAssigned })
 		end
 	end
 	local C = Kit.Cart
@@ -970,20 +969,37 @@ do
 			table.insert(byKey[key], d)
 		end
 	end
-	local floorYs = {}
-	for _, f in Kit.Lifts.Floors do
-		table.insert(floorYs, Kit.world(0, 0, f.z).Y)
-	end
-	local counts = {}
+	local counts, bySurface = {}, {}
 	for _, pl in places do
 		local found = byKey[pl.key] or {}
-		local a = found[1]
-		if #found ~= 1 or a.Name ~= TP.TabletPlaceName or a:GetAttribute(TP.TabletPlaceAttribute) ~= pl.place
-			or a:GetAttribute(TP.TabletPlaceTitleAttribute) ~= pl.name
-			or a:GetAttribute(TP.TabletPlaceTabletAttribute) ~= (if pl.tablet then nil else false) then
-			fail(string.format("%s: %d tagged places, or its name, place, title or tablet wrong", pl.key, #found))
-			continue
+		local primary = nil
+		for _, a in found do
+			local id = a:GetAttribute(TP.SurfaceAttribute)
+			assert(type(id) == "string" and #id <= Kit.Food.Menu.MaxKeyLength and not bySurface[id],
+				pl.key .. ": missing, overlong or duplicate surface")
+			bySurface[id] = a
+			if id == pl.key then
+				primary = a
+			end
+			local tablet = pl.tablet and id == pl.key
+			assert(a.Name == TP.TabletPlaceName and a:GetAttribute(TP.TabletPlaceAttribute) == pl.place
+				and a:GetAttribute(TP.TabletPlaceTitleAttribute) == pl.name
+				and a:GetAttribute(TP.ClassAttribute) == (if pl.assigned then TP.Class.Assigned else TP.Class.Open)
+				and a:GetAttribute(TP.TabletPlaceTabletAttribute) == (if tablet then nil else false),
+				id .. ": incorrect group, class or tablet")
+			local part, size = a.Parent, a:GetAttribute(TP.SurfaceSizeAttribute)
+			local top = part.CFrame * a.CFrame * a:GetAttribute(TP.SurfaceFrameAttribute)
+			if part:IsA("Seat") then
+				assert(size.Magnitude == 0 and not tablet, id .. ": routing marker cannot hold food")
+			else
+				local round = part.Shape == Enum.PartType.Cylinder
+				local height = if round then part.Size.X else part.Size.Y
+				assert(math.abs(top.Position.Y - part.Position.Y - height / 2) < Kit.Detail.JOINT_TOL
+					and top.UpVector.Y > 1 - Kit.Detail.JOINT_TOL and size.X > 0 and size.Y == 0 and size.Z > 0,
+					id .. ": tilted, empty or off the top")
+			end
 		end
+		assert(primary, pl.key .. ": missing primary")
 		local want, n, perZone = {}, 0, {}
 		for _, src in pl.sources do
 			local zf = zoneOf(src.zone)
@@ -1008,35 +1024,46 @@ do
 			end
 			table.insert(perZone, src.zone .. " " .. k)
 		end
-		local ref = methods.FindFirstChild(a, TP.TabletPlaceSeats)
 		local got, seen, seats = 0, {}, {}
-		for _, v in (ref and ref.Value and methods.GetChildren(ref.Value) or {}) do
-			got += 1
-			if not want[v.Value] or seen[v.Value] then
-				fail(pl.key .. " names a seat outside its zones, or one twice")
+		for _, a in found do
+			local ref = methods.FindFirstChild(a, TP.TabletPlaceSeats)
+			local refs = methods.GetChildren(ref.Value)
+			assert(#refs > 0, pl.key .. ": empty anchor")
+			for _, v in refs do
+				got += 1
+				if not want[v.Value] or seen[v.Value] then
+					fail(pl.key .. " names a seat outside its zones, or one twice")
+				end
+				seen[v.Value] = a.Parent
+				table.insert(seats, v.Value)
 			end
-			seen[v.Value] = true
-			table.insert(seats, v.Value)
 		end
 		if got ~= n then
 			fail(string.format("%s names %d seats, its zones hold %d", pl.key, got, n))
 		end
-		local at = a.Parent.CFrame * a.CFrame
-		if not pl.tablet and #seats > 0 then
-			local sum = Vector3.zero
-			for _, seat in seats do
-				sum += seat.Position
-			end
-			local mid, onFloor = sum / #seats, false
-			for _, y in floorYs do
-				onFloor = onFloor or math.abs(at.Position.Y - y) < 1e-6
-			end
-			if math.abs(at.Position.X - mid.X) > 1e-6 or math.abs(at.Position.Z - mid.Z) > 1e-6 or not onFloor then
-				fail(pl.key .. ": not at its seats' centre on a floor")
+		-- Refresh a retained zone in place and verify stable physical IDs, seats and device pose.
+		for _, src in pl.sources do
+			Build.placeSeats(root, src.zone)
+		end
+		local fresh = 0
+		for _, d in methods.GetDescendants(zoneOf(pl.sources[1].zone)) do
+			if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
+				local id = d:GetAttribute(TP.SurfaceAttribute)
+				local old = bySurface[id]
+				assert(old and old.Parent == nil and old ~= d and (old.CFrame.Position - d.CFrame.Position).Magnitude < Kit.Detail.JOINT_TOL,
+					id .. ": stale or moved anchor")
+				for _, v in methods.GetChildren(methods.FindFirstChild(d, TP.TabletPlaceSeats).Value) do
+					assert(seen[v.Value] == d.Parent, id .. ": seat changed top")
+					seen[v.Value] = nil
+				end
+				if id == pl.key then
+					tabletPlaces[pl.key] = { attachment = d, seats = seats, tablet = pl.tablet }
+				end
+				fresh += 1
 			end
 		end
-		tabletPlaces[pl.key] = { attachment = a, seats = seats, tablet = pl.tablet }
-		counts[#counts + 1] = string.format("%s %q %d (%s)", pl.key, pl.name, got, table.concat(perZone, ", "))
+		assert(fresh == #found and next(seen) == nil, pl.key .. ": lost a seat or surface on refresh")
+		counts[#counts + 1] = string.format("%s %q %d over %d surfaces (%s)", pl.key, pl.name, got, fresh, table.concat(perZone, ", "))
 	end
 	-- every Seat a grill or a place names, by how many name it
 	local named = {}
@@ -1667,6 +1694,42 @@ do
 		module(requireModule(methods.FindFirstChild(kit, "PlaceNames")).SkyGateParkPlan, FIXTURE, ctx)
 	else
 		fail("no park page stand-in " .. FIXTURE .. " bundled")
+	end
+	-- A rotated tea table with a tablet offset, through the actual park row reader and constructor.
+	-- This fixture uses its own pose and sizes so the expected top is independent of Kit.tabletTop.
+	do
+		local rows = requireModule(methods.FindFirstChild(ctx, "SeoulRows"))
+		local park = new("Model")
+		local garden, t = Kit.SkyGarden, Kit.Food.Table
+		local data = {
+			Strings = { "box", "P:Walnut", "S", garden.Place, garden.Key, garden.Name.en, "Cushion" },
+			Parts = {
+				{ 1, 13, 15, 5, 6, 4, 1, 37, 0, 0, 2, 0, 0, 0 },
+				{ 1, 18, 15, 4, 2, 2, 1, 37, 0, 0, 2, 0, 3, 0 },
+			},
+			TabletPlaces = { { 1, 4, 5, 6, 1, 2, 0, 0.5, 90, 0, 0 } },
+			TabletSeats = { { 1, 2, 7 } },
+		}
+		rows.build(park, data, { Root = { z = 0, chunk = 10 } }, { Kit = Kit })
+		local a = methods.FindFirstChild(park, t.TabletPlaceName, true)
+		local part, foot = a.Parent, a.CFrame
+		local function checkTea()
+			local top = part.CFrame * a.CFrame * a:GetAttribute(t.SurfaceFrameAttribute)
+			local size = a:GetAttribute(t.SurfaceSizeAttribute)
+			assert(a:GetAttribute(t.ClassAttribute) == t.Class.Open and a:GetAttribute(t.SurfaceAttribute) == garden.Key
+				and a.CFrame == foot and size.X == 6 and size.Z == 4 and a:HasTag(t.TabletPlaceTag)
+				and (top.Position - (part.CFrame * Vector3.new(0, 0.5, 0))).Magnitude < Kit.Detail.JOINT_TOL
+				and (top.RightVector - part.CFrame.RightVector).Magnitude < Kit.Detail.JOINT_TOL,
+				"Jeongja: tablet offset leaked into surface frame")
+			assert(methods.FindFirstChild(a, t.TabletPlaceSeats).Value:GetChildren()[1].Value:IsA("Seat"),
+				"Jeongja: lost cushion")
+		end
+		checkTea()
+		for _, key in { t.ClassAttribute, t.SurfaceAttribute, t.SurfaceFrameAttribute, t.SurfaceSizeAttribute } do
+			a:SetAttribute(key, nil)
+		end
+		Kit.tabletSurface(a, part, t.Class.Open, garden.Key)
+		checkTea()
 	end
 	local Build5o = requireModule(methods.FindFirstChild(ctx, "Build5o"))
 	local kinds = {}
