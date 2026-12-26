@@ -9,6 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::error::GateError;
+use crate::lint::stylua::STYLUA_TOOL;
 use crate::py::text::decode_output;
 
 /// A finished run (Python's `CompletedProcess`): the exit code (negative for a signal, as Python gives it) and the
@@ -89,7 +90,7 @@ impl Runner for System {
             }
         };
         for reader in readers.into_iter().flatten() {
-            let _ = reader.join();
+            finish_reader(program, reader)?;
         }
         let [stdout, stderr] = outputs;
         Ok(Outcome::Done(Completed {
@@ -100,21 +101,30 @@ impl Runner for System {
     }
 }
 
+type Reader = thread::JoinHandle<std::io::Result<usize>>;
+
+/// A short read could look like a clean StyLua run, since clean files emit nothing.
+fn finish_reader(program: &str, reader: Reader) -> Result<(), GateError> {
+    let read = reader.join();
+    if program == STYLUA_TOOL {
+        read.map_err(|_| GateError::crash("StyLua output reader panicked"))?
+            .map_err(|e| GateError::crash(format!("reading StyLua output: {e}")))?;
+    }
+    Ok(())
+}
+
 /// Reads a pipe to its end on a thread and sends `(index, bytes)`.
-fn read_all(
-    mut pipe: impl Read + Send + 'static,
-    index: usize,
-    sender: mpsc::Sender<(usize, Vec<u8>)>,
-) -> thread::JoinHandle<()> {
+fn read_all(mut pipe: impl Read + Send + 'static, index: usize, sender: mpsc::Sender<(usize, Vec<u8>)>) -> Reader {
     thread::spawn(move || {
         let mut bytes = Vec::new();
-        let _ = pipe.read_to_end(&mut bytes);
+        let read = pipe.read_to_end(&mut bytes);
         let _ = sender.send((index, bytes));
+        read
     })
 }
 
 /// Kills a child past its timeout, waits for it and its readers (Python's `subprocess.run` does the same).
-fn kill(child: &mut Child, readers: [Option<thread::JoinHandle<()>>; 2]) -> Result<Outcome, GateError> {
+fn kill(child: &mut Child, readers: [Option<Reader>; 2]) -> Result<Outcome, GateError> {
     let _ = child.kill();
     let _ = child.wait();
     for reader in readers.into_iter().flatten() {
@@ -139,4 +149,22 @@ pub fn which(program: &str) -> Option<std::path::PathBuf> {
         .find(|candidate| {
             std::fs::metadata(candidate).is_ok_and(|m| m.is_file() && m.permissions().mode() & EXECUTABLE != 0)
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stylua_rejects_incomplete_pipe_reads() {
+        struct Broken;
+        impl Read for Broken {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::ErrorKind::BrokenPipe.into())
+            }
+        }
+        let (sender, _receiver) = mpsc::channel();
+        let pipe = (&b"partial"[..]).chain(Broken);
+        assert!(finish_reader(STYLUA_TOOL, read_all(pipe, 0, sender)).is_err());
+    }
 }

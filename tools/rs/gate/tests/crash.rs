@@ -1,6 +1,5 @@
-//! studio/gates/tests/code_quality_crash_test.py's cases, ported: a crashed or failed luau-lsp or selene run fails
-//! instead of reading as zero diagnostics, and a normal run with diagnostics reads as counts. The tools never run:
-//! stubs answer as luau-lsp 1.70.1 and selene do.
+//! A crashed or failed luau-lsp, selene or StyLua run fails instead of reading as zero diagnostics.
+//! Stubs also exercise ordinary diagnostics and lint memo reuse.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -158,4 +157,96 @@ fn selene_runs() {
     assert!(!selene_run(&[], &[], 1).1.is_empty());
     assert!(!selene_run(&["thread 'main' panicked".to_owned()], &[], 1).1.is_empty());
     assert!(!selene_run(&[selene_line("Warning")], &[], SIGKILL).1.is_empty());
+}
+
+fn diff(path: &str) -> String {
+    format!(
+        r#"{{"file":"{path}","mismatches":[{{"expected":"x = 1","expected_end_line":0,"expected_start_line":0,"original":"x=1","original_end_line":0,"original_start_line":0}}]}}"#
+    )
+}
+
+fn parse_error(path: &str) -> String {
+    format!(r#"[{{"type":"parse_error","filename":"{path}","message":"unexpected ]","location":{{"start_line":2}}}}]"#)
+}
+
+#[test]
+fn stylua_file_mode() {
+    use gate::lint::stylua::parse;
+    let paths = [PATH.into(), OTHER.0.into()];
+    let clean = parse(&paths, &done(&[], &[], 0)).unwrap();
+    assert_eq!(clean.hunks[PATH], 0);
+    assert!(clean.unparsed.is_empty());
+
+    let error = parse_error(OTHER.0);
+    let mixed = parse(&paths, &done(&[diff(PATH)], &[&error], 1)).unwrap();
+    assert_eq!(mixed.hunks[PATH], 1);
+    assert_eq!(mixed.unparsed[OTHER.0], "stylua: unexpected ] at line 2");
+    let both = format!("{}{error}", parse_error(PATH));
+    assert_eq!(parse(&paths, &done(&[], &[&both], 0)).unwrap().unparsed.len(), 2);
+}
+
+#[derive(Default)]
+struct Memo(std::sync::Mutex<BTreeMap<String, gate::lint::LintCounts>>);
+
+impl gate::lint::LintMemo for Memo {
+    fn recall(&self, _: &[String]) -> BTreeMap<String, gate::lint::LintCounts> {
+        self.0.lock().unwrap().clone()
+    }
+
+    fn keep(&self, path: &str, counts: gate::lint::LintCounts) {
+        self.0.lock().unwrap().insert(path.into(), counts);
+    }
+}
+
+struct Formatter(Outcome);
+
+impl Runner for Formatter {
+    fn run(&self, cmd: &[String], _: &Path, _: Duration) -> Result<Outcome, GateError> {
+        assert!(cmd.ends_with(&[PATH.into(), OTHER.0.into()]));
+        match cmd[0].as_str() {
+            selene::SELENE_TOOL => Ok(Outcome::Done(done(&[], &[], 0))),
+            gate::lint::stylua::STYLUA_TOOL => Ok(self.0.clone()),
+            _ => unreachable!(),
+        }
+    }
+}
+
+#[test]
+fn failed_formatter_keeps_neither_dirty_path() {
+    use gate::lint::lint;
+    let paths = [PATH.into(), OTHER.0.into()];
+    let repo = Path::new("/repo");
+    let memo = Memo::default();
+    let failed = [
+        done(&[], &[], SIGKILL),
+        done(&[diff(PATH)], &[], SIGSEGV),
+        done(&[diff(PATH)], &[], 2),
+        done(&[diff(PATH)], &[], 0),
+        done(&[], &[], 1),
+        done(&[], &[&parse_error(PATH)], 1),
+        done(&[diff(PATH), "{".into()], &[], 1),
+        done(&[diff(PATH)], &["[{"], 1),
+        done(&[diff(PATH)], &[&parse_error("unknown")], 1),
+        done(&[diff("unknown")], &[], 1),
+        done(&[diff(PATH), diff(PATH)], &[], 1),
+        done(&[diff(PATH)], &[&parse_error(PATH)], 1),
+        done(&["{}".into()], &[], 0),
+        done(&[], &["[]"], 0),
+        done(&[], &["[{}]"], 0),
+        done(&[format!(r#"{{"file":"{PATH}","mismatches":"x"}}"#)], &[], 1),
+        done(&[format!(r#"{{"file":"{PATH}","mismatches":[{{}}]}}"#)], &[], 1),
+    ];
+    for outcome in failed.into_iter().map(Outcome::Done).chain([Outcome::TimedOut]) {
+        assert!(
+            lint(&Formatter(outcome.clone()), repo, &paths, &memo).is_err(),
+            "{outcome:?}"
+        );
+        assert!(memo.0.lock().unwrap().is_empty());
+    }
+    let healthy = Formatter(Outcome::Done(done(&[diff(PATH)], &[], 1)));
+    let cold = lint(&healthy, repo, &paths, &memo).unwrap();
+    assert_eq!(cold.counts[PATH], [0, 0, 1]);
+    assert_eq!(cold.counts[OTHER.0], [0, 0, 0]);
+    let warm = lint(&Formatter(Outcome::TimedOut), repo, &paths, &memo).unwrap();
+    assert_eq!(cold, warm);
 }
