@@ -14,7 +14,7 @@
 --                               FoodMoves reach it by mealAt
 --   FoodState.newMeal(key, t, userId)   a meal (or a tab) begun at time t (seconds) at the table `key`
 --   FoodState.mealAt(st, player, key) -> Meal?   the player's record at the table `key`: their meal, else their tab
---   FoodState.heldKeys(st) -> { string }   the keys of the tables a meal or a tab is at now, each once: seated there or held
+--   FoodState.heldKeys(st) -> { string }, Members   the keys of the tables a meal or a tab is at now, each once: seated there or held
 --                               away from it within the place's hold (the tables whose bond and summary are still live)
 --   FoodState.fold(meal, tab)   the tab's served trays, items and bites join the meal (a tab that followed the player
 --                               back to the meal's table, or ended beside it); the meal's panel signatures go, so its
@@ -130,18 +130,20 @@ function FoodState.mealAt(st: State, player: Inst, key: string): Meal?
 	return nil
 end
 
-function FoodState.heldKeys(st: State): { string }
-	local seen: { [string]: boolean } = {}
+export type Members = { [string]: { [Origin]: boolean } }
+function FoodState.heldKeys(st: State): ({ string }, Members)
+	local seen: Members = {}
 	local keys: { string } = {}
 	for _, records in { st.meals, st.tabs } do
 		for _, meal in records do
-			if seen[meal.key] ~= true then
-				seen[meal.key] = true
+			if seen[meal.key] == nil then
+				seen[meal.key] = {}
 				table.insert(keys, meal.key)
 			end
+			seen[meal.key][meal.origin] = true
 		end
 	end
-	return keys
+	return keys, seen
 end
 
 function FoodState.fold(meal: Meal, tab: Meal)

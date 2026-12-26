@@ -226,6 +226,31 @@ test("a stowed item survives repeated SWITCH and credits its first bite after ex
 	eq(player.done[1].info.left, NOW, "original departure")
 end)
 
+test("CHECK and stand release the visit before Hold while the old credit survives", function()
+	local player = diner()
+	local api = meals(player)
+	local old = player.st.meals[player]
+	local source = {}
+	api.setCarries(function(_, origin, entry)
+		return origin == old.origin and (entry == nil or entry == source)
+	end)
+	old.checked, old.served = true, 1
+	player.key = nil
+	api.step(0.1)
+	eq(#require("../FoodState").heldKeys(player.st), 0, "no hold")
+	api.bite(player, source)
+	player.key = KEY
+	api.step(0.2)
+	eq(#player.done, 1, "old completion")
+	eq(player.done[1].id, old.origin.id, "old credit")
+	local nextMeal = player.st.meals[player]
+	eq(nextMeal.checked, false, "new visit")
+	eq(nextMeal.bites, 0, "no old bites")
+	player.key = nil
+	api.step(0.3)
+	eq(player.st.meals[player], nextMeal, "unchecked visit held")
+end)
+
 test("a new meal clears MealFullAt", function()
 	-- catches a stale fullness from the last sitting that would make the next meal sigh at once
 	local player = diner()

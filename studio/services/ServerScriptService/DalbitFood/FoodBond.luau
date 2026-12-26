@@ -10,9 +10,9 @@
 --   drank(char)             a sip (Eat.onAct): Drank by that diner at the table they sit at
 --   toasted(key)            a toast done at the table (ToastDone's key; nil for a standing toast is ignored): Toasted, and
 --       the table's toast count one higher
---   step(live, now)         the pass over the live tables' keys: each gets a Tick and its glasses' Fill signals connected
+--   step(st, now)         the pass over the live tables' keys: each gets a Tick and its glasses' Fill signals connected
 --       (a signal per glass entry, connected once and kept while the table stays live, however the glass moves); a table
---       not in `live` forgets its state and drops its connections
+--       without any continuing diner or hold forgets its state and drops its connections
 --   bondOf(key) -> number, toastsAt(key) -> number   the table's bond now and its toasts this sitting (0 for no state)
 --   moonFor(key) -> number  the MOON a CHECK pays now (BondRules.moonFor)
 --   pay(player, origin, key) -> number   the CHECK's payment: moonFor(key) through deps.grant as the id Grant.Bond..origin.id,
@@ -54,7 +54,7 @@ export type FoodBond = {
 	poured: (char: Inst, target: Inst) -> (),
 	drank: (char: Inst) -> (),
 	toasted: (key: string?) -> (),
-	step: (live: { string }, now: number) -> (),
+	step: (st: FoodState.State, now: number) -> (),
 	bondOf: (key: string) -> number,
 	toastsAt: (key: string) -> number,
 	moonFor: (key: string) -> number,
@@ -80,6 +80,7 @@ end
 function FoodBondModule.new(deps: Deps): FoodBond
 	local tables: { [string]: Table } = {}
 	local glassCount = 0
+	local previous: FoodState.Members = {}
 
 	local function drop(key: string)
 		local rec = tables[key]
@@ -177,19 +178,32 @@ function FoodBondModule.new(deps: Deps): FoodBond
 		end
 	end
 
-	local function step(keys: { string }, now: number)
-		local live: { [string]: boolean } = {}
+	local function continues(old: { [FoodState.Origin]: boolean }, current: { [FoodState.Origin]: boolean }): boolean
+		for origin in old do
+			if current[origin] == true then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function step(st: FoodState.State, now: number)
+		local keys, live = FoodState.heldKeys(st)
 		for _, key in keys do
-			live[key] = true
+			local old = previous[key]
+			if old ~= nil and not continues(old, live[key]) then
+				drop(key)
+			end
 			local rec = recordOf(key)
 			sync(key, rec)
 			feed(key, rec, { kind = "Tick" }, now)
 		end
 		for key in tables do
-			if live[key] ~= true then
+			if live[key] == nil then
 				drop(key)
 			end
 		end
+		previous = live
 	end
 
 	local function bondOf(key: string): number
@@ -227,6 +241,7 @@ function FoodBondModule.new(deps: Deps): FoodBond
 		moonFor = moonFor,
 		pay = pay,
 		reset = function()
+			table.clear(previous)
 			for key in tables do
 				drop(key)
 			end
