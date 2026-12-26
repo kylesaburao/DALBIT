@@ -290,7 +290,7 @@ test("line and remove: forwarded to the bound handlers; refused with one warn wh
 	-- catches a press that throws or claims success with no DJ line bound, or a remove that loses its bar flag
 	table.clear(warned)
 	eq(DeckHooks.line(playerA), false, "no handler")
-	DeckHooks.remove(playerB, true)
+	DeckHooks.remove(playerB, true, "venue", 7)
 	DeckHooks.line(playerA)
 	eq(#warned, 2, "one warn per call")
 	local got: { any } = {}
@@ -298,16 +298,20 @@ test("line and remove: forwarded to the bound handlers; refused with one warn wh
 		line = function(p)
 			table.insert(got, p)
 		end,
-		remove = function(staff, bar)
+		remove = function(staff, bar, zone, tenure)
 			table.insert(got, staff)
 			table.insert(got, bar)
+			table.insert(got, zone)
+			table.insert(got, tenure)
 		end,
 	})
 	eq(DeckHooks.line(playerA), true, "bound")
-	DeckHooks.remove(playerB, true)
+	DeckHooks.remove(playerB, true, "venue", 7)
 	eq(got[1], playerA)
 	eq(got[2], playerB)
 	eq(got[3], true, "bar")
+	eq(got[4], "venue", "zone")
+	eq(got[5], 7, "tenure")
 	unbind()
 	eq(DeckHooks.line(playerA), false, "unbound")
 end)

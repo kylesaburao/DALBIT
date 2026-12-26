@@ -739,6 +739,28 @@ local function front(limiter, known, max, isStaff, parse, who, attribute, value,
 	return parse(text), nil
 end
 
+test("staff DJ packets fit the request budget and nonstaff cannot reach the parser", function()
+	local S, request = Kit.Atmosphere.Staff, SkyNames.Request.Dj
+	local known = { [request] = true }
+	local limiter = Limiter.new(StaffRules.requestGaps(known, S.requestGap), SayOnce.new(function() end))
+	local function staff(who)
+		return who == "owner"
+	end
+	local parsed = 0
+	local function parse(packet)
+		parsed += 1
+		return packet
+	end
+	for _, zone in Kit.Sound.Staff.zones do
+		for _, action in HallDj.Value do
+			local packet = assert(HallDj.encode(action, zone, 123456789))
+			eq(#packet <= S.valueMax, true, "DJ request fits")
+			eq(front(limiter, known, S.valueMax, staff, parse, "guest", request, packet, 0), nil, "not staff")
+			eq(parsed, 0, "not parsed")
+		end
+	end
+end)
+
 test("a request's front: an unknown control or a non-string never reaches the limiter", function()
 	local REQ = SkyNames.Request
 	local known = { [REQ.Cue] = true, [REQ.Banner] = true }

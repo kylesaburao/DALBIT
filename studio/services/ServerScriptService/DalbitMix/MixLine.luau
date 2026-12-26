@@ -13,6 +13,8 @@
 --     seatEnded(id, SeatEnd.Asked) (MixLineAct's Verb.Leave), however the player asked
 --   refuse(id, reason)        a refusal decided outside the line's rules (Mix.server's one line at a time: Refusal.OtherVenue),
 --                             applied as the rules' own Refused event (its warning and notice), then published
+--   tenure()                the current staff target, renewed at a turn or pair change and a handoff
+--   MixLine.removeAt(lines, zone, handed, tenure, bar) removes only the current target of that handed zone
 --   remove(bar)               staff: REMOVE DJ (bar: and bar them)
 --   seatEnded(id, why)        the one input for every way a player's seat ends (why a MixLineNames.SeatEnd: Mix.server feeds Left
 --                             when the player leaves the server and ShiftEnded from DeckHooks' stopped callback, and
@@ -73,6 +75,7 @@ export type MixLine = {
 	voteStart: (id: number) -> (),
 	vote: (id: number, approve: boolean) -> (),
 	remove: (bar: boolean) -> (),
+	tenure: () -> number?,
 	refuse: (id: number, reason: string) -> (),
 	seatEnded: (id: number, why: MixLineRules.SeatEnd) -> (),
 	pendingVote: (id: number) -> boolean,
@@ -226,10 +229,42 @@ local function stampBusy(ctx: Ctx)
 	end
 end
 
+function MixLine.removeAt(
+	lines: { [string]: MixLine },
+	zone: string,
+	handed: boolean,
+	tenure: number,
+	bar: boolean
+): boolean
+	local target = lines[zone]
+	if not handed or target == nil or target.tenure() ~= tenure then
+		return false
+	end
+	target.remove(bar)
+	return true
+end
+
 function MixLine.new(deps: Deps): MixLine
 	local ctx = newCtx(deps)
 	local line = ctx.line
 	MixLineRules.setLongestTrack(line, deps.longestTrackSeconds)
+
+	-- The turn table changes even on a same-DJ rollover. Pair changes mutate
+	-- it in place, so snapshot both members as well as the handover identity.
+	local serial = 0
+	local turn, incoming = line.turn, line.incoming
+	local priorHost: number? = nil
+	local priorGuest: number? = nil
+	local function tenure(): number?
+		local t = line.turn
+		local dj = if t ~= nil then t.dj else nil
+		local partner = if t ~= nil then t.guest else nil
+		if turn ~= t or incoming ~= line.incoming or priorHost ~= dj or priorGuest ~= partner then
+			turn, incoming, priorHost, priorGuest = t, line.incoming, dj, partner
+			serial += 1
+		end
+		return if t ~= nil then serial else nil
+	end
 
 	-- the players who hold a seat now, in any phase but Off
 	local function seated(): { [number]: boolean }
@@ -255,6 +290,7 @@ function MixLine.new(deps: Deps): MixLine
 
 	-- the events applied, then who holds the decks as the line now projects it, then a seat they ended carried off
 	local function settle(events: { Event }, before: { [number]: boolean }, now: number)
+		tenure()
 		MixLineApply.run(ctx, events, now)
 		deps.decks:apply(MixLineRules.decksOf(line, now))
 		carryEnded(before)
@@ -269,6 +305,7 @@ function MixLine.new(deps: Deps): MixLine
 	end
 
 	local self: MixLine = {
+		tenure = tenure,
 		join = function(id)
 			if not deps.hooks.may(id) then
 				ctx.notices[id] = { word = MixNames.Words.Unlock, endsAt = deps.now() + MixLineConfig.Notice.Seconds }

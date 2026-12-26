@@ -1,3 +1,4 @@
+--!strict
 -- Offline tests for the staff's player DJ controls (the pure module studio/sky/client/HallDj.luau): the ("Dj", value)
 -- request's values, the "/dj" chat words, and the panel's refusal of skip, pause and pick while a zone is handed. The
 -- words and states are the tests' own. Run from the repo root:
@@ -8,7 +9,9 @@ local HallDj = require("../client/HallDj")
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -18,7 +21,7 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
-local function eq(actual, expected, what: string)
+local function eq(actual: unknown, expected: unknown, what: string)
 	if actual ~= expected then
 		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
 	end
@@ -34,15 +37,40 @@ test("the module and its tables are frozen; the two values differ", function()
 	eq(type(HallDj.Commands.dj), "string", "the /dj alias")
 end)
 
-test("a request reads only its two values, exactly", function()
-	eq(HallDj.ok(V.Remove), V.Remove, "Remove")
-	eq(HallDj.ok(V.Bar), V.Bar, "Bar")
-	eq(HallDj.ok(string.lower(V.Remove)), nil, "another case")
-	eq(HallDj.ok(""), nil, "empty")
-	eq(HallDj.ok(nil), nil, "nil")
-	eq(HallDj.ok(1), nil, "a number")
-	eq(HallDj.bars(V.Bar), true, "Bar bars")
-	eq(HallDj.bars(V.Remove), false, "Remove doesn't")
+test("only the displayed zone and its current tenure authorize the request", function()
+	local tenures: { [string]: number } = { club = 3, stadium = 4 }
+	local function current(zone: string): number?
+		return tenures[zone]
+	end
+	for _, action in { V.Remove, V.Bar } do
+		local packet = assert(HallDj.encode(action, "club", tenures.club))
+		local target = assert(HallDj.read(packet, current))
+		eq(target.zone, "club", "switching tabs cannot retarget a sent press")
+		eq(target.tenure, tenures.club, "set")
+		eq(target.bar, action == V.Bar, "penalty")
+		for _, invalid in
+			{
+				action,
+				"",
+				packet .. " ",
+				string.lower(packet),
+				action .. " club 03",
+				action .. " unknown 3",
+				action .. " stadium 3",
+				action .. " club -1",
+				action .. " club 3.0",
+				"Other club 3",
+			}
+		do
+			eq(HallDj.read(invalid, current), nil, invalid)
+		end
+		tenures.club += 1
+		eq(HallDj.read(packet, current), nil, "pair replaced")
+		tenures.club -= 1
+	end
+	eq(HallDj.read(nil, current), nil, "absent")
+	eq(HallDj.read(1, current), nil, "wrong type")
+	eq(HallDj.encode(V.Remove, "club", nil), nil, "unset")
 end)
 
 test("the chat words: remove, or remove bar, in any case and spacing", function()

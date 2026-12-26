@@ -12,7 +12,7 @@
 --     else the first, the hall), first to that venue's decks (MixDecks ignores the line's verbs) and then, for the line's verbs
 --     (MixNames.Verb's JoinLine, LeaveLine, TakeDecks, Leave, Invite, Accept, Decline, VoteStart, VoteYes, VoteNo), to its line;
 --   one DalbitWork DeckHooks.bind: line (a press of the WORK chip's JOIN DJ LINE) joins the hall's line, remove (the staff tools'
---     REMOVE DJ) removes the hall's DJ, stopped (a shift that ended outside the line) is SeatEnd.ShiftEnded at the player's
+--     REMOVE DJ) removes the handed zone's current DJ or pair, stopped (a shift that ended outside the line) is SeatEnd.ShiftEnded at the player's
 --     venue; a player leaving the server is SeatEnd.Left at every venue;
 --   one DJ line at a time across venues (MixVenueLine.join, asked by each venue's join): refused while the player holds a turn at
 --     another venue (Refusal.OtherVenue through the owning venue's line: LEAVE THE DECKS FIRST), else any other line they wait in
@@ -74,10 +74,12 @@ local MixNames = require(ReplicatedStorage.DalbitMix.MixNames)
 local MixVenueLine = require("../../ReplicatedStorage/DalbitMix/MixVenueLine")
 local MixVenueNames = require("../../ReplicatedStorage/DalbitMix/MixVenueNames")
 local MixVenues = require("../../ReplicatedStorage/DalbitMix/MixVenues")
+local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
 local RoomAt = require(ReplicatedStorage.DalbitSound.RoomAt)
 local MixAbsenceWatch = require("./MixAbsenceWatch")
 local MixClubFeed = require("./MixClubFeed")
 local MixDecksEnv = require("./MixDecksEnv")
+local MixLine = require("./MixLine")
 local MixLineAct = require("./MixLineAct")
 local MixLineArgs = require("./MixLineArgs")
 local MixPresence = require("./MixPresence")
@@ -205,6 +207,7 @@ scope:add(remotes.rated)
 local deckHandlers: { [MixVenueNames.VenueId]: (player: Player, raw: unknown) -> () } = {}
 -- the built venues, in MixVenues' order, and by id
 local order: { MixVenueNames.VenueId } = {}
+local linesByZone: { [string]: MixLine.MixLine } = {}
 local venues: { [MixVenueNames.VenueId]: MixVenue.Venue } = {}
 
 local function statusAt(venue: MixVenue.Venue, id: number): MixVenueLine.Status
@@ -290,6 +293,7 @@ for _, entry in entries do
 	if venue ~= nil then
 		table.insert(order, venue.id)
 		venues[venue.id] = venue
+		linesByZone[entry.zone] = venue.line
 		scope:add(venue.destroy)
 	end
 end
@@ -390,8 +394,12 @@ scope:add(DeckHooks.bind({
 			hall.line.join(player.UserId)
 		end
 	end,
-	remove = function(_staff, bar)
-		hall.line.remove(bar)
+	remove = function(_staff, bar, zone, tenure)
+		local sync = ReplicatedStorage:FindFirstChild(SoundNames.Inst.SoundSync)
+		local handed = sync ~= nil and sync:GetAttribute(SoundNames.Prefix.Handed .. zone) == true
+		if not MixLine.removeAt(linesByZone, zone, handed, tenure, bar) then
+			say("expiredDj", MODULE .. "staff DJ removal expired before it reached the selected set")
+		end
 	end,
 	stopped = function(player)
 		local venue = venueOf(player.UserId)

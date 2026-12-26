@@ -14,7 +14,7 @@
 --   DeckHooks.stopped(player)     Work.server's forward into the bound handler (nil-safe)
 --   DeckHooks.line(player) -> boolean   Work.server: a press of the line chip (the WORK panel's HALL DJ, from server start) goes
 --                                 to the bound line handler; false when none is bound (a warn, once until one binds)
---   DeckHooks.remove(staffPlayer, bar)   the staff tools' REMOVE DJ (bar: and bar them) into the bound remove handler; a
+--   DeckHooks.remove(staffPlayer, bar, zone, tenure)   the staff tools' REMOVE DJ (bar: and bar them) into the bound remove handler; a
 --                                 no-op when none is bound (a warn, once until one binds)
 -- The shift seam (Work.server attaches it; the binding system calls these; each is false or a no-op with a warn, once until
 -- it attaches, while nothing is attached):
@@ -61,7 +61,7 @@ export type Handlers = {
 	voteShift: ((player: Player, leave: boolean) -> boolean)?,
 	stopped: ((player: Player) -> ())?,
 	line: ((player: Player) -> ())?,
-	remove: ((staffPlayer: Player, bar: boolean) -> ())?,
+	remove: ((staffPlayer: Player, bar: boolean, zone: string, tenure: number) -> ())?,
 }
 export type HypeSeam = { hype: (player: Player) -> boolean }
 export type Outcome = string -- a DeckHooks.Outcome value
@@ -174,13 +174,13 @@ function DeckHooks.line(player: Player): boolean
 	return true
 end
 
-function DeckHooks.remove(staffPlayer: Player, bar: boolean)
+function DeckHooks.remove(staffPlayer: Player, bar: boolean, zone: string, tenure: number)
 	local h = bound
 	if h == nil or h.remove == nil then
 		refuse(warnedBound, "remove", "asked with no DJ line bound; nobody removed")
 		return
 	end
-	h.remove(staffPlayer, bar)
+	h.remove(staffPlayer, bar, zone, tenure)
 end
 
 function DeckHooks.attachWork(w: WorkSeam): () -> ()

@@ -50,6 +50,7 @@ local PLAYERS = { DJ, GUEST }
 
 type Rig = {
 	line: MixLine.MixLine,
+	outcomes: { [number]: string },
 	retired: { boolean }, -- each seat's retireNpc, in order
 	apart: { boolean }, -- each seat's apart, in order
 	carried: { number }, -- each carry-off, in order
@@ -64,6 +65,7 @@ local function newRig(o: Opts): Rig
 	local retired: { boolean } = {}
 	local apart: { boolean } = {}
 	local carried: { number } = {}
+	local outcomes: { [number]: string } = {}
 	local now = 1000
 	local decks: MixLine.Decks = {
 		take = function()
@@ -97,7 +99,9 @@ local function newRig(o: Opts): Rig
 				table.insert(apart, isApart)
 				return true
 			end,
-			unseat = function() end,
+			unseat = function(id, _word, outcome)
+				outcomes[id] = outcome
+			end,
 			job = function()
 				return true
 			end,
@@ -138,7 +142,7 @@ local function newRig(o: Opts): Rig
 			table.insert(carried, id)
 		end,
 	})
-	return { line = line, retired = retired, apart = apart, carried = carried }
+	return { line = line, outcomes = outcomes, retired = retired, apart = apart, carried = carried }
 end
 
 local function take(rig: Rig, id: number)
@@ -153,6 +157,48 @@ local function backToBack(rig: Rig)
 	rig.line.invite(DJ, GUEST)
 	rig.line.accept(GUEST)
 end
+
+test("staff removes only the selected current set, including both members and only the requested bar", function()
+	local zones = { MixConfig.Audio.HallZone, "stadium", "club" }
+	for _, zone in zones do
+		for _, bar in { true, false } do
+			local rigs: { [string]: Rig } = {}
+			local lines: { [string]: MixLine.MixLine } = {}
+			for _, name in zones do
+				local rig = newRig({})
+				backToBack(rig)
+				rigs[name], lines[name] = rig, rig.line
+			end
+			local token = assert(lines[zone].tenure())
+			expect(not MixLine.removeAt(lines, zone, false, token, bar), "not handed")
+			expect(not MixLine.removeAt(lines, "disabled", true, token, bar), "unsupported zone")
+			expect(MixLine.removeAt(lines, zone, true, token, bar), "selected set refused")
+			for name, rig in rigs do
+				for _, id in PLAYERS do
+					expect(rig.outcomes[id] == (if name == zone then "Forfeit" else nil), "wrong forfeit: " .. name)
+				end
+			end
+			lines[zone].join(DJ)
+			expect(
+				lines[zone].actionOf(DJ) == (if bar then MixLineNames.Action.Join else MixLineNames.Action.Take),
+				"wrong bar"
+			)
+		end
+	end
+end)
+
+test("a queued staff press expires when the pair changes, even with an empty hall", function()
+	local rig = newRig({})
+	local lines = { [MixConfig.Audio.HallZone] = newRig({}).line, club = rig.line }
+	backToBack(rig)
+	local token = assert(rig.line.tenure())
+	rig.line.tick()
+	expect(rig.line.tenure() == token, "tick invalidated a live press")
+	rig.line.seatEnded(GUEST, SeatEnd.Asked)
+	expect(not MixLine.removeAt(lines, "club", true, token, true), "removed a changed pair")
+	expect(rig.outcomes[DJ] == nil, "host forfeited")
+	expect(MixLine.removeAt(lines, "club", true, assert(rig.line.tenure()), false), "empty hall blocked club")
+end)
 
 -- ---------------------------------------------------------------- the seat flag
 test("retiresNpc false books the first DJ beside the NPC DJ (catches a stadium DJ retiring the hall's NPC)", function()
