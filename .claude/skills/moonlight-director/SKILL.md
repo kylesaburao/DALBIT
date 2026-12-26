@@ -47,7 +47,7 @@ after compaction and verify existing agents and serves before launching anything
 - Any process improvement or efficiency anyone finds goes into the owning rule doc in the same turn, without asking, unless it overrides a rule the user stated (`docs/DIRECTOR.md` "Improvements become rules").
 
 **The place**
-- MOONLIGHT writes are serial: one holder at a time. Manage Rojo connections and disconnections yourself via Roblox Studio MCP (`docs/ops/rojo.md` "Connected, and reconnecting"). Never use Codex Computer Use.
+- One MOONLIGHT writer at a time. Manage Rojo via Studio MCP, defaulting to the newest version (`docs/ops/rojo.md` "Connected, and reconnecting"). Never use Codex Computer Use.
 - Move a served test checkout only after these checks pass:
   1. (no fast-forward needed: the user, 2026-11-07) the folder check runs from HEAD to new, whatever their ancestry;
   2. the folder check in `docs/ops/rojo.md` "Rojo quirks" prints nothing, over the **whole** tree, tests included;
