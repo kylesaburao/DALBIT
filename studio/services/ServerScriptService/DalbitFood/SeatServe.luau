@@ -1,6 +1,10 @@
+--!strict
 -- A tablet place's delivered pieces at a seat with no top of 6b2's own (brief 23 answer 11; docs/detail-notes/6b/
 -- interfaces.md, TabletPlace): the one call 6b2's laying makes for the pieces it found no spot for in front of the seat.
 --
+--   SeatServe.plan(key, seat, pieces, pending) -> placements, left. No side effects. Each placement
+--     names its piece, spot and optional hand-off. Bars holds these spots until the complete tray lands.
+--   SeatServe.handOver(occupant, key, entry) -> boolean after every piece is on the table.
 --   SeatServe.lay(key, seat, pieces) -> laid { entry }, handed entry?, left { piece }
 --     key: the seat's tablet place key (Tables.ofSeat(seat)); pieces: FoodRules.layPieces' shape, { recipe, kind?
 --     (FoodModels.footprint's kind; the recipe when nil), cutKind?, count?, attrs (Kit.Food.Detail.Attr's names, with
@@ -43,9 +47,9 @@ local ServerStorage = game:GetService("ServerStorage")
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
 local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
 local here = script.Parent
-local FoodRules = require(here:WaitForChild("FoodRules"))
-local Tables = require(here:WaitForChild("Tables"))
-local Eat = require(here:WaitForChild("Eat"))
+local FoodRules = require("./FoodRules")
+local Tables = require("./Tables")
+local Eat = require("./Eat")
 local shared = ReplicatedStorage:WaitForChild("DalbitFood")
 local TableItems = require(shared:WaitForChild("TableItems"))
 local FoodModels = require(shared:WaitForChild("FoodModels"))
@@ -53,7 +57,8 @@ local FoodModels = require(shared:WaitForChild("FoodModels"))
 local T, E, A = Kit.Food.Table, Kit.Food.Eat, Kit.Food.Detail.Attr
 local CFG = T.SeatTop
 -- ServerScriptService, which holds DalbitFood
-local NpcWalk = require(here.Parent:WaitForChild(CFG.Sight.Folder):WaitForChild(CFG.Sight.Module))
+type NpcWalkT = typeof(require(game.ServerScriptService.DalbitNpcs.NpcWalk))
+local NpcWalk = require(here.Parent:WaitForChild(CFG.Sight.Folder):WaitForChild(CFG.Sight.Module)) :: NpcWalkT
 
 local SeatServe = {}
 
@@ -94,8 +99,8 @@ end
 -- the top of a part's world bounding box
 local function topOf(part: Part): number
 	local c, s = part.CFrame, part.Size
-	return c.Position.Y + (math.abs(c.RightVector.Y) * s.X + math.abs(c.UpVector.Y) * s.Y
-		+ math.abs(c.LookVector.Y) * s.Z) / 2
+	return c.Position.Y
+		+ (math.abs(c.RightVector.Y) * s.X + math.abs(c.UpVector.Y) * s.Y + math.abs(c.LookVector.Y) * s.Z) / 2
 end
 
 -- what every cast skips: the food and the bars' folders, the characters and the house NPCs
@@ -219,7 +224,7 @@ local function warnHand(kind: string, reason: string, message: string)
 end
 
 -- the glass laid at entry to the occupant's hand (the header's 3): true when it is in their hand
-local function handOver(occupant: Instance, key: string, entry: Instance): boolean
+function SeatServe.handOver(occupant: Instance, key: string, entry: Instance): boolean
 	local kind = if Players:GetPlayerFromCharacter(occupant) ~= nil then OCCUPANT.Player else OCCUPANT.Npc
 	local ok, picked, why = pcall(function(): (boolean, string?)
 		if kind == OCCUPANT.Player then
@@ -240,13 +245,21 @@ local function handOver(occupant: Instance, key: string, entry: Instance): boole
 	return true
 end
 
-function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance }, Instance?, { any })
-	local laid, left = {}, {}
+type Placement = { piece: any, spot: any, hand: boolean }
+function SeatServe.plan(key: string, seat: Seat, pieces: { any }, pending: { any }): ({ Placement }, { any })
+	local laid: { Placement }, left = {}, {}
 	if #pieces == 0 then
-		return laid, nil, left
+		return laid, left
 	end
-	local root = tablesRoot()
-	local folder = root:FindFirstChild(key) or TableItems.table(root, key, nil)
+	local function taken(x: number, y: number): { any }
+		local used = takenNear(x, y)
+		table.move(pending, 1, #pending, #used + 1, used)
+		for _, placement in laid do
+			local spot = placement.spot
+			table.insert(used, { x = spot.x, y = spot.y, r = radii({ placement.piece })[1] })
+		end
+		return used
+	end
 	local cast = topCaster(seat)
 	local cf = seat.CFrame
 	local sx, sy, sz = TableItems.planPoint(cf.Position, Kit.Building)
@@ -256,8 +269,13 @@ function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance },
 	local lx, ly = TableItems.planDirection(look, Kit.Building)
 	local s = { x = sx, y = sy, floor = floor, lx = lx, ly = ly }
 	-- a cast's height where the seat sees it, else nil
-	local sight = { AgentHeight = Kit.Npc.AgentHeight, FloorExclude = bodies() }
-	local function seen(c, fromZ: number, toZ: number): (number, number) -> number?
+	local sight = table.clone(Kit.Npc)
+	sight.FloorExclude = bodies()
+	local function seen(
+		c: (number, number, number, number) -> number?,
+		fromZ: number,
+		toZ: number
+	): (number, number) -> number?
 		return function(x, y)
 			local z = c(x, y, fromZ, toZ)
 			if z and NpcWalk.sees(seat, world(x, y, z), sight) then
@@ -267,19 +285,18 @@ function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance },
 		end
 	end
 	-- 1. the nearest top in reach
-	local spots, top = FoodRules.seatSpots(s, radii(pieces), seen(cast, floor + CFG.Over, floor), takenNear(sx, sy),
-		CFG)
+	local spots, top = FoodRules.seatSpots(s, radii(pieces), seen(cast, floor + CFG.Over, floor), taken(sx, sy), CFG)
 	local rest = {}
 	for i, piece in pieces do
 		local at = spots[i]
 		if at then
-			table.insert(laid, add(folder, seat, piece, at.x, at.y, at.z, at.yaw))
+			table.insert(laid, { piece = piece, spot = at, hand = false })
 		else
 			table.insert(rest, piece)
 		end
 	end
 	if #rest == 0 then
-		return laid, nil, left
+		return laid, left
 	end
 	-- 2. the tablet in reach; 3. else, or with no top, the first glass to the hand
 	local tabletKey = Tables.tabletKeyOf(key, cf.Position, CFG.Reach)
@@ -292,21 +309,21 @@ function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance },
 	if anchor then
 		local acf = anchor.WorldCFrame
 		local ax, ay, az = TableItems.planOf(acf)
-		local taken = takenNear(ax, ay)
-		table.insert(taken, { x = ax, y = ay, r = Kit.Food.Models.Tablet.W / 2 })
+		local occupied = taken(ax, ay)
+		table.insert(occupied, { x = ax, y = ay, r = Kit.Food.Models.Tablet.W / 2 })
 		local alx, aly = TableItems.planDirection(acf.LookVector, Kit.Building)
 		local tspots = FoodRules.seatSpots(
 			{ x = ax, y = ay, floor = az - CFG.Min, lx = alx, ly = aly },
 			radii(rest),
 			seen(topCaster(seat), az + CFG.Clear, az - CFG.Min),
-			taken,
+			occupied,
 			CFG,
 			az
 		)
 		for i, piece in rest do
 			local at = tspots[i]
 			if at then
-				table.insert(laid, add(folder, seat, piece, at.x, at.y, at.z, at.yaw))
+				table.insert(laid, { piece = piece, spot = at, hand = false })
 			else
 				table.insert(onFloor, piece)
 			end
@@ -315,26 +332,37 @@ function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance },
 		table.move(rest, 1, #rest, #onFloor + 1, onFloor)
 	end
 	if #onFloor == 0 then
-		return laid, nil, left
+		return laid, left
 	end
 	-- 4. the open floor beside the seat: every part met there is a hit, so the seat and its furniture are no room
 	local open = caster(bodies(), function()
 		return false
 	end)
-	local fspots = FoodRules.seatSpots(s, radii(onFloor), seen(open, floor + CFG.Over, floor - CFG.Min),
-		takenNear(sx, sy), CFG, floor)
-	local handed = nil
-	local occupant = seat.Occupant and seat.Occupant.Parent
+	local fspots =
+		FoodRules.seatSpots(s, radii(onFloor), seen(open, floor + CFG.Over, floor - CFG.Min), taken(sx, sy), CFG, floor)
 	for i, piece in onFloor do
 		local at = fspots[i]
-		if not at then
+		if at ~= nil then
+			table.insert(laid, { piece = piece, spot = at, hand = hand ~= nil and i == 1 })
+		else
 			table.insert(left, piece)
-			continue
 		end
-		local entry = add(folder, seat, piece, at.x, at.y, at.z, at.yaw)
+	end
+	return laid, left
+end
+
+function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance }, Instance?, { any })
+	local placements, left = SeatServe.plan(key, seat, pieces, {})
+	local root = tablesRoot()
+	local folder = root:FindFirstChild(key) or TableItems.table(root, key, nil)
+	local handed, laid = nil, {}
+	local occupant = seat.Occupant and seat.Occupant.Parent
+	for _, placement in placements do
+		local at = placement.spot
+		local entry = add(folder, seat, placement.piece, at.x, at.y, at.z, at.yaw)
 		table.insert(laid, entry)
-		if hand and i == 1 and occupant then
-			handed = if handOver(occupant, key, entry) then entry else nil
+		if placement.hand and occupant ~= nil and SeatServe.handOver(occupant, key, entry) then
+			handed = entry
 		end
 	end
 	return laid, handed, left
