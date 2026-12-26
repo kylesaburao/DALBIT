@@ -467,10 +467,17 @@ mcheck flush [--if-due | --when-due]
   repository's files with no git process (`discover`: the nearest `.git` folder or `gitdir:` file, the git dir's
   `commondir`, `HEAD`'s `ref:` line, stopping at `GIT_CEILING_DIRECTORIES`); git answers instead only for a layout
   the walk doesn't read, no `.git` found, or one of `GIT_DIR`, `GIT_COMMON_DIR` and `GIT_WORK_TREE` set.
-- **The writer:** `--writer <name>`, else `MCHECK_WRITER`, else a start's `--owner` (for the other kinds, the owner of
+- **The logical writer:** `--writer <name>`, else `MCHECK_WRITER`, else a start's `--owner` (for the other kinds, the owner of
   the task's latest start found in the last `journal::OWNER_SCAN_BYTES` of each journal), else `anon`. Names are
   `[A-Za-z0-9._-]`, at most 64, not `.` or `..`; a task is `[A-Za-z0-9._:/-]`, at most 128. A text is one line: a line break is a
   usage error.
+- **The physical writer:** a new independent journal uses a readable prefix of the logical writer and a random
+  128-bit hex suffix, bounded by `names::WRITER_MAX`. The journal filename, event writer, ID, notification and
+  progress file share that name. A start's owner remains logical. Linked worktrees, CLI and embedded calls reuse
+  the generation persisted under `<root>/status/writers/`, keyed by the hex bytes of the logical name. A stable
+  lock covers selection, atomic reservation of the next journal end and the synced append. Missing, replaced or
+  shortened journals get a fresh generation, except a complete last event missing only its newline. Legacy files
+  remain eligible for flush. Conflicting or truncated published history stops flush for owner reconciliation.
 - **The line:** `{"id":"<writer>:<seq>","writer":...,"seq":...,"t":"<UTC ms>Z","task":...,"kind":...,<fields>}`, keys
   in that order (`event::render`); the kinds and their fields are the contract's (start, step, block, done, note,
   needs-user, needs-user-clear). `seq` is per writer and strictly increasing: under an exclusive flock on the
@@ -483,10 +490,8 @@ mcheck flush [--if-due | --when-due]
   prints the notify's own duration on stderr (`mcheck: notify_us=<microseconds>`).
 - **Exit codes:** 0 written (whatever the notify did), 1 the journal couldn't be written (one `mcheck: ` line on
   stderr), 2 usage.
-- **Cost:** one process start, a few small file reads to find the root, one flock, a tail read, one write with
-  fsync and the notify attempt. Measured on the release build: about 11 to 13 ms a call from a linked worktree (a
-  start, a step found by its start's owner, a step with `--writer`) and with `MCHECK_ROOT`, of which about 8 ms is
-  starting a process; the same with the server down, with a listener up, and with a self-flush started.
+- **Cost:** a call reads the generation and journal tail, syncs the reservation and appends locally before
+  attempting notification. It does not contact the progress remote to choose a writer.
 - **Check-ins from another tool** (`mcheck::checkin`, brief 63 item 2): `run_suites` and `mjob` link the crate and
   check in from their own process, with no mcheck process: `CheckIn::begin` (a start, unless under a parent), `step`
   and `done`. Events are written and delivered (`checkin::deliver`: the notify, then the self-flush through `mcheck` on

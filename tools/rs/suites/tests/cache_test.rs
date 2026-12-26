@@ -248,10 +248,9 @@ fn a_fail_stored_on_main_is_a_known_red() {
 
 /// The run's check-in lines.
 fn checkins(repo: &Repo) -> Vec<String> {
-    let path = repo
-        .status
-        .join("status/journal")
-        .join(format!("{DEFAULT_WRITER}.jsonl"));
+    let path = mcheck::journal::current_path(&repo.status, DEFAULT_WRITER)
+        .unwrap()
+        .unwrap();
     fs::read_to_string(path).unwrap().lines().map(str::to_owned).collect()
 }
 

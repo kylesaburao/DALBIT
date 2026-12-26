@@ -74,7 +74,9 @@ pub fn run(root: &Path, args: &[&str]) -> Output {
 
 /// The journal of `writer` under `root`.
 pub fn journal(root: &Path, writer: &str) -> PathBuf {
-    root.join("status").join("journal").join(format!("{writer}.jsonl"))
+    mcheck::journal::current_path(root, writer)
+        .unwrap()
+        .unwrap_or_else(|| mcheck::journal::path(root, writer))
 }
 
 /// The journal's lines (without newlines).

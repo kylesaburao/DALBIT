@@ -34,6 +34,14 @@ fn a_linked_worktree_writes_to_the_main_checkout() {
     assert_eq!(written.len(), 1);
     assert!(written[0].contains("\"branch\":\"feature\""));
     assert!(!journal(&linked, "b4").exists());
+    assert!(
+        command(&main, None, None, &["note", "63/x", "return"])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert_eq!(lines(root, "b4").len(), 2);
 }
 
 #[test]

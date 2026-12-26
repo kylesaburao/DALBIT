@@ -11,6 +11,10 @@ use crate::event::{KEY_KIND, KEY_OWNER, KEY_SEQ, KEY_T, KEY_TASK, KIND_START};
 use crate::json;
 use crate::names;
 
+mod generation;
+pub use generation::current_path;
+pub(crate) use generation::write;
+
 /// The journal folder under the root.
 pub const JOURNAL_DIR: [&str; 2] = ["status", "journal"];
 /// A journal file's extension.
@@ -107,9 +111,31 @@ fn lock(file: &File) -> io::Result<()> {
     }
 }
 
+/// A complete final object missing its LF still owns its sequence.
+fn final_seq(mut file: &File, len: u64) -> io::Result<Option<u64>> {
+    let mut window = TAIL_WINDOW;
+    loop {
+        let start = len.saturating_sub(window);
+        let bytes = read_range(&mut file, start, len)?;
+        let split = bytes.iter().rposition(|byte| *byte == NEWLINE);
+        if start == 0 || split.is_some() {
+            return Ok(line_seq(&bytes[split.map_or(0, |i| i + 1)..]));
+        }
+        window = window.saturating_mul(2);
+    }
+}
+
 /// Appends the line `render(seq)` gives for the next `seq` to the journal at `path`, under its flock, in one write
 /// with fsync; returns the line (with its newline, without any fresh-line prefix). Makes the folder when missing.
 pub fn append(path: &Path, render: impl FnOnce(u64) -> String) -> io::Result<String> {
+    append_with(path, render, |_, _, _| Ok(()))
+}
+
+fn append_with(
+    path: &Path,
+    render: impl FnOnce(u64) -> String,
+    reserve: impl FnOnce(&File, u64, u64) -> io::Result<()>,
+) -> io::Result<String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -120,30 +146,21 @@ pub fn append(path: &Path, render: impl FnOnce(u64) -> String) -> io::Result<Str
     // A complete JSON event torn just before LF becomes visible when we finish the line.
     // Reserve its sequence under the same writer lock before rendering the next event.
     let mut last = tail.last_seq;
-    if tail.ends_mid_line {
-        let mut window = TAIL_WINDOW;
-        loop {
-            let start = len.saturating_sub(window);
-            let bytes = read_range(&mut &file, start, len)?;
-            let split = bytes.iter().rposition(|byte| *byte == NEWLINE);
-            if start == 0 || split.is_some() {
-                if let Some(seq) = line_seq(&bytes[split.map_or(0, |i| i + 1)..]) {
-                    last = last.max(seq);
-                }
-                break;
-            }
-            window = window.saturating_mul(2);
-        }
+    if tail.ends_mid_line
+        && let Some(seq) = final_seq(&file, len)?
+    {
+        last = last.max(seq);
     }
-    let line = render(
-        last.checked_add(1)
-            .ok_or_else(|| io::Error::other("journal sequence exhausted"))?,
-    );
+    let seq = last
+        .checked_add(1)
+        .ok_or_else(|| io::Error::other("journal sequence exhausted"))?;
+    let line = render(seq);
     let mut bytes = Vec::with_capacity(line.len() + 1);
     if tail.ends_mid_line {
         bytes.push(NEWLINE);
     }
     bytes.extend_from_slice(line.as_bytes());
+    reserve(&file, len + bytes.len() as u64, seq)?;
     (&file).write_all(&bytes)?;
     file.sync_all()?;
     file.unlock()?;

@@ -182,3 +182,18 @@ fn a_failed_notify_starts_the_named_program_as_the_self_flush() {
         format!("flush --when-due {} {}", lock.display(), root.display())
     );
 }
+
+#[test]
+fn embedded_and_cli_writers_share_the_same_generation() {
+    let root = test_dir("embedded-cli");
+    let mut checkin = CheckIn::begin(settings(&root, None), &identity(&root)).unwrap();
+    checkin.done(true, None);
+    assert!(
+        support::run(&root, &["note", TASK, "cli", "--writer", WRITER])
+            .status
+            .success()
+    );
+    let rows = lines(&root, WRITER);
+    assert_eq!(rows.len(), 3);
+    assert_eq!(support::int(&rows[2], "seq"), 3);
+}
