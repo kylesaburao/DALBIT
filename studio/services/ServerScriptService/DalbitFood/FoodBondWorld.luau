@@ -4,7 +4,7 @@
 -- with its notes pass and resets it.
 --
 --   FoodBondWorld.new(m, world, st) -> FoodBondWorld   m: { Kit, Tables, TableItems }; world: FoodWorld's; st: FoodState's
---   poured(char, target)        a pour's end (FoodHooks.poured): FoodBond.poured
+--   poured(char, target)        a positive pour's end (FoodHooks.poured): FoodBond.poured
 --   eatConnected(eat)           Eat has connected (FoodHooks.eatConnected): eat.onAct's sips are FoodBond.drank
 --   checked(player, key, origin?)   a CHECK (FoodHooks.onCheck): pays the table's bond as it stands to the player (once per
 --       their meal, a Play grant: the profile's multipliers apply), writes the table's summary on its tablet and sends the
@@ -124,12 +124,22 @@ function FoodBondWorldModule.new(m: any, world: any, st: FoodState.State): FoodB
 		local fill = glass:GetAttribute(A.Fill)
 		return if type(fill) == "number" then fill else 1
 	end
-	local function watch(glass: Inst, onFill: (fill: number) -> (), onGone: () -> ()): () -> ()
+	-- Carry storage preserves a watch. Only a folder directly under a table root assigns a key.
+	local function belongs(key: string, folder: Instance?): boolean
+		if folder == nil then
+			return false
+		end
+		local root = folder.Parent
+		return (root ~= world.tablesRoot and root ~= world.settingsRoot) or folder.Name == key
+	end
+	local function watch(key: string, glass: Inst, onFill: (fill: number) -> (), onGone: () -> ()): () -> ()
 		local fillConnection = glass:GetAttributeChangedSignal(A.Fill):Connect(function()
 			onFill(fillOf(glass))
 		end)
-		local goneConnection = glass.AncestryChanged:Connect(function(_, parent: Inst?)
-			if parent == nil then
+		local goneConnection = glass.AncestryChanged:Connect(function(changed: Instance, parent: Instance?)
+			-- A direct move can already be followed by pickup when deferred signals run.
+			local folder = if changed == glass then parent else glass.Parent
+			if parent == nil or not belongs(key, folder) then
 				onGone()
 			end
 		end)
@@ -174,6 +184,9 @@ function FoodBondWorldModule.new(m: any, world: any, st: FoodState.State): FoodB
 		end,
 		glasses = glasses,
 		fillOf = fillOf,
+		belongs = function(key: string, glass: Instance): boolean
+			return belongs(key, glass.Parent)
+		end,
 		watch = watch,
 		react = react,
 		grant = grant,

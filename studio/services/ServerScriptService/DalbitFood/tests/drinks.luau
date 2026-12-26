@@ -94,6 +94,8 @@ local ALCOHOL = { Soju = 1, Beer = 2, Somaek = 2 }
 local function newWorld()
 	local w = {
 		clock = 100,
+		standBy = nil :: string?,
+		flare = false,
 		timers = {},
 		items = {},
 		jobs = {},
@@ -787,6 +789,53 @@ test("the StewWater row thins the table's own stew only, through the wired hook,
 	eq(#thinned, 1, "the other table's pot was not touched")
 end)
 
+local function pourFixture(fill: number)
+	local w = newWorld()
+	local me = w.diner("me", "T1", 0)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	local glass = w.item("SojuGlass", "Glass", "T1", 1, { FoodItem = "Soju", Fill = fill })
+	eq(w.api.pick(me, bottle), true)
+	local calls = {}
+	w.api.setHooks({
+		poured = function(_, target)
+			table.insert(calls, target)
+		end,
+	})
+	return w, me, bottle, glass, calls
+end
+
+test("zero transfer never calls poured, including overflow", function()
+	for _, elapsed in { 0, POUR.SpillAfter / 2, POUR.SpillAfter } do
+		local w, me, bottle, glass, calls = pourFixture(if elapsed == 0 then 0 else 1)
+		eq(w.api.pourBegin(me, glass), true)
+		w.advance(elapsed)
+		if elapsed < POUR.SpillAfter then
+			eq(w.api.pourEnd(me), true)
+			eq(#w.spills, 0)
+			eq(#w.jobs, 0)
+		else
+			w.advance(POUR.Tick)
+			eq(#w.spills, 1)
+			eq(#w.jobs, 1)
+			eq(w.jobs[1].kind, PourRules.JOB.WipeSpill)
+		end
+		near(
+			bottle.attrs.Fill,
+			1 - elapsed / POUR.FillTime.SojuGlass * POUR.GlassShots.SojuGlass / POUR.BottleShots.SojuBottle
+		)
+		eq(#calls, 0, "no transfer")
+	end
+end)
+
+test("instant pours notify only for a positive top-up", function()
+	for _, start in { 1, 0.5 } do
+		local w, me, _, glass, calls = pourFixture(start)
+		eq(w.api.pour(me, glass), true)
+		eq(glass.attrs.Fill, 1)
+		eq(#calls, if start < 1 then 1 else 0)
+	end
+end)
+
 test("a pour's end calls the poured hook once with the holder or the glass; an unset hook is safe", function()
 	local w = newWorld()
 	local me, you = w.diner("me", "T1", 0), w.diner("you", "T1", 2)
@@ -797,7 +846,7 @@ test("a pour's end calls the poured hook once with the holder or the glass; an u
 	w.api.pick(you, beer)
 	w.advance(1)
 	eq(w.api.pourBegin(me, beer), true)
-	w.advance(0.2)
+	w.advance(2 * POUR.Tick)
 	eq(w.api.pourEnd(me), true) -- no hook set: nothing breaks
 	local calls = {}
 	w.api.setHooks({
@@ -808,14 +857,14 @@ test("a pour's end calls the poured hook once with the holder or the glass; an u
 	w.advance(1)
 	eq(w.api.pourBegin(me, beer), true)
 	eq(#calls, 0, "a pour's start is not its end")
-	w.advance(0.2)
+	w.advance(2 * POUR.Tick)
 	eq(w.api.pourEnd(me), true)
 	eq(#calls, 1)
 	eq(calls[1][1], me)
 	eq(calls[1][2], you, "a held glass: its holder")
 	w.advance(1)
 	eq(w.api.pourBegin(me, laid), true)
-	w.advance(0.2)
+	w.advance(2 * POUR.Tick)
 	eq(w.api.pourEnd(me), true)
 	eq(#calls, 2)
 	eq(calls[2][2], laid, "a laid glass: its entry")
