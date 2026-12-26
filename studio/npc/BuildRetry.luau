@@ -11,6 +11,7 @@
 --                                          -- tries, gap }; attempt(plain) builds the look's body, or the plain one
 --                                          -- (plain true), returning the body or nil and the error; wait(gap) pauses;
 --                                          -- say(line) warns. The body, or nil once the plain build gave up
+--   BuildRetry.post(tries, gap, alive, enter, wait) -- retry a failed post with exponential backoff
 -- Kit values: Kit.Npc.BuildRetry (Tries, Gap), read by the caller into spec.
 -- Mirror of studio/npc/BuildRetry.luau in the project folder.
 local BuildRetry = {}
@@ -53,6 +54,30 @@ function BuildRetry.run<T>(
 			return nil
 		end
 	end
+end
+
+function BuildRetry.post(
+	tries: number,
+	gap: number,
+	alive: () -> boolean,
+	enter: () -> boolean,
+	wait: (number) -> ()
+): boolean
+	for attempt = 0, tries do
+		if not alive() then
+			return false
+		end
+		if attempt > 0 then
+			wait(gap * 2 ^ (attempt - 1))
+			if not alive() then
+				return false
+			end
+		end
+		if enter() then
+			return true
+		end
+	end
+	return false
 end
 
 return table.freeze(BuildRetry)

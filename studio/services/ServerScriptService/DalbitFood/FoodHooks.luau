@@ -132,6 +132,9 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 	end
 
 	local function install()
+		FoodBus.cancelled = function(player: Inst)
+			notice.tell(player, FoodNotice.REASON.NotServed)
+		end
 		local hooks = MenuServer.hooks
 		-- who may order at a table (C8): Tables.mayOrder (Assigned: a member; Open: near it); without it, seated there
 		if type(Tables.mayOrder) == "function" then

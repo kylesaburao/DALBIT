@@ -153,7 +153,7 @@ end
 
 -- the hooks installed over stand-ins, with the real FoodMeals as their meals (openOf); returns the hooks, the shared
 -- state, what the stand-ins saw and the FoodHooks (its sendGift)
-local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.FoodHooks)
+local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.FoodHooks, any)
 	local seen: Seen = { told = {}, orders = {}, ordered = 0, released = 0, checked = {}, pouredTo = {}, eatTo = {} }
 	local MenuServer = { hooks = {} :: any }
 	local Kit = {
@@ -276,10 +276,17 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 	local meals = FoodMeals.new(m, world, st)
 	local foodHooks = FoodHooks.new(m, world, st, lay, meals, tablets)
 	foodHooks.install()
-	return MenuServer.hooks, st, seen, foodHooks
+	return MenuServer.hooks, st, seen, foodHooks, m.FoodBus
 end
 
 -- ---------------------------------------------------------------- tests: the kitchen's answer
+test("a lost kitchen post tells the diner without releasing a seated meal", function()
+	local _, _, seen, _, bus = installed(options())
+	bus.cancelled(PLAYER)
+	eq(seen.told[1], FoodNotice.REASON.NotServed, "cancelled order")
+	eq(seen.released, 0, "the check still owns the place")
+end)
+
 test("an order the kitchen takes: true, nothing told", function()
 	local hooks, _, seen = installed(options())
 	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "taken")

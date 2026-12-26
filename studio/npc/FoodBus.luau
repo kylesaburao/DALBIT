@@ -199,6 +199,8 @@ function FoodBus.gift(from, key: string, itemKey: string): (boolean, string?)
 end
 
 FoodBus.kitchen = nil :: any
+-- FoodHooks tells a player when the house loses a required worker after accepting their ticket.
+FoodBus.cancelled = nil :: ((player: Player) -> ())?
 FoodBus.order = nil :: ((spec: any) -> { any }?)?
 FoodBus.keyOf = nil :: ((seat: any) -> string?)?
 FoodBus.placeOf = nil :: ((seat: any) -> (string?, string?))?
