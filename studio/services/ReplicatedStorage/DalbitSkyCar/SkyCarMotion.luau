@@ -3,7 +3,7 @@
 -- and "The path"). The car's attributes (SkyCarNames.Attr, written by the server) are followed as they change. Each frame
 -- (SkyCarClient's render step, before the camera's) the car is posed and its parts set:
 --   - flying (State Flying or Returning with a flight): Root placed at SkyCarPath.pose of the plan made once per
---     flight from From, To, FromClimb, ToClimb, Start and RestAt's look (the start heading: the server plans from the
+--     flight from From, To, FromClimb, ToClimb, VerticalOnly, Start and RestAt's look (the start heading: the server plans from the
 --     same CFrame it writes there), at workspace:GetServerTimeNow() - Start;
 --   - otherwise: Root placed at RestAt raised by SkyCarPose's hover, facing RestAt's flat look. Without RestAt the car
 --     stays where the server put it, warned once;
@@ -420,13 +420,9 @@ local function replan(car: Car)
 	local fromPad, toPad = padOf(ATTR.From, from, fromClimb), padOf(ATTR.To, to, toClimb)
 	local startLook = SkyCarVec.new(rest.LookVector.X, rest.LookVector.Y, rest.LookVector.Z)
 	-- a scripted move of a player car names its own time (FlightTime); every other flight is the fleet's
-	local cfg = car.cfg
 	local seconds = numberAttr(model, ATTR.FlightTime)
-	if seconds ~= nil then
-		cfg = table.clone(cfg)
-		cfg.FlightTime = seconds
-	end
-	local ok, res = pcall(SkyCarPath.plan, fromPad, toPad, cfg, startLook)
+	local verticalOnly = model:GetAttribute(ATTR.VerticalOnly)
+	local ok, res = pcall(SkyCarPath.replan, fromPad, toPad, car.cfg, startLook, seconds, verticalOnly)
 	if not ok then
 		warnOnce(car, "has a flight SkyCarPath refuses (" .. tostring(res) .. "); it stays put")
 		return

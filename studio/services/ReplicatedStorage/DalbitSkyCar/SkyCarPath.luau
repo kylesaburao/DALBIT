@@ -25,10 +25,13 @@
 --            glide's arrival look, lead * -out_B, which is the heading the car rests with and the next flight's start
 -- Position, heading and bank are continuous at both seams, and the speed is zero there.
 --   SkyCarPath.Phase.<p>                  the phases: Lift, Glide, Descent (the Phase type's values)
---   SkyCarPath.plan(from, to, cfg, startLook) -> Plan
+--   SkyCarPath.plan(from, to, cfg, startLook, verticalOnly?) -> Plan
 --            once per flight: the control points, the arc-length tables, the phase times, the lead. startLook is the
 --            car's heading parked on from (its rest look; only its flat part counts). A pad whose out direction, or a
---            startLook, has no flat part is an error naming it
+--            startLook, has no flat part is an error naming it. A vertical-only sink or set-down uses the whole
+--            time for Descent from the current root (from.pos) to HoverLow above the surface, holding its heading
+--   SkyCarPath.replan(from, to, cfg, startLook, seconds, verticalOnly) -> Plan
+--            reconstruct a published flight with its optional FlightTime and VerticalOnly attributes
 --   SkyCarPath.duration(plan) -> number   cfg.FlightTime: LiftTime + the glide's time + DescentTime, in seconds
 --   SkyCarPath.length(plan) -> number     the glide's arc length L in 3D, in studs
 --   SkyCarPath.restLook(plan) -> Vec      the flat unit heading the car rests with on pad B: the look at duration
@@ -264,16 +267,19 @@ local function arcTables(p: Plan): ({ Vec }, { number }, { number })
 	return points, arcs, flats
 end
 
-function SkyCarPath.plan(from: Pad, to: Pad, cfg: Config, startLook: Vec): Plan
+function SkyCarPath.plan(from: Pad, to: Pad, cfg: Config, startLook: Vec, verticalOnly: boolean?): Plan
 	local glideTime = cfg.FlightTime - cfg.LiftTime - cfg.DescentTime
-	assert(glideTime > 0, MODULE .. ": FlightTime leaves no time for the glide")
+	assert(
+		if verticalOnly then cfg.FlightTime > 0 else glideTime > 0,
+		MODULE .. ": FlightTime leaves no time for the glide"
+	)
 	assert(cfg.EaseShare >= 0 and cfg.EaseShare < 0.5, MODULE .. ": EaseShare must be at least 0 and under one half")
 	local outA, outB = flatOut(from), flatOut(to)
 	local start = flatStart(startLook, from)
 	local lead = if SkyCarVec.dot(start, outA) >= 0 then 1 else -1
 	local topA = SkyCarVec.add(from.pos, SkyCarVec.scale(UP, from.climb))
 	local topB = SkyCarVec.add(to.pos, SkyCarVec.scale(UP, to.climb))
-	local k = cfg.TangentShare * SkyCarVec.len(SkyCarVec.sub(topB, topA))
+	local k = if verticalOnly then 0 else cfg.TangentShare * SkyCarVec.len(SkyCarVec.sub(topB, topA))
 	local p: Plan = {
 		from = from,
 		to = to,
@@ -301,11 +307,34 @@ function SkyCarPath.plan(from: Pad, to: Pad, cfg: Config, startLook: Vec): Plan
 		bankGain = math.rad(cfg.BankGain),
 		bankMax = math.rad(cfg.BankMax),
 	}
+	if verticalOnly then
+		-- The held car already names its root position. Skip both lift and glide, including the arc tables.
+		p.liftFrom, p.p3 = from.pos, from.pos
+		p.landTo = SkyCarVec.new(from.pos.x, to.pos.y + cfg.HoverLow, from.pos.z)
+		p.liftTime, p.glideTime, p.descentTime = 0, 0, cfg.FlightTime
+		p.arrive, p.lead = start, 1
+		return p
+	end
 	p.arrive = headingAt(p, 1)
 	p.points, p.arcs, p.flats = arcTables(p)
 	p.length = p.arcs[SAMPLES + 1]
 	p.planLength = p.flats[SAMPLES + 1]
 	return p
+end
+
+function SkyCarPath.replan(
+	from: Pad,
+	to: Pad,
+	cfg: Config,
+	startLook: Vec,
+	seconds: number?,
+	verticalOnly: unknown
+): Plan
+	if seconds ~= nil then
+		cfg = table.clone(cfg)
+		cfg.FlightTime = seconds
+	end
+	return SkyCarPath.plan(from, to, cfg, startLook, verticalOnly == true)
 end
 
 function SkyCarPath.duration(p: Plan): number

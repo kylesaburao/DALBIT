@@ -180,12 +180,13 @@ local function move(
 	state: CarState,
 	seconds: number,
 	now: number,
-	onEnd: () -> ()
+	onEnd: () -> (),
+	verticalOnly: boolean?
 )
 	if glue.probe.low(car.root) then
 		SkyCarCabin.clear(car, exitPoses(car))
 	end
-	SkyCarPilotFlights.fly(car, from, to, state, seconds, now, onEnd)
+	SkyCarPilotFlights.fly(car, from, to, state, seconds, now, onEnd, verticalOnly)
 end
 
 -- the car, held where it is, flown straight down to the surface under it, then onLanded runs. False (warned) when no
@@ -198,7 +199,7 @@ local function descend(glue: Glue, car: PilotCar, kind: string, onLanded: () -> 
 	end
 	local to = SkyCarPilotPlace.spotPad(vec(ground), car.restLook, C)
 	local from = SkyCarPilotFlights.here(car, C.HoverLow)
-	move(glue, car, from, to, STATE.Flying, P.SetDownTime, glue.now(), onLanded)
+	move(glue, car, from, to, STATE.Flying, P.SetDownTime, glue.now(), onLanded, true)
 	return true
 end
 

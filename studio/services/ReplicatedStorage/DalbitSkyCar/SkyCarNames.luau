@@ -98,7 +98,7 @@
 --                                 1, its Light enabled above level 0 at the level times its built Brightness); on a pad
 --                                 Climb and BayName; on a pad's edge light Pad (its index); on the car its flight
 --                                 (From, To: the pads' CFrames; FromClimb, ToClimb; Start: the server clock at
---                                 departure; FlightTime: the flight's whole seconds, written before Start by a player
+--                                 departure; VerticalOnly: a scripted sink or set-down; FlightTime: the flight's whole seconds, written before Start by a player
 --                                 car's scripted move, absent for the fleet's Kit.SkyCar.FlightTime), State (a State
 --                                 value), Dest (the destination bay key), CountdownEnds
 --                                 (the server clock Boarding's countdown ends at), DestName, HomeName and AtName (the
@@ -401,6 +401,7 @@ local SkyCarNames = table.freeze({
 		ToClimb = "ToClimb",
 		Start = "Start",
 		FlightTime = "FlightTime",
+		VerticalOnly = "VerticalOnly",
 		State = "State",
 		Dest = "Dest",
 		CountdownEnds = "CountdownEnds",

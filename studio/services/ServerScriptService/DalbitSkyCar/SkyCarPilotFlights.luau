@@ -1,15 +1,15 @@
 --!strict
 -- A player car's pose on the server when no pilot flies it (brief 69 items 9, 11, 23, 27 and 31): resting where it was
--- left, and its scripted flights (the summoned car's drop-in, a set-down, a sink, the fly-off), each an ordinary SkyCarPath
+-- left, and its scripted flights (the summoned car's drop-in, a set-down, a sink, the fly-off), each a SkyCarPath
 -- flight written in the attributes every client already poses a fleet flight from (SkyCarMotion: State Flying or
 -- Returning with From, To, FromClimb, ToClimb, Start and RestAt), so no client needs a pose of its own. The server
 -- pivots the anchored car to the same pose each tick, so seated riders sit where clients draw it.
---   SkyCarPilotFlights.fly(car, from, to, state, seconds, now, done)
+--   SkyCarPilotFlights.fly(car, from, to, state, seconds, now, done, verticalOnly?)
 --       a flight from pad from to pad to, lasting seconds (Kit.SkyCar.Pilot.DropTime, SetDownTime or FlyOffTime, planned
 --       through SkyCarPilotPlace.moveConfig; the fleet's FlightTime is not used), starting now, in state
 --       (SkyCarNames.State.Flying with riders aboard, Returning for an empty fly-off): RestAt the start (from's touchdown
 --       point facing car.restLook), then From, To, their climbs, FlightTime (seconds, so a client plans the same
---       flight) and Start, then State. done runs once at its end, after the car rests on to (rest). A plan SkyCarPath
+--       flight), VerticalOnly (sink or set-down) and Start, then State. done runs once at its end, after the car rests on to (rest). A plan SkyCarPath
 --       refuses is warned and the car rests on to at once
 --   SkyCarPilotFlights.tick(car, now)   a flight under way pivoted to SkyCarPath.pose; its end rests it and runs done
 --   SkyCarPilotFlights.rest(car, pad, look)   the car resting on pad facing look: RestAt, State Landed (hover 0), pivoted
@@ -85,9 +85,11 @@ function SkyCarPilotFlights.fly(
 	state: CarState,
 	seconds: number,
 	now: number,
-	done: () -> ()
+	done: () -> (),
+	verticalOnly: boolean?
 )
-	local ok, plan = pcall(SkyCarPath.plan, from, to, SkyCarPilotPlace.moveConfig(C, seconds), car.restLook)
+	local ok, plan =
+		pcall(SkyCarPath.plan, from, to, SkyCarPilotPlace.moveConfig(C, seconds), car.restLook, verticalOnly)
 	if not ok then
 		say(tostring(plan), MODULE .. "car " .. car.id .. ": a flight SkyCarPath refuses (" .. tostring(plan) .. ")")
 		SkyCarPilotFlights.rest(car, to, car.restLook)
@@ -101,6 +103,7 @@ function SkyCarPilotFlights.fly(
 	model:SetAttribute(ATTR.FromClimb, from.climb)
 	model:SetAttribute(ATTR.ToClimb, to.climb)
 	model:SetAttribute(ATTR.FlightTime, seconds)
+	model:SetAttribute(ATTR.VerticalOnly, verticalOnly == true)
 	model:SetAttribute(ATTR.Start, now)
 	model:SetAttribute(ATTR.State, state)
 	car.flight = { plan = plan :: SkyCarPath.Plan, start = now, to = to, done = done }
