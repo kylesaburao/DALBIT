@@ -674,7 +674,7 @@ test("no goal text carries the middle dot or lower case", function()
 	end
 end)
 
-test("PLAY A GOOD SET is drawn only with the HALL DJ chip usable and takes one Set event", function()
+test("PLAY A GOOD SET is drawn only with the Dj role usable and takes one Set event", function()
 	local def = GoalsConfig.Week[W.Set]
 	expect(def.need == 1 and def.kinds[1] == GoalsNames.Kind.Set, "one Set event")
 	local function drawnWith(roles: { string }): boolean
@@ -689,7 +689,8 @@ test("PLAY A GOOD SET is drawn only with the HALL DJ chip usable and takes one S
 	end
 	expect(not drawnWith({}), "no role")
 	expect(not drawnWith({ GoalsNames.Role.Cook, GoalsNames.Role.Host }), "other roles")
-	expect(drawnWith({ GoalsNames.Role.HallDj }), "HALL DJ")
+	expect(not drawnWith({ GoalsNames.Role.HallDj }), "chip alone")
+	expect(drawnWith({ GoalsNames.Role.Dj }), "roster DJ")
 end)
 
 local FLIGHT_STATS: { [string]: string } = {

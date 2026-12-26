@@ -21,13 +21,14 @@ export type Grant = {
 	id: string,
 	area: string?,
 	role: string?,
+	jobStat: string?,
 	star: string?,
 	item: string?,
 	count: number?,
 	tableKey: string?,
 }
 
-export type RankInfo = { shifts: number, rank: string, nextAt: number? }
+export type RankInfo = { shifts: number, rank: string, nextAt: number?, nextName: string? }
 
 export type View = {
 	nightsOut: number,

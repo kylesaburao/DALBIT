@@ -2,14 +2,14 @@
 -- WorkGoal: the goal line the ON SHIFT pill shows with the role (brief 61 item 35's last point): the player attributes
 -- the goals system sets for the player's current work goal (GoalsNames.Attr.Work its words and count, GoalsNames.Attr.WorkId
 -- its id, the GoalsConfig.Tonight key). The goal is found by its id, never by its words: the caller passes rolesOf, which
--- gives the roles of the def an id names (an empty list for a def with none, nil for an id in no def). The words show only when the def has no roles or lists
--- the shift's chip id (a chip id is the role id, GoalsNames.Role). Pure Luau with no Roblox API: the caller passes in
+-- gives the hint chips or roster roles of a known goal. An empty list fits any shift. Pure Luau with no Roblox API: the caller passes in
 -- GoalsNames (ReplicatedStorage.DalbitGoals.GoalsNames, a sibling system that the offline runner cannot reach by a relative
 -- path), and WorkHud watches the attributes named. Offline test: tests/work.luau.
 --
 --   WorkGoal.attribute(names) -> string      the words attribute's name, names.Attr.Work
 --   WorkGoal.idAttribute(names) -> string    the id attribute's name, names.Attr.WorkId
 --   WorkGoal.words(raw) -> string?           an attribute's value as a string that is not empty, else nil
+--   WorkGoal.chips(def) -> { string }       station hints with a fallback for roles whose id matches the chip
 --   WorkGoal.forRole(roles, chipId) -> boolean   no roles (any role), or the roles list the shift's chip id
 --   WorkGoal.shown(rawText, rawId, rolesOf, chipId) -> string?
 --                                            the words when the id's def is known and fits the shift's role, else nil
@@ -34,6 +34,10 @@ function WorkGoal.words(raw: unknown): string?
 	return nil
 end
 
+function WorkGoal.chips(def: { hintChips: { string }?, roles: { string }? }): { string }
+	return def.hintChips or def.roles or {}
+end
+
 function WorkGoal.forRole(roles: { string }?, chipId: string?): boolean
 	if roles == nil or #roles == 0 then
 		return true
@@ -52,6 +56,7 @@ function WorkGoal.shown(
 		return nil
 	end
 	local roles = rolesOf(id)
+	--   WorkGoal.chips(def) -> { string }       station hints with a fallback for roles whose id matches the chip
 	if roles ~= nil and WorkGoal.forRole(roles, chipId) then
 		return text
 	end

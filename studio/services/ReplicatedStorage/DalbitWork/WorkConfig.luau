@@ -274,11 +274,11 @@ local function verbs(): { [string]: VerbEntry }
 		[Verb.Cook] = { kind = Kind.Cook, word = "COOK" },
 		[Verb.Plate] = { kind = Kind.Plate, word = "PLATE" },
 		[Verb.Run] = { kind = Kind.Lift, word = "RUN" },
-		[Verb.Carry] = { kind = Kind.Carry, word = "TAKE TRAY", deliver = "DELIVER", stat = "traysCarried" },
-		[Verb.Mix] = { kind = Kind.Plate, word = "MIX", stat = "drinksMixed" },
+		[Verb.Carry] = { kind = Kind.Carry, word = "TAKE TRAY", deliver = "DELIVER", stat = WorkNames.JobStat.Carry },
+		[Verb.Mix] = { kind = Kind.Plate, word = "MIX", stat = WorkNames.JobStat.Mix },
 		[Verb.Greet] = { word = "GREET", stat = "guestsSeated" },
 		[Verb.Seat] = { word = "SEAT", stat = "guestsSeated" },
-		[Verb.Decks] = { word = "DECKS", stat = "tracksPlayed" },
+		[Verb.Decks] = { word = "DECKS", stat = WorkNames.JobStat.Decks },
 		[Verb.Grill] = { kind = Kind.GrillFor, word = "GRILL FOR GUESTS" },
 	}
 end

@@ -1,15 +1,16 @@
 --!strict
 -- GoalsConfig: every number and word of the retention rules, and the goal definitions. Pure data. Names come from
--- GoalsNames. ReplicatedStorage.DalbitGoals.GoalsConfig.
+-- GoalsNames and WorkNames. ReplicatedStorage.DalbitGoals.GoalsConfig.
 --
 -- A goal definition (Def): words (the row's words), need (the count), kinds (the event kinds that advance it), and
--- optionally stat (a Stat event's stat), area, roles (any of these; empty or absent means any role; an event must carry one), drawRoles (the same
+-- optionally stat (a Stat or Job counter key), hintChips (station ids for WORK only), area, roles (any of these; empty or absent means any role; an event must carry one), drawRoles (the same
 -- for the draw only, with requires = Roles: the goal is offered with one of them usable, and its events need no role), minCount (a Toast's
 -- people), gift and currency (a Purchase's), distinct ("role" or "area": count different values), perDay (the distinct
 -- values reset each UTC day), requires (a Need the context must meet), either (offered only as one of two goals in a slot).
 -- TONIGHT's dance goal counts Song events: the runtime (GoalsDance, GoalsDanceWatch) makes one for each ECLIPSE track change
 -- during which the player's character had EmoteNames.State.DancingAttribute true while the player was in ECLIPSE (their
 -- last area entry, Enter or Visit).
+local Work = require("../DalbitWork/WorkNames")
 local N = require("./GoalsNames")
 
 export type Def = {
@@ -20,6 +21,7 @@ export type Def = {
 	area: string?,
 	roles: { string }?,
 	drawRoles: { string }?,
+	hintChips: { string }?,
 	minCount: number?,
 	gift: boolean?,
 	currency: string?,
@@ -35,6 +37,7 @@ export type Extra = {
 	area: string?,
 	roles: { string }?,
 	drawRoles: { string }?,
+	hintChips: { string }?,
 	minCount: number?,
 	gift: boolean?,
 	currency: string?,
@@ -56,6 +59,7 @@ local function def(words: string, need: number, kinds: { string }, extra: Extra?
 		d.area = extra.area
 		d.roles = extra.roles
 		d.drawRoles = extra.drawRoles
+		d.hintChips = extra.hintChips
 		d.minCount = extra.minCount
 		d.gift = extra.gift
 		d.currency = extra.currency
@@ -105,7 +109,6 @@ local GoalsConfig = {
 		[N.Grant.Order] = K.Order,
 		[N.Grant.Rank] = K.Rank,
 	},
-	RankOrder = { N.Rank.Crew, N.Rank.Senior, N.Rank.Lead },
 	SetGroups = { [N.Set.Unbroken] = "UNBROKEN" }, -- the set's Kit.Celeb.Groups key; the All set is every Kit.Celeb.Stars id
 	Request = { Gap = 0.5 }, -- seconds between a player's requests of one action
 	WeekGoals = 5,
@@ -160,15 +163,20 @@ local GoalsConfig = {
 		[T.Coats] = def("TAKE 6 COATS", 6, { K.Job }, { roles = { R.CoatCheck }, requires = N.Need.Roles }),
 		[T.Wave] = def("WAVE IN 6 GROUPS", 6, { K.Job }, { roles = { R.Security }, requires = N.Need.Roles }),
 		[T.Welcome] = def("WELCOME 6 GUESTS", 6, { K.Job }, { roles = { R.VipHost }, requires = N.Need.Roles }),
-		[T.Mix] = def(
-			"MIX 6 DRINKS",
-			6,
-			{ K.Job },
-			{ roles = { R.GlassBar, R.UmbraBar, R.Cart, R.EclipseBar }, requires = N.Need.Roles }
-		),
+		[T.Mix] = def("MIX 6 DRINKS", 6, { K.Job }, {
+			roles = { R.Bartender },
+			stat = Work.JobStat.Mix,
+			hintChips = { R.GlassBar, R.UmbraBar, R.Cart, R.EclipseBar },
+			requires = N.Need.Roles,
+		}),
 		[T.Cook] = def("COOK 6 DISHES", 6, { K.Job }, { roles = { R.Cook }, requires = N.Need.Roles }),
 		[T.Call] = def("CALL 8 PLATES", 8, { K.Job }, { roles = { R.Pass }, requires = N.Need.Roles }),
-		[T.Play] = def("PLAY 3 TRACKS", 3, { K.Job }, { roles = { R.HallDj }, requires = N.Need.Roles }),
+		[T.Play] = def(
+			"PLAY 3 TRACKS",
+			3,
+			{ K.Job },
+			{ roles = { R.Dj }, stat = Work.JobStat.Decks, hintChips = { R.HallDj }, requires = N.Need.Roles }
+		),
 		[T.Feed] = def(
 			"FEED A PLAYER",
 			1,
@@ -195,8 +203,8 @@ local GoalsConfig = {
 		[W.Venues] = def("VISIT 4 VENUES IN ONE NIGHT", 4, { K.Visit, K.Enter }, { distinct = "area", perDay = true }),
 		[W.Card] = def("COLLECT A NEW PHOTOCARD", 1, { K.Card }, { requires = N.Need.MissingCard }),
 		[W.Rank] = def("REACH A NEW RANK", 1, { K.Rank }, { requires = N.Need.RankNear }),
-		-- a set rated GOOD or better (MixSession); drawn only when the HALL DJ chip is usable
-		[W.Set] = def("PLAY A GOOD SET", 1, { K.Set }, { roles = { R.HallDj }, requires = N.Need.Roles }),
+		-- a set rated GOOD or better (MixSession); drawn only when the DJ role is usable
+		[W.Set] = def("PLAY A GOOD SET", 1, { K.Set }, { drawRoles = { R.Dj }, requires = N.Need.Roles }),
 		[W.PerfectDishes] = def(
 			"COOK 3 PERFECT DISHES",
 			3,

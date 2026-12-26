@@ -7,8 +7,8 @@
 --   ranks.has(role) -> boolean       whether the role has a ladder
 --   ranks.rankOf(shifts) -> string   the highest step reached at that many shifts
 --   ranks.word(rank) -> string?      the rank word the ON SHIFT pill shows before the role's word, nil for the first step
---   ranks.read(shifts) -> { [role]: Rank }   every ladder's { shifts, rank, nextAt } from { [role]: count }; nextAt is the
---                                    shifts the next step needs, nil at the last
+--   ranks.read(shifts) -> { [role]: Rank }   every ladder's { shifts, rank, nextAt, nextName } from { [role]: count }; nextAt and nextName are the
+--                                    threshold and name of the next step, both nil at the last
 --   ranks.risen(before, after) -> string?   the rank reached when `after` shifts is a higher step than `before`, else nil
 --   ranks.piping(rank) -> string?    the Kit.Profile.Finish name of the piping at a rank (SENIOR and LEAD), else nil
 -- Types: Config, Rank, Ranks. Offline test: tests/ranks.luau.
@@ -18,7 +18,7 @@ local ProfileRanks = {}
 
 export type Step = { Name: string, At: number }
 export type Config = { Roles: { string }, Steps: { Step }, Piping: { [string]: string } }
-export type Rank = { shifts: number, rank: string, nextAt: number? }
+export type Rank = { shifts: number, rank: string, nextAt: number?, nextName: string? }
 export type Ranks = {
 	has: (role: string) -> boolean,
 	rankOf: (shifts: number) -> string,
@@ -61,7 +61,12 @@ function ProfileRanks.new(cfg: Config): Ranks
 			local n = shifts[role] or 0
 			local at = indexAt(steps, n)
 			local nextStep = steps[at + 1]
-			out[role] = { shifts = n, rank = steps[at].Name, nextAt = if nextStep ~= nil then nextStep.At else nil }
+			out[role] = {
+				shifts = n,
+				rank = steps[at].Name,
+				nextAt = if nextStep ~= nil then nextStep.At else nil,
+				nextName = if nextStep ~= nil then nextStep.Name else nil,
+			}
 		end
 		return out
 	end

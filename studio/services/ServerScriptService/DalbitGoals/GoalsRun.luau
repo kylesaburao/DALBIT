@@ -91,6 +91,7 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 	local api, N, C = deps.api, rules.Names, rules.Config
 	local entries: { [Who]: Entry } = {}
 	type Input = {
+		sourceAt: number?, -- a deferred rating targets its original period only in ledger mode
 		at: number,
 		event: Event?,
 		grantId: string?,
@@ -111,7 +112,7 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 	-- Daily already consumes the absolute nights count. Forward only stats a goal or flight reads.
 	for _, definitions in { C.Tonight, C.Week, C.First } do
 		for _, def in definitions do
-			if def.stat ~= nil then
+			if def.stat ~= nil and table.find(def.kinds, N.Kind.Stat) ~= nil then
 				countedStats[def.stat] = true
 			end
 		end
@@ -275,7 +276,7 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		end
 		local op = Ledger.bind(projection(player), {
 			token = assert(token, "missing operation key"),
-			context = signal.context or context(player, view, signal.at),
+			context = signal.context or context(player, view, signal.sourceAt or signal.at),
 			event = signal.event,
 			paymentId = signal.paymentId,
 			swap = signal.swap,
@@ -345,13 +346,10 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		local deferred = view == nil or (view.authoritative == false and view.sessionOnly ~= true)
 		if input ~= nil then
 			if view ~= nil and view.goalLedger == true then
-				if input.event ~= nil and input.event.kind == N.Kind.Set then
-					input.event.role = N.Role.HallDj
-				end
 				if input.event ~= nil and input.event.kind == N.Kind.Delivery and input.token ~= nil then
 					input.token = assert(view.sessionId, "missing delivery session") .. ":" .. input.token
 				end
-				local original = context(player, view, input.at)
+				local original = context(player, view, input.sourceAt or input.at)
 				original.roles = table.clone(original.roles)
 				input.context = original
 				if input.token ~= nil and (#input.token == 0 or #input.token > Decode.MaxToken) then
@@ -518,7 +516,8 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 
 	function run.setRated(player: Who, source: Source?)
 		receive(player, {
-			at = if source ~= nil then source.at else deps.now(),
+			at = deps.now(),
+			sourceAt = if source ~= nil then source.at else nil,
 			event = GoalsSignals.eventOfSet(rules),
 			token = if source ~= nil then N.Kind.Set .. ":" .. source.token else nil,
 		})

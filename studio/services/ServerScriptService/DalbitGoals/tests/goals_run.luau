@@ -157,6 +157,22 @@ end
 
 local me = (({ UserId = 7 }) :: any) :: Player -- a stand-in: the runtime reads only the UserId
 local pal = (({ UserId = 8 }) :: any) :: Player
+test("a delayed rated set cannot rewind the new week in snapshot mode", function()
+	local env = newEnv(1, { N.Role.Dj })
+	env.now = math.floor(NOW / DAY) * DAY + 2
+	env.run.load(me)
+	env.run.granted(me, { kind = G.Shift, role = N.Role.Dj, id = "shift", points = 0 })
+	env.run.setRated(me, { token = "outgoing", at = env.now - 4 })
+	local state: GoalsTypes.State = env.sections[N.Section.Saved][N.Field.State]
+	for _, row in state.week.goals do
+		if row.id == N.Week.Shifts then
+			expect(row.have == 1, "current shift progress")
+			return
+		end
+	end
+	error("missing shifts row")
+end)
+
 local function meal(id: string, tableKey: string?): GoalsTypes.Grant
 	return { kind = G.Meal, points = 20, id = id, tableKey = tableKey }
 end
@@ -556,13 +572,13 @@ test("context: next rank is the nearest role's next name; empty ranks give none;
 		roles = {},
 		umbraFound = true,
 		ranks = {
-			[N.Role.Cook] = { shifts = 2, rank = N.Rank.Crew, nextAt = 5 },
-			[N.Role.Host] = { shifts = 3, rank = N.Rank.Crew, nextAt = 5 },
-			[N.Role.Pass] = { shifts = 9, rank = N.Rank.Lead, nextAt = nil },
+			[N.Role.Cook] = { shifts = 2, rank = N.Rank.New, nextAt = 5, nextName = N.Rank.Crew },
+			[N.Role.Host] = { shifts = 3, rank = N.Rank.New, nextAt = 5, nextName = N.Rank.Crew },
+			[N.Role.Pass] = { shifts = 30, rank = N.Rank.Lead, nextAt = nil },
 		},
 	}
 	local ctx = GoalsContext.build(rules, view, 7, NOW, 86400, sets)
-	expect(ctx.nextRank == N.Rank.Senior and ctx.shiftsToRank == 2, "nearest")
+	expect(ctx.nextRank == N.Rank.Crew and ctx.shiftsToRank == 2, "nearest")
 	expect(ctx.missingCard and ctx.seed == 7, "missing card and seed")
 	view.ranks = {}
 	expect(GoalsContext.build(rules, view, 7, NOW, 86400, sets).nextRank == nil, "none")

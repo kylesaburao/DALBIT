@@ -8,7 +8,8 @@
 --   WorkNames.SeatName a string.format pattern of a DJ seat booked with no NPC stepping aside: the chip's id, the UserId
 --   WorkNames.Request, Panel the Request remote's verbs and its panels
 --   WorkNames.State    a chip's state from WorkRules, or Loading until the profile accepts new shifts
---   WorkNames.Role     the roster role of the DJ chip's entries (Dj), the profile's Dj ladder
+--   WorkNames.Role     roster roles whose station chips have distinct ids
+--   WorkNames.JobStat  job counters shared with the goal matcher
 --   WorkNames.Refusal  why WorkRules.clockIn refuses: already on a shift, the entry not free, a chip with no role
 --   WorkNames.Kind     the job kinds of the NPC job queue (Service.KINDS; Kit.Npc.JobRoles has a key for each)
 --   WorkNames.Verb     the prompts a chip's player is offered (WorkConfig.Verbs has an entry for each)
@@ -20,6 +21,7 @@
 --   WorkNames.Prefix   the prefixes of WorkConfig.Client's per-name keys the HUDs read as attributes
 local WorkNames = table.freeze({
 	-- the Shift event's first argument after the player (WorkConfig.Client.Event, the profile's seam)
+	JobStat = table.freeze({ Carry = "traysCarried", Mix = "drinksMixed", Decks = "tracksPlayed" }),
 	ShiftEvent = table.freeze({ ClockIn = "ClockIn", Job = "Job", ClockOut = "ClockOut" }),
 	ClockOutWhy = table.freeze({ Completed = "Completed", Forfeit = "Forfeit" }),
 	-- a seat's shift name, never a roster name, so a second player DJ books beside the one the NPC stepped aside for
@@ -41,7 +43,7 @@ local WorkNames = table.freeze({
 	}),
 	Panel = table.freeze({ Work = "Work", Host = "Host", Mix = "Mix" }),
 	-- the roster role of the DJ chip's entries, the profile's Dj ladder
-	Role = table.freeze({ Dj = "Dj" }),
+	Role = table.freeze({ Dj = "Dj", Bartender = "Bartender" }),
 	Refusal = table.freeze({ Shift = "shift", Full = "full", Role = "role" }),
 	Kind = table.freeze({
 		Order = "Order",

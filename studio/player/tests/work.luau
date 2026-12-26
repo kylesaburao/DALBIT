@@ -14,6 +14,7 @@ local GoalsConfig = require("../../services/ReplicatedStorage/DalbitGoals/GoalsC
 local GoalsNames = require("../../services/ReplicatedStorage/DalbitGoals/GoalsNames")
 local HudNames = require("../client/HudNames")
 local WorkConfig = require("../../services/ReplicatedStorage/DalbitWork/WorkConfig")
+local WorkRules = require("../../services/ReplicatedStorage/DalbitWork/WorkRules")
 local WorkNames = require("../../services/ReplicatedStorage/DalbitWork/WorkNames")
 
 local planSrc, kitSrc = ...
@@ -456,7 +457,27 @@ test("goal role: a goal for other roles than the shift's is not shown; no roles 
 		if def == nil then
 			return nil
 		end
-		return def.roles or {}
+		return WorkGoal.chips(def)
+	end
+	eq(WorkRules.stat(C, WorkNames.Verb.Mix), tonight[GoalsNames.Tonight.Mix].stat)
+	eq(WorkRules.stat(C, WorkNames.Verb.Decks), tonight[GoalsNames.Tonight.Play].stat)
+	assert(WorkRules.stat(C, WorkNames.Verb.Carry) ~= tonight[GoalsNames.Tonight.Mix].stat, "Carry is not Mix")
+	local chips, missing = WorkRules.chips(C, Kit.Npc.Staff)
+	eq(#missing, 0, "the roster covers the work chips")
+	for id, role in
+		{ [GoalsNames.Tonight.Mix] = GoalsNames.Role.Bartender, [GoalsNames.Tonight.Play] = GoalsNames.Role.Dj }
+	do
+		local words = tonight[id].words
+		local count = 0
+		for _, chip in chips do
+			local matches = chip.role == role
+			eq(WorkGoal.shown(words, id, rolesOf, chip.id), if matches then words else nil, chip.id)
+			if matches then
+				count += 1
+			end
+		end
+		assert(count > 0 and count == #rolesOf(id), "all stations for " .. id)
+		eq(WorkGoal.shown(words, id, rolesOf, nil), nil, "no shift")
 	end
 	local cookId, feedId = GoalsNames.Tonight.Cook, GoalsNames.Tonight.Feed
 	local cookText = tonight[cookId].words .. "  1 / 6"
@@ -474,20 +495,6 @@ test("goal role: a goal for other roles than the shift's is not shown; no roles 
 	eq(WorkGoal.shown(cookText, nil, rolesOf, GoalsNames.Role.Cook), nil, "no id")
 	eq(WorkGoal.shown("", cookId, rolesOf, GoalsNames.Role.Cook), nil, "no goal")
 	eq(WorkGoal.idAttribute(GoalsNames), GoalsNames.Attr.WorkId)
-end)
-
-test("goal role: a drink goal fits every bar chip, and every GoalsNames.Role is a WorkConfig chip id", function()
-	local mix = GoalsConfig.Tonight[GoalsNames.Tonight.Mix]
-	for _, r in { GoalsNames.Role.GlassBar, GoalsNames.Role.UmbraBar, GoalsNames.Role.Cart, GoalsNames.Role.EclipseBar } do
-		assert(WorkGoal.forRole(mix.roles, r), r .. " mixes")
-	end
-	local ids = {}
-	for _, chip in C.Chips do
-		ids[chip.id] = true
-	end
-	for _, role in GoalsNames.Role do
-		assert(ids[role], role .. " is not a chip id: the shift's chip no longer is the role id")
-	end
 end)
 
 test("locks: a locked chip is LOCKED and tapless, the State's rows and rank are read", function()

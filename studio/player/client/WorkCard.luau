@@ -22,7 +22,7 @@ local function roles(id: string): { string }?
 		warn("WorkCard: unknown goal " .. id)
 		return nil
 	end
-	return def.roles or {}
+	return Goal.chips(def)
 end
 function Card.new(gui: ScreenGui, state: State.State, scope: Scope.Scope): Controller
 	local T, rules = state.T, state.rules

@@ -8,7 +8,7 @@
 --   ProfileRoles.new(d) -> Roles         d: Deps; the parts that need no server function (made before ProfileApi binds)
 --   roles.usable(v, staff, session) -> { string } the roster roles the profile may work: free ones, opened locks, held passes, roles
 --                                        with a saved shift, every role for STAFF (v: ProfileRules.view's value)
---   roles.ranksOf(v) -> { [role]: Rank } each ladder's { shifts, rank, nextAt } (ProfileApi.read's ranks)
+--   roles.ranksOf(v) -> { [role]: Rank } each ladder's { shifts, rank, nextAt, nextName } (ProfileApi.read's ranks)
 --   roles.bookings(driver)                isolated DJ booking authority, absent unless constructed with a verdict driver
 --   roles.start(s)                       the shift event hooked: JOB and SHIFT pay, the rank-up grants; s: Start below
 --   roles.handle(s, player, kind, arg)   one shift event of a Player (start's connection calls it; the tests do)
