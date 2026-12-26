@@ -358,6 +358,198 @@ test("leave: a paid gift whose every reply was lost is refunded once at the give
 	eq(next(back.giving), nil, "nothing still owed")
 end)
 
+local ProfileLoad = require("../ProfileLoad")
+local StoreSaves = require("../StoreSaves")
+
+test("reads reject validation errors before authority and recheck pending state after the read", function()
+	local s = ProfileState.new(ProfileRules.session("read", nil, false))
+	local player: any = {}
+	local attempts, reports = 0, 0
+	local loader = ProfileLoad.new({
+		K = { LoadTries = 1, LoadRetry = 0, RetryEvery = 0 },
+		key = function()
+			return GIVER
+		end,
+		wait = function() end,
+		active = function()
+			return true
+		end,
+		read = function()
+			attempts += 1
+			if attempts == 5 then
+				ProfileRules.loaded(s.session, ProfileRules.fresh())
+			elseif attempts == 6 then
+				s.leaving = true
+			end
+			return nil
+		end,
+		load = function(session, raw)
+			assert(not session.ledger.loaded and not s.leaving, "load must still be pending")
+			if attempts == 1 then
+				return false, "unsupported"
+			elseif attempts < 4 then
+				error("malformed")
+			end
+			ProfileRules.loaded(session, ProfileRules.decode(raw, R))
+			return true, nil
+		end,
+		rejected = function(_, reason)
+			assert(string.find(reason, "malformed", 1, true))
+			reports += 1
+		end,
+	})
+	local ok, reason = loader.initial(player, s)
+	eq(ok, false, "rejection")
+	eq(reason, "unsupported", "diagnostic")
+	eq(s.session.ledger.loaded, false, "no authority")
+	assert(loader.retry(player, s))
+	eq(reports, 1, "retry warning bounded")
+	eq(s.session.ledger.loaded, true, "fresh after successful nil read")
+	eq(s.session.stored, nil, "new account")
+	s = ProfileState.new(ProfileRules.session("racing", nil, false))
+	eq(loader.initial(player, s), false, "save won")
+	assert(s.session.stored ~= nil, "save retained")
+	s = ProfileState.new(ProfileRules.session("leaving", nil, false))
+	eq(loader.initial(player, s), false, "leave won")
+	eq(s.session.ledger.loaded, false, "no late authority")
+end)
+
+-- Inject section validation at the same decode and merge boundaries for both writers.
+local function rejection(direct: boolean, rerun: boolean, lost: boolean, conflict: boolean?)
+	local f = newFake()
+	local s = ProfileState.new(ProfileRules.session("pending", nil, false))
+	local entry = { id = "test", receipt = "paid", bought = 1 }
+	table.insert(s.session.ledger.entries, entry)
+	s.equipsDirty = true
+	local invalid = table.freeze({ malformed = true })
+	local db: any = invalid
+	local calls, published = 0, 0
+	local recovering = false
+	local function update(_key: string, transform: (any) -> any): any
+		calls += 1
+		if lost and calls == 1 then
+			assert(transform(nil) ~= nil, "valid first callback")
+			error("transport")
+		end
+		if not recovering and not rerun then
+			return nil
+		end
+		if rerun then
+			assert(transform(nil) ~= nil, "valid first callback")
+		end
+		local value = transform(db)
+		if value ~= nil then
+			db = value
+		end
+		return value
+	end
+	f.world.update = update
+	f.world.wait = function() end
+	local function key(): string
+		return GIVER
+	end
+	local rules = {
+		decode = function(raw: any, config: any): any
+			assert(config == R, "server configuration forwarded")
+			if raw == invalid and conflict then
+				return ProfileRules.fresh()
+			end
+			assert(raw ~= invalid, "unsafe record")
+			return ProfileRules.decode(raw, config)
+		end,
+		merge = function(stored: any, snap: any, config: any)
+			assert(config == R, "server configuration forwarded")
+			assert(not conflict or recovering or stored == nil, "unsafe record at merge")
+			local out, welcomed, refused = ProfileRules.merge(stored, snap, config)
+			return out, welcomed, refused, { welcomed }
+		end,
+		encode = ProfileRules.encode,
+		saved = ProfileRules.saved,
+		release = ProfileRules.release,
+	}
+	local k = table.clone(SAVES)
+	k.SaveTries = 2
+	local saves = ProfileSaves.new({
+		world = f.world,
+		key = key,
+		states = { [GIVER] = s },
+		Rules = rules,
+		R = R,
+		K = k,
+		StoreRetry = { save = StoreRetry.save },
+		publish = function()
+			published += 1
+		end,
+		landed = function(_, _, outcome)
+			table.insert(f.outcomes, outcome)
+		end,
+	})
+	local store = StoreSaves.new({
+		data = {
+			get = function()
+				return db
+			end,
+			update = update,
+		},
+		key = key,
+		Rules = rules,
+		R = R,
+		StoreRetry = { attempt = StoreRetry.attempt },
+		wait = f.world.wait,
+		retry = { tries = k.SaveTries, gap = k.LeaveGap },
+	})
+	local function write(): (boolean, any, string?)
+		if direct then
+			return store.write(1, function()
+				return { entry }
+			end)
+		end
+		local ok, why = saves.flush(GIVER, s)
+		return ok, s.session.stored, why
+	end
+	if direct and not conflict then
+		local ok, record, why = store.read(1)
+		assert(not ok and record == nil and why ~= nil, "refusal with diagnostic")
+	end
+	local ok, record, why = write()
+	assert(not ok and record == nil and why ~= nil, "refusal with diagnostic")
+	assert(string.find(why, if rerun then "unsafe record" else "without running", 1, true))
+	eq(calls, if lost then 2 else 1, "retry attempts")
+	eq(db, invalid, "key unchanged")
+	eq(s.session.ledger.loaded, false, "no authority")
+	eq(s.session.ledger.entries[1], entry, "pending prefix")
+	assert(s.equipsDirty and not s.saving and not s.welcomeSaved, "dirty flag restored without welcome")
+	eq(#f.outcomes + published, 0, "no effects")
+	recovering = true
+	db = ProfileRules.encode(ProfileRules.fresh(), R)
+	local accepted, saved, diagnostic = write()
+	assert(accepted and diagnostic == nil and saved.receipts[entry.receipt], "receipt acknowledged")
+	assert(ProfileRules.decode(db, R).receipts[entry.receipt], "receipt persisted")
+	if not direct then
+		eq(#s.session.ledger.entries, 0, "prefix settled")
+		assert(s.session.ledger.loaded and not s.equipsDirty and not s.welcomeSaved, "existing profile settled")
+		eq(published, 1, "one publish")
+		eq(#f.outcomes, 1, "one outcome")
+		eq(assert(f.outcomes[1].effects)[1], false, "final candidate only")
+	end
+end
+
+for _, direct in { false, true } do
+	local label = if direct then "StoreSaves" else "ProfileSaves"
+	test(label .. " cancels a rejected final callback and recovers", function()
+		rejection(direct, true, false)
+	end)
+	test(label .. " cancels a merge conflict on changed old data", function()
+		rejection(direct, true, false, true)
+	end)
+	test(label .. " fails without a transform and recovers", function()
+		rejection(direct, false, false)
+	end)
+	test(label .. " forgets a candidate after transport failure even when retry skips the callback", function()
+		rejection(direct, false, true)
+	end)
+end
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))
