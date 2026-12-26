@@ -11,6 +11,10 @@ local Sections = require("../../ReplicatedStorage/DalbitProfile/ProfileSections"
 type Book = { [string]: any }
 export type Operation = { token: string, classic: string, grantId: string, points: number, word: string }
 export type Reducer = {
+	ids: { [string]: boolean },
+	prefix: string,
+	found: string,
+	stat: string,
 	name: string,
 	valid: (classic: string) -> boolean,
 	prepare: (raw: any) -> Book?,
@@ -98,6 +102,10 @@ function WrapDiscovery.new(classics: { WrapRules.Classic }, marked: boolean): Re
 
 	return table.freeze({
 		name = Names.SECTION.Wraps,
+		ids = known,
+		prefix = Names.GRANT.Wrap,
+		found = FOUND,
+		stat = Names.STAT.WrapsFound,
 		valid = valid,
 		prepare = prepare,
 		preserve = preserve,

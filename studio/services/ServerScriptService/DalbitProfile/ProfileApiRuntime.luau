@@ -29,6 +29,7 @@
 -- Types: Deps, Runtime. Owner: the profile server. Offline test: tests/profile_api.luau.
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileApiRuntime. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileApiRuntime.luau.
+-- refreshed announces committed sections before delivering their verified grant effects.
 local ProfileApi = require("./ProfileApi")
 local ProfileGrant = require("./ProfileGrant")
 local ProfileKinds = require("../../ReplicatedStorage/DalbitProfile/ProfileKinds")
@@ -51,9 +52,11 @@ export type Deps = {
 	isStaff: (player: Player) -> boolean,
 	grant: (player: Player, s: ProfileState.State, ok: boolean, e: any, quiet: boolean?) -> boolean,
 	changed: (player: Player, s: ProfileState.State) -> (),
+	notify: ((Player, any) -> ())?,
 	say: (key: string, message: string) -> (),
 }
 export type Runtime = {
+	refreshed: (Player, ProfileState.State, { effects: { any }? }) -> (),
 	loaded: (player: Player, s: ProfileState.State) -> (),
 	landed: (player: Player, entry: any) -> (),
 	enter: (player: Player, s: ProfileState.State, area: string) -> (),
@@ -146,7 +149,7 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		return d.grant(player, s, ok, e)
 	end
 
-	local function bump(player: Player, stat: string, delta: number): boolean
+	local function bump(player: Player, stat: string, delta: number, source: ProfileApi.Source?): boolean
 		local s = stateFor("bump", player)
 		if s == nil then
 			return false
@@ -155,6 +158,9 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			return outcome("bump", player, false, "delta " .. tostring(delta) .. " is not a whole number")
 		end
 		local ok, e = Rules.count(s.session, stat, delta, d.now(), R)
+		if ok and source ~= nil then
+			e.source = table.freeze(table.clone(source))
+		end
 		if not ok then
 			return outcome("bump", player, false, "stat " .. tostring(stat) .. " with delta " .. tostring(delta))
 		end
@@ -206,6 +212,8 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		end
 		return {
 			authoritative = s.session.ledger.loaded,
+			sessionId = s.session.id,
+			goalLedger = R.goals ~= nil,
 			sessionOnly = d.sessionOnly == true,
 			canGiftMoon = d.canGiftMoon,
 			acceptingWork = s.ready and not s.leaving,
@@ -222,7 +230,101 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		}
 	end
 
+	local function landed(player: Player, entry: any)
+		local grant = ProfileGrant.of(entry)
+		local source = entry.source
+		if source == nil then
+			source = table.freeze({ token = entry.id, at = d.now() })
+			if not table.isfrozen(entry) then
+				entry.source = source
+			end
+		end
+		if grant ~= nil then
+			grant.at = source.at
+			d.api.granted:Fire(player, grant)
+		end
+		for name, n in ProfileGrant.stats(entry) do
+			d.api.stat:Fire(player, name, n, source)
+		end
+	end
+
+	local function dispatch(player: Player, s: ProfileState.State, effects: { any })
+		local notify = d.notify
+		for _, entry in effects do
+			if d.stateOf(player) ~= s or s.left then
+				return
+			end
+			landed(player, entry)
+			if notify ~= nil and not s.leaving then
+				notify(player, entry)
+			end
+		end
+	end
+
+	local function refreshed(player: Player, s: ProfileState.State, result: { effects: { any }? })
+		if d.stateOf(player) ~= s or s.left then
+			return
+		end
+		local revision = s.session.stored
+		if revision == s.session.memory.refreshed then
+			return
+		end
+		s.session.memory.refreshed = revision
+		d.api.refreshed:Fire(player)
+		if result.effects ~= nil and s.session.stored == revision then
+			dispatch(player, s, result.effects)
+		end
+	end
+
+	local function progress(player: Player, s: ProfileState.State)
+		if d.sessionOnly == true then
+			s.session.memory.localProgress = true
+			local _, _, _, effects = Rules.view(s.session, R)
+			local current = s.session.ledger.entries[#s.session.ledger.entries]
+			local accepted = {}
+			for _, entry in effects do
+				if entry.token == current.id then
+					table.insert(accepted, entry)
+				end
+			end
+			dispatch(player, s, accepted)
+		end
+		d.changed(player, s)
+	end
+
+	local function discoverWrap(player: Player, classic: string): boolean
+		local s = stateFor("discoverWrap", player)
+		if s == nil or not Rules.discoverWrap(s.session, classic, R) then
+			return false
+		end
+		local known = s.session.ledger.loaded or d.sessionOnly == true
+		progress(player, s)
+		return known
+	end
+
+	local function goal(player: Player, op: ProfileApi.GoalOperation): boolean
+		local s = stateFor("goal", player)
+		if s == nil or not Rules.goal(s.session, op, R) then
+			return false
+		end
+		progress(player, s)
+		return true
+	end
+
+	local purchases = 0
+	local function purchased(player: Player, item: string, currency: string, gift: boolean, paymentId: string?)
+		local state = d.stateOf(player)
+		local source: ProfileApi.Source? = nil
+		if state ~= nil then
+			purchases += 1
+			local token = paymentId or string.format("%s:purchase:%d", state.session.id, purchases)
+			source = table.freeze({ token = token, at = d.now() })
+		end
+		d.api.purchased:Fire(player, item, currency, gift, paymentId, source)
+	end
 	d.api.bind({
+		goal = goal,
+		discoverWrap = discoverWrap,
 		grantFixed = earn("grantFixed", Rules.fixed),
 		grantPlay = earn("grantPlay", Rules.play),
 		grantTitle = grantTitle,
@@ -240,15 +342,8 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			announced[s] = true
 			d.api.loaded:Fire(player)
 		end,
-		landed = function(player: Player, entry: any)
-			local grant = ProfileGrant.of(entry)
-			if grant ~= nil then
-				d.api.granted:Fire(player, grant)
-			end
-			for name, n in ProfileGrant.stats(entry) do
-				d.api.stat:Fire(player, name, n)
-			end
-		end,
+		landed = landed,
+		refreshed = refreshed,
 		enter = function(player: Player, s: ProfileState.State, area: string)
 			enters += 1
 			d.api.granted:Fire(player, ProfileGrant.enter(string.format("%s:enter:%d", s.session.id, enters), area))
@@ -257,21 +352,19 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			orders += 1
 			d.api.granted:Fire(player, ProfileGrant.order(string.format("%s:order:%d", s.session.id, orders), tableKey))
 		end,
-		purchased = function(player: Player, itemId: string, currency: string, gift: boolean, paymentId: string?)
-			d.api.purchased:Fire(player, itemId, currency, gift, paymentId)
-		end,
+		purchased = purchased,
 		storeItem = function(player: Player, s: ProfileState.State, itemId: string, gifted: boolean, buyer: Player?)
 			storeGrant(player, s, if gifted then K.GiftReceived else K.Premium, 0, itemId)
 			if not gifted then
-				d.api.purchased:Fire(player, itemId, d.api.Currency.Robux, false, nil)
+				purchased(player, itemId, d.api.Currency.Robux, false, nil)
 			elseif buyer ~= nil then
-				d.api.purchased:Fire(buyer, itemId, d.api.Currency.Robux, true, nil)
+				purchased(buyer, itemId, d.api.Currency.Robux, true, nil)
 			end
 		end,
 		storeMoon = function(player: Player, s: ProfileState.State, moon: number, itemId: string?)
 			storeGrant(player, s, K.Pack, moon, itemId)
 			if itemId ~= nil then
-				d.api.purchased:Fire(player, itemId, d.api.Currency.Robux, false, nil)
+				purchased(player, itemId, d.api.Currency.Robux, false, nil)
 			end
 		end,
 	}
