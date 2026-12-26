@@ -63,3 +63,9 @@ requires compatible writers and verified retry behavior.
 “Automatic approval review rejected updating the original TestPlace2 tea-table attributes because it recognized only the clone trial. May I apply the verified ordering metadata to TestPlace2 and TestPlace3, then to MOONLIGHT in Edit after tests and gates pass? This affects ordering anchors and seat references only, with no geometry, publication or production data changes.”
 
 “Yes, update both test places and then MOONLIGHT”
+
+## Remediation priority
+
+“Given we have so many findings, triage them on importance and impact.”
+
+“Personally I want performance fixes that are meaningful to be prioritized over trivial medium or minor bugs.”
