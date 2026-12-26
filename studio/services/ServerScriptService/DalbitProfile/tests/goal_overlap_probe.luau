@@ -734,3 +734,72 @@ local function giftedReceipt()
 	print("PASS gift source reused across buyer marker retries and rejoin")
 end
 giftedReceipt()
+
+-- Default preflight runs before the player's context exists. Leave retired
+-- NIGHT choices for ensure to repair without altering the stored SWAP flag.
+local Session = require("../ProfileSession")
+local Match = require("../../../ReplicatedStorage/DalbitGoals/GoalMatch")
+local function retiredNight()
+	local profile = P.fresh()
+	profile.stats[Kinds.Stat.Meals] = 1
+	local ctx = Context.build(
+		rules,
+		{ meals = 1, nightsOut = 0, album = {}, roles = { N.Role.Host, N.Role.Server }, ranks = {} },
+		USER,
+		now(),
+		K.DaySeconds,
+		{}
+	)
+	local state = rules.GoalRules.ensure(nil, now(), ctx)
+	profile.sections[Ledger.name] = { state = state }
+	local slot = state.tonight.slots[S.Night]
+	local removed = Match.newEntry("retired-night")
+	local partner = Match.newEntry(D.Dance)
+	partner.have = 1
+	Session.configure(R, Kit)
+	for _, candidate in { false, true } do
+		R.goals = if candidate then Ledger else nil
+		for _, paired in { false, true } do
+			slot.swapped = paired
+			slot.goals = if paired then { Match.newEntry(D.Photo), partner } else { removed }
+			local key: Store = { raw = P.encode(profile, R), writes = 0, fail = false, lost = false, pause = false }
+			freeze(key.raw)
+			local player = join(key, "repair")
+			assert(player.flush())
+			local stored = read(key)
+			local night = stored.sections[Ledger.name].state.tonight.slots[S.Night]
+			assert(
+				stored.balance == 0 and not night.done and night.swapped == paired,
+				"repair cannot award or change swap"
+			)
+			assert(C.Tonight[night.goals[1].id] ~= nil, "removed NIGHT definition redrawn")
+			if paired then
+				assert(
+					#night.goals == 1 and night.goals[1].id == D.Dance and night.goals[1].have == partner.have,
+					"partner progress kept"
+				)
+				player.run.song(player.player, { token = "later", at = now() })
+				assert(player.flush())
+				assert(read(key).balance == C.Points.Tonight, "legitimate completion pays once")
+			end
+			player.close()
+		end
+		slot.goals = { removed }
+		local invalid = P.encode(profile, R)
+		invalid.sections[Ledger.name].state.v += 1
+		assert(not pcall(P.decode, invalid, R), "unknown version refused")
+		invalid = P.encode(profile, R)
+		local ambiguous = invalid.sections[Ledger.name].state.tonight.slots[S.Night]
+		ambiguous.done = true
+		ambiguous.goals[1].done = true
+		assert(not pcall(P.decode, invalid, R), "unknown completed reward refused")
+		invalid = P.encode(profile, R)
+		invalid.sections[Ledger.name].state.tonight.slots[S.Night].goals[1].have = -1
+		assert(not pcall(P.decode, invalid, R), "malformed retired count refused")
+		invalid = P.encode(profile, R)
+		invalid.sections[Ledger.name].state.tonight.slots[S.Table].goals = { removed }
+		assert(not pcall(P.decode, invalid, R), "other pools stay strict")
+	end
+	print("PASS default and candidate preflight retain repairable NIGHT entries")
+end
+retiredNight()
