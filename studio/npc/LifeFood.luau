@@ -334,6 +334,9 @@ local function move(
 	end
 	local now = os.clock()
 	local set = S.trays[t.id]
+	if set ~= nil and set.laid then
+		return nil -- TrayCarry has begun set-down, even if the worker has not finished the Carry yet.
+	end
 	local filled = set ~= nil and #set.trays > 0
 	if classes ~= nil and not Kitchen.canSplit(t, classes, filled) then
 		return nil -- its filled trays hold all of its items: they go out on this ticket only
