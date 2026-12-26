@@ -9,6 +9,7 @@
 --   roles.usable(v, staff, session) -> { string } the roster roles the profile may work: free ones, opened locks, held passes, roles
 --                                        with a saved shift, every role for STAFF (v: ProfileRules.view's value)
 --   roles.ranksOf(v) -> { [role]: Rank } each ladder's { shifts, rank, nextAt } (ProfileApi.read's ranks)
+--   roles.bookings(driver)                isolated DJ booking authority, absent unless constructed with a verdict driver
 --   roles.start(s)                       the shift event hooked: JOB and SHIFT pay, the rank-up grants; s: Start below
 --   roles.handle(s, player, kind, arg)   one shift event of a Player (start's connection calls it; the tests do)
 --   roles.unlock(player, state, key, staff)  the UnlockRole request (refused for STAFF, who work every role): spends the lock's MOON through grant (a refusal is warned,
@@ -19,6 +20,8 @@
 -- Types: Deps, Start, Roles. Owner: the profile server. Offline test: tests/profile_roles.luau.
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileRoles. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileRoles.luau.
+local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
+local ProfileBookings = require("./ProfileBookings")
 local ProfileApi = require("./ProfileApi")
 local ProfileKinds = require("../../ReplicatedStorage/DalbitProfile/ProfileKinds")
 local ProfileLocks = require("../../ReplicatedStorage/DalbitProfile/ProfileLocks")
@@ -31,6 +34,10 @@ local WorkNames = require("../../ReplicatedStorage/DalbitWork/WorkNames")
 local ProfileRoles = {}
 
 export type Rules = {
+	captureShift: (any, number, Resolved, string?) -> ProfileShift.Receipt?,
+	resolveShift: (any, ProfileShift.Receipt, boolean) -> (boolean, any),
+	fixed: (any, any, Resolved) -> (boolean, any),
+	count: (any, string, number, number, Resolved) -> (boolean, any),
 	view: (session: any, R: Resolved) -> any,
 	clockIn: (session: any, role: string, now: number) -> (boolean, any?),
 	job: (session: any, ev: any, now: number, R: Resolved) -> (boolean, any),
@@ -70,6 +77,7 @@ export type Start = {
 }
 export type Grant = (player: Player, s: ProfileState.State, ok: boolean, e: any) -> boolean
 export type Roles = {
+	bookings: (ProfileBookings.Driver) -> ProfileBookings.Api,
 	usable: (v: any, staff: boolean, session: any) -> { string },
 	ranksOf: (v: any) -> { [string]: ProfileRanks.Rank },
 	start: (s: Start) -> (),
@@ -139,13 +147,19 @@ function ProfileRoles.new(d: Deps): Roles
 	end
 
 	-- the rank a role's shifts reached by `after` from `before`: its MOON once and its Rank grant
-	local function rankUp(player: Player, role: string, before: number, after: number)
+	local function rankUp(player: Player, role: string, before: number, after: number, pinned: ProfileState.State?)
 		local rank = ranks.risen(before, after)
 		if rank == nil then
 			return
 		end
 		local id = role .. ":" .. rank
-		if not ProfileApi.grantFixed(player, id, K.Ranks.UpMoon, K.Ranks.UpWord) then
+		if pinned ~= nil then
+			local st = assert(started, "ProfileRoles: booking before start")
+			local ok, e = Rules.fixed(pinned.session, { id = id, points = K.Ranks.UpMoon, word = K.Ranks.UpWord }, R)
+			if not ok or not st.grant(player, pinned, ok, e) then
+				return
+			end
+		elseif not ProfileApi.grantFixed(player, id, K.Ranks.UpMoon, K.Ranks.UpWord) then
 			return -- refused or counted already: the rank-up is not announced
 		end
 		ProfileApi.granted:Fire(player, { kind = Kind.Rank, points = 0, id = id, role = role, rank = rank })
@@ -173,6 +187,115 @@ function ProfileRoles.new(d: Deps): Roles
 		end
 	end
 
+	local booked: { [ProfileState.State]: boolean } = {}
+
+	local function payReceipt(
+		st: Start,
+		player: Player,
+		state: ProfileState.State,
+		receipt: ProfileShift.Receipt,
+		forfeit: boolean
+	): number
+		local role = receipt.role
+		local before = shiftsIn(state, role)
+		local ok, e = Rules.resolveShift(state.session, receipt, forfeit)
+		if not ok then
+			refused("ClockOut", player, e)
+			return 0
+		end
+		local after = shiftsIn(state, role)
+		st.grant(player, state, ok, e)
+		rankUp(player, role, before, after, state)
+		return e.points
+	end
+
+	local function openSeat(
+		st: Start,
+		driver: ProfileBookings.Driver,
+		player: Player,
+		guest: boolean
+	): ProfileBookings.Seat?
+		local state = st.stateOf(player)
+		if state == nil or not state.ready or state.leaving or state.left or booked[state] then
+			return nil
+		end
+		local session = state.session
+		local role = WorkNames.Role.Dj
+		if session.memory.shift ~= nil or not ranks.has(role) then
+			return nil
+		end
+		local earns = mayWork(player, state, role)
+		if earns then
+			if not Rules.clockIn(session, role, d.now()) then
+				return nil
+			end
+		elseif not guest then
+			return nil
+		end
+		booked[state] = true
+		local shift = session.memory.shift
+		local receipt: ProfileShift.Receipt? = nil
+		local function job(stat: string?): number?
+			if
+				not earns
+				or session.memory.shift ~= shift
+				or state.leaving
+				or st.stateOf(player) ~= state
+				or not mayWork(player, state, role)
+			then
+				return nil
+			end
+			local ok, e = Rules.job(session, { stat = stat }, d.now(), R)
+			if not ok then
+				refused("Job", player, e)
+				return nil
+			end
+			st.grant(player, state, ok, e)
+			return e.points
+		end
+		local function detach(why: string?): boolean
+			if session.memory.shift ~= shift or state.session ~= session then
+				driver.warn("ProfileRoles: lost original DJ shift")
+				return false
+			end
+			booked[state] = nil
+			if earns then
+				local how = if why ~= nil then HOW[why] else nil
+				if not mayWork(player, state, role) then
+					how = ProfileShift.How.Forfeit
+				end
+				receipt = Rules.captureShift(session, d.now(), R, how)
+				return receipt ~= nil
+			end
+			return true
+		end
+		local function resolve(forfeit: boolean, word: string?, zone: string, source: ProfileBookings.Source): number
+			local close = receipt
+			if close == nil or state.left or state.session ~= session then
+				return 0
+			end
+			local amount = payReceipt(st, player, state, close, forfeit or not mayWork(player, state, role))
+			if amount > 0 and word ~= nil and close.how == ProfileShift.How.Completed then
+				local ok, e = Rules.count(session, MixLineNames.Stat.GreatSets, 1, close.ended, R)
+				if ok then
+					e.source = source
+					st.grant(player, state, ok, e)
+					driver.rated(player, state, word, zone, source)
+				else
+					refused("GreatSets", player, e)
+				end
+			end
+			return amount
+		end
+		return { state = state, earns = earns, job = job, detach = detach, resolve = resolve }
+	end
+
+	function roles.bookings(driver)
+		return ProfileBookings.new(driver, function(player, guest)
+			return openSeat(assert(started, "ProfileRoles: booking before start"), driver, player, guest)
+		end)
+	end
+
 	function roles.handle(st: Start, player: Player, kind: unknown, arg: unknown)
 		local s = st.stateOf(player)
 		if s == nil then
@@ -180,6 +303,9 @@ function ProfileRoles.new(d: Deps): Roles
 				"shift:state",
 				"DalbitProfile.ProfileRoles: a shift event for " .. tostring(player) .. " with no profile here"
 			)
+			return
+		end
+		if booked[s] then
 			return
 		end
 		if kind == Shift.ClockIn and type(arg) == "string" and ranks.has(arg) then

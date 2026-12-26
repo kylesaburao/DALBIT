@@ -500,16 +500,26 @@ function ProfileRules.setFactor(session, factor: (() -> number)?)
 end
 
 -- an entry added with its points multiplied when its kind is earned by play
-local function credit(session, e, R)
+local function scale(session, kind: string, points: number, R): (number, number?)
 	local factor = session.memory.factor
-	if e.points ~= nil and R.multiplier ~= nil and factor ~= nil then
-		e.points = R.multiplier.scale(e.kind, e.points, factor())
+	if R.multiplier ~= nil and factor ~= nil then
+		local value = factor()
+		return R.multiplier.scale(kind, points, value), value
+	end
+	return points, nil
+end
+
+local function credit(session, e, R)
+	if e.points ~= nil then
+		e.points = scale(session, e.kind, e.points, R)
 	end
 	return add(session, e)
 end
 
 -- the shift and shop rules live in ProfileShift and ProfileShop, built on this module's entry helpers and re-exported
 local shift = ProfileShift.new({
+	scale = scale,
+	append = add,
 	credit = credit,
 	newId = newId,
 	view = function(session, R)
@@ -520,6 +530,7 @@ local shift = ProfileShift.new({
 	end,
 })
 ProfileRules.clockIn, ProfileRules.job, ProfileRules.clockOut = shift.clockIn, shift.job, shift.clockOut
+ProfileRules.captureShift, ProfileRules.resolveShift = shift.capture, shift.resolve
 shop = ProfileShop.new({
 	add = add,
 	newId = newId,

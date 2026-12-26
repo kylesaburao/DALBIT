@@ -12,7 +12,7 @@
 --   Decks.new(ctx) -> Decks   ctx: Ctx below
 --   decks.start(player, chip, booking?)   the chip's deck zone is the player's; booking (DeckRules.Booking): the seat the
 --                                 DJ line booked (DeckSeats)
---   decks.stop(player)            the player's deck ends; ctx.stopped(player) runs once for a player who held one
+--   decks.stop(player, notified?)            the player's deck ends; ctx.stopped(player) runs unless Work already notified the booking owner
 --   decks.hype(player) -> boolean   HYPE for the player's deck, HypeGap included; false when the player holds no deck or it
 --                                 is refused (DeckHooks.hype is the way in for other systems)
 --   decks.destroy()               every deck dropped
@@ -37,7 +37,7 @@ export type Ctx = {
 }
 export type Decks = {
 	start: (player: Player, chip: WorkConfig.Chip, booking: DeckRules.Booking?) -> (),
-	stop: (player: Player) -> (),
+	stop: (player: Player, notified: boolean?) -> (),
 	hype: (player: Player) -> boolean,
 	destroy: () -> (),
 }
@@ -63,10 +63,10 @@ function Decks.new(ctx: Ctx): Decks
 		on[player] = { zone = zone, deck = DeckRules.new(), booking = booking }
 	end
 
-	local function stop(player: Player)
+	local function stop(player: Player, notified: boolean?)
 		if on[player] ~= nil then
 			on[player] = nil
-			if ctx.stopped ~= nil then
+			if not notified and ctx.stopped ~= nil then
 				ctx.stopped(player)
 			end
 		end

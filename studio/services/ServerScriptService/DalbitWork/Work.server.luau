@@ -38,6 +38,7 @@ local Jobs = require("./Jobs")
 local TablesideHooks = require("./TablesideHooks")
 local Uniform = require("./Uniform")
 local WorkAccess = require("./WorkAccess")
+local WorkBookings = require("./WorkBookings")
 local WorkClocks = require("./WorkClocks")
 local WorkGear = require("./WorkGear")
 local WorkHost = require("./WorkHost")
@@ -106,7 +107,12 @@ local gear = WorkGear.start({
 })
 
 -- a job finished: its stat and MOON through the profile's seam, the idle clock restarted
+local bookings: WorkBookings.Api? = nil
 local function done(player: Player, verb: string)
+	-- DJ JOBs require the booking token carried by Mix. A delayed unkeyed job must not pay its successor.
+	if bookings ~= nil and (verb == WorkNames.Verb.Decks or bookings.current(player) ~= nil) then
+		return
+	end
 	local shift = state.book.shifts[player]
 	if shift ~= nil then
 		WorkRules.jobDone(shift, workspace:GetServerTimeNow())
@@ -296,7 +302,9 @@ local shifts = WorkShifts.new({
 	line = DeckHooks.line,
 })
 -- the DJ line's shift seam (DeckSeats): seat, unseat, a JOB, on a DJ shift, the role lock
+bookings = shifts.bookings
 scope:add(DeckHooks.attachWork(DeckSeats.new({
+	bookings = bookings,
 	book = state.book,
 	chipById = state.chipById,
 	seat = shifts.seat,

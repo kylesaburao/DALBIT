@@ -4,6 +4,7 @@
 -- glue over values passed in, no Roblox API, so the offline test drives it with fakes (tests/deckseats.luau).
 -- ModuleScript at ServerScriptService.DalbitWork.DeckSeats.
 --
+--   bookings                      when present, the only route to start, pay, renew or end a line seat
 --   DeckSeats.new(ctx) -> DeckHooks.WorkSeam   ctx: Ctx below
 --   seat(player, chipId, retireNpc, apart) -> boolean   a line chip (WorkConfig.Chips' line) only: true at once when the
 --                                 player is on it already; once the profile accepts bookings, another shift ends (the plain
@@ -24,12 +25,14 @@
 --   active(player) -> boolean     on a line chip's shift
 --   may(player, role) -> boolean  ctx.mayRole (WorkAccess)
 -- Types: Ctx.
+local WorkBookings = require("./WorkBookings")
 local DeckHooks = require("./DeckHooks")
 local WorkConfig = require("../../ReplicatedStorage/DalbitWork/WorkConfig")
 local WorkNames = require("../../ReplicatedStorage/DalbitWork/WorkNames")
 local WorkRules = require("../../ReplicatedStorage/DalbitWork/WorkRules")
 
 export type Ctx = {
+	bookings: WorkBookings.Api?,
 	book: WorkRules.Book,
 	chipById: { [string]: WorkConfig.Chip },
 	seat: (player: Player, chip: WorkConfig.Chip, retireNpc: boolean, apart: boolean) -> boolean, -- WorkShifts.seat
@@ -65,6 +68,9 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 	end
 
 	local function seat(player: Player, chipId: string, retireNpc: boolean, apart: boolean): boolean
+		if ctx.bookings ~= nil then
+			return false
+		end
 		local chip = ctx.chipById[chipId]
 		if chip == nil or chip.line ~= true then
 			ctx.say("seat:" .. chipId, MODULE .. "a DJ seat asked on " .. chipId .. ", which is no line chip; refused")
@@ -87,7 +93,7 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 	end
 
 	local function unseat(player: Player, line: string?, outcome: DeckHooks.Outcome)
-		if djChip(player) == nil then
+		if ctx.bookings ~= nil or djChip(player) == nil then
 			ctx.say("unseat:off", MODULE .. "unseat asked of a player on no DJ shift; nothing ended")
 			return
 		end
@@ -104,7 +110,7 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 	end
 
 	local function renew(player: Player): boolean
-		if djChip(player) == nil then
+		if ctx.bookings ~= nil or djChip(player) == nil then
 			ctx.say("renew:off", MODULE .. "renew asked for a player on no DJ shift; nothing changed")
 			return false
 		end
@@ -116,7 +122,7 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 	end
 
 	local function job(player: Player): boolean
-		if djChip(player) == nil then
+		if ctx.bookings ~= nil or djChip(player) == nil then
 			ctx.say("job:off", MODULE .. "a JOB asked for a player on no DJ shift; not paid")
 			return false
 		end
@@ -129,7 +135,7 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 
 	local function busy(player: Player): boolean
 		local shift = ctx.book.shifts[player]
-		if shift == nil or djChip(player) == nil then
+		if ctx.bookings ~= nil or shift == nil or djChip(player) == nil then
 			ctx.say("busy:off", MODULE .. "busy asked for a player on no DJ shift; no idle clock to restart")
 			return false
 		end
@@ -142,6 +148,7 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 	end
 
 	return table.freeze({
+		bookings = ctx.bookings,
 		seat = seat,
 		unseat = unseat,
 		renew = renew,

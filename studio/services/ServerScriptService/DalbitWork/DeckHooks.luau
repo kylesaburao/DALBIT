@@ -11,7 +11,8 @@
 --   DeckHooks.attach(decks: HypeSeam) -> () -> ()   Work.server: the decks now running; returns the detach, which the script's
 --                                 Scope runs (a stale detach leaves a newer attach alone)
 --   DeckHooks.voteShift(player, leave)   true if a vote controls this shift. With leave, give up the decks through the line.
---   DeckHooks.stopped(player)     Work.server's forward into the bound handler (nil-safe)
+--   DeckHooks.bookings()         the optional server-only booking capability, retained by a venue at construction
+--   DeckHooks.stopped(player, token?)     Work.server's forward into the bound handler (nil-safe)
 --   DeckHooks.line(player) -> boolean   Work.server: a press of the line chip (the WORK panel's HALL DJ, from server start) goes
 --                                 to the bound line handler; false when none is bound (a warn, once until one binds)
 --   DeckHooks.remove(staffPlayer, bar, zone, tenure)   the staff tools' REMOVE DJ (bar: and bar them) into the bound remove handler; a
@@ -57,15 +58,17 @@
 -- State (the bound handlers, the attached decks and shift seam, the threads waiting in may, the claim, the warn flags) lives in this module; its owner
 -- is Work.server for the attaches and detaches, and the binding system (DalbitMix) for bind, unbind, claim and unclaim.
 -- ModuleScript at ServerScriptService.DalbitWork.DeckHooks.
+local WorkBookings = require("./WorkBookings")
 export type Handlers = {
 	voteShift: ((player: Player, leave: boolean) -> boolean)?,
-	stopped: ((player: Player) -> ())?,
+	stopped: ((player: Player, token: string?) -> ())?,
 	line: ((player: Player) -> ())?,
 	remove: ((staffPlayer: Player, bar: boolean, zone: string, tenure: number) -> ())?,
 }
 export type HypeSeam = { hype: (player: Player) -> boolean }
 export type Outcome = string -- a DeckHooks.Outcome value
 export type WorkSeam = {
+	bookings: WorkBookings.Api?,
 	seat: (player: Player, chipId: string, retireNpc: boolean, apart: boolean) -> boolean,
 	unseat: (player: Player, line: string?, outcome: Outcome) -> (),
 	renew: (player: Player) -> boolean,
@@ -157,10 +160,14 @@ function DeckHooks.voteShift(player: Player, leave: boolean): boolean
 	return h ~= nil and h.voteShift ~= nil and h.voteShift(player, leave)
 end
 
-function DeckHooks.stopped(player: Player)
+function DeckHooks.bookings(): WorkBookings.Api?
+	return if work ~= nil then work.bookings else nil
+end
+
+function DeckHooks.stopped(player: Player, token: string?)
 	local h = bound
 	if h ~= nil and h.stopped ~= nil then
-		h.stopped(player)
+		h.stopped(player, token)
 	end
 end
 

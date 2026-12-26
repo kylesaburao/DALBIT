@@ -5,6 +5,7 @@
 -- Clocking out is the reverse, the profile's event first so a leaving player's SHIFT still reaches it, and the NPC walks
 -- back. ModuleScript at ServerScriptService.DalbitWork.WorkShifts.
 --
+--   bookings                       optional pinned DJ shifts, resolved independently from deck control
 --   WorkShifts.new(ctx) -> Shifts   ctx: Ctx below
 --   shifts.clockIn(player, chipId)  an OPEN chip the ready player may take, when the house has an entry free (no house
 --                                   running: the first free name); the panel closes. A chip reading Line (the line chip,
@@ -37,6 +38,8 @@ local DeckRules = require(ReplicatedStorage.DalbitWork.DeckRules)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
+local ProfileBookings = require("../DalbitProfile/ProfileBookings")
+local WorkBookings = require("./WorkBookings")
 local DeckHooks = require("./DeckHooks")
 local Decks = require("./Decks")
 local Jobs = require("./Jobs")
@@ -49,6 +52,7 @@ local WorkView = require("./WorkView")
 type StaffBusT = typeof(require(ServerScriptService.DalbitNpcs.StaffBus))
 
 export type Ctx = {
+	profile: ProfileBookings.Api?,
 	state: WorkState.State,
 	roster: WorkRules.Roster,
 	staffBus: StaffBusT,
@@ -63,6 +67,7 @@ export type Ctx = {
 	line: (player: Player) -> boolean, -- a press of a chip reading Line (DeckHooks.line)
 }
 export type Shifts = {
+	bookings: WorkBookings.Api?,
 	clockIn: (player: Player, chipId: string) -> (),
 	seat: (player: Player, chip: WorkConfig.Chip, retireNpc: boolean, apart: boolean) -> boolean,
 	clockOut: (player: Player, line: string?, why: string?) -> (),
@@ -77,6 +82,7 @@ local ShiftEvent = WorkNames.ShiftEvent
 
 function WorkShifts.new(ctx: Ctx): Shifts
 	local state = ctx.state
+	local bookings: WorkBookings.Api? = nil
 	local W: WorkConfig.Config = state.W
 
 	-- the roster name the player works as: the house's pick of the chip's free entries (nil: it has none to give); with
@@ -115,7 +121,9 @@ function WorkShifts.new(ctx: Ctx): Shifts
 	local function begin(player: Player, chip: WorkConfig.Chip, shift: WorkRules.Shift, booking: DeckRules.Booking?)
 		local entry = WorkRules.entry(ctx.roster, shift.name)
 		ctx.uniform.wear(player, chip.uniform, ctx.access.piping(ctx.access.read(player), shift.role))
-		ctx.event:Fire(player, ShiftEvent.ClockIn, shift.role)
+		if booking == nil or bookings == nil then
+			ctx.event:Fire(player, ShiftEvent.ClockIn, shift.role)
+		end
 		ctx.jobs.start(player, chip, entry)
 		if chip.deck ~= nil then
 			ctx.decks.start(player, chip, booking)
@@ -174,7 +182,7 @@ function WorkShifts.new(ctx: Ctx): Shifts
 	end
 
 	local function seat(player: Player, chip: WorkConfig.Chip, retireNpc: boolean, apart: boolean): boolean
-		if state.book.shifts[player] ~= nil then
+		if bookings ~= nil or state.book.shifts[player] ~= nil then
 			return false
 		end
 		local name = if retireNpc
@@ -226,15 +234,10 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		end
 	end
 
-	local function clockOut(player: Player, line: string?, why: string?)
-		local shift = WorkRules.clockOut(state.book, player)
-		if shift == nil then
-			return
-		end
-		ctx.event:Fire(player, ShiftEvent.ClockOut, why)
+	local function finish(player: Player, shift: WorkRules.Shift, line: string?)
 		ctx.jobs.stop(player)
 		if state.chipById[shift.chip].deck ~= nil then
-			ctx.decks.stop(player)
+			ctx.decks.stop(player, bookings ~= nil and shift.seat == true)
 		end
 		if state.hostPlayer == player then
 			ctx.host.release()
@@ -246,7 +249,58 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		ctx.view.pushAll()
 	end
 
+	local function clockOut(player: Player, line: string?, why: string?)
+		local api = bookings
+		if api ~= nil then
+			local token = api.current(player)
+			if token ~= nil then
+				api.stop(token, line)
+				return
+			end
+		end
+		local shift = WorkRules.clockOut(state.book, player)
+		if shift == nil then
+			return
+		end
+		ctx.event:Fire(player, ShiftEvent.ClockOut, why)
+		finish(player, shift, line)
+	end
+
+	if ctx.profile ~= nil then
+		bookings = WorkBookings.new({
+			profile = ctx.profile,
+			book = state.book,
+			chips = state.chipById,
+			stat = WorkRules.stat(W, WorkNames.Verb.Decks),
+			token = function()
+				return game:GetService("HttpService"):GenerateGUID(false)
+			end,
+			now = function()
+				return workspace:GetServerTimeNow()
+			end,
+			present = function(player)
+				return player.Parent == Players and state.alive
+			end,
+			at = WorkState.rootAt,
+			canBook = ctx.access.canBook,
+			nameFor = nameFor,
+			releaseNpc = releaseNpc,
+			begin = function(player, chip, shift, apart)
+				begin(player, chip, shift, { apart = apart })
+			end,
+			finish = finish,
+			switch = function(player)
+				clockOut(player, nil)
+			end,
+			stopped = DeckHooks.stopped,
+			say = ctx.say,
+		})
+	end
+
 	local function renew(player: Player, why: string?)
+		if bookings ~= nil then
+			return
+		end
 		local shift = state.book.shifts[player]
 		if shift == nil then
 			ctx.say(
@@ -264,13 +318,16 @@ function WorkShifts.new(ctx: Ctx): Shifts
 	local function pass()
 		local now = workspace:GetServerTimeNow()
 		for player, shift in table.clone(state.book.shifts) do
+			if state.book.shifts[player] ~= shift then
+				continue
+			end
 			if player.Parent ~= Players then
 				clockOut(player, nil)
 			else
 				if player.Character ~= nil then
 					WorkRules.moved(shift, WorkState.rootAt(player), now, W)
 				end
-				if WorkRules.idle(shift, now, W) and not DeckHooks.voteShift(player, false) then
+				if WorkRules.idle(shift, now, W) and (bookings ~= nil or not DeckHooks.voteShift(player, false)) then
 					clockOut(player, W.Client.Idle :: string)
 				else
 					ctx.uniform.refresh(player)
@@ -285,7 +342,15 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		end
 	end
 
-	return { clockIn = clockIn, seat = seat, clockOut = clockOut, renew = renew, pass = pass, destroy = destroy }
+	return {
+		bookings = bookings,
+		clockIn = clockIn,
+		seat = seat,
+		clockOut = clockOut,
+		renew = renew,
+		pass = pass,
+		destroy = destroy,
+	}
 end
 
 return WorkShifts
