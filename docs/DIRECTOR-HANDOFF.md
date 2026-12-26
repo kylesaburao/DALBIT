@@ -30,18 +30,27 @@ writer scenarios before integrating production code. Keep the current project
 handoff process. The [performance ideas](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md)
 cover all 99 performance findings. No measured gains are claimed.
 
+Third batch from ee584a0e6. The sky builder investigated flight, the
+accounts builder planned recovery and the gameplay builder planned dining.
+The director holds MOONLIGHT and assigns each test independently.
+TestPlace2 is for flight, TestPlace for dining and TestPlace3 for seating.
+The four plan-*-third files and matching validation reports in the audit
+folder cover the approved scopes. Keep compatible storage defaults and
+settlement disabled. Never put the contact fixture in the delivery.
+
 The first deliveries covered profile and work (TestPlace), repository tools
 (offline), gameplay and HUD (TestPlace3). Reassign on resume. Rojo command
-39372 serves 34872–34875 with auto-pull. All four connected through Rojo
+97069 serves 34872–34875 with auto-pull. All four connected through Rojo
 7.8.1. Recheck before reuse. TestPlace3 retained six unmapped ScratchNeedle
-modules. MOONLIGHT matched mapped script sizes at 95bb20cb5.
+modules. MOONLIGHT matched mapped script sizes at a73a90449. Save requested.
 TestPlace passed dining turnover at dba9cef6f and a server shift,
 kimchi placement, regrilling and hover preview at 3bcf62025.
 Use TestPlace2 for the sky-car trial. It and MOONLIGHT have six tagged
 pads and the car template. TestPlace3 has neither, even when its scripts
 match. TestPlace3 remains at 9e5df6496. TestPlace2 passed the repeat Gust
 flight at eb6ea7fe9. The tester saw a placement retry before a supported
-exit. TestPlace2 moved to 95bb20cb5 for the seat follow-up. Multiple
+exit. TestPlace2 passed the Gust seat follow-up at 95bb20cb5.
+Street spawn returned NoSpot. See the third batch in code-review.md. Multiple
 passengers and permanently blocked routes remain unverified.
 The user said “Set a standing rule to
 default to the newest ROJO version.” See docs/ops/rojo.md.
