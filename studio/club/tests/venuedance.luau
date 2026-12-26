@@ -105,6 +105,11 @@ local function newTrack(name: string): any
 	}
 end
 
+-- The fake bodies and throw hooks use the same Vector3 stand-in.
+local function point(x: number, y: number, z: number): any
+	return { X = x, Y = y, Z = z }
+end
+
 local function newNpc(name: string): any
 	return {
 		name = name,
@@ -121,7 +126,7 @@ local function newNpc(name: string): any
 				self.movedTo = to
 			end,
 		},
-		root = { CFrame = { Rotation = "as it stands" }, Position = { X = 0, Z = 0 } },
+		root = { CFrame = { Rotation = "as it stands" }, Position = point(0, 0, 0) },
 	}
 end
 
@@ -159,6 +164,8 @@ local function harness(hard: { string }?): any
 		events = {},
 		left = nil,
 		playing = true,
+		reads = 0,
+		actions = {},
 	}
 	local rng: any = {
 		NextNumber = function(_: any, lo: number?, _hi: number?): number
@@ -185,8 +192,12 @@ local function harness(hard: { string }?): any
 		clock = function(): number
 			return h.now
 		end,
-		music = function(): (string?, number?)
-			return h.key, h.seconds
+		grid = function(): DanceCrowd.Grid?
+			return h.grid
+		end,
+		music = function(): (string?, number?, number?)
+			h.reads += 1
+			return h.key, h.seconds, h.speed
 		end,
 		eventOn = function(): boolean
 			return h.event
@@ -203,8 +214,18 @@ local function harness(hard: { string }?): any
 			end
 			if track ~= nil and rec ~= nil then
 				local now = if rec.clock == NpcAnimNames.Clock.Music then h.seconds else SERVER_NOW
-				track.Speed = rec.rate
+				track.Speed = rec.rate * (if rec.clock == ANIM.clock.Music and h.speed ~= nil then h.speed else 1)
 				track.TimePosition = (now - NpcAnimPlace.begins(rec)) * rec.rate
+				table.insert(
+					h.actions,
+					table.freeze({
+						who = npc.name,
+						track = track.name,
+						record = table.freeze(table.clone(rec)),
+						speed = track.Speed,
+						position = track.TimePosition,
+					})
+				)
 			end
 		end,
 		load = function(_: any, name: string): any
@@ -334,14 +355,12 @@ local function harness(hard: { string }?): any
 		warn = function(reason: string)
 			h.warned = reason
 		end,
-		faces = { X = 0, Z = 0 },
+		faces = point(0, 0, 0),
 		throwFrom = function(model: any): boolean
 			table.insert(h.throws, model)
 			return true
 		end,
-		aim = function(x: number, y: number, z: number): any
-			return { x, y, z }
-		end,
+		aim = point,
 		anim = ANIM,
 		shot = function(npc: any, rec: any)
 			table.insert(h.shots, { npc = npc, rec = rec })
@@ -487,7 +506,7 @@ test("step: pushed past WalkBackReach it walks back off the tick, unticked till 
 	eq(npc.walking, true, "npc.walking keeps a walk or a removal off it")
 	h.dance.step(2)
 	eq(#h.walkBacks, 1, "unticked")
-	npc.root.Position = { X = 0, Z = 0 }
+	npc.root.Position = point(0, 0, 0)
 	coroutine.resume(h.walkBacks[1])
 	eq(npc.walking, false, "ended")
 	check(npc.action ~= nil, "dancing again")
@@ -687,6 +706,117 @@ test("a DJ enlisted: its draw stays the stage's; the controller only times it", 
 	h.tickFn(0)
 	eq(dj.club.busy, nil, "a moment passes a DJ by")
 	eq(dj.club.on, move, "still its act")
+end)
+
+-- Compare the published song-clock record with the move heard at this instant.
+local function checkAction(h: any, index: number, npc: any, hyped: boolean)
+	local action = h.actions[index]
+	local rec = action.record
+	local move = if npc.club.name ~= nil then npc.club.name else npc.club.on
+	local speed = if h.speed ~= nil then h.speed else 1
+	local bpm = if h.key == nil then nil else (if h.grid ~= nil then h.grid.bpm else h.bpm) * speed
+	local rate = DanceTempo.rate(move, bpm, hyped)
+	local lag = npc.club.lag
+	local position = 0
+	if bpm ~= nil then
+		local songTime = h.seconds - (if lag ~= nil then lag else 0) * speed
+		local beats = if h.grid ~= nil
+			then h.grid.at(songTime)
+			else (songTime - DanceTempo.downbeat(CL.Cues[h.key])) * h.bpm / 60
+		position = assert(DanceTempo.positionAt(move, bpm, beats, hyped))
+	end
+	eq(action.who, npc.name, "dancer in publication order")
+	eq(action.track, move, "playing track")
+	eq(rec.name, move, "move")
+	eq(rec.track, h.key, "song")
+	eq(rec.clock, if h.key == nil then ANIM.clock.Server else ANIM.clock.Music, "clock")
+	eq(rec.lag, if lag ~= nil then lag * speed else nil, "lag in song seconds")
+	near(rec.rate, rate / speed, "rate per song second")
+	near(action.speed, rate, "heard rate")
+	near(action.position, position, "phase")
+	eq(npc.club.pubKey, h.key, "published key")
+	near(npc.club.pubRate, rate, "published rate")
+	near(npc.club.beginsIn, -position / rate, "real seconds to start")
+end
+
+local function lock(h: any, expected: { any }, hyped: boolean)
+	h.reads = 0
+	table.clear(h.actions)
+	h.crowd:lock()
+	eq(h.reads, 1, "music reads")
+	eq(#h.actions, #expected, "actions")
+	for i, npc in expected do
+		checkAction(h, i, npc, hyped)
+	end
+end
+
+local DECK = "TestDeck"
+test("lock: one sample for steady, full tempo and key changes, and a partial retime", function()
+	local h = harness()
+	local dancers = {}
+	for i = 1, Kit.ShowVenues.hanmadang.Crowd.Counts.Full do
+		table.insert(dancers, arrive(h, tostring(i)))
+	end
+	h.seconds = 11.375
+	lock(h, {}, false)
+	h.bpm = HARD_BPM
+	lock(h, dancers, false)
+	h.key = DECK
+	lock(h, dancers, false)
+	dancers[1].action = nil
+	dancers[2].model.Parent = nil
+	h.bpm = BPM
+	lock(h, { table.unpack(dancers, 3) }, false)
+	lock(h, {}, false)
+end)
+
+test("lock: deck speed, shared grid, cue fallback, lag, hype and independent venues", function()
+	local h, other = harness(), harness()
+	local a, b = arrive(h, "A"), arrive(h, "B")
+	local dj = enlisted(other, "DJ", CL.DjLoops[1])
+	a.club.name = CL.Moves.Hard[1]
+	h.crowd:perform(a, a.club.name)
+	a.club.lag, b.club.lag = LAG, LAG / 2
+	h.key, h.speed, h.seconds, h.event = DECK, 1.25, 17.375, true
+	h.grid = {
+		bpm = HARD_BPM,
+		at = function(t: number): number
+			return t * HARD_BPM / 60 + 0.75
+		end,
+	}
+	lock(h, { a, b }, true)
+	other.bpm, other.seconds = HARD_BPM, 3.125
+	lock(other, { dj }, false)
+	h.grid, h.speed, h.seconds = nil, 0.875, 19.125
+	lock(h, { a, b }, true)
+	lock(other, {}, false)
+	h.key, h.speed, h.seconds, h.event = nil, nil, nil, false
+	lock(h, { a, b }, false)
+end)
+
+test("standalone actions read after the track and id guards and at the time of a delayed action or release", function()
+	local h = harness()
+	local npc = arrive(h, "A")
+	local move = npc.club.on
+	h.reads = 0
+	h.crowd:perform(npc, "Absent")
+	h.crowd.env.anim = table.clone(ANIM)
+	h.crowd.env.anim.id = function()
+		return nil
+	end
+	h.crowd:perform(npc, move)
+	eq(h.reads, 0, "no reading for a missing track or id")
+	h.crowd.env.anim = ANIM
+	local function delayed()
+		h.crowd:hold(npc, DanceCrowd.BUSY.Moment, move, NEVER, nil, LAG)
+	end
+	table.clear(h.actions)
+	h.key, h.seconds, h.speed = DECK, 12.75, 1.25
+	delayed()
+	checkAction(h, 1, npc, false)
+	h.key, h.seconds, h.speed = TRACK, 1.75, nil
+	h.crowd:release(npc, true)
+	checkAction(h, 2, npc, false)
 end)
 
 test("the lock retimes an enlisted DJ's act to a new tempo and leaves it alone on a walk", function()
