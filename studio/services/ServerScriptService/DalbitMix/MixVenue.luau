@@ -135,7 +135,7 @@ local renewHooks = DeckHooks :: typeof(DeckHooks) & RenewHooks
 local hooks: MixLine.Hooks = {
 	seat = function(id, chipId, retireNpc, apart)
 		local player = playerOf(id)
-		return player ~= nil and DeckHooks.bookings() == nil and DeckHooks.seat(player, chipId, retireNpc, apart)
+		return player ~= nil and DeckHooks.seat(player, chipId, retireNpc, apart)
 	end,
 	unseat = function(id, lineWord, outcome)
 		local player = playerOf(id)

@@ -50,6 +50,7 @@
 --                           owns the Catalogue item: the record the SHOP and OWNED tabs read, bought, given, earned or
 --                           unlocked; never true for an item only usable through STAFF or the VIP pass; false for a
 --                           non-string id; as of this read) }; nil without a ready session
+--   ProfileApi.awaitBookings(limit,delay,wake)  wait for initial selection; nil on timeout, never a legacy fallback
 --   ProfileApi.bookings()             optional DJ booking authority, fixed at bind
 --   ProfileApi.bind(backend)             the profile server's, once at start
 -- Types: Grant, Read, Rank, Backend. Owner: the profile server. Offline test: tests/profile_api.luau.
@@ -108,6 +109,8 @@ ProfileApi.purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, strin
 
 -- the working side, set once by the profile server (bind); until then every call warns
 local backend: Backend? = nil
+local startup = ProfileBookings.startup()
+ProfileApi.awaitBookings = startup.await
 
 local function unbound(call: string)
 	warn("DalbitProfile: ProfileApi." .. call .. " before the profile server has started")
@@ -123,6 +126,7 @@ function ProfileApi.bind(b: Backend)
 		return
 	end
 	backend = b
+	startup.bind(b.bookings)
 end
 
 function ProfileApi.grantFixed(player: Player, id: string, points: number, word: string): boolean

@@ -11,6 +11,7 @@
 --   DeckHooks.attach(decks: HypeSeam) -> () -> ()   Work.server: the decks now running; returns the detach, which the script's
 --                                 Scope runs (a stale detach leaves a newer attach alone)
 --   DeckHooks.voteShift(player, leave)   true if a vote controls this shift. With leave, give up the decks through the line.
+--   DeckHooks.awaitWork()        wait for the attached seam before constructing a venue; nil on timeout or stale wake
 --   DeckHooks.bookings()         the optional server-only booking capability, retained by a venue at construction
 --   DeckHooks.stopped(player, token?)     Work.server's forward into the bound handler (nil-safe)
 --   DeckHooks.line(player) -> boolean   Work.server: a press of the line chip (the WORK panel's HALL DJ, from server start) goes
@@ -241,12 +242,12 @@ function DeckHooks.active(player: Player): boolean
 end
 
 -- the shift seam, waiting for Work's attach (bounded, woken by attachWork) while none is attached; nil when the bound passes
-local function awaitSeam(): WorkSeam?
+local function awaitSeam(call: string): WorkSeam?
 	if work ~= nil then
 		return work
 	end
 	if not coroutine.isyieldable() then
-		return seam("may")
+		return seam(call)
 	end
 	local thread = coroutine.running()
 	table.insert(waiting, thread)
@@ -258,18 +259,23 @@ local function awaitSeam(): WorkSeam?
 		end
 	end)
 	local w: WorkSeam? = coroutine.yield()
-	if w == nil then
+	if w == nil or work ~= w then
 		refuse(
 			warnedWork,
-			"may",
-			"waited " .. DeckHooks.AttachWaitSeconds .. " s and Work never attached its shifts; refused"
+			call,
+			"no current Work attachment after waiting up to " .. DeckHooks.AttachWaitSeconds .. " s; refused"
 		)
+		return nil
 	end
 	return w
 end
 
+function DeckHooks.awaitWork(): WorkSeam?
+	return awaitSeam("awaitWork")
+end
+
 function DeckHooks.may(player: Player, role: string): boolean
-	local w = awaitSeam()
+	local w = awaitSeam("may")
 	return w ~= nil and w.may(player, role)
 end
 
