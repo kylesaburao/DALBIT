@@ -1,159 +1,198 @@
 --!strict
--- The tablet places whose seats are a zone's Seats (phase 6b2; brief 23 answer 11; split from Build/init): after a zone
--- is built, every tablet place with a source in that zone names its seats again. Owned by the Build's owner
--- (studio/build).
---   PlaceSeats.place(root, zone)   after zone `zone` ("<System>.<Zone>") is built into the Building `root`: each tablet
---                                  place of Kit.Bars.Places and Kit.Cart with a source in that zone lists its seats
---                                  (Kit.tabletSeat); a place with no tablet is built again on its seats. Build.zone
---                                  calls it, as Build.placeSeats.
--- Types: Source, SeatPlace.
--- ModuleScript at ServerStorage.DalbitBuild.Build.PlaceSeats. Mirror of studio/build/Build/PlaceSeats.luau in the
--- project folder.
+-- PlaceSeats.place(root, zone) registers the built furniture in a System.Zone for Build.zone or a retained
+-- Building. Each group keeps one TABLE key. The counter with the device is primary, otherwise the first
+-- named top is. Each top carries only its local seats. The piano has a routing marker and no lay area.
 local Kit = require("../Kit")
+local ZonesLowerBars = require("./ZonesLowerBars")
 
--- A tablet place's source: a zone ("<System>.<Zone>") and, when only some of its Seats are the place's, a pattern the
--- Seat's outermost Model under the zone matches.
-export type Source = { zone: string, holder: string? }
--- A tablet place (seatPlaces): its key, menu place, MENU title, whether it has a tablet, and its sources.
-export type SeatPlace = { key: string, place: string, name: string, tablet: boolean, sources: { Source } }
+local TP = Kit.Food.Table
+local TOPS = table.freeze({ Top = true, TableTop = true })
+local PIANO = "PianoCorner"
+local STOOLS = "Stools$"
+local SOFA = "^Sofa_"
+local COFFEE = "^CoffeeTable_"
+local SIDE = "^LoungerTable_"
 
-local function seatPlaces(): { SeatPlace }
-	local out: { SeatPlace } = {}
+type Group = { key: string, place: string, name: string, tablet: boolean, class: string, holder: string? }
+type Surface = { part: BasePart, seats: { Seat }, foot: CFrame?, id: string }
+type Pool = { seats: { Seat }, tops: { Surface } }
+
+local function groupOf(zone: string): Group?
 	for _, bar in Kit.Bars.Places do
 		for _, g in bar.groups do
-			local sources: { Source } = {}
-			for _, z in g.zones do
-				table.insert(sources, { zone = Kit.Bars.System .. "." .. z })
-			end
-			table.insert(
-				out,
-				{ key = g.key, place = bar.place, name = g.name, tablet = g.tablet ~= false, sources = sources }
-			)
-		end
-	end
-	local C = Kit.Cart
-	local home: Source = C.Home
-	table.insert(out, { key = C.Key, place = C.Place, name = C.Name, tablet = true, sources = { home } })
-	for _, g in C.Serves do
-		local serve: Source = g
-		table.insert(out, { key = g.key, place = C.Place, name = g.name, tablet = false, sources = { serve } })
-	end
-	return out
-end
-
--- The folder of zone `zone` ("<System>.<Zone>") under the Building `root`, or nil before it is built.
-local function zoneFolder(root: Instance, zone: string): Instance?
-	local system, name = string.match(zone, "^(%w+)%.(%w+)$")
-	assert(system ~= nil and name ~= nil, "PlaceSeats: a source zone not <System>.<Zone>: " .. zone)
-	local sf = root:FindFirstChild(system)
-	return if sf ~= nil then sf:FindFirstChild(name) else nil
-end
-
--- The Seats of source `s` (seatPlaces) built so far under the Building `root`.
-local function sourceSeats(root: Instance, s: Source): { Seat }
-	local zf = zoneFolder(root, s.zone)
-	local out: { Seat } = {}
-	local descendants: { Instance } = if zf ~= nil then zf:GetDescendants() else {}
-	for _, d in descendants do
-		if d:IsA("Seat") then
-			local holder: Instance, node = d, d.Parent
-			while node ~= nil and node ~= zf do
-				if node:IsA("Model") then
-					holder = node
+			for _, name in g.zones do
+				if zone == Kit.Bars.System .. "." .. name then
+					return {
+						key = g.key,
+						place = bar.place,
+						name = g.name,
+						tablet = g.tablet ~= false,
+						class = if g.clearAssigned == true then TP.Class.Assigned else TP.Class.Open,
+					}
 				end
-				node = node.Parent
-			end
-			if s.holder == nil or string.match(holder.Name, s.holder) then
-				table.insert(out, d)
 			end
 		end
 	end
-	return out
-end
-
--- The tablet place of seatPlaces' sp (by its key) under its sources' zone folders built so far, or nil.
-local function placeOf(root: Instance, sp: SeatPlace): Instance?
-	local TP = Kit.Food.Table
-	for _, s in sp.sources do
-		local zf = zoneFolder(root, s.zone)
-		local descendants: { Instance } = if zf ~= nil then zf:GetDescendants() else {}
-		for _, d in descendants do
-			if
-				d:IsA("Attachment")
-				and d:HasTag(TP.TabletPlaceTag)
-				and d:GetAttribute(TP.TabletPlaceKeyAttribute) == sp.key
-			then
-				return d
-			end
+	local cart = Kit.Cart
+	if zone == cart.Home.zone then
+		return {
+			key = cart.Key,
+			place = cart.Place,
+			name = cart.Name,
+			tablet = true,
+			class = TP.Class.Open,
+			holder = cart.Home.holder,
+		}
+	end
+	for _, g in cart.Serves do
+		if zone == g.zone then
+			return {
+				key = g.key,
+				place = cart.Place,
+				name = g.name,
+				tablet = false,
+				class = TP.Class.Open,
+				holder = g.holder,
+			}
 		end
 	end
 	return nil
 end
 
--- A tablet place with no tablet for `seats` (seatPlaces' sp): its Attachment on the first Seat, at the seats' centre on
--- the floor under them (the highest Kit.Lifts floor at or below their mean height), turned as its sitters face on the
--- mean (where they face each other and that mean is nothing, as the first Seat faces). Nothing reads where it stands:
--- it marks the group.
-local function seatlessPlace(sp: SeatPlace, seats: { Seat }): Instance
-	local sum, look = Vector3.zero, Vector3.zero
-	for _, seat in seats do
-		sum += seat.Position
-		look += Vector3.new(seat.CFrame.LookVector.X, 0, seat.CFrame.LookVector.Z)
+-- SeatGroups' nearest-table rule, restricted to the seats and tops of a single furniture set.
+-- Round in the table frame at construction precision so equidistant loungers keep the same side
+-- on a Building that has already moved onto its site.
+local function distribute(pool: Pool, surfaces: { Surface }, key: string)
+	if #pool.seats == 0 then
+		return
 	end
-	local mid = sum / #seats
-	local z = -math.huge
-	for _, f in Kit.Lifts.Floors do
-		if Kit.Y0 + f.z <= mid.Y and f.z > z then
-			z = f.z
+	assert(#pool.tops > 0, "PlaceSeats: no top for " .. pool.seats[1]:GetFullName())
+	local points, centres = {}, {}
+	local candidates = pool.tops
+	local first = candidates[1].part
+	local frame = first.CFrame * Kit.tabletTop(first, key)
+	local function point(part: BasePart): { number }
+		local p = frame:PointToObjectSpace(part.Position)
+		local scale = Kit.Detail.JOINT_TOL
+		return { math.round(p.X / scale), math.round(p.Z / scale) }
+	end
+	for i, seat in pool.seats do
+		points[i] = point(seat)
+	end
+	-- Only banquettes have several tops in one model. Order them by position in the top's axes.
+	table.sort(candidates, function(a, b)
+		if a.id ~= b.id then
+			return a.id < b.id
 		end
+		local p, q = point(a.part), point(b.part)
+		return if p[1] == q[1] then p[2] < q[2] else p[1] < q[1]
+	end)
+	local previous = ""
+	for i, candidate in candidates do
+		centres[i] = point(candidate.part)
+		local id = candidate.id
+		if previous == id or (i < #candidates and candidates[i + 1].id == id) then
+			candidate.id ..= "_" .. i
+		end
+		previous = id
 	end
-	if z == -math.huge then
-		z = mid.Y - Kit.Y0
+	for i, indices in ZonesLowerBars.seatGroups().nearest(points, centres) do
+		local candidate = candidates[i]
+		for _, idx in indices do
+			table.insert(candidate.seats, pool.seats[idx])
+		end
+		table.insert(surfaces, candidate)
 	end
-	local at = Vector3.new(mid.X, Kit.Y0 + z, mid.Z)
-	if look.Magnitude < 1e-6 then
-		local first = seats[1].CFrame.LookVector
-		look = Vector3.new(first.X, 0, first.Z)
-	end
-	return (Kit.tabletPlace(seats[1], CFrame.lookAt(at, at + look.Unit), sp.place, sp.key, sp.name, false))
 end
 
--- After zone `zone` ("<System>.<Zone>") is built into the Building `root`: every tablet place of seatPlaces with a
--- source in that zone names its seats again, every Seat of its sources built so far, in its seat Folder
--- (Kit.tabletSeat, each called by the Seat's parent); so the seats are right whichever of its zones is built or rebuilt
--- last. A place with a tablet whose own zone is not built yet waits for it; one with none is built again on its seats.
-local function placeSeats(root: Instance, zone: string)
-	for _, sp in seatPlaces() do
-		local mine = false
-		for _, s in sp.sources do
-			mine = mine or s.zone == zone
-		end
-		if not mine then
+local function collect(zone: Instance, group: Group): ({ Surface }, { Attachment })
+	local surfaces: { Surface }, old: { Attachment }, stools: { Seat } = {}, {}, {}
+	local shared: Pool = { seats = {}, tops = {} }
+	local device: Attachment? = nil
+	for _, holder in zone:GetChildren() do
+		if not holder:IsA("Model") then
 			continue
 		end
-		local seats: { Seat } = {}
-		for _, s in sp.sources do
-			for _, d in (sourceSeats(root, s)) do
-				table.insert(seats, d)
+		local name = holder.Name
+		local detached = string.match(name, SIDE) ~= nil
+			or string.match(name, COFFEE) ~= nil
+			or string.match(name, SOFA) ~= nil
+			or (group.holder ~= nil and not group.tablet and string.match(name, group.holder) ~= nil)
+		local mine = group.holder == nil or string.match(name, group.holder) ~= nil
+		if not mine and not detached then
+			continue
+		end
+		local pool: Pool = if detached then shared else { seats = {}, tops = {} }
+		for _, d in holder:GetDescendants() do
+			if d:IsA("Seat") and mine then
+				if name == PIANO then
+					table.insert(surfaces, { part = d :: BasePart, seats = { d }, id = name })
+				elseif group.key == Kit.Cart.Key or string.match(name, STOOLS) then
+					table.insert(stools, d)
+				else
+					table.insert(pool.seats, d)
+				end
+			elseif d:IsA("BasePart") and TOPS[d.Name] then
+				table.insert(pool.tops, { part = d :: BasePart, seats = {}, id = (string.gsub(name, "%.", "_")) })
+			elseif
+				d:IsA("Attachment")
+				and d:HasTag(TP.TabletPlaceTag)
+				and d:GetAttribute(TP.TabletPlaceKeyAttribute) == group.key
+			then
+				table.insert(old, d)
+				if d:GetAttribute(TP.TabletPlaceTabletAttribute) ~= false then
+					assert(device == nil, "PlaceSeats: duplicate device " .. group.key)
+					device = d
+				end
 			end
 		end
-		local place = placeOf(root, sp)
-		if not sp.tablet then
-			if place then
-				place:Destroy()
-			end
-			place = if #seats > 0 then seatlessPlace(sp, seats) else nil
+		if not detached then
+			distribute(pool, surfaces, group.key)
 		end
-		local list = if place ~= nil then place:FindFirstChild(Kit.Grills.SeatList) else nil
-		if list then
-			list:ClearAllChildren()
-			for _, d in seats do
-				Kit.tabletSeat(list, d, assert(d.Parent, "PlaceSeats: a Seat outside the Building").Name)
-			end
+	end
+	distribute(shared, surfaces, group.key)
+	assert((device ~= nil) == group.tablet, "PlaceSeats: tablet mismatch " .. group.key)
+	if device ~= nil then
+		local part = device.Parent
+		assert(part ~= nil and part:IsA("BasePart"), "PlaceSeats: missing tablet parent")
+		table.insert(surfaces, { part = part, foot = device.CFrame, seats = stools, id = "" })
+	end
+	return surfaces, old
+end
+
+local function placeSeats(root: Instance, zone: string)
+	local group = groupOf(zone)
+	if group == nil then
+		return
+	end
+	local system, name = string.match(zone, "^(%w+)%.(%w+)$")
+	assert(system ~= nil and name ~= nil, "PlaceSeats: invalid zone " .. zone)
+	local folder = assert(assert(root:FindFirstChild(system), system):FindFirstChild(name), zone)
+	local surfaces, old = collect(folder, group)
+	table.sort(surfaces, function(a: Surface, b: Surface)
+		return a.id < b.id
+	end)
+	for i, surface in surfaces do
+		assert(i == 1 or surfaces[i - 1].id ~= surface.id, "PlaceSeats: duplicate " .. surface.id)
+		assert(#surface.seats > 0, "PlaceSeats: unserved " .. surface.id)
+	end
+	for _, a in old do
+		a:Destroy()
+	end
+	for i, surface in surfaces do
+		local _, list = Kit.tabletPlace({
+			part = surface.part,
+			foot = surface.foot,
+			place = group.place,
+			key = group.key,
+			name = group.name,
+			class = group.class,
+			surface = if i == 1 then group.key else group.key .. "_" .. surface.id,
+		})
+		for _, seat in surface.seats do
+			Kit.tabletSeat(list, seat, assert(seat.Parent, "PlaceSeats: detached seat").Name)
 		end
 	end
 end
 
-return table.freeze({
-	place = placeSeats,
-})
+return table.freeze({ place = placeSeats })
