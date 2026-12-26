@@ -31,7 +31,10 @@ type Inst = any
 -- Part), when an NPC next places a piece, and its tablet: nil until
 -- tried, false when tried and none was built, else the tablet Model, with its note (FoodModels.note's) and the
 -- note's text shown now
+-- FoodSittings remembers the last observed vacancy so arrivals cannot inherit expired entries.
+export type Vacancy = { entries: { Inst }, origins: { [Origin]: boolean } }
 export type TableState = {
+	vacancy: Vacancy?,
 	sat: boolean,
 	lastSat: number,
 	occupied: number,

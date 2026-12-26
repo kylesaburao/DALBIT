@@ -657,12 +657,13 @@ test("each abandoned lounge round returns the full TABLE allowance to the next d
 	local FoodMeals = require("../FoodMeals")
 	local FoodState = require("../FoodState")
 	local FoodSittings = require("../FoodSittings")
+	local players = {}
 	local env = getfenv(FoodMeals.new)
 	env.game = {
 		GetService = function()
 			return {
 				GetPlayers = function()
-					return {}
+					return players
 				end,
 			}
 		end,
@@ -685,7 +686,23 @@ test("each abandoned lounge round returns the full TABLE allowance to the next d
 	local entries, seats, anchor = {}, {}, {}
 	local function noop() end
 	local root = { FindFirstChild = noop }
+	local clock = 0
+	local grillDiner, atGrill
+	local grillKey = "grill"
 	local world = {
+		now = function()
+			return clock
+		end,
+		seatOf = function(player)
+			if player == grillDiner and atGrill then
+				return grillKey, player
+			end
+			if table.find(seats, player) then
+				return key, player
+			end
+			return nil
+		end,
+		menuItems = { { key = "drink", class = Kit.Food.Table.KitchenClass.Drink } },
 		mealEvent = { Parent = root },
 		tablesRoot = root,
 		occupiedSeats = function()
@@ -695,24 +712,38 @@ test("each abandoned lounge round returns the full TABLE allowance to the next d
 	local function snapshot()
 		return table.clone(entries)
 	end
+	local function missingCheck(_player, _key)
+		error("CHECK hook not installed")
+	end
+	local kitchen = KitchenModule.new(require("../../../../npc/Service").new(), Kit.Food.Kitchen)
 	local m = {
 		Kit = Kit,
 		BuildNames = require("../../../../build/BuildNames"),
 		FoodRules = FoodRules,
-		FoodBus = {},
+		FoodBus = { kitchen = kitchen },
+		Kitchen = KitchenModule,
+		MenuServer = { hooks = { onCheck = missingCheck }, showOrders = noop, showGifts = noop, showMenu = noop },
 		Tables = {
 			CLASS = Kit.Food.Table.Class,
+			mayOrder = noop,
+			all = function()
+				return {}
+			end,
 			classOf = function()
 				return Kit.Food.Table.Class.Assigned
 			end,
-			placeOf = function()
-				return place
+			placeOf = function(k)
+				return if k == key then place else nil
 			end,
 			anchorOf = function()
 				return anchor
 			end,
 		},
 		Setting = {
+			release = noop,
+			placeOf = function(player)
+				return if player == grillDiner then grillKey else nil
+			end,
 			held = function()
 				return false
 			end,
@@ -725,6 +756,7 @@ test("each abandoned lounge round returns the full TABLE allowance to the next d
 		},
 	}
 	local tablets = {
+		checked = noop,
 		placeTablet = noop,
 		loose = snapshot,
 		stillLoose = function(_, e)
@@ -733,25 +765,111 @@ test("each abandoned lounge round returns the full TABLE allowance to the next d
 	}
 	local st = FoodState.new()
 	local meals = FoodMeals.new(m, world, st)
-	local tick = FoodSittings.new(m, world, st, {}, tablets).assigned
+	require("../FoodHooks").new(m, world, st, { clearFinished = noop }, meals, tablets).install()
+	local assigned = FoodSittings.new(m, world, st, {}, tablets).assigned
+	local function advance(delta)
+		clock += delta
+		meals.step(clock)
+		assigned(clock)
+	end
 	local attr = Kit.Food.Detail.Attr
 	local attrs = { [attr.FoodKind] = EatNames.KIND.Glass, [attr.FoodItem] = "drink", [attr.Fill] = 1 }
 	local grace = Kit.Food.Table.SittingGrace
-	for n = 1, Kit.Food.Menu.MaxOpenPerDiner + 1 do
-		local diner = { UserId = n }
-		seats = { diner }
-		tick(n * grace)
-		eq(meals.openAt(diner, key).table, 0, "fresh sitting")
-		table.insert(entries, {
+	local function deliver()
+		local entry = {
 			GetAttribute = function(_, name)
 				return attrs[name]
 			end,
-		})
-		eq(meals.openAt(diner, key).table, 1, "unfinished glass")
-		seats = {}
-		tick((n + 1) * grace)
-		eq(#entries, 0, "vacated")
+		}
+		table.insert(entries, entry)
+		return entry
 	end
+	local function sit(n)
+		local diner = { UserId = n, SetAttribute = noop }
+		table.insert(players, diner)
+		seats = { diner }
+		return diner
+	end
+	local function order(diner)
+		local tickets = KitchenModule.order(kitchen, {
+			owner = diner,
+			zone = place,
+			seat = diner,
+			floor = nil,
+			isPlayer = true,
+			key = key,
+			place = place,
+			items = { [Kit.Food.Table.KitchenClass.Drink] = 1 },
+			payload = { basket = { drink = 1 } },
+		}, clock)
+		eq(#tickets, 1)
+	end
+	for n = 1, Kit.Food.Menu.MaxOpenPerDiner + 1 do
+		local diner = sit(n)
+		advance(0)
+		eq(meals.openAt(diner, key).table, 0, "fresh sitting")
+		deliver()
+		eq(meals.openAt(diner, key).table, 1, "unfinished glass")
+		local checked = n % 2 == 0
+		if checked then
+			m.MenuServer.hooks.onCheck(diner, key)
+		end
+		seats = {}
+		advance(grace / 2)
+		eq(FoodState.mealAt(st, diner, key) == nil, checked, "only CHECK ends before grace")
+		eq(#entries, 1)
+		advance(grace / 2)
+		eq(#entries, 0, "vacated")
+		eq(FoodState.mealAt(st, diner, key), nil)
+		table.clear(players)
+	end
+
+	local old = sit(1)
+	advance(0)
+	deliver()
+	seats = {}
+	advance(grace * 0.95)
+	local arriving = sit(2)
+	local new = deliver()
+	advance(grace * 0.1)
+	eq(FoodState.mealAt(st, old, key), nil)
+	eq(meals.openAt(arriving, key).table, 1, "only the new party's drink counts")
+	eq(entries[1], new)
+	order(arriving)
+	seats = {}
+	advance(grace / 2)
+	advance(grace)
+	eq(#KitchenModule.of(kitchen, arriving), 1, "active ticket extends grace")
+	eq(#entries, 1)
+	KitchenModule.drop(kitchen, arriving, key)
+	advance(0)
+	eq(#entries, 0, "ticket release needs no second grace")
+	eq(FoodState.mealAt(st, arriving, key), nil)
+
+	grillDiner, atGrill = arriving, true
+	advance(0)
+	atGrill = false
+	seats = { arriving }
+	advance(0)
+	eq(st.meals[arriving].key, grillKey)
+	eq(st.tabs[arriving].key, key, "lounge tab beside the held grill")
+	deliver()
+	order(arriving)
+	seats = {}
+	advance(grace / 2)
+	local nextDiner = sit(3)
+	advance(grace)
+	eq(#entries, 1, "prior open order protects the sitting across an arrival")
+	meals.endMeal(arriving)
+	table.remove(players, assert(table.find(players, arriving)))
+	eq(#KitchenModule.of(kitchen, arriving), 0, "disconnect drops ticket")
+	eq(FoodState.mealAt(st, arriving, key), nil, "disconnect ends visit")
+	advance(0)
+	eq(#entries, 1, "remaining diner protects the group")
+	seats = {}
+	advance(grace)
+	eq(#entries, 0)
+	eq(FoodState.mealAt(st, nextDiner, key), nil)
 end)
 
 test("tabletPlace with 6b2's Attachments: Name and Tablet read; a long or empty Name refused; Tablet only false turns it off", function()
