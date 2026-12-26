@@ -25,6 +25,8 @@
 --                                                   -- could take it) is true, so the player's visit comes first; the
 --                                                   -- house's servers answer once it is cover old. Other kinds are
 --                                                   -- never passed over
+--   TableJobs.service returns the local zone, venue and floor for standing orders, bills and Open cleanup.
+--   A detached top takes its registered service place when no group is on its floor.
 --   TableJobs.standPoints(centre, right, look, hx, hz, reach) -> { Point } -- where a server stands at a table with no
 --                                                   -- seat (an Open table's extent, C1 and C8): the middle of each of
 --                                                   -- the box's four sides pushed reach out from its edge, at the
@@ -33,7 +35,7 @@
 --                                                   -- right and look are the box's flat unit axes (x and z), hx and hz
 --                                                   -- its half extents along them
 -- Mirror of studio/npc/TableJobs.luau in the project folder.
-local Service = require(if script then script.Parent.Service else "./Service") :: any
+local Service = require("./Service")
 
 local TableJobs = {}
 
@@ -100,6 +102,33 @@ function TableJobs.skipGrillFor(
 	cover: number
 ): boolean
 	return staff and job.kind == Service.KIND.GrillFor and now - job.posted < cover
+end
+
+function TableJobs.service(
+	groups: { any },
+	at: Vector3,
+	servicePlace: string?,
+	floorAt: (Vector3) -> string?,
+	closed: (string?) -> boolean
+): (string?, string?, string?)
+	local floor = floorAt(at)
+	if floor == nil or closed(floor) then
+		return nil, nil, nil
+	end
+	local best, bestDistance = nil, math.huge
+	for _, group in groups do
+		local point = group.centre
+		if floorAt(point) == floor then
+			local distance = (point.X - at.X) ^ 2 + (point.Z - at.Z) ^ 2
+			if distance < bestDistance then
+				best, bestDistance = group, distance
+			end
+		end
+	end
+	if best == nil then
+		return servicePlace, nil, floor
+	end
+	return best.zone, best.venue, floor
 end
 
 function TableJobs.standPoints(centre: Point, right: Flat, look: Flat, hx: number, hz: number, reach: number): { Point }

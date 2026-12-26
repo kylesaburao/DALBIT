@@ -41,7 +41,7 @@
 --       tray keeps its load). A ticket's tray (it reads the ticket's id and key): at a grill
 --       table its pieces laid at the ticket's current key (FoodLay.place: spots, banchan refill on a plan's first, gift
 --       marks and card, Owner) and removed from the tray; at a tablet place the tray emptied only (DalbitBars lays the
---       order at the seat on Delivered); true. False, with a warning, when the ticket's table is gone (the tray keeps
+--       reservation before Delivered); true. False, with a warning, when the ticket's table is gone (the tray keeps
 --       its pieces; Life walks it back), the tray is not one trayFor filled (or was set down already), or laying fails.
 --       A key that is neither a grill's nor a tablet place's is an NPC party's seat group (Food.foodSpec's g.key): it is
 --       there while FoodBus.groupFor(key) gives a group with seats or, with no groupFor, while the instance at its
@@ -468,7 +468,16 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?, seatOf: ((Player) -> 
 			return false, nil
 		end
 		local key = ticket.key
-		local target = TrayRules.target(Tables.grillOf(key) ~= nil, Tables.placeOf(key) ~= nil, isSeatGroup(key))
+		local target
+		if ticket.bar == true then
+			target = if ticket.destination ~= nil
+					and Tables.current(ticket.destination)
+					and trayTicket[tray] == ticket.id
+				then TARGET.Seat
+				else TARGET.Gone
+		else
+			target = TrayRules.target(Tables.grillOf(key) ~= nil, Tables.placeOf(key) ~= nil, isSeatGroup(key))
+		end
 		if target == TARGET.Gone then
 			say("FoodTray: " .. who .. ": its table " .. key .. " is gone; the tray stays with its server")
 			return false, nil

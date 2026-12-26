@@ -13,8 +13,9 @@
 --                                 -- table; no raw meat without a grill; its drinks the bar's at a bar place), sent
 --   Food.barPlace(place)          -- a place whose bar lane a bartender covers (Kitchen.lane), else nil
 --   Food.seatGroup(seat, g)       -- a one-seat table for a seat (a bar ticket's walk, a seat in no seat group)
---   Food.orderAt(seat, specPlace) -- where an order or a CHECK from a seat goes: group, area, floor, rides, bar place;
+--   Food.orderAt(seat?, specPlace, destination?) -- where an order or a CHECK from a seat goes: group, area, floor, rides, bar place;
 --                                 -- none on a closed floor (Food.closed), so a player's order, move and CHECK refuse
+--   Food.openAt(surface, pivot, size, servicePlace?) -- seatless walk shared with LifeJobs
 --   Food.closed(floor)            -- whether floor is one the lifts do not serve (Kit.Lifts.isClosed): no order there
 --   Food.deliver(tray, now, warm), Food.kitchenStep(now) -- the pass's trays to the food runtime (FoodBus.Delivered:
 --                                 -- carried = true for a ticket a server set down on its trays, nothing when none was
@@ -36,22 +37,22 @@
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 
-local DalbitNpcs = script.Parent
 local WorkerShift = require("./WorkerShift")
-local D = require(DalbitNpcs.LifeDeps) :: any
-local S = require(DalbitNpcs.LifeState) :: any
-local N = require(DalbitNpcs.LifeNames) :: any
-local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
-local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
-local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
-local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
-local TrayCarry = require(DalbitNpcs.TrayCarry) :: any
+local D = require("./LifeDeps")
+local S = require("./LifeState")
+local N = require("./LifeNames")
+local LifeGeo = require("./LifeGeo")
+local LifeLinks = require("./LifeLinks")
+local LifePlaces = require("./LifePlaces")
+local LifeBodies = require("./LifeBodies")
+local TrayCarry = require("./TrayCarry")
+local TableJobs = require("./TableJobs")
+local FoodBus = require("./FoodBus")
 local Coverage = require("./KitchenCoverage")
 local TicketGroups = require("./TicketGroups")
 local StaffSites = require("./StaffSites")
 
-local Kit, Machine, Service, Staff, HouseRules, Kitchen, FoodBus =
-	D.Kit, D.Machine, D.Service, D.Staff, D.HouseRules, D.Kitchen, D.FoodBus
+local Kit, Machine, Service, Staff, HouseRules, Kitchen = D.Kit, D.Machine, D.Service, D.Staff, D.HouseRules, D.Kitchen
 local C = Kit.Npc
 local MAIN, LOWER = Kit.Lifts.MAIN, Kit.Lifts.LOWER
 local State, Event = N.State, N.Event
@@ -84,14 +85,16 @@ function Food.refresh()
 	Coverage.refresh(coverage, S.servers, C, active)
 end
 
+local function notifyLost(ticket: any)
+	local player, notify = ticket.owner, FoodBus.cancelled
+	if typeof(player) == "Instance" and player:IsA("Player") and player.Parent == Players and notify ~= nil then
+		notify(player)
+	end
+end
+
 function Food.postEmpty(machine: any)
 	Food.refresh()
-	Coverage.cancelLost(coverage, S.kitchen, machine, C, function(ticket: any)
-		local player = ticket.owner
-		if typeof(player) == "Instance" and player.Parent == Players and FoodBus.cancelled then
-			FoodBus.cancelled(player)
-		end
-	end)
+	Coverage.cancelLost(coverage, S.kitchen, machine, C, notifyLost)
 end
 
 -- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf), its tablet's place
@@ -103,10 +106,18 @@ function Food.foodSpec(p: Party): any
 	if not g or not p.area or Food.closed(LifePlaces.foodFloor(g)) then
 		return nil
 	end
-	p.grillKey = FoodBus.keyOf and (FoodBus.keyOf :: any)(g.seats[1]) or nil
-	local placeKey, place = nil, nil
-	if FoodBus.placeOf then
-		placeKey, place = (FoodBus.placeOf :: any)(g.seats[1])
+	local seat = g.seats[1]
+	local keyOf, placeOf, destinationFor = FoodBus.keyOf, FoodBus.placeOf, FoodBus.destinationFor
+	p.grillKey = if keyOf ~= nil then keyOf(seat) else nil
+	local placeKey, place, destination = nil, nil, nil
+	if placeOf ~= nil then
+		placeKey, place = placeOf(seat)
+	end
+	if p.grillKey == nil and placeKey ~= nil then
+		destination = if destinationFor ~= nil then destinationFor(placeKey, seat) else nil
+		if destination == nil then
+			return nil
+		end
 	end
 	local items = Kitchen.partyOrder(Food.FOOD, p.size, S.rng)
 	if not p.grillKey then
@@ -117,6 +128,9 @@ function Food.foodSpec(p: Party): any
 	end
 	return {
 		owner = p,
+		seat = if destination ~= nil then seat else nil,
+		destination = destination,
+		bus = FoodBus,
 		key = p.grillKey or placeKey or g.key,
 		zone = p.area,
 		floor = LifePlaces.foodFloor(g),
@@ -156,11 +170,78 @@ function Food.closed(floor: string?): boolean
 	return floor ~= nil and Kit.Lifts.isClosed(floor)
 end
 
--- where an order (or a CHECK) from a seat goes: its seat group (a one-seat one for a seat in none), service area,
--- floor, whether its floor's trays ride with a server some server can be, and the bar place whose lane makes its drinks.
--- A seat in no seat group (a lounger, a cart stool, the jeongja's cushions in the Sky Garden) is a one-seat table
--- (Food.seatGroup) whose area is its place (specPlace): a roster entry covering that place serves it
-function Food.orderAt(seat: any, specPlace: any): (any, string?, string?, any, any)
+local function ridesTo(floor: string?): boolean
+	return select(2, Kitchen.ride(Food.FOOD, floor)) and served[Food.FOOD.RideZone] == true
+end
+
+-- A top has its own walk, including when another table in its group has seats.
+function Food.openAt(
+	key: string,
+	pivot: CFrame,
+	size: Vector3,
+	servicePlace: string?
+): (any, string?, string?, boolean, string?)
+	local c, right, look = pivot.Position, pivot.RightVector, pivot.LookVector
+	local zone, venue, level = TableJobs.service(S.groups, c, servicePlace, LifeGeo.floorAt, Food.closed)
+	if level == nil or zone == nil then
+		return nil, nil, level, false, "no service area on an open floor"
+	end
+	local _, y = planOf(c)
+	local area = HouseRules.area(zone, y, C)
+	local stands = {}
+	for _, p in
+		TableJobs.standPoints(
+			{ x = c.X, y = c.Y, z = c.Z },
+			{ x = right.X, z = right.Z },
+			{ x = look.X, z = look.Z },
+			size.X / 2,
+			size.Z / 2,
+			C.ServeGap
+		)
+	do
+		local point = LifeGeo.snap(Vector3.new(p.x, p.y, p.z))
+		if LifeGeo.floorAt(point) == level then
+			table.insert(stands, point)
+		end
+	end
+	if #stands == 0 then
+		return nil, nil, nil, false, "no stand on its floor"
+	end
+	local group = {
+		seats = {},
+		stands = stands,
+		centre = Vector3.new(c.X, stands[1].Y, c.Z),
+		venue = venue,
+		zone = zone,
+		key = key,
+	}
+	local floor = if level == MAIN then nil else level
+	return group, area, floor, ridesTo(floor), nil
+end
+
+-- Bind seat and standing routes to the same live surface generation.
+function Food.orderAt(
+	seat: Seat?,
+	specPlace: string?,
+	destination: FoodBus.Destination?
+): (any, string?, string?, boolean, string?)
+	if destination ~= nil then
+		local current = FoodBus.current
+		if current == nil or not current(destination) or destination.seat ~= seat or destination.place ~= specPlace then
+			return nil, nil, nil, false, nil
+		end
+		if seat == nil then
+			if not destination.tablet or destination.size.X <= 0 or destination.size.Z <= 0 then
+				return nil, nil, nil, false, nil
+			end
+			local group, area, floor, rides =
+				Food.openAt(destination.surface, destination.pivot, destination.size, specPlace)
+			return group, area, floor, rides, Food.barPlace(specPlace)
+		end
+	end
+	if seat == nil then
+		return nil, nil, nil, false, nil
+	end
 	local g = nil
 	for _, group in S.groups do
 		if table.find(group.seats, seat) then
@@ -168,21 +249,33 @@ function Food.orderAt(seat: any, specPlace: any): (any, string?, string?, any, a
 			break
 		end
 	end
-	local area = nil
-	if g then
+	local area = specPlace
+	if g ~= nil then
 		local _, y = planOf(g.centre)
 		area = HouseRules.area(g.zone, y, C)
-	elseif seat then
+	else
 		g = Food.seatGroup(seat, nil)
-		area = specPlace
 	end
-	local floor = g and LifePlaces.foodFloor(g)
+	local floor = LifePlaces.foodFloor(g)
 	if Food.closed(floor) then
-		return nil, nil, floor, false, nil -- nobody takes it there: order, move and bill refuse (the player is told)
+		return nil, nil, floor, false, nil
 	end
-	local rides = select(2, Kitchen.ride(Food.FOOD, floor)) and served[Food.FOOD.RideZone]
-	local place = if seat then Food.barPlace(specPlace) else nil
-	return g, area, floor, rides, place
+	return g, area, floor, ridesTo(floor), Food.barPlace(specPlace)
+end
+
+local function walk(ticket: any, group: any): any
+	if ticket.seat == nil or (ticket.lane == Food.FOOD.Zone and not ticket.bar) then
+		return group
+	end
+	return Food.seatGroup(ticket.seat, group)
+end
+
+local function matches(key: string, seat: Seat?, destination: FoodBus.Destination?): boolean
+	if destination ~= nil then
+		return destination.key == key
+	end
+	local keyOf = FoodBus.keyOf
+	return seat ~= nil and keyOf ~= nil and keyOf(seat) == key
 end
 
 -- a player's order (FoodBus.order): the seat's table, its area and floor, and the place's bar lane (Food.barPlace) for
@@ -191,9 +284,9 @@ end
 -- the bar does not make it all)
 local function order(spec: any): { any }?
 	Food.refresh()
-	local g, area, floor, rides, place = Food.orderAt(spec.seat, spec.place)
-	if Food.closed(floor) then
-		return nil -- the lifts do not serve its floor: the player is told the house does not serve the table
+	local g, area, floor, rides, place = Food.orderAt(spec.seat, spec.place, spec.destination)
+	if g == nil or not matches(spec.key, spec.seat, spec.destination) then
+		return nil
 	end
 	if not Coverage.accepts(coverage, Food.FOOD, spec.items, place, area, floor) then
 		return nil
@@ -208,11 +301,13 @@ local function order(spec: any): { any }?
 		payload = spec.payload,
 		place = place,
 		seat = spec.seat,
+		destination = spec.destination,
+		bus = FoodBus,
 	}, os.clock())
 	for _, t in tickets do
-		S.ticketGroup[t.id] = if t.lane == Food.FOOD.Zone then g else Food.seatGroup(spec.seat, g)
+		S.ticketGroup[t.id] = walk(t, g)
 	end
-	return tickets
+	return if #tickets > 0 then tickets else nil
 end
 
 -- a player's ticket going to another table (FoodBus.move, brief 22 item 38): `classes` of it split off first (all of it
@@ -220,37 +315,47 @@ end
 -- table; a server already walking the tray turns for the new table. The moved ticket, or nil when it stays (none of
 -- those classes, a part of a ticket whose trays are filled, a plated tray for another floor, or a move across a staff site's edge, StaffSites.mayMove: nothing
 -- moves between the park and the restaurant, whoever would carry it; moves between the house's floors are as they were)
-local function move(t: any, classes: { string }?, key: any, seat: any, specPlace: any): any
-	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
-	if not StaffSites.mayMove(LifeGeo.SITES, t.floor, floor) then
+local function move(
+	t: any,
+	classes: { [string]: number }?,
+	key: string,
+	seat: Seat?,
+	specPlace: string?,
+	destination: FoodBus.Destination?
+): any
+	Food.refresh()
+	local g, area, floor, rides, place = Food.orderAt(seat, specPlace, destination)
+	local current = FoodBus.current
+	if t.bar and (current == nil or not current(t.destination)) then
+		return nil
+	end
+	if g == nil or not matches(key, seat, destination) or not StaffSites.mayMove(LifeGeo.SITES, t.floor, floor) then
 		return nil
 	end
 	local now = os.clock()
 	local set = S.trays[t.id]
 	local filled = set ~= nil and #set.trays > 0
-	if classes and not Kitchen.canSplit(t, classes, filled) then
+	if classes ~= nil and not Kitchen.canSplit(t, classes, filled) then
 		return nil -- its filled trays hold all of its items: they go out on this ticket only
 	end
-	local moving = if classes then Kitchen.split(S.kitchen, t, classes, now) else t
-	if not moving then
-		return nil
-	end
-	if moving ~= t then
-		S.ticketGroup[moving.id] = S.ticketGroup[t.id]
-	end
-	local zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone)
+	local zone = area or Kitchen.lane(Food.FOOD, place) or (if rides then Food.FOOD.RideZone else nil)
 	if
-		not zone
-		or not Kitchen.rekey(
-			S.kitchen,
-			moving,
-			{ key = key, seat = seat, zone = zone, floor = floor, place = place },
-			now
-		)
+		zone == nil
+		or not served[if t.lane ~= Food.FOOD.Zone then t.lane elseif rides then Food.FOOD.RideZone else zone]
 	then
 		return nil
 	end
-	S.ticketGroup[moving.id] = if moving.lane == Food.FOOD.Zone then g else Food.seatGroup(seat, g)
+	local moving = Kitchen.move(
+		S.kitchen,
+		t,
+		classes,
+		{ key = key, seat = seat, zone = zone, floor = floor, place = place, destination = destination, bus = FoodBus },
+		now
+	)
+	if moving == nil then
+		return nil
+	end
+	S.ticketGroup[moving.id] = walk(moving, g)
 	local job = moving.job
 	if job and job.kind == N.Job.Carry then
 		for _, s in S.servers do
@@ -267,11 +372,16 @@ end
 -- its post turns for it; its act presents the check). Posted in the table's area where a server covers it; else, on a
 -- ride-along floor (Kitchen.ride) whose ride-along area some server covers, in Kit.Food.Kitchen.RideZone with the floor
 -- to ride to (job.ride: its taker rides the service car up first, Staff's Riding). False where nobody can bring it
-local function bill(seat: any): boolean
-	local specPlace = if FoodBus.placeOf then select(2, (FoodBus.placeOf :: any)(seat)) else nil
-	local g, area, floor, rides = Food.orderAt(seat, specPlace)
+local function bill(seat: Seat?, destination: FoodBus.Destination?): boolean
+	Food.refresh()
+	local placeOf = FoodBus.placeOf
+	local specPlace = if destination ~= nil
+		then destination.place
+		elseif seat ~= nil and placeOf ~= nil then select(2, placeOf(seat))
+		else nil
+	local g, area, floor, rides = Food.orderAt(seat, specPlace, destination)
 	local zone = if area and served[area] then area elseif rides then Food.FOOD.RideZone else nil
-	if not g or not zone then
+	if g == nil or zone == nil then
 		return false
 	end
 	local key = N.Key.Bill .. g.key
@@ -294,18 +404,27 @@ end
 -- side laid it then), and fires nothing when none was; one with no trays fires as before
 function Food.deliver(tray: any, now: number, warm: boolean)
 	local owner = tray.owner
+	S.ticketGroup[tray.ticket] = nil
+	local delivery = TrayCarry.finish(S.trays, tray.ticket, S.trayOps)
+	if tray.bar then
+		local laid, lost = FoodBus.finishBar(tray, delivery ~= TrayCarry.DELIVERY.None)
+		if lost then
+			notifyLost(tray)
+		end
+		if not laid then
+			return
+		end
+	elseif delivery == TrayCarry.DELIVERY.None then
+		return
+	end
 	if S.partySet[owner] then
 		owner.fed = true
 		if tray.complete and not warm then
 			Machine.handle(owner, Event.Served, now, C, S.rng)
 		end
 	end
-	S.ticketGroup[tray.ticket] = nil
-	local delivery = TrayCarry.finish(S.trays, tray.ticket, S.trayOps)
-	if delivery == TrayCarry.DELIVERY.None then
-		return -- every tray's table was gone: the trays were let go when their act ended (TrayCarry.drop)
-	end
 	local out = table.clone(tray)
+	out.cancelBar = nil
 	local ownerKind = typeof(owner)
 	out.owner = if ownerKind == "Instance" then owner else nil
 	out.carried = if delivery == TrayCarry.DELIVERY.Carried then true else nil
@@ -333,6 +452,17 @@ local function release(lift: any, model: any): (boolean, boolean)
 end
 
 function Food.resetTrays()
+	local reset = FoodBus.resetBars
+	if reset ~= nil then
+		local notified = {}
+		for _, ticket in S.kitchen.tickets do
+			if ticket.bar and ticket.isPlayer and not notified[ticket.owner] then
+				notified[ticket.owner] = true
+				notifyLost(ticket)
+			end
+		end
+		reset()
+	end
 	local lift = LifeLinks.liftCar()
 	local function released(model: any): boolean
 		return lift ~= nil and (release(lift, model))
@@ -480,15 +610,16 @@ end
 
 -- the seated parties at a grill grill (FoodBus.npcGrill): a guest gestures each act, a laugh at a burn
 function Food.grillStep()
-	if not FoodBus.npcGrill then
+	local keyOf, npcGrill = FoodBus.keyOf, FoodBus.npcGrill
+	if keyOf == nil or npcGrill == nil then
 		return
 	end
 	for _, p in S.parties do
 		if p.grillKey == nil and p.group and (p.state == State.Wait or p.state == State.Stay) then
-			p.grillKey = FoodBus.keyOf(p.group.seats[1]) -- one seated before the grills were registered
+			p.grillKey = keyOf(p.group.seats[1]) -- one seated before the grills were registered
 		end
 		if p.grillKey and (p.state == State.Wait or p.state == State.Stay) and #p.members > 0 then
-			for _, a in (FoodBus.npcGrill :: any)(p.grillKey, S.rng) do
+			for _, a in npcGrill(p.grillKey, S.rng) do
 				local m = p.members[S.rng:NextInteger(1, #p.members)]
 				if m.npc and m.npc.humanoid.SeatPart then
 					local g = C.GrillAnim[a.kind]

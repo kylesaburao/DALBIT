@@ -61,7 +61,9 @@
 -- the NPCs' at every step, always (the job's priority) and head the rail (Kitchen.rail).
 --
 --   Kitchen.new(q, cfg)             -- an empty kitchen over the service queue q; cfg is Kit.Food.Kitchen
---   Kitchen.order(k, spec, now)     -- spec { owner, key, zone, floor?, items, isPlayer?, payload?, place?, seat? }:
+--   Kitchen.order(k, spec, now)     -- spec { owner, key, zone, floor?, items, isPlayer?, payload?, place?, seat?, destination?, bus? }:
+--                                   -- destination identifies a tablet independently of the production lane. Its
+--                                   -- bus reserves each ticket before release. Returns {} on admission failure.
 --                                   -- prints the order's tickets (the fast lane's, the cooked lane's, the bar's),
 --                                   -- returns them; they go to the rail at once unless the table is at its cap (then Held)
 --   Kitchen.lane(cfg, place)        -- the bar lane of a place with a bar ("Bar:<Place>"), else nil
@@ -89,6 +91,7 @@
 --                                   -- for taker, and marks the ticket chefPlate; the ticket, or nil when none is Ready.
 --                                   -- The taker finishes it with Service.finish (update moves it on as any plate)
 --   Kitchen.unclaim(k, t)           -- a claimed plate given back to the pass, unmarked
+--   Kitchen.move(k, t, classes?, to, now) -- reserves before splitting or rekeying. to also has destination? and bus.
 --   Kitchen.split(k, t, classes, now) -- moving a place (brief 22 item 38): those classes of t become a ticket of their
 --                                   -- own, in a batch of its own, at t's step (its job open, posted now; a riding
 --                                   -- tray's arrives by the ride timer), with t's owner, table, seat, payload and
@@ -131,6 +134,10 @@ export type Ticket = {
 	lane: string,
 	place: string?,
 	seat: any,
+	destination: any,
+	bar: boolean,
+	barToken: number?,
+	cancelBar: ((number) -> boolean)?,
 	floor: string?,
 	rideAlong: boolean?,
 	rider: any?,
@@ -219,51 +226,54 @@ function Kitchen.openOrders(k: Kitchen, key: any): number
 	return n
 end
 
+local STAGE =
+	table.freeze({ Held = "held", Cook = "cook", Plate = "plate", Lift = "lift", Ride = "ride", Carry = "carry" })
+
 -- the ticket's state from its stage and whether a worker holds its job
 local function stateOf(t: Ticket): string
 	local taken = t.job ~= nil and t.job.staff ~= nil
 	local stage = t.stage
-	if stage == "held" then
-		return "Held"
-	elseif stage == "cook" then
-		return if taken then "Cooking" else "Rail"
-	elseif stage == "plate" then
-		return if taken then "Plating" else "Ready"
-	elseif stage == "lift" then
-		return if taken then "Loading" else "Plated"
-	elseif stage == "ride" then
-		return "InLift"
+	if stage == STAGE.Held then
+		return Kitchen.STATE.Held
+	elseif stage == STAGE.Cook then
+		return if taken then Kitchen.STATE.Cooking else Kitchen.STATE.Rail
+	elseif stage == STAGE.Plate then
+		return if taken then Kitchen.STATE.Plating else Kitchen.STATE.Ready
+	elseif stage == STAGE.Lift then
+		return if taken then Kitchen.STATE.Loading else Kitchen.STATE.Plated
+	elseif stage == STAGE.Ride then
+		return Kitchen.STATE.InLift
 	end
 	-- carry
 	if taken then
-		return "Carried"
+		return Kitchen.STATE.Carried
 	end
-	return if t.lift then "Arrived" else "Plated"
+	return if t.lift then Kitchen.STATE.Arrived else Kitchen.STATE.Plated
 end
 
 -- posts the job for the ticket's stage: a cook or a plate where it is made (its lane), a carry in its zone
 local function post(k: Kitchen, t: Ticket, now: number)
 	local kind, zone, duration
-	if t.stage == "cook" then
-		kind, zone, duration = "Cook", t.lane, t.cookTime
-	elseif t.stage == "plate" then
-		kind, zone, duration = "Plate", t.lane, t.plateTime
-	elseif t.stage == "lift" then
+	if t.stage == STAGE.Cook then
+		kind, zone, duration = Service.KIND.Cook, t.lane, t.cookTime
+	elseif t.stage == STAGE.Plate then
+		kind, zone, duration = Service.KIND.Plate, t.lane, t.plateTime
+	elseif t.stage == STAGE.Lift then
 		-- a ride-along tray is loaded by a server who rides with it, so its Lift is in the servers' area, not the pass's
 		kind, zone =
-			"Lift",
+			Service.KIND.Lift,
 			if t.rideAlong then assert(k.cfg.RideZone, "Kitchen: a ride-along floor needs cfg.RideZone") else k.cfg.Zone
 	else
-		kind, zone = "Carry", t.zone
+		kind, zone = Service.KIND.Carry, t.zone
 	end
 	-- a Carry posted while its tray still rides waits for the car's report; a ride-along tray's is its rider's
 	local opts: Service.PostOpts = {
 		ticket = t.id,
 		priority = t.priority,
 		duration = duration,
-		waiting = t.stage == "ride" or nil,
-		ride = kind == "Lift" and t.rideAlong or nil,
-		taker = if kind == "Carry" then t.rider else nil,
+		waiting = t.stage == STAGE.Ride or nil,
+		ride = kind == Service.KIND.Lift and t.rideAlong or nil,
+		taker = if kind == Service.KIND.Carry then t.rider else nil,
 	}
 	t.job = Service.post(k.q, kind, t.owner, zone, now, opts)
 end
@@ -280,7 +290,7 @@ local function release(k: Kitchen, b: Batch, now: number)
 	b.released = true
 	for _, t in k.tickets do
 		if t.batch == b.id then
-			t.stage = if t.cooks then "cook" else "plate"
+			t.stage = if t.cooks then STAGE.Cook else STAGE.Plate
 			t.times.released = now
 			post(k, t, now)
 		end
@@ -310,6 +320,10 @@ local function trayOf(t: Ticket, complete: boolean)
 		lane = t.lane,
 		place = t.place,
 		seat = t.seat,
+		destination = t.destination,
+		bar = t.bar,
+		barToken = t.barToken,
+		cancelBar = t.cancelBar,
 		times = t.times,
 		complete = complete,
 	}
@@ -338,7 +352,61 @@ function Kitchen.barMakes(cfg: { Bar: Bar? }, place: string?, class: string): bo
 	return (bar.All ~= nil and bar.All[place] == true) or bar.Classes[class] == true
 end
 
-function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
+type Bus = {
+	reserveBar: ((any) -> number?)?,
+	trimBar: ((any) -> ())?,
+	cancelBar: ((number) -> boolean)?,
+	commitBar: ((any) -> (boolean, boolean?))?,
+	resetBars: (() -> ())?,
+}
+
+local function reserve(ticket: Ticket, bus: Bus?): boolean
+	if not ticket.bar then
+		return true
+	end
+	if
+		bus == nil
+		or bus.reserveBar == nil
+		or bus.cancelBar == nil
+		or bus.commitBar == nil
+		or bus.resetBars == nil
+		or bus.trimBar == nil
+	then
+		return false
+	end
+	ticket.destination = table.freeze(table.clone(ticket.destination))
+	local ok, token = pcall(bus.reserveBar, ticket)
+	if not ok then
+		local say: (string) -> () = warn or print
+		say("Kitchen: reservation failed for " .. tostring(ticket.key) .. ": " .. tostring(token))
+		return false
+	end
+	ticket.cancelBar, ticket.barToken = bus.cancelBar, token
+	return token ~= nil
+end
+
+local function cancel(ticket: Ticket)
+	local token, releaseToken = ticket.barToken, ticket.cancelBar
+	if token ~= nil and releaseToken ~= nil then
+		releaseToken(token)
+	end
+end
+
+export type OrderSpec = {
+	owner: any,
+	key: any,
+	zone: string,
+	floor: string?,
+	items: { [string]: number },
+	isPlayer: boolean?,
+	payload: any,
+	place: string?,
+	seat: any,
+	destination: any,
+	bus: Bus?,
+}
+
+function Kitchen.order(k: Kitchen, spec: OrderSpec, now: number): { Ticket }
 	local classes = k.cfg.Classes
 	local barLane = Kitchen.lane(k.cfg, spec.place)
 	local lanes = { cooked = {}, fast = {}, bar = {} }
@@ -353,7 +421,7 @@ function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 	end
 	assert(any, "Kitchen.order: an empty order")
 	local batch = newBatch(k, spec.owner, spec.key, false)
-	local out = {}
+	local out: { Ticket } = {}
 	for _, lane in { "fast", "cooked", "bar" } do
 		local items = lanes[lane]
 		if next(items) then
@@ -378,6 +446,8 @@ function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 				lane = if bar then barLane :: string else k.cfg.Zone,
 				place = spec.place,
 				seat = spec.seat,
+				destination = spec.destination,
+				bar = spec.destination ~= nil,
 				floor = spec.floor,
 				isPlayer = isPlayer,
 				priority = if isPlayer then k.cfg.Priority.Player else k.cfg.Priority.Party,
@@ -386,20 +456,29 @@ function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 				lift = not bar and Kitchen.ride(k.cfg, spec.floor) ~= nil,
 				rideAlong = not bar and select(2, Kitchen.ride(k.cfg, spec.floor)) or nil,
 				payload = spec.payload,
-				state = "Held",
+				state = Kitchen.STATE.Held,
 				born = now,
 				times = {},
-				stage = "held",
+				stage = STAGE.Held,
 				job = nil,
 				arriveAt = nil,
 				cookTime = cookTime,
 				plateTime = plateTime,
 			}
+			if not reserve(t, spec.bus) then
+				for _, pending in out do
+					cancel(pending)
+				end
+				table.remove(k.batches)
+				return {}
+			end
 			k.nextTicket += 1
 			batch.open += 1
-			table.insert(k.tickets, t)
 			table.insert(out, t)
 		end
+	end
+	for _, ticket in out do
+		table.insert(k.tickets, ticket)
 	end
 	-- under the table's cap the order goes straight to the cooks and the pass; else it is Held for update to release
 	if Kitchen.openOrders(k, spec.key) < k.cfg.OpenOrders then
@@ -413,13 +492,16 @@ end
 
 -- An order already on the table (a party warm-started part-way through its meal): its trays as update would deliver
 -- them, served now, with no job posted and nothing left in the kitchen. The last tray is complete.
-function Kitchen.served(k: Kitchen, spec, now: number): { any }
+function Kitchen.served(k: Kitchen, spec: OrderSpec, now: number): { any }
 	local out = Kitchen.order(k, spec, now)
 	local trays = {}
+	if #out == 0 then
+		return trays
+	end
 	for i, t in out do
 		remove(k, t)
 		t.times.served = now
-		t.state = "Served"
+		t.state = Kitchen.STATE.Served
 		table.insert(trays, trayOf(t, i == #out))
 	end
 	local b = batchOf(k, out[1].batch)
@@ -435,7 +517,7 @@ end
 -- Carry is posted now, taken by the rider and waiting for the car. True when the ticket was waiting to be loaded.
 function Kitchen.loaded(k: Kitchen, id: number, now: number): boolean
 	local t = Kitchen.get(k, id)
-	if not t or t.stage ~= "lift" then
+	if not t or t.stage ~= STAGE.Lift then
 		return false
 	end
 	local rider = if t.rideAlong and t.job then t.job.staff else nil
@@ -443,7 +525,7 @@ function Kitchen.loaded(k: Kitchen, id: number, now: number): boolean
 		Service.finish(k.q, t.job)
 	end
 	t.times.loaded = now
-	t.stage = "ride"
+	t.stage = STAGE.Ride
 	t.job = nil
 	t.rider = rider
 	t.arriveAt = now + (Kitchen.ride(k.cfg, t.floor) :: number) + k.cfg.LiftMargin
@@ -458,7 +540,7 @@ end
 -- posted, waiting, so a lower server walks to the pickup during the ride. True when riding.
 function Kitchen.boarded(k: Kitchen, id: number, now: number): boolean
 	local t = Kitchen.get(k, id)
-	if not t or t.stage ~= "ride" then
+	if not t or t.stage ~= STAGE.Ride then
 		return false
 	end
 	t.arriveAt = now + (Kitchen.ride(k.cfg, t.floor) :: number) + k.cfg.LiftMargin
@@ -473,11 +555,11 @@ end
 -- riding.
 function Kitchen.arrive(k: Kitchen, id: number, now: number): boolean
 	local t = Kitchen.get(k, id)
-	if not t or t.stage ~= "ride" then
+	if not t or t.stage ~= STAGE.Ride then
 		return false
 	end
 	t.times.arrived = now
-	t.stage = "carry"
+	t.stage = STAGE.Carry
 	local job = t.job
 	if job and not job.done and table.find(k.q.jobs, job) then
 		job.waiting = nil
@@ -493,12 +575,12 @@ function Kitchen.update(k: Kitchen, now: number): ({ any }, { Ticket })
 	local q = k.q
 	for _, t in table.clone(k.tickets) do
 		local job = t.job
-		if t.stage ~= "held" and job and not job.done and not table.find(q.jobs, job) then
+		if t.stage ~= STAGE.Held and job and not job.done and not table.find(q.jobs, job) then
 			post(k, t, now) -- its job was lost from the queue: raised again
-		elseif (t.stage == "carry" or t.stage == "ride") and job and job.done then
+		elseif (t.stage == STAGE.Carry or t.stage == STAGE.Ride) and job and job.done then
 			-- served (a taker that did not wait for the car serves it all the same)
 			t.times.served = now
-			t.state = "Served"
+			t.state = Kitchen.STATE.Served
 			remove(k, t)
 			-- a ticket whose batch is gone has nothing of its order left to wait for: its tray is the last
 			local b = batchOf(k, t.batch)
@@ -511,18 +593,18 @@ function Kitchen.update(k: Kitchen, now: number): ({ any }, { Ticket })
 				end
 			end
 			table.insert(delivered, trayOf(t, complete))
-		elseif t.stage == "cook" and job and job.done then
+		elseif t.stage == STAGE.Cook and job and job.done then
 			t.times.cooked = now
-			t.stage = "plate"
+			t.stage = STAGE.Plate
 			post(k, t, now)
-		elseif t.stage == "plate" and job and job.done then
+		elseif t.stage == STAGE.Plate and job and job.done then
 			t.times.plated = now
-			t.stage = if t.lift then "lift" else "carry"
+			t.stage = if t.lift then STAGE.Lift else STAGE.Carry
 			post(k, t, now)
-		elseif t.stage == "lift" and job and job.done then
+		elseif t.stage == STAGE.Lift and job and job.done then
 			Kitchen.loaded(k, t.id, now)
 			table.insert(loaded, t)
-		elseif t.stage == "ride" and now >= (t.arriveAt :: number) then
+		elseif t.stage == STAGE.Ride and now >= (t.arriveAt :: number) then
 			Kitchen.arrive(k, t.id, now)
 		end
 	end
@@ -541,7 +623,7 @@ end
 function Kitchen.claimPlate(k: Kitchen, key: any, taker: any, now: number): Ticket?
 	local byJob = {}
 	for _, t in k.tickets do
-		if t.key == key and t.stage == "plate" and t.job then
+		if t.key == key and t.stage == STAGE.Plate and t.job then
 			byJob[t.job] = t
 		end
 	end
@@ -577,7 +659,7 @@ function Kitchen.canSplit(t: Ticket, classes: { [string]: number }, filled: bool
 	return true
 end
 
-function Kitchen.split(k: Kitchen, t: Ticket, classes: { [string]: number }, now: number): Ticket?
+local function partition(t: Ticket, classes: { [string]: number })
 	local moved, left = {}, {}
 	for class, n in t.items do
 		if classes[class] then
@@ -586,6 +668,16 @@ function Kitchen.split(k: Kitchen, t: Ticket, classes: { [string]: number }, now
 			left[class] = n
 		end
 	end
+	return moved, left
+end
+
+local function split(
+	k: Kitchen,
+	t: Ticket,
+	moved: { [string]: number },
+	left: { [string]: number },
+	now: number
+): Ticket?
 	if next(moved) == nil then
 		return nil
 	elseif next(left) == nil then
@@ -613,15 +705,15 @@ function Kitchen.split(k: Kitchen, t: Ticket, classes: { [string]: number }, now
 	n.job, n.rider, n.chefPlate = nil, nil, nil
 	k.nextTicket += 1
 	-- a part with no cook step leaves the line for the pass
-	if n.stage == "cook" and not n.cooks then
-		n.stage = "plate"
+	if n.stage == STAGE.Cook and not n.cooks then
+		n.stage = STAGE.Plate
 	end
 	t.items = left
 	t.cookTime, t.plateTime = times(left)
 	t.cooks = t.cookTime ~= nil
 	table.insert(k.tickets, n)
 	-- its own job at its step: none while held, and a riding part's Carry comes with its arrival (update's ride timer)
-	if n.stage ~= "held" and n.stage ~= "ride" then
+	if n.stage ~= STAGE.Held and n.stage ~= STAGE.Ride then
 		post(k, n, now)
 	end
 	n.state = stateOf(n)
@@ -629,18 +721,36 @@ function Kitchen.split(k: Kitchen, t: Ticket, classes: { [string]: number }, now
 	return n
 end
 
-function Kitchen.rekey(
-	k: Kitchen,
-	t: Ticket,
-	to: { key: any, seat: any, zone: string, floor: string?, place: string? },
-	_now: number
-): boolean
+function Kitchen.split(k: Kitchen, t: Ticket, classes: { [string]: number }, now: number): Ticket?
+	if t.bar then
+		return nil
+	end
+	local moved, left = partition(t, classes)
+	return split(k, t, moved, left, now)
+end
+
+export type Target = {
+	key: string,
+	seat: any,
+	zone: string,
+	floor: string?,
+	place: string?,
+	destination: any?,
+	bus: Bus?,
+}
+
+local function canRekey(k: Kitchen, t: Ticket, to: Target): boolean
+	return t.lane ~= k.cfg.Zone
+		or to.floor == t.floor
+		or t.stage == STAGE.Held
+		or t.stage == STAGE.Cook
+		or t.stage == STAGE.Plate
+end
+
+local function rekey(k: Kitchen, t: Ticket, to: Target)
 	local bar = t.lane ~= k.cfg.Zone
 	local floor = if bar then t.floor else to.floor
 	if floor ~= t.floor then
-		if t.stage ~= "held" and t.stage ~= "cook" and t.stage ~= "plate" then
-			return false -- the tray is plated: it rides to the floor it was plated for
-		end
 		local seconds, rideAlong = Kitchen.ride(k.cfg, floor)
 		t.floor, t.lift, t.rideAlong = floor, seconds ~= nil, rideAlong or nil
 	end
@@ -649,7 +759,7 @@ function Kitchen.rekey(
 		t.zone = to.zone
 	end
 	local job = t.job
-	if job and job.kind == "Carry" and not job.done then
+	if job and job.kind == Service.KIND.Carry and not job.done then
 		job.zone = t.zone
 	end
 	local b = batchOf(k, t.batch)
@@ -671,13 +781,61 @@ function Kitchen.rekey(
 			t.batch = own.id
 		end
 	end
+end
+
+function Kitchen.rekey(k: Kitchen, t: Ticket, to: Target, _now: number): boolean
+	if t.bar or to.destination ~= nil or not canRekey(k, t, to) then
+		return false
+	end
+	rekey(k, t, to)
 	return true
+end
+
+-- No mutation of the active ticket, its jobs or its reservation until the entire move can succeed.
+function Kitchen.move(k: Kitchen, t: Ticket, classes: { [string]: number }?, to: Target, now: number): Ticket?
+	if Kitchen.get(k, t.id) ~= t or not canRekey(k, t, to) then
+		return nil
+	end
+	local items, left = t.items, {}
+	if classes ~= nil then
+		items, left = partition(t, classes)
+	end
+	if next(items) == nil then
+		return nil
+	end
+	local partial = next(left) ~= nil
+	local trim = if to.bus ~= nil then to.bus.trimBar else nil
+	if partial and t.bar and trim == nil then
+		return nil
+	end
+	local preview = table.clone(t)
+	preview.id = if partial then k.nextTicket else t.id
+	preview.items, preview.key, preview.seat, preview.place = items, to.key, to.seat, to.place
+	preview.destination, preview.bar = to.destination, to.destination ~= nil
+	preview.barToken, preview.cancelBar = nil, nil
+	if not reserve(preview, to.bus) then
+		return nil
+	end
+	local moving = t
+	if partial then
+		moving = assert(split(k, t, items, left, now), "Kitchen.move: a nonempty split must yield a ticket")
+		if t.bar and trim ~= nil then
+			trim(t)
+		end
+	else
+		cancel(t)
+	end
+	rekey(k, moving, to)
+	moving.destination, moving.bar = preview.destination, preview.bar
+	moving.barToken, moving.cancelBar = preview.barToken, preview.cancelBar
+	return moving
 end
 
 function Kitchen.drop(k: Kitchen, owner: any, key: any?, id: number?)
 	for i = #k.tickets, 1, -1 do
 		local t = k.tickets[i]
 		if t.owner == owner and (key == nil or t.key == key) and (id == nil or t.id == id) then
+			cancel(t)
 			remove(k, t)
 			local b = batchOf(k, t.batch)
 			if b ~= nil then
@@ -703,7 +861,9 @@ function Kitchen.rail(k: Kitchen): { Ticket }
 		end
 	end
 	table.sort(out, function(a, b)
-		local ta, tb = a.state == "Cooking" or a.state == "Plating", b.state == "Cooking" or b.state == "Plating"
+		local ta, tb =
+			a.state == Kitchen.STATE.Cooking or a.state == Kitchen.STATE.Plating,
+			b.state == Kitchen.STATE.Cooking or b.state == Kitchen.STATE.Plating
 		if ta ~= tb then
 			return ta
 		end
@@ -718,7 +878,7 @@ end
 function Kitchen.lamps(k: Kitchen): { Ticket }
 	local out = {}
 	for _, t in k.tickets do
-		if t.state == "Plated" and t.lane == k.cfg.Zone then
+		if t.state == Kitchen.STATE.Plated and t.lane == k.cfg.Zone then
 			table.insert(out, t)
 		end
 	end
