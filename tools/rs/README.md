@@ -498,8 +498,11 @@ mcheck flush [--if-due | --when-due]
   worktree `<root's parent>/<root's name>-progress` of the branch `progress` (made when missing: from the local
   branch, else tracking `origin/progress`, else a new orphan branch), as `progress/<YYYY-MM-DD>/<writer>.jsonl` (the
   UTC date of each line's `t`, lines verbatim in seq order, so the same events give the same bytes). The flushed
-  position is derived from those files (each writer's last `seq` there; a file ending in a partial line is cut back
-  first), so a lost worktree, branch or interrupted flush loses and repeats nothing. It commits
+  position comes from committed whole rows. The publisher verifies the registered sibling, branch and effective
+  origin destinations, then compares the index and checkout to the append plan from a fixed journal snapshot.
+  It completes interrupted prefixes, refuses unrelated edits and verifies every unpublished commit against the
+  journals before pushing. This reads the complete local journals and progress files on each flush, with extra
+  snapshots for unpublished commits. An identity whose bytes differ from local history stops publication. It commits
   `progress: <n> events, <writers>` when anything changed, pushes when ahead of `origin/progress`, and on a rejected
   push fetches, rebases its own commits and retries (`flush::tree::PUSH_TRIES`); never a force push or a merge into
   main. Each git command runs with no terminal prompt and is killed after `flush::git::GIT_TIMEOUT`. It prints one
@@ -507,16 +510,16 @@ mcheck flush [--if-due | --when-due]
   It refuses a root that isn't a main checkout (the parent of its own common git dir), so it never works on a
   repository that merely contains the root.
 - **One flush at a time:** under the flush lock `<FULL_RUN_LOCK>.mcheck-flush` beside the machine pool's lock files
-  (`MCHECK_FLUSH_LOCK` overrides it); every flush writes the stamp `<lock>.last` (unix ms). A flush is due when the
+  (`MCHECK_FLUSH_LOCK` overrides it); every flush writes the stamp `<lock>.<canonical-root-key>.last` (unix ms). A flush is due when the
   stamp is the flush interval old or more: `flush::due::FLUSH_INTERVAL` (30 s), or `MCHECK_FLUSH_INTERVAL_MS`
   (`flush::due::FLUSH_INTERVAL_ENV`, which tests shorten). `--if-due` flushes only when the lock is free and a flush
   is due, else exits 0 silently.
 - **The self-flush:** when a call's notify fails (the server is down), the call starts `mcheck flush --when-due` as a
   detached child (its own process group, no stdin, stdout or stderr) and returns at once; it starts none when no
-  flush is due and a waiter already holds the pending lock `<lock>.pending`. `--when-due` flushes at once when a flush
+  flush is due and a waiter already holds the pending lock `<lock>.<canonical-root-key>.pending`. `--when-due` flushes at once when a flush
   is due and the lock is free. Otherwise it takes the pending lock without waiting (a second waiter exits at once),
   sleeps until the stamp is an interval old, takes the flush lock, lets go of the pending lock (an event from then on
-  starts a waiter of its own) and flushes, unless a flush started after it did and so already copied its events. So
+  starts a waiter of its own) and checks for pending events again. Each main checkout has its own waiter and stamp. So
   with the server down every event reaches the branch within about one interval, even with no later call. With the
   server up, the server runs the flushes.
 

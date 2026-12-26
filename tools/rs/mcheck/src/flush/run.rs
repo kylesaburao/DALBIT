@@ -34,12 +34,15 @@ pub fn run(paths: &FlushPaths, now_ms: u64) -> Result<Flushed, FlushError> {
         .map_err(|source| FlushError::io(format!("write the stamp {}", paths.stamp.display()), source))?;
     check_root(&paths.root)?;
     tree::ensure(&paths.root, &paths.tree)?;
-    let copied = copy::copy(&paths.root, &paths.tree)
-        .map_err(|source| FlushError::io(format!("copy into {}", paths.tree.display()), source))?;
-    let commit = tree::commit(&paths.tree)?;
-    let pushed = tree::push(&paths.tree)?;
+    let journals = copy::Journals::read(&paths.root)?;
+    tree::ahead(&paths.tree, &journals)?;
+    let head = tree::head(&paths.tree)?;
+    let plan = journals.plan(&head)?;
+    plan.apply(&paths.tree, &head)?;
+    let commit = tree::commit(&paths.tree, &plan)?;
+    let pushed = tree::push(&paths.root, &paths.tree, &journals)?;
     Ok(Flushed::Ran {
-        copied: copied.events,
+        copied: plan.changes.events,
         commit,
         pushed,
     })

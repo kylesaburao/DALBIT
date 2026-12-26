@@ -23,7 +23,7 @@ use mcheck::error::WRITTEN_EXIT;
 use mcheck::event::render;
 use mcheck::flush::due::{self, FLUSH_INTERVAL, FLUSH_INTERVAL_ENV};
 use mcheck::flush::when::{self, Clock};
-use mcheck::flush::{FLUSH_LOCK_ENV, FlushPaths, Flushed, PENDING_SUFFIX, STAMP_SUFFIX, copy, lock, tree};
+use mcheck::flush::{FLUSH_LOCK_ENV, FlushPaths, Flushed, lock, tree};
 use support::{command, git, journal, repo, test_dir};
 
 /// A hang guard, not a verdict: far beyond any load, so a wait that reaches it is reported as a hang.
@@ -68,12 +68,22 @@ impl Setup {
         }
     }
 
+    fn paths(&self) -> FlushPaths {
+        FlushPaths::new(&self.root, Some(self.lock.clone().into_os_string())).unwrap()
+    }
+
     fn stamp(&self) -> PathBuf {
-        PathBuf::from(format!("{}{STAMP_SUFFIX}", self.lock.display()))
+        self.paths().stamp
     }
 
     fn pending(&self) -> PathBuf {
-        PathBuf::from(format!("{}{PENDING_SUFFIX}", self.lock.display()))
+        self.paths().pending
+    }
+
+    fn refuse(&self) {
+        let output = self.mcheck(&["flush"], FLUSH_INTERVAL).output().unwrap();
+        assert!(!output.status.success(), "{output:?}");
+        assert!(self.stamp().exists());
     }
 
     /// mcheck with this setup's root and lock and the flush interval `interval`.
@@ -242,8 +252,11 @@ fn an_interrupted_flush_is_completed_by_the_next() {
     append(&s.root, "a", &a);
     // A flush killed after its copy (and partway through writing the last line), before its commit.
     tree::ensure(&s.root, &s.tree).unwrap();
-    assert_eq!(copy::copy(&s.root, &s.tree).unwrap().events, 3);
+
     let copied = s.tree.join("progress/2026-11-11/a.jsonl");
+    fs::create_dir_all(copied.parent().unwrap()).unwrap();
+    fs::write(&copied, a.concat()).unwrap();
+    git(&s.tree, &["add", "--all"]);
     let len = fs::metadata(&copied).unwrap().len();
     OpenOptions::new()
         .write(true)
@@ -463,5 +476,261 @@ fn a_second_when_due_exits_at_once_while_one_waits() {
     drop(flush_lock);
     let first = exited(waiter, "the waiter's flush ending");
     assert!(stdout(&first).contains("\"progress: 1 events, a\""), "{first:?}");
+    assert_eq!(s.commits(), 2);
+}
+
+const FIRST: &str = "2026-11-11T10:00:00.000Z";
+const FILE_A: &str = "progress/2026-11-11/a.jsonl";
+
+fn state(s: &Setup) -> (String, String, String, Option<Vec<u8>>, Option<Vec<u8>>) {
+    (
+        git(&s.root, &["for-each-ref"]),
+        git(&s.origin, &["for-each-ref"]),
+        git(&s.tree, &["ls-files", "--stage"]),
+        fs::read(s.tree.join(FILE_A)).ok(),
+        fs::read(s.tree.join("unrelated")).ok(),
+    )
+}
+
+#[test]
+fn dirty_and_unverified_histories_survive_idle_and_nonempty_flushes() {
+    for pending in [false, true] {
+        for case in [
+            "staged",
+            "untracked",
+            "deleted",
+            "ahead",
+            "forged",
+            "modified",
+            "link",
+            "partial",
+            "journal",
+        ] {
+            let s = Setup::new(&format!("flush-{case}-{pending}"));
+            let first = line("a", 1, FIRST);
+            append(&s.root, "a", std::slice::from_ref(&first));
+            s.flush(&[]);
+            let file = s.tree.join(FILE_A);
+            let extra = s.tree.join("unrelated");
+            match case {
+                "deleted" => fs::remove_file(file).unwrap(),
+                "modified" => fs::write(file, "changed").unwrap(),
+                "partial" => fs::write(file, format!("{first}unrelated partial bytes")).unwrap(),
+                "link" => {
+                    fs::remove_file(&file).unwrap();
+                    std::os::unix::fs::symlink(journal(&s.root, "a"), file).unwrap();
+                }
+                "journal" => append(&s.root, "a", &[line("other", 2, FIRST)]),
+                "forged" => fs::write(file, format!("{first}{}", line("a", 2, "2026-11-11T11:00:00.000Z"))).unwrap(),
+                _ => fs::write(extra, "unrelated").unwrap(),
+            }
+            if matches!(case, "staged" | "ahead" | "forged") {
+                git(&s.tree, &["add", "-A"]);
+            }
+            if matches!(case, "ahead" | "forged") {
+                git(&s.tree, &["commit", "-q", "-m", "progress: 1 events, a"]);
+            }
+            if pending {
+                append(&s.root, "a", &[line("a", 2, FIRST)]);
+            }
+            let before = state(&s);
+            s.refuse();
+            assert_eq!(state(&s), before, "{case}");
+        }
+    }
+}
+
+#[test]
+fn refuses_foreign_destinations_before_tail_repair() {
+    for case in ["foreign", "symlink", "wrong-branch", "pushurl", "relative"] {
+        let s = Setup::new(&format!("flush-foreign-{case}"));
+        let other = Setup::new(&format!("flush-other-{case}"));
+        tree::ensure(&other.root, &other.tree).unwrap();
+        match case {
+            "foreign" => {
+                git(
+                    &other.root,
+                    &[
+                        "worktree",
+                        "move",
+                        other.tree.to_str().unwrap(),
+                        s.tree.to_str().unwrap(),
+                    ],
+                );
+            }
+            "symlink" => std::os::unix::fs::symlink(&other.tree, &s.tree).unwrap(),
+            _ => {
+                tree::ensure(&s.root, &s.tree).unwrap();
+                match case {
+                    "wrong-branch" => {
+                        git(&s.tree, &["symbolic-ref", "HEAD", "refs/heads/wrong"]);
+                    }
+                    "pushurl" => {
+                        git(&s.root, &["config", "extensions.worktreeConfig", "true"]);
+                        git(
+                            &s.tree,
+                            &[
+                                "config",
+                                "--worktree",
+                                "remote.origin.pushurl",
+                                other.origin.to_str().unwrap(),
+                            ],
+                        );
+                    }
+                    _ => {
+                        std::os::unix::fs::symlink(&s.origin, s.root.join("relative.git")).unwrap();
+                        std::os::unix::fs::symlink(&other.origin, s.tree.join("relative.git")).unwrap();
+                        git(&s.root, &["remote", "set-url", "origin", "relative.git"]);
+                    }
+                }
+            }
+        }
+        let first = line("a", 1, FIRST);
+        let file = s.tree.join(FILE_A);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, &first.as_bytes()[..10]).unwrap();
+        append(&s.root, "a", &[first]);
+        let before = state(&s);
+        let marker = other.dir.join("contacted");
+        use std::os::unix::fs::PermissionsExt;
+        let hook = other.origin.join("hooks/pre-receive");
+        fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display())).unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        let foreign = git(&other.root, &["for-each-ref"]);
+        s.refuse();
+        assert_eq!(state(&s), before, "{case}");
+        assert_eq!(git(&other.root, &["for-each-ref"]), foreign);
+        assert_eq!(other.commits(), 0);
+        assert!(!marker.exists());
+    }
+}
+
+#[test]
+fn a_verified_commit_survives_push_failure_and_is_sent_once() {
+    use std::os::unix::fs::PermissionsExt;
+    let s = Setup::new("flush-recover-push");
+    let hook = s.origin.join("hooks/pre-receive");
+    fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    let first = line("a", 1, FIRST);
+    append(&s.root, "a", std::slice::from_ref(&first));
+    s.refuse();
+    let local = git(&s.tree, &["rev-parse", "HEAD"]);
+    assert_eq!(s.commits(), 0);
+    fs::remove_file(hook).unwrap();
+    assert_eq!(
+        stdout(&s.flush(&[])),
+        "mcheck flush: nothing new; pushed 1 commits to origin/progress"
+    );
+    assert_eq!(git(&s.origin, &["rev-parse", "progress"]), local);
+    assert_eq!(s.shown(FILE_A), first);
+    s.flush(&[]);
+    assert_eq!(s.commits(), 1);
+}
+
+#[test]
+fn two_clones_sharing_a_machine_lock_have_independent_waiters() {
+    let a = Setup::new("flush-waiter-a");
+    let mut b = Setup::new("flush-waiter-b");
+    b.lock = a.lock.clone();
+    let now = due::now_ms();
+    let mut waiters = Vec::new();
+    for s in [&a, &b] {
+        append(&s.root, "a", &[line("a", 1, FIRST)]);
+        let paths = s.paths();
+        due::write_stamp(&paths.stamp, now).unwrap();
+        let (asked_sender, asked) = mpsc::channel();
+        let (resume, resume_receiver) = mpsc::channel();
+        let clock = TestClock {
+            now: Mutex::new(now),
+            asked: asked_sender,
+            resume: Mutex::new(resume_receiver),
+        };
+        let waiter = thread::spawn(move || when::when_due(&paths, now, FLUSH_INTERVAL, &clock));
+        assert_eq!(asked.recv_timeout(HANG_GUARD).unwrap(), FLUSH_INTERVAL);
+        waiters.push((resume, waiter));
+    }
+    for (resume, waiter) in waiters {
+        resume.send(()).unwrap();
+        assert!(matches!(
+            waiter.join().unwrap().unwrap(),
+            Flushed::Ran { pushed: 1, .. }
+        ));
+    }
+    for s in [&a, &b] {
+        all_flushed(s);
+        let linked = mcheck::root::locate(&s.tree, None).unwrap();
+        assert_eq!(
+            FlushPaths::new(&linked, Some(a.lock.clone().into_os_string())).unwrap(),
+            s.paths()
+        );
+    }
+}
+
+#[test]
+fn rejects_malformed_and_ambiguous_complete_events() {
+    let first = line("a", 1, FIRST);
+    for (case, row) in [
+        ("duplicate", first.replacen('{', "{\"writer\":\"a\",", 1)),
+        ("syntax", first.replace(",\"kind\"", ",,\"kind\"")),
+        ("day", first.replace("2026-11-11", "2026-02-30")),
+        ("id", first.replace("a:1", "a:2")),
+    ] {
+        let s = Setup::new(&format!("flush-malformed-{case}"));
+        append(&s.root, "a", &[row]);
+        s.refuse();
+        assert_eq!(s.commits(), 0);
+        assert!(!s.tree.join(FILE_A).exists());
+    }
+}
+
+#[test]
+fn an_unrelated_late_stage_stays_out_of_the_commit() {
+    use std::os::unix::fs::PermissionsExt;
+    let s = Setup::new("flush-late-stage");
+    let bin = s.dir.join("bin");
+    fs::create_dir(&bin).unwrap();
+    let wrapper = bin.join("git");
+    fs::write(
+        &wrapper,
+        r#"#!/bin/sh
+export PATH="$ORIGINAL_PATH"
+if [ "$1" = "-C" ] && [ "$2" = "$PROGRESS_TREE" ]; then
+  case " $* " in
+    *" commit "*)
+      echo unrelated > "$2/unrelated"
+      git -C "$2" add -- unrelated || exit 1 ;;
+  esac
+fi
+exec git "$@"
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(wrapper, fs::Permissions::from_mode(0o755)).unwrap();
+    append(&s.root, "a", &[line("a", 1, FIRST)]);
+    let path = std::env::var("PATH").unwrap();
+    let out = s
+        .mcheck(&["flush"], FLUSH_INTERVAL)
+        .env("PROGRESS_TREE", &s.paths().tree)
+        .env("ORIGINAL_PATH", &path)
+        .env("PATH", format!("{}:{path}", bin.display()))
+        .output()
+        .unwrap();
+    assert!(!out.status.success(), "{out:?}");
+    assert_eq!(git(&s.tree, &["ls-tree", "-r", "--name-only", "HEAD"]), FILE_A);
+    assert_eq!(git(&s.tree, &["diff", "--cached", "--name-only"]), "unrelated");
+    assert_eq!(s.commits(), 0);
+}
+
+#[test]
+fn progress_push_does_not_follow_unrelated_tags() {
+    let s = Setup::new("flush-tags");
+    append(&s.root, "a", &[line("a", 1, FIRST)]);
+    s.flush(&[]);
+    git(&s.tree, &["tag", "-a", "unrelated", "-m", "fixture"]);
+    git(&s.tree, &["config", "push.followTags", "true"]);
+    append(&s.root, "a", &[line("a", 2, FIRST)]);
+    s.flush(&[]);
+    assert_eq!(git(&s.origin, &["tag", "--list"]), "");
     assert_eq!(s.commits(), 2);
 }

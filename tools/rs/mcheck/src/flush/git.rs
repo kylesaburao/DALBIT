@@ -1,7 +1,7 @@
 //! The git commands a flush runs: each in a given folder, with no terminal prompt, none of git's location variables
 //! inherited, and a timeout after which git is killed, so a hung network call can't hold the flush lock forever.
 
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::thread::{self, JoinHandle};
@@ -33,16 +33,21 @@ pub struct GitOutput {
 }
 
 /// Reads all of a child's pipe on a thread of its own.
-fn drain(pipe: Option<impl Read + Send + 'static>) -> JoinHandle<String> {
+fn drain(pipe: Option<impl Read + Send + 'static>) -> JoinHandle<std::io::Result<Vec<u8>>> {
     thread::spawn(move || {
-        let mut text = String::new();
+        let mut bytes = Vec::new();
         if let Some(mut pipe) = pipe {
-            let mut bytes = Vec::new();
-            let _ = pipe.read_to_end(&mut bytes);
-            text = String::from_utf8_lossy(&bytes).trim().to_owned();
+            pipe.read_to_end(&mut bytes)?;
         }
-        text
+        Ok(bytes)
     })
+}
+
+fn read(thread: JoinHandle<std::io::Result<Vec<u8>>>) -> Result<Vec<u8>, FlushError> {
+    thread
+        .join()
+        .map_err(|_| FlushError::Setup("Git output reader stopped".into()))?
+        .map_err(|source| FlushError::io("read Git output", source))
 }
 
 /// Waits for `child` until `deadline`, killing it then.
@@ -63,17 +68,41 @@ fn wait(child: &mut Child, deadline: Instant) -> std::io::Result<Option<std::pro
 /// Runs `git -C <dir> <args>` and returns how it ended; an error when it couldn't start or ran past
 /// [`GIT_TIMEOUT`].
 pub fn run(dir: &Path, args: &[&str]) -> Result<GitOutput, FlushError> {
+    let (mut output, bytes) = execute(dir, args, None)?;
+    output.stdout = String::from_utf8_lossy(&bytes).trim().to_owned();
+    Ok(output)
+}
+
+/// Untrimmed, binary-safe output for Git records and blobs.
+pub(super) fn bytes(dir: &Path, args: &[&str], input: Option<Vec<u8>>) -> Result<Vec<u8>, FlushError> {
+    let (output, bytes) = execute(dir, args, input)?;
+    if output.success {
+        Ok(bytes)
+    } else {
+        Err(FlushError::Git {
+            command: args.join(" "),
+            detail: output.stderr,
+        })
+    }
+}
+
+fn execute(dir: &Path, args: &[&str], input: Option<Vec<u8>>) -> Result<(GitOutput, Vec<u8>), FlushError> {
     let mut command = Command::new(GIT);
     command.arg("-C").arg(dir).args(args).env(NO_PROMPT.0, NO_PROMPT.1);
     for name in LOCATION_ENV {
         command.env_remove(name);
     }
     let mut child = command
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|source| FlushError::io(format!("{GIT} {}", args.join(" ")), source))?;
+    let writer = child
+        .stdin
+        .take()
+        .zip(input)
+        .map(|(mut pipe, bytes)| thread::spawn(move || pipe.write_all(&bytes)));
     let stdout = drain(child.stdout.take());
     let stderr = drain(child.stderr.take());
     let status = wait(&mut child, Instant::now() + GIT_TIMEOUT)
@@ -84,12 +113,21 @@ pub fn run(dir: &Path, args: &[&str]) -> Result<GitOutput, FlushError> {
             detail: format!("killed after {} s", GIT_TIMEOUT.as_secs()),
         });
     };
-    Ok(GitOutput {
-        success: status.success(),
-        code: status.code(),
-        stdout: stdout.join().unwrap_or_default(),
-        stderr: stderr.join().unwrap_or_default(),
-    })
+    if let Some(writer) = writer {
+        writer
+            .join()
+            .map_err(|_| FlushError::Setup("Git input writer stopped".into()))?
+            .map_err(|source| FlushError::io("send Git input", source))?;
+    }
+    Ok((
+        GitOutput {
+            success: status.success(),
+            code: status.code(),
+            stdout: String::new(),
+            stderr: String::from_utf8_lossy(&read(stderr)?).trim().to_owned(),
+        },
+        read(stdout)?,
+    ))
 }
 
 /// Runs git and requires success; its trimmed stdout.
