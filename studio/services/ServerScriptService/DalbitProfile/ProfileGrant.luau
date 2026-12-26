@@ -21,6 +21,7 @@ export type Grant = {
 	kind: string,
 	points: number,
 	id: string,
+	at: number?,
 	area: string?,
 	role: string?,
 	rank: string?,
