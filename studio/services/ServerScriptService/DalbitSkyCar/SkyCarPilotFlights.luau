@@ -11,8 +11,11 @@
 --       point facing car.restLook), then From, To, their climbs, FlightTime (seconds, so a client plans the same
 --       flight), VerticalOnly (sink or set-down) and Start, then State. done runs once at its end, after the car rests on to (rest). A plan SkyCarPath
 --       refuses is warned and the car rests on to at once
+--   SkyCarPilotFlights.recover(car, plan, now, clear)   publish the exact preflight plan.
+--       Check each step again before moving, holding on a changed obstruction.
 --   SkyCarPilotFlights.tick(car, now)   a flight under way pivoted to SkyCarPath.pose; its end rests it and runs done
 --   SkyCarPilotFlights.rest(car, pad, look)   the car resting on pad facing look: RestAt, State Landed (hover 0), pivoted
+--   SkyCarPilotFlights.heldFrame(car)    level pose the hold will use
 --   SkyCarPilotFlights.hold(car)
 --       SkyCarMotion's contract for a car its pilot leaves: RestAt and the resting State written for the pose the car is
 --       in (Root's position, facing Root's flat look), then SkyCarBuild.setMode Anchored (which clears the pilot), then
@@ -65,17 +68,42 @@ function SkyCarPilotFlights.here(car: PilotCar, climb: number): Pad
 	return pad
 end
 
+function SkyCarPilotFlights.heldFrame(car: PilotCar): CFrame
+	local look = flatLook(car.root.CFrame, car.restLook)
+	return SkyCarCar.restFrame(SkyCarPilotFlights.here(car, C.HoverLow), 0, look)
+end
+
 function SkyCarPilotFlights.hold(car: PilotCar)
-	car.restLook = flatLook(car.root.CFrame, car.restLook)
-	local p = car.root.Position
-	local frame =
-		SkyCarCar.restFrame(SkyCarPilotPlace.spotPad(SkyCarVec.new(p.X, p.Y, p.Z), car.restLook, C), 0, car.restLook)
+	local frame = SkyCarPilotFlights.heldFrame(car)
+	car.restLook = SkyCarCar.lookOf(frame)
 	car.model:SetAttribute(ATTR.RestAt, frame)
 	car.model:SetAttribute(ATTR.State, STATE.Landed)
 	if not car.root.Anchored then
 		SkyCarBuild.setMode(car.built, SkyCarBuild.Mode.Anchored)
 	end
 	car.model:PivotTo(frame)
+end
+
+local function launch(
+	car: PilotCar,
+	plan: SkyCarPath.Plan,
+	state: CarState,
+	now: number,
+	done: () -> (),
+	verticalOnly: boolean?
+)
+	local from, to, seconds = plan.from, plan.to, SkyCarPath.duration(plan)
+	local model = car.model
+	model:SetAttribute(ATTR.RestAt, SkyCarCar.restFrame(from, 0, car.restLook))
+	model:SetAttribute(ATTR.From, SkyCarCar.padFrame(from))
+	model:SetAttribute(ATTR.To, SkyCarCar.padFrame(to))
+	model:SetAttribute(ATTR.FromClimb, from.climb)
+	model:SetAttribute(ATTR.ToClimb, to.climb)
+	model:SetAttribute(ATTR.FlightTime, seconds)
+	model:SetAttribute(ATTR.VerticalOnly, verticalOnly == true)
+	model:SetAttribute(ATTR.Start, now)
+	model:SetAttribute(ATTR.State, state)
+	car.flight = { plan = plan, start = now, to = to, done = done }
 end
 
 function SkyCarPilotFlights.fly(
@@ -96,17 +124,21 @@ function SkyCarPilotFlights.fly(
 		done()
 		return
 	end
-	local model = car.model
-	model:SetAttribute(ATTR.RestAt, SkyCarCar.restFrame(from, 0, car.restLook))
-	model:SetAttribute(ATTR.From, SkyCarCar.padFrame(from))
-	model:SetAttribute(ATTR.To, SkyCarCar.padFrame(to))
-	model:SetAttribute(ATTR.FromClimb, from.climb)
-	model:SetAttribute(ATTR.ToClimb, to.climb)
-	model:SetAttribute(ATTR.FlightTime, seconds)
-	model:SetAttribute(ATTR.VerticalOnly, verticalOnly == true)
-	model:SetAttribute(ATTR.Start, now)
-	model:SetAttribute(ATTR.State, state)
-	car.flight = { plan = plan :: SkyCarPath.Plan, start = now, to = to, done = done }
+	launch(car, plan, state, now, done, verticalOnly)
+end
+
+function SkyCarPilotFlights.recover(
+	car: PilotCar,
+	plan: SkyCarPath.Plan,
+	now: number,
+	vertical: boolean,
+	clear: (Vector3) -> boolean
+)
+	launch(car, plan, STATE.Flying, now, function() end, vertical)
+	local flight = car.flight
+	if flight ~= nil then
+		flight.clear = clear
+	end
 end
 
 function SkyCarPilotFlights.tick(car: PilotCar, now: number)
@@ -115,9 +147,23 @@ function SkyCarPilotFlights.tick(car: PilotCar, now: number)
 		return
 	end
 	local since = now - flight.start
+	local clear = flight.clear
+	if clear ~= nil then
+		local p = SkyCarPath.pose(flight.plan, since).pos
+		if not clear(Vector3.new(p.x, p.y, p.z)) then
+			car.flight = nil
+			SkyCarPilotFlights.hold(car)
+			return
+		end
+	end
 	if since >= SkyCarPath.duration(flight.plan) then
 		car.flight = nil
-		SkyCarPilotFlights.rest(car, flight.to, SkyCarPath.restLook(flight.plan))
+		local to = flight.to
+		if clear ~= nil then
+			to = table.clone(to)
+			to.pos = flight.plan.landTo
+		end
+		SkyCarPilotFlights.rest(car, to, SkyCarPath.restLook(flight.plan))
 		flight.done()
 	else
 		car.model:PivotTo(SkyCarCar.frame((SkyCarPath.pose(flight.plan, since))))

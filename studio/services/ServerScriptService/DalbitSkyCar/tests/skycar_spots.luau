@@ -12,6 +12,7 @@
 -- onto a crowded spot while one is free, or all onto one spot once the row is full. Test data only, no Kit. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitSkyCar/tests/skycar_spots.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local Place = require("../SkyCarPilotPlace")
 local SkyCarModel = require("../SkyCarModel")
 local SkyCarSpots = require("../SkyCarSpots")
 local SkyCarNames = require("../../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
@@ -218,6 +219,40 @@ test("destsText: key Pair NAME, joined by Entry, sorted by key", function()
 	local text = SkyCarSpots.destsText({ { key = "Zed", name = "ZED" }, { key = "Alpha", name = "SKY GARDEN" } }, sep)
 	check(text == "Alpha" .. sep.Pair .. "SKY GARDEN" .. sep.Entry .. "Zed" .. sep.Pair .. "ZED", "got " .. text)
 	check(SkyCarSpots.destsText({}, sep) == "", "no destinations is the empty string")
+end)
+
+test("recovery reserves distinct supported door spots, including a single rider's side alternatives", function()
+	local centre = v(0, 2, 0)
+	local doors = { v(5, 2, 0), v(-5, 2, 0) }
+	local gap, reach, span = 2, 3, 8
+	local function resolve(count: number, support: Place.Support)
+		return Place.exits(doors, centre, reach, gap, count, span, support)
+	end
+	local function floor(_door: Vec, p: Vec): Vec
+		return v(p.x, 0, p.z)
+	end
+	local all = assert(resolve(6, floor))
+	for i, exit in all do
+		check(exit.floor.y == 0, "standing point ignored the hit")
+		for j = 1, i - 1 do
+			check(SkyCarVec.len(SkyCarVec.sub(exit.floor, all[j].floor)) >= gap, "crowded exit reused")
+		end
+	end
+	for _, sign in { -1, 1 } do
+		local side = assert(resolve(1, function(d, p)
+			return if p.x * sign > 0 and p.z * sign > 0 and math.abs(p.x) < 8 then floor(d, p) else nil
+		end))
+		check(side[1].floor.z * sign == gap, "near inward alternative missed")
+	end
+	check(resolve(1, function(_, p)
+		return if math.abs(p.x) < 1 then p else nil
+	end) == nil, "central ledge")
+	check(resolve(2, function()
+		return centre
+	end) == nil, "overlapping floor points")
+	check(resolve(1, function()
+		return nil
+	end) == nil, "no floor or blocked headroom")
 end)
 
 -- ---------------------------------------------------------------- totals

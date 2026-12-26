@@ -2,7 +2,7 @@
 -- SkyCarPilots' effects applied in the world (brief 69 items 5-7, 9-11, 13, 23, 26, 27, 31 and 38), one at a time in the
 -- order SkyCarPilotEffects.drive hands them over. Thin glue: the machine decided; this module only does it.
 --   SkyCarPilotApply.apply(glue, effect) -> { Fire }?   one effect; the follow-up events it asks for (SetDownDone when a
---                                                       set-down has nobody to set down), else nil
+--                                                       car failed to spawn), else nil
 -- Each effect:
 --   Spawn          the owner's summon spot (glue.spots, found before Summon fired) gets a new car: cloned at the sky point
 --                  over it (SkyCarPilotPlace.skyPad), its Owner, Plate and (from indoors, Arrive Outside) Outside
@@ -17,31 +17,18 @@
 --                  68). A pad the fleet's bays do not name goes to SkyCarFleet.replace at once, which warns
 --   SeatPilot      SkyCarPilotBoard.seatPilot (item 29)
 --   SetLock        the car's Locked attribute (item 13)
---   SetDown        the car held where it is (its pilot cleared) and its prompts off; with nobody aboard, SetDownDone at
---                  once; low already, everyone set out by the doors at once; else a flight straight down to the surface
---                  under it, flat or not (item 31: "sinks to a safe drop"), everyone set out there, then SetDownDone
---                  (items 27, 31); its pilot, if seated, rides it as a rider (car.pilot cleared). No surface under it within
---                  Kit.SkyCar.Flight.HeightProbe: set out where it is, warned
---   FlyOff         a flight from where it rests (lifting Kit.SkyCar.Climb) to the sky point beyond it, then the car is
---                  destroyed and forgotten (items 10, 11, 31)
---   Sink           a pilot who dropped out up high: the car held where it is and flown straight down to the surface under
---                  it by the set-down's own descent (Kit.SkyCar.Pilot.SetDownTime), its riders aboard and its prompts back
---                  once it rests; no surface under it: it stays held, warned (item 59)
+--   SetDown, Sink   SkyCarRecovery owns the held car until a supported release or safe rest
+--   FlyOff         the empty, cleared car flies away and is forgotten
 --   StartCooldown  the player's Section is pushed (item 26)
 --   the goals      Kit.Profile.SkyCounters' stat bumped once for the pilot (items 38, 41, 58)
 --   StartReserve, CancelReserve   nothing: the registry keeps the reserve and SkyCarPilotServer's tick asks it
 -- The prompts: after every effect that starts, ends or drops a scripted flight or sends the car off, the car's FLY and
 -- RIDE prompts are settled by the one rule (SkyCarPilotBoard.settle: SkyCarPilotCheck.promptsOn).
 -- Times: a drop-in, a set-down or sink and a fly-off each last their own Kit.SkyCar.Pilot time (DropTime, SetDownTime,
--- FlyOffTime), planned through SkyCarPilotPlace.moveConfig. A move that starts low first sets out anyone standing in the
--- cabin (SkyCarCabin.clear on the car's exit spots, as the fleet does at departure).
--- Setting out: each rider is placed (DalbitLifts' LiftBodies.place: freed from the seat, then stood) on the car's exit
--- spots (SkyCarPilotPlace.exitSpots, Kit.SkyCar.Pilot.ExitOut past each boarding point) in turn; car.settingOut stays on,
--- so none is reseated.
+-- FlyOffTime), planned through SkyCarPilotPlace.moveConfig.
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotApply. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotApply.luau.
 local Players = game:GetService("Players")
-local ServerScriptService = game:GetService("ServerScriptService")
 
 local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
 local SayOnce = require("../../ReplicatedStorage/DalbitShared/SayOnce")
@@ -51,7 +38,6 @@ local SkyCarPilotRules = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPil
 local SkyCarPilots = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilots")
 local SkyCarTypes = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarTypes")
 local SkyCarVec = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarVec")
-local SkyCarCabin = require("./SkyCarCabin")
 local SkyCarBuild = require("./SkyCarBuild")
 local SkyCarCar = require("./SkyCarCar")
 local SkyCarPilotBoard = require("./SkyCarPilotBoard")
@@ -59,7 +45,6 @@ local SkyCarPilotCars = require("./SkyCarPilotCars")
 local SkyCarPilotEffects = require("./SkyCarPilotEffects")
 local SkyCarPilotFlights = require("./SkyCarPilotFlights")
 local SkyCarPilotPlace = require("./SkyCarPilotPlace")
-local LiftBodies = require(ServerScriptService.DalbitLifts.LiftBodies)
 
 type Glue = SkyCarPilotCars.Glue
 type PilotCar = SkyCarPilotCars.PilotCar
@@ -67,10 +52,9 @@ type Effect = SkyCarPilots.Effect
 type Fire = SkyCarPilotEffects.Fire
 type Vec = SkyCarTypes.Vec
 type Pad = SkyCarTypes.Pad
-type Pose = SkyCarTypes.Pose
-type CarState = SkyCarTypes.CarState
 
-local C, P, F = Kit.SkyCar, Kit.SkyCar.Pilot, Kit.SkyCar.Flight
+local SkyCarRecovery = require("./SkyCarRecovery")
+local C, P = Kit.SkyCar, Kit.SkyCar.Pilot
 local OUT, EVENT = SkyCarPilots.Out, SkyCarPilots.Event
 local ATTR, STATE = SkyCarPilotNames.Attr, SkyCarNames.State
 local MODULE = "DalbitSkyCar.SkyCarPilotApply: "
@@ -81,10 +65,6 @@ local SkyCarPilotApply = {}
 
 local function vec(v: Vector3): Vec
 	return SkyCarVec.new(v.X, v.Y, v.Z)
-end
-
-local function done(car: PilotCar): { Fire }
-	return { { event = EVENT.SetDownDone, ctx = { player = car.owner, car = car.id } } }
 end
 
 local function marked(glue: Glue, car: PilotCar, plate: SkyCarPilotRules.Plate)
@@ -144,109 +124,10 @@ local function adopt(
 	return nil
 end
 
--- the car's exit spots as standing poses: each boarding point pushed Kit.SkyCar.Pilot.ExitOut out from the car
-local function exitPoses(car: PilotCar): { Pose }
-	local points: { Vec } = {}
-	for _, at in car.rideAts do
-		table.insert(points, vec(at.WorldPosition))
-	end
-	return SkyCarPilotPlace.exitPoses(points, vec(car.root.Position), P.ExitOut)
-end
-
--- every rider set out on the car's exit spots in turn
-local function setOut(car: PilotCar)
-	car.settingOut = true
-	local spots = exitPoses(car)
-	for k, humanoid in SkyCarPilotCars.aboard(car) do
-		local model = humanoid.Parent
-		local spot = spots[(k - 1) % #spots + 1]
-		if model ~= nil and model:IsA(SkyCarNames.Class.Model) and spot ~= nil then
-			local player = Players:GetPlayerFromCharacter(model)
-			LiftBodies.place(
-				if player ~= nil then player else model :: Model,
-				CFrame.new(spot.pos.x, spot.pos.y, spot.pos.z)
-			)
-		end
-	end
-end
-
--- a scripted move of the car: when it starts low, anyone standing in its cabin is set out first (the anchored car would
--- shove them; up high nobody is moved into the air), then the flight, seconds long
-local function move(
-	glue: Glue,
-	car: PilotCar,
-	from: Pad,
-	to: Pad,
-	state: CarState,
-	seconds: number,
-	now: number,
-	onEnd: () -> (),
-	verticalOnly: boolean?
-)
-	if glue.probe.low(car.root) then
-		SkyCarCabin.clear(car, exitPoses(car))
-	end
-	SkyCarPilotFlights.fly(car, from, to, state, seconds, now, onEnd, verticalOnly)
-end
-
--- the car, held where it is, flown straight down to the surface under it, then onLanded runs. False (warned) when no
--- surface lies under it within Kit.SkyCar.Flight.HeightProbe: nothing moves
-local function descend(glue: Glue, car: PilotCar, kind: string, onLanded: () -> ()): boolean
-	local ground = glue.probe.below(car.root.Position, F.HeightProbe, true)
-	if ground == nil then
-		say(kind, MODULE .. "car " .. car.id .. " found no ground under it to sink to")
-		return false
-	end
-	local to = SkyCarPilotPlace.spotPad(vec(ground), car.restLook, C)
-	local from = SkyCarPilotFlights.here(car, C.HoverLow)
-	move(glue, car, from, to, STATE.Flying, P.SetDownTime, glue.now(), onLanded, true)
-	return true
-end
-
-local function setDown(glue: Glue, car: PilotCar): { Fire }?
-	glue.dirty[car.owner] = true
-	SkyCarPilotBoard.settle(glue, car)
-	car.model:SetAttribute(ATTR.Outside, nil)
-	car.flight = nil -- a drop-in under way ends here; the set-down or the fly-off is the car's next flight
-	SkyCarPilotFlights.hold(car)
-	-- the pilot, if seated, rides the set-down as a rider: the car is no longer theirs to fly
-	car.pilot = nil
-	if #SkyCarPilotCars.aboard(car) == 0 then
-		return done(car)
-	end
-	if glue.probe.low(car.root) then
-		setOut(car)
-		return done(car)
-	end
-	local landed = descend(glue, car, OUT.SetDown, function()
-		setOut(car)
-		glue.fire(EVENT.SetDownDone, { player = car.owner, car = car.id })
-	end)
-	if not landed then
-		setOut(car)
-		return done(car)
-	end
-	return nil
-end
-
--- item 59: the pilot dropped out up high, so the car sinks to a safe drop by the set-down's own descent; its riders
--- stay aboard and its prompts come back when it rests (or at once when its flight is refused or never starts)
-local function sink(glue: Glue, car: PilotCar)
-	if glue.probe.low(car.root) then
-		return
-	end
-	car.flight = nil
-	SkyCarPilotFlights.hold(car)
-	descend(glue, car, OUT.Sink, function()
-		SkyCarPilotBoard.settle(glue, car)
-	end)
-	SkyCarPilotBoard.settle(glue, car)
-end
-
 local function flyOff(glue: Glue, car: PilotCar)
 	local from = SkyCarPilotFlights.here(car, C.Climb)
 	local sky = SkyCarPilotPlace.skyPad(from.pos, car.restLook, C)
-	move(glue, car, from, sky, STATE.Returning, P.FlyOffTime, glue.now(), function()
+	SkyCarPilotFlights.fly(car, from, sky, STATE.Returning, P.FlyOffTime, glue.now(), function()
 		glue.state.cars[car.id] = nil
 		car.clean()
 		car.model:Destroy()
@@ -296,6 +177,8 @@ function SkyCarPilotApply.apply(glue: Glue, e: Effect): { Fire }?
 		local player = Players:GetPlayerByUserId(e.player)
 		if car ~= nil and player ~= nil then
 			SkyCarPilotBoard.seatPilot(glue, car, player)
+		elseif car ~= nil then
+			return { { event = EVENT.OwnerLeft, ctx = { player = car.owner } } }
 		end
 	elseif e.kind == OUT.SetLock then
 		local car = carOf(glue, e.car, e.kind)
@@ -305,7 +188,10 @@ function SkyCarPilotApply.apply(glue: Glue, e: Effect): { Fire }?
 	elseif e.kind == OUT.SetDown then
 		local car = glue.state.cars[e.car]
 		if car ~= nil then
-			return setDown(glue, car)
+			glue.dirty[car.owner] = true
+			car.model:SetAttribute(ATTR.Outside, nil)
+			SkyCarRecovery.begin(car, true)
+			return nil
 		end
 		-- a car never built (its spawn found no spot): nothing to set down
 		local record = SkyCarPilots.car(glue.state.reg, e.car)
@@ -314,7 +200,7 @@ function SkyCarPilotApply.apply(glue: Glue, e: Effect): { Fire }?
 	elseif e.kind == OUT.Sink then
 		local car = carOf(glue, e.car, e.kind)
 		if car ~= nil then
-			sink(glue, car)
+			SkyCarRecovery.begin(car, false)
 		end
 	elseif e.kind == OUT.FlyOff then
 		local car = carOf(glue, e.car, e.kind)

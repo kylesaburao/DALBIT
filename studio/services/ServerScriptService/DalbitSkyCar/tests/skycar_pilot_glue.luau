@@ -35,9 +35,9 @@
 --     pilot retaking it mid-sink), or shown while a scripted flight is under way or the car is leaving.
 -- Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitSkyCar/tests/skycar_pilot_glue.luau \
---       kit studio/npc/tests/kit.luau
+--       kit studio/npc/tests/kit.luau studio/services/ServerScriptService/DalbitSkyCar/SkyCarRecovery.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local kitSrc, stubsHostSrc = ...
+local kitSrc, stubsHostSrc, recoverySrc = ...
 assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
 local KitLoad = require("../../../../npc/tests/kitload")
 local Plan = require("../../../../build/Plan")
@@ -655,7 +655,182 @@ test("promptsOn: FLY and RIDE live exactly while no scripted flight runs and the
 	check(not SkyCarPilotCheck.promptsOn(true, true), "the prompts shown on a car flying off")
 end)
 
--- ---------------------------------------------------------------- totals
+test("recovery reaches beyond the HUD ray and tries the nearest column before pad approaches", function()
+	local high = F.HeightProbe + F.ExitDrop
+	check(SkyCarPilotPlace.depth(high, nil, F.ProbeLift) == nil, "missing street")
+	check(assert(SkyCarPilotPlace.depth(high, 0, F.ProbeLift)) > high, "cut short")
+	local here = V.new(0, high, 0)
+	local points = SkyCarPilotPlace.destinations(here, { HOME }, P, C.ExitGap)
+	near(points[1], here, "first column")
+	local last = 0
+	local fallback = false
+	for _, point in points do
+		if point.y == high then
+			local radius = V.len(V.sub(point, here))
+			check(radius + EPS >= last and not fallback, "nearby order")
+			last = radius
+		else
+			fallback = true
+			check(math.abs(V.len(V.sub(point, HOME.pos)) - C.ExitGap) < EPS, "reserved pad")
+		end
+	end
+	check(fallback, "no fallback")
+end)
+
+local newRecoveryWorld = require("./recovery_world")
+local function recoveryWorld(n: number)
+	local reg = SkyCarPilots.new(C)
+	local ctx = table.clone(VIP)
+	ctx.target = fleet()
+	run(reg, { event = SkyCarPilots.Event.Take, ctx = ctx }, none)
+	return newRecoveryWorld(Kit, recoverySrc, reg, VIP, T0, n, HOME, CAR_SIZE)
+end
+test("miss, blocked sweep, staff during Sink, stale flight and deferred full-car release", function()
+	local w = recoveryWorld(C.Seats)
+	w.start(false)
+	w.tick()
+	check(w.casts == 1 and w.done == 0 and #w.pending == 0 and not w.prompts, "miss")
+	w.floor = true
+	w.clear = false
+	w.tick()
+	check(w.casts == 2 and w.car.flight == nil, "blocked sweep")
+	w.clear = true
+	w.tick()
+	local stale = assert(w.car.flight, "no lateral flight")
+	check(not stale.vertical, "lateral approach")
+	w.start(true)
+	check(not stale.clear(w.car.root.Position), "stale sink")
+	w.tick()
+	check(w.car.flight.vertical and w.car.flight.now == w.time, "vertical retry")
+	w.car.flight = nil
+	w.low = true
+	w.headroom = false
+	w.tick()
+	check(#w.pending == 0 and w.done == 0, "lost clearance")
+	w.headroom = true
+	w.tick()
+	check(#w.pending == C.Seats and w.done == 0, "full release")
+	for i = 1, C.Seats - 1 do
+		w.pending[i]()
+	end
+	w.tick()
+	check(w.done == 0, "premature departure")
+	w.floor = false
+	w.pending[C.Seats]()
+	w.tick()
+	check(w.stood == C.Seats - 1 and w.done == 0 and w.car.seats[1].Occupant ~= nil, "unprotected failed placement")
+	w.floor = true
+	w.tick()
+	w.pending[C.Seats + 1]()
+	w.tick()
+	w.tick()
+	check(w.done == 1 and w.stood == C.Seats, "duplicate placement or completion")
+end)
+
+test("reset keeps passengers, failed pilot seat reserves an empty car, missing cabin blocks departure", function()
+	for _, n in { 0, 1 } do
+		local w = recoveryWorld(n)
+		w.start(false)
+		w.floor = true
+		w.low = true
+		w.tick()
+		check(
+			w.record().state == SkyCarPilots.State.Waiting and w.prompts and #w.pending == 0,
+			"sink ejected passengers"
+		)
+		check((w.record().reserveAt ~= nil) == (n == 0), "empty reserve")
+	end
+	local w = recoveryWorld(0)
+	w.start(true)
+	w.standing = nil
+	w.tick()
+	check(w.done == 0, "missing cabin")
+	w.standing = {}
+	w.tick()
+	check(w.done == 1, "cleared car held")
+end)
+test("flight envelope: no approaches holds every rider, then an open pad approach recovers", function()
+	local Context = require("../../../../context/ContextPlan")
+	local Seoul = require("../../../../context/SeoulPlan")
+	local City = require("../SkyCarCity")
+	local Flight = require("../../../ReplicatedStorage/DalbitSkyCar/SkyCarFlight")
+	local boxes, tops, street = City.read(
+		{ towers = Context.TOWERS, own = Context.OWN, seoul = Seoul.Root.bounds, ground = Context.GROUND_Z },
+		function(x, y, z)
+			local point = Kit.world(x, y, z)
+			return point.X, point.Y, point.Z
+		end
+	)
+	local limits = assert(Flight.limits(boxes, tops, F), "missing city bounds")
+	check(
+		assert(SkyCarPilotPlace.depth(limits.ceiling, street, F.ProbeLift)) > limits.ceiling - street,
+		"street beyond search"
+	)
+	for _, x in { limits.minX, limits.maxX } do
+		for _, z in { limits.minZ, limits.maxZ } do
+			local w = recoveryWorld(C.Seats)
+			w.car.root.Position = vector.create(x, limits.ceiling, z)
+			w.pads = { HOME }
+			w.disconnect()
+			w.tick()
+			local pass = #w.car.recovery.points
+			for _ = 2, pass do
+				w.tick()
+			end
+			check(w.casts == pass and #w.pending == 0 and w.car.flight == nil and w.done == 0, "no-approach exhaustion")
+			for _, seat in w.car.seats do
+				check(seat.Occupant ~= nil, "lost passenger")
+			end
+			w.approach = true
+			for _ = 1, pass do
+				if w.car.flight ~= nil then
+					break
+				end
+				w.tick()
+			end
+			check(w.car.flight ~= nil and not w.car.flight.vertical and #w.warnings == 1, "open approach after retry")
+			check(w.casts <= pass * 2, "unbounded retry")
+			w.clear = false
+			check(not w.car.flight.clear(w.car.root.Position), "new obstacle ignored")
+		end
+	end
+end)
+
+test("unsupported EXIT refuses, stale callbacks leave a replacement body alone", function()
+	local w = recoveryWorld(1)
+	w.low = true
+	check(not w.exit() and #w.pending == 0, "no supported exit")
+	w.floor = true
+	local h = w.car.occupants[1]
+	check(w.exit() and #w.pending == 1, "supported exit")
+	w.start(true)
+	h.Parent = nil
+	w.pending[1]()
+	check(w.stood == 0, "stale stand")
+	w.tick()
+	check(w.done == 1, "departed character retained")
+end)
+
+test("a refused plan or unseated stander cannot start a flight", function()
+	local w = recoveryWorld(C.Seats)
+	w.start(true)
+	w.floor = true
+	local heading = w.car.restLook
+	w.car.restLook = V.new(0, 0, 0)
+	w.tick()
+	check(w.car.flight == nil and w.done == 0 and #w.pending == 0, "refused plan moved")
+	w.car.restLook = heading
+	local other = recoveryWorld(1)
+	local h = other.car.occupants[1]
+	h.SeatPart = nil
+	w.standing = { h.Parent }
+	w.tick()
+	check(w.car.flight == nil and w.done == 0 and #w.pending == 0, "unseated stander ignored")
+	w.standing = {}
+	w.tick()
+	check(w.car.flight ~= nil, "no retry once cabin clear")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("skycar_pilot_glue: " .. table.concat(failed, ", "))

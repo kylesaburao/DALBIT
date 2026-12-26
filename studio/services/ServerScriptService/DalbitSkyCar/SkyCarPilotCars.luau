@@ -12,8 +12,7 @@
 -- PilotCar's fields and their writer: id, owner, model, root, seats, rideAts, built (set once at add); clean (the car's
 -- connections' and prompts' cleanup, SkyCarPilotSeats.attach's), prompts (FLY and RIDE, SkyCarPilotSeats), occupants
 -- (by seat index), pilotSeat (the seat its pilot last took) and pilot (the pilot's Humanoid while seated at the
--- controls), motion and restPosition (pilot tenure and last stopped position, Board initializes and Server samples), all SkyCarPilotSeats'; settingOut (riders being set out on purpose, so none is reseated:
--- SkyCarPilotServer); flight and restLook (SkyCarPilotFlights).
+-- controls), motion and restPosition (pilot tenure and last stopped position, Board initializes and Server samples), all SkyCarPilotSeats'; recovery (one operation, SkyCarRecovery), seating (pilot seat attempt, Board); flight and restLook (SkyCarPilotFlights).
 -- Glue: the parts' one shared context, made by SkyCarPilotServer (its functions' writer) and read by SkyCarPilotApply
 -- and SkyCarPilotBoard: state, fleet (SkyCarFleet's), probe (SkyCarPilotProbe's), now (the server clock), fire (one event
 -- driven through SkyCarPilotEffects, its effects applied, then each owner marked dirty sent their Section; the first
@@ -45,7 +44,15 @@ type Vec = SkyCarTypes.Vec
 type Pad = SkyCarTypes.Pad
 
 -- a scripted flight (a drop-in, a set-down, a sink, a fly-off): its plan from Start, the pad it ends on and what follows
-export type Flight = { plan: SkyCarPath.Plan, start: number, to: Pad, done: () -> () }
+export type Flight = { plan: SkyCarPath.Plan, start: number, to: Pad, done: () -> (), clear: ((Vector3) -> boolean)? }
+export type Recovery = {
+	dismiss: boolean,
+	points: { Vec },
+	index: number,
+	releasing: { [Humanoid]: boolean },
+	confirmed: { [Humanoid]: boolean },
+	unresolved: { [Humanoid]: Model },
+}
 export type PilotCar = {
 	id: number,
 	owner: number,
@@ -61,7 +68,8 @@ export type PilotCar = {
 	pilot: Humanoid?,
 	motion: SkyCarPilotCheck.Motion?,
 	restPosition: Vector3,
-	settingOut: boolean,
+	recovery: Recovery?,
+	seating: {}?,
 	flight: Flight?,
 	restLook: Vec,
 }
@@ -135,7 +143,8 @@ function SkyCarPilotCars.add(state: State, id: number, owner: number, built: Sky
 		pilot = nil,
 		motion = nil,
 		restPosition = built.root.Position,
-		settingOut = false,
+		recovery = nil,
+		seating = nil,
 		flight = nil,
 		restLook = SkyCarVec.new(look.X, 0, look.Z),
 	}
