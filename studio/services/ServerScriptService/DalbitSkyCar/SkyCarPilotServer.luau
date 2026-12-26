@@ -20,7 +20,7 @@
 -- first, Kit.SkyCar.Pilot.BesideMargin past the car's half width): each candidate's flat ground (SkyCarPilotProbe.below
 -- from the car's height over the band's top) within Kit.SkyCar.Flight.ExitDrop of the floor under the player (SkyCarPilotProbe.below from the root, any slope, to HeightProbe), room for the car on
 -- it (SkyCarPilotProbe.open's box), and the first of its Kit.SkyCar.Pilot.SkyBearings sky-point bearings whose drop-in
--- (SkyCarPilotPlace.dropIn) sweeps clear (SkyCarPilotProbe.sweep over SkyCarPilotPlace.corridor), so a canopy over the
+-- (SkyCarPilotPlace.dropIn) sweeps clear (SkyCarPilotProbe.sweepPlan up to the first hit), so a canopy over the
 -- deck turns the dive, never sends it to a roof far below. Indoors the box or the sweep fails under the ceiling, so the
 -- same search finds the nearest open spot outside on the player's level. A Summon always answers: a search that finds
 -- nothing, or throws (warned), is Failed NoSpot.
@@ -116,7 +116,7 @@ local function findSpot(glue: Glue, root: BasePart): SkyCarPilotCars.Spot?
 		end,
 		clear = function(g: Vec, out: Vec): boolean
 			local plan = SkyCarPilotPlace.dropIn(g, out, Kit.SkyCar, P.DropTime)
-			return glue.probe.sweep(SkyCarPilotPlace.corridor(plan, 0, vec(size)), size)
+			return glue.probe.sweepPlan(plan, size)
 		end,
 		forward = vec(flat(root.CFrame.LookVector) or Vector3.zAxis),
 	})

@@ -18,6 +18,7 @@ local SkyCarVipFlow = require("../SkyCarVipFlow")
 local SCREEN = Kit.SkyCar.Screen
 local W = SCREEN.Words
 local REASON = SkyCarPilotNames.Reason
+local SECTION = SkyCarPilotRules.Summon
 local VERB = SkyCarPilotNames.Verb
 local Phase, Press, Look, Kind, Role =
 	SkyCarVipFlow.Phase, SkyCarVipFlow.Press, SkyCarVipFlow.Look, SkyCarVipFlow.Kind, SkyCarVipFlow.Role
@@ -59,7 +60,7 @@ end
 
 local function section(over: { [string]: any }): SkyCarPilotRemote.Section
 	local s: { [string]: any } =
-		{ summon = "Ready", wait = 0, readyAt = 0, getVip = false, sendAway = false, car = nil }
+		{ summon = SECTION.Ready, wait = 0, readyAt = 0, getVip = false, sendAway = false, car = nil }
 	for k, v in over do
 		s[k] = v
 	end
@@ -85,7 +86,11 @@ test("SUMMON sends once: pending until the server's Section, no second press", f
 	check(SkyCarVipFlow.press(f, Press.Summon, NOW) == "Summon", "the press sent nothing")
 	check(f.phase == Phase.Summoning and SkyCarVipFlow.show(f, NOW).first.look == Look.Pending, "not pending")
 	check(SkyCarVipFlow.press(f, Press.Summon, NOW) == nil, "a second press went out")
-	SkyCarVipFlow.section(f, section({ summon = "Wait", wait = 30, readyAt = NOW + 30, sendAway = true, car = 4 }), NOW)
+	SkyCarVipFlow.section(
+		f,
+		section({ summon = SECTION.Wait, wait = 30, readyAt = NOW + 30, sendAway = true, car = 4 }),
+		NOW
+	)
 	check(f.phase == Phase.Rest, "still pending after the Section")
 end)
 
@@ -95,7 +100,7 @@ test(
 		local f = flow("Vip")
 		SkyCarVipFlow.section(
 			f,
-			section({ summon = "Wait", wait = 24, readyAt = NOW + 24, sendAway = true, car = 4 }),
+			section({ summon = SECTION.Wait, wait = 24, readyAt = NOW + 24, sendAway = true, car = 4 }),
 			NOW
 		)
 		local s = SkyCarVipFlow.show(f, NOW)
@@ -151,10 +156,49 @@ test("a refused summon shows its words in slot 1 and SUMMON as slot 2's primary,
 	check(f.phase == Phase.Rest and SkyCarVipFlow.show(f, NOW + HOLD).first.text == W.Summon, "the refusal stayed")
 end)
 
+test("redundant Ready preserves the summon and its refusal, with immediate retry", function()
+	for _, ready in { section({}), section({ sendAway = true, car = 4 }) } do
+		local f = flow("Vip")
+		SkyCarVipFlow.section(f, ready, NOW)
+		SkyCarVipFlow.press(f, Press.Summon, NOW)
+		local later = NOW + f.cfg.pending / 2
+		SkyCarVipFlow.section(f, ready, later)
+		check(f.phase == Phase.Summoning and f.endsAt == NOW + f.cfg.pending, "Ready consumed or extended summon")
+		check(SkyCarVipFlow.press(f, Press.Summon, later) == nil, "duplicate summon")
+		SkyCarVipFlow.failed(f, { what = VERB.SendAway, reason = REASON.NoCar }, later)
+		check(f.phase == Phase.Summoning, "unrelated send consumed summon")
+		SkyCarVipFlow.failed(f, { what = VERB.Summon, reason = REASON.NoSpot }, later)
+		check(SkyCarVipFlow.show(f, later).first.text == SCREEN.Failed.NoSpot, "missing refusal")
+		check(SkyCarVipFlow.press(f, Press.Summon, later) == Press.Summon, "retry blocked")
+		local cooldown = Kit.SkyCar.Pilot.SummonCooldown
+		SkyCarVipFlow.section(
+			f,
+			section({ summon = SECTION.Wait, wait = cooldown, readyAt = later + cooldown, sendAway = true, car = 5 }),
+			later
+		)
+		check(f.phase == Phase.Rest and SkyCarVipFlow.waiting(f, later), "replacement not acknowledged")
+	end
+end)
+
+test("access loss, expired cooldown or no assigned car cannot acknowledge a summon", function()
+	local f = flow("Vip")
+	SkyCarVipFlow.section(f, section({}), NOW)
+	SkyCarVipFlow.press(f, Press.Summon, NOW)
+	SkyCarVipFlow.section(f, section({ summon = SECTION.Wait, readyAt = NOW, sendAway = true, car = 4 }), NOW)
+	SkyCarVipFlow.section(f, section({ summon = SECTION.Wait, readyAt = NOW + Kit.SkyCar.Pilot.SummonCooldown }), NOW)
+	SkyCarVipFlow.section(f, section({ summon = SECTION.Locked, getVip = true }), NOW)
+	check(f.phase == Phase.Summoning, "premature acceptance")
+	SkyCarVipFlow.failed(f, { what = VERB.Summon, reason = REASON.NoAccess }, NOW)
+	check(SkyCarVipFlow.show(f, NOW).first.text == SCREEN.Failed.NoAccess, "missing access refusal")
+	check(SkyCarVipFlow.press(f, Press.Summon, NOW) == nil, "lost access ignored")
+end)
+
 test("a refused send-away ends its pending without a notice", function()
 	local f = flow("Vip")
 	SkyCarVipFlow.section(f, section({ sendAway = true, car = 4 }), NOW)
 	SkyCarVipFlow.press(f, Press.SendAway, NOW)
+	SkyCarVipFlow.failed(f, { what = VERB.Summon, reason = REASON.NoSpot }, NOW)
+	check(f.phase == Phase.Sending, "unrelated summon consumed send")
 	SkyCarVipFlow.failed(f, { what = VERB.SendAway, reason = REASON.NoCar }, NOW)
 	check(f.phase == Phase.Rest, "still pending")
 end)
@@ -163,7 +207,7 @@ test(
 	"not VIP: the plate says VIP ONLY, SUMMON is Unavailable, GET VIP is the Robux button with the pass's price",
 	function()
 		local f = flow(nil)
-		SkyCarVipFlow.section(f, section({ summon = "Locked", getVip = true }), NOW)
+		SkyCarVipFlow.section(f, section({ summon = SECTION.Locked, getVip = true }), NOW)
 		local s = SkyCarVipFlow.show(f, NOW)
 		check(s.plate == W.VipOnly, "plate " .. s.plate)
 		check(not s.held, "VIP ONLY is held: its tag would draw as a plate, full Led with a ring")
@@ -185,8 +229,19 @@ test("a press before the first Section does nothing; a pending press gives up at
 	check(SkyCarVipFlow.press(f, Press.Summon, NOW) == nil, "pressed with no section")
 	SkyCarVipFlow.section(f, section({}), NOW)
 	SkyCarVipFlow.press(f, Press.Summon, NOW)
-	SkyCarVipFlow.tick(f, NOW + Kit.SkyCar.Hud.PendingMax)
+	local deadline = NOW + Kit.SkyCar.Hud.PendingMax
+	SkyCarVipFlow.section(f, section({}), NOW + f.cfg.pending / 2)
+	check(f.phase == Phase.Summoning, "early timeout")
+	SkyCarVipFlow.tick(f, deadline)
 	check(f.phase == Phase.Rest, "the pending press never gave up")
+	check(SkyCarVipFlow.press(f, Press.Summon, deadline) == Press.Summon, "retry after timeout")
+	local cooldown = Kit.SkyCar.Pilot.SummonCooldown
+	SkyCarVipFlow.section(
+		f,
+		section({ summon = SECTION.Wait, wait = cooldown, readyAt = deadline + cooldown, sendAway = true, car = 5 }),
+		deadline
+	)
+	check(f.phase == Phase.Rest, "success after timeout")
 end)
 
 test("a car that leaves on its own (reserve over, sent from the staff panel) shows CAR SENT AWAY", function()

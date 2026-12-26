@@ -48,6 +48,8 @@
 --       a fleet replacement's flight in to its Home pad home (items 6 and 68): the sky point over it (skyPad, away
 --       along home.out) and the SkyCarPath plan from there to home with the fleet's cfg, its start heading the sky
 --       point's out, the heading SkyCarFleet.replace rests the new car with: the flight fleet.replace flies
+--   SkyCarPilotPlace.walkCorridor(plan, since, size, visit) -> boolean
+--       visit each corridor point in order, stopping immediately and returning false if visit refuses one
 --   SkyCarPilotPlace.corridor(plan, since, size) -> { Vec }
 --       the Root's points along the rest of plan, from since seconds after its Start to its end (item 68): the
 --       straight lift and descent by their ends, the glide at times so close that no chord between neighbours is
@@ -250,25 +252,35 @@ function SkyCarPilotPlace.approach(home: Pad, cfg: SkyCarTypes.Config & Config):
 	return sky, SkyCarPath.plan(sky, home, cfg, sky.out)
 end
 
-function SkyCarPilotPlace.corridor(plan: Plan, since: number, size: Vec): { Vec }
+function SkyCarPilotPlace.walkCorridor(plan: Plan, since: number, size: Vec, visit: (Vec) -> boolean): boolean
 	local step = math.max(size.x, size.z)
 	local glideFrom, glideTo = plan.liftTime, plan.liftTime + plan.glideTime
 	local n = math.max(1, math.ceil(PEAK * SkyCarPath.length(plan) / step))
-	local times = { since }
-	for k = 0, n do
-		table.insert(times, glideFrom + plan.glideTime * k / n)
-	end
-	table.insert(times, glideTo)
-	table.insert(times, SkyCarPath.duration(plan))
-	local points: { Vec } = {}
 	local last = -math.huge
-	for _, t in times do
+	local function sample(t: number): boolean
 		if t >= since and t > last then
 			last = t
-			local pose = SkyCarPath.pose(plan, t)
-			table.insert(points, pose.pos)
+			return visit(SkyCarPath.pose(plan, t).pos)
+		end
+		return true
+	end
+	if not sample(since) then
+		return false
+	end
+	for k = 0, n do
+		if not sample(glideFrom + plan.glideTime * k / n) then
+			return false
 		end
 	end
+	return sample(glideTo) and sample(SkyCarPath.duration(plan))
+end
+
+function SkyCarPilotPlace.corridor(plan: Plan, since: number, size: Vec): { Vec }
+	local points: { Vec } = {}
+	SkyCarPilotPlace.walkCorridor(plan, since, size, function(point)
+		table.insert(points, point)
+		return true
+	end)
 	return points
 end
 

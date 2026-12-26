@@ -24,11 +24,12 @@
 --   probe.open(ground, size) -> boolean          a car of size (its extents) fits standing on ground (a box query clear
 --                                                of collidable parts, raised LIFT off the ground); the air it comes in
 --                                                through is probe.sweep's
---   probe.sweep(points, size) -> boolean          item 69: a car of size flies the path through points (a corridor of
+--   probe.sweepPlan(plan, size) -> boolean       sweep a summon from its start, sampling only through the first hit
+--   probe.sweep(points, size, rotation?) -> boolean          item 69: a car of size flies the path through points (a corridor of
 --                                                its Root's, SkyCarPilotPlace.corridor) without meeting a collidable
 --                                                part: its box (size, axis-aligned with its footprint squared to the
 --                                                longer side, so any heading fits) cast along each chord, its bottom
---                                                LIFT over the Root, as probe.open stands it
+--                                                LIFT over the Root, or the exact hull at Root for a fixed rotation
 --   probe.deep(at)   first flat floor down to the published street, never beyond a steep obstruction
 --   probe.level(frame, offset, size, deck)   same-deck hull and leg footprint
 --   probe.stand(door, point, height)   supported exit with a clear path and headroom
@@ -61,6 +62,7 @@ export type Probe = {
 	roof: (root: BasePart) -> boolean,
 	indoors: (character: Model) -> boolean,
 	open: (ground: Vector3, size: Vector3, rotation: CFrame?) -> boolean,
+	sweepPlan: (plan: SkyCarPilotPlace.Plan, size: Vector3) -> boolean,
 	sweep: (points: { SkyCarTypes.Vec }, size: Vector3, rotation: CFrame?) -> boolean,
 	friends: (player: Player, owner: number) -> boolean,
 	forget: (player: Player) -> (),
@@ -246,13 +248,18 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 		return floor
 	end
 
-	function probe.sweep(points: { SkyCarTypes.Vec }, size: Vector3, rotation: CFrame?): boolean
+	local function sweepVisitor(size: Vector3, rotation: CFrame?): (SkyCarTypes.Vec) -> boolean
 		local across = math.max(size.X, size.Z)
 		local box = if rotation ~= nil then size else Vector3.new(across, size.Y, across)
 		local rise = UP * ((if rotation ~= nil then 0 else LIFT) + size.Y / 2)
 		local params = rayParams()
-		for i = 2, #points do
-			local a, b = points[i - 1], points[i]
+		local previous: SkyCarTypes.Vec? = nil
+		return function(b: SkyCarTypes.Vec): boolean
+			local a = previous
+			previous = b
+			if a == nil then
+				return true
+			end
 			local from = Vector3.new(a.x, a.y, a.z) + rise
 			local by = Vector3.new(b.x, b.y, b.z) + rise - from
 			-- Long vertical recovery casts use the same bounded span as the height ray.
@@ -270,6 +277,20 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 				then
 					return false
 				end
+			end
+			return true
+		end
+	end
+
+	function probe.sweepPlan(plan: SkyCarPilotPlace.Plan, size: Vector3): boolean
+		return SkyCarPilotPlace.walkCorridor(plan, 0, { x = size.X, y = size.Y, z = size.Z }, sweepVisitor(size))
+	end
+
+	function probe.sweep(points: { SkyCarTypes.Vec }, size: Vector3, rotation: CFrame?): boolean
+		local visit = sweepVisitor(size, rotation)
+		for _, point in points do
+			if not visit(point) then
+				return false
 			end
 		end
 		return true

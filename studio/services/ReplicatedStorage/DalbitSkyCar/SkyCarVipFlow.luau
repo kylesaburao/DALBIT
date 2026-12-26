@@ -7,7 +7,7 @@
 -- Phases (the boards' 1 to 8):
 --   Rest        slot 1 SUMMON SKY CAR; slot 2 SEND AWAY while the player has a car out, GET VIP for a player who may not
 --               fly (SUMMON Unavailable then); SUMMON Unavailable with the clock while the cooldown runs (SEND AWAY live)
---   Summoning   SUMMON pressed: pending, no second press, endsAt the server's Section or Failed (or Kit.SkyCar.Hud.PendingMax)
+--   Summoning   SUMMON pressed: pending, no second press, ends with an assigned car on cooldown or Summon failure (or Kit.SkyCar.Hud.PendingMax)
 --   Sending     SEND AWAY pressed (instant, no confirm, item 47): pending endsAt the Section that says no car is out
 --   Sent        CAR SENT AWAY in slot 2 for ResultHold seconds, then Rest
 --   Refused     the refusal's words (SkyCarPilotNames.Reason, Kit.SkyCar.Screen.Failed) in slot 1 and SUMMON as the primary
@@ -27,6 +27,7 @@
 -- Names: Phase, Press, Effect, Role, Look, Kind. Types: Cfg, Flow, Show, Row.
 -- Test: tests/skycar_vip_flow.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarVipFlow. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarVipFlow.luau.
+local SkyCarPilotNames = require("./SkyCarPilotNames")
 local SkyCarPilotRemote = require("./SkyCarPilotRemote")
 local SkyCarPilotRules = require("./SkyCarPilotRules")
 
@@ -81,6 +82,7 @@ local Press: { Summon: Press, SendAway: Press, GetVip: Press } =
 local Role = table.freeze({ Primary = "Primary" :: Role, Secondary = "Secondary" :: Role, Robux = "Robux" :: Role })
 local Look = table.freeze({ Rest = "Rest" :: Look, Unavailable = "Unavailable" :: Look, Pending = "Pending" :: Look })
 local Kind = table.freeze({ Button = "Button" :: Kind, Notice = "Notice" :: Kind, Empty = "Empty" :: Kind })
+local VERB = SkyCarPilotNames.Verb
 local SECTION = SkyCarPilotRules.Summon
 local SECONDS_PER_MINUTE = 60
 
@@ -110,7 +112,13 @@ function SkyCarVipFlow.section(flow: Flow, section: SkyCarPilotRemote.Section, n
 	flow.section = section
 	local carGone = not section.sendAway
 		and (flow.phase == Phase.Sending or (flow.phase == Phase.Rest and was ~= nil and was.sendAway))
-	if flow.phase == Phase.Summoning then
+	-- Section also refreshes independently. Only a running cooldown with a car acknowledges the press.
+	if
+		flow.phase == Phase.Summoning
+		and section.summon == SECTION.Wait
+		and section.readyAt > now
+		and section.car ~= nil
+	then
 		to(flow, Phase.Rest, 0)
 	elseif carGone then
 		-- the car went, by the press or on its own (sent from the staff panel, flown off after its reserve): CAR SENT AWAY
@@ -123,10 +131,10 @@ function SkyCarVipFlow.failed(flow: Flow, failed: SkyCarPilotRemote.Failed, now:
 	if words == nil then
 		return
 	end
-	if flow.phase == Phase.Summoning then
+	if flow.phase == Phase.Summoning and failed.what == VERB.Summon then
 		flow.refusal = words
 		to(flow, Phase.Refused, now + flow.cfg.hold)
-	elseif flow.phase == Phase.Sending then
+	elseif flow.phase == Phase.Sending and failed.what == VERB.SendAway then
 		to(flow, Phase.Rest, 0)
 	end
 end
