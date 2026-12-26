@@ -4,6 +4,7 @@
 -- and hears Eat's bites. FoodTablets builds it and hands it the Eat API once Eat connects (FoodHooks.eatConnected).
 --
 --   EatMomentsWorld.new(m, world) -> EatMomentsWorld   m: { Kit }; world: FoodWorld's (its remotes folder)
+--   watchProfile(scope, api, book) refreshes committed membership on load and save until profile close
 --   watchBooks(players, scope, send) owns each CharacterAdded connection until departure or scope cleanup
 --   stop()                      lets go of the connections made here (they otherwise last as long as the server script)
 --   eatConnected(eat, meals)    Eat has connected: every bite with an ActInfo (eat.onAct's 4th argument) gets its moment;
@@ -14,8 +15,7 @@
 -- profile a bite still gets its moment and a wrap its name, and the book and the PERFECT pay wait for the profile (warned
 -- once). The SSAM MASTER badge is Kit.Food.Wraps.BadgeId (0 until the user makes it: none is awarded), awarded in pcall
 -- with Kit.Food.Wraps.BadgeTries tries BadgeGap seconds apart.
--- Values: Kit.Food.Eat.React (and Word), Kit.Food.Wraps (Classics, BadgeId, BadgeTries, BadgeGap), Kit.Profile (Earn,
--- ToastWords).
+-- Values: Kit.Food.Eat.React (and Word), Kit.Food.Wraps (Classics, BadgeId, BadgeTries, BadgeGap), Kit.Profile.Earn.Perfect.
 -- ModuleScript at ServerScriptService.DalbitFood.EatMomentsWorld. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/EatMomentsWorld.luau.
 local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames")
@@ -67,6 +67,12 @@ function EatMomentsWorldModule.watchBooks(players: Inst, scope: BookScope, send:
 	end
 end
 
+function EatMomentsWorldModule.watchProfile(scope: BookScope, api: FoodProfile.ProfileApi, book: FoodWraps.FoodWraps)
+	scope:add(api.loaded:Connect(book.refresh))
+	scope:add(api.refreshed:Connect(book.refresh))
+	scope:add(api.closed:Connect(book.forget))
+end
+
 function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 	local Kit = m.Kit
 	local E, W, P = Kit.Food.Eat, Kit.Food.Wraps, Kit.Profile
@@ -100,20 +106,16 @@ function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 	local scope = Scope.new()
 	local biteMoment, wrapBook = remote(EatDepthNames.REMOTE.BiteMoment), remote(EatDepthNames.REMOTE.WrapBook)
 
-	-- ProfileApi, looked for until it is there; its loaded signal sends a player their book
+	-- ProfileApi, looked for until it is there; load and save may both signal the same committed book
 	local api: FoodProfile.ProfileApi? = nil
 	local wraps: FoodWraps.FoodWraps? = nil
 	local function profile(): FoodProfile.ProfileApi?
 		if api == nil then
 			api = FoodProfile.find(sayOnce)
 			local found = api
-			if found ~= nil then
-				scope:add(found.loaded:Connect(function(player: Inst)
-					local book = wraps
-					if book ~= nil then
-						book.send(player)
-					end
-				end))
+			local book = wraps
+			if found ~= nil and book ~= nil then
+				EatMomentsWorldModule.watchProfile(scope, found, book)
 			end
 		end
 		return api
@@ -140,8 +142,6 @@ function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 
 	local book = FoodWraps.new({
 		classics = W.Classics,
-		points = P.Earn.Wrap,
-		word = P.ToastWords.Wrap,
 		read = function(player: Inst): FoodProfile.Read?
 			local found = profile()
 			return if found ~= nil then found.read(player) else nil
@@ -150,17 +150,9 @@ function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 			local found = profile()
 			return if found ~= nil then found.section(player, EatDepthNames.SECTION.Wraps) else nil
 		end,
-		setSection = function(player: Inst, data: { [string]: any }): boolean
+		discoverWrap = function(player: Inst, id: string): boolean
 			local found = profile()
-			return found ~= nil and found.setSection(player, EatDepthNames.SECTION.Wraps, data)
-		end,
-		grant = function(player: Inst, id: string, points: number, word: string): boolean
-			local found = profile()
-			return found ~= nil and found.grantPlay(player, id, points, word)
-		end,
-		bump = function(player: Inst, stat: string, delta: number): boolean
-			local found = profile()
-			return found ~= nil and found.bump(player, stat, delta)
+			return found ~= nil and found.discoverWrap(player, id)
 		end,
 		badge = awardBadge,
 		send = function(player: Inst, ids: { string })

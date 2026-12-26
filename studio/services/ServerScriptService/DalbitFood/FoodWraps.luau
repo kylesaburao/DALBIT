@@ -1,25 +1,11 @@
 --!strict
--- The wrap book's keeper (brief 74 items 6 to 8; part of the food loop). A player's book is the classic wraps they have
--- made, saved in the profile (the section EatDepthNames.SECTION.Wraps, { found = { [classic id] = true } }). It reads a
--- bite's ActInfo, finds the classic a wrap makes (WrapRules.match over its contents and sauce) and, for a classic new to
--- the player, saves it, pays NEW WRAP MOON, counts it toward SSAM MASTER and sends the book to its player. Pure Luau with
--- no Roblox API: the runtime (EatMomentsWorld) passes its deps in, so tests drive it offline.
---
---   FoodWraps.new(deps) -> FoodWraps   deps: { classics (Kit.Food.Wraps.Classics), points (Kit.Profile.Earn.Wrap), word
---       (Kit.Profile.ToastWords.Wrap), read(player) -> FoodProfile.Read? (profile authority and mode), section(player) ->
---       { [string]: any }? (ProfileApi.section for the book's name), setSection(player, data) -> boolean, grant(player, id,
---       points, word) -> boolean (a play grant), bump(player, stat, delta) -> boolean, badge(player) (the SSAM MASTER
---       badge, called once with the last classic), send(player, found) (WrapBook: the found ids in book order), say(why)
---       (warned once per reason by the caller) }
---   discover(player, info) -> boolean   the first bite (info.first) of a wrap (info.kind Wrap) that makes a classic the
---       player had not found: saved, paid (id EatDepthNames.GRANT.Wrap .. the classic's id: once ever), counted, sent; true.
---       False for any other bite, a free wrap, a classic already found, a player without an authoritative or session-only profile (said once: the wrap
---       still shows its name) or a save that did not land (then nothing is paid)
---   found(player) -> { string }?   the ids the player has found, in book order; nil without an authoritative or session-only profile
---   send(player)                  sends the player their book (WrapBook), nothing without an authoritative or session-only profile
--- Values: Kit.Food.Wraps.Classics, Kit.Profile.Earn.Wrap, Kit.Profile.ToastWords.Wrap.
--- Types: Deps, FoodWraps. ModuleScript at ServerScriptService.DalbitFood.FoodWraps. Mirror of
--- studio/services/ServerScriptService/DalbitFood/FoodWraps.luau.
+-- Food validates classic first bites. Profile owns discovery, deduplication, pay and counting.
+--   FoodWraps.new(deps) uses Kit.Food.Wraps.Classics and EatMomentsWorld's profile and presentation adapters.
+--   discover(player, info) reports novelty for the immediate bite reaction only. An uncertain bite can
+--       still enter the profile ledger without announcing novelty or changing the visible book.
+--   found(player) returns committed or session-only ids in catalogue order, nil without authority.
+--   refresh(player) publishes initial or changed membership and reconciles SSAM MASTER once per player.
+--   send(player) also resends unchanged membership for a new character. forget(player) ends that lifetime.
 local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames")
 local EatHold = require("./EatHold")
 local FoodProfile = require("./FoodProfile")
@@ -30,13 +16,9 @@ type Inst = any
 
 export type Deps = {
 	classics: { WrapRules.Classic },
-	points: number,
-	word: string,
 	read: (player: Inst) -> FoodProfile.Read?,
 	section: (player: Inst) -> { [string]: any }?,
-	setSection: (player: Inst, data: { [string]: any }) -> boolean,
-	grant: (player: Inst, id: string, points: number, word: string) -> boolean,
-	bump: (player: Inst, stat: string, delta: number) -> boolean,
+	discoverWrap: (player: Inst, id: string) -> boolean,
 	badge: (player: Inst) -> (),
 	send: (player: Inst, found: { string }) -> (),
 	say: (why: string) -> (),
@@ -45,51 +27,59 @@ export type FoodWraps = {
 	discover: (player: Inst, info: EatHold.ActInfo) -> boolean,
 	found: (player: Inst) -> { string }?,
 	send: (player: Inst) -> (),
+	refresh: (player: Inst) -> (),
+	forget: (player: Inst) -> (),
 }
-
-local SECTION, STAT, GRANT = EatDepthNames.SECTION, EatDepthNames.STAT, EatDepthNames.GRANT
 
 local FoodWrapsModule = {}
 
+local function sameBook(previous: { string }?, ids: { string }): boolean
+	if previous == nil or #previous ~= #ids then
+		return false
+	end
+	for i, id in ids do
+		if previous[i] ~= id then
+			return false
+		end
+	end
+	return true
+end
+
 function FoodWrapsModule.new(deps: Deps): FoodWraps
-	-- the saved ids as a set (a copy), then the ids in book order
-	-- A failed load still allows play, but its empty view cannot replace a saved book.
-	local function savedSet(player: Inst): { [string]: boolean }?
+	local published: { [Inst]: { string } } = {}
+
+	local function found(player: Inst): { string }?
 		if not FoodProfile.canReadSections(deps.read(player)) then
 			return nil
 		end
-		local out: { [string]: boolean } = {}
 		local data = deps.section(player)
-		local ids = if data ~= nil then data[SECTION.Found] else nil
+		local ids = if data ~= nil then data[EatDepthNames.SECTION.Found] else nil
+		local out: { string } = {}
 		if type(ids) == "table" then
-			for id, on in ids do
-				if on == true then
-					out[tostring(id)] = true
+			for _, row in WrapRules.book(ids, deps.classics) do
+				if row.found then
+					table.insert(out, row.id)
 				end
 			end
 		end
 		return out
 	end
-	local function inBookOrder(set: { [string]: boolean }): { string }
-		local out: { string } = {}
-		for _, row in WrapRules.book(set, deps.classics) do
-			if row.found then
-				table.insert(out, row.id)
-			end
-		end
-		return out
-	end
 
-	local function found(player: Inst): { string }?
-		local set = savedSet(player)
-		return if set ~= nil then inBookOrder(set) else nil
-	end
-
-	local function send(player: Inst)
+	local function publish(player: Inst, resend: boolean)
 		local ids = found(player)
-		if ids ~= nil then
-			deps.send(player, ids)
+		local previous = published[player]
+		if ids == nil or (not resend and sameBook(previous, ids)) then
+			return
 		end
+		published[player] = ids
+		if #ids == #deps.classics and (previous == nil or #previous < #ids) then
+			deps.badge(player)
+		end
+		deps.send(player, ids)
+	end
+
+	local function refresh(player: Inst)
+		publish(player, false)
 	end
 
 	local function discover(player: Inst, info: EatHold.ActInfo): boolean
@@ -104,30 +94,29 @@ function FoodWrapsModule.new(deps: Deps): FoodWraps
 		if id == nil then
 			return false
 		end
-		local set = savedSet(player)
-		if set == nil then
-			deps.say("a classic wrap was made by a player whose profile is not loaded: not saved or paid")
+		local view = deps.read(player)
+		if view == nil then
+			deps.say("a classic wrap was made by a player without a ready profile: not saved or paid")
 			return false
 		end
-		if set[id] == true then
-			return false
+		local isNew = deps.discoverWrap(player, id)
+		if isNew and view.sessionOnly then
+			refresh(player)
 		end
-		set[id] = true
-		if not deps.setSection(player, { [SECTION.Found] = set }) then
-			deps.say("the wrap book did not save " .. id .. ": not paid")
-			return false
-		end
-		deps.grant(player, GRANT.Wrap .. id, deps.points, deps.word)
-		deps.bump(player, STAT.WrapsFound, 1)
-		local ids = inBookOrder(set)
-		if #ids == #deps.classics then
-			deps.badge(player)
-		end
-		deps.send(player, ids)
-		return true
+		return isNew and FoodProfile.canReadSections(view)
 	end
 
-	return { discover = discover, found = found, send = send }
+	return {
+		discover = discover,
+		found = found,
+		refresh = refresh,
+		send = function(player: Inst)
+			publish(player, true)
+		end,
+		forget = function(player: Inst)
+			published[player] = nil
+		end,
+	}
 end
 
 return table.freeze(FoodWrapsModule)

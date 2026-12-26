@@ -7,7 +7,7 @@
 --       (Kit.Profile.Earn.Perfect), playerOf(char) -> player? (nil for an NPC diner), notePerfect(player) ->
 --       string? (the meal's `<mealId>:<n>` for one more PERFECT piece, nil with no meal or at Kit.Profile.Perfect.Cap:
 --       FoodMeals.notePerfect), grant(player, id, points) -> boolean (a play grant with no toast), newWrap(player, info) ->
---       boolean (FoodWraps.discover: whether the bite's wrap is a classic the player had not found), fire(char, moment)
+--       boolean (FoodWraps.discover: novelty known at the bite, never replayed on profile recovery), fire(char, moment)
 --       (BiteMoment to all clients) }
 --   onAct(char, act, item, info?)   an act: with no info (a sip, a pick, a pour) nothing is said; a bite by a player gets
 --       one Moment through deps.fire. The act is Eat.onAct's listener, so it is spawned apart from the eater
@@ -17,7 +17,7 @@
 --   EatMoments.reactionOf(info, cfg) -> string?   the Kit.Food.Eat.React.Sounds key the others hear at the eater: Burnt
 --       gives Grimace, PERFECT gives Nod (cfg.Order), nil for none. It asks ToolReact.reaction, so the
 --       order of reactions has one home
--- A bite's Moment: NewWrap when it is the first bite of a classic wrap new to the player (its reaction the Sounds key
+-- A bite's Moment: NewWrap when it is the first bite of a classic wrap known to be new to the player (its reaction the Sounds key
 -- NewWrap), else Perfect when EatMoments.perfect, else Bite. A PERFECT bite is still named Perfect after the meal's cap
 -- or with no profile: the cap and the profile limit the pay, never the word. The grant id is
 -- EatDepthNames.GRANT.Perfect .. notePerfect's `<mealId>:<n>`, so each piece pays once.
