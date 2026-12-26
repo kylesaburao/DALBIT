@@ -12,10 +12,14 @@ assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/
 local KitLoad = require("../../../../npc/tests/kitload")
 local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../../../build/Plan"))
 local EatDepthNames = require("../../../ReplicatedStorage/DalbitFood/EatDepthNames")
+local ProfileRules = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules")
+local Catalogue = require("../../../../build/Catalogue")
+local FoodProfile = require("../FoodProfile")
 local FoodWraps = require("../FoodWraps")
 local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local WrapRules = require("../../../ReplicatedStorage/DalbitFood/WrapRules")
 
+local R = ProfileRules.new(Kit.Profile, Catalogue, Kit.Celeb.Stars)
 local CLASSICS = Kit.Food.Wraps.Classics
 local SECTION, STAT, SAUCE = EatDepthNames.SECTION, EatDepthNames.STAT, EatDepthNames.SAUCE
 
@@ -39,7 +43,12 @@ local function eq(actual: any, expected: any, what: string?)
 end
 
 -- the profile's side of the stand-ins: the book it holds, whether it is loaded and whether a save lands
-type State = { saved: { [string]: boolean }, loaded: boolean, saves: boolean }
+type State = {
+	session: typeof(ProfileRules.session("", nil, false)),
+	available: boolean,
+	sessionOnly: boolean,
+	saves: boolean,
+}
 type Harness = {
 	wraps: FoodWraps.FoodWraps,
 	state: State,
@@ -103,27 +112,38 @@ end)
 
 local PLAYER = { UserId = 1 }
 
--- the keeper over stand-ins: `saved` is the book as the profile holds it
+local function profileWith(saved: { [string]: boolean })
+	local stored = ProfileRules.fresh()
+	stored.sections[SECTION.Wraps] = { [SECTION.Found] = saved }
+	return stored
+end
+
 local function harness(saved: { [string]: boolean }?): Harness
-	local state: State = { saved = saved or {}, loaded = true, saves = true }
+	local state: State = {
+		session = ProfileRules.session("diner", profileWith(saved or {}), true),
+		available = true,
+		sessionOnly = false,
+		saves = true,
+	}
 	local grants: { { any } }, bumps: { { any } }, badges: { number } = {}, {}, {}
 	local sent: { { string } }, said: { string } = {}, {}
 	local wraps = FoodWraps.new({
 		classics = CLASSICS,
 		points = Kit.Profile.Earn.Wrap,
 		word = Kit.Profile.ToastWords.Wrap,
-		loaded = function(_player: any): boolean
-			return state.loaded
+		read = function(_player: any): FoodProfile.Read?
+			return if state.available
+				then { authoritative = state.session.ledger.loaded, sessionOnly = state.sessionOnly }
+				else nil
 		end,
 		section = function(_player: any): { [string]: any }?
-			return { [SECTION.Found] = state.saved }
+			return ProfileRules.section(state.session, SECTION.Wraps, R)
 		end,
 		setSection = function(_player: any, data: { [string]: any }): boolean
 			if not state.saves then
 				return false
 			end
-			state.saved = data[SECTION.Found]
-			return true
+			return (ProfileRules.setSection(state.session, SECTION.Wraps, data, R))
 		end,
 		grant = function(player: any, id: string, points: number, word: string): boolean
 			table.insert(grants, { player, id, points, word })
@@ -178,7 +198,7 @@ test("a new classic is saved, paid once, counted and sent", function()
 	local h = harness()
 	local id = CLASSICS[1].id
 	eq(h.wraps.discover(PLAYER, biteOf(id)), true, "new")
-	eq(h.state.saved[id], true, "saved")
+	eq(ProfileRules.section(h.state.session, SECTION.Wraps, R)[SECTION.Found][id], true, "saved")
 	eq(#h.grants, 1, "one grant")
 	eq(h.grants[1][2], EatDepthNames.GRANT.Wrap .. id, "its id")
 	eq(h.grants[1][3], Kit.Profile.Earn.Wrap, "points")
@@ -225,17 +245,71 @@ test("later bites, a free wrap, a wrong sauce and a bite of another kind are not
 	eq(h.wraps.discover(PLAYER, piece), false, "a piece")
 	eq(h.wraps.discover(PLAYER, { kind = Hand.ITEM.Wrap, first = true }), false, "no contents")
 	eq(#h.grants, 0, "no grants")
-	eq(next(h.state.saved), nil, "nothing saved")
+	eq(next(h.state.session.ledger.entries), nil, "nothing saved")
 end)
 
 test("with no loaded profile nothing is saved or paid, and it is said", function()
 	-- catches a discovery lost silently, or paid with no book to remember it
 	local h = harness()
-	h.state.loaded = false
+	h.state.available = false
 	eq(h.wraps.discover(PLAYER, biteOf(CLASSICS[1].id)), false, "refused")
 	eq(#h.grants, 0, "no grant")
 	eq(#h.said, 1, "said")
 	eq(h.wraps.found(PLAYER), nil, "no book")
+end)
+
+for _, saveFirst in { false, true } do
+	test(
+		"failed load skips known and new classics until " .. (if saveFirst then "another save" else "retry"),
+		function()
+			local a, b, c = CLASSICS[1].id, CLASSICS[2].id, CLASSICS[3].id
+			local stored = profileWith({ [a] = true, [b] = true })
+			local h = harness()
+			local session = ProfileRules.session("returning", nil, false)
+			h.state.session = session
+			eq(h.wraps.discover(PLAYER, biteOf(a)), false, "unknown history for A")
+			eq(h.wraps.discover(PLAYER, biteOf(c)), false, "unknown history for C")
+			h.wraps.send(PLAYER)
+			eq(h.wraps.found(PLAYER), nil, "no provisional book")
+			eq(#session.ledger.entries, 0, "no replacement")
+			eq(#h.sent + #h.grants + #h.bumps + #h.badges, 0, "no effects")
+			if saveFirst then
+				assert(ProfileRules.count(session, STAT.WrapsFound, 1, 0, R))
+				local merged, _, refused = ProfileRules.merge(stored, session.ledger, R)
+				ProfileRules.saved(session, merged, #session.ledger.entries, refused)
+				stored = merged
+			else
+				ProfileRules.loaded(session, stored)
+			end
+			h.wraps.send(PLAYER)
+			eq(#h.sent[1], 2, "no replay")
+			eq(h.sent[1][1], a, "A retained")
+			eq(h.sent[1][2], b, "B retained")
+			eq(h.wraps.discover(PLAYER, biteOf(a)), false, "A known without grant history")
+			eq(h.wraps.discover(PLAYER, biteOf(c)), true, "new C")
+			eq(h.wraps.discover(PLAYER, biteOf(c)), false, "C known")
+			local book = ProfileRules.merge(stored, session.ledger, R).sections[SECTION.Wraps][SECTION.Found]
+			eq(book[a], true, "A saved")
+			eq(book[b], true, "B saved")
+			eq(book[c], true, "C saved")
+			eq(#h.sent, 2, "one update")
+			eq(#h.grants, 1, "one grant")
+			eq(h.grants[1][2], EatDepthNames.GRANT.Wrap .. c, "only C")
+			eq(#h.bumps, 1, "one count")
+		end
+	)
+end
+
+test("session-only profiles can discover without a backing store", function()
+	local h = harness()
+	h.state.session = ProfileRules.session("offline", nil, false)
+	h.state.sessionOnly = true
+	local id = CLASSICS[1].id
+	eq(h.wraps.discover(PLAYER, biteOf(id)), true, "new")
+	eq(h.wraps.discover(PLAYER, biteOf(id)), false, "known")
+	eq(h.sent[1][1], id, "sent")
+	eq(#h.grants, 1, "one grant")
+	eq(#h.bumps, 1, "one count")
 end)
 
 test("a save that did not land pays nothing", function()

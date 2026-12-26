@@ -142,9 +142,9 @@ function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 		classics = W.Classics,
 		points = P.Earn.Wrap,
 		word = P.ToastWords.Wrap,
-		loaded = function(player: Inst): boolean
+		read = function(player: Inst): FoodProfile.Read?
 			local found = profile()
-			return found ~= nil and found.read(player) ~= nil
+			return if found ~= nil then found.read(player) else nil
 		end,
 		section = function(player: Inst): { [string]: any }?
 			local found = profile()
