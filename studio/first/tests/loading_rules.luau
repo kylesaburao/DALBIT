@@ -178,6 +178,116 @@ test("arrival keeps the Kit dissolve unless reduced motion is on", function()
 	eq(LoadingRules.fadeTime(L.FadeTime, true), 0, "no fade")
 end)
 
+test("bootstrap is the same Kit.Loading source", function()
+	local bootstrap = require("../KitLoading")()
+	for key, value in bootstrap do
+		eq(L[key], value, tostring(key))
+	end
+end)
+
+-- Each step resumes the real worker once. Timeouts run independently while
+-- the worker is suspended in the HUD require, just as on the client.
+local function lifecycle(block: string, reduced: boolean)
+	local now, mounts, shows, fades, closes = 0, 0, 0, 0, 0
+	local timers: { { at: number, fire: () -> () } } = {}
+	local resume = function() end
+	local duration = LoadingRules.fadeTime(L.FadeTime, reduced)
+	LoadingRules.run({
+		now = function()
+			return now
+		end,
+		after = function(delay, fn)
+			table.insert(timers, { at = now + delay, fire = fn })
+		end,
+		spawn = function(fn)
+			local worker = coroutine.create(fn)
+			resume = function()
+				if coroutine.status(worker) == "suspended" then
+					local ok, message = coroutine.resume(worker)
+					if not ok then
+						error(tostring(message))
+					end
+				end
+			end
+			resume()
+		end,
+		step = function()
+			coroutine.yield()
+		end,
+		playerGui = function()
+			return block ~= "gui" or now >= L.MaxWait
+		end,
+		mount = function()
+			mounts += 1
+		end,
+		loaded = function()
+			return block ~= "game" or now >= L.MaxWait
+		end,
+		load = function()
+			if block == "require" then
+				coroutine.yield()
+			end
+			if block == "error" then
+				error("require failed")
+			end
+			return block ~= "missing"
+		end,
+		show = function()
+			shows += 1
+			return duration + L.HoldTime
+		end,
+		ready = function()
+			return ready(true, true, block == "floor", block == "seat" or now >= L.MaxWait)
+		end,
+		fade = function()
+			fades += 1
+			return duration
+		end,
+		destroy = function()
+			closes += 1
+		end,
+		report = function() end,
+	}, L.MaxWait)
+	local function advance(at: number)
+		now = at
+		for _, timer in timers do
+			if timer.at <= now then
+				timer.fire()
+			end
+		end
+	end
+	eq(mounts, if block == "gui" then 0 else 1, "mount")
+	if block == "floor" or block == "seat" then
+		resume()
+		eq(fades, 0, "held")
+		advance(duration + L.HoldTime)
+		resume()
+		eq(fades, 1, "fade starts")
+		eq(closes, if reduced then 1 else 0, "reduced motion closes immediately")
+		advance(duration + L.HoldTime + duration)
+		eq(closes, 1, "fade deadline without a completion event")
+	elseif block == "missing" or block == "error" then
+		eq(closes, 1, "failed startup")
+	end
+	if block == "race" then
+		now = L.MaxWait
+		resume()
+	end
+	advance(L.MaxWait)
+	eq(closes, 1, "independent timeout")
+	resume()
+	eq(closes, 1, "no duplicate teardown")
+	eq(mounts, if block == "gui" then 0 else 1, "late GUI")
+	eq(shows, if block == "seat" or block == "floor" or block == "race" then 1 else 0, "late wordmark")
+	eq(fades, if block == "seat" or block == "floor" then 1 else 0, "late readiness")
+end
+
+for _, stage in { "gui", "game", "require", "error", "missing", "race", "seat", "floor" } do
+	test("loading lifetime: " .. stage, function()
+		lifecycle(stage, stage == "seat")
+	end)
+end
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("loading_rules: " .. #failed .. " failed: " .. table.concat(failed, ", "))
