@@ -66,6 +66,11 @@
 --                               -- stand-ins (list: { { key, anchor, pivot, size } }); it returns the keys it refused,
 --                               -- key -> "taken"
 --
+-- Group keys own orders. The same key addresses the primary surface. Extra surface IDs are internal.
+--   Tables.surfaces(), surfaceSeats(id), surface(id)   local registry for Spots and staff
+--   Tables.destination(player,key)  authorized tablet destination, seated or standing
+--   Tables.destinationFor(key,seat?)   server resolution without a player (staff and NPCs)
+--   Tables.current(d)   same anchor, geometry and seat, independent of diner reach
 -- Classes and access (C8; Kit.Food.Table.Class, Kit.Food.Open):
 --   Tables.CLASS                -- Kit.Food.Table.Class: Assigned, Open
 --   Tables.SCREEN               -- the tablet's Screen values (TabletScreen.SCREEN, their one definition)
@@ -113,7 +118,7 @@ local FoodNames = require("./FoodNames")
 local FoodRules = require("./FoodRules")
 local RIG, MODULE = FoodNames.RIG, FoodNames.MODULE
 -- the shared module FoodNames does not name
-local NAMES = table.freeze({ TabletScreen = "TabletScreen" })
+local NAMES = table.freeze({ TabletScreen = "TabletScreen", LifeGeo = "LifeGeo" })
 local shared = if here ~= nil then game:GetService("ReplicatedStorage"):WaitForChild(MODULE.Shared) else nil
 local Grill: GrillT = require(
 	if shared ~= nil then shared:WaitForChild(MODULE.Grill) else "../../ReplicatedStorage/DalbitFood/Grill"
@@ -126,6 +131,8 @@ local TabletScreen: TabletScreenT = require(
 -- reports only real problems
 type Inst = any
 
+local TableSurfaces = require("./TableSurfaces")
+export type Destination = TableSurfaces.Destination
 local Tables = {}
 
 export type Class = string
@@ -137,19 +144,14 @@ export type OpenCfg = { Reach: number, StillSpeed: number }
 
 type Entry = { key: string, part: Inst, seats: { Inst }, size: string, grill: Inst, model: Inst? }
 export type SetDown = { key: string, anchor: Inst, pivot: Inst, size: Inst }
-type Place = {
-	key: string,
-	place: string,
-	anchor: Inst,
-	seats: { Inst },
-	name: string?,
-	tablet: boolean?,
-	class: Class?,
-}
+type Place = TableSurfaces.Place
+type FloorAt = (Vector3) -> string?
+local floorAt: FloorAt? = nil
+local registry = TableSurfaces.new()
 
 local T: any, grillCfg: any, N: any, M: any, O: any, MOTION: any = nil, nil, nil, nil, nil, nil
 local entries: { [string]: Entry } = {}
-local placeEntries: { [string]: Place } = {}
+local placeEntries = registry.groups
 local setDownEntries: { [string]: SetDown } = {}
 local seatKey: { [Inst]: string } = {}
 local connections: { RBXScriptConnection } = {}
@@ -158,7 +160,8 @@ Tables.SCREEN = TabletScreen.SCREEN
 -- the classes are Kit's: on the server from the first require (the end of this file), offline once configure is called
 Tables.CLASS = nil :: Classes?
 
-function Tables.configure(t: any, g: any, names: any, menu: any?, open: any?, motion: any?)
+function Tables.configure(t: any, g: any, names: any, menu: any?, open: any?, motion: any?, floor: FloorAt?)
+	floorAt = floor
 	T, grillCfg, N, M = t, g, names, menu
 	if open ~= nil then
 		O = open
@@ -173,7 +176,8 @@ end
 
 function Tables.reset()
 	table.clear(entries)
-	table.clear(placeEntries)
+	registry = TableSurfaces.new()
+	placeEntries = registry.groups
 	table.clear(setDownEntries)
 	table.clear(seatKey)
 end
@@ -182,7 +186,7 @@ end
 -- (nil, "taken")
 function Tables.add(key: string, part: Inst, seats: { Inst }, size: string, model: Inst?): (Entry?, string?)
 	local old = entries[key]
-	if (old ~= nil and old.part ~= part) or placeEntries[key] ~= nil then
+	if (old ~= nil and old.part ~= part) or registry.tops[key] ~= nil then
 		return nil, "taken"
 	end
 	if old ~= nil then
@@ -212,42 +216,14 @@ end
 -- the places now, as the registry's: a key a grill holds, or one an earlier record in `list` took, is refused unless
 -- the registered place's own anchor carries it (that one is kept); a seat a grill holds stays the grill's
 function Tables.setPlaces(list: { Place }): { [string]: string }
-	local refused: { [string]: string }, keep: { [string]: Place } = {}, {}
-	for _, r in list do
-		local old = placeEntries[r.key]
-		local kept = keep[r.key]
-		local wins = kept == nil or (old ~= nil and old.anchor == r.anchor and kept.anchor ~= r.anchor)
-		if entries[r.key] == nil and wins then
-			if kept ~= nil then
-				refused[r.key] = "taken"
-			end
-			keep[r.key] = r
-		else
-			refused[r.key] = "taken"
-		end
-	end
-	for seat, key in seatKey do
-		if placeEntries[key] ~= nil then
+	for seat in registry.atSeat do
+		if entries[seatKey[seat]] == nil then
 			seatKey[seat] = nil
 		end
 	end
-	table.clear(placeEntries)
-	for key, r in keep do
-		placeEntries[key] = {
-			key = key,
-			place = r.place,
-			anchor = r.anchor,
-			seats = r.seats,
-			name = r.name,
-			tablet = r.tablet ~= false,
-			class = r.class,
-		}
-		for _, seat in r.seats do
-			if seatKey[seat] == nil then
-				seatKey[seat] = key
-			end
-		end
-	end
+	local refused
+	registry, refused = TableSurfaces.collect(registry, list, entries, seatKey)
+	placeEntries = registry.groups
 	return refused
 end
 
@@ -258,7 +234,7 @@ function Tables.setSetDowns(list: { SetDown }): { [string]: string }
 	for _, r in list do
 		local old, kept = setDownEntries[r.key], keep[r.key]
 		local wins = kept == nil or (old ~= nil and old.anchor == r.anchor and kept.anchor ~= r.anchor)
-		if entries[r.key] == nil and placeEntries[r.key] == nil and wins then
+		if entries[r.key] == nil and registry.tops[r.key] == nil and wins then
 			if kept ~= nil then
 				refused[r.key] = "taken"
 			end
@@ -287,6 +263,48 @@ function Tables.setDownOf(key: string): SetDown?
 	return setDownEntries[key]
 end
 
+function Tables.surfaces(): { string }
+	local ids: { string } = {}
+	for id in registry.tops do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	return ids
+end
+
+function Tables.surfaceSeats(id: string): { Seat }
+	local top = registry.tops[id]
+	return if top ~= nil then top.seats else {}
+end
+
+function Tables.surface(id: string): Destination?
+	return TableSurfaces.surface(registry, id, nil)
+end
+
+function Tables.current(d: Destination): boolean
+	return TableSurfaces.current(registry, d)
+		and (
+			here == nil
+			or (
+				d.anchor:IsDescendantOf(workspace)
+				and d.anchor:HasTag(T.TabletPlaceTag)
+				and (d.seat == nil or d.seat:IsDescendantOf(workspace))
+			)
+		)
+end
+
+function Tables.destinationFor(key: string, seat: Seat?): Destination?
+	local id = if seat ~= nil then registry.atSeat[seat] else key
+	local d = if id ~= nil then TableSurfaces.surface(registry, id, seat) else nil
+	if d == nil or d.key ~= key or not Tables.current(d) then
+		return nil
+	end
+	if seat == nil and (not d.tablet or d.class ~= T.Class.Open or d.size.X <= 0 or d.size.Z <= 0) then
+		return nil
+	end
+	return d
+end
+
 function Tables.places(): { string }
 	local out = {}
 	for key in placeEntries do
@@ -302,7 +320,7 @@ function Tables.placeOf(key: string): string?
 end
 
 function Tables.anchorOf(key: string): Inst?
-	local e = placeEntries[key]
+	local e = registry.tops[key]
 	return if e ~= nil then e.anchor else nil
 end
 
@@ -463,7 +481,7 @@ function Tables.classOf(key: string): Class?
 	if entries[key] ~= nil then
 		return C.Assigned
 	end
-	local e = placeEntries[key]
+	local e = registry.tops[key]
 	if e == nil then
 		return if setDownEntries[key] ~= nil then C.Open else nil
 	end
@@ -493,6 +511,10 @@ function Tables.boxOf(key: string): Box?
 	if setDown ~= nil then
 		return frameBox(setDown.pivot, setDown.size)
 	end
+	local top = registry.tops[key]
+	if top ~= nil and top.pivot ~= nil and top.size ~= nil then
+		return frameBox(top.pivot, top.size)
+	end
 	local anchor = Tables.anchorOf(key)
 	if anchor == nil then
 		return nil
@@ -509,17 +531,26 @@ end
 local function seatedAt(character: Inst, key: string): boolean
 	local humanoid = if character ~= nil then character:FindFirstChildOfClass(RIG.Humanoid) else nil
 	local seat = if humanoid ~= nil then humanoid.SeatPart else nil
-	return seat ~= nil and seatKey[seat] == key
+	return seat ~= nil and (seatKey[seat] == key or registry.atSeat[seat] == key)
 end
 
 -- the root's flat distance to key's edge and its flat speed, or nil (no root, no footprint)
-local function rootFacts(character: Inst, key: string): (number?, number?)
+local function rootFacts(character: Inst, key: string, checkFloor: boolean): (number?, number?)
 	local root = if character ~= nil then character:FindFirstChild(RIG.Root) else nil
 	local box = Tables.boxOf(key)
 	if root == nil or box == nil then
 		return nil, nil
 	end
 	local p, v = root.Position, root.AssemblyLinearVelocity
+	if checkFloor then
+		local top, ledge = registry.tops[key], setDownEntries[key]
+		local pivot = if top ~= nil then top.pivot elseif ledge ~= nil then ledge.pivot else nil
+		local floor = floorAt
+		local level = if floor ~= nil then floor(p) else nil
+		if pivot == nil or floor == nil or level == nil or floor(pivot.Position) ~= level then
+			return nil, nil
+		end
+	end
 	return Tables.edgeDistance(box, p.X, p.Z), math.sqrt(v.X * v.X + v.Z * v.Z)
 end
 
@@ -539,7 +570,7 @@ local function reach(character: Inst, key: string, still: boolean): boolean
 	if class == nil or O == nil then
 		return false
 	end
-	local distance, speed = rootFacts(character, key)
+	local distance, speed = rootFacts(character, key, class == classes().Open)
 	local moving = if still then (if speed ~= nil then speed else math.huge) else nil
 	return Tables.reachOf(class, seatedAt(character, key), distance, moving, O)
 end
@@ -550,7 +581,7 @@ function Tables.staffReach(character: Inst, key: string): boolean
 	if Tables.classOf(key) == nil or O == nil then
 		return false
 	end
-	local distance = rootFacts(character, key)
+	local distance = rootFacts(character, key, false)
 	return Tables.staffReachOf(distance, O)
 end
 
@@ -562,13 +593,43 @@ function Tables.inReach(character: Inst, key: string): boolean
 	return reach(character, key, true)
 end
 
+function Tables.destination(player: Player, key: string): Destination?
+	local character = player.Character
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass(RIG.Humanoid) :: Humanoid? else nil
+	if humanoid == nil then
+		return nil
+	end
+	local seat = humanoid.SeatPart
+	if seat ~= nil and (not seat:IsA("Seat") or seat.Occupant ~= humanoid) then
+		return nil
+	end
+	local d = Tables.destinationFor(key, seat :: Seat?)
+	if d == nil or (d.class == classes().Open and not Tables.near(character, d.surface)) then
+		return nil
+	end
+	return d
+end
+
+-- Loose entries live under their TABLE key. Revalidate their physical ID before using it for access.
+function Tables.entrySurface(key: string, entry: Instance): string?
+	local id = entry:GetAttribute(T.SurfaceAttribute)
+	if id == nil then
+		return key
+	end
+	local top = if type(id) == "string" then registry.tops[id] else nil
+	return if top ~= nil and top.key == key then top.surface else nil
+end
+
 function Tables.mayOrder(player: Inst, key: string): boolean
+	if registry.tops[key] ~= nil then
+		return Tables.destination(player, key) ~= nil
+	end
 	local class = Tables.classOf(key)
 	if class == nil then
 		return false
 	end
 	if class == classes().Open then
-		return Tables.near(player.Character, key)
+		return false
 	end
 	local setting = settingModule()
 	local placeKey = setting.placeOf(player)
@@ -728,7 +789,22 @@ function Tables.syncPlaces()
 	local list: { Place } = {}
 	for _, anchor in CollectionService:GetTagged(T.TabletPlaceTag) do
 		if anchor:IsA("Attachment") and anchor.Name == T.TabletPlaceName and anchor:IsDescendantOf(workspace) then
-			local r, why = FoodRules.tabletPlace(anchor:GetAttributes(), T, M)
+			local attrs = anchor:GetAttributes()
+			local r, why = FoodRules.tabletPlace(attrs, T, M)
+			local id, frame, size =
+				attrs[T.SurfaceAttribute], attrs[T.SurfaceFrameAttribute], attrs[T.SurfaceSizeAttribute]
+			if
+				id ~= nil
+				and (
+					type(id) ~= "string"
+					or id == ""
+					or #id > M.MaxKeyLength
+					or typeof(frame) ~= "CFrame"
+					or typeof(size) ~= "Vector3"
+				)
+			then
+				r, why = nil, "invalid surface"
+			end
 			if r ~= nil then
 				table.insert(list, {
 					key = r.key,
@@ -737,6 +813,9 @@ function Tables.syncPlaces()
 					name = r.name,
 					tablet = r.tablet,
 					class = classOfAnchor(anchor),
+					surface = id,
+					pivot = if id == nil then anchor.WorldCFrame else anchor.WorldCFrame * frame,
+					size = if id == nil then Vector3.zero else size,
 					seats = seatsNamed(anchor:FindFirstChild(T.TabletPlaceSeats)) or {},
 				})
 				warned[anchor] = nil
@@ -823,7 +902,18 @@ end
 function Tables.start(building: Inst)
 	local CollectionService = game:GetService("CollectionService")
 	local Kit = kit()
-	Tables.configure(Kit.Food.Table, Kit.Food.Grill, Kit.Grills, Kit.Food.Menu, Kit.Food.Open, Kit.Motion)
+	type LifeGeo = typeof(require(game.ServerScriptService.DalbitNpcs.LifeGeo))
+	local LifeGeo =
+		require(game:GetService("ServerScriptService"):WaitForChild(MODULE.Npcs):WaitForChild(NAMES.LifeGeo)) :: LifeGeo
+	Tables.configure(
+		Kit.Food.Table,
+		Kit.Food.Grill,
+		Kit.Grills,
+		Kit.Food.Menu,
+		Kit.Food.Open,
+		Kit.Motion,
+		LifeGeo.floorAt
+	)
 	local tag = N.Tag
 	for _, c in connections do
 		c:Disconnect()

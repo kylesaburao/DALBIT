@@ -76,10 +76,14 @@ function EatFoodWorld.install(world: any, m: any, deps: any)
 	end
 	function world.entriesOf(key: string): { Entry }
 		local out = {}
+		local surface = Tables.surface(key)
 		for _, name in { V.TablesFolder, Kit.Food.Table.SettingsFolder } do
 			local rootFolder = foodFolder(name)
-			for _, e in TableItems.entries(if rootFolder ~= nil then rootFolder:FindFirstChild(key) else nil) do
-				table.insert(out, e)
+			local group = if name == V.TablesFolder and surface ~= nil then surface.key else key
+			for _, e in TableItems.entries(if rootFolder ~= nil then rootFolder:FindFirstChild(group) else nil) do
+				if Tables.entrySurface(group, e) == key then
+					table.insert(out, e)
+				end
 			end
 		end
 		return out

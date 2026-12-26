@@ -27,7 +27,7 @@
 --   Lay.relayEntry(entry, toKey)   an entry laid again under toKey's Tables folder at the spot its footprint gets
 --                               (FoodRules.footprintOf), its Pivot there; one with no footprint stays, with a warning.
 --                               A stew pot's Bowl spot moves with it (SettingSpots.bowlMove)
---   Lay.clearFinished(key)      the finished dishes, glasses and plates on a table go (FoodRules.finished)
+--   Lay.clearFinished(key, surface?)      on one Open surface or the entire group, the finished dishes, glasses and plates on a table go (FoodRules.finished)
 -- Values: Kit.Food.Table, Kit.Food.Detail.Attr, Kit.Food.Models.Levels.
 local FoodNames = require("./FoodNames")
 local SettingSpots = require("./SettingSpots")
@@ -57,7 +57,7 @@ export type Lay = {
 	place: (key: string, plan: Plan, indices: { number }?) -> { Entry },
 	lay: (tray: any) -> { Entry },
 	relayEntry: (entry: Entry, toKey: string) -> (),
-	clearFinished: (key: string) -> (),
+	clearFinished: (key: string, surface: string?) -> (),
 }
 
 local FoodLay = {}
@@ -224,17 +224,18 @@ function FoodLay.new(m: any, world: any): Lay
 			return
 		end
 		local fromFolder = entry.Parent
-		TableItems.set(entry, { [A.Pivot] = TableItems.pivot(x, y, z, yaw) })
+		TableItems.set(entry, { [A.Pivot] = TableItems.pivot(x, y, z, yaw), [T.SurfaceAttribute] = TableItems.NONE })
 		entry.Parent = world.tableFolder(toKey)
 		if entry:GetAttribute(A.FoodKind) == KIND.Stew and fromFolder ~= nil then
 			SettingSpots.bowlMove(m, fromFolder.Name, toKey, entry)
 		end
 	end
 
-	local function clearFinished(key: string)
+	local function clearFinished(key: string, surface: string?)
 		for _, entry in TableItems.entries(tablesRoot:FindFirstChild(key)) do
 			if
-				FoodRules.finished(
+				(surface == nil or (Tables.entrySurface(key, entry) == surface and entry:GetAttribute(A.Held) ~= true))
+				and FoodRules.finished(
 					entry:GetAttribute(A.Level),
 					entry:GetAttribute(A.Fill),
 					entry:GetAttribute(A.Pieces),

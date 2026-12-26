@@ -4,7 +4,7 @@
 -- ProximityPrompt that opens the MENU panel (MenuServer.showMenu) for a player whose place is at that table
 -- (Setting.assigned, brief 22 item 32; their client alone shows it); and one at each tablet place's Attachment
 -- (Tables.syncPlaces; its WorldCFrame), its key the place's key and its Place the place's menu place, with the same
--- prompt for a player seated on one of its seats; built again when the Attachment, its place or its
+-- prompt for a diner authorized by Tables.destination; built again when the Attachment, its place or its
 -- Table.TabletPlaceTabletAttribute changes (none where that is false, Tables.hasTablet), destroyed when it goes. Every
 -- seat of a tablet place also carries its own MENU prompt (the tablet prompt's words and look, tagged
 -- Table.SeatPromptTag, shown to its occupant alone by ReplicatedStorage.DalbitFood.SeatMenuClient): its occupant's
@@ -215,11 +215,16 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		prompt.Triggered:Connect(function(player: Inst)
 			local character = player.Character
 			local rootPart = character and character:FindFirstChild(RIG.Root)
-			-- only the table's diners (item 32: their place is there, seated or away within its hold), or at a tablet
-			-- place (which holds no place) a player seated on its seats; the clients hide it from everyone else
-			-- (PlaceClient)
-			local mine = if Tables.placeOf(key) then world.seatOf(player) == key else Setting.assigned(player, key)
-			if mine and rootPart and (rootPart.Position - built.tablet.Position).Magnitude <= T.Distance + T.Reach then
+			-- An orderable place and the press share one authority. A stale device cannot open another top.
+			local mine = if Tables.placeOf(key) ~= nil
+				then Tables.mayOrder(player, key)
+				else Setting.assigned(player, key)
+			if
+				s.tablet == built.model
+				and mine
+				and rootPart
+				and (rootPart.Position - built.tablet.Position).Magnitude <= T.Distance + T.Reach
+			then
 				MenuServer.showMenu(player, key)
 			end
 		end)
@@ -311,7 +316,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 			end
 		end
 		local live = {}
-		for _, key in Tables.places() do
+		for _, key in Tables.surfaces() do
 			live[key] = true
 			local anchor, place = Tables.anchorOf(key), Tables.placeOf(key)
 			local tablet, class = Tables.hasTablet(key), Tables.classOf(key)
@@ -425,14 +430,26 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 			and entry:GetAttribute(A.Held) ~= true
 	end
 
-	local function loose(key: string): { Inst }
+	local function loose(key: string, surface: string?): { Inst }
 		local out = {}
 		for _, entry in TableItems.entries(world.tablesRoot:FindFirstChild(key)) do
-			if stillLoose(key, entry) then
+			if stillLoose(key, entry) and (surface == nil or Tables.entrySurface(key, entry) == surface) then
 				table.insert(out, entry)
 			end
 		end
 		return out
+	end
+
+	local function looseAt(id: string): { Inst }
+		local top = Tables.surface(id)
+		return if top ~= nil then loose(top.key, id) else loose(id)
+	end
+
+	local anchors: { [string]: Inst } = {}
+	local function activeAnchor(id: string): Inst?
+		local ledge = Tables.setDownOf(id)
+		local a = if ledge ~= nil then ledge.anchor else Tables.anchorOf(id)
+		return if a ~= nil and a:IsDescendantOf(workspace) then a else nil
 	end
 
 	local function anyoneNear(key: string): boolean
@@ -466,8 +483,10 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		if rec == nil or rec.id ~= done.id then
 			return
 		end
-		local entries = loose(key)
-		local open = Tables.classOf(key) == Tables.CLASS.Open or table.find(Tables.setDownKeys(), key) ~= nil
+		local entries = looseAt(key)
+		local open = Tables.classOf(key) == Tables.CLASS.Open
+			and anchors[key] ~= nil
+			and activeAnchor(key) == anchors[key]
 		if TableWatch.finish(rec, done.id, entries, not open or anyoneNear(key)) then
 			for _, entry in entries do
 				TableItems.remove(entry)
@@ -491,14 +510,15 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 
 	local function clearOpen(now: number)
 		local openPlaces: { string } = {}
-		for _, key in Tables.places() do
+		for _, key in Tables.surfaces() do
 			if Tables.classOf(key) == Tables.CLASS.Open then
 				table.insert(openPlaces, key)
 			end
 		end
 		local open = TableWatch.clearKeys(openPlaces, Tables.setDownKeys())
 		for key, rec in clears do
-			if not table.find(open, key) then
+			if not table.find(open, key) or anchors[key] ~= activeAnchor(key) then
+				anchors[key] = nil
 				cancel(key, rec)
 				clears[key] = nil
 			end
@@ -521,9 +541,14 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 			end)
 		end
 		for _, key in open do
+			local anchor = activeAnchor(key)
+			if anchor == nil then
+				continue
+			end
+			anchors[key] = anchor
 			local rec = clears[key] or TableWatch.newClear()
 			clears[key] = rec
-			local entries = loose(key)
+			local entries = looseAt(key)
 			local near = #entries > 0 and anyoneNear(key)
 			if rec.id ~= nil and (near or not TableWatch.current(rec, entries)) then
 				cancel(key, rec)
@@ -574,6 +599,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 				cancel(key, rec)
 			end
 			table.clear(clears)
+			table.clear(anchors)
 		end,
 	}
 end

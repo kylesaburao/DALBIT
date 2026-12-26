@@ -216,6 +216,18 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 
 	-- a table act's access: a Pick's, an on-foot Place or PourBegin's, else the seated access
 	local function mayAct(player: Inst, char: Inst, act: string, key: string, args: { any }): (boolean, string?)
+		if Tables.classOf(key) == Spots.CLASS.Open then
+			-- Entry remotes use the TABLE key. Spot remotes already name the physical surface.
+			local target = if act == Hand.ACT.Pick
+				then TableItems.find(key, args[2])
+				elseif act == Hand.ACT.Wrap or act == Hand.ACT.PourBegin then args[1]
+				else nil
+			local id = if target ~= nil and target:IsA("Configuration") then Tables.entrySurface(key, target) else key
+			if id == nil or not Tables.inReach(char, id) then
+				return false, R.Reach
+			end
+			key = id
+		end
 		if act == Hand.ACT.Pick then
 			return pickAccess(player, char, key)
 		elseif STANDING_ACTS[act] == true and m.seatKey(char) == nil then
@@ -446,6 +458,15 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 	end
 	local function presence(player: Inst, char: Inst)
 		local seated = m.seatKey(char)
+		if seated ~= nil and Tables.classOf(seated) == Spots.CLASS.Open then
+			local humanoid = char:FindFirstChildOfClass(RIG.Humanoid)
+			local d = if humanoid ~= nil and humanoid.SeatPart ~= nil
+				then Tables.destinationFor(seated, humanoid.SeatPart)
+				else nil
+			if d ~= nil then
+				seated = d.surface
+			end
+		end
 		local held = seated == nil and holding(char)
 		local n = if seated == nil then itemsInReach(player, char, held) else 0
 		local on, key = HandRules.presence(seated, n, held)

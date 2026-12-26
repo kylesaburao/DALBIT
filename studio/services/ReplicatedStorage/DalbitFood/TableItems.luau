@@ -39,7 +39,7 @@
 -- carries the table top's extent (Pivot, its centre with Y up; Size, its width and depth) and the table's Class.
 --   TableItems.spot(key, spotId, attrs) -> Configuration   writes (or rewrites) a spot; attrs by Spots.ATTR, the Seat
 --                                                           an Instance (written as the ObjectValue child)
---   TableItems.spotsExtent(key, pivot, size, class?)        the table top's extent and class on the Spots/<key> folder
+--   TableItems.spotsExtent(key, pivot, size, class?, group?)        the table top's extent and class on the Spots/<key> folder
 --   TableItems.unspot(key, spotId?)                         a spot goes; with no spotId the table's every spot
 --   TableItems.spotsOf(key) -> { [spotId]: SpotInfo }       the table's spots (the NPC routine's lookup): a Spots.Spot
 --                                                           record in world studs (centre the Pivot's X and Z, size the
@@ -175,8 +175,8 @@ function TableItems.add(folder: Inst, recipe: string, pivot: Value, attrs: { [st
 	entry:SetAttribute(names.Recipe, recipe)
 	entry:SetAttribute(names.Pivot, pivot)
 	entry:SetAttribute(names.Seed, nextId)
-	for k, v in attrs or {} do
-		entry:SetAttribute(k, if v == TableItems.NONE then nil else v)
+	if attrs ~= nil then
+		TableItems.set(entry, attrs)
 	end
 	entry.Parent = folder
 	return entry
@@ -360,11 +360,12 @@ function TableItems.spot(key: string, spotId: string, attrs: { [string]: any }):
 	return c :: Inst
 end
 
-function TableItems.spotsExtent(key: string, pivot: Value, size: Value, class: string?)
+function TableItems.spotsExtent(key: string, pivot: Value, size: Value, class: string?, group: string?)
 	local f = spotsFolder(key, true) :: Inst
 	f:SetAttribute(SA.Pivot, pivot)
 	f:SetAttribute(SA.Size, size)
 	f:SetAttribute(SA.Class, class)
+	f:SetAttribute(Kit().Food.Table.TabletPlaceKeyAttribute, group)
 end
 
 function TableItems.unspot(key: string, spotId: string?)

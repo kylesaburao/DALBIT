@@ -157,6 +157,9 @@ test("poured: PourRules.HOOK.poured names it and drinkHooks passes d.poured thro
 	eq(PourRules.HOOK.poured, "poured", "the hook's name")
 	local got = {}
 	local hooks: any = FoodWire.drinkHooks({
+		douse = function()
+			return false
+		end,
 		bus = {},
 		playerOf = playerOf,
 		stewWater = function(_key: string): boolean
@@ -343,6 +346,9 @@ local function spotsWorld(
 			end,
 			boxOf = function(key: string): any
 				return boxes[key]
+			end,
+			surface = function()
+				return nil
 			end,
 			anchorOf = function(key: string): any
 				return anchors[key]
@@ -539,7 +545,10 @@ end
 local PLACE_IDS = { Plate = "Plate_7", Drink = "Drink_7", Rest = "Rest_7", Dip = "Dip_7" }
 local function count(of: { [string]: any }?): number
 	local n = 0
-	for _ in of or {} do
+	if of == nil then
+		return n
+	end
+	for _ in of do
 		n += 1
 	end
 	return n

@@ -114,10 +114,16 @@ function EatHandWorld.install(world: any, m: any)
 		local f = if root ~= nil then root:FindFirstChild(name) else nil
 		return if f ~= nil then f:FindFirstChild(key) else nil
 	end
+	local surfaceAttr = Kit.Food.Table.SurfaceAttribute
+	local function groupOf(id: string): string
+		local surface = Tables.surface(id)
+		return if surface ~= nil then surface.key else id
+	end
+
 	local function tableFolders(key: string): { Inst }
 		local out = {}
 		for _, name in { V.TablesFolder, Kit.Food.Table.SettingsFolder } do
-			local f = foodFolder(name, key)
+			local f = foodFolder(name, if name == V.TablesFolder then groupOf(key) else key)
 			if f ~= nil then
 				table.insert(out, f)
 			end
@@ -135,6 +141,7 @@ function EatHandWorld.install(world: any, m: any)
 		if tables == nil then
 			return nil
 		end
+		key = groupOf(key)
 		local plane = Tables.plane(key)
 		return tables:FindFirstChild(key) or TableItems.table(tables, key, if plane ~= nil then plane.Position else nil)
 	end
@@ -180,6 +187,7 @@ function EatHandWorld.install(world: any, m: any)
 			if
 				other ~= entry
 				and other:GetAttribute(A.Held) ~= true
+				and other:GetAttribute(surfaceAttr) == entry:GetAttribute(surfaceAttr)
 				and other:GetAttribute(A.Recipe) == recipe
 				and other:GetAttribute(A.FoodKind) == kind
 				and isType(p, "CFrame")
@@ -201,7 +209,11 @@ function EatHandWorld.install(world: any, m: any)
 		local n = 0
 		for _, f in tableFolders(key) do
 			for _, e in TableItems.entries(f) do
-				if e:GetAttribute(SA.Spot) == spotId and e:GetAttribute(A.Held) ~= true then
+				if
+					(e:GetAttribute(surfaceAttr) or f.Name) == key
+					and e:GetAttribute(SA.Spot) == spotId
+					and e:GetAttribute(A.Held) ~= true
+				then
 					n += 1
 				end
 			end
@@ -278,10 +290,14 @@ function EatHandWorld.install(world: any, m: any)
 
 	-- to its landing on the spot; an entry of another key's Tables folder goes to Tables/<key> with it
 	function world.moveEntry(key: string, entry: Inst, at: any, spotId: string)
-		TableItems.set(entry, { [A.Pivot] = at, [SA.Spot] = spotId })
+		TableItems.set(entry, {
+			[A.Pivot] = at,
+			[SA.Spot] = spotId,
+			[surfaceAttr] = if Tables.surface(key) ~= nil then key else TableItems.NONE,
+		})
 		local f = entry.Parent
 		local root = if f ~= nil then f.Parent else nil
-		if f == nil or f.Name == key or root == nil or root.Name ~= V.TablesFolder then
+		if f == nil or f.Name == groupOf(key) or root == nil or root.Name ~= V.TablesFolder then
 			return
 		end
 		local home = tablesFolder(key)
@@ -305,6 +321,9 @@ function EatHandWorld.install(world: any, m: any)
 		if recipe == nil or attrs == nil or f == nil then
 			warn("EatHandWorld: nothing to lay a " .. kind .. " as at " .. key)
 			return nil
+		end
+		if Tables.surface(key) ~= nil then
+			attrs[surfaceAttr] = key
 		end
 		return TableItems.add(f, recipe, at, attrs)
 	end

@@ -6,6 +6,8 @@
 -- The values are the tests' own (not Kit's), so the expectations don't move when Kit is tuned; they are worked out by
 -- hand. It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Tables = require("../Tables")
+local FoodLay = require("../FoodLay")
+local FoodRules = require("../FoodRules")
 local TableHolds = require("../TableHolds")
 local TableWatch = require("../TableWatch")
 
@@ -104,6 +106,120 @@ test("reachOf: Assigned is seated there; Open is within Reach, and standing stil
 	eq(Tables.reachOf(CLASS.Open, false, nil, nil, OPEN), false, "open: no root")
 	eq(Tables.reachOf(CLASS.Open, false, 1, 0.5, OPEN), true, "open: near and still")
 	eq(Tables.reachOf(CLASS.Open, false, 1, 1, OPEN), false, "open: near and walking (at StillSpeed)")
+end)
+
+test("one TABLE, local seat destinations, standing tablet only and floor-aware vacancy and hands", function()
+	local names = { Class = CLASS, SurfaceAttribute = "Local" }
+	Tables.configure(names, GRILL, NAMES, nil, OPEN, nil, function(p)
+		return tostring(p.Y)
+	end)
+	Tables.reset()
+	local human = {}
+	local root = { Position = { X = 10, Y = 1, Z = 23 }, AssemblyLinearVelocity = { X = 2, Z = 0 } }
+	local player: any = {
+		Character = {
+			FindFirstChild = function()
+				return root
+			end,
+			FindFirstChildOfClass = function()
+				return human
+			end,
+		},
+	}
+	local function seat()
+		return {
+			Parent = {},
+			Occupant = human,
+			IsA = function()
+				return true
+			end,
+		}
+	end
+	local a, b, foreign = seat(), seat(), seat()
+	local function top(id, x, device, seats)
+		return {
+			key = "group",
+			surface = id,
+			place = "Cart",
+			class = CLASS.Open,
+			tablet = device,
+			seats = seats,
+			pivot = { Position = { X = x, Y = 1, Z = 20 }, XVector = { X = 0, Z = 1 } },
+			size = { X = 4, Z = 2 },
+			anchor = { Parent = {} },
+		}
+	end
+	local primary, booth = top("group", 10, true, { a }), top("other", 40, false, { b })
+	Tables.setPlaces({ booth, primary })
+	eq(#Tables.places(), 1, "one group")
+	eq(#Tables.seatsOf("group"), 2, "group membership")
+	eq(#Tables.surfaceSeats("other"), 1, "single local seat")
+	eq(Tables.ofSeat(b), "group", "group for seat prompt")
+	local entry: any = {
+		GetAttribute = function()
+			return "other"
+		end,
+	}
+	eq(Tables.entrySurface("group", entry), "other", "local loose item")
+	local function glass(id, held)
+		local attrs = { Local = id, Fill = 0, Held = held }
+		return {
+			GetAttribute = function(_, key)
+				return attrs[key]
+			end,
+		}
+	end
+	local nearGlass, farGlass, heldGlass = glass("group", false), glass("other", false), glass("group", true)
+	local removed = {}
+	local lay = FoodLay.new({
+		Tables = Tables,
+		FoodRules = FoodRules,
+		Kit = { Food = { Table = names, Detail = { Attr = { Fill = "Fill", Held = "Held" } }, Models = { Levels = {} } } },
+		TableItems = {
+			entries = function()
+				return { nearGlass, farGlass, heldGlass }
+			end,
+			remove = function(item)
+				table.insert(removed, item)
+			end,
+		},
+	}, { tablesRoot = {
+		FindFirstChild = function()
+			return {}
+		end,
+	} })
+	lay.clearFinished("group", "group")
+	eq(#removed, 1, "CHECK leaves held and sibling glasses")
+	eq(removed[1], nearGlass, "CHECK clears local glass")
+	eq(assert(Tables.destination(player, "group")).surface, "group", "standing at tablet")
+	eq(Tables.mayOrder(player, "other"), false, "no direct sibling orders")
+	eq(Tables.inReach(player.Character, "group"), false, "moving")
+	root.AssemblyLinearVelocity.X = 0
+	eq(Tables.inReach(player.Character, "group"), true, "still")
+	root.Position.Y = 2
+	eq(Tables.near(player.Character, "group"), false, "different floor cannot suppress clear")
+	eq(Tables.inReach(player.Character, "group"), false, "different floor hand")
+	eq(Tables.mayOrder(player, "group"), false, "different floor order")
+	root.Position.Y = 1
+	human.SeatPart = foreign
+	eq(Tables.mayOrder(player, "group"), false, "unrelated seat")
+	human.SeatPart = b
+	eq(Tables.mayOrder(player, "group"), false, "too far from actual seat")
+	root.Position.X = 40
+	local d = assert(Tables.destination(player, "group"))
+	eq(d.surface, "other", "seated at sibling")
+	eq(Tables.current(d), true, "live generation")
+	eq(Tables.near(player.Character, "group"), false, "primary vacant")
+	human.SeatPart = nil
+	eq(Tables.mayOrder(player, "group"), false, "no tablet on sibling")
+	primary.tablet = false
+	root.Position.X = 10
+	Tables.setPlaces({ primary, booth })
+	eq(Tables.mayOrder(player, "group"), false, "no-tablet group")
+	Tables.setPlaces({ primary, top("other", 40, false, { b }) })
+	eq(Tables.current(d), false, "replaced")
+	Tables.setSetDowns({ { key = "ledge", anchor = {}, pivot = primary.pivot, size = primary.size } })
+	eq(Tables.mayOrder(player, "ledge"), false, "bare ledge")
 end)
 
 -- ---------------------------------------------------------------- TableHolds (item 46)
