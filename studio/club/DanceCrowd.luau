@@ -240,14 +240,21 @@ function Crowd.state(self: Crowd, npc: Npc): State
 	return s :: State
 end
 
--- the playing track's key, its tempo (nil when unpublished; the shared beat's nominal one on it), seconds into it
--- and its shared beat (nil: the cue map's grid), each as heard under the music's speed (Crowd.tempoed)
-function Crowd.music(self: Crowd): (string?, number?, number?, Grid?)
+-- Heard timing for placement, followed by the raw song seconds and speed for the clients' Music clock.
+local function sample(self: Crowd): (string?, number?, number?, Grid?, number?, number?)
 	local env = self.env
 	local key, seconds, speed = env.music()
 	local grid = if key ~= nil and env.grid ~= nil then env.grid(key) else nil
 	local bpm = if grid ~= nil then grid.bpm elseif key ~= nil then self:bpmOf(key) else nil
-	return self:tempoed(key, bpm, seconds, grid, speed)
+	local _, heardBpm, heardSeconds, heardGrid = self:tempoed(key, bpm, seconds, grid, speed)
+	return key, heardBpm, heardSeconds, heardGrid, seconds, speed
+end
+
+-- the playing track's key, its tempo (nil when unpublished; the shared beat's nominal one on it), seconds into it
+-- and its shared beat (nil: the cue map's grid), each as heard under the music's speed (Crowd.tempoed)
+function Crowd.music(self: Crowd): (string?, number?, number?, Grid?)
+	local key, bpm, seconds, grid = sample(self)
+	return key, bpm, seconds, grid
 end
 
 -- the music as heard at speed (song seconds per real second): unchanged at nil or 1; else its tempo times the speed, its
@@ -375,7 +382,20 @@ end
 
 -- the clients' record of name starting on npc now (DanceCrowd's header), from offset (the beat-synced place when nil),
 -- after a wait of delay real seconds when given (a pair's turn); nil when name has no animation id (warned once)
-function Crowd.record(self: Crowd, npc: Npc, name: string, offset: number?, delay: number?): Record?
+local function recordAt(
+	self: Crowd,
+	npc: Npc,
+	name: string,
+	offset: number?,
+	delay: number?,
+	lockedHype: boolean?,
+	key: string?,
+	bpm: number?,
+	seconds: number?,
+	grid: Grid?,
+	songSeconds: number?,
+	speed: number?
+): Record?
 	local env, C = self.env, self.env.C
 	local anim = env.anim
 	local id = anim.id(name)
@@ -384,22 +404,27 @@ function Crowd.record(self: Crowd, npc: Npc, name: string, offset: number?, dela
 		return nil
 	end
 	local s = stateOf(npc)
-	local key, bpm, seconds, grid = self:music()
-	local hyped = env.tempo.hyped(env.eventOn(), key)
+	-- Only lock supplies hype and timing. Standalone actions sample after the track and id guards.
+	local hyped: boolean
+	if lockedHype == nil then
+		key, bpm, seconds, grid, songSeconds, speed = sample(self)
+		hyped = env.tempo.hyped(env.eventOn(), key)
+	else
+		hyped = lockedHype
+	end
 	local rate = env.tempo.rate(name, bpm, hyped)
 	local at = offset
 	if at == nil and seconds ~= nil then
 		at = self:place(name, key, bpm, seconds - (if s.lag ~= nil then s.lag else 0), grid, hyped)
 	end
-	local song, songSeconds, speed = env.music()
-	local onSong = song ~= nil and songSeconds ~= nil
+	local onSong = key ~= nil and songSeconds ~= nil
 	local now = if onSong then songSeconds :: number else anim.serverNow()
 	local scale = if onSong and speed ~= nil and speed > 0 then speed else 1
 	local cycle = if delay ~= nil then env.tempo.cycle(name, bpm, hyped) else nil
 	local rec = DanceRecord.make({
 		id = id,
 		name = name,
-		track = if onSong then song else nil,
+		track = if onSong then key else nil,
 		clock = if onSong then anim.clock.Music else anim.clock.Server,
 		now = now,
 		position = if at ~= nil then at else 0,
@@ -419,14 +444,38 @@ function Crowd.record(self: Crowd, npc: Npc, name: string, offset: number?, dela
 	return rec
 end
 
+function Crowd.record(self: Crowd, npc: Npc, name: string, offset: number?, delay: number?): Record?
+	return recordAt(self, npc, name, offset, delay)
+end
+
 -- name on npc at the track's tempo, from offset (the beat-synced place when nil, its moment's lag behind the beat): its
 -- record (Crowd.record, delay as there) published with its track
-function Crowd.perform(self: Crowd, npc: Npc, name: string, offset: number?, delay: number?): Track?
+local function performAt(
+	self: Crowd,
+	npc: Npc,
+	name: string,
+	offset: number?,
+	delay: number?,
+	hyped: boolean?,
+	key: string?,
+	bpm: number?,
+	seconds: number?,
+	grid: Grid?,
+	songSeconds: number?,
+	speed: number?
+): Track?
 	local s = stateOf(npc)
 	local t = self:track(npc, name)
 	s.on, s.onTrack = name, t
-	self.env.setAction(npc, t, if t ~= nil then self:record(npc, name, offset, delay) else nil)
+	local rec = if t ~= nil
+		then recordAt(self, npc, name, offset, delay, hyped, key, bpm, seconds, grid, songSeconds, speed)
+		else nil
+	self.env.setAction(npc, t, rec)
 	return t
+end
+
+function Crowd.perform(self: Crowd, npc: Npc, name: string, offset: number?, delay: number?): Track?
+	return performAt(self, npc, name, offset, delay)
 end
 
 -- name's playback speed now, at the playing track's tempo and the hype
@@ -749,14 +798,15 @@ end
 -- changed since its last record (DanceCrowd's header); each client's runner keeps it on the beat
 function Crowd.lock(self: Crowd)
 	local env = self.env
-	local key, bpm = self:music()
+	-- The playing tracks are loaded. Share this sample only through synchronous publication.
+	local key, bpm, seconds, grid, songSeconds, speed = sample(self)
 	local hyped = env.tempo.hyped(env.eventOn(), key)
 	for _, npc in self.npcs do
 		local s = stateOf(npc)
 		local on, onTrack = s.on, s.onTrack
 		if npc.model.Parent ~= nil and on ~= nil and onTrack ~= nil and npc.action == onTrack then
 			if s.pubKey ~= key or s.pubRate ~= env.tempo.rate(on, bpm, hyped) then
-				self:perform(npc, on)
+				performAt(self, npc, on, nil, nil, hyped, key, bpm, seconds, grid, songSeconds, speed)
 			end
 		end
 	end
