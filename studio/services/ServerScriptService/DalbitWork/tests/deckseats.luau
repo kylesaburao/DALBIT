@@ -5,6 +5,7 @@
 --     luau studio/services/ServerScriptService/DalbitWork/tests/deckseats.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. WorkShifts, Decks and
 -- Work.server need the Roblox runtime, so the wiring that calls these is checked in Studio; what they decide is here.
+local Scope = require("../../../ReplicatedStorage/DalbitShared/Scope")
 local DeckHooks = require("../DeckHooks")
 local DeckSeats = require("../DeckSeats")
 local WorkNames = require("../../../ReplicatedStorage/DalbitWork/WorkNames")
@@ -156,6 +157,49 @@ test("shift forwards: false or a no-op with one warn each until Work attaches", 
 	DeckHooks.busy(playerA)
 	DeckHooks.renew(playerA)
 	eq(#warned, 7, "no second warn")
+end)
+
+test("awaitWork follows replacements across a deferred wake only while the venue is live", function()
+	for _, gap in { false, true } do
+		local timers = handTimers()
+		local pending: { () -> () } = {}
+		DeckHooks.wake = function(waiter, attached)
+			table.insert(pending, function()
+				local ok, err = coroutine.resume(waiter, attached)
+				assert(ok, tostring(err))
+			end)
+		end
+		local scope = Scope.new()
+		local cancelled = Scope.new()
+		local received: DeckHooks.WorkSeam? = nil
+		local retired: DeckHooks.WorkSeam? = nil
+		local waiter = coroutine.create(function()
+			received = DeckHooks.awaitWork(scope)
+		end)
+		coroutine.resume(waiter)
+		coroutine.resume(coroutine.create(function()
+			retired = DeckHooks.awaitWork(cancelled)
+		end))
+		for _, timer in timers do
+			timer.fn()
+		end
+		local detach = DeckHooks.attachWork(mayDjSeam())
+		detach()
+		cancelled:clean()
+		local nextSeam = mayDjSeam()
+		if gap then
+			pending[1]()
+			eq(coroutine.status(waiter), "suspended", "wait through attachment gap")
+		end
+		local finish = DeckHooks.attachWork(nextSeam)
+		pending[2]()
+		pending[if gap then 3 else 1]()
+		finish()
+		scope:clean()
+		eq(received, nextSeam, "venue uses current attachment")
+		eq(retired, nil, "cancelled startup stays closed")
+		eq(coroutine.status(waiter), "dead", "startup complete")
+	end
 end)
 
 test("may: asked before Work attaches, it waits and answers from the seam once attached", function()
