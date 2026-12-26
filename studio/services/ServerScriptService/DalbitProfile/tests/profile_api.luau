@@ -434,8 +434,14 @@ local function recovery(byRead: boolean, leaving: boolean, sessionOnly: boolean?
 	local ctx = GoalsContext.build(rules, b.read(player), player.UserId, clock, K.DaySeconds, {})
 	eq(ctx.canGiftMoon, sessionOnly == true, "MOON gift availability reaches goals")
 	local state = rules.GoalRules.ensure(nil, clock, ctx)
-	state.week.goals = { GoalMatch.newEntry(N.Week.Meals) }
-	state.week.goals[1].have = 1
+	local mealsIndex = 0
+	for index, row in state.week.goals do
+		if row.id == N.Week.Meals then
+			mealsIndex = index
+		end
+	end
+	assert(mealsIndex > 0, "recovery draw requires weekly meals")
+	state.week.goals[mealsIndex].have = 1
 	state.milestones.paidSets[N.Set.All] = true
 	local original: { [string]: any } = {
 		[N.Field.Hidden] = true,
@@ -586,7 +592,8 @@ local function recovery(byRead: boolean, leaving: boolean, sessionOnly: boolean?
 	eq(saved[N.Field.Flight][N.Flight.FirstFlight], true, "flight")
 	eq(saved[N.Field.State].milestones.paidSets[N.Set.All], true, "milestone")
 	eq(saved[N.Field.State].milestones.nights, 1, "daily")
-	eq(saved[N.Field.State].week.goals[1].have, 2, "one interim meal")
+	eq(saved[N.Field.State].week.goals[mealsIndex].id, N.Week.Meals, "stable weekly meal position")
+	eq(saved[N.Field.State].week.goals[mealsIndex].have, 2, "one interim meal")
 	load:Disconnect()
 	grants:Disconnect()
 	stats:Disconnect()
