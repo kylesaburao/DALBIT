@@ -122,6 +122,7 @@ end
 local run = GoalsRun.new(rules, {
 	api = {
 		Kind = ProfileApi.Kind,
+		goal = ProfileApi.goal,
 		grantFixed = ProfileApi.grantFixed,
 		grantPlay = ProfileApi.grantPlay,
 		section = ProfileApi.section,
@@ -183,6 +184,13 @@ local function startDance()
 		eclipse = N.Area.Eclipse,
 		newScope = Scope.new,
 		onSong = run.song,
+		now = function()
+			return workspace:GetServerTimeNow()
+		end,
+		session = function(player)
+			local view = ProfileApi.read(player)
+			return if view ~= nil then view.sessionId else nil
+		end,
 	})
 	dance = watch
 	scope:add(watch.destroy)
@@ -211,10 +219,13 @@ task.spawn(function()
 		return
 	end
 	local SetWord = MixNames.SetWord
-	scope:add(event.Event:Connect(function(player: unknown, word: unknown, _zone: unknown)
+	scope:add(event.Event:Connect(function(player: unknown, word: unknown, _zone: unknown, token: unknown, at: unknown)
 		local good = word == SetWord.GoodSet or word == SetWord.GreatSet
 		if good and typeof(player) == "Instance" and player:IsA("Player") then
-			run.setRated(player)
+			run.setRated(
+				player,
+				if type(token) == "string" and type(at) == "number" then { token = token, at = at } else nil
+			)
 		end
 	end))
 end)
@@ -228,13 +239,19 @@ scope:add(ProfileApi.granted:Connect(function(player: Player, grant: GoalsTypes.
 	end
 	run.granted(player, grant)
 end))
-scope:add(ProfileApi.stat:Connect(function(player: Player, stat: string, delta: number)
-	run.stat(player, stat, delta)
-end))
+scope:add(ProfileApi.stat:Connect(run.stat))
+scope:add(ProfileApi.refreshed:Connect(run.refresh))
 scope:add(
 	ProfileApi.purchased:Connect(
-		function(player: Player, _itemId: string, currency: string, gift: boolean, paymentId: string?)
-			run.purchased(player, currency, gift, paymentId)
+		function(
+			player: Player,
+			_itemId: string,
+			currency: string,
+			gift: boolean,
+			paymentId: string?,
+			source: GoalsTypes.Source?
+		)
+			run.purchased(player, currency, gift, paymentId, source)
 		end
 	)
 )

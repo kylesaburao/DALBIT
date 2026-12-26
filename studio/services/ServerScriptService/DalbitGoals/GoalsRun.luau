@@ -20,14 +20,18 @@
 --   run.setRated(player)            a set rated GOOD or better (DalbitMix): a Set event
 --   run.request(player, action, slot?, shownDay?)   an admitted request (GoalsRequests.admit): SWAP a TONIGHT slot, or HIDE the pill
 --   run.leave(player)               drops the player's state; every change was saved as it happened
--- Every goal, FIRST NIGHT, NIGHTS OUT and set reward is paid with api.grantFixed (never multiplied), WITH FRIENDS with
+-- Ledger sessions submit immutable events. A refresh replaces the projection without saving.
+-- Legacy sessions pay fixed rewards with api.grantFixed, WITH FRIENDS with
 -- api.grantPlay. The saved section is { state, hidden, flight, purchases? } (GoalsNames.Field). Types: Deps, Run.
+local Ledger = require("../../ReplicatedStorage/DalbitGoals/GoalLedger")
+local Decode = require("../../ReplicatedStorage/DalbitGoals/GoalDecode")
 local GoalsContext = require("./GoalsContext")
 local GoalsFriends = require("./GoalsFriends")
 local GoalsSignals = require("./GoalsSignals")
 local GoalsText = require("./GoalsText")
 local GoalsTypes = require("./GoalsTypes")
 
+type Source = GoalsTypes.Source
 type Who = GoalsTypes.Who
 type Rules = GoalsTypes.Rules
 type State = GoalsTypes.State
@@ -49,12 +53,13 @@ export type Deps = {
 
 export type Run = {
 	load: (player: Who) -> boolean,
+	refresh: (player: Who) -> (),
 	granted: (player: Who, grant: GoalsTypes.Grant) -> (),
-	stat: (player: Who, stat: string, delta: number) -> (),
-	fed: (worker: Who, diner: Who, ticket: number) -> (),
-	purchased: (player: Who, currency: string, gift: boolean, paymentId: string?) -> (),
-	song: (player: Who) -> (),
-	setRated: (player: Who) -> (),
+	stat: (player: Who, stat: string, delta: number, source: Source?) -> (),
+	fed: (worker: Who, diner: Who, ticket: number, source: Source?) -> (),
+	purchased: (player: Who, currency: string, gift: boolean, paymentId: string?, source: Source?) -> (),
+	song: (player: Who, source: Source?) -> (),
+	setRated: (player: Who, source: Source?) -> (),
 	request: (player: Who, action: string, slot: string?, shownDay: number?) -> (),
 	leave: (player: Who) -> (),
 }
@@ -82,27 +87,24 @@ local function append(into: { Reward }, more: { Reward })
 	end
 end
 
--- a saved state that is this format's, or nil
-local function decode(rules: Rules, raw: unknown): State?
-	if type(raw) ~= "table" then
-		return nil
-	end
-	local t = raw :: { [string]: unknown }
-	if
-		t.v ~= rules.Config.Version
-		or type(t.tonight) ~= "table"
-		or type(t.week) ~= "table"
-		or type(t.milestones) ~= "table"
-	then
-		return nil
-	end
-	return raw :: State
-end
-
 function GoalsRun.new(rules: Rules, deps: Deps): Run
 	local api, N, C = deps.api, rules.Names, rules.Config
 	local entries: { [Who]: Entry } = {}
-	type Input = { at: number, event: Event?, grantId: string?, paymentId: string? }
+	type Input = {
+		at: number,
+		event: Event?,
+		grantId: string?,
+		paymentId: string?,
+		token: string?,
+		swap: string?,
+		hide: boolean?,
+		context: GoalsTypes.Ctx?,
+	}
+	local accepted: { [Who]: { [string]: boolean } } = {}
+	local sessions: { [Who]: string } = {}
+	local closed: { [Who]: boolean } = {}
+	setmetatable(closed, { __mode = "k" })
+	local serial = 0
 	local pending: { [Who]: { Input } } = {}
 	local bufferedIds: { [Who]: { [string]: boolean } } = {}
 	local countedStats: { [string]: boolean } = {}
@@ -127,6 +129,11 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		deps.publish(player, GoalsText.payload(rules, entry.state, entry.hidden))
 	end
 
+	local function display(player: Who, entry: Entry)
+		publish(player, entry)
+		local workText, workId = GoalsText.work(rules, entry.state)
+		deps.setWork(player, workText, workId)
+	end
 	local function save(player: Who, entry: Entry)
 		api.setSection(player, N.Section.Saved, {
 			[N.Field.State] = entry.state,
@@ -134,9 +141,7 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 			[N.Field.Flight] = entry.flight,
 			[N.Field.Purchases] = if next(entry.purchases) ~= nil then entry.purchases else nil,
 		})
-		publish(player, entry)
-		local workText, workId = GoalsText.work(rules, entry.state)
-		deps.setWork(player, workText, workId)
+		display(player, entry)
 	end
 
 	local function pay(player: Who, rewards: { Reward })
@@ -161,21 +166,20 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		return rewards
 	end
 
-	local function restore(player: Who, view: GoalsTypes.View, at: number, interimMeals: number): Entry
+	local function restore(player: Who, view: GoalsTypes.View, at: number, interimMeals: number): Entry?
 		local section = api.section(player, N.Section.Saved)
 		local state: State? = nil
 		local hidden = false
 		local flight = rules.FlightRules.new()
 		if section ~= nil then
-			state = decode(rules, section[N.Field.State])
-			hidden = section[N.Field.Hidden] == true
-			flight = rules.FlightRules.decode(section[N.Field.Flight])
-			if state == nil then
-				deps.say(
-					REASON.Decode,
-					"DalbitGoals.GoalsRun: a saved goals section is not this format, goals start afresh"
-				)
+			local ok, decoded = pcall(Decode.read, section)
+			if not ok or Ledger.marked(section) then
+				deps.say(REASON.Decode, "DalbitGoals.GoalsRun: refusing incompatible section")
+				return nil
 			end
+			state = decoded.state
+			hidden = decoded.hidden
+			flight = decoded.flight
 		end
 		if view.umbraFound == nil then
 			deps.say(
@@ -235,23 +239,143 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		end
 	end
 
+	local function projection(player: Who): Decode.Section?
+		local raw = api.section(player, N.Section.Saved)
+		return if raw ~= nil and raw.pendingPaid == nil then Decode.read(raw) else nil
+	end
+
+	local function refresh(player: Who): Entry?
+		local page = projection(player)
+		if page == nil then
+			return nil
+		end
+		local entry: Entry =
+			{ state = page.state, hidden = page.hidden, flight = page.flight, purchases = page.purchases }
+		entries[player] = entry
+		display(player, entry)
+		return entry
+	end
+
+	-- The source set lasts for one active player. Persisted witnesses belong to unfinished rows only.
+	local function submit(player: Who, view: GoalsTypes.View, signal: Input, interim: number): boolean
+		local goal = assert(api.goal, "missing Profile goal capability")
+		local session = assert(view.sessionId, "missing goal session")
+		local token = signal.token
+		if token == nil then
+			if signal.event ~= nil then
+				deps.say(REASON.Decode, "DalbitGoals.GoalsRun: missing event source")
+				return false
+			end
+			serial += 1
+			token = string.format("%s:request:%d", session, serial)
+		end
+		local album = table.clone(view.album)
+		if signal.event ~= nil and signal.event.item ~= nil then
+			table.insert(album, signal.event.item)
+		end
+		local op = Ledger.bind(projection(player), {
+			token = assert(token, "missing operation key"),
+			context = signal.context or context(player, view, signal.at),
+			event = signal.event,
+			paymentId = signal.paymentId,
+			swap = signal.swap,
+			hide = signal.hide,
+			meals = math.max(0, view.meals - interim),
+			nights = view.nightsOut,
+			album = album,
+			sets = deps.sets,
+			flightStats = deps.flightStats,
+		})
+		if signal.swap ~= nil and op.replacement == nil then
+			deps.say(REASON.Swap, "DalbitGoals.GoalsRun: unavailable SWAP")
+			return false
+		end
+		if not goal(player, op) then
+			deps.say(REASON.Pay, "DalbitGoals.GoalsRun: profile refused goal operation")
+			return false
+		end
+		return true
+	end
+
+	local function ledgerReceive(player: Who, view: GoalsTypes.View, queue: { Input }): Entry?
+		local session = assert(view.sessionId, "missing goal session")
+		sessions[player] = session
+		local sources: { [string]: boolean } = accepted[player] or {}
+		accepted[player] = sources
+		local interim = 0
+		for _, signal in queue do
+			if signal.event ~= nil and signal.event.kind == N.Kind.Meal then
+				interim += 1
+			end
+		end
+		local now = deps.now()
+		local today = rules.GoalRules.dayKey(now, deps.daySeconds)
+		local page = projection(player)
+		local advance = page == nil or page.state.tonight.day < today
+		if #queue == 0 and entries[player] ~= nil and not advance then
+			return entries[player]
+		end
+		for _, signal in queue do
+			local key = signal.token
+			if key ~= nil and sources[key] then
+				continue
+			end
+			if submit(player, view, signal, interim) and key ~= nil then
+				sources[key] = true
+			end
+		end
+		if #queue == 0 or rules.GoalRules.dayKey(queue[#queue].at, deps.daySeconds) < today then
+			submit(player, view, { at = now }, interim)
+		end
+		return refresh(player)
+	end
+
 	-- A failed read still permits earnings. With a backing store, only a successful read or merge can initialize this section.
 	-- Replay in signal order before advancing the draw to today and publishing the whole batch.
 	local function receive(player: Who, input: Input?): Entry?
-		local entry = entries[player]
-		if entry ~= nil and input == nil then
+		if closed[player] then
+			return nil
+		end
+		local entry: Entry? = entries[player]
+		if entry ~= nil and input == nil and sessions[player] == nil then
 			return entry
 		end
 		local view = api.read(player)
 		local queue: { Input } = pending[player] or {}
 		local deferred = view == nil or (view.authoritative == false and view.sessionOnly ~= true)
 		if input ~= nil then
-			if deferred and input.grantId ~= nil then
-				local ids: { [string]: boolean } = bufferedIds[player] or {}
-				if ids[input.grantId] then
+			if view ~= nil and view.goalLedger == true then
+				if input.event ~= nil and input.event.kind == N.Kind.Set then
+					input.event.role = N.Role.HallDj
+				end
+				if input.event ~= nil and input.event.kind == N.Kind.Delivery and input.token ~= nil then
+					input.token = assert(view.sessionId, "missing delivery session") .. ":" .. input.token
+				end
+				local original = context(player, view, input.at)
+				original.roles = table.clone(original.roles)
+				input.context = original
+				if input.token ~= nil and (#input.token == 0 or #input.token > Decode.MaxToken) then
+					deps.say(REASON.Decode, "DalbitGoals.GoalsRun: invalid source length")
 					return nil
 				end
-				ids[input.grantId] = true
+			end
+			if
+				not deferred
+				and view ~= nil
+				and view.goalLedger == true
+				and input.token ~= nil
+				and accepted[player] ~= nil
+				and accepted[player][input.token]
+			then
+				return entry
+			end
+			local bufferedId = if view ~= nil and view.goalLedger == true then input.token else input.grantId
+			if deferred and bufferedId ~= nil then
+				local ids: { [string]: boolean } = bufferedIds[player] or {}
+				if ids[bufferedId] then
+					return nil
+				end
+				ids[bufferedId] = true
 				bufferedIds[player] = ids
 			end
 			table.insert(queue, input)
@@ -263,6 +387,9 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		end
 		pending[player] = nil
 		bufferedIds[player] = nil
+		if view.goalLedger == true then
+			return ledgerReceive(player, view, queue)
+		end
 		local now = deps.now()
 		if entry == nil then
 			local interimMeals = 0
@@ -272,8 +399,11 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 				end
 			end
 			entry = restore(player, view, if #queue > 0 then queue[1].at else now, interimMeals)
-			entries[player] = entry
 		end
+		if entry == nil then
+			return nil
+		end
+		entries[player] = entry
 		local rewards = milestones(entry.state, view, nil)
 		for _, signal in queue do
 			apply(player, entry, signal, view, rewards)
@@ -287,7 +417,7 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 	local function withFriends(player: Who, grant: GoalsTypes.Grant)
 		local seen: { [string]: boolean } = meals[player] or {}
 		local tableKey = grant.tableKey
-		if tableKey == nil or seen[grant.id] then
+		if closed[player] or tableKey == nil or seen[grant.id] then
 			return
 		end
 		meals[player] = seen
@@ -313,6 +443,16 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 
 	local run = {} :: Run
 
+	function run.refresh(player: Who)
+		local session = sessions[player]
+		if session == nil then
+			return
+		end
+		local view = api.read(player)
+		if view ~= nil and view.sessionId == session and view.goalLedger == true then
+			refresh(player)
+		end
+	end
 	function run.load(player: Who): boolean
 		return receive(player, nil) ~= nil
 	end
@@ -322,47 +462,84 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		if event == nil and grant.kind ~= api.Kind[N.Grant.Daily] then
 			return
 		end
-		receive(player, { at = deps.now(), event = event, grantId = grant.id })
+		receive(
+			player,
+			{ at = grant.at or deps.now(), event = event, grantId = grant.id, token = grant.kind .. ":" .. grant.id }
+		)
 		if grant.kind == api.Kind[N.Grant.Meal] then
 			withFriends(player, grant)
 		end
 	end
 
-	function run.stat(player: Who, stat: string, delta: number)
+	function run.stat(player: Who, stat: string, delta: number, source: Source?)
 		if countedStats[stat] ~= true then
 			return
 		end
 		local event = GoalsSignals.eventOfStat(rules, stat, delta)
 		if event ~= nil then
-			receive(player, { at = deps.now(), event = event })
+			receive(player, {
+				at = if source ~= nil then source.at else deps.now(),
+				event = event,
+				token = if source ~= nil then N.Kind.Stat .. ":" .. stat .. ":" .. source.token else nil,
+			})
 		end
 	end
 
-	function run.fed(worker: Who, diner: Who, _ticket: number)
+	function run.fed(worker: Who, diner: Who, ticket: number, source: Source?)
 		local event = GoalsSignals.eventOfDelivery(rules, worker, diner)
-		if event then
-			receive(worker, { at = deps.now(), event = event })
+		if event ~= nil then
+			receive(worker, {
+				at = if source ~= nil then source.at else deps.now(),
+				event = event,
+				token = N.Kind.Delivery .. ":" .. tostring(ticket),
+			})
 		end
 	end
 
-	function run.purchased(player: Who, currency: string, gift: boolean, paymentId: string?)
+	function run.purchased(player: Who, currency: string, gift: boolean, paymentId: string?, source: Source?)
 		local event = GoalsSignals.eventOfPurchase(rules, currency, gift)
 		if event ~= nil then
-			receive(player, { at = deps.now(), event = event, paymentId = paymentId })
+			receive(player, {
+				at = if source ~= nil then source.at else deps.now(),
+				event = event,
+				paymentId = paymentId,
+				token = if paymentId ~= nil then paymentId elseif source ~= nil then source.token else nil,
+			})
 		end
 	end
 
-	function run.song(player: Who)
-		receive(player, { at = deps.now(), event = GoalsSignals.eventOfSong(rules) })
+	function run.song(player: Who, source: Source?)
+		receive(player, {
+			at = if source ~= nil then source.at else deps.now(),
+			event = GoalsSignals.eventOfSong(rules),
+			token = if source ~= nil then N.Kind.Song .. ":" .. source.token else nil,
+		})
 	end
 
-	function run.setRated(player: Who)
-		receive(player, { at = deps.now(), event = GoalsSignals.eventOfSet(rules) })
+	function run.setRated(player: Who, source: Source?)
+		receive(player, {
+			at = if source ~= nil then source.at else deps.now(),
+			event = GoalsSignals.eventOfSet(rules),
+			token = if source ~= nil then N.Kind.Set .. ":" .. source.token else nil,
+		})
 	end
 
 	function run.request(player: Who, action: string, slot: string?, shownDay: number?)
 		local entry = receive(player, nil)
 		if entry == nil then
+			return
+		end
+		if sessions[player] ~= nil then
+			if action == N.Action.Hide then
+				receive(player, { at = deps.now(), hide = true })
+			elseif action == N.Action.Swap and slot ~= nil then
+				if shownDay ~= entry.state.tonight.day then
+					deps.say(REASON.Stale, "DalbitGoals.GoalsRun: stale SWAP")
+					display(player, entry)
+					return
+				end
+				receive(player, { at = deps.now(), swap = slot })
+			end
 			return
 		end
 		if action == N.Action.Hide then
@@ -399,6 +576,11 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 	end
 
 	function run.leave(player: Who)
+		if sessions[player] ~= nil then
+			closed[player] = true
+		end
+		accepted[player] = nil
+		sessions[player] = nil
 		entries[player] = nil
 		pending[player] = nil
 		bufferedIds[player] = nil
