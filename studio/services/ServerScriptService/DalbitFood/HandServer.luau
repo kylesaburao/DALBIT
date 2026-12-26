@@ -257,7 +257,7 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 			return nil, nil
 		elseif v == Hand.TARGET.Held then
 			local diner = dinerNamed(char, id)
-			return diner, if diner ~= nil then m.seatKey(diner) else nil
+			return diner, if diner ~= nil then Tables.handKey(diner, m.seatKey(diner)) else nil
 		end
 		return TableItems.find(v, id), v
 	end
@@ -457,16 +457,7 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 		return HandPresence.count(root.Position, mayPick, 1, presenceCfg, presenceRules, reach)
 	end
 	local function presence(player: Inst, char: Inst)
-		local seated = m.seatKey(char)
-		if seated ~= nil and Tables.classOf(seated) == Spots.CLASS.Open then
-			local humanoid = char:FindFirstChildOfClass(RIG.Humanoid)
-			local d = if humanoid ~= nil and humanoid.SeatPart ~= nil
-				then Tables.destinationFor(seated, humanoid.SeatPart)
-				else nil
-			if d ~= nil then
-				seated = d.surface
-			end
-		end
+		local seated = Tables.handKey(char, m.seatKey(char))
 		local held = seated == nil and holding(char)
 		local n = if seated == nil then itemsInReach(player, char, held) else 0
 		local on, key = HandRules.presence(seated, n, held)

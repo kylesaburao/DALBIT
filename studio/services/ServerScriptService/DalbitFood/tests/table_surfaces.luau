@@ -126,4 +126,36 @@ assert(
 	not Tables.current(fresh) and #Tables.surfaces() == 0 and Tables.ofSeat(foreign) == nil,
 	"reset retires registry"
 )
+local function diner(seat)
+	local h = { SeatPart = seat }
+	seat.Occupant = h
+	return {
+		FindFirstChildOfClass = function()
+			return h
+		end,
+		FindFirstChild = function()
+			return { Position = { X = 35, Z = 11 }, AssemblyLinearVelocity = { X = 0, Z = 0 } }
+		end,
+	}
+end
+local recipient = diner(seats[7])
+local pourer = diner(seats[6])
+live = { build("Group", seats[1]), build("Booth_7", seats[7]), build("Booth_6", seats[6]) }
+for _, anchor in live do
+	anchor.GetAttributes().Class = T.Class.Open
+end
+live[1].WorldCFrame = setmetatable({}, {
+	__mul = function()
+		return { Position = { X = 105, Z = 11 }, XVector = { X = 0, Z = 1 } }
+	end,
+})
+Tables.configure(T, {}, {}, { Places = "Club", MaxKeyLength = 24 }, { Reach = 4, StillSpeed = 1 }, nil, function()
+	return 1
+end)
+Tables.syncPlaces()
+local target = Tables.handKey(recipient, "Group")
+assert(target == "Booth_7" and Tables.inReach(pourer, target), "held glass uses the recipient's nearby booth")
+assert(not Tables.inReach(pourer, "Group"), "primary counter too far")
+seats[7].Occupant = nil
+assert(Tables.handKey(recipient, "Group") == nil, "lost seat cannot select a surface")
 print("PASS table surfaces registration, Assigned group, frame, duplicate and stale anchor")

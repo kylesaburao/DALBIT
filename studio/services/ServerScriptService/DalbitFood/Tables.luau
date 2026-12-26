@@ -620,6 +620,20 @@ function Tables.destination(player: Player, key: string): Destination?
 	return d
 end
 
+-- Held pours and the hand scene follow the recipient's seat. Assigned access stays group-wide.
+function Tables.handKey(character: Inst, key: string?): string?
+	if key == nil or Tables.classOf(key) ~= classes().Open then
+		return key
+	end
+	local humanoid = character:FindFirstChildOfClass(RIG.Humanoid)
+	local seat = if humanoid ~= nil then humanoid.SeatPart else nil
+	if seat == nil or seat.Occupant ~= humanoid then
+		return nil
+	end
+	local d = Tables.destinationFor(key, seat)
+	return if d ~= nil then d.surface else nil
+end
+
 -- Loose entries live under their TABLE key. Revalidate their physical ID before using it for access.
 function Tables.entrySurface(key: string, entry: Instance): string?
 	local id = entry:GetAttribute(T.SurfaceAttribute)
