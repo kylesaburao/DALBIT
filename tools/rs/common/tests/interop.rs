@@ -1,6 +1,6 @@
 //! Python and Rust share one pool: the constants and templates match studio/gates/machine_lock.py byte for byte,
-//! pool_size agrees, a Python holder blocks Rust until it releases, and Python's probe sees a Rust holder. Each test
-//! runs `python3 -I` on the real machine_lock.py with a test pool path under the target's temp dir.
+//! pool_size agrees, a Python holder blocks Rust until it releases, and Python's probe sees a Rust holder. The Python tests
+//! run `python3 -I` on the real machine_lock.py with a test pool path under the target's temp dir.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
@@ -138,4 +138,118 @@ fn python_probe_sees_rust_holder() {
     assert_eq!(held.trim_end(), slot_path(&path, 0).to_str().unwrap());
     pool.release(slot).unwrap();
     assert_eq!(python_output(code, &[path_arg]).trim(), "");
+}
+
+// Model four CPUs: two counted cores, with Python's frozen two slots per core.
+const COUNTED_CORES: usize = 2;
+const PREFIX: usize = COUNTED_CORES * 2;
+const TOTAL: usize = COUNTED_CORES * ml::SLOTS_PER_CORE;
+const CLIENT_PATH: &str = "COMMON_TEST_PREFIX_CLIENT";
+
+struct Client(std::process::Child);
+
+impl Drop for Client {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[test]
+fn batch_keeps_queue_against_prefix_client() {
+    use std::fs::{self, File};
+    use std::process::Command;
+    use std::time::Instant;
+
+    // Re-enter just this test in a separate process to identify the queue owner by PID.
+    if let Some(path) = std::env::var_os(CLIENT_PATH) {
+        let path = std::path::PathBuf::from(path);
+        assert!(
+            path.canonicalize().unwrap().starts_with(
+                std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+                    .canonicalize()
+                    .unwrap()
+            )
+        );
+        let single = Pool::new(&path, Some(PREFIX), 0)
+            .unwrap()
+            .with_output(File::create(path.with_extension("single")).unwrap());
+        let slot = single.take().unwrap();
+        single.release(slot).unwrap();
+        return;
+    }
+
+    let name = "batch_keeps_queue_against_prefix_client";
+    let path = pool_path(name);
+    let batch = Pool::new(&path, Some(TOTAL), 0)
+        .unwrap()
+        .with_output(File::create(path.with_extension("batch")).unwrap());
+    let mut blockers = (PREFIX..TOTAL)
+        .map(|index| {
+            let file = File::create(slot_path(&path, index)).unwrap();
+            file.try_lock().unwrap();
+            file
+        })
+        .collect::<Vec<_>>();
+    let start = Instant::now();
+    let taker = thread::spawn(move || batch.take_many(TOTAL).unwrap());
+    wait_until("batch waiting on the last slots", || has_contents(&path));
+    let details = fs::read_to_string(&path).unwrap();
+    let probe = Pool::new(&path, Some(TOTAL), 0).unwrap();
+    assert_eq!(probe.probe_held().unwrap().len(), TOTAL);
+    let mut client = Client(
+        Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name])
+            .env(CLIENT_PATH, &path)
+            .spawn()
+            .unwrap(),
+    );
+    let single_log = path.with_extension("single");
+    let gate = path.with_file_name(format!(
+        "{}{}",
+        path.file_name().unwrap().to_str().unwrap(),
+        ml::GATE_SUFFIX
+    ));
+    wait_until("prefix client queued behind batch", || {
+        fs::read_to_string(&single_log)
+            .is_ok_and(|text| text.contains(&ml::LOCK_HOLDER_QUEUE.replace("{holder}", details.trim())))
+    });
+
+    File::open(gate)
+        .unwrap()
+        .try_lock()
+        .expect("gate free during queue and slot waits");
+    // Force another wait after the first wakeup. Require fresh holder evidence,
+    // since a released queue file retains the last writer's details.
+    fs::write(&path, "").unwrap();
+    drop(blockers.pop().unwrap());
+    wait_until("queue owner after first wakeup", || has_contents(&path));
+    assert_eq!(fs::read_to_string(&path).unwrap(), details);
+    assert!(matches!(
+        File::open(&path).unwrap().try_lock(),
+        Err(fs::TryLockError::WouldBlock)
+    ));
+    drop(blockers);
+    wait_until("batch acquisition", || taker.is_finished());
+    let slots = taker.join().unwrap();
+    let elapsed = start.elapsed();
+    assert_eq!(slots.len(), TOTAL);
+    assert_eq!(probe.probe_held().unwrap().len(), TOTAL);
+    for index in 0..TOTAL {
+        assert_eq!(fs::read_to_string(slot_path(&path, index)).unwrap(), details);
+    }
+    assert!(client.0.try_wait().unwrap().is_none());
+    drop(slots);
+    wait_until("prefix client exit", || client.0.try_wait().unwrap().is_some());
+    assert!(client.0.wait().unwrap().success());
+    eprintln!(
+        "mixed fixture: batch {elapsed:?}, final client exit {:?}",
+        start.elapsed()
+    );
+    for log in [path.with_extension("batch"), single_log] {
+        let text = fs::read_to_string(log).unwrap();
+        assert_eq!(text.lines().count(), 2, "{text}");
+        assert_eq!(text.lines().last(), Some(ml::LOCK_TAKEN));
+    }
+    wait_until("all slots released", || probe.probe_held().unwrap().is_empty());
 }

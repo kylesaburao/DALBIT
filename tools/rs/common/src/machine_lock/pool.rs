@@ -55,7 +55,7 @@ enum Once {
     MultiWaiting,
 }
 
-/// A process's handle on the machine pool at `path` (`size` slots; every user of one path uses the same size), with
+/// A process's handle on the machine pool at `path` (`size` slots; each client sees a prefix of the slots), with
 /// the slots inherited from its parent ([`super::inherited_slots`]). Safe to share between threads. Its
 /// [`LOCK_WAITING`] and [`LOCK_TAKEN`] lines go to stdout, or to the file [`Pool::with_output`] names.
 #[derive(Debug)]
@@ -89,9 +89,10 @@ impl Drop for SlotGuard<'_> {
     }
 }
 
+type IndexedSlot = (usize, File);
 /// What a grab returns: a free slot file claimed (`None` when every slot is held), and the held slot files it passed,
-/// open, with their paths.
-type Grab = (Option<File>, Vec<(File, PathBuf)>);
+/// open, with their indices.
+type Grab = (Option<IndexedSlot>, Vec<IndexedSlot>);
 
 fn poisoned() -> io::Error {
     io::Error::other("machine_lock: the pool's mutex is poisoned")
@@ -197,17 +198,20 @@ impl Pool {
 
     /// Under the gate: a free slot file claimed without blocking (`None` when every slot is held), and the held slot
     /// files it passed, open.
-    fn grab(&self) -> io::Result<Grab> {
+    fn grab(&self, claimed: &[usize]) -> io::Result<Grab> {
         let mut busy = Vec::new();
         for index in 0..self.size {
+            if claimed.contains(&index) {
+                continue;
+            }
             let path = slot_path(&self.path, index);
             let file = open(&path)?;
             if try_lock(&file, Mode::Exclusive)? {
                 drop(busy);
                 write_details(&file, &self.details)?;
-                return Ok((Some(file), Vec::new()));
+                return Ok((Some((index, file)), Vec::new()));
             }
-            busy.push((file, path));
+            busy.push((index, file));
         }
         Ok((None, busy))
     }
@@ -220,11 +224,6 @@ impl Pool {
         Ok(gate)
     }
 
-    fn grab_under_gate(&self) -> io::Result<Grab> {
-        let _gate = self.gate()?;
-        self.grab()
-    }
-
     fn take_inherited(&self) -> io::Result<bool> {
         let mut inner = self.inner()?;
         if inner.inherited > 0 {
@@ -234,43 +233,38 @@ impl Pool {
         Ok(false)
     }
 
-    /// A machine slot file, blocking, and whether this taker waited. Python's `_take_machine_slot`: the queue is held
-    /// from the moment it is taken until the slot is, and closed at the end.
-    fn take_machine_slot(&self) -> io::Result<(File, bool)> {
+    /// One queue turn for a single or a whole batch. Never block on the queue under the gate.
+    fn take_queue(&self) -> io::Result<(File, bool)> {
         let queue = open(&self.path)?;
-        let (queued, grabbed) = {
+        let held = {
             let _gate = self.gate()?;
-            let queued = !try_lock(&queue, Mode::Exclusive)?;
-            if queued {
-                let held = self.probe_held()?;
-                let queue_holder = read_holder(&self.path)?;
-                self.waiting(&held, Some(&queue_holder))?;
-                (true, None)
-            } else {
-                (false, Some(self.grab()?))
+            if try_lock(&queue, Mode::Exclusive)? {
+                return Ok((queue, false));
             }
+            self.probe_held()?
         };
-        let (fd, busy) = match grabbed {
-            Some(grabbed) => grabbed,
-            None => {
-                lock(&queue, Mode::Exclusive)?;
-                self.grab_under_gate()?
-            }
+        self.waiting(&held, Some(&read_holder(&self.path)?))?;
+        lock(&queue, Mode::Exclusive)?;
+        Ok((queue, true))
+    }
+
+    /// Under the same queue lock, take a slot outside the batch's own claims.
+    fn take_machine_slot(&self, queue: &File, claimed: &[usize], waited: &mut bool) -> io::Result<IndexedSlot> {
+        let (grabbed, busy) = {
+            let _gate = self.gate()?;
+            self.grab(claimed)?
         };
-        let waited = queued || fd.is_none();
-        let fd = match fd {
-            Some(fd) => fd,
-            None => {
-                let paths: Vec<&PathBuf> = busy.iter().map(|(_, path)| path).collect();
-                self.waiting(&paths, None)?;
-                write_details(&queue, &self.details)?;
-                let fd = await_any(busy.into_iter().map(|(file, _)| file).collect())?;
-                write_details(&fd, &self.details)?;
-                fd
-            }
-        };
-        drop(queue);
-        Ok((fd, waited))
+        if let Some(slot) = grabbed {
+            return Ok(slot);
+        }
+        *waited = true;
+        // All slots are held, including our own. Only wait on other holders.
+        let paths: Vec<_> = (0..self.size).map(|index| slot_path(&self.path, index)).collect();
+        self.waiting(&paths, None)?;
+        write_details(queue, &self.details)?;
+        let slot = await_any(busy)?;
+        write_details(&slot.1, &self.details)?;
+        Ok(slot)
     }
 
     /// One slot, blocking until one is free: the inherited slot when free, else a machine slot. Prints
@@ -279,11 +273,13 @@ impl Pool {
         if self.take_inherited()? {
             return Ok(Slot(Held::Inherited));
         }
-        let (fd, waited) = self.take_machine_slot()?;
+        let (queue, mut waited) = self.take_queue()?;
+        let (_, file) = self.take_machine_slot(&queue, &[], &mut waited)?;
+        drop(queue);
         if waited {
             self.print_once(Once::Taken, LOCK_TAKEN)?;
         }
-        Ok(Slot(Held::Machine(fd)))
+        Ok(Slot(Held::Machine(file)))
     }
 
     /// Frees a slot [`Pool::take`] returned: the inherited slot goes back to this pool, a machine slot file is
@@ -302,9 +298,9 @@ impl Pool {
     }
 
     /// `count` slots, blocking until all are held: the way a process takes more than one slot (the module docs' rule).
-    /// Holds the multi-take lock ([`super::multi_path`]) while it takes them one by one through [`Pool::take`], so
-    /// multi-slot takers go one at a time, then releases that lock and returns the slots. While another multi-slot
-    /// taker holds the lock, prints [`MULTI_WAITING`] naming it, once per pool. A `count` of 0 returns no slots and
+    /// Holds the multi-take lock ([`super::multi_path`]) through one queue turn for all machine slots.
+    /// While another multi-slot taker holds the lock, prints [`MULTI_WAITING`] naming it, once per pool.
+    /// A `count` of 0 returns no slots and
     /// of 1 takes one slot through [`Pool::take`] alone (a single taker never waits while holding a slot). A `count`
     /// above the pool's size is an `InvalidInput` error, before anything is taken; when a take fails part-way, the
     /// slots already taken are released.
@@ -324,18 +320,34 @@ impl Pool {
             self.print_once(Once::MultiWaiting, &line)
         })?;
         let mut slots = Vec::with_capacity(count);
-        while slots.len() < count {
-            match self.take() {
-                Ok(slot) => slots.push(slot),
-                Err(error) => {
-                    for slot in slots {
-                        self.release_or_warn(slot);
-                    }
-                    return Err(error);
-                }
+        if let Err(error) = self.fill_batch(count, &mut slots) {
+            for slot in slots {
+                self.release_or_warn(slot);
             }
+            return Err(error);
         }
         Ok(slots)
+    }
+
+    fn fill_batch(&self, count: usize, slots: &mut Vec<Slot>) -> io::Result<()> {
+        while slots.len() < count && self.take_inherited()? {
+            slots.push(Slot(Held::Inherited));
+        }
+        if slots.len() == count {
+            return Ok(());
+        }
+        let (queue, mut waited) = self.take_queue()?;
+        let mut claimed = Vec::with_capacity(count - slots.len());
+        while slots.len() < count {
+            let (index, file) = self.take_machine_slot(&queue, &claimed, &mut waited)?;
+            claimed.push(index);
+            slots.push(Slot(Held::Machine(file)));
+        }
+        drop(queue);
+        if waited {
+            self.print_once(Once::Taken, LOCK_TAKEN)?;
+        }
+        Ok(())
     }
 
     /// Releases `slot` where no caller can take the error: a failure goes to stderr.

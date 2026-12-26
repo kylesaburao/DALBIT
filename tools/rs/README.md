@@ -148,9 +148,11 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - **The multi-slot rule: a process that takes more than one slot takes all of them in one `Pool::take_many(n)` call**,
   never through repeated `take` calls. A taker of several slots waits while holding some, so two of them could each
   hold part of the pool and wait on each other forever (hold and wait). `take_many` holds the multi-take lock
-  (`machine_lock::multi_path`: the pool's path + `MULTI_SUFFIX`, `.multi`) exclusively while it takes its slots one by
-  one, then releases it and keeps the slots: multi-slot takers go one at a time, so only one ever waits while holding
-  slots, and every other holder takes one slot and never waits while holding it. The lock file holds its holder's
+  (`machine_lock::multi_path`: the pool's path + `MULTI_SUFFIX`, `.multi`) exclusively while it takes its slots.
+  It consumes inherited slots first, then holds one queue lock until it has all remaining slots, including during
+  waits. A single client with access to only a prefix of the slots (such as Python) can wait longer, but cannot take
+  the queue between claims and block the batch on slots the batch itself holds. The short gate protects probes
+  only. The queue and multi locks are released before work starts. The multi lock file holds its holder's
   details; a taker that has to wait for it prints `waiting for the multi-slot lock <path>: one multi-slot taker at a
   time; held by <holder>` once (`MULTI_WAITING`). `take_many(0)` takes nothing and `take_many(1)` is a plain `take`
   (a single taker can't hold and wait); more than the pool's size is an error. Python's users (`machine_lock.py`'s
