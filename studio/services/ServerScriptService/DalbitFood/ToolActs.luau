@@ -38,7 +38,7 @@
 -- whose Tool is not out on the character (gone, destroyed, back in the Backpack) or whose carried item is gone leaves
 -- the hand (hold.release); a carried item whose Tool is gone gets a new one in the Backpack, as a respawn's. A player's
 -- hand-held tool kind (a Tool that was never made) is adopted now, or set back where it came from (the hand's Return,
--- else set down). A Tool that can't be made or dressed (an error) is warned and its item lost, never left half made; an
+-- else set down). Failed reissues retain their entries for retry. A failed initial adoption warns and loses the item. An
 -- equip that fails leaves the item in the Backpack, not in the hand.
 --   give(char, recipe, attrs, build?) (65; C3's Eat.give): a full drink handed to a player as a glass tool, the tower's
 -- coupe with its own look (build).
@@ -92,6 +92,7 @@ local EatHold = require("./EatHold")
 local ToolHold = require("./ToolHold")
 local ToolSeats = require("./ToolSeats")
 local MealMoon = require("./MealMoon")
+local ToolReissue = require("./ToolReissue")
 local ToolStore = require("./ToolStore")
 -- pure shared rules, run here: the entry attribute names and the dippable kinds
 local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames")
@@ -117,7 +118,7 @@ export type Depth = {
 	grade: (entry: Entry) -> EatDepthNames.Grade?,
 }
 
-export type World = ToolHold.World & ToolSeats.World & {
+export type World = ToolHold.World & ToolSeats.World & ToolReissue.World & {
 	originAt: ((owner: any, key: string) -> ToolStore.Origin?)?,
 	-- the carried folder: a whole entry moved there (a live setting's copied, its own left hidden); a laid-style entry
 	-- made there from its source (a dish, a leaf) for a hand kind; a given drink made there
@@ -141,8 +142,6 @@ export type World = ToolHold.World & ToolSeats.World & {
 	equip: (char: Diner, tool: any) -> boolean,
 	-- the Tool exists and is out on the character (equipped)
 	toolOut: (char: Diner, tool: any) -> boolean,
-	-- the Tool still exists (not destroyed), out or in the Backpack
-	toolAlive: (tool: any) -> boolean,
 	-- a dropped entry out of its owner's carried folder (false: it stays carried); the loose item made of it, falling
 	-- from the character's hand (a drink that spills lies empty), and where it lands (nil: nowhere under it)
 	park: (entry: Entry) -> boolean,
@@ -774,19 +773,10 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		end
 	end
 
-	local function reissue(owner: any)
-		for _, carried in store.list(owner) do
-			carried.tool = makeTool(carried)
-			if carried.tool == nil then
-				warnOnce("reissue", "a carried " .. carried.kind .. " got no Tool after a respawn: it is lost")
-				finished(carried)
-			else
-				hold.sync(carried)
-			end
-		end
-	end
+	local recovery = ToolReissue.new(world, store, makeTool, hold.sync, warnOnce)
 
 	local function forget(owner: any)
+		recovery.forget(owner)
 		seats.forget(owner)
 		for _, carried in store.forget(owner) do
 			local tool = carried.tool
@@ -833,17 +823,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 			return
 		end
 		warnOnce("healOut", "a " .. carried.kind .. " was held with its Tool not out: the hand is cleared")
-		if tool ~= nil and world.toolAlive(tool) then
-			hold.sync(carried) -- its Tool is in the Backpack still
-			return
-		end
-		carried.tool = makeTool(carried)
-		if carried.tool == nil then
-			warnOnce("healTool", "a carried " .. carried.kind .. " lost its Tool and got no new one: it is lost")
-			finished(carried)
-			return
-		end
-		hold.sync(carried)
+		recovery.repair(carried)
 	end
 
 	local function heal(char: Diner)
@@ -910,10 +890,10 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		carries = function(owner: any, origin: ToolStore.Origin, source: Entry?): boolean
 			if source ~= nil then
 				local item = store.byEntry(owner, source)
-				return item ~= nil and MealMoon.keeps(origin, item.origin)
+				return item ~= nil and item.entry.Parent ~= nil and MealMoon.keeps(origin, item.origin)
 			end
 			for _, item in store.list(owner) do
-				if MealMoon.keeps(origin, item.origin) then
+				if item.entry.Parent ~= nil and MealMoon.keeps(origin, item.origin) then
 					return true
 				end
 			end
@@ -935,7 +915,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		putAway = putAway,
 		stepAside = stepAside,
 		stowFood = stowFood,
-		reissue = reissue,
+		reissue = recovery.reissue,
 		forget = forget,
 		give = give,
 		collectEmpty = collectEmpty,

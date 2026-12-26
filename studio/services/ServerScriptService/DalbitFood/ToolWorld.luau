@@ -180,6 +180,16 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 	function world.toolOut(char: Model, tool: Tool): boolean
 		return tool.Parent == char
 	end
+	function world.backpackOf(owner: Player): Instance?
+		return if owner.Parent == Players then owner:FindFirstChildOfClass(ROBLOX.Backpack) else nil
+	end
+	function world.currentTool(owner: Player, tool: Tool): boolean
+		local parent = tool.Parent
+		return parent ~= nil and (parent == owner.Character or parent == world.backpackOf(owner))
+	end
+	function world.retryTool(callback: () -> ())
+		task.delay(T.ReissueWait, callback)
+	end
 	function world.toolAlive(tool: Tool): boolean
 		return tool.Parent ~= nil
 	end
