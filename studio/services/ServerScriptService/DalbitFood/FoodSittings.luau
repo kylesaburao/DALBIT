@@ -199,9 +199,38 @@ function FoodSittingsModule.new(m: any, world: any, st: State, grill: any, table
 	end
 
 	-- FoodMeals has reconciled follow tickets and closed expired visits. Kept credit is outside both maps.
-	local function held(key: string): boolean
+	local function origins(key: string): { [FoodState.Origin]: boolean }
 		local _, members = FoodState.heldKeys(st)
-		return members[key] ~= nil or Setting.held(key)
+		return members[key] or {}
+	end
+
+	-- During a handover, only origins from the vacancy protect the previous sitting. Entries
+	-- first seen with the arriving party never enter that snapshot.
+	local function protected(key: string, prior: FoodState.Vacancy?): boolean
+		if Setting.held(key) then
+			return true
+		end
+		for origin in origins(key) do
+			if prior == nil or prior.origins[origin] then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function retire(key: string, s: FoodState.TableState, anchor: Inst, prior: FoodState.Vacancy?)
+		local entries = if prior ~= nil then prior.entries else tablets.loose(key)
+		for _, entry in entries do
+			if st.tables[key] ~= s or registered(key) ~= anchor or protected(key, prior) then
+				break
+			end
+			if prior == nil and #world.occupiedSeats(key) > 0 then
+				break
+			end
+			if tablets.stillLoose(key, entry) then
+				m.TableItems.remove(entry)
+			end
+		end
 	end
 
 	-- Sync drops the TableState on unregister or replacement. A first loose delivery to an idle group
@@ -213,26 +242,23 @@ function FoodSittingsModule.new(m: any, world: any, st: State, grill: any, table
 				continue
 			end
 			local s = FoodState.stateOf(st, key)
+			local expired = s.sat and t - s.lastSat >= T.SittingGrace
 			if #world.occupiedSeats(key) > 0 then
-				s.sat, s.lastSat = true, t
-				continue
-			end
-			if not s.sat then
-				if #tablets.loose(key) > 0 then
+				local prior = s.vacancy
+				s.sat, s.lastSat, s.vacancy = true, t, nil
+				if expired and prior ~= nil then
+					retire(key, s, anchor, prior)
+				end
+			elseif expired and not protected(key, nil) then
+				s.sat, s.vacancy = false, nil
+				retire(key, s, anchor, nil)
+			else
+				local entries = tablets.loose(key)
+				if not s.sat and #entries > 0 then
 					s.sat, s.lastSat = true, t
 				end
-				continue
-			end
-			if t - s.lastSat < T.SittingGrace or held(key) then
-				continue
-			end
-			s.sat = false
-			for _, entry in tablets.loose(key) do
-				if st.tables[key] ~= s or registered(key) ~= anchor or #world.occupiedSeats(key) > 0 or held(key) then
-					break
-				end
-				if tablets.stillLoose(key, entry) then
-					m.TableItems.remove(entry)
+				if s.sat then
+					s.vacancy = { entries = entries, origins = origins(key) }
 				end
 			end
 		end

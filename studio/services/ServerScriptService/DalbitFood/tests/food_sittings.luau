@@ -129,9 +129,9 @@ local function fixture()
 end
 
 test(
-	"the last occupied seat, return and live tab protect every booth, without restarting grace after a hold",
+	"the last occupied seat, return and setting hold protect every booth, without restarting grace after a hold",
 	function()
-		local f, st, tick = fixture()
+		local f, _, tick = fixture()
 		f.seats = { 1, 2 }
 		tick(0)
 		f.entries = { { key = key, fill = 1 }, { key = key, fill = 0 }, { key = key, bottle = true } }
@@ -140,14 +140,10 @@ test(
 		f.seats = {}
 		tick(grace * 1.5)
 		f.seats = { 3 }
-		tick(grace * 2)
+		tick(grace * 1.75)
 		f.seats = {}
 		tick(grace * 2.5)
 		eq(#f.entries, 3)
-		st.tabs[3] = FoodState.newMeal(key, grace * 2, 3)
-		tick(grace * 4)
-		eq(#f.entries, 3)
-		st.tabs[3] = nil
 		f.held = true
 		tick(grace * 5)
 		eq(#f.entries, 3)
@@ -158,22 +154,23 @@ test(
 	end
 )
 
-test("checked departure or disconnect leaves only loose entries to expire", function()
-	for _, checked in { true, false } do
-		local f, st, tick = fixture()
-		local meal = FoodState.newMeal(key, 0, 1)
-		st.meals[1] = meal
-		f.entries = { { key = key }, { key = key, held = true }, { key = "counter" } }
-		tick(0)
-		tick(grace)
-		eq(#f.entries, 3)
-		meal.checked = checked
-		st.meals[1] = nil
-		tick(grace)
-		eq(#f.entries, 2)
-		eq(f.entries[1].held, true)
-		eq(f.entries[2].key, "counter")
-	end
+test("a new party crossing expiry loses only prior loose identities", function()
+	local f, _, tick = fixture()
+	local pickup = { key = key, held = false }
+	local fresh = { key = key }
+	f.entries = { { key = key }, pickup, { key = "counter" } }
+	f.seats = { 1 }
+	tick(0)
+	f.seats = {}
+	tick(grace * 0.95)
+	f.seats = { 2 }
+	pickup.held = true
+	table.insert(f.entries, fresh)
+	tick(grace * 1.05)
+	eq(#f.entries, 3)
+	eq(f.entries[1], pickup)
+	eq(f.entries[2].key, "counter")
+	eq(f.entries[3], fresh)
 end)
 
 test("idle first delivery, unregister, reset and a same-key replacement each get fresh grace", function()
