@@ -256,7 +256,13 @@ test("buffered meals retain the original day and grant identity across midnight"
 	local goal = rules.Names.Tonight.Meals
 	state.tonight.slots[N.Slot.Table] =
 		{ goals = { { id = goal, have = 0, done = false } }, done = false, swapped = false }
-	state.week.goals = { { id = N.Week.Meals, have = 0, done = false } }
+	local mealsIndex = 0
+	for index, row in state.week.goals do
+		if row.id == N.Week.Meals then
+			mealsIndex = index
+		end
+	end
+	expect(mealsIndex > 0, "weekly meal draw")
 	local day = state.tonight.day
 	env.run.leave(me)
 	env.view.authoritative = false
@@ -268,7 +274,7 @@ test("buffered meals retain the original day and grant identity across midnight"
 	env.run.load(me)
 	local saved = env.sections[N.Section.Saved][N.Field.State]
 	expect(saved.tonight.day == day + 1, "new day")
-	expect(saved.week.goals[1].have == 2, "each distinct meal once")
+	expect(saved.week.goals[mealsIndex].have == 2, "each distinct meal once")
 	expect(
 		table.find(paidIds(env, "fixed"), string.format(N.RewardId.Slot, day, N.Slot.Table)) == nil,
 		"no duplicate yesterday"
