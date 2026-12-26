@@ -113,7 +113,7 @@ local world = {
 		return { 1, 2 }
 	end,
 }
-local meals = module.new(m, world, { meals = {}, tabs = {} })
+local meals = module.new(m, world, { meals = {}, tabs = {}, standing = {} })
 local says = meals.step(1)
 assert(visits == 3 and says.desk.onItsWay, "single pass through personal tickets")
 assert(seen[a].open.table == 6 and seen[a].open.player == 1 and seen[b].open.player == 2, "count absent owner once")
