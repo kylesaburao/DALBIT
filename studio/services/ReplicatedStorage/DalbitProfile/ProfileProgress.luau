@@ -19,13 +19,6 @@ function Progress.owned(name: string, R: any): boolean
 	return (R.wraps ~= nil and R.wraps.name == name) or (R.goals ~= nil and R.goals.name == name)
 end
 
-local function checkLegacy(data: any)
-	assert(
-		data == nil or (type(data) == "table" and data.goalLedgerVersion == nil and Sections.safe(data)),
-		"ProfileProgress: incompatible goals"
-	)
-end
-
 function Progress.preflight(raw: any, R: any)
 	if raw == nil or (R.wraps == nil and R.goals == nil and R.legacyGoals == nil) then
 		return
@@ -48,7 +41,7 @@ function Progress.preflight(raw: any, R: any)
 		local data = sections[R.goals.name]
 		assert(data == nil or (type(data) == "table" and Sections.safe(data)), "ProfileProgress: unsafe goals")
 	elseif R.legacyGoals ~= nil then
-		checkLegacy(sections[R.legacyGoals])
+		R.legacyPage(sections[R.legacyGoals], nil)
 	end
 end
 
@@ -57,7 +50,7 @@ function Progress.prepare(out: any, seen: Paid, R: any)
 	if goals ~= nil then
 		out.sections[goals.name] = goals.prepare(out.sections[goals.name], seen)
 	elseif R.legacyGoals ~= nil then
-		checkLegacy(out.sections[R.legacyGoals])
+		out.sections[R.legacyGoals] = R.legacyPage(out.sections[R.legacyGoals], nil)
 	end
 	local wraps = R.wraps
 	if wraps ~= nil then
@@ -77,7 +70,12 @@ function Progress.snapshot(out: any, e: any, R: any): any
 	if R.goals ~= nil then
 		assert(e.sections[R.goals.name] == nil, "ProfileProgress: goals snapshot refused")
 	elseif R.legacyGoals ~= nil then
-		checkLegacy(e.sections[R.legacyGoals])
+		local name = R.legacyGoals
+		if e.sections[name] ~= nil then
+			e = table.clone(e)
+			e.sections = table.clone(e.sections)
+			e.sections[name] = R.legacyPage(e.sections[name], out.sections[name])
+		end
 	end
 	local wraps = R.wraps
 	if wraps ~= nil and e.sections[wraps.name] ~= nil then
