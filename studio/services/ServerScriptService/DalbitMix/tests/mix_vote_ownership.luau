@@ -157,6 +157,7 @@ local function setup(candidate: boolean, pair: boolean, short: boolean?, zone: s
 		line = line,
 		clock = clock,
 		seen = rig.seen,
+		locked = rig.locked,
 		results = results,
 		live = live,
 		detached = detached,
@@ -165,6 +166,22 @@ local function setup(candidate: boolean, pair: boolean, short: boolean?, zone: s
 		log = log,
 		options = options,
 	}
+end
+
+do
+	local r = setup(false, true)
+	local token = assert(r.line.seatOf(5).token, "guest booking")
+	r.line.join(2)
+	r.line.takeDecks(2)
+	r.locked[5] = true
+	local ended = r.clock.now
+	r.line.onLouder(B)
+	eq(r.line.pendingVote(5), true, "guest pending")
+	r.locked[5] = false
+	r.verdict(false)
+	eq(r.seen.rated[2].token, token, "restored guest source")
+	eq(r.seen.rated[2].at, ended, "original end time")
+	eq(r.seen.rated[2], r.seen.bumps[2], "same source")
 end
 
 for _, pair in { false, true } do
