@@ -21,11 +21,110 @@ end
 local function show(_, visible)
 	table.insert(trace, if visible then "show" else "hide")
 end
-local car = {}
+local car: CarModel.Presentation = {}
 for frame, visible in { false, false, true, true, false, true } do
 	CarModel.present(car, visible, place, show, frame, 0, 0, 0)
 end
 assert(table.concat(trace, ",") == "hide,3,show,4,hide,6,show", "cars must move before reveal and hide on exit")
+
+-- CITY-05 audit fixture: independent pairs across the 5o-19 schedule at a fixed street camera.
+local SCHEDULE_SECONDS, SAMPLE_GAP = 1440, 1 / 60
+local ROAD_Y = DistrictPlan.GROUND_Z + DistrictPlan.GROUND.road_z
+local CAMERA_X, CAMERA_Y, CAMERA_Z = 68, ROAD_Y + 5, 200
+local RANGE_SQUARED = DistrictPlan.TRAFFIC.car_range ^ 2
+local model = CarModel.new(DistrictPlan)
+
+local function sample(i: number, t: number)
+	local x, y, h, s = model:pose(i, t, true)
+	local distanceSquared = (x - CAMERA_X) ^ 2 + (ROAD_Y - CAMERA_Y) ^ 2 + (-y - CAMERA_Z) ^ 2
+	return distanceSquared <= RANGE_SQUARED, x, y, h, s
+end
+
+-- Observe the retained output through callbacks, independently of the record's cached fields.
+local function observer()
+	local record: CarModel.Presentation = { visible = false }
+	local shown = false
+	local px, py, ph, ps
+	local function step(visible: boolean, x: number, y: number, h: number, s: number)
+		local places, shows = 0, 0
+		local entering = visible and not shown
+		local repeated = visible and shown and px == x and py == y and ph == h and ps == s
+		local transition = shown ~= visible
+		local function move(target, ax: number, ay: number, ah: number, arc: number)
+			assert(target == record and visible and shows == 0, "unexpected placement or order")
+			assert(ax == x and ay == y and ah == h and arc == s, "wrong placement arguments")
+			px, py, ph, ps = ax, ay, ah, arc
+			places += 1
+		end
+		local function reveal(target, value: boolean)
+			assert(target == record and target.visible == shown and value == visible, "wrong visibility transition")
+			assert(not value or places == 1, "reveal before placement")
+			shown = value
+			shows += 1
+		end
+		CarModel.present(record, visible, move, reveal, x, y, h, s)
+		assert(shows == (if transition then 1 else 0) and shown == visible, "missing or duplicate transition")
+		assert(not visible or (px == x and py == y and ph == h and ps == s), "stale visible pose")
+		return places, visible, entering, repeated
+	end
+	return step
+end
+
+local function auditPlacements()
+	local visibleCount, entries, repeats, calls, mismatches = 0, 0, 0, 0, 0
+	for t = 0, SCHEDULE_SECONDS - 1 do
+		for i in DistrictPlan.CARS do
+			local step = observer()
+			local warm, inRange = step(sample(i, t - SAMPLE_GAP))
+			assert(warm == (if inRange then 1 else 0), "wrong initial placement count")
+			local n, visible, entering, repeated = step(sample(i, t))
+			visibleCount += if visible then 1 else 0
+			entries += if entering then 1 else 0
+			repeats += if repeated then 1 else 0
+			calls += n
+			if n ~= (if visible and not repeated then 1 else 0) then
+				mismatches += 1
+			end
+		end
+	end
+	print(
+		string.format(
+			"CITY-05: %d visible, %d entries, %d repeats, %d placements",
+			visibleCount,
+			entries,
+			repeats,
+			calls
+		)
+	)
+	assert(repeats > 0 and visibleCount > entries + repeats, "fixture needs stopped and moving samples")
+	assert(mismatches == 0, "place only on entry or a change to the visible pose")
+end
+auditPlacements()
+
+local first, second = observer(), observer()
+assert(first(true, 1, 2, 3, 4) == 1, "initial reveal")
+assert(first(true, 1, 2, 3, 4) == 0, "stopped car moved")
+assert(second(true, 1, 2, 3, 4) == 1, "new car skipped")
+assert(first(true, 1, 2, 3, 4) == 0, "interleaved repeat")
+assert(first(true, 2, 2, 3, 4) == 1, "x change missed")
+assert(first(true, 2, 3, 3, 4) == 1, "y change missed")
+assert(first(true, 2, 3, 4, 4) == 1, "heading change missed")
+assert(first(true, 2, 3, 4, 5) == 1, "spoke rotation missed")
+assert(first(true, 2, 3, 4, 5) == 0, "stop after motion")
+assert(second(true, 1, 2, 3, 4) == 0, "independent car moved")
+assert(first(false, 2, 3, 4, 5) == 0, "placed on hide")
+assert(first(false, 1, 2, 3, 4) == 0, "placed while hidden")
+assert(first(true, 2, 3, 4, 5) == 1, "stale re-entry")
+local replacement = observer()
+assert(replacement(true, 2, 3, 4, 5) == 1, "replacement skipped")
+
+local function failPlacement()
+	error("placement failed")
+end
+local beforeRetry = #trace
+assert(not pcall(CarModel.present, car, true, failPlacement, show, 7, 0, 0, 0), "expected placement failure")
+CarModel.present(car, true, place, show, 7, 0, 0, 0)
+assert(#trace == beforeRetry + 1 and trace[#trace] == "7", "failed placements must retry")
 
 local TOL = 0.5 -- studs: the brief's agreement between the plan's model and the client's
 local TOL_H = 0.05 -- radians of heading (a 20-stud car's ends within half a stud)
@@ -74,7 +173,6 @@ local SAMPLES = {
 	{ car = 34, t = 1761899999.9, x = 565.1105, y = 413.5000, h = 0.00000, sx = 565.3706, sy = 413.5000, sh = 0.00000 }, -- JADE sedan
 }
 
-local model = CarModel.new(DistrictPlan)
 local passed, failed = 0, {}
 local function dh(a, b)
 	return math.abs((a - b + math.pi) % (2 * math.pi) - math.pi)
