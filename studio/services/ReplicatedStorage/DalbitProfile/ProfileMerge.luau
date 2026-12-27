@@ -47,9 +47,9 @@ local function checked(e: any): boolean
 end
 
 -- The stored value after a session: the ledger's entries merged onto `stored` (a decoded profile, or nil when the store
--- holds none), whether this merge granted the welcome, and the purchases it refused (their entries in order: a stored
--- balance that can't cover them, as when another server spent it meanwhile; their ids are remembered, so a refused
--- purchase is never charged later, and in `refusals`, so a merge that meets it again returns it again). A first-ever
+-- holds none), whether this merge granted the welcome, and the purchases it refused. The grants and refusals lists
+-- each retain their newest R.grantMemory IDs independently. A retained refusal still rejects a retried BUY or
+-- balance-checked purchase after its grant expires, without refreshing either list. A first-ever
 -- profile (stored nil) gets the welcome, whether or not the session's load succeeded: the save's transform sees what
 -- the store really holds. An equip applies when the item is usable (usable): owned, or, in a STAFF player's view
 -- (`staff`), sold in the shop; the save merges without `staff`, so an equip of an item not owned (a refused purchase's
@@ -88,7 +88,7 @@ function ProfileMerge.run(
 			balance += delta
 			continue
 		end
-		if seen[e.id] then
+		if seen[e.id] or (wasRefused[e.id] and (e.kind == KIND.Buy or checked(e))) then
 			if wasRefused[e.id] then
 				table.insert(refused, e) -- refused where it was first merged: refused again, never read as paid
 			end
