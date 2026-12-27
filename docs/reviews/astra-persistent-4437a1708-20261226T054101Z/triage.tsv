@@ -136,7 +136,7 @@ B	VO-37, ASSETS-33	Medium	Reliability	Confirmed	An upload list with prefilled du
 B	VO-40, ASSETS-34	Medium	Bug	Confirmed	Both asset generators can declare malformed mesh URLs complete and leave unusable models downstream.
 B	VO-45, BUILD-16	Medium	Reliability	Confirmed	A matching stamp can preserve missing template parts across rebuilds and degrade every affected clone.
 B	VP-03	Medium	Bug	Confirmed	Listeners queued elsewhere can count toward a vote they cannot see or cast.
-B	VP-05	Medium	Performance	Confirmed	Every second, DJ line updates can rebuild listener profiles and search queue positions twice even with the panel closed.
+B	VP-05	Medium	Performance	Confirmed	DJ role checks now use narrow reads. Line updates still search queue positions twice even with the panel closed.
 B	VP-07	High	Bug	Strong evidence	A held DJ queue can route audio from the wrong venue.
 B	VP-24	Medium	Bug	Strong evidence	Passengers can retain jump controls at altitude during manual flight.
 B	VP-36	Medium	Bug	Strong evidence	A barred DJ can immediately play elsewhere if the restriction should apply server-wide.

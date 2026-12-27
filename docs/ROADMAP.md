@@ -11,7 +11,7 @@ The [impact ranking](reviews/astra-persistent-4437a1708-20261226T054101Z/triage.
 progress, earnings and blocked gameplay, then recurring runtime costs ahead
 of minor bugs. Keep the goal writer and DJ settlement activation on hold.
 The fourth batch covers repeated sky-car, guard, rain, dining, HUD and profile work,
-legacy gift recovery, purchase refusals, DJ earnings and safer construction procedures.
+legacy gift recovery, purchase refusals, DJ earnings and listener reads and safer construction procedures.
 [Retry evidence](reviews/astra-persistent-4437a1708-20261226T054101Z/grant-replay.md)
 shows why overlapping writers and lost replies still block activation.
 See [offline comparisons](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md) for measured work counts.

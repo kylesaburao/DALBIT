@@ -12,8 +12,9 @@ Read [independent validation](reviews/astra-persistent-4437a1708-20261226T054101
 before releasing a change. Keep settlement off. The one gate exception in
 brief 90 was used for the formatter repair at 96f3c98b1.
 
-The owner's confirmed publication covers runtime through bf18330f9. The next
-candidate through 8a3d76775 is a separate delivery. No Roblox publication,
+The owner's confirmed publication covers runtime through bf18330f9. The fourth batch
+landed at 9c074c017 with 89 suites and the gate passing. The DJ listener
+follow-up through 201517c62 keeps queue position searches unchanged. No Roblox publication,
 production data changes, settlement or goal migration were authorized.
 See [validation](reviews/astra-persistent-4437a1708-20261226T054101Z/validation-fourth.md),
 [reviews and Play](reviews/astra-persistent-4437a1708-20261226T054101Z/code-review.md#fourth-batch-at-03de76171),
@@ -22,8 +23,8 @@ See [validation](reviews/astra-persistent-4437a1708-20261226T054101Z/validation-
 No live performance measurement.
 
 The updated register covers 525 consolidated rows. High has 39 fixed and
-four partial. Medium has 21 fixed and three partial. Low has three fixed.
-Performance overlaps these counts with nine fixed, four partial and 86
+four partial. Medium has 21 fixed and four partial. Low has three fixed.
+Performance overlaps these counts with nine fixed, five partial and 85
 untouched. Keep the impact ranking ahead of severity alone. Continue
 the unresolved grant retry protocol, compatible rollback and DJ ballot
 settlement work. Preserve known payments and the decision to honor

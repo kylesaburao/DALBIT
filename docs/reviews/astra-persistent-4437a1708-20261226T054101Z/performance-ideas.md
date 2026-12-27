@@ -122,3 +122,39 @@ Both dispatched exactly Ledge_01 through Ledge_73 on every pass. With fixture Cl
 - FOOD-26 depends on active grill occupancy and correct attribute refresh through cut, burn and replacement. MOTION-18 still publishes Near continuously. Booking-time sampling alone changes the published contract. Neither was changed.
 
 The profile implementer ran the same WorkView fixture against 03de76171 and d67c1f34a with a deterministic encoder. All 402 payloads matched byte for byte, including failure and mutation cases. The separate GoalsRun comparison against 08ceaa842 matched final payload, hint, sections and rewards. The 20-event batch reduced both sends and hint pairs from 20 to zero. The three-event mixed batch reduced sends from three to one and hint pairs from three to zero. Neither batch issued a grant.
+
+## DJ listener comparison and remaining priorities
+
+I ranked the remaining B findings by repeated work across players or frames, confidence in the counts, and risk to visible or authoritative behavior. With the listener change, the 24 B performance findings include nine landed, five partial and ten open rows. The code under studio at 9c074c017 matched 8a3d76775. No Studio, timings, wide suites or gates. S and R refer to studio/services/ServerScriptService and ReplicatedStorage respectively.
+
+### 1. VP-05 — direct comparison passed at 68f2fad6f
+
+S/DalbitMix/Mix.server.luau:475–499 ticks every built venue each configured second. MixLine.luau:149–185,203–233,324–332,486–490 publishes even on a quiet tick. Role checks precede ownership filtering in MixLinePublish:148–155. S/DalbitWork/WorkAccess:82–101 now obtains the same role list through workRead. S/DalbitProfile/ProfileApiRuntime:203–256 uses stored data only for loaded sessions with a stored record and no ledger entries. Both paths use workFields.
+
+I compared 9c074c017 with clean 68f2fad6f. All **17 ordered, typed strip/mine/panel snapshots matched** across seven ticks and ten intervening joins. Numeric places were 1–10 and textual places were present. The locked totals on successive ticks matched at 20, 20, 20, 10, 7, 7 and 17.
+
+| One tick, 20 listeners | Full reads | Work reads | viewOf merges | Catalogue visits | Direct title checks |
+|---|---:|---:|---:|---:|---:|
+| Clean or unchanged repeat | 20 → 0 | 0 → 20 | 20 → 0 | 1,800 → 0 | 460 → 0 |
+| Ten pending jobs, before and after ten pass grants | 20 → 0 | 0 → 20 | 20 → 10 | 1,800 → 0 | 460 → 0 |
+| One staff member, a saved unlock and a saved shift, then ten queued, then pass revocation | 19 → 0 | 0 → 19 | 19 → 10 | 1,710 → 0 | 437 → 0 |
+
+**Method.** The temporary comparison fixture drives real MixLine.tick / join, WorkAccess.mayRole, ProfileApiRuntime, ProfileRoles and ProfileRules. I used Python -B with studio/gates/luau_bundle.source_text for kit and studio/npc/tests/kit.luau, passed the same scratch function and quoted sources to Luau stdin in each tree, and compared every sorted payload line including value types. Counters wrap both API reads, viewOf → Rules.view, Catalogue.List iteration and the runtime's direct Rules.usable calls. Fake decks, clock, players and publication sink. The may hook forwards directly to WorkAccess. This excludes attach waits, live ownership filtering, replication and settlement. Counts exclude the joins from the tick totals. The shared role check also serves admission and payout. Booking readiness still uses a full read.
+
+**Remaining.** R/DalbitMix/MixLineView:153 and MixLinePanel:224 still search twice via MixLineQueue:145–166. For 20 views and ten queued, that is 310 array positions by source arithmetic. Queue order, first-match behavior, and a possible DeckHooks.may attachment yield matter.
+
+### 2. FOOD-26 — repeated server writes even when idle
+
+I ran real FoodGrillHand.step, Grill.new/place/encode/encodeGrill and Kit values with synthetic table keys, a counting attribute sink and a slab mirror forwarding Grill.encode. The second pass at t=0.5 after t=0 changed **zero fields**. Forty-five empty grills made 360 setter calls. One Large with sixteen Thin pieces made 296. Forty-five including one full grill made 648. The 45 are main-floor planned places, not a live registry count. The extra side-bite field is optional. S/DalbitFood/FoodGrillHand:125–166 and FoodGrill:151–155,219–227 publish every pass. R/DalbitFood/Grill:363–386,431–445 owns encoding. Suppressing identical writes must retain initial publication for replacement instances, cuts, douses, grime, boosts, burn credit and swap retries. A changed-field comparison still costs map work. Setter counts do not establish network savings.
+
+### 3. BUILD-15 — nearby empty tables
+
+I enumerated the ten Plan lists in studio/build/Build/Dining:127–153 with Luau. Of 45 places and 222 seats, 28 centers with 152 seats lie within the original 106.5 horizontal subset at plan (68,138), inside Kit.Motion.Range 120. With these streamed, near, empty, motion enabled and settled, Ambient.client:138–189,337–354,514–529 still implies 152 Parent, 152 Occupant and 84 setting/ease reads per Heartbeat. Seat transitions can replace steady polling. Account for detached chair subtrees and retags (BUILD-04), range reentry, elapsed time on wake, Reduce Motion, fading sparks and the communal trench. Build/init:417–431 clones the script into Building, so replacing the source alone does not refresh a running clone.
+
+### Remaining order
+
+4. MOTION-19 has broad client reach and more wake-up risks. SkyCarNames.Part:288–318 yielded 12 belt/buckle, four pod, two cruise, eight lamp and one landing fade per complete trimmed car. Four intact parked cars imply 108 transparency comparisons per render in R/DalbitSkyCar/SkyCarMotion:626–638,744–784,811–837, plus root corrections and sound checks. Existing writes are guarded. Preserve seat and attribute signals, pose clocks, future starts, delayed owner names, pad fades and rider camera updates.
+5. FOOD-10/VD-24, ACCOUNT-30, ACCOUNT-04/VD-08 and ACCOUNT-15 still have recurring discovery, rail work, encoding or private profile work. Freshness and ordering constrain reuse.
+6. MOTION-12 remains the largest conditional burst. The blocked fixture retains 700,416 intervals. Rotating a shared corridor can change float cast origins near coordinate cancellation. Preserve exact clearance.
+7. UI-18, FOOD-14, FOOD-35 and ASSETS-09 depend on active meters, visited spots, retained diners or platter creation. UI-18 has the simplest bounded display change.
+8. MOTION-18 and MOTION-38 have meaningful scale but changing published Near or moving drone construction to show start carries additional behavior risk.

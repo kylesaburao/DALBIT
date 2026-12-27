@@ -201,7 +201,7 @@ Medium	SHOW-17	Performance	Confirmed		Open	Pending
 Medium	SHOW-24	Performance	Confirmed		Open	Pending
 Medium	VO-24	Performance	Confirmed		Open	Pending
 Medium	VO-33	Performance	Confirmed		Open	Pending
-Medium	VP-05	Performance	Confirmed		Open	Pending
+Medium	VP-05	Performance	Confirmed	plan-listeners-fourth.md	Partial fix	201517c62. Twenty full listener reads to zero. Queue scans remain. See performance-ideas.md.
 Medium	ACCOUNT-24	Quality	Confirmed		Open	Pending
 Medium	BUILD-20	Quality	Confirmed		Open	Pending
 Medium	BUILD-26	Quality	Confirmed		Open	Pending
