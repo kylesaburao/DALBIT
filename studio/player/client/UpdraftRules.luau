@@ -191,6 +191,23 @@ function UpdraftRules.edges(detail: PlanData, park: Park?, K: Tuning, stands: { 
 	return list, report
 end
 
+-- Resolve each represented owner once per scan, including missing roots. Publish in edge order,
+-- including the first false so a client can distinguish an absent owner from an unset flag.
+function UpdraftRules.refreshLive(edges: { Edge }, resolveOwner: (string) -> boolean, publish: (Edge, boolean) -> ())
+	local owners: { [string]: boolean } = {}
+	for _, e in edges do
+		local live = owners[e.owner]
+		if live == nil then
+			live = resolveOwner(e.owner)
+			owners[e.owner] = live
+		end
+		if live ~= e.live then
+			e.live = live
+			publish(e, live)
+		end
+	end
+end
+
 -- Whether a player seated on a seat with seatTags (its CollectionService tags; nil when not seated) is exempt from
 -- the updraft: never caught, carried, netted or set down, at any edge. exemptTags = Kit.Updraft.ExemptSeatTags (a sky
 -- car's seats: the car flies out past the guards).
