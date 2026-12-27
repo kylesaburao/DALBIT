@@ -15,7 +15,8 @@
 -- settled. The giver's session clears it in the entry that settles the gift (its delivery's GiftDone, or its Refund),
 -- so a payment whose every reply was lost (the leave released the gift: nobody delivers it) is still stored there, and
 -- the giver's next session refunds it once (a Refund taking the record, as for `owedMoon`): the giver is never charged
--- for a gift nobody got. A session never settles its own records.
+-- for a gift nobody got. Recovery records the same receipt as forwarding, so either can arrive first.
+-- A session never recovers its own giving record independently.
 --   Stored fields: `owedOut` { [paid] = { giver, amount, item } } (the recipient's records still to forward), `owedMoon`
 --   { [paid] = { amount, item } } (the giver's records still to settle) and `giving` { [paid] = { amount, item, session } }
 --   (the giver's held gifts paid and not yet settled, with the paying session's id).
@@ -29,7 +30,7 @@
 --   ProfileOwed.settling(e) -> boolean   whether an entry settles a stored record (take's)
 --   ProfileOwed.anyGiving(entries) -> boolean   whether any of these ledger entries settles a `giving` record
 --   ProfileOwed.take(out, e) -> e?       merge's: a settle entry (`settleOwed` or `settleGiving`, a paid id) with its `refund`
---                                        from the stored record, which goes; nil when no record is there (settled already)
+--                                        from the stored record, which goes; nil if missing or giving was already repaid
 --   ProfileOwed.tag(paid, giver, amount) -> RefundTo
 --   ProfileOwed.receipt(paid) -> string  the receipt id of a giver's repayment
 --   ProfileOwed.owe(paid, rec, live) -> Entry   the giver's entry: a Refund at once (live) or an `owedMoon` record; either
@@ -154,6 +155,20 @@ function ProfileOwed.take(out: any, e: any): any
 		return nil
 	end
 	records[paid] = nil
+	if e.settleGiving ~= nil then
+		-- A stale proposal can outlive GiftDone. Only consuming the payment proves a refund is due.
+		local receipt = ProfileOwed.receipt(paid)
+		if out.receipts[receipt] ~= nil then
+			return nil
+		end
+		out.receipts[receipt] = true
+	else
+		-- Forwarding records the receipt when queuing. Redemption still pays the queue once.
+		local giving = out.giving[paid]
+		if legacy(giving) and giving.amount == rec.amount and giving.item == rec.item then
+			out.giving[paid] = nil
+		end
+	end
 	local settled = table.clone(e)
 	settled.refund = rec.amount
 	return settled

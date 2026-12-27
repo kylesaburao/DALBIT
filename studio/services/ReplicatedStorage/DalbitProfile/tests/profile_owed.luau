@@ -200,6 +200,11 @@ test("the gift's delivery and its refund each clear the giving record; the refun
 	local cleared = ProfileRules.merge(out, giver.ledger, R)
 	eq(cleared.giving[g.paid], nil, "delivered: cleared")
 	eq(cleared.balance, 0, "charged once")
+	local stale = ProfileRules.session("later", out, true, GIVER)
+	eq(#ProfileRules.settleOwed(stale), 1, "recovery proposed before GiftDone")
+	local after = ProfileRules.merge(cleared, stale.ledger, R)
+	eq(after.receipts[ProfileOwed.receipt(g.paid)], nil, "no refund receipt after GiftDone")
+	eq(after.balance, 0, "no stale refund")
 	local giver2, _, g2 = heldGift(PRICE)
 	local outcome2, out2 = saveOnto(giver2, giver2.stored)
 	ProfileRules.refund(giver2, outcome2.deliver[1])
@@ -221,8 +226,14 @@ test("a giving record never cleared is refunded once by a later session, never b
 	eq(back.balance, PRICE, "paid back")
 	eq(back.earned, 0, "not earned")
 	eq(back.giving[g.paid], nil, "cleared")
-	back.grants = {}
-	eq(ProfileRules.merge(back, later.ledger, R).balance, PRICE, "merged again: nothing more")
+	truthy(back.receipts[ProfileOwed.receipt(g.paid)], "recovery recorded for future forwarding")
+	local small = table.clone(R)
+	small.grantMemory = 1
+	local trimmed = ProfileRules.merge(back, ledger({ { id = "next" } }), small)
+	local reloaded = ProfileRules.decode(ProfileRules.encode(trimmed, R), R)
+	eq(#reloaded.grants, 1, "older grants evicted")
+	truthy(reloaded.receipts[ProfileOwed.receipt(g.paid)], "receipt outlives grant history")
+	eq(ProfileRules.merge(reloaded, later.ledger, R).balance, PRICE, "merged again: nothing more")
 end)
 
 test("a repayment for a dropped gift clears the payment's giving record, so the gift is never repaid twice", function()
@@ -235,6 +246,44 @@ test("a repayment for a dropped gift clears the payment's giving record, so the 
 	local repaid = ProfileRules.merge(out, ledger({ e }), R)
 	eq(repaid.giving[g.paid], nil, "cleared by the repayment")
 	eq(repaid.owedMoon[g.paid].amount, PRICE, "owed once, through owedMoon")
+end)
+
+test("only a queued refund can pay after forwarding recorded its receipt", function()
+	for _, queued in { false, true } do
+		local stored = ProfileRules.fresh()
+		stored.giving.p = { amount = PRICE, item = ITEM, session = "old" }
+		stored.receipts[ProfileOwed.receipt("p")] = true
+		if queued then
+			stored.owedMoon.p = { amount = PRICE, item = ITEM }
+		end
+		local session = ProfileRules.session(if queued then "old" else "new", stored, true, GIVER)
+		eq(#ProfileRules.settleOwed(session), 1, "one settlement proposed")
+		local _, out = saveOnto(session, stored)
+		eq(out.balance, if queued then PRICE else 0, "only the queue pays")
+		eq(out.giving.p, nil, "overlapping legacy record retired")
+		eq(out.owedMoon.p, nil, "queue consumed")
+	end
+end)
+
+test("stale recovery preserves a replaced record and unrelated payments", function()
+	local stored = ProfileRules.fresh()
+	stored.giving.p = { amount = PRICE, item = ITEM, session = "old" }
+	local stale = ProfileRules.session("later", stored, true, GIVER)
+	eq(#ProfileRules.settleOwed(stale), 1, "recovery proposed")
+	stored.giving.other = stored.giving.p
+	local replacements: { any } = { false, { amount = PRICE, item = ITEM, session = "old", version = 99 } }
+	for _, replacement in replacements do
+		stored.giving.p = replacement
+		local out = ProfileRules.merge(stored, stale.ledger, R)
+		eq(out.balance, 0, "no refund")
+		eq(out.receipts[ProfileOwed.receipt("p")], nil, "no receipt")
+		eq(out.giving.other.amount, PRICE, "unrelated payment intact")
+		if type(replacement) == "table" then
+			eq(out.giving.p.version, replacement.version, "version retained")
+		else
+			eq(out.giving.p, replacement, "malformed value retained")
+		end
+	end
 end)
 
 test("mixed giving schemas preserve unknown records and refund only unambiguous legacy entries", function()
