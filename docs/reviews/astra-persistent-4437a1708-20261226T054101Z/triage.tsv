@@ -1,0 +1,526 @@
+Impact	Original IDs	Severity	Category	Audit confidence	Trigger and consequence at audit or follow-up
+A	ACCOUNT-16	High	Reliability	Confirmed	Completing a shift started before purchase rejection can permanently unlock a paid role for free.
+A	ACCOUNT-17, VD-13	High	Reliability	Confirmed	A late save from an older session can overwrite newer saved goal progress.
+A	ACCOUNT-48	Medium	Reliability	Confirmed	Recovering the giver first during legacy gift repair can credit one payment twice.
+A	BUILD-05	Medium	Reliability	Confirmed	Following the isolated stair recipe removes the live stair and rebuilds it over a thousand studs away.
+A	CITY-02	Medium	Bug	Confirmed	The GUST district recipe targets the restaurant and could replace it if the unexpected diff is applied.
+A	FOOD-05	High	Bug	Confirmed	Checking out at the bar can consume the held grill meal’s bond payout.
+A	FOOD-09, VD-20	High	Bug	Confirmed	A new grill party can inherit the previous party’s bond and meal totals after checkout.
+A	LIFE-14	High	Reliability	Confirmed	Losing the sole Pass worker can stall every kitchen order indefinitely.
+A	LIFE-18	High	Bug	Confirmed	A host can claim job credit by greeting themself.
+A	LIFE-19, VP-22	Medium	Reliability	Confirmed	A host can earn credit after the waiting party has already left.
+A	MOTION-10, VP-23	High	Bug	Confirmed	Dismissal or pilot death at altitude can drop passengers or strand them in midair.
+A	OPS-01, VO-01	High	Bug	Confirmed	Even a dry run can delete an unrelated unmerged branch whose name matches the cleanup pattern.
+A	OPS-29, VO-51	High	Reliability	Confirmed	A stale sibling checkout can redirect automatic journal pushes to an unrelated repository.
+A	OPS-30, VO-52	High	Bug	Confirmed	An automatic progress flush can push unrelated files and deletions from the journal checkout.
+A	OPS-42	High	Bug	Confirmed	A missing end marker can erase the rest of the user's WSL shell profile.
+A	SHOW-01, VP-01	High	Bug	Confirmed	A DJ can receive shift pay before a losing vote settles.
+A	SHOW-03, VP-04	High	Bug	Confirmed	Leaving a pair mid-vote can grant completion and evade a successful skip.
+A	SHOW-04, VP-02	High	Bug	Confirmed	A single house fill counts twice and can trigger premature shift pay or handover.
+A	UI-03	High	Bug	Strong evidence	Narrow portrait screens may repeatedly hide the flashing-lights warning on first entry.
+A	VD-10, ACCOUNT-03	High	Reliability	Confirmed	Clocking in during profile loading can cost an entire shift’s pay.
+A	VD-12	High	Reliability	Confirmed	After a failed profile read, saving one recipe can erase the rest of the wrap book.
+A	VO-19	Medium	Reliability	Confirmed	Swapping with duplicate live roots can report success while the game still reads the stale tree.
+A	VO-38, ASSETS-35	Medium	Reliability	Confirmed	An overlapping snippet path can overwrite the original upload list without warning.
+A	VO-62	Medium	Reliability	Confirmed	A mistyped option or failed validation can overwrite mapped Seoul output with an unchecked full build.
+A	VO-66	Medium	Reliability	Confirmed	A three-dot landing range can push unintended commits from the other branch.
+A	VP-12, UI-01	High	Reliability	Confirmed	A stalled initial load can leave the player behind a black screen indefinitely.
+A	VP-37	Medium	Bug	Confirmed	An unlock between invitation and acceptance can cost the guest earned blend pay.
+B	ACCOUNT-01, VD-01, UI-23	High	Bug	Confirmed	Saving servers reject every offered MOON gift after confirmation without charging the sender.
+B	ACCOUNT-04, VD-08	Medium	Performance	Confirmed	The server rebuilds profiles and scans shifts for 13 job options per player every second, even with work panels closed.
+B	ACCOUNT-05, VD-07	High	Bug	Confirmed	Swapping an impossible NIGHT goal can draw another and block the daily bonus.
+B	ACCOUNT-07	Medium	Bug	Confirmed	Unlocking Bartender or DJ never adds the corresponding work goals to the draw.
+B	ACCOUNT-09, VD-09	Medium	Bug	Confirmed	Unrelated jobs within the same role can complete work goals.
+B	ACCOUNT-10, VD-21	Medium	Reliability	Confirmed	A cancelled kitchen job can still pay before the next work update.
+B	ACCOUNT-11	Medium	Bug	Confirmed	Switching shifts can leave the worker with neither role.
+B	ACCOUNT-13	Medium	Reliability	Confirmed	The server can book a shift without enforcing the time clock prerequisite.
+B	ACCOUNT-15	Medium	Performance	Confirmed	Unrelated progress can resend an unchanged goals panel and invalidate a player’s pending SWAP confirmation.
+B	ACCOUNT-21, VD-34	Medium	Reliability	Confirmed	An incomplete saved goals section can break every progress event for that profile.
+B	ACCOUNT-30	Medium	Performance	Confirmed	Every quarter second, kitchen props sort the ticket rail twice and search tickets per job and cook before detecting changes.
+B	ACCOUNT-37	Medium	Bug	Confirmed	When the last hook fills mid-queue, TAKE COAT pays without accepting the coat.
+B	ACCOUNT-41, VD-31	Medium	Reliability	Strong evidence	An autograph collected during profile loading may never enter the album.
+B	ACCOUNT-53	Medium	Bug	Confirmed	An earlier coat or podium stop can erase a guest’s queued bar order.
+B	ACCOUNT-54	Medium	Bug	Confirmed	Restarting a shift lets front staff collect more paid jobs than the minute limit allows.
+B	ACCOUNT-55	Medium	Bug	Confirmed	A host can receive WELCOME pay after the queued visitor has left.
+B	ASSETS-01, VO-36	Medium	Bug	Confirmed	A missing texture can pass ID matching with a mesh ID and break the texture slot.
+B	ASSETS-03, VO-63	Medium	Reliability	Confirmed	Both documented input paths fail before the cosmetics exporter can read the catalogue.
+B	ASSETS-05	Medium	Reliability	Strong evidence	Parallel table exports can silently overwrite another batch’s newly recorded upload IDs.
+B	ASSETS-07, VO-42	Medium	Reliability	Strong evidence	Reusing an upload name after a geometry change can silently assign an obsolete mesh across batches.
+B	ASSETS-09	Medium	Performance	Confirmed	Each receiving client can construct and discard 210 parts per four-piece meat platter despite having ready meshes.
+B	ASSETS-11, VO-39	Medium	Reliability	Confirmed	A mistyped batch path can remove valid cosmetic templates on rebuild and force fallback parts.
+B	ASSETS-19, VO-47	Medium	Reliability	Confirmed	A failed animation check can still replace mapped clips and leave timing data inconsistent.
+B	ASSETS-23, VO-43	Medium	Reliability	Confirmed	Failed FBX verification can leave bad files eligible for upload and reuse in later batches.
+B	BUILD-15	Low	Performance	Confirmed	Nearby empty grills poll every seat each frame, reaching 152 occupancy reads per frame in one fully streamed dining layout.
+B	BUILD-31	High	Reliability	Strong evidence	Overlapping Python and Rust jobs can deadlock the shared build queue.
+B	CITY-03, VO-15	Medium	Reliability	Confirmed	Destroying an incoming unit after planning can leave its live counterpart in backup until recovery.
+B	CITY-04, VO-18	Medium	Reliability	Strong evidence	A fresh district build can silently use stale shared modules after same-session edits.
+B	CITY-05	Medium	Performance	Confirmed	Clients resubmit stationary cars every frame, with unchanged poses accounting for 61.2% of modeled part submissions at one junction.
+B	CITY-09, VO-17	Medium	Quality	Confirmed	Following tower header instructions can overwrite six generated sections with retired generator output.
+B	CITY-14	Medium	Reliability	Confirmed	A late write failure can leave mixed Below data that the next generation run consumes.
+B	CITY-18	Medium	Reliability	Confirmed	A failed dependency load can produce a successful district build missing all buildings or traffic.
+B	DIR-01, UI-02, VD-32	Medium	Reliability	Confirmed	Rejoining during a delayed settings save can silently undo unrelated accessibility preferences.
+B	DIR-05, UI-14, VP-25	Low	Performance	Confirmed	The server resolves the same building path for 60 guard edges every tenth of a second even without falling players.
+B	FOOD-04, VD-18	Medium	Bug	Confirmed	After a table switch, one glass can affect both parties’ bond scores.
+B	FOOD-07	High	Bug	Confirmed	Abandoned bar orders can occupy capacity indefinitely because the anchors miss Open cleanup.
+B	FOOD-08, VD-17	Medium	Performance	Confirmed	With 40 players and 20 diners at assigned tables, each half-second pass makes 840 place lookups that can scan table records.
+B	FOOD-10, VD-24	Medium	Performance	Confirmed	Even empty ledges trigger quadratic server work every half second, with 3,364 membership comparisons for 58 stable keys.
+B	FOOD-14	Medium	Performance	Confirmed	Standing diners keep updating every faded placement glow each frame, retaining two client objects per previously visited spot.
+B	FOOD-15	High	Bug	Confirmed	Even a full soju Tool cannot trigger the advertised somaek mix.
+B	FOOD-18, VD-15	High	Bug	Confirmed	Switching tables leaves backpack food tied to the old meal and loses late bite credit.
+B	FOOD-22, VD-28	Medium	Bug	Confirmed	Pouring into an already full glass can earn a bonus without transferring liquid.
+B	FOOD-23	Medium	Bug	Confirmed	Two-handed pouring fails when another player holds the target glass.
+B	FOOD-26	Medium	Performance	Confirmed	The server rewrites unchanged grill attributes twice a second, with 296 setter calls per pass for a full 16-piece grill.
+B	FOOD-28	Medium	Bug	Confirmed	Returning partly eaten meat to the grill restores all bites.
+B	FOOD-31	High	Bug	Confirmed	Plating sides or banchan drops ingredients required for classic wraps.
+B	FOOD-32	High	Bug	Strong evidence	Players can pick up grill sides but appear unable to cook them for classic wraps.
+B	FOOD-35	Medium	Performance	Confirmed	Clients still update arm positions each frame for previously observed diners who remain loaded after leaving range.
+B	FOOD-38	Low	Reliability	Strong evidence	A late R15 limb may disable hand interactions even after the character finishes loading.
+B	LIFE-01	High	Bug	Confirmed	NPCs already walking to a room can occupy it after a player books it.
+B	LIFE-07	High	Bug	Strong evidence	Touch seating can let other players occupy a reserved VIP seat.
+B	LIFE-22	High	Bug	Confirmed	NPCs can complete cross-floor walks on the wrong level when destinations align vertically.
+B	LIFE-63	High	Reliability	Strong evidence	Returning staff can claim a job and leave it permanently reserved during re-entry.
+B	MOTION-01, VP-19	Medium	Performance	Confirmed	Even empty parked lifts query each cab twice and rescan all players every tenth of a second.
+B	MOTION-06	Medium	Bug	Strong evidence	Gamepad pilots lack a normal way to lock their car.
+B	MOTION-09	Medium	Bug	Confirmed	The pilot counts against capacity and blocks the fifth passenger.
+B	MOTION-11	High	Bug	Confirmed	A vertical landing can swing riders far sideways and abruptly reverse direction.
+B	MOTION-12	High	Performance	Confirmed	A fully blocked summon can still build 2,736 flight plans synchronously despite stopping each sweep at its first obstruction.
+B	MOTION-18	Medium	Performance	Confirmed	Every scheduled sky car checks player distances each heartbeat, even in flight when nobody can book it.
+B	MOTION-19	Medium	Performance	Confirmed	Every client checks motion, fades and sound each frame for distant parked sky cars, even when nothing changes.
+B	MOTION-33	Medium	Performance	Confirmed	Moving through steady rain can trigger 320 redundant property assignments on a cache hit in the 80-emitter example.
+B	MOTION-38	Medium	Performance	Confirmed	Each joining client builds and retains 3,600 drone objects even if no show runs during the visit.
+B	MOTION-47	High	Bug	Strong evidence	Roof-edge landings can release passengers over empty space.
+B	MOTION-49	Low	Performance	Confirmed	During a replacement flight the server resamples the remaining route every heartbeat even when no player cars remain.
+B	OPS-03	Medium	Reliability	Confirmed	A failed probe can allow a live checkout to move and leave Studio disconnected or stale.
+B	OPS-04, VO-07	Medium	Reliability	Confirmed	A responsive port can falsely confirm the intended place while serving another project.
+B	OPS-05, VO-03	Medium	Bug	Confirmed	An edited symlink target can leave client scripts stale while landing reports no refresh needed.
+B	OPS-06, VO-04	Medium	Bug	Confirmed	Duplicate script roots can pass both source checks with one subtree entirely unexamined.
+B	OPS-10	Medium	Reliability	Confirmed	A stalled suite that closes both output pipes can hold delivery indefinitely.
+B	OPS-11	Medium	Bug	Confirmed	A new timeout or startup failure in a previously failing suite can return success.
+B	OPS-12	Medium	Bug	Confirmed	Editing Markdown consumed by tests can bypass those checks and block a later release.
+B	OPS-13	Medium	Bug	Strong evidence	Changing a private Kit helper can skip affected geometry checks across its readers.
+B	OPS-15	High	Reliability	Confirmed	Interrupted formatting checks can cache unfinished files as clean and mislead later delivery gates.
+B	OPS-16, VO-14	Medium	Reliability	Strong evidence	An edit during measurement can cache one revision's gate counts under another revision.
+B	OPS-23, VO-31	Medium	Reliability	Confirmed	Nested Seoul checks can deadlock while waiting for worker slots held by their parent.
+B	OPS-31, VO-53	High	Bug	Confirmed	A returning writer in a fresh clone can silently lose delivery of every event with a reused sequence number.
+B	OPS-36	Medium	Bug	Confirmed	The dashboard misses new main failures because it scans only the old cache layout.
+B	OPS-37, VO-58	Medium	Reliability	Confirmed	A single malformed journal entry can indefinitely block replay for multiple writers.
+B	OPS-43, VO-60	High	Reliability	Confirmed	A failed directory change can certify a candidate using checks run on main.
+B	OPS-46, VO-61	Medium	Reliability	Confirmed	Failed container setup can silently leave delivery checks using stale tools.
+B	OPS-55	Medium	Reliability	Strong evidence	One stalled audio player can block the entire logging batch while duplicate rows keep posting.
+B	OPS-57	Medium	Quality	Confirmed	The required live snapshot check depends on a Studio action unavailable to phase reviewers.
+B	OPS-61	Medium	Bug	Confirmed	Merge resolution changes can disappear from the rebuild report and hide required geometry work.
+B	OPS-68	Medium	Reliability	Strong evidence	A descendant retaining output pipes can hang the delivery gate past its timeout.
+B	OPS-70	Medium	Reliability	Confirmed	Untracked scripts can survive a checkout move and invalidate Studio evidence despite matching revision checks.
+B	SHOW-02, VP-06	High	Bug	Confirmed	Removing a club or stadium DJ can bar an unrelated hall DJ instead.
+B	SHOW-08	Medium	Bug	Confirmed	A new DJ's first load can interrupt the live track.
+B	SHOW-09	Medium	Performance	Confirmed	During rain, 40 indoor characters can trigger up to 80 unnecessary roof raycasts per second on each observing client.
+B	SHOW-12	Medium	Performance	Confirmed	Retiming 120 dancers required 241 deck reads before the offline comparison showed one read with identical actions.
+B	SHOW-21, OPS-54	Medium	Reliability	Confirmed	Interrupted playback can overwrite a complete band log with partial data.
+B	SHOW-22, OPS-53, DIR-04	Medium	Reliability	Strong evidence	The relay can report success after losing registration batches or the summary.
+B	UI-10	Medium	Bug	Confirmed	A quick gamepad tap can erase a saved hot cue after release.
+B	UI-13	Medium	Reliability	Confirmed	A stale solo dance report can continue earning goal credit after playback ends.
+B	UI-18	Low	Performance	Confirmed	A single drink can trigger 48 meter bindings each frame over a 90-second drain despite only six visible segment changes.
+B	UI-21	Medium	Reliability	Strong evidence	A redraw at the purchase deadline may leave the shop stuck waiting for an unanswered buy.
+B	UI-27	Medium	Reliability	Strong evidence	Returning to a streamed venue may leave DJ controls bound to the previous console.
+B	UI-33	Low	Performance	Confirmed	Even a hidden tipsy indicator can allocate four temporary tables per frame for its resting tween, plus more per carried slot.
+B	VD-04	Medium	Bug	Strong evidence	Switching tables after a toast can pay the first-toast bonus twice for one meal.
+B	VD-05	Medium	Bug	Strong evidence	Friends dining at tablet-only tables may never earn WITH FRIENDS.
+B	VD-06, ACCOUNT-06	High	Bug	Confirmed	Team deliveries pay workers but never advance FEED A PLAYER or its daily completion bonus.
+B	VD-16	Medium	Bug	Strong evidence	A slow gift order can reach the next party and consume their gift allowance.
+B	VD-22	High	Bug	Confirmed	Standing customers cannot order at the drinks cart through the Open route.
+B	VD-23	High	Reliability	Strong evidence	Abandoned glasses at Assigned bar seats may eventually block new parties from ordering.
+B	VD-38	Medium	Bug	Strong evidence	Delayed WITH FRIENDS checks may reward the next seating’s companions or miss actual friends.
+B	VO-23	Medium	Reliability	Strong evidence	Retrying a timed-out build in the same folder can mix two generations of geometry.
+B	VO-32	Medium	Reliability	Confirmed	Walkability checks can approve routes blocked by collision geometry added after the check.
+B	VO-37, ASSETS-33	Medium	Reliability	Confirmed	An upload list with prefilled duplicate or invalid IDs can pass and produce unusable asset mappings.
+B	VO-40, ASSETS-34	Medium	Bug	Confirmed	Both asset generators can declare malformed mesh URLs complete and leave unusable models downstream.
+B	VO-45, BUILD-16	Medium	Reliability	Confirmed	A matching stamp can preserve missing template parts across rebuilds and degrade every affected clone.
+B	VP-03	Medium	Bug	Confirmed	Listeners queued elsewhere can count toward a vote they cannot see or cast.
+B	VP-05	Medium	Performance	Confirmed	Every second, DJ line updates can rebuild listener profiles and search queue positions twice even with the panel closed.
+B	VP-07	High	Bug	Strong evidence	A held DJ queue can route audio from the wrong venue.
+B	VP-24	Medium	Bug	Strong evidence	Passengers can retain jump controls at altitude during manual flight.
+B	VP-36	Medium	Bug	Strong evidence	A barred DJ can immediately play elsewhere if the restriction should apply server-wide.
+C	ACCOUNT-02, VD-02	Medium	Reliability	Confirmed	If paid packs are enabled, a full receipt routing table can stall delivery.
+C	ACCOUNT-08	Medium	Bug	Confirmed	The first promotion fails to count toward the weekly rank goal.
+C	ACCOUNT-12	Low	Bug	Confirmed	After joining the DJ queue, WORK buttons can freeze until reopening or a state change.
+C	ACCOUNT-14, VD-11	Medium	Bug	Confirmed	The GOALS tab and work indicator can keep showing expired goals after UTC rollover.
+C	ACCOUNT-18, VD-37	Medium	Reliability	Confirmed	A late policy lookup can restore an earlier session’s permission after rejoining.
+C	ACCOUNT-19	Medium	Reliability	Confirmed	With pass IDs configured, an older refresh can undo a newly confirmed entitlement.
+C	ACCOUNT-20, VD-03	Medium	Bug	Confirmed	Revoked VIP users can keep displaying previously equipped VIP items and titles.
+C	ACCOUNT-22	Low	Quality	Confirmed	A malformed saved version can trigger unbounded migration work during profile load.
+C	ACCOUNT-23	Medium	Performance	Confirmed	Completing one goal can send the same account view three times through nested reward and progress updates.
+C	ACCOUNT-25, VD-35	Medium	Reliability	Confirmed	With paid moments enabled, switching servers can replay one purchase on both servers.
+C	ACCOUNT-27	Medium	Reliability	Confirmed	Station parts missing at startup can stay unavailable after the building loads.
+C	ACCOUNT-31	Medium	Bug	Confirmed	A highlighted RUN tray at the far end of the pass can fail the server’s reach check.
+C	ACCOUNT-32	Medium	Performance	Confirmed	Aiming a work tool with a mouse scans even decorative props each frame after the raycast already identified the target.
+C	ACCOUNT-36	Low	Bug	Confirmed	Reusing a coat ticket number can remove another guest’s coat.
+C	ACCOUNT-38	Medium	Performance	Confirmed	Even with the host panel closed, the server checks seats and sorts tables per waiting party each second.
+C	ACCOUNT-39	Medium	Reliability	Confirmed	Failed guest dispatch restarts the quiet-night guarantee and extends the wait.
+C	ACCOUNT-40, VD-30	Medium	Bug	Confirmed	Signing with the same star on another night in one session misses the nightly award.
+C	ACCOUNT-51, VD-14	Medium	Bug	Confirmed	Dance goals can retain venue credit while the character is absent.
+C	ACCOUNT-52, VD-42	Low	Reliability	Strong evidence	A late friendship result can take over pending checks for a rejoining pair.
+C	ACCOUNT-56	Medium	Performance	Confirmed	Each idle runner’s offer refresh scans the service queue four times and can repeat ticket searches.
+C	ACCOUNT-57	Medium	Performance	Confirmed	Free grilling workers each sort and inspect every table once a second even when no guests need service.
+C	ACCOUNT-58, FOOD-02, VD-39	Medium	Reliability	Confirmed	Two workers can start the same grill visit.
+C	ACCOUNT-59, VD-33	Medium	Performance	Confirmed	An allowed non-pack gift selection can rebuild every player’s profile before filtering recipients, with more work for longer histories.
+C	ACCOUNT-60	Low	Performance	Confirmed	Rejoining with several owed purchases can send every intermediate queue to all ready players as full profile updates.
+C	ACCOUNT-61	Medium	Bug	Strong evidence	A refused MOON purchase may still show BOUGHT and offer EQUIP.
+C	ACCOUNT-62	Medium	Reliability	Confirmed	With settlement enabled, retrying a held gift can leave the sender waiting after it settles.
+C	ASSETS-02	Low	Bug	Confirmed	Reuploading a mesh under its old name leaves ID matching ambiguous despite distinct timestamps.
+C	ASSETS-04, VO-64	Low	Bug	Confirmed	A full cosmetics export stops on the first of five retired tong IDs.
+C	ASSETS-06	Low	Bug	Confirmed	Nonadjacent duplicate mesh IDs can put long geometry on a short item.
+C	ASSETS-13, CITY-10, VO-26	Medium	Performance	Confirmed	Loading Towers rebuilds the same 2,737-element index 247 times to resolve anchors and linked pages.
+C	ASSETS-17	Low	Bug	Confirmed	Requesting individual contact sheets fails for 46 generated animations.
+C	ASSETS-21	Medium	Performance	Confirmed	Exporting the tea set runs 15 unused normal-map bakes because only five of its 20 meshes need them.
+C	ASSETS-22	Medium	Performance	Confirmed	A 20-mesh tea atlas at 1,024 × 1,024 pixels holds an estimated 376 MiB of arrays per bake process before Blender overhead.
+C	ASSETS-31	Low	Reliability	Confirmed	An empty export can suppress fallback geometry and make a cosmetic disappear.
+C	ASSETS-32	Medium	Bug	Confirmed	Pouring into the cosmetic coupe displays liquid around its stem.
+C	BUILD-02	Medium	Reliability	Strong evidence	Late or replaced audio sources can leave ECLIPSE effects disconnected or reacting to the wrong track.
+C	BUILD-04	Low	Reliability	Strong evidence	Reattaching a grill subtree can duplicate client effects and retain stale seats.
+C	BUILD-06	Medium	Bug	Confirmed	A distant rail can change whether the joint check catches a local gap.
+C	BUILD-07	Medium	Bug	Confirmed	A tiny central cover can hide a larger overlapping face from the build check.
+C	BUILD-08	Medium	Reliability	Confirmed	Changing a computed key can leave cached Kit dimensions stale.
+C	BUILD-09	Low	Bug	Confirmed	The offline reader can write the wrong table entry when an indexed assignment changes its own key.
+C	BUILD-10	Medium	Bug	Confirmed	Counting a deleted list entry can give offline checks the wrong dimension.
+C	BUILD-12	Low	Performance	Confirmed	The plan clearance check generates 1.4 million outline points by redrawing 25 fixed shapes for separate furniture comparisons.
+C	BUILD-13	Medium	Reliability	Confirmed	The plan exporter can hide a failed clearance check for an object inside a column.
+C	BUILD-17, VO-44	Low	Performance	Confirmed	Replacing all 594 food templates can inspect 352,836 siblings, while unchanged builds skip that scan.
+C	BUILD-18	Medium	Bug	Confirmed	A long beam can cause the diff to pair unrelated small parts across large distances.
+C	BUILD-20	Medium	Quality	Confirmed	The plan comparison can miss a changed ring opening with unchanged outer dimensions.
+C	BUILD-25	Medium	Reliability	Confirmed	A failed subtraction leaves a construction input behind in ServerStorage.
+C	BUILD-27	Medium	Reliability	Confirmed	The offline build can accept a ground hall protrusion despite a blocking keep-out failure.
+C	BUILD-29, VO-34	Medium	Bug	Confirmed	A fitting flush with the library can narrow the walkway without failing the width check.
+C	BUILD-30	Low	Bug	Confirmed	A type assertion can add unintended return values to tables in offline Kit calculations.
+C	BUILD-35	Low	Bug	Strong evidence	A door held open before startup never announces its open state to listeners.
+C	BUILD-39	Medium	Bug	Strong evidence	The hall booth displays remain blank and physical controls stay still during a mix.
+C	CITY-07	Low	Reliability	Hypothesis	Changing only a cutout can leave rain blocked over a new opening after deep validation.
+C	CITY-08	Low	Reliability	Confirmed	A missing wet-glass page can survive validation and rebuilding with effects still absent.
+C	CITY-11	Medium	Performance	Confirmed	Three oversized tower models transfer whole during construction, including 2,267 parts in one transfer against a 1,000-part target.
+C	CITY-12	Low	Reliability	Confirmed	A gap in a model or part list silently drops all later rows during validation.
+C	CITY-13, VO-29	Medium	Performance	Confirmed	A warm Towers check can revisit 7.5 million directory entries while rewriting 2,740 cache files.
+C	CITY-15	Medium	Bug	Confirmed	A replacement lift shaft can intersect a basement blocker despite passing lobby and passage checks.
+C	CITY-17	Medium	Performance	Confirmed	Build graph readers copy source bytes per dependency before checking the cache, multiplying memory use across simultaneous jobs.
+C	CITY-19	Medium	Reliability	Strong evidence	Overlapping district retries can discard another job’s pending shop models.
+C	CITY-21	Medium	Performance	Confirmed	A failed numerical track still leaves developers waiting for all remaining tracks before the generator reports the error.
+C	CITY-22	Medium	Reliability	Confirmed	Missing manifest entries can let outdated show movement pass freshness checks after Kit changes.
+C	CITY-23	Low	Bug	Confirmed	Progress lines prevent JSON parsers from reading the numerics state command’s output.
+C	CITY-24	Medium	Bug	Confirmed	A self-crossing star can pass convexity checks and invalidate downstream geometry assumptions.
+C	CITY-25	Medium	Reliability	Confirmed	Invalid paving settings can hang or crash district generation.
+C	CITY-28	Low	Performance	Confirmed	Checked Towers generation evaluates Kit at least five times and repeats archive parsing within a single run.
+C	CITY-29	Medium	Reliability	Confirmed	Rebuilding stadium doors can discard later attributes on a base model when rows are reordered.
+C	CITY-31	Medium	Performance	Confirmed	District construction rescans each growing chunk per prop and can still exceed its limit when incoming group sizes vary.
+C	DIR-02	Medium	Reliability	Confirmed	One throwing cleanup callback can leave older subscriptions connected after teardown.
+C	DIR-03	Low	Performance	Confirmed	Each server startup scans the entire world to correct door prompt capitalization, adding work before play.
+C	DIR-09	Low	Bug	Confirmed	The arrival patch test can pass without exercising any scripts or after a failed round trip.
+C	DIR-11	Medium	Reliability	Confirmed	Default test discovery skips standalone order and room tween checks.
+C	FOOD-01	Medium	Bug	Confirmed	A second diner opening MENU as meat arrives can leave the first diner’s grill request disabled.
+C	FOOD-06	Medium	Bug	Confirmed	CHECK omits completed wraps and PERFECT pieces when they earn no new reward.
+C	FOOD-11	Medium	Performance	Confirmed	A fallback tray delivery on bare floor can rebuild the server’s player list at each of 441 search points.
+C	FOOD-12	Medium	Reliability	Confirmed	A failed respawn rebuild permanently removes the carried food or drink.
+C	FOOD-17	Low	Bug	Confirmed	Tower glasses offer a placement preview for a move the server rejects.
+C	FOOD-24	Medium	Reliability	Confirmed	A continuing pour can refill a glass after its recipient drops it.
+C	FOOD-25	Medium	Bug	Confirmed	Lifting meat immediately after burning can preserve the CHEF bonus.
+C	FOOD-29	Medium	Bug	Confirmed	Cutting a returned strip stacks both pieces at the same spot.
+C	FOOD-30	Medium	Bug	Confirmed	Splashing water on a second stew pot changes the first pot instead.
+C	FOOD-33	Medium	Performance	Confirmed	Refilling one glass can rebuild all hotbar slots, including 410 ring frames in the ten-glass example.
+C	FOOD-34	Medium	Reliability	Strong evidence	A valid table switch offer can stay hidden for the whole sitting.
+C	LIFE-02	Medium	Bug	Confirmed	An expired VIP direction removes the player's newer table marker.
+C	LIFE-03, VP-26	Medium	Reliability	Strong evidence	A sliding bench party can take seats held for players.
+C	LIFE-04	Medium	Bug	Confirmed	Booking directions can lead diners to the club as a dining floor.
+C	LIFE-08	Low	Performance	Confirmed	Every half second the server rebuilds and sorts the same short host desk list separately for each player.
+C	LIFE-09	Medium	Bug	Confirmed	A rejected cross-floor move splits a plated ticket and posts an extra delivery.
+C	LIFE-10	Medium	Bug	Confirmed	Moving a multi-ticket round consumes extra slots and can block further orders.
+C	LIFE-11	Medium	Reliability	Confirmed	Staff and kitchen dispatch still accept work after Life shuts down.
+C	LIFE-12	Medium	Bug	Confirmed	A table change in transit lets staff serve remotely from the old table.
+C	LIFE-13	Low	Performance	Confirmed	A busy kitchen scans every batch per waiting order each second, so a large backlog multiplies scheduling work.
+C	LIFE-15	Medium	Bug	Confirmed	Removed NPCs still consume seats, population capacity and food.
+C	LIFE-16, VP-21	High	Reliability	Strong evidence	A departure race leaves a waiting sky car outside normal cleanup.
+C	LIFE-17	Medium	Reliability	Strong evidence	A host shift change can send one NPC on conflicting walks.
+C	LIFE-24	Medium	Reliability	Strong evidence	Replanning can send a walker through a route checked for another waypoint.
+C	LIFE-25	Medium	Reliability	Confirmed	Redirected parties can still occupy the table they left.
+C	LIFE-27	Low	Performance	Confirmed	Off-mesh recovery can compute a successful approach path twice when the NPC immediately walks to the same point.
+C	LIFE-29	Medium	Reliability	Strong evidence	Late venue configuration can disable NPC music timing for the session.
+C	LIFE-30	Low	Performance	Confirmed	Seated NPCs inspect every party before deciding whether to pose, discarding most scans on the random selection alone.
+C	LIFE-34	Medium	Bug	Confirmed	Closing PlayKit during a seat sweep leaves the tester moving involuntarily.
+C	LIFE-35	Medium	Bug	Confirmed	The vent check can certify a route without enough headroom.
+C	LIFE-38	Low	Bug	Confirmed	Mixed tables can break JSON export or silently lose fields.
+C	LIFE-40	Medium	Reliability	Confirmed	The recorder can discard samples before the tester retrieves them.
+C	LIFE-41	Medium	Bug	Confirmed	The same HUD rows can receive different verdicts depending on the scroll target.
+C	LIFE-45	Low	Reliability	Confirmed	Respawning during a test teleport can mix character references.
+C	LIFE-46	Medium	Reliability	Strong evidence	A pathfinding exception can falsely confirm a blocked door.
+C	LIFE-47	Medium	Reliability	Strong evidence	A moving body under the probe can distort walkability checks.
+C	LIFE-49	Medium	Reliability	Confirmed	A full hand can invalidate the first recipe and cleanup can cancel its group.
+C	LIFE-50	Medium	Reliability	Confirmed	Missing setup can leave a recipe test waiting indefinitely.
+C	LIFE-52	Medium	Bug	Confirmed	An unrelated screen can falsely confirm tablet drawing.
+C	LIFE-53	Medium	Bug	Confirmed	A music slider test can pass without changing volume.
+C	LIFE-54	Low	Performance	Confirmed	A routine PlayKit mixer check can traverse the whole streamed world six times and repeats that work on retries.
+C	LIFE-58	Medium	Bug	Confirmed	An empty observation window can pass the post-hit check.
+C	LIFE-59	Medium	Reliability	Confirmed	An empty rig or mismatched pattern can falsely certify Reduce Motion.
+C	LIFE-60	Medium	Reliability	Strong evidence	Seeking backward can leave stale aim references in new samples.
+C	LIFE-61	Medium	Bug	Confirmed	Missing drink models can pass visual checks.
+C	LIFE-62	Low	Performance	Confirmed	PlayKit can scan all table details and snapshot unchanged geometry about 50 times during one five-second stage wait.
+C	LIFE-64	Medium	Reliability	Strong evidence	A shift change during staff entry can interrupt setup and strand the worker.
+C	MOTION-03, VP-18	Medium	Bug	Confirmed	A late doorway crossing delays rescue for a stranded lift rider.
+C	MOTION-04	Medium	Reliability	Confirmed	A missing floor 151 prevents otherwise functional lift banks from starting.
+C	MOTION-07	Medium	Reliability	Confirmed	One malformed lift record can prevent both lift and sky systems from starting.
+C	MOTION-08	Low	Bug	Confirmed	Sending away a personal car can expose the staff fleet list to its owner.
+C	MOTION-13	Medium	Reliability	Strong evidence	Stale friendship data can grant or deny friends-only boarding incorrectly.
+C	MOTION-14	Medium	Bug	Confirmed	Simultaneous exits can stack riders on one spot.
+C	MOTION-16	Low	Quality	Confirmed	Late character parts can receive the wrong collision group.
+C	MOTION-17	Medium	Bug	Confirmed	Pausing a replacement flight can abruptly displace the car.
+C	MOTION-22	Medium	Reliability	Confirmed	Template checks can miss a cabin that cannot be cleared for takeoff.
+C	MOTION-23	Low	Bug	Strong evidence	Releasing one thrust key can cancel another held key.
+C	MOTION-24	Medium	Bug	Confirmed	Summoning beside a parked car can overlap both vehicles.
+C	MOTION-25, VP-31	Medium	Reliability	Strong evidence	Slow filtering can replace a newer announcement with an older one.
+C	MOTION-29	Low	Bug	Confirmed	STAFF sees AUTO even during a forced laser level.
+C	MOTION-30	Low	Bug	Confirmed	STAFF can see pending status for the wrong venue.
+C	MOTION-35	Low	Performance	Confirmed	A lightning flash or banner change makes every client reload static sky configurations alongside the changed field.
+C	MOTION-39	Medium	Reliability	Strong evidence	Early release of the spawn guard permits duplicate street NPCs.
+C	MOTION-40	Medium	Reliability	Confirmed	Catalogue failures can remove street NPCs or trigger repeated rebuilds.
+C	MOTION-41, VP-29	Medium	Reliability	Confirmed	Simultaneous lift arrivals can exceed the street guest limit.
+C	MOTION-43	Medium	Bug	Confirmed	Walkers can detour hundreds of studs around a parked car.
+C	MOTION-50	Medium	Reliability	Strong evidence	Flight progress can be lost if the pilot acts before profile loading completes.
+C	OPS-02, VO-02	Medium	Reliability	Confirmed	Replacing a watched directory with a file can bypass the safeguard and interrupt Rojo.
+C	OPS-07, VO-05	Low	Performance	Confirmed	A focused PlayKit folder comparison reads every mapped script’s source before filtering, repeating that cost on each follow-up.
+C	OPS-08, VO-08	Medium	Performance	Confirmed	Even one cached suite snapshots the entire studio tree before lookup, covering over 3,600 regular files in the audit.
+C	OPS-09, VO-09	Low	Quality	Confirmed	A printed selection command containing an untracked suite aborts before running existing tests.
+C	OPS-14	Medium	Reliability	Strong evidence	A dirty directory listing can mislabel a local failure as known on main and excuse a later regression.
+C	OPS-17	Low	Performance	Confirmed	A warm analysis pass can issue over 26,000 configuration probes across just 53 distinct checkout directories.
+C	OPS-18	Medium	Bug	Confirmed	A relative Cargo target can make cold wrapper builds look for binaries in the wrong directory.
+C	OPS-20	Medium	Reliability	Confirmed	Adding a README edit to a shared test change can skip one wrapper's integration check.
+C	OPS-21	Medium	Reliability	Confirmed	Deleting the size-check launcher can pass selection without running its missing-file test.
+C	OPS-24, VO-49	Medium	Bug	Confirmed	A failed cleanup can leave a checkout behind while the saved job report claims success.
+C	OPS-25, VO-50	Medium	Performance	Confirmed	Catching up on 10,000 log lines of 100 bytes each can shift nearly 5 GB internally before the waiter checks completion.
+C	OPS-26	Medium	Reliability	Strong evidence	Pruning can delete a newly active build target and interrupt another checkout's compilation.
+C	OPS-28	Medium	Performance	Confirmed	Repeated waits for a rotating slot can accumulate blocked threads and open files for other long-held slots.
+C	OPS-32, VO-55	Medium	Reliability	Confirmed	One clone's pending flush can leave another clone's journal unpublished until a later trigger.
+C	OPS-33	Medium	Performance	Confirmed	Slow dashboard responses can queue a timeout per suite, delaying completion and distorting reported check times.
+C	OPS-40, VO-56	Medium	Performance	Confirmed	During active runs, the dashboard can rewrite its entire event history every second as new records arrive.
+C	OPS-41	Low	Performance	Confirmed	A burst of 100 dashboard events can trigger 100 full redraws and 100,000 task visits against a 1,000-task history.
+C	OPS-44	Medium	Reliability	Confirmed	Checkouts with colliding names can reuse each other's container build products.
+C	OPS-45	Medium	Reliability	Strong evidence	A bridge child that ignores input closure can survive disconnects and accumulate on reconnect.
+C	OPS-51	Low	Bug	Confirmed	Missing archived assembler inputs can silently overwrite tracked table-light examples with incomplete output.
+C	OPS-56	Medium	Quality	Confirmed	Conflicting guides direct builders to push main outside the authorized landing process.
+C	OPS-58	Low	Bug	Confirmed	A trailing bracket can close a generated Luau string early and break the script.
+C	OPS-62	Medium	Reliability	Strong evidence	A concurrent fetch can make the rebuild report compare a newer revision than its commit list covers.
+C	OPS-63	Low	Performance	Confirmed	The suite selector rebuilds Rust workspace ownership per matching suite, totaling 235 manifest parses for five audited roots.
+C	OPS-64	Medium	Reliability	Confirmed	Two interrupted parity runs can appear equivalent even though neither completed.
+C	OPS-65	Medium	Bug	Confirmed	A relative scratch path can break parity replay or feed it stale timings.
+C	OPS-66	Medium	Reliability	Confirmed	Missing timing rows can hide cache hits that invalidate a cold replay.
+C	OPS-67	Low	Reliability	Strong evidence	Clock rollback across midnight plus an interrupted flush can permanently skip an earlier journal event.
+C	SHOW-06	Medium	Performance	Confirmed	Each mixer adjustment rewrites acknowledgments for every former DJ still connected, multiplying updates during continuous control changes.
+C	SHOW-07	Medium	Reliability	Confirmed	An inactive playlist failure can trigger repeated retries without delay.
+C	SHOW-10	Low	Performance	Confirmed	Pausing during preload can keep a canceled audio player loading on every listening client until playback resumes.
+C	SHOW-11	Medium	Reliability	Confirmed	A failed stadium walk can permanently strand a dancer.
+C	SHOW-13	Medium	Bug	Confirmed	An approaching NPC DJ can enter a player's reserved stand.
+C	SHOW-15	Medium	Bug	Confirmed	Club effects can stop following the music during player DJ sets.
+C	SHOW-16	Medium	Reliability	Strong evidence	Stadium effects can remain disconnected after a fixture model is replaced.
+C	SHOW-17	Medium	Performance	Confirmed	Each stadium arrival or re-entry can enumerate the full rig six times to register its lighting and effects.
+C	SHOW-18	Medium	Bug	Confirmed	Ending a club cue can hide a running stadium cue on the staff panel.
+C	SHOW-20	Medium	Reliability	Confirmed	An empty registration can leave the receiver waiting indefinitely.
+C	SHOW-24	Medium	Performance	Confirmed	A combined track analysis run constructs over 14 million temporary strings while parsing ordinary numeric fields in the audited logs.
+C	SHOW-25	Low	Performance	Confirmed	Analyzing the audited 39 tracks rebuilds 117 identical time grids and repeatedly scans samples for separate sections.
+C	SHOW-28	Medium	Bug	Confirmed	A single staff laser command can replay on later tracks.
+C	SHOW-30	Medium	Bug	Confirmed	Scheduling a laser override can interrupt coordination before its intended beat.
+C	UI-05, VP-16	Medium	Bug	Confirmed	Enabling headphones before deck loading sends cue audio through the ambience channel.
+C	UI-06	Medium	Bug	Confirmed	A HYPE event arriving during listener buffering is lost.
+C	UI-07	Low	Performance	Confirmed	Bound clients can keep rebuilding audio targets and setting mixer properties four times per second even with empty decks.
+C	UI-11	Low	Reliability	Strong evidence	A slider can keep changing after the pointer leaves the window.
+C	UI-15	Medium	Bug	Confirmed	A fall beside a sloped rail can miss the gust catch because depth uses the starting elevation.
+C	UI-16	Medium	Bug	Confirmed	Alternating glasses can apply a second quick-drink multiplier to the same fill.
+C	UI-20	Medium	Reliability	Strong evidence	A late Humanoid may leave DJ movement unlocked until respawn.
+C	UI-22	Medium	Bug	Confirmed	Bonus labels hide two pack prices and expose formatting characters on the store board.
+C	UI-26	Low	Performance	Confirmed	While EVENTS is open, refreshing the clock can remount 40 visible cells per second even within one displayed minute.
+C	UI-28	Medium	Reliability	Confirmed	Another player joining can falsely acknowledge the local DJ queue request.
+C	UI-29	Low	Performance	Confirmed	Streaming out unrelated building objects searches every resident hall fixture list per removal, multiplying work during large departures.
+C	UI-32	Low	Performance	Confirmed	With the DJ panel open, three changed call-up fields can cause three full HUD layouts for one transition.
+C	VD-19	Medium	Bug	Confirmed	CHECK omits paid PERFECT pieces and new classics even when profile rewards land.
+C	VD-25	Medium	Bug	Confirmed	Finishing one dish PERFECT can attach its mark and cook credit to unrelated trays.
+C	VD-29	Medium	Bug	Confirmed	Changing chairs can award courtesy credit for pouring into one’s own glass.
+C	VD-36	Medium	Reliability	Confirmed	With pass IDs configured, profile recovery can discard a successful ownership check.
+C	VD-40	Low	Bug	Confirmed	Rejoining the same server resets the TEAM pay limit early.
+C	VD-41	Medium	Bug	Strong evidence	A delayed TEAM payment can inflate another meal’s displayed earnings without extra credit.
+C	VO-06	Medium	Reliability	Confirmed	Over-budget tests can pass and enter the cache without flagging a delivery slowdown.
+C	VO-12	Medium	Reliability	Confirmed	Git-quoted filenames can silently escape quality checks and suite selection.
+C	VO-13	Medium	Reliability	Confirmed	A checkout path mismatch can cause the gate wrapper to prune its own build target.
+C	VO-20	Medium	Reliability	Confirmed	A corrupt terrain tile can survive validation and rebuilding until a rain lookup tries to decode it.
+C	VO-21	Medium	Bug	Strong evidence	Changing finish values can leave incremental builds using stale wet-glass classifications.
+C	VO-22	Medium	Reliability	Confirmed	Invalid cached bounds can break sky-mask rebuilding when fallback arithmetic uses missing coordinates.
+C	VO-24	Medium	Performance	Confirmed	Planning and applying a Seoul patch repeatedly format and sort nested geometry without yielding, even for matching trees.
+C	VO-25	Low	Performance	Confirmed	A Towers comparison launches one Git process per generated page, adding 27 separate reads in the audited checkout.
+C	VO-27, ASSETS-14	Medium	Bug	Confirmed	A malformed zero link row on a later page can silently modify the previous page.
+C	VO-28	Medium	Bug	Confirmed	A door with only pivot drift can pass comparison and keep swinging around the wrong point.
+C	VO-30	Medium	Reliability	Confirmed	A malformed prior tower page can silently relocate the entrance during regeneration.
+C	VO-33	Medium	Performance	Confirmed	Tower walkability checks allocate neighbor and step lists at every visited grid point, multiplying allocations across large open floors.
+C	VO-41, ASSETS-24	Medium	Bug	Confirmed	Rerunning a changed upload batch leaves stale files that can create duplicate imports.
+C	VO-48	Medium	Quality	Confirmed	A directory sign edit can surprise the writer and halt a rebuild because expected history omits its source.
+C	VO-59	Low	Reliability	Confirmed	An invalid snapshot cursor can prevent automatic dashboard recovery from intact journals.
+C	VO-65	Low	Reliability	Confirmed	A valid branch name containing a slash can break catalogue generation.
+C	VP-08	Medium	Bug	Confirmed	Pausing after preload can skip the next song.
+C	VP-10	High	Reliability	Strong evidence	A long club visit can leave two controllers directing the same celebrity.
+C	VP-11	Low	Performance	Confirmed	Three active show readers can each predict both decks on every local fader change while a DJ adjusts the mix.
+C	VP-13	Medium	Bug	Confirmed	A withdrawn pair invitation can still move the joining player.
+C	VP-14	Low	Bug	Confirmed	Gamepad Back can fail to exit photo mode while controls are hidden.
+C	VP-15	Medium	Quality	Confirmed	Flash warning checks can miss problems in the live toast layout.
+C	VP-17	Low	Performance	Confirmed	Rebinding a two-deck mixer can check every unrelated fader at least 12 times while connecting new processors.
+C	VP-20	Low	Reliability	Strong evidence	Catching up across a full lift trip can skip destination loading.
+C	VP-30, MOTION-26	Medium	Bug	Confirmed	A typo in a staff command can reverse the active house event.
+C	VP-32	Low	Quality	Confirmed	Staff admission can differ between chat and panel controls.
+C	VP-35	Low	Performance	Confirmed	Clients poll every streamed NPC for scripted walk updates each frame, usually returning immediately when no path is active.
+C	VP-38	Medium	Bug	Strong evidence	Choosing a shop item during CHEERS can leave food stowed.
+D	ACCOUNT-24	Medium	Quality	Confirmed	Replacing a watched profile event leaves the old producer subscribed.
+D	ACCOUNT-26	Low	Performance	Confirmed	ORDER RUSH sorts the ticket rail each second just to count it, with little work in a quiet kitchen.
+D	ACCOUNT-28	Low	Reliability	Strong evidence	Delayed jacket restoration may overwrite a newly equipped uniform.
+D	ACCOUNT-29	Low	Quality	Strong evidence	Duplicate bell handlers may retain resources after playback fails.
+D	ACCOUNT-33	Medium	Reliability	Confirmed	Restarting the prop producer disconnects existing clients’ aim controls.
+D	ACCOUNT-34	Low	Quality	Confirmed	Documentation and tests still point to a retired shift display.
+D	ACCOUNT-35	Medium	Reliability	Confirmed	Recreating WORK remotes leaves connected players’ HUDs using obsolete endpoints.
+D	ACCOUNT-42	Low	Performance	Confirmed	With Reduce Motion enabled, nearby held cards still recalculate up to four fixed camera views per frame.
+D	ACCOUNT-43	Medium	Reliability	Strong evidence	Held portraits can appear blank if the card or its display arrives late.
+D	ACCOUNT-44	Medium	Performance	Confirmed	A single brass plate preview builds 74 temporary geometry records even when a ready mesh replaces them.
+D	ACCOUNT-45	Low	Performance	Confirmed	The Moon Halo checks venue beats each frame despite using a time-based glow, affecting only viewers of that cosmetic.
+D	ACCOUNT-46	Low	Bug	Confirmed	Removing a display tag can leave an empty riser marked full.
+D	ACCOUNT-47	Low	Reliability	Strong evidence	A late cosmetic template can leave fallback geometry visible for the session.
+D	ACCOUNT-49	Low	Quality	Confirmed	Duplicate WORK configuration can drift from the active chip and recipe definitions.
+D	ACCOUNT-50	Medium	Reliability	Strong evidence	Restarting the profile script may pair new remotes with a stale server API.
+D	ACCOUNT-63	Low	Quality	Confirmed	Result validation and tests accept impossible action and status pairs.
+D	ACCOUNT-64	Low	Quality	Confirmed	Automatic cover asks the lift to unload ordinary trays but the rack guard rejects them.
+D	ACCOUNT-65	Low	Quality	Confirmed	Server fixtures count an empty mixer as a completed paid drink.
+D	ASSETS-08	Medium	Bug	Confirmed	Building an empty shot glass leaves a thin visible layer of liquid.
+D	ASSETS-10	Low	Performance	Confirmed	Regenerating FoodMeshes formats nested mesh IDs repeatedly as parent tables expand, even when the output stays unchanged.
+D	ASSETS-12	Low	Bug	Confirmed	A future table key can shadow a helper or overwrite another generated binding.
+D	ASSETS-15	Low	Quality	Confirmed	Regenerating two clips introduces small rotation differences.
+D	ASSETS-18	Low	Reliability	Strong evidence	Mixed root and leg easing can hide small floor penetrations in clearance checks.
+D	ASSETS-20	Low	Performance	Confirmed	The audit counted 130 source reads across five Kit loads taking 31 milliseconds in an animation and portrait check.
+D	ASSETS-25	Low	Bug	Confirmed	The baked tablet preview omits the screen and three rows visible in game.
+D	ASSETS-26	Low	Bug	Confirmed	The cooking preview shows burnt meat lighter than it appears in play.
+D	ASSETS-27	Low	Bug	Strong evidence	Collapsed texture coordinates leave the mushroom bite interior without texture detail.
+D	ASSETS-28	Low	Performance	Confirmed	Meat export recomputes the same surface normals for each material label during occasional asset generation.
+D	ASSETS-29	Low	Quality	Confirmed	Separate cosmetic exporters can drift when only one hinge or rib algorithm changes.
+D	ASSETS-30	Low	Quality	Confirmed	Adding an unsupported portion count could generate a full dish showing only the plate.
+D	BUILD-01	Medium	Bug	Confirmed	Blocked cell centers shift six speakers toward corners and alter local sound coverage.
+D	BUILD-03	Medium	Bug	Confirmed	Thirteen lower HWA tables lack the grill ember effect.
+D	BUILD-11	Low	Reliability	Confirmed	Offline evaluation can accept a frozen table write that fails in Luau.
+D	BUILD-14	Low	Quality	Confirmed	Moving the lift definition could break a clearance tool with a separate Kit manifest.
+D	BUILD-19	Low	Bug	Confirmed	Reordering coincident parts can produce false flag changes in the diff.
+D	BUILD-21	Low	Performance	Confirmed	Keep-out setup reconstructs known tile membership by comparing every producer with every tile, mainly affecting sparse layouts.
+D	BUILD-22	Low	Quality	Confirmed	The parity test leaves small cross-language distance differences unchecked.
+D	BUILD-23	Medium	Reliability	Confirmed	Writing text through a view record bypasses the HUD ownership check.
+D	BUILD-24	Low	Reliability	Confirmed	Invalid UTF-8 in a hold file causes an exception instead of a clear refusal.
+D	BUILD-26	Medium	Quality	Confirmed	A missing parity suite leaves future sky car recipe drift undetected.
+D	BUILD-28	Low	Performance	Confirmed	The offline snapshot helper repeats whole-root formatting and sorting three times per revision during diagnostic comparisons.
+D	BUILD-32	Low	Quality	Confirmed	Duplicated lighting attribute names could drift from runtime readers.
+D	BUILD-33	Medium	Bug	Confirmed	A tiny leftover wall segment can create diagonal trim across a gap.
+D	BUILD-34	Low	Bug	Confirmed	A smaller raft can shift all hangers outside its supports during cutout adjustment.
+D	BUILD-36	Low	Performance	Confirmed	Export and approach surveys generate two floors of unused SVG text while collecting plan geometry.
+D	BUILD-37	Low	Bug	Confirmed	An out-of-range opening can extend a wall in the registered plan.
+D	BUILD-38	Medium	Bug	Confirmed	Both hall deck center screens face sideways instead of upward.
+D	CITY-01, VO-16	Low	Reliability	Confirmed	A screen-only change can leave hall backing colors or borders stale after a graft.
+D	CITY-06	Low	Bug	Confirmed	Park lighting overrides the black daytime finish on ceiling seams.
+D	CITY-16	Low	Reliability	Confirmed	A nonfinite coordinate can produce a misleadingly narrow exclusion box.
+D	CITY-20	Low	Bug	Confirmed	The tea attendant faces the wrong direction at two pavilion stops.
+D	CITY-26	Low	Reliability	Confirmed	A malformed one-point column can trigger arithmetic underflow in convexity checks.
+D	CITY-27	Low	Quality	Confirmed	Some compound assignments can leave Python drift checks using outdated constants.
+D	CITY-30	Low	Quality	Confirmed	Constructor references send maintainers to deleted Seoul tests.
+D	CITY-32	Low	Bug	Confirmed	Unbounded plane inputs can produce an open solid with misleading finite bounds.
+D	CITY-33	Low	Bug	Confirmed	An interior face sample adds two false cube edges without a demonstrated collision error.
+D	CITY-34	Low	Reliability	Confirmed	Parallel diagonal axes can collapse a malformed roof frame during bounds checks.
+D	DIR-06	Low	Reliability	Confirmed	The legacy Seoul precheck exits successfully after reporting failed checks.
+D	DIR-07	Low	Quality	Confirmed	A duplicate food cleanup helper requires separate maintenance as shared behavior evolves.
+D	DIR-08	Low	Reliability	Confirmed	Missing diagnostic input can produce an arrival measurement installer with no client code.
+D	DIR-10	Low	Bug	Confirmed	A dated pass is missing from the phase board total.
+D	FOOD-03	Medium	Bug	Strong evidence	A champagne tower and other drinks can overlap on the counter.
+D	FOOD-13	Low	Quality	Confirmed	Delivery handlers lose food type checks at the wiring boundary.
+D	FOOD-16	Medium	Bug	Confirmed	Shared-table sips skip the selected polite head turn.
+D	FOOD-19, VD-27	Low	Performance	Confirmed	Picking up a drop can leave an empty owner list after the cleanup callback eventually expires.
+D	FOOD-20	Medium	Quality	Confirmed	Three tablet discovery loops handle streamed-out tablets inconsistently.
+D	FOOD-21	Medium	Quality	Confirmed	Retired food UI modules still attract tests and describe obsolete paths as active.
+D	FOOD-27	Low	Bug	Confirmed	An NPC can finish a full strip as quickly as a quarter portion.
+D	FOOD-36	Low	Reliability	Strong evidence	A late hand sample can leave the seated pose visibly stale.
+D	FOOD-37	Low	Performance	Confirmed	Each strip placement can leave one numeric counter after the final piece is gone, accumulating slowly across meals.
+D	LIFE-06	Low	Reliability	Confirmed	VIP booth listeners accumulate after player departures.
+D	LIFE-20	Medium	Quality	Confirmed	Host fixtures use IDs where the live API expects party records.
+D	LIFE-21, VD-26	Medium	Quality	Confirmed	The move API describes an array where callers need class counts.
+D	LIFE-23	Medium	Bug	Confirmed	NPCs veer around players on other floors.
+D	LIFE-26	Low	Performance	Confirmed	NPC walks excluded from path caching still copy successful waypoints, a small addition to the path search.
+D	LIFE-28, VP-34	Medium	Reliability	Confirmed	Missed DJ animation cues can replay when a song returns.
+D	LIFE-31	Low	Reliability	Confirmed	A failed animation can suppress one diner's later poses.
+D	LIFE-32	Low	Quality	Confirmed	The uniform test omits workers outside its obsolete roster.
+D	LIFE-33	Low	Quality	Confirmed	Both rig creation paths depend on the same deprecated API.
+D	LIFE-36	Medium	Quality	Confirmed	Default seat sampling misses documented cases.
+D	LIFE-37	Low	Performance	Confirmed	Each default PlayKit seat sweep probes two children per descendant before filtering for tables.
+D	LIFE-39	Low	Bug	Confirmed	Rounding extreme probe values can invalidate JSON.
+D	LIFE-42	Low	Performance	Confirmed	PlayKit rebuilds every matching GUI or prompt record for each diagnostic page, even when displaying only 20 rows.
+D	LIFE-43	Low	Performance	Confirmed	PlayKit resolves an instance path separately for each recorded field on every sample of a multi-field recording.
+D	LIFE-44	Low	Performance	Confirmed	Even a clean PlayKit lock check formats every part’s full path although only listed failures need it.
+D	LIFE-48	Low	Quality	Confirmed	Path failure details can contradict the recorded verdict.
+D	LIFE-51	Low	Performance	Confirmed	PlayKit fallback discovery can sort the same table’s complete seat list once per seat.
+D	LIFE-55	Low	Quality	Confirmed	Recipe requests report client failures inconsistently.
+D	LIFE-56	Medium	Bug	Confirmed	A fading runway can satisfy the rising rows test.
+D	LIFE-57	Medium	Bug	Confirmed	Stationary color changes can pass the traveling effects check.
+D	LIFE-65	Low	Performance	Confirmed	NPC service workers repeat the same small shift scan each second even when their queue is empty.
+D	LIFE-66	Low	Quality	Confirmed	The evening test does not establish the advertised ordering load.
+D	LIFE-67	Low	Quality	Confirmed	Shared-state documentation promises a reset that never occurs.
+D	LIFE-68	Medium	Bug	Strong evidence	The host greets descending passengers who never enter the hall.
+D	MOTION-02	Low	Reliability	Confirmed	The lift retains departed riders until its next trip.
+D	MOTION-05	Medium	Reliability	Strong evidence	Partially loaded landing indicators can stay incomplete.
+D	MOTION-15	Low	Bug	Confirmed	Summoning a car can light an unrelated pad.
+D	MOTION-20, LIFE-05, VP-27	Medium	Reliability	Confirmed	Retired cars leave client cleanup records and nested subscriptions behind.
+D	MOTION-21	Low	Quality	Confirmed	Inconsistent refresh rules leave readout values stale.
+D	MOTION-27	Medium	Reliability	Confirmed	Overlapping membership checks can bypass retry spacing.
+D	MOTION-28	Medium	Quality	Confirmed	STAFF tests exercise a retired interface.
+D	MOTION-31	Low	Bug	Confirmed	Reselecting an active setting unnecessarily starts a cooldown.
+D	MOTION-32	Low	Reliability	Confirmed	Weather teardown can leave an abandoned cloud layer.
+D	MOTION-34	Medium	Reliability	Strong evidence	Concurrent screen arrivals can leave duplicate redraw loops running.
+D	MOTION-36	Medium	Bug	Confirmed	The south drone swarm clips through a tower despite passing clearance checks.
+D	MOTION-37	Low	Bug	Confirmed	The public banner vanishes before its displayed expiry.
+D	MOTION-42	Low	Reliability	Strong evidence	Street shutdown can leave pending passenger bodies unmanaged.
+D	MOTION-44	Medium	Bug	Strong evidence	Pedestrians can miss their dodge animation during a fast flyby.
+D	MOTION-45	Low	Bug	Strong evidence	Recreated pedestrians can cross before the light changes.
+D	MOTION-46	Medium	Bug	Strong evidence	A walking NPC's hand can drop away from its umbrella handle.
+D	MOTION-48	Low	Quality	Confirmed	Duplicate boarding tests exercise a different validator from production.
+D	OPS-19	Low	Quality	Confirmed	Combining two cache APIs misses reads in a usage pattern absent from current callers.
+D	OPS-22	Low	Quality	Confirmed	The exception test can miss a substituted collision pair when the total stays unchanged.
+D	OPS-27	Low	Performance	Confirmed	Over-cap cleanup can inspect every tracked path once per tool, but below-cap runs skip this phase.
+D	OPS-34, VO-54	Low	Performance	Confirmed	The historical per-writer rescan was replaced, so remaining snapshot overhead on long progress histories needs fresh counts.
+D	OPS-35	Low	Bug	Confirmed	A status query creates slot files in an otherwise untouched directory.
+D	OPS-38	Medium	Quality	Confirmed	Missing landing events leave dashboard duration and grouping records incomplete.
+D	OPS-39	Medium	Bug	Confirmed	Updating a block reason inflates the dashboard's blocked time.
+D	OPS-47	Low	Quality	Confirmed	WSL verification can report success on a different Python version than documented.
+D	OPS-48	Low	Performance	Confirmed	The Claude guard parses ordinary Git commands five times, with submillisecond work for a short command in the audit.
+D	OPS-49	Low	Quality	Confirmed	Conflicting first-call instructions can stall Play setup when several Studio windows are open.
+D	OPS-50	Low	Quality	Confirmed	Generated numeric headers send maintainers to retired regeneration commands.
+D	OPS-52	Low	Quality	Confirmed	Following the table-light cleanup guide leaves fixtures that block a repeat experiment.
+D	OPS-59	Low	Performance	Confirmed	Each logged suite completion replaces the same status file twice while holding the progress lock.
+D	OPS-60	Low	Quality	Confirmed	A misleading gate note can report zero debt for a file with an accepted allowance.
+D	OPS-69	Low	Quality	Confirmed	Three formatter copies require duplicate maintenance and parity checks.
+D	SHOW-05	Medium	Reliability	Confirmed	Deck state retains references to departed players.
+D	SHOW-14	Low	Quality	Confirmed	Club source comments direct maintainers to missing tests.
+D	SHOW-19	Low	Reliability	Confirmed	Leaving stadium view can freeze the displayed lighting status.
+D	SHOW-23	Low	Reliability	Confirmed	Malformed log times can reach grid allocation before validation.
+D	SHOW-26	Medium	Quality	Confirmed	Equivalent Kit edits can make the analyzer disagree with live values.
+D	SHOW-27	Low	Quality	Confirmed	Generated rerun commands can split paths containing spaces.
+D	SHOW-29	Low	Bug	Confirmed	A pickup can trigger a staff cue before the downbeat.
+D	SHOW-32	Low	Quality	Confirmed	The laser test uses a different sweep duration from production.
+D	SHOW-33	Low	Quality	Confirmed	Stopping weather audio can leave parts of the sound graph allocated.
+D	UI-04	Medium	Bug	Confirmed	The hall DJ cheer follows the music volume instead of the effects setting.
+D	UI-08	Low	Bug	Strong evidence	FIRST NIGHT stays visible over the DJ console on wide screens.
+D	UI-09	Medium	Quality	Confirmed	UI dependencies and layout tests still target retired components.
+D	UI-12	Low	Reliability	Confirmed	A delayed dance callback can apply two switches within one reporting interval.
+D	UI-17	Low	Quality	Confirmed	The invalid-time test starts empty and cannot detect lost drink state.
+D	UI-19	Low	Quality	Confirmed	Photo pass tests and server code retain an obsolete purchase route.
+D	UI-24	Medium	Bug	Confirmed	A collected portrait overflows its album row beside a locked slot.
+D	UI-25	Low	Bug	Confirmed	A second touch can rotate or end a shop preview drag.
+D	UI-30	Low	Quality	Confirmed	A short SVG command can make the HUD generator consume the next command.
+D	UI-31	Low	Bug	Confirmed	A reversing cubic curve can lose most of its length in generated HUD art.
+D	UI-34	Low	Quality	Confirmed	Fusion misses warnings for bindings nested two scopes below their owner.
+D	UI-35	Low	Bug	Confirmed	Reversed colour conversions distort intermediate HUD tween colours.
+D	VD-43	Low	Quality	Confirmed	Six module headers point maintainers to missing test files.
+D	VO-10	Medium	Reliability	Confirmed	A failed merge-base lookup can recommend unnecessary full test runs.
+D	VO-11	Low	Quality	Confirmed	Retired baseline commands in the Rust reference lead maintainers to usage errors.
+D	VO-35	Low	Bug	Confirmed	Exactly coincident duplicate lights can escape the overhead spacing check.
+D	VO-46, ASSETS-16	Medium	Quality	Confirmed	Outdated animation instructions can prompt redundant uploads of registered assets.
+D	VO-57	Low	Reliability	Confirmed	A transient snapshot failure delays checkpoint refresh until another trigger or shutdown.
+D	VP-09	Low	Bug	Confirmed	A silence fill can immediately repeat the previous song.
+D	VP-28	Low	Reliability	Strong evidence	VIP booth registrations can outlive the building and its prompts.
+D	VP-33	Medium	Bug	Strong evidence	Late streaming can replace the DJ's final pose with a completed walk.

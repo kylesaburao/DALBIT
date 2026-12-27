@@ -16,45 +16,29 @@ The user confirmed “Published” on 26 December 2026 after MOONLIGHT synced
 ca0bd6966. Later changes are separate from that publication. Live server
 behavior has not been independently verified.
 
-Through 95bb20cb5, 34 High and seven Medium findings have fixes on main.
-Two additional High findings have partial fixes. SHOW-01 allows a fresh
-ballot after rollover but retains the original settlement risks with SHOW-03.
-For VD-12 wrap history survives a failed read, but a bite during
-the outage still needs recovery. See the [code review](reviews/astra-persistent-4437a1708-20261226T054101Z/code-review.md)
-for test scope and unresolved cases. For ACCOUNT-17 preserve incomplete
-progress and honor the next legitimate completion once. Do not activate a
-new writer while older writers can replace its evidence. The release excludes
-the goal migration. The local, test-only proof at 4a3f543f6
-passed 14 cases. It is separate from the runtime. Use the review's remaining
-writer scenarios before integrating production code. Keep the current project
-handoff process. The [performance ideas](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md)
-cover all 99 performance findings. No measured gains are claimed.
+At 2237ca7f6, 39 High and 13 Medium findings have landed fixes.
+Four High findings remain partial. The disabled goal ledger needs compatible
+writers, overlap and retry evidence across rollout and rollback before
+activation. Honor incomplete legacy progress once on legitimate completion.
+Both DJ settlement findings retain an activation hold. A fully blocked
+summon still generates every path. The [impact ranking](reviews/astra-persistent-4437a1708-20261226T054101Z/triage.md)
+covers all 525 rows. Prioritize meaningful performance work over minor bugs.
+See [review evidence](reviews/astra-persistent-4437a1708-20261226T054101Z/code-review.md)
+and [offline comparisons](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md).
+No live speedup has been established.
 
-Third batch from ee584a0e6. The sky builder investigated flight, the
-accounts builder planned recovery and the gameplay builder planned dining.
-The director holds MOONLIGHT and assigns each test independently.
-TestPlace2 is for flight, TestPlace for dining and TestPlace3 for seating.
-The four plan-*-third files and matching validation reports in the audit
-folder cover the approved scopes. Keep compatible storage defaults and
-settlement disabled. Never put the contact fixture in the delivery.
+TestPlace2 has the sky-car infrastructure. TestPlace3 lacks it and has six
+unmapped ScratchNeedle modules. The repeat Gust ride retained the occupied
+seat through descent and cleared the weld and occupant after landing. The
+lobby refused an obstructed summon directly. The lawn allowed one.
+TestPlace verified lounge vacancy and a shift start with saving unavailable.
+TestPlace3 verified standing and seated cart orders and UMBRA pickup and
+return. TestPlace2 verified tea delivery. Both received the approved ordering
+metadata before MOONLIGHT. Earlier multiplayer, live store and settlement
+limitations still apply. See brief 90 before further place work.
 
-The first deliveries covered profile and work (TestPlace), repository tools
-(offline), gameplay and HUD (TestPlace3). Reassign on resume. Rojo command
-97069 serves 34872–34875 with auto-pull. All four connected through Rojo
-7.8.1. Recheck before reuse. TestPlace3 retained six unmapped ScratchNeedle
-modules. MOONLIGHT matched mapped script sizes at a73a90449. Save requested.
-TestPlace passed dining turnover at dba9cef6f and a server shift,
-kimchi placement, regrilling and hover preview at 3bcf62025.
-Use TestPlace2 for the sky-car trial. It and MOONLIGHT have six tagged
-pads and the car template. TestPlace3 has neither, even when its scripts
-match. TestPlace3 remains at 9e5df6496. TestPlace2 passed the repeat Gust
-flight at eb6ea7fe9. The tester saw a placement retry before a supported
-exit. TestPlace2 passed the Gust seat follow-up at 95bb20cb5.
-Street spawn returned NoSpot. See the third batch in code-review.md. Multiple
-passengers and permanently blocked routes remain unverified.
-The user said “Set a standing rule to
-default to the newest ROJO version.” See docs/ops/rojo.md.
-
+The user said “Set a standing rule to default to the newest ROJO version.”
+See docs/ops/rojo.md. Verify all processes, versions and Studio locks on resume.
 Start with the [verification record](reviews/astra-persistent-4437a1708-20261226T054101Z/verification.md)
 and summary sections 6, 14 and 15. Recheck findings against current main since
 the audit baseline was `4437a1708`. Track decisions and verification evidence

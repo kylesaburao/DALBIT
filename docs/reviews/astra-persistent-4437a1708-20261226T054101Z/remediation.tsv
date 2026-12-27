@@ -2,14 +2,14 @@ Severity	Original IDs	Category	Audit confidence	Plan references	Remediation stat
 High	ACCOUNT-01, VD-01, UI-23	Bug	Confirmed	plan-accounts.md	Landed	8665facb8 gate + 66 suites. TestPlace GetAsync denied, funded display fixture hid GIFT on desktop and phone. No transaction.
 High	ACCOUNT-05, VD-07	Bug	Confirmed	plan-accounts.md	Landed	31a80d6b5 ab238c334 code-review.md, gate and 42 suites passed. MOONLIGHT mapped sizes matched. Play pending.
 High	FOOD-05	Bug	Confirmed	plan-play.md	Landed	fbcaaa352 gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
-High	FOOD-07	Bug	Confirmed	plan-play.md, plan-play-third.md	Open	Coordinate standing bar access with VD-22 and VD-23.
+High	FOOD-07	Bug	Confirmed	plan-play.md, plan-play-third.md	Landed	2237ca7f6 gate and 163 suites passed. Surface registration and cleanup, standing and seated orders. TestPlace3 cart and UMBRA, TestPlace2 tea delivery. See code-review.md for coverage.
 High	FOOD-09, VD-20	Bug	Confirmed	plan-play.md	Landed	248fd838e 69091ce72 gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits. TestPlace at dba9cef6f reset the meal summary from one dish to zero after CHECK and reseating. Free dish only.
 High	FOOD-15	Bug	Confirmed	plan-play.md	Landed	8de9251b3 code-review.md, gate and 42 suites passed. MOONLIGHT mapped sizes matched. Play pending.
 High	FOOD-18, VD-15	Bug	Confirmed	plan-play.md	Landed	e4932234f gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
 High	FOOD-31	Bug	Confirmed	plan-play.md	Landed	922bc700b code-review.md, gate and 42 suites passed. MOONLIGHT mapped sizes matched. Play pending.
 High	FOOD-32	Bug	Strong evidence	plan-play.md	Landed	1aa6b2021 gate + 64 suites, reviewer 182 + 19 Kit fixture checks. TestPlace at 3bcf62025 confirmed kimchi hover, placement, preserved heat and 2 to 1 to 1 bites. Garlic and mushroom tested offline.
 High	LIFE-01	Bug	Confirmed	plan-play.md	Landed	5db0991d4 gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
-High	LIFE-07	Bug	Strong evidence	plan-play.md, plan-play-third.md	Open	Check automatic Seat contact during VIP hold in Play.
+High	LIFE-07	Bug	Strong evidence	plan-play.md, plan-play-third.md	Landed	cc36d493b. Contact held and restored in TestPlace3 with simulated eligibility. Real entitlements and concurrent players unverified. 277 delivery suites and gate passed at 0e64a9874.
 High	LIFE-18	Bug	Confirmed	plan-play.md	Landed	c2d2d4731 gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
 High	LIFE-22	Bug	Confirmed	plan-play.md	Landed	c88998541 gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
 High	MOTION-10, VP-23	Bug	Confirmed	plan-play.md	Landed	eb6ea7fe9 TestPlace2 Gust supported exit and departure. 95bb20cb5 pauses on conflicting seat readings. Independent 40 offline checks, gate and 4 delivery suites. Live conflicting seat timing unverified. TestPlace2 at 95bb20cb5 confirmed retained seat through descent, supported stand and departure.
@@ -19,17 +19,17 @@ High	OPS-01, VO-01	Bug	Confirmed	plan-ops.md	Landed	35d59ec24 full Rust workspac
 High	OPS-30, VO-52	Bug	Confirmed	plan-ops.md	Landed	e1329afba full Rust workspace, gate and 9 suites passed at d29966ed3. Docker offline. Synthetic fixtures only.
 High	OPS-31, VO-53	Bug	Confirmed	plan-ops.md	Landed	ecc299676 isolated replay, 64 targeted cases, 3 suites, Rust checks and gate passed. Legacy conflicts stop publication.
 High	OPS-42	Bug	Confirmed	plan-ops.md	Landed	ede6ecd83 full Rust workspace, gate and 9 suites passed at d29966ed3. Docker offline. Synthetic fixtures only.
-High	SHOW-01, VP-01	Bug	Confirmed	plan-accounts.md, plan-play.md, plan-show-third.md	Partial fix	437ee0792 fresh ballot eligibility after rollover, 26 suites and gate passed. Settlement and original participant identity still open with SHOW-03.
+High	SHOW-01, VP-01	Bug	Confirmed	plan-accounts.md, plan-play.md, plan-show-third.md	Partial fix	2237ca7f6 gate and 163 suites passed. Original participants, pending votes, pair exit, deferred replacement and six startup orders checked offline. Production settlement disabled.
 High	SHOW-02, VP-06	Bug	Confirmed	plan-play.md	Landed	2d6e614e4 code-review.md, gate and 66 suites passed. MOONLIGHT mapped sizes matched. Play pending.
-High	SHOW-03, VP-04	Bug	Confirmed	plan-accounts.md, plan-play.md, plan-show-third.md	Open	Verify pair exit and shift identity through outcome delivery.
+High	SHOW-03, VP-04	Bug	Confirmed	plan-accounts.md, plan-play.md, plan-show-third.md	Partial fix	2237ca7f6 gate and 163 suites passed. Original participants, pending votes, pair exit, deferred replacement and six startup orders checked offline. Production settlement disabled.
 High	SHOW-04, VP-02	Bug	Confirmed	plan-play.md	Landed	6c08cb4f1 code-review.md, gate and 66 suites passed. MOONLIGHT mapped sizes matched. Play pending.
 High	UI-03	Bug	Strong evidence	plan-play.md	Landed	ca0bd6966 gate and 88 suites passed. TestPlace3 fit and seen confirmed desktop and phone landscape. Portrait solver only.
 High	VD-06, ACCOUNT-06	Bug	Confirmed	plan-accounts.md	Landed	2e65f0d2a gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
-High	VD-22	Bug	Confirmed	plan-play.md, plan-play-third.md	Open	Coordinate standing bar order access with retained anchors.
+High	VD-22	Bug	Confirmed	plan-play.md, plan-play-third.md	Landed	2237ca7f6 gate and 163 suites passed. Surface registration and cleanup, standing and seated orders. TestPlace3 cart and UMBRA, TestPlace2 tea delivery. See code-review.md for coverage.
 High	VP-07	Bug	Strong evidence	plan-play.md	Landed	3bcf62025 gate and 42 combined suites, independent 77 checks. MOONLIGHT mapped sizes matched. Live audibility and performance unverified.
-High	MOTION-12	Performance	Confirmed	plan-play.md, plan-sky-third.md	Measurement required	No live timing conclusion
+High	MOTION-12	Performance	Confirmed	plan-play.md, plan-sky-third.md	Partial fix	fc7a523cc. Identical routes and casts in fixture. Early obstruction reduced pose samples 103968 to 8208. Full arc generation remains. TestPlace2 lobby refusal and lawn summon passed. Live cost unmeasured. 277 delivery suites and gate passed at 0e64a9874.
 High	ACCOUNT-16	Reliability	Confirmed	plan-accounts.md	Landed	e0808b108 gate and 90 suites passed at dba9cef6f. MOONLIGHT mapped sizes matched. See code-review.md for offline limits.
-High	ACCOUNT-17, VD-13	Reliability	Confirmed	plan-accounts.md, plan-accounts-third.md	Isolated proof	4a3f543f6 local test-only proof passed 14/14 including owner decision. Production writer, retries, migration and cutover remain open.
+High	ACCOUNT-17, VD-13	Reliability	Confirmed	plan-accounts.md, plan-accounts-third.md	Partial fix	2237ca7f6 gate and 163 suites passed. Goal ledger and overlap checks passed in isolation. Disabled until compatible writers, retry evidence and coordinated cutover. Base meal replay beyond retention remains.
 High	BUILD-31	Reliability	Strong evidence	plan-ops-followup.md, plan-ops.md	Landed	b000d2ec5 full Rust workspace, gate and 9 suites passed at d29966ed3. Docker offline. Synthetic fixtures only.
 High	LIFE-14	Reliability	Confirmed	plan-play.md	Landed	75fc56f19 single Pass recovery, 156 focused checks. Gate + 88 suites at ca0bd6966. Worker loss in Play unverified. See LIFE-09 for moved orders.
 High	LIFE-16, VP-21	Reliability	Strong evidence	plan-play.md	Landed	40a53cc03 code-review.md, gate and 42 suites passed. MOONLIGHT mapped sizes matched. Play pending.
@@ -38,12 +38,12 @@ High	OPS-15	Reliability	Confirmed	plan-ops.md	Landed	96f3c98b1 authorized repair
 High	OPS-29, VO-51	Reliability	Confirmed	plan-ops.md	Landed	e1329afba full Rust workspace, gate and 9 suites passed at d29966ed3. Docker offline. Synthetic fixtures only.
 High	OPS-43, VO-60	Reliability	Confirmed	plan-ops.md	Landed	35d59ec24 full Rust workspace, gate and 9 suites passed at d29966ed3. Docker offline. Synthetic fixtures only.
 High	VD-10, ACCOUNT-03	Reliability	Confirmed	plan-accounts.md	Landed	088c8b0e2 code-review.md, gate and 59 suites passed. MOONLIGHT mapped sizes matched. Admission only. Live pay untested.
-High	VD-12	Reliability	Confirmed	plan-accounts.md, plan-play.md, plan-accounts-third.md	Guard landed	0e8b7b428 code-review.md, gate and 66 suites passed. MOONLIGHT mapped sizes matched. Outage replay open.
-High	VD-23	Reliability	Strong evidence	plan-play.md, plan-play-third.md	Open	Check non-grill occupancy, holds and expiry before cleanup.
+High	VD-12	Reliability	Confirmed	plan-accounts.md, plan-play.md, plan-accounts-third.md	Landed	2237ca7f6 gate and 163 suites passed. Both recovery orders preserved A+B+C. Lost acknowledgement and retry covered offline. Older writers remain a rollout risk.
+High	VD-23	Reliability	Strong evidence	plan-play.md, plan-play-third.md	Landed	6082ca58b through 0e64a9874. Assigned GlassBar_Lounge cleanup. Review reproduced zero inherited items on follow-up. TestPlace glass disappeared after vacancy. Fast return offline only. 277 delivery suites and gate passed at 0e64a9874.
 High	VP-10	Reliability	Strong evidence	plan-play.md	Landed	998b35381 gate and 42 combined suites at 3bcf62025. Independent 47 checks. Live expiry unverified.
 High	VP-12, UI-01	Reliability	Confirmed	plan-play.md	Landed	3050ae172 code-review.md, gate and 59 suites passed. MOONLIGHT mapped sizes matched. Stalled dependencies tested offline. Normal TestPlace join passed.
-Medium	ACCOUNT-07	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
-Medium	ACCOUNT-08	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
+Medium	ACCOUNT-07	Bug	Confirmed	plan-accounts.md, plan-medium-third.md	Landed	2237ca7f6 gate and 163 suites passed. Role eligibility, jobs and next promotion covered offline. HUD unverified.
+Medium	ACCOUNT-08	Bug	Confirmed	plan-accounts.md, plan-medium-third.md	Landed	2237ca7f6 gate and 163 suites passed. Role eligibility, jobs and next promotion covered offline. HUD unverified.
 Medium	ACCOUNT-09, VD-09	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
 Medium	ACCOUNT-11	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
 Medium	ACCOUNT-14, VD-11	Bug	Confirmed	plan-accounts.md	Referenced in plan	Pending
@@ -74,10 +74,10 @@ Medium	CITY-15	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
 Medium	CITY-24	Bug	Confirmed	plan-ops-followup.md	Referenced in plan	Pending
 Medium	FOOD-01	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
 Medium	FOOD-03	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
-Medium	FOOD-04, VD-18	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-04, VD-18	Bug	Confirmed	plan-play-followup.md, plan-bond-third.md	Landed	2237ca7f6 gate and 163 suites passed. Glass ownership and positive transfers. Five regressions and 20 suites passed. No multiplayer trial.
 Medium	FOOD-06	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
 Medium	FOOD-16	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
-Medium	FOOD-22, VD-28	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
+Medium	FOOD-22, VD-28	Bug	Confirmed	plan-play-followup.md, plan-bond-third.md	Landed	2237ca7f6 gate and 163 suites passed. Glass ownership and positive transfers. Five regressions and 20 suites passed. No multiplayer trial.
 Medium	FOOD-23	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
 Medium	FOOD-25	Bug	Confirmed	plan-play-followup.md, plan-play.md	Referenced in plan	Pending
 Medium	FOOD-28	Bug	Confirmed	plan-play-followup.md, plan-play.md	Open	Side bites protected at 1aa6b2021. Separate Piece 2 to 1 to 2 regression reproduced, scissors allocation open.
@@ -184,7 +184,7 @@ Medium	FOOD-14	Performance	Confirmed		Open	Pending
 Medium	FOOD-26	Performance	Confirmed		Open	Pending
 Medium	FOOD-33	Performance	Confirmed		Open	Pending
 Medium	FOOD-35	Performance	Confirmed		Open	Pending
-Medium	MOTION-01, VP-19	Performance	Confirmed		Open	Pending
+Medium	MOTION-01, VP-19	Performance	Confirmed	plan-performance-third.md	Landed	2237ca7f6 gate and 163 suites passed. Six idle cars and 20 noncontacts. Cab queries 12 to 6, lists 7 to 1 and projections 240 to 120. Per-car root checks remain.
 Medium	MOTION-18	Performance	Confirmed		Open	Pending
 Medium	MOTION-19	Performance	Confirmed		Open	Pending
 Medium	MOTION-33	Performance	Confirmed		Open	Pending
@@ -422,7 +422,7 @@ Low	LIFE-54	Performance	Confirmed		Open	Pending
 Low	LIFE-62	Performance	Confirmed		Open	Pending
 Low	LIFE-65	Performance	Confirmed		Open	Pending
 Low	MOTION-35	Performance	Confirmed		Open	Pending
-Low	MOTION-49	Performance	Confirmed		Open	Pending
+Low	MOTION-49	Performance	Confirmed	plan-performance-third.md	Partial fix	2237ca7f6 gate and 163 suites passed. No player cars, glide poses 43 to zero. Two distant cars unchanged. Populated route sampling remains.
 Low	OPS-07, VO-05	Performance	Confirmed		Open	Pending
 Low	OPS-17	Performance	Confirmed	plan-ops.md	Referenced in plan	Pending
 Low	OPS-27	Performance	Confirmed		Open	Pending

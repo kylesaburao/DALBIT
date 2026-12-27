@@ -1,6 +1,13 @@
 # Performance ideas for brief 90
 
-**Draft for discussion.** The [audit](summary.md#8-ranked-performance-opportunities) covers `4437a1708`. The comparison here ends at `eb6ea7fe9`. The [register](remediation.tsv) has 99 Performance rows with 116 original IDs, including 17 aliases. One row is High, 45 are Medium and 53 are Low. The register marks 94 Open, four Referenced in plan and one Measurement required. None establishes a verified improvement.
+**Third batch results at 0e64a9874.** SHOW-12 and MOTION-12 have reviewed changes on main. The table below records the original suggestions and overlap assessment. The [review](code-review.md) separates offline comparisons from Play evidence.
+
+| Finding | Matched offline comparison | Remaining work |
+| --- | --- | --- |
+| SHOW-12 | Full retime 241 to 1 provider reads. Partial retime 237 to 1. Steady state unchanged at one. All 367 action records matched. | No live CPU or frame measurement. |
+| MOTION-12 | Stop at the first blocked chord. With every first chord blocked, pose samples fell from 103,968 to 8,208. Attempt 11 fell from 418 to 68. First success stayed at 38. Cast inputs and decisions matched. | Still builds 2,736 plans and 700,416 arc intervals in that worst case. Live incidence and cost remain unknown. |
+
+**Original draft.** The [audit](summary.md#8-ranked-performance-opportunities) covers `4437a1708`. The comparison here ends at `eb6ea7fe9`. The [register](remediation.tsv) has 99 Performance rows with 116 original IDs, including 17 aliases. One row is High, 45 are Medium and 53 are Low. The register marks 94 Open, four Referenced in plan and one Measurement required. None establishes a verified improvement.
 
 ## Where to start
 
@@ -54,3 +61,20 @@ The first eight themes follow the [audit priorities](summary.md#8-ranked-perform
 ## Boundaries
 
 Keep existing gameplay, access, settlement holds, visual design and output contracts. Use disposable fixtures for history and account scenarios. Preserve the [brief 90 gate restriction](../../prompts/90-audit.md#ops-15-only), [frozen Python and cache rules](../../ops/rules.md#tooling-is-rust-the-user-2026-11-11). For later tool or suite comparisons report CPU time (user plus system). Wall time requires a quiet machine with load under 4 and the load reported. Never time work alongside a full suite. This draft makes no runtime changes and adds no tests, timing gates or new authorization.
+
+## Follow-up at 2237ca7f6
+
+See [impact triage](triage.md). Of 99 original opportunities, 24 warrant early attention because of repeated runtime work. The other 75 cover conditional costs and lower-priority work. Count the completed cases only once.
+
+| Change | Matched offline results | Limits |
+| --- | --- | --- |
+| MOTION-01 / VP-19 | Six stationary lifts, 20 noncontacts. Cab overlaps 12 to 6, roster reads 7 to 1, projections 240 to 120. Six doorway checks preserved. | Root resolution remains per car. Rescue checks stay separate. |
+| MOTION-49 | No player cars. Ascent, glide, descent and endpoint positions 80, 43, 2 and 1 to zero each. | Two distant cars retained 43 poses and 86 chord checks. Populated routing remains open. |
+
+## Dining, work and traffic comparisons
+
+| Finding | Matched operation counts | What remains |
+| --- | --- | --- |
+| FOOD-08 / VD-17 | Forty players with twenty assigned diners used 80 place lookups instead of 840, one held-item scan and one gift sort instead of twenty. Thirty players with six diners used 60 instead of 210 lookups. Six Open diners stayed at six lookups. Sends matched. | Preserve fresh admission reads. No live latency measurement. |
+| ACCOUNT-04 / VD-08 | Forty ready players and ten shifts used 400 shift visits instead of 5,200. Forty display-specific reads replaced forty full reads. All 164 captured sends matched under a deterministic encoder. | Both one-grant and thousand-grant histories still required forty profile merges and forty encodes. |
+| CITY-05 | The paired junction fixture had 37,058 visible samples. Skipping 22,629 identical poses left 14,429 placement callbacks. The reviewer independently reproduced the totals. | Moving cars retain per-part work. The paired sample had no entries, so separate traces covered re-entry and retry. Runtime uses a clone in the district. |

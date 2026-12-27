@@ -7,16 +7,10 @@ before resuming other roadmap work. See the [director handoff](DIRECTOR-HANDOFF.
 for scope and evidence. [Brief 90](prompts/90-audit.md) is in progress.
 The [register](reviews/astra-persistent-4437a1708-20261226T054101Z/remediation.tsv)
 preserves original IDs and separates planned changes from verified fixes.
-The first delivery covers loading, gift availability, shifts, goals, dining,
-host and DJ behavior, sky cars and repository tools. Goal write conflicts
-and lost actions during outages still require recovery work.
-The second delivery covers returning staff, grill sides, fresh-ballot
-eligibility, guest handoff, public DJ routing and supported sky-car exits.
-Payment and penalty handling across DJ changes remains open.
-The third delivery shares one music reading across a synchronous crowd retime.
-See the audit code review for the offline action comparison.
-The [performance draft](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md)
-groups the 99 findings by subsystem and suggests checks for each group.
+The [impact ranking](reviews/astra-persistent-4437a1708-20261226T054101Z/triage.md) covers all 525 findings. Prioritize
+progress, earnings and blocked gameplay, then recurring runtime costs ahead
+of minor bugs. Keep the goal writer and DJ settlement activation on hold.
+See [offline comparisons](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md) for measured work counts.
 
 The order of work from the vertical slice to a published game. Each phase
 runs in its own builder session, started from a prompt written by the

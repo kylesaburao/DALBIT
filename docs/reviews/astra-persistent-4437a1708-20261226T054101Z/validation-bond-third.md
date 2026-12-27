@@ -1,0 +1,12 @@
+# Brief 90 plan validation
+
+Pass for FOOD-04 / VD-18 and FOOD-22 / VD-28 in plan-bond-third.md. Planning only. No blocking findings.
+
+Handoff workflow: assessed applicable (multi-phase audit); excluded at the user's request.
+
+I ran git status -sb and git rev-parse HEAD at the bar worktree. Clean b90c-bar, 57ba22ecb1239a8552680e8b4452d985508e5257. I checked brief 74 answers 9, 10 and 26, both audit reports and the restaurant follow-up. Paths below start at studio/services/ServerScriptService/DalbitFood.
+
+* FOOD-04 / VD-18. FoodLay.luau:228 assigns `entry.Parent = world.tableFolder(toKey)`. FoodBondWorld.luau:111–139 enumerates both roots and calls onGone only on `parent == nil`. FoodBond.luau:126–148 looks up by table and glass alone. A moved glass can retain A's timer and gain B's callback. BondRules.luau:79–102 confirms forgetting the old id clears the pending breach. The proposed per-instance ownership, callback identity checks and pre-Tick pruning address both key orders while preserving same-entry carry (CarriedItems.luau:112–138). For deferred events use the reported parent for a direct glass move and current placement for Fill and Tick. That distinguishes A→B→carry before sync from A→carry. Tests should record the reaction key as well as the reaction name, currently discarded at tests/food_bond.luau:104–105.
+* FOOD-22 / VD-28. EatDrinks.luau:384–391 and 442–457 notify unconditionally. At 408–410 the positive increase already sets `r.poured = true`. PourRules.luau:166–181 separates bottle drain from glass growth. Gate the two notifications as planned while preserving spill and replacement order. FoodBond.luau:157 compares `deps.ownerOf(target) == char`, so nil presently earns Polite under BondRules.luau:51–56. Skipping nil there preserves independently earned refill credit. A search for FoodBond.new and setPouredListener confirmed the adapter and fixture construction sites and no production listener override.
+
+From worktree root, luau studio/services/ServerScriptService/DalbitFood/tests/drinks.luau passed 23 cases, 0 failures on baseline. Existing hook checks start with room for liquid. This was source validation, without reproducing the proposed regressions. The food_bond bundle writes a temporary file, outside this review's read-only checks. No gates or Studio. Reserve actual event timing for the proposed isolated multiplayer SWITCH, refill and full-pour checks. VD-29 and FOOD-23/24 remain separate.
