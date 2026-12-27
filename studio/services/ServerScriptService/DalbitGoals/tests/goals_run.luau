@@ -66,6 +66,11 @@ local sets = GoalsContext.sets(rules, celeb)
 
 type Env = {
 	run: GoalsRun.Run,
+	reads: number,
+	writes: number,
+	reject: boolean?,
+	failPublish: boolean?,
+	failHint: boolean?,
 	paid: { { kind: string, id: string, points: number, word: string } },
 	sections: { [string]: { [string]: any } },
 	view: GoalsTypes.View,
@@ -83,6 +88,8 @@ local function newEnv(meals: number, roles: { string }?): Env
 	local env: Env = {
 		run = nil :: any,
 		now = NOW,
+		reads = 0,
+		writes = 0,
 		paid = {},
 		sections = {},
 		view = {
@@ -114,9 +121,13 @@ local function newEnv(meals: number, roles: { string }?): Env
 			return env.sections[name]
 		end,
 		setSection = function(_, name, data)
-			env.sections[name] = data
+			env.writes += 1
+			if env.reject ~= true then
+				env.sections[name] = data
+			end
 		end,
 		read = function(_)
+			env.reads += 1
 			return env.view
 		end,
 	}
@@ -139,9 +150,11 @@ local function newEnv(meals: number, roles: { string }?): Env
 			return answer == true
 		end,
 		publish = function(_, payload)
+			assert(env.failPublish ~= true, "publish failed")
 			table.insert(env.published, payload)
 		end,
 		setWork = function(_, text, id)
+			assert(env.failHint ~= true, "hint failed")
 			table.insert(env.work, text)
 			table.insert(env.workIds, { id = id })
 		end,
@@ -220,6 +233,68 @@ test("signals: kindsMissing names a Kind table that lacks a spelling", function(
 end)
 
 -- ---------------------------------------------------------------- the run
+test("unchanged JOB and Enter grants still read and save without disturbing a SWAP review", function()
+	local env = newEnv(3)
+	env.run.load(me)
+	expect(#env.work == 1 and env.work[1] == "" and env.workIds[1].id == nil, "initial empty hint")
+	local function batch(id: string)
+		env.run.granted(me, { kind = G.Job, points = 0, id = "job" .. id, role = N.Role.Host })
+		env.run.granted(me, { kind = G.Enter, points = 0, id = "enter" .. id, area = N.Area.Eclipse })
+	end
+	batch("first")
+	local before = #env.published
+	local reads, writes, paid = env.reads, env.writes, #env.paid
+	for i = 1, 10 do
+		batch(tostring(i))
+	end
+	expect(env.reads == reads + 20 and env.writes == writes + 20, "private processing retained")
+	expect(#env.published == before and #env.work == 1 and #env.paid == paid, "no redundant delivery or reward")
+	print(
+		"unchanged batch reads/writes/views/hints",
+		env.reads - reads,
+		env.writes - writes,
+		#env.published - before,
+		#env.work - 1
+	)
+	reads, writes = env.reads, env.writes
+	env.run.granted(me, meal("mixed", nil))
+	batch("last")
+	expect(env.reads == reads + 3 and env.writes == writes + 3, "mixed batch processed")
+	expect(#env.published == before + 1 and #env.work == 1, "one changed row, unchanged hint")
+	env.run.leave(me)
+	expect(env.run.load(me) and #env.published == before + 2 and #env.work == 2, "reload resends both")
+	env.view.sessionId = "another"
+	batch("new")
+	expect(#env.published == before + 3 and #env.work == 3, "new session resets delivery history")
+end)
+
+test("private flight and purchase updates retry independently of the public rows", function()
+	local env = newEnv(3)
+	env.run.load(me)
+	env.reject = true
+	env.run.purchased(me, N.Currency.Moon, false, "payment")
+	expect(env.sections[N.Section.Saved][N.Field.Purchases] == nil, "rejected write")
+	env.reject = false
+	env.run.stat(me, FLIGHT_STATS[N.Flight.FirstFlight], 1)
+	local saved = env.sections[N.Section.Saved]
+	expect(saved[N.Field.Purchases].payment and saved[N.Field.Flight][N.Flight.FirstFlight], "private changes saved")
+	expect(#env.paid == 1 and env.writes == 3 and #env.published == 1 and #env.work == 1, "only flight pays")
+end)
+
+test("failed deliveries retry only the missing output, with snapshots isolated from recipients", function()
+	local env = newEnv(3)
+	env.failPublish = true
+	expect(not pcall(env.run.load, me), "failed initial payload")
+	env.failPublish = false
+	env.failHint = true
+	expect(not pcall(env.run.load, me), "failed hint")
+	expect(#env.published == 1 and #env.work == 0, "only payload delivered")
+	env.published[1].view.day += 1
+	env.failHint = false
+	expect(env.run.load(me), "retry load")
+	expect(#env.published == 1 and #env.work == 1, "only hint retried")
+end)
+
 test("run: a new player starts FIRST NIGHT; their first meal pays its step with grantFixed", function()
 	local env = newEnv(0)
 	expect(env.run.load(me), "loads")
@@ -622,6 +697,12 @@ test("run: finishing the work goal pays its slot once and clears GoalsWork", fun
 	local role = (def.roles :: { string })[1]
 	for n = 1, def.need + 2 do
 		env.run.granted(me, { kind = G.Job, points = 5, id = "j" .. tostring(n), role = role })
+		local expected = math.min(n, def.need) + 1
+		expect(#env.published == expected and #env.work == expected, "send once per progress change")
+		if n < def.need then
+			expect(env.workIds[expected].id == entry.id, "active hint id")
+			expect(env.work[expected] == string.format(C.Words.WorkText, def.words, n, def.need), "hint count")
+		end
 	end
 	local slotId = string.format(N.RewardId.Slot, state.tonight.day, N.Slot.Work)
 	local count = 0
