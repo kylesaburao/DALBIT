@@ -42,8 +42,9 @@ local function player(name: string, staff: boolean): any
 end
 
 -- an access over a profile api whose reads are the table passed (nil: not loaded), with each say recorded
-local function access(reads: { [any]: any }): (WorkAccess.Access, { string })
+local function access(reads: { [any]: any }): (WorkAccess.Access, { string }, { full: number, narrow: number })
 	local said: { string } = {}
+	local calls = { full = 0, narrow = 0 }
 	local kit = {
 		Profile = {
 			RoleLocks = { [DJ_LOCK] = { Moon = 1, Roles = { DJ } } },
@@ -54,6 +55,11 @@ local function access(reads: { [any]: any }): (WorkAccess.Access, { string })
 	} :: any
 	local api = {
 		read = function(p: any): any
+			calls.full += 1
+			return reads[p]
+		end,
+		workRead = function(p: Player): WorkAccess.WorkRead?
+			calls.narrow += 1
 			return reads[p]
 		end,
 	}
@@ -64,7 +70,8 @@ local function access(reads: { [any]: any }): (WorkAccess.Access, { string })
 			table.insert(said, reason)
 		end,
 	}),
-		said
+		said,
+		calls
 end
 
 test("a free role and STAFF both need an accepting ledger to book", function()
@@ -83,8 +90,10 @@ end)
 test("STAFF are eligible for a locked role before their profile loads", function()
 	-- catches a staff player refused the DJ line by start-up order (the profile still loading)
 	local staff = player("Staff", true)
-	local a, said = access({})
+	local a, said, calls = access({})
 	eq(a.mayRole(staff, DJ), true, "staff, no profile")
+	eq(a.mayRole(player("Fresh", false), FREE_ROLE), true, "free role")
+	eq(calls.full + calls.narrow, 0, "no profile calls")
 	eq(#said, 0, "nothing said")
 end)
 
@@ -99,11 +108,20 @@ test("a pass holder may work the role once the profile lists it, and not before 
 	-- catches a pass holder let in without a profile, or refused with one that lists the role
 	local holder = player("Holder", false)
 	local reads: { [any]: any } = {}
-	local a, said = access(reads)
+	local a, said, calls = access(reads)
 	eq(a.mayRole(holder, DJ), false, "not loaded")
 	eq(said[1], "may:Holder", "the lock is said")
-	reads[holder] = { roles = { DJ }, ranks = {} }
+	eq(calls.narrow, 1, "one eligibility check")
+	eq(calls.full, 0, "no fallback")
+	reads[holder] = { roles = { DJ }, ranks = {}, acceptingWork = true }
 	eq(a.mayRole(holder, DJ), true, "loaded with the role")
+	reads[holder].acceptingWork = false
+	eq(a.mayRole(holder, DJ), true, "still eligible on departure")
+	eq(a.canBook(holder), false, "cannot book on departure")
+	reads[holder].roles = {}
+	eq(a.mayRole(holder, DJ), false, "revoked")
+	eq(calls.narrow, 4, "fresh role checks")
+	eq(calls.full, 1, "only booking reads the full profile")
 end)
 
 test("a guest without the role is locked; a free role needs no profile", function()

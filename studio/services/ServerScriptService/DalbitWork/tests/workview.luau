@@ -12,6 +12,7 @@ local Runtime = require("../../DalbitProfile/ProfileApiRuntime")
 local Roles = require("../../DalbitProfile/ProfileRoles")
 local ProfileState = require("../../DalbitProfile/ProfileState")
 local Rules = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules")
+local ProfileLocks = require("../../../ReplicatedStorage/DalbitProfile/ProfileLocks")
 local Catalogue = require("../../../../build/Catalogue")
 local planSrc, kitSrc, viewSrc = ...
 local Kit, Plan = WorkKit.load(planSrc, kitSrc)
@@ -124,11 +125,16 @@ Runtime.new({
 		return (Rules.view(s.session, R))
 	end,
 })
+local roleReads = 0
 local access = WorkAccess.new({
 	api = {
 		read = function(p)
 			full += 1
 			return ProfileApi.read(p)
+		end,
+		workRead = function(p)
+			roleReads += 1
+			return ProfileApi.workRead(p)
 		end,
 	},
 	kit = Kit,
@@ -136,6 +142,23 @@ local access = WorkAccess.new({
 })
 local count = 40
 local active = 10
+local listeners = 20
+local dj = WorkNames.Role.Dj
+local passKey = assert(ProfileLocks.new(K.RoleLocks).keyOf(dj))
+
+local function checkListeners(history: number, pending: number)
+	local expected: { boolean } = {}
+	for i = 1, listeners do
+		local read = assert(ProfileApi.read(players[i]))
+		expected[i] = table.find(read.roles, dj) ~= nil
+	end
+	full, roleReads, merges = 0, 0, 0
+	for i = 1, listeners do
+		assert(access.mayRole(players[i], dj) == expected[i], "DJ eligibility differs from full read")
+	end
+	print("DJ history", history, "pending", pending, "full", full, "work", roleReads, "merges", merges)
+	assert(full == 0 and roleReads == listeners and merges == pending, "DJ listener reads")
+end
 local nonLine = 0
 for _, chip in chips do
 	if chip.line ~= true then
@@ -145,7 +168,14 @@ end
 for _, history in { 1, K.GrantMemory } do
 	local book = WorkRules.new()
 	for i = 1, count do
-		local p: any = { Name = tostring(i), Parent = services.Players }
+		local p: any = {
+			Name = tostring(i),
+			Parent = services.Players,
+			GetAttribute = function(self: any, key: string)
+				assert(key == Kit.Atmosphere.Staff.attribute, "expected staff attribute")
+				return self.staff
+			end,
+		}
 		players[i] = p
 		seats[p] = { open = false, lineAt = 0 }
 		local stored = Rules.fresh()
@@ -219,6 +249,7 @@ for _, history in { 1, K.GrantMemory } do
 		for i = 1, pending do
 			assert(Rules.record(profiles[players[i]].session, ProfileApi.Kind.Job, {}))
 		end
+		checkListeners(history, pending)
 		local expected = if pass == 1 then count else 0
 		full, narrow, merges, visits, encodes, sends = 0, 0, 0, 0, 0, 0
 		views.pushAll()
@@ -246,10 +277,19 @@ for _, history in { 1, K.GrantMemory } do
 		assert(full == 0 and narrow == count and visits == count * active, "narrow reads and shift visits")
 	end
 	local first, second = players[1], players[2]
+	local passes = assert(profiles[first].session.stored).passes
+	passes[passKey] = true
+	checkListeners(history, active)
+	assert(access.mayRole(first, dj), "live DJ pass")
+	passes[passKey] = nil
+	assert(not access.mayRole(first, dj), "revoked DJ pass")
 	seats[first].sent = nil
 	views.push(first)
 	assert(sends == 1, "Ready resend")
 	first.staff = true
+	full = 0
+	local reads = roleReads
+	assert(access.mayRole(first, dj) and roleReads == reads and full == 0, "live STAFF bypass")
 	views.push(first)
 	assert(sends == 2, "role change")
 	seats[second].sent = nil
