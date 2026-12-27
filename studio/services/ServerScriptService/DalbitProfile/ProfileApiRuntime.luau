@@ -213,7 +213,14 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		if s == nil then
 			return nil
 		end
-		local v = d.viewOf(player, s)
+		-- With no entries, merging cannot change passes, unlocks or shifts, even with pending equips.
+		local session = s.session
+		local ledger = session.ledger
+		local v = if ledger.loaded
+				and session.stored ~= nil
+				and #ledger.entries == 0
+			then session.stored
+			else d.viewOf(player, s)
 		local staff = d.isStaff(player)
 		local accepting = acceptingWork(s)
 		local roles, ranks = workFields(s, v, staff)
