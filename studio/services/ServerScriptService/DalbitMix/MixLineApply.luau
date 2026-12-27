@@ -114,20 +114,24 @@ local function shiftOutcome(ctx: Ctx, outcome: string?): string
 	return o.Left
 end
 
--- whether the player's seat earns (the seat record's; false with no seat)
+-- Default pay requires both a paid booking and current access. Candidate payments use the booking authority.
 local function earns(ctx: Ctx, id: number): boolean
-	return MixLineRules.seatOf(ctx.line, id).earns
+	return MixLineRules.seatOf(ctx.line, id).earns and (ctx.candidate ~= nil or ctx.deps.hooks.may(id))
 end
 
 -- Offline rigs can omit the GUID mint. Each rig owns its sequence.
-local function mint(ctx: Ctx, id: number)
+local function startBooking(ctx: Ctx, id: number, slot: MixLineSpot.SideName?)
+	MixLineRules.seated(ctx.line, id, ctx.deps.hooks.may(id))
+	if slot ~= nil then
+		MixLineRules.placed(ctx.line, id, slot)
+	end
 	local generate = ctx.deps.mint
 	ctx.serial += 1
 	ctx.line.seats[id].token = if generate ~= nil then generate() else tostring(ctx.serial)
 end
 
--- the shift book takes the player's seat, earning `earning`; false (warned) when it refuses
-local function seatIn(ctx: Ctx, id: number, retireNpc: boolean, earning: boolean, guest: boolean?): boolean
+-- the shift book takes the player's seat; false (warned) when it refuses
+local function seatIn(ctx: Ctx, id: number, retireNpc: boolean, guest: boolean?): boolean
 	local book = ctx.candidate
 	if book ~= nil then
 		local token, paid = book.seat(id, ctx.deps.chipId, retireNpc, ctx.deps.retiresNpc == false, guest == true)
@@ -148,8 +152,7 @@ local function seatIn(ctx: Ctx, id: number, retireNpc: boolean, earning: boolean
 		)
 		return false
 	end
-	MixLineRules.seated(ctx.line, id, earning)
-	mint(ctx, id)
+	startBooking(ctx, id, nil)
 	return true
 end
 
@@ -284,7 +287,7 @@ end
 local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 	local id = event.id :: number
 	local outgoing = event.other
-	if not seatIn(ctx, id, outgoing == nil and ctx.deps.retiresNpc ~= false, ctx.deps.hooks.may(id)) then
+	if not seatIn(ctx, id, outgoing == nil and ctx.deps.retiresNpc ~= false) then
 		rollBack(ctx, id, now, more)
 		return
 	end
@@ -308,8 +311,7 @@ end
 
 local function onGuestJoined(ctx: Ctx, event: Event, now: number, more: { Event })
 	local guest = event.id :: number
-	-- a guest earns only when they may DJ (the invite's may) and the role lock agrees
-	if not seatIn(ctx, guest, false, event.may == true and ctx.deps.hooks.may(guest), true) then
+	if not seatIn(ctx, guest, false, true) then
 		rollBack(ctx, guest, now, more)
 		return
 	end
@@ -392,9 +394,9 @@ local function payGoodSet(ctx: Ctx, id: number, word: string, now: number, score
 	ctx.deps.setRated(id, word, source)
 end
 
--- a rollover's player seated again with what their closed seat had: its earning and where they stand
+-- A rollover starts a fresh booking at the same slot.
 local function reseat(ctx: Ctx, id: number, was: MixLineRules.Seat, now: number, more: { Event })
-	if not seatIn(ctx, id, false, was.earns) then
+	if not seatIn(ctx, id, false) then
 		rollBack(ctx, id, now, more)
 		return
 	end
@@ -456,7 +458,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 		if event.carryOn == true and event.outcome == Outcome.Completed and seated then
 			renewed[id] = renewShift(ctx, id)
 			if renewed[id] then
-				mint(ctx, id)
+				startBooking(ctx, id, was[id].slot)
 			end
 		end
 		if renewed[id] ~= true then
@@ -557,7 +559,8 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 	elseif kind == Kind.TurnPending then
 		local sources: { [number]: MixLineTypes.Source } = {}
 		for _, id in turnPair(event) do
-			if earns(ctx, id) then
+			-- Capture paid bookings even when access temporarily lapses before the verdict.
+			if MixLineRules.seatOf(ctx.line, id).earns then
 				sources[id] = sourceOf(ctx, id, now)
 			end
 		end

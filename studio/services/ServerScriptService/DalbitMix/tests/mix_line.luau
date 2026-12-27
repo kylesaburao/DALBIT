@@ -192,7 +192,8 @@ local function newRig(renewMode: string?): Rig
 				return true
 			end,
 			may = function(id)
-				return locked[id] ~= true
+				local held = attrs[id]
+				return locked[id] ~= true or (held ~= nil and held[STAFF] == true)
 			end,
 			renew = if renewMode ~= nil
 				then function(id)
@@ -494,28 +495,54 @@ test("a JOB the shift book refuses shows no pay for it on the card", function()
 	eq(rig.strip.mine[1].setJobs, 0, "a refused JOB pays nothing")
 end)
 
-test("a B2B guest without the DJ unlock gets the completed turn's card with no SHIFT and no JOBS paid", function()
+for _, invited in { false, true } do
+	for _, accepted in { false, true } do
+		test(string.format("guest access at invite %s and ACCEPT %s", tostring(invited), tostring(accepted)), function()
+			local rig = newRig()
+			seatDj(rig, 1)
+			rig.locked[5] = not invited
+			rig.line.setInHall(5, true)
+			rig.onAir.deck = Deck.A
+			rig.line.invite(1, 5)
+			rig.locked[5] = not accepted
+			rig.line.accept(5)
+			rig.line.setInHall(2, true)
+			rig.line.join(2)
+			rig.line.onRated(Deck.A, Rating.Clean, { 1, 5 })
+			for _ = 1, Turns.Songs do
+				playSong(rig, Deck.A)
+			end
+			rig.line.takeDecks(2)
+			rig.line.onLouder(Deck.B)
+			local host, guest = rig.strip.mine[1], rig.strip.mine[5]
+			eq(guest.setOutcome, MixLineNames.Outcome.Completed, "guest completion")
+			eq(guest.setShift, if accepted then EARN.Shift else 0, "guest SHIFT")
+			eq(guest.setJobs, if accepted then EARN.Job else 0, "guest JOB")
+			eq(count(rig.log, "job:5"), if accepted then 1 else 0, "guest CLEAN count")
+			eq(host.setShift, EARN.Shift, "host SHIFT")
+			eq(host.setJobs, EARN.Job, "host JOB")
+			eq(stateOf(rig, 2), MixNames.LineState.OnDecks, "next DJ")
+		end)
+	end
+end
+
+test("expired invitation stays closed even for staff", function()
 	local rig = newRig()
 	seatDj(rig, 1)
-	rig.locked[5] = true
 	rig.line.setInHall(5, true)
-	rig.onAir.deck = Deck.A
+	rig.locked[5] = true
+	rig.line.invite(1, 5)
+	rig.attrs[5] = { [STAFF] = true }
+	rig.clock.now += MixConfig.B2b.InviteSeconds
+	rig.line.accept(5)
+	eq(rig.line.seatOf(5).phase, MixLineRules.SeatPhase.Off, "expired")
+	rig.line.tick()
 	rig.line.invite(1, 5)
 	rig.line.accept(5)
-	rig.line.setInHall(2, true)
-	rig.line.join(2)
+	eq(rig.line.seatOf(5).earns, true, "staff access")
+	rig.attrs[5] = {}
 	rig.line.onRated(Deck.A, Rating.Clean, { 1, 5 })
-	for _ = 1, Turns.Songs do
-		playSong(rig, Deck.A)
-	end
-	rig.line.takeDecks(2)
-	rig.line.onLouder(Deck.B)
-	local host, guest = rig.strip.mine[1], rig.strip.mine[5]
-	eq(guest ~= nil and guest.setOutcome, MixLineNames.Outcome.Completed, "the guest's card")
-	eq(guest.setShift, 0, "no SHIFT for a guest who may not work the role")
-	eq(guest.setJobs, 0, "no JOBs either")
-	eq(host.setShift, EARN.Shift, "the host is paid SHIFT")
-	eq(host.setJobs, EARN.Job, "and the clean blend's JOB")
+	eq(count(rig.log, "job:5"), 0, "staff revoked")
 end)
 
 test(
@@ -881,7 +908,7 @@ end)
 
 -- a press through a real Limiter over the line's gaps, on the rig's clock
 local function pressOf(rig: Rig, id: number, limiter: Limiter.Limiter<number>?)
-	local gate = limiter or Limiter.new(MixLineArgs.gaps(), function() end)
+	local gate: Limiter.Limiter<number> = limiter or Limiter.new(MixLineArgs.gaps(), function() end)
 	MixLineAct.press(rig.line, id, function(act: string): boolean
 		return gate.allow(id, act, rig.clock.now)
 	end)

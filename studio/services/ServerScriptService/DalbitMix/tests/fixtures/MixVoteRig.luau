@@ -20,7 +20,12 @@ export type Rig = { line: MixLine.MixLine, clock: { now: number }, seen: Seen, l
 
 local JOB = 1
 local CHIP = "ChipId"
-local function new(candidate: MixLineTypes.Candidate?, clock: { now: number }): Rig
+local function new(
+	candidate: MixLineTypes.Candidate?,
+	clock: { now: number },
+	hooks: MixLineTypes.Hooks?,
+	pay: MixLineTypes.Pay?
+): Rig
 	local seen: Seen = { closed = {}, bumps = {}, rated = {}, renewals = 0, mine = {}, panel = nil }
 	local locked: { [number]: boolean } = {}
 	local decks: MixLine.Decks = {
@@ -50,7 +55,7 @@ local function new(candidate: MixLineTypes.Candidate?, clock: { now: number }): 
 	local line = MixLine.new({
 		decks = decks,
 		candidate = candidate,
-		hooks = {
+		hooks = hooks or {
 			seat = function(_id, _chipId, _retireNpc)
 				assert(candidate == nil, "legacy seat")
 				return true
@@ -73,7 +78,7 @@ local function new(candidate: MixLineTypes.Candidate?, clock: { now: number }): 
 				return true
 			end,
 		},
-		pay = {
+		pay = pay or {
 			job = function(_id)
 				return JOB
 			end,

@@ -44,8 +44,8 @@
 --   - (c) resuming during a running turn calls nobody early: the line calls as usual when that turn is due (a turn already spent
 --     or past its cap is due at once, so its handover begins and the first in line is called);
 --   - (d) resuming with no running turn calls the first in line at once.
--- Back to back: invite(line, host, guest, now, may), accept(line, guest, now), decline(line, guest). `may` is whether the guest may
---   DJ (WorkAccess.may); GuestJoined carries it, and only a guest who may is paid JOBs.
+-- Back to back: invite(line, host, guest, now, may), accept(line, guest, now), decline(line, guest). GuestJoined carries the invitation
+--   snapshot `may` for information. The server determines earnings at booking and payment.
 -- The vote: canStartVote(line, now), voteStart(line, id, now), voteCast(line, id, approve, now), tally(line), tallyText(line) (YES 2 OF 3
 --   NEEDED), isBarred(line, id, now).
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_line_rules.luau.

@@ -1,5 +1,5 @@
 --!strict
--- MixLine -> DeckSeats -> WorkBookings -> ProfileRoles -> ProfileSaves with a controlled clock and store.
+-- MixLine -> DeckSeats -> default shift events or WorkBookings -> ProfileRoles -> ProfileSaves with a controlled clock and store.
 -- Run: luau studio/services/ServerScriptService/DalbitMix/tests/mix_vote_profile.luau
 local Rig = require("./fixtures/MixVoteRig")
 local Types = require("../MixLineTypes")
@@ -9,6 +9,7 @@ local Line = require("../../../ReplicatedStorage/DalbitMix/MixLineNames")
 local WorkRules = require("../../../ReplicatedStorage/DalbitWork/WorkRules")
 local WorkNames = require("../../../ReplicatedStorage/DalbitWork/WorkNames")
 local DeckHooks = require("../../DalbitWork/DeckHooks")
+local WorkAccess = require("../../DalbitWork/WorkAccess")
 local DeckSeats = require("../../DalbitWork/DeckSeats")
 local Bookings = require("../../DalbitWork/WorkBookings")
 local Rules = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules")
@@ -151,7 +152,9 @@ local function grant(player: Player, state: State.State, ok: boolean, e: any): b
 	return ok
 end
 local scope = Scope.new()
-roles.start({ H = {}, scope = scope, watch = function() end, toast = function() end, stateOf = stateOf, grant = grant })
+local startRoles: Roles.Start =
+	{ H = {}, scope = scope, watch = function() end, toast = function() end, stateOf = stateOf, grant = grant }
+roles.start(startRoles)
 local workSelection: ProfileBookings.Selection? = nil
 scope:add(ProfileApi.onBookingsReady(function(choice)
 	workSelection = choice
@@ -193,7 +196,7 @@ local function token(): string
 	return "fixture-" .. sequence
 end
 local function join(id: number, unlocked: boolean): (Player, State.State)
-	local p = ({ UserId = id, Name = token() } :: unknown) :: Player
+	local p = ({ UserId = id, Name = token(), GetAttribute = staff } :: unknown) :: Player
 	local stored = Rules.fresh()
 	stored.unlocked[role] = unlocked
 	local state = State.new(Rules.session(token(), stored, true, id))
@@ -220,6 +223,148 @@ local chip = {
 	uniform = "test",
 }
 local chips = { [chip.id] = chip }
+-- Synchronous Shift dispatch isolates the default booking and grant order.
+local access = WorkAccess.new({
+	api = ProfileApi,
+	kit = {
+		Profile = {
+			RoleLocks = K.RoleLocks,
+			Ranks = { Roles = K.Ranks.Roles, Steps = K.Ranks.Steps, Piping = K.Ranks.Piping },
+		},
+		Store = { Passes = {}, PassOrder = {} },
+		Atmosphere = { Staff = { attribute = "Staff" } },
+	},
+	say = say,
+})
+local function defaultVenue(players: { [number]: Player }, fallback: boolean): Rig.Rig
+	local book = WorkRules.new()
+	local event = WorkNames.ShiftEvent
+	local function enter(p: Player)
+		roles.handle(startRoles, p, event.ClockIn, role)
+	end
+	local seats = DeckSeats.new({
+		book = book,
+		chipById = chips,
+		canBook = access.canBook,
+		mayRole = access.mayRole,
+		now = now,
+		say = say,
+		seat = function(p, c, _, apart)
+			assert(WorkRules.seat(book, p, c, p.Name, now(), { 0, 0, 0 }, apart))
+			enter(p)
+			return true
+		end,
+		done = function(p)
+			roles.handle(startRoles, p, event.Job, track)
+		end,
+		clockOut = function(p, _, why)
+			WorkRules.clockOut(book, p)
+			roles.handle(startRoles, p, event.ClockOut, why)
+		end,
+		renew = function(p, why)
+			roles.handle(startRoles, p, event.ClockOut, why)
+			enter(p)
+		end,
+	})
+	local hooks: Types.Hooks = {
+		seat = function(id, key, retire, apart)
+			return seats.seat(players[id], key, retire, apart)
+		end,
+		may = function(id)
+			return seats.may(players[id], role)
+		end,
+		busy = function(id)
+			return seats.busy(players[id])
+		end,
+		job = function(id)
+			return seats.job(players[id])
+		end,
+		unseat = function(id, word, outcome)
+			seats.unseat(players[id], word, outcome)
+		end,
+		renew = function(id)
+			return not fallback and seats.renew(players[id])
+		end,
+	}
+	return Rig.new(nil, clock, hooks, {
+		job = function()
+			return K.Earn.Job * 2
+		end,
+		shift = function()
+			return K.Earn.Shift * 2
+		end,
+	})
+end
+
+local function defaultGuest(eligible: boolean, fallback: boolean, revoke: boolean, forfeit: boolean)
+	local host = join(1, true)
+	local guest, state = join(5, false)
+	local rig = defaultVenue({ [1] = host, [5] = guest }, fallback)
+	local line = rig.line
+	local paid: { [string]: number } = {}
+	local connection = ProfileApi.granted:Connect(function(p, g)
+		if p == guest then
+			paid[g.kind] = (paid[g.kind] or 0) + g.points
+		end
+	end)
+	line.setInHall(1, true)
+	line.setInHall(5, true)
+	line.join(1)
+	line.takeDecks(1)
+	state.ready = false
+	line.invite(1, 5)
+	line.accept(5)
+	eq(line.seatOf(5).phase, Line.SeatPhase.Off, "loading guest refused")
+	eq(state.session.memory.shift, nil, "no early shift")
+	line.invite(1, 5)
+	state.ready = true
+	state.session.stored.unlocked[role] = eligible
+	line.accept(5)
+	local seat = line.seatOf(5)
+	eq(seat.earns, eligible, "paid at ACCEPT")
+	eq(state.session.memory.shift ~= nil, eligible, "ClockIn")
+	state.session.stored.unlocked[role] = not revoke
+	for _ = 1, Config.Turn.Songs do
+		line.onRated(Names.Deck.A, Names.Rating.Clean, { 1, 5 })
+		line.onLouder(Names.Deck.A)
+		clock.now += Config.Turn.OnAirSeconds
+		line.tick()
+	end
+	if forfeit then
+		line.remove(false)
+	else
+		line.onLouder(Names.Deck.B)
+	end
+	local card = rig.seen.mine[5]
+	local paidJobs = eligible and not revoke
+	local completed = paidJobs and not forfeit
+	eq(card.setJobs, paid[ProfileApi.Kind.Job] or 0, "JOB grant parity")
+	eq(card.setShift, paid[ProfileApi.Kind.Shift] or 0, "SHIFT grant parity")
+	eq(card.setJobs, if paidJobs then Config.Turn.Songs * K.Earn.Job * 2 else 0, "JOB total")
+	eq(card.setShift, if completed then K.Earn.Shift * 2 else 0, "SHIFT total")
+	eq(Rules.view(state.session, R).shifts[role] or 0, if completed then 1 else 0, "saved shifts")
+	eq(#rig.seen.bumps, if forfeit then 0 elseif completed then 2 else 1, "paid sets")
+	if not forfeit then
+		local nextSeat = line.seatOf(5)
+		eq(nextSeat.slot, seat.slot, "same slot")
+		assert(nextSeat.token ~= nil and nextSeat.token ~= seat.token, "new booking")
+		eq(nextSeat.earns, not revoke, "renewal access")
+		local before = paid[ProfileApi.Kind.Job] or 0
+		line.onRated(Names.Deck.B, Names.Rating.Clean, { 1, 5 })
+		eq((paid[ProfileApi.Kind.Job] or 0) - before, if revoke then 0 else K.Earn.Job * 2, "next JOB")
+		line.remove(false)
+	end
+	connection:Disconnect()
+	states[host], states[guest] = nil, nil
+end
+for _, fallback in { false, true } do
+	defaultGuest(false, fallback, false, false)
+	defaultGuest(true, fallback, true, false)
+	defaultGuest(true, fallback, false, false)
+end
+defaultGuest(true, false, false, true)
+print("PASS default guest readiness, renewal, reseat, forfeit and grant parity")
+
 local work = WorkRules.new()
 local npcs, uniforms = 0, 0
 local function reserve()
