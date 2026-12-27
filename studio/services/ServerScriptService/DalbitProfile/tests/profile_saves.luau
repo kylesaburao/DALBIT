@@ -225,6 +225,145 @@ test("only an unlock charged by this save confirms a debit", function()
 	end
 end)
 
+local function addCounts(session: any, n: number)
+	for _ = 1, n do
+		assert(ProfileRules.count(session, "meals", 1, T0, R))
+	end
+end
+
+-- Commit a refusal without acknowledging the snapshot, then replenish the key
+-- after unrelated grants from this snapshot or a concurrent session.
+local function retryRefusal(f: Fake, saves: ProfileSaves.Saves<string>, player: ProfileState.State, newer: number)
+	local session = player.session
+	local pending = table.clone(session.ledger.entries)
+	local purchase = pending[1]
+	local function flush(expected: boolean)
+		local result: boolean? = nil
+		go(function()
+			result = saves.flush(GIVER, player)
+		end)
+		drain(f)
+		eq(result, expected, "write acknowledged")
+	end
+	local poor = ProfileRules.fresh()
+	if purchase.blind == true then
+		poor.owned[ITEM] = true -- the BUY claim fails even without a balance check
+	end
+	f.db[GIVER] = ProfileRules.encode(poor, R)
+	f.lostReplies = 1
+	flush(false)
+	eq(#f.outcomes, 0, "no publication after lost reply")
+	eq(#session.ledger.entries, #pending, "whole snapshot retained")
+	for i, entry in pending do
+		eq(session.ledger.entries[i], entry, "entry still pending")
+	end
+
+	local stored = ProfileRules.decode(f.db[GIVER], R)
+	eq(stored.refusals[1], purchase.id, "committed refusal")
+	local other = ProfileRules.session("other", stored, true)
+	addCounts(other, newer)
+	local funded = ProfileRules.merge(stored, other.ledger, R)
+	funded.balance = PRICE
+	f.db[GIVER] = ProfileRules.encode(funded, R)
+	local before = ProfileRules.decode(f.db[GIVER], R)
+	eq(table.find(before.grants, purchase.id) ~= nil, newer + #pending <= R.grantMemory, "grant retention")
+	eq(table.find(before.refusals, purchase.id), 1, "refusal retained")
+	local warnings = #f.warned
+	flush(true)
+	eq(#f.outcomes, 1, "one final outcome")
+	eq(#f.warned - warnings, 1, "one refusal warning")
+	local outcome = f.outcomes[1]
+	eq(outcome.notEnough, true, "refused again")
+	eq(#assert(outcome.buys, "BUY outcomes"), 0, "no BUY acknowledgement")
+	eq(#assert(outcome.unlocks, "unlock outcomes"), 0, "no unlock confirmation")
+	eq(#outcome.deliver, 0, "no delivery")
+	eq(#session.ledger.entries, 0, "pending snapshot retired")
+	local after = ProfileRules.decode(f.db[GIVER], R)
+	eq(after.balance, PRICE, "funds untouched")
+	eq(after.owned[ITEM], poor.owned[ITEM], "independent ownership unchanged")
+	eq(after.unlocked.Bartender, nil, "lock stays closed")
+	eq(after.giving[purchase.id], nil, "no outstanding gift")
+	eq(after.purchaseCredits[purchase.id], nil, "no purchase credit")
+	eq(after.stats.meals, before.stats.meals, "trailing counts applied once")
+	assert(table.concat(after.grants, ",") == table.concat(before.grants, ","), "grant history unchanged")
+	eq(table.concat(after.refusals, ","), table.concat(before.refusals, ","), "refusal history unchanged")
+end
+
+for _, newer in { R.grantMemory - 1, R.grantMemory } do
+	test("BUY refusal after " .. newer .. " intervening grants still allows a fresh purchase", function()
+		local f = newFake()
+		local stored = ProfileRules.fresh()
+		stored.balance = PRICE
+		local player = ProfileState.new(ProfileRules.session("buyer", stored, true))
+		local saves = playerSaves(f, player)
+		assert(ProfileRules.buy(player.session, ITEM, T0, R))
+		retryRefusal(f, saves, player, newer)
+		assert(ProfileRules.buy(player.session, ITEM, T0, R))
+		go(function()
+			assert(saves.flush(GIVER, player))
+		end)
+		drain(f)
+		eq(#assert(f.outcomes[2].buys, "BUY outcomes"), 1, "new purchase acknowledged")
+		eq(player.session.stored.balance, 0, "new purchase charged")
+		eq(player.session.stored.owned[ITEM], true, "new purchase owned")
+	end)
+end
+
+test("the lost snapshot itself can evict a refused BUY", function()
+	local f = newFake()
+	local stored = ProfileRules.fresh()
+	stored.balance = PRICE
+	local player = ProfileState.new(ProfileRules.session("buyer", stored, true))
+	assert(ProfileRules.buy(player.session, ITEM, T0, R))
+	addCounts(player.session, R.grantMemory)
+	retryRefusal(f, playerSaves(f, player), player, 0)
+end)
+
+test("a failed blind BUY claim keeps separate ownership without refreshing its refusal", function()
+	local f = newFake()
+	local stored = ProfileRules.fresh()
+	stored.balance = PRICE
+	local session = ProfileRules.session("blind", stored, false)
+	assert(ProfileRules.buy(session, ITEM, T0, R))
+	assert(session.ledger.entries[1].blind, "blind BUY")
+	local player = ProfileState.new(session)
+	local saves = playerSaves(f, player)
+	retryRefusal(f, saves, player, R.grantMemory)
+end)
+
+test("an evicted unlock debit stays refused", function()
+	local f = newFake()
+	local stored = ProfileRules.fresh()
+	stored.balance = PRICE
+	local player = ProfileState.new(ProfileRules.session("role", stored, true))
+	local locks = ProfileLocks.new({ Bartender = { Moon = PRICE, Roles = { "Bartender" } } }, ProfileRules)
+	assert(locks.unlock(player.session, "Bartender", R))
+	retryRefusal(f, playerSaves(f, player), player, R.grantMemory)
+end)
+
+test("an evicted held debit cancels the gift once", function()
+	local f = newFake()
+	local saves, player = giverSaves(f, PRICE)
+	retryRefusal(f, saves, player, R.grantMemory)
+	eq(#f.outcomes[1].cancelled, 1, "one cancellation")
+end)
+
+test("a stray refusal cannot suppress a pending count after a refused BUY", function()
+	local stored = ProfileRules.fresh()
+	stored.balance = PRICE
+	local session = ProfileRules.session("buyer", stored, true)
+	assert(ProfileRules.buy(session, ITEM, T0, R))
+	addCounts(session, 1)
+	local entries = session.ledger.entries
+	stored.refusals = { entries[1].id, entries[1].id, entries[2].id }
+	local out, _, refused = ProfileRules.merge(stored, session.ledger, R)
+	eq(#refused, 1, "one refused purchase")
+	eq(refused[1].id, entries[1].id, "exact transaction")
+	eq(out.stats.meals, 1, "count applied")
+	local replay = ProfileRules.merge(out, session.ledger, R)
+	eq(replay.stats.meals, 1, "count applied once")
+end)
+
 test("leave waits through an equip-only save and retries a failure", function()
 	local f = newFake()
 	local stored = ProfileRules.fresh()
