@@ -5,6 +5,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values (the store's
 -- ids and prices, the profile's design values) are the tests' own. Each test names the failure it catches.
 local ProfileRules = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules")
+local ProfileOwed = require("../../../ReplicatedStorage/DalbitProfile/ProfileOwed")
 local StoreRules = require("../../../ReplicatedStorage/DalbitProfile/StoreRules")
 local StoreRetry = require("../../../ReplicatedStorage/DalbitShared/StoreRetry")
 local Catalogue = require("../../../../build/Catalogue")
@@ -724,7 +725,7 @@ end
 -- the giver (BUYER, NAJEON_PRICE MOON) gives the najeon chopsticks to FRIEND on this server; the payment lands and the gift is
 -- delivered onto FRIEND's stale view; then a Robux gift of the same item from STRANGER on another server is written to
 -- FRIEND's key (FRIEND isn't live there); FRIEND's save drops the MOON gift. Returns the world and the gift's paid id.
-local function droppedGift(): (any, string)
+local function droppedGift(loseGiftDone: boolean?): (any, string)
 	local w = newWorld()
 	local other = newWorld() -- another server, on the same DataStore
 	other.db = w.db
@@ -742,7 +743,11 @@ local function droppedGift(): (any, string)
 	local g = w.outcome[BUYER].deliver[1]
 	truthy(g ~= nil, "the gift to deliver")
 	truthy(ProfileRules.deliver(giver, g, R), "delivered onto the recipient's view (it shows no Robux gift yet)")
-	assert(w.flush(BUYER), "the delivery's GiftDone saved (the giver's giving record cleared)")
+	if loseGiftDone then
+		w.live[BUYER] = ProfileRules.session("rejoined", w.stored(BUYER), true, BUYER)
+	else
+		assert(w.flush(BUYER), "the delivery's GiftDone saved (the giver's giving record cleared)")
+	end
 	other.join(STRANGER)
 	other.intent(STRANGER, NAJEON_PRODUCT, FRIEND)
 	eq(other.receipt(STRANGER, NAJEON_PRODUCT, "rg1"), DECISION.Granted, "the Robux gift on the other server")
@@ -764,8 +769,34 @@ test(
 	end
 )
 
+test("owed: giver recovery survives a failed recipient clear and forwarding after grant eviction", function()
+	for _, live in { false, true } do
+		local w, paid = droppedGift(true)
+		local run = owedRun(w)
+		local rec = w.stored(FRIEND).owedOut[paid]
+		run.check(BUYER)
+		local recovered = w.stored(BUYER)
+		eq(recovered.balance, NAJEON_PRICE, "giver recovered first")
+		eq(recovered.giving[paid], nil, "payment consumed")
+		recovered.grants = {}
+		w.db[KEY .. BUYER] = ProfileRules.encode(recovered, R)
+		w.live[BUYER] = if live then w.join(BUYER) else nil
+		w.failAt = if live then 2 else 1
+		run.check(FRIEND)
+		truthy(w.stored(FRIEND).owedOut[paid] ~= nil, "clear failed")
+		run.check(FRIEND)
+		eq(w.stored(FRIEND).owedOut[paid], nil, "retry cleared the debt")
+		truthy(w.store.repay(FRIEND, paid, rec), "stale forward acknowledged")
+		local after = w.stored(BUYER)
+		eq(after.balance, NAJEON_PRICE, "only one refund")
+		eq(after.earned, 0, "no earnings")
+		eq(after.owedMoon[paid], nil, "no second refund queued")
+		truthy(after.receipts[ProfileOwed.receipt(paid)], "receipt retained")
+	end
+end)
+
 test("owed: a giver live here is refunded at once, exactly once, with the line", function()
-	local w, paid = droppedGift()
+	local w, paid = droppedGift(true)
 	local run = owedRun(w)
 	run.check(FRIEND)
 	eq(w.stored(BUYER).balance, NAJEON_PRICE, "the giver's MOON back")
@@ -781,12 +812,13 @@ test("owed: a giver live here is refunded at once, exactly once, with the line",
 end)
 
 test("owed: a giver gone is owed a record, settled once at their next load", function()
-	local w, paid = droppedGift()
+	local w, paid = droppedGift(true)
 	w.live[BUYER] = nil -- the giver left
 	local run = owedRun(w)
 	run.check(FRIEND)
 	local giver = w.stored(BUYER)
 	eq(giver.balance, 0, "nothing refunded yet")
+	eq(giver.giving[paid], nil, "forwarding retired the payment")
 	eq(giver.owedMoon[paid].amount, NAJEON_PRICE, "the owed record on the giver")
 	eq(w.stored(FRIEND).owedOut[paid], nil, "the recipient's record cleared")
 	local rec = { giver = BUYER, amount = NAJEON_PRICE, item = "chopsticks_najeon" }
