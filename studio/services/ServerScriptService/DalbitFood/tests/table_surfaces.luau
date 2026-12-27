@@ -98,13 +98,19 @@ for i = 1, 7 do
 end
 Tables.syncPlaces()
 assert(#Tables.seatsOf("Group") == #seats and #Tables.places() == 1, "all booths share TABLE")
-assert(#Tables.surfaces() == #seats and #warned == 0, "one registered surface per booth")
+local ids = Tables.surfaces()
+assert(#ids == #seats and #warned == 0, "one registered surface per booth")
+assert(table.isfrozen(ids) and Tables.surfaces() == ids, "shared read-only surfaces")
+assert(table.concat(ids, ",") == "Booth_2,Booth_3,Booth_4,Booth_5,Booth_6,Booth_7,Group", "sorted IDs")
+Tables.setSetDowns({})
+assert(Tables.surfaces() == ids, "independent of ledges")
 assert(Tables.destinationFor("Group") == nil, "standing refused at Assigned")
 local last = assert(Tables.destinationFor("Group", seats[7]))
 assert(last.anchor == live[1] and last.surface == "Booth_7", "seventh seat belongs to sibling")
 assert(Tables.destinationFor("Booth_7", seats[7]) == nil, "cannot order by physical ID")
 local box = assert(Tables.boxOf(last.surface))
 assert(box.cx == 35 and box.cz == 11 and box.az == 1 and box.hx == 4 and box.hz == 1, "orientation and bounds")
+local primary = live[#live]
 local foreign = obj("Seat")
 local duplicate = build("Booth_7", foreign)
 table.insert(live, 1, duplicate)
@@ -121,6 +127,19 @@ Tables.syncPlaces()
 assert(Tables.ofSeat(seats[7]) == nil and Tables.ofSeat(foreign) == "Group", "new seat list after sync")
 local fresh = assert(Tables.destinationFor("Group", foreign))
 assert(fresh.anchor == duplicate and not Tables.current(last), "replacement only")
+local late = obj("Seat")
+local folder = duplicate:FindFirstChild(T.TabletPlaceSeats).Value
+local refs = folder:GetChildren()
+local lateRef = obj("ObjectValue")
+lateRef.Value = late
+table.insert(refs, lateRef)
+folder.GetChildren = function()
+	return refs
+end
+live = { duplicate, primary }
+Tables.syncPlaces()
+assert(Tables.ofSeat(late) == "Group" and Tables.ofSeat(seats[6]) == nil, "late seat and missing booth")
+assert(table.concat(Tables.surfaces(), ",") == "Booth_7,Group" and #ids == #seats, "updated surfaces")
 Tables.reset()
 assert(
 	not Tables.current(fresh) and #Tables.surfaces() == 0 and Tables.ofSeat(foreign) == nil,

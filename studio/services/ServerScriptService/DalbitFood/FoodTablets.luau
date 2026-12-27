@@ -514,9 +514,9 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 				table.insert(openPlaces, key)
 			end
 		end
-		local open = TableWatch.clearKeys(openPlaces, Tables.setDownKeys())
+		local open, present = TableWatch.clearKeys(openPlaces, Tables.setDownKeys())
 		for key, rec in clears do
-			if not table.find(open, key) or rec.anchor ~= activeAnchor(key) then
+			if present[key] == nil or rec.anchor ~= activeAnchor(key) then
 				cancel(key, rec)
 				clears[key] = nil
 			end
