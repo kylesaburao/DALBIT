@@ -962,3 +962,7 @@ The implementer checked 68f2fad6f against the same runtime as 9c074c017. The dir
 At 68f2fad6f, TestPlace3's DJ tester pressed E at JOIN DJ LINE. The same player saw YOU’RE UP, TAKE THE DECKS at 0:41 and 0:34 without taking the decks. Music playback advanced. No game-script errors or repeated DJ permission failures were observed. Studio blocked data access and warned about asset types. No multiplayer payout or live persistence test ran.
 
 The follow-up landed at aa60d88fc. The delivery gate passed with 12 suites, eight executed and four cached. The director verified GitHub main, the main checkout, HTTP 200, the active MOONLIGHT plugin and session lock, all 2,154 mapped sizes and the current WorkAccess and ProfileMerge source branches. DalbitSkyMask was the only unmapped folder. HTTP remained disabled in the game. The owner was notified to save. No Roblox save or publication by the director.
+
+### Owner publication confirmation
+
+The owner confirmed publication of MOONLIGHT after the final sync at aa60d88fc. This covers both deliveries through runtime 201517c62. The Studio tree at 18b235b6e was identical. Live server behavior was not independently verified.
