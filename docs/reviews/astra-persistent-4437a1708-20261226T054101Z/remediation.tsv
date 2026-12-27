@@ -157,7 +157,7 @@ Medium	VP-33	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pendin
 Medium	VP-36	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
 Medium	VP-37	Bug	Confirmed	plan-play-followup.md	Referenced in plan	Pending
 Medium	VP-38	Bug	Strong evidence	plan-play-followup.md	Referenced in plan	Pending
-Medium	ACCOUNT-04, VD-08	Performance	Confirmed		Open	Pending
+Medium	ACCOUNT-04, VD-08	Performance	Confirmed	plan-panels-third.md	Partial fix	bf18330f9 gate and 74 suites. Display read narrowed, 5200 to 400 shift visits. Forty merges and encodes remain.
 Medium	ACCOUNT-15	Performance	Confirmed	plan-accounts.md	Referenced in plan	Pending
 Medium	ACCOUNT-23	Performance	Confirmed		Open	Pending
 Medium	ACCOUNT-30	Performance	Confirmed		Open	Pending
@@ -171,13 +171,13 @@ Medium	ASSETS-09	Performance	Confirmed		Open	Pending
 Medium	ASSETS-13, CITY-10, VO-26	Performance	Confirmed		Open	Pending
 Medium	ASSETS-21	Performance	Confirmed		Open	Pending
 Medium	ASSETS-22	Performance	Confirmed		Open	Pending
-Medium	CITY-05	Performance	Confirmed		Open	Pending
+Medium	CITY-05	Performance	Confirmed	plan-traffic-third.md	Landed	bf18330f9 gate and 74 suites. Stationary repeats suppressed, 37058 to 14429 placements. MOONLIGHT CarModel graft and Play passed. Full stream-out unobserved. Moving cars retain per-part work.
 Medium	CITY-11	Performance	Confirmed		Open	Pending
 Medium	CITY-13, VO-29	Performance	Confirmed		Open	Pending
 Medium	CITY-17	Performance	Confirmed		Open	Pending
 Medium	CITY-21	Performance	Confirmed		Open	Pending
 Medium	CITY-31	Performance	Confirmed		Open	Pending
-Medium	FOOD-08, VD-17	Performance	Confirmed		Open	Pending
+Medium	FOOD-08, VD-17	Performance	Confirmed	plan-panels-third.md	Landed	bf18330f9 gate and 74 suites. Twenty assigned diners and forty players 840 to 80 lookups, sends unchanged. See performance-ideas.md.
 Medium	FOOD-10, VD-24	Performance	Confirmed		Open	Pending
 Medium	FOOD-11	Performance	Confirmed		Open	Pending
 Medium	FOOD-14	Performance	Confirmed		Open	Pending
