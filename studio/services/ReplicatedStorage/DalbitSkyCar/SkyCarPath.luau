@@ -94,7 +94,7 @@ export type Plan = {
 	liftSweep: number,
 	-- at SAMPLES + 1 evenly spaced curve parameters: the Bezier's points, the cumulative 3D arc length, from 0 to
 	-- length, and the cumulative plan (flat) arc length, from 0 to planLength
-	points: { Vec },
+	points: { number }, -- sample i stores x and z at 2*i-1 and 2*i
 	arcs: { number },
 	flats: { number },
 	length: number,
@@ -135,14 +135,14 @@ local function ease(u: number): (number, number, number)
 	return u2 * u * (10 - 15 * u + 6 * u2), 30 * u2 * w * w, 60 * u * w * (1 - 2 * u)
 end
 
-local function bezier(p: Plan, s: number): Vec
+local function bezier(p: Plan, s: number): (number, number)
 	local w = 1 - s
 	local a, b, c, d = w * w * w, 3 * w * w * s, 3 * w * s * s, s * s * s
-	return {
-		x = a * p.p0.x + b * p.p1.x + c * p.p2.x + d * p.p3.x,
-		y = a * p.p0.y + b * p.p1.y + c * p.p2.y + d * p.p3.y,
-		z = a * p.p0.z + b * p.p1.z + c * p.p2.z + d * p.p3.z,
-	}
+	return a * p.p0.x + b * p.p1.x + c * p.p2.x + d * p.p3.x, a * p.p0.z + b * p.p1.z + c * p.p2.z + d * p.p3.z
+end
+
+local function flatChord(dx: number, dz: number): number
+	return math.sqrt(dx * dx + dz * dz)
 end
 
 local function bezierD1(p: Plan, s: number): Vec
@@ -205,10 +205,10 @@ local function locate(p: Plan, d: number): (number, number)
 	return (lo - 1 + frac) / SAMPLES, lo
 end
 
--- The plan distance flown to the curve's point at, in table segment lo: the segment's start plus the flat chord from
+-- The plan distance flown to the curve's point (x, z), in table segment lo: the segment's start plus the flat chord from
 -- its start point, so the height steps exactly with the plan distance a car covers.
-local function flownTo(p: Plan, at: Vec, lo: number): number
-	local chord = SkyCarVec.len(SkyCarVec.flat(SkyCarVec.sub(at, p.points[lo])))
+local function flownTo(p: Plan, x: number, z: number, lo: number): number
+	local chord = flatChord(x - p.points[2 * lo - 1], z - p.points[2 * lo])
 	return math.min(p.flats[lo] + chord, p.flats[lo + 1])
 end
 
@@ -244,13 +244,14 @@ end
 
 -- The Bezier's sample points and the plan's cumulative flat length, then the 3D one with the height the plan distance
 -- gives.
-local function arcTables(p: Plan): ({ Vec }, { number }, { number })
-	local points: { Vec } = table.create(SAMPLES + 1)
+local function arcTables(p: Plan): ({ number }, { number }, { number })
+	local points = table.create(2 * (SAMPLES + 1), 0)
 	local flats = table.create(SAMPLES + 1, 0)
 	for i = 0, SAMPLES do
-		points[i + 1] = bezier(p, i / SAMPLES)
+		local x, z = bezier(p, i / SAMPLES)
+		points[2 * i + 1], points[2 * i + 2] = x, z
 		if i > 0 then
-			flats[i + 1] = flats[i] + SkyCarVec.len(SkyCarVec.flat(SkyCarVec.sub(points[i + 1], points[i])))
+			flats[i + 1] = flats[i] + flatChord(x - points[2 * i - 1], z - points[2 * i])
 		end
 	end
 	local planLength = flats[SAMPLES + 1]
@@ -385,10 +386,10 @@ end
 local function glide(p: Plan, tau: number): (Pose, Motion)
 	local e, e1, e2 = ease(share(tau, p.glideTime))
 	local s, lo = locate(p, p.length * e)
-	local pos = bezier(p, s)
-	local u = if p.planLength > 0 then flownTo(p, pos, lo) / p.planLength else e
+	local x, z = bezier(p, s)
+	local u = if p.planLength > 0 then flownTo(p, x, z, lo) / p.planLength else e
 	local rise, riseSlope = heightEase(p, u)
-	pos.y = p.p0.y + (p.p3.y - p.p0.y) * rise
+	local pos = SkyCarVec.new(x, p.p0.y + (p.p3.y - p.p0.y) * rise, z)
 	local speed = p.length / p.glideTime * e1
 	local accel = p.length / (p.glideTime * p.glideTime) * e2
 	local h = headingAt(p, s)
