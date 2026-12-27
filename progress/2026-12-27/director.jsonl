@@ -2,3 +2,6 @@
 {"id":"director:7","writer":"director","seq":7,"t":"2026-12-27T00:02:26.221Z","task":"brief90:resample","kind":"step","stage":"verify","n":2,"total":3}
 {"id":"director:8","writer":"director","seq":8,"t":"2026-12-27T00:03:16.546Z","task":"brief90:resample","kind":"step","stage":"suites","n":3,"total":3}
 {"id":"director:9","writer":"director","seq":9,"t":"2026-12-27T00:03:33.878Z","task":"brief90:resample","kind":"done","result":"pass","sha":"e676af335"}
+{"id":"director:10","writer":"director","seq":10,"t":"2026-12-27T00:05:18.742Z","task":"director:brief90-city05","kind":"start","owner":"director","title":"CITY-05 stationary callback suppression","cwd":"/private/tmp/b90c-traffic","branch":"b90c-traffic","host_pid":90316}
+{"id":"director:11","writer":"director","seq":11,"t":"2026-12-27T00:06:46.488Z","task":"director:brief90-city05","kind":"step","stage":"checks","n":2,"total":3}
+{"id":"director:12","writer":"director","seq":12,"t":"2026-12-27T00:07:03.787Z","task":"director:brief90-city05","kind":"done","result":"pass","sha":"5c6ba2ce9a99640db404f9a4cbfa46800168bca8"}

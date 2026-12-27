@@ -1,0 +1,4 @@
+{"id":"registration:1","writer":"registration","seq":1,"t":"2026-12-27T00:07:01.679Z","task":"turn:brief90-registration-trial","kind":"start","owner":"registration","title":"MOONLIGHT detached ordering trial","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":76797}
+{"id":"registration:2","writer":"registration","seq":2,"t":"2026-12-27T00:08:03.602Z","task":"turn:brief90-registration-trial","kind":"done","result":"pass","sha":"2237ca7f6"}
+{"id":"registration:3","writer":"registration","seq":3,"t":"2026-12-27T00:08:24.369Z","task":"turn:brief90-registration-apply","kind":"start","owner":"registration","title":"MOONLIGHT ordering metadata apply","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":76797}
+{"id":"registration:4","writer":"registration","seq":4,"t":"2026-12-27T00:08:58.180Z","task":"turn:brief90-registration-apply","kind":"done","result":"pass","sha":"2237ca7f6"}
