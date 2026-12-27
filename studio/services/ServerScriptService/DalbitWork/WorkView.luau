@@ -7,7 +7,7 @@
 -- Assign failure, FULL for a refused clock-in) or nil, job = Jobs.view or nil, host = WorkHost's view or nil }. Assembled by ReplicatedStorage.DalbitWork.WorkViewRules. A State is sent when its JSON differs from the one last sent (a build or encode that throws sends nothing and warns once per error); a Ready request (or a new character)
 -- clears what was last sent, so it goes again whole.
 --
---   WorkView.new(ctx) -> View   ctx: { state, jobs, host, access (WorkAccess), event (the State RemoteEvent), say }
+--   WorkView.new(ctx) -> View   ctx: { state, jobs, host, access (WorkAccess), workRead (ProfileApi), event (the State RemoteEvent), say }
 --   view.push(player)           the player's State, if it changed
 --   view.pushAll()              every player's
 -- Types: Ctx, View.
@@ -28,6 +28,7 @@ export type Ctx = {
 	jobs: Jobs.Jobs,
 	host: WorkHost.Host,
 	access: WorkAccess.Access,
+	workRead: (Player) -> WorkAccess.WorkRead?,
 	event: RemoteEvent,
 	say: SayOnce.Say,
 }
@@ -43,7 +44,7 @@ function WorkView.new(ctx: Ctx): View
 	local function build(player: Player): StateView
 		local seat = WorkState.seatOf(state, player)
 		local shift = state.book.shifts[player]
-		local read = ctx.access.read(player)
+		local read = ctx.workRead(player)
 		local locked, rows = ctx.access.locks(read, state.chips)
 		return WorkViewRules.build({
 			acceptingWork = WorkAccess.accepting(read),

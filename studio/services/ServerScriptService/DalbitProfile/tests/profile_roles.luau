@@ -113,6 +113,9 @@ ProfileApi.bind({
 	setSection = function(): boolean
 		return false
 	end,
+	workRead = function(): ProfileApi.WorkRead?
+		return nil
+	end,
 	read = function(): ProfileApi.Read?
 		return nil
 	end,

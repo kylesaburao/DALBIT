@@ -159,6 +159,12 @@ test(
 			{ "Bartender" }
 		)
 		local book, player = WorkRules.new(), {}
+		local loading = state(player, book, true, nil, nil, { acceptingWork = false, locked = locked, rows = rows })
+		eq(#loading.locks, 0, "no unlock rows before readiness")
+		for _, chip in loading.chips do
+			eq(chip.state, WorkNames.State.Loading, chip.id)
+			eq(chip.lock, nil, "no lock hint before readiness")
+		end
 		local view = state(player, book, true, nil, nil, { locked = locked, rows = rows, rank = nil })
 		assert(view ~= nil, "panel is available")
 		eq(#view.locks, 1, "one row")
