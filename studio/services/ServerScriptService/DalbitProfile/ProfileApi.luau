@@ -50,7 +50,7 @@
 --                           owns the Catalogue item: the record the SHOP and OWNED tabs read, bought, given, earned or
 --                           unlocked; never true for an item only usable through STAFF or the VIP pass; false for a
 --                           non-string id; as of this read) }; nil without a ready session
---   ProfileApi.workRead(player) -> WorkRead?   display fields from the current view, nil until ready
+--   ProfileApi.workRead(player) -> WorkRead?   same current role eligibility, ranks and acceptingWork as read, nil until ready
 --   ProfileApi.onBookingsReady(fn)  deliver the initial DJ selection once, returning cancellation
 --   ProfileApi.bookings()             optional DJ booking authority, fixed at bind
 --   ProfileApi.bind(backend)             the profile server's, once at start

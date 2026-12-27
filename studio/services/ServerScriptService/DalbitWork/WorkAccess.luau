@@ -1,13 +1,13 @@
 --!strict
 -- WorkAccess: the one seam between a WORK shift and the profile (brief 61 items 34 and 35, no trial): which chips a player
--- may take (the role locks), the rank word of a role, the piping its uniform wears. Admission reads ProfileApi.read(player). Display uses ProfileApi.workRead (the
--- roster roles the profile reports usable, and each ladder's rank) for its current state. A role with no lock
+-- may take (the role locks), the rank word of a role, the piping its uniform wears. Booking reads ProfileApi.read(player).
+-- Role eligibility and display use ProfileApi.workRead for the current usable roles and ranks. A role with no lock
 -- is free; STAFF (the Player attribute Kit.Atmosphere.Staff.attribute, the profile's own staff test)
 -- is eligible for every role; any other locked role is usable once the profile says so (opened with MOON,
 -- held by its pass, with a saved shift) and is not while the profile has not loaded. ModuleScript at
 -- ServerScriptService.DalbitWork.WorkAccess. Offline test: tests/workaccess.luau.
 --
---   WorkAccess.new(ctx) -> Access   ctx: { api (ProfileApi: read), kit (Kit.Profile's RoleLocks and Ranks, Kit.Store's Passes
+--   WorkAccess.new(ctx) -> Access   ctx: { api (ProfileApi: read, workRead), kit (Kit.Profile's RoleLocks and Ranks, Kit.Store's Passes
 --                                   and PassOrder, Kit.Atmosphere.Staff's attribute), say }
 --   access.read(player) -> Read?    the profile's read, nil while it has none; callers read once and pass it on
 --   WorkAccess.accepting(read) -> boolean   a ready ledger can earn even after a failed read, until departure
@@ -26,7 +26,7 @@ local WorkLocks = require("../../ReplicatedStorage/DalbitWork/WorkLocks")
 
 export type WorkRead = ProfileApi.WorkRead
 export type Read = ProfileApi.Read
-export type Api = { read: (player: Player) -> Read? }
+export type Api = { read: (player: Player) -> Read?, workRead: (player: Player) -> WorkRead? }
 export type Kit = {
 	Profile: { RoleLocks: ProfileLocks.Config, Ranks: ProfileRanks.Config },
 	Store: { Passes: { [string]: WorkLocks.Pass }, PassOrder: { string } },
@@ -86,7 +86,7 @@ function WorkAccess.new(ctx: Ctx): Access
 		if player:GetAttribute(ctx.kit.Atmosphere.Staff.attribute) == true then
 			return true -- STAFF bypasses role locks
 		end
-		local read = access.read(player)
+		local read = ctx.api.workRead(player)
 		if read == nil then
 			ctx.say(
 				"may:" .. player.Name,
