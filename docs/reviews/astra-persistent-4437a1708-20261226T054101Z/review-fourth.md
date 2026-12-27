@@ -111,3 +111,13 @@ Reviewed git diff, git status and git diff --check in b90d-refusal. The tree was
 I ran luau studio/services/ServerScriptService/DalbitProfile/tests/profile_saves.luau (23 passed) and the sibling store.luau (32 passed). Lost replies with 999 and 1,000 newer grants, self-eviction, blind purchase, unlock, held gift cancellation, unrelated count and fresh transaction controls passed. For an additional focused interaction check I passed the 98ca53a86 ProfileOwed and tests/profile_owed sources from git show into luau stdin with f6551699e ProfileRules and ProfileMerge, binding dependencies in memory. All 14 passed.
 
 Evidence is offline. This change relies on unique transaction IDs and retained refusal evidence. It cannot recognize a replay after both histories evict the ID. No general replay guarantee, live data, Studio or broad gate checks.
+
+## VP-05 DJ listener eligibility review
+
+Pass for the listener read change against 8a3d76775. No findings. Queue lookup costs remain outside this slice.
+
+Under studio/services/ServerScriptService, DalbitWork/WorkAccess.mayRole still bypasses profile reads for free roles and staff. Other players receive one current DalbitProfile/ProfileApi.workRead. A missing profile still warns and denies. ProfileApiRuntime uses the same state lookup and workFields as read. ProfileRoles.usable keeps saved unlock and shift checks for backed sessions and evaluates passes from the current projection. The empty-ledger fast path reads the same role inputs. WorkAccess.canBook still uses the full read and acceptingWork. Departure can preserve a role while refusing a new booking. DeckSeats and MixVenue keep their independent admission and presence checks. ProfileApi changed only its comment.
+
+I ran git status, git diff and git diff --check plus luau on DalbitWork/tests/workaccess.luau (5 passed), deckseats.luau (19), DalbitProfile/tests/profile_api.luau (32), DalbitMix/tests/mix_line_panel_server.luau (12) and mix_vote_profile.luau (passed). I ran DalbitWork/tests/workview.luau using python3 -B and luau_bundle.bundle_text with the header's Plan, kit and WorkView sources in memory, resolving relative requires from the test directory in luau stdin. All decisions matched separately sampled full reads. For both 1 and 1,000 grant histories, 20 listeners required 20 narrow and zero full reads, with zero idle merges or 10 merges for 10 pending profiles. These are fixture operation counts. No Studio, live timing or wide checks.
+
+Confirmed the reviewed diff matches commit 68f2fad6f.

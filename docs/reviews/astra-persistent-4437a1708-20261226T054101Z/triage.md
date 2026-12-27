@@ -14,7 +14,7 @@ Use [impact by original ID](triage.tsv) alongside [delivery status](remediation.
 1. Keep settlement and goal migration off. [Grant replay](grant-replay.md) covers overlapping writers, self-eviction and lost replies. A retained refusal prevents an ordinary rejected purchase from charging again while that refusal survives. This does not preserve an evicted award or resolve missing historical gift evidence. The default voting path still permits early settlement.
 2. The district and stair procedures now require correct root selection and trial review. Before related operations, prioritize duplicate swap roots (VO-19), export collisions (VO-38), Seoul output validation (VO-62) and symmetric landing ranges (VO-66).
 3. Use the [fourth batch comparisons](performance-ideas.md#brief-90-fourth-batch-against-03de76171) for current costs. Prioritize reducing blocked route generation, registry discovery, pending profile merges, encodes and unchanged private goal writes. Preserve exact clearance, fresh admission, retry and delivery behavior.
-4. Assess recurring grill writes (FOOD-26), idle seat reads (BUILD-15), distant car updates (MOTION-19) and queue reads (VP-05) before minor fixes. Keep the replicated proximity contract intact for MOTION-18. Recheck exposure and actual project operations before release.
+4. Start with recurring grill writes (FOOD-26), idle seat reads (BUILD-15), distant car updates (MOTION-19) and duplicate queue searches (VP-05) before minor fixes. Keep the replicated proximity contract intact for MOTION-18. Recheck exposure and actual project operations before release.
 
 ## Evidence
 
@@ -22,4 +22,4 @@ Astra reviewers grouped the register by subsystem using audit descriptions, with
 
 ## Coverage at the fourth delivery
 
-The register counts 63 landed, seven partial and 455 other findings. The 99 performance rows overlap those totals with nine landed, four partial and 86 others. A repeated grant after history eviction and the related [retained refusal](plan-refusal-fourth.md) were found in follow-up work. They do not add IDs to the original 525. The new refusal guard covers a rejected purchase only while evidence survives. See [retry analysis](plan-retry-fourth.md) and [independent validation](validation-fourth.md).
+The register counts 63 landed, eight partial and 454 other findings. The 99 performance rows overlap those totals with nine landed, five partial and 85 others. A repeated grant after history eviction and the related [retained refusal](plan-refusal-fourth.md) were found in follow-up work. They do not add IDs to the original 525. The new refusal guard covers a rejected purchase only while evidence survives. See [retry analysis](plan-retry-fourth.md) and [independent validation](validation-fourth.md).
