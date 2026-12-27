@@ -32,7 +32,7 @@
 --   FoodMeals.new(m, world, st) -> FoodMeals   m: { Kit, Tables, Setting, FoodRules, MenuServer, FoodBus, Kitchen };
 --       world: FoodWorld's; st: FoodState's (its meals and tabs)
 --   selectAt(player, key)       begin the authorized tablet visit before opening MENU or counting an order
---   step(t) -> Says             one pass over the players: meals and tabs begun, kept, ended, the orders and gifts of
+--   step(t) -> Says             settle visits, then publish panels: meals and tabs begun, kept, ended, the orders and gifts of
 --       the table each sits at sent; returns key -> { onItsWay, checked } over the records seated now
 --       (FoodTablets.notes)
 --   endMeal(player)             ends the player's tab, meal and kept meal, if any (leaving)
@@ -40,7 +40,7 @@
 --       (no meal, or nothing served yet): the profile pays a toast's MOON only during such a meal (ToastDone's meals)
 --   openAt(player, key) -> { player, table, seated }   the open items at the table `key` (MenuData's Open;
 --       brief 22 item 46): what the table holds, the items of every player's orders there still in progress plus the
---       delivered items on it not yet finished or cleared (TableHolds.count over Tables/<key>'s entries; a gift's,
+--       delivered items on it not yet finished or cleared (TableHolds.totals over Tables/<key>'s entries; a gift's,
 --       GiftFrom set, left out), the player's (their orders, the entries carrying their Owner) and the table's; and its
 --       diners: those seated there and the
 --       players whose place there holds while they are away from it (Setting.placeOf), at an Open table
@@ -103,9 +103,10 @@ export type Open = { player: number, table: number, seated: number }
 -- what step returns: key -> { onItsWay, checked } over the records seated now
 export type Say = { onItsWay: boolean, checked: boolean }
 export type Says = { [string]: Say }
--- one step's pass over the players: its Says, the grill rows (made once, when a record first needs them) and the
--- panels to refresh together once transfers and cancellations are settled
-type Pass = { selecting: boolean?, says: Says, rows: { any }?, panels: { [Inst]: Meal } }
+-- Panels are read together only once transfers and cancellations have settled.
+type Pass = { selecting: boolean?, says: Says, panels: { [Inst]: Meal } }
+type Facts = { held: TableHolds.Totals, seated: number, isOpen: boolean }
+type ByKey = { [string]: Facts }
 export type Follow = (player: Inst, fromKey: string, toKey: string, toSeat: Inst?, selecting: boolean) -> ()
 
 export type Carries = (player: Inst, origin: FoodState.Origin, source: Inst?) -> boolean
@@ -316,11 +317,6 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		return held
 	end
 
-	-- the delivered items on the table `key` (item 46): the player's and every one (gifts left out)
-	local function heldAt(player: Inst, key: string): (number, number)
-		return TableHolds.count(heldOf(key), player.UserId, holdsCfg)
-	end
-
 	-- the table's unfinished gifts: on their way (the kitchen's gift tickets there) and laid, not finished
 	local function giftsAt(key: string): number
 		local kitchen = FoodBus.kitchen
@@ -330,38 +326,48 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		return inFlight + TableHolds.gifts(heldOf(key), holdsCfg)
 	end
 
-	-- the players whose place at the table `key` holds while they are not seated there (standing away within its hold,
-	-- or in another table's chair): diners for its TABLE cap beside the seated ones, a seated owner counted once
-	local function awayAt(key: string): number
-		local n = 0
-		for _, other in Players:GetPlayers() do
-			if Setting.placeOf(other) == key and (world.seatOf(other)) ~= key then
-				n += 1
-			end
-		end
-		return n
+	local function factsAt(key: string): Facts
+		local isOpen = Tables.classOf(key) == T.Class.Open
+		return {
+			held = TableHolds.totals(heldOf(key), holdsCfg),
+			seated = if isOpen then Kit.Food.Open.CapDiners else #world.occupiedSeats(key),
+			isOpen = isOpen,
+		}
 	end
 
-	local function counts(player: Inst, key: string, tally: TableHolds.Orders): (Open, { TableHolds.Row })
-		local heldMine, heldAll = heldAt(player, key)
+	-- Count a held place once beside occupied seats when its owner stands or sits elsewhere.
+	local function addAway(byKey: ByKey)
+		for _, other in Players:GetPlayers() do
+			local key = Setting.placeOf(other)
+			local facts = if key ~= nil then byKey[key] else nil
+			if facts ~= nil and not facts.isOpen and world.seatOf(other) ~= key then
+				facts.seated += 1
+			end
+		end
+	end
+
+	local function counts(player: Inst, key: string, tally: TableHolds.Orders, facts: Facts): (Open, { TableHolds.Row })
+		local heldMine = facts.held.byOwner[player.UserId] or 0
 		local total = tally[key]
 		local personal = if total ~= nil then total.byOwner[player] else nil
 		local mine = heldMine + (if personal ~= nil then personal.count else 0)
-		local all = heldAll + (if total ~= nil then total.count else 0)
-		local seated = if Tables.classOf(key) == Kit.Food.Table.Class.Open
-			then Kit.Food.Open.CapDiners
-			else #world.occupiedSeats(key) + awayAt(key)
-		return { player = mine, table = all, seated = seated }, if personal ~= nil then personal.rows else {}
+		local all = facts.held.all + (if total ~= nil then total.count else 0)
+		return { player = mine, table = all, seated = facts.seated }, if personal ~= nil then personal.rows else {}
 	end
 
 	local function openAt(player: Inst, key: string): Open
-		return (counts(player, key, orders()))
+		local tally = orders()
+		local facts = factsAt(key)
+		if not facts.isOpen then
+			addAway({ [key] = facts })
+		end
+		return (counts(player, key, tally, facts))
 	end
 
 	-- Sends the player's open orders at their table (whether the check was asked for, and the open items `open`) when
 	-- they changed; returns whether any is on its way to the table.
-	local function openOrders(player: Inst, meal: Meal, tally: TableHolds.Orders): boolean
-		local open, list = counts(player, meal.key, tally)
+	local function openOrders(player: Inst, meal: Meal, tally: TableHolds.Orders, facts: Facts): boolean
+		local open, list = counts(player, meal.key, tally, facts)
 		local onItsWay = false
 		local sig = {}
 		for _, row in list do
@@ -379,10 +385,10 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	end
 
 	-- Sends the player the gift state: whether gifts are on and the tables a gift may go to, when it changed. `rows`
-	-- lists every grill { key, seated, number }.
+	-- lists sorted occupied grills { key, seated, number }.
 	local function openGifts(player: Inst, meal: Meal, rows: { any })
 		local on = FoodBus.giftRule ~= nil
-		local targets = if on then FoodRules.giftTargets(rows, meal.key, Kit.Food.Menu) else {}
+		local targets = if on then FoodRules.selectGifts(rows, meal.key, Kit.Food.Menu) else {}
 		local signature = FoodRules.giftSignature(on, targets)
 		if signature ~= meal.giftSent then
 			meal.giftSent = signature
@@ -392,12 +398,12 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 
 	-- every grill's { key, seated (the diners on its seats), number (its plate's: Setting.numberOf) }, for the gift
 	-- lists
-	local function grillRows(): { any }
+	local function giftCandidates(): { any }
 		local rows = {}
 		for _, key in Tables.all() do
 			table.insert(rows, { key = key, seated = #world.occupiedSeats(key), number = Setting.numberOf(key) })
 		end
-		return rows
+		return if FoodBus.giftRule ~= nil then FoodRules.giftCandidates(rows) else {}
 	end
 
 	-- a meal at a tablet place with orders open there follows the player to `key` (FoodFollow.follows) through the
@@ -446,15 +452,32 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		pass.panels[player] = rec
 	end
 
-	local function publish(player: Inst, rec: Meal, pass: Pass, tally: TableHolds.Orders)
-		local onItsWay = openOrders(player, rec, tally)
-		local rows = pass.rows or grillRows()
-		pass.rows = rows
-		openGifts(player, rec, rows)
-		local was = pass.says[rec.key]
-		local say: Say = if was ~= nil then was else { onItsWay = false, checked = false }
-		say.onItsWay, say.checked = say.onItsWay or onItsWay, say.checked or rec.checked
-		pass.says[rec.key] = say
+	-- Only the synchronous publication shares these derived counts. Admission always reads afresh.
+	local function publish(pass: Pass)
+		local tally = orders()
+		local byKey: ByKey = {}
+		local needsAway = false
+		for _, rec in pass.panels do
+			if byKey[rec.key] == nil then
+				local facts = factsAt(rec.key)
+				byKey[rec.key] = facts
+				needsAway = needsAway or not facts.isOpen
+			end
+		end
+		if needsAway then
+			addAway(byKey)
+		end
+		local candidates: { any }? = nil
+		for player, rec in pass.panels do
+			local onItsWay = openOrders(player, rec, tally, byKey[rec.key])
+			local rows = if candidates ~= nil then candidates else giftCandidates()
+			candidates = rows
+			openGifts(player, rec, rows)
+			local was = pass.says[rec.key]
+			local say: Say = if was ~= nil then was else { onItsWay = false, checked = false }
+			say.onItsWay, say.checked = say.onItsWay or onItsWay, say.checked or rec.checked
+			pass.says[rec.key] = say
+		end
 	end
 
 	-- a meal begun at the table `key`
@@ -638,15 +661,12 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	end
 
 	local function step(t: number): Says
-		local pass: Pass = { says = {}, rows = nil, panels = {} }
+		local pass: Pass = { says = {}, panels = {} }
 		for _, player in Players:GetPlayers() do
 			stepPlayer(player, t, pass)
 		end
 		if next(pass.panels) ~= nil then
-			local tally = orders()
-			for player, rec in pass.panels do
-				publish(player, rec, pass, tally)
-			end
+			publish(pass)
 		end
 		return pass.says
 	end

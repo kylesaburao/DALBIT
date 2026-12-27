@@ -336,6 +336,24 @@ test("giftTargets: seated tables but the sender's own, numbered by number then t
 	M.GiftMaxTargets = 3
 end)
 
+test("gift candidates break number ties by key and leave room for a replacement when own is excluded", function()
+	local rows = {
+		{ key = "B", seated = 2, number = 1 },
+		{ key = "A", seated = 1, number = 1 },
+		{ key = "C", seated = 1 },
+	}
+	local menu = { TableFormat = M.TableFormat, GiftMaxTargets = 2 }
+	local list = FoodRules.giftCandidates(rows)
+	local first = FoodRules.selectGifts(list, "A", menu)
+	local second = FoodRules.selectGifts(list, "C", menu)
+	eq(first[1].key .. first[2].key, "BC", "exclude before cap")
+	eq(second[1].key .. second[2].key, "AB", "tie order")
+	first[1].seated = 0
+	eq(second[2].seated, 2, "private targets")
+	eq(list[2].seated, 2, "candidates untouched")
+	eq(rows[1].key, "B", "source order unchanged")
+end)
+
 test("giftSignature changes with the switch, the tables and their seated counts", function()
 	local a = { { key = "A", seated = 1 } }
 	local sig = FoodRules.giftSignature(true, a)

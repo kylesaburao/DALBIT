@@ -48,6 +48,8 @@
 --   FoodRules.mealId(key, userId, startMs)       -- "<tableKey>:<userId>:<sitting start server ms>"
 --   FoodRules.mealComplete(meal)                 -- a sitting that ended is a meal: a served ticket and a bite or sip
 --   FoodRules.tableName(number, key, M)          -- a gift list's name for a table: M.TableFormat with its number, else its key
+--   FoodRules.giftCandidates(rows)              -- seated tables sorted for every sender in the pass
+--   FoodRules.selectGifts(list, ownKey, M)      -- named rows from those candidates, excluding own before the cap
 --   FoodRules.giftTargets(rows, ownKey, M)       -- the tables a gift may go to from rows { key, seated, number? }: seated,
 --                                                -- not ownKey, numbered tables by number then the rest by key, at most
 --                                                -- M.GiftMaxTargets, each { key, name, seated }
@@ -179,10 +181,14 @@ function FoodRules.tableName(number: number?, key: string, M): string
 	return string.upper((string.gsub(key, "_", " ")))
 end
 
-function FoodRules.giftTargets(rows: { { key: string, seated: number, number: number? } }, ownKey: string?, M)
+export type GiftCandidate = { key: string, seated: number, number: number? }
+export type GiftTarget = { key: string, seated: number, name: string }
+type GiftMenu = { GiftMaxTargets: number, TableFormat: string }
+
+function FoodRules.giftCandidates(rows: { GiftCandidate }): { GiftCandidate }
 	local list = {}
 	for _, row in rows do
-		if row.seated > 0 and row.key ~= ownKey then
+		if row.seated > 0 then
 			table.insert(list, row)
 		end
 	end
@@ -195,12 +201,27 @@ function FoodRules.giftTargets(rows: { { key: string, seated: number, number: nu
 		end
 		return a.key < b.key
 	end)
+	return list
+end
+
+function FoodRules.selectGifts(list: { GiftCandidate }, ownKey: string?, M: GiftMenu): { GiftTarget }
 	local out = {}
-	for i = 1, math.min(#list, M.GiftMaxTargets) do
-		local row = list[i]
-		out[i] = { key = row.key, name = FoodRules.tableName(row.number, row.key, M), seated = row.seated }
+	for _, row in list do
+		if #out >= M.GiftMaxTargets then
+			break
+		end
+		if row.key ~= ownKey then
+			table.insert(
+				out,
+				{ key = row.key, name = FoodRules.tableName(row.number, row.key, M), seated = row.seated }
+			)
+		end
 	end
 	return out
+end
+
+function FoodRules.giftTargets(rows: { GiftCandidate }, ownKey: string?, M: GiftMenu): { GiftTarget }
+	return FoodRules.selectGifts(FoodRules.giftCandidates(rows), ownKey, M)
 end
 
 function FoodRules.giftSignature(on: boolean, targets: { { key: string, seated: number } }): string
@@ -233,8 +254,11 @@ function FoodRules.tabletNote(onItsWay: boolean, checked: boolean, M): { string 
 	return nil
 end
 
-function FoodRules.tabletPlace(attrs: { [string]: any }, T, M):
-	({ key: string, place: string, name: string?, tablet: boolean }?, string?)
+function FoodRules.tabletPlace(
+	attrs: { [string]: any },
+	T,
+	M
+): ({ key: string, place: string, name: string?, tablet: boolean }?, string?)
 	local place, key = attrs[T.TabletPlaceAttribute], attrs[T.TabletPlaceKeyAttribute]
 	if type(place) ~= "string" or not table.find(string.split(M.Places, ","), place) then
 		return nil, "BadPlace"
@@ -250,8 +274,11 @@ function FoodRules.tabletPlace(attrs: { [string]: any }, T, M):
 	return { key = key, place = place, name = name, tablet = tablet }, nil
 end
 
-function FoodRules.tabletKey(key: string, places: { [string]: { place: string, tablet: boolean, d: number? } },
-	reach: number?): string?
+function FoodRules.tabletKey(
+	key: string,
+	places: { [string]: { place: string, tablet: boolean, d: number? } },
+	reach: number?
+): string?
 	local own = places[key]
 	if not own then
 		return nil
@@ -479,8 +506,15 @@ function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [st
 	local T, A, levels = Kit.Food.Table, Kit.Food.Detail.Attr, Kit.Food.Models.Levels
 	local foods = #Kit.Finish.Banchan
 	local pieces, refill, unknown = {}, false, {}
-	local function piece(recipe: string, kind: string, item: string, foodKind: string, attrs, cutKind: string?,
-		count: number?)
+	local function piece(
+		recipe: string,
+		kind: string,
+		item: string,
+		foodKind: string,
+		attrs,
+		cutKind: string?,
+		count: number?
+	)
 		attrs[A.FoodItem], attrs[A.FoodKind] = item, foodKind
 		table.insert(pieces, { recipe = recipe, kind = kind, cutKind = cutKind, count = count, attrs = attrs })
 	end
@@ -488,8 +522,15 @@ function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [st
 	function LAY.MeatSet(item: string, n: number, grillClass: string?, meatClass: string?)
 		for _ = 1, n do
 			local class = grillClass or pick(T.NpcCuts)
-			piece("MeatPlate", "MeatPlate", item, "Meat", { [A.Class] = class, [A.Pieces] = T.PlatePieces,
-				[A.MeatClass] = meatClass }, T.CutKind[class], T.PlatePieces)
+			piece(
+				"MeatPlate",
+				"MeatPlate",
+				item,
+				"Meat",
+				{ [A.Class] = class, [A.Pieces] = T.PlatePieces, [A.MeatClass] = meatClass },
+				T.CutKind[class],
+				T.PlatePieces
+			)
 		end
 	end
 	function LAY.Stew(item: string, n: number)
