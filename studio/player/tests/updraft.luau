@@ -141,6 +141,61 @@ test("the edges: the park's two guards and the ring's runs, one per straight run
 	end
 end)
 
+test("live edges resolve each owner once per scan and match per-edge publication", function()
+	local function exercise(park: Rules.Park?)
+		local actual = Rules.edges(Kit.Detail, park, K)
+		local reference = Rules.edges(Kit.Detail, park, K)
+		local roots: { [string]: {} } = {}
+
+		local function scan(label: string)
+			local expected: { Rules.Edge } = {}
+			local calls: { [string]: number } = {}
+			for _, e in reference do
+				calls[e.owner] = 0
+				local live = roots[e.owner] ~= nil
+				if live ~= e.live then
+					e.live = live
+					table.insert(expected, e)
+				end
+			end
+
+			local writes = 0
+			Rules.refreshLive(actual, function(owner)
+				calls[owner] += 1
+				return roots[owner] ~= nil
+			end, function(e, live)
+				writes += 1
+				local wanted = expected[writes]
+				truthy(wanted ~= nil and wanted.name == e.name, label .. " publication order at " .. e.name)
+				truthy(wanted.live == live and e.live == live, label .. " published flag at " .. e.name)
+			end)
+			near(writes, #expected, label .. " writes")
+			for owner, count in calls do
+				near(count, 1, label .. " resolutions for " .. owner)
+			end
+			for i, e in actual do
+				truthy(e.live == reference[i].live, label .. " flag at " .. e.name)
+			end
+		end
+
+		scan("initially absent")
+		scan("still absent")
+		roots[OWNER.Building] = {}
+		scan("building appears")
+		roots[OWNER.Park] = {}
+		scan("both present")
+		roots[OWNER.Building] = {}
+		roots[OWNER.Park] = {}
+		scan("roots replaced")
+		roots[OWNER.Building] = nil
+		scan("building removed")
+		roots[OWNER.Park] = nil
+		scan("park removed")
+	end
+	exercise(nil)
+	exercise(Park)
+end)
+
 -- Catches a ring run read off its row (its line, floor or guard from the wrong row or field).
 test("the ring's runs: on the rail's centre line, outward, the eave's floor, the rail's top, J's roof", function()
 	local rows = entryOf(FACE_E).Rail

@@ -246,14 +246,16 @@ local function built(path: string): boolean
 	return true
 end
 
+local function resolveOwner(owner: string): boolean
+	return built(U[owner])
+end
+
+local function publishLive(e: Rules.Edge, live: boolean)
+	edgeConfigs[e]:SetAttribute(U.LiveAttribute, live)
+end
+
 local function refresh()
-	for _, e in edges do
-		local live = built(U[e.owner])
-		if live ~= e.live then
-			e.live = live
-			edgeConfigs[e]:SetAttribute(U.LiveAttribute, live)
-		end
-	end
+	Rules.refreshLive(edges, resolveOwner, publishLive)
 end
 refresh()
 local request = Instance.new("RemoteEvent")
