@@ -119,10 +119,7 @@ Runtime.new({
 	isStaff = function(p: any)
 		return p.staff == true
 	end,
-	viewOf = function(p: any, s)
-		if p.fail then
-			error("failed build")
-		end
+	viewOf = function(_, s)
 		merges += 1
 		return (Rules.view(s.session, R))
 	end,
@@ -188,8 +185,11 @@ for _, history in { 1, K.GrantMemory } do
 	local views = WorkView.new({
 		state = { alive = true, W = W, book = book, chips = chips },
 		access = access,
-		workRead = function(p: Player)
+		workRead = function(p: any)
 			narrow += 1
+			if p.fail then
+				error("failed build")
+			end
 			return ProfileApi.workRead(p)
 		end,
 		host = {
@@ -215,7 +215,11 @@ for _, history in { 1, K.GrantMemory } do
 			warnings += 1
 		end,
 	})
-	for _, expected in { count, 0 } do
+	for pass, pending in { 0, 0, active } do
+		for i = 1, pending do
+			assert(Rules.record(profiles[players[i]].session, ProfileApi.Kind.Job, {}))
+		end
+		local expected = if pass == 1 then count else 0
 		full, narrow, merges, visits, encodes, sends = 0, 0, 0, 0, 0, 0
 		views.pushAll()
 		print(
@@ -238,7 +242,7 @@ for _, history in { 1, K.GrantMemory } do
 			"sends",
 			sends
 		)
-		assert(merges == count and encodes == count and sends == expected, "build and send counts")
+		assert(merges == pending and encodes == count and sends == expected, "build and send counts")
 		assert(full == 0 and narrow == count and visits == count * active, "narrow reads and shift visits")
 	end
 	local first, second = players[1], players[2]

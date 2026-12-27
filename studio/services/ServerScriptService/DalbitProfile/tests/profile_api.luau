@@ -5,6 +5,7 @@
 --     luau studio/services/ServerScriptService/DalbitProfile/tests/profile_api.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ProfileApi = require("../ProfileApi")
+local Sections = require("../../../ReplicatedStorage/DalbitProfile/ProfileSections")
 local ProfileRoles = require("../ProfileRoles")
 local WorkNames = require("../../../ReplicatedStorage/DalbitWork/WorkNames")
 local ProfileApiRuntime = require("../ProfileApiRuntime")
@@ -234,8 +235,8 @@ local rules = {
 local N = rules.Names
 
 test("a concurrent spend cannot turn a pending Bartender debit into a paid or grandfathered shift", function()
-	local player, s, b, _, _, _, roles = rig(1, true)
-	local lock = "Bartender"
+	local player, s, b, _, _, _, roles, probe = rig(1, true)
+	local lock = WorkNames.Role.Bartender
 	local price = K.RoleLocks.Bartender.Moon
 	local initial = ProfileRules.fresh()
 	initial.balance = price
@@ -263,8 +264,13 @@ test("a concurrent spend cannot turn a pending Bartender debit into a paid or gr
 		say = function() end,
 		kit = { Profile = K, Atmosphere = { Staff = { attribute = "staff" } }, Store = { Passes = {}, PassOrder = {} } } :: any,
 	})
-	local function check(open: boolean)
+	local function check(open: boolean, merges: number?)
 		local read = b.read(player)
+		local before = probe.views
+		local panel = b.workRead(player)
+		eq(probe.views - before, merges or 0, "work merges")
+		eq(Sections.equal(panel.roles, read.roles), true, "roles")
+		eq(Sections.equal(panel.ranks, read.ranks), true, "ranks")
 		local ctx = GoalsContext.build(rules, read, player.UserId, NOW, K.DaySeconds, {})
 		eq(table.find(ctx.roles, lock) ~= nil, open, "goals")
 		eq(access.mayRole(player, lock), open, "work admission")
@@ -275,7 +281,7 @@ test("a concurrent spend cannot turn a pending Bartender debit into a paid or gr
 	assert(roles.unlock(player, s, lock, false))
 	eq(roles.unlock(player, s, lock, false), false, "repeat pending spend")
 	eq(#s.session.ledger.entries, 1, "one debit")
-	check(false)
+	check(false, 1)
 	roles.handle(start, player, shift.ClockIn, lock)
 	eq(s.session.memory.shift, nil, "not clocked in")
 	assert(ProfileRules.record(other, ProfileApi.Kind.Unlock, { unlock = "other", price = price }))
@@ -307,7 +313,7 @@ test("a concurrent spend cannot turn a pending Bartender debit into a paid or gr
 	check(true)
 	s.session = ProfileRules.session("accepted", initial, true)
 	assert(roles.unlock(player, s, lock, false))
-	check(false)
+	check(false, 1)
 	local paid, _, declined = ProfileRules.merge(initial, s.session.ledger, R)
 	ProfileRules.saved(s.session, paid, 1, declined)
 	check(true)
@@ -752,37 +758,45 @@ test("workRead matches an isolated full read and skips album, ownership and cata
 	eq(#log.warns, 1, "missing ready state warns")
 	eq(probe.views, 0, "no loading merge")
 	local role = WorkNames.Role.Bartender
-	local function check(staff: boolean, shifts: number, loaded: boolean, leaving: boolean)
-		player.staff = staff
-		other.staff = staff
-		for _, state in { s, reference } do
-			state.ready = true
-			state.leaving = leaving
-			state.session.ledger.loaded = loaded
-			state.session.stored.shifts[role] = shifts
-		end
+	local function check(merges: number)
 		local before = probe.views
 		local actual = b.workRead(player)
 		local expected = full.read(other)
-		eq(probe.views, before + 1, "one view")
+		eq(probe.views - before, merges, "work merges")
 		eq(actual.acceptingWork, expected.acceptingWork, "acceptance")
-		eq(actual.acceptingWork, not leaving, "ready even if load failed")
-		eq(table.concat(actual.roles, ","), table.concat(expected.roles, ","), "role order")
-		eq(table.find(actual.roles, role) ~= nil, staff or shifts > 0, "fresh role")
-		for name, rank in expected.ranks do
-			local got = actual.ranks[name]
-			eq(got.rank, rank.rank, name)
-			eq(got.shifts, rank.shifts, name)
-			eq(got.nextAt, rank.nextAt, name)
-			eq(got.nextName, rank.nextName, name)
-		end
+		eq(Sections.equal(actual.roles, expected.roles), true, "roles")
+		eq(Sections.equal(actual.ranks, expected.ranks), true, "ranks")
+		table.clear(actual.roles)
+		table.clear(actual.ranks)
 	end
-	check(false, 0, false, false)
-	check(false, 0, true, false)
-	check(true, 0, true, false)
-	check(false, 0, true, false)
-	check(false, K.Ranks.Steps[2].At, true, false)
-	check(false, 0, true, true)
+	for _, state in { s, reference } do
+		state.ready = true
+		state.session = ProfileRules.session("loading", nil, false)
+	end
+	check(1)
+	for _, state in { s, reference } do
+		state.session.ledger.loaded = true
+	end
+	check(1)
+	for _, state in { s, reference } do
+		state.session.stored = ProfileRules.fresh()
+		assert(ProfileRules.equip(state.session, Catalogue.Slots[1], nil, NOW, R))
+	end
+	check(0)
+	check(0)
+	for _, state in { s, reference } do
+		assert(ProfileRules.record(state.session, ProfileApi.Kind.Receipt, { passes = { [role] = true } }))
+	end
+	check(1)
+	for _, state in { s, reference } do
+		assert(ProfileRules.record(state.session, ProfileApi.Kind.Shift, { shifts = { [role] = K.Ranks.Steps[2].At } }))
+		state.leaving = true
+	end
+	check(1)
+	for _, state in { s, reference } do
+		ProfileRules.saved(state.session, ProfileRules.merge(state.session.stored, state.session.ledger, R), 2)
+	end
+	check(0)
 end)
 
 test("grantTitle gives an earned title once and read lists it; roles and ranks are the roles module's", function()
