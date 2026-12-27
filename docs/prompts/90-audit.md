@@ -69,3 +69,9 @@ requires compatible writers and verified retry behavior.
 “Given we have so many findings, triage them on importance and impact.”
 
 “Personally I want performance fixes that are meaningful to be prioritized over trivial medium or minor bugs.”
+
+## Traffic verification
+
+“Is ‘Enable Studio Access to API Services’ already off for MOONLIGHT? The final traffic Play can trigger profile autosaves. I can’t verify that setting through the available read-only tools, and I won’t change it or risk writing production data.”
+
+“Yes, it’s off. Run the traffic Play.”
