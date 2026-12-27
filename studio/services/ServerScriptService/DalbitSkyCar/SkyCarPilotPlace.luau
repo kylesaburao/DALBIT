@@ -62,6 +62,9 @@
 --       half-height is its height plus margin, so a fleet replacement flies in only while no player car is anywhere on
 --       its approach, on its Home pad, beside it on the deck or under the descent included, and a car on the deck
 --       under the glide, clear below it, never holds it. One point is the pad's own room
+--   SkyCarPilotPlace.remainingClear(plan, since, cars, size, margin) -> boolean
+--       pathClear for the remaining corridor. An empty dense array of current player car Root positions clears
+--       the route without sampling it.
 --   SkyCarPilotPlace.heldStart(start, pausedAt, t) -> number
 --       a paused flight's Start at t (item 68: SkyCarFleet.pause): start moved on by the time since pausedAt, so the
 --       seconds since Start, and the car's pose, stay as they were at pausedAt
@@ -309,6 +312,13 @@ function SkyCarPilotPlace.pathClear(points: { Vec }, cars: { Vec }, size: Vec, m
 		end
 	end
 	return true
+end
+
+function SkyCarPilotPlace.remainingClear(plan: Plan, since: number, cars: { Vec }, size: Vec, margin: number): boolean
+	if #cars == 0 then
+		return true
+	end
+	return SkyCarPilotPlace.pathClear(SkyCarPilotPlace.corridor(plan, since, size), cars, size, margin)
 end
 
 -- A turn needs the full diagonal on both axes. Keep the square aligned
