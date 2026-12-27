@@ -22,7 +22,7 @@
 -- player car's prompts and seats), fleetFly (SkyCarPilotBoard's: a fleet car's FLY prompts) and fleetPrompts (each
 -- fleet car's FLY prompts and their cleanup, by its id: SkyCarPilotBoard's) and replacing (the fleet replacements until
 -- they land, items 6 and 68: SkyCarPilotApply adds each Replace; SkyCarPilotServer's tick calls SkyCarFleet.replace
--- once its approach is clear, sets car, pauses and resumes its flight and drops it once landed or gone).
+-- once its approach is clear, sets car and its airborne corridor cache, pauses and resumes its flight and drops it once landed or gone).
 -- Types: State, PilotCar, Flight, Spot, Replacing, Glue.
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotCars. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotCars.luau.
@@ -38,6 +38,7 @@ local SkyCarBuild = require("./SkyCarBuild")
 local SkyCarCar = require("./SkyCarCar")
 local SkyCarFleet = require("./SkyCarFleet")
 local SkyCarPilotCheck = require("./SkyCarPilotCheck")
+local SkyCarPilotPlace = require("./SkyCarPilotPlace")
 local SkyCarPilotProbe = require("./SkyCarPilotProbe")
 
 type Vec = SkyCarTypes.Vec
@@ -91,6 +92,7 @@ export type Replacing = {
 	home: SkyCarTypes.Pad,
 	plan: SkyCarPath.Plan,
 	path: { Vec },
+	cache: SkyCarPilotPlace.CorridorCache?,
 	car: SkyCarCar.Car?,
 }
 export type State = {

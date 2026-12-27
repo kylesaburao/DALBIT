@@ -62,9 +62,10 @@
 --       half-height is its height plus margin, so a fleet replacement flies in only while no player car is anywhere on
 --       its approach, on its Home pad, beside it on the deck or under the descent included, and a car on the deck
 --       under the glide, clear below it, never holds it. One point is the pad's own room
---   SkyCarPilotPlace.remainingClear(plan, since, cars, size, margin) -> boolean
+--   SkyCarPilotPlace.remainingClear(plan, since, cars, size, margin, cache) -> (boolean, CorridorCache?)
 --       pathClear for the remaining corridor. An empty dense array of current player car Root positions clears
---       the route without sampling it.
+--       the route without sampling it. Pass back the same replacement's cache of scheduled points on its
+--       immutable flight. The current pose and all car clearances are recomputed on every populated call.
 --   SkyCarPilotPlace.heldStart(start, pausedAt, t) -> number
 --       a paused flight's Start at t (item 68: SkyCarFleet.pause): start moved on by the time since pausedAt, so the
 --       seconds since Start, and the car's pose, stay as they were at pausedAt
@@ -97,6 +98,18 @@ export type Look = {
 }
 type Pose = SkyCarTypes.Pose
 export type Plan = SkyCarPath.Plan
+export type CorridorCache = {
+	plan: Plan,
+	since: number,
+	x: number,
+	y: number,
+	z: number,
+	margin: number,
+	across: number,
+	high: number,
+	times: { number },
+	points: { Vec },
+}
 
 local V = SkyCarVec
 -- a player car's pads belong to no bay: their bay, name and id are empty
@@ -255,7 +268,7 @@ function SkyCarPilotPlace.approach(home: Pad, cfg: SkyCarTypes.Config & Config):
 	return sky, SkyCarPath.plan(sky, home, cfg, sky.out)
 end
 
-function SkyCarPilotPlace.walkCorridor(plan: Plan, since: number, size: Vec, visit: (Vec) -> boolean): boolean
+local function walkTimes(plan: Plan, since: number, size: Vec, visit: (number) -> boolean): boolean
 	local step = math.max(size.x, size.z)
 	local glideFrom, glideTo = plan.liftTime, plan.liftTime + plan.glideTime
 	local n = math.max(1, math.ceil(PEAK * SkyCarPath.length(plan) / step))
@@ -263,7 +276,7 @@ function SkyCarPilotPlace.walkCorridor(plan: Plan, since: number, size: Vec, vis
 	local function sample(t: number): boolean
 		if t >= since and t > last then
 			last = t
-			return visit(SkyCarPath.pose(plan, t).pos)
+			return visit(t)
 		end
 		return true
 	end
@@ -276,6 +289,12 @@ function SkyCarPilotPlace.walkCorridor(plan: Plan, since: number, size: Vec, vis
 		end
 	end
 	return sample(glideTo) and sample(SkyCarPath.duration(plan))
+end
+
+function SkyCarPilotPlace.walkCorridor(plan: Plan, since: number, size: Vec, visit: (Vec) -> boolean): boolean
+	return walkTimes(plan, since, size, function(t)
+		return visit(SkyCarPath.pose(plan, t).pos)
+	end)
 end
 
 function SkyCarPilotPlace.corridor(plan: Plan, since: number, size: Vec): { Vec }
@@ -300,8 +319,12 @@ local function nearChord(a: Vec, b: Vec, c: Vec): boolean
 	return V.len(V.sub(c, V.add(a, V.scale(ab, u)))) < 1
 end
 
+local function tubeScale(size: Vec, margin: number): (number, number)
+	return math.sqrt(size.x * size.x + size.z * size.z) + margin, size.y + margin
+end
+
 function SkyCarPilotPlace.pathClear(points: { Vec }, cars: { Vec }, size: Vec, margin: number): boolean
-	local across, high = math.sqrt(size.x * size.x + size.z * size.z) + margin, size.y + margin
+	local across, high = tubeScale(size, margin)
 	for _, at in cars do
 		local c = squash(at, across, high)
 		for i, p in points do
@@ -314,11 +337,89 @@ function SkyCarPilotPlace.pathClear(points: { Vec }, cars: { Vec }, size: Vec, m
 	return true
 end
 
-function SkyCarPilotPlace.remainingClear(plan: Plan, since: number, cars: { Vec }, size: Vec, margin: number): boolean
-	if #cars == 0 then
+-- Only future scheduled points are reusable. The partial first chord starts at the exact current pose.
+local function schedule(plan: Plan, since: number, size: Vec, margin: number): CorridorCache
+	local across, high = tubeScale(size, margin)
+	local times: { number } = {}
+	local points: { Vec } = {}
+	walkTimes(plan, since, size, function(t)
+		if t > since then
+			table.insert(times, t)
+			table.insert(points, squash(SkyCarPath.pose(plan, t).pos, across, high))
+		end
 		return true
+	end)
+	return {
+		plan = plan,
+		since = since,
+		x = size.x,
+		y = size.y,
+		z = size.z,
+		margin = margin,
+		across = across,
+		high = high,
+		times = times,
+		points = points,
+	}
+end
+
+-- A hold or rewind can move the first remaining sample in either direction.
+local function firstAfter(times: { number }, since: number): number
+	local lo, hi = 1, #times + 1
+	while lo < hi do
+		local mid = (lo + hi) // 2
+		if times[mid] <= since then
+			lo = mid + 1
+		else
+			hi = mid
+		end
 	end
-	return SkyCarPilotPlace.pathClear(SkyCarPilotPlace.corridor(plan, since, size), cars, size, margin)
+	return lo
+end
+
+function SkyCarPilotPlace.remainingClear(
+	plan: Plan,
+	since: number,
+	cars: { Vec },
+	size: Vec,
+	margin: number,
+	cache: CorridorCache?
+): (boolean, CorridorCache?)
+	if
+		cache ~= nil
+		and (
+			cache.plan ~= plan
+			or since < cache.since
+			or cache.x ~= size.x
+			or cache.y ~= size.y
+			or cache.z ~= size.z
+			or cache.margin ~= margin
+		)
+	then
+		cache = nil
+	end
+	if #cars == 0 then
+		return true, cache
+	end
+	local current = SkyCarPath.pose(plan, since).pos
+	local route = if cache ~= nil then cache else schedule(plan, since, size, margin)
+	local start = squash(current, route.across, route.high)
+	local first = firstAfter(route.times, since)
+	for _, at in cars do
+		local c = squash(at, route.across, route.high)
+		local a = start
+		for i = first, #route.points do
+			local b = route.points[i]
+			if nearChord(a, b, c) then
+				return false, route
+			end
+			a = b
+		end
+		if nearChord(a, a, c) then
+			return false, route
+		end
+	end
+	return true, route
 end
 
 -- A turn needs the full diagonal on both axes. Keep the square aligned
