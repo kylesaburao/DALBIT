@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Fusion = require("../Packages/Fusion")
 local Kit = require("../DalbitShared/Kit")
 local Host = require("./HudHost")
+local HudTween = require("./HudTween")
 local Regions = require("./HudRegions")
 local Grid = require("./HudIconShapes").Grid
 local PlayerNames = require("./PlayerNames")
@@ -28,7 +29,7 @@ local amount = scope:Value(Tipsy.amount())
 local fade = scope:Value(1)
 local bright = scope:Value(false)
 local reduced = scope:Value(player:GetAttribute(T.ReduceMotion) == true)
-local tween = scope:Tween(fade, TweenInfo.new(IND.Fade))
+local tween, setFade = HudTween.new(scope, Fusion.peek(fade), IND.Fade)
 table.insert(
 	scope,
 	player:GetAttributeChangedSignal(T.ReduceMotion):Connect(function()
@@ -82,7 +83,9 @@ local function show(on: boolean)
 	local mine = fadeTurn
 	active = on
 	showing = true
-	fade:set(if on then 0 else 1)
+	local target = if on then 0 else 1
+	fade:set(target)
+	setFade(target)
 	if not on then
 		sample()
 		task.delay(if Fusion.peek(reduced) then 0 else IND.Fade, function()

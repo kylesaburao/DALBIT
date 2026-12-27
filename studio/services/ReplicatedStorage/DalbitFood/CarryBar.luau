@@ -5,6 +5,7 @@
 local HudProps = require("../DalbitPlayer/HudProps")
 local HudLook = require("../DalbitPlayer/HudLook")
 local HudText = require("../DalbitPlayer/HudText")
+local HudTween = require("../DalbitPlayer/HudTween")
 local HudIcons = require("../DalbitPlayer/HudIcons")
 local Fusion = require("../Packages/Fusion")
 local HudFontMetrics = require("../DalbitPlayer/HudFontMetrics")
@@ -211,13 +212,13 @@ function Carry.mount(scope: Scope, props: Props): Bar
 	local previews: { [number]: (Scope, boolean) -> () } = {}
 	if plan.visible then
 		for i, tool in s.slots do
-			local glass = scope:Value(m.Glass)
+			local glass, setGlass = HudTween.new(scope, m.Glass, m.TintSeconds)
 			local slot = scope:New("ImageButton")({
 				Size = UDim2.fromOffset(V.Slot, V.Slot),
 				Position = UDim2.fromOffset((i - 1) * (V.Slot + V.Gap), 0),
-				BackgroundColor3 = scope:Tween(glass, TweenInfo.new(m.TintSeconds)),
+				BackgroundColor3 = glass,
 				[Fusion.OnChange("GuiState")] = function(state: Enum.GuiState)
-					glass:set(
+					setGlass(
 						if state == Enum.GuiState.Press
 							then m.EndPress
 							elseif state == Enum.GuiState.Hover then m.EndHover
