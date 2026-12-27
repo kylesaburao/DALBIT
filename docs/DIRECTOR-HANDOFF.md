@@ -12,9 +12,9 @@ Read [independent validation](reviews/astra-persistent-4437a1708-20261226T054101
 before releasing a change. Keep settlement off. The one gate exception in
 brief 90 was used for the formatter repair at 96f3c98b1.
 
-The user confirmed “Published” on 26 December 2026 after MOONLIGHT synced
-ca0bd6966. Later changes are separate from that publication. Live server
-behavior has not been independently verified.
+The owner confirmed MOONLIGHT publication on 26 December 2026 after the
+brief 90 delivery at c9c66df66. Runtime changes landed through bf18330f9.
+Live server behavior has not been independently verified.
 
 At bf18330f9, 39 High and 15 Medium findings have landed fixes.
 Four High findings remain partial. The disabled goal ledger needs compatible
@@ -40,7 +40,7 @@ limitations still apply. See brief 90 before further place work.
 MOONLIGHT received approved ordering metadata after the test trials.
 Readback found 60 anchors and 220 distinct seats across five devices.
 Only Traffic.CarModel changed in the district graft. The sky mask passed
-with unchanged rows. Owner save and publication remain unconfirmed.
+with unchanged rows.
 Do not publish or modify production data. The owner confirmed Studio API
 access was off for this traffic smoke check. Motion, restart, range and sound wiring passed. Full stream-out was not observed.
 
