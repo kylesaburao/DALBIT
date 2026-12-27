@@ -92,3 +92,33 @@ I compared the release with 4437a1708 using Git, rg and numbered source reads. C
 3. **MOTION-33 · Medium · clearest reproduced client waste.** In rain, `studio/sky/client/RainPlan.luau:364–377` can reuse geometry. `RainPool.luau:118` still queues every carrier and `StreetRain.client.luau:91–110,125–135,166–175` reapplies four properties. The motion reviewer reproduced 80 unchanged slots, hence 320 assignments per level cache hit. Compare write counts and resulting slots through capped reselection, glass movement, fades and hiding. `studio/sky/tests/rainpool.luau:191` explicitly expects repeated shows.
 
 4. **UI-33 · Low · broadest idle reach.** `studio/player/client/TipsyIndicator.client.luau:31,60,149` retains a hidden fade timer. `R/DalbitFood/CarryBar.luau:212–226` adds one per visible slot. `R/Packages/Fusion/Animation/ExternalTime.luau:47–79` calls `change(timer)` each render step, creating four tables (`Graph/change.luau:35–37,61`). Compare idle timer counts and remount churn across interrupted fades, Reduce Motion and hover. Keep pinned Fusion untouched.
+
+## Brief 90 fourth batch against 03de76171
+
+These are offline comparisons. Implementers counted calls and compared outputs under matched inputs. See [independent source and test reviews](review-fourth.md). Operation counts alone cannot establish elapsed time, server load, frame rate or live frequency.
+
+| Finding | Before and after | Remaining work |
+| --- | --- | --- |
+| FOOD-10 / VD-24 | Five warm passes over 73 tagged ledges each went from 5,329 array positions to 146 map reads and 73 inserts. View sorts went from five to two. | Discovery and seat refresh remain. Six total sorts still run, including candidate and diff sorts. |
+| MOTION-12 | A fully blocked fitted search avoided 2,103,984 vector records by calculation from 2,736 measured plans times 769 records. The reviewer matched all 18,009 poses and motion results across nine routes. | Still 700,416 intervals, 8,208 poses and 2,736 mock blocks for first-hit rejection. Rejection at chord 17 gave 49,248 poses and 43,776 blocks. Open ground kept one plan, 256 intervals, 38 poses and 36 blocks. |
+| MOTION-49 | With two distant cars, glide sampling went from 43 poses to one on a warm check. No cars still required zero. | Cold checks need 43 poses. Both populated checks retained 86 chord tests and a fresh blocker decision. |
+| MOTION-33 | At both X=8 and X=16, 80 conversions, 80 shows and 320 modeled property writes became zero on stable hits. | Cell and height changes still cost 240 and 150 modeled writes. Geometry selection and nearby glass discovery remain. |
+| UI-33 | Indicator plus 0, 1 or 10 mounted slots implied 1, 2 or 11 resting timers and 4, 8 or 44 work tables per render from source. Controller tests found zero timers once settled. | Simultaneous transitions still use 1, 2 or 11 timers, a scope per burst, observer propagation and a delay per distinct goal. No engine allocation counts. |
+| ACCOUNT-04 / VD-08 | For 40 players with either one or 1,000 grants, 40 idle merges became zero. Ten pending profiles required ten merges. The reviewer reproduced both histories. | Still 400 shift visits and 40 encodes. Initial 40 sends and zero repeat sends unchanged. |
+| ACCOUNT-15 | A batch of 20 unrelated updates went from one public payload and hint pair per event to zero. Three mixed updates sent one payload and no hints. | All 20 reads and section calls remain. Public equality and changed snapshots cost work. Stale SWAP replies remain forced. |
+
+### Ledge fixture
+
+Ran Luau scratch copies of TableSurfaces, Tables, TableWatch, LedgeSpots and FoodTablets from git show at 03de76171 and 93c449993. Both ran syncPlaceTablets and notes six times on 73 reverse-ordered synthetic tagged ledges with no tablet places or players. Stubbed Roblox services, item and job boundaries, unrelated module loads and side effects. Counted calls around real table.find (positions derived from hit index or full miss length), membership reads and writes, table.sort and ordered dispatch.
+
+Each warm pass (1–5) used 73 append searches covering 2,628 positions and 73 prune searches covering 2,701 before. After, 73 append and 73 prune map reads plus 73 inserts. Cold pass had no prune checks on either version. Ledge and surface view sorts fell from 3 and 2 to 1 and 1 per pass. Total observed sorts fell from 9 to 6 including two LedgeSpots diff sorts and one each for candidate surfaces and place groups, even when empty.
+
+Both dispatched exactly Ledge_01 through Ledge_73 on every pass. With fixture ClearAfter=1, added one loose item at t=2, posted job 1 at 3, replaced the same key's anchor at 4, observed drop before job 2 posted at 5. A late completion for 1 did nothing, job 2 removed the item once, and duplicate completion did nothing. Event and order logs matched byte for byte. No engine, CPU or allocation measurement. Tag discovery and seat rebuilding remain.
+
+### Additional recurring work
+
+- DIR-05 / UI-14 / VP-25 resolves each distinct guard owner once per scan, even when absent. At 60 Building edges plus two park edges with both roots present, this implies 62 to two path splits and 128 to six hierarchy lookups. The fixture verified identical publications on removal, return and replacement. Every edge still participates in each scan.
+- SHOW-09 used real WetSteps with simulated services and 40 characters over two rainy rounds. Filter assignments, roof rays, mask calls on forced misses and clock reads each went from 80 to zero indoors and 80 to 40 with half outdoors. Returning to an eligible area refreshes cover immediately. Rapid crossings can incur extra probes. Floor and area checks remain.
+- FOOD-26 depends on active grill occupancy and correct attribute refresh through cut, burn and replacement. MOTION-18 still publishes Near continuously. Booking-time sampling alone changes the published contract. Neither was changed.
+
+The profile implementer ran the same WorkView fixture against 03de76171 and d67c1f34a with a deterministic encoder. All 402 payloads matched byte for byte, including failure and mutation cases. The separate GoalsRun comparison against 08ceaa842 matched final payload, hint, sections and rewards. The 20-event batch reduced both sends and hint pairs from 20 to zero. The three-event mixed batch reduced sends from three to one and hint pairs from three to zero. Neither batch issued a grant.

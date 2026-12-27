@@ -12,43 +12,32 @@ Read [independent validation](reviews/astra-persistent-4437a1708-20261226T054101
 before releasing a change. Keep settlement off. The one gate exception in
 brief 90 was used for the formatter repair at 96f3c98b1.
 
-The owner confirmed MOONLIGHT publication on 26 December 2026 after the
-brief 90 delivery at c9c66df66. Runtime changes landed through bf18330f9.
-Live server behavior has not been independently verified.
+The owner's confirmed publication covers runtime through bf18330f9. The next
+candidate through 8a3d76775 is a separate delivery. No Roblox publication,
+production data changes, settlement or goal migration were authorized.
+See [validation](reviews/astra-persistent-4437a1708-20261226T054101Z/validation-fourth.md),
+[reviews and Play](reviews/astra-persistent-4437a1708-20261226T054101Z/code-review.md#fourth-batch-at-03de76171),
+[grant replay](reviews/astra-persistent-4437a1708-20261226T054101Z/grant-replay.md) and
+[comparisons](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md).
+No live performance measurement.
 
-At bf18330f9, 39 High and 15 Medium findings have landed fixes.
-Four High findings remain partial. The disabled goal ledger needs compatible
-writers, overlap and retry evidence across rollout and rollback before
-activation. Honor incomplete legacy progress once on legitimate completion.
-Both DJ settlement findings retain an activation hold. A fully blocked
-summon still generates every path. The [impact ranking](reviews/astra-persistent-4437a1708-20261226T054101Z/triage.md)
-covers all 525 rows. Prioritize meaningful performance work over minor bugs.
-See [review evidence](reviews/astra-persistent-4437a1708-20261226T054101Z/code-review.md)
-and [offline comparisons](reviews/astra-persistent-4437a1708-20261226T054101Z/performance-ideas.md).
-No live speedup has been established.
+The updated register covers 525 consolidated rows. High has 39 fixed and
+four partial. Medium has 21 fixed and three partial. Low has three fixed.
+Performance overlaps these counts with nine fixed, four partial and 86
+untouched. Keep the impact ranking ahead of severity alone. Continue
+the unresolved grant retry protocol, compatible rollback and DJ ballot
+settlement work. Preserve known payments and the decision to honor
+incomplete legacy progress once on legitimate completion. The refusal
+guard only applies while evidence survives. Do not activate either driver.
 
-TestPlace2 has the sky-car infrastructure. TestPlace3 lacks it and has six
-unmapped ScratchNeedle modules. The repeat Gust ride retained the occupied
-seat through descent and cleared the weld and occupant after landing. The
-lobby refused an obstructed summon directly. The lawn allowed one.
-TestPlace verified lounge vacancy and a shift start with saving unavailable.
-TestPlace3 verified standing and seated cart orders and UMBRA pickup and
-return. TestPlace2 verified tea delivery. Both received the approved ordering
-metadata before MOONLIGHT. Earlier multiplayer, live store and settlement
-limitations still apply. See brief 90 before further place work.
-
-MOONLIGHT received approved ordering metadata after the test trials.
-Readback found 60 anchors and 220 distinct seats across five devices.
-Only Traffic.CarModel changed in the district graft. The sky mask passed
-with unchanged rows.
-Do not publish or modify production data. The owner confirmed Studio API
-access was off for this traffic smoke check. Motion, restart, range and sound wiring passed. Full stream-out was not observed.
-
-At handoff, Rojo 7.8.1 on port 34872 and auto-pull used command session
-97069. TestPlace and TestPlace2 disconnected and stopped. TestPlace3
-disconnected but automatic approval review declined stopping its server
-on 34875. Check the live process before reusing the port. TestPlace3 has
-an older district. TestPlace2's plan also differs from MOONLIGHT.
+The director coordinated b1 accounts, b2 motion and b3 dining. Rojo 7.8.1
+and auto-pull started in command session 39055. TestPlace disconnected
+and its server stopped. TestPlace2 disconnected. Automatic approval review
+refused stopping its server on 34873. Verify live processes on resume.
+TestPlace2 has sky-car infrastructure and a mask. TestPlace3 has neither,
+lacks DalbitFoodMeshes and has six extra ScratchNeedle modules. Their road
+plans differ from MOONLIGHT. The preceding approved order metadata is
+unchanged. TestPlace has the Building only.
 
 The user said “Set a standing rule to default to the newest ROJO version.”
 See docs/ops/rojo.md. Verify all processes, versions and Studio locks on resume.
