@@ -141,6 +141,41 @@ local function scanGlide(plan: SkyCarPath.Plan): ({ number }, { number }, number
 end
 
 -- ---------------------------------------------------------------- tests
+test("packed coordinates and flat distances match vector samples through touchdown", function()
+	local below = pad("below", A.bay, v(A.pos.x, P.pos.y, A.pos.z), A.out, A.climb)
+	local sink = SkyCarPath.plan(A, below, C, A.out, true)
+	for _, p in { planOf(P, B), planOf(A, B), planOf(A, below), planOf(A, A), sink } do
+		local n = #p.arcs - 1
+		check(#p.points == 2 * #p.arcs and #p.flats == #p.arcs, "sample count")
+		check(if p == sink then n == -1 else n > 0, "vertical-only skips sampling")
+		local prev: Vec? = nil
+		local total = 0
+		for i = 0, n do
+			local s = i / n
+			local w = 1 - s
+			local a, b, c, d = w * w * w, 3 * w * w * s, 3 * w * s * s, s * s * s
+			local point = SkyCarVec.add(
+				SkyCarVec.add(
+					SkyCarVec.add(SkyCarVec.scale(p.p0, a), SkyCarVec.scale(p.p1, b)),
+					SkyCarVec.scale(p.p2, c)
+				),
+				SkyCarVec.scale(p.p3, d)
+			)
+			if prev ~= nil then
+				total += SkyCarVec.len(SkyCarVec.flat(SkyCarVec.sub(point, prev)))
+			end
+			check(p.points[2 * i + 1] == point.x and p.points[2 * i + 2] == point.z, "packed point " .. i)
+			check(p.flats[i + 1] == total, "flat distance " .. i)
+			prev = point
+		end
+		check(p.planLength == total, "total flat distance")
+		local final = SkyCarPath.pose(p, SkyCarPath.duration(p))
+		near(final.pos, above(p.to.pos, C.HoverLow), EPS, "touchdown")
+		near(final.look, SkyCarPath.restLook(p), EPS, "rest heading")
+		near(final.up, UP, EPS, "level at rest")
+	end
+end)
+
 test("every seam is continuous in position, heading and bank, with no speed; the glide has no jump", function()
 	for _, pair in { { A, B }, { B, A }, { A, P }, { P, B } } do
 		local plan = planOf(pair[1], pair[2])
