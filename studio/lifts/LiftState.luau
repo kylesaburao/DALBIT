@@ -30,8 +30,9 @@
 --   LiftState.new() -> Runtime                    the record, empty and not started
 --   LiftState.waitFor(done, deadline) -> boolean  waits until done() or the os.clock deadline, polling every Scan
 --   LiftState.stateOf(car) -> State               the car's Dispatch.state
---   LiftState.aboardIn(car) -> { [Model]: BasePart }   everyone aboard car (LiftBodies.aboardIn, at the car's floor);
---       while a moving car (Kit.Lifts.Kind.Moving) rides, the players aboard as it started (car.boarded) who are still
+--   LiftState.aboardIn(car, roster?) -> { [Model]: BasePart }   everyone aboard car (LiftBodies.aboardIn, at the car's floor);
+--       roster supplied only during a synchronous scan, otherwise read afresh.
+--       While a moving car (Kit.Lifts.Kind.Moving) rides, the players aboard as it started (car.boarded) who are still
 --       live characters: their clients carry them with the gliding car, which the server leaves at its start floor
 --   LiftState.callKey(service, floor, dir) -> string   a party call's key (LiftDepart's joinCall, LiftLoop's HallServed)
 --   LiftState.shuffled(S) -> { Bank }             the banks 6a's tickets ride, in a random order
@@ -144,7 +145,7 @@ end
 
 -- everyone aboard car: model -> root (LiftBodies.aboardIn, at the car's floor); while a moving car rides, its boarded
 -- players still live (in the game, alive, on the same character)
-function LiftState.aboardIn(car: Car): { [Model]: BasePart }
+function LiftState.aboardIn(car: Car, roster: { Player }?): { [Model]: BasePart }
 	local boarded = car.boarded
 	if car.bank.kind == L.Kind.Moving and boarded ~= nil and Dispatch.state(car.bank.d, car.name).riding then
 		local out: { [Model]: BasePart } = {}
@@ -157,7 +158,7 @@ function LiftState.aboardIn(car: Car): { [Model]: BasePart }
 		end
 		return out
 	end
-	return LiftBodies.aboardIn(car.cab, car.shaft, car.at, car.bank.levels[car.at], car.bank.frame)
+	return LiftBodies.aboardIn(car.cab, car.shaft, car.at, car.bank.levels[car.at], car.bank.frame, roster)
 end
 
 function LiftState.stateOf(car: Car): State

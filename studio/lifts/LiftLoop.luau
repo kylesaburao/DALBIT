@@ -3,7 +3,7 @@
 -- values and LiftRequest): each Heartbeat the Scan and the NPC tickets every Scan s, then each bank's arrivals, its
 -- dispatch's step and events, its cars' state attributes and buttons and its call panels; and a client's LiftRequest.
 -- Each call takes the shared record (S: LiftState.Runtime) as its first argument; this module keeps none of its own.
---   LiftLoop.heartbeat(S)                   one Heartbeat (Lifts.start connects it)
+--   LiftLoop.heartbeat(S)                   one Heartbeat (Lifts.start connects it), one player roster per synchronous Scan
 --   LiftLoop.onRequest(S, player, car, action, floor)   LiftRequest's handler (Lifts.start connects it)
 --   LiftLoop.publish(S, car)                car's state attributes and its panel's buttons, each set only when it
 --                                           changes (a moving car's GlideFrom and GlideTo while it rides: RideStart
@@ -193,8 +193,9 @@ end
 -- closing doorway (blocked: a body in the doorway whose root is not in the Cab)
 local function scan(S: Runtime)
 	local inCar: { [Player]: string } = {}
+	local roster = Players:GetPlayers()
 	for _, car in S.cars do
-		local riders = aboardIn(car)
+		local riders = aboardIn(car, roster)
 		Dispatch.occupied(car.bank.d, car.name, next(riders) ~= nil)
 		car.npcs = false
 		local players = false
@@ -219,7 +220,7 @@ local function scan(S: Runtime)
 			Dispatch.blocked(car.bank.d, car.name, S.now())
 		end
 	end
-	for _, player in Players:GetPlayers() do
+	for _, player in roster do
 		if player:GetAttribute(L.PlayerAttribute) ~= inCar[player] then
 			player:SetAttribute(L.PlayerAttribute, inCar[player])
 		end
