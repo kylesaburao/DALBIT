@@ -8,7 +8,8 @@
 --                               house's (it becomes the held deck, the hand-back fade starts again toward it, and neither
 --                               deps.onFilled nor deps.onLouder is called). Otherwise: a Blend or Cut event is told to the owners of both decks (the pair, B2B
 --                               included), starts a HYPE on CLEAN, and calls deps.onRated(deck, rating, owners) (MixLine pays
---                               the JOB), once per loaded song: a rated blend spends both decks' loads (their load serials), so a blend into
+--                               the JOB). A coincident incoming louder change settles first and only owners still on the decks
+--                               score. Feedback and scoring run once per loaded song: a rated blend spends both decks' loads (their load serials), so a blend into
 --                               a load a rated blend already went into or out of (the handed house track, a song just faded
 --                               out) is a re-blend and none of this happens; a change of the louder deck
 --                               that holds Judge.HoldSeconds (at once from none) calls deps.onLouder; Silence.FillSeconds of
@@ -124,12 +125,12 @@ end
 -- a blend is rated once per loaded song: a rated blend spends both the incoming and the outgoing load, so one into a load a
 -- rated blend already went into or out of (the handed house track, a song just faded out) is a re-blend, and is neither told,
 -- hyped nor reported
-local function rated<P>(core: Core<P>, deps: Deps<P>, event: MixJudge.Event)
+local function rateLoad<P>(core: Core<P>, event: MixJudge.Event): { P }?
 	local env = core.env
 	local id: MixNames.DeckId = event.incoming
 	local rating: MixNames.RatingName = event.rating
 	if core.blendedLoad[id] == core.loadSerial[id] then
-		return
+		return nil
 	end
 	core.blendedLoad[id] = core.loadSerial[id]
 	core.blendedLoad[event.outgoing] = core.loadSerial[event.outgoing]
@@ -144,7 +145,7 @@ local function rated<P>(core: Core<P>, deps: Deps<P>, event: MixJudge.Event)
 			end
 		end
 	end
-	deps.onRated(id, rating, owners)
+	return owners
 end
 
 -- the deck the house fill goes onto: a stopped one (A first), else the quieter
@@ -226,19 +227,27 @@ end
 
 -- the louder deck changes once the levels have read the new one for Judge.HoldSeconds (at once from none), so a level wobbling
 -- at Silence.Audible through a moving crossfader does not flip it
-local function watchLouder<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [string]: MixJudge.DeckLevels })
+local function watchLouder<P>(
+	core: Core<P>,
+	now: number,
+	levels: { [string]: MixJudge.DeckLevels }
+): (boolean, MixNames.DeckId?)
 	local reading: MixNames.DeckId? = MixJudge.louderOf(levels[Deck.A].level, levels[Deck.B].level)
 	if reading == core.state.louder then
 		core.louderNext, core.louderSince = nil, nil
-		return
+		return false, nil
 	end
 	if core.louderSince == nil or reading ~= core.louderNext then
 		core.louderNext, core.louderSince = reading, now
 	end
 	local since = core.louderSince :: number
 	if core.state.louder ~= nil and now - since < MixConfig.Judge.HoldSeconds then
-		return
+		return false, nil
 	end
+	return true, reading
+end
+
+local function changeLouder<P>(core: Core<P>, deps: Deps<P>, reading: MixNames.DeckId?)
 	core.state.louder = reading
 	core.louderNext, core.louderSince = nil, nil
 	deps.onLouder(reading)
@@ -250,10 +259,28 @@ local function judgeAndWatch<P>(core: Core<P>, deps: Deps<P>, now: number)
 		then deps.step
 		else MixJudge.step
 	local event = step(core.judge, sample)
-	if event ~= nil then
-		rated(core, deps, event)
+	local owners = if event ~= nil then rateLoad(core, event) else nil
+	local changed, reading = watchLouder(core, now, levels)
+	if event ~= nil and owners ~= nil and changed and reading == event.incoming then
+		-- The line can renew or close the turn here. Keep only sampled players still holding the decks.
+		changeLouder(core, deps, reading)
+		local projected = Core.playersOf(core)
+		for i = #owners, 1, -1 do
+			if table.find(projected, owners[i]) == nil then
+				table.remove(owners, i)
+			end
+		end
+		if #owners > 0 then
+			deps.onRated(event.incoming, event.rating, owners)
+		end
+	else
+		if event ~= nil and owners ~= nil then
+			deps.onRated(event.incoming, event.rating, owners)
+		end
+		if changed then
+			changeLouder(core, deps, reading)
+		end
 	end
-	watchLouder(core, deps, now, levels)
 	watchSilence(core, deps, now, levels)
 end
 

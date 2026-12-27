@@ -409,7 +409,7 @@ do
 end
 print("PASS teardown with independent expiry")
 
--- The judge reports a blend before the louder-deck change commits the handover.
+-- Exercise a grade that arrives before handover, including cancellation.
 local ratings: { N.RatingName } = { N.Rating.Clean, N.Rating.Rough }
 for _, candidate in { false, true } do
 	local job = if candidate then JOB else Rig.job
@@ -485,3 +485,105 @@ do
 	eq(r.seen.mine[2].setJobs, Rig.job, "first incoming JOB retained")
 end
 print("PASS default handover without a pending ballot")
+
+-- A single cut can close the judge's hold and the louder hold on the same sample.
+local Decks = require("./fixtures/MixDecksRig")
+local function transition(r: typeof(setup(true, false)), pair: boolean, rating: N.RatingName)
+	local host = { UserId = 1 }
+	local guest = if pair then { UserId = 5 } else nil
+	return Decks.crossfade(host, guest, {
+		grade = if rating == N.Rating.Smooth then nil else rating,
+		louder = function(h)
+			r.line.onLouder(B)
+			if r.line.tenure() == nil then
+				Decks.own(h, nil, nil)
+			end
+		end,
+		rated = function(grade, players)
+			eq(grade, rating, "boundary grade")
+			local ids = {}
+			for _, player in players do
+				table.insert(ids, player.UserId)
+			end
+			r.line.onRated(B, grade, ids)
+		end,
+	})
+end
+
+local cleanGrades = table.concat(table.create(Turn.Songs, N.Rating.Clean), N.Words.GradeSeparator)
+local boundaryRatings: { N.RatingName } = { N.Rating.Smooth, N.Rating.Clean, N.Rating.Rough }
+for _, candidate in { false, true } do
+	local job = if candidate then JOB else Rig.job
+	for _, pair in { false, true } do
+		local members: { number } = if pair then { 1, 5 } else { 1 }
+		for index = 1, #boundaryRatings do
+			local rating: N.RatingName = boundaryRatings[index]
+			for _, ballot in { false, true } do
+				local r = setup(candidate, pair)
+				if not ballot then
+					r.verdict(false)
+				end
+				local old: { [number]: string } = {}
+				for _, id in members do
+					old[id] = assert(r.line.seatOf(id).token, "missing outgoing seat")
+				end
+				local h = transition(r, pair, rating)
+				eq(#h.rated, 1, "one shared grade")
+				if candidate and ballot then
+					eq(r.results[old[1]], nil, "premature result")
+					r.verdict(false)
+				end
+				for _, id in members do
+					local card = r.seen.mine[id]
+					eq(card.setGrades, cleanGrades, "outgoing grade history")
+					eq(card.setWord, N.SetWord.GreatSet, "outgoing grade")
+					eq(card.setJobs, job * Turn.Songs, "outgoing pay")
+					assert(old[id] ~= r.line.seatOf(id).token, "booking did not renew")
+					if candidate then
+						eq(r.results[old[id]].word, N.SetWord.GreatSet, "old booking credit")
+					end
+				end
+				if not candidate then
+					eq(#r.seen.bumps, #members, "good sets")
+					eq(#r.seen.rated, #members, "goal notifications")
+					if ballot then
+						r.verdict(false)
+					end
+				end
+				for song = 1, Turn.Songs do
+					if song > 1 then
+						r.line.onLouder(A)
+					end
+					r.clock.now += Turn.OnAirSeconds
+					r.line.tick()
+				end
+				r.line.onLouder(B)
+				for _, id in members do
+					local card = r.seen.mine[id]
+					eq(card.setGrades, rating, "one successor grade")
+					eq(card.setJobs, if rating == N.Rating.Rough then 0 else job, "one successor JOB")
+				end
+			end
+		end
+	end
+	local paused = setup(candidate, false)
+	paused.line.setClosed(true)
+	eq(#transition(paused, false, N.Rating.Clean).rated, 0, "paused line credited")
+	local passed = setup(candidate, false)
+	local old = passed.live[1]
+	transition(passed, false, N.Rating.Smooth)
+	local current = passed.live[1]
+	passed.verdict(true)
+	if candidate then
+		eq(passed.results[old].forfeit, true, "old ballot")
+		eq(passed.results[current].forfeit, false, "successor ballot")
+		eq(passed.seen.mine[1].setJobs, job * Turn.Songs, "old ballot JOBs")
+	end
+end
+do
+	local refused = setup(true, false)
+	refused.options.renew = false
+	eq(#transition(refused, false, N.Rating.Clean).rated, 0, "refused renewal credited")
+	refused.verdict(false)
+end
+print("PASS same-sample rollover grades and JOBs")
