@@ -46,16 +46,17 @@ module. Never hand-edit it.
 
 ## Recipes (the builder's standing yes within its brief)
 
-**Build the shell**: build into `Workspace.Dalbit.Building` one system per
-call from a fresh clone, and compare the whole folder with an unparented
-`Build.building` of the same clone and with `studio/snapshots/building.sums`:
+**Build the shell in isolation.** For a single-system experiment, use an
+unparented Folder. For example, `Build.system(root, "Stair")` constructs the
+stair in local coordinates. Never remove or rebuild a system in the live
+`Workspace.Dalbit.Building`.
 
-```lua
-local c = game.ServerStorage.DalbitBuild:Clone()
-local Build, S = require(c.Build), require(c.Snapshot)
-local f = Build.system(workspace.Dalbit.Building, "Stair")  -- after destroying the old system folder
-return S.rows(workspace.Dalbit.Building, false, require(c.Kit).Building)
-```
+For a live change, follow the Building graft recipe below. Build the complete
+kit in a separate, unparented Folder named `Building`. Finish with
+`Build.onFrame(root)` exactly once after motion, as `Build.building` already
+does. Compare the planned paths and every trial page against the expected
+changes before applying. Reserve the parented sibling `Building_Kit` for
+the whole swap below. Rebuild the sky mask after all swaps.
 
 **Rebuild the slice** in the place (it changes the place; the standing yes
 covers it):
@@ -269,24 +270,66 @@ context, the district) writes a new swap stamp (`DalbitBuild.SwapStamp`) on
 the new root as its last step.
 
 ```lua
--- call 2, in place of Seoul's: the district; spawn first, then this once status reads done
-local ctx, S = _G.seoulTree.DalbitContext, require(_G.seoulTree.DalbitBuild.Snapshot)
-local L = require(_G.seoulTree.DalbitBuild.Kit).Lifts
-local name = string.split(L.Floors[L.STREET].lobby, ".")[1]
--- before this call: local kit = Instance.new("Folder"); kit.Name = name; _G.kit = kit
--- require(ctx.Build5o).spawn("district", kit)
-local kit, live = _G.kit, workspace[name]
+-- call 2a after call 1 above
+local tree = _G.seoulTree
+local B = require(tree.DalbitContext.Build5o)
+local kit = Instance.new("Folder")
+kit.Name = require(tree.DalbitBuild.Kit).WorldRoots.District
+_G.districtKit = kit
+return B.spawn(B.Kinds.district, kit)
+```
+
+```lua
+-- call 2b: check the same job until done
+local B = require(_G.seoulTree.DalbitContext.Build5o)
+assert(_G.Build5oJobs[B.Kinds.district].folder == _G.districtKit, "district job superseded")
+return B.status(B.Kinds.district)
+```
+
+Proceed only when this job reads done. Both Gust and Site use the same
+district root. The street lobby path depends on the arrival choice.
+
+```lua
+-- call 2c: read-only plan and trial
+local tree = _G.seoulTree
+local ctx, S = tree.DalbitContext, require(tree.DalbitBuild.Snapshot)
+local name = require(tree.DalbitBuild.Kit).WorldRoots.District
+local kit, live = _G.districtKit, workspace[name]
 local plan = require(ctx.SeoulGraft).plan(live, kit,
   { Snapshot = S, cap = require(ctx.DistrictPlan).GROUND.D.chunk })
+_G.districtPlan = plan
+_G.trialPages = S.diffPages(live, kit, false)
+return table.concat({
+  "paths: " .. table.concat(plan.paths, " | "),
+  "refused: " .. table.concat(plan.refused, " | "),
+  "gaps: " .. table.concat(plan.gapUnits, " | "),
+  require(ctx.Build5o).counts(kit),
+  _G.trialPages[1],
+}, "\n")
+```
 
--- call 3: as Seoul's, with no stamp
-local result = require(ctx.SeoulGraft).apply(plan,
-  { Snapshot = S, cap = plan.livePrint.cap, storage = game.ServerStorage, label = "<turn>_District" })
+Read every remaining `_G.trialPages[i]` in order. Stop the graft on any
+missing page, unexpected path or difference, gap, unanchored part or refusal.
+Follow step 4 for a whole-root change or refusal.
+
+```lua
+-- call 3: apply the reviewed plan without a Seoul version stamp
+local tree, plan = _G.seoulTree, _G.districtPlan
+local result = require(tree.DalbitContext.SeoulGraft).apply(plan, {
+  Snapshot = require(tree.DalbitBuild.Snapshot),
+  cap = plan.livePrint.cap,
+  storage = game.ServerStorage,
+  label = "<turn>_District",
+})
+_G.seoulResult = result
+return tostring(result.equal) .. " moves " .. #result.moves .. " differs " .. #result.differs
+  .. " refused " .. table.concat(result.refused, " | ") .. " failed " .. tostring(result.failed)
 ```
 
 **The Building: the same chunk route, with references kept right.** Steps 1 and 3 to 6
-and 8 of the Seoul route hold, with no stamp. The section is `Workspace.Dalbit.Building`;
-the kit is `Build.building` of a fresh clone into an unparented Folder named `Building`
+and 8 of the Seoul route hold. Omit the Seoul version `stamp` argument. When units move,
+`apply` writes the swap stamp on `Workspace.Dalbit.Building` itself.
+The kit is `Build.building` of a fresh clone into an unparented Folder named `Building`
 (one call per group, as "Build the fit-out and swap"), never a parented or differently
 named one, since the fingerprint compares paths from the section's name. `cap` is
 `SeoulGraft.BUILDING_CAP`. The expected list is `git log <last-live-sha>..main --
