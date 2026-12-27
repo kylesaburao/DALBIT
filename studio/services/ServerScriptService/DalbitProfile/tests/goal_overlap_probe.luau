@@ -151,6 +151,7 @@ local function join(store: Store, id: string, outage: boolean?, localOnly: boole
 	})
 	local payloads: { Types.Payload } = {}
 	local hints: { string } = {}
+	local expectingStale = false
 	local run = GoalsRun.new(rules, {
 		api = {
 			Kind = Api.Kind,
@@ -185,6 +186,10 @@ local function join(store: Store, id: string, outage: boolean?, localOnly: boole
 			fn()
 		end,
 		say = function(reason, message)
+			if expectingStale and reason == GoalsRun.reasons.Stale then
+				expectingStale = false
+				return
+			end
 			if outage and reason == GoalsRun.reasons.NoView then
 				return
 			end
@@ -237,6 +242,11 @@ local function join(store: Store, id: string, outage: boolean?, localOnly: boole
 		run = run,
 		payloads = payloads,
 		hints = hints,
+		staleSwap = function(day: number)
+			expectingStale = true
+			run.request(player, N.Action.Swap, S.Night, day)
+			assert(not expectingStale, "stale SWAP warned")
+		end,
 		flush = function()
 			return saves.flush(player, state)
 		end,
@@ -407,7 +417,8 @@ assert(
 )
 assert(a.flush())
 assert(read(store).sections[N.Section.Saved].state.tonight.slots[S.Night].goals[1].have == 1, "uncovered song flushed")
-assert(#a.payloads == #a.hints and #a.hints >= 3, "published payload and work hint")
+assert(#a.hints == 2 and a.hints[1] ~= "", "only open and cleared Work hints")
+assert(#a.payloads == 4, "initial, meal, song and other writer projections")
 a.close()
 print("PASS goal save failure, callback rerun and uncovered song")
 local results = {
@@ -557,8 +568,13 @@ local function sources()
 	assert(#entries == count, "repeated delivery before rollover")
 	assert(performer.flush())
 	offset = C.Day.WeekDays
+	local yesterday = performer.payloads[#performer.payloads].view.day
 	assert(run.load(player), "week advanced")
 	assert(performer.flush())
+	local views, hints = #performer.payloads, #performer.hints
+	performer.staleSwap(yesterday)
+	assert(#performer.payloads == views + 1 and #performer.hints == hints, "only stale reply forced")
+	assert(performer.payloads[views + 1].view.day == yesterday + offset, "current draw")
 	deliver()
 	assert(#performer.state.session.ledger.entries == 0, "no duplicate source rebound after rollover")
 	run.setRated(player, { token = "next-booking", at = now() })

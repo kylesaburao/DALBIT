@@ -23,6 +23,7 @@
 -- Ledger sessions submit immutable events. A refresh replaces the projection without saving.
 -- Legacy sessions pay fixed rewards with api.grantFixed, WITH FRIENDS with
 -- api.grantPlay. The saved section is { state, hidden, flight, purchases? } (GoalsNames.Field). Types: Deps, Run.
+local Sections = require("../../ReplicatedStorage/DalbitProfile/ProfileSections")
 local Ledger = require("../../ReplicatedStorage/DalbitGoals/GoalLedger")
 local Decode = require("../../ReplicatedStorage/DalbitGoals/GoalDecode")
 local GoalsContext = require("./GoalsContext")
@@ -90,6 +91,9 @@ end
 function GoalsRun.new(rules: Rules, deps: Deps): Run
 	local api, N, C = deps.api, rules.Names, rules.Config
 	local entries: { [Who]: Entry } = {}
+	-- Last successful deliveries belong to this run and session, independent of private saves.
+	type Display = { session: string?, payload: GoalsTypes.Payload?, text: string?, id: string? }
+	local sent: { [Who]: Display } = {}
 	type Input = {
 		sourceAt: number?, -- a deferred rating targets its original period only in ledger mode
 		at: number,
@@ -126,23 +130,34 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		return GoalsContext.build(rules, view, player.UserId, at, deps.daySeconds, deps.sets)
 	end
 
-	local function publish(player: Who, entry: Entry)
-		deps.publish(player, GoalsText.payload(rules, entry.state, entry.hidden))
+	local function needsInitialDisplay(player: Who): boolean
+		local last = sent[player]
+		return last.payload == nil or last.text == nil
 	end
 
-	local function display(player: Who, entry: Entry)
-		publish(player, entry)
-		local workText, workId = GoalsText.work(rules, entry.state)
-		deps.setWork(player, workText, workId)
+	local function display(player: Who, entry: Entry, forceReply: boolean?)
+		local last = assert(sent[player], "missing goals display session")
+		local payload = GoalsText.payload(rules, entry.state, entry.hidden)
+		if forceReply == true or not Sections.equal(payload, last.payload) then
+			local snapshot = Sections.copy(payload)
+			deps.publish(player, payload)
+			last.payload = snapshot
+		end
+		local text, id = GoalsText.work(rules, entry.state)
+		if text ~= last.text or id ~= last.id then
+			deps.setWork(player, text, id)
+			last.text, last.id = text, id
+		end
 	end
-	local function save(player: Who, entry: Entry)
+
+	local function save(player: Who, entry: Entry, forceReply: boolean?)
 		api.setSection(player, N.Section.Saved, {
 			[N.Field.State] = entry.state,
 			[N.Field.Hidden] = entry.hidden,
 			[N.Field.Flight] = entry.flight,
 			[N.Field.Purchases] = if next(entry.purchases) ~= nil then entry.purchases else nil,
 		})
-		display(player, entry)
+		display(player, entry, forceReply)
 	end
 
 	local function pay(player: Who, rewards: { Reward })
@@ -314,6 +329,9 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		local page = projection(player)
 		local advance = page == nil or page.state.tonight.day < today
 		if #queue == 0 and entries[player] ~= nil and not advance then
+			if needsInitialDisplay(player) then
+				return refresh(player)
+			end
 			return entries[player]
 		end
 		for _, signal in queue do
@@ -339,6 +357,9 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		end
 		local entry: Entry? = entries[player]
 		if entry ~= nil and input == nil and sessions[player] == nil then
+			if needsInitialDisplay(player) then
+				display(player, entry)
+			end
 			return entry
 		end
 		local view = api.read(player)
@@ -385,6 +406,10 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		end
 		pending[player] = nil
 		bufferedIds[player] = nil
+		local last = sent[player]
+		if last == nil or last.session ~= view.sessionId then
+			sent[player] = { session = view.sessionId }
+		end
 		if view.goalLedger == true then
 			return ledgerReceive(player, view, queue)
 		end
@@ -534,7 +559,7 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 			elseif action == N.Action.Swap and slot ~= nil then
 				if shownDay ~= entry.state.tonight.day then
 					deps.say(REASON.Stale, "DalbitGoals.GoalsRun: stale SWAP")
-					display(player, entry)
+					display(player, entry, true)
 					return
 				end
 				receive(player, { at = deps.now(), swap = slot })
@@ -556,9 +581,9 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 				deps.say(REASON.Stale, "DalbitGoals.GoalsRun: refreshed an expired SWAP without spending it")
 				if entry.state.tonight.day ~= today then
 					rules.GoalRules.ensure(entry.state, ctx.now, ctx)
-					save(player, entry)
+					save(player, entry, true)
 				else
-					publish(player, entry)
+					display(player, entry, true)
 				end
 				return
 			end
@@ -581,6 +606,7 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		accepted[player] = nil
 		sessions[player] = nil
 		entries[player] = nil
+		sent[player] = nil
 		pending[player] = nil
 		bufferedIds[player] = nil
 		meals[player] = nil
