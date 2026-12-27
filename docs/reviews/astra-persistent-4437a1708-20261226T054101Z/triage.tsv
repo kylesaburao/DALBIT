@@ -1,6 +1,6 @@
 Impact	Original IDs	Severity	Category	Audit confidence	Trigger and consequence at audit or follow-up
 A	ACCOUNT-16	High	Reliability	Confirmed	Completing a shift started before purchase rejection can permanently unlock a paid role for free.
-A	ACCOUNT-17, VD-13	High	Reliability	Confirmed	A late save from an older session can overwrite newer saved goal progress.
+A	ACCOUNT-17, VD-13	High	Reliability	Confirmed	Concurrent default writers lose progress in either order. After grant eviction, a lost response can also replay base meal awards in either mode.
 A	ACCOUNT-48	Medium	Reliability	Confirmed	Recovering the giver first during legacy gift repair can credit one payment twice.
 A	BUILD-05	Medium	Reliability	Confirmed	Following the isolated stair recipe removes the live stair and rebuilds it over a thousand studs away.
 A	CITY-02	Medium	Bug	Confirmed	The GUST district recipe targets the restaurant and could replace it if the unexpected diff is applied.
@@ -14,7 +14,7 @@ A	OPS-01, VO-01	High	Bug	Confirmed	Even a dry run can delete an unrelated unmerg
 A	OPS-29, VO-51	High	Reliability	Confirmed	A stale sibling checkout can redirect automatic journal pushes to an unrelated repository.
 A	OPS-30, VO-52	High	Bug	Confirmed	An automatic progress flush can push unrelated files and deletions from the journal checkout.
 A	OPS-42	High	Bug	Confirmed	A missing end marker can erase the rest of the user's WSL shell profile.
-A	SHOW-01, VP-01	High	Bug	Confirmed	A DJ can receive shift pay before a losing vote settles.
+A	SHOW-01, VP-01	High	Bug	Confirmed	A DJ can receive shift pay before a losing vote settles. Same-DJ grade attribution was separately corrected.
 A	SHOW-03, VP-04	High	Bug	Confirmed	Leaving a pair mid-vote can grant completion and evade a successful skip.
 A	SHOW-04, VP-02	High	Bug	Confirmed	A single house fill counts twice and can trigger premature shift pay or handover.
 A	UI-03	High	Bug	Strong evidence	Narrow portrait screens may repeatedly hide the flashing-lights warning on first entry.
@@ -63,7 +63,7 @@ B	DIR-05, UI-14, VP-25	Low	Performance	Confirmed	The server resolves the same bu
 B	FOOD-04, VD-18	Medium	Bug	Confirmed	After a table switch, one glass can affect both parties’ bond scores.
 B	FOOD-07	High	Bug	Confirmed	Abandoned bar orders can occupy capacity indefinitely because the anchors miss Open cleanup.
 B	FOOD-08, VD-17	Medium	Performance	Confirmed	With 40 players and 20 diners at assigned tables, each half-second pass makes 840 place lookups that can scan table records.
-B	FOOD-10, VD-24	Medium	Performance	Confirmed	Even empty ledges trigger quadratic server work every half second, with 3,364 membership comparisons for 58 stable keys.
+B	FOOD-10, VD-24	Medium	Performance	Confirmed	Quadratic membership in the original empty-ledge pass is removed. Fresh anchor and seat discovery continues every half second.
 B	FOOD-14	Medium	Performance	Confirmed	Standing diners keep updating every faded placement glow each frame, retaining two client objects per previously visited spot.
 B	FOOD-15	High	Bug	Confirmed	Even a full soju Tool cannot trigger the advertised somaek mix.
 B	FOOD-18, VD-15	High	Bug	Confirmed	Switching tables leaves backpack food tied to the old meal and loses late bite credit.
@@ -89,7 +89,7 @@ B	MOTION-19	Medium	Performance	Confirmed	Every client checks motion, fades and s
 B	MOTION-33	Medium	Performance	Confirmed	Moving through steady rain can trigger 320 redundant property assignments on a cache hit in the 80-emitter example.
 B	MOTION-38	Medium	Performance	Confirmed	Each joining client builds and retains 3,600 drone objects even if no show runs during the visit.
 B	MOTION-47	High	Bug	Strong evidence	Roof-edge landings can release passengers over empty space.
-B	MOTION-49	Low	Performance	Confirmed	During a replacement flight the server resamples the remaining route every heartbeat even when no player cars remain.
+B	MOTION-49	Low	Performance	Confirmed	The original replacement check resampled the whole remaining route every heartbeat. Warm checks now reuse scheduled points and retain fresh blocker tests.
 B	OPS-03	Medium	Reliability	Confirmed	A failed probe can allow a live checkout to move and leave Studio disconnected or stale.
 B	OPS-04, VO-07	Medium	Reliability	Confirmed	A responsive port can falsely confirm the intended place while serving another project.
 B	OPS-05, VO-03	Medium	Bug	Confirmed	An edited symlink target can leave client scripts stale while landing reports no refresh needed.

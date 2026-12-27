@@ -11,11 +11,15 @@ Use [impact by original ID](triage.tsv) alongside [delivery status](remediation.
 
 ## Order of work
 
-1. Keep goal writer migration and DJ settlement off until the compatibility and retry requirements in the accounts and show plans are met. Check legacy gift replay (ACCOUNT-48) and guest pay at unlock (VP-37) before relevant payment changes. The separate base meal replay after grant eviction deserves its own reproduction.
-2. Before using affected operations, check the district graft and stair recipes (CITY-02, BUILD-05), duplicate swap roots (VO-19), export path collisions (VO-38), Seoul output validation (VO-62) and symmetric landing ranges (VO-66). These are conditional risks. No live damage was established.
-3. In parallel prioritize frequent dining, work, lift and traffic updates. Next inspect idle tween allocations (UI-33), repeated rain writes (MOTION-33), empty ledges (FOOD-10), remaining profile merge and publication work (ACCOUNT-04 and ACCOUNT-15), and the cost of generating all blocked summon paths (MOTION-12). Check current call frequencies and representative work counts before expanding scope. Preserve gameplay outputs and admission checks.
-4. Keep other B gameplay failures ahead of isolated polish. Revisit C and D when the owning code is open or evidence changes. Dependencies, player reach and recovery costs break ties within a band.
+1. Keep settlement and goal migration off. [Grant replay](grant-replay.md) covers overlapping writers, self-eviction and lost replies. A retained refusal prevents an ordinary rejected purchase from charging again while that refusal survives. This does not preserve an evicted award or resolve missing historical gift evidence. The default voting path still permits early settlement.
+2. The district and stair procedures now require correct root selection and trial review. Before related operations, prioritize duplicate swap roots (VO-19), export collisions (VO-38), Seoul output validation (VO-62) and symmetric landing ranges (VO-66).
+3. Use the [fourth batch comparisons](performance-ideas.md#brief-90-fourth-batch-against-03de76171) for current costs. Prioritize reducing blocked route generation, registry discovery, pending profile merges, encodes and unchanged private goal writes. Preserve exact clearance, fresh admission, retry and delivery behavior.
+4. Assess recurring grill writes (FOOD-26), idle seat reads (BUILD-15), distant car updates (MOTION-19) and queue reads (VP-05) before minor fixes. Keep the replicated proximity contract intact for MOTION-18. Recheck exposure and actual project operations before release.
 
 ## Evidence
 
 Astra reviewers grouped the register by subsystem using audit descriptions, with a separate performance review of the 99 candidates. A rating is a scheduling judgment. It does not establish player incidence or elapsed time. The [performance record](performance-ideas.md) distinguishes observed offline differences from estimates. Measured counts are fixture-specific. Do not infer live CPU, network or frame-rate effects.
+
+## Coverage at the fourth delivery
+
+The register counts 63 landed, seven partial and 455 other findings. The 99 performance rows overlap those totals with nine landed, four partial and 86 others. A repeated grant after history eviction and the related [retained refusal](plan-refusal-fourth.md) were found in follow-up work. They do not add IDs to the original 525. The new refusal guard covers a rejected purchase only while evidence survives. See [retry analysis](plan-retry-fourth.md) and [independent validation](validation-fourth.md).

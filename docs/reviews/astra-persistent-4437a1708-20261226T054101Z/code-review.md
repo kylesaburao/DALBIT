@@ -911,3 +911,40 @@ After the owner confirmed Studio API access was off, a fresh MOONLIGHT Play obse
 ## Publication on 26 December 2026
 
 The owner confirmed “published” after the brief 90 delivery at c9c66df66. The last runtime commit was bf18330f9. Verification covered Studio Play and offline tests. Live server behavior remains unverified.
+
+## Fourth batch at 03de76171
+
+[Independent reviews](review-fourth.md) and [plan validation](validation-fourth.md) cover different stages. The implementers worked in isolated checkouts. The director integrated the reviewed changes in the order below. Suite counts for individual branches overlap. See [offline comparisons](performance-ideas.md) and [grant replay](grant-replay.md) for evidence and limits.
+
+| Scope | Reviewed | Integrated |
+| --- | --- | --- |
+| Legacy gift receipt | 98ca53a86 | e70430e33 |
+| Sky path | 0361a034b | 0ddde79c2 |
+| Work read | d67c1f34a | 871e25010 |
+| Idle timers | 27275647f | 2af993000 |
+| Rain carriers | e4bf54358 | 435945361 |
+| Replacement corridor | fcddd859e | cee5861a7 |
+| Drink ledges | 93c449993 | 925fbf1a0 |
+| Guest pay | 29f52b936 | 6605e37e6 |
+| Goals publication | 08ceaa842 | 978cf534d |
+| District and stair procedures | c8aa3c179 | 81625c8fb |
+| Same-DJ rating | 2d97ce173 | adef9c594 |
+| Fall guard owners | a365acdcf | 68eb718f7 |
+| Wet footsteps | 232464288 | cfccf74a3 |
+| Retained purchase refusals | f6551699e | 8a3d76775 |
+
+The director ran mix_vote_ownership, mix_vote_profile, mix_decks (40 passed) and mix_line (56 passed) on the integrated DJ changes. The shared test file merged cleanly. A simultaneous incoming grade now follows the louder change and scores only sampled owners still on the decks. The optional settlement driver remains absent. Default early settlement and pair-vote risks remain open. Rollback compatibility and grant replay still block activation.
+
+### Fresh Studio checks
+
+Rojo 7.8.1 connected in Edit with Two-Way Sync off and initial confirmation enabled. The director verified all four service responses, locks and mapped source sizes against their served revisions. The two test districts retained different road plans. TestPlace2 had two sky-car posts, six pads and the sky mask. TestPlace3 lacked these and retained six unmapped ScratchNeedle scripts. TestPlace had the Building only. No constructor, template graft or metadata change was required.
+
+At 925fbf1a0, the TestPlace2 tester saw NO OPEN SPOT at the Gust lobby and a player-owned PilotCar1 land near (1296.95, −2000.23, −480.57) at the lawn. In natural rain at least 92 emitters stayed active over 183 samples after movement began. No game-script error was observed. The console reported one unapproved sound and a rate-limited Section request. The tester saw SEND AWAY without pressing it.
+
+At cfccf74a3, TestPlace showed SAVING OFF and PROFILE UNAVAILABLE. Studio refused UpdateAsync. The tester saw 13 open roles and Hall DJ, started a Server shift, confirmed clock-out and saw the shift HUD clear. ECLIPSE showed DECKS FREE and JOIN DJ LINE. The music position advanced, with asset-type warnings. No game-script error was identified. The tester could not locate guard tags. TestPlace2 had dry weather on the follow-up. Running sound started and stopped. SEND AWAY returned the landed PilotCar1 and removed it. Wet audio remained unobserved.
+
+At 925fbf1a0, TestPlace3 accepted standing soju ticket 29. The tester saw Cooking with done=true at +81 s, then no row or observed delivery by +116 s. The separate food.drink recipe exposed a Beer tool. Its step-down, foam, empty-stage and pour assertions failed with zero held snapshots and no compatible return spot. This does not establish mesh parity. Manual hover, press and leave changed slot tint. Equipping and taking three sips reduced the fill from three to zero, showed EMPTY and raised TipsyShots to two with the indicator visible and opaque. Reduce Motion and interrupted fades were not observed.
+
+At 8a3d76775 the director ran profile_owed (14 passed), profile_saves (23 passed) and store (33 passed) with both gift and refusal changes. The retained-refusal guard does not reconstruct lost receipts or resolve general award replay. See [the feasibility analysis](plan-retry-fourth.md).
+
+The director verified that ReplicatedStorage.DalbitFoodMeshes was absent from TestPlace3 and present with 594 MeshParts in MOONLIGHT. The missing templates cause a parts fallback, so a recipe looking for the held beer mesh does not test the normal mesh path there. The observed ScrapDish belongs under Settings. Bars delivers into Tables, so the original check did not establish a failed lay. No templates or world roots were edited.
