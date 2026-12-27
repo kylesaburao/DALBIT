@@ -1,6 +1,8 @@
 # Performance ideas for brief 90
 
-**Third batch results at 0e64a9874.** SHOW-12 and MOTION-12 have reviewed changes on main. The table below records the original suggestions and overlap assessment. The [review](code-review.md) separates offline comparisons from Play evidence.
+See the [latest comparisons](#dining-work-and-traffic-comparisons) at bf18330f9 and the [impact queue](triage.md).
+
+**First two results at 0e64a9874.** SHOW-12 and MOTION-12 have reviewed changes on main. The table below records the original suggestions and overlap assessment. The [review](code-review.md) separates offline comparisons from Play evidence.
 
 | Finding | Matched offline comparison | Remaining work |
 | --- | --- | --- |
@@ -78,3 +80,15 @@ See [impact triage](triage.md). Of 99 original opportunities, 24 warrant early a
 | FOOD-08 / VD-17 | Forty players with twenty assigned diners used 80 place lookups instead of 840, one held-item scan and one gift sort instead of twenty. Thirty players with six diners used 60 instead of 210 lookups. Six Open diners stayed at six lookups. Sends matched. | Preserve fresh admission reads. No live latency measurement. |
 | ACCOUNT-04 / VD-08 | Forty ready players and ten shifts used 400 shift visits instead of 5,200. Forty display-specific reads replaced forty full reads. All 164 captured sends matched under a deterministic encoder. | Both one-grant and thousand-grant histories still required forty profile merges and forty encodes. |
 | CITY-05 | The paired junction fixture had 37,058 visible samples. Skipping 22,629 identical poses left 14,429 placement callbacks. The reviewer independently reproduced the totals. | Moving cars retain per-part work. The paired sample had no entries, so separate traces covered re-entry and retry. Runtime uses a clone in the district. |
+
+## Brief 90 runtime priorities at bf18330f9
+
+I compared the release with 4437a1708 using Git, rg and numbered source reads. Counts below follow the source unless attributed to the original audit. No tests, timing or Studio runs. Player-visible savings remain unknown. Within `studio/services`, S means `ServerScriptService`, R means `ReplicatedStorage`.
+
+1. **FOOD-10 / VD-24 · Medium · strongest recurring server target.** Even when nobody eats, `S/DalbitFood/Food.server.luau:439–452` repeats after a half-second wait. `FoodTablets.luau:304–319,510–550` refreshes both registries and checks `table.find(open, key)`. `TableWatch.luau:102–109` already searched `table.find(keys, key)`. Stable Life clears alone examine L² array positions for L ledges, excluding Open surfaces. The club contributes 73 authored keys (58 ring, 7 pit, 8 wall), implying 5,329 positions per pass if registered. See `studio/build/Build/ZonesClub.luau:576–591`, `Fitout.luau:1790–1799,1852–1867`, `Plan.luau:159–160,246,738–743,885`, `Kit.luau:3280,13193–13219`, `R/DalbitShared/KitFood.luau:1196`. Compare membership probes and ordered output across empty passes, late seats and same-key anchor replacement with pending clears. Cross-pass caching risks stale routing.
+
+2. **MOTION-12 · High · largest conditional server burst.** VIP/staff summons can affect everyone. `S/DalbitSkyCar/SkyCarPilotProbe.luau:251–286` now stops sampling on collision. The audit’s roughly one-second synthetic result predates this change. `SkyCarPilotServer.luau:106–122,226` still calls `dropIn` synchronously per eligible bearing. `R/DalbitSkyCar/SkyCarPath.luau:123,247–268,319` builds 256 intervals each, up to 342 × 8 × 256 = 700,416. Player exclusions also rebuild per query. Compare `tests/skycar_summon.luau:249–317` counters for early versus late obstruction and open ground. Preserve first safe bearing, exact cast order and fresh clearance. Actual blocked-search frequency is unknown.
+
+3. **MOTION-33 · Medium · clearest reproduced client waste.** In rain, `studio/sky/client/RainPlan.luau:364–377` can reuse geometry. `RainPool.luau:118` still queues every carrier and `StreetRain.client.luau:91–110,125–135,166–175` reapplies four properties. The motion reviewer reproduced 80 unchanged slots, hence 320 assignments per level cache hit. Compare write counts and resulting slots through capped reselection, glass movement, fades and hiding. `studio/sky/tests/rainpool.luau:191` explicitly expects repeated shows.
+
+4. **UI-33 · Low · broadest idle reach.** `studio/player/client/TipsyIndicator.client.luau:31,60,149` retains a hidden fade timer. `R/DalbitFood/CarryBar.luau:212–226` adds one per visible slot. `R/Packages/Fusion/Animation/ExternalTime.luau:47–79` calls `change(timer)` each render step, creating four tables (`Graph/change.luau:35–37,61`). Compare idle timer counts and remount churn across interrupted fades, Reduce Motion and hover. Keep pinned Fusion untouched.

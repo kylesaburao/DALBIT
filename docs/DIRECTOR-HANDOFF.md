@@ -16,7 +16,7 @@ The user confirmed “Published” on 26 December 2026 after MOONLIGHT synced
 ca0bd6966. Later changes are separate from that publication. Live server
 behavior has not been independently verified.
 
-At 2237ca7f6, 39 High and 13 Medium findings have landed fixes.
+At bf18330f9, 39 High and 15 Medium findings have landed fixes.
 Four High findings remain partial. The disabled goal ledger needs compatible
 writers, overlap and retry evidence across rollout and rollback before
 activation. Honor incomplete legacy progress once on legitimate completion.
@@ -36,6 +36,19 @@ TestPlace3 verified standing and seated cart orders and UMBRA pickup and
 return. TestPlace2 verified tea delivery. Both received the approved ordering
 metadata before MOONLIGHT. Earlier multiplayer, live store and settlement
 limitations still apply. See brief 90 before further place work.
+
+MOONLIGHT received approved ordering metadata after the test trials.
+Readback found 60 anchors and 220 distinct seats across five devices.
+Only Traffic.CarModel changed in the district graft. The sky mask passed
+with unchanged rows. Owner save and publication remain unconfirmed.
+Do not publish or modify production data. The owner confirmed Studio API
+access was off for this traffic smoke check. Motion, restart, range and sound wiring passed. Full stream-out was not observed.
+
+At handoff, Rojo 7.8.1 on port 34872 and auto-pull used command session
+97069. TestPlace and TestPlace2 disconnected and stopped. TestPlace3
+disconnected but automatic approval review declined stopping its server
+on 34875. Check the live process before reusing the port. TestPlace3 has
+an older district. TestPlace2's plan also differs from MOONLIGHT.
 
 The user said “Set a standing rule to default to the newest ROJO version.”
 See docs/ops/rojo.md. Verify all processes, versions and Studio locks on resume.
