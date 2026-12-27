@@ -279,6 +279,38 @@ end)
 local chips = WorkRules.chips(W, N.Staff)
 local AT = { 0, 0, 0 }
 
+test("view follows each chip's roster names through seats, handover and clock-out", function()
+	local book = WorkRules.new()
+	local chip = chipOf(chips, "Pass")
+	local worker = {}
+	local function check(expected: string)
+		local panel = WorkRules.view(book, chips, worker, true)
+		eq(#panel.chips, #chips, "all chips")
+		for i, c in chips do
+			local row = panel.chips[i]
+			eq(row.id, c.id, "order")
+			eq(row.state, WorkRules.state(book, c), c.id)
+			if c.line == true then
+				eq(row.state, WorkNames.State.Line, "line wins")
+			elseif c.id == chip.id then
+				eq(row.state, expected, "only configured names fill a chip")
+			else
+				eq(row.state, WorkNames.State.Open, c.id)
+			end
+		end
+	end
+	check(WorkNames.State.Open)
+	local seat = assert(WorkRules.seat(book, worker, chip, string.format(WorkNames.SeatName, chip.id, 1), 0, AT, false))
+	assert(WorkRules.seat(book, {}, chip, string.format(WorkNames.SeatName, chip.id, 2), 0, AT, true))
+	check(WorkNames.State.Open)
+	seat.name = chip.names[1]
+	check(WorkNames.State.Full)
+	WorkRules.clockOut(book, worker)
+	check(WorkNames.State.Open)
+	assert(WorkRules.clockIn(book, worker, chip, chip.names[1], 0, AT))
+	check(WorkNames.State.Full)
+end)
+
 test("state: OPEN until every entry is held, then FULL; free lists the rest", function()
 	local book = WorkRules.new()
 	local cook = chipOf(chips, "Cook")

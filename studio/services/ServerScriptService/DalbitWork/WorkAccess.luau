@@ -1,7 +1,7 @@
 --!strict
 -- WorkAccess: the one seam between a WORK shift and the profile (brief 61 items 34 and 35, no trial): which chips a player
--- may take (the role locks), the rank word of a role, the piping its uniform wears. It reads ProfileApi.read(player) (the
--- roster roles the profile reports usable, and each ladder's rank) and nowhere else in the profile. A role with no lock
+-- may take (the role locks), the rank word of a role, the piping its uniform wears. Admission reads ProfileApi.read(player). Display uses ProfileApi.workRead (the
+-- roster roles the profile reports usable, and each ladder's rank) for its current state. A role with no lock
 -- is free; STAFF (the Player attribute Kit.Atmosphere.Staff.attribute, the profile's own staff test)
 -- is eligible for every role; any other locked role is usable once the profile says so (opened with MOON,
 -- held by its pass, with a saved shift) and is not while the profile has not loaded. ModuleScript at
@@ -18,12 +18,13 @@
 --                                   rows that cover them (WorkLocks)
 --   access.rankWord(read, role) -> string?   the rank word for the ON SHIFT pill ("SENIOR"), nil for NEW or no profile
 --   access.piping(read, role) -> string?     the Kit.Profile.Finish name of the piping the role's rank earns, else nil
--- Types: Read, Api, Kit, Ctx, Access.
+-- Types: Read, WorkRead, Api, Kit, Ctx, Access.
 local ProfileApi = require("../DalbitProfile/ProfileApi")
 local ProfileLocks = require("../../ReplicatedStorage/DalbitProfile/ProfileLocks")
 local ProfileRanks = require("../../ReplicatedStorage/DalbitProfile/ProfileRanks")
 local WorkLocks = require("../../ReplicatedStorage/DalbitWork/WorkLocks")
 
+export type WorkRead = ProfileApi.WorkRead
 export type Read = ProfileApi.Read
 export type Api = { read: (player: Player) -> Read? }
 export type Kit = {
@@ -38,14 +39,14 @@ export type Access = {
 	canBook: (player: Player) -> boolean,
 	may: (player: Player, chip: Chip) -> boolean,
 	mayRole: (player: Player, role: string) -> boolean,
-	locks: (read: Read?, chips: { Chip }) -> ({ [string]: string }, { WorkLocks.Row }),
-	rankWord: (read: Read?, role: string) -> string?,
+	locks: (read: WorkRead?, chips: { Chip }) -> ({ [string]: string }, { WorkLocks.Row }),
+	rankWord: (read: WorkRead?, role: string) -> string?,
 	piping: (read: Read?, role: string) -> string?,
 }
 
 local WorkAccess = {}
 
-local function usableSet(read: Read?): { [string]: boolean }?
+local function usableSet(read: WorkRead?): { [string]: boolean }?
 	if read == nil then
 		return nil
 	end
@@ -56,7 +57,7 @@ local function usableSet(read: Read?): { [string]: boolean }?
 	return set
 end
 
-function WorkAccess.accepting(read: Read?): boolean
+function WorkAccess.accepting(read: WorkRead?): boolean
 	return read ~= nil and read.acceptingWork == true
 end
 
@@ -103,11 +104,11 @@ function WorkAccess.new(ctx: Ctx): Access
 		local role = chip.role
 		return role == nil or access.mayRole(player, role)
 	end
-	function access.locks(read: Read?, chips: { Chip }): ({ [string]: string }, { WorkLocks.Row })
+	function access.locks(read: WorkRead?, chips: { Chip }): ({ [string]: string }, { WorkLocks.Row })
 		local locked = WorkLocks.chipLocks(chips, locks.keyOf, usableSet(read))
 		return locked, WorkLocks.rows(locked, ctx.kit.Profile.RoleLocks, ctx.kit.Store.Passes, ctx.kit.Store.PassOrder)
 	end
-	function access.rankWord(read: Read?, role: string): string?
+	function access.rankWord(read: WorkRead?, role: string): string?
 		local rank = if read ~= nil then read.ranks[role] else nil
 		return if rank ~= nil then ranks.word(rank.rank) else nil
 	end

@@ -196,6 +196,30 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		return d.grant(player, s, ok, e)
 	end
 
+	local function acceptingWork(s: ProfileState.State): boolean
+		return s.ready and not s.leaving
+	end
+
+	local function workFields(
+		s: ProfileState.State,
+		v: any,
+		staff: boolean
+	): ({ string }, { [string]: ProfileApi.Rank })
+		return d.usable(v, staff, s.session), d.ranksOf(v)
+	end
+
+	local function workRead(player: Player): ProfileApi.WorkRead?
+		local s = stateFor("workRead", player)
+		if s == nil then
+			return nil
+		end
+		local v = d.viewOf(player, s)
+		local staff = d.isStaff(player)
+		local accepting = acceptingWork(s)
+		local roles, ranks = workFields(s, v, staff)
+		return { acceptingWork = accepting, roles = roles, ranks = ranks }
+	end
+
 	local function read(player: Player): ProfileApi.Read?
 		local s = stateFor("read", player)
 		if s == nil then
@@ -219,20 +243,24 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 				table.insert(titles, item.id)
 			end
 		end
+		local accepting = acceptingWork(s)
+		local nightsOut = Rules.stat(v, ProfileKinds.Stat.NightsOut)
+		local meals = Rules.stat(v, ProfileKinds.Stat.Meals)
+		local roles, ranks = workFields(s, v, staff)
 		return {
 			authoritative = s.session.ledger.loaded,
 			sessionId = s.session.id,
 			goalLedger = R.goals ~= nil,
 			sessionOnly = d.sessionOnly == true,
 			canGiftMoon = d.canGiftMoon,
-			acceptingWork = s.ready and not s.leaving,
-			nightsOut = Rules.stat(v, ProfileKinds.Stat.NightsOut),
-			meals = Rules.stat(v, ProfileKinds.Stat.Meals),
+			acceptingWork = accepting,
+			nightsOut = nightsOut,
+			meals = meals,
 			umbraFound = v.umbra ~= nil,
 			album = album,
 			titles = titles,
-			roles = d.usable(v, staff, s.session),
-			ranks = d.ranksOf(v),
+			roles = roles,
+			ranks = ranks,
 			owns = function(itemId: string): boolean
 				return type(itemId) == "string" and owned[itemId] == true
 			end,
@@ -351,6 +379,7 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		section = section,
 		setSection = setSection,
 		read = read,
+		workRead = workRead,
 		bump = bump,
 	})
 

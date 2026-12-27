@@ -50,10 +50,11 @@
 --                           owns the Catalogue item: the record the SHOP and OWNED tabs read, bought, given, earned or
 --                           unlocked; never true for an item only usable through STAFF or the VIP pass; false for a
 --                           non-string id; as of this read) }; nil without a ready session
+--   ProfileApi.workRead(player) -> WorkRead?   display fields from the current view, nil until ready
 --   ProfileApi.onBookingsReady(fn)  deliver the initial DJ selection once, returning cancellation
 --   ProfileApi.bookings()             optional DJ booking authority, fixed at bind
 --   ProfileApi.bind(backend)             the profile server's, once at start
--- Types: Grant, Read, Rank, Backend. Owner: the profile server. Offline test: tests/profile_api.luau.
+-- Types: Grant, Read, WorkRead, Rank, Backend. Owner: the profile server. Offline test: tests/profile_api.luau.
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileApi. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileApi.luau.
 local ProfileBookings = require("./ProfileBookings")
@@ -67,6 +68,11 @@ export type Grant = ProfileGrant.Grant
 export type Source = { token: string, at: number }
 export type GoalOperation = { token: string, paymentId: string? }
 export type Rank = { shifts: number, rank: string, nextAt: number?, nextName: string? }
+export type WorkRead = {
+	acceptingWork: boolean,
+	roles: { string },
+	ranks: { [string]: Rank },
+}
 export type Read = {
 	authoritative: boolean,
 	sessionId: string,
@@ -91,6 +97,7 @@ export type Backend = {
 	section: (player: Player, name: string) -> { [string]: any }?,
 	setSection: (player: Player, name: string, data: { [string]: any }) -> boolean,
 	read: (player: Player) -> Read?,
+	workRead: (player: Player) -> WorkRead?,
 	discoverWrap: (player: Player, classic: string) -> boolean,
 	goal: (player: Player, op: GoalOperation) -> boolean,
 	bump: (player: Player, stat: string, delta: number, source: Source?) -> boolean,
@@ -199,6 +206,14 @@ function ProfileApi.read(player: Player): Read?
 		return nil
 	end
 	return backend.read(player)
+end
+
+function ProfileApi.workRead(player: Player): WorkRead?
+	if backend == nil then
+		unbound("workRead")
+		return nil
+	end
+	return backend.workRead(player)
 end
 
 return table.freeze(ProfileApi)

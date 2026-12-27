@@ -154,6 +154,18 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 		end,
 		say = function() end,
 	})
+	local probes = { views = 0, displayOnly = false }
+	local function forbidden()
+		error("display enumerated unrelated profile data")
+	end
+	local catalogue = setmetatable({}, {
+		__index = function(_: any, k: string)
+			if probes.displayOnly and k == "List" then
+				forbidden()
+			end
+			return Catalogue[k]
+		end,
+	})
 	local runtime
 	runtime = ProfileApiRuntime.new({
 		api = fake,
@@ -161,7 +173,7 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 		canGiftMoon = sessionOnly == true,
 		Rules = ProfileRules,
 		R = R,
-		Catalogue = Catalogue,
+		Catalogue = catalogue,
 		now = function(): number
 			return NOW
 		end,
@@ -171,7 +183,13 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 			return if s.ready then s else nil
 		end,
 		viewOf = function(_p: Player, st: ProfileState.State): any
-			return (ProfileRules.view(st.session, R))
+			probes.views += 1
+			local v = ProfileRules.view(st.session, R)
+			if probes.displayOnly then
+				v.album = setmetatable({}, { __iter = forbidden })
+				v.owned = setmetatable({}, { __iter = forbidden })
+			end
+			return v
 		end,
 		isStaff = function(_p: Player): boolean
 			return player.staff == true
@@ -192,7 +210,7 @@ local function rig(factor: number, loaded: boolean, sessionOnly: boolean?)
 			table.insert(log.warns, message)
 		end,
 	})
-	return player, s, backend, runtime, log, api, roles
+	return player, s, backend, runtime, log, api, roles, probes
 end
 
 local GoalsRun = require("../../DalbitGoals/GoalsRun")
@@ -724,6 +742,47 @@ test("a section save publishes no grant (bookkeeping) but is saved", function()
 	b.setSection(player, "q", { n = 1 })
 	eq(#log.granted, 0, "no grant")
 	eq(log.saves, 1, "saved")
+end)
+
+test("workRead matches an isolated full read and skips album, ownership and catalogue scans", function()
+	local player, s, b, _, log, _, _, probe = rig(1, false)
+	local other, reference, full = rig(1, false)
+	probe.displayOnly = true
+	eq(b.workRead(player), nil, "loading")
+	eq(#log.warns, 1, "missing ready state warns")
+	eq(probe.views, 0, "no loading merge")
+	local role = WorkNames.Role.Bartender
+	local function check(staff: boolean, shifts: number, loaded: boolean, leaving: boolean)
+		player.staff = staff
+		other.staff = staff
+		for _, state in { s, reference } do
+			state.ready = true
+			state.leaving = leaving
+			state.session.ledger.loaded = loaded
+			state.session.stored.shifts[role] = shifts
+		end
+		local before = probe.views
+		local actual = b.workRead(player)
+		local expected = full.read(other)
+		eq(probe.views, before + 1, "one view")
+		eq(actual.acceptingWork, expected.acceptingWork, "acceptance")
+		eq(actual.acceptingWork, not leaving, "ready even if load failed")
+		eq(table.concat(actual.roles, ","), table.concat(expected.roles, ","), "role order")
+		eq(table.find(actual.roles, role) ~= nil, staff or shifts > 0, "fresh role")
+		for name, rank in expected.ranks do
+			local got = actual.ranks[name]
+			eq(got.rank, rank.rank, name)
+			eq(got.shifts, rank.shifts, name)
+			eq(got.nextAt, rank.nextAt, name)
+			eq(got.nextName, rank.nextName, name)
+		end
+	end
+	check(false, 0, false, false)
+	check(false, 0, true, false)
+	check(true, 0, true, false)
+	check(false, 0, true, false)
+	check(false, K.Ranks.Steps[2].At, true, false)
+	check(false, 0, true, true)
 end)
 
 test("grantTitle gives an earned title once and read lists it; roles and ranks are the roles module's", function()

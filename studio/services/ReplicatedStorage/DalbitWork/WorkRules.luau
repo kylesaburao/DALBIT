@@ -146,14 +146,23 @@ function WorkRules.free(book: Book, chip: Chip): { [string]: boolean }
 	return out
 end
 
-function WorkRules.state(book: Book, chip: Chip): string
+type Names = { [string]: boolean }
+
+local function availability(chip: Chip, held: Names?): string
 	if chip.line == true then
 		return State.Line
 	end
-	if next(WorkRules.free(book, chip)) == nil then
-		return State.Full
+	for _, name in chip.names do
+		if held == nil or held[name] ~= true then
+			return State.Open
+		end
 	end
-	return State.Open
+	return State.Full
+end
+
+function WorkRules.state(book: Book, chip: Chip): string
+	local held = if chip.line == true then nil else WorkRules.held(book, chip.id)
+	return availability(chip, held)
 end
 
 function WorkRules.clockIn(
@@ -307,9 +316,19 @@ function WorkRules.stat(config: { Verbs: { [string]: WorkConfig.VerbEntry } }, v
 end
 
 function WorkRules.view(book: Book, chips: { Chip }, player: any, open: boolean?): PanelView
+	-- A handover can rename a shift between players' views. Index this build only.
+	local occupied: { [string]: Names } = {}
+	for _, shift in book.shifts do
+		local names = occupied[shift.chip]
+		if names == nil then
+			names = {}
+			occupied[shift.chip] = names
+		end
+		names[shift.name] = true
+	end
 	local list = {}
 	for _, chip in chips do
-		table.insert(list, { id = chip.id, state = WorkRules.state(book, chip) })
+		table.insert(list, { id = chip.id, state = availability(chip, occupied[chip.id]) })
 	end
 	local s = book.shifts[player]
 	return {

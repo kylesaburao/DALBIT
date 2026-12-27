@@ -283,6 +283,7 @@ local views = WorkView.new({
 	jobs = jobs,
 	host = host,
 	access = access,
+	workRead = ProfileApi.workRead,
 	event = remotes.state,
 	say = say,
 })
