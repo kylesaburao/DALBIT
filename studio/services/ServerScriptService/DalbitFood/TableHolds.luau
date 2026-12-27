@@ -7,6 +7,7 @@
 --
 --   TableHolds.orders(tickets, row) -> Orders  one pass over the kitchen's live tickets. The caller supplies
 --       the panel row or nil for an unlisted ticket. Personal owners are Players, gifts use string ids.
+--   TableHolds.totals(held, cfg) -> Totals   all counted items and each numeric owner's share
 --   TableHolds.count(held, userId?, cfg) -> (mine, all)
 --       held: { Held }, one record a delivered entry; userId: the player's (nil counts none as theirs); cfg: Cfg.
 --       An entry counts when it names its menu item, is not finished and its kind is not in cfg.free (what an item
@@ -25,6 +26,7 @@
 local TableHolds = {}
 
 export type Held = { item: string?, kind: string?, owner: number?, gift: boolean?, finished: boolean }
+export type Totals = { all: number, byOwner: { [number]: number } }
 export type Cfg = { free: { [string]: boolean }, per: { [string]: number } }
 export type Ticket = { owner: any, key: any }
 
@@ -75,8 +77,8 @@ local function isGift(h: Held): boolean
 	return h.gift == true and h.owner == nil
 end
 
--- the items of the held entries `wanted` keeps: every item and those whose owner is userId
-local function countItems(held: { Held }, userId: number?, cfg: Cfg, wanted: (Held) -> boolean): (number, number)
+-- the items of the held entries `wanted` keeps: total and optionally each owner’s share
+local function countItems(held: { Held }, cfg: Cfg, wanted: (Held) -> boolean, byOwner: { [number]: number }?): number
 	-- entries per (item, kind, owner), and that group's kind and owner
 	local groups: { [string]: { n: number, kind: string, owner: number? } } = {}
 	for _, h in held do
@@ -91,29 +93,35 @@ local function countItems(held: { Held }, userId: number?, cfg: Cfg, wanted: (He
 			g.n += 1
 		end
 	end
-	local mine, all = 0, 0
+	local all = 0
 	for _, g in groups do
 		local per = cfg.per[g.kind]
 		local items = math.ceil(g.n / (if per ~= nil and per > 0 then per else 1))
 		all += items
-		if userId ~= nil and g.owner == userId then
-			mine += items
+		if byOwner ~= nil and g.owner ~= nil then
+			byOwner[g.owner] = (byOwner[g.owner] or 0) + items
 		end
 	end
-	return mine, all
+	return all
 end
 
 local function notGift(h: Held): boolean
 	return not isGift(h)
 end
 
+function TableHolds.totals(held: { Held }, cfg: Cfg): Totals
+	local byOwner: { [number]: number } = {}
+	local all = countItems(held, cfg, notGift, byOwner)
+	return { all = all, byOwner = byOwner }
+end
+
 function TableHolds.count(held: { Held }, userId: number?, cfg: Cfg): (number, number)
-	return countItems(held, userId, cfg, notGift)
+	local totals = TableHolds.totals(held, cfg)
+	return if userId ~= nil then totals.byOwner[userId] or 0 else 0, totals.all
 end
 
 function TableHolds.gifts(held: { Held }, cfg: Cfg): number
-	local _, all = countItems(held, nil, cfg, isGift)
-	return all
+	return countItems(held, cfg, isGift, nil)
 end
 
 function TableHolds.giftsInFlight(tickets: { Ticket }, key: string, prefix: string): number

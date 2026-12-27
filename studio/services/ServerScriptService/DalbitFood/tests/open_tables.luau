@@ -290,6 +290,27 @@ test("holds: a gift's entries (no owner) count not at TABLE but as the table's g
 	eq(TableHolds.gifts(held, HOLDS), 2, "gifts: the plate and the glass not finished")
 end)
 
+test("holds: group by item, kind and owner before rounding and indexing", function()
+	local held = {
+		{ item = "Side", kind = "Banchan", owner = 7, finished = false },
+		{ item = "Side", kind = "Banchan", owner = 7, finished = false },
+		{ item = "Side", kind = "Banchan", owner = 7, finished = false },
+		{ item = "Side", kind = "Banchan", owner = 9, finished = false },
+		{ item = "Side", kind = "Banchan", owner = 9, finished = false },
+		{ item = "Side", kind = "Banchan", owner = 9, finished = true },
+		{ item = "Other", kind = "Banchan", owner = 7, finished = false },
+		{ item = "Side", kind = "Glass", owner = 7, gift = true, finished = false },
+		{ item = "Side", kind = "Bottle", owner = 7, finished = false },
+		{ item = "Side", kind = "Banchan", finished = false },
+		{ item = "Side", kind = "Banchan", gift = true, finished = false },
+	}
+	local totals = TableHolds.totals(held, HOLDS)
+	eq(totals.byOwner[7], 4, "two rounds plus separate item and kind")
+	eq(totals.byOwner[9], 1, "one complete pair")
+	eq(totals.all, 6, "ownerless non-gift adds one")
+	eq(TableHolds.gifts(held, HOLDS), 1, "only ownerless gift")
+end)
+
 test("gifts in flight: the gift owners' tickets at the table, one a gift however its tickets split", function()
 	local PREFIX = "Gift:"
 	local tickets = {
