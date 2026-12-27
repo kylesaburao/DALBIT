@@ -26,9 +26,10 @@
 --   LiftBodies.bodiesIn(cf, size)                -- the characters any of whose parts are in the box: model -> root
 --   LiftBodies.inside(part, p)                   -- whether world point p is inside part's box
 --   LiftBodies.rootOf(model?)                    -- a character's Humanoid and root part (either nil)
---   LiftBodies.aboardIn(cab, shaft, floor, carZ, frame)
+--   LiftBodies.aboardIn(cab, shaft, floor, carZ, frame, roster?)
 --                                                -- everyone aboard a car (its Cab, its footprint in its bank's frame,
 --                                                -- the floor it stands at, that floor's level, that frame)
+--                                                -- roster only for one synchronous scan, otherwise read afresh
 --   LiftBodies.stand(model, root, cf)            -- a character stood at cf on a floor, still, the place streamed in (a
 --                                                -- failed streaming request warned once per message)
 --   LiftBodies.place(who, cf, keep?, guard?)             -- the one step that moves a player or character anywhere: freed first
@@ -164,9 +165,9 @@ function LiftBodies.rootOf(model: Model?): (Humanoid?, BasePart?)
 end
 
 -- the root parts of characters (players and NPCs: any model with a Humanoid) in the box cf, size; model -> root
-function LiftBodies.rootsIn(cf: CFrame, size: Vector3): { [Model]: BasePart }
+local function rootsFrom(parts: { BasePart }): { [Model]: BasePart }
 	local out = {}
-	for _, part in workspace:GetPartBoundsInBox(cf, size, overlap) do
+	for _, part in parts do
 		local model = part.Parent
 		local humanoid = if model ~= nil then model:FindFirstChildOfClass(N.Class.Humanoid) :: Humanoid? else nil
 		if humanoid ~= nil and humanoid.RootPart == part then
@@ -174,6 +175,10 @@ function LiftBodies.rootsIn(cf: CFrame, size: Vector3): { [Model]: BasePart }
 		end
 	end
 	return out
+end
+
+function LiftBodies.rootsIn(cf: CFrame, size: Vector3): { [Model]: BasePart }
+	return rootsFrom(workspace:GetPartBoundsInBox(cf, size, overlap))
 end
 
 -- whether world point p is inside part's box
@@ -185,9 +190,9 @@ end
 
 -- the characters (models with a Humanoid) any of whose parts are in the box cf, size (an accessory's handle included):
 -- model -> its root
-function LiftBodies.bodiesIn(cf: CFrame, size: Vector3): { [Model]: BasePart }
+local function bodiesFrom(parts: { BasePart }): { [Model]: BasePart }
 	local out = {}
-	for _, part in workspace:GetPartBoundsInBox(cf, size, overlap) do
+	for _, part in parts do
 		local model = part:FindFirstAncestorWhichIsA(N.Class.Model)
 		while model ~= nil and model:FindFirstChildOfClass(N.Class.Humanoid) == nil do
 			model = model:FindFirstAncestorWhichIsA(N.Class.Model)
@@ -200,6 +205,10 @@ function LiftBodies.bodiesIn(cf: CFrame, size: Vector3): { [Model]: BasePart }
 	return out
 end
 
+function LiftBodies.bodiesIn(cf: CFrame, size: Vector3): { [Model]: BasePart }
+	return bodiesFrom(workspace:GetPartBoundsInBox(cf, size, overlap))
+end
+
 -- everyone aboard the car whose Cab is cab, shaft its footprint (Lifts.shaft's or Lifts.serviceShaft's, in its bank's
 -- frame's local plan numbers), standing at floor `floor`, level carZ: model -> root. A player by Lifts.aboard (any part
 -- of them in the Cab, or their root over its floor within AboardReach: mid-jump); an NPC by its root in the Cab
@@ -208,29 +217,30 @@ function LiftBodies.aboardIn(
 	shaft: LiftGeometry.Cab,
 	floor: string,
 	carZ: number,
-	frame: LiftFrame.Frame
+	frame: LiftFrame.Frame,
+	roster: { Player }?
 ): { [Model]: BasePart }
 	local out: { [Model]: BasePart } = {}
-	for model, root in LiftBodies.rootsIn(cab.CFrame, cab.Size) do
+	local parts = workspace:GetPartBoundsInBox(cab.CFrame, cab.Size, overlap)
+	for model, root in rootsFrom(parts) do
 		if Players:GetPlayerFromCharacter(model) == nil then
 			out[model] = root
 		end
 	end
-	local touching = LiftBodies.bodiesIn(cab.CFrame, cab.Size)
-	for _, player in Players:GetPlayers() do
+	local touching = bodiesFrom(parts)
+	local players = if roster ~= nil then roster else Players:GetPlayers()
+	for _, player in players do
 		local model = player.Character
 		local _, root = LiftBodies.rootOf(model)
-		if
-			model ~= nil
-			and root ~= nil
-			and LiftGeometry.aboard(
-				shaft,
-				(touching[model] :: BasePart?) ~= nil,
-				LiftBodies.localXY(root.Position, frame, floor),
-				LiftBodies.planZ(root.Position, floor) - carZ,
-				L.AboardReach
-			)
-		then
+		if model == nil or root == nil then
+			continue
+		end
+		if (touching[model] :: BasePart?) ~= nil then
+			out[model] = root
+			continue
+		end
+		local x, y, z = planOf(root.Position, floor)
+		if LiftGeometry.aboard(shaft, false, LiftFrame.toLocal(frame, { x, y }), z - carZ, L.AboardReach) then
 			out[model] = root
 		end
 	end
