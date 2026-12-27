@@ -61,10 +61,28 @@ function CarModel.lookup(indices, loop: string, slot: number): number?
 	return if row then row[slot] else nil
 end
 
--- The parked or stale pose must never become visible before placement.
-function CarModel.present(car, visible: boolean, place, show, x, y, h, s)
-	if visible then
+export type Presentation = {
+	visible: boolean?,
+	lastX: number?,
+	lastY: number?,
+	lastH: number?,
+	lastS: number?,
+}
+
+-- Each fleet record owns its last successful body and spoke pose. Always place before reveal.
+function CarModel.present(
+	car: Presentation,
+	visible: boolean,
+	place: (Presentation, number, number, number, number) -> (),
+	show: (Presentation, boolean) -> (),
+	x: number,
+	y: number,
+	h: number,
+	s: number
+)
+	if visible and (car.visible ~= true or car.lastX ~= x or car.lastY ~= y or car.lastH ~= h or car.lastS ~= s) then
 		place(car, x, y, h, s)
+		car.lastX, car.lastY, car.lastH, car.lastS = x, y, h, s
 	end
 	if car.visible ~= visible then
 		show(car, visible)
