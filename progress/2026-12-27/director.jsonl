@@ -1,0 +1,4 @@
+{"id":"director:6","writer":"director","seq":6,"t":"2026-12-27T00:01:04.451Z","task":"brief90:resample","kind":"start","owner":"director","title":"MOTION-49","cwd":"/private/tmp/b90c-resample","branch":"b90c-resample","host_pid":62211}
+{"id":"director:7","writer":"director","seq":7,"t":"2026-12-27T00:02:26.221Z","task":"brief90:resample","kind":"step","stage":"verify","n":2,"total":3}
+{"id":"director:8","writer":"director","seq":8,"t":"2026-12-27T00:03:16.546Z","task":"brief90:resample","kind":"step","stage":"suites","n":3,"total":3}
+{"id":"director:9","writer":"director","seq":9,"t":"2026-12-27T00:03:33.878Z","task":"brief90:resample","kind":"done","result":"pass","sha":"e676af335"}

@@ -1,0 +1,6 @@
+{"id":"anchors:1","writer":"anchors","seq":1,"t":"2026-12-26T23:46:54.918Z","task":"brief90:anchors-tp3-clone","kind":"start","owner":"anchors","title":"TP3 retained Building trial","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":10446}
+{"id":"anchors:2","writer":"anchors","seq":2,"t":"2026-12-26T23:47:53.531Z","task":"brief90:anchors-tp3-clone","kind":"done","result":"pass","sha":"a1599a496"}
+{"id":"anchors:3","writer":"anchors","seq":3,"t":"2026-12-26T23:48:57.370Z","task":"brief90:anchors-tp3-apply","kind":"start","owner":"anchors","title":"TP3 retained Building metadata","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":22434}
+{"id":"anchors:4","writer":"anchors","seq":4,"t":"2026-12-26T23:49:46.122Z","task":"brief90:anchors-tp3-apply","kind":"block","reason":"Original update on hold by builder. Read-only preflight passed."}
+{"id":"anchors:5","writer":"anchors","seq":5,"t":"2026-12-26T23:50:44.594Z","task":"brief90:anchors-tp3-apply","kind":"step","stage":"preflight","n":1,"total":2}
+{"id":"anchors:6","writer":"anchors","seq":6,"t":"2026-12-26T23:51:14.988Z","task":"brief90:anchors-tp3-apply","kind":"done","result":"pass","sha":"a1599a496"}
