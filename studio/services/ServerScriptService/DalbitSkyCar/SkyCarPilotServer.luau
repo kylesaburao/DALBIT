@@ -347,8 +347,7 @@ local function replaceWhenClear(glue: Glue)
 			table.remove(held, i)
 		else
 			local since = math.max(0, t - fleetCar.start)
-			local rest = SkyCarPilotPlace.corridor(fleetCar.plan, since, size)
-			fleet.pause(fleetCar, not SkyCarPilotPlace.pathClear(rest, cars, size, margin))
+			fleet.pause(fleetCar, not SkyCarPilotPlace.remainingClear(fleetCar.plan, since, cars, size, margin))
 		end
 	end
 end
