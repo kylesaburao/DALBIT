@@ -59,15 +59,16 @@
 -- refused (the registered anchor keeps it).
 --   Tables.syncSetDowns()       -- reads every tagged Attachment and makes the set-downs the registry's (the runtime calls
 --                               -- it every pass beside syncPlaces)
---   Tables.setDownKeys()        -- the set-down keys, sorted: the keys the staff's clearing of Open surfaces walks beside
---                               -- places() (FoodTablets.clearOpen's hook)
+--   Tables.setDownKeys()        -- frozen sorted set-down keys for this refresh, walked by staff clearing alongside
+--                               -- Open surface IDs (FoodTablets.clearOpen)
 --   Tables.setDownOf(key)       -- { key, anchor, pivot (the Attachment's world CFrame, Y up), size (its flat Vector3) }, or nil
 --   Tables.setSetDowns(list)    -- the registry's pure core, which syncSetDowns drives and the offline tests call with
 --                               -- stand-ins (list: { { key, anchor, pivot, size } }); it returns the keys it refused,
 --                               -- key -> "taken"
 --
 -- Group keys own orders. The same key addresses the primary surface. Extra surface IDs are internal.
---   Tables.surfaces(), surfaceSeats(id), surface(id)   local registry for Spots and staff
+--   Tables.surfaces()           -- frozen sorted surface IDs for this refresh, distinct from the groups in places()
+--   Tables.surfaceSeats(id), surface(id)   local registry for Spots and staff
 --   Tables.destination(player,key)  authorized tablet destination, seated or standing
 --   Tables.destinationFor(key,seat?)   server resolution without a player (staff and NPCs)
 --   Tables.current(d)   same anchor, geometry and seat, independent of diner reach
@@ -153,6 +154,8 @@ local T: any, grillCfg: any, N: any, M: any, O: any, MOTION: any = nil, nil, nil
 local entries: { [string]: Entry } = {}
 local placeEntries = registry.groups
 local setDownEntries: { [string]: SetDown } = {}
+local EMPTY_KEYS: { string } = table.freeze({})
+local surfaceIds, ledgeKeys = EMPTY_KEYS, EMPTY_KEYS
 local seatKey: { [Inst]: string } = {}
 local connections: { RBXScriptConnection } = {}
 
@@ -179,6 +182,7 @@ function Tables.reset()
 	registry = TableSurfaces.new()
 	placeEntries = registry.groups
 	table.clear(setDownEntries)
+	surfaceIds, ledgeKeys = EMPTY_KEYS, EMPTY_KEYS
 	table.clear(seatKey)
 end
 
@@ -213,6 +217,15 @@ function Tables.remove(key: string)
 	end
 end
 
+local function sortedView<V>(records: { [string]: V }): { string }
+	local keys: { string } = {}
+	for key in records do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	return table.freeze(keys)
+end
+
 -- the places now, as the registry's: a key a grill holds, or one an earlier record in `list` took, is refused unless
 -- the registered place's own anchor carries it (that one is kept); a seat a grill holds stays the grill's
 function Tables.setPlaces(list: { Place }): { [string]: string }
@@ -224,6 +237,7 @@ function Tables.setPlaces(list: { Place }): { [string]: string }
 	local refused
 	registry, refused = TableSurfaces.collect(registry, list, entries, seatKey)
 	placeEntries = registry.groups
+	surfaceIds = sortedView(registry.tops)
 	return refused
 end
 
@@ -247,16 +261,12 @@ function Tables.setSetDowns(list: { SetDown }): { [string]: string }
 	for key, r in keep do
 		setDownEntries[key] = { key = key, anchor = r.anchor, pivot = r.pivot, size = r.size }
 	end
+	ledgeKeys = sortedView(setDownEntries)
 	return refused
 end
 
 function Tables.setDownKeys(): { string }
-	local out = {}
-	for key in setDownEntries do
-		table.insert(out, key)
-	end
-	table.sort(out)
-	return out
+	return ledgeKeys
 end
 
 function Tables.setDownOf(key: string): SetDown?
@@ -264,12 +274,7 @@ function Tables.setDownOf(key: string): SetDown?
 end
 
 function Tables.surfaces(): { string }
-	local ids: { string } = {}
-	for id in registry.tops do
-		table.insert(ids, id)
-	end
-	table.sort(ids)
-	return ids
+	return surfaceIds
 end
 
 function Tables.surfaceSeats(id: string): { Seat }

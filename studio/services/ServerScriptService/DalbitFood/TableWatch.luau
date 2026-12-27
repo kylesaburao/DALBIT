@@ -14,8 +14,8 @@
 --       (Kit.Food.Open.ClearAfter), the moment to post the job; food gone or someone near starts the wait again
 --   TableWatch.track(rec, id, entries) remembers the job and its exact set of loose items
 --   TableWatch.current(rec, entries) checks that generation; finish also consumes the matching job once
---   TableWatch.clearKeys(openPlaces, setDownKeys) -> { string }   the keys the staff's clearing walks: the Open places'
---       keys, then every set-down key (always Open) not already listed
+--   TableWatch.clearKeys(openPlaces, setDownKeys) -> ordered keys, membership map for this pass
+--       Open place keys first, then each set-down key (always Open) not already listed
 --   TableWatch.retry(rec, now)       a post that went nowhere: the wait starts again from now (tried again after `after`)
 --   TableWatch.orderLines(baskets, items) -> { { count, name } }   the coming orders' items at a table, for the tablet's
 --       order line (MenuLayout.orderLine): every basket ({ [itemKey] = count }) summed, in the menu's order (`items`,
@@ -99,14 +99,19 @@ function TableWatch.clearStep(rec: Clear, hasFood: boolean, anyoneNear: boolean,
 	return false
 end
 
-function TableWatch.clearKeys(openPlaces: { string }, setDownKeys: { string }): { string }
-	local keys: { string } = table.clone(openPlaces)
+function TableWatch.clearKeys(openPlaces: { string }, setDownKeys: { string }): ({ string }, { [string]: boolean })
+	local keys = table.clone(openPlaces)
+	local present: { [string]: boolean } = {}
+	for _, key in keys do
+		present[key] = true
+	end
 	for _, key in setDownKeys do
-		if not table.find(keys, key) then
+		if present[key] == nil then
+			present[key] = true
 			table.insert(keys, key)
 		end
 	end
-	return keys
+	return keys, present
 end
 
 function TableWatch.retry(rec: Clear, now: number)

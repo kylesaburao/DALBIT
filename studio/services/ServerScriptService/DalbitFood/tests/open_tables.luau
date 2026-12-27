@@ -408,10 +408,50 @@ test("orderLines: the coming baskets summed, in the menu's order, unknown items 
 end)
 
 test("clearKeys: a set-down key is walked, so it gets a ClearOpenTable job (never missed as an Open place)", function()
-	local keys = TableWatch.clearKeys({ "open1" }, { "ledgeA", "open1" })
-	eq(#keys, 2, "open place and set-down key, no duplicate")
-	eq(table.find(keys, "ledgeA") ~= nil, true, "set-down key listed")
-	eq(#TableWatch.clearKeys({}, { "ledgeA" }), 1, "set-down key alone")
+	local places = table.freeze({ "open2", "open1" })
+	local ledges = table.freeze({ "ledgeB", "open1", "ledgeA", "ledgeB" })
+	local keys, present = TableWatch.clearKeys(places, ledges)
+	eq(table.concat(keys, ","), "open2,open1,ledgeB,ledgeA", "stable union")
+	for _, key in keys do
+		eq(present[key], true, key)
+	end
+	local empty, none = TableWatch.clearKeys({}, {})
+	eq(#empty, 0, "empty list")
+	eq(next(none), nil, "no stale membership")
+	eq(present.open1, true, "previous pass intact")
+end)
+
+test("clearKeys: every ledge is visited in order and retained by membership", function()
+	local ledges = {}
+	for i = 1, 73 do -- representative club load, including rings, pit and walls
+		table.insert(ledges, string.format("Ledge_%02d", i))
+	end
+	local keys, present = TableWatch.clearKeys({}, table.freeze(ledges))
+	eq(#keys, #ledges, "all ledges")
+	for i, key in ledges do
+		eq(keys[i], key, "dispatch order")
+		eq(present[key], true, "keep stable clear")
+	end
+	eq(present.removed, nil, "prune absent clear")
+end)
+
+test("clear: same key with a new anchor rejects the pending job and its late completion", function()
+	local old, replacement, entries = {}, {}, { {} }
+	local function pending(anchor, id)
+		local rec = TableWatch.newClear(anchor)
+		eq(TableWatch.clearStep(rec, true, false, 0, 1), false, "fresh wait")
+		eq(TableWatch.clearStep(rec, true, false, 1, 1), true, "post")
+		TableWatch.track(rec, id, entries)
+		return rec
+	end
+	local rec = pending(old, 1)
+	eq(TableWatch.finish(rec, 1, entries, false, replacement), false, "changed anchor before scan")
+	rec = pending(old, 2)
+	TableWatch.cancel(rec)
+	eq(rec.id, nil, "cancel pending job")
+	rec = pending(replacement, 3)
+	eq(TableWatch.finish(rec, 2, entries, false, replacement), false, "late completion")
+	eq(TableWatch.finish(rec, 3, entries, false, replacement), true, "replacement still eligible")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
