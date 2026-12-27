@@ -188,7 +188,7 @@ test("reconcile: fewer hides the rest and makes nothing; more makes only past th
 		truthy(s.index > (if s.look == LOOK.Streak then 2 else 0), "only the slots past those shown")
 	end
 	local same = RainPool.reconcile(pool, carriers(2, 4, 0))
-	truthy(#same.make == 0 and #same.hide == 0 and #same.show == 6, "the same again: shown, nothing made or hidden")
+	truthy(#same.make == 0 and #same.hide == 0 and #same.show == 0, "equal carriers need no changes")
 	local more = RainPool.reconcile(pool, carriers(7, 1, 2))
 	truthy(count(more.make, LOOK.Streak) == 2, "streaks 6 and 7 made, 3 to 5 reused")
 	truthy(count(more.make, LOOK.Drop) == 0, "the drops reused")
@@ -201,6 +201,165 @@ end)
 -- the real config over open, flat ground: every rect's highest surface is the ground
 local GROUND = 0 -- the tests' ground height
 local EYE = 5 -- studs: the tests' camera above it
+
+-- Replay sparse changes, comparing every visible slot with a full assignment in input order.
+type Fake = { carrier: Carrier?, requested: number?, rate: number }
+local function replay()
+	local pool = RainPool.new()
+	local slots: { [RainPool.Look]: { Fake } } = {}
+	for look in pool.shown do
+		slots[look] = {}
+	end
+	return function(input: { Carrier }?, expected: { Carrier }, factor: number): (number, number)
+		local shows, writes = 0, 0
+		if input ~= nil then
+			local changes = RainPool.reconcile(pool, input)
+			shows = #changes.show
+			for _, s in changes.make do
+				truthy(slots[s.look][s.index] == nil, "made once")
+				slots[s.look][s.index] = { carrier = nil, requested = nil, rate = 0 }
+			end
+			for _, s in changes.show do
+				slots[s.look][s.index].carrier = s.carrier
+			end
+			for _, s in changes.hide do
+				local slot = slots[s.look][s.index]
+				slot.carrier, slot.requested, slot.rate = nil, nil, 0
+				writes += 1
+			end
+		end
+		local totals: { [RainPool.Look]: number } = {}
+		for _, c in expected do
+			local i = (totals[c.look] or 0) + 1
+			totals[c.look] = i
+			local slot = slots[c.look][i]
+			local actual = assert(slot.carrier, "missing visible carrier")
+			for _, field in { "center", "right", "up", "size" } do
+				local a, b = actual[field], c[field]
+				truthy(a.X == b.X and a.Y == b.Y and a.Z == b.Z, `{c.look} {i} {field}`)
+			end
+			truthy(actual.life.min == c.life.min and actual.life.max == c.life.max, "lifetime")
+			local rate = RainPool.changedRate(actual.rate, factor, slot.requested)
+			if rate ~= nil then
+				slot.requested, slot.rate = rate, rate
+				writes += 1
+			end
+			truthy(actual.rate == c.rate and slot.rate == c.rate * factor, "full and scaled rates")
+		end
+		for look, list in slots do
+			truthy(pool.shown[look] == (totals[look] or 0), `{look} total`)
+			for i = pool.shown[look] + 1, #list do
+				truthy(list[i].carrier == nil and list[i].rate == 0, "hidden")
+			end
+		end
+		return shows, writes
+	end
+end
+
+test("sparse updates match full assignments through isolated changes, fades and redisplay", function()
+	local step = replay()
+	local base = carriers(1, 1, 2)
+	local function check(input: { Carrier }?, expected: { Carrier }, factor: number, shows: number, rates: number)
+		local changed, writes = step(input, expected, factor)
+		truthy(changed == shows and writes == rates, `expected {shows}/{rates} shows/rates, got {changed}/{writes}`)
+	end
+	check(base, base, 1, #base, #base)
+	truthy(replay()(base, base, 1) == #base, "a separate pool starts empty")
+	check(carriers(1, 1, 2), base, 1, 0, 0)
+	check(nil, base, WeatherConfig.Storm.rainScale, 0, #base)
+	check(nil, base, 0.5, 0, #base)
+	check(nil, base, 1, 0, #base)
+	for _, change in
+		{
+			function(c: Carrier)
+				c.center = { X = 1, Y = 0, Z = TOL / 2 }
+			end,
+			function(c: Carrier)
+				c.right = { X = 1, Y = 0, Z = 0 }
+			end,
+			function(c: Carrier)
+				c.up = { X = 0, Y = 1, Z = 0 }
+			end,
+			function(c: Carrier)
+				c.size = { X = 0, Y = 0, Z = 1 }
+			end,
+			function(c: Carrier)
+				c.life = { min = 0, max = 1 }
+			end,
+			function(c: Carrier)
+				c.life = { min = 1, max = 2 }
+			end,
+		}
+	do
+		local nextPlan = carriers(1, 1, 2)
+		change(nextPlan[1])
+		check(nextPlan, nextPlan, 1, 1, 0)
+		check(base, base, 1, 1, 0)
+	end
+	local changed = carriers(1, 1, 2)
+	changed[1].rate += 1
+	check(changed, changed, 1, 1, 1)
+	check(base, base, 1, 1, 1)
+	local swapped = { base[1], base[2], base[4], base[3] }
+	check(swapped, swapped, 1, 2, 2)
+	local moved = { base[1], base[2], carrierOf(LOOK.Drop, 3) }
+	check(moved, moved, 1, 1, 2)
+	check({}, {}, 1, 0, #moved)
+	check(moved, moved, 1, #moved, #moved)
+end)
+
+local function ground(): number
+	return GROUND
+end
+
+local function walk(cfg: RainPlan.Config, capped: boolean)
+	local fall = RainPool.fall({ X = 1, Y = 0, Z = 0 }, LEAN)
+	local cache: RainPlan.Cache = {}
+	local last: RainPool.Prefix? = nil
+	local step = replay()
+	local function visit(x: number, y: number, reuse: boolean): number
+		local eye = { X = x, Y = y, Z = 0 }
+		local boxes, dropped = RainPlan.plan(eye, ground, fall, cfg, cache)
+		local fresh, freshDropped = RainPlan.plan(eye, ground, fall, cfg)
+		truthy((dropped > 0) == capped and dropped == freshDropped, "cap selection")
+		local expected: { Carrier } = {}
+		for _, b in fresh do
+			table.insert(expected, RainPool.fromBox(b, cfg))
+		end
+		local prefix = RainPool.prefix(boxes, cfg, last)
+		local converted = if last == prefix then 0 else #prefix.carriers
+		last = prefix
+		local shows, rates = step(prefix.carriers, expected, 1)
+		if reuse then
+			truthy(converted == 0 and shows == 0 and rates == 0, "unchanged cache hit")
+		else
+			truthy(converted == #boxes and converted > 0, "new conversions")
+		end
+		if not capped then
+			print(
+				`      ({x}, {y}) conversions {converted}, shows {shows}, rates {rates}, modeled writes {3 * shows + rates}`
+			)
+		end
+		return shows
+	end
+	local y = GROUND + EYE
+	local first = visit(0, y, false)
+	local changes = visit(cfg.replan, y, not capped) + visit(2 * cfg.replan, y, not capped)
+	truthy(not capped or changes > 0, "cap reselects slots within the cell")
+	visit(cfg.far.cell, y, false)
+	visit(cfg.far.cell, y + cfg.replan, false)
+	-- Mask unavailable: discard both caches and hide all slots until ready.
+	last, cache.last = nil, nil
+	step({}, {}, 1)
+	truthy(visit(0, y, false) == first, "all slots redisplay")
+end
+
+test("cached flat walk, cell and height changes and mask recovery match fresh plans", function()
+	walk(WeatherConfig.Street, false)
+	local reduced = table.clone(WeatherConfig.Street)
+	reduced.maxBoxes = 4 -- small fixture to force nearest streak reselection
+	walk(reduced, true)
+end)
 
 test("WeatherConfig.Street over open ground: the carriers a camera holds, and a replan's changes", function()
 	local cfg = WeatherConfig.Street
@@ -225,7 +384,8 @@ test("WeatherConfig.Street over open ground: the carriers a camera holds, and a 
 	truthy(#first.make == shown and count(first.make, LOOK.Drop) == 0, "a fresh pool makes every one, no drops")
 	local moved = { X = camera.X + cfg.replan, Y = camera.Y, Z = camera.Z }
 	truthy(RainPlan.moved(camera, moved, cfg), "a replan step away replans")
-	local second = RainPool.reconcile(pool, plan(moved))
+	local intended = plan(moved)
+	local second = RainPool.reconcile(pool, intended)
 	local nearStreaks = 0 -- a near streak is near.cell * cos(lean) wide along up
 	for _, s in first.show do
 		local isNear = math.abs(s.carrier.size.Y - cfg.near.cell * math.cos(math.rad(LEAN))) < TOL
@@ -246,7 +406,12 @@ test("WeatherConfig.Street over open ground: the carriers a camera holds, and a 
 		)
 	)
 	for _, look in { LOOK.Streak, LOOK.Splash, LOOK.Drop } do
-		local was, now = countShown(first.show, look), countShown(second.show, look)
+		local was, now = countShown(first.show, look), pool.shown[look]
+		local total = 0
+		for _, c in intended do
+			total += if c.look == look then 1 else 0
+		end
+		truthy(now == total, `{look}: visible count`)
 		truthy(count(second.make, look) == math.max(0, now - was), `{look}: a replan makes only past those it had`)
 		truthy(count(second.hide, look) == math.max(0, was - now), `{look}: and hides only those past what it needs`)
 	end

@@ -6,7 +6,7 @@
 --   live.maxIn, with WeatherConfig.Street and the fall: straight down leaning Kit.Atmosphere.Rain.Streak.lean toward
 --   Kit.windToward, RainPool.fall), takes the wet glass faces within Rain.range of it (live.glassNear, at most
 --   Street.glassCap) and puts the streaks, splashes and drops on its pool of carriers (RainPool.reconcile): it reuses
---   each carrier part, setting its CFrame, Size and Lifetime, makes one only past the most it has needed, and hides the
+--   each carrier part, setting CFrame, Size and Lifetime only on a show, makes one only past the most it has needed, and hides the
 --   rest (Rate 0). Streaks take Rain.Streak's look falling at Street.speed, splashes Rain.Drop's texture rising
 --   Street.splashSpeed (RainParts.splashes), drops Rain.Drop's look sliding down the glass (RainParts.drops);
 --   each carrier emits its rate at full rain times the level, times WeatherConfig.Storm.rainScale while SkySync's
@@ -63,7 +63,7 @@ local NONE: { RainPool.Carrier } = table.freeze({})
 local PARKED: RainParts.Frame = { CFrame = CFrame.identity, Size = Vector3.one }
 
 -- a pooled carrier: its part, its emitter and the rate at full rain of the carrier it shows (0 while hidden)
-type Slot = { part: Part, emitter: ParticleEmitter, rate: number }
+type Slot = { part: Part, emitter: ParticleEmitter, rate: number, requested: number? }
 local pool = RainPool.new()
 local slots: { [RainPool.Look]: { Slot } } = { [LOOK.Streak] = {}, [LOOK.Splash] = {}, [LOOK.Drop] = {} }
 
@@ -77,7 +77,7 @@ local function newSlot(look: RainPool.Look): Slot
 	else
 		RainParts.drops(e, Dr)
 	end
-	return { part = part, emitter = e, rate = 0 }
+	return { part = part, emitter = e, rate = 0, requested = nil }
 end
 
 local function vector(p: RainPool.Vec3): Vector3
@@ -99,6 +99,7 @@ local function apply(changes: RainPool.Changes)
 		local slot = slots[s.look][s.index]
 		slot.rate = 0
 		slot.emitter.Rate = 0
+		slot.requested = nil
 	end
 end
 
@@ -107,13 +108,22 @@ local function setRates(f: number)
 	for look, list in slots do
 		for index = 1, pool.shown[look] do
 			local slot = list[index]
-			slot.emitter.Rate = slot.rate * f
+			local rate = RainPool.changedRate(slot.rate, f, slot.requested)
+			if rate ~= nil then
+				slot.emitter.Rate = rate
+				slot.requested = rate
+			end
 		end
 	end
 end
 
 -- SkyMaskLive reads a single immutable mask. Discard geometry when it is unavailable.
 local geometry: RainPlan.Cache = {}
+local prefix: RainPool.Prefix? = nil
+local function discardGeometry()
+	geometry.last = nil
+	prefix = nil
+end
 local warnedNoMask, warnedDropped = false, false
 -- the rain round camera onto the pool; false when the mask broke during the plan (nothing applied)
 local function replan(camera: RainPlan.Vec3): boolean
@@ -122,15 +132,16 @@ local function replan(camera: RainPlan.Vec3): boolean
 		warnedDropped = true
 		warn(`{WHO}: the rain's plan dropped {dropped} boxes past WeatherConfig.Street.maxBoxes, the farthest first`)
 	end
-	local carriers: { RainPool.Carrier } = table.create(#boxes)
-	for _, b in boxes do
-		table.insert(carriers, RainPool.fromBox(b, STREET))
-	end
-	for _, face in live.glassNear(camera.X, camera.Y, camera.Z, rain.range, STREET.glassCap) do
-		table.insert(carriers, RainPool.fromFace(face, DROP))
-	end
+	local faces = live.glassNear(camera.X, camera.Y, camera.Z, rain.range, STREET.glassCap)
 	if not live.ready() then
+		discardGeometry()
 		return false
+	end
+	local current = RainPool.prefix(boxes, STREET, prefix)
+	prefix = current
+	local carriers = if #faces == 0 then current.carriers else table.clone(current.carriers)
+	for _, face in faces do
+		table.insert(carriers, RainPool.fromFace(face, DROP))
 	end
 	apply(RainPool.reconcile(pool, carriers))
 	return true
@@ -153,7 +164,7 @@ local function update()
 		warn(`{WHO}: no sky mask (SkyMaskLive is not ready), so no rain falls`)
 	end
 	if camera == nil or f <= 0 or not isReady then
-		geometry.last = nil
+		discardGeometry()
 		if lastCamera ~= nil then
 			apply(RainPool.reconcile(pool, NONE))
 			lastCamera, shown = nil, 0
