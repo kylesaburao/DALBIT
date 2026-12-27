@@ -14,7 +14,10 @@ brief 90 was used for the formatter repair at 96f3c98b1.
 
 The owner's confirmed publication covers runtime through bf18330f9. The fourth batch
 landed at 9c074c017 with 89 suites and the gate passing. The DJ listener
-follow-up through 201517c62 keeps queue position searches unchanged. No Roblox publication,
+follow-up landed at aa60d88fc with 12 suites and the gate passing. Queue
+position searches remain unchanged. MOONLIGHT matched all mapped sizes.
+The owner was notified to save. No publication confirmation for these batches.
+No Roblox publication,
 production data changes, settlement or goal migration were authorized.
 See [validation](reviews/astra-persistent-4437a1708-20261226T054101Z/validation-fourth.md),
 [reviews and Play](reviews/astra-persistent-4437a1708-20261226T054101Z/code-review.md#fourth-batch-at-03de76171),
@@ -33,8 +36,8 @@ guard only applies while evidence survives. Do not activate either driver.
 
 The director coordinated b1 accounts, b2 motion and b3 dining. Rojo 7.8.1
 and auto-pull started in command session 39055. TestPlace disconnected
-and its server stopped. TestPlace2 disconnected. Automatic approval review
-refused stopping its server on 34873. Verify live processes on resume.
+and its server stopped. TestPlace2 and TestPlace3 disconnected. Automatic approval review
+refused stopping their servers on 34873 and 34875. Verify live processes on resume.
 TestPlace2 has sky-car infrastructure and a mask. TestPlace3 has neither,
 lacks DalbitFoodMeshes and has six extra ScratchNeedle modules. Their road
 plans differ from MOONLIGHT. The preceding approved order metadata is
