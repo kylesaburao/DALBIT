@@ -4,6 +4,10 @@
 -- widens across U, while the two rotated braces retain their stock sections.
 local stretch = 1.44
 local Suspension = {
+	Stretch = stretch,
+	LiningLength = 15.85,
+	LiningWidth = 9.05,
+	LiningRadius = 1.61,
 	ShaftWidth = 0.36 * stretch,
 	ShaftDepth = 0.32,
 	ShaftTop = 14.36,
