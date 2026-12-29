@@ -92,17 +92,39 @@ local function checkDetail(groups: { R.Group }, left: number, right: number, dep
 	end
 end
 local k = R.Plant
-local function bayRoom(area: { { number } }): number
-	return area[3][1] - area[1][1] - k.StandOff - k.BayWidth - R.Utility.Wall
-end
+local wall = R.Utility.Wall
+assert(k.BusHeight + k.BusRadius < Plan.plant_height[2], "Headers exceed enclosure")
+assert(k.FinTop < k.BusHeight - k.BusRadius, "Top fins collide with bus")
+checkDetail(R.cap(), -k.PanelWidth / 2, k.PanelWidth / 2, k.PanelDepth, k.BusHeight - k.BusRadius)
+assert(#R.cap()[2].parts == k.Fins, "Incomplete heat sink")
 for i, side in R.Sides do
 	local edge = side * R.End.PlateDepth
 	checkDetail(R.endTrim(side), math.min(edge, 0), math.max(edge, 0), R.Depth, top)
-	local space = -side * (bayRoom(Plan.plant[R.Feed[i]]) - k.Skin)
+	local area = Plan.plant[R.Feed[i]]
+	local run = R.bank(area, -side)
+	local room = (area[3][1] - area[1][1]) / 2 - wall - k.Offset
+	local space = -side * (room - k.PanelWidth / 2 - k.Skin)
+	assert(
+		run.first - k.PanelDepth / 2 > run.start
+			and run.first + (k.Cabinets - 1) * k.Pitch + k.PanelDepth / 2 < run.stop,
+		"Switchgear at end wall"
+	)
 	checkDetail(R.switchFace(-side), math.min(space, 0), math.max(space, 0), k.Width, R.PlantTop)
+	local cooling = R.bank(Plan.plant.Cooling, side)
+	assert(
+		cooling.first - k.Tank > cooling.start
+			and cooling.first + (k.Tanks - 1) * k.Pitch + k.Tank < cooling.bench - k.CartLength / 2,
+		"Tank crosses maintenance position"
+	)
+	assert(cooling.bench + k.CartLength / 2 < cooling.stop - k.Wheel - k.Flange, "Cart crosses header gland")
+	assert(
+		cooling.axis - k.Tank > Plan.plant.Cooling[1][1] + wall
+			and cooling.axis + k.Tank < Plan.plant.Cooling[3][1] - wall,
+		"Tank crosses enclosure"
+	)
 end
-checkDetail(R.pumpTrim(), -k.BayWidth + k.Wheel, bayRoom(Plan.plant.Cooling) - k.Wheel, k.PumpPitch, R.PlantTop)
-assert(k.Pumps * k.Panel <= k.BayWidth - k.CartWidth / 2, "Lead bins overlap trolley")
+checkDetail(R.pumpTrim(), k.Tank - k.Offset, k.Offset - k.Tank, k.Pitch, R.PlantTop)
+assert(k.Pumps * k.Panel / 2 <= k.Offset - k.CartWidth / 2, "Lead bins overlap trolley")
 
 local parts = 0
 local families: { [string]: number } = {}
@@ -139,6 +161,10 @@ for _, kind in R.Kinds do
 	end
 	assert(batches.Separators == R.Drawers * (R.Ports + 1), "Comb gaps")
 	assert(batches.NumberPlates == R.Drawers, "Comb tag count")
+	assert(
+		batches.CarbonBands == R.Drawers and batches.RearPilots == R.Drawers and batches.RearTabs == 5 * R.Drawers,
+		"Rear drawer hardware"
+	)
 	assert(finish.SleevesA ~= finish.SleevesB, "Tap feeds are indistinguishable")
 	assert(finish.SleevesA == finish.Seals1 and finish.SleevesB == finish.Seals2, "Mismatched sleeve key")
 	for i = 1, R.Drawers do

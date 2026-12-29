@@ -34,19 +34,43 @@ R.End = table.freeze({
 })
 R.StoragePeriod = 8
 R.NetworkPeriod = 16
+-- GUST A01/01, back measured from the aisle plane inward.
+R.Rear = table.freeze({
+	Back = -0.578,
+	Skin = 0.024,
+	Base = 0.227,
+	Pitch = 0.214,
+	Fascia = 2.37,
+})
 R.Ink = table.freeze({ UnitCount = 12, Padding = 2 })
 R.Plant = table.freeze({
 	Vents = 5,
+	-- GUST reserved A/B banks and cooling room. All heights are from the floor.
 	Cabinets = 5,
-	Pitch = 1.8,
+	Tanks = 6,
+	Pitch = 2,
+	Offset = 1.86,
+	PanelWidth = 1.8,
+	PanelDepth = 1.86,
+	PanelTop = 3.58,
+	CapWidth = 1.38,
+	CapDepth = 1.54,
+	CapTop = 3.655,
+	Fins = 10,
+	FinPitch = 0.138,
+	FinWidth = 1.28,
+	FinDepth = 0.032,
+	FinTop = 3.684,
+	Tank = 0.813,
+	TankTop = 3.13,
+	Head = 0.72,
+	HeadTop = 3.38,
 	Width = 1.5,
 	Skin = 0.12,
 	Panel = 0.5,
-	StandOff = 2,
-	BusHeight = 3.38,
-	BayWidth = 2.6,
+	BusHeight = 4.03,
+	BusRadius = 0.158,
 	Pumps = 4,
-	PumpPitch = 2.3,
 	Pipe = 0.13,
 	ReturnPipe = 0.18,
 	Flange = 0.23,
@@ -106,7 +130,15 @@ R.StripName = "MaintenanceStrip"
 R.LadderHeight = 2.768
 R.Rim = 0.016
 R.Grip = 0.047
-R.Utility = table.freeze({ Wall = 0.16, Rib = 0.076, Count = 19, Sign = 2.85, Head = 3.1, Trim = 0.06, Glass = 0.024 })
+R.Utility = table.freeze({
+	Wall = 0.16,
+	Rib = 0.076,
+	RibDepth = 0.148,
+	Count = 19,
+	Sign = 2.85,
+	Head = 3.1,
+	Trim = 0.06,
+})
 local F = R.Face
 local STEEL, CASE, INK, BLACK, BRASS = "Stainless", "Fin", "Grate", "Hood", "Brass"
 
@@ -330,15 +362,32 @@ end
 
 -- Service-door leaves carry a lock strip opposite three visible hinge barrels.
 local function rear(groups: { Group })
+	local k = R.Rear
 	local back = batch(groups, "RearDoor", CASE)
 	local handle = batch(groups, "LockStrip", BLACK)
 	local edge = batch(groups, "Hinges", STEEL)
-	box(back, 0, -0.590, R.Height / 2, R.Pitch - 0.018, 0.024, R.Height - 0.092)
-	for j = 0, 18 do
-		box(back, 0, -0.609, 0.435 + 0.083 * j, 0.72, 0.014, 0.022)
+	local drawers = batch(groups, "CarbonBands", BLACK)
+	local tabs = batch(groups, "RearTabs", INK)
+	local pilot = batch(groups, "RearPilots", "Ceramic")
+	-- The carbon panels recess into the continuous load-bearing chassis.
+	-- Stand their outer edges proud enough to expose the individual seams.
+	for i = 0, R.Drawers - 1 do
+		local h = k.Base + i * k.Pitch
+		box(drawers, 0, k.Back + 0.016, h, 0.755, 0.040, 0.205)
+		box(tabs, 0, -0.58245, h - 0.065, 0.74, 0.022, 0.058)
+		box(pilot, -0.208, -0.59695, h - 0.065, 0.041, 0.007, 0.015)
+		for j = 0, 3 do
+			box(tabs, -0.19 + j * 0.126, -0.58415, h + 0.026, 0.116, 0.014, 0.103)
+		end
+		for _, s in R.Sides do
+			box(back, s * 0.325, -0.59455, h + 0.016, 0.084, 0.039, 0.104)
+			box(edge, s * 0.325, -0.6189, h + 0.012, 0.023, 0.010, 0.079)
+			box(back, 0, -0.585, h + (if s > 0 then 0.09 else -0.031), 0.52, 0.006, 0.008)
+		end
 	end
+	box(back, 0, k.Back - k.Skin / 2, k.Fascia, 0.82, k.Skin, 0.16)
 	for _, s in R.Sides do
-		box(handle, s * 0.371, -0.606, R.Height / 2, 0.012, 0.008, 2.22)
+		box(handle, s * 0.41, k.Back - k.Skin / 2, R.Height / 2, 0.056, k.Skin, 2.04)
 	end
 	for j = -1, 1 do
 		box(edge, 0.411, -0.612, R.Height / 2 + j * 0.914, 0.039, 0.020, 0.126)
@@ -350,7 +399,7 @@ end
 function R.common(top: number): { Group }
 	local groups: { Group } = {}
 	local chassis = batch(groups, R.Chassis, INK)
-	box(chassis, 0, (F - 0.578) / 2, R.Height / 2, R.Pitch - 0.012, F + 0.578, R.Height)
+	box(chassis, 0, (F + R.Rear.Back) / 2, R.Height / 2, R.Pitch - 0.012, F - R.Rear.Back, R.Height)
 	rear(groups)
 	local frames = batch(groups, "OuterFrame", CASE)
 	local guards = batch(groups, "RailTappets", BLACK)
@@ -412,12 +461,12 @@ function R.front(family: string): { Group }
 	for j = 0, 7 do
 		local x = (j - 3.5) * 0.087
 		if family == R.Family.Network then
-			box(carriers, x, -0.612, 2.21, 0.069, 0.02, 0.095)
-			box(vents, x, -0.623, 2.21, 0.05, 0.004, 0.05)
+			box(carriers, x, -0.612, R.Rear.Fascia, 0.069, 0.02, 0.095)
+			box(vents, x, -0.623, R.Rear.Fascia, 0.05, 0.004, 0.05)
 		elseif family == R.Family.Storage then
-			box(windows, x, -0.607, 2.21, 0.056, 0.01, 0.04)
+			box(windows, x, -0.607, R.Rear.Fascia, 0.056, 0.01, 0.04)
 		else
-			box(vents, x, -0.607, 2.21, 0.014, 0.01, 0.18)
+			box(vents, x, -0.607, R.Rear.Fascia, 0.014, 0.01, 0.13)
 		end
 	end
 	for i = 1, R.Drawers do
@@ -576,7 +625,7 @@ function R.switchFace(sign: number): { Group }
 		box(sheet, x + d, s * (w - k.Skin) / 2, R.Height, R.Rim, R.Rim, k.Panel - R.Rim)
 		box(dial, x / 2, s * (k.Panel + k.Skin) / 2, R.Height / 2, k.Skin, k.Skin, k.Wheel)
 		box(scale, x + d, s * (k.Panel + k.Skin) / 2, R.Height / 2, R.Rim, k.Skin / 2, k.Skin / 2)
-		box(key, x, s * k.Wheel, k.BusHeight - k.Wheel, k.Skin, k.Skin / 2, k.Wheel * 2)
+		box(key, x, s * k.Wheel, k.PanelTop - k.Skin - k.Wheel, k.Skin, k.Skin / 2, k.Wheel * 2)
 	end
 	box(key, x / 2, 0, R.Height / 2, k.Skin, k.Panel, k.Skin)
 	for j = 1, k.Vents do
@@ -616,6 +665,42 @@ function R.pumpTrim(): { Group }
 		local v, h = math.sin(angle), math.cos(angle)
 		pipe(metal, x + R.Rim, 0, tap, x + R.Rim, v * k.Flange, tap + h * k.Flange, R.Rim)
 		pipe(ink, v * k.Pipe * 2, h * k.Pipe * 2, z, v * k.Pipe * 2, h * k.Pipe * 2, z + R.Rim, R.Rim)
+	end
+	return groups
+end
+
+-- Offsets measured from the first end of each plant enclosure. The small
+-- extra length at the north of the cooling bay holds the maintenance cart.
+function R.bank(area: { { number } }, side: number)
+	local k = R.Plant
+	local u, v = (area[1][1] + area[3][1]) / 2, area[1][2]
+	local last = area[3][2]
+	return {
+		axis = u + side * k.Offset,
+		centre = u,
+		start = v + R.Utility.Wall,
+		stop = last - R.Utility.Wall,
+		first = v + k.Pitch,
+		bench = last - k.CartLength,
+	}
+end
+
+function R.cap(): { Group }
+	local k = R.Plant
+	local groups: { Group } = {}
+	local cap = batch(groups, "Cap", "Black")
+	local fins = batch(groups, "HeatSink", STEEL)
+	box(cap, 0, 0, (k.PanelTop + k.CapTop) / 2, k.CapWidth, k.CapDepth, k.CapTop - k.PanelTop)
+	for i = 1, k.Fins do
+		box(
+			fins,
+			0,
+			(i - (k.Fins + 1) / 2) * k.FinPitch,
+			(k.CapTop + k.FinTop) / 2,
+			k.FinWidth,
+			k.FinDepth,
+			k.FinTop - k.CapTop
+		)
 	end
 	return groups
 end
