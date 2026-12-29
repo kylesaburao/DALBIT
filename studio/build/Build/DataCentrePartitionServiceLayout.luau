@@ -4,6 +4,7 @@
 -- follow the routed centres, including the wider transverse equipment.
 local Layout = require("./DataCentrePartitionLayout")
 local Network = require("./DataCentreNetworkLayout")
+local Crossings = require("./DataCentrePartitionCrossings")
 local S = Network.Service
 local ORDER = table.freeze({ S.Supply, S.A, S.Fibre, S.B, S.Return })
 local STOCK = table.freeze({
@@ -23,7 +24,7 @@ local function crossings(run: Layout.Run): { Lane }
 		local near = if run.alongU then a.v else a.u
 		local far = if run.alongU then b.v else b.u
 		local x = if run.alongU then a.u else a.v
-		if x < run.lo or x > run.hi or a.h > Layout.Top or a.h < (if run.alongU then Layout.Soffit else 0) then
+		if x < run.lo or x > run.hi or a.h > Layout.Top or a.h < 0 then
 			continue
 		end
 		if math.min(near, far) >= run.line or math.max(near, far) <= run.line then
@@ -73,4 +74,5 @@ local function cuts(run: Layout.Run): { Layout.Cut }
 	return result
 end
 
-return table.freeze({ cuts = cuts, cassettes = cassettes, Stock = STOCK })
+-- These continuations receive hardware only where the graph crosses.
+return table.freeze({ cuts = cuts, cassettes = cassettes, Stock = STOCK, extensions = Crossings.runs })
