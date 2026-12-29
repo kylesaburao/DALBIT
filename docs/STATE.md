@@ -31,6 +31,7 @@ The attached TestPlace2 Edit trials used the same 1,694 cabinets in
 | Round two `655e0ab3c` | 123,357 | 89,782 | 246 |
 | Round three `28f706cdd` | 62,997 | 45,573 | 165 |
 | Round four `a622930c7` | 63,238 | 45,884 | 164 |
+| Round five `c48f69a3e` | 63,576 | 45,955 | 181 |
 
 At `28f706cdd` the counts were Frame 3,096, Decks 3,467, Rooms 3,148,
 Lifts 694, Racks 52,482 and Lights 110. Union collision fidelity was Hull
@@ -51,10 +52,22 @@ fell from 248,679,774 to 106,257,495. Wide views remain expensive. Looking
 in from the lounge took 54.088 ms in round four, up from 52.134 ms in
 round three. See the [camera report](reviews/91-edit-camera.md) for all
 directions and the separate round-two Play run. The [area record](builders/b1.md)
-tracks pending checks. Round three had no Play run. The director's round-four
-night Play check is open. The figures stop at `a622930c7`, before the
-subsequent geometry repairs and item 23 spotlight request. No MOONLIGHT
-rebuild or publication is recorded.
+tracks pending checks. Round three had no Play run.
+
+At `c48f69a3e` the detached and installed counts matched the offline build.
+Frame had 3,106 parts, Decks 3,772 (548 unions), Rooms 3,154 (644), Lifts
+690, Racks 52,727 (44,763) and Lights 127. All 7,578 structural locks
+matched, with no stray locks or unanchored parts. Seating stayed at 131.
+The 127 aimed spots plus 54 other lights gave 138 spotlights, 15 surface
+lights and 28 point lights. Of the 181 lights, 59 cast shadows. The
+whole-place projection is 472,094 parts before runtime additions.
+
+All five Edit cameras matched the intended aim. Wide views were slower
+in round five. Across the hall, the median interval over 12 frames rose
+from 47.191 to 54.378 ms. The lounge looking in took 57.581 ms and the
+reverse view 63.845 ms. The aisle improved from 9.136 to 8.416 ms.
+These measurements cover Edit only.
+No MOONLIGHT rebuild or publication is recorded.
 
 ## The live numbers
 
