@@ -197,3 +197,19 @@ initial trial and do not certify subsequent corrections.
     Reduce the general wash and leave darker areas between pools of light.
     Retain legibility at thresholds and stairs. Check daylight and night.
     Preserve global Lighting and all areas outside the data centre.
+
+24. The owner supplied a view at the curved operations room and said “Close this railing gap”.
+    Close the exposed guard opening beside the suspension post. Join the
+    ends with the matching top rail, horizontal bars and supports. Check
+    equivalent corners, retain the entrance clearance and open grating,
+    and verify the guard from the walkway.
+
+25. The owner said “Also ops room sliding glass doors are too simple. They shouldn't just be floating glass panes put to the side” and “They should be actual physical engineered devices”.
+    Build both entrances as working centre-opening sliding glass doors.
+    Show how the leaves are carried, driven, guided and stopped. Connect
+    the track to the structure, the carriages to the leaves and the
+    drive to the carriages. Include edge framing, glass markings, seals,
+    guides and sensors. Keep the threshold flush and the enlarged passages
+    clear when open. Use automatic approach from both sides, hold the doors
+    open while occupied and reopen on re-entry. Include only the essential
+    door behavior. Check both directions and the hardware in Play.

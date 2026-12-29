@@ -31,7 +31,11 @@ I inspected the following JPEGs directly. Study column names are comparison gall
 
 ## What changed in the light
 
-The old broad panel pass is gone from **LightLayout:50–82,88–265**. I recomputed the targets from the GUST layout, including the longest run of each bank, floor thresholds and the four slopes from **DeckLayout:68–84**. There are 48 rack face, eight header, three plant, six keyboard, two board, four mixer, five dispenser, ten table, 24 crossing, 11 threshold and four flight targets. That gives **125 local spots, 39 of them specified to cast shadows**. **Light:19–65** sets local intensity and range, preserving the fixture lights separately. These are source counts. The diff against `a622930c7` shows no global Lighting or palette change. The pictures do not establish the runtime state of all lights.
+**Correction to my offline estimate.** At `c48f69a3e` the [TestPlace2 count](91-edit-camera.md#round-five--c48f69a3e-in-testplace2) records **127 new spots**, plus 11 lift spots, 15 surface lights and 28 point lights. Of 181 local lights, 59 cast shadows. I used the recorded native count here and did not access Studio myself.
+
+My first estimate of 48 rack-face targets and 125 new spots mistakenly used `copysign(1, 0)` for centred rows. **LightLayout:91–111** groups runs by V and `math.sign(r[1] + r[3])`. Luau gives the two centred runs 4 and 122 a sign of zero. My calculation grouped each with its positive-U neighbours and skipped the separate targets on rows 6 and 123. Rerunning the grouping on both GUST-layout.json and the generated DataCentreLayout with a three-way sign gives **50 rack-face targets** in each, consistent with `studio/build/tests/data_centre_light.luau:30–34`.
+
+The old broad panel pass is gone from **LightLayout:50–82,88–265**. The corrected source count includes the 50 rack faces, eight headers, three plant doors, six keyboards, two boards, four mixers, five dispensers, ten tables, 24 crossings, 11 thresholds and four flights from **DeckLayout:68–84**. That gives 127 new spots with **39 of those spots** specified to cast shadows. **Light:19–65** preserves other fixture lights separately. The diff against `a622930c7` shows no global Lighting or palette change.
 
 I measured a relative 8-bit JPEG brightness proxy, 0.2126R + 0.7152G + 0.0722B. Coordinates are from the top left. These are image samples, affected by materials, compression, framing and exposure.
 
