@@ -16,6 +16,10 @@ place's `Workspace.README`.
 
 ## Current state
 
+- [Brief 91](prompts/91-data-centre.md) adds the GUST data centre as a
+  Building system. The [builder record](builders/b1.md) tracks the candidate
+  and verification. The [passenger checklist](detail-notes/91-lifts-play.md)
+  covers 152 NARAE, the local shuttle, stairs and five lounges in TestPlace2.
 - What each phase built, the live numbers and the open items: [`STATE.md`](STATE.md). The phase order and each
   phase's status: [`ROADMAP.md`](ROADMAP.md).
 - Who holds the place, the test places and the work in flight: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md) (the

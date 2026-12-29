@@ -5,6 +5,29 @@ interview used `AskUserQuestion`; "(rec)" marks the option I recommended.
 **Status** shows whether a later decision superseded it. The current,
 consolidated result is `studio/Workspace.README.lua`.
 
+## Brief 91, GUST construction (28 December 2026)
+
+- **1–2.** Build the physical data centre and essential access first.
+  Keep NARAE dialogue, reporting and simulated demand for the later phase.
+  The five single-purpose drink machines are physical fixtures only.
+- **3 and 5 (against recommendation).** The six house cars serve **152
+  나래 NARAE** on the suspended walk. A separate shuttle by the east stair
+  serves the walk and the racks. Keep the kitchen lift on 150 and 151.
+  The staff panel follows the built house landings.
+- **4 and 6.** The owner chose TestPlace (recommended), then added TestPlace2
+  for the tower trial. The director coordinates all checkout and trial turns.
+- **7 (recommended).** The owner approved detached union and nested model
+  movement support in the offline Building mock only. Actual CSG requires
+  Studio verification.
+- **Construction.** The upper grid follows GUST, with the passenger core
+  turned 30 degrees from it. The local shuttle occupies the pocket beside
+  the east stair. The east foot ends at U 11.75 m so a 12-stud route passes
+  the rack end. Both descents retain 18 rises. Fixed architecture, walk
+  surfaces, guards and core walls are structural. Seating, equipment and
+  working lift leaves remain editable. The façade follows the Seoul lock rule.
+
+See [the brief](prompts/91-data-centre.md) and [the floor study](detail-notes/narae-data-centre-design.md).
+
 ## Interview rounds
 
 ### Round 1: root decisions
