@@ -88,3 +88,8 @@
 {"id":"b1:95","writer":"b1","seq":95,"t":"2026-12-29T05:41:00.412Z","task":"brief91:building","kind":"done","result":"pass","sha":"07e6c8554"}
 {"id":"b1:96","writer":"b1","seq":96,"t":"2026-12-29T05:54:52.609Z","task":"brief91:occlusion","kind":"start","owner":"b1","title":"Temporary TestPlace2 Edit forced four and six hall occlusion performance comparison","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":3886}
 {"id":"b1:97","writer":"b1","seq":97,"t":"2026-12-29T06:02:56.370Z","task":"brief91:occlusion","kind":"done","result":"pass","sha":"188881759"}
+{"id":"b1:98","writer":"b1","seq":98,"t":"2026-12-29T06:19:23.424Z","task":"brief91:zones","kind":"start","owner":"b1","title":"Four study screens and eight mechanical crossings, integrated service sleeves","cwd":"/private/tmp/g91-zones","branch":"gust91-zones","host_pid":28424}
+{"id":"b1:99","writer":"b1","seq":99,"t":"2026-12-29T06:27:30.495Z","task":"brief91:zones","kind":"step","stage":"Contracts and survey complete, fittings in progress","n":2,"total":6}
+{"id":"b1:100","writer":"b1","seq":100,"t":"2026-12-29T06:30:34.082Z","task":"brief91:zones","kind":"step","stage":"Guards, wall, portal, controls and services joined","n":3,"total":6}
+{"id":"b1:101","writer":"b1","seq":101,"t":"2026-12-29T06:38:16.355Z","task":"brief91:zones","kind":"step","stage":"Geometry joined, controls and detached checks","n":4,"total":6}
+{"id":"b1:102","writer":"b1","seq":102,"t":"2026-12-29T06:41:56.562Z","task":"brief91:zones","kind":"step","stage":"Combined test, native trial and scripts","n":5,"total":6}

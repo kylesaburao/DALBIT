@@ -38,3 +38,24 @@
 {"id":"detail:38","writer":"detail","seq":38,"t":"2026-12-29T05:02:10.741Z","task":"detail:brief91round10","kind":"done","result":"pass","sha":"188881759"}
 {"id":"detail:39","writer":"detail","seq":39,"t":"2026-12-29T05:55:03.890Z","task":"detail:brief91occlusion","kind":"start","owner":"detail","title":"Forced temporary occlusion assessment","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":37116}
 {"id":"detail:40","writer":"detail","seq":40,"t":"2026-12-29T06:02:49.386Z","task":"detail:brief91occlusion","kind":"done","result":"pass","sha":"188881759"}
+{"id":"detail:41","writer":"detail","seq":41,"t":"2026-12-29T06:36:24.724Z","task":"brief91:zones-native-turn","kind":"start","owner":"detail","title":"Detached TestPlace2 Decks and lower clearances","cwd":"/private/tmp/g91-zones","branch":"gust91-zones","host_pid":47343}
+{"id":"detail:42","writer":"detail","seq":42,"t":"2026-12-29T06:38:13.354Z","task":"brief91:zones-native-turn","kind":"step","stage":"Baseline matched","n":1,"total":3}
+{"id":"detail:43","writer":"detail","seq":43,"t":"2026-12-29T06:39:01.884Z","task":"brief91:zones-native-turn","kind":"step","stage":"Decks","n":2,"total":3}
+{"id":"detail:44","writer":"detail","seq":44,"t":"2026-12-29T06:39:43.094Z","task":"brief91:zones-native-turn","kind":"step","stage":"Cleaned","n":3,"total":3}
+{"id":"detail:45","writer":"detail","seq":45,"t":"2026-12-29T06:39:43.108Z","task":"brief91:zones-native-turn","kind":"done","result":"pass","sha":"3a562d26d"}
+{"id":"detail:46","writer":"detail","seq":46,"t":"2026-12-29T06:41:08.406Z","task":"brief91:zones-native-install","kind":"start","owner":"detail","title":"TestPlace2 detached trial and conditional install","cwd":"/private/tmp/g91-zones","branch":"gust91-zones","host_pid":37116}
+{"id":"detail:47","writer":"detail","seq":47,"t":"2026-12-29T06:48:03.098Z","task":"brief91:zones-native-install","kind":"done","result":"pass","sha":"8c79b4841"}
+{"id":"detail:48","writer":"detail","seq":48,"t":"2026-12-29T06:53:06.707Z","task":"brief91:zones-native-ground","kind":"start","owner":"detail","title":"TestPlace2 grounded walls","cwd":"/private/tmp/g91-zones","branch":"gust91-zones","host_pid":37116}
+{"id":"detail:49","writer":"detail","seq":49,"t":"2026-12-29T06:53:29.769Z","task":"detail:brief91-north","kind":"start","owner":"detail","title":"Check N03 deck guard and hanger fit","cwd":"/private/tmp/g91z-north","branch":"g91z-north","host_pid":27439}
+{"id":"detail:50","writer":"detail","seq":50,"t":"2026-12-29T06:54:24.413Z","task":"brief91:zones-native-ground","kind":"done","result":"pass","sha":"0dd4e51b0"}
+{"id":"detail:51","writer":"detail","seq":51,"t":"2026-12-29T06:55:06.764Z","task":"detail:brief91-north","kind":"step","stage":"Check north pocket ends","n":1,"total":3}
+{"id":"detail:52","writer":"detail","seq":52,"t":"2026-12-29T06:55:11.751Z","task":"detail:brief91-zinner","kind":"start","owner":"detail","title":"Inner arm seats and cuts","cwd":"/private/tmp/g91z-inner","branch":"g91z-inner","host_pid":42389}
+{"id":"detail:53","writer":"detail","seq":53,"t":"2026-12-29T06:56:04.737Z","task":"detail:brief91-north","kind":"step","stage":"Split stair-rest rails","n":2,"total":3}
+{"id":"detail:54","writer":"detail","seq":54,"t":"2026-12-29T06:58:02.320Z","task":"detail:brief91-north","kind":"step","stage":"Test deck and stair mock","n":3,"total":3}
+{"id":"detail:55","writer":"detail","seq":55,"t":"2026-12-29T06:59:29.416Z","task":"detail:brief91-north","kind":"done","result":"pass","sha":"914f268f9"}
+{"id":"detail:56","writer":"detail","seq":56,"t":"2026-12-29T07:00:30.098Z","task":"detail:brief91-zinner","kind":"done","result":"pass","sha":"6d6286f3c"}
+{"id":"detail:57","writer":"detail","seq":57,"t":"2026-12-29T07:02:26.408Z","task":"turn:brief91zoneinstall","kind":"start","owner":"detail","title":"TestPlace2 incremental installation for 91 29-31","cwd":"/private/tmp/g91-zones","branch":"gust91-zones","host_pid":19861}
+{"id":"detail:58","writer":"detail","seq":58,"t":"2026-12-29T07:03:05.328Z","task":"turn:brief91zoneinstall","kind":"step","stage":"offline","n":1,"total":4}
+{"id":"detail:59","writer":"detail","seq":59,"t":"2026-12-29T07:04:17.278Z","task":"turn:brief91zoneinstall","kind":"block","reason":"Await incremental TestPlace2 release"}
+{"id":"detail:60","writer":"detail","seq":60,"t":"2026-12-29T07:04:44.803Z","task":"detail:brief91-zinner","kind":"done","result":"pass","sha":"00805b7e2"}
+{"id":"detail:61","writer":"detail","seq":61,"t":"2026-12-29T07:07:55.113Z","task":"turn:brief91zoneinstall","kind":"step","stage":"installed","n":3,"total":4}
