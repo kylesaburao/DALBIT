@@ -78,3 +78,11 @@
 {"id":"b1:85","writer":"b1","seq":85,"t":"2026-12-29T05:15:40.959Z","task":"b1:brief91-g91x-live-record","kind":"block","reason":"Awaiting released MOONLIGHT Building and sky mask results"}
 {"id":"b1:86","writer":"b1","seq":86,"t":"2026-12-29T05:16:19.474Z","task":"brief91:building","kind":"step","stage":"baseline","n":3,"total":5}
 {"id":"b1:87","writer":"b1","seq":87,"t":"2026-12-29T05:18:39.062Z","task":"brief91:building","kind":"block","reason":"Fresh trial required after preexisting lower bar constructor passes diagnostic string to variadic CFrame transform"}
+{"id":"b1:88","writer":"b1","seq":88,"t":"2026-12-29T05:20:30.288Z","task":"brief91:building","kind":"step","stage":"fresh","n":3,"total":5}
+{"id":"b1:89","writer":"b1","seq":89,"t":"2026-12-29T05:26:09.834Z","task":"brief91:building","kind":"step","stage":"applied","n":4,"total":5}
+{"id":"b1:90","writer":"b1","seq":90,"t":"2026-12-29T05:26:29.611Z","task":"b1:brief91-g91x-live-record","kind":"step","stage":"building","n":2,"total":3}
+{"id":"b1:91","writer":"b1","seq":91,"t":"2026-12-29T05:26:29.620Z","task":"b1:brief91-g91x-live-record","kind":"block","reason":"Awaiting post-swap verification and sky mask"}
+{"id":"b1:92","writer":"b1","seq":92,"t":"2026-12-29T05:28:19.270Z","task":"brief91:building","kind":"step","stage":"mask","n":5,"total":5}
+{"id":"b1:93","writer":"b1","seq":93,"t":"2026-12-29T05:28:26.899Z","task":"b1:brief91-g91x-live-record","kind":"step","stage":"sky-mask","n":3,"total":3}
+{"id":"b1:94","writer":"b1","seq":94,"t":"2026-12-29T05:28:37.556Z","task":"b1:brief91-g91x-live-record","kind":"done","result":"pass","sha":"936721dd8"}
+{"id":"b1:95","writer":"b1","seq":95,"t":"2026-12-29T05:41:00.412Z","task":"brief91:building","kind":"done","result":"pass","sha":"07e6c8554"}
