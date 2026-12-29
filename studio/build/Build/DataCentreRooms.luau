@@ -535,9 +535,7 @@ local function chair(m: Model, x: number, dies: Ops.Dies)
 	Ops.place(m, dies.seat, x, 0, H - CUSHION / 2)
 	N.boxAt(m, SEAT, x, 0, H - CUSHION / 2, K.ChairWidth, K.ChairDepth, CUSHION, 0, P.Invisible, SEATED)
 	Ops.back(m, x, H)
-	for _, s in BOTH do
-		N.boxAt(m, "Arm", x + s * K.ChairWidth / 2, -0.11, H + 0.18, 0.052, 0.5, 0.06, 0, P.Oak, DECOR)
-	end
+	Ops.stamp(m, dies.arms, x, 0, H)
 end
 
 local function dispatch(m: Model, x: number, d: number, dies: Ops.Dies)
@@ -599,7 +597,10 @@ local function desktop(folder: Folder, p: O.Top): Model
 		z += h
 	end
 	local r = p.radius - (p.depth - p.inset) / 2
-	layer(LABEL.edge, p.width, p.depth, O.Worktop - O.Inlay - O.WritingPad, p.radius, P.Oak, nil)
+	local oak = O.Worktop - O.Inlay - O.WritingPad - O.Steel - O.UnderEdge
+	layer("SteelCourse", p.width - 0.09, p.depth - 0.091, O.Steel, r, P.Grate, nil)
+	layer("UnderEdge", p.width - 0.071, p.depth - 0.059, O.UnderEdge, r + 0.01, P.Glow, TRIM)
+	layer(LABEL.edge, p.width, p.depth, oak, p.radius, P.Oak, nil)
 	layer("WristInlay", p.pad + 0.024, p.inset + 0.022, O.Inlay, r + 0.011, P.Brass, TRIM)
 	-- The matched dark pads flank a narrow flush bridge. The cable fitting
 	-- seats directly on the exposed brass below their working plane.
@@ -835,7 +836,9 @@ local function settee(parent: Model, y: number, dies: Ops.Dies)
 	local m = localGroup(parent, "Settee")
 	local w, d = K.SetteeWidth, K.SetteeDepth
 	local deck = H - CUSHION
-	Ops.place(m, dies.base, 0, 0, (deck - O.ChairSkirt) / 2)
+	Ops.place(m, dies.toe, 0, 0, O.Toe / 2)
+	Ops.place(m, dies.line, 0, 0, O.Toe + O.ToeLine / 2)
+	Ops.place(m, dies.base, 0, 0, (O.Toe + O.ToeLine + deck - O.ChairSkirt) / 2)
 	Ops.place(m, dies.oak, 0, 0, deck - O.ChairSkirt / 2)
 	local pitch = w / K.SetteeSeats
 	for i = 1, K.SetteeSeats do
@@ -859,9 +862,7 @@ local function settee(parent: Model, y: number, dies: Ops.Dies)
 			)
 		end
 	end
-	for i = 1, 16 do
-		N.boxAt(m, "Flute", (i - 8.5) * 0.133, (d - 0.08) / 2, deck * 0.46, 0.072, 0.02, 0.11, 0, P.Oak, DECOR)
-	end
+	Ops.stamp(m, dies.flutes, 0, 0, 0)
 	m:PivotTo(N.cf(K.SetteeX, y, FLOOR, -90))
 end
 

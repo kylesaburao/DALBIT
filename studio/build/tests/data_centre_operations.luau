@@ -66,12 +66,50 @@ for _, batch in groups do
 			assert(math.abs(math.abs(item.x) - item.w / 2 - O.FinWidth / 2) < 1e-6, "end grain exposed")
 		elseif item.w == O.ReturnWidth then
 			returns += 1
+			assert(batch.finish == "Oak", "return finish")
 			assert(math.abs(item.y) - item.d / 2 > K.DispatchPitch + O.RaftLength / 2, "return touches raft")
 			assert(math.abs(item.y) + item.d / 2 < S.GlassEnd - S.PortalDepth / 2, "return crosses jamb")
 		end
 	end
 end
 assert(panels == 3 and fins == 75 and caps == 6 and returns == 2 and #groups[3].blocks == 12, "acoustic schedule")
+
+assert(O.RibbonDepth < O.FinPitch - O.FinLength and O.RibbonWidth < O.FinWidth, "ribbon over timber")
+for _, strip in groups[3].blocks do
+	assert(math.abs(strip.w - 11.2464) < 1e-6 and strip.d == 0.033, "opal strip size")
+	for _, b in groups[2].blocks do
+		local across = math.abs(strip.x - b.x) >= (strip.w + b.w) / 2
+		assert(across or math.abs(strip.y - b.y) >= (strip.d + b.d) / 2, "ribbon intersects fin or cap")
+	end
+end
+local relief = O.boardTrim()
+local ducts, blades, sills, lights, strokes =
+	relief[1].blocks, relief[2].blocks, relief[3].blocks, relief[4].blocks, relief[5].blocks
+assert(#ducts == 4 and #blades == 64 and #sills == 2 and #lights == 2 and #strokes == 5, "wall trim")
+for i, duct in ducts do
+	assert(
+		math.abs(duct.y) + duct.d / 2 < O.WallSpan / 2 and math.abs(duct.y) - duct.d / 2 > O.PlaqueWidth / 2,
+		"vent location"
+	)
+	assert(O.VentOffset - duct.d / 2 > O.CaseSpan / 2, "vent on screen")
+	for j = 1, O.VentFins do
+		local blade = blades[(i - 1) * O.VentFins + j]
+		assert(blade.y == duct.y and math.abs(blade.z - duct.z) + blade.h / 2 < duct.h / 2, "fin off vent")
+	end
+end
+for i, sill in sills do
+	local wash = lights[i]
+	assert(sill.z + sill.h / 2 < O.CaseLift - O.CaseHeight / 2, "sill blocks display")
+	assert(math.abs(sill.z - sill.h / 2 - wash.z - wash.h / 2) < 1e-6 and wash.d <= sill.d, "detached diffuser")
+end
+assert(O.Worktop - O.WritingPad - O.Inlay - O.Steel - O.UnderEdge > 0.015, "wrist edge too thin")
+assert(O.ToeWidth < K.SetteeWidth and O.ToeDepth < K.SetteeDepth, "toe crosses settee footprint")
+for _, group in O.arms(0.15) do
+	for _, item in group.blocks do
+		assert(math.abs(item.x) + item.w / 2 <= (K.ChairWidth + O.ArmWidth) / 2 + 1e-6, "arm past seat")
+		assert(math.abs(item.y - O.ArmCentre) + item.d / 2 <= O.ArmDepth / 2, "arm beyond rail")
+	end
+end
 
 local keys, bars = 0, 0
 for _, batch in O.keyboard() do

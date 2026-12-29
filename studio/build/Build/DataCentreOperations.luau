@@ -37,6 +37,10 @@ export type Dies = {
 	vents: Model,
 	louvres: Model,
 	baffles: Model,
+	arms: Model,
+	flutes: Model,
+	toe: BasePart,
+	line: BasePart,
 	chair: BasePart,
 	seat: BasePart,
 	bench: BasePart,
@@ -50,18 +54,16 @@ function OPS.dies(folder: Folder): Dies
 		return part
 	end
 	local w, d = K.SetteeWidth, K.SetteeDepth
+	local deck = Kit.Plan.SEAT_Z * SCALE - CUSHION
 	return {
+		arms = die(folder, O.arms(CUSHION)),
+		flutes = die(folder, O.setteeFront(deck)),
+		toe = blank("Toe", 2.244, 0.55, O.Toe, O.PlinthRadius, P.Grate),
+		line = blank("ToeDiffuser", O.ToeWidth, O.ToeDepth, O.ToeLine, O.PlinthRadius, P.Glow),
 		chair = blank("Shell", K.ChairWidth, K.ChairDepth, O.ChairSkirt, O.SeatRadius, P.Walnut),
 		seat = blank("SeatPad", K.ChairWidth, K.ChairDepth, CUSHION, O.SeatRadius, P.OatmealLinen),
 		bench = blank("BenchPad", w / K.SetteeSeats - K.Seam, d, CUSHION, O.SeatRadius, P.OatmealLinen),
-		base = blank(
-			"Kick",
-			w - 0.1,
-			d - 0.1,
-			Kit.Plan.SEAT_Z * SCALE - CUSHION - O.ChairSkirt,
-			O.PlinthRadius,
-			P.Grate
-		),
+		base = blank("Kick", w - 0.1, d - 0.1, deck - O.ChairSkirt - O.Toe - O.ToeLine, O.PlinthRadius, P.Grate),
 		oak = blank("OakFrame", w, d, O.ChairSkirt, O.PlinthRadius, P.Oak),
 		keys = die(folder, O.keyboard()),
 		patch = die(folder, O.patch()),
@@ -314,6 +316,11 @@ end
 
 function OPS.crest(m: Model, y: number, z: number)
 	local x = O.WallX + O.WallDepth / 2 + O.WallRelief
+	local folder = Instance.new("Folder")
+	local relief = die(folder, O.boardTrim())
+	relief:PivotTo(N.cf(x, y, z - O.CaseLift))
+	relief.Parent = m
+	folder:Destroy()
 	N.boxAt(m, "Crest", x + O.PlaqueDepth / 2, y, z, O.PlaqueDepth, O.PlaqueWidth, O.PlaqueHeight, 0, P.Hood, TRIM)
 	local face = x + O.PlaqueDepth
 	for _, s in BOTH do
@@ -327,21 +334,6 @@ function OPS.crest(m: Model, y: number, z: number)
 			O.PlaqueWidth,
 			O.EquipmentLine,
 			text
-		)
-	end
-	for i = 1, 3 do
-		N.boxAt(
-			m,
-			"CrestLine",
-			face + O.Bead / 2,
-			y,
-			z + 0.28 + i * 0.06,
-			O.Bead,
-			0.52 - i * 0.08,
-			O.Bead,
-			0,
-			P.Brass,
-			TRIM
 		)
 	end
 end

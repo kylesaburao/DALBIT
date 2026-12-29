@@ -20,7 +20,18 @@ local O = {
 		offset = -0.17,
 	}),
 	Inlay = 0.016,
-	WritingPad = 0.018,
+	WritingPad = 0.016,
+	UnderEdge = 0.016,
+	Steel = 0.016,
+	Toe = 0.052,
+	ToeWidth = 2.273,
+	ToeDepth = 0.573,
+	ToeLine = 0.016,
+	ArmRise = 0.18,
+	ArmThickness = 0.06,
+	ArmWidth = 0.052,
+	ArmDepth = 0.5,
+	ArmCentre = -0.11,
 	TerminalAngle = 5,
 	ExitWidth = 0.116,
 	ExitFront = 0.22,
@@ -44,6 +55,10 @@ local O = {
 	FinLift = 8.555,
 	FinPitch = 0.155,
 	FinCount = 25,
+	RibbonWidth = 7.81 * S.Stretch,
+	RibbonDepth = 0.033,
+	RibbonHeight = 0.027,
+	RibbonLift = 8.502,
 	CapLift = 8.552,
 	CapHeight = 0.118,
 	CapLength = 3.87,
@@ -151,6 +166,15 @@ local O = {
 	WallSpan = 12.48,
 	WallHeight = 3.286,
 	WallSlats = 131,
+	SillSpan = 5.38,
+	SillDepth = 0.425,
+	SillHeight = 0.092,
+	SillLift = 0.569,
+	VentOffset = 2.676,
+	VentWidth = 0.071,
+	VentHeight = 2.225,
+	VentDepth = 0.145,
+	VentFins = 16,
 	CaseOffset = 3.35,
 	CaseSpan = 5.267,
 	CaseHeight = 2.26,
@@ -186,7 +210,7 @@ local function block(b: Batch, x: number, y: number, z: number, w: number, d: nu
 end
 
 -- Rafts use the measured U stretch. Caps satisfy both sides of the
--- sawn ends and the four existing light strips sit directly under fins.
+-- sawn ends and the four existing opal strips sit in the gaps between fins.
 function O.acoustic(ceiling: number): { Batch }
 	local backing, timber, strips = batch("Raft", "Black"), batch("Fin", "Oak"), batch("Slot", "Glow")
 	local cap = (O.RaftWidth - O.FinWidth) / 2
@@ -202,14 +226,18 @@ function O.acoustic(ceiling: number): { Batch }
 		for j = -half, half do
 			local v = y + j * O.FinPitch
 			block(timber, 0, v, O.FinLift, O.FinWidth, O.FinLength, O.FinDepth)
-			if math.abs(j) == 3 or math.abs(j) == 10 then
-				block(strips, 0.38, v, O.FinLift - (O.FinDepth + O.Bead) / 2, 10.51, 0.09, O.Bead)
+			if math.abs(j) == 3 or math.abs(j) == 9 then
+				local pos = v + O.FinPitch / 2
+				local top = O.RibbonLift + O.RibbonHeight / 2
+				local mount = O.RaftLift - O.RaftDepth / 2 + O.Bead
+				block(backing, 0, pos, (top + mount) / 2, O.RibbonWidth, O.RibbonDepth, mount - top)
+				block(strips, 0, pos, O.RibbonLift, O.RibbonWidth, O.RibbonDepth, O.RibbonHeight)
 			end
 		end
 	end
 	for _, side in { -1, 1 } do
 		local at = side * O.ReturnOffset
-		block(backing, 0, at, O.ReturnLift, O.ReturnWidth, O.ReturnLength, O.ReturnHeight)
+		block(timber, 0, at, O.ReturnLift, O.ReturnWidth, O.ReturnLength, O.ReturnHeight)
 		local top = O.ReturnLift + O.ReturnHeight / 2 - O.Bead
 		block(backing, 0, at, (top + ceiling) / 2, O.ReturnWidth - 0.2, O.ReturnLength - 0.2, ceiling - top)
 	end
@@ -284,6 +312,59 @@ function O.flutes(): { Batch }
 		)
 	end
 	return { flutes }
+end
+
+-- One pair of slatted arms per chair. The slats key into the timber shell
+-- and carry the existing elbow rails inside their original envelope.
+function O.arms(cushion: number): { Batch }
+	local oak, pins = batch("Arm", "Oak"), batch("ArmPin", "Brass")
+	local low = -cushion - O.ChairSkirt / 2
+	local high = O.ArmRise - O.ArmThickness / 2
+	for _, s in { -1, 1 } do
+		local x = s * K.ChairWidth / 2
+		block(oak, x, O.ArmCentre, O.ArmRise, O.ArmWidth, O.ArmDepth, O.ArmThickness)
+		for i = -1, 1 do
+			local y = O.ArmCentre + i * 0.112
+			block(oak, x - s * 0.004, y, (high + low) / 2, 0.043, 0.069, high - low)
+			block(pins, x + s * 0.021, y, high - 0.036, 0.009, 0.021, 0.021)
+		end
+	end
+	return { oak, pins }
+end
+
+function O.setteeFront(deck: number): { Batch }
+	local front = batch("Flute", "Oak")
+	local low = O.Toe + O.ToeLine
+	local high = deck - O.ChairSkirt
+	for i = 1, 16 do
+		block(front, (i - 8.5) * 0.133, (K.SetteeDepth - 0.08) / 2, (low + high) / 2, 0.072, 0.02, high - low)
+	end
+	return { front }
+end
+
+-- Wall relief in the board frame. X starts at the face of the battens,
+-- Y at the centre of the room and Z at the finished gallery floor.
+function O.boardTrim(): { Batch }
+	local cases, fins = batch("CaseVent", "Grate"), batch("VentFin", "Fin")
+	local oak, wash = batch("Sill", "Oak"), batch("LowWash", "Glow")
+	local crest = batch("CrestLine", "Brass")
+	for _, s in { -1, 1 } do
+		local y = s * O.CaseOffset
+		block(oak, O.SillDepth / 2, y, O.SillLift, O.SillDepth, O.SillSpan, O.SillHeight)
+		block(wash, O.SillDepth - 0.062, y, O.SillLift - (O.SillHeight + 0.023) / 2, 0.057, 5.304, 0.023)
+		for _, edge in { -1, 1 } do
+			local v = y + edge * O.VentOffset
+			block(cases, O.VentDepth / 2, v, O.CaseLift, O.VentDepth, O.VentWidth, O.VentHeight)
+			for i = 1, O.VentFins do
+				local z = O.CaseLift + (i - (O.VentFins + 1) / 2) * 0.135
+				block(fins, O.VentDepth + 0.019, v, z, 0.038, 0.057, 0.022)
+			end
+		end
+	end
+	for i = 0, 4 do
+		block(crest, O.PlaqueDepth + 0.016, 0, O.CaseLift + 0.324 + i * 0.033, 0.032, 0.403 - i * 0.049, 0.015)
+	end
+	return { cases, fins, oak, wash, crest }
 end
 
 function O.cooling(): { Batch }
