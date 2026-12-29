@@ -12,11 +12,15 @@ MOONLIGHT numbers below do not include the new interior.
 
 The detached TestPlace2 trial of that revision counted 43,344 anchored
 BaseParts, including 25,410 unions. All 9,984 structural locks matched.
-The corrected revision `9bc283351` counts 42,986 parts in the offline mock.
-Frame contributes 1,743, Decks 7,148, Rooms 1,522, Lifts 519 and Racks
-32,054. There are 127 seats, including 113 in the five lounges. Six GUST
-tower elements have a net increase of 45 parts. Against the Edit survey
-of 408,473 parts including Terrain, that projects to 451,504 parts. The
+The first Play revision `9bc283351` had 42,986 parts and 127 seats.
+
+The detached TestPlace2 trial at `5a187c136` counted 123,357 anchored
+parts, including 89,782 unions and 131 seats. The five lounges account
+for 113 seats. Frame contributes 2,295 parts, Decks 9,229, Rooms 3,973,
+Lifts 622, Racks 107,047 and Lights 191. All 12,512 structural locks
+matched and 246 enabled lights had positive brightness. Six GUST
+tower elements add 45 parts net. Against the MOONLIGHT Edit survey
+of 408,473 parts including Terrain, that projects to 531,875 parts. The
 projection excludes runtime additions. See the
 [area record](builders/b1.md) for the trial scope and remaining checks.
 
