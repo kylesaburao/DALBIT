@@ -26,7 +26,7 @@ local Layout = {
 	HalfClear = 1.8,
 	HalfPortal = 3.8, -- includes both pocket backs
 	HalfHeader = 4.14, -- belt drive projects past the pocket
-	Soffit = 3.35, -- hung arms above rack ends
+	Soffit = 3.35, -- transition above rack ends
 	Drive = 0.25,
 }
 

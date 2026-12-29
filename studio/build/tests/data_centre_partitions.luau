@@ -138,7 +138,9 @@ local function testRun(run: L.Run)
 	-- A blind union bounds test cannot prove that paired metalwork has
 	-- contact on both sides. Check each actual sheet's inner plane and
 	-- the full contact patch against the supporting wall or pilaster.
-	local faces: { [string]: { L.Cut } } = { Core = {}, Pilaster = {}, Panel = {}, Belt = {}, Bead = {} }
+	local faces: { [string]: { L.Cut } } =
+		{ Core = {}, Pilaster = {}, Panel = {}, Belt = {}, Bead = {}, Spine = {}, Lining = {}, Screw = {} }
+	local floor = {}
 	local origin = N.cf(0, 0, 0)
 	local function inspect(p: BasePart, cf: CFrame, turned: boolean)
 		local size = p.Size * scale
@@ -158,10 +160,14 @@ local function testRun(run: L.Run)
 			end
 			assert(not overlap(r, cut), `{run.name} {p.Name} crosses {cut.lo}..{cut.hi} at {cut.bottom}`)
 		end
-		if run.alongU then
-			assert(r.bottom >= L.Soffit - epsilon, "low service aisle")
-		elseif r.bottom < L.Soffit - epsilon then
-			assert(r.hi <= W.NorthReturn + epsilon and r.lo >= W.SouthReturn - epsilon, "blocked end aisle")
+		if r.bottom < L.Soffit - epsilon then
+			if run.alongU and p.Name ~= "StepRail" and not operands[p] then
+				assert(-c.Z - size.Z / 2 >= 0.105 - epsilon and -c.Z + size.Z / 2 <= 0.195 + epsilon, "rack clearance")
+			end
+			if p.CanCollide then
+				assert(p.ClassName == "Part" and p.CastShadow, "opaque lower core")
+				table.insert(floor, r)
+			end
 		end
 		if p.Name == "Core" then
 			assert(p.ClassName == "Part" and p.CanCollide and p.CastShadow, "opaque core")
@@ -202,13 +208,17 @@ local function testRun(run: L.Run)
 			local source = operands[p]
 			if #source == 2 then
 				-- The mirrored flat sheets fill the die's X and Y envelope.
-				local inner = if p.Name == "Bead" then W.Cap else W.Back
+				local inner = if p.Name == "Bead" then W.Cap elseif p.Name == "Lining" then W.LowBack else W.Back
 				for i, sheet in source do
 					local gauge = sheet.Size.Z * scale
 					assert(gauge + epsilon >= W.Minimum, "thin stock " .. p.Name)
 					local pose = p.CFrame * source[1].CFrame:ToObjectSpace(sheet.CFrame)
 					local installed = origin:PointToObjectSpace(pose.Position) * scale
 					local d = if run.alongU then -installed.Z - run.line else run.line - installed.X
+					if p.Name == "Lining" then
+						d -= L.HalfDepth
+						assert(math.abs(d) + gauge / 2 <= W.LowSkirt + epsilon, "lining exceeds skirt")
+					end
 					local centre = d * (if i == 1 then -1 else 1)
 					assert(math.abs(centre - gauge / 2 - inner) < epsilon, "unseated " .. p.Name)
 					assert(math.abs(centre + gauge / 2 - p.Size.Z * scale / 2) < epsilon, "distorted " .. p.Name)
@@ -223,8 +233,17 @@ local function testRun(run: L.Run)
 			inspect(p, p.CFrame, false)
 		end
 	end
-	for _, name in { "Pilaster", "Panel", "Belt", "Bead" } do
-		local carrier = if name == "Bead" then faces.Pilaster else faces.Core
+	local extent = W.rect(run.lo, run.hi, 0, L.Soffit)
+	for _, remaining in W.outside(extent, cuts) do
+		for _, hole in W.outside(remaining, floor) do
+			assert(not overlap(hole, extent), run.name .. " open below wall")
+		end
+	end
+	assert(#faces.Screw == 4 * #faces.Lining, run.name .. " missing fasteners")
+	for name, support in
+		{ Pilaster = "Core", Panel = "Core", Belt = "Core", Bead = "Pilaster", Lining = "Spine", Screw = "Lining" }
+	do
+		local carrier = faces[support]
 		for _, surface in faces[name] do
 			for _, unseated in W.outside(surface, carrier) do
 				assert(not overlap(unseated, surface), run.name .. " unsupported " .. name)

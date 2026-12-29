@@ -28,7 +28,15 @@ end
 -- Pair the two faces of each removable cassette on one die. Only the
 -- flat dimensions change along the run. Face spacing, gauge and the
 -- exposed dark backing between the folds stay constant.
-local function cassette(site: Site, name: string, r: Cut, inner: number, outer: number, finish: N.Finish)
+local function cassette(
+	site: Site,
+	name: string,
+	r: Cut,
+	inner: number,
+	outer: number,
+	finish: N.Finish,
+	shift: number?
+)
 	local key = string.format("%s/%.6f/%.6f/%s", name, inner, outer, tostring(finish[2]))
 	local die = site.stock[key]
 	if not die then
@@ -53,7 +61,7 @@ local function cassette(site: Site, name: string, r: Cut, inner: number, outer: 
 		die = Union.join(pair)
 		site.stock[key] = die
 	end
-	local u, v = L.uv(site.run, (r.lo + r.hi) / 2, 0)
+	local u, v = L.uv(site.run, (r.lo + r.hi) / 2, shift or 0)
 	local piece = die:Clone()
 	piece.Size = Vector3.new(r.hi - r.lo, r.top - r.bottom, 2 * outer) / SCALE
 	-- The union may keep the first sheet as its pivot. Both sheets are
@@ -129,7 +137,7 @@ local COURSES = table.freeze({ 0, W.Kick, W.Louvre, W.Belt, W.Panel, W.Crown, L.
 local function leaf(site: Site, lo: number, hi: number, feature: boolean, cuts: { Cut })
 	if feature then
 		local x = lo + W.Stile / 2
-		local bar = rect(lo, lo + W.Stile, site.bounds.bottom, L.Top)
+		local bar = rect(lo, lo + W.Stile, math.max(site.bounds.bottom, W.Kick), L.Top)
 		for _, piece in W.outside(bar, cuts) do
 			cassette(site, "Pilaster", piece, W.Back, W.Cap, P.Grate)
 			if
@@ -145,7 +153,7 @@ local function leaf(site: Site, lo: number, hi: number, feature: boolean, cuts: 
 	end
 	for i = 1, #COURSES - 1 do
 		local base, top = COURSES[i], COURSES[i + 1]
-		if top <= site.bounds.bottom then
+		if top <= math.max(site.bounds.bottom, W.Kick) then
 			continue
 		end
 		local bay = rect(lo, hi, math.max(base, site.bounds.bottom), top)
@@ -159,7 +167,6 @@ end
 -- The section table carries centre height, total thickness and rise.
 type Band = { z: number, thickness: number, rise: number, finish: N.Finish }
 local BANDS: { Band } = table.freeze({
-	{ z = 0.21, thickness = 0.26, rise = 0.10, finish = IRON },
 	{ z = 4.67, thickness = 0.28, rise = 0.075, finish = P.Brass },
 	{ z = N.Plan.walkwayLevels.top - 0.048, thickness = 0.29, rise = 0.096, finish = P.Grate },
 	{ z = L.Top - L.Drive + 0.031, thickness = 0.30, rise = 0.062, finish = P.Brass },
@@ -184,6 +191,8 @@ local function skins(site: Site)
 	end
 	if site.run.alongU then
 		band(bounds.bottom, bounds.bottom + W.BottomRail, L.HalfDepth, P.Grate)
+	else
+		band(0, W.Kick, L.HalfDepth, P.Grate)
 	end
 	local count = math.ceil((bounds.hi - bounds.lo) / W.Pitch)
 	local pitch = (bounds.hi - bounds.lo) / count
@@ -192,12 +201,10 @@ local function skins(site: Site)
 	end
 end
 
--- The two hung screens leave the rack aisle open right to the liner.
--- On the short screens a stepped foot leaves the last cross aisle open.
+-- Standards land on the machine floor or the stepped rail over the rack skins.
 local function post(site: Site, side: number)
 	local e = if side < 0 then site.bounds.lo else site.bounds.hi
 	local x = e - side * W.Post / 2
-	local outer = not site.run.alongU and math.sign(e) == side
 	local function span(center: number, bottom: number, top: number): Cut
 		return rect(center - W.Post / 2, center + W.Post / 2, bottom, top)
 	end
@@ -208,13 +215,7 @@ local function post(site: Site, side: number)
 			part(site, "Standard", piece, -W.Edge / 2, W.Edge / 2, IRON, true)
 		end
 	end
-	if outer then
-		local edge = if side < 0 then W.SouthReturn else W.NorthReturn
-		upright(edge - side * W.Post / 2, 0, L.Soffit)
-		local seat = edge - side * W.Post
-		table.insert(site.cuts, rect(math.min(e, seat), math.max(e, seat), 0, L.Soffit))
-	end
-	upright(x, if outer then L.Soffit else site.bounds.bottom, L.Top)
+	upright(x, site.bounds.bottom, L.Top)
 	local band = span(x, W.BandHeight - W.BandRise / 2, W.BandHeight + W.BandRise / 2)
 	local line = rect(x - W.Reed, x + W.Reed, W.MarkerHeight - W.MarkerRise / 2, W.MarkerHeight + W.MarkerRise / 2)
 	for _, face in BOTH do
@@ -263,13 +264,73 @@ local function transfer(site: Site, services: { Cut })
 			part(site, "ChordBearing", head, -W.HeadWidth / 2, W.HeadWidth / 2, IRON)
 		end
 	end
-	-- Both end standards are hung to leave the service aisle open.
+	-- Brace the end standards back to the roof.
 	for _, side in BOTH do
 		local x = if side < 0 then bounds.lo + W.Saddle / 2 else bounds.hi - W.Saddle / 2
 		hanger(site, x)
 	end
 	for _, station in W.Hangers do
 		hanger(site, math.sign(bounds.lo) * station)
+	end
+end
+
+-- Four square-drive heads on the accessible side. Keep their crowns
+-- flush with the plinth at the edge of the six-stud rack aisle.
+local function fixing(site: Site, skin: Cut)
+	local w, h = skin.hi - skin.lo, skin.top - skin.bottom
+	local key = string.format("Screw/%.6f/%.6f", w, h)
+	local die = site.stock[key]
+	local depth = W.LowSkirt - W.LowFace
+	if not die then
+		local heads: { BasePart } = {}
+		for _, sx in BOTH do
+			for _, sz in BOTH do
+				local x, z = sx * (w / 2 - W.ScrewInset), sz * (h / 2 - W.ScrewInset)
+				local p = K.boxAt(
+					nil,
+					"Screw",
+					x / SCALE,
+					0,
+					z / SCALE,
+					W.ScrewHead / SCALE,
+					depth / SCALE,
+					W.ScrewHead / SCALE,
+					0,
+					P.Stainless,
+					DETAIL
+				)
+				p.CanQuery = false
+				table.insert(heads, p)
+			end
+		end
+		die = Union.join(heads)
+		site.stock[key] = die
+	end
+	local d = L.HalfDepth - W.LowFace - depth / 2
+	local p = die:Clone()
+	p.CFrame = N.cf((skin.lo + skin.hi) / 2, d, (skin.bottom + skin.top) / 2) * die.CFrame
+	p.Parent = site.parent
+end
+
+-- Flush shoe and narrow folded panels beneath the deep acoustic wall.
+-- The bearing spans the offset at the head of each run. Door liners
+-- replace the full assembly through the jambs and both parked leaves.
+local function lower(site: Site, extent: Cut)
+	local head = L.Soffit - W.BottomRail
+	local d = L.HalfDepth
+	for _, piece in W.outside(extent, site.cuts) do
+		local a, b = piece.lo, piece.hi
+		part(site, "StepRail", rect(a, b, head, L.Soffit), -d, d + W.LowSkirt, P.Grate, true)
+		part(site, "Skirt", rect(a, b, 0, W.Kick), d - W.LowSkirt, d + W.LowSkirt, P.Grate, true)
+		part(site, "Spine", rect(a, b, W.Kick, head), d - W.LowBack, d + W.LowBack, P.Black, true)
+		local count = math.ceil((b - a) / W.Pitch)
+		local pitch = (b - a) / count
+		for i = 0, count - 1 do
+			local start = a + i * pitch
+			local skin = rect(start + W.Joint / 2, start + pitch - W.Joint / 2, W.Kick, head)
+			cassette(site, "Lining", skin, W.LowBack, W.LowFace, IRON, d)
+			fixing(site, skin)
+		end
 	end
 end
 
@@ -287,8 +348,10 @@ local function returnSeat(site: Site)
 		part(site, "CollectorSeat", fork, face * (F.RibWidth / 2 + SET), face * W.HeadWidth / 2, IRON)
 	end
 	local back = math.min(W.HeaderFace, endU - F.BladeInset - F.BladeDepth / 2 - SET)
-	local closure = reach(W.RibFace, back, L.Soffit, F.RibStart)
+	local closure = reach(W.RibFace, back, F.SkirtTop, F.RibStart)
+	part(site, "Return", reach(W.RibFace, endU, L.Soffit, F.SkirtTop), -W.Back, W.Back, P.Grate, true)
 	part(site, "Closure", closure, -W.Back, W.Back, P.Grate, true)
+	lower(site, reach(math.min(math.abs(site.bounds.lo), math.abs(site.bounds.hi)), endU, 0, L.Soffit))
 end
 
 -- The southern drive carries one wide leaf. The truss bears entirely
