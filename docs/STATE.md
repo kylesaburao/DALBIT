@@ -4,13 +4,15 @@ Open when you need detail on what a phase built, where it lives, or the
 numbers it was gated at. Each phase's status and review verdict are in [`ROADMAP.md`](ROADMAP.md); the
 design is in the place's `Workspace.README` (sections cited as §).
 
-## GUST construction candidate, 28 December 2026
+## GUST data centre, 28 December 2026
 
-[Brief 91](prompts/91-data-centre.md) item 1 is on `gust91-delivery`.
-The first assembled revision is `022fb8a88`. This is test work. The
-MOONLIGHT numbers below do not include the new interior.
+[Brief 91](prompts/91-data-centre.md) item 1 landed on main at
+`ec2ed46f3`. See [the live numbers](#the-live-numbers) for MOONLIGHT
+Edit and the [builder record](builders/b1.md) for swap and review details.
 
-The detached TestPlace2 trial of that revision counted 43,344 anchored
+### TestPlace2 trials
+
+The first detached trial at `022fb8a88` counted 43,344 anchored
 BaseParts, including 25,410 unions. All 9,984 structural locks matched.
 The first Play revision `9bc283351` had 42,986 parts and 127 seats.
 
@@ -96,8 +98,8 @@ At `188881759` TestPlace2 Edit matched the offline build. Network added
 four outlets added ten parts in Racks. The root held 103,091 descendants,
 3,907 colliders, 7,641 structural locks and 131 seats. Of 182 lights, 59
 cast shadows. Adding 45 tower parts and the round-ten interior to the
-survey gives a projection of 480,373 parts before runtime additions.
-No MOONLIGHT rebuild or publication is recorded.
+survey gave a projection of 480,373 parts including Terrain before
+runtime additions.
 
 Round-ten Edit median frame intervals were 56.395 ms across the hall,
 56.287 ms looking in, 8.633 ms in the aisle, 8.893 ms looking out and
@@ -106,24 +108,35 @@ Round-ten Edit median frame intervals were 56.395 ms across the hall,
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: `studio/snapshots/building.sums` 58558 / 461340516 after brief 66's
-  walls turn (gust-room, main 596512cb2, sums 5d0c97dab, 2026-11-13; DECISIONS b66r-1; README §18 "Room"): the
-  walls as a room of GUST, `Kit.Room.Built` on. Rows Structure 387, Envelope 336, Portal 842, Portal/Garden 848,
-  Room 1,408, Room/Steps 1,645; 870 seats (192 of them player-only pads in Room/Steps). The backup
-  `ServerStorage.Building_PreGustRoom` stays until brief 66's phase gate. Counted at the walls turn: 57,473
-  parts, 459 lights, 0 unanchored; 7,904 structural (all locked and anchored), no other part locked.
-- **Context** `Workspace.DalbitContext`: 22,228 parts after brief 67's turn B (2026-11-13; main 3920cadbd,
+- **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
+  `Workspace.DalbitSeoul.Towers` holds 95,612 parts, all structural,
+  locked and anchored, with 380 lights and 269 seats. GUST accounts for
+  45,360 parts. See the [tower record](builders/b2.md).
+- **Building** at `07e6c8554` in MOONLIGHT Edit holds 129,331 parts,
+  641 lights and 1,001 seats. All 15,545 structural parts are locked
+  and anchored. No unanchored parts or stray locks were found.
+  `Workspace.Dalbit.Building.DataCentre` contributes 71,855 parts and
+  182 lights across Frame, Decks, Rooms, Lifts, Racks, Network and Lights.
+  The graft matched the detached trial. The Building snapshot
+  (`studio/snapshots/building.sums`) measures 130,604 / 828830921.
+- **Context** `Workspace.DalbitContext` has 22,356 parts in the brief 91 survey.
+  The following figures cover brief 67's turn B only. It had 22,228 parts (2026-11-13; main 3920cadbd,
   `studio/snapshots/context.sums` 22338 / 130148377 at 09f081928): no Sky Garden (retired at turn A; floor 181 is
   the closed sky storey, README §24), and SKY GATE's park sound `SkyGateParkSound` (41 carriers). Locks: 22,051
   structural, all locked and anchored; 177 not structural, none locked. The garden's runtime runs at SKY GATE's park
   (`DalbitSeoul.Towers.SkyGate`): the tea attendant at the kiosk (194 parts), the painting's glow with nine spill
   lights, the updraft at the park's guards (README §24, §27, §31, §32).
-- **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
+- **District** `Workspace.DalbitDistrict` has 107,248 parts in the brief 91 survey.
+  The earlier build at `4bae7f7` had 103,232 parts, 484 lights, 65,201 structural (all locked),
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place**: Workspace 400,753 parts after brief 67's turn B (2026-11-13), under the part cap below.
-  The per-root part counts above are brief 21's (2026-10-31).
+- **Whole place** in MOONLIGHT Edit after the Brief 91 Building graft
+  measured 480,372 Workspace parts excluding Terrain. This matches the
+  TestPlace2 projection when counted on the same basis.
+- **Sky mask** matched the live stamp `ede8fade`. The deep check covered
+  478,613 parts with zero stale entries. Both rows of
+  `studio/snapshots/skymask.sums` remained unchanged.
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
 - **Plan checks** (`render_plan.py`, 2026-10-30): column clearance 2637 pairs,
@@ -138,9 +151,10 @@ Round-ten Edit median frame intervals were 56.395 ms across the hall,
 
 ## The place
 
-- `Workspace.Dalbit.Building` holds the shell on both floors and the fit-out
-  of both (README §5, §6, §18), built by `Build.building` (systems → zones →
-  props → motion). The lower floor: HWA's glass bar, communal trench grill,
+- `Workspace.Dalbit.Building` holds both restaurant floors and the NARAE
+  data centre (README §§5, 6, 18, 36). The house lifts serve 152.
+  A local shuttle connects W WALK and R RACKS. `Build.building` builds
+  the shell and fit-out. The lower floor includes HWA's glass bar, communal trench grill,
   bar lounge, eight private rooms and coves; ECLIPSE, behind the flush door;
   UMBRA (dense, teal and gold: nine organic clusters, banquettes, booths on
   the glass, the bar, coffers and ten chandeliers). ECLIPSE's north and east

@@ -1,5 +1,29 @@
 # Director handoff
 
+## Brief 91 delivery
+
+MOONLIGHT Edit has [NARAE](prompts/91-data-centre.md) at 152.
+Use `ec2ed46f3` for the next Towers comparison and `07e6c8554` for Building.
+The latter corrects a lower bar tablet transform discovered in the detached
+build. The nine tower units and 66 Building units matched their trials.
+The world has 480,372 built parts excluding Terrain. The sky mask passed
+both freshness checks. See [Towers](builders/b2.md) and [Building](builders/b1.md).
+TestPlace2 at `188881759` has the five overhead services for 123 runs.
+The [visual review](reviews/91-grade-10.md) found a partly obscured optical
+tray legend at A06 and B06. Rack numbers remain readable. Wide Edit views
+still cost 56–68 ms per frame in short camera samples. These measurements
+do not establish player performance. Keep global lighting unchanged.
+AI and drink interactions are outside phase one.
+
+MOONLIGHT Play passed from 151 in car 3 to 152, through operations, down
+the local lift to aisle B10 and back up the stair. Play stopped in Edit.
+The first startup logged engine texture packing errors. The second run
+showed no game script errors or obvious missing materials. See the
+[night review](reviews/91-grade-main.md) for the dark rack faces at the
+lower lift. The tester walked around console seats after automatic
+navigation caught on them twice. No player frame timings were collected.
+Save and publication remain with the owner.
+
 ## Priority one for the next session
 
 The user put the [26 December engineering audit](reviews/astra-persistent-4437a1708-20261226T054101Z/summary.md)
