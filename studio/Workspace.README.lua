@@ -219,8 +219,8 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   on the south wall the directory, over the console
                   the floor number, by the fire stair door its plate and an
                   exit sign (section 15). Korean modern (brief 15 item
-                  27, Kit.LiftHall, Core.floor; every lift hall, G, 150,
-                  151 and 181): a dark stone wainscot to knee height
+                  27, Kit.LiftHall, Core.floor, house passenger halls
+                  including 152): a dark stone wainscot to knee height
                   (WAINSCOT_H, the planters' height) with walnut slats
                   over it to the ceiling, HWA's slatted screens' section
                   and pitch, flush with the wainscot's face; the lift
@@ -231,12 +231,9 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   along the hall, four of its slots glowing (Glow) with
                   the hall's fill. On the end wall over the console a
                   walnut-framed backlit hanji panel (Kit.LiftHall.Console
-                  names each floor's lobby layout; 181, with no
-                  fittings, has it at the lower console's width in the
-                  back wall's longest stretch clear of the fire door),
-                  and on the
-                  MoonFloors (150, 151, 181; G's concourse has its own
-                  moon) the moon jar (Build/Moon, Kit.Moon.LiftHall, 64
+                  names each floor's layout, with the lower console at
+                  152), and on the MoonFloors (150 and 151) the moon
+                  jar (Build/Moon, Kit.Moon.LiftHall, 64
                   cells, about 437 parts; section 5) in its stainless
                   bezel above the floor number, its upper base disc carrying
                   the hall's Moon light. Lit dramatic and dim (brief 13
@@ -3978,7 +3975,8 @@ show is live, STOP (it ends the show now) with LIVE on the rail (READY
 while none is); TELEPORT:
 an action pill per target, group by group (Kit.Lifts.TeleportGroups:
 MOONLIGHT, SEOUL TOWERS, HANMADANG, BELOW), each group's pills in a flow:
-MOONLIGHT's lift floors lowest first, G STREET 150 LOWER 151 MOONLIGHT
+MOONLIGHT's available floors lowest first, G STREET, 150 LOWER,
+151 MOONLIGHT and 152 NARAE
 (from Kit.Lifts.Floors' keys and English names, as the lift HUD shows each
 floor), then each Seoul tower's floors under its own heading in SEOUL
 TOWERS' place (NEEDLE, GUST, SKY GATE, each its banks' stops lowest first:
@@ -4017,9 +4015,11 @@ replacing the waiting one (latest wins): one waits per control at most and
 only a repeat under Staff.requestGap is dropped (StaffRules.press,
 release). The chat commands /sky (a time or cycle), /rain (on, off,
 auto or storm), /drones (DroneConfig.Commands; /drones off ends the live
-show) and /tp (g, 150, 151, 181 or another target's key, any case) are
-the backup for the
-same people, through the same check (server-side TextChatCommands).
+show) and /tp (any published target key, case insensitive) use the same
+staff check. At server start SkyTeleports filters the house list through
+TeleportTargets.available using LiftBanks.moonFloors. SkyStaff accepts
+only published keys with landing points. An absent 152 lobby leaves
+no staff chip or /tp destination for that floor.
 A teleport lands on that floor's lift lobby floor, FrontStep (3.5) in from
 the west bank's doors at the lobby's middle, before its middle door, facing
 into the lobby (Kit.Lifts.Teleport; plan 61.5, 134 on every floor); an
@@ -4512,6 +4512,10 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   DoorSwing script)
        Core       floor (outer walls with doors, lift lobby, lift doors,
                   lobby floor and ceiling; one floor per call)
+       DataCentre  GUST above the restaurant (brief 91, section 36).
+                  Kit.DataCentre.Enabled adds Build.DataCentre's system
+                  to Build.SYSTEMS and enables the house stop and local
+                  shuttle. Regenerate GUST's façade with the same switch.
        Stair      stair (flights, landing, sloped waist, glass guards, void
                   balustrade, light shaft); guardRuns and voidRailPoints
                   (the guards' and the void balustrade's runs, pure)
@@ -5417,10 +5421,10 @@ Counts          Context with the garden 27,088 parts in MOONLIGHT, 20,015
 
 22. THE LIFTS (phase 5o; docs/detail-notes/5o/lifts.md)
 ------------------------------------------------------
-The six passenger lifts work (brief 15 section 1 items 2, 8 to 11): two
-banks of three cars serving G, 150, 151 and 181 (section 25). The service
-lift (brief 22 B1) is a third bank of the same machinery: one stainless
-freight car serving 150 and 151; anyone may ride (Service lift, below).
+Two banks of three passenger cars serve the available house lobbies at
+G, 150, 151 and 152 (section 25). The kitchen's stainless freight car
+serves only 150 and 151. Anyone may ride it. At 152 change on foot to
+the separate walk-to-racks shuttle or use the public stair (section 36).
 Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 the 6a contract), Dispatch (pure Luau: one collective
                 dispatch per bank), LiftBuild (the cars, call panels and
@@ -5517,7 +5521,7 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 screen, 달빛 MOONLIGHT over a row per live floor, the highest
                 first: its key, its Korean and English names and its
                 venues (Kit.Venues, which the lobby's own directory plate
-                also reads; G and 181 are the place themselves). The
+                also reads for the restaurant floors). The
                 hall's own floor's row is lit (RingLit), the others
                 dimmer. Every lift text, on the displays, the boards, the
                 car panels and the HUD, is in Kit.Display's label face
@@ -5582,8 +5586,8 @@ Dispatch        A hall call (the bank's panel, up or down) goes to the
                 or hall call its way), then the farthest call against
                 it, then reverses; an idle empty car moves unseen.
 The ride        Stationary and seamless (the user's short ride): the doors
-                shut, the car hums and its counter runs (RideNear 4 s
-                between 150 and 151, RideFar 9 s otherwise) while the
+                shut, the car hums and its counter runs (RideNear within
+                NearFloors by counter number, RideFar otherwise) while the
                 destination streams to every player aboard: the car's
                 landing there is an added replication focus for each
                 (Player:AddReplicationFocus; their character stays one)
@@ -5704,20 +5708,14 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
 Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 SVC_LIFT, its own bank (Lifts.banks: its own dispatch and
                 call panels, no party tickets, only rider tickets: 6a
-                tickets, below) on Service.Floors, 150, 151 and 181. Its
-                doors: ServiceLiftDoor on 150's north face and on 151's
-                and 181's west (Core.floor: unlocked, not structural, on a
-                stainless sill through the wall, in a stainless casing;
-                locked cladding on G), and the
-                car's stainless gate in each door wall; both rise into the
-                wall over the door (no room beside them to slide). Inside: a
-                ribbed floor, a bumper rail, a caged light, a stainless panel
-                (150, 151, 181, open, close), a trolley rack (RackSlots 4)
-                and quilted blankets on pegs. A call panel beside each door
-                (150 east of it, 151 on the panelling south of it, 181 on
-                the bare wall south of it, over the moss bed beside the
-                service pad); the staff plate at 151 beside the door,
-                north. 151, a middle floor, has up and down calls. The HUD shows the car's
+                tickets, below) on Service.Floors, 150 and 151. Its
+                ServiceLiftDoor opens north on 150 and west on 151.
+                The unlocked leaves in the stainless casing and the
+                car's stainless gate rise into the wall over the door.
+                Inside are a ribbed floor, bumper rail, caged light,
+                stainless panel, trolley rack and quilted blankets on
+                pegs. Call up east of the door on 150 and down south
+                of the door on 151. The HUD shows the car's
                 own floors (its state's Floors). The stationary ride,
                 streaming, settle (a tray or rider aboard: SettleHold),
                 aboard, rider keep and void net as the passenger
@@ -5763,10 +5761,16 @@ Park lift       Kit.Lifts.Park (brief 66 items 21.2 and 21.33): a bank of
                 part in the place the bank stays off silently; with some
                 found and one missing or found twice it warns and stays
                 off. Offline test: studio/lifts/tests/parkgeometry.luau.
-Tower banks     Lift banks in other towers and below the street, declared
+Local shuttle   Kit.Lifts.Shuttle registers NaraeShuttle in Kit.Lifts.Towers.
+                Car N (NaraeCar) starts at W 보행로 WALK. Its only other
+                stop is R 서버실 RACKS. The two lobbies, NaraeWalk and
+                NaraeRacks, sit under Building.DataCentre.Lifts. This
+                bank has its own dispatch, panels and floor keys. It
+                takes no NPC tickets and adds no house or staff stops.
+Tower banks     Lift banks above and below the street, declared
                 by data: Tower records (ServerScriptService.DalbitLifts.
                 LiftTowers, pure Luau: its header and types give the
-                shape), from Kit.Lifts.Towers (static, empty today) and,
+                shape), from Kit.Lifts.Towers (the local shuttle) and,
                 at server start, from the Seoul plan when
                 ServerStorage.DalbitContext holds it (SeoulBanks): the
                 towers' banks from SeoulPlan.Towers.Lifts
@@ -5784,11 +5788,9 @@ Tower banks     Lift banks in other towers and below the street, declared
                 and the four lifts below the street from
                 SeoulPlan.Below.LiftFields (LiftFields); the staff
                 panel's B1 PIT stop on the pit floor is no lift's
-                (Below.StaffStops, LiftFields.stops). GUST has no tower
-                bank: the house's lifts serve it, and the Seoul plan
-                gives it no Lifts rows; a tower with no rows (absent or
-                an empty table) has no bank, no staff teleport chips and
-                no problem line. A tower has a bank
+                (Below.StaffStops, LiftFields.stops). The Seoul plan
+                gives GUST no Lifts rows. Its passenger banks and local
+                shuttle come from Kit. Each tower in the plan has a bank
                 per lift wall its rows give: rows with no wall are its
                 own bank, named for the tower; rows giving a wall are
                 the bank <tower>_<wall> (SKY GATE's LegA on the study's
@@ -5840,10 +5842,10 @@ Tower banks     Lift banks in other towers and below the street, declared
                 with a problem warns and stays off. At server start
                 LiftBanks.towers starts each valid bank on its own
                 lobbies under Workspace: one with a lobby missing warns
-                and stays off. Tower banks start without Moonlight's
-                Building: when Workspace.Dalbit.Building or two of its
-                lobbies are missing, Moonlight's banks stay off (warned)
-                and the tower banks run. Each tower names a staff teleport group
+                and stays off. When the Building is missing or fewer
+                than two house lobbies are available, the house banks
+                stay off. Tower banks with their own lobbies can still
+                run. Each tower names a staff teleport group
                 (Kit.Lifts.TeleportGroup: Towers, Below; LiftTowers.groups
                 and teleports). Offline tests: studio/lifts/tests/
                 towers.luau, liftfields.luau, towerbanks.luau
@@ -5900,7 +5902,7 @@ Tower banks     Lift banks in other towers and below the street, declared
                 every NPC hold on its car at once (Dispatch.overrule), so
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.
-                A rider ticket (6b2's server riding to 181 with the tray):
+                A rider ticket for a server travelling with a tray:
                 Lifts.depart(floor, n, timeout, to, Service.Bank), floor
                 and to both service floors, a call on the service bank
                 toward to and the same ticket (holding, aboard, inDoor,
@@ -5911,19 +5913,9 @@ Tower banks     Lift banks in other towers and below the street, declared
                 straight as the parties do (LifeWalkers.ride).
                 The trays ride the same car meanwhile; assignedCar never
                 answers for it.
-Gates           The offline tests (studio/lifts/tests/run.luau,
-                lifts.luau, hud.luau, rumble.luau, service.luau). In Play, one Sonnet run: the ride G, 181,
-                150, 151 with the HUD and the camera rumble, and the
-                console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
-                and 150 to 151 all land flush, root Y the floor plus 3.8;
-                9.0 s far and 4.0 s for the 150 to 151 hop, the doors
-                opening each time; the HUD only inside a car, reading 거리
-                STREET, 아래층 LOWER, 달빛 MOONLIGHT and 하늘정원 SKY GARDEN;
-                the rumble's roll at most 0.14 degrees, mid-ride 0.072 on
-                far rides against 0.032 on the hop, 0 at the doors and
-                stopped on death). The 12-pair matrix and the two-player
-                rides are in docs/ops/release-check.md. Capture:
-                docs/context-captures/5o/hud_dalbit.jpg.
+Gates           See studio/lifts/tests/ for dispatch, HUD, service and
+                liftfields coverage. The passenger and shuttle Play
+                route is in docs/detail-notes/91-lifts-play.md.
 
 
 23. THE GROUND DISTRICT (phases 5o and 5g)
@@ -6206,27 +6198,25 @@ build makes no SkyGarden; JunctionAbove and JunctionMid hold the full
 storey's pieces, none colliding; the park's sound is built from the page's stand-in).
 
 
-25. FLOORS AND LANDINGS: G, 150, 151 (phase 5o)
------------------------------------------------
-Kit.Lifts.Floors, with the displays' and the HUD's names (brief 15 section
-1b item 6):
-  G    거리 STREET       the street lobby, GROUND_Z plus a floor finish;
-                        counted as floor 0 (GroundN), shown as G. Moonlight's
-                        grand G lobby hall: double height (OWN.lobby_floors),
-                        both lift banks (CoreG), a dark-stone and brass
-                        concierge desk with the 달빛 MOONLIGHT wordmark, a glass
-                        front onto the stone plaza, an entrance canopy;
-                        a busy concourse (section 23, G hall).
-                        Lobby: DalbitDistrict.Block_DALBIT.CoreG.LiftLobby.
+25. HOUSE FLOORS AND LANDINGS (briefs 15, 66, 91)
+-------------------------------------------------
+Kit.Lifts.Floors supplies the display names and lobby paths.
+  G    거리 STREET       the street lobby, counted as GroundN and shown
+                        as G. With Kit.Arrival set to Gust the lobby is
+                        Dalbit.GroundHall.CoreG.LiftLobby in Workspace.
   150  아래층 LOWER       HWA lower, UMBRA and ECLIPSE (Plan.Z_LOWER).
                         Lobby: the Building's Core.CoreLower.LiftLobby.
-  151  달빛 MOONLIGHT    the main floor, where players spawn and every car
-                        starts (Plan.Z_MAIN). Lobby: Core.CoreMain.LiftLobby.
+  151  달빛 MOONLIGHT    the spawn floor and passenger cars' home
+                        (Plan.Z_MAIN). Lobby: Core.CoreMain.LiftLobby.
+  152  나래 NARAE        the suspended walk at Kit.DataCentre.WalkY.
+                        Lobby: DataCentre.Lifts.NaraeCore.LiftLobby.
 Floor 181 (JunctionAbove) is a closed sky storey with no landing (section 24).
 A lobby path resolves under Workspace.Dalbit.Building, else under
-Workspace; Lifts.start serves the floors whose lobbies are built. The
-tower banks' floors are their own, never in this table (section 22,
-Tower banks).
+Workspace. At server start LiftBanks.moonFloors skips closed floors and
+missing lobbies. Lifts.start needs at least two available house floors.
+The passenger cars can serve the remaining floors without 152. The
+kitchen bank needs both its own stops. Tower banks, including the local
+shuttle, check their own lobbies independently (section 22).
 Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z
                 (Build5o.settings sets it), FALL_MARGIN under the ground:
                 under the Seoul 2100 stadium's lower technical level with
@@ -9650,4 +9640,47 @@ clock-out     for WorkConfig.IdleSeconds (300) is clocked out softly (the
 Open          Nothing here has run in a place (the item 37 Play list). The goals
               tab's WORK goal line reads the attribute WorkGoal.attribute()
               names, GoalsNames.Attr.Work (wired; WorkHud passes GoalsNames in).
+
+
+36. GUST DATA CENTRE (brief 91, phase one)
+-----------------------------------------
+From 151 MOONLIGHT call UP and select 152 NARAE inside the assigned
+car. Leave by the lobby's south door and cross the angled bridge through
+Operations to the suspended walk. Follow the promenade to the window
+lounges. At the stair apron take car N down from W WALK to R RACKS
+or descend the public stair. Return to W and cross back to the house
+lobby for the ride down to the restaurant.
+
+Source      docs/prompts/91-data-centre.md sets the stops and scope.
+            See docs/detail-notes/narae-data-centre-design.md for the
+            approved study and drawings. The seoul-core data_centre
+            example exports docs/narae-captures/hall/GUST-layout.json
+            to Build/DataCentreLayout (regeneration in its header).
+            The exporter sets back the east stair foot for the shuttle
+            approach. DataCentreNative converts upper U,V metres and
+            height above Kit.DataCentre.MachineY into construction space
+            before Build.onFrame places the Building.
+Structure   Building.DataCentre.Frame takes the lower column heads and
+            perimeter posts through spreaders to a transfer ring and
+            girders under the upper pier grid. The junction cap and
+            restaurant mega-deck stay intact. Only the house core
+            retains the restaurant bearing, +30 degrees on the upper
+            grid. Lifts holds its lobby and the separate upper-grid
+            shuttle shaft. The machine floor has no house landing.
+Walk        Decks builds the bridges, suspended pans and promenade,
+            guarding exposed edges. Each stair descent has a rest
+            between flights with a smooth walking slope through the
+            visible treads. Rooms furnishes Operations, the engineering
+            tables below and the lounges. W1 through W5 have dedicated
+            machines for coffee, cold brew, hot tea, cocoa and barley
+            tea respectively. Terminals and machines are physical
+            fixtures only. Lift service is independent of the assistant.
+Outlooks    seoul-facades uses the same study windows to cut the
+            matching scenery behind the glass. The outer glazing,
+            mullions and fins stay in place. Frame lines the reveals.
+Plant       Racks clones compute, network and storage cabinets from
+            native Parts and unions batched by finish, using stock
+            materials. DataCentreLayout supplies the runs and cabinet
+            schedule. DataCentreRackPlant builds the feeds and cooling
+            equipment.
 ]==]
