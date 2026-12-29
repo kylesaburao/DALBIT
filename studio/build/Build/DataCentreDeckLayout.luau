@@ -160,4 +160,21 @@ function Layout.guardPath(upper: Flight, lower: Flight, newel: number): { Rect }
 	}
 end
 
+-- The bend posts stay at the ends of the rest. On the crossing stair
+-- the two fixed pocket faces take the rail ends between those posts.
+function Layout.stairSpans(path: { Rect }): { { Rect } }
+	local a, b = path[2], path[3]
+	local line = Crossings.stair.line
+	if line < math.min(a[1], b[1]) or line > math.max(a[1], b[1]) then
+		return { { path[1], a }, { a, b }, { b, path[4] } }
+	end
+	local depth = math.sign(b[1] - a[1]) * Screens.HalfDepth
+	return {
+		{ path[1], a },
+		{ a, { line - depth, a[2] } },
+		{ { line + depth, b[2] }, b },
+		{ b, path[4] },
+	}
+end
+
 return table.freeze(Layout)

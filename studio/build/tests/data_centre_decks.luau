@@ -531,6 +531,65 @@ end
 checkWalk(Crossings.north)
 print("PASS upper pocket rail pairs", pockets)
 
+-- Both edges of the flat rest must run from bend post to pocket, with
+-- no duplicate guard or support through the leaf. Keep one uncut grate.
+local function checkStairCrossing(stairs: Instance)
+	local run = Crossings.stair
+	local gate = run.gates[1]
+	local lo, hi = flights[3].finish, flights[4].start
+	local half = (s[4] - s[2]) / 2
+	local sections: { [string]: number } = {
+		Handrail = 1,
+		GripShadow = 1,
+		Infill = #D.RailLevels,
+		StairGuard = 1,
+	}
+	local footing = 0
+	for _, part in stairs:GetDescendants() do
+		if part.Name == "Footing" and part:IsA("BasePart") then
+			local p = origin:PointToObjectSpace(part.Position) * scale
+			local size = part.Size * scale
+			if near(p.X, (lo + hi) / 2) then
+				assert(near(p.Y + size.Y / 2, gate.floor) and near(-p.Z, gate.station), "rest threshold")
+				assert(near(size.X, hi - lo) and near(size.Z, 2 * half), "rest footprint")
+				footing += 1
+			end
+		end
+	end
+	assert(footing == 1, "continuous stair crossing")
+	for _, side in { -1, 1 } do
+		local v = gate.station + side * (half - edge / 2)
+		local ends: { [number]: { [string]: number } } = { [-1] = {}, [1] = {} }
+		for _, part in stairs:GetChildren() do
+			if not part:IsA("BasePart") or (sections[part.Name] == nil and part.Name ~= "Stanchion") then
+				continue
+			end
+			local p = origin:PointToObjectSpace(part.Position) * scale
+			if not near(-p.Z, v) or p.X < lo or p.X > hi then
+				continue
+			end
+			local face = math.sign(p.X - run.line)
+			local reach = math.abs(p.X - run.line)
+			if part.Name == "Stanchion" then
+				assert(reach - D.LowRail / 2 >= Screens.HalfDepth, "stanchion through stair pocket")
+				continue
+			end
+			local radius = part.Size.X * scale / 2
+			assert(near(reach - radius, Screens.HalfDepth), "stair pocket " .. part.Name)
+			assert(near(p.X + face * radius, if face < 0 then lo else hi), "stair bend " .. part.Name)
+			assert(math.abs(-p.Z - gate.station) - edge / 2 >= Screens.HalfClear, "rail in stair opening")
+			ends[face][part.Name] = (ends[face][part.Name] or 0) + 1
+		end
+		for _, face in ends do
+			for name, count in sections do
+				assert(face[name] == count, gate.code .. " stair section " .. name)
+			end
+		end
+	end
+	print("PASS stair crossing", gate.code, "full rest", hi - lo, 2 * half)
+end
+checkStairCrossing(root:FindFirstChild("Stairs"))
+
 -- Reconstruct the occupied rectangles from each union's first-operand
 -- pivot. Every field must reach the room perimeter with only the oak joints
 -- exposed, including rotated clones on the west and east elevations.

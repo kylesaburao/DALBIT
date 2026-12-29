@@ -775,11 +775,8 @@ local function stairGuard(parent: Instance, upper: Layout.Flight, lower: Layout.
 
 	local plumb = { abut = 0, across = K.Joint.UP }
 	local ends = { start = plumb, finish = plumb }
-	for i, p in path do
-		if i == 1 then
-			continue
-		end
-		local prev = path[i - 1]
+	for _, span in Layout.stairSpans(path) do
+		local prev, p = span[1], span[2]
 		local slope = (p[2] - prev[2]) / (p[1] - prev[1])
 		local cosine = 1 / math.sqrt(1 + slope * slope)
 		local x, y = N.xyz(p[1], v, 0)
