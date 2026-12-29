@@ -6,6 +6,7 @@
 local N = require("./DataCentreNative")
 local L = require("./DataCentrePartitionLayout")
 local Crossings = require("./DataCentrePartitionCrossings")
+local Deck = require("./DataCentreDeckLayout")
 local Door = require("../BuildNames").OperationsDoor
 local Circulation = require("./Circulation")
 local Rooms = require("./DataCentreKitRooms")
@@ -40,6 +41,7 @@ local FACE = 0.231
 local COVER = 0.038
 local CAP = 0.014
 local LIP = 0.010
+local STAIR_YAW = -90 -- local left is north, positive Z faces uphill
 
 -- The rack doors occupy the reveal between the end of the six-stud
 -- aisle and the rack cheeks. The header above the racks keeps full depth.
@@ -64,9 +66,14 @@ local SLIM = table.freeze({
 type Site = { run: L.Run, gate: L.Gate, yaw: number, height: number, origin: CFrame, section: typeof(STANDARD) }
 type Stock = (string, number, number, number, number, number, number, N.Finish, boolean?) -> Part
 
+local function location(at: Site, x: number, d: number): (number, number)
+	local sign = if at.yaw == STAIR_YAW then -1 else 1
+	return L.uv(at.run, at.gate.station + sign * x, at.section.offset + sign * d)
+end
+
 local function stock(m: Model, at: Site, solid: boolean): Stock
 	return function(name, x, d, h, w, t, rise, finish, round)
-		local u, v = L.uv(at.run, at.gate.station + x, at.section.offset + d)
+		local u, v = location(at, x, d)
 		local p = N.boxAt(
 			m,
 			name,
@@ -104,8 +111,11 @@ local function placard(
 )
 	local sign = Circulation.sign(parent, name, "x", 0, 0, 1, 0, width / SCALE, text, line / SCALE, INK)
 	local depth = if d == FACE or at.section == STANDARD then Kit.Detail.SIGN_T else at.section.relief / SCALE
+	if at.yaw == STAIR_YAW then
+		depth = at.section.relief / SCALE
+	end
 	sign.Size = Vector3.new(sign.Size.X, sign.Size.Y, depth)
-	local u, v = L.uv(at.run, at.gate.station + x, at.section.offset + face * (d + depth * SCALE / 2))
+	local u, v = location(at, x, face * (d + depth * SCALE / 2))
 	sign.CFrame = N.cf(u, v, at.gate.floor + z, at.yaw + (if face > 0 then 0 else 180))
 	sign.CanQuery = false
 end
@@ -166,7 +176,7 @@ local function pocket(wall: Stock, box: Stock, s: number, at: Site)
 		box("JambLight", s * (L.HalfClear + 0.049), f * (depth + relief / 2), h / 2, 0.010, relief, h - 0.37, P.Glow)
 		box(
 			"LightCurtain",
-			s * (L.HalfClear + 0.075),
+			s * (L.HalfClear + (if at.yaw == STAIR_YAW then 0.065 else 0.075)),
 			f * (depth + relief / 2),
 			h / 2,
 			0.012,
@@ -393,13 +403,34 @@ local function fascia(m: Model, at: Site, box: Stock, f: number, left: number, r
 			box("Vent", s * (edge - k * 0.025), f * (FACE + 0.003), z, 0.011, 0.006, 0.099, P.Black)
 		end
 	end
-	box("Sensor", 0, f * (FACE + 0.031), z, 0.352, 0.062, 0.129, P.Fin)
-	box("Aperture", 0, f * (FACE + 0.074), z, 0.287, 0.024, 0.105, P.Black)
-	box("Ready", 0, f * (FACE + 0.089), z - 0.032, 0.046, 0.006, 0.006, P.Glow)
+	-- On the stair rest the flush sensor fits between the sill and deck.
+	local stair = at.yaw == STAIR_YAW
+	local body = if stair then 0.006 else 0.062
+	local glass = if stair then 0.006 else 0.024
+	local lens = if stair then 0.005 else 0.010
+	local front = FACE + body + glass
+	box("Sensor", 0, f * (FACE + body / 2), z, 0.352, body, 0.129, P.Fin)
+	box("Aperture", 0, f * (front - glass / 2), z, 0.287, glass, 0.105, P.Black)
+	box("Ready", 0, f * (front + 0.003), z - 0.032, 0.046, 0.006, 0.006, P.Glow)
 	for _, s in BOTH do
-		box("Lens", s * 0.074, f * (FACE + 0.091), z + 0.009, 0.046, 0.010, 0.046, P.Fin, true)
+		box("Lens", s * 0.074, f * (front + lens / 2), z + 0.009, 0.046, lens, 0.046, P.Fin, true)
 	end
 	wayfinding(m, at, box, f)
+end
+
+local function stairApproach(portal: Model, line: number)
+	local plan = N.Plan
+	local flights = Deck.flights(
+		plan.landing,
+		plan.stairs,
+		plan.walkwayLevels.top,
+		Kit.Plan.STAIR_RISER * SCALE,
+		Kit.Plan.CLEAR_AISLE * SCALE
+	)
+	local upper, lower = flights[3], flights[4]
+	local lengths = Vector3.new(line - upper.finish, lower.start - line, lower.finish - lower.start)
+	portal:SetAttribute(Door.Attr.Stair, lengths / SCALE)
+	portal:SetAttribute(Door.Attr.Rise, (lower.top - lower.bottom) / SCALE)
 end
 
 local function crossing(parent: Model, at: Site)
@@ -452,6 +483,9 @@ local function crossing(parent: Model, at: Site)
 	if single then
 		portal:SetAttribute(Door.Attr.Single, true)
 	end
+	if at.yaw == STAIR_YAW then
+		stairApproach(portal, at.run.line)
+	end
 	portal:SetAttribute(Door.Attr.Travel, (if single then TRAVEL + L.HalfClear else TRAVEL) / SCALE)
 	portal:SetAttribute(Door.Attr.Clear, 2 * L.HalfClear / SCALE)
 	portal:SetAttribute(Door.Attr.Radius, RADIUS / SCALE)
@@ -459,31 +493,38 @@ local function crossing(parent: Model, at: Site)
 	portal:AddTag(Door.Tag)
 end
 
-local function buildRuns(parent: Model, runs: { L.Run })
-	for _, run in runs do
-		local yaw = if run.alongU then 0 else 90
-		for _, gate in run.gates do
-			local section = if run.alongU and gate.floor == 0 then SLIM else STANDARD
-			local u, v = L.uv(run, gate.station, section.offset)
-			crossing(parent, {
-				run = run,
-				gate = gate,
-				yaw = yaw,
-				height = gate.head - gate.floor,
-				origin = N.cf(u, v, gate.floor, yaw),
-				section = section,
-			})
-		end
+local function buildRun(parent: Model, run: L.Run, yaw: number)
+	for _, gate in run.gates do
+		local section = if run.alongU and gate.floor == 0 then SLIM else STANDARD
+		local u, v = L.uv(run, gate.station, section.offset)
+		crossing(parent, {
+			run = run,
+			gate = gate,
+			yaw = yaw,
+			height = gate.head - gate.floor,
+			origin = N.cf(u, v, gate.floor, yaw),
+			section = section,
+		})
 	end
 end
 
 local Doors = {}
 function Doors.build(parent: Model)
-	buildRuns(parent, L.runs)
+	for _, run in L.runs do
+		buildRun(parent, run, if run.alongU then 0 else 90)
+	end
 end
 
 function Doors.extensions(parent: Model)
-	buildRuns(parent, Crossings.runs)
+	for _, run in Crossings.runs do
+		buildRun(parent, run, 90)
+	end
+	-- Rotate the complete south-sliding drive through a half turn. Keep
+	-- station in world coordinates and swap the hall names with the faces.
+	local stair = table.clone(Crossings.stair)
+	stair.slideSouth = true
+	stair.positive, stair.negative = stair.negative, stair.positive
+	buildRun(parent, stair, STAIR_YAW)
 end
 
 return table.freeze(Doors)
