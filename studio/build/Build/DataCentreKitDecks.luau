@@ -8,6 +8,10 @@ return table.freeze({
 	Bar = 0.013, -- breadth of both sets of bars
 	BarDepth = 0.052,
 	TieDepth = 0.038,
+	BearerPitch = 1.8, -- transverse ribs in the open crossings
+	BearerWidth = 0.078,
+	BearerDepth = 0.122,
+	BearerDrop = 0.174, -- rib centre below finished walk
 	Batch = 32, -- parallel bars per detached union, from the native grate trial
 	SeatWeb = 0.032, -- vertical fin from the channel flange to the ties
 	ShoeLip = 0.016, -- brass wear line on top of the toe board
@@ -64,7 +68,7 @@ return table.freeze({
 		length = Suspension.LiningLength,
 		width = Suspension.LiningWidth,
 		radius = Suspension.LiningRadius,
-		drop = 0.006,
+		drop = 0.015, -- minimum rounded course measured in detached Studio trial
 	}),
 	MarkDrop = 0.405,
 	MarkWidth = 2.8,

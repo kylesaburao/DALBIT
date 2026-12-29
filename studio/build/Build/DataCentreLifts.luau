@@ -10,6 +10,9 @@ local Walls = require("./Walls")
 
 local Kit = N.Kit
 local L, data, plan, detail = Kit.Lifts, Kit.DataCentre, Kit.Plan, Kit.Detail
+local DECOR = table.freeze({ decor = true })
+local WING = detail.LIFT_FRAME_W
+local RELIEF = detail.SIGN_T
 local Lifts = {}
 
 -- Carry the door head joint around every corner. An independent door cut
@@ -76,7 +79,6 @@ local function frontage(parent: Instance, bottom: number)
 	local mid = (plan.CORE[1] + plan.CORE[3]) / 2
 	local face, scale = plan.CORE[2], data.MetresPerStud
 	local walk = N.Plan.walkwayLevels
-	local decor = { decor = true }
 	local function panel(
 		name: string,
 		x: number,
@@ -97,7 +99,7 @@ local function frontage(parent: Instance, bottom: number)
 			face - near / scale,
 			bottom + high / scale,
 			finish,
-			decor
+			DECOR
 		)
 	end
 	local pitch, width, outer = 0.231, 0.105, 6.961
@@ -142,10 +144,25 @@ local function frontage(parent: Instance, bottom: number)
 			end
 		end
 	end
-	local depth = 0.07
+	local depth, fascia = 0.07, 3.9
+	local lightFront, lightHead = 0.15, 3.38
+	local trim = scale * RELIEF
+	local doorWidth = (plan.CORE_DOOR[2] - plan.CORE_DOOR[1]) * scale
 	for _, level in { 0, walk.top } do
-		panel("LiftFascia", 0, 3.9, 0, depth, level + 3.32, level + 4.906, N.P.Charcoal)
-		panel(Fixture.Cove, 0, 3.9, depth, 0.15, level + 3.34, level + 3.38, N.P.Glow)
+		local low, high = level + 3.32, level + 4.906
+		panel("LiftFascia", 0, fascia, 0, depth, low, high, N.P.Charcoal)
+		panel(Fixture.Cove, 0, fascia, depth, lightFront, level + 3.34, level + lightHead, N.P.Glow)
+		-- Hood only above the emitting face. Brass cheeks return onto the
+		-- oak backing outside the clear opening of the pocket leaves.
+		local cap = level + lightHead
+		panel("CoveHood", 0, fascia, depth, nose, cap, cap + back, N.P.Grate)
+		panel("CoveEdge", 0, fascia, nose, nose + trim, cap, cap + back, N.P.Brass)
+		for _, side in { -1, 1 } do
+			local x = side * (doorWidth + WING * scale) / 2
+			panel("DoorReturn", x, WING * scale, 0, depth, level, low, N.P.Grate)
+			panel("Inlay", x, trim, depth, depth + trim, level, low, N.P.Brass)
+			panel("LegendEnd", side * (fascia - trim) / 2, trim, depth, lightFront, cap + back, high, N.P.Stainless)
+		end
 		Circulation.sign(
 			front,
 			"LiftLegend",
@@ -159,6 +176,23 @@ local function frontage(parent: Instance, bottom: number)
 			0.23 / scale
 		)
 	end
+	-- The machine-floor core is blind. The plate identifies the actual
+	-- house landing on the walk, clear of the engineering displays.
+	local walkStop = L.Shuttle.floors[L.Shuttle.home]
+	local stop = L.Floors[L.Narae]
+	local legend = string.format("↑  %s  %s    /    %s  %s  %s", walkStop.ko, walkStop.en, L.Narae, stop.ko, stop.en)
+	Circulation.sign(
+		front,
+		"WalkAccess",
+		"x",
+		mid,
+		face,
+		-1,
+		bottom + plan.AVATAR_H,
+		doorWidth / scale - 2 * WING,
+		legend,
+		detail.FLOOR_SIGN_LINE
+	)
 	flush(parent)
 end
 
@@ -174,6 +208,65 @@ local function house(parent: Instance)
 		south = { plan.CORE_DOOR },
 	}, detail.LOWER_LOBBY_SEED, L.Narae)
 	Circulation.lobby(core, Kit.LiftHall.Console[L.Narae], { zF = z, plate = { floor.ko, floor.en } })
+end
+
+-- A fluted oak head above the landing display. The call plate occupies
+-- the wider wing. Keep the brass frame clear of the live held strip.
+local function portal(lobby: Instance, z: number, high: number, legend: string)
+	local d, display = L.Shuttle.doors, L.Display
+	local mid = d.a0 + d.size / 2
+	local half = d.door / 2 + L.HeldStrip.w + WING / 2
+	local head = z + display.z0 + display.h + display.gap
+	local plane = d.face + RELIEF / 2
+	local left, right = mid - half, mid + half
+	local top = head + WING / 2
+	Kit.trimRun(lobby, "ShuttleCasing", {
+		{ plane, left, z },
+		{ plane, left, top },
+		{ plane, right, top },
+		{ plane, right, z },
+	}, { 1, 0, 0 }, WING, RELIEF, N.P.Brass, DECOR)
+	local base = head + WING
+	local crown = z + plan.LOBBY_H
+	local face = d.face + RELIEF
+	local endY = d.a0 + d.size
+	Kit.box(lobby, "HeadPanel", d.face, d.a0, base, face, endY, crown, N.P.Oak, DECOR)
+	local y = mid - half + WING / 2
+	local reveal = y - d.a0
+	local slots = math.floor(reveal / WING)
+	for _, side in { -1, 1 } do
+		for i = 1, slots do
+			local center = mid + side * (d.door / 2 + L.HeldStrip.w + reveal * (i - 0.5) / slots)
+			Kit.box(
+				lobby,
+				"HeadRib",
+				face,
+				center - RELIEF / 2,
+				base,
+				face + RELIEF,
+				center + RELIEF / 2,
+				crown,
+				N.P.Grate,
+				DECOR
+			)
+		end
+	end
+	if high > crown then
+		Kit.box(lobby, "Transom", d.face, d.a0, crown, face, endY, high, N.P.Grate, DECOR)
+	end
+	Circulation.sign(
+		lobby,
+		"ShuttleAccess",
+		"y",
+		mid,
+		face,
+		1,
+		(base + crown) / 2,
+		d.door,
+		legend,
+		detail.SIGN_LINE,
+		{ plate = N.P.Charcoal, color = N.P.Ceramic }
+	)
 end
 
 -- Build in the same unturned site coordinates as the bank. Undo the
@@ -195,14 +288,24 @@ local function shuttle(parent: Instance)
 		local high = if key == bank.home then top else bank.floors[bank.home].z
 		local metal = Kit.Palette.Stainless
 		Kit.box(lobby, "Back", back - skin, y0, z, back, y1, high, metal)
+		-- Standing seams remain inside the reserved envelope at the stair.
+		local pitch = d.depth / 3
 		for _, y in { y0, y1 - skin } do
-			Kit.box(lobby, "Side", back, y, z, front.c0, y + skin, high, metal)
+			local start = back
+			for i = 1, 2 do
+				local seam = back + i * pitch - RELIEF / 2
+				Kit.box(lobby, "Side", start, y, z, seam, y + skin, high, metal)
+				Kit.box(lobby, "Fold", seam, y, z, seam + RELIEF, y + skin, high, N.P.Grate)
+				start = seam + RELIEF
+			end
+			Kit.box(lobby, "Side", start, y, z, front.c0, y + skin, high, metal)
 		end
 		Walls.wall(lobby, "Portal", front, z, high, Kit.Finish.LobbyWall, { { a, a + d.door, z, z + d.height } })
 		if key == bank.home then
 			Kit.box(lobby, "Cap", back - skin, y0, top, d.face, y1, top + skin, metal)
 		end
 		Kit.structural(lobby)
+		portal(lobby, z, high, string.format("%s   /   %s  %s", floor.label, floor.ko, floor.en))
 		Walls.door(lobby, L.DoorName, "closed", front, a, a + d.door, z, Kit.Finish.LiftDoorDark, {
 			leaves = 2,
 			h = d.height,

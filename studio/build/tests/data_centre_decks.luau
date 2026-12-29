@@ -1,5 +1,5 @@
 --!strict
--- Run: python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_decks.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentreDecks.luau studio/build/Build/DataCentreRounded.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_decks.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentreDecks.luau studio/build/Build/DataCentreRounded.luau
 -- Pinned circulation plan. Walk connected deck seams from the top stair, with
 -- both rail shoes subtracted. No rail may cross a full-width junction.
 local kitSrc, nativeSrc, decksSrc, roundedSrc = ...
@@ -114,7 +114,7 @@ local native = Mock.load(
 -- Keep the actual CSG inputs, including those represented by template clones.
 -- The Building mock's union proxy alone cannot show holes or shifted strips.
 local operands: { [BasePart]: { BasePart } } = {}
-local calls, batches = 0, 0
+local calls, batches, ribCalls, ribs = 0, 0, 0, 0
 local function proxy(parts: { BasePart }): BasePart
 	local batch = Mock.new(if #parts == 1 then "Part" else "UnionOperation")
 	local first = parts[1]
@@ -129,7 +129,11 @@ end
 local function join(parts: { BasePart }): BasePart
 	assert(#parts <= D.Batch, "oversized grate batch")
 	if #parts > 1 then
-		calls += 1
+		if parts[1].Name == "Ribs" then
+			ribCalls += 1
+		else
+			calls += 1
+		end
 	end
 	return proxy(parts)
 end
@@ -187,14 +191,14 @@ local function checkBars(parts: { BasePart }, r: Layout.Rect, top: number, along
 			)
 			if alongU then
 				local start = u0 + cut * (at + D.Bar / 2 - v0)
-				assert(near(-p.Z, at) and near(d.Z, D.Bar) and near(d.Y, D.BarDepth), "bearing section")
-				assert(near(p.X - d.X / 2, start) and near(p.X + d.X / 2, u1), "bearing ends")
-				assert(near(p.Y + d.Y / 2, top), "bearing top")
+				assert(near(-p.Z, at) and near(d.Z, D.Bar) and near(d.Y, D.TieDepth), "tie section")
+				assert(near(p.X - d.X / 2, start) and near(p.X + d.X / 2, u1), "tie ends")
+				assert(near(p.Y + d.Y / 2, top - D.BarDepth), "tie top")
 			else
 				local stop = if diagonal then v0 + (at - D.Bar / 2 - u0) / cut else v1
-				assert(near(p.X, at) and near(d.X, D.Bar) and near(d.Y, D.TieDepth), "tie section")
-				assert(near(-p.Z - d.Z / 2, v0) and near(-p.Z + d.Z / 2, stop), "tie ends")
-				assert(near(p.Y + d.Y / 2, top - D.BarDepth), "tie top")
+				assert(near(p.X, at) and near(d.X, D.Bar) and near(d.Y, D.BarDepth), "bearing section")
+				assert(near(-p.Z - d.Z / 2, v0) and near(-p.Z + d.Z / 2, stop), "bearing ends")
+				assert(near(p.Y + d.Y / 2, top), "bearing top")
 			end
 			area += d.X * d.Z
 			index += 1
@@ -203,9 +207,50 @@ local function checkBars(parts: { BasePart }, r: Layout.Rect, top: number, along
 	assert((index + 0.5) * D.Pitch + D.Bar / 2 > hi, "missing last bars")
 	return area
 end
+local function checkRibs(parts: { BasePart }, r: Layout.Rect)
+	local du, dv = r[3] - r[1], r[4] - r[2]
+	local longU = du > dv
+	local first = if longU then r[1] else r[2]
+	local length = math.max(du, dv)
+	local bays = math.max(1, math.round(length / D.BearerPitch))
+	local count, channels, webs = 0, 0, 0
+	for _, batch in parts do
+		local pieces = operands[batch]
+		local offset = origin:ToObjectSpace(batch.CFrame) * pieces[1].CFrame:Inverse()
+		for _, part in pieces do
+			local p = (offset * part.CFrame).Position * scale
+			local d = part.Size * scale
+			local at = first + count / bays * (length - D.BearerWidth) + D.BearerWidth / 2
+			assert(not part.CanCollide and not part.CanQuery and not part.CanTouch, "non-interactive rib")
+			if part.Name == "Channel" then
+				assert(near(p.Y - d.Y / 2, A.walkwayLevels.lowest), "channel underside")
+				assert(near(p.Y + d.Y / 2, A.walkwayLevels.top - D.BearerDrop - D.BearerDepth / 2), "channel seat")
+				channels += d.X
+				continue
+			elseif part.Name == "SeatWeb" then
+				assert(near(p.Y - d.Y / 2, A.walkwayLevels.top - D.BearerDrop + D.BearerDepth / 2), "web seat")
+				assert(near(p.Y + d.Y / 2, A.walkwayLevels.top - D.BarDepth - D.TieDepth), "web crown")
+				webs += d.X
+				continue
+			end
+			assert(near(p.Y, A.walkwayLevels.top - D.BearerDrop) and near(d.Y, D.BearerDepth), "rib datum")
+			if longU then
+				assert(near(p.X, at) and near(d.X, D.BearerWidth), "rib station U")
+				assert(near(-p.Z, (r[2] + r[4]) / 2) and near(d.Z, dv), "rib span V")
+			else
+				assert(near(-p.Z, at) and near(d.X, D.BearerWidth), "rib station V")
+				assert(near(p.X, (r[1] + r[3]) / 2) and near(d.Z, du), "rib span U")
+			end
+			count += 1
+		end
+	end
+	assert(count == bays + 1, "rib stations including both ends")
+	assert(near(channels, 2 * length) and near(webs, channels), "continuous paired seats")
+	ribs += count
+end
 local function checkGrid(model: Instance)
 	local grate, tie, footing = 0, 0, 0
-	local groups: { { BasePart } } = { {}, {} }
+	local groups: { { BasePart } } = { {}, {}, {} }
 	local bounds: Layout.Rect = {}
 	local top, diagonal = 0, false
 	local available = 0
@@ -229,6 +274,8 @@ local function checkGrid(model: Instance)
 			elseif p.Name == "Tie" then
 				tie += #operands[p]
 				table.insert(groups[2], p)
+			elseif p.Name == "Ribs" then
+				table.insert(groups[3], p)
 			else
 				assert(
 					p.Name == "Stringer" or p.Name == "Sill" or p.Name == "Channel" or p.Name == "SeatWeb",
@@ -238,7 +285,14 @@ local function checkGrid(model: Instance)
 			end
 		end
 	end
-	local area = checkBars(groups[1], bounds, top, true, diagonal) + checkBars(groups[2], bounds, top, false, diagonal)
+	local area = checkBars(groups[1], bounds, top, false, diagonal) + checkBars(groups[2], bounds, top, true, diagonal)
+	local parent = model.Parent
+	local walk = if parent then tonumber(string.match(parent.Name, "^Walk(%d+)$") or "") else nil
+	if walk then
+		checkRibs(groups[3], A.walkwayDecks[walk])
+	else
+		assert(#groups[3] == 0, "unexpected ribs outside walks")
+	end
 	assert(footing == 1 and grate > 0 and tie > 0 and area < available, "open lattice required")
 	bars += grate
 	ties += tie
@@ -311,3 +365,4 @@ assert(counts.Adjuster == counts.Suspension and counts.LockNut == 2 * counts.Adj
 assert(counts.Grip == counts.Tread * D.RibCount and counts.NosingTab == counts.Tread * 2, "finished step edges")
 assert(counts.Newel == counts.RestBearing and counts.Newel == counts.NewelFoot, "rest supports")
 print("PASS deck parts", total, "guards", counts.Handrail, "joists", counts.JoistWeb)
+print("PASS ribs", ribs, "batches", counts.Ribs, "unions built", ribCalls)

@@ -31,9 +31,9 @@ local function lattice(parent: Instance, stock: Stock, r: Rect, top: number, dia
 	local span = if alongU then u1 - u0 else v1 - v0
 	local first = math.ceil((lo + D.Bar / 2) / D.Pitch - 0.5)
 	local last = math.floor((hi - D.Bar / 2) / D.Pitch - 0.5)
-	local name, finish = if alongU then "Grate" else "Tie", if alongU then P.Grate else P.Stainless
-	local depth = if alongU then D.BarDepth else D.TieDepth
-	local head = if alongU then top else top - D.BarDepth
+	local name, finish = if alongU then "Tie" else "Grate", if alongU then P.Stainless else P.Grate
+	local depth = if alongU then D.TieDepth else D.BarDepth
+	local head = if alongU then top - D.BarDepth else top
 	for start = first, last, D.Batch do
 		local count = math.min(D.Batch, last - start + 1)
 		local cross = (start + 0.5) * D.Pitch
@@ -70,16 +70,77 @@ local function lattice(parent: Instance, stock: Stock, r: Rect, top: number, dia
 	end
 end
 
+-- Weld transverse ribs and their four longitudinal sections as a frame.
+-- Split long channels midway between stations, with each end bearing on
+-- an outer rib. The narrower raised webs seat the ties on the rib crowns.
+local function crossing(parent: Instance, stock: Stock, r: Rect, foot: number)
+	local du, dv = r[3] - r[1], r[4] - r[2]
+	local longU = du > dv
+	local length, breadth = math.max(du, dv), math.min(du, dv)
+	local edge = math.min(EDGE, breadth / 2)
+	local bays = math.max(1, math.round(length / D.BearerPitch))
+	local pitch = (length - D.BearerWidth) / bays
+	local low = TOP - D.BearerDrop - D.BearerDepth / 2
+	local high = low + D.BearerDepth
+	local limit = D.Batch - 4
+	for first = 0, bays, limit do
+		local last = math.min(first + limit - 1, bays)
+		local from = if first == 0 then 0 else (first - 0.5) * pitch + D.BearerWidth / 2
+		local to = if last == bays then length else (last + 0.5) * pitch + D.BearerWidth / 2
+		local key = string.format("Ribs/%d/%d/%.17g/%.17g", first, last, length, breadth)
+		local piece = stock[key]
+		if not piece then
+			local parts: { BasePart } = {}
+			local function member(name: string, u: number, v: number, h: number, x: number, y: number, z: number)
+				local p = K.box(
+					nil,
+					name,
+					u / METRE,
+					v / METRE,
+					(h - BASE) / METRE,
+					x / METRE,
+					y / METRE,
+					(z - BASE) / METRE,
+					P.Grate,
+					DECOR
+				)
+				p.CanQuery = false
+				table.insert(parts, p)
+			end
+			for i = first, last do
+				local u = i * pitch - from
+				member("Ribs", u, 0, low, u + D.BearerWidth, breadth, high)
+			end
+			for _, v in { 0, breadth - edge } do
+				local web = v + (edge - D.SeatWeb) / 2
+				member("Channel", 0, v, BASE, to - from, v + edge, low)
+				member("SeatWeb", 0, web, high, to - from, web + D.SeatWeb, foot)
+			end
+			piece = Union.join(parts)
+			stock[key] = piece
+		end
+		local batch = piece:Clone()
+		local origin = if longU then N.cf(r[1] + from, r[2], BASE) else N.cf(r[3], r[2] + from, BASE, 90)
+		batch.CFrame = origin * piece.CFrame
+		batch.Parent = parent
+	end
+end
+
 -- Open steel lattice in tower axes. Every bay, including the triangular
 -- lobby return, carries flat bearing bars over stainless cross ties. The only
 -- continuous surface is the invisible footing, independent of the metalwork.
-local function grate(root: Instance, stock: Stock, r: Rect, top: number, diagonal: boolean)
+local function grate(root: Instance, stock: Stock, r: Rect, top: number, diagonal: boolean, walk: boolean?)
 	local parent = N.model(root, "Grating")
 	local u0, v0, u1, v1 = r[1], r[2], r[3], r[4]
 	local du, dv = u1 - u0, v1 - v0
 	lattice(parent, stock, r, top, diagonal, true)
 	lattice(parent, stock, r, top, diagonal, false)
 	local foot = top - D.BarDepth - D.TieDepth
+	if walk then
+		crossing(parent, stock, r, foot)
+		N.box(parent, "Footing", u0, v0, top - D.Bar, u1, v1, top, P.Invisible)
+		return
+	end
 	local radius = EDGE / 2
 	local z = foot - radius
 	-- Side channels take the ends of the bearing bars back to the rods.
@@ -661,7 +722,7 @@ function Decks.build(parent: Instance)
 	local decks: { Rect } = table.clone(A.walkwayDecks)
 	local cafes: { Rect } = {}
 	for i, r in decks do
-		grate(N.model(parent, "Walk" .. i), stock, r, TOP, false)
+		grate(N.model(parent, "Walk" .. i), stock, r, TOP, false, true)
 	end
 	for i, cafe in A.cafes do
 		local r = Layout.bounds(cafe.footprint)
