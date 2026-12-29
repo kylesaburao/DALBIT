@@ -1,0 +1,60 @@
+{"id":"b1:8","writer":"b1","seq":8,"t":"2026-12-29T02:07:12.063Z","task":"b1:brief91","kind":"start","owner":"b1","title":"GUST data centre","cwd":"/private/tmp/dalbit-gust91","branch":"gust91","host_pid":68125}
+{"id":"b1:9","writer":"b1","seq":9,"t":"2026-12-29T02:10:48.491Z","task":"b1:brief91","kind":"step","stage":"skeleton","n":1,"total":4}
+{"id":"b1:10","writer":"b1","seq":10,"t":"2026-12-29T02:15:54.508Z","task":"b1:brief91","kind":"step","stage":"integration","n":2,"total":4}
+{"id":"b1:11","writer":"b1","seq":11,"t":"2026-12-29T02:22:13.836Z","task":"b1:brief91","kind":"step","stage":"candidate","n":3,"total":4}
+{"id":"b1:12","writer":"b1","seq":12,"t":"2026-12-29T02:25:46.412Z","task":"b1:brief91-trial022","kind":"start","owner":"b1","title":"Detached TestPlace2 GUST trial 022fb8a88","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":45661}
+{"id":"b1:13","writer":"b1","seq":13,"t":"2026-12-29T02:27:15.979Z","task":"b1:brief91-trial022","kind":"done","result":"pass","sha":"022fb8a88"}
+{"id":"b1:14","writer":"b1","seq":14,"t":"2026-12-29T02:29:41.218Z","task":"b1:brief91-attach9bc","kind":"start","owner":"b1","title":"TestPlace2 trial 9bc283351","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:15","writer":"b1","seq":15,"t":"2026-12-29T02:29:45.658Z","task":"b1:brief91","kind":"step","stage":"trial","n":4,"total":4}
+{"id":"b1:16","writer":"b1","seq":16,"t":"2026-12-29T02:30:26.583Z","task":"b1:brief91-attach9bc","kind":"done","result":"pass","sha":"9bc283351"}
+{"id":"b1:17","writer":"b1","seq":17,"t":"2026-12-29T02:49:30.993Z","task":"b1:brief91-trial5a","kind":"start","owner":"b1","title":"TestPlace2 trial 5a187c136","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:18","writer":"b1","seq":18,"t":"2026-12-29T02:51:12.439Z","task":"b1:brief91-trial5a","kind":"done","result":"pass","sha":"5a187c136"}
+{"id":"b1:19","writer":"b1","seq":19,"t":"2026-12-29T02:53:59.090Z","task":"b1:brief91-round2","kind":"start","owner":"b1","title":"Decks swap and Edit views","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:20","writer":"b1","seq":20,"t":"2026-12-29T02:54:44.563Z","task":"brief91:detail","kind":"start","owner":"b1","title":"GUST detail items 11-12","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":75862}
+{"id":"b1:21","writer":"b1","seq":21,"t":"2026-12-29T02:59:29.066Z","task":"b1:brief91-round2","kind":"done","result":"pass","sha":"655e0ab3c"}
+{"id":"b1:22","writer":"b1","seq":22,"t":"2026-12-29T02:59:48.919Z","task":"b1:brief91","kind":"done","result":"pass","sha":"655e0ab3c"}
+{"id":"b1:23","writer":"b1","seq":23,"t":"2026-12-29T03:00:58.778Z","task":"brief91:detail","kind":"step","stage":"Shared CSG and local detail","n":1,"total":4}
+{"id":"b1:24","writer":"b1","seq":24,"t":"2026-12-29T03:04:28.176Z","task":"brief91:detail","kind":"step","stage":"Rack prototype checkpoint, suspension and rounded envelope","n":2,"total":4}
+{"id":"b1:25","writer":"b1","seq":25,"t":"2026-12-29T03:07:28.053Z","task":"b1:brief91-sample15f","kind":"start","owner":"b1","title":"Detached sample 15f037424","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:26","writer":"b1","seq":26,"t":"2026-12-29T03:08:22.056Z","task":"b1:brief91-sample15f","kind":"done","result":"pass","sha":"15f037424"}
+{"id":"b1:27","writer":"b1","seq":27,"t":"2026-12-29T03:10:27.303Z","task":"b1:brief91-deck340","kind":"start","owner":"b1","title":"Detached deck 340abef9e","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:28","writer":"b1","seq":28,"t":"2026-12-29T03:11:04.688Z","task":"b1:brief91-deck340","kind":"done","result":"fail","sha":"340abef9e"}
+{"id":"b1:29","writer":"b1","seq":29,"t":"2026-12-29T03:14:50.863Z","task":"b1:brief91-isolate","kind":"start","owner":"b1","title":"TestPlace2 grating and racks","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:30","writer":"b1","seq":30,"t":"2026-12-29T03:16:14.048Z","task":"brief91:detail","kind":"step","stage":"Combined revision offline checks","n":3,"total":4}
+{"id":"b1:31","writer":"b1","seq":31,"t":"2026-12-29T03:16:19.613Z","task":"b1:brief91-isolate","kind":"done","result":"pass","sha":"655e0ab3c"}
+{"id":"b1:32","writer":"b1","seq":32,"t":"2026-12-29T03:30:48.641Z","task":"b1:brief91-g91x-record","kind":"start","owner":"b1","title":"GUST trial and design records","cwd":"/private/tmp/g91x-record","branch":"g91x-record","host_pid":37116}
+{"id":"b1:33","writer":"b1","seq":33,"t":"2026-12-29T03:30:51.672Z","task":"brief91:detail","kind":"step","stage":"Edit evidence, compact rack comparison and final repairs","n":4,"total":5}
+{"id":"b1:34","writer":"b1","seq":34,"t":"2026-12-29T03:31:49.373Z","task":"b1:brief91-g91x-record","kind":"step","stage":"drafted","n":1,"total":3}
+{"id":"b1:35","writer":"b1","seq":35,"t":"2026-12-29T03:33:10.400Z","task":"b1:brief91-g91x-record","kind":"block","reason":"Builder supplying final trial counts and gate slot"}
+{"id":"b1:36","writer":"b1","seq":36,"t":"2026-12-29T03:42:18.260Z","task":"b1:brief91-g91x-record","kind":"step","stage":"finalizing","n":2,"total":3}
+{"id":"b1:37","writer":"b1","seq":37,"t":"2026-12-29T03:42:23.847Z","task":"brief91:detail","kind":"step","stage":"Final physical details, combined gate and handoff","n":5,"total":5}
+{"id":"b1:38","writer":"b1","seq":38,"t":"2026-12-29T03:43:30.834Z","task":"b1:brief91-g91x-record","kind":"step","stage":"gate","n":3,"total":3}
+{"id":"b1:39","writer":"b1","seq":39,"t":"2026-12-29T03:45:18.267Z","task":"b1:brief91-g91x-record","kind":"done","result":"pass","sha":"b52ac49f2"}
+{"id":"b1:40","writer":"b1","seq":40,"t":"2026-12-29T03:49:28.532Z","task":"b1:brief91-g91x-refresh","kind":"start","owner":"b1","title":"Refresh GUST handoff and local lighting design","cwd":"/private/tmp/g91x-record","branch":"g91x-record","host_pid":37116}
+{"id":"b1:41","writer":"b1","seq":41,"t":"2026-12-29T03:50:16.933Z","task":"b1:brief91-g91x-refresh","kind":"step","stage":"checking","n":2,"total":3}
+{"id":"b1:42","writer":"b1","seq":42,"t":"2026-12-29T03:50:53.444Z","task":"b1:brief91-g91x-refresh","kind":"step","stage":"gate","n":3,"total":3}
+{"id":"b1:43","writer":"b1","seq":43,"t":"2026-12-29T03:51:19.958Z","task":"b1:brief91-g91x-refresh","kind":"done","result":"pass","sha":"8f5b8b7f6"}
+{"id":"b1:44","writer":"b1","seq":44,"t":"2026-12-29T03:56:53.187Z","task":"b1:brief91-g91x-record5","kind":"start","owner":"b1","title":"GUST TestPlace2 round 5 trial documentation","cwd":"/private/tmp/g91x-record","branch":"g91x-record","host_pid":37116}
+{"id":"b1:45","writer":"b1","seq":45,"t":"2026-12-29T03:57:53.180Z","task":"b1:brief91-g91x-record5","kind":"step","stage":"drafted","n":2,"total":3}
+{"id":"b1:46","writer":"b1","seq":46,"t":"2026-12-29T03:58:23.905Z","task":"b1:brief91-g91x-record5","kind":"step","stage":"checks","n":3,"total":3}
+{"id":"b1:47","writer":"b1","seq":47,"t":"2026-12-29T03:58:50.778Z","task":"b1:brief91-g91x-record5","kind":"done","result":"pass","sha":"7d0664b19"}
+{"id":"b1:48","writer":"b1","seq":48,"t":"2026-12-29T04:12:39.307Z","task":"b1:brief91-g91x-taskrecord","kind":"start","owner":"b1","title":"GUST night Play and targeted spotlight trial records","cwd":"/private/tmp/g91x-record","branch":"g91x-taskrecord","host_pid":37116}
+{"id":"b1:49","writer":"b1","seq":49,"t":"2026-12-29T04:14:14.437Z","task":"b1:brief91-g91x-taskrecord","kind":"step","stage":"checks","n":2,"total":3}
+{"id":"b1:50","writer":"b1","seq":50,"t":"2026-12-29T04:14:33.969Z","task":"b1:brief91-g91x-taskrecord","kind":"step","stage":"commit","n":3,"total":3}
+{"id":"b1:51","writer":"b1","seq":51,"t":"2026-12-29T04:14:44.105Z","task":"b1:brief91-g91x-taskrecord","kind":"done","result":"pass","sha":"1e15329cf"}
+{"id":"b1:52","writer":"b1","seq":52,"t":"2026-12-29T04:21:39.645Z","task":"brief91:detail","kind":"done","result":"pass","sha":"b9e519aed"}
+{"id":"b1:53","writer":"b1","seq":53,"t":"2026-12-29T04:24:49.767Z","task":"brief91:w2entry","kind":"start","owner":"b1","title":"Triage W2 oblique entry","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:54","writer":"b1","seq":54,"t":"2026-12-29T04:29:22.760Z","task":"brief91:w2entry","kind":"step","stage":"W2 plus gallery safety check","n":2,"total":3}
+{"id":"b1:55","writer":"b1","seq":55,"t":"2026-12-29T04:34:59.388Z","task":"brief91:w2entry","kind":"step","stage":"TestPlace2 W2 and guard inspection","n":3,"total":3}
+{"id":"b1:56","writer":"b1","seq":56,"t":"2026-12-29T04:34:59.397Z","task":"brief91:portals","kind":"start","owner":"b1","title":"Automatic operations room portal hardware and scripts","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:57","writer":"b1","seq":57,"t":"2026-12-29T04:35:30.767Z","task":"brief91:bus","kind":"start","owner":"b1","title":"Overhead service branches for all GUST runs","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:58","writer":"b1","seq":58,"t":"2026-12-29T04:38:43.182Z","task":"brief91:w2entry","kind":"done","result":"pass","sha":"ad373ab11"}
+{"id":"b1:59","writer":"b1","seq":59,"t":"2026-12-29T04:47:26.215Z","task":"b1:brief91-g91x-autorecord","kind":"start","owner":"b1","title":"Record GUST trials and automatic door design","cwd":"/private/tmp/g91x-record","branch":"g91x-autorecord","host_pid":37116}
+{"id":"b1:60","writer":"b1","seq":60,"t":"2026-12-29T04:48:57.402Z","task":"brief91:portals","kind":"step","stage":"Installed and released for Play","n":2,"total":3}
+{"id":"b1:61","writer":"b1","seq":61,"t":"2026-12-29T04:48:57.426Z","task":"brief91:bus","kind":"step","stage":"Graph and terminal verification","n":2,"total":4}
+{"id":"b1:62","writer":"b1","seq":62,"t":"2026-12-29T04:51:02.334Z","task":"b1:brief91-g91x-autorecord","kind":"step","stage":"drafted","n":2,"total":3}
+{"id":"b1:63","writer":"b1","seq":63,"t":"2026-12-29T04:51:38.825Z","task":"b1:brief91-g91x-autorecord","kind":"step","stage":"gate","n":3,"total":3}
+{"id":"b1:64","writer":"b1","seq":64,"t":"2026-12-29T04:52:35.782Z","task":"b1:brief91-g91x-autorecord","kind":"block","reason":"Waiting on installed network counts and director Play report"}
+{"id":"b1:65","writer":"b1","seq":65,"t":"2026-12-29T04:54:59.935Z","task":"brief91:portals","kind":"done","result":"pass","sha":"ce47f71ac"}
+{"id":"b1:66","writer":"b1","seq":66,"t":"2026-12-29T04:54:59.946Z","task":"brief91:bus","kind":"step","stage":"Studio detached comparison","n":3,"total":4}
+{"id":"b1:67","writer":"b1","seq":67,"t":"2026-12-29T04:57:58.938Z","task":"brief91:turnplan","kind":"start","owner":"b1","title":"MOONLIGHT limited write handoff and food fixture diagnosis","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
