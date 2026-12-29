@@ -11,6 +11,7 @@
 -- width; SectionGap, a rule, SectionGap; the door discs, ButtonSize across, SectionGap apart, centred.
 -- The arrow: LiftGui's triangle ArrowInk of Kit.Lifts.Hud.ArrowSize tall, resting at its cell's centre; while it glides
 -- a two-step trail follows it, TrailNear and TrailFar behind it at TrailNearStrength and TrailFarStrength (trail).
+-- travelTitle is the live LiftTravel sheet's heading height in device pixels.
 -- API:
 --   LiftHudLayout.isSmall(usable, s) -> whether a usable height (px under the topbar's inset) takes the small layout
 --   LiftHudLayout.scale(viewH, d) -> the HUD's scale for a viewport viewH px tall
@@ -41,6 +42,16 @@
 local LiftGui = require("./LiftGui")
 
 local LiftHudLayout = {}
+
+-- Four stops leave less room for the noninteractive title on a compact
+-- sheet. Keep the full button targets and gaps, including the door row.
+function LiftHudLayout.travelTitle(
+	floors: number,
+	compact: boolean,
+	m: { Target: number, Figure: number, Gap: number }
+): number
+	return if compact and floors == 4 then m.Figure + m.Gap else m.Target
+end
 
 -- the screen edge the panel stands on (Kit.Lifts.Hud.Side's values)
 LiftHudLayout.Side = table.freeze({ Left = "Left", Right = "Right" })
