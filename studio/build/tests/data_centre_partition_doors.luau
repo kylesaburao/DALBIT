@@ -102,6 +102,14 @@ local function verify(run: L.Run, gate: L.Gate)
 	assert(single == (portal:FindFirstChild(D.Name.Right) == nil), "unused right leaf")
 	assert(portal:HasTag(D.Tag) and portal:GetAttribute(D.Attr.Enclosed) == true, gate.code)
 	local rackSlot = run.alongU and gate.floor == 0
+	local turn = portal:GetAttribute(D.Attr.TurnDepth)
+	if gate.floor == 0 and not run.alongU then
+		local longitudinal = N.Plan.primary[if gate.station > 0 then 2 else 1]
+		assert(gate.station >= longitudinal[2] and gate.station <= longitudinal[4], "turn outside main aisle")
+		assert(near(run.line - turn * scale, longitudinal[1]), "turn misses west edge of aisle")
+	else
+		assert(turn == nil, "unexpected turn allowance")
+	end
 	local u, v = L.uv(run, gate.station, if rackSlot then L.HalfDepth else 0)
 	local origin = N.cf(u, v, gate.floor, if stair then -90 elseif run.alongU then 0 else 90)
 	local approach = portal:GetAttribute(D.Attr.Stair)
