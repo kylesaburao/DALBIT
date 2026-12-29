@@ -68,16 +68,18 @@ end
 -- use the distance along it so a distant, glancing approach stays out.
 function Door.approach(gate: Sensor, x: number, y: number, z: number, vx: number, vz: number, speed: number): boolean
 	-- The single leaf faces a short turn from Operations on its west
-	-- side. Allow a pause at that turn, outside the stair footprint.
+	-- side. One full passage plus shoulder covers the far edge of the
+	-- landing. Hold a pause only opposite the aperture, off the stair.
 	local half = gate.clear / 2
-	local landing = gate.single and z < 0 and -z <= half + SHOULDER
+	local landing = gate.single and gate.enclosed and z < 0 and -z <= gate.clear + SHOULDER
 	if landing and math.abs(x) <= half then
 		return sameFloor(y)
 	end
 	-- Anticipate a transverse approach to an enclosed pocket. Restrict
 	-- it to the landing or the aisle immediately beside the cassette.
-	-- Stair traffic is along Z and never starts this stroke.
-	local alongside = if gate.single then landing and x > 0 else math.abs(z) <= THROAT
+	-- The offset cassette puts the next aisle closer on the negative
+	-- Z side. Stair traffic is along Z and never starts this stroke.
+	local alongside = if gate.single then landing and x > 0 else z >= -THROAT and z <= IDLE
 	if gate.enclosed and alongside and math.abs(vx) > math.abs(vz) then
 		local lateral = Door.lead(x, vx, speed)
 		if lateral > 0 and math.abs(x) - half <= reach(lateral) then

@@ -405,6 +405,7 @@ end
 -- Measured mid-aisle south of the offset lower cassette. The next
 -- parallel aisle begins beyond the rack bank and must not activate it.
 local lowerZ = 0.945 / scale
+local nearRack = 1.35 / scale -- approach along the south edge of the same aisle
 local nextAisle = 1.3 / scale
 for _, side in { -1, 1 } do
 	local x, vx = side * landing, -side * speed
@@ -412,6 +413,7 @@ for _, side in { -1, 1 } do
 	assert(not Door.approach(pocket, x, 3 + storey, lowerZ, vx, 0, speed), "walk above")
 	assert(not Door.approach(pocket, x, 3, lowerZ, -vx, 0, speed), "departing sideways")
 	shortTurn(2 * landing, lowerZ, side * speed, 0)
+	shortTurn(2 * landing, nearRack, side * speed, 0)
 end
 print("PASS lower aisle turns from both sides and adjacent aisle exclusion")
 
@@ -479,8 +481,15 @@ tick(50)
 pose(travel)
 print("PASS single full-width stroke, re-entry, streaming and incomplete pair")
 
-local south = assert(Layout.runs[#Layout.runs])
-assert(Layout.single(south), "expected single blade on the south wall")
+local function singleRun(): Layout.Run
+	for _, wall in Layout.runs do
+		if Layout.single(wall) then
+			return wall
+		end
+	end
+	error("missing single-leaf crossing")
+end
+local south = singleRun()
 local start = (Plan.gallery_origin[2] - Suspension.GlassEnd - south.gates[1].station) / scale
 local west = -south.line / scale
 local southGate = { clear = aperture, travel = travel, enclosed = true, single = true }
@@ -489,6 +498,9 @@ assert(not Door.approach(southGate, landing, 3, west, 0, 0, speed), "stair at re
 assert(not Door.approach(southGate, landing, 3 - storey, west, -speed, 0, speed), "machine aisle")
 shortTurn(start, west, walk, 18)
 shortTurn(start, west, speed, 0)
+for _, edge in { Plan.landing[1], Plan.landing[3] } do
+	shortTurn(start, west + edge / scale, speed, 0)
+end
 print("PASS short turn from Operations, with and without pausing, local and observer")
 server.dead:fire()
 pose(0)
