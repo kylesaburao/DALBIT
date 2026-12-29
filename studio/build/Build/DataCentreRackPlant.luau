@@ -35,6 +35,21 @@ local function switchgear(parent: Instance, name: string, area: { { number } })
 			P.Black,
 			DETAIL
 		)
+		for tick = -2, 2 do
+			N.boxAt(
+				bank,
+				"Scale",
+				x + sign * (K.Skin + R.Plate / 2),
+				y + tick * K.Skin,
+				R.Height,
+				R.Plate,
+				R.Rim,
+				K.Skin,
+				0,
+				P.Stainless,
+				DETAIL
+			)
+		end
 		N.boxAt(bank, "Disconnect", x + sign * K.Skin / 2, y, R.Height / 2, K.Skin, K.Panel, K.Skin, 0, metal, DETAIL)
 		for j = 1, K.Vents do
 			N.boxAt(
@@ -130,16 +145,100 @@ local function cooling(parent: Instance, area: { { number } })
 			local tap = z + 2 * K.Panel
 			N.tube(bay, "Stem", bus, y, tap, bus + K.Panel, y, tap, K.Skin, metal, DETAIL)
 			N.tube(bay, "Shutoff", bus + K.Panel, y, tap, bus + K.Panel + K.Skin, y, tap, K.Wheel, metal, DETAIL)
+			local gauge = tap + K.Panel
+			N.tube(bay, "Gauge", bus, y, gauge, bus + K.Panel, y, gauge, K.Pipe, P.Stainless, DETAIL)
+			N.boxAt(
+				bay,
+				"Needle",
+				bus + K.Panel + R.Plate / 2,
+				y,
+				gauge,
+				R.Plate,
+				R.Rim,
+				K.ReturnPipe,
+				0,
+				P.Grate,
+				DETAIL
+			)
 			N.tube(bay, "ColdLeg", u + K.Panel, y, z / 2, bus, y, z / 2, K.ReturnPipe, metal, DETAIL)
 		end
 	end
-	trolley(bay, x, area[1][2] + K.CartLength)
+	local work = area[1][2] + K.CartLength
+	trolley(bay, x, work)
+	for i = 1, K.Pumps do
+		local bin = u + i * K.Panel
+		N.boxAt(bay, "LeadBin", bin, work, K.Panel / 2, K.Panel - R.Rim, K.CartWidth, K.Panel, 0, P.Grate)
+		N.cylinder(bay, "StowedLead", bin, work, K.Panel, K.CartHeight, R.Rim, P.Hood, DETAIL)
+		N.cylinder(bay, "DustCap", bin, work, K.CartHeight, K.CartHeight + K.Skin, R.Grommet, P.Brass, DETAIL)
+	end
 end
 
-function Plant.build(parent: Instance)
+type Sign = (BasePart, string, Enum.NormalId) -> ()
+-- Glazed service panels give inspection access to the physical equipment inside.
+local function enclosure(parent: Instance, area: { { number } }, name: string, code: Sign)
+	local k = R.Utility
+	local u0, v0, u1, v1 = area[1][1], area[1][2], area[3][1], area[3][2]
+	local height = N.Plan.plant_height[2]
+	local side = if u0 < 0 then 1 else -1
+	local front = if side == 1 then u1 else u0
+	local back = if side == 1 then u0 else u1
+	local middle = (v0 + v1) / 2
+	local bay = N.model(parent, name)
+	for _, s in R.Sides do
+		local edge = if s == 1 then v1 else v0
+		N.box(bay, "EndWall", u0, edge, 0, u1, edge - s * k.Wall, height, P.Grate)
+		N.box(bay, "Parapet", u0, edge, height, u1, edge - s * k.Wall, height + k.Wall / 2, P.Fin)
+	end
+	local a, b = v0 + k.Wall, v1 - k.Wall
+	N.box(bay, "ServiceWall", back, a, 0, back + side * k.Wall, b, height, P.Fin)
+	local inner = front - side * k.Wall
+	local left, right = middle - k.Sign / 2, middle + k.Sign / 2
+	for _, s in R.Sides do
+		local start, stop = if s < 0 then a else right, if s < 0 then left else b
+		N.box(bay, "Inspection", inner, start, 0, inner + side * k.Glass, stop, height, P.Glass)
+		for i = 1, math.floor(k.Count / 2) do
+			local y = start + (i - 0.5) * (stop - start) / math.floor(k.Count / 2)
+			N.boxAt(
+				bay,
+				"Mullion",
+				front - side * (k.Wall - k.Glass) / 2,
+				y,
+				height / 2,
+				k.Wall - k.Glass,
+				k.Rib,
+				height,
+				0,
+				P.Stainless
+			)
+		end
+	end
+	N.box(bay, "Door", inner, left, 0, front - side * k.Trim, right, k.Head, P.Grate)
+	local plate = N.boxAt(
+		bay,
+		"Sign",
+		front - side * k.Trim / 2,
+		middle,
+		k.Head * 0.72,
+		k.Trim,
+		k.Sign,
+		K.Panel,
+		0,
+		P.Fin,
+		DETAIL
+	)
+	code(plate, name, if side > 0 then Enum.NormalId.Right else Enum.NormalId.Left)
+	N.box(bay, "DoorHead", inner, left, k.Head, front, right, k.Head + k.Trim, P.Ceramic)
+	N.box(bay, "Transom", inner, left, k.Head + k.Trim, front, right, height, P.Fin)
+end
+
+function Plant.build(parent: Instance, code: Sign)
 	local areas = N.Plan.plant
 	switchgear(parent, R.Feed[1], areas.A)
 	switchgear(parent, R.Feed[2], areas.B)
 	cooling(parent, areas.Cooling)
+	enclosure(parent, areas.Cooling, "냉각  COOLING", code)
+	for _, feed in R.Feed do
+		enclosure(parent, areas[feed], "전력  POWER  " .. feed, code)
+	end
 end
 return table.freeze(Plant)

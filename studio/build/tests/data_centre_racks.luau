@@ -5,26 +5,33 @@ local R = require("../Build/DataCentreKitRacks")
 local Plan = require("../Build/DataCentreLayout")
 local top = Plan.heights.rows[2]
 local epsilon = 1e-6 -- metres, floating-point arithmetic at shared edges
-local function extent(center: number, delta: number, r: number?): (number, number)
+local function extent(center: number, delta: number, r: number?, length: number): (number, number)
 	if r == nil then
 		assert(delta > 0, "Nonpositive stock dimension")
 		return center - delta / 2, center + delta / 2
 	end
-	return math.min(center, center + delta) - r, math.max(center, center + delta) + r
+	local reach = r * math.sqrt(math.max(0, 1 - (delta / length) ^ 2))
+	return math.min(center, center + delta) - reach, math.max(center, center + delta) + reach
 end
 
 local parts = 0
 local families: { [string]: number } = {}
 for _, kind in R.Kinds do
-	local groups = R.cabinet(kind, top)
+	local groups = R.common(top)
+	for _, g in R.front(kind) do
+		table.insert(groups, g)
+	end
+	local batches: { [string]: number } = {}
 	local primitives = 0
 	for _, g in groups do
 		assert(#g.parts > 0, g.name)
+		batches[g.name] = #g.parts
 		for _, p in g.parts do
 			primitives += 1
-			local left, right = extent(p.u, p.du, p.r)
-			local back, front = extent(p.v, p.dv, p.r)
-			local low, high = extent(p.h, p.dh, p.r)
+			local length = math.sqrt(p.du ^ 2 + p.dv ^ 2 + p.dh ^ 2)
+			local left, right = extent(p.u, p.du, p.r, length)
+			local back, front = extent(p.v, p.dv, p.r, length)
+			local low, high = extent(p.h, p.dh, p.r, length)
 			assert(left >= -R.Pitch / 2 and right <= R.Pitch / 2, g.name .. " crosses its neighbour")
 			assert(back >= -R.Depth / 2 and front <= R.Depth / 2, g.name .. " crosses aisle line")
 			assert(low >= -epsilon and high <= top + epsilon, g.name .. " leaves equipment height")
@@ -32,6 +39,14 @@ for _, kind in R.Kinds do
 				assert(p.du ^ 2 + p.dv ^ 2 + p.dh ^ 2 > 0, g.name .. " zero-length lead")
 			end
 		end
+	end
+	for _, key in { "Cages", "Connectors", "Inserts", "StrainRelief", "FibreIDs" } do
+		assert(batches[key] == R.Drawers * R.Ports, key)
+	end
+	assert(batches.Separators == R.Drawers * (R.Ports + 1), "Comb gaps")
+	assert(batches.NumberPlates == R.Drawers, "Comb tag count")
+	for i = 1, R.Drawers do
+		assert(batches["Ivory" .. i] == 3 * batches["Accent" .. i], "Missing parallel strands")
 	end
 	assert(parts == 0 or #groups == parts, "Inconsistent prototype cost")
 	parts = #groups
@@ -41,6 +56,7 @@ assert(families[R.Family.Network] ~= families[R.Family.Compute], "Cabinet family
 assert(families[R.Family.Storage] ~= families[R.Family.Compute], "Cabinet family faces should differ")
 assert(families[R.Family.Storage] ~= families[R.Family.Network], "Cabinet family faces should differ")
 
+assert(R.id(1) == "A01" and R.id(#Plan.rows) == "H11", "Floor study row numbering")
 local total = 0
 assert(#Plan.rows == #Plan.counts, "Missing run count")
 for i, rect in Plan.rows do

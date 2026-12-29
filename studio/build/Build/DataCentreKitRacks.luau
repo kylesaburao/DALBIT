@@ -7,28 +7,25 @@ R.Pitch = 0.9
 R.Depth = 1.25
 R.Height = 2.5
 R.Drawers = 10
-R.Header = 0.25
-R.Step = (R.Height - 2 * R.Header) / R.Drawers
+R.Step = 0.192
 R.Rail = 0.11
-R.Shoulder = 0.39
-R.Tray = 0.52
+R.Shoulder = 0.30
+R.Tray = 0.48
 R.PlantTop = 3.8
 R.Family = table.freeze({ Compute = "Compute", Network = "Network", Storage = "Storage" })
 R.Kinds = table.freeze({ R.Family.Compute, R.Family.Network, R.Family.Storage })
 R.Sides = table.freeze({ -1, 1 })
 R.Feed = table.freeze({ "A", "B" })
-R.OpticalRadius = 0.022
 R.End = table.freeze({
 	Border = 0.045,
-	Slats = 9,
-	Louver = 0.045,
+	Slats = 16,
+	Louver = 0.022,
 	PlateHeight = 0.45,
-	PlateDepth = 0.028,
+	PlateDepth = 0.10,
 	Tube = 0.04,
 	Tongue = 0.03,
 	Ring = 0.06,
 })
-R.RoofLength = 0.54
 R.StoragePeriod = 8
 R.NetworkPeriod = 16
 R.Ink = table.freeze({ UnitCount = 12, Padding = 2 })
@@ -68,121 +65,324 @@ local function pipe(g: Group, x: number, y: number, z: number, x1: number, y1: n
 	table.insert(g.parts, { u = x, v = y, h = z, du = x1 - x, dv = y1 - y, dh = z1 - z, r = r })
 end
 
--- One set of power drops, paired quick disconnects and exposed fibres for each drawer.
-local function service(groups: { Group }, railTop: number)
-	local hood, steel, brass = "Hood", "Stainless", "Brass"
-	local sockets = batch(groups, "OpticalPorts", hood)
-	local comb = batch(groups, "Combs", steel)
-	local tags = batch(groups, "Collars", brass)
-	local fibres: { Group } = {}
-	local hoses = batch(groups, "Hoses", hood)
-	local manifold = batch(groups, "Manifolds", steel)
-	local drops = batch(groups, "TapBoxes", "Fin")
-	local bundleU, bundleV, bend = 0.36, 0.579, 0.09
-	local trayBase = railTop - R.Rail
-	for _, side in R.Sides do
-		local shoulder = side * R.Shoulder
-		box(drops, 0, shoulder, trayBase - 0.05, 0.19, 0.15, 0.10)
-		pipe(hoses, 0, shoulder, R.Height, 0, shoulder, trayBase - 0.1, 0.037)
-		local u = -0.36 + side * 0.04
-		pipe(manifold, u, bundleV, 0.06, u, bundleV, R.Height - 0.09, 0.027)
-		pipe(manifold, u, bundleV, 0.06, u, 0.45, 0.06, 0.027)
+-- Service-aisle study mirrored into +V, recessed behind the finished aisle line.
+R.Ports = 8
+R.Face = R.Depth / 2 - 0.21
+R.TagU = 0.249
+R.FibreRadius = 0.00325
+R.First = 2.201
+R.MarkPitch = 16
+R.Finishes = table.freeze({ "Ceramic", "Brass" })
+R.Branch = 0.364
+R.Station = 2
+R.MaintenanceV = 0.59
+R.MaintenanceH = 3.14
+R.Crown = 0.12
+R.Grommet = 0.034
+R.Plate = 0.008
+R.TagSize = 0.02
+R.CombName = "CombLabels"
+R.StripName = "MaintenanceStrip"
+R.LadderHeight = 2.768
+R.Rim = 0.016
+R.Grip = 0.047
+R.Utility = table.freeze({ Wall = 0.16, Rib = 0.076, Count = 19, Sign = 2.85, Head = 3.1, Trim = 0.06, Glass = 0.024 })
+local F = R.Face
+local STEEL, CASE, INK, BLACK, BRASS = "Stainless", "Fin", "Grate", "Hood", "Brass"
+local function path(g: Group, r: number, x: number, y: number, z: number)
+	return function(a: number, b: number, c: number)
+		pipe(g, x, y, z, a, b, c, r)
+		x, y, z = a, b, c
 	end
-	for strand = 0, 2 do
-		local loom = batch(groups, "OpticalBundle" .. strand, "Ceramic")
-		table.insert(fibres, loom)
-		local y = bundleV + (strand - 1) * 0.022
-		pipe(loom, bundleU, y, R.Header + R.Step / 2 + bend, bundleU, y, trayBase - 0.08, 0.009)
-		pipe(loom, bundleU, y, trayBase - 0.08, bundleU, R.Tray, trayBase, 0.009)
+end
+local function arc(add: (number, number, number) -> (), curve: (number) -> (number, number, number), n: number)
+	for i = 0, n do
+		add(curve(i * math.pi / (2 * n)))
 	end
+end
+function R.drawer(i: number): number
+	return R.First - (i - 1) * R.Step
+end
+function R.plane(i: number): number
+	return F + 0.186 - (i - 1) * 0.009
+end
+-- Route each lead from the receiver over the crown, down its own plane,
+-- through the comb and into the strain relief. Two separate sheath colours.
+local function optical(groups: { Group })
+	local cage = batch(groups, "Cages", STEEL)
+	local insert = batch(groups, "Inserts", BLACK)
+	local plugs = batch(groups, "Connectors", CASE)
+	local tags = batch(groups, "FibreIDs", INK)
+	local comb = batch(groups, "Separators", CASE)
+	local hardware = batch(groups, "CombFrames", STEEL)
+	local clips = batch(groups, "Straps", INK)
+	local boots = batch(groups, "StrainRelief", STEEL)
+	local marks = batch(groups, "NumberPlates", INK)
 	for i = 1, R.Drawers do
-		local h = R.Header + (i - 0.5) * R.Step
-		box(sockets, 0.129, 0.53, h, 0.145, 0.04, 0.083)
-		box(comb, 0.252, bundleV, h, 0.022, 0.073, 0.084)
-		box(tags, 0.252, 0.62, h, 0.024, 0.009, 0.036)
-		for strand = -1, 1 do
-			local loom = fibres[strand + 2]
-			local y = bundleV + strand * 0.022
-			local x = 0.13 + strand * 0.026
-			pipe(loom, x, 0.54, h, x, y, h, 0.009)
-			pipe(loom, x, y, h, bundleU - bend, y, h, 0.009)
-			-- Chorded quarter-turn from the horizontal comb to the vertical riser.
-			local x0, z0 = bundleU - bend, h
-			local chords = 4
-			for j = 1, chords do
-				local theta = j * math.pi / 2 / chords
-				local x1, z1 = bundleU - bend + bend * math.sin(theta), h + bend * (1 - math.cos(theta))
-				pipe(loom, x0, y, z0, x1, y, z1, 0.009)
-				x0, z0 = x1, z1
-			end
+		local h, y = R.drawer(i), R.plane(i)
+		local white = batch(groups, "Ivory" .. i, R.Finishes[1])
+		local accent = batch(groups, "Accent" .. i, R.Finishes[2])
+		for j = 0, R.Ports - 1 do
+			local x = 0.399 - j * 0.010
+			local port = 0.176 - j * 0.013
+			local offset = (j - 3.5) * 0.009
+			local bend = 0.137 - offset
+			local a0 = 0.135 - (i - 1) * 0.009
+			local loom = if j < 6 then white else accent
+			local add = path(loom, R.FibreRadius, x, F - 0.36, R.Height + 0.068 + a0)
+			arc(add, function(a)
+				return x, y - a0 * (1 - math.sin(a)), R.Height + 0.068 + a0 * math.cos(a)
+			end, 4)
+			arc(add, function(a)
+				return x - bend * (1 - math.cos(a)), y, h + offset + bend * (1 - math.sin(a))
+			end, 5)
+			arc(add, function(a)
+				return 0.210 + (port - 0.210) * math.sin(a),
+					y + (F + 0.068 - y) * (1 - math.cos(a)),
+					h + offset * math.cos(a) ^ 2
+			end, 7)
+			add(port, F + 0.063, h)
+			pipe(tags, 0.215, y, h + offset, 0.227, y, h + offset, 0.0039)
+			box(cage, port, F + 0.023, h, 0.012, 0.021, 0.027)
+			box(insert, port, F + 0.034, h, 0.011, 0.006, 0.023)
+			box(plugs, port, F + 0.044, h, 0.010, 0.021, 0.018)
+			box(clips, port, F + 0.044, h + 0.011, 0.006, 0.015, 0.003)
+			pipe(boots, port, F + 0.052, h, port, F + 0.066, h, 0.0047)
 		end
-		for _, side in R.Sides do
-			local z = h + side * 0.048
-			local u = -0.36 + side * 0.04
-			pipe(tags, -0.21, 0.50, z, -0.21, 0.56, z, 0.031)
-			pipe(hoses, -0.21, 0.56, z, -0.21, bundleV, z, 0.019)
-			pipe(hoses, -0.21, bundleV, z, u, bundleV, z, 0.019)
-			pipe(tags, -0.26, bundleV, z, -0.283, bundleV, z, 0.023)
+		for j = 0, R.Ports do
+			box(comb, R.TagU, y, h + (j - 4) * 0.009, 0.015, 0.013, 0.0017)
 		end
+		for _, s in R.Sides do
+			box(hardware, R.TagU, y, h + s * 0.041, 0.015, 0.015, 0.011)
+			box(clips, R.TagU, y + s * 0.006, h, 0.014, 0.004, 0.084)
+		end
+		box(marks, R.TagU, y + 0.009, h, 0.026, 0.003, 0.032)
+		box(hardware, R.TagU, (F + y) / 2, h + 0.044, 0.012, y - F, 0.005)
+	end
+	for _, z in { 0.725, 1.302, 1.879, 2.328, 2.521 } do
+		local front = R.plane(1 + math.max(0, math.ceil((R.First + 0.131 - z) / R.Step))) + 0.009
+		local back = R.plane(R.Drawers) - 0.009
+		for _, s in R.Sides do
+			box(clips, R.Branch + s * 0.044, (front + back) / 2, z, 0.008, front - back, 0.024)
+		end
+		for _, v in { front, back } do
+			box(clips, R.Branch, v, z, 0.096, 0.009, 0.024)
+		end
+		box(hardware, R.Branch, front + 0.006, z, 0.026, 0.005, 0.016)
 	end
 end
 
-function R.cabinet(family: string, railTop: number): { Group }
-	local groups: { Group } = {}
-	local steel, fin, grate = "Stainless", "Fin", "Grate"
-	-- The chassis is the only collider. Both skins stop short of the service envelope.
-	box(batch(groups, "Chassis", grate), 0, -0.06, R.Height / 2, R.Pitch - 0.012, 1.08, R.Height)
-	local face = batch(groups, "DrawerFaces", fin)
-	local back = batch(groups, "Intake", fin)
-	local pulls = batch(groups, "Handles", steel)
-	local vents = batch(groups, "Grilles", "Black")
-	local locks = batch(groups, "Latches", "Brass")
-	local fans = batch(groups, "PowerPacks", "Hood")
+local function thermal(groups: { Group })
+	local steel = batch(groups, "Riser", STEEL)
+	local nut = batch(groups, "DryBreak", CASE)
+	local keepers = batch(groups, "Keepers", INK)
+	for i, x in { -0.309, -0.385 } do
+		local band = batch(groups, "Seals" .. i, R.Finishes[i])
+		local z0 = if i == 1 then 0.045 else 0.094
+		local y = F + if i == 1 then 0.075 else 0.146
+		local v = F + 0.027
+		pipe(steel, -R.Pitch / 2, y, z0, R.Pitch / 2, y, z0, 0.026)
+		pipe(steel, x, v, z0, x, y, z0, 0.017)
+		pipe(steel, x, v, z0, x, v, 2.395, 0.024)
+		for _, z in { 0.166, 0.337, 1.024, 1.79, 2.281 } do
+			pipe(steel, x, v, z - 0.016, x, v, z + 0.016, 0.029)
+			pipe(band, x, v, z - 0.004, x, v, z + 0.004, 0.030)
+		end
+		pipe(nut, x, v, 0.252, x, F + 0.12, 0.252, 0.017)
+		box(band, x, F + 0.12, 0.252, 0.021, 0.024, 0.116)
+		local hose = batch(groups, "ThermalLoop" .. i, BLACK)
+		for drawer = 1, R.Drawers do
+			local h = R.drawer(drawer) + (if i == 1 then 0.043 else -0.043)
+			local port = -0.157
+			local d = F + 0.144 + (i - 1) * 0.017
+			local radius = 0.044
+			for _, u in { port, x } do
+				local base = if u == port then F + 0.016 else F + 0.043
+				pipe(nut, u, base, h, u, base + 0.05, h, 0.016)
+				pipe(band, u, base + 0.026, h, u, base + 0.038, h, 0.018)
+				pipe(steel, u, base + 0.042, h, u, base + 0.048, h, 0.017)
+			end
+			local add = path(hose, 0.0104, port, F + 0.063, h)
+			arc(add, function(a)
+				return port - radius * (1 - math.cos(a)), d - radius * (1 - math.sin(a)), h
+			end, 4)
+			arc(add, function(a)
+				return x + radius * (1 - math.sin(a)), d - radius * (1 - math.cos(a)), h
+			end, 4)
+			add(x, F + 0.090, h)
+			box(keepers, -0.254, d, h, 0.014, 0.027, 0.028)
+			pipe(band, -0.232, d, h, -0.222, d, h, 0.011)
+		end
+	end
+end
+local function overhead(groups: { Group }, top: number)
+	local body = batch(groups, "BusPlugs", CASE)
+	local ladder = batch(groups, "Ladder", STEEL)
+	local power = batch(groups, "DCFeeds", BLACK)
+	local bands = batch(groups, "Sleeves", BRASS)
+	local opticalBranch = batch(groups, "Breakouts", "Ceramic")
+	local ceramic = batch(groups, "TrunkWhite", "Ceramic")
+	local contrast = batch(groups, "TrunkAccent", BRASS)
+	local base = top - R.Rail
 	for _, side in R.Sides do
-		box(back, side * 0.411, -0.612, R.Height / 2, 0.03, 0.024, R.Height - 0.04)
-		box(face, side * 0.42, 0.494, R.Height / 2, 0.028, 0.028, R.Height - 0.04)
+		local v = side * R.Shoulder
+		box(body, 0.05, v, base - 0.071, 0.32, 0.192, 0.142)
+		box(power, 0.05, v + 0.099, base - 0.071, 0.25, 0.017, 0.106)
+		box(bands, 0.07, v + 0.11, base - 0.071, 0.104, 0.005, 0.024)
+		for _, x in { -0.078, -0.009, 0.054 } do
+			local add = path(power, 0.023, -x, v, base - 0.142)
+			arc(add, function(a)
+				return -x - 0.094 * (1 - math.cos(a)), v, 2.767 - 0.094 * math.sin(a)
+			end, 4)
+			arc(add, function(a)
+				return -x - 0.27 - 0.094 * math.sin(a), v, 2.579 + 0.094 * math.cos(a)
+			end, 4)
+			add(-x - 0.364, v, R.Height)
+			pipe(ladder, -x - 0.364, v, R.Height, -x - 0.364, v, R.Height + 0.045, 0.031)
+			pipe(bands, -x - 0.364, v, R.Height + 0.04, -x - 0.364, v, R.Height + 0.058, 0.026)
+		end
 	end
-	for i = 1, 6 do
-		local x = (i - 3.5) * 0.118
-		box(fans, x, 0.508, R.Header / 2, 0.105, 0.056, 0.17)
-		box(locks, x, 0.54, R.Header / 2, 0.056, 0.008, 0.018)
+	local z = R.LadderHeight
+	for _, x in { -0.39, -0.19, 0.01, 0.21 } do
+		box(ladder, x, R.Tray, z, 0.036, 0.27, 0.02)
 	end
+	for _, s in R.Sides do
+		box(body, 0, R.Tray + s * 0.129, z + 0.036, R.Pitch, 0.012, 0.082)
+	end
+	for j = 0, 11 do
+		local v = R.Tray + (j - 5.5) * 0.02
+		for _, h in { z + 0.019, z + 0.038 } do
+			pipe(if j % 4 == 0 then contrast else ceramic, -R.Pitch / 2, v, h, R.Pitch / 2, v, h, 0.009)
+		end
+	end
+	local receive = F - 0.46
+	box(body, R.Branch, receive, 2.597, 0.127, 0.19, 0.198)
+	box(ladder, R.Branch, F - 0.363, 2.66, 0.091, 0.03, 0.13)
+	box(body, R.Branch, R.Tray, z + 0.067, 0.151, 0.238, 0.04)
+	for j = 0, 3 do
+		local u = 0.397 - j * 0.022
+		pipe(ladder, u, R.Tray, z + 0.087, u, R.Tray, 2.89, 0.01)
+		pipe(ladder, u, receive, 2.696, u, receive, 2.74, 0.01)
+		local add = path(opticalBranch, 0.0076, u, R.Tray, 2.88)
+		arc(add, function(a)
+			return u, R.Tray - 0.084 * (1 - math.cos(a)), 2.886 + 0.084 * math.sin(a)
+		end, 5)
+		arc(add, function(a)
+			return u, receive + 0.098 * (1 - math.sin(a)), 2.872 + 0.098 * math.cos(a)
+		end, 5)
+		add(u, receive, 2.733)
+	end
+end
+
+function R.common(top: number): { Group }
+	local groups: { Group } = {}
+	local chassis = batch(groups, "Chassis", INK)
+	box(chassis, 0, (F - 0.578) / 2, R.Height / 2, R.Pitch - 0.012, F + 0.578, R.Height)
+	local back = batch(groups, "RearDoor", CASE)
+	box(back, 0, -0.590, R.Height / 2, R.Pitch - 0.018, 0.024, R.Height - 0.092)
+	for j = 0, 18 do
+		box(back, 0, -0.609, 0.435 + 0.083 * j, 0.72, 0.014, 0.022)
+	end
+	local frames = batch(groups, "OuterFrame", CASE)
+	local guards = batch(groups, "RailTappets", BLACK)
+	local glow = batch(groups, "Diffusers", "Ceramic")
+	for _, s in R.Sides do
+		box(frames, s * 0.428, F + 0.072, R.Height / 2, 0.03, 0.151, R.Height - 0.051)
+		box(frames, s * 0.27, F + 0.006, 1.345, 0.013, 0.017, 2.02)
+		for j = 0, 31 do
+			box(guards, s * 0.27, F + 0.016, 0.399 + j * 0.061, 0.007, 0.003, 0.022)
+		end
+	end
+	box(frames, 0, F + 0.087, 2.407, 0.57, 0.174, 0.067)
+	box(glow, 0, F + 0.173, 2.355, 0.57, 0.012, 0.024)
+	box(frames, 0, F + 0.092, 0.144, 0.82, 0.16, 0.019)
+	box(glow, 0, F + 0.176, 0.144, 0.78, 0.008, 0.006)
+	local supplies = batch(groups, "PowerSleds", CASE)
+	for k = -2, 2 do
+		local x = k * 0.104
+		box(supplies, x, F + 0.027, 0.248, 0.099, 0.071, 0.162)
+		for j = 0, 7 do
+			box(guards, x, F + 0.064, 0.308 - j * 0.009, 0.078, 0.003, 0.006)
+		end
+		box(guards, x, F + 0.069, 0.2, 0.08, 0.016, 0.04)
+		box(glow, x + 0.03, F + 0.067, 0.226, 0.012, 0.006, 0.003)
+	end
+	local pulls = batch(groups, "Handles", STEEL)
+	local latches = batch(groups, "FlushLatches", BLACK)
 	for i = 1, R.Drawers do
-		local h = R.Header + (i - 0.5) * R.Step
-		box(face, 0, 0.495, h, 0.59, 0.03, R.Step - 0.018)
-		box(back, 0, -0.61, h, 0.75, 0.02, R.Step - 0.032)
-		for _, side in R.Sides do
-			local x = side * 0.278
-			for _, endSide in R.Sides do
-				box(pulls, x, 0.534, h + endSide * 0.065, 0.021, 0.048, 0.02)
+		local h = R.drawer(i)
+		box(frames, 0, F + 0.007, h, 0.523, 0.016, 0.173)
+		for _, u in { 0.226, -0.194 } do
+			for _, side in R.Sides do
+				box(pulls, u, F + 0.036, h + side * 0.051, 0.014, 0.044, 0.012)
 			end
-			box(pulls, x, 0.558, h, 0.021, 0.018, 0.15)
+			box(pulls, u, F + 0.056, h, 0.014, 0.015, 0.109)
 		end
-		if family == R.Family.Storage then
-			for col = 1, 4 do
-				local x = (col - 4) * 0.056 + 0.019
-				box(vents, x, 0.522, h, 0.049, 0.024, 0.158)
-				box(locks, x, 0.54, h - 0.03, 0.029, 0.012, 0.056)
-			end
-		elseif family == R.Family.Network then
-			for col = 1, 6 do
-				local x = (col - 6) * 0.034 + 0.02
-				for _, side in R.Sides do
-					box(vents, x, 0.52, h + side * 0.036, 0.028, 0.02, 0.047)
-				end
-				box(locks, x, 0.514, h, 0.018, 0.008, 0.012)
-			end
-		else
-			for slat = 1, 12 do
-				box(vents, 0.035 - (slat - 1) * 0.018, 0.518, h + 0.02, 0.011, 0.016, 0.103)
-			end
-			box(locks, -0.07, 0.519, h - 0.055, 0.116, 0.018, 0.02)
+		box(latches, -0.233, F + 0.019, h, 0.021, 0.008, 0.081)
+		box(glow, -0.233, F + 0.025, h - 0.017, 0.013, 0.004, 0.004)
+		box(latches, -0.017, F + 0.017, h - 0.054, 0.152, 0.007, 0.034)
+		for j = 0, 4 do
+			box(glow, 0.137 - j * 0.013, F + 0.017, h + 0.067, 0.007, 0.004, 0.005)
 		end
 	end
-	service(groups, railTop)
+	optical(groups)
+	thermal(groups)
+	overhead(groups, top)
 	return groups
 end
 
+function R.front(family: string): { Group }
+	local groups: { Group } = {}
+	local windows = batch(groups, "Status", BRASS)
+	local vents = batch(groups, "Grilles", BLACK)
+	local carriers = batch(groups, "Carriers", STEEL)
+	for j = 0, 7 do
+		local x = (j - 3.5) * 0.087
+		if family == R.Family.Network then
+			box(carriers, x, -0.612, 2.21, 0.069, 0.02, 0.095)
+			box(vents, x, -0.623, 2.21, 0.05, 0.004, 0.05)
+		elseif family == R.Family.Storage then
+			box(windows, x, -0.607, 2.21, 0.056, 0.01, 0.04)
+		else
+			box(vents, x, -0.607, 2.21, 0.014, 0.01, 0.18)
+		end
+	end
+	for i = 1, R.Drawers do
+		local h = R.drawer(i)
+		if family == R.Family.Storage then
+			for j = 0, 3 do
+				local u = 0.035 - j * 0.046
+				box(vents, u, F + 0.023, h + 0.023, 0.042, 0.016, 0.105)
+				box(carriers, u, F + 0.036, h + 0.01, 0.025, 0.01, 0.05)
+				box(windows, u, F + 0.033, h + 0.058, 0.018, 0.004, 0.007)
+			end
+		elseif family == R.Family.Network then
+			for j = 0, 5 do
+				local u = 0.035 - j * 0.029
+				for _, s in R.Sides do
+					box(carriers, u, F + 0.02, h + 0.024 + s * 0.027, 0.026, 0.012, 0.042)
+					box(vents, u, F + 0.029, h + 0.024 + s * 0.027, 0.020, 0.006, 0.030)
+				end
+				box(windows, u, F + 0.034, h - 0.003, 0.015, 0.005, 0.016)
+			end
+		else
+			for k = 0, 7 do
+				box(vents, 0.109, F + 0.017, h + 0.019 - k * 0.01, 0.067, 0.003, 0.005)
+			end
+			box(carriers, -0.043, F + 0.016, h + 0.026, 0.194, 0.007, 0.106)
+			for j = 0, 25 do
+				box(vents, 0.043 - j * 0.0069, F + 0.022, h + 0.03, 0.0037, 0.006, 0.083)
+			end
+			box(windows, 0.085, F + 0.018, h - 0.05, 0.04, 0.006, 0.013)
+		end
+	end
+	return groups
+end
+
+function R.id(index: number): string
+	return string.char(string.byte("A") + math.floor((index - 1) / R.MarkPitch))
+		.. string.format("%02d", 1 + (index - 1) % R.MarkPitch)
+end
 function R.run(rect: { number }, count: number)
 	local length = rect[3] - rect[1]
 	local cheek = (length - count * R.Pitch) / 2
