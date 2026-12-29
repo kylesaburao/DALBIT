@@ -35,3 +35,4 @@
 {"id":"detail:35","writer":"detail","seq":35,"t":"2026-12-29T04:46:12.550Z","task":"detail:brief91-terminals","kind":"done","result":"pass","sha":"d7f61056f"}
 {"id":"detail:36","writer":"detail","seq":36,"t":"2026-12-29T04:48:42.423Z","task":"detail:brief91round9","kind":"done","result":"pass","sha":"ce47f71ac"}
 {"id":"detail:37","writer":"detail","seq":37,"t":"2026-12-29T04:54:55.244Z","task":"detail:brief91round10","kind":"start","owner":"detail","title":"Detached rack and network","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"detail:38","writer":"detail","seq":38,"t":"2026-12-29T05:02:10.741Z","task":"detail:brief91round10","kind":"done","result":"pass","sha":"188881759"}

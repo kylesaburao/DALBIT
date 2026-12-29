@@ -58,3 +58,10 @@
 {"id":"b1:65","writer":"b1","seq":65,"t":"2026-12-29T04:54:59.935Z","task":"brief91:portals","kind":"done","result":"pass","sha":"ce47f71ac"}
 {"id":"b1:66","writer":"b1","seq":66,"t":"2026-12-29T04:54:59.946Z","task":"brief91:bus","kind":"step","stage":"Studio detached comparison","n":3,"total":4}
 {"id":"b1:67","writer":"b1","seq":67,"t":"2026-12-29T04:57:58.938Z","task":"brief91:turnplan","kind":"start","owner":"b1","title":"MOONLIGHT limited write handoff and food fixture diagnosis","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:68","writer":"b1","seq":68,"t":"2026-12-29T04:59:23.962Z","task":"b1:brief91-g91x-autorecord","kind":"step","stage":"record","n":3,"total":3}
+{"id":"b1:69","writer":"b1","seq":69,"t":"2026-12-29T04:59:35.611Z","task":"b1:brief91-g91x-autorecord","kind":"done","result":"pass","sha":"c0e803936"}
+{"id":"b1:70","writer":"b1","seq":70,"t":"2026-12-29T05:01:25.390Z","task":"brief91:bus","kind":"step","stage":"installed","n":4,"total":4}
+{"id":"b1:71","writer":"b1","seq":71,"t":"2026-12-29T05:01:25.399Z","task":"brief91:turnplan","kind":"step","stage":"scope","n":2,"total":3}
+{"id":"b1:72","writer":"b1","seq":72,"t":"2026-12-29T05:01:51.092Z","task":"brief91:bus","kind":"done","result":"pass","sha":"188881759"}
+{"id":"b1:73","writer":"b1","seq":73,"t":"2026-12-29T05:01:51.103Z","task":"brief91:turnplan","kind":"step","stage":"trialRows","n":3,"total":3}
+{"id":"b1:74","writer":"b1","seq":74,"t":"2026-12-29T05:02:17.669Z","task":"brief91:turnplan","kind":"done","result":"pass","sha":"60a9139a4"}
