@@ -10,6 +10,12 @@ camera positions in Play. Check local fixture coverage and shadows from
 the new walls before proposing more light. Preserve the dim spotlight
 design. No global lighting change was approved.
 
+The owner also reported that the automatic data centre doors open too far
+away. Shorten the opening distance so players must approach more closely.
+Check the operations doors and zone crossings in Play, including nearby
+passersby, sprinting approaches and the stair landing. Keep the doors
+open while a player occupies the threshold. No exact distance was specified.
+
 Brief 91 is published. The historical detail team finished and released
 Studio. No outstanding writer, pending question or partial production build.
 See the delivery record below and [Building notes](builders/b1.md).

@@ -4,6 +4,7 @@
 
 Next investigate the owner’s report of darkness in the published data centre.
 Compare MOONLIGHT and TestPlace2 lighting as described in the [handoff](DIRECTOR-HANDOFF.md).
+Shorten the automatic data centre door trigger distance and verify approaches in Play.
 
 ## GUST data centre
 
