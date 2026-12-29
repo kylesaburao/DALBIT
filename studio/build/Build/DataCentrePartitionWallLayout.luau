@@ -5,10 +5,13 @@ local A = require("./DataCentreLayout")
 local D = require("./DataCentreKitDecks")
 local F = require("./DataCentreKitFrame")
 local L = require("./DataCentrePartitionLayout")
+local Crossings = require("./DataCentrePartitionCrossings")
 
 type Run = L.Run
 type Cut = L.Cut
 local Wall = {
+	-- The south return steps onto the cabinet seam at the rack level.
+	SouthReturn = -37.65,
 	-- Match the lower door offset. The entire cassette stays between
 	-- the six-stud aisle and the folded cabinet reveals.
 	LowBack = 0.015,
@@ -122,8 +125,7 @@ function Wall.bounds(run: Run): Cut
 	return Wall.rect(lo, hi, if run.alongU then L.Soffit else 0, L.Top)
 end
 
-function Wall.openings(run: Run, services: { Cut }): { Cut }
-	local cuts = table.clone(services)
+local function portals(run: Run, cuts: { Cut })
 	for _, gate in run.gates do
 		local x = gate.station
 		table.insert(cuts, Wall.rect(x - L.pocket(run, -1), x + L.pocket(run, 1), gate.floor, gate.head))
@@ -131,6 +133,18 @@ function Wall.openings(run: Run, services: { Cut }): { Cut }
 		if gate.floor > 0 then
 			table.insert(cuts, Wall.rect(x - L.HalfOpening, x + L.HalfOpening, Wall.Deck, gate.floor))
 		end
+	end
+end
+
+function Wall.openings(run: Run, services: { Cut }): { Cut }
+	local cuts = table.clone(services)
+	portals(run, cuts)
+	if L.single(run) then
+		table.insert(cuts, Wall.rect(run.lo, Wall.SouthReturn, 0, L.Soffit))
+	elseif not run.alongU then
+		-- The lower drive and parked pocket span the join between the
+		-- walk crossing wall and its inner continuation.
+		portals(Crossings.north, cuts)
 	end
 	return cuts
 end
