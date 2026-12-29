@@ -25,11 +25,18 @@ Keep the route usable without NARAE. The director interprets the machines
 and terminals as physical fixtures here. New drink ordering and dispensing
 gameplay is outside this construction brief.
 
-The designer's docs/detail-notes/narae-data-centre-design.md and adjacent
-drawings are working references in the designer's checkout. The director
-will identify the accepted source revision before construction. Do not
-treat study counts as approved limits. Open details include lift stops,
-the perimeter supports, window openings and the playable stair.
+The completed design handoff is pinned with this brief. Read
+docs/detail-notes/narae-data-centre-design.md (owner answers 1–50) and its
+seven drawings. Use docs/narae-captures/hall/GUST-layout.json for the floor study.
+Coordinates are upper tower U,V in metres. Only the lift core rotates +30°.
+Use corePolygon for the walls. Open docs/narae-captures/index.html in a checkout
+for the gallery and its six editable Blender studies.
+
+The study has 16 piers, 1,694 cabinets in 123 runs, 21 suspended deck
+rectangles and 113 planned seats across five lounges. These are design
+figures. Resolve transfer bearings, façade openings, the playable stair and
+lift stops before relying on the study for construction. Bring conflicts
+with the owner's choices to the director.
 
 2. Later phase — in-game AI
 

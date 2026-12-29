@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 1160" width="1680" height="1160"><title>GUST landing — architectural study</title><rect width="1680" height="1160" fill="#f5f3ec"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#217669" x="34" y="39" font-size="17">MOONLIGHT    /    SEOUL 2100                                     GUST    /    ABOVE THE BBQ</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#152f33" x="32" y="97" font-size="44">From the lift to the operations room</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="end" fill="#bc5929" x="1635" y="84" font-size="23">NARAE     /     04</text>
+<path d="M35 121 L1645 121" stroke="#152f33" stroke-width="1"/>
+<clipPath id="cut"><rect x="35" y="147" width="1210" height="920"/></clipPath><g clip-path="url(#cut)">
+<polygon points="-53.0,1175.0 -53.0,47.0 1263.0,47.0 1263.0,1175.0" fill="#e5e6df" stroke="none" stroke-width="1" />
+<polygon points="438.8,718.0 1025.0,379.6 686.6,-206.5 100.4,131.9" fill="#152f33" stroke="#152f33" stroke-width="2" />
+<polygon points="584.1,588.8 525.3,487.1 406.9,555.5 465.6,657.2" fill="#587076" stroke="#86a49f" stroke-width="2" />
+<path d="M570.1974389697139 564.8201960620278 L539.1774389697139 511.09198001124116" stroke="#ffdb99" stroke-width="6"/>
+<polygon points="510.0,460.6 451.3,358.9 332.8,427.2 391.6,529.0" fill="#587076" stroke="#86a49f" stroke-width="2" />
+<path d="M496.1724389697139 436.6051350317416 L465.1524389697139 382.87691898095505" stroke="#ffdb99" stroke-width="6"/>
+<polygon points="436.0,332.4 377.3,230.6 258.8,299.0 317.6,400.8" fill="#587076" stroke="#86a49f" stroke-width="2" />
+<path d="M422.1474389697139 308.3900740014555 L391.12743896971386 254.6618579506689" stroke="#ffdb99" stroke-width="6"/>
+<polygon points="840.5,440.8 781.7,339.0 900.2,270.6 958.9,372.4" fill="#587076" stroke="#86a49f" stroke-width="2" />
+<path d="M826.6275610302862 416.7701960620277 L795.6075610302862 363.04198001124115" stroke="#ffdb99" stroke-width="6"/>
+<polygon points="766.5,312.6 707.7,210.8 826.2,142.4 884.9,244.2" fill="#587076" stroke="#86a49f" stroke-width="2" />
+<path d="M752.6025610302861 288.5551350317416 L721.5825610302861 234.82691898095504" stroke="#ffdb99" stroke-width="6"/>
+<polygon points="692.4,184.4 633.7,82.6 752.1,14.2 810.9,116.0" fill="#587076" stroke="#86a49f" stroke-width="2" />
+<path d="M678.5775610302861 160.34007400145543 L647.5575610302861 106.61185795066888" stroke="#ffdb99" stroke-width="6"/>
+<polygon points="654.6,593.4 809.2,504.1 795.1,479.7 846.0,450.4 632.2,80.0 375.7,228.0 589.6,598.4 640.5,569.0" fill="#f9f6ea" stroke="none" stroke-width="1" />
+<polygon points="281.8,1533.8 281.8,765.4 928.2,765.4 928.2,1533.8" fill="#fffef9" stroke="#bc5929" stroke-width="5" />
+<polygon points="496.9,765.4 784.1,765.4 784.1,737.0 832.0,737.0 832.0,765.4 903.5,765.4 903.5,449.8 496.9,684.5" fill="#f3d4a7" stroke="#bc5929" stroke-width="2" />
+<polygon points="387.9,1554.1 387.9,1528.2 416.1,1528.2 416.1,1554.1" fill="#152f33" stroke="none" stroke-width="1" />
+<polygon points="793.9,1554.1 793.9,1528.2 822.1,1528.2 822.1,1554.1" fill="#152f33" stroke="none" stroke-width="1" />
+<polygon points="387.9,771.0 387.9,745.2 416.1,745.2 416.1,771.0" fill="#152f33" stroke="none" stroke-width="1" />
+<polygon points="793.9,771.0 793.9,745.2 822.1,745.2 822.1,771.0" fill="#152f33" stroke="none" stroke-width="1" />
+<path d="M506.253 765.395 L703.747 765.395" stroke="#fffef9" stroke-width="9"/>
+<path d="M628.5 369.70319397786864 L731.9 548.7972474804906" stroke="#217669" stroke-width="6"/>
+<path d="M731.9 548.7972474804906 L781.25 634.2739548340146" stroke="#217669" stroke-width="6"/>
+<path d="M781.25 634.2739548340146 L605 735.08" stroke="#217669" stroke-width="6"/>
+<path d="M605 735.08 L605 1149.62" stroke="#217669" stroke-width="6"/>
+<circle cx="731.9" cy="548.8" r="9" fill="#fff" stroke="#217669" stroke-width="2"/>
+<circle cx="781.3" cy="634.3" r="9" fill="#fff" stroke="#217669" stroke-width="2"/>
+<circle cx="605.0" cy="735.1" r="9" fill="#fff" stroke="#217669" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#152f33" x="80" y="429" font-size="20">LIFT BANK</text>
+<path d="M195 422 L410 428" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#152f33" x="938" y="960" font-size="18">HANGER</text>
+<path d="M921 950 L808.04 758.11" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="end" fill="#152f33" x="526" y="1024" font-size="21">OPERATIONS</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#bc5929" x="315" y="886" font-size="19">LANDING</text>
+<path d="M483 859 L529.8 737.9" stroke="#bc5929" stroke-width="2"/>
+</g>
+<path d="M1273 145 L1273 1074" stroke="#9fafab" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#152f33" x="1306" y="205" font-size="40">30°</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="237" font-size="19">Measured lift rotation</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#152f33" x="1306" y="313" font-size="40">3.80 m</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="345" font-size="19">Lift exit between jambs</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#152f33" x="1306" y="421" font-size="40">4.20 m</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="453" font-size="19">North opening into the room</text>
+<path d="M1306 525 L1330 525" stroke="#217669" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="531" font-size="18">Upper approach</text>
+<path d="M1306 568 L1330 568" stroke="#dfa771" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="574" font-size="18">Proposed landing</text>
+<path d="M1306 611 L1330 611" stroke="#587076" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="617" font-size="18">Lift shafts</text>
+<path d="M1306 654 L1330 654" stroke="#ffdb99" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="660" font-size="18">Door positions</text>
+<path d="M1306 697 L1330 697" stroke="#152f33" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="703" font-size="18">Hanger pair and core</text>
+<path d="M1306 816 L1630 816" stroke="#9fafab" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#217669" x="1306" y="859" font-size="16">READING THE PLATE</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="906" font-size="19">The turn stays on the apron.</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="934" font-size="19">The room and the gallery</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="962" font-size="19">follow the tower axes.</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="990" font-size="19">The approach passes west</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="1018" font-size="19">of the hanger recess.</text>
+<path d="M35 1095 L1645 1095" stroke="#152f33" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#217669" x="35" y="1133" font-size="16">ARCHITECTURAL STUDY    /    WORLD Y 122    /    PROPOSED GEOMETRY</text>
+<path d="M1370 1123 L1605 1123" stroke="#152f33" stroke-width="4"/>
+<path d="M1370 1117 L1370 1129" stroke="#152f33" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="500" text-anchor="middle" fill="#152f33" x="1370" y="1149" font-size="13">0</text>
+<path d="M1487.5 1117 L1487.5 1129" stroke="#152f33" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="500" text-anchor="middle" fill="#152f33" x="1487.5" y="1149" font-size="13">2.5</text>
+<path d="M1605 1117 L1605 1129" stroke="#152f33" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="500" text-anchor="middle" fill="#152f33" x="1605" y="1149" font-size="13">5 m</text>
+</svg>

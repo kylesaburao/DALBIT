@@ -4,7 +4,7 @@
 
 [Brief 91](prompts/91-data-centre.md) covers physical construction and essential
 scripts, including passenger lift access. The director will take up the in-game
-AI features in a later phase. The design is in preparation.
+AI features in a later phase. The [design handoff](detail-notes/narae-data-centre-design.md) is complete.
 
 ## Priority one for the next session
 
