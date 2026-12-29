@@ -116,3 +116,24 @@ the pinned scenes covers [the hall](../reviews/91-blender-hall.md),
 [rooms](../reviews/91-blender-rooms.md) and
 [lighting](../reviews/91-blender-light.md). These reports describe the
 initial trial and do not certify subsequent corrections.
+
+## Further detail across the floor
+
+12. Asked which details should get the most attention with layout and routes
+    fixed, the owner answered “Everything”. Cover the whole physical build.
+    Include architectural joints, columns, trusses, hangers and glazing,
+    grated walks, stairs, landings and both lift types, racks, cabling, power,
+    cooling and plant, both engineering tables, the operations room, all
+    five lounges, their furniture and individual machines, local fixtures,
+    signs and surface detail. Preserve the house materials and the open
+    sightlines. Add detail to the objects themselves without introducing
+    new gameplay or changing the rest of MOONLIGHT.
+
+13. Screenshot feedback. The owner said “Use gpt 6.3 medium agents to grade the screenshots after each implementation round and provide feedback”.
+    For each visible revision, assign fresh reviewers with model gpt-6.3-astra,
+    reasoning_effort medium and fork_turns none. Compare representative
+    player views with the corresponding Blender studies and the later owner
+    decisions. Give a grade per view, visual evidence, specific feedback and
+    anything unseen. Keep original screenshots in local captures. Report
+    findings to the director and the builder. The High setting in item 11
+    applies to the new implementers.
