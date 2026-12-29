@@ -116,8 +116,19 @@ local function frontage(parent: Instance, bottom: number)
 		local function backing(a: number, b: number, low: number, high: number)
 			panel(reveal, side * (a + b) / 2, b - a, 0, back, low, high, N.P.Charcoal)
 		end
-		backing(inner, outerEdge, 0, walk.lowest)
-		backing(inner, outerEdge, walk.handrail, crown)
+		-- Recess each continuous diffuser flush with the backing. The oak
+		-- masks its face, leaving the light visible only between ribs.
+		local function strip(level: number, low: number, high: number)
+			local sill, head = level + 3.4865, level + 3.5335
+			local a, b = 2.01, 7.14
+			backing(inner, outerEdge, low, sill)
+			backing(inner, a, sill, head)
+			panel("FinStrip", side * (a + b) / 2, b - a, 0, back, sill, head, N.P.Glow)
+			backing(b, outerEdge, sill, head)
+			backing(inner, outerEdge, head, high)
+		end
+		strip(0, 0, walk.lowest)
+		strip(walk.top, walk.handrail, crown)
 		backing(inner, math.abs(guard) - clearance, walk.top, walk.handrail)
 		backing(math.abs(guard) + clearance, outerEdge, walk.top, walk.handrail)
 		for i = 0, 21 do
