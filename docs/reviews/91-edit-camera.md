@@ -60,3 +60,22 @@ The smaller overhead change falls within the variation between initial and
 restored samples. The diagnostic used static views in Edit. Continuous pans
 may have other costs. Camera, original parents and instance identities were
 verified after restoration.
+
+## Round three · 28f706cdd in TestPlace2
+
+The installed interior has 62,997 anchored parts, including 45,573 unions,
+and 165 enabled local lights. The same four Edit views used field of view
+70 at ClockTime 14.5 with no aim drift. A reverse view was added.
+
+| View | Round two ms | Round three ms | Scene triangles | Draw calls |
+| --- | ---: | ---: | ---: | ---: |
+| Cross hall | 110.08 | 52.918 | 120,349,738 | 415 |
+| Lounge looking in | 102.27 | 52.134 | 116,915,073 | 360 |
+| Lounge looking out | 8.31 | 8.350 | 19,250 | 55 |
+| Aisle | 8.34 | 8.332 | 1,693,776 | 104 |
+| Reverse | — | 56.505 | 126,779,665 | 438 |
+
+The cross-hall median fell 52% with several simultaneous geometry and
+lighting changes. That leaves about 19 fps across a wide view. The owner
+noticed a substantial improvement in camera movement. These are short
+local observations in Studio. They cannot attribute savings to one change.

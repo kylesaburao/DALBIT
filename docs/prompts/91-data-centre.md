@@ -186,3 +186,8 @@ initial trial and do not certify subsequent corrections.
     Close the lower core with a continuous finished wall. Omit the lower
     lift legend, door trim and wayfinding plate. Retain the actual local
     lift controls, passenger landing above and kitchen service.
+
+22. After the first High trial at 28f706cdd the owner said “It's still too bright”.
+    Reduce the broad local illumination further. Preserve the task lighting
+    on equipment and desks and safe visibility at the stairs. Compare the
+    same daylight and night views. Global Lighting remains unchanged.
