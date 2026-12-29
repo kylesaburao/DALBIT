@@ -1,4 +1,4 @@
-# Brief 91 items 27–28 • TestPlace2 crossing check
+# Brief 91 items 27–31 • TestPlace2 crossing check
 
 Start a fresh Play. Use PlayKitGo for arrival, then ordinary player input.
 DataCentreDoors publishes motion from player position. DataCentreDoorClient
@@ -12,38 +12,45 @@ stop, confirm Edit and report the trace with items NOT RUN. Use the
 PlayKit sky controls for dry, steady light before captures. Save originals
 locally under docs/91-captures/.
 
-## Three crossings
+## Four crossings
 
-1. Stage at **152 NARAE** using the named landing in PlayKitGo.list()
-   and PlayKitGo.go("152") on the server. Confirm the landing and wait
-   for it to stream in. Leave the lobby south over the angled bridge.
-   Walk between the Operations seats to the stair landing. Continue to
-   the transverse walk and turn west to start clear of **S01**. The
-   door may open early as you approach from Operations. This approach
-   is separate from the stair check.
-2. Read the destination on each approach. Cross S01 east and west, then
-   sprint east from the west end of the transverse walk. The single
-   full-width leaf must retract south, hold while occupied and close
-   against the north jamb when clear. Step back toward the door during
-   closing and observe reversal.
-   Check the guard returns and both faces of the south pocket.
-3. At the east end turn north onto the short link, then east to the first
-   northbound walk. Follow it through **E01**, stop in the opening, walk
-   clear and return south. Verify both leaves part, hold and meet centrally
-   after departure. At both walk crossings check open grating right
-   through the threshold, with flush guide shoes at the jambs and no
-   solid bar across the floor. Retrace the link to S01.
-4. Cross west and turn north to the stair landing. Pause on the stair
-   centreline until S01 closes. Then walk straight east along the stair
-   axis past the north jamb and descend both flights. With nobody
-   crossing, S01 should stay shut during this eastward walk.
-   Check the full stair width, handrail, newel and overhead clearance.
-5. At the foot continue east to the wide aisle between rack ends.
-   Turn north through **E02** beside D14. Read the destination overhead
-   and on the left pocket panel from the south. Returning from the north,
-   read the high sign above the opening, clear of the rack. Check paired
-   opening, occupied hold, closure, overhead services and clear passage.
-   Finish on the south side.
+1. Stage at **152 NARAE** using PlayKitGo.list() and PlayKitGo.go("152")
+   on the server. Wait for the landing to stream in. Go south over the
+   angled bridge, through Operations and across the stair landing. Turn
+   west on the transverse walk. **S01** may open on this southbound
+   approach. With the stair empty, **S03** should stay shut.
+2. Read both destinations at S01. Walk east and west, then sprint east
+   from the west end. Check the single leaf retracts south, holds while
+   occupied and closes at the north jamb. Turn back during closing and
+   check reversal. Inspect both pocket faces and guard returns.
+3. At the east end take the short link north, then turn east to the first
+   northbound walk. Cross **E01** and return. At both walk gates check
+   open grating across the threshold, flush guide shoes at the jambs
+   and no solid bar across the floor. Retrace the link and cross S01 west.
+4. Turn north to the stair landing. Pause on the stair axis until S01
+   shuts. Walk east down both flights. S01 must stay shut while nobody
+   approaches it. Watch S03 **start opening before you reach the
+   middle rest**. Its single leaf retracts north. Pause in the opening
+   to check hold. Continue past the foot and wait for closure. With
+   the stair empty, walk north toward the shuttle apron and back
+   without turning uphill. S03 should stay shut.
+5. Continue east to the wide aisle between rack ends. Turn north through
+   **E02** beside D14. Read the overhead and left pocket signs from
+   the south, then the high sign clear of the rack on return. Check
+   overhead clearance. At both E01 and E02 check paired opening, hold
+   in the doorway and meeting at the centre once clear.
+6. Return west to the east stair and climb. Watch S03 **start opening
+   before you reach the rest from below**. Check 04 on descent and
+   03 on ascent. Finish on the upper landing. Check both directions for
+   a clear path past the handrails, newel and header without stopping
+   for a leaf. Confirm closure once clear.
+
+At both levels stand clear and inspect the closed doors. Check
+the leaves fill the opening, walls reach the floor and returns meet the
+structure. Report any visible gap or walk-around route beside the stair,
+behind a pocket or at an accessible wall end. Check only reachable
+areas. If visible, the lower passenger lift face should be a finished
+wall without signs or call buttons.
 
 ## Live evidence
 
@@ -53,14 +60,16 @@ under Workspace.Dalbit.Building.DataCentre.Partitions. Use DoorMotion and
 workspace:GetServerTimeNow() to correlate the signed arrival with movement
 (positive opening, negative closing). Observe Left and both pulley pivots
 during travel, plus Right on the two pairs. Compare each leaf with its
-portal-relative OpenPose and DoorTravel. S01 alone has SingleLeaf true.
-Server geometry stays parked open.
+portal-relative OpenPose and DoorTravel. Of these four, S01 and S03 have
+SingleLeaf true. Server geometry stays parked open. For each S03 pass,
+record the player's position at first visible movement and at the near
+edge of the rest. Mark a missed onset unobserved.
 
 Report PASS, FAIL or NOT RUN for S01 in both directions, running approach,
-reversal, stair isolation, E01 and E02. Include observations of the drive
-and leaves, representative captures, and any unreadable sign, clipping,
-missing stream or unobserved motion. Recheck logs, close PlayKit, stop
-Play and confirm Edit.
+reversal, S03 descent and ascent, landing isolation, containment, E01
+and E02. Include drive and leaf observations, representative captures,
+unreadable signs, clipping, missing streams and any unobserved motion.
+Recheck logs, close PlayKit, stop Play and confirm Edit.
 
 ## Navigation reference for alternate approaches
 
@@ -68,19 +77,24 @@ Use these points only as approach guides. Moving toward a door can trigger
 it before the guide. Walk well clear and stop to see it shut before a new
 approach. For the reversal, turn back while it is still closing.
 
-North follows +V and east follows +U. World X,Z points in studs follow the
-portal study's approach distance. The two rack crossings include the offset
-of the lower doors. W02 uses the same sign positions as E02.
-Reverse the points on return. Read the first hall number
+North follows +V and east follows +U. E02 and W02 include the lower
+door offset and share the same sign positions. S03 runs from the upper
+landing to the east apron. On the centreline the rest starts at
+1386.5,−167.8 on descent and 1389.4,−162.5 on ascent. Its door is at
+1388.3,−164.5. Reverse the points on return. Read the first destination
 going forward and the second going back.
 
 | Gate | Level | Forward | World X,Z from → to | Hall forward / back |
 | --- | --- | --- | --- | --- |
+| S03 | East stair | Down east | 1376.8,−185.2 → 1400.5,−142.5 | 04 / 03 |
 | S01 | Walk by stair | East | 1359.7,−187.4 → 1376.9,−156.6 | 04 / 03 |
 | E03 | Walk outer east | North | 1521.5,−84.8 → 1552.3,−102.0 | 02 / 04 |
 | E01 | Walk inner east | North | 1477.5,−163.9 → 1508.3,−181.1 | 02 / 04 |
+| N03 | Walk inner north | East | 1503.4,−267.3 → 1520.6,−236.5 | 02 / 01 |
 | N01 | Walk north | East | 1538.4,−286.8 → 1555.6,−256.0 | 02 / 01 |
 | W03 | Walk outer west | North | 1367.9,−361.0 → 1398.8,−378.2 | 01 / 03 |
 | W01 | Walk inner west | North | 1411.9,−281.9 → 1442.7,−299.1 | 01 / 03 |
 | E02 | Racks east | North | 1488.1,−145.8 → 1519.0,−163.0 | 02 / 04 |
 | W02 | Racks west | North | 1402.1,−300.5 → 1433.0,−317.7 | 01 / 03 |
+| N02 | Racks north | East | 1510.3,−271.2 → 1527.5,−240.3 | 02 / 01 |
+| S02 | Racks south | East | 1403.6,−213.4 → 1420.7,−182.6 | 04 / 03 |
