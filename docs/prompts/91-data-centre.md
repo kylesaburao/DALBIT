@@ -54,3 +54,14 @@ Never change HttpEnabled. Never load code over HTTP.
 Report per docs/ops/merge-and-record.md, including revision, checks, counts,
 Play evidence, deviations and unresolved items.
 ```
+
+## Phase one answers
+
+3. Passenger lift label above 151 MOONLIGHT (against recommendation).
+   The owner chose “152 NARAE”. Use 나래 NARAE on bilingual displays.
+4. Studio assignment. The owner chose “TestPlace only (Recommended)”.
+5. Access to both levels (against recommendation). The owner chose
+   “152 NARAE on the suspended walk, with a separate local lift down to the racks”.
+   The six passenger lifts serve the upper landing. The local lift connects
+   the two levels alongside the public stair route. Keep kitchen service unchanged.
+   This replaces the study suggestion of two new house lift stops.
