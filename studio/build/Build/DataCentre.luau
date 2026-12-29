@@ -6,6 +6,7 @@ local Frame = require("./DataCentreFrame")
 local Decks = require("./DataCentreDecks")
 local Rooms = require("./DataCentreRooms")
 local Racks = require("./DataCentreRacks")
+local Network = require("./DataCentreNetwork")
 local Lifts = require("./DataCentreLifts")
 local Light = require("./DataCentreLight")
 
@@ -17,6 +18,7 @@ local function build(parent: Instance)
 	Rooms.build(rooms)
 	Lifts.build(lifts)
 	Racks.build(Kit.folder(parent, "Racks"))
+	Network.build(Kit.folder(parent, "Network"))
 	Light.build(Kit.folder(parent, "Lights"), rooms, lifts)
 end
 
