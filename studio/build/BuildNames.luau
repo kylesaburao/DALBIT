@@ -107,6 +107,7 @@ export type BuildNames = {
 			-- Stair.Z and Rise give the run and rise of either flight.
 			Stair: string,
 			Rise: string,
+			TurnDepth: string, -- west edge of the transverse aisle from the portal plane
 		},
 	},
 	-- the Building's sound folder (Systems.Sound): its zone models (PlaceNames.SoundPrefix .. zone), each sound's
@@ -417,6 +418,7 @@ local BuildNames: BuildNames = table.freeze({
 			Single = "SingleLeaf",
 			Stair = "StairApproach",
 			Rise = "FlightRise",
+			TurnDepth = "WestTurnDepth",
 		}),
 	}),
 	Sound = table.freeze({
