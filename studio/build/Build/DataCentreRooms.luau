@@ -268,7 +268,8 @@ local function portal(m: Model, side: number, clear: number)
 	N.boxAt(m, "Transom", 0, y, (CEILING + head) / 2, clear, T, CEILING - head, 0, P.Grate)
 	for _, s in BOTH do
 		local start = clear / 2 + T
-		local span = WIDTH / 2 - start
+		local span = WIDTH / 2 - T - start
+		N.boxAt(m, LABEL.post, s * (WIDTH - T) / 2, y, (FLOOR + CEILING) / 2, T, T, CEILING - FLOOR, 0, P.Fin)
 		N.boxAt(m, "Jamb", s * (start - T / 2), y, (FLOOR + CEILING) / 2, T, T, CEILING - FLOOR, 0, P.Stainless)
 		N.boxAt(
 			m,
@@ -340,16 +341,32 @@ end
 
 local function boards(m: Model)
 	local x = ROOM[1] + T
-	local function panel(name: string, y: number, z: number, w: number, h: number)
-		N.boxAt(m, name, x + 0.06, y, FLOOR + z, 0.12, w, h, 0, P.Fin)
-		N.boxAt(m, LABEL.screen, x + 0.135, y, FLOOR + z, 0.03, w - 0.11, h - 0.11, 0, P.Water, DECOR)
-	end
-	panel("Event", MID, 1.82, 3.6, 2.08)
-	for _, s in BOTH do
-		panel("Overview", MID + s * 5.48, 1.82, 4.04, 2.08)
-		for _, row in BOTH do
-			panel("Site", MID + s * 2.63, 1.82 + row * 0.54, 1.48, 1)
+	local height, center = 2.08, FLOOR + 1.82
+	local back, face, rim = 0.12, 0.03, 0.055
+	local function panel(name: string, y: number, width: number, rows: number)
+		N.boxAt(m, name, x + back / 2, y, center, back, width, height, 0, P.Fin)
+		local plane = x + back + face / 2
+		-- Kit.trimFrame runs in local plate studs. The bezel and divider
+		-- share a single opening, with one continuous rail between site panes.
+		local bezel = N.model(m, "Bezel")
+		bezel.WorldPivot = CFrame.identity
+		local w, h = width / (2 * SCALE), height / (2 * SCALE)
+		Kit.trimFrame(bezel, "Rim", "y", -w, w, 0, -h, h, rim / SCALE, face / SCALE, P.Grate, DECOR)
+		bezel:PivotTo(N.cf(plane, y, center))
+		local inner = width - 2 * rim
+		local pitch = (height - rim) / rows
+		for i = 1, rows do
+			local z = center + (i - (rows + 1) / 2) * pitch
+			N.boxAt(m, LABEL.screen, plane, y, z, face, inner, pitch - rim, 0, P.Water, DECOR)
+			if i < rows then
+				N.boxAt(m, "Divider", plane, y, z + pitch / 2, face, inner, rim, 0, P.Grate, DECOR)
+			end
 		end
+	end
+	panel("Event", MID, 3.6, 1)
+	for _, s in BOTH do
+		panel("Overview", MID + s * 5.48, 4.04, 1)
+		panel("Site", MID + s * 2.63, 1.48, 2)
 	end
 end
 
