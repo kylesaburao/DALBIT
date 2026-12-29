@@ -512,7 +512,7 @@ end
 local function keyboard(m: Model, x: number, y: number, die: Model)
 	N.boxAt(m, "Keybed", x, y, WORK + O.Keybed / 2, O.KeyboardWidth, O.KeyboardDepth, O.Keybed, 0, P.Hood, DECOR)
 	Ops.stamp(m, die, x, y, WORK + O.Keybed)
-	N.boxAt(m, "TouchPad", x + 0.35, y, WORK + 0.011, 0.165, 0.164, 0.022, 0, P.Fin, DECOR)
+	N.boxAt(m, "TouchPad", x + 0.35, y, WORK + 0.011, 0.165, 0.164, 0.022, 0, P.Stainless, DECOR)
 	N.cylinder(m, "Jog", x - 0.36, y, WORK, WORK + 0.035, 0.059, P.Brass, DECOR)
 	N.cylinder(m, "Knurl", x - 0.36, y, WORK + 0.035, WORK + O.KnurlHeight, 0.056, P.Grate, DECOR)
 	N.boxAt(m, "JogIndex", x - 0.36, y + 0.031, WORK + O.KnurlHeight + 0.004, 0.01, 0.029, 0.008, 0, P.Ceramic, TRIM)
@@ -532,7 +532,7 @@ local function dispatch(m: Model, x: number, d: number, dies: Ops.Dies)
 	local y, z = d + O.MonitorOffset, WORK + O.MonitorLift
 	local w = O.MonitorWidth
 	local stem = O.MonitorLift - O.MonitorHeight / 2 - O.MonitorFoot
-	N.boxAt(m, "MonitorFoot", x, y, WORK + O.MonitorFoot / 2, 0.48, 0.26, O.MonitorFoot, 0, P.Fin, DECOR)
+	N.boxAt(m, "MonitorFoot", x, y, WORK + O.MonitorFoot / 2, 0.48, 0.26, O.MonitorFoot, 0, P.Stainless, DECOR)
 	N.boxAt(m, "Upright", x, y, WORK + O.MonitorFoot + stem / 2, 0.12, 0.08, stem, 0, P.Stainless, DECOR)
 	N.boxAt(m, "Monitor", x, y, z, w, O.MonitorDepth, O.MonitorHeight, 0, P.Fin, DECOR)
 	local face = y - (O.MonitorDepth + O.ScreenDepth) / 2
