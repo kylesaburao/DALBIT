@@ -5,21 +5,25 @@ DataCentreDoors publishes motion from player position. DataCentreDoorClient
 moves the visible hardware. Leave player position, door attributes and
 hardware under game control throughout the walk.
 
-Check the server and client PlayKit logs at startup and again on arrival.
-On a game script error or stack trace, stop, confirm Edit and report the
-trace with items NOT RUN. Use the PlayKit sky controls for dry, steady
-light before captures. Save originals locally under docs/91-captures/.
+On the server open PlayKit and stage the client. Check PlayKit.log()
+on the server and PlayKitClient.log() on the client at startup and again
+on arrival and at the crossings. On a game script error or stack trace,
+stop, confirm Edit and report the trace with items NOT RUN. Use the
+PlayKit sky controls for dry, steady light before captures. Save originals
+locally under docs/91-captures/.
 
 ## Three crossings
 
 1. Stage at **152 NARAE** using the named landing in PlayKitGo.list()
-   and PlayKitGo.go("152"). Wait for the lobby to stream in. Walk out
-   south through Operations to the stair landing. Continue straight to
+   and PlayKitGo.go("152") on the server. Confirm the landing and wait
+   for it to stream in. Leave the lobby south over the angled bridge.
+   Walk between the Operations seats to the stair landing. Continue to
    the transverse walk and turn west to start clear of **S01**.
 2. Read the destination on each approach. Cross S01 east and west, then
-   east again. The single full-width leaf must retract south, hold while
-   occupied and close against the north jamb when clear. Step back toward
-   the door during closing and observe reversal. Include a running approach.
+   sprint east from the west end of the transverse walk. The single
+   full-width leaf must retract south, hold while occupied and close
+   against the north jamb when clear. Step back toward the door during
+   closing and observe reversal.
    Check the flush sill, guard returns and both faces of the south pocket.
 3. At the east end turn north onto the short link, then east to the first
    northbound walk. Follow it through **E01**, stop in the opening, walk
@@ -53,12 +57,14 @@ Play and confirm Edit.
 
 ## Navigation reference for alternate approaches
 
-These are navigation aids from the GUST plan and partition study. North follows
-+V and east follows +U. The world X,Z points in studs follow the approach
-and exit centre lines at the distance shown in the portal study. Read them in
-reverse for the return. The two hall numbers give the destination visible when
-walking forward and back respectively. Identify the crossing by level and
-location, as the passenger bank also uses E and W numbers.
+Use these points only as approach guides. Moving toward a door can trigger
+it before the guide. Walk well clear and stop to see it shut before a new
+approach. For the reversal, turn back while it is still closing.
+
+North follows +V and east follows +U. World X,Z points in studs follow the
+portal study's approach distance. The two rack crossings include the offset
+of the lower doors. Reverse the points on return. Read the first hall number
+going forward and the second going back.
 
 | Gate | Level | Forward | World X,Z from → to | Hall forward / back |
 | --- | --- | --- | --- | --- |
@@ -68,5 +74,5 @@ location, as the passenger bank also uses E and W numbers.
 | N01 | Walk north | East | 1538.4,−286.8 → 1555.6,−256.0 | 02 / 01 |
 | W03 | Walk outer west | North | 1367.9,−361.0 → 1398.8,−378.2 | 01 / 03 |
 | W01 | Walk inner west | North | 1411.9,−281.9 → 1442.7,−299.1 | 01 / 03 |
-| E02 | Racks east | North | 1487.7,−145.6 → 1518.5,−162.7 | 02 / 04 |
-| W02 | Racks west | North | 1401.7,−300.3 → 1432.5,−317.4 | 01 / 03 |
+| E02 | Racks east | North | 1488.1,−145.8 → 1519.0,−163.0 | 02 / 04 |
+| W02 | Racks west | North | 1402.1,−300.5 → 1433.0,−317.7 | 01 / 03 |
