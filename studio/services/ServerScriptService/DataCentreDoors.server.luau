@@ -10,10 +10,12 @@ local StarterPlayer = game:GetService("StarterPlayer")
 type Motion = typeof(require(ReplicatedStorage.DalbitShared.DataCentreDoor))
 type Names = typeof(require(ReplicatedStorage.DalbitShared.BuildNames))
 type ScopeApi = typeof(require(ReplicatedStorage.DalbitShared.Scope))
-local shared = ReplicatedStorage:WaitForChild("DalbitShared")
-local Door = require(shared:WaitForChild("DataCentreDoor")) :: Motion
-local Names = (require(shared:WaitForChild("BuildNames")) :: Names).OperationsDoor
-local Scope = require(shared:WaitForChild("Scope")) :: ScopeApi
+local MODULE =
+	table.freeze({ Shared = "DalbitShared", Rules = "DataCentreDoor", Names = "BuildNames", Scope = "Scope" })
+local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
+local Door = require(shared:WaitForChild(MODULE.Rules)) :: Motion
+local Names = (require(shared:WaitForChild(MODULE.Names)) :: Names).OperationsDoor
+local Scope = require(shared:WaitForChild(MODULE.Scope)) :: ScopeApi
 local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
 
 local A = Names.Attr
