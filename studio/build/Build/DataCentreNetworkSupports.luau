@@ -7,6 +7,8 @@ local Union = require("./DataCentreUnion")
 local Deck = require("./DataCentreDeckLayout")
 local D = require("./DataCentreKitDecks")
 local F = require("./DataCentreKitFrame")
+local R = require("./DataCentreKitRacks")
+local S = require("./DataCentreKitSuspension")
 local P, A = N.P, N.Plan
 local DETAIL = table.freeze({ decor = true, CastShadow = false })
 local BOLT = 0.014
@@ -70,6 +72,14 @@ local function pick(rails: { [string]: Beam }, s: Station): Point
 	local axis = if s.alongU then p.v else p.u
 	local t = if s.alongU then p.u else p.v
 	local cut = if not s.alongU and axis > A.core[1] and axis < A.core[3] then math.sign(t) else 0
+	-- The southern inner rail passes both forks. Step its head out one
+	-- brace width. At the wet inlet move the cleats half a pickup width
+	-- off the walk pin line. The saddles remain on the service axes.
+	if cut < 0 then
+		axis += math.sign(axis) * S.ForkSection
+	elseif s.alongU and axis == (R.PlantPorts.Supply + R.PlantPorts.Return) / 2 then
+		axis += F.Pickup / 2
+	end
 	local id = string.format("%s:%.3f:%d", tostring(s.alongU), axis, cut)
 	local beam = rails[id]
 	if beam == nil then
@@ -78,7 +88,7 @@ local function pick(rails: { [string]: Beam }, s: Station): Point
 		rails[id] = beam
 	end
 	beam.lo, beam.hi = math.min(beam.lo, t), math.max(beam.hi, t)
-	return { u = p.u, v = p.v, h = beam.h }
+	return { u = if s.alongU then t else axis, v = if s.alongU then axis else t, h = beam.h }
 end
 
 local function carrier(parent: Instance, b: Beam)

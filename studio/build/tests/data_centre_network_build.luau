@@ -6,6 +6,7 @@ local Mock = require("../../context/tests/seoul_mock")
 local A = require("../Build/DataCentreLayout")
 local D = require("../Build/DataCentreKitDecks")
 local F = require("../Build/DataCentreKitFrame")
+local Suspension = require("../Build/DataCentreKitSuspension")
 local R = require("../Build/DataCentreKitRacks")
 local Deck = require("../Build/DataCentreDeckLayout")
 local Routes = require("../Build/DataCentreNetworkLayout")
@@ -39,6 +40,7 @@ local modules = {
 	DataCentreKitDecks = D,
 	DataCentreDeckLayout = Deck,
 	DataCentreKitFrame = F,
+	DataCentreKitSuspension = Suspension,
 	DataCentreKitRacks = R,
 	DataCentreUnion = { join = join },
 }
@@ -212,15 +214,43 @@ local function bearing(p: Vector3): string
 	end
 	error("unseated rod head")
 end
+-- Signed distance to the outward fork face is linear along a rod.
+-- Test its two ends and the innermost upper corner of the carrier.
+local function outsideFork(u: number, h: number, radius: number)
+	local arm = Suspension.ForkOutward
+	local rise = Suspension.ForkTop - Suspension.ForkBase
+	local shaft = (A.hangers[1][1] + A.hangers[1][3]) / 2
+	local offset = (math.abs(u) - math.abs(shaft)) * rise - (h - Suspension.ForkBase) * arm
+	assert(offset > (Suspension.ForkSection / 2 + radius) * math.sqrt(arm ^ 2 + rise ^ 2), "gallery fork")
+end
 local counts: { [string]: number } = {}
 for _, beam in groups.ServiceChannel do
 	local found = false
+	local mid = pos(beam)
+	local half = beam.Size.Z * scale / 2
+	local alongU = math.abs(origin:ToObjectSpace(beam.CFrame).RightVector.X) > 0.5
+	if not alongU and mid.X > A.core[1] and mid.X < A.core[3] and mid.Z > 0 then
+		outsideFork(math.abs(mid.X) - half, mid.Y + beam.Size.Y * scale / 2, 0)
+	elseif alongU then
+		for _, pin in A.walkwayPins do
+			if math.abs(mid.X - pin[1]) <= beam.Size.X * scale / 2 + F.Pickup then
+				assert(math.abs(-mid.Z - pin[2]) > half + D.UpperRadius, "pin through rail")
+			end
+		end
+	end
 	for _, cleat in groups.Cleat do
 		local p = pos(cleat)
 		local here = beam.CFrame:PointToObjectSpace(cleat.Position)
 		if math.abs(here.X) < beam.Size.X / 2 and math.abs(here.Z) < beam.Size.Z / 2 then
 			assert(near((here.Y - beam.Size.Y / 2 - cleat.Size.Y / 2) * scale, 0), "cleat foot")
 			assert(near(p.Y + cleat.Size.Y * scale / 2, F.LowerChord), "cleat head")
+			if alongU then
+				for _, pin in A.walkwayPins do
+					if pin[2] < A.core[2] or pin[2] > A.core[4] then
+						assert(math.abs(-p.Z - pin[2]) > (cleat.Size.Z * scale + F.Pickup) / 2, "pickup at cleat")
+					end
+				end
+			end
 			local u, v = F.foot(A.truss_lines, p.X, -p.Z, false)
 			assert(near(u, p.X) and near(v, -p.Z), "missing truss")
 			found = true
@@ -260,6 +290,12 @@ for i, s in g.stations do
 		"rod gap"
 	)
 	local pick = bearing(tip + origin.UpVector * head.Size.X * scale / 2)
+	if pick == "roof" and not s.alongU and s.at.v < 0 and s.at.u > A.core[1] and s.at.u < A.core[3] then
+		outsideFork(foot.X, foot.Y, rod.Size.Y * scale / 2)
+		outsideFork(tip.X, tip.Y + head.Size.X * scale / 2, head.Size.Y * scale / 2)
+		assert(math.min(math.abs(foot.X), math.abs(tip.X)) - head.Size.Y * scale / 2 > A.room[3], "portal")
+		assert(-foot.Z > A.stairs[4] or -foot.Z < A.stairs[2], "stair")
+	end
 	counts[pick] = (counts[pick] or 0) + 1
 end
 print("PASS", #g.stations, "supports", counts.roof, "roof", counts.pan, "pan", counts.rib, "rib", counts.edge, "edge")
