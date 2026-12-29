@@ -19,7 +19,7 @@ local Scope = require(shared:WaitForChild(MODULE.Scope)) :: ScopeApi
 local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
 
 local A = Names.Attr
-type Portal = { motion: typeof(Door.new(0)), clear: number, travel: number, enclosed: boolean }
+type Portal = { motion: typeof(Door.new(0)), clear: number, travel: number, enclosed: boolean, single: boolean }
 local portals: { [Model]: Portal } = {}
 local scope = Scope.new()
 local timer: thread? = nil
@@ -77,6 +77,7 @@ local function add(inst: Instance)
 		clear = clear,
 		travel = travel,
 		enclosed = inst:GetAttribute(A.Enclosed) == true,
+		single = inst:GetAttribute(A.Single) == true,
 	}
 	if timer == nil then
 		scan()

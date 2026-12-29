@@ -17,7 +17,7 @@ local MARGIN = 0.25 -- seconds of round-trip transport and scheduling allowance
 Door.Scan = 0.08
 
 export type State = { arrival: number, holdUntil: number, publishAt: number }
-export type Sensor = { clear: number, travel: number, enclosed: boolean }
+export type Sensor = { clear: number, travel: number, enclosed: boolean, single: boolean }
 
 function Door.new(now: number): State
 	return { arrival = now, holdUntil = now, publishAt = now }
@@ -28,6 +28,14 @@ end
 function Door.lead(z: number, velocityZ: number, sprint: number): number
 	local toward = -math.sign(z) * velocityZ
 	return if toward > DRIFT then math.max(sprint, toward) else 0
+end
+
+local function sameFloor(y: number): boolean
+	return y >= -2 and y <= 12
+end
+
+local function reach(speed: number): number
+	return math.max(IDLE, SHOULDER + speed * (STROKE + Door.Scan + MARGIN))
 end
 
 -- Coordinates in the fixed portal's frame, measured from the finished floor.
@@ -42,7 +50,7 @@ function Door.inside(
 	sprint: number,
 	enclosed: boolean?
 ): boolean
-	if y < -2 or y > 12 then
+	if not sameFloor(y) then
 		return false
 	end
 	local half = clear / 2
@@ -52,16 +60,32 @@ function Door.inside(
 			return true
 		end
 	end
-	local reach = SHOULDER + sprint * (STROKE + Door.Scan + MARGIN)
-	return math.abs(x) <= half and math.abs(z) <= math.max(IDLE, reach)
+	return math.abs(x) <= half and math.abs(z) <= reach(sprint)
 end
 
 -- A diagonal sprint from a side walkway may only enter the opening's
 -- width at the jamb. Check where that trajectory crosses the plane and
 -- use the distance along it so a distant, glancing approach stays out.
 function Door.approach(gate: Sensor, x: number, y: number, z: number, vx: number, vz: number, speed: number): boolean
+	-- The single leaf faces a short turn from Operations on its west
+	-- side. Allow a pause at that turn, outside the stair footprint.
+	local half = gate.clear / 2
+	local landing = gate.single and z < 0 and -z <= half + SHOULDER
+	if landing and math.abs(x) <= half then
+		return sameFloor(y)
+	end
+	-- Anticipate a transverse approach to an enclosed pocket. Restrict
+	-- it to the landing or the aisle immediately beside the cassette.
+	-- Stair traffic is along Z and never starts this stroke.
+	local alongside = if gate.single then landing and x > 0 else math.abs(z) <= THROAT
+	if gate.enclosed and alongside and math.abs(vx) > math.abs(vz) then
+		local lateral = Door.lead(x, vx, speed)
+		if lateral > 0 and math.abs(x) - half <= reach(lateral) then
+			return sameFloor(y)
+		end
+	end
 	local lead = Door.lead(z, vz, speed)
-	if gate.enclosed and math.abs(x) > gate.clear / 2 and lead > 0 then
+	if gate.enclosed and math.abs(x) > half and lead > 0 then
 		local lateral = -z * vx / vz
 		x += lateral
 		z = math.sqrt(z * z + lateral * lateral)
