@@ -135,15 +135,27 @@ local function testRun(run: L.Run)
 			assert(L.pocket(run, -1) - L.HalfClear >= 2 * L.HalfClear, "single pocket")
 		end
 	end
+	-- A blind union bounds test cannot prove that paired metalwork has
+	-- contact on both sides. Check each actual sheet's inner plane and
+	-- the full contact patch against the supporting wall or pilaster.
+	local faces: { [string]: { L.Cut } } = { Core = {}, Pilaster = {}, Panel = {}, Belt = {}, Bead = {} }
 	local origin = N.cf(0, 0, 0)
 	local function inspect(p: BasePart, cf: CFrame, turned: boolean)
 		local size = p.Size * scale
-		assert(math.min(size.X, size.Y, size.Z) > epsilon, p.Name)
+		assert(math.min(size.X, size.Y, size.Z) + epsilon >= W.Minimum, p.Name)
 		local c = origin:PointToObjectSpace(cf.Position) * scale
 		local x = if run.alongU then c.X else -c.Z
 		local width = if run.alongU or turned then size.X else size.Z
 		local r = W.rect(x - width / 2, x + width / 2, c.Y - size.Y / 2, c.Y + size.Y / 2)
+		local group = faces[p.Name]
+		if group ~= nil then
+			table.insert(group, r)
+		end
 		for _, cut in cuts do
+			if p.Name == "StaySeat" and math.abs(cut.bottom - r.bottom) < epsilon then
+				assert(-c.Z + size.Z / 2 <= epsilon, "rod entry obstructed")
+				continue
+			end
 			assert(not overlap(r, cut), `{run.name} {p.Name} crosses {cut.lo}..{cut.hi} at {cut.bottom}`)
 		end
 		if run.alongU then
@@ -188,11 +200,32 @@ local function testRun(run: L.Run)
 		if operands[p] then
 			unions += 1
 			local source = operands[p]
-			for _, bar in source do
-				inspect(bar, p.CFrame * source[1].CFrame:ToObjectSpace(bar.CFrame), true)
+			if #source == 2 then
+				-- The mirrored flat sheets fill the die's X and Y envelope.
+				local inner = if p.Name == "Bead" then W.Cap else W.Back
+				for i, sheet in source do
+					local gauge = sheet.Size.Z * scale
+					assert(gauge + epsilon >= W.Minimum, "thin stock " .. p.Name)
+					local centre = sheet.Position.Z * scale * (if i == 1 then 1 else -1)
+					assert(math.abs(centre - gauge / 2 - inner) < epsilon, "unseated " .. p.Name)
+					assert(math.abs(centre + gauge / 2 - p.Size.Z * scale / 2) < epsilon, "distorted " .. p.Name)
+				end
+				inspect(p, p.CFrame, true)
+			else
+				for _, bar in source do
+					inspect(bar, p.CFrame * source[1].CFrame:ToObjectSpace(bar.CFrame), true)
+				end
 			end
 		elseif p.Name ~= "Truss" then
 			inspect(p, p.CFrame, false)
+		end
+	end
+	for _, name in { "Pilaster", "Panel", "Belt", "Bead" } do
+		local carrier = if name == "Bead" then faces.Pilaster else faces.Core
+		for _, surface in faces[name] do
+			for _, unseated in W.outside(surface, carrier) do
+				assert(not overlap(unseated, surface), run.name .. " unsupported " .. name)
+			end
 		end
 	end
 end

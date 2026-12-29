@@ -25,6 +25,41 @@ local function part(site: Site, name: string, r: Cut, d0: number, d1: number, fi
 	end
 end
 
+-- Pair the two faces of each removable cassette on one die. Only the
+-- flat dimensions change along the run. Face spacing, gauge and the
+-- exposed dark backing between the folds stay constant.
+local function cassette(site: Site, name: string, r: Cut, inner: number, outer: number, finish: N.Finish)
+	local key = string.format("%s/%.6f/%.6f/%s", name, inner, outer, tostring(finish[2]))
+	local die = site.stock[key]
+	if not die then
+		local pair: { BasePart } = {}
+		for _, side in BOTH do
+			local p = K.boxAt(
+				nil,
+				name,
+				0,
+				side * (inner + outer) / (2 * SCALE),
+				0,
+				W.Pitch / SCALE,
+				(outer - inner) / SCALE,
+				W.Pitch / SCALE,
+				0,
+				finish,
+				DETAIL
+			)
+			p.CanQuery = false
+			table.insert(pair, p)
+		end
+		die = Union.join(pair)
+		site.stock[key] = die
+	end
+	local u, v = L.uv(site.run, (r.lo + r.hi) / 2, 0)
+	local piece = die:Clone()
+	piece.Size = Vector3.new(r.hi - r.lo, r.top - r.bottom, 2 * outer) / SCALE
+	piece.CFrame = N.cf(u, v, (r.top + r.bottom) / 2, if site.run.alongU then 0 else 90)
+	piece.Parent = site.parent
+end
+
 -- One detached same-finish die per panel width, shared by both faces.
 -- Keep the first operand's frame, including a union's shifted pivot.
 local function press(site: Site, r: Cut, reeded: boolean)
@@ -35,7 +70,7 @@ local function press(site: Site, r: Cut, reeded: boolean)
 	local dx = if reeded then W.Reed else w - 2 * W.BladeEnd
 	local dh = if reeded then h - 2 * W.ReedEnd else W.Blade
 	local depth = if reeded then W.Emboss else W.BladeDepth
-	if dx <= 0 or dh <= 0 or (if reeded then w < count * pitch else pitch < dh) then
+	if dx < W.Minimum or dh < W.Minimum or (if reeded then w < count * pitch else pitch < dh) then
 		return -- cut panel only has room for the folded surround
 	end
 	local key = string.format("%s/%.6f/%.6f", name, w, h)
@@ -75,14 +110,14 @@ end
 -- The pilaster seats directly on the core in a reserved strip. Keep
 -- a shadow reveal on each edge of the removable steel cover.
 local function panel(site: Site, r: Cut, bottom: number, feature: boolean)
-	local cover = rect(r.lo + W.Joint / 2, r.hi - W.Joint / 2, r.bottom + W.Reveal / 2, r.top - W.Reveal / 2)
-	if cover.hi - cover.lo < SET or cover.top - cover.bottom < SET then
+	local dx = math.min(W.Joint, r.hi - r.lo - W.Minimum) / 2
+	local dz = math.min(W.Reveal, r.top - r.bottom - W.Minimum) / 2
+	local cover = rect(r.lo + dx, r.hi - dx, r.bottom + dz, r.top - dz)
+	if dx <= 0 or dz <= 0 then
 		return -- the cut falls entirely within the reveal
 	end
 	local iron = bottom == W.Kick or bottom == W.Panel
-	for _, face in BOTH do
-		part(site, "Panel", cover, face * W.Back, face * W.Face, if iron then IRON else P.Grate)
-	end
+	cassette(site, "Panel", cover, W.Back, W.Face, if iron then IRON else P.Grate)
 	if bottom == W.Louvre or (bottom == W.Panel and feature) then
 		press(site, cover, bottom == W.Panel)
 	end
@@ -94,16 +129,14 @@ local function leaf(site: Site, lo: number, hi: number, feature: boolean, cuts: 
 		local x = lo + W.Stile / 2
 		local bar = rect(lo, lo + W.Stile, site.bounds.bottom, L.Top)
 		for _, piece in W.outside(bar, cuts) do
-			for _, face in BOTH do
-				part(site, "Pilaster", piece, face * W.Back, face * W.Cap, P.Grate)
-				if
-					piece.lo <= x - W.Bead / 2
-					and piece.hi >= x + W.Bead / 2
-					and piece.top - piece.bottom > 2 * W.Reveal + SET
-				then
-					local bead = rect(x - W.Bead / 2, x + W.Bead / 2, piece.bottom + W.Reveal, piece.top - W.Reveal)
-					part(site, "Bead", bead, face * W.Cap, face * (W.Cap + W.Line), P.Brass)
-				end
+			cassette(site, "Pilaster", piece, W.Back, W.Cap, P.Grate)
+			if
+				piece.lo <= x - W.Bead / 2
+				and piece.hi >= x + W.Bead / 2
+				and piece.top - piece.bottom > 2 * W.Reveal + W.Minimum
+			then
+				local bead = rect(x - W.Bead / 2, x + W.Bead / 2, piece.bottom + W.Reveal, piece.top - W.Reveal)
+				cassette(site, "Bead", bead, W.Cap, W.Cap + W.Line, P.Brass)
 			end
 		end
 		lo += W.Stile
@@ -126,7 +159,7 @@ type Band = { z: number, thickness: number, rise: number, finish: N.Finish }
 local BANDS: { Band } = table.freeze({
 	{ z = 0.21, thickness = 0.26, rise = 0.10, finish = IRON },
 	{ z = 4.67, thickness = 0.28, rise = 0.075, finish = P.Brass },
-	{ z = 5.34, thickness = 0.29, rise = 0.096, finish = P.Grate },
+	{ z = N.Plan.walkwayLevels.top - 0.048, thickness = 0.29, rise = 0.096, finish = P.Grate },
 	{ z = L.Top - L.Drive + 0.031, thickness = 0.30, rise = 0.062, finish = P.Brass },
 	{ z = 7.821, thickness = 0.306, rise = 0.018, finish = P.Glow },
 	{ z = 7.95, thickness = 0.31, rise = 0.10, finish = P.Grate },
@@ -137,9 +170,7 @@ local function skins(site: Site)
 	local function band(bottom: number, top: number, depth: number, finish: N.Finish)
 		local strip = rect(bounds.lo, bounds.hi, bottom, top)
 		for _, piece in W.outside(strip, site.cuts) do
-			for _, face in BOTH do
-				part(site, "Belt", piece, face * W.Back, face * depth, finish)
-			end
+			cassette(site, "Belt", piece, W.Back, depth, finish)
 		end
 		table.insert(cuts, strip)
 	end
@@ -267,11 +298,13 @@ local function truss(site: Site)
 	local b = center + L.HalfClear
 	local crown = (a + b) / 2
 	local top = L.Top + W.TrussRise
+	local head = rect(crown - W.TrussFoot / 2, crown + W.TrussFoot / 2, top - W.TrussFoot / 2, top + W.TrussFoot / 2)
+	part(site, "Ridge", head, -W.TrussWide / 2, W.TrussWide / 2, P.Grate)
 	for _, station in { a, crown, b } do
 		local shoe = rect(station - W.TrussFoot / 2, station + W.TrussFoot / 2, L.Top, L.Top + W.TrussPlate)
 		part(site, "TrussSeat", shoe, -W.TrussWide / 2, W.TrussWide / 2, IRON)
 		local u, v = L.uv(run, station, 0)
-		local x, y = L.uv(run, crown, 0)
+		local x, y = L.uv(run, crown + math.sign(station - crown) * W.TrussBar / 2, 0)
 		N.segment(site.parent, "Truss", u, v, shoe.top, x, y, top, W.TrussBar, IRON, DETAIL).CanQuery = false
 	end
 end
@@ -279,14 +312,19 @@ end
 local function build(parent: Instance, run: L.Run, services: { Cut }, stock: Stock)
 	local bounds = W.bounds(run)
 	local cuts = W.openings(run, services)
+	local model, flush = K.chunk(run.name)
+	local site: Site = { parent = model, run = run, stock = stock, bounds = bounds, cuts = cuts }
 	for _, service in services do
 		local slot = W.stay(run, service)
 		if slot ~= nil then
 			table.insert(cuts, slot)
+			if run.alongU then
+				-- The inclined stay enters from +V and reaches the centre
+				-- line only above the wall. Keep the rear half of its seat.
+				part(site, "StaySeat", slot, -W.Back, 0, P.Grate)
+			end
 		end
 	end
-	local model, flush = K.chunk(run.name)
-	local site: Site = { parent = model, run = run, stock = stock, bounds = bounds, cuts = cuts }
 	if run.alongU then
 		transfer(site, services)
 		returnSeat(site)
