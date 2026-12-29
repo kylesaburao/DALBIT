@@ -258,19 +258,13 @@ local function cradle(parent: Instance)
 			DECOR
 		)
 	end
-	-- Close the underside at the hanger-seat datum, below the joist field.
+	-- The crossheads sit on wider shoes. Butt the outside of the oak rim
+	-- to each pair's inner face, leaving the steel seats exposed below.
+	local south = math.max(A.hangers[1][4], A.hangers[2][4]) + EDGE / 2
+	local north = math.min(A.hangers[3][2], A.hangers[4][2]) - EDGE / 2
+	local west, east = r[1] + EDGE / 2, r[3] - EDGE / 2
 	local rim = {}
-	for _, p in
-		{
-			{ r[1] + EDGE / 2, ends[1] },
-			{ r[3] - EDGE / 2, ends[1] },
-			{ r[3] - EDGE / 2, ends[2] },
-			{
-				r[1] + EDGE / 2,
-				ends[2],
-			},
-		}
-	do
+	for _, p in { { west, south }, { east, south }, { east, north }, { west, north } } do
 		local x, y = N.xyz(p[1], p[2], bottom)
 		table.insert(rim, { x, y })
 	end
