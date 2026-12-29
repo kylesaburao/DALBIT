@@ -4,6 +4,7 @@
 local N = require("./DataCentreNative")
 local Layout = require("./DataCentrePartitionLayout")
 local Wall = require("./DataCentrePartitionWall")
+local Ends = require("./DataCentrePartitionEnds")
 local Holes = require("./DataCentrePartitionServiceLayout")
 local Doors = require("./DataCentrePartitionDoors")
 local Services = require("./DataCentrePartitionServices")
@@ -17,6 +18,7 @@ local function build(parent: Instance)
 	for _, die in stock do
 		die:Destroy()
 	end
+	Ends.build(parent)
 	local doors = N.model(parent, "Doors")
 	Doors.build(doors)
 	Doors.extensions(doors)
