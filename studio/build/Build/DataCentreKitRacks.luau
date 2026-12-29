@@ -1,6 +1,6 @@
 --!strict
 -- Rack shop drawings in metres. Origin on the floor under the cabinet, service side +V.
--- Each batch has one finish and makes one reusable native part. The connecting pipework
+-- Each drawing group has one finish. Pack like groups into reusable native parts. The connecting pipework
 -- seats inside its ferrules. Leave all fittings inside the row rectangle.
 local R = {}
 R.Pitch = 0.9
@@ -25,6 +25,10 @@ R.End = table.freeze({
 	Tube = 0.04,
 	Tongue = 0.03,
 	Ring = 0.06,
+	Socket = 0.012,
+	Heel = 0.14,
+	Jacket = 0.026,
+	Elbow = 0.038,
 })
 R.StoragePeriod = 8
 R.NetworkPeriod = 16
@@ -70,6 +74,15 @@ R.Ports = 8
 R.Face = R.Depth / 2 - 0.21
 R.TagU = 0.249
 R.FibreRadius = 0.00325
+R.Chassis = "Chassis"
+R.Mains = table.freeze({
+	table.freeze({ x = -0.309, y = R.Face + 0.075, height = 0.045 }),
+	table.freeze({ x = -0.385, y = R.Face + 0.146, height = 0.094 }),
+})
+-- The compute vent bank and the eight-lead loom bound the stock per union.
+-- Keep cylindrical stock separate from simpler boxes and square fibre jackets.
+local BOXES = 348
+local TUBES = 120
 R.First = 2.201
 R.MarkPitch = 16
 R.Finishes = table.freeze({ "Ceramic", "Brass" })
@@ -89,6 +102,35 @@ R.Grip = 0.047
 R.Utility = table.freeze({ Wall = 0.16, Rib = 0.076, Count = 19, Sign = 2.85, Head = 3.1, Trim = 0.06, Glass = 0.024 })
 local F = R.Face
 local STEEL, CASE, INK, BLACK, BRASS = "Stainless", "Fin", "Grate", "Hood", "Brass"
+
+-- Each cabinet keeps a simple independent collider. Preserve whole subassemblies
+-- (in particular each fan of cables), including the finish breaks at connectors.
+function R.pack(groups: { Group }): { Group }
+	local packed: { Group } = {}
+	local boxes: { [string]: Group } = {}
+	local pipes: { [string]: Group } = {}
+	for _, g in groups do
+		if g.name == R.Chassis then
+			table.insert(packed, g)
+			continue
+		end
+		local round = false
+		for _, p in g.parts do
+			if p.r ~= nil and p.r ~= R.FibreRadius then
+				round = true
+				break
+			end
+		end
+		local bins, capacity = if round then pipes else boxes, if round then TUBES else BOXES
+		local bucket = bins[g.finish]
+		if bucket == nil or #bucket.parts + #g.parts > capacity then
+			bucket = batch(packed, g.name, g.finish)
+			bins[g.finish] = bucket
+		end
+		table.move(g.parts, 1, #g.parts, #bucket.parts + 1, bucket.parts)
+	end
+	return packed
+end
 local function path(g: Group, r: number, x: number, y: number, z: number)
 	return function(a: number, b: number, c: number)
 		pipe(g, x, y, z, a, b, c, r)
@@ -176,12 +218,11 @@ local function thermal(groups: { Group })
 	local steel = batch(groups, "Riser", STEEL)
 	local nut = batch(groups, "DryBreak", CASE)
 	local keepers = batch(groups, "Keepers", INK)
-	for i, x in { -0.309, -0.385 } do
+	for i, main in R.Mains do
 		local band = batch(groups, "Seals" .. i, R.Finishes[i])
-		local z0 = if i == 1 then 0.045 else 0.094
-		local y = F + if i == 1 then 0.075 else 0.146
+		local x, y, z0 = main.x, main.y, main.height
 		local v = F + 0.027
-		pipe(steel, -R.Pitch / 2, y, z0, R.Pitch / 2, y, z0, 0.026)
+		pipe(steel, -R.Pitch / 2, y, z0, R.Pitch / 2, y, z0, R.End.Jacket)
 		pipe(steel, x, v, z0, x, y, z0, 0.017)
 		pipe(steel, x, v, z0, x, v, 2.395, 0.024)
 		for _, z in { 0.166, 0.337, 1.024, 1.79, 2.281 } do
@@ -229,6 +270,12 @@ local function overhead(groups: { Group }, top: number)
 		box(body, 0.05, v, base - 0.071, 0.32, 0.192, 0.142)
 		box(power, 0.05, v + 0.099, base - 0.071, 0.25, 0.017, 0.106)
 		box(bands, 0.07, v + 0.11, base - 0.071, 0.104, 0.005, 0.024)
+		-- Keyed breaker handle and two captive screws on the disconnect face.
+		box(ladder, -0.03, v + 0.115, base - 0.071, 0.04, 0.015, 0.071)
+		box(body, -0.03, v + 0.13, base - 0.052, 0.03, 0.015, 0.021)
+		for _, s in R.Sides do
+			box(ladder, 0.151, v + 0.112, base - 0.071 + s * 0.034, 0.012, 0.009, 0.012)
+		end
 		for _, x in { -0.078, -0.009, 0.054 } do
 			local add = path(power, 0.023, -x, v, base - 0.142)
 			arc(add, function(a)
@@ -274,15 +321,30 @@ local function overhead(groups: { Group }, top: number)
 	end
 end
 
-function R.common(top: number): { Group }
-	local groups: { Group } = {}
-	local chassis = batch(groups, "Chassis", INK)
-	box(chassis, 0, (F - 0.578) / 2, R.Height / 2, R.Pitch - 0.012, F + 0.578, R.Height)
+-- Service-door leaves carry a lock strip opposite three visible hinge barrels.
+local function rear(groups: { Group })
 	local back = batch(groups, "RearDoor", CASE)
+	local handle = batch(groups, "LockStrip", BLACK)
+	local edge = batch(groups, "Hinges", STEEL)
 	box(back, 0, -0.590, R.Height / 2, R.Pitch - 0.018, 0.024, R.Height - 0.092)
 	for j = 0, 18 do
 		box(back, 0, -0.609, 0.435 + 0.083 * j, 0.72, 0.014, 0.022)
 	end
+	for _, s in R.Sides do
+		box(handle, s * 0.371, -0.606, R.Height / 2, 0.012, 0.008, 2.22)
+	end
+	for j = -1, 1 do
+		box(edge, 0.411, -0.612, R.Height / 2 + j * 0.914, 0.039, 0.020, 0.126)
+	end
+	box(handle, -0.409, -0.607, R.Height / 2, 0.052, 0.010, 0.36)
+	box(edge, -0.409, -0.618, R.Height / 2, 0.019, 0.012, 0.28)
+end
+
+function R.common(top: number): { Group }
+	local groups: { Group } = {}
+	local chassis = batch(groups, R.Chassis, INK)
+	box(chassis, 0, (F - 0.578) / 2, R.Height / 2, R.Pitch - 0.012, F + 0.578, R.Height)
+	rear(groups)
 	local frames = batch(groups, "OuterFrame", CASE)
 	local guards = batch(groups, "RailTappets", BLACK)
 	local glow = batch(groups, "Diffusers", "Ceramic")
@@ -321,6 +383,10 @@ function R.common(top: number): { Group }
 		box(latches, -0.233, F + 0.019, h, 0.021, 0.008, 0.081)
 		box(glow, -0.233, F + 0.025, h - 0.017, 0.013, 0.004, 0.004)
 		box(latches, -0.017, F + 0.017, h - 0.054, 0.152, 0.007, 0.034)
+		-- Paired release buttons on the black access recess.
+		for _, side in R.Sides do
+			box(pulls, -0.017 + side * 0.063, F + 0.022, h - 0.054, 0.011, 0.003, 0.011)
+		end
 		for j = 0, 4 do
 			box(glow, 0.137 - j * 0.013, F + 0.017, h + 0.067, 0.007, 0.004, 0.005)
 		end
@@ -371,10 +437,94 @@ function R.front(family: string): { Group }
 			end
 			box(carriers, -0.043, F + 0.016, h + 0.026, 0.194, 0.007, 0.106)
 			for j = 0, 25 do
-				box(vents, 0.043 - j * 0.0069, F + 0.022, h + 0.03, 0.0037, 0.006, 0.083)
+				-- Shallow relief keeps the steel between fins visible looking down the aisle.
+				box(vents, 0.043 - j * 0.0069, F + 0.02, h + 0.03, 0.0037, 0.003, 0.083)
 			end
 			box(windows, 0.085, F + 0.018, h - 0.05, 0.04, 0.006, 0.013)
 		end
+	end
+	return groups
+end
+
+-- Origin on the outside face of the cheek. Bring the paired water mains
+-- through the low kick plate and down through individual floor glands.
+function R.endTrim(side: number): { Group }
+	local groups: { Group } = {}
+	local k = R.End
+	local base, half = R.Height - k.PlateHeight, R.Depth / 2
+	local cap = batch(groups, "KickPlate", CASE)
+	local oak = batch(groups, "Reveal", "Oak")
+	local steel = batch(groups, "GuardSocket", STEEL)
+	local slats = batch(groups, "Louver", "Black")
+	local light = batch(groups, "Brow", "Ceramic")
+	local inlay = batch(groups, "EdgeInlay", BRASS)
+	local grip = k.PlateDepth - R.Grip
+	local y = side * (half - k.Border)
+	local x = side * k.Tongue / 2
+	box(cap, x, 0, k.Heel / 2, k.Tongue, R.Depth - 2 * k.Border, k.Heel)
+	box(oak, side * (grip + R.Grip / 2), y, base / 2, R.Grip, R.Grip, 2 * R.Shoulder + k.Ring)
+	for _, s in R.Sides do
+		local v = s * (half - k.Border / 2)
+		box(oak, x, v, base / 2, k.Tongue, k.Border, base)
+		box(steel, side * (k.Tongue + grip) / 2, y, base / 2 + s * R.Shoulder, grip - k.Tongue, k.Border, k.Tongue)
+		box(
+			inlay,
+			side * (k.Tongue + R.Plate / 2),
+			v,
+			base + k.PlateHeight / 2,
+			R.Plate,
+			R.Rim,
+			k.PlateHeight - 2 * k.Border
+		)
+		for _, h in { k.Heel, base - k.Border } do
+			box(steel, side * (k.Tongue + R.Plate / 2), v, h, R.Plate, k.Socket, k.Socket)
+		end
+	end
+	local width = R.Depth - 2 * k.Border
+	box(light, side * k.Tongue * 1.5, 0, R.Height - k.Border, k.Tongue, width, R.Rim)
+	box(inlay, side * (k.Tongue + R.Plate / 2), 0, base + R.Rim, R.Plate, width, R.Plate)
+	for i = 1, k.Slats do
+		box(
+			slats,
+			x,
+			(i - (k.Slats + 1) / 2) * width / k.Slats,
+			(base + k.Heel) / 2,
+			k.Tongue,
+			k.Louver,
+			base - k.Heel - 2 * k.Border
+		)
+	end
+	for _, main in R.Mains do
+		local u = k.Tongue + k.Elbow
+		local add = path(steel, k.Jacket, 0, main.y, main.height)
+		arc(add, function(a)
+			return side * (k.Tongue + k.Elbow * math.sin(a)), main.y, main.height - k.Elbow * (1 - math.cos(a))
+		end, 4)
+		add(side * u, main.y, 0)
+		pipe(inlay, side * u, main.y, 0, side * u, main.y, k.Socket, k.Ring / 2)
+	end
+	return groups
+end
+
+-- Repeated two-bay hanger station. Collars at the foot and head of the stand
+-- bear on the cabinet roof and the underside of the crossbar.
+function R.station(top: number): { Group }
+	local groups: { Group } = {}
+	local k = R.End
+	local bottom = top - R.Rail
+	local seat = R.MaintenanceV - k.Tongue
+	local bars = batch(groups, "Crossbar", INK)
+	local frame = batch(groups, "Stand", CASE)
+	local straps = batch(groups, "TrayDrop", STEEL)
+	box(bars, 0, 0, bottom - k.Tongue / 2, k.Ring, R.Depth - k.Border, k.Tongue)
+	box(frame, 0, seat - k.Tongue / 2, (bottom + top - R.Rim) / 2, k.Tongue, k.Tongue, R.Rail - R.Rim)
+	pipe(frame, 0, 0, R.Height, 0, 0, bottom - k.Tongue, k.Tube)
+	for _, s in R.Sides do
+		local y = R.Tray + s * R.Crown
+		pipe(straps, 0, y, R.LadderHeight, 0, y, bottom - k.Tongue, R.Plate)
+		local z = if s > 0 then bottom - k.Tongue - R.Rim else R.Height
+		pipe(straps, 0, 0, z, 0, 0, z + R.Rim, k.Ring)
+		box(bars, 0, y, R.LadderHeight + k.Ring, k.Border, k.Tongue, k.Socket)
 	end
 	return groups
 end

@@ -5,12 +5,14 @@ local R = require("../Build/DataCentreKitRacks")
 local Plan = require("../Build/DataCentreLayout")
 local top = Plan.heights.rows[2]
 local epsilon = 1e-6 -- metres, floating-point arithmetic at shared edges
+-- Use the circumscribed radius for square-section optical jackets.
 local function extent(center: number, delta: number, r: number?, length: number): (number, number)
 	if r == nil then
 		assert(delta > 0, "Nonpositive stock dimension")
 		return center - delta / 2, center + delta / 2
 	end
-	local reach = r * math.sqrt(math.max(0, 1 - (delta / length) ^ 2))
+	local radius = if r == R.FibreRadius then r * math.sqrt(2) else r
+	local reach = radius * math.sqrt(math.max(0, 1 - (delta / length) ^ 2))
 	return math.min(center, center + delta) - reach, math.max(center, center + delta) + reach
 end
 
@@ -54,11 +56,53 @@ local function checkPulls(groups: { R.Group })
 end
 checkPulls(R.common(top))
 
+-- Packing may only change how like stock is shared. Every original piece
+-- must occur exactly once with the same finish. The collider stays separate.
+local function checkPack(groups: { R.Group }): number
+	local pending: { [R.Piece]: string } = {}
+	for _, g in groups do
+		for _, p in g.parts do
+			pending[p] = g.finish
+		end
+	end
+	local packed = R.pack(groups)
+	for _, g in packed do
+		assert(g.name ~= R.Chassis or #g.parts == 1, "Decorative stock in cabinet collider")
+		for _, p in g.parts do
+			assert(pending[p] == g.finish, g.name .. " duplicated stock or changed its finish")
+			pending[p] = nil
+		end
+	end
+	assert(next(pending) == nil, "Missing equipment after packing")
+	return #packed
+end
+
+local function checkDetail(groups: { R.Group }, left: number, right: number)
+	checkPack(groups)
+	for _, g in groups do
+		for _, p in g.parts do
+			local length = math.sqrt(p.du ^ 2 + p.dv ^ 2 + p.dh ^ 2)
+			local a, b = extent(p.u, p.du, p.r, length)
+			local back, front = extent(p.v, p.dv, p.r, length)
+			local bottom, high = extent(p.h, p.dh, p.r, length)
+			assert(a >= left - epsilon and b <= right + epsilon, g.name .. " exceeds end allowance")
+			assert(back >= -R.Depth / 2 and front <= R.Depth / 2, g.name .. " crosses aisle line")
+			assert(bottom >= -epsilon and high <= top + epsilon, g.name .. " outside equipment height")
+		end
+	end
+end
+for _, side in R.Sides do
+	local edge = side * R.End.PlateDepth
+	checkDetail(R.endTrim(side), math.min(edge, 0), math.max(edge, 0))
+end
+
 local parts = 0
 local families: { [string]: number } = {}
 for _, kind in R.Kinds do
 	local groups = R.common(top)
-	for _, g in R.front(kind) do
+	local face = R.front(kind)
+	local packed = checkPack(groups) + checkPack(face)
+	for _, g in face do
 		table.insert(groups, g)
 	end
 	local batches: { [string]: number } = {}
@@ -88,8 +132,9 @@ for _, kind in R.Kinds do
 	for i = 1, R.Drawers do
 		assert(batches["Ivory" .. i] == 3 * batches["Accent" .. i], "Missing parallel strands")
 	end
-	assert(parts == 0 or #groups == parts, "Inconsistent prototype cost")
-	parts = #groups
+	assert(batches[R.Chassis] == 1 and packed < #groups, "Missing body or no same-finish sharing")
+	assert(parts == 0 or packed == parts, "Inconsistent prototype cost")
+	parts = packed
 	families[kind] = primitives
 end
 assert(families[R.Family.Network] ~= families[R.Family.Compute], "Cabinet family faces should differ")
@@ -103,6 +148,7 @@ for i, rect in Plan.rows do
 	local count = Plan.counts[i]
 	local run = R.run(rect, count)
 	assert(run.cheek > R.End.PlateDepth, "End plate projects beyond cheek")
+	checkDetail(R.station(top), -run.cheek, run.cheek)
 	assert(math.abs(run.start + count * R.Pitch - run.stop) < epsilon, "Pitch leaves a gap at row end")
 	assert(math.abs(run.middle - R.Depth / 2 - rect[2]) < epsilon, "Rear depth mismatch")
 	assert(math.abs(run.middle + R.Depth / 2 - rect[4]) < epsilon, "Front depth mismatch")
@@ -112,4 +158,4 @@ assert(not pcall(R.run, Plan.rows[1], Plan.counts[1] + 1), "Overfilled row accep
 assert(not pcall(R.run, Plan.rows[1], Plan.counts[1] - 1), "Underfilled row accepted")
 assert(R.Tray + R.Rail / 2 < R.Depth / 2 and R.Tray - R.Shoulder > R.Rail, "Optical and power routes overlap")
 assert(R.PlantTop < Plan.plant_height[2], "Plant exceeds reservation")
-print("ALL PASS", #Plan.rows, "runs", total, "cabinets", total * parts, "cabinet BaseParts")
+print("ALL PASS", #Plan.rows, "runs", total, "cabinets", total * parts, "packed parts before legends")

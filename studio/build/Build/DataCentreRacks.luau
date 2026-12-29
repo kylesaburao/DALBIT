@@ -5,52 +5,35 @@ local N = require("./DataCentreNative")
 local R = require("./DataCentreKitRacks")
 local Plant = require("./DataCentreRackPlant")
 local P, Kit, Plan = N.P, N.Kit, N.Plan
-local geometry = game:GetService("GeometryService")
-local OPTIONS = table.freeze({ SplitApart = false, CollisionFidelity = Enum.CollisionFidelity.Box })
+local Union = require("./DataCentreUnion")
 local DETAIL = table.freeze({ decor = true, CastShadow = false })
 local TOP = Plan.heights.rows[2]
-local CSG_TRIES = 2
 local Racks = {}
-
--- Make one union per finish batch, then retain the union's reference frame through Model pivots.
--- Work wholly outside Workspace, including the temporary operands.
-local function join(parts: { BasePart }): BasePart
-	local first = table.remove(parts, 1)
-	assert(first ~= nil, "Empty rack batch")
-	if #parts == 0 then
-		return first
-	end
-	local failure = ""
-	for _ = 1, CSG_TRIES do
-		local ok, result = pcall(function()
-			return geometry:UnionAsync(first, parts, OPTIONS)
-		end)
-		if ok then
-			assert(#result == 1, "Rack batch must stay grouped: " .. first.Name)
-			local merged: BasePart = result[1]
-			merged.Name = first.Name
-			merged.Material = first.Material
-			merged.Color = first.Color
-			merged.Anchored = true
-			merged.CanCollide = false
-			merged.CanQuery = false
-			merged.CanTouch = false
-			merged.CastShadow = false
-			return merged
-		end
-		failure = tostring(result)
-	end
-	error("Racks: cannot union " .. first.Name .. " " .. failure)
-end
 
 local function assemble(groups: { R.Group }, cabinet: Model): Model
 	local stock = Instance.new("Folder")
-	for _, group in groups do
+	for _, group in R.pack(groups) do
 		local parts: { BasePart } = {}
 		local finish = P[group.finish]
 		for _, p in group.parts do
 			local piece: BasePart
-			if p.r ~= nil then
+			if p.r == R.FibreRadius then
+				-- Retain every chord of the fine optical strands. Use four flat faces
+				-- along each jacket, leaving the larger sleeves and hoses round.
+				piece = N.segment(
+					stock,
+					group.name,
+					p.u,
+					p.v,
+					p.h,
+					p.u + p.du,
+					p.v + p.dv,
+					p.h + p.dh,
+					2 * R.FibreRadius,
+					finish,
+					DETAIL
+				)
+			elseif p.r ~= nil then
 				piece =
 					N.tube(stock, group.name, p.u, p.v, p.h, p.u + p.du, p.v + p.dv, p.h + p.dh, p.r, finish, DETAIL)
 			else
@@ -65,12 +48,15 @@ local function assemble(groups: { R.Group }, cabinet: Model): Model
 					p.dh,
 					0,
 					finish,
-					if #group.parts == 1 then nil else DETAIL
+					if group.name == R.Chassis then nil else DETAIL
 				)
 			end
 			table.insert(parts, piece)
 		end
-		join(parts).Parent = cabinet
+		if group.name ~= R.Chassis then
+			parts[1].CanQuery = false
+		end
+		Union.join(parts).Parent = cabinet
 	end
 	stock:Destroy()
 	cabinet.WorldPivot = N.cf(0, 0, 0)
@@ -99,9 +85,8 @@ local function code(plate: BasePart, id: string, side: Enum.NormalId)
 	gui.Parent = plate
 end
 
-local function endPanel(parent: Instance, id: string, u: number, v: number, width: number, side: number)
+local function endPanel(parent: Instance, trim: Model, id: string, u: number, v: number, width: number, side: number)
 	local k = R.End
-	local half = R.Depth / 2
 	local skin = width - k.PlateDepth
 	N.boxAt(parent, "Cheek", u + side * skin / 2, v, R.Height / 2, skin, R.Depth, R.Height, 0, P.Grate)
 	local x = u + side * (skin + k.Tongue / 2)
@@ -110,71 +95,12 @@ local function endPanel(parent: Instance, id: string, u: number, v: number, widt
 		N.boxAt(parent, "Header", x, v, base + k.PlateHeight / 2, k.Tongue, R.Depth, k.PlateHeight, 0, P.Fin, DETAIL)
 	local face = if side > 0 then Enum.NormalId.Right else Enum.NormalId.Left
 	code(plate, id, face)
-	for _, edge in R.Sides do
-		N.boxAt(
-			parent,
-			"Reveal",
-			x,
-			v + edge * (half - k.Border / 2),
-			base / 2,
-			k.Tongue,
-			k.Border,
-			base,
-			0,
-			P.Oak,
-			DETAIL
-		)
-	end
-	local gripU = u + side * (width - R.Grip / 2)
-	local gripV = v + side * (half - k.Border)
-	for _, s in R.Sides do
-		N.boxAt(
-			parent,
-			"GuardSocket",
-			(gripU + x + side * (k.Tongue - R.Grip) / 2) / 2,
-			gripV,
-			base / 2 + s * R.Shoulder,
-			math.abs(gripU - x) - (R.Grip + k.Tongue) / 2,
-			k.Border,
-			k.Tongue,
-			0,
-			P.Stainless,
-			DETAIL
-		)
-	end
-	N.boxAt(parent, "EndGrip", gripU, gripV, base / 2, R.Grip, R.Grip, 2 * R.Shoulder + k.Ring, 0, P.Oak, DETAIL)
-	N.boxAt(
-		parent,
-		"Brow",
-		x + side * k.Tongue,
-		v,
-		R.Height - k.Border,
-		k.Tongue,
-		R.Depth - 2 * k.Border,
-		R.Rim,
-		0,
-		P.Ceramic,
-		DETAIL
-	)
-	local pitch = (R.Depth - 2 * k.Border) / k.Slats
-	for i = 1, k.Slats do
-		N.boxAt(
-			parent,
-			"Louver",
-			x,
-			v - half + k.Border + (i - 0.5) * pitch,
-			base / 2,
-			k.Tongue,
-			k.Louver,
-			base - 2 * k.Border,
-			0,
-			P.Black,
-			DETAIL
-		)
-	end
+	local endUnit = trim:Clone()
+	endUnit:PivotTo(N.cf(u + side * skin, v, 0))
+	endUnit.Parent = parent
 end
 
-local function distribution(parent: Instance, u: number, stop: number, v: number)
+local function distribution(parent: Instance, station: Model, u: number, stop: number, v: number)
 	local k = R.End
 	local bottom = TOP - R.Rail
 	for i, side in R.Sides do
@@ -228,47 +154,9 @@ local function distribution(parent: Instance, u: number, stop: number, v: number
 	local stations = math.ceil(count / R.Station)
 	for i = 0, stations do
 		local x = u + math.min(i * R.Station, count) * R.Pitch
-		N.boxAt(
-			parent,
-			"Crossbar",
-			x,
-			v,
-			bottom - k.Tongue / 2,
-			k.Ring,
-			R.Depth - k.Border,
-			k.Tongue,
-			0,
-			P.Grate,
-			DETAIL
-		)
-		-- Stand the service strip on the same station as the suspended ladder.
-		local inner = v + R.MaintenanceV - k.Tongue
-		N.box(
-			parent,
-			"StripSeat",
-			x - k.Tongue / 2,
-			inner - k.Tongue,
-			bottom,
-			x + k.Tongue / 2,
-			inner,
-			TOP - R.Rim,
-			P.Fin,
-			DETAIL
-		)
-		N.cylinder(parent, "Stand", x, v, R.Height, bottom - k.Tongue, k.Tube, P.Fin, DETAIL)
-		for _, s in R.Sides do
-			N.cylinder(
-				parent,
-				"TrayDrop",
-				x,
-				v + R.Tray + s * R.Crown,
-				R.LadderHeight,
-				bottom - k.Tongue,
-				R.Plate,
-				P.Stainless,
-				DETAIL
-			)
-		end
+		local hanger = station:Clone()
+		hanger:PivotTo(N.cf(x, v, 0))
+		hanger.Parent = parent
 	end
 	local y = v + R.MaintenanceV
 	local h = R.MaintenanceH
@@ -343,12 +231,13 @@ local function family(index: number): string
 	return R.Family.Compute
 end
 
+type Templates = { cabinets: { [string]: Model }, ends: { [number]: Model }, station: Model }
 local function row(
 	parent: Instance,
 	index: number,
 	rect: { number },
 	count: number,
-	templates: { [string]: Model },
+	templates: Templates,
 	sample: boolean
 )
 	local id = R.id(index)
@@ -359,24 +248,31 @@ local function row(
 	local kinds = R.Kinds
 	for i = 1, count do
 		local kind = if sample then kinds[i] else family(i)
-		local item = templates[kind]:Clone()
+		local item = templates.cabinets[kind]:Clone()
 		item.Name = string.format("%s_%02d", kind, i)
 		item:PivotTo(N.cf(run.start + (i - 0.5) * R.Pitch, v, 0))
 		item.Parent = model
 	end
-	endPanel(model, id, run.start, v, run.cheek, -1)
-	endPanel(model, id, run.stop, v, run.cheek, 1)
-	distribution(model, run.start, run.stop, v)
+	for _, side in R.Sides do
+		endPanel(model, templates.ends[side], id, if side < 0 then run.start else run.stop, v, run.cheek, side)
+	end
+	distribution(model, templates.station, run.start, run.stop, v)
 	flush(parent)
 end
 
 local function build(parent: Instance, sample: boolean)
-	local templates: { [string]: Model } = {}
+	local templates: Templates = { cabinets = {}, ends = {}, station = assemble(R.station(TOP), Instance.new("Model")) }
+	templates.station.Name = "Hanger"
+	for _, side in R.Sides do
+		local trim = assemble(R.endTrim(side), Instance.new("Model"))
+		trim.Name = "EndPanel"
+		templates.ends[side] = trim
+	end
 	local base = assemble(R.common(TOP), Instance.new("Model"))
 	for _, kind in R.Kinds do
 		local template = assemble(R.front(kind), base:Clone())
 		legends(template, kind)
-		templates[kind] = template
+		templates.cabinets[kind] = template
 	end
 	base:Destroy()
 	if sample then
@@ -390,7 +286,11 @@ local function build(parent: Instance, sample: boolean)
 		end
 		Plant.build(parent, code)
 	end
-	for _, template in templates do
+	templates.station:Destroy()
+	for _, trim in templates.ends do
+		trim:Destroy()
+	end
+	for _, template in templates.cabinets do
 		template:Destroy()
 	end
 end
