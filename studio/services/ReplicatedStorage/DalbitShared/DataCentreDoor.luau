@@ -17,6 +17,7 @@ local MARGIN = 0.25 -- seconds of round-trip transport and scheduling allowance
 Door.Scan = 0.08
 
 export type State = { arrival: number, holdUntil: number, publishAt: number }
+export type Sensor = { clear: number, travel: number, enclosed: boolean }
 
 function Door.new(now: number): State
 	return { arrival = now, holdUntil = now, publishAt = now }
@@ -30,17 +31,42 @@ function Door.lead(z: number, velocityZ: number, sprint: number): number
 end
 
 -- Coordinates in the fixed portal's frame, measured from the finished floor.
--- Include jumping roots but exclude the machine floor one storey below.
-function Door.inside(x: number, y: number, z: number, clear: number, travel: number, sprint: number): boolean
+-- Enclosed leaves cannot sweep a person alongside a pocket. Restrict those
+-- sensors to the opening, so the adjoining stair cannot hold the door open.
+function Door.inside(
+	x: number,
+	y: number,
+	z: number,
+	clear: number,
+	travel: number,
+	sprint: number,
+	enclosed: boolean?
+): boolean
 	if y < -2 or y > 12 then
 		return false
 	end
-	local half = clear / 2 + SHOULDER
-	if math.abs(z) <= THROAT and math.abs(x) <= half + travel then
-		return true
+	local half = clear / 2
+	if enclosed ~= true then
+		half += SHOULDER
+		if math.abs(z) <= THROAT and math.abs(x) <= half + travel then
+			return true
+		end
 	end
 	local reach = SHOULDER + sprint * (STROKE + Door.Scan + MARGIN)
 	return math.abs(x) <= half and math.abs(z) <= math.max(IDLE, reach)
+end
+
+-- A diagonal sprint from a side walkway may only enter the opening's
+-- width at the jamb. Check where that trajectory crosses the plane and
+-- use the distance along it so a distant, glancing approach stays out.
+function Door.approach(gate: Sensor, x: number, y: number, z: number, vx: number, vz: number, speed: number): boolean
+	local lead = Door.lead(z, vz, speed)
+	if gate.enclosed and math.abs(x) > gate.clear / 2 and lead > 0 then
+		local lateral = -z * vx / vz
+		x += lateral
+		z = math.sqrt(z * z + lateral * lateral)
+	end
+	return Door.inside(x, y, z, gate.clear, gate.travel, lead, gate.enclosed)
 end
 
 local function fraction(arrival: number, now: number): number
@@ -87,7 +113,7 @@ function Door.read(token: unknown, now: number): (number?, number?)
 end
 
 -- Displacement from the open pose along portal X for the left leaf.
--- The right travels oppositely. Both pulleys pay out the same length of belt.
+-- A paired leaf travels oppositely. Both pulleys pay out the same length of belt.
 function Door.stroke(
 	arrival: number?,
 	now: number,

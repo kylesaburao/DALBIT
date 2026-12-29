@@ -1,7 +1,7 @@
 --!strict
--- GUST Operations. Publish one motion token on each tagged portal. All
+-- GUST doors. Publish one motion token on each tagged portal. All
 -- hardware remains parked open on the server, as in Edit and on the navmesh.
--- The two portals share a scan, which sleeps when neither is in the world.
+-- The portals share a scan, which sleeps when none are in the world.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,7 +19,7 @@ local Scope = require(shared:WaitForChild(MODULE.Scope)) :: ScopeApi
 local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
 
 local A = Names.Attr
-type Portal = { motion: typeof(Door.new(0)), clear: number, travel: number }
+type Portal = { motion: typeof(Door.new(0)), clear: number, travel: number, enclosed: boolean }
 local portals: { [Model]: Portal } = {}
 local scope = Scope.new()
 local timer: thread? = nil
@@ -31,8 +31,7 @@ local function occupied(frame: CFrame, state: Portal, players: { Player }, speed
 		if root ~= nil then
 			local p = frame:PointToObjectSpace(root.Position)
 			local v = frame:VectorToObjectSpace(root.AssemblyLinearVelocity)
-			local sprint = Door.lead(p.Z, v.Z, speed)
-			if Door.inside(p.X, p.Y, p.Z, state.clear, state.travel, sprint) then
+			if Door.approach(state, p.X, p.Y, p.Z, v.X, v.Z, speed) then
 				return true
 			end
 		end
@@ -73,7 +72,12 @@ local function add(inst: Instance)
 		warn("DataCentreDoors: missing portal dimensions", inst:GetFullName())
 		return
 	end
-	portals[inst] = { motion = Door.new(workspace:GetServerTimeNow()), clear = clear, travel = travel }
+	portals[inst] = {
+		motion = Door.new(workspace:GetServerTimeNow()),
+		clear = clear,
+		travel = travel,
+		enclosed = inst:GetAttribute(A.Enclosed) == true,
+	}
 	if timer == nil then
 		scan()
 	end
