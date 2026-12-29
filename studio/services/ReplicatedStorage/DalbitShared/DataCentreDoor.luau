@@ -77,8 +77,9 @@ function Door.approach(gate: Sensor, x: number, y: number, z: number, vx: number
 	end
 	-- Anticipate a transverse approach to an enclosed pocket. Restrict
 	-- it to the landing or the aisle immediately beside the cassette.
-	-- Stair traffic is along Z and never starts this stroke.
-	local alongside = if gate.single then landing and x > 0 else math.abs(z) <= THROAT
+	-- The offset cassette puts the next aisle closer on the negative
+	-- Z side. Stair traffic is along Z and never starts this stroke.
+	local alongside = if gate.single then landing and x > 0 else z >= -THROAT and z <= IDLE
 	if gate.enclosed and alongside and math.abs(vx) > math.abs(vz) then
 		local lateral = Door.lead(x, vx, speed)
 		if lateral > 0 and math.abs(x) - half <= reach(lateral) then
