@@ -65,3 +65,4 @@
 {"id":"b1:72","writer":"b1","seq":72,"t":"2026-12-29T05:01:51.092Z","task":"brief91:bus","kind":"done","result":"pass","sha":"188881759"}
 {"id":"b1:73","writer":"b1","seq":73,"t":"2026-12-29T05:01:51.103Z","task":"brief91:turnplan","kind":"step","stage":"trialRows","n":3,"total":3}
 {"id":"b1:74","writer":"b1","seq":74,"t":"2026-12-29T05:02:17.669Z","task":"brief91:turnplan","kind":"done","result":"pass","sha":"60a9139a4"}
+{"id":"b1:75","writer":"b1","seq":75,"t":"2026-12-29T05:04:05.489Z","task":"brief91:writerprep","kind":"start","owner":"b1","title":"7e893b67f offline Building and sky mask writer instructions","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
