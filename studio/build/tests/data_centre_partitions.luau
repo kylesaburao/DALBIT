@@ -5,6 +5,7 @@
 local kitSource, nativeSource, wallSource, partitionSrc, doorSrc, serviceSrc, circulationSrc, fitoutSrc, dataSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local L = require("../Build/DataCentrePartitionLayout")
+local Crossings = require("../Build/DataCentrePartitionCrossings")
 local W = require("../Build/DataCentrePartitionWallLayout")
 local S = require("../Build/DataCentrePartitionServiceLayout")
 local A = require("../Build/DataCentreLayout")
@@ -43,6 +44,7 @@ local fitout = Mock.load(fitoutSrc, "Fitout", { Kit = K, Surfaces = {} })
 local modules = {
 	DataCentreNative = N,
 	DataCentrePartitionLayout = L,
+	DataCentrePartitionCrossings = Crossings,
 	DataCentrePartitionServiceLayout = S,
 	DataCentrePartitionWall = wall,
 	DataCentreKitRacks = require("../Build/DataCentreKitRacks"),
@@ -76,6 +78,16 @@ local partitions = assert(building:FindFirstChild("Partitions"))
 local parent = assert(partitions:FindFirstChild("Walls"))
 local doors = assert(partitions:FindFirstChild("Doors"))
 local sleeves = assert(partitions:FindFirstChild("Services"))
+local count = 0
+for _, runs in { L.runs, Crossings.runs } do
+	for _, run in runs do
+		for _, gate in run.gates do
+			assert(doors:FindFirstChild(gate.code), gate.code)
+			count += 1
+		end
+	end
+end
+assert(#doors:GetChildren() == count, "unexpected door")
 local total, lights = 0, 0
 for _, piece in partitions:GetDescendants() do
 	if piece:IsA("BasePart") then
@@ -109,7 +121,6 @@ local function testRun(run: L.Run)
 	end
 	assert(L.destination(run, -1) == zones[run.name][1] and L.destination(run, 1) == zones[run.name][2], run.name)
 	for _, gate in run.gates do
-		assert(doors:FindFirstChild(gate.code), gate.code)
 		local u, v = L.uv(run, gate.station, 0)
 		local x, y = L.uv(run, gate.station, 1)
 		assert(if run.alongU then y - v == 1 and x == u else u - x == 1 and y == v, gate.code)

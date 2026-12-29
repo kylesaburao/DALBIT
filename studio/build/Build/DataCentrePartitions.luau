@@ -17,7 +17,9 @@ local function build(parent: Instance)
 	for _, die in stock do
 		die:Destroy()
 	end
-	Doors.build(N.model(parent, "Doors"))
+	local doors = N.model(parent, "Doors")
+	Doors.build(doors)
+	Doors.extensions(doors)
 	Services.build(parent)
 end
 
