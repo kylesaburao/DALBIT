@@ -82,3 +82,18 @@ Play evidence, deviations and unresolved items.
    slab beneath. Preserve continuous avatar footing with invisible collision
    only where needed. Retain narrow structural supports, guards and the
    separate room and lounge floors. Verify from above and below in Studio.
+
+9. Local illumination. The owner said “Also it's really dark inside - Verify no other unexpected or unapproved changes were made from the blender”.
+   Asked whether to add working lights inside the data centre to match the
+   Blender studies, with the rest of MOONLIGHT's lighting untouched, the owner
+   chose “Yes, light the data centre locally (Recommended)”. This permits
+   local fixtures in the data centre only. Preserve the global Lighting
+   service, shared lighting presets, Palette, Finish and the sky cycle.
+   Check the actual light on faces, treads, desks and equipment at night.
+
+10. Comparison with the pinned Blender sources. The owner said “I suspect the implementors may have been lazy or taken significant shortcuts”.
+    Compare the physical work with the six scenes. Record verified differences
+    separately from approved changes. Restore missing physical details within
+    item 1, retaining the floor study for spatial layout and the close-ups for
+    equipment detail. Items 5 and 8 govern the lift and walk surfaces. Item 2
+    stays deferred.
