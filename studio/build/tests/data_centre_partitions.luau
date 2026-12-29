@@ -5,6 +5,7 @@
 local kitSource, nativeSource, wallSource, partitionSrc, doorSrc, serviceSrc, circulationSrc, fitoutSrc, dataSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local L = require("../Build/DataCentrePartitionLayout")
+local Crossings = require("../Build/DataCentrePartitionCrossings")
 local W = require("../Build/DataCentrePartitionWallLayout")
 local S = require("../Build/DataCentrePartitionServiceLayout")
 local A = require("../Build/DataCentreLayout")
@@ -43,6 +44,7 @@ local fitout = Mock.load(fitoutSrc, "Fitout", { Kit = K, Surfaces = {} })
 local modules = {
 	DataCentreNative = N,
 	DataCentrePartitionLayout = L,
+	DataCentrePartitionCrossings = Crossings,
 	DataCentrePartitionServiceLayout = S,
 	DataCentrePartitionWall = wall,
 	DataCentreKitRacks = require("../Build/DataCentreKitRacks"),
@@ -76,6 +78,16 @@ local partitions = assert(building:FindFirstChild("Partitions"))
 local parent = assert(partitions:FindFirstChild("Walls"))
 local doors = assert(partitions:FindFirstChild("Doors"))
 local sleeves = assert(partitions:FindFirstChild("Services"))
+local count = 0
+for _, runs in { L.runs, Crossings.runs } do
+	for _, run in runs do
+		for _, gate in run.gates do
+			assert(doors:FindFirstChild(gate.code), gate.code)
+			count += 1
+		end
+	end
+end
+assert(#doors:GetChildren() == count, "unexpected door")
 local total, lights = 0, 0
 for _, piece in partitions:GetDescendants() do
 	if piece:IsA("BasePart") then
@@ -87,6 +99,7 @@ end
 print("PASS", total, "partition parts", lights, "lights", #sleeves:GetChildren(), "service plates")
 local parts, unions, bodies, upper, ground, slots = 0, 0, 0, 0, 0, 0
 local bearings, rods, seats = 0, 0, 0
+local colliding = 0
 local zones: { [string]: { string } } =
 	{ East = { "02", "04" }, West = { "01", "03" }, North = { "01", "02" }, South = { "03", "04" } }
 local function overlap(a: L.Cut, b: L.Cut): boolean
@@ -108,7 +121,6 @@ local function testRun(run: L.Run)
 	end
 	assert(L.destination(run, -1) == zones[run.name][1] and L.destination(run, 1) == zones[run.name][2], run.name)
 	for _, gate in run.gates do
-		assert(doors:FindFirstChild(gate.code), gate.code)
 		local u, v = L.uv(run, gate.station, 0)
 		local x, y = L.uv(run, gate.station, 1)
 		assert(if run.alongU then y - v == 1 and x == u else u - x == 1 and y == v, gate.code)
@@ -202,6 +214,9 @@ local function testRun(run: L.Run)
 			continue
 		end
 		assert(p.Anchored and p.Locked and p.Transparency == 0, p.Name)
+		if p.CanCollide then
+			colliding += 1
+		end
 		parts += 1
 		if operands[p] then
 			unions += 1
@@ -240,9 +255,9 @@ local function testRun(run: L.Run)
 		end
 	end
 	assert(#faces.Screw == 4 * #faces.Lining, run.name .. " missing fasteners")
-	for name, support in
+	local carriers: { [string]: string } =
 		{ Pilaster = "Core", Panel = "Core", Belt = "Core", Bead = "Pilaster", Lining = "Spine", Screw = "Lining" }
-	do
+	for name, support in carriers do
 		local carrier = faces[support]
 		for _, surface in faces[name] do
 			for _, unseated in W.outside(surface, carrier) do
@@ -260,6 +275,8 @@ print(
 	"PASS",
 	parts,
 	"wall parts",
+	colliding,
+	"colliding",
 	bodies,
 	"cores",
 	unions,

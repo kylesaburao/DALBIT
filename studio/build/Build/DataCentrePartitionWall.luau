@@ -215,7 +215,17 @@ local function post(site: Site, side: number)
 			part(site, "Standard", piece, -W.Edge / 2, W.Edge / 2, IRON, true)
 		end
 	end
-	upright(x, site.bounds.bottom, L.Top)
+	if not site.run.alongU and side < 0 then
+		if L.single(site.run) then
+			upright(W.SouthReturn + W.Post / 2, 0, L.Soffit)
+			table.insert(site.cuts, rect(W.SouthReturn, W.SouthReturn + W.Post, 0, L.Soffit))
+		end
+		-- The north standard lands on the N02 drive cap. Its south
+		-- counterpart lands on the offset return beside the rack.
+		upright(x, L.Soffit, L.Top)
+	else
+		upright(x, site.bounds.bottom, L.Top)
+	end
 	local band = span(x, W.BandHeight - W.BandRise / 2, W.BandHeight + W.BandRise / 2)
 	local line = rect(x - W.Reed, x + W.Reed, W.MarkerHeight - W.MarkerRise / 2, W.MarkerHeight + W.MarkerRise / 2)
 	for _, face in BOTH do
