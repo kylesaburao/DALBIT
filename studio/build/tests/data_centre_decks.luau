@@ -9,6 +9,7 @@ local Plan = require("../Plan")
 local A = require("../Build/DataCentreLayout")
 local Layout = require("../Build/DataCentreDeckLayout")
 local D = require("../Build/DataCentreKitDecks")
+local FrameKit = require("../Build/DataCentreKitFrame")
 local S = require("../Build/DataCentreKitSuspension")
 local Kit = Mock.kit(kitSrc)
 local C = Kit.DataCentre
@@ -114,12 +115,14 @@ local native = Mock.load(
 -- Keep the actual CSG inputs, including those represented by template clones.
 -- The Building mock's union proxy alone cannot show holes or shifted strips.
 local operands: { [BasePart]: { BasePart } } = {}
-local calls, batches, ribCalls, ribs = 0, 0, 0, 0
+local calls, batches, ribCalls, ribs, floorCalls = 0, 0, 0, 0, 0
+local nuts, boardCount = 0, 0
 local function proxy(parts: { BasePart }): BasePart
 	local batch = Mock.new(if #parts == 1 then "Part" else "UnionOperation")
 	local first = parts[1]
 	batch.Name, batch.CFrame = first.Name, first.CFrame
 	batch.Anchored, batch.CanCollide = first.Anchored, first.CanCollide
+	batch.CanTouch, batch.CanQuery = first.CanTouch, first.CanQuery
 	batch.Clone = function()
 		return proxy(parts)
 	end
@@ -131,6 +134,10 @@ local function join(parts: { BasePart }): BasePart
 	if #parts > 1 then
 		if parts[1].Name == "Ribs" then
 			ribCalls += 1
+		elseif parts[1].Name == "OakBoard" then
+			floorCalls += 1
+		elseif parts[1].Name == "LockNut" then
+			nuts += 1
 		else
 			calls += 1
 		end
@@ -161,7 +168,7 @@ local builder = Mock.load(decksSrc, "Decks", {
 	DataCentreUnion = { join = join },
 	DataCentreDeckLayout = Layout,
 	DataCentreKitDecks = D,
-	DataCentreKitFrame = require("../Build/DataCentreKitFrame"),
+	DataCentreKitFrame = FrameKit,
 })
 local root = Mock.new("Folder")
 builder.build(root)
@@ -225,7 +232,10 @@ local function checkRibs(parts: { BasePart }, r: Layout.Rect)
 			local d = part.Size * scale
 			local at = first + count / bays * (length - D.BearerWidth) + D.BearerWidth / 2
 			assert(not part.CanCollide and not part.CanQuery and not part.CanTouch, "non-interactive rib")
-			if part.Name == "Channel" then
+			if part.Name == "Closure" then
+				assert(near(p.Y - d.Y / 2, A.walkwayLevels.lowest) and near(d.X, D.BearerWidth), "edge seat")
+				continue
+			elseif part.Name == "Channel" then
 				assert(near(p.Y - d.Y / 2, A.walkwayLevels.lowest), "channel underside")
 				assert(near(p.Y + d.Y / 2, A.walkwayLevels.top - D.BearerDrop - D.BearerDepth / 2), "channel seat")
 				channels += d.X
@@ -345,8 +355,14 @@ for name, layer in section do
 	local pieces = operands[p]
 	assert(not p.CanCollide and not p.CanQuery and #pieces == 6, "detached rounded layers")
 	assert(near(p.Size.X * scale, layer.width * S.Stretch) and near(p.Size.Z * scale, layer.length), "pan plan")
+	local centre = origin:PointToObjectSpace(p.Position) * scale
+	assert(near(centre.X, A.gallery_origin[1]) and near(-centre.Z, A.gallery_origin[2]), "rounded course pivot")
+	assert(near(pieces[1].Position.Magnitude, 0), "first box at pan centre")
 	for i = 3, #pieces do
 		assert(near(pieces[i].Size.Y * scale, layer.radius * 2), "corner diameter")
+		local pos = pieces[i].Position * scale
+		assert(near(math.abs(pos.X), layer.width / 2 - layer.radius), "rounded U return")
+		assert(near(math.abs(pos.Z), layer.length / 2 - layer.radius), "rounded V return")
 	end
 	local height = origin:PointToObjectSpace(p.Position).Y * scale
 	assert(near(height - p.Size.Y * scale / 2, A.walkwayLevels.top - layer.drop), "course base " .. name)
@@ -366,9 +382,97 @@ for _, r in A.hangers do
 	assert(seated, "primary does not carry a hanger axis")
 end
 assert(counts.GripShadow == counts.StairGuard, "continuous dark stair grip")
+assert(counts.Terminal == 4 * #A.bridges, "two complete rail returns per approach")
 assert(counts.Gusset == #A.hangers and counts.TieBolt == counts.Gusset * 2, "paired girder fixings")
-assert(counts.Adjuster == counts.Suspension and counts.LockNut == 2 * counts.Adjuster, "suspension connections")
+assert(
+	counts.Adjuster == counts.Suspension and counts.LockNut == counts.Adjuster and nuts == 1,
+	"suspension connections"
+)
 assert(counts.Grip == counts.Tread * D.RibCount and counts.NosingTab == counts.Tread * 2, "finished step edges")
 assert(counts.Newel == counts.RestBearing and counts.Newel == counts.NewelFoot, "rest supports")
 print("PASS deck parts", total, "guards", counts.Handrail, "joists", counts.JoistWeb)
 print("PASS ribs", ribs, "batches", counts.Ribs, "unions built", ribCalls)
+
+-- Reconstruct the occupied rectangles from each union's first-operand
+-- pivot. Every field must reach the room perimeter with only the oak joints
+-- exposed, including rotated clones on the west and east elevations.
+for index, cafe in A.cafes do
+	local pan = root:FindFirstChild("Pan" .. index)
+	local localFrame = native.cf(cafe.anchor[1], cafe.anchor[2], A.walkwayLevels.top, cafe.yaw)
+	local floor = pan:FindFirstChild("Floor")
+	local bed = pan:FindFirstChild("FloorBed")
+	local span = floor.Size * scale
+	local w, depth =
+		if math.abs(cafe.yaw) == 90 then span.Z else span.X, if math.abs(cafe.yaw) == 90 then span.X else span.Z
+	local pitch = depth / D.OakRows
+	local rows: { { { number } } } = {}
+	assert(floor.CanCollide and floor.Transparency == 1 and not bed.CanCollide, "separate pan footing")
+	for _, p in pan:GetChildren() do
+		if p.Name ~= "OakBoard" then
+			continue
+		end
+		local pieces = operands[p]
+		local offset = localFrame:ToObjectSpace(p.CFrame) * pieces[1].CFrame:Inverse()
+		assert(not p.CanCollide and not p.CanTouch and not p.CanQuery, "oak snags")
+		for _, board in pieces do
+			local point = (offset * board.CFrame).Position * scale
+			local size = board.Size * scale
+			local row = math.round(-point.Z / pitch + 0.5)
+			assert(row >= 1 and row <= D.OakRows and near(-point.Z, (row - 0.5) * pitch), "board row")
+			assert(near(size.Z, pitch - D.BoardGap) and near(point.Y + size.Y / 2, 0), "finished oak datum")
+			assert(near(size.Y, D.BoardDepth) and board.Color == pieces[1].Color, "oak stock")
+			rows[row] = rows[row] or {}
+			table.insert(rows[row], { point.X - size.X / 2, point.X + size.X / 2 })
+			boardCount += 1
+		end
+	end
+	for j = 1, D.OakRows do
+		local row = rows[j]
+		table.sort(row, function(a, b)
+			return a[1] < b[1]
+		end)
+		local start = -w / 2
+		for k, board in row do
+			local length = if k == 1 then D.Board * (1 + (j - 1) % D.Stagger) / D.Stagger else D.Board
+			assert(near(board[1], start + D.BoardGap / 2), "open board seam")
+			start = math.min(start + length, w / 2)
+			assert(near(board[2], start - D.BoardGap / 2), "board stagger")
+		end
+		assert(near(start, w / 2), "short room row")
+	end
+end
+print("PASS oak boards", boardCount, "batches", counts.OakBoard, "unions built", floorCalls)
+
+local joint = A.walkwayLevels.handrail + D.Ferrule
+local adjustment = joint + D.Ferrule
+for _, p in root:GetDescendants() do
+	if not p:IsA("BasePart") then
+		continue
+	end
+	if p.Name == "LockNut" then
+		local pieces = operands[p]
+		local offset = origin:ToObjectSpace(p.CFrame) * pieces[1].CFrame:Inverse()
+		for i, nut in pieces do
+			local height = (offset * nut.CFrame).Position.Y * scale
+			local target = if i == 1 then adjustment - D.Shoulder / 2 else adjustment + D.SpliceLength + D.Shoulder / 2
+			assert(near(height, target), "nut does not meet sleeve")
+		end
+	elseif p.Name == "LowerPin" or p.Name == "Suspension" then
+		local h = origin:PointToObjectSpace(p.Position).Y * scale
+		local upper = p.Name == "Suspension"
+		local foot = if upper then joint else A.walkwayLevels.lowest
+		local head = if upper then A.heights.trusses[1] + FrameKit.PinSeat else joint
+		assert(near(h - p.Size.X * scale / 2, foot) and near(h + p.Size.X * scale / 2, head), "pin ends")
+		assert(near(p.Size.Y * scale / 2, if upper then D.UpperRadius else D.PinRadius), "stepped pin")
+	elseif p.Name == "EdgeInsert" or p.Name == "StepInsert" then
+		assert(not p.CanCollide and not p.CanQuery and not p.CanTouch and #p:GetChildren() == 0, "passive insert")
+		if p.Name == "EdgeInsert" then
+			local h = origin:PointToObjectSpace(p.Position).Y * scale
+			assert(near(h + p.Size.Y * scale / 2, A.walkwayLevels.lowest), "edge insert flush")
+		else
+			assert(near(p.Size.Z * scale, D.TreadWidth) and near(p.Size.X * scale, D.TreadInsert), "tread insert")
+		end
+	end
+end
+assert(counts.LowerPin == counts.Suspension and counts.StepInsert == counts.Tread, "stepped rods and tread inserts")
+print("PASS rods", counts.LowerPin, "edge inserts", counts.EdgeInsert, "treads", counts.StepInsert)

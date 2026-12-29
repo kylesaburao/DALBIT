@@ -16,6 +16,7 @@ local APRON, SHAFT = K.DataCentre.LocalApron, K.DataCentre.LocalShaft
 local METRE = N.MetresPerStud
 local WIDTH = A.landing[3] - A.landing[1]
 local EDGE = (WIDTH - L.net) / 2
+local SHOE_BASE = TOP - D.BoardDepth
 local DECOR = table.freeze({ decor = true })
 local Decks = {}
 type Rect = Layout.Rect
@@ -82,7 +83,7 @@ local function crossing(parent: Instance, stock: Stock, r: Rect, foot: number)
 	local pitch = (length - D.BearerWidth) / bays
 	local low = TOP - D.BearerDrop - D.BearerDepth / 2
 	local high = low + D.BearerDepth
-	local limit = D.Batch - 4
+	local limit = D.Batch - 6 -- two channels, two seats, two end closures
 	for first = 0, bays, limit do
 		local last = math.min(first + limit - 1, bays)
 		local from = if first == 0 then 0 else (first - 0.5) * pitch + D.BearerWidth / 2
@@ -115,6 +116,15 @@ local function crossing(parent: Instance, stock: Stock, r: Rect, foot: number)
 				local web = v + (edge - D.SeatWeb) / 2
 				member("Channel", 0, v, BASE, to - from, v + edge, low)
 				member("SeatWeb", 0, web, high, to - from, web + D.SeatWeb, foot)
+			end
+			-- End closures carry the same flush insert under the short returns.
+			if breadth > 2 * edge + K.Detail.JOINT_TOL * METRE then
+				if first == 0 then
+					member("Closure", 0, edge, BASE, D.BearerWidth, breadth - edge, low)
+				end
+				if last == bays then
+					member("Closure", to - from - D.BearerWidth, edge, BASE, to - from, breadth - edge, low)
+				end
 			end
 			piece = Union.join(parts)
 			stock[key] = piece
@@ -219,17 +229,49 @@ local function rails(parent: Instance, u: number, v: number, z: number, x: numbe
 	N.tube(parent, "Handrail", u, v, z + RAIL_HEIGHT, x, y, h + RAIL_HEIGHT, EDGE / 2, P.Stainless, DECOR)
 end
 
+-- Only the exposed crossing beams have a continuous underside channel.
+-- Cafe pans, shaft, landings and bridge returns have their own supports.
+local function belongs(e: Edge, rects: { Rect }): boolean
+	local i, j = if e.alongU then 1 else 2, if e.alongU then 2 else 1
+	local face = if e.inward > 0 then j else j + 2
+	for _, r in rects do
+		if e.line == r[face] and e.lo >= r[i] and e.hi <= r[i + 2] then
+			return true
+		end
+	end
+	return false
+end
+
+local function edgeInsert(parent: Instance, e: Edge)
+	local center = (e.lo + e.hi) / 2
+	local line = e.line + e.inward * EDGE / 2
+	local u, v = if e.alongU then center else line, if e.alongU then line else center
+	local yaw = if e.alongU then 0 else 90
+	local h = BASE - D.EdgeGlass / 2
+	local insert = N.boxAt(parent, "EdgeInsert", u, v, h, e.hi - e.lo, D.EdgeInsert, D.EdgeGlass, yaw, P.Glow, DECOR)
+	insert.CanQuery = false
+end
+
 local function guard(parent: Instance, e: Edge)
 	local center = (e.lo + e.hi) / 2
 	local line = e.line + e.inward * EDGE / 2
 	local u, v = if e.alongU then center else line, if e.alongU then line else center
 	local yaw = if e.alongU then 0 else 90
 	local length = e.hi - e.lo
+	-- Keep the shoe datum through the turns from steel into lounge floors.
+	local bottom = SHOE_BASE
 	local low, high = TOP + D.Ferrule, L.handrail + EDGE / 2
-	N.boxAt(parent, "Shoe", u, v, (TOP + low) / 2, length, EDGE, low - TOP, yaw, P.Grate)
+	N.boxAt(parent, "Shoe", u, v, (bottom + low) / 2, length, EDGE, low - bottom, yaw, P.Grate)
 	N.boxAt(parent, "ShoeLip", u, v, low + D.ShoeLip / 2, length, EDGE, D.ShoeLip, yaw, P.Brass, DECOR)
 	N.boxAt(parent, "Guard", u, v, (low + high) / 2, length, D.Infill, high - low, yaw, P.Invisible)
 	local du, dv = if e.alongU then length / 2 else 0, if e.alongU then 0 else length / 2
+	-- Portal approaches terminate without a perpendicular guard. Capture
+	-- all four infill rails in a full-height post at either end of the run.
+	if not e.alongU and (e.hi == A.room[2] or e.lo == A.room[4]) then
+		for _, y in { e.lo + EDGE / 2, e.hi - EDGE / 2 } do
+			N.cylinder(parent, "Terminal", u, y, low + D.ShoeLip, L.handrail, EDGE / 2, P.Grate, DECOR)
+		end
+	end
 	rails(parent, u - du, v - dv, TOP, u + du, v + dv, TOP)
 end
 
@@ -238,6 +280,7 @@ end
 local function perimeter(parent: Instance, edges: { Edge })
 	for _, e in edges do
 		local run = table.clone(e)
+		local strip = if belongs(e, A.walkwayDecks) then table.clone(e) else nil
 		for _, other in edges do
 			if e.alongU == other.alongU then
 				continue
@@ -248,16 +291,26 @@ local function perimeter(parent: Instance, edges: { Edge })
 			if other.line ~= e.lo and other.line ~= e.hi then
 				continue
 			end
+			if strip and belongs(other, A.walkwayDecks) then
+				-- The U strip runs through the turn, with V butted against it.
+				local joint = other.line + other.inward * EDGE / 2
+				local extra = if e.alongU then D.EdgeInsert / 2 else -D.EdgeInsert / 2
+				if other.line == e.lo then
+					strip.lo = joint - extra
+				else
+					strip.hi = joint + extra
+				end
+			end
 			if e.alongU then
 				N.boxAt(
 					parent,
 					"Corner",
 					other.line + other.inward * EDGE / 2,
 					e.line + e.inward * EDGE / 2,
-					(TOP + L.handrail) / 2,
+					(SHOE_BASE + L.handrail) / 2,
 					EDGE,
 					EDGE,
-					L.handrail - TOP,
+					L.handrail - SHOE_BASE,
 					0,
 					P.Grate
 				)
@@ -272,27 +325,54 @@ local function perimeter(parent: Instance, edges: { Edge })
 		if run.hi > run.lo then
 			guard(parent, run)
 		end
+		if strip and strip.hi > strip.lo then
+			edgeInsert(parent, strip)
+		end
 	end
 end
 
-local function pin(parent: Instance, u: number, v: number)
-	N.cylinder(parent, "Suspension", u, v, BASE, A.heights.trusses[1] + Frame.PinSeat, D.PinRadius, P.Stainless, DECOR)
+local function lockNuts(): BasePart
+	local parts: { BasePart } = {}
+	local half = D.Nut / (2 * METRE)
+	for _, z in { -D.Shoulder, D.SpliceLength } do
+		local part =
+			K.box(nil, "LockNut", -half, -half, z / METRE, half, half, (z + D.Shoulder) / METRE, P.Brass, DECOR)
+		part.CanQuery = false
+		table.insert(parts, part)
+	end
+	return Union.join(parts)
+end
+
+local function pin(parent: Instance, u: number, v: number, nuts: BasePart)
+	local step = L.handrail + D.Ferrule
+	N.cylinder(parent, "LowerPin", u, v, BASE, step, D.PinRadius, P.Stainless, DECOR)
+	N.cylinder(
+		parent,
+		"Suspension",
+		u,
+		v,
+		step,
+		A.heights.trusses[1] + Frame.PinSeat,
+		D.UpperRadius,
+		P.Stainless,
+		DECOR
+	)
 	for _, z in { BASE, L.handrail } do
 		N.cylinder(parent, "Socket", u, v, z, z + D.Ferrule, EDGE / 2, P.Brass, DECOR)
 	end
-	-- Square adjuster sleeve with two locking nuts. Both shoulders stay
-	-- within the edge reservation even on the run past the pier collars.
+	-- The wider upper shaft steps out above the top ferrule.
 	local foot = L.handrail + D.Ferrule * 2
 	local head = foot + D.SpliceLength
-	N.boxAt(parent, "Adjuster", u, v, (foot + head) / 2, D.LowRail, D.LowRail, D.SpliceLength, 0, P.Grate, DECOR)
-	for _, z in { foot - D.Shoulder, head } do
-		N.boxAt(parent, "LockNut", u, v, z + D.Shoulder / 2, D.Ferrule, D.Ferrule, D.Shoulder, 0, P.Brass, DECOR)
-	end
+	N.boxAt(parent, "Adjuster", u, v, (foot + head) / 2, D.Sleeve, D.Sleeve, D.SpliceLength, 0, P.Grate, DECOR)
+	local pair = nuts:Clone()
+	pair.CFrame = N.cf(u, v, foot) * nuts.CFrame
+	pair.Parent = parent
 end
 
 -- Set the rod inside its edge. Cafe corner pins are projected to the
 -- nearest corner of the actual pan, including on the rotated cafe plans.
 local function suspension(parent: Instance, edges: { Edge }, cafes: { Rect })
+	local nuts = lockNuts()
 	for _, point in A.walkwayPins do
 		local u, v = point[1], point[2]
 		if v == SHAFT[2] and u >= SHAFT[1] and u <= SHAFT[3] then
@@ -318,11 +398,12 @@ local function suspension(parent: Instance, edges: { Edge }, cafes: { Rect })
 				end
 			end
 		end
-		pin(parent, u, v)
+		pin(parent, u, v, nuts)
 	end
 	for _, u in { APRON[1] + EDGE / 2, APRON[3] - EDGE / 2 } do
-		pin(parent, u, APRON[4] - EDGE / 2)
+		pin(parent, u, APRON[4] - EDGE / 2, nuts)
 	end
+	nuts:Destroy()
 end
 
 -- Collection 03 in the upper axes. The crossing steel has continuous
@@ -506,8 +587,9 @@ local function cradle(parent: Instance)
 		D.MarkWidth / METRE,
 		table.concat(string.split(name, ""), " "),
 		D.MarkHeight / METRE,
-		{ plate = P.Grate, color = P.Ceramic }
+		{ plate = P.Invisible, color = P.Ceramic }
 	)
+	plate.CanQuery = false
 	plate.CFrame = N.cf((D.Skirt.width * S.Stretch + K.Detail.SIGN_T * METRE) / 2, MID, TOP - D.MarkDrop)
 end
 
@@ -541,13 +623,27 @@ local function bridge(parent: Instance, stock: Stock)
 	guard(parent, { alongU = true, line = points[3][2], lo = points[3][1], hi = points[4][1], inward = 1 })
 end
 
--- Ribbed tread and a return along the riser. The two brass end tabs
--- frame the dark centre below the bright stainless nosing.
+-- Ribbed tread with a passive diffuser below the stainless nosing.
 local function tread(parent: Instance, x: number, v: number, h: number, going: number, step: number, width: number)
 	local depth = math.min(step, h)
 	local sign = math.sign(going)
 	local front = x + going / 2
 	local lip = front - sign * D.Nosing
+	local inset = front + sign * D.TreadInsert / 2
+	local insert = N.boxAt(
+		parent,
+		"StepInsert",
+		inset,
+		v,
+		h - D.TreadGlass / 2,
+		D.TreadInsert,
+		D.TreadWidth,
+		D.TreadGlass,
+		0,
+		P.Glow,
+		DECOR
+	)
+	insert.CanQuery = false
 	N.boxAt(parent, "Tread", x, v, h - depth / 2, math.abs(going), width, depth, 0, P.Grate, DECOR)
 	N.boxAt(parent, "Nosing", (front + lip) / 2, v, h + D.Tie / 2, D.Nosing, width, D.Tie, 0, P.Stainless, DECOR)
 	for i = 1, D.RibCount do
@@ -559,7 +655,7 @@ local function tread(parent: Instance, x: number, v: number, h: number, going: n
 		N.boxAt(
 			parent,
 			"NosingTab",
-			front + sign * D.Rib / 2,
+			front + sign * (D.TreadInsert + D.Rib / 2),
 			y,
 			h - D.Tie / 2,
 			D.Rib,
@@ -724,8 +820,82 @@ local function stairs(parent: Instance, stock: Stock)
 	end
 end
 
+-- Make four small fields in lounge axes. Keep every plank whole through
+-- the stagger. Only boards of one oak tone share a union.
+local function oakBoards(width: number, depth: number): { BasePart }
+	local pitch = depth / D.OakRows
+	local half, joint = width / 2, D.BoardGap / 2
+	local groups: { [number]: { BasePart } } = {}
+	local templates: { BasePart } = {}
+	for row = 0, D.OakRows - 1 do
+		local y = row * pitch
+		local start = -half
+		local cut = start + D.Board * (1 + row % D.Stagger) / D.Stagger
+		while start < half do
+			local stop = math.min(half, cut)
+			local tone = (row * D.OakStride + math.round(start * D.OakSample)) % D.OakTones
+			local field = (if row >= D.OakRows / 2 then 2 else 0) + (if start + stop >= 0 then 1 else 0)
+			local key = field * D.OakTones + tone
+			local group = groups[key] or {}
+			groups[key] = group
+			local step = (tone - (D.OakTones - 1) / 2) * K.Detail.TILE_TONE
+			local board = K.box(
+				nil,
+				"OakBoard",
+				(start + joint) / METRE,
+				(y + joint) / METRE,
+				-D.BoardDepth / METRE,
+				(stop - joint) / METRE,
+				(y + pitch - joint) / METRE,
+				0,
+				P.Oak,
+				{ decor = true, color = K.tone(P.Oak[2], step) }
+			)
+			board.CanQuery = false
+			table.insert(group, board)
+			if #group == D.Batch then
+				table.insert(templates, Union.join(group))
+				groups[key] = {}
+			end
+			start, cut = stop, cut + D.Board
+		end
+	end
+	for _, group in groups do
+		if #group > 0 then
+			table.insert(templates, Union.join(group))
+		end
+	end
+	return templates
+end
+
+-- The continuous structural floor carries walking collision. The exposed
+-- steel and the oak finish above it follow the cafe's own plate axes.
+local function loungeFloor(parent: Instance, r: Rect, i: number, floors: { [string]: { BasePart } })
+	local cafe = A.cafes[i]
+	local du, dv = r[3] - r[1], r[4] - r[2]
+	local side = math.abs(cafe.yaw) == 90
+	local width, depth = if side then dv else du, if side then du else dv
+	local key = string.format("%.17g/%.17g", width, depth)
+	local templates = floors[key]
+	if not templates then
+		templates = oakBoards(width, depth)
+		floors[key] = templates
+	end
+	local pan = N.model(parent, "Pan" .. i)
+	N.box(pan, "Floor", r[1], r[2], BASE, r[3], r[4], TOP, P.Invisible)
+	local steel = N.box(pan, "FloorBed", r[1], r[2], BASE, r[3], r[4], TOP - D.BoardDepth, P.Grate, DECOR)
+	steel.CanQuery = false
+	local origin = N.cf(cafe.anchor[1], cafe.anchor[2], TOP, cafe.yaw)
+	for _, template in templates do
+		local piece = template:Clone()
+		piece.CFrame = origin * template.CFrame
+		piece.Parent = pan
+	end
+end
+
 function Decks.build(parent: Instance)
 	local stock: Stock = {}
+	local floors: { [string]: { BasePart } } = {}
 	local decks: { Rect } = table.clone(A.walkwayDecks)
 	local cafes: { Rect } = {}
 	for i, r in decks do
@@ -735,7 +905,12 @@ function Decks.build(parent: Instance)
 		local r = Layout.bounds(cafe.footprint)
 		table.insert(cafes, r)
 		table.insert(decks, r)
-		N.box(N.model(parent, "Pan" .. i), "Floor", r[1], r[2], BASE, r[3], r[4], TOP, P.Oak)
+		loungeFloor(parent, r, i, floors)
+	end
+	for _, templates in floors do
+		for _, template in templates do
+			template:Destroy()
+		end
 	end
 	for _, r in { APRON, A.bridges[2] } do
 		table.insert(decks, r)

@@ -12,6 +12,20 @@ return table.freeze({
 	BearerWidth = 0.078,
 	BearerDepth = 0.122,
 	BearerDrop = 0.174, -- rib centre below finished walk
+	EdgeInsert = 0.047, -- passive diffuser applied to the bottom of each exposed channel
+	EdgeGlass = 0.015,
+	TreadInsert = 0.028,
+	TreadWidth = 3.72,
+	TreadGlass = 0.036,
+	-- GUST collection 32, quarter-board stagger across each lounge.
+	OakRows = 42,
+	OakTones = 6,
+	OakStride = 13,
+	OakSample = 7,
+	Board = 2.84,
+	Stagger = 4,
+	BoardGap = 0.003,
+	BoardDepth = 0.015, -- full minimum native section above the steel pan
 	Batch = 32, -- parallel bars per detached union, from the native grate trial
 	SeatWeb = 0.032, -- vertical fin from the channel flange to the ties
 	ShoeLip = 0.016, -- brass wear line on top of the toe board
@@ -61,7 +75,7 @@ return table.freeze({
 	Skirt = table.freeze({ length = 16.15, width = 9.35, radius = 1.75, drop = 0.60 }),
 	Sill = table.freeze({ length = 16.25, width = 9.45, radius = 1.8, drop = 0.24 }),
 	Reveal = table.freeze({ length = 16.18, width = 9.38, radius = 1.76, drop = 0.14 }),
-	Oak = table.freeze({ length = 16.32, width = 9.52, radius = 1.85, drop = 0.1025 }),
+	Oak = table.freeze({ length = 16.32, width = 9.52, radius = 1.85, drop = 0.092 }),
 	Stone = table.freeze({
 		length = Suspension.LiningLength,
 		width = Suspension.LiningWidth,
@@ -70,9 +84,12 @@ return table.freeze({
 	}),
 	MarkDrop = 0.405,
 	MarkWidth = 2.8,
-	MarkHeight = 0.16, -- ink line within the narrow fascia's sign margins
+	MarkHeight = 0.32, -- nominal font size on the transparent fascia overlay
 	FootCuts = 8, -- collision bands per quarter ellipse
-	PinRadius = 0.025,
+	PinRadius = 0.04, -- slim below the rail to preserve the full net walk
+	UpperRadius = 0.06,
+	Sleeve = 0.14,
+	Nut = 0.16,
 	Ferrule = 0.08,
 	Bearing = 0.25, -- end bearings under the bridge
 	Newel = 0.8, -- solid shoulder at the head of each sloping guard
