@@ -16,6 +16,7 @@ type Portal = {
 	model: Model,
 	clear: number,
 	enclosed: boolean,
+	stair: Door.Stair?,
 	travel: number,
 	radius: number,
 	left: Part,
@@ -42,6 +43,8 @@ end
 
 local function read(m: Model): Portal?
 	local clear, travel, radius = m:GetAttribute(A.Clear), m:GetAttribute(A.Travel), m:GetAttribute(A.Radius)
+	local lengths, rise = m:GetAttribute(A.Stair), m:GetAttribute(A.Rise)
+	local stair = if typeof(lengths) == "Vector3" then Door.stair(lengths, rise) else nil
 	if
 		type(clear) ~= "number"
 		or clear <= 0
@@ -49,6 +52,7 @@ local function read(m: Model): Portal?
 		or travel <= 0
 		or type(radius) ~= "number"
 		or radius <= 0
+		or ((lengths ~= nil or rise ~= nil) and stair == nil)
 	then
 		return nil
 	end
@@ -69,6 +73,7 @@ local function read(m: Model): Portal?
 		model = m,
 		clear = clear,
 		enclosed = m:GetAttribute(A.Enclosed) == true,
+		stair = stair,
 		travel = travel,
 		radius = radius,
 		left = left,
@@ -88,6 +93,14 @@ local function occupied(p: Portal, frame: CFrame): boolean
 		return true
 	end
 	local pos = frame:PointToObjectSpace(root.Position)
+	if p.stair ~= nil then
+		-- A sprint from the foot enters the rest sensor during the opening.
+		-- Follow that stroke, preserving fail-open on stream-in and closure.
+		if p.arrival ~= nil and p.arrival > 0 and p.last ~= nil and p.last > 0 then
+			return false
+		end
+		return Door.onFlight(p.stair, pos.X, pos.Y, pos.Z, p.clear, nil)
+	end
 	return Door.inside(pos.X, pos.Y, pos.Z, p.clear, p.travel, 0, p.enclosed)
 end
 

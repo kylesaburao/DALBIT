@@ -6,6 +6,8 @@ local kitSrc, frameSrc, onFrameSrc, serverSrc, clientSrc = ...
 local Mock = require("../../../../context/tests/seoul_mock")
 local Plan = require("../../../../build/Build/DataCentreLayout")
 local Layout = require("../../../../build/Build/DataCentrePartitionLayout")
+local Crossings = require("../../../../build/Build/DataCentrePartitionCrossings")
+local Deck = require("../../../../build/Build/DataCentreDeckLayout")
 local Rooms = require("../../../../build/Build/DataCentreKitRooms")
 local Ops = require("../../../../build/Build/DataCentreKitOperations")
 local Suspension = require("../../../../build/Build/DataCentreKitSuspension")
@@ -185,7 +187,7 @@ local drive, idler = attach(N.LeftPulley, -clear, 9), attach(N.RightPulley, clea
 local before = portal.WorldPivot
 OnFrame.set(root, Kit.Building, Kit.Y0)
 assert(portal.WorldPivot ~= before, "fixture did not move")
-for _, key in { A.Open, A.Radius, A.Clear, A.Travel, A.Enclosed, A.Single } do
+for _, key in { A.Open, A.Radius, A.Clear, A.Travel, A.Enclosed, A.Single, A.Stair, A.Rise, A.TurnDepth } do
 	assert(table.find(OnFrame.PLACELESS, key) and OnFrame.kind(key) == nil, "portal-relative value carried twice")
 end
 local function offset(m): CFrame
@@ -427,6 +429,30 @@ tick(12)
 pose(0)
 print("PASS enclosed stair exclusion, diagonal opening and reversed pulley pivots")
 
+-- Both principal machine-floor aisles turn east from a west-side branch.
+-- Only the ground crossings get this extension, not the walk overhead.
+for _, arm in Crossings.runs do
+	local lane = if arm == Crossings.south then Plan.primary[1] else Plan.primary[2]
+	local depth = (arm.line - lane[1]) / scale
+	server.removed:fire(portal)
+	set(portal, A.TurnDepth, depth)
+	stand(first, 0, -depth - 1)
+	server.added:fire(portal)
+	tick(12)
+	pose(travel)
+	local gate = { clear = aperture, travel = travel, enclosed = true, single = false, turnDepth = depth }
+	for _, side in { -1, 1 } do
+		local x, vx = side * landing, -side * speed
+		assert(not Door.approach(gate, x, 3, -depth - 1, vx, 0, speed), "outside west aisle")
+		assert(not Door.approach(gate, x, 3 + storey, -arm.line / scale, vx, 0, speed), "walk overhead")
+		assert(not Door.approach(gate, x, 3, -arm.line / scale, 0, 0, speed), "standing beside aisle")
+		shortTurn(2 * landing, -arm.line / scale, side * walk, 18)
+		shortTurn(2 * landing, -depth + 1, side * speed, 0)
+	end
+end
+set(portal, A.TurnDepth, nil)
+print("PASS inner rack approaches, both turns and aisle limits")
+
 -- Missing hardware without a matching single-leaf declaration is a
 -- partial stream. Stay parked and wait for a complete model.
 server.removed:fire(portal)
@@ -502,6 +528,107 @@ for _, edge in { Plan.landing[1], Plan.landing[3] } do
 	shortTurn(start, west + edge / scale, speed, 0)
 end
 print("PASS short turn from Operations, with and without pausing, local and observer")
+
+-- The north-parking blade faces down the east stair. Reconstruct actual
+-- tread heights from the two flights, independent of the sensor's slope.
+server.removed:fire(portal)
+observer.removed:fire(portal)
+local flights = Deck.flights(
+	Plan.landing,
+	Plan.stairs,
+	Plan.walkwayLevels.top,
+	Kit.Plan.STAIR_RISER * scale,
+	Kit.Plan.CLEAR_AISLE * scale
+)
+local upper, lower = flights[3], flights[4]
+local stair = Crossings.stair
+local axis, rest = stair.line, stair.gates[1].floor
+local lengths =
+	Kit.world((axis - upper.finish) / scale, (lower.start - lower.finish) / scale, (lower.start - axis) / scale)
+set(portal, A.Stair, lengths)
+set(portal, A.Rise, rest / scale)
+portal.WorldPivot *= Kit.yaw(-90)
+local function stairRoot(u: number, h: number, rate: number)
+	first.CFrame = portal.WorldPivot * CF.new(0, 3 + (h - rest) / scale, (axis - u) / scale)
+	first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(0, rate, 0))
+end
+stairRoot(axis, 0, 0)
+server.added:fire(portal)
+observer.added:fire(portal)
+tick(12)
+pose(travel)
+for _, h in { 0, Plan.walkwayLevels.top } do
+	for _, sign in { -1, 1 } do
+		stairRoot(axis + sign * scale, h, -sign * speed)
+		tick(20)
+		pose(travel)
+	end
+end
+local function traverse(u: number, rate: number, pause: boolean?)
+	local count = math.ceil((axis - u) / (scale * rate * dt))
+	local moving = false
+	for i = 0, count do
+		local at = u + i * scale * rate * dt
+		local f = if at < axis then upper else lower
+		local step = math.clamp(math.floor(f.steps * (at - f.start) / (f.finish - f.start)), 0, f.steps)
+		stairRoot(at, f.top - (f.top - f.bottom) * step / f.steps, rate)
+		if pause and step == math.floor(f.steps / 2) then
+			first.AssemblyLinearVelocity = Kit.world(0, 0, 0)
+			tick(60)
+			pose(0)
+			pause = false
+		end
+		tick(1)
+		local signed = Door.read(portal:GetAttribute(A.Motion), now)
+		assert(signed ~= nil, "missing stair command")
+		local remote = Door.stroke(signed, now, travel, radius, false)
+		pose(remote)
+		if remote > 0 and remote < travel then
+			moving = true
+		end
+	end
+	assert(moving, "stair stroke never observed")
+	assert(pause ~= true, "missed the stair pause")
+	pose(0)
+	stairRoot(axis, rest, 0)
+	tick(20)
+	pose(0)
+	stairRoot(axis, 0, 0)
+	tick(50)
+	pose(travel)
+end
+for _, rate in { walk, speed } do
+	traverse(lower.finish, -rate)
+	traverse(upper.start, rate)
+end
+traverse(Plan.targets.stair_east[1], -speed)
+local slope = rest / (lower.finish - lower.start)
+local uphill = speed / math.sqrt(1 + slope ^ 2)
+traverse(lower.finish, -uphill, true)
+traverse(upper.start, uphill, true)
+stairRoot(lower.finish, 0, -speed)
+tick(12)
+pose(0)
+stairRoot(lower.finish + scale, 0, 0)
+tick(20)
+local returning = Door.read(portal:GetAttribute(A.Motion), now)
+assert(returning ~= nil and returning < 0 and -returning > now, "stair not closing after departure")
+stairRoot(upper.start, upper.top, walk)
+tick(1)
+local back = offset(left).Position.X + travel
+close(back / travel, Door.stroke(returning, now, travel, radius, false) / travel)
+tick(1)
+assert(offset(left).Position.X + travel < back, "stair failed to reverse")
+tick(12)
+pose(0)
+stairRoot(axis, 0, 0)
+tick(50)
+pose(travel)
+observer.removed:fire(portal)
+stairRoot(axis, rest, 0)
+observer.added:fire(portal)
+pose(0)
+print("PASS stair traversal, hold, reversal, occupied stream-in and floor isolation")
 server.dead:fire()
 pose(0)
 observer.dead:fire()
