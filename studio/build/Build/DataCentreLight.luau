@@ -7,12 +7,11 @@ local Kit = N.Kit
 local Fixture =
 	table.freeze({ Hanji = "Hanji", Opal = "Opal", TaskLight = "TaskLight", TaskStrip = "TaskStrip", Cove = "Cove" })
 local P = Layout.Preset
-local PRESETS: { [string]: string } = table.freeze({
+local ROOM_PRESETS: { [string]: string } = table.freeze({
 	[Fixture.Hanji] = P.globe,
 	[Fixture.Opal] = P.globe,
 	[Fixture.TaskLight] = P.task,
 	[Fixture.TaskStrip] = P.dock,
-	[Fixture.Cove] = P.task,
 })
 local INVISIBLE = table.freeze({ Transparency = 1, decor = true, CastShadow = false })
 local function build(parent: Instance, rooms: Instance, lifts: Instance)
@@ -20,6 +19,7 @@ local function build(parent: Instance, rooms: Instance, lifts: Instance)
 	for _, f in Layout.build(Kit.DataCentre.LocalApron) do
 		local part =
 			N.boxAt(parent, f.name, f.u, f.v, f.h + thickness / 2, f.width, f.depth, thickness, 0, N.P.Hood, INVISIBLE)
+		part.CanQuery = false
 		local light = Kit.light(part, f.preset)
 		if f.cool then
 			light.Color = Kit.LightColorLed
@@ -27,7 +27,10 @@ local function build(parent: Instance, rooms: Instance, lifts: Instance)
 	end
 	for _, group in { rooms, lifts } do
 		for _, part in group:GetDescendants() do
-			local preset = PRESETS[part.Name]
+			local preset = if group == rooms
+				then ROOM_PRESETS[part.Name]
+				elseif part.Name == Fixture.Cove then P.task
+				else nil
 			if preset ~= nil and part:IsA("BasePart") then
 				local light = Kit.light(part, preset)
 				if preset == P.globe then
