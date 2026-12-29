@@ -21,6 +21,9 @@ local function proxy(parts: { BasePart }): BasePart
 	union.Clone = function()
 		return proxy(parts)
 	end
+	for _, piece in parts do
+		piece.Parent = nil
+	end
 	operands[union] = parts
 	return union
 end
@@ -85,3 +88,33 @@ for index, bay in A.cafes do
 	assert(low < 0 and high > 0 and math.abs(high + low) < tolerance, "off-centre shade ribs")
 end
 print("PASS", count, "W2 fluted faces and shade axes at", #A.cafes, "bay transforms")
+
+-- Check both handed shells against the chord plane. Inside and outside
+-- finishes should touch opposite faces and stay under the cap.
+for _, at in K.Lounges[1].crescents do
+	local m = Mock.new("Model")
+	local rear, core = K.CrescentRadius + 0.35, 0.095 - 2 * K.FluteDepth
+	local deck = (Kit.Plan.SEAT_Z - Kit.Detail.CUSHION_T) * scale
+	J.clad(m, at, rear, core, deck)
+	local staves = operands[m:FindFirstChild("BoothStave")]
+	local pads = operands[m:FindFirstChild("BentBack")]
+	assert(#staves == K.CrescentCount * K.FlutesPerSeat and #pads == 2 * K.CrescentCount, "missing staves or pads")
+	for i, pad in pads do
+		local angle = math.rad(90 + (1.5 - i) * K.CrescentPitch / 2)
+		local mid = rear * math.cos(math.rad(K.CrescentPitch / 4))
+		local function face(p: BasePart, sign: number)
+			local pos = base:PointToObjectSpace(p.Position) * scale
+			local x, y = (pos.X - at.x) * math.sign(at.x), -pos.Z - at.y
+			local r = x * math.cos(angle) + y * math.sin(angle)
+			local d = (r - mid) * sign
+			assert(math.abs(d - p.Size.Z * scale / 2 - core / 2) < tolerance, "unseated booth trim")
+			assert(d + p.Size.Z * scale / 2 < 0.11 / 2, "outside cap")
+		end
+		face(pad, -1)
+		local countPerFacet = K.FlutesPerSeat / 2
+		for j = 1, countPerFacet do
+			face(staves[(i - 1) * countPerFacet + j], 1)
+		end
+	end
+end
+print("PASS", #K.Lounges[1].crescents, "clad shells")

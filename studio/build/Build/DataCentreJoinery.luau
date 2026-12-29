@@ -154,6 +154,51 @@ function Joinery.base(m: Model, stock: Stock, b: K.Bench, width: number, deck: n
 	place(m, stock.plinth, "SeatRail", N.cf(b.x, b.y, deck - K.SeatRail / 2), width, K.SeatDepth, K.SeatRail, P.Oak)
 end
 
+-- Leave the mitred walnut core continuous. Its two faces carry the padded
+-- lining and the oak staves, all tucked under the original cap.
+function Joinery.clad(m: Model, at: K.Point, rear: number, core: number, deck: number)
+	local mirror = math.sign(at.x)
+	local half = math.rad(K.CrescentPitch / 4)
+	local radius = rear * math.cos(half)
+	local face = (core + K.FluteDepth) / 2
+	local height = K.BackTop - deck
+	local count = K.FlutesPerSeat / 2
+	local pitch = 2 * radius * math.tan(half) / count
+	local pads: { BasePart } = {}
+	local staves: { BasePart } = {}
+	for i = 1, 2 * K.CrescentCount do
+		local angle = math.pi / 2 + (3 - 2 * i) * half
+		local dx, dy = math.cos(angle), math.sin(angle)
+		local function panel(name: string, r: number, t: number, width: number, finish: N.Finish): BasePart
+			local x = at.x + mirror * (r * dx - t * dy)
+			local y = at.y + r * dy + t * dx
+			return N.boxAt(
+				m,
+				name,
+				x,
+				y,
+				deck + height / 2,
+				width,
+				K.FluteDepth,
+				height,
+				mirror * (90 + math.deg(angle)),
+				finish,
+				DECOR
+			)
+		end
+		local inside = radius - face - K.FluteDepth / 2
+		table.insert(pads, panel("BentBack", radius - face, 0, 2 * inside * math.tan(half) - K.Seam, P.TealVelvet))
+		for j = 1, count do
+			local offset = (j - (count + 1) / 2) * pitch
+			table.insert(staves, panel("BoothStave", radius + face, offset, 0.055, P.Oak))
+		end
+	end
+	for _, parts in { pads, staves } do
+		parts[1].CanQuery = false
+		Union.join(parts).Parent = m
+	end
+end
+
 function Joinery.counter(m: Model, stock: Stock, x: number, z: number)
 	local y, w, d = K.BarY, K.BarBaseWidth, K.BarBaseDepth
 	local top = z - K.BarStone - K.BarEdge

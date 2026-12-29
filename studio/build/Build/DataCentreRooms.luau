@@ -216,14 +216,16 @@ local function crescent(m: Model, moulds: Joinery.Stock, at: K.Point)
 		Kit.run(m, name, pts, { across = width / SCALE, z0 = base + z0 / SCALE, z1 = base + z1 / SCALE }, finish, DECOR)
 	end
 	arc("Booth", K.CrescentRadius, 0.62, 0, H - CUSHION, P.Walnut)
-	arc("BentBack", K.CrescentRadius + 0.35, 0.095, H - CUSHION, K.BackTop, P.TealVelvet)
-	arc("BoothCap", K.CrescentRadius + 0.35, 0.11, K.BackTop, K.BackTop + K.Cap, P.Oak)
+	local rear, back = K.CrescentRadius + 0.35, 0.095
+	local core = back - 2 * K.FluteDepth
+	arc("BoothShell", rear, core, H - CUSHION, K.BackTop, P.Walnut)
+	Joinery.clad(m, at, rear, core, H - CUSHION)
+	arc("BoothCap", rear, 0.11, K.BackTop, K.BackTop + K.Cap, P.Oak)
 	for i = 1, K.CrescentCount do
 		local angle = 90 - (i - 1) * K.CrescentPitch
 		local dx, dy = mirror * math.cos(math.rad(angle)), math.sin(math.rad(angle))
 		local x, y = at.x + dx * K.CrescentRadius, at.y + dy * K.CrescentRadius
 		local yaw = mirror * (90 + angle)
-		local rear = K.CrescentRadius + 0.35
 		N.boxAt(
 			m,
 			"WalnutStay",
@@ -231,7 +233,7 @@ local function crescent(m: Model, moulds: Joinery.Stock, at: K.Point)
 			at.y + rear * dy,
 			K.BackTop / 2,
 			0.105,
-			0.13,
+			back,
 			K.BackTop,
 			yaw,
 			P.Walnut,
