@@ -128,3 +128,12 @@ initial trial and do not certify subsequent corrections.
     signs and surface detail. Preserve the house materials and the open
     sightlines. Add detail to the objects themselves without introducing
     new gameplay or changing the rest of MOONLIGHT.
+
+13. Screenshot feedback. The owner said “Use gpt 6.3 medium agents to grade the screenshots after each implementation round and provide feedback”.
+    For each visible revision, assign fresh reviewers with model gpt-6.3-astra,
+    reasoning_effort medium and fork_turns none. Compare representative
+    player views with the corresponding Blender studies and the later owner
+    decisions. Give a grade per view, visual evidence, specific feedback and
+    anything unseen. Keep original screenshots in local captures. Report
+    findings to the director and the builder. The High setting in item 11
+    applies to the new implementers.
