@@ -6,6 +6,8 @@ local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
 local LiftTowers = require("../../lifts/LiftTowers")
 local Layout = require("../Build/DataCentreLayout")
+local Deck = require("../Build/DataCentreDeckLayout")
+local DeckKit = require("../Build/DataCentreKitDecks")
 local Details = require("../Build/DataCentreKitFrame")
 local Suspension = require("../Build/DataCentreKitSuspension")
 local Rooms = require("../Build/DataCentreKitRooms")
@@ -175,8 +177,12 @@ end
 local function hasSeat(u: number, v: number): boolean
 	return contains("Channel", u, v, Layout.heights.trusses[1] + Details.PinSeat)
 end
+local edges = Deck.edges(Layout.walkwayDecks, { Layout.landing, Layout.room, Kit.DataCentre.LocalShaft })
+local inset = (Layout.landing[3] - Layout.landing[1] - Layout.walkwayLevels.net) / 4
 for _, p in Layout.walkwayPins do
 	assert(hasSeat(p[1], p[2]), "walkway pin misses roof")
+	local u, v = Deck.pinPosition(edges, p[1], p[2], inset, DeckKit.Nut)
+	assert(hasSeat(u, v), "adjusted walkway pin misses roof")
 end
 local apron = Kit.DataCentre.LocalApron
 assert(hasSeat(apron[1], apron[4]) and hasSeat(apron[3], apron[4]), "lift apron pick-ups")
