@@ -21,6 +21,7 @@ local doors = Mock.load(doorSrc, "PartitionDoors", {
 	DataCentreNative = N,
 	DataCentrePartitionLayout = L,
 	DataCentrePartitionCrossings = Crossings,
+	DataCentreDeckLayout = require("../Build/DataCentreDeckLayout"),
 	["../BuildNames"] = Names,
 	Circulation = circulation,
 	DataCentreKitRooms = require("../Build/DataCentreKitRooms"),
@@ -95,13 +96,25 @@ end
 local count, moving, lights = 0, 0, 0
 local function verify(run: L.Run, gate: L.Gate)
 	local portal = assert(root:FindFirstChild(gate.code))
-	local single = L.single(run)
+	local stair = run == Crossings.stair
+	local single = stair or L.single(run)
 	assert(single == (portal:GetAttribute(D.Attr.Single) == true), "wrong leaf mode")
 	assert(single == (portal:FindFirstChild(D.Name.Right) == nil), "unused right leaf")
 	assert(portal:HasTag(D.Tag) and portal:GetAttribute(D.Attr.Enclosed) == true, gate.code)
 	local rackSlot = run.alongU and gate.floor == 0
 	local u, v = L.uv(run, gate.station, if rackSlot then L.HalfDepth else 0)
-	local origin = N.cf(u, v, gate.floor, if run.alongU then 0 else 90)
+	local origin = N.cf(u, v, gate.floor, if stair then -90 elseif run.alongU then 0 else 90)
+	local approach = portal:GetAttribute(D.Attr.Stair)
+	local rise = portal:GetAttribute(D.Attr.Rise)
+	if stair then
+		local rest = K.Plan.CLEAR_AISLE * scale
+		local flight = (N.Plan.stairs[3] - N.Plan.landing[3] - rest) / 2
+		local uphill = run.line - N.Plan.landing[3] - flight
+		assert(near(approach.X * scale, uphill) and near(approach.Y * scale, rest - uphill), "rest lengths")
+		assert(near(approach.Z * scale, flight) and near(rise * scale, gate.floor), "flight profile")
+	else
+		assert(approach == nil and rise == nil, "slope on level crossing")
+	end
 	if rackSlot then
 		rackReveal(gate, v, origin, portal)
 	end
@@ -147,7 +160,16 @@ local function verify(run: L.Run, gate: L.Gate)
 				assert(b.t <= gate.head - gate.floor + L.Drive + tol and b.b >= -tol, "outside cut height")
 				local inHeader = b.b >= gate.head - gate.floor - tol
 				local limit: (L.Run, number) -> number = if inHeader then L.header else L.pocket
-				assert(b.l >= -limit(run, -1) - tol and b.r <= limit(run, 1) + tol, "outside portal cut")
+				if stair then
+					local park = run.hi - gate.station - (if inHeader then 0 else L.HalfHeader - L.HalfPortal)
+					assert(b.l >= -park - tol and b.r <= gate.station - run.lo + tol, "outside stair cut")
+					assert(b.front >= -0.25 and b.back <= 0.25, "stair face exceeds sill allowance")
+					if p.Name == "LightCurtain" then
+						assert(math.max(math.abs(b.l), math.abs(b.r)) < 1.88, "curtain hits handrail")
+					end
+				else
+					assert(b.l >= -limit(run, -1) - tol and b.r <= limit(run, 1) + tol, "outside portal cut")
+				end
 				if p.Name == "Liner" and gate.floor > 0 then
 					assert(
 						p.CanCollide and near(math.max(math.abs(b.front), math.abs(b.back)), L.HalfDepth),
@@ -168,8 +190,9 @@ local function verify(run: L.Run, gate: L.Gate)
 				end
 				if p.Name == "Destination" or p.Name == "Ahead" or p.Name == "Origin" then
 					local face = -math.sign(b.front)
-					local expected = if face > 0 then run.negative else run.positive
-					local here = if face > 0 then run.positive else run.negative
+					local world = if stair then -face else face
+					local expected = if world > 0 then run.negative else run.positive
+					local here = if world > 0 then run.positive else run.negative
 					local label = p:GetChildren()[1]:GetChildren()[1]
 					if rackSlot and face > 0 then
 						assert(inHeader, "hidden behind rack")
@@ -262,4 +285,5 @@ for _, run in Crossings.runs do
 		verify(run, gate)
 	end
 end
+verify(Crossings.stair, Crossings.stair.gates[1])
 print("PASS", #root:GetChildren(), "portals", count + moving, "parts", moving, "leaf parts", lights, "local washes")
