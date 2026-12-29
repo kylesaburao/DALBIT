@@ -24,7 +24,7 @@ local function plate(e: End, name: string, u: number, x: number, r: L.Cut, finis
 	end
 end
 
--- Continuous opaque backing, removable face panels, skirting and bronze belts.
+-- Folded skins butt against the vertical ribs and the edges of each bronze belt.
 local function panel(e: End, axis: number, r: L.Cut)
 	plate(e, "Web", axis - W.Back, axis + W.Back, r, P.Black)
 	local count = math.ceil((r.hi - r.lo) / W.Pitch)
@@ -34,17 +34,27 @@ local function panel(e: End, axis: number, r: L.Cut)
 		local back = axis + side * W.Back
 		for i = 2, #courses do
 			local a, b = math.max(r.bottom, courses[i - 1]), math.min(r.top, courses[i])
+			if a == W.Belt or a == W.Crown then
+				a += W.Line / 2
+			end
+			if b == W.Belt or b == W.Crown then
+				b -= W.Line / 2
+			end
 			if b - a < W.Minimum then
 				continue
 			end
 			if a == 0 or b == L.Top then
-				local base = if a == 0 then a else a + W.Reveal / 2
-				plate(e, "Fold", back, axis + side * L.HalfDepth, W.rect(r.lo, r.hi, base, b), P.Grate, true)
+				plate(e, "Fold", back, axis + side * L.HalfDepth, W.rect(r.lo, r.hi, a, b), P.Grate, true)
 			else
+				local x = r.lo
 				for j = 1, count do
-					local x = r.lo + (j - 1) * pitch + W.Joint / 2
-					local leaf = W.rect(x, x + pitch - W.Joint, a + W.Reveal / 2, b - W.Reveal / 2)
+					local y = if j == count then r.hi else r.lo + j * pitch - W.Joint / 2
+					local leaf = W.rect(x, y, a, b)
 					plate(e, "Leaf", back, axis + side * W.Face, leaf, if a == W.Louvre then P.Grate else IRON, true)
+					if j < count then
+						x = y + W.Joint
+						plate(e, "Rib", back, axis + side * L.HalfDepth, W.rect(y, x, a, b), P.Grate, true)
+					end
 				end
 			end
 		end

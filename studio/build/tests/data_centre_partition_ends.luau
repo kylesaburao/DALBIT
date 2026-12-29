@@ -68,6 +68,23 @@ for _, p in root:GetDescendants() do
 		end
 	end
 end
+-- The stock check above excludes overlaps. Both faces must also cover
+-- the full backing, including every rib joint and horizontal belt.
+for _, web in solids do
+	if web.name == "Web" then
+		for _, side in { -1, 1 } do
+			local area = 0
+			for _, skin in shells do
+				if if side < 0 then near(skin.x, web.u) else near(skin.u, web.x) then
+					local length = math.max(0, math.min(web.y, skin.y) - math.max(web.v, skin.v))
+					local height = math.max(0, math.min(web.z, skin.z) - math.max(web.h, skin.h))
+					area += length * height
+				end
+			end
+			assert(near(area, (web.y - web.v) * (web.z - web.h)), "open joint on terminal face")
+		end
+	end
+end
 -- The central sections are parallel to U. Their long dimension is local X,
 -- including the frame's mitred runs (fromMatrix in this mock drops rotation).
 local courses = table.freeze({
