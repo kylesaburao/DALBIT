@@ -70,6 +70,7 @@ local seat = lens("Table", 48, 1.45, false, false)
 local route = lens("Crossing", 47, 1.45, true, true)
 local entry = lens("Threshold", 49, 1.65, false, true)
 local grate = lens(entry.name, 56, 2.2, false, true)
+local rake = lens(entry.name, 62, 2.45, false, true)
 local shuttle = lens(entry.name, 62, 1.95, false, true)
 local step = lens("Flight", 62, 2, false, true)
 
@@ -241,6 +242,14 @@ local function routes(spots: { Spot }, data: Data, plan: Plan)
 	end
 	for _, cafe in A.cafes do
 		local x, y = cafe.entry[1], cafe.entry[2]
+		-- From W2's seating the deep +U faces hide the ties. Rake them
+		-- from just inside the right guard, keeping the sill in the cone.
+		if cafe.wall == 2 then
+			local inset = 0.28
+			local u = x + cafe.clear / 2 - inset
+			aim(spots, rake, u, y + 0.18, TOP + 2.58, x - 0.18, y + 1.22, TOP, 5.95)
+			continue
+		end
 		local yaw = math.rad(cafe.yaw)
 		local du, dv = -math.sin(yaw), math.cos(yaw)
 		aim(spots, grate, x + du * 0.25, y + dv * 0.25, TOP + Rooms.Canopy, x + du * 1.1, y + dv * 1.1, TOP)

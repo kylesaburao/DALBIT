@@ -18,6 +18,7 @@ local builder = Mock.load(lightSrc, "Light", { DataCentreNative = native, DataCe
 local Rack = require("../Build/DataCentreKitRacks")
 local Frame = require("../Build/DataCentreKitFrame")
 local Deck = require("../Build/DataCentreDeckLayout")
+local Steel = require("../Build/DataCentreKitDecks")
 local spots = L.build(Kit.DataCentre, Kit.Plan)
 local counts: { [string]: number } = {}
 local shadowed = 0
@@ -126,6 +127,41 @@ for i, bay in A.cafes do
 		)
 	end
 end
+-- The oblique W2 approach sees the +U sides instead of the ties.
+-- Snap the projected crop corners and centre to real longitudinal bars.
+local span = A.walkwayDecks[6]
+local rakes = 0
+for _, f in spots do
+	if
+		f.name ~= "Threshold"
+		or f.targetU < span[1]
+		or f.targetU > span[3]
+		or f.targetV < span[2]
+		or f.targetV > span[4]
+	then
+		continue
+	end
+	rakes += 1
+	assert(f.shadows and not f.cool and f.h > f.reach, "warm W2 beam stops above machine floor")
+	-- across.jpg at 1862x1080, (875,607)..(994,644), projected onto the deck in metres.
+	for _, p in { { 25.64, -32.81 }, { 26.60, -32.04 }, { 26.72, -33.96 }, { 27.48, -33.35 }, { 26.68, -33.12 } } do
+		local u = (math.floor(p[1] / Steel.Pitch) + 0.5) * Steel.Pitch
+		local side = u + Steel.Bar / 2
+		local du, dv, dh = f.u - side, f.v - p[2], f.h - top
+		-- A grazing beam leaves the vertical face dark. The next bar
+		-- must also clear a ray to the bottom edge of this one.
+		assert(du > 0.35 * math.sqrt(du ^ 2 + dv ^ 2 + dh ^ 2), "W2 side incidence")
+		assert(du * Steel.BarDepth < dh * (Steel.Pitch - Steel.Bar), "W2 self shadow")
+		assert(covers(f.name, side, p[2], top - Steel.BarDepth), "W2 bar side")
+		assert(covers(f.name, u, p[2], top), "W2 bar crown")
+	end
+	local middle = (span[1] + span[3]) / 2
+	for _, side in { -1, 1 } do
+		assert(covers(f.name, middle + side * (span[3] - span[1]) / 4, span[2], top), "W2 sill")
+	end
+	assert(covers(f.name, middle, (span[2] + span[4]) / 2, top), "straight W2 approach")
+end
+assert(rakes == 1, "one W2 entry beam")
 local ceiling = A.heights.room[2] - Rooms.Roof - Suspension.LiningDrop
 for _, f in spots do
 	if f.name == "RackFace" then
