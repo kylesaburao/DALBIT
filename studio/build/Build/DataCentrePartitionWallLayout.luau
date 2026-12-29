@@ -9,10 +9,13 @@ local L = require("./DataCentrePartitionLayout")
 type Run = L.Run
 type Cut = L.Cut
 local Wall = {
-	-- Last aisle centres on the hall's half-stud walk grid. Keep a full
-	-- machine aisle between the return and the outside rack face.
-	NorthReturn = 39.30,
-	SouthReturn = -37.65,
+	-- Match the lower door offset. The entire cassette stays between
+	-- the six-stud aisle and the folded cabinet reveals.
+	LowBack = 0.015,
+	LowFace = 0.030,
+	LowSkirt = 0.045,
+	ScrewInset = 0.075,
+	ScrewHead = 0.026,
 	TrussRise = 0.82,
 	TrussBar = 0.089,
 	TrussFoot = 0.16,
