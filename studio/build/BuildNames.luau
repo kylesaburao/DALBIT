@@ -84,6 +84,19 @@ export type BuildNames = {
 		-- a bookcase lever's attribute (UMBRA's hidden door): the name of the bookcase it opens
 		Opens: string,
 	},
+	-- Tagged GUST portal models. Dimensions in studs, open poses in portal space.
+	OperationsDoor: {
+		Tag: string,
+		Name: {
+			SouthPortal: string,
+			NorthPortal: string,
+			Left: string,
+			Right: string,
+			LeftPulley: string,
+			RightPulley: string,
+		},
+		Attr: { Travel: string, Clear: string, Radius: string, Open: string, Motion: string },
+	},
 	-- the Building's sound folder (Systems.Sound): its zone models (PlaceNames.SoundPrefix .. zone), each sound's
 	-- AudioFader (key .. FaderSuffix) and AudioFilter (key .. FilterSuffix), and the walla level the house writes on a
 	-- zone's model for the ambience
@@ -371,6 +384,24 @@ local BuildNames: BuildNames = table.freeze({
 		Sounds = table.freeze({ Open = "DoorOpen", Close = "DoorClose" }),
 		Carry = "Carry",
 		Opens = "Opens",
+	}),
+	OperationsDoor = table.freeze({
+		Tag = "GustOperationsDoor",
+		Name = table.freeze({
+			SouthPortal = "SouthPortal",
+			NorthPortal = "NorthPortal",
+			Left = "Left",
+			Right = "Right",
+			LeftPulley = "LeftPulley",
+			RightPulley = "RightPulley",
+		}),
+		Attr = table.freeze({
+			Travel = "DoorTravel",
+			Clear = "DoorClear",
+			Radius = "BeltRadius",
+			Open = "OpenPose",
+			Motion = "DoorMotion",
+		}),
 	}),
 	Sound = table.freeze({
 		Folder = "Sound",

@@ -24,6 +24,7 @@ pub mod fit;
 pub mod floors;
 pub mod lifts;
 pub mod openings;
+mod outlooks;
 pub mod park;
 pub mod park_hooks;
 pub mod park_runtime;
@@ -257,19 +258,14 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
             .get(&key)
             .ok_or_else(|| RunError::Value(format!("no ground places for {}", key.key())))?;
         // The tower's fit-out packages' own values join its key only (`fitout::read_values`).
-        let tower_kit = package_values
-            .prints
-            .get(&key)
-            .into_iter()
-            .flatten()
-            .fold(
-                FingerprintBuilder::new(KIT_DOMAIN)
-                    .fingerprint(&kit_fp)
-                    .fingerprint(&band_fp)
-                    .str(&format!("{tower_places:?} {storey:?} {:?}", site.seat_fit)),
-                |b, print| b.fingerprint(print),
-            )
-            .finish();
+        let tower_key = package_values.prints.get(&key).into_iter().flatten().fold(
+            FingerprintBuilder::new(KIT_DOMAIN)
+                .fingerprint(&kit_fp)
+                .fingerprint(&band_fp)
+                .str(&format!("{tower_places:?} {storey:?} {:?}", site.seat_fit)),
+            |b, print| b.fingerprint(print),
+        );
+        let (views, tower_kit) = outlooks::read(&kit, &placement, tower_key)?;
         let container = ElementId::container(key);
         let fingerprint = tower_fingerprint(
             &container,
@@ -317,6 +313,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         park_plan: inputs.park,
                     },
                 )?;
+                outlooks::open(&mut game.elements, &views, (inputs.finish)(Mat::Oak, key))?;
                 let study = StudyTower::of_tower_key(key);
                 game.report
                     .fits

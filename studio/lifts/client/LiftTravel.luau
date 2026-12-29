@@ -1,6 +1,8 @@
 --!strict
 -- LiftClient's travel sheet. Keep the live floor keys, loading state and
--- counter on LiftWorld's clock. Reflow only when the served bank changes.
+-- counter on LiftWorld's clock. Reflow only when the served bank or screen density changes.
+local Fusion = require("../Packages/Fusion")
+local Look = require("../DalbitPlayer/HudLook")
 local Host = require("../DalbitPlayer/HudHost")
 local Icons = require("../DalbitPlayer/HudIcons")
 local Names = require("../DalbitPlayer/HudNames")
@@ -27,12 +29,12 @@ function LiftTravel.new(scope: Props.Scope, w: World.World): Hud
 	local title = scope:Value("")
 	local count = 0
 	local slot = Slot.new(scope, Slot.Root.Lift, function(m)
-		return Layout.rows(count + 2, m)
+		return HudLayout.travelTitle(count, m == Look.screen(true), m) + m.Gap + Layout.rows(count + 1, m)
 	end)
 	local body, compact = slot.body, slot.compact
-	Parts.label(scope, Parts.cell(scope, body, 0, 1, 3), compact, "LIFT", Names.Tier.Heading)
+	local heading = Parts.cell(scope, body, 0, 1, 3)
+	Parts.label(scope, heading, compact, "LIFT", Names.Tier.Heading)
 	local counter = Parts.cell(scope, body, 0)
-	counter.Size = UDim2.new(2 / 3, 0, 0, counter.Size.Y.Offset)
 	counter.Position = UDim2.fromScale(1 / 3, 0)
 	Parts.label(scope, counter, compact, title, Names.Tier.Figure, true)
 	local cells: { [string]: Frame } = {}
@@ -74,22 +76,36 @@ function LiftTravel.new(scope: Props.Scope, w: World.World): Hud
 			end,
 		})
 	end
+	local function place()
+		local phone = Fusion.peek(compact)
+		local m = Look.screen(phone)
+		local height = HudLayout.travelTitle(count, phone, m)
+		heading.Size = UDim2.new(heading.Size.X.Scale, heading.Size.X.Offset, 0, height)
+		counter.Size = UDim2.new(2 / 3, 0, 0, height)
+		local y = height + m.Gap
+		for i = #w.floors, 1, -1 do
+			local cell = cells[w.floors[i]]
+			if cell.Visible then
+				cell.Position = UDim2.fromOffset(0, y)
+				y += Parts.Pitch
+			end
+		end
+		doors.Position = UDim2.fromOffset(0, y)
+	end
+	scope:Observer(compact):onChange(place)
 	local function serve(list: string)
 		if list == served then
 			return
 		end
 		served = list
 		count = 0
-		for i = #w.floors, 1, -1 do
-			local key = w.floors[i]
-			local cell = cells[key]
+		for key, cell in cells do
 			cell.Visible = w.listed(list, key)
 			if cell.Visible then
 				count += 1
-				cell.Position = UDim2.fromOffset(0, count * Parts.Pitch)
 			end
 		end
-		doors.Position = UDim2.fromOffset(0, (count + 1) * Parts.Pitch)
+		place()
 		Host.invalidate()
 	end
 	return {

@@ -301,6 +301,7 @@ SkyNames.Other = table.freeze({
 	DalbitCeleb = "DalbitCeleb",
 	Celeb = "Celeb",
 	DalbitLifts = "DalbitLifts",
+	LiftBanks = "LiftBanks",
 	SeoulBanks = "SeoulBanks",
 	DalbitShared = "DalbitShared",
 	HudLayout = "HudLayout",

@@ -34,6 +34,7 @@ pub mod archive;
 pub mod assemble;
 pub mod compact;
 pub mod consts;
+pub mod data_centre;
 pub mod decode;
 pub mod diff_parts;
 pub mod element;

@@ -3,7 +3,7 @@
 -- the three towers' banks (answers 6, 10, 19, 26, 49 and 104: LiftTowerRows, s4's lift rows as Tower records: a bank
 -- per tower, its doors, cars, chips and refusals, and a turned tower's chips in the world), both together through
 -- LiftTowerRows.seoul (the runtime's merge with values passed in), absent data, and Kit, which reads no SeoulPlan
--- (Kit.Lifts.Towers stays empty and ExtraTeleports holds only Kit's own stops with one beside it). The rows' optional
+-- (Kit.Lifts.Towers has only static banks and ExtraTeleports holds only Kit's own stops with one beside it). The rows' optional
 -- fields, the terrace, the banks per lift wall and the bank's frame are towerbanks.luau's; the fixtures are
 -- LiftFixture.luau's.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau
@@ -14,6 +14,7 @@ local LiftFields = require("../LiftFields")
 local LiftGeometry = require("../LiftGeometry")
 local LiftTowers = require("../LiftTowers")
 local LiftTowerRows = require("../LiftTowerRows")
+local Layout = require("../../build/Build/DataCentreLayout")
 local LiftFixture = require("./LiftFixture")
 
 local planSrc, kitSrc = ...
@@ -404,18 +405,106 @@ local function onlyKitStops(kit: any)
 	end
 end
 
-test("Kit: reads no SeoulPlan: no towers, only its own teleports and no warning with one beside it", function()
+local function checkStatic(kit)
+	local l = kit.Lifts
+	eq(#l.Towers, if kit.DataCentre.Enabled then 1 else 0, "static banks")
+	eq(l.Towers[1], l.Shuttle, "only the local shuttle")
+end
+
+test("GUST: house walls and all six landing seams match the turned floor study", function()
+	local axis, scale = KIT.Building, KIT.DataCentre.MetresPerStud
+	local turn = math.rad(axis.yaw - KIT.GroundHall.yaw)
+	local c, s = math.cos(turn), math.sin(turn)
+	local function matches(x, y, point, name)
+		local dx, dy = (x - axis.plateX) * scale, (y - axis.plateY) * scale
+		near(c * dx - s * dy, point[1], name .. " U")
+		near(s * dx + c * dy, point[2], name .. " V")
+	end
+	local r = PLAN.CORE
+	for i, corner in { { r[1], r[2] }, { r[3], r[2] }, { r[3], r[4] }, { r[1], r[4] } } do
+		matches(corner[1], corner[2], Layout.corePolygon[i], "core corner " .. i)
+	end
+	local doors = LiftGeometry.doors(PLAN)
+	eq(#doors, #Layout.liftSeams, "landing seams")
+	-- The drawing pairs opposite cars. Core.floor numbers a whole bank first.
+	for i, seam in Layout.liftSeams do
+		local index = math.ceil(i / 2) + (i - 1) % 2 * PLAN.LIFTS_PER_BANK
+		local door = doors[index]
+		matches(door.x, door.mid - KIT.Lifts.Seam.w / 2, seam.axis, seam.id)
+	end
+end)
+
+test("GUST: both house banks reach the walk, service stays on the kitchen route", function()
+	local l, data = KIT.Lifts, KIT.DataCentre
+	local stop = l.Floors[l.Narae]
+	if not data.Enabled then
+		eq(stop, nil, "no landing")
+		return
+	end
+	eq(l.Narae, "152", "house figure")
+	eq(stop.ko .. " " .. stop.en, "나래 NARAE", "world display")
+	eq(stop.frame, KIT.FRAME.Building, "core bearing")
+	near(stop.level + KIT.Building.y0, data.WalkY, "threshold")
+	local banks = LiftGeometry.banks(PLAN, l, { l.STREET, l.LOWER, l.MAIN, l.Narae })
+	local cars = 0
+	for _, bank in banks do
+		if bank.service then
+			eq(table.concat(bank.floors, ","), l.LOWER .. "," .. l.MAIN, "service route")
+		else
+			cars += #bank.cars
+			eq(bank.floors[#bank.floors], l.Narae, "walk served")
+			eq(LiftGeometry.way(bank.floors, l.MAIN, l.Narae), 1, "up from restaurant")
+			eq(LiftGeometry.way(bank.floors, l.Narae, l.STREET), -1, "down to street")
+		end
+	end
+	eq(cars, 6, "passenger cars")
+end)
+
+test("GUST: local lift covers exactly both levels, aligned with the stair apron", function()
+	local l, data = KIT.Lifts, KIT.DataCentre
+	checkStatic(KIT)
+	if not data.Enabled then
+		return
+	end
+	local shuttle = l.Shuttle
+	local taken = moonTaken()
+	taken.floors[l.Narae] = true
+	local valid, problems = LiftTowers.check(l.Towers, taken, CHECK)
+	eq(#problems, 0, table.concat(problems, ", "))
+	eq(valid[1], shuttle, "shuttle accepted")
+	local bank = LiftTowers.spec(shuttle)
+	eq(#bank.cars, 1, "local car")
+	eq(#bank.floors, 2, "stops")
+	eq(bank.tickets, false, "no NPC tickets")
+	eq(bank.service, false, "no trays")
+	local door = LiftTowers.doors(shuttle)[1]
+	local axis, r = KIT.Building, data.LocalShaft
+	near(shuttle.frame.turn, KIT.GroundHall.yaw, "upper bearing")
+	near((door.face - axis.siteX) * data.MetresPerStud, data.LocalApron[1], "flush to apron")
+	near((door.mid - axis.siteY) * data.MetresPerStud, (r[2] + r[4]) / 2, "centred")
+	eq(door.inward, 1, "opens east")
+	local shaft = LiftTowers.shafts(shuttle, { door }, l)[1]
+	near((shaft.back - l.CarGap - KIT.Detail.LEAF_T - axis.siteX) * data.MetresPerStud, r[1], "rear wall")
+	for i, key in bank.floors do
+		local f = shuttle.floors[key]
+		eq(l.Floors[key], nil, "local stop isolated")
+		near(f.z + KIT.Y0, if i == 1 then data.MachineY else data.WalkY, "level")
+		eq(f.en, if i == 1 then "RACKS" else "WALK", "panel")
+	end
+end)
+
+test("Kit: reads no SeoulPlan: static banks, only its own teleports and no warning with one beside it", function()
 	for _, plan in { towersPlan(true), seoulPlan() } do
 		local kit, warnings = loadKit(plan)
-		eq(#kit.Lifts.Towers, 0, "Kit.Lifts.Towers")
+		checkStatic(kit)
 		onlyKitStops(kit)
 		eq(#warnings, 0, "warnings")
 	end
 end)
 
-test("Kit: no SeoulPlan gives no towers, only its own teleports and no warning", function()
+test("Kit: no SeoulPlan gives static banks, only its own teleports and no warning", function()
 	local kit, warnings = loadKit(nil)
-	eq(#kit.Lifts.Towers, 0, "Kit.Lifts.Towers")
+	checkStatic(kit)
 	onlyKitStops(kit)
 	eq(#warnings, 0, "warnings")
 end)

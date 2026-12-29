@@ -11,6 +11,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local LiftGui = require("../client/LiftGui")
 local LiftHudLayout = require("../client/LiftHudLayout")
+local TravelLayout = require("../../services/ReplicatedStorage/DalbitSkyCar/TravelLayout")
 local HudViewportRules = require("../../player/client/HudViewportRules")
 
 local planSrc, kitSrc = ...
@@ -170,6 +171,40 @@ test("the text roles: a colour and a transparency each", function()
 end)
 
 -- ---------------------------------------------------------------- the layout
+test("travel sheet: four stops and both door buttons fit the phone safe area", function()
+	for _, compact in { true, false } do
+		local screen = if compact then PHONE else DESKTOP
+		local m = {
+			Target = D.ScreenTarget,
+			Gap = D.ScreenGap,
+			Pad = if compact then D.ScreenCompactPad else D.ScreenPad,
+			Figure = if compact then D.ScreenCompactFigure else D.ScreenFigure,
+		}
+		for _, safe in {
+			{ left = 0, top = TOPBAR, right = 0, bottom = 0 },
+			{ left = D.NotchSide, top = D.TopbarPhone, right = D.NotchSide, bottom = D.NotchBottom },
+		} do
+			local bounds = TravelLayout.bounds({
+				w = screen.width,
+				h = screen.view,
+				safe = safe,
+				movement = {},
+			}, compact, m)
+			for stops = 2, FLOORS do
+				local title = LiftHudLayout.travelTitle(stops, compact, m)
+				if not compact or stops < FLOORS then
+					eq(title, m.Target, "regular title")
+				else
+					truthy(title >= D.ScreenCompactFeature, "room for the floor figure")
+				end
+				local doors = title + m.Gap + stops * (m.Target + m.Gap)
+				local height = doors + m.Target + 2 * TravelLayout.padding(m, compact)
+				truthy(height <= bounds.bottom - bounds.top, "full door row inside safe sheet")
+			end
+		end
+	end
+end)
+
 test("844 x 390: small, scale MinScale; 1920 x 1080: desktop, scale MaxScale", function()
 	local phone, desk = at(PHONE), at(DESKTOP)
 	eq(phone.small, true, "phone small")

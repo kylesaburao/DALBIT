@@ -5,7 +5,7 @@
 -- TeleportLabels and TeleportGroupOf) under Kit's rules for ExtraTeleports (TeleportTargets.extend). Kit reads no
 -- SeoulPlan, so the sky's server adds them before it publishes the Panel.
 --   SkyTeleports.extend(Kit, panel) -> { Landing }   sets panel's (a clone of Kit.Atmosphere.Panel) three chip lists
---     with the Seoul chips after Kit's, each named tower's chips in its own group headed by the tower's name
+--     with built house lobbies only and the Seoul chips after Kit's, each named tower's chips in its own group headed by the tower's name
 --     (TeleportTargets.towerGroups: NEEDLE, GUST and SKY GATE in place of SEOUL TOWERS; TeleportGroupIds and
 --     TeleportGroupLabels set with them), and returns each added target's key and world landing (Kit.world), for
 --     SkyStaff; none where no SeoulPlan is. A chip refused warns, naming its key; the banks' and records' own problems
@@ -23,6 +23,7 @@ local TeleportTargets = require(ReplicatedStorage.DalbitSky.TeleportTargets)
 -- the types of Kit and the lifts' SeoulBanks, from their fixed places (types only)
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 type SeoulBanksApi = typeof(require(ServerScriptService.DalbitLifts.SeoulBanks))
+type LiftBanksApi = typeof(require(ServerScriptService.DalbitLifts.LiftBanks))
 
 local SkyTeleports = {}
 
@@ -39,6 +40,22 @@ end
 
 function SkyTeleports.extend(Kit: KitApi, panel: { [string]: any }): { Landing }
 	local folder = ServerScriptService:FindFirstChild(O.DalbitLifts)
+	local banks = if folder ~= nil then folder:FindFirstChild(O.LiftBanks) else nil
+	local floors: { string } = {}
+	if banks ~= nil then
+		local lifts = require(banks :: ModuleScript) :: LiftBanksApi
+		floors = lifts.moonFloors()
+	else
+		warn("SkyTeleports: missing " .. O.LiftBanks .. ", no house landings")
+	end
+	local published = TeleportTargets.available({
+		keys = split(panel.Teleports),
+		labels = split(panel.TeleportLabels),
+		groupOf = split(panel.TeleportGroupOf),
+	}, Kit.Lifts.TeleportGroup.Moonlight, floors)
+	panel.Teleports = table.concat(published.keys, SEP)
+	panel.TeleportLabels = table.concat(published.labels, SEP)
+	panel.TeleportGroupOf = table.concat(published.groupOf, SEP)
 	local module = if folder ~= nil then folder:FindFirstChild(O.SeoulBanks) else nil
 	if module == nil then
 		warn("DalbitSky: no " .. O.DalbitLifts .. "." .. O.SeoulBanks .. "; the Seoul teleports are left off the panel")
@@ -49,11 +66,6 @@ function SkyTeleports.extend(Kit: KitApi, panel: { [string]: any }): { Landing }
 	if #chips == 0 then
 		return {}
 	end
-	local published: TeleportTargets.Published = {
-		keys = split(panel.Teleports),
-		labels = split(panel.TeleportLabels),
-		groupOf = split(panel.TeleportGroupOf),
-	}
 	local towers =
 		TeleportTargets.towerGroups(chips, split(panel.TeleportGroupIds), split(panel.TeleportGroupLabels), SEP)
 	if #towers.unheaded > 0 then

@@ -4,6 +4,106 @@ Open when you need detail on what a phase built, where it lives, or the
 numbers it was gated at. Each phase's status and review verdict are in [`ROADMAP.md`](ROADMAP.md); the
 design is in the place's `Workspace.README` (sections cited as §).
 
+## GUST construction candidate, 28 December 2026
+
+[Brief 91](prompts/91-data-centre.md) item 1 is on `gust91-delivery`.
+The first assembled revision is `022fb8a88`. This is test work. The
+MOONLIGHT numbers below do not include the new interior.
+
+The detached TestPlace2 trial of that revision counted 43,344 anchored
+BaseParts, including 25,410 unions. All 9,984 structural locks matched.
+The first Play revision `9bc283351` had 42,986 parts and 127 seats.
+
+The detached TestPlace2 trial at `5a187c136` counted 123,357 anchored
+parts, including 89,782 unions and 131 seats. The five lounges account
+for 113 seats. Frame contributes 2,295 parts, Decks 9,229, Rooms 3,973,
+Lifts 622, Racks 107,047 and Lights 191. All 12,512 structural locks
+matched and 246 enabled lights had positive brightness. Six GUST
+tower elements add 45 parts net. Against the MOONLIGHT Edit survey
+of 408,473 parts including Terrain, that projects to 531,875 parts. The
+projection excludes runtime additions.
+
+The attached TestPlace2 Edit trials used the same 1,694 cabinets in
+123 runs. The counts below cover `Building.DataCentre` alone.
+
+| Revision | Anchored parts | Included unions | Enabled lights |
+| --- | ---: | ---: | ---: |
+| Round two `655e0ab3c` | 123,357 | 89,782 | 246 |
+| Round three `28f706cdd` | 62,997 | 45,573 | 165 |
+| Round four `a622930c7` | 63,238 | 45,884 | 164 |
+| Round five `c48f69a3e` | 63,576 | 45,955 | 181 |
+| Round six `05da22d87` | 63,577 | 45,955 | 182 |
+| Round seven `b9e519aed` | 63,577 | 45,955 | 182 |
+| Round eight `ad373ab11` | 63,608 | 45,955 | 182 |
+| Round nine `ce47f71ac` | 63,724 | 45,955 | 182 |
+| Round ten `188881759` | 71,855 | 46,592 | 182 |
+
+At `28f706cdd` the counts were Frame 3,096, Decks 3,467, Rooms 3,148,
+Lifts 694, Racks 52,482 and Lights 110. Union collision fidelity was Hull
+on 45,205 and Box on 368. There were 7,274 structural locks and 131 lights
+with shadows. Of 131 seats, W1–W5 held 23, 20, 22, 32 and 16 respectively
+(113 total), Operations 12, Engineering four and Lifts two. All 16 lift
+leaves matched and the largest drift across eight seams was 0.000031 stud.
+
+At `a622930c7` the native counts matched the offline totals. Frame had
+3,096 parts, Decks 3,690 (548 unions), Rooms 3,171 (573), Lifts 690,
+Racks 52,481 (44,763) and Lights 110. The trial retained 131 seats,
+with 7,486 structural locks and 130 shadowed lights. The same whole-place
+estimate gives 471,756 parts before runtime additions.
+
+Across the hall, the 12-sample median Edit frame interval measured
+110.08, 52.918 and 47.191 ms in rounds two through four. Scene triangles
+fell from 248,679,774 to 106,257,495. Wide views remain expensive. Looking
+in from the lounge took 54.088 ms in round four, up from 52.134 ms in
+round three. See the [camera report](reviews/91-edit-camera.md) for all
+directions and the separate round-two Play run. The [area record](builders/b1.md)
+tracks pending checks. Round three had no Play run.
+
+At `c48f69a3e` the detached and installed counts matched the offline build.
+Frame had 3,106 parts, Decks 3,772 (548 unions), Rooms 3,154 (644), Lifts
+690, Racks 52,727 (44,763) and Lights 127. All 7,578 structural locks
+matched, with no stray locks or unanchored parts. Seating stayed at 131.
+The 127 aimed spots plus 54 other lights gave 138 spotlights, 15 surface
+lights and 28 point lights. Of the 181 lights, 59 cast shadows. The
+whole-place projection is 472,094 parts before runtime additions.
+
+All five Edit cameras matched the intended aim. Wide views were slower
+in round five. Across the hall, the median interval over 12 frames rose
+from 47.191 to 54.378 ms. The lounge looking in took 57.581 ms and the
+reverse view 63.845 ms. The aisle improved from 9.136 to 8.416 ms.
+These measurements cover Edit only. In round-five night Play the director
+confirmed both directions of the local lift. The [night views](reviews/91-grade-5-night.md)
+show a clear car floor at R. The [builder record](builders/b1.md) explains
+the running clearance at W and the remaining visual limitations.
+
+At `05da22d87` the installed TestPlace2 counts matched the offline build.
+The root held 94,789 descendants, with 3,891 colliders, 7,578 structural
+locks and 131 seats. Of 182 lights, 59 cast shadows. These include 39
+of 128 aimed spots in Lights, four of 37 in Rooms and 16 of 17 in Lifts.
+Round seven changed the light response of 27 signs. Round eight restored
+the bridge guard and adjusted the W2 spot. The root then held 94,820
+descendants, 3,901 colliders and 7,609 structural locks.
+
+The round-nine Operations door swap brought the TestPlace2 Edit root to
+94,948 descendants, 3,897 colliders and 7,641 structural locks. The 131
+seats and 59 shadowed lights remained. All 84 moving parts were parked
+open. In Play the director crossed both entrances in both directions.
+The [trial notes](builders/b1.md) cover the occupied holds, north reversal
+and south sprint.
+
+At `188881759` TestPlace2 Edit matched the offline build. Network added
+8,121 parts including 637 unions. Opening the three plant transoms for
+four outlets added ten parts in Racks. The root held 103,091 descendants,
+3,907 colliders, 7,641 structural locks and 131 seats. Of 182 lights, 59
+cast shadows. Adding 45 tower parts and the round-ten interior to the
+survey gives a projection of 480,373 parts before runtime additions.
+No MOONLIGHT rebuild or publication is recorded.
+
+Round-ten Edit median frame intervals were 56.395 ms across the hall,
+56.287 ms looking in, 8.633 ms in the aisle, 8.893 ms looking out and
+68.405 ms in reverse. The reverse view drew 127,750,228 triangles in
+571 calls. Wide views remain expensive. No Play timing is implied.
+
 ## The live numbers
 
 - **Building** `Workspace.Dalbit.Building`: `studio/snapshots/building.sums` 58558 / 461340516 after brief 66's

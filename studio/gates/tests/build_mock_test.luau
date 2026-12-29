@@ -474,8 +474,7 @@ function methods.Clone(o)
 	end
 	return c
 end
-function methods.SubtractAsync(o, cutters)
-	assert(o.__props.Parent ~= nil, "mock: SubtractAsync needs the base in the DataModel")
+local function solidProxy(o, cutters)
 	for _, c in cutters do
 		assert(BASEPART[c.ClassName], "mock: cutter is not a part")
 	end
@@ -485,7 +484,18 @@ function methods.SubtractAsync(o, cutters)
 	u.Size = o.Size
 	return u
 end
-function methods.UnionAsync(o, others)
+function methods.SubtractAsync(o, cutters)
+	assert(o.__props.Parent ~= nil, "mock: SubtractAsync needs the base in the DataModel")
+	return solidProxy(o, cutters)
+end
+function methods.UnionAsync(o, others, operands, options)
+	-- GeometryService also accepts detached inputs. Proxy geometry follows the first part,
+	-- just as it does for SubtractAsync. Split outputs need a real CSG engine.
+	if o.ClassName == "GeometryService" then
+		assert(options.SplitApart == false, "mock: only a single union is supported")
+		assert(BASEPART[others.ClassName], "mock: union base is not a part")
+		return { solidProxy(others, operands) }
+	end
 	return methods.SubtractAsync(o, others)
 end
 -- a Model's pivot is its PrimaryPart's CFrame, else its WorldPivot (as Roblox's, PivotOffset aside); else the CFrame
@@ -501,7 +511,19 @@ function methods.GetPivot(o)
 	return props.CFrame or CFrame.new()
 end
 function methods.PivotTo(o, c)
-	o.__props.CFrame = c
+	if o.ClassName ~= "Model" then
+		o.CFrame = c
+		return
+	end
+	local delta = c * methods.GetPivot(o):Inverse()
+	for _, child in methods.GetDescendants(o) do
+		if BASEPART[child.ClassName] then
+			child.CFrame = delta * child.CFrame
+		elseif child.ClassName == "Model" and child.__props.WorldPivot ~= nil then
+			child.WorldPivot = delta * child.WorldPivot
+		end
+	end
+	o.WorldPivot = c
 end
 function methods.GetBoundingBox(o)
 	return CFrame.new(), V3.new(1, 1, 1)
