@@ -197,3 +197,9 @@ initial trial and do not certify subsequent corrections.
     Reduce the general wash and leave darker areas between pools of light.
     Retain legibility at thresholds and stairs. Check daylight and night.
     Preserve global Lighting and all areas outside the data centre.
+
+24. The owner supplied a view at the curved operations room and said “Close this railing gap”.
+    Close the exposed guard opening beside the suspension post. Join the
+    ends with the matching top rail, horizontal bars and supports. Check
+    equivalent corners, retain the entrance clearance and open grating,
+    and verify the guard from the walkway.
