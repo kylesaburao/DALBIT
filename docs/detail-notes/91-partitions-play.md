@@ -31,7 +31,8 @@ locally under docs/91-captures/.
    shuts. Walk east down both flights. S01 must stay shut while nobody
    approaches it. Watch S03 **start opening before you reach the
    middle rest**. Its single leaf retracts north. Pause in the opening
-   to check hold. At the foot, run back uphill as S03 closes. Check it
+   to check hold. Walk a few studs beyond the foot before stopping.
+   After the hold, run back uphill as S03 closes. Check it
    reverses before shutting. Step back clear and wait for closure.
    With the stair empty, walk north toward the shuttle apron and back
    without turning uphill. S03 should stay shut.

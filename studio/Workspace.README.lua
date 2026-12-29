@@ -9688,6 +9688,25 @@ Doors       Rooms.Operations.Suspension holds NorthPortal and SouthPortal.
             time. DalbitShared.DataCentreDoorClient uses server time to
             slide the trucks and leaves and turn the pulleys locally.
             Missing or stale motion leaves the passage open.
+Partitions  Building.DataCentre.Partitions separates the four halls.
+            Hall 01 is northwest, 02 northeast, 03 southwest and 04
+            southeast. Keep the roof visible above the eight-metre
+            screens. Transfer steel ties the long walls to the frame.
+            The lower panels form the backs of the D12 to D15 runs.
+            End closures span the cabinet seams at H10 and A04.
+            Six two-sided cassettes fit the actual Network mains. Each
+            has two power passages, a fibre slot and two pipe glands.
+Crossings   Seven crossings serve the walk, four the machine floor
+            and one the east stair. Both approaches identify the hall
+            beyond the door. Keep the grating open between the jambs.
+            E02 and W02 use thin pocket skins and an offset track.
+            S01 at the top landing retracts a full-width leaf south.
+            S03 at the east rest retracts north. The other ten part
+            centrally. All use the Operations motion contract. Serve
+            them parked open. EnclosedPockets limits the sensor to
+            approaches to the opening. At the east rest, measure
+            height relative to the flight under the approaching player.
+            Fixed pocket skins close the gaps between rail ends.
 Walk        Use full-width open grating on every suspended walkway,
             including short runs, turns, junctions, crossings, bridge
             links, approaches and the lift apron (brief 91 item 8).
