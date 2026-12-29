@@ -360,9 +360,19 @@ local function returnSeat(site: Site)
 	end
 	local back = math.min(W.HeaderFace, endU - F.BladeInset - F.BladeDepth / 2 - SET)
 	local closure = reach(W.RibFace, back, F.SkirtTop, F.RibStart)
-	part(site, "Return", reach(W.RibFace, endU, L.Soffit, F.SkirtTop), -W.Back, W.Back, P.Grate, true)
+	for _, cap in W.outside(reach(W.RibFace, endU, L.Soffit, F.SkirtTop), site.cuts) do
+		part(site, "Return", cap, -W.Back, W.Back, P.Grate, true)
+	end
 	part(site, "Closure", closure, -W.Back, W.Back, P.Grate, true)
-	lower(site, reach(math.min(math.abs(site.bounds.lo), math.abs(site.bounds.hi)), endU, 0, L.Soffit))
+	-- Box the transom against the perimeter skirt. Stop the removable
+	-- cassette at its inner face, keeping both screw lines accessible.
+	local d = L.HalfDepth
+	local head = L.Soffit - W.BottomRail
+	part(site, "StepRail", reach(W.HeaderFace, endU, head, L.Soffit), -d, d + W.LowSkirt, P.Grate, true)
+	for _, cap in W.outside(reach(W.HeaderFace, endU, 0, head), site.cuts) do
+		part(site, "EndShoe", cap, d - W.LowSkirt, d + W.LowSkirt, P.Grate, true)
+	end
+	lower(site, reach(math.min(math.abs(site.bounds.lo), math.abs(site.bounds.hi)), W.HeaderFace, 0, L.Soffit))
 end
 
 -- The southern drive carries one wide leaf. The truss bears entirely

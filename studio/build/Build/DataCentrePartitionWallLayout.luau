@@ -140,9 +140,15 @@ end
 function Wall.openings(run: Run, services: { Cut }): { Cut }
 	local cuts = table.clone(services)
 	portals(run, cuts)
-	if L.single(run) then
+	if run.alongU then
+		local face = math.sign(run.lo) * Wall.HeaderFace
+		local edge = if face > 0 then run.hi else run.lo
+		for _, band in F.Transoms do
+			table.insert(cuts, Wall.rect(math.min(edge, face), math.max(edge, face), band[1], band[2]))
+		end
+	elseif L.single(run) then
 		table.insert(cuts, Wall.rect(run.lo, Wall.SouthReturn, 0, L.Soffit))
-	elseif not run.alongU then
+	else
 		table.insert(cuts, Wall.rect(Wall.NorthReturn, run.hi, 0, L.Soffit))
 		-- The lower drive and parked pocket span the join between the
 		-- walk crossing wall and its inner continuation.
