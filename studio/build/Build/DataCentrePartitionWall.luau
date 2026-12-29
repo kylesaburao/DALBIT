@@ -56,7 +56,9 @@ local function cassette(site: Site, name: string, r: Cut, inner: number, outer: 
 	local u, v = L.uv(site.run, (r.lo + r.hi) / 2, 0)
 	local piece = die:Clone()
 	piece.Size = Vector3.new(r.hi - r.lo, r.top - r.bottom, 2 * outer) / SCALE
-	piece.CFrame = N.cf(u, v, (r.top + r.bottom) / 2, if site.run.alongU then 0 else 90)
+	-- The union may keep the first sheet as its pivot. Both sheets are
+	-- centred in the resized axes, so retain the native depth offset.
+	piece.CFrame = N.cf(u, v, (r.top + r.bottom) / 2, if site.run.alongU then 0 else 90) * die.CFrame
 	piece.Parent = site.parent
 end
 
