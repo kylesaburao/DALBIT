@@ -59,3 +59,4 @@
 {"id":"detail:59","writer":"detail","seq":59,"t":"2026-12-29T07:04:17.278Z","task":"turn:brief91zoneinstall","kind":"block","reason":"Await incremental TestPlace2 release"}
 {"id":"detail:60","writer":"detail","seq":60,"t":"2026-12-29T07:04:44.803Z","task":"detail:brief91-zinner","kind":"done","result":"pass","sha":"00805b7e2"}
 {"id":"detail:61","writer":"detail","seq":61,"t":"2026-12-29T07:07:55.113Z","task":"turn:brief91zoneinstall","kind":"step","stage":"installed","n":3,"total":4}
+{"id":"detail:62","writer":"detail","seq":62,"t":"2026-12-29T07:09:02.234Z","task":"turn:brief91zoneinstall","kind":"done","result":"pass","sha":"c151489c4"}
