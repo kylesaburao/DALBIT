@@ -18,7 +18,7 @@
 -- The registries. Build.SYSTEMS, Build.ZONES and Build.PROPS list what is built, in build order, by name; the builders
 -- come from the child modules that own them, each module exporting its part of one registry (Common.Builder, a
 -- function that builds into the folder it is given; Common.Registry, { [system]: { [zone]: Builder } }):
---   systems   Systems.systems, Sound.systems: { [system]: Builder }
+--   systems   Systems.systems, Sound.systems, DataCentre.systems: { [system]: Builder }
 --   zones     ZonesMain, ZonesLowerBars, ZonesLowerHwa, ZonesHwaDecor, HwaDetail, ZonesClub, ZonesUmbra (.zones) and
 --             the zones built in their own constructor modules (Circulation, Architecture, RoomSteps), wired here
 --   props     PropZonesMain.props, PropZonesLower.props
@@ -32,6 +32,7 @@ local BuildNames = require("./BuildNames")
 local Common = require(script.Common)
 local Systems = require(script.Systems)
 local Sound = require(script.Sound)
+local DataCentre = require(script.DataCentre)
 local ZonesMain = require(script.ZonesMain)
 local ZonesLowerBars = require(script.ZonesLowerBars)
 local ZonesLowerHwa = require(script.ZonesLowerHwa)
@@ -293,7 +294,7 @@ local wired: Registry = {
 	},
 }
 
-local SYSTEM_BUILDERS = mergeSystems({ Systems.systems, Sound.systems })
+local SYSTEM_BUILDERS = mergeSystems({ Systems.systems, Sound.systems, DataCentre.systems })
 local ZONE_BUILDERS = mergeZones("Build.ZONES", {
 	ZonesMain.zones,
 	ZonesLowerBars.zones,
@@ -321,6 +322,10 @@ Build.SYSTEMS = {
 	S.Spawn,
 	BuildNames.Sound.Folder,
 }
+
+if Kit.DataCentre.Enabled then
+	table.insert(Build.SYSTEMS, Kit.DataCentre.Root)
+end
 
 function Build.system(root: Instance, name: string): Instance
 	local f = Kit.folder(root, name)

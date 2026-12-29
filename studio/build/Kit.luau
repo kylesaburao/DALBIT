@@ -48,6 +48,18 @@ Kit.Building = table.freeze({
 	yaw = -30.928,
 	y0 = 12,
 })
+-- GUST upper plate. Heights are world studs. LocalShaft is the machine lift keep-out
+-- in upper U,V metres, opening east onto the stair apron.
+Kit.DataCentre = table.freeze({
+	Enabled = true,
+	Root = "DataCentre",
+	Lifts = "Lifts",
+	MachineY = 104,
+	WalkY = 122,
+	MetresPerStud = 0.3, -- project scale, available even without the context plan
+	LocalShaft = table.freeze({ 8, -26.6, 11, -23.65 }),
+	LocalApron = table.freeze({ 11, -26.6, 15, -22.6 }),
+})
 -- The site's own mapping as a frame (Kit.world's: unturned on the site's origin, its y0 the datum Kit.Y0), for a
 -- reader that takes a frame and serves a place on the site (the Seoul stadium's walk-failure line, Kit.Npc.WalkFailSite)
 Kit.Site = table.freeze({
@@ -11502,9 +11514,25 @@ if okContext then
 		en = "STREET",
 	}
 end
--- the Building's floors, whose places are in the building frame's plate terms (Kit.Building); every other floor (the
--- street's, the Sky Garden's) stands on the site, in Kit.world's terms
-Kit.Lifts.BuildingFloors = table.freeze({ [Kit.Lifts.LOWER] = true, [Kit.Lifts.MAIN] = true })
+-- Both house banks open onto the suspended walk only. The kitchen bank
+-- filters live stops against Service.Floors independently.
+Kit.Lifts.Narae = "152"
+Kit.Lifts.NaraeCore = "NaraeCore"
+do
+	local L, data = Kit.Lifts, Kit.DataCentre
+	local building = { [L.LOWER] = true, [L.MAIN] = true }
+	if data.Enabled then
+		building[L.Narae] = true
+		L.Floors[L.Narae] = {
+			z = data.WalkY - Kit.Building.y0,
+			lobby = data.Root .. "." .. data.Lifts .. "." .. L.NaraeCore .. ".LiftLobby",
+			ko = "나래",
+			en = "NARAE",
+			framed = true,
+		}
+	end
+	L.BuildingFloors = table.freeze(building)
+end
 -- each floor's counter number: its key as a number, the street's GroundN; and its landing
 -- (studio/build/FloorLanding.luau): frame, the Kit.FRAME name of the frame it stands on, and level, its finished floor's
 -- plate z on that frame. The Building's floors (BuildingFloors) stand on Kit.Building at their plan z; G on
@@ -11632,6 +11660,50 @@ Kit.Lifts.Teleport = {
 -- pit, dock and plant level). A group with no target draws nothing; while only one group has targets the panel draws no
 -- sub-heading at all.
 Kit.Lifts.TeleportGroup = { Moonlight = "Moonlight", Towers = "Towers", Hanmadang = "Hanmadang", Below = "Below" }
+-- Independent passenger shuttle beside the public stair. The tower runtime
+-- expects unturned site coordinates about the GUST axis, in studs. Build
+-- uses this same wall, wrapping its cab and leaf pockets in stainless sheet.
+if Kit.DataCentre.Enabled then
+	local L, data, axis = Kit.Lifts, Kit.DataCentre, Kit.Building
+	local r, scale = data.LocalShaft, data.MetresPerStud
+	local skin = Kit.Detail.LEAF_T
+	local width = (r[4] - r[2]) / scale
+	local clear = width - 2 * skin
+	local opening = math.min(Plan.LIFT_DOOR, clear / 2 - Kit.Detail.COPLANAR_SET)
+	local middle = axis.siteY + (r[2] + r[4]) / (2 * scale)
+	local walk, racks = "NaraeWalk", "NaraeRacks"
+	local path = Kit.WorldRoots.Dalbit .. ".Building." .. data.Root .. "." .. data.Lifts .. "."
+	local function stop(key, height, n, label, ko, en)
+		return { z = height - Kit.Y0, lobby = path .. key, n = n, label = label, ko = ko, en = en, framed = false }
+	end
+	local shuttle = {
+		id = "NaraeShuttle",
+		group = L.TeleportGroup.Moonlight,
+		cars = { names = { "NaraeCar" }, numbers = { "N" } },
+		tickets = false,
+		home = walk,
+		frame = { turn = Kit.GroundHall.yaw, pivot = { x = axis.siteX, y = axis.siteY } },
+		floors = {
+			[racks] = stop(racks, data.MachineY, 1, "R", "서버실", "RACKS"),
+			[walk] = stop(walk, data.WalkY, 2, "W", "보행로", "WALK"),
+		},
+		doors = {
+			axis = "x",
+			face = axis.siteX + r[3] / scale,
+			inward = 1,
+			wall = Plan.LOBBY_WALL,
+			a0 = middle - clear / 2,
+			size = clear,
+			pitch = clear,
+			depth = (r[3] - r[1]) / scale - skin - Plan.LOBBY_WALL,
+			door = opening,
+			height = Plan.LIFT_DOOR_H,
+			panel = middle + (clear + opening) / 4,
+		},
+	}
+	L.Shuttle = shuttle
+	table.insert(L.Towers, shuttle)
+end
 Kit.Lifts.TeleportGroups = {
 	{ id = Kit.Lifts.TeleportGroup.Moonlight, label = "MOONLIGHT" },
 	{ id = Kit.Lifts.TeleportGroup.Towers, label = "SEOUL TOWERS" },
@@ -11847,6 +11919,7 @@ end
 -- CONSOLE_LOWER layout's console width, centred in the back wall's longest stretch clear of the fire door (Core.floor)
 LH.CONSOLE_LOWER = "lower"
 LH.Console = { [Kit.Lifts.STREET] = LH.CONSOLE_LOWER, [Kit.Lifts.LOWER] = LH.CONSOLE_LOWER, [Kit.Lifts.MAIN] = "main" }
+LH.Console[Kit.Lifts.Narae] = LH.CONSOLE_LOWER
 -- the floors (Kit.Lifts.Floors keys) whose end wall shows the moon; the others keep the plain backlit hanji panel
 -- (the user, brief 15 item 28: G's concourse already has its moon)
 LH.MoonFloors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN }

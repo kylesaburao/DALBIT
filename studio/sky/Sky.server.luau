@@ -76,7 +76,7 @@
 -- Two ways in, both through one `request(player, attribute, value)`: SkySync's RemoteEvent Staff.remote
 -- (the panel's ("Cue", a sky cue), ("RainCue", a rain cue), ("Teleport", a key of Panel.Teleports) and the rest
 -- below) and the chat commands (TextChatCommands, Staff.commands) "/sky sunrise|noon|golden|sunset|blue|night|cycle",
--- "/rain auto|on|off|storm" and "/tp g|150|151|181", any case. Its checks, in order, each before any work on the
+-- "/rain auto|on|off|storm" and "/tp <published landing>", any case. Its checks, in order, each before any work on the
 -- value: StaffRules.admit (both strings, the attribute a request, the value at most Staff.valueMax bytes, then the
 -- player's DalbitShared.Limiter, one per attribute per Staff.requestGap, a nearer one dropped: scripted spam never
 -- reaches the staff check); the player staff; the value one its target reads. A refusal before the staff check warns
@@ -525,7 +525,7 @@ end))
 -- ---------------------------------------------------------------- staff: the check and the teleport (SkyStaff)
 local staff = SkyStaff.start(Kit, remote, function(): boolean
 	return config.Parent ~= nil
-end, seoulLandings)
+end, seoulLandings, panel.Teleports)
 connect(script.Destroying:Connect(staff.stop))
 local mark, teleport, floors = staff.mark, staff.teleport, staff.floors
 -- each player's controls by attribute and control key (StaffRules.Control: next free time in os.clock, and the value

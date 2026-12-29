@@ -35,6 +35,8 @@ use crate::names::{Builder, Mat};
 /// The turn of the block the junction storey stands on, degrees (html line 756, `B[2].rot`): the study's frame is J's
 /// table frame turned by it (`rot2([x, z], rot)`, html line 80; `game::junction::frame`).
 pub const JUNCTION_TURN_DEG: f64 = blocks::BLOCKS[blocks::JUNCTION_UNDER].rot;
+/// Bearing of the first block above the junction, in the study frame.
+pub const UPPER_TURN_DEG: f64 = blocks::BLOCKS[blocks::JUNCTION_UNDER + 1].rot;
 /// The halving divisor of the study's centres and half-widths (`/ 2`).
 const HALVE: f64 = 2.0;
 /// The corner-lift length of the tiers' and the junction roof's eave rings (html lines 770, 771, 840 and 841).

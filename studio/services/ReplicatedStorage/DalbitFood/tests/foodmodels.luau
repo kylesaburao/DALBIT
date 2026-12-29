@@ -4,11 +4,11 @@
 -- its build) with build_mock_test.py's sources.
 -- It builds each constructor, prints each model's part count and signature (every part's name, size, place, colour,
 -- material and transparency, rounded), and checks: the facade re-exports every composed module's function (a framed
--- constructor by FoodModels.builderOf), and at today's frame (the identity) a framed constructor's model is its
--- builder's unmoved; each model has parts, every one decor (anchored, no collision, touch or shadow); the glasses' and
--- bottles' Liquid fills and empties (setFill); the banchan's levels hide and show (setLevel); every footprint kind gives
--- a positive radius; the tablet's Screen lies on its slab, its Top the landscape lit face, and the screen's drawing
--- (TabletLayout.topFace) lies on that face along its long side, the face less Kit.Food.Tablet.FrameInset all round.
+-- constructor by FoodModels.builderOf), and a framed constructor leaves its builder's model unmoved at identity
+-- and places it on the Building otherwise; each model has parts, every one decor (anchored, no collision, touch or
+-- shadow); the glasses' and bottles' Liquid fills and empties (setFill); the banchan's levels hide and show (setLevel);
+-- every footprint kind gives a positive radius; the tablet's Screen lies on its slab, its Top the landscape lit face,
+-- and the screen's drawing (TabletLayout.topFace) follows its long side with Kit.Food.Tablet.FrameInset all round.
 -- Prints "ALL PASS" or the failures; errors on a failure.
 
 local failures = {}
@@ -144,14 +144,30 @@ for _, mod in { "FoodMeat", "FoodDishes", "FoodDrinks", "FoodPot", "FoodDevices"
 		" (missing " .. table.concat(missing, ", ") .. ")" else ""))
 end
 
--- at today's frame the facade moves nothing: a framed constructor builds what its composed module builds
+-- The site frame exercises the identity path. On the Building, the same plate belongs on the table entry's pivot.
 do
-	local FoodDishes = requireModule(foodModules.FoodDishes)
-	local viaFacade = FoodModels.plate(new("Model"), 12.5, -40.25, 3, 30)
-	local direct = FoodDishes.plate(new("Model"), 12.5, -40.25, 3, 30)
-	local n1, sig1 = signature(viaFacade.model)
-	local n2, sig2 = signature(direct.model)
+	local x, y, z, yaw = 12.5, -40.25, 3, 30
+	local function plate(make)
+		return make(new("Model"), x, y, z, yaw).model
+	end
+	local direct = plate(requireFood(foodModules.FoodDishes).plate)
+	local building = KitM.Building
+	KitM.Building = KitM.Site
+	local identity = plate(FoodModels.plate)
+	KitM.Building = building
+	local n1, sig1 = signature(identity)
+	local n2, sig2 = signature(direct)
 	check(n1 > 0 and n1 == n2 and sig1 == sig2, "at the identity frame a framed constructor's model is unmoved")
+
+	local pivot = requireFood(foodModules.TableItems).pivot(x, y, z, yaw)
+	direct:PivotTo(pivot)
+	local placed = plate(FoodModels.plate)
+	local n3, sig3 = signature(placed)
+	local _, expected = signature(direct)
+	check(
+		n3 == n2 and sig3 == expected and v3(placed:GetPivot().XVector) == v3(pivot.XVector),
+		"on the Building the framed plate matches its table entry's position and yaw"
+	)
 end
 
 -- ---------------------------------------------------------------- the existing models
@@ -1027,12 +1043,12 @@ do
 		return if v.X >= v.Y and v.X >= v.Z then "X" elseif v.Z >= v.Y then "Z" else "Y"
 	end
 	local function extent(model)
+		-- The recipe takes a world pivot, the parts builder a plate pose. Measure along each cut's own axes.
+		local pivot = model:GetPivot()
 		local lo, hi = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
-		for _, d in methods.GetDescendants(model) do
-			if BASEPART[d.ClassName] then
-				local at, h = d.CFrame.Position, d.Size / 2
-				lo, hi = lo:Min(at - h), hi:Max(at + h)
-			end
+		for _, d in partsOf(model) do
+			local at, h = pivot:PointToObjectSpace(d.CFrame.Position), d.Size / 2
+			lo, hi = lo:Min(at - h), hi:Max(at + h)
 		end
 		return hi - lo
 	end

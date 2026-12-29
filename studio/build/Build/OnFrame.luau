@@ -76,6 +76,11 @@ local PLACELESS: { string } = table.freeze({
 	DOOR.SwingTime,
 	DOOR.AutoClose,
 	BuildNames.Doors.Opens,
+	-- GUST doors use portal-relative pivots and scalar dimensions in studs.
+	BuildNames.OperationsDoor.Attr.Open,
+	BuildNames.OperationsDoor.Attr.Travel,
+	BuildNames.OperationsDoor.Attr.Clear,
+	BuildNames.OperationsDoor.Attr.Radius,
 	-- the music rooms' script and its zone and door references
 	MUSIC.Interval,
 	MUSIC.Fade,

@@ -171,9 +171,9 @@ local function spotsOf(kit: any): { [string]: any }
 		local x, y, z = BuildingFrame.plateToWorld(l.frame, t.x, t.y, l.z)
 		spots[key] = { X = x, Y = y, Z = z }
 	end
-	for _, t in kit.Lifts.ExtraTeleports do
-		if t.teleport ~= nil then
-			spots[t.key] = t.teleport
+	for _, extra in kit.Lifts.ExtraTeleports do
+		if extra.teleport ~= nil then
+			spots[extra.key] = extra.teleport
 		end
 	end
 	return spots
@@ -293,6 +293,34 @@ end)
 
 -- ---------------------------------------------------------------- Kit with the context plan: the Hanmadang stops
 local FLOOR_KEY, ENTRY_KEY = "Hanmadang_FLOOR", "Hanmadang_ENTRY"
+test("staff targets follow built house lobbies, with the other groups unchanged", function()
+	local panel, lifts = live.Atmosphere.Panel, live.Lifts
+	local published = {
+		keys = split(panel.Teleports),
+		labels = split(panel.TeleportLabels),
+		groupOf = split(panel.TeleportGroupOf),
+	}
+	local floors = { lifts.LOWER, lifts.MAIN }
+	local function checkHouse(expected: string?)
+		local out = TeleportTargets.available(published, lifts.TeleportGroup.Moonlight, floors)
+		local accepted = TeleportTargets.landable(out.keys, spotsOf(live))
+		eq(StaffRules.cue(accepted, lifts.Narae), expected, "panel")
+		eq(StaffRules.word(accepted, lifts.Narae), expected, "/tp")
+		eq(StaffRules.cue(accepted, lifts.STREET), nil, "no street lobby")
+		eq(StaffRules.cue(accepted, lifts.MAIN), lifts.MAIN, "restaurant")
+		eq(StaffRules.cue(accepted, FLOOR_KEY), FLOOR_KEY, "stadium")
+		for i, key in out.keys do
+			local j = assert(table.find(published.keys, key))
+			eq(out.labels[i], published.labels[j], "label for " .. key)
+			eq(out.groupOf[i], published.groupOf[j], "group for " .. key)
+		end
+	end
+	checkHouse(nil)
+	if live.DataCentre.Enabled then
+		table.insert(floors, lifts.Narae)
+		checkHouse(lifts.Narae)
+	end
+end)
 -- the extra target with this key
 local function stopOf(key: string): any
 	for _, t in live.Lifts.ExtraTeleports do
