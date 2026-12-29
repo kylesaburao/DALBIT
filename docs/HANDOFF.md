@@ -47,6 +47,7 @@ CLAUDE.md's "Architecture map" lists the code folders, the gates, the plan sourc
 | Phase working notes | [`detail-notes/`](detail-notes/), [`lighting-sound-notes.md`](lighting-sound-notes.md), [`context-notes.md`](context-notes.md), [`structural-lock-notes.md`](structural-lock-notes.md) | Per phase: records (`5c1.md` with every value, `6e.md`, `5d/`), the writers' reports and briefs (`5c1-briefs/`), test tools and data (`5c1-tools/`), surveys (`surveys/`, `layout-survey/`), tools (`tools/`), the Rojo setup (`detail-notes/rojo-setup.md`). Superseded proposals in them are history. |
 | Deferred patches | [`patches/`](patches/) | `lower-floor-underlay.md`: the approved dark-underlay fix for the pale floor joints, not applied (README §19). |
 | Brand identity (MOONLIGHT: HWA, UMBRA, ECLIPSE) | [`BRAND.md`](BRAND.md) | The user's brand document; how it maps onto the plan is DECISIONS "Brand". |
+| 나래 NARAE and the GUST data centre | [Design record](detail-notes/narae-data-centre-design.md) | Future destination. Owner decisions, facility studies, visitor experience and runtime reporting concept. |
 | Chronological record to 5c2 | [`SESSION-LOG.md`](SESSION-LOG.md) | Every user request, in order, and what was done; camera positions of the early captures. No longer kept. |
 | How the plan evolved | [`PLAN-EVOLUTION.md`](PLAN-EVOLUTION.md) | The five early layout options, C2, C3, and each later revision. |
 | Phase dashboard | https://claude.ai/artifact/6bVrYoKWYz5KAkD19gppX6 | Sources and update recipe in [`dashboard/`](dashboard/README.md). |
