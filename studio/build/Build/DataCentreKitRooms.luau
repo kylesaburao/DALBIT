@@ -170,4 +170,19 @@ end
 
 KitRooms.Lounges = table.freeze(lounges())
 
+-- Both canopy suspenders and frame pickups share these window-local axes.
+KitRooms.CanopyInsetRod = 0.12
+function KitRooms.canopyPins(raft: { number }): { Point }
+	local pins: { Point } = {}
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			table.insert(pins, {
+				x = raft[1] + sx * (raft[3] / 2 - KitRooms.CanopyInsetRod),
+				y = raft[2] + sy * (raft[4] / 2 - KitRooms.CanopyInsetRod),
+			})
+		end
+	end
+	return pins
+end
+
 return table.freeze(KitRooms)
