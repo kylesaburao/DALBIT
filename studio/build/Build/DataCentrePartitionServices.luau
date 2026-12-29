@@ -29,7 +29,8 @@ local FLANGE = 0.071
 local SCREWS = 8
 local FACETS = SCREWS * 3
 local LABEL = 0.141
-local BROW = 0.204
+local RELIEF = K.Detail.COPLANAR_SET * M
+local BROW = 0.204 - RELIEF -- drop the hood to clear the sloping pickup at the visor lip
 local HEAD = 0.006
 local BOLT_CIRCLE = 0.059
 local key: { [string]: N.Finish } = table.freeze({
@@ -206,7 +207,7 @@ local function canopy(parent: Instance, cf: CFrame, mouth: number, hood: number)
 	local lens = 0.004
 	place(parent, cf, block("TaskHood", P.Fin, 0, BROW, breadth, thickness, FACE, hood))
 	place(parent, cf, block("Diffuser", P.Glow, 0, BROW - (thickness + lens) / 2, mouth, lens, FACE, hood))
-	place(parent, cf, block("Visor", P.Grate, 0, BROW - lens / 2, breadth, thickness + lens, hood, hood + HEAD / 2))
+	place(parent, cf, block("Visor", P.Grate, 0, BROW - lens / 2, breadth, thickness + lens, hood, hood + RELIEF))
 end
 
 local function legend(parent: Instance, cf: CFrame, id: string)
@@ -232,7 +233,7 @@ local function legend(parent: Instance, cf: CFrame, id: string)
 	place(
 		parent,
 		cf,
-		block("CircuitKey", key[id], width / 2 - HEAD, LABEL, HEAD, 0.035, FACE + HEAD, FACE + HEAD * 1.5)
+		block("CircuitKey", key[id], width / 2 - HEAD, LABEL, HEAD, 0.035, FACE + HEAD, FACE + HEAD + RELIEF)
 	)
 end
 
@@ -277,7 +278,7 @@ local function cassette(parent: Instance, dies: Stockroom, run: Layout.Run, grou
 	for _, face in BOTH do
 		-- The transverse pickup rod climbs across this brow. Recess its
 		-- visor against the diffuser and keep the throat at full depth.
-		local hood = if not run.alongU and face > 0 then FACE + 0.004 else Stock.Projection - HEAD
+		local hood = if not run.alongU and face > 0 then FACE + 0.004 else Stock.Projection - RELIEF
 		local name = shell .. "Face"
 		if not dies[name] then
 			dies[name] = casing(width)
