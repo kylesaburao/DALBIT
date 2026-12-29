@@ -95,7 +95,15 @@ export type BuildNames = {
 			LeftPulley: string,
 			RightPulley: string,
 		},
-		Attr: { Travel: string, Clear: string, Radius: string, Open: string, Motion: string },
+		Attr: {
+			Travel: string,
+			Clear: string,
+			Radius: string,
+			Open: string,
+			Motion: string,
+			Enclosed: string,
+			Single: string,
+		},
 	},
 	-- the Building's sound folder (Systems.Sound): its zone models (PlaceNames.SoundPrefix .. zone), each sound's
 	-- AudioFader (key .. FaderSuffix) and AudioFilter (key .. FilterSuffix), and the walla level the house writes on a
@@ -401,6 +409,8 @@ local BuildNames: BuildNames = table.freeze({
 			Radius = "BeltRadius",
 			Open = "OpenPose",
 			Motion = "DoorMotion",
+			Enclosed = "EnclosedPockets",
+			Single = "SingleLeaf",
 		}),
 	}),
 	Sound = table.freeze({
