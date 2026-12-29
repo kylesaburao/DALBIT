@@ -21,8 +21,38 @@ Lifts 622, Racks 107,047 and Lights 191. All 12,512 structural locks
 matched and 246 enabled lights had positive brightness. Six GUST
 tower elements add 45 parts net. Against the MOONLIGHT Edit survey
 of 408,473 parts including Terrain, that projects to 531,875 parts. The
-projection excludes runtime additions. See the
-[area record](builders/b1.md) for the trial scope and remaining checks.
+projection excludes runtime additions.
+
+The attached TestPlace2 Edit trials used the same 1,694 cabinets in
+123 runs. The counts below cover `Building.DataCentre` alone.
+
+| Revision | Anchored parts | Included unions | Enabled lights |
+| --- | ---: | ---: | ---: |
+| Round two `655e0ab3c` | 123,357 | 89,782 | 246 |
+| Round three `28f706cdd` | 62,997 | 45,573 | 165 |
+| Round four `a622930c7` | 63,238 | 45,884 | 164 |
+
+At `28f706cdd` the counts were Frame 3,096, Decks 3,467, Rooms 3,148,
+Lifts 694, Racks 52,482 and Lights 110. Union collision fidelity was Hull
+on 45,205 and Box on 368. There were 7,274 structural locks and 131 lights
+with shadows. Of 131 seats, W1–W5 held 23, 20, 22, 32 and 16 respectively
+(113 total), Operations 12, Engineering four and Lifts two. All 16 lift
+leaves matched and the largest drift across eight seams was 0.000031 stud.
+
+At `a622930c7` the native counts matched the offline totals. Frame had
+3,096 parts, Decks 3,690 (548 unions), Rooms 3,171 (573), Lifts 690,
+Racks 52,481 (44,763) and Lights 110. The trial retained 131 seats,
+with 7,486 structural locks and 130 shadowed lights. The same whole-place
+estimate gives 471,756 parts before runtime additions.
+
+Across the hall, the 12-sample median Edit frame interval measured
+110.08, 52.918 and 47.191 ms in rounds two through four. Scene triangles
+fell from 248,679,774 to 106,257,495. Wide views remain expensive. Looking
+in from the lounge took 54.088 ms in round four, up from 52.134 ms in
+round three. See the [camera report](reviews/91-edit-camera.md) for all
+directions and the separate round-two Play run. The [area record](builders/b1.md)
+tracks pending checks. Round three had no Play run. The director's round-four
+night Play check is open. No MOONLIGHT rebuild or publication is recorded.
 
 ## The live numbers
 

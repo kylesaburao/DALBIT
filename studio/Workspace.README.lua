@@ -9666,19 +9666,28 @@ Structure   Building.DataCentre.Frame takes the lower column heads and
             restaurant mega-deck stay intact. Only the house core
             retains the restaurant bearing, +30 degrees on the upper
             grid. Lifts holds its lobby and the separate upper-grid
-            shuttle shaft. The machine floor has no house landing.
+            shuttle shaft. The house core presents a continuous oak
+            wall at rack level, without a landing, door trim or signs.
+            Car N keeps its own landing and controls on both levels.
+Operations  Four steel hangers fork into the roof frame. Collars and
+            through bolts secure the joints. Paired flanged girders,
+            transverse heads and joists carry the room above the
+            engineering tables. The curved glazing follows the rounded
+            steel and oak edges of the floor and roof. Keep both
+            portals clear through the room.
 Walk        Use full-width open grating on every suspended walkway,
             including short runs, turns, junctions, crossings, bridge
             links, approaches and the lift apron (brief 91 item 8).
-            Keep the view through the bars clear from above and below.
+            DataCentreDecks groups the bearing bars and cross ties in
+            separate unions. Keep sightlines open above and below.
             Retain narrow supports and edge guards. Leave out solid
             infill, centre plates and underlying slabs. Use invisible
             collision only where needed for continuous footing.
             Operations and the lounges have separate floors.
             Each stair descent has a rest between flights and a smooth
-            walking slope through the visible treads. Rooms furnishes
-            Operations, the engineering tables below and the lounges.
-            W1 through W5 have dedicated
+            walking slope through the visible treads.
+Rooms       Rooms furnishes Operations, the engineering tables below
+            and the window lounges. W1 through W5 have dedicated
             machines for coffee, cold brew, hot tea, cocoa and barley
             tea respectively. Terminals and machines are physical
             fixtures only. Lift service is independent of the assistant.
@@ -9688,6 +9697,11 @@ Outlooks    seoul-facades uses the same study windows to cut the
 Plant       Racks clones compute, network and storage cabinets from
             native Parts and unions batched by finish, using stock
             materials. DataCentreLayout supplies the runs and cabinet
-            schedule. DataCentreRackPlant builds the feeds and cooling
-            equipment.
+            schedule. Keep the individual fibre paths in the grouped
+            geometry. DataCentreRackPlant builds the feeds, switch
+            banks and cooling equipment.
+Lights      DataCentreLight places area lights in Lights and attaches
+            task lighting to fixtures in Rooms and Lifts. Adjust output
+            and reach on local instances only. Keep shared presets,
+            global Lighting and the sky cycle unchanged.
 ]==]
