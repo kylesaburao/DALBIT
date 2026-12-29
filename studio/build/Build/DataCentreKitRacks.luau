@@ -302,10 +302,14 @@ local function overhead(groups: { Group }, top: number)
 	local opticalBranch = batch(groups, "Breakouts", "Ceramic")
 	local ceramic = batch(groups, "TrunkWhite", "Ceramic")
 	local contrast = batch(groups, "TrunkAccent", BRASS)
+	local key = batch(groups, "BusKey", "Celadon")
 	local base = top - R.Rail
 	for i, side in R.Sides do
 		local bands = batch(groups, "Sleeves" .. R.Feed[i], R.Insulators[i])
 		local v = side * R.Shoulder
+		-- Ceramic identification tiles on the outer flanks of the two graphite carriers.
+		local stripe = if side < 0 then key else ceramic
+		box(stripe, 0, v + side * (R.Rail + R.Plate) / 2, top - R.Rim, 2 * R.Rail, R.Plate, R.Rim)
 		box(body, 0.05, v, base - 0.071, 0.32, 0.192, 0.142)
 		box(power, 0.05, v + 0.099, base - 0.071, 0.25, 0.017, 0.106)
 		box(bands, 0.07, v + 0.11, base - 0.071, 0.104, 0.005, 0.024)
@@ -345,11 +349,15 @@ local function overhead(groups: { Group }, top: number)
 	box(body, R.Branch, receive, 2.597, 0.127, 0.19, 0.198)
 	box(ladder, R.Branch, F - 0.363, 2.66, 0.091, 0.03, 0.13)
 	box(body, R.Branch, R.Tray, z + 0.067, 0.151, 0.238, 0.04)
+	local tracer = batch(groups, "BreakoutAccent", contrast.finish)
 	for j = 0, 3 do
 		local u = 0.397 - j * 0.022
 		pipe(ladder, u, R.Tray, z + 0.087, u, R.Tray, 2.89, 0.01)
 		pipe(ladder, u, receive, 2.696, u, receive, 2.74, 0.01)
-		local add = path(opticalBranch, 0.0076, u, R.Tray, 2.88)
+		if j == 0 then
+			pipe(key, u, receive, 2.74, u, receive, 2.74 + R.Rim, 0.01)
+		end
+		local add = path(if j == 0 then tracer else opticalBranch, 0.0076, u, R.Tray, 2.88)
 		arc(add, function(a)
 			return u, R.Tray - 0.084 * (1 - math.cos(a)), 2.886 + 0.084 * math.sin(a)
 		end, 5)
@@ -504,7 +512,7 @@ end
 
 -- Origin on the outside face of the cheek. Bring the paired water mains
 -- through the low kick plate and down through individual floor glands.
-function R.endTrim(side: number): { Group }
+function R.endTrim(side: number, cheek: number): { Group }
 	local groups: { Group } = {}
 	local k = R.End
 	local base, half = R.Height - k.PlateHeight, R.Depth / 2
@@ -566,13 +574,13 @@ function R.endTrim(side: number): { Group }
 		local collar = if R.Insulators[i] == inlay.finish
 			then inlay
 			else batch(groups, "FloorGland" .. R.Feed[i], R.Insulators[i])
-		local add = path(steel, k.Jacket, 0, main.y, main.height)
+		local add = path(steel, k.Jacket, -side * (cheek - k.PlateDepth), main.y, main.height)
 		arc(add, function(a)
 			return side * (k.Tongue + k.Elbow * math.sin(a)), main.y, main.height - k.Elbow * (1 - math.cos(a))
 		end, 4)
-		local length = main.height - k.Elbow
-		add(side * u, main.y, length / 2)
-		pipe(collar, side * u, main.y, 0, side * u, main.y, math.min(length, k.Socket), k.Ring / 2)
+		local gland = math.min(main.height - k.Elbow, k.Socket)
+		add(side * u, main.y, gland / 2)
+		pipe(collar, side * u, main.y, 0, side * u, main.y, gland, k.Ring / 2)
 	end
 	return groups
 end
@@ -631,6 +639,42 @@ function R.switchFace(sign: number): { Group }
 	for j = 1, k.Vents do
 		box(sheet, x / 2, 0, j * k.Skin + k.Skin, k.Skin, w, k.Skin / 2)
 	end
+	return groups
+end
+
+-- One swept return per pump. Sleeve both tangent points and the branch at the header.
+function R.pumpReturn(side: number): { Group }
+	local k = R.Plant
+	local groups: { Group } = {}
+	local line = batch(groups, "Return", if side > 0 then STEEL else BRASS)
+	local bend, h, x = 2 * k.ReturnPipe, k.BusHeight, side * k.Offset
+	local add = path(line, k.Pipe, 0, 0, R.Height / 2)
+	arc(add, function(a)
+		return side * bend * (1 - math.cos(a)), 0, h - bend * (1 - math.sin(a))
+	end, 8)
+	add(x, 0, h)
+	pipe(line, 0, 0, h - bend - k.Skin, 0, 0, h - bend, k.ReturnPipe)
+	pipe(line, side * bend, 0, h, side * (bend + k.Skin), 0, h, k.ReturnPipe)
+	pipe(line, x, -k.Flange, h, x, k.Flange, h, k.ReturnPipe)
+	return groups
+end
+
+-- Raise a lip over the recessed tray. The drawer reveals and pull sit
+-- below the push bar, within the overhang at the handle end.
+function R.cartTrim(): { Group }
+	local k = R.Plant
+	local groups: { Group } = {}
+	local trim = batch(groups, "TrayRim", STEEL)
+	local edge = batch(groups, "DrawerEdges", BLACK)
+	local w, h, y = k.CartWidth - 2 * k.Skin, k.CartHeight, -k.CartLength / 2
+	local lip = h + R.Step - R.Rim
+	for _, s in R.Sides do
+		box(trim, s * (w - R.Rim) / 2, 0, lip, R.Rim, R.Depth, 2 * R.Rim)
+		box(trim, 0, s * (R.Depth - R.Rim) / 2, lip, w - 2 * R.Rim, R.Rim, 2 * R.Rim)
+		box(edge, 0, y + k.Skin / 2 - R.Plate / 2, h - R.Step + s * k.Skin, w, R.Plate, R.Rim)
+		box(trim, s * k.Skin, y + k.Skin / 4, h - R.Step, R.Rim, k.Skin / 2, R.Rim)
+	end
+	box(trim, 0, y + R.Rim / 2, h - R.Step, 2 * k.Skin, R.Rim, R.Rim)
 	return groups
 end
 

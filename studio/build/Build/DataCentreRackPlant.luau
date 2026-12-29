@@ -97,11 +97,24 @@ local function switchgear(parent: Instance, name: string, area: Area, code: Sign
 	cap:Destroy()
 end
 
-local function trolley(parent: Instance, x: number, y: number)
+local function trolley(parent: Instance, x: number, y: number, assemble: Assemble)
 	local w, l, h = K.CartWidth, K.CartLength, K.CartHeight
 	local cart = N.model(parent, "ServiceCart")
 	cart.WorldPivot = N.cf(x, y, 0)
-	N.boxAt(cart, "ToolChest", x, y, h / 2 + K.Skin, w, l, h - 2 * K.Skin, 0, P.Fin)
+	local recess = K.Skin / 2
+	N.boxAt(
+		cart,
+		"ToolChest",
+		x,
+		y + recess / 2,
+		h / 2 + K.Skin - R.Rim / 2,
+		w,
+		l - recess,
+		h - 2 * K.Skin - R.Rim,
+		0,
+		P.Fin
+	)
+	N.boxAt(cart, "Worktop", x, y, h - R.Rim / 2, w, l, R.Rim, 0, P.Fin)
 	local handle = y - l / 2 + K.Skin / 2
 	local grip = w / 2 - K.Skin / 2
 	N.tube(cart, "PushBar", x - grip, handle, h + K.Wheel, x + grip, handle, h + K.Wheel, R.Grommet, P.Oak, DETAIL)
@@ -114,7 +127,12 @@ local function trolley(parent: Instance, x: number, y: number)
 			N.tube(cart, "Castor", u, v, K.Skin, u + side * K.Skin, v, K.Skin, K.Skin, P.Hood, DETAIL)
 		end
 	end
-	N.boxAt(cart, "SpareDrawer", x, y, h + R.Step / 2, w - 2 * K.Skin, R.Depth, R.Step, 0, P.Grate)
+	local tray = R.Step - 2 * R.Rim
+	N.boxAt(cart, "SpareDrawer", x, y, h + tray / 2, w - 2 * K.Skin, R.Depth, tray, 0, P.Grate)
+	local trim = assemble(R.cartTrim(), Instance.new("Model"))
+	trim.Name = "CartTrim"
+	trim:PivotTo(N.cf(x, y, 0))
+	trim.Parent = cart
 	for i = 1, K.Vents do
 		local u = x + (i - (K.Vents + 1) / 2) * K.Skin
 		N.boxAt(
@@ -138,7 +156,6 @@ local function pump(bay: Instance, template: Model, run: Bank, y: number, side: 
 	local x, z = run.centre, R.Height / 2
 	local metal = if side > 0 then P.Stainless else P.Brass
 	N.cylinder(bay, "Pump", x, y, K.Skin + R.Grommet, z - R.Grommet, K.Wheel, P.Grate)
-	N.cylinder(bay, "Riser", x, y, z, K.BusHeight, K.Pipe, metal, DETAIL)
 	N.cylinder(bay, "Strainer", x, y, z, z + K.Panel, K.Flange, P.Fin, DETAIL)
 	local tap = z + 2 * K.Panel
 	N.tube(bay, "Stem", x, y, tap, x + K.Panel, y, tap, K.Skin, metal, DETAIL)
@@ -149,14 +166,14 @@ local function pump(bay: Instance, template: Model, run: Bank, y: number, side: 
 	trim:PivotTo(N.cf(x, y, 0))
 	trim.Parent = bay
 	N.tube(bay, "ColdLeg", run.axis, y, z / 2, x, y, z / 2, K.ReturnPipe, metal, DETAIL)
-	N.tube(bay, "Return", run.axis, y, K.BusHeight, x, y, K.BusHeight, K.Pipe, metal, DETAIL)
 end
 
 local function cooling(parent: Instance, area: Area, assemble: Assemble)
 	local bay = N.model(parent, "HeatExchange")
-	local template = assemble(R.pumpTrim(), Instance.new("Model"))
-	template.Name = "PumpTrim"
+	local controls = assemble(R.pumpTrim(), Instance.new("Model"))
+	controls.Name = "PumpTrim"
 	for j, side in R.Sides do
+		local template = assemble(R.pumpReturn(side), controls:Clone())
 		local run = R.bank(area, side)
 		header(bay, run, side)
 		local x = run.axis
@@ -187,8 +204,9 @@ local function cooling(parent: Instance, area: Area, assemble: Assemble)
 				N.tube(bay, "PlateLoop", x, y, z, run.centre, y, z, K.ReturnPipe, P.Fin, DETAIL)
 			end
 		end
+		template:Destroy()
 	end
-	template:Destroy()
+	controls:Destroy()
 	local run = R.bank(area, 1)
 	local v = run.first + (K.Tanks - 1) * K.Pitch / 2
 	local u = run.centre
@@ -210,7 +228,7 @@ local function cooling(parent: Instance, area: Area, assemble: Assemble)
 		)
 	end
 	local work = run.bench
-	trolley(bay, run.axis, work)
+	trolley(bay, run.axis, work, assemble)
 	for i = 1, K.Pumps do
 		local bin = u + (i - (K.Pumps + 1) / 2) * K.Panel
 		N.boxAt(bay, "LeadBin", bin, work, K.Skin + K.Panel / 2, K.Panel - R.Rim, K.CartWidth, K.Panel, 0, P.Grate)

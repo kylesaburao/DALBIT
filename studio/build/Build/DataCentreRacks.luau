@@ -125,18 +125,8 @@ local function distribution(parent: Instance, station: Model, u: number, stop: n
 	local bottom = TOP - R.Rail
 	for i, side in R.Sides do
 		local y = v + side * R.Shoulder
-		local beam = N.box(
-			parent,
-			"Bus" .. R.Feed[i],
-			u,
-			y - R.Rail / 2,
-			bottom,
-			stop,
-			y + R.Rail / 2,
-			TOP,
-			if side > 0 then P.Brass else P.Stainless,
-			DETAIL
-		)
+		local beam =
+			N.box(parent, "Bus" .. R.Feed[i], u, y - R.Rail / 2, bottom, stop, y + R.Rail / 2, TOP, P.Grate, DETAIL)
 		for _, face in { Enum.NormalId.Right, Enum.NormalId.Left } do
 			code(beam, R.Feed[i], face)
 		end
@@ -150,7 +140,7 @@ local function distribution(parent: Instance, station: Model, u: number, stop: n
 			R.Pitch / 2,
 			2 * R.Shoulder - R.Rail,
 			R.Plate,
-			0,
+			if side < 0 then 180 else 0,
 			P.Fin,
 			DETAIL
 		)
@@ -283,8 +273,9 @@ end
 local function build(parent: Instance, sample: boolean)
 	local templates: Templates = { cabinets = {}, ends = {}, station = assemble(R.station(TOP), Instance.new("Model")) }
 	templates.station.Name = "Hanger"
+	local cheek = R.run(Plan.rows[1], Plan.counts[1]).cheek
 	for _, side in R.Sides do
-		local trim = assemble(R.endTrim(side), Instance.new("Model"))
+		local trim = assemble(R.endTrim(side, cheek), Instance.new("Model"))
 		trim.Name = "EndPanel"
 		templates.ends[side] = trim
 	end

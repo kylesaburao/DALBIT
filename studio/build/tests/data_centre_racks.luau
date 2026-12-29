@@ -92,14 +92,37 @@ local function checkDetail(groups: { R.Group }, left: number, right: number, dep
 	end
 end
 local k = R.Plant
+local cheek = R.run(Plan.rows[1], Plan.counts[1]).cheek
+local function checkEnds(side: number)
+	local edge, start = side * R.End.PlateDepth, -side * (cheek - R.End.PlateDepth)
+	local groups = R.endTrim(side, cheek)
+	checkDetail(groups, math.min(edge, start), math.max(edge, start), R.Depth, top)
+	for _, main in R.Mains do
+		local u, h = start, main.height
+		local gland = 0
+		for _, g in groups do
+			for _, p in g.parts do
+				if p.v == main.y and p.r == R.End.Jacket then
+					assert(math.abs(p.u - u) < epsilon and math.abs(p.h - h) < epsilon, "Open water main")
+					u, h = p.u + p.du, p.h + p.dh
+				elseif p.v == main.y and p.r == R.End.Ring / 2 then
+					assert(math.abs(p.u - u) < epsilon and p.h == 0, "Floor gland misses main")
+					gland = p.dh
+				end
+			end
+		end
+		assert(h > 0 and h < gland, "Water main does not seat inside gland")
+	end
+end
 local wall = R.Utility.Wall
 assert(k.BusHeight + k.BusRadius < Plan.plant_height[2], "Headers exceed enclosure")
 assert(k.FinTop < k.BusHeight - k.BusRadius, "Top fins collide with bus")
 checkDetail(R.cap(), -k.PanelWidth / 2, k.PanelWidth / 2, k.PanelDepth, k.BusHeight - k.BusRadius)
 assert(#R.cap()[2].parts == k.Fins, "Incomplete heat sink")
 for i, side in R.Sides do
-	local edge = side * R.End.PlateDepth
-	checkDetail(R.endTrim(side), math.min(edge, 0), math.max(edge, 0), R.Depth, top)
+	checkEnds(side)
+	local reach = k.Offset + k.ReturnPipe
+	checkDetail(R.pumpReturn(side), -reach, reach, k.Pitch, Plan.plant_height[2])
 	local area = Plan.plant[R.Feed[i]]
 	local run = R.bank(area, -side)
 	local room = (area[3][1] - area[1][1]) / 2 - wall - k.Offset
@@ -124,6 +147,7 @@ for i, side in R.Sides do
 	)
 end
 checkDetail(R.pumpTrim(), k.Tank - k.Offset, k.Offset - k.Tank, k.Pitch, R.PlantTop)
+checkDetail(R.cartTrim(), -k.CartWidth / 2, k.CartWidth / 2, k.CartLength, k.CartHeight + R.Step)
 assert(k.Pumps * k.Panel / 2 <= k.Offset - k.CartWidth / 2, "Lead bins overlap trolley")
 
 local parts = 0
@@ -166,6 +190,9 @@ for _, kind in R.Kinds do
 		"Rear drawer hardware"
 	)
 	assert(finish.SleevesA ~= finish.SleevesB, "Tap feeds are indistinguishable")
+	assert(finish.BusKey == "Celadon" and finish.TrunkWhite == "Ceramic", "Wrong bus stripe")
+	assert(finish.TrunkAccent == finish.BreakoutAccent, "Branch tracer does not match trunk")
+	assert(batches.Breakouts == 3 * batches.BreakoutAccent, "Wrong branch key")
 	assert(finish.SleevesA == finish.Seals1 and finish.SleevesB == finish.Seals2, "Mismatched sleeve key")
 	for i = 1, R.Drawers do
 		assert(batches["Ivory" .. i] == 3 * batches["Accent" .. i], "Missing parallel strands")
@@ -186,6 +213,7 @@ for i, rect in Plan.rows do
 	local count = Plan.counts[i]
 	local run = R.run(rect, count)
 	assert(run.cheek > R.End.PlateDepth, "End plate projects beyond cheek")
+	assert(math.abs(run.cheek - cheek) < epsilon, "Shared end trim misses main")
 	checkDetail(R.station(top), -run.cheek, run.cheek, R.Depth, top)
 	assert(math.abs(run.start + count * R.Pitch - run.stop) < epsilon, "Pitch leaves a gap at row end")
 	assert(math.abs(run.middle - R.Depth / 2 - rect[2]) < epsilon, "Rear depth mismatch")
