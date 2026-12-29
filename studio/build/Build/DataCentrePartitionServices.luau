@@ -266,7 +266,9 @@ end
 
 local function cassette(parent: Instance, dies: Stockroom, run: Layout.Run, group: Services.Cassette)
 	local centre = group.station
-	local m = N.model(parent, string.format("%s %.2f", run.name, centre))
+	local identity = string.format("%s %.2f", run.name, centre)
+	assert(parent:FindFirstChild(identity) == nil, "Duplicate service cassette " .. identity)
+	local m = N.model(parent, identity)
 	local width = group.cut.hi - group.cut.lo
 	local shell = string.format("Shell%.3f", width)
 	if not dies[shell] then
@@ -276,9 +278,9 @@ local function cassette(parent: Instance, dies: Stockroom, run: Layout.Run, grou
 	end
 	stamp(m, pose(run, centre, group.height, 0), dies[shell])
 	for _, face in BOTH do
-		-- The transverse pickup rod climbs across this brow. Recess its
+		-- The south pickup rod climbs across the brow. Recess its
 		-- visor against the diffuser and keep the throat at full depth.
-		local hood = if not run.alongU and face > 0 then FACE + 0.004 else Stock.Projection - RELIEF
+		local hood = if not run.alongU and centre < 0 and face > 0 then FACE + 0.004 else Stock.Projection - RELIEF
 		local name = shell .. "Face"
 		if not dies[name] then
 			dies[name] = casing(width)
@@ -299,12 +301,13 @@ local function cassette(parent: Instance, dies: Stockroom, run: Layout.Run, grou
 	end
 end
 
-local function build(parent: Instance)
-	local root = N.model(parent, "Services")
+local function install(root: Instance, sets: { { Layout.Run } })
 	local dies: Stockroom = {}
-	for _, run in Layout.runs do
-		for _, group in Services.cassettes(run) do
-			cassette(root, dies, run, group)
+	for _, runs in sets do
+		for _, run in runs do
+			for _, group in Services.cassettes(run) do
+				cassette(root, dies, run, group)
+			end
 		end
 	end
 	for _, die in dies do
@@ -313,4 +316,15 @@ local function build(parent: Instance)
 		end
 	end
 end
-return table.freeze({ build = build })
+
+local function build(parent: Instance)
+	install(N.model(parent, "Services"), { Layout.runs, Services.extensions })
+end
+
+-- Incremental construction receives the five existing cassettes in their
+-- construction frame. Only the inner continuations need new hardware.
+local function extensions(existingServices: Instance)
+	install(existingServices, { Services.extensions })
+end
+
+return table.freeze({ build = build, extensions = extensions })
