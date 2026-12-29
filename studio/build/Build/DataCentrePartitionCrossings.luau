@@ -52,4 +52,23 @@ local south: Layout.Run = table.freeze({
 	negative = s.negative,
 })
 
-return table.freeze({ north = north, south = south, runs = table.freeze({ north, south }) })
+-- The independent door on the east stair rest parks north. Its station,
+-- support limits and hall labels stay in +V here for the rails and wall.
+local rest: Layout.Gate = table.freeze({
+	code = "S03",
+	station = station(Plan.stairs),
+	floor = Plan.walkwayLevels.top / 2,
+	head = Plan.walkwayLevels.top / 2 + walk.head - walk.floor,
+})
+local stair: Layout.Run = table.freeze({
+	name = s.name,
+	alongU = false,
+	line = 7.08, -- between the operations cradle and the upper promenade
+	lo = rest.station - Layout.header(s, 1),
+	hi = rest.station + Layout.header(s, -1),
+	gates = table.freeze({ rest }),
+	positive = s.positive,
+	negative = s.negative,
+})
+
+return table.freeze({ north = north, south = south, stair = stair, runs = table.freeze({ north, south }) })
