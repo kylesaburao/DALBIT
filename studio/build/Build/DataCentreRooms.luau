@@ -62,10 +62,7 @@ local function hanji(m: Model, moulds: Joinery.Stock, x: number, y: number, low:
 	N.cylinder(m, "Cord", x, y, top, K.Canopy, 0.009, P.Grate, DECOR)
 	local globe = N.boxAt(m, Fixture.Hanji, x, y, low + r, 2 * r, 2 * r, 2 * r, 0, P.Glow, DECOR) :: Part
 	globe.Shape = Enum.PartType.Ball
-	local bands = moulds.bands:Clone()
-	bands.Size = bands.Size * (r / SCALE)
-	bands.CFrame = N.cf(x, y, low + r) * CFrame.Angles(0, 0, math.pi / 2)
-	bands.Parent = m
+	Joinery.binding(m, moulds, globe)
 	N.cylinder(m, "Finial", x, y, low - 0.02, low + 0.012, r / 4, P.Brass, DECOR)
 	N.cylinder(m, "Lampholder", x, y, top - 0.012, top + 0.04, r / 4, P.Fin, DECOR)
 end

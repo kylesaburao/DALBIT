@@ -27,16 +27,21 @@ local function handle(parent: Instance): Model
 	return m
 end
 
--- Form the thin rib envelope once. The first cylinder sets the union's
--- longitudinal X axis. The equatorial rib gives the full disk diameter.
+-- UnionAsync retains the first operand's frame. Use the equator as the
+-- origin so resizing the stock holds the sphere centre fixed.
 local function ribs(): BasePart
 	local stock = Instance.new("Folder")
 	local parts: { BasePart } = {}
 	local half = (K.LampBands - 1) / 2
-	for i = -half, half do
+	local function rib(i: number)
 		local z = i / (half + 1)
 		local r = math.sqrt(1 - z * z) + 0.012
 		table.insert(parts, Kit.cylinder(stock, "Binding", 0, 0, z - 0.016, z + 0.016, r, P.Oak, DECOR))
+	end
+	rib(0)
+	for i = 1, half do
+		rib(i)
+		rib(-i)
 	end
 	parts[1].CanQuery = false
 	local result = Union.join(parts)
@@ -96,6 +101,13 @@ function Joinery.new(parent: Instance)
 	}
 end
 export type Stock = typeof(Joinery.new(Instance.new("Folder")))
+
+function Joinery.binding(m: Model, stock: Stock, globe: BasePart)
+	local bands = stock.bands:Clone()
+	bands.Size = stock.bands.Size * (globe.Size.X / 2)
+	bands.CFrame = globe.CFrame * stock.bands.CFrame
+	bands.Parent = m
+end
 
 -- Face-up moulds have rounded corners in plan. Roll one onto its edge
 -- to put the same profile in elevation on the upholstered backs.
@@ -162,7 +174,8 @@ function Joinery.counter(m: Model, stock: Stock, x: number, z: number)
 	local half = w / 2 - K.PlinthRadius
 	for _, side in BOTH do
 		local fascia = stock.fascia:Clone()
-		fascia.CFrame = N.cf(x, y + side * ((d + K.BarRib) / 2), (top + K.Toe) / 2)
+		-- The first slat is off-centre in the stock's local coordinates.
+		fascia.CFrame = N.cf(x, y + side * ((d + K.BarRib) / 2), (top + K.Toe) / 2) * stock.fascia.CFrame
 		fascia.Parent = m
 	end
 	local rail = y + d / 2 + 0.1
