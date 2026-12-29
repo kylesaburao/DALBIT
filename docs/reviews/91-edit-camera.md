@@ -96,3 +96,22 @@ The alternate rack set was removed and the original was restored.
 The reverse view showed little change and the original cross-hall sample
 was already 52.918 ms. The observed gain was too small to justify the extra
 parts and clamping. The comparison used a temporary rack swap in Edit.
+
+## Round four · a622930c7 in TestPlace2
+
+The original grouped cabinets remain. The visible interior now has 63,238
+parts and 45,884 unions. A further 105 broad light sources were halved
+relative to round three. The 10 lounge canopies carry 44 recessed lines
+among 293 slats. The lower core retained the plain oak wall.
+
+| View | Frame ms | Scene triangles | Draw calls |
+| --- | ---: | ---: | ---: |
+| Cross hall | 47.191 | 106,257,495 | 467 |
+| Lounge looking in | 54.088 | 117,183,720 | 407 |
+| Lounge looking out | 8.354 | 23,366 | 76 |
+| Aisle | 9.136 | 1,698,190 | 110 |
+| Reverse | 57.983 | 126,993,422 | 517 |
+
+The wide reverse view and the view from inside the lounge remain expensive.
+Across-hall improvements do not generalize to all views. See the
+[matched camera grades](91-grade-4-edit.md) for remaining visual issues.
