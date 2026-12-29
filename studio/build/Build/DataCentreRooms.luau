@@ -4,7 +4,7 @@
 local N = require("./DataCentreNative")
 local Fixture = require("./DataCentreLight").Fixture
 local K = require("./DataCentreKitRooms")
-local Circulation = require("./Circulation")
+local Doors = require("./DataCentreDoors")
 local Appliances = require("./DataCentreAppliances")
 local Union = require("./DataCentreUnion")
 local Joinery = require("./DataCentreJoinery")
@@ -464,7 +464,6 @@ end
 local Ops = require("./DataCentreOperations")
 local Rounded = require("./DataCentreRounded")
 local O = require("./DataCentreKitOperations")
-local S = require("./DataCentreKitSuspension")
 local TRIM = table.freeze({ decor = true, CastShadow = false })
 local function patch(m: Model, x: number, face: number, die: Model)
 	N.boxAt(m, "PatchCabinet", x, face - O.PatchDepth / 2, WORK / 2, O.PatchWidth, O.PatchDepth, WORK, 0, P.Grate)
@@ -714,99 +713,9 @@ end
 local Suspension = require("./DataCentreSuspension")
 local MID = Plan.gallery_origin[2]
 local CEILING = Suspension.Ceiling
-local T = S.PortalDepth
-
-local function portal(m: Model, side: number, clear: number)
-	local y = MID + side * S.GlassEnd
-	local jamb = S.jamb(side)
-	local head = FLOOR + K.Lintel
-	N.boxAt(m, "Transom", 0, y, (CEILING + head) / 2, clear, T, CEILING - head, 0, P.Grate)
-	for _, face in BOTH do
-		local sign = Circulation.sign(
-			m,
-			"Header",
-			"x",
-			0,
-			0,
-			1,
-			0,
-			clear / SCALE,
-			"나래   N A R A E",
-			0.26 / SCALE,
-			{ plate = P.Hood, color = P.Ceramic, light = Kit.Detail.WORDMARK_LIGHT }
-		)
-		sign.CFrame =
-			N.cf(0, y + face * (T + Kit.Detail.SIGN_T * SCALE) / 2, (head + CEILING) / 2, if face > 0 then 0 else 180)
-	end
-
-	local trim = N.model(m, "EntryLight")
-	trim.WorldPivot = CFrame.identity
-	local half = (clear + jamb) / (2 * SCALE)
-	Kit.trimRun(
-		trim,
-		"EntryTrim",
-		{ { -half, 0, 0 }, { -half, 0, K.Lintel / SCALE }, { half, 0, K.Lintel / SCALE }, { half, 0, 0 } },
-		{ 0, 1, 0 },
-		0.04 / SCALE,
-		0.024 / SCALE,
-		P.Glow,
-		DECOR
-	)
-	trim:PivotTo(N.cf(0, y + side * (T + 0.024) / 2, FLOOR))
-	for _, s in BOTH do
-		local start = clear / 2 + jamb
-		N.boxAt(m, "Jamb", s * (start - jamb / 2), y, (FLOOR + CEILING) / 2, jamb, T, CEILING - FLOOR, 0, P.Stainless)
-		local plate = y + side * (T / 2 + O.Bead)
-		N.boxAt(m, "Strike", s * (start + O.Bead), plate, FLOOR + 1.15, 0.16, 2 * O.Bead, 0.319, 0, P.Grate, TRIM)
-		N.boxAt(
-			m,
-			"SightLine",
-			s * (start + O.Bead),
-			plate + side * (O.Bead + O.Piping / 2),
-			FLOOR + 1.217,
-			0.109,
-			O.Piping,
-			0.023,
-			0,
-			P.Ceramic,
-			TRIM
-		)
-		-- Park each leaf and its pull inboard of the fixed pane, fully clear.
-		local lane = y - side * (T + K.Glass) / 2
-		N.boxAt(
-			m,
-			"RetractedLeaf",
-			s * (start + clear / 4),
-			lane,
-			(FLOOR + head) / 2,
-			clear / 2,
-			K.Glass,
-			head - FLOOR,
-			0,
-			P.SmokedBronze
-		)
-		Ops.leaf(m, side, s * (start + clear / 4), lane, FLOOR, clear / 2)
-		N.boxAt(
-			m,
-			"Pull",
-			s * (start + jamb),
-			lane - side * ((K.Glass + K.Mullion) / 2 + O.Bead),
-			FLOOR + O.PullLift,
-			0.055,
-			K.Mullion,
-			0.55,
-			0,
-			P.Brass,
-			DECOR
-		)
-	end
-end
-
 local function envelope(parent: Instance)
 	local m = N.model(parent, "Suspension")
 	Suspension.build(m)
-	portal(m, -1, Plan.gallery.portal)
-	portal(m, 1, Plan.gallery.north_portal)
 	N.boxAt(m, "Lining", O.WallX, MID, FLOOR + O.WallHeight / 2, O.WallDepth, O.WallSpan, O.WallHeight, 0, P.Oak)
 	Ops.wainscot(m, O.WallX + O.WallDepth / 2, MID, FLOOR)
 	for _, batch in O.acoustic(CEILING) do
@@ -819,6 +728,8 @@ local function envelope(parent: Instance)
 		Union.join(parts).Parent = m
 	end
 	Kit.structural(m)
+	Doors.build(m, -1, Plan.gallery.portal)
+	Doors.build(m, 1, Plan.gallery.north_portal)
 end
 
 local function settee(parent: Model, y: number, dies: Ops.Dies)

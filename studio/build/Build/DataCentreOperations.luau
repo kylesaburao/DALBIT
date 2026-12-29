@@ -346,12 +346,4 @@ function OPS.cornice(m: Model, x: number, y: number, z: number, width: number, n
 	sign(m, edge + Kit.Detail.SIGN_T * SCALE / 2, y, middle + O.Bead / 2, -90, O.StationWidth * 2, O.StationLine, name)
 end
 
-function OPS.leaf(m: Model, side: number, x: number, y: number, z: number, span: number)
-	local face = y - side * (K.Glass + O.Bead) / 2
-	local w = O.LeafStile
-	local inner = x - math.sign(x) * (span - w) / 2
-	N.boxAt(m, "MeetingStile", inner, face, z + K.Lintel / 2, w, O.Bead, K.Lintel, 0, P.Grate, TRIM)
-	N.boxAt(m, "PushRail", x + math.sign(x) * w / 2, face, z + O.PullLift, span - w, O.Bead, O.LeafRail, 0, P.Fin, TRIM)
-end
-
 return table.freeze(OPS)
