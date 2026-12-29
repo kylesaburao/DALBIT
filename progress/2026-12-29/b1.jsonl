@@ -66,3 +66,15 @@
 {"id":"b1:73","writer":"b1","seq":73,"t":"2026-12-29T05:01:51.103Z","task":"brief91:turnplan","kind":"step","stage":"trialRows","n":3,"total":3}
 {"id":"b1:74","writer":"b1","seq":74,"t":"2026-12-29T05:02:17.669Z","task":"brief91:turnplan","kind":"done","result":"pass","sha":"60a9139a4"}
 {"id":"b1:75","writer":"b1","seq":75,"t":"2026-12-29T05:04:05.489Z","task":"brief91:writerprep","kind":"start","owner":"b1","title":"7e893b67f offline Building and sky mask writer instructions","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:76","writer":"b1","seq":76,"t":"2026-12-29T05:06:23.959Z","task":"brief91:writerprep","kind":"step","stage":"baseline","n":1,"total":3}
+{"id":"b1:77","writer":"b1","seq":77,"t":"2026-12-29T05:07:42.009Z","task":"brief91:writerprep","kind":"step","stage":"commands","n":2,"total":3}
+{"id":"b1:78","writer":"b1","seq":78,"t":"2026-12-29T05:08:27.325Z","task":"brief91:writerprep","kind":"step","stage":"verification","n":3,"total":3}
+{"id":"b1:79","writer":"b1","seq":79,"t":"2026-12-29T05:08:27.337Z","task":"brief91:writerprep","kind":"done","result":"pass","sha":"7e893b67f"}
+{"id":"b1:80","writer":"b1","seq":80,"t":"2026-12-29T05:10:52.988Z","task":"brief91:building","kind":"start","owner":"b1","title":"Building and final sky mask ec2ed46f3 after Towers release","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
+{"id":"b1:81","writer":"b1","seq":81,"t":"2026-12-29T05:11:23.659Z","task":"brief91:building","kind":"step","stage":"expected","n":1,"total":5}
+{"id":"b1:82","writer":"b1","seq":82,"t":"2026-12-29T05:14:25.666Z","task":"brief91:building","kind":"step","stage":"released","n":2,"total":5}
+{"id":"b1:83","writer":"b1","seq":83,"t":"2026-12-29T05:14:52.390Z","task":"b1:brief91-g91x-live-record","kind":"start","owner":"b1","title":"Record GUST MOONLIGHT Edit results","cwd":"/private/tmp/g91x-record","branch":"g91x-live-record","host_pid":37116}
+{"id":"b1:84","writer":"b1","seq":84,"t":"2026-12-29T05:15:40.949Z","task":"b1:brief91-g91x-live-record","kind":"step","stage":"tower","n":1,"total":3}
+{"id":"b1:85","writer":"b1","seq":85,"t":"2026-12-29T05:15:40.959Z","task":"b1:brief91-g91x-live-record","kind":"block","reason":"Awaiting released MOONLIGHT Building and sky mask results"}
+{"id":"b1:86","writer":"b1","seq":86,"t":"2026-12-29T05:16:19.474Z","task":"brief91:building","kind":"step","stage":"baseline","n":3,"total":5}
+{"id":"b1:87","writer":"b1","seq":87,"t":"2026-12-29T05:18:39.062Z","task":"brief91:building","kind":"block","reason":"Fresh trial required after preexisting lower bar constructor passes diagnostic string to variadic CFrame transform"}
