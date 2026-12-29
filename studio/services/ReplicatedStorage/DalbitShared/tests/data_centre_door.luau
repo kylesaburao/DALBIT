@@ -71,6 +71,26 @@ for _, width in { Plan.gallery.portal, Plan.gallery.north_portal } do
 end
 print("PASS sprint lead, reversal, belt travel and fail-open tokens")
 
+-- Independent approach fixtures in portal coordinates. A diagonal run
+-- starts on the transverse link, outside the edge of the straight walk.
+local aperture = Kit.Plan.CLEAR_PRIMARY
+-- Reference measurements from Portal.blend, independent of the builder.
+local overrun, pitch = 0.008 / scale, 0.035 / scale
+local pocket = { clear = aperture, travel = aperture / 2 + overrun, enclosed = true }
+local storey = Plan.walkwayLevels.top / scale
+local crossX, crossZ = 2.5 / scale, 5.5 / scale
+local distance = math.sqrt(crossX ^ 2 + crossZ ^ 2)
+local across, toward = speed * crossX / distance, speed * crossZ / distance
+for _, side in { -1, 1 } do
+	local z, vz = side * crossZ, -side * toward
+	assert(Door.approach(pocket, crossX, 3, z, -across, vz, speed), "diagonal misses the lead")
+	assert(not Door.approach(pocket, crossX, 3, z, across, vz, speed), "diagonal misses the opening")
+	assert(not Door.approach(pocket, crossX, 3, z, 0, vz, speed), "passing beside a pocket")
+	assert(not Door.approach(pocket, 0, 3 + side * storey, z, 0, vz, speed), "other floor")
+	assert(Door.approach(pocket, side * aperture / 2, 3, 0, 0, 0, speed), "occupied jamb")
+end
+print("PASS enclosed aperture, diagonal link, covered pockets and floor isolation")
+
 -- The nearest seats to each end are the boundary cases. Use a conservative
 -- lane inset to allow for sliding hardware inside the glass line.
 local dispatchX = Plan.gallery.passage / 2 + Rooms.ChairDepth / 2 + Ops.BackDepth
@@ -164,7 +184,7 @@ local drive, idler = attach(N.LeftPulley, -clear, 9), attach(N.RightPulley, clea
 local before = portal.WorldPivot
 OnFrame.set(root, Kit.Building, Kit.Y0)
 assert(portal.WorldPivot ~= before, "fixture did not move")
-for _, key in { A.Open, A.Radius, A.Clear, A.Travel } do
+for _, key in { A.Open, A.Radius, A.Clear, A.Travel, A.Enclosed, A.Single } do
 	assert(table.find(OnFrame.PLACELESS, key) and OnFrame.kind(key) == nil, "portal-relative value carried twice")
 end
 local function offset(m): CFrame
@@ -271,9 +291,13 @@ local function tick(n: number)
 end
 local function pose(dx: number)
 	close(offset(left).Position.X, -travel + dx)
-	close(offset(right).Position.X, travel - dx)
+	if right.Parent ~= nil then
+		close(offset(right).Position.X, travel - dx)
+	end
 	for _, wheel in { drive, idler } do
 		close(offset(wheel).RightVector.Y, math.sin(-dx / radius))
+		local strand = if portal:GetAttribute(A.Enclosed) == true then -1 else 1
+		close(offset(wheel).UpVector.X, strand * math.sin(dx / radius))
 	end
 end
 tick(12)
@@ -315,6 +339,94 @@ assert(server.clock.idle() and portal:GetAttribute(A.Motion) == nil, "stale cont
 server.added:fire(portal)
 tick(12)
 pose(travel)
+
+-- Rebind with covered pockets and the lower belt strand driving the
+-- left leaf. Both a server renewal and a late observer must ignore a
+-- player crossing the stair landing parallel to the doorway's approach.
+server.removed:fire(portal)
+observer.removed:fire(portal)
+set(portal, A.Enclosed, true)
+set(portal, A.Clear, aperture)
+travel, radius = pocket.travel, pitch
+set(portal, A.Travel, travel)
+set(portal, A.Radius, radius)
+left:SetAttribute(A.Open, CF.new(-travel, 0, 0))
+right:SetAttribute(A.Open, CF.new(travel, 0, 0))
+for _, wheel in { drive, idler } do
+	wheel:SetAttribute(A.Open, wheel:GetAttribute(A.Open) * Kit.yaw(180))
+end
+local landing = (Plan.landing[4] - Plan.landing[2]) / scale
+stand(first, landing, 1)
+first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(0, walk, 0))
+server.added:fire(portal)
+tick(12)
+observer.added:fire(portal)
+pose(travel)
+tick(12)
+pose(travel)
+stand(first, crossX, crossZ)
+first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(-across, toward, 0))
+tick(4)
+local diagonal = offset(left).Position.X + travel
+assert(diagonal > 0 and diagonal < travel, "diagonal approach did not start opening")
+pose(diagonal)
+tick(12)
+pose(0)
+print("PASS enclosed stair exclusion, diagonal opening and reversed pulley pivots")
+
+-- Missing hardware without a matching single-leaf declaration is a
+-- partial stream. Stay parked and wait for a complete model.
+server.removed:fire(portal)
+observer.removed:fire(portal)
+right:Destroy()
+observer.added:fire(portal)
+assert(changed.idle() and rendered.idle() and observer.clock.idle(), "bound an incomplete pair")
+pose(0)
+
+-- Full-width blade. The south leaf crosses the full opening and retracts
+-- past the jamb. Drive the server through a reversal from the other side.
+travel = aperture + overrun
+set(portal, A.Travel, travel)
+set(portal, A.Single, true)
+left:SetAttribute(A.Open, CF.new(-travel, 0, 0))
+stand(first, landing, 1)
+observer.added:fire(portal)
+server.added:fire(portal)
+tick(12)
+pose(travel)
+stand(first, crossX, crossZ)
+first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(-across, toward, 0))
+tick(4)
+local opening = offset(left).Position.X + travel
+assert(opening > 0 and opening < travel, "single leaf failed to open")
+observer.removed:fire(portal)
+pose(0)
+observer.added:fire(portal)
+pose(opening)
+tick(12)
+pose(0)
+stand(first, 0, 100)
+tick(20)
+local closing = Door.read(portal:GetAttribute(A.Motion), now)
+assert(closing ~= nil and closing < 0 and -closing > now, "single leaf failed to close")
+stand(second, crossX, -crossZ)
+second.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(-across, -toward, 0))
+tick(1)
+local reversal = Door.stroke(closing, now, travel, radius, false)
+assert(reversal > 0 and reversal < travel, "missed partial stroke")
+-- Each command rounds its arrival separately. Compare linear continuity,
+-- then check both pulley angles against the new command's displacement.
+local reentry = offset(left).Position.X + travel
+close(reentry, reversal)
+pose(reentry)
+tick(1)
+assert(offset(left).Position.X + travel < reversal, "no reversal on re-entry")
+tick(12)
+pose(0)
+stand(second, 0, -100)
+tick(50)
+pose(travel)
+print("PASS single full-width stroke, re-entry, streaming and incomplete pair")
 server.dead:fire()
 pose(0)
 observer.dead:fire()
