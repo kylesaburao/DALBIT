@@ -5,6 +5,10 @@ local N = require("./DataCentreNative")
 local D = require("./DataCentreKitDecks")
 local Layout = require("./DataCentreDeckLayout")
 local Frame = require("./DataCentreKitFrame")
+local Union = require("./DataCentreUnion")
+local Rounded = require("./DataCentreRounded")
+local S = require("./DataCentreKitSuspension")
+local Circulation = require("./Circulation")
 local A, P, K = N.Plan, N.P, N.Kit
 local L = A.walkwayLevels
 local TOP, BASE = L.top, L.lowest
@@ -16,30 +20,66 @@ local DECOR = table.freeze({ decor = true })
 local Decks = {}
 type Rect = Layout.Rect
 type Edge = Layout.Edge
+type Stock = { [string]: BasePart }
+
+-- Batch one direction and finish at a time. Make the stock in local axes
+-- close to the origin, keeping the CSG result's own pivot. At the diagonal
+-- sill every piece has a different cut, so those batches are single-use.
+local function lattice(parent: Instance, stock: Stock, r: Rect, top: number, diagonal: boolean, alongU: boolean)
+	local u0, v0, u1, v1 = r[1], r[2], r[3], r[4]
+	local lo, hi = if alongU then v0 else u0, if alongU then v1 else u1
+	local span = if alongU then u1 - u0 else v1 - v0
+	local first = math.ceil((lo + D.Bar / 2) / D.Pitch - 0.5)
+	local last = math.floor((hi - D.Bar / 2) / D.Pitch - 0.5)
+	local name, finish = if alongU then "Grate" else "Tie", if alongU then P.Grate else P.Stainless
+	local depth = if alongU then D.BarDepth else D.TieDepth
+	local head = if alongU then top else top - D.BarDepth
+	for start = first, last, D.Batch do
+		local count = math.min(D.Batch, last - start + 1)
+		local cross = (start + 0.5) * D.Pitch
+		local key = string.format("%s/%d/%.17g", name, count, span)
+		local cached = if diagonal then nil else stock[key]
+		local piece: BasePart
+		if cached == nil then
+			local parts: { BasePart } = {}
+			for i = 0, count - 1 do
+				local a, b = i * D.Pitch - D.Bar / 2, i * D.Pitch + D.Bar / 2
+				local length = span
+				if diagonal then
+					local trim = if alongU then hi - (cross + b) else cross + a - lo
+					length *= trim / (hi - lo)
+				end
+				local x0, y0 = if alongU then -length else a, if alongU then a else 0
+				local x1, y1 = if alongU then 0 else b, if alongU then b else length
+				local bar =
+					K.box(nil, name, x0 / METRE, y0 / METRE, -depth / METRE, x1 / METRE, y1 / METRE, 0, finish, DECOR)
+				bar.CanQuery = false
+				table.insert(parts, bar)
+			end
+			piece = Union.join(parts)
+			if not diagonal then
+				stock[key] = piece
+			end
+		else
+			piece = cached
+		end
+		local batch = if diagonal then piece else piece:Clone()
+		local origin = if alongU then N.cf(u1, cross, head) else N.cf(cross, v0, head)
+		batch.CFrame = origin * piece.CFrame
+		batch.Parent = parent
+	end
+end
 
 -- Open steel lattice in tower axes. Every bay, including the triangular
 -- lobby return, carries flat bearing bars over stainless cross ties. The only
 -- continuous surface is the invisible footing, independent of the metalwork.
-local function grate(root: Instance, r: Rect, top: number, diagonal: boolean)
+local function grate(root: Instance, stock: Stock, r: Rect, top: number, diagonal: boolean)
 	local parent = N.model(root, "Grating")
 	local u0, v0, u1, v1 = r[1], r[2], r[3], r[4]
 	local du, dv = u1 - u0, v1 - v0
-	local first = math.ceil((v0 + D.Bar / 2) / D.Pitch - 0.5)
-	local last = math.floor((v1 - D.Bar / 2) / D.Pitch - 0.5)
-	local firstU = math.ceil((u0 + D.Bar / 2) / D.Pitch - 0.5)
-	local lastU = math.floor((u1 - D.Bar / 2) / D.Pitch - 0.5)
-	local h = top - D.BarDepth
-	for i = first, last do
-		local v = (i + 0.5) * D.Pitch
-		local start = if diagonal then u0 + du * (v + D.Bar / 2 - v0) / dv else u0
-		N.box(parent, "Grate", start, v - D.Bar / 2, h, u1, v + D.Bar / 2, top, P.Grate, DECOR)
-	end
-	local foot = h - D.TieDepth
-	for i = firstU, lastU do
-		local u = (i + 0.5) * D.Pitch
-		local stop = if diagonal then v0 + dv * (u - D.Bar / 2 - u0) / du else v1
-		N.box(parent, "Tie", u - D.Bar / 2, v0, foot, u + D.Bar / 2, stop, h, P.Stainless, DECOR)
-	end
+	lattice(parent, stock, r, top, diagonal, true)
+	lattice(parent, stock, r, top, diagonal, false)
+	local foot = top - D.BarDepth - D.TieDepth
 	local radius = EDGE / 2
 	local z = foot - radius
 	-- Side channels take the ends of the bearing bars back to the rods.
@@ -48,6 +88,24 @@ local function grate(root: Instance, r: Rect, top: number, diagonal: boolean)
 		local endV = if diagonal then v0 + dv * (x - u0) / du else v1
 		if endV > v0 then
 			N.box(parent, "Channel", x, v0, base, x + EDGE, endV, foot - EDGE, P.Grate, DECOR)
+			-- The stringers sit across the ends of the lower channel.
+			-- A narrower raised web seats the rest of the grid between them.
+			local inset = if diagonal then EDGE * math.sqrt(1 + (dv / du) ^ 2) else EDGE
+			if endV - v0 > inset + EDGE + K.Detail.JOINT_TOL * METRE then
+				local web = x + (EDGE - D.SeatWeb) / 2
+				N.box(
+					parent,
+					"SeatWeb",
+					web,
+					v0 + EDGE,
+					foot - EDGE,
+					web + D.SeatWeb,
+					endV - inset,
+					foot,
+					P.Stainless,
+					DECOR
+				)
+			end
 		end
 	end
 	if dv > 2 * EDGE then
@@ -108,6 +166,7 @@ local function guard(parent: Instance, e: Edge)
 	local length = e.hi - e.lo
 	local low, high = TOP + D.Ferrule, L.handrail + EDGE / 2
 	N.boxAt(parent, "Shoe", u, v, (TOP + low) / 2, length, EDGE, low - TOP, yaw, P.Grate)
+	N.boxAt(parent, "ShoeLip", u, v, low + D.ShoeLip / 2, length, EDGE, D.ShoeLip, yaw, P.Brass, DECOR)
 	N.boxAt(parent, "Guard", u, v, (low + high) / 2, length, D.Infill, high - low, yaw, P.Invisible)
 	local du, dv = if e.alongU then length / 2 else 0, if e.alongU then 0 else length / 2
 	rails(parent, u - du, v - dv, TOP, u + du, v + dv, TOP)
@@ -160,6 +219,14 @@ local function pin(parent: Instance, u: number, v: number)
 	for _, z in { BASE, L.handrail } do
 		N.cylinder(parent, "Socket", u, v, z, z + D.Ferrule, EDGE / 2, P.Brass, DECOR)
 	end
+	-- Square adjuster sleeve with two locking nuts. Both shoulders stay
+	-- within the edge reservation even on the run past the pier collars.
+	local foot = L.handrail + D.Ferrule * 2
+	local head = foot + D.SpliceLength
+	N.boxAt(parent, "Adjuster", u, v, (foot + head) / 2, D.LowRail, D.LowRail, D.SpliceLength, 0, P.Grate, DECOR)
+	for _, z in { foot - D.Shoulder, head } do
+		N.boxAt(parent, "LockNut", u, v, z + D.Shoulder / 2, D.Ferrule, D.Ferrule, D.Shoulder, 0, P.Brass, DECOR)
+	end
 end
 
 -- Set the rod inside its edge. Cafe corner pins are projected to the
@@ -197,103 +264,194 @@ local function suspension(parent: Instance, edges: { Edge }, cafes: { Rect })
 	end
 end
 
--- I-section floor joists seat against the inside faces of the side trusses.
-local function joists(parent: Instance, r: Rect, upper: number)
-	local center = (r[2] + r[4]) / 2
-	local bays = math.floor((r[4] - r[2] - D.JoistFlange) / (2 * D.JoistPitch))
-	local left, right = r[1] + D.Bearing, r[3] - D.Bearing
-	for i = -bays, bays do
-		local v = center + i * D.JoistPitch
-		local lower = upper - D.Bearing
-		N.box(
+-- Collection 03 in the upper axes. The crossing steel has continuous
+-- lower flanges. The dark web seats into the bed above the bright flange.
+local MID = A.gallery_origin[2]
+local function joists(parent: Instance)
+	local low = TOP - D.JoistFlangeDrop + D.JoistFlangeDepth / 2
+	local high = TOP - D.JoistDrop + D.JoistWeb / 2
+	for i = 1, D.JoistCount do
+		local v = MID + (i - (D.JoistCount + 1) / 2) * D.JoistPitch
+		N.boxAt(parent, "JoistWeb", 0, v, (low + high) / 2, D.JoistLength, D.JoistWeb, high - low, 0, P.Grate, DECOR)
+		N.boxAt(
 			parent,
-			"JoistWeb",
-			left,
-			v - D.JoistWeb / 2,
-			lower + D.FlangeDepth,
-			right,
-			v + D.JoistWeb / 2,
-			upper - D.FlangeDepth,
-			P.Grate,
+			"JoistFlange",
+			0,
+			v,
+			TOP - D.JoistFlangeDrop,
+			D.JoistLength,
+			D.JoistFlange,
+			D.JoistFlangeDepth,
+			0,
+			P.Stainless,
 			DECOR
 		)
-		for _, h in { lower, upper - D.FlangeDepth } do
-			N.box(
+	end
+end
+
+-- The primaries bear directly on the hanger shoes. Their cap plates
+-- continue past the web, with a bright pair of fasteners at the end ties.
+local function girder(parent: Instance, u: number)
+	local edge = u + math.sign(u) * D.PrimaryWidth / 2
+	local face = edge + math.sign(u) * D.SplicePlate
+	local h = TOP - D.PrimaryDrop
+	local low = TOP - D.FlangeDrop + D.FlangeDepth / 2
+	local high = h + D.PrimaryDepth / 2
+	N.boxAt(parent, "Primary", u, MID, (low + high) / 2, D.PrimaryWidth, D.PrimaryLength, high - low, 0, P.Grate, DECOR)
+	N.boxAt(
+		parent,
+		"Flange",
+		u,
+		MID,
+		TOP - D.FlangeDrop,
+		D.FlangeWidth,
+		D.PrimaryLength,
+		D.FlangeDepth,
+		0,
+		P.Stainless,
+		DECOR
+	)
+	N.boxAt(
+		parent,
+		"SoffitDiffuser",
+		u,
+		MID,
+		TOP - D.StripDrop,
+		D.StripWidth,
+		D.StripLength,
+		D.StripDepth,
+		0,
+		P.Glow,
+		DECOR
+	)
+	for _, side in { -1, 1 } do
+		local v = MID + side * D.CrossOffset
+		N.box(
+			parent,
+			"Gusset",
+			edge,
+			v - D.Bearing / 2,
+			h - D.Bearing / 2,
+			face,
+			v + D.Bearing / 2,
+			h + D.Bearing / 2,
+			P.Stainless,
+			DECOR
+		)
+		for _, s in { -1, 1 } do
+			local y = v + s * D.Bearing / 4
+			N.tube(
 				parent,
-				"Flange",
-				left,
-				v - D.JoistFlange / 2,
+				"TieBolt",
+				face,
+				y,
 				h,
-				right,
-				v + D.JoistFlange / 2,
-				h + D.FlangeDepth,
-				P.Stainless,
+				face + math.sign(u) * D.SplicePlate,
+				y,
+				h,
+				D.BoltRadius,
+				P.Brass,
 				DECOR
 			)
 		end
 	end
 end
 
-local function cradle(parent: Instance)
-	local r = A.room
-	local bottom, upper = A.heights.room[1], TOP - D.Plate
-	N.box(parent, "Operations", r[1], r[2], upper, r[3], r[4], TOP, P.Stone)
-	joists(parent, r, upper)
-	local ends: { number } = {}
-	for _, pair in { 1, 3 } do
-		local hanger = A.hangers[pair]
-		local v = (hanger[2] + hanger[4]) / 2
-		local inner = v + (if pair == 1 then 1 else -1) * D.Bearing / 2
-		table.insert(ends, inner)
-		N.box(
+local function underframe(parent: Instance)
+	local width = 0
+	for i, r in A.hangers do
+		local u = (r[1] + r[3]) / 2
+		if i <= 2 then
+			girder(parent, u)
+			width += math.abs(u)
+		end
+		-- Close the seat between the underside of each primary flange
+		-- and the top of the wider shoe supplied by the hanger assembly.
+		local h = TOP - D.FlangeDrop - D.FlangeDepth / 2
+		N.box(parent, "Saddle", r[1], r[2], A.heights.room[1], r[3], r[4], h, P.Fin, DECOR)
+	end
+	for _, side in { -1, 1 } do
+		local v = MID + side * D.CrossOffset
+		N.boxAt(parent, "CrossHead", 0, v, TOP - D.CrossDrop, width, D.CrossWidth, D.CrossDepth, 0, P.Grate, DECOR)
+		N.boxAt(
 			parent,
-			"CrossHead",
-			r[1],
-			v - D.Bearing / 2,
-			bottom,
-			r[3],
-			v + D.Bearing / 2,
-			A.heights.bridges[1],
-			P.Grate,
+			"CrossFlange",
+			0,
+			v,
+			TOP - D.CrossFlangeDrop,
+			D.CrossSpan,
+			D.CrossFlange,
+			D.CrossFlangeDepth,
+			0,
+			P.Stainless,
 			DECOR
 		)
 	end
-	-- The crossheads sit on wider shoes. Butt the outside of the oak rim
-	-- to each pair's inner face, leaving the steel seats exposed below.
-	local south = math.max(A.hangers[1][4], A.hangers[2][4]) + EDGE / 2
-	local north = math.min(A.hangers[3][2], A.hangers[4][2]) - EDGE / 2
-	local west, east = r[1] + EDGE / 2, r[3] - EDGE / 2
-	local rim = {}
-	for _, p in { { west, south }, { east, south }, { east, north }, { west, north } } do
-		local x, y = N.xyz(p[1], p[2], bottom)
-		table.insert(rim, { x, y })
-	end
-	local _, _, low = N.xyz(0, 0, A.heights.hangers[1])
-	local _, _, high = N.xyz(0, 0, bottom)
-	K.run(parent, "OakLip", rim, { across = EDGE / METRE, z0 = low, z1 = high }, P.Oak, { closed = true, decor = true })
-	for _, u in { r[1] + D.Bearing / 2, r[3] - D.Bearing / 2 } do
-		for _, h in { bottom + D.Bearing / 2, upper - D.Bearing / 2 } do
-			N.segment(parent, "Chord", u, ends[1], h, u, ends[2], h, D.Bearing, P.Grate, DECOR)
+	joists(parent)
+end
+
+-- Solid footing inside the glazing follows the elliptical corners in bands.
+-- The central band carries both portals all the way to the open grate.
+local function floorBacking(parent: Instance)
+	local r = D.Oak
+	local center = (r.width / 2 - r.radius) * S.Stretch
+	local outer = r.length / 2
+	local bottom = TOP - r.drop
+	N.box(parent, "Operations", -center, A.room[2], bottom, center, A.room[4], TOP, P.Invisible)
+	for _, side in { -1, 1 } do
+		local previous = center
+		for i = 1, D.FootCuts do
+			local t = math.pi / 2 * i / D.FootCuts
+			local u = center + math.sin(t) * r.radius * S.Stretch
+			local v = outer - (1 - math.cos(t)) * r.radius
+			N.box(parent, "PanFooting", side * previous, MID - v, bottom, side * u, MID + v, TOP, P.Invisible)
+			previous = u
 		end
-		local bay = (ends[2] - ends[1]) / D.WebBays
-		local path = {}
-		for i = 0, D.WebBays do
-			local h = if i % 2 == 0 then bottom + D.Bearing else upper - D.Bearing
-			table.insert(path, { N.xyz(u, ends[1] + bay * i, h) })
-		end
-		K.run(parent, "Web", path, { across = D.Ferrule / METRE, depth = D.Ferrule / METRE }, P.Stainless, DECOR)
+		local endV = if side < 0 then A.room[2] else A.room[4]
+		local edge = MID + side * outer
+		N.box(parent, "PortalJoint", -WIDTH / 2, edge, bottom, WIDTH / 2, endV, TOP, P.Oak, DECOR)
 	end
 end
 
+local function cradle(parent: Instance)
+	underframe(parent)
+	floorBacking(parent)
+	local function layer(name: string, r: typeof(D.Bed), upper: number, finish: N.Finish)
+		local slab = Rounded.slab(parent, name, TOP - r.drop, TOP - upper, r.length, r.width, r.radius, finish, DECOR)
+		slab.CanQuery = false
+	end
+	layer("SoffitBed", D.Bed, D.Skirt.drop, P.Charcoal)
+	layer("Skirt", D.Skirt, D.Sill.drop, P.Grate)
+	layer("Rim", D.Sill, D.Reveal.drop, P.Stainless)
+	layer("Reveal", D.Reveal, D.Oak.drop, P.Glow)
+	layer("OakLip", D.Oak, D.Stone.drop, P.Oak)
+	layer("Stone", D.Stone, 0, P.Stone)
+	local name = K.Lifts.Floors[K.Lifts.Narae].en
+	local plate = Circulation.sign(
+		parent,
+		"GalleryMark",
+		"y",
+		0,
+		0,
+		1,
+		0,
+		D.MarkWidth / METRE,
+		table.concat(string.split(name, ""), " "),
+		D.MarkHeight / METRE,
+		{ plate = P.Grate, color = P.Ceramic }
+	)
+	plate.CFrame = N.cf((D.Skirt.width * S.Stretch + K.Detail.SIGN_T * METRE) / 2, MID, TOP - D.MarkDrop)
+end
+
 -- The core face is the hypotenuse. The hanger slot stays open.
-local function bridge(parent: Instance)
+local function bridge(parent: Instance, stock: Stock)
 	local points = A.northLanding
 	local left, right = points[#points], points[#points - 1]
 	local base = A.heights.bridges[1]
-	grate(parent, { points[1][1], points[1][2], points[2][1], points[3][2] }, TOP, false)
-	grate(parent, { points[5][1], points[5][2], points[6][1], points[4][2] }, TOP, false)
-	grate(parent, { left[1], points[3][2], right[1], left[2] }, TOP, false)
-	grate(parent, { left[1], left[2], right[1], right[2] }, TOP, true)
+	grate(parent, stock, { points[1][1], points[1][2], points[2][1], points[3][2] }, TOP, false)
+	grate(parent, stock, { points[5][1], points[5][2], points[6][1], points[4][2] }, TOP, false)
+	grate(parent, stock, { left[1], points[3][2], right[1], left[2] }, TOP, false)
+	grate(parent, stock, { left[1], left[2], right[1], right[2] }, TOP, true)
 	for _, p in { left, right } do
 		local inward = if p == left then 1 else -1
 		guard(parent, { alongU = false, line = p[1], lo = points[1][2], hi = p[2], inward = inward })
@@ -315,6 +473,37 @@ local function bridge(parent: Instance)
 	guard(parent, { alongU = true, line = points[3][2], lo = points[3][1], hi = points[4][1], inward = 1 })
 end
 
+-- Ribbed tread and a return along the riser. The two brass end tabs
+-- frame the dark centre below the bright stainless nosing.
+local function tread(parent: Instance, x: number, v: number, h: number, going: number, step: number, width: number)
+	local depth = math.min(step, h)
+	local sign = math.sign(going)
+	local front = x + going / 2
+	local lip = front - sign * D.Nosing
+	N.boxAt(parent, "Tread", x, v, h - depth / 2, math.abs(going), width, depth, 0, P.Grate, DECOR)
+	N.boxAt(parent, "Nosing", (front + lip) / 2, v, h + D.Tie / 2, D.Nosing, width, D.Tie, 0, P.Stainless, DECOR)
+	for i = 1, D.RibCount do
+		local rib = lip - sign * i * D.Nosing
+		N.boxAt(parent, "Grip", rib, v, h + D.Rib / 2, D.Rib, width - 2 * D.Bearing, D.Rib, 0, P.Charcoal, DECOR)
+	end
+	for _, side in { -1, 1 } do
+		local y = v + side * (width / 2 - D.Ferrule)
+		N.boxAt(
+			parent,
+			"NosingTab",
+			front + sign * D.Rib / 2,
+			y,
+			h - D.Tie / 2,
+			D.Rib,
+			D.Ferrule,
+			D.Tie,
+			0,
+			P.Brass,
+			DECOR
+		)
+	end
+end
+
 local function flight(parent: Instance, f: Layout.Flight)
 	local run, rise = f.finish - f.start, f.top - f.bottom
 	local length = math.sqrt(run * run + rise * rise)
@@ -331,21 +520,7 @@ local function flight(parent: Instance, f: Layout.Flight)
 	for i = 1, f.steps do
 		local h = f.top - (i - 0.5) * step
 		local x = f.start + (i - 0.5) * going
-		local depth = math.min(step, h)
-		N.boxAt(parent, "Tread", x, v, h - depth / 2, math.abs(going), width - 2 * EDGE, depth, 0, P.Grate, DECOR)
-		N.boxAt(
-			parent,
-			"Nosing",
-			x + going / 2 - math.sign(going) * D.Nosing / 2,
-			v,
-			h + D.Tie / 2,
-			D.Nosing,
-			width - 2 * EDGE,
-			D.Tie,
-			0,
-			P.Stainless,
-			DECOR
-		)
+		tread(parent, x, v, h, going, step, width - 2 * EDGE)
 	end
 	for _, y in { A.stairs[2] + EDGE / 2, A.stairs[4] - EDGE / 2 } do
 		N.tube(parent, "Waist", f.start, y, f.top - step, f.finish, y, f.bottom - step, EDGE / 2, P.Grate, DECOR)
@@ -366,7 +541,20 @@ local function stairGuard(parent: Instance, upper: Layout.Flight, lower: Layout.
 	end
 	local path = Layout.guardPath(upper, lower, D.Newel)
 	for _, joint in path do
-		N.cylinder(parent, "BendPost", joint[1], v, joint[2], joint[2] + RAIL_HEIGHT, EDGE / 2, P.Grate, DECOR)
+		local level = joint[2] + RAIL_HEIGHT - EDGE / 2 - D.Ferrule
+		N.cylinder(parent, "BendPost", joint[1], v, joint[2], level, EDGE / 2, P.Grate, DECOR)
+		N.cylinder(parent, "BendBand", joint[1], v, level, level + D.Shoulder, EDGE / 2, P.Brass, DECOR)
+		N.cylinder(
+			parent,
+			"BendHead",
+			joint[1],
+			v,
+			level + D.Shoulder,
+			joint[2] + RAIL_HEIGHT,
+			EDGE / 2,
+			P.Grate,
+			DECOR
+		)
 	end
 	N.box(
 		parent,
@@ -392,6 +580,10 @@ local function stairGuard(parent: Instance, upper: Layout.Flight, lower: Layout.
 		local x, y = N.xyz(p[1], v, 0)
 		local x1, y1 = N.xyz(prev[1], v, 0)
 		rails(parent, prev[1], v, prev[2], p[1], v, p[2])
+		-- A graphite lower grip keeps the pale rail legible against the
+		-- stainless shuttle and terminates at the band on each bend post.
+		local grip = RAIL_HEIGHT - EDGE / 2 - D.Ferrule + D.Shoulder / 2
+		N.tube(parent, "GripShadow", prev[1], v, prev[2] + grip, p[1], v, p[2] + grip, D.LowRail / 2, P.Charcoal, DECOR)
 		local high = RAIL_HEIGHT + EDGE / 2
 		local backing = { { N.xyz(prev[1], v, prev[2] + high / 2) }, { N.xyz(p[1], v, p[2] + high / 2) } }
 		K.run(
@@ -405,7 +597,7 @@ local function stairGuard(parent: Instance, upper: Layout.Flight, lower: Layout.
 	end
 end
 
-local function stairs(parent: Instance)
+local function stairs(parent: Instance, stock: Stock)
 	local s = A.stairs
 	local flights = Layout.flights(A.landing, s, TOP, K.Plan.STAIR_RISER * METRE, K.Plan.CLEAR_AISLE * METRE)
 	for i, f in flights do
@@ -413,19 +605,48 @@ local function stairs(parent: Instance)
 		if i % 2 == 0 then
 			local x0, x1 = flights[i - 1].finish, f.start
 			local lo, hi = math.min(x0, x1), math.max(x0, x1)
-			grate(parent, { lo, s[2], hi, s[4] }, f.top, false)
+			grate(parent, stock, { lo, s[2], hi, s[4] }, f.top, false)
 			for _, v in { s[2] + D.Bearing / 2, s[4] - D.Bearing / 2 } do
+				local center = (lo + hi) / 2
+				local head = f.top - D.BarDepth - D.TieDepth - EDGE
+				local shoulder = head - D.Ferrule
 				N.boxAt(
 					parent,
 					"Newel",
-					(lo + hi) / 2,
+					center,
 					v,
-					(f.top - D.BarDepth - D.TieDepth - EDGE) / 2,
+					(D.Ferrule + shoulder) / 2,
 					D.Bearing,
 					D.Bearing,
-					f.top - D.BarDepth - D.TieDepth - EDGE,
+					shoulder - D.Ferrule,
 					0,
 					P.Grate
+				)
+				N.boxAt(
+					parent,
+					"RestBearing",
+					center,
+					v,
+					head - D.Ferrule / 2,
+					D.Bearing * 2,
+					D.Bearing,
+					D.Ferrule,
+					0,
+					P.Stainless,
+					DECOR
+				)
+				N.boxAt(
+					parent,
+					"NewelFoot",
+					center,
+					v,
+					D.Ferrule / 2,
+					D.Bearing + 2 * D.SplicePlate,
+					D.Bearing,
+					D.Ferrule,
+					0,
+					P.Brass,
+					DECOR
 				)
 			end
 			for _, v in { s[2] + EDGE / 2, s[4] - EDGE / 2 } do
@@ -436,10 +657,11 @@ local function stairs(parent: Instance)
 end
 
 function Decks.build(parent: Instance)
+	local stock: Stock = {}
 	local decks: { Rect } = table.clone(A.walkwayDecks)
 	local cafes: { Rect } = {}
 	for i, r in decks do
-		grate(N.model(parent, "Walk" .. i), r, TOP, false)
+		grate(N.model(parent, "Walk" .. i), stock, r, TOP, false)
 	end
 	for i, cafe in A.cafes do
 		local r = Layout.bounds(cafe.footprint)
@@ -449,7 +671,7 @@ function Decks.build(parent: Instance)
 	end
 	for _, r in { APRON, A.bridges[2] } do
 		table.insert(decks, r)
-		grate(parent, r, TOP, false)
+		grate(parent, stock, r, TOP, false)
 	end
 	-- Frame owns the glazed window guard. Subtract its actual opening
 	-- from the steel perimeter, including the offset west outlook.
@@ -465,9 +687,12 @@ function Decks.build(parent: Instance)
 	local edgeModel = N.model(parent, "Perimeter")
 	perimeter(edgeModel, edges)
 	suspension(N.model(parent, "Hangers"), edges, cafes)
-	grate(parent, A.landing, TOP, false)
-	stairs(N.model(parent, "Stairs"))
-	bridge(N.model(parent, "LobbyBridge"))
+	grate(parent, stock, A.landing, TOP, false)
+	stairs(N.model(parent, "Stairs"), stock)
+	bridge(N.model(parent, "LobbyBridge"), stock)
+	for _, template in stock do
+		template:Destroy()
+	end
 	cradle(N.model(parent, "Cradle"))
 	K.structural(parent)
 end

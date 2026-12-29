@@ -1,14 +1,15 @@
 --!strict
--- Run: python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_decks.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentreDecks.luau
+-- Run: python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_decks.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentreDecks.luau studio/build/Build/DataCentreRounded.luau
 -- Pinned circulation plan. Walk connected deck seams from the top stair, with
 -- both rail shoes subtracted. No rail may cross a full-width junction.
-local kitSrc, nativeSrc, decksSrc = ...
+local kitSrc, nativeSrc, decksSrc, roundedSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local Frame = require("../BuildingFrame")
 local Plan = require("../Plan")
 local A = require("../Build/DataCentreLayout")
 local Layout = require("../Build/DataCentreDeckLayout")
 local D = require("../Build/DataCentreKitDecks")
+local S = require("../Build/DataCentreKitSuspension")
 local Kit = Mock.kit(kitSrc)
 local C = Kit.DataCentre
 local scale = C.MetresPerStud
@@ -110,8 +111,47 @@ local native = Mock.load(
 	"Native",
 	{ ["../Kit"] = Kit, ["../BuildingFrame"] = Frame, Common = {}, DataCentreLayout = A }
 )
+-- Keep the actual CSG inputs, including those represented by template clones.
+-- The Building mock's union proxy alone cannot show holes or shifted strips.
+local operands: { [BasePart]: { BasePart } } = {}
+local calls, batches = 0, 0
+local function proxy(parts: { BasePart }): BasePart
+	local batch = Mock.new(if #parts == 1 then "Part" else "UnionOperation")
+	local first = parts[1]
+	batch.Name, batch.CFrame = first.Name, first.CFrame
+	batch.Anchored, batch.CanCollide = first.Anchored, first.CanCollide
+	batch.Clone = function()
+		return proxy(parts)
+	end
+	operands[batch] = parts
+	return batch
+end
+local function join(parts: { BasePart }): BasePart
+	assert(#parts <= D.Batch, "oversized grate batch")
+	if #parts > 1 then
+		calls += 1
+	end
+	return proxy(parts)
+end
+local rounded = Mock.load(roundedSrc, "Rounded", {
+	DataCentreNative = native,
+	DataCentreKitSuspension = S,
+	DataCentreUnion = { join = proxy },
+})
 local builder = Mock.load(decksSrc, "Decks", {
 	DataCentreNative = native,
+	DataCentreRounded = rounded,
+	DataCentreKitSuspension = S,
+	Circulation = {
+		sign = function(parent: Instance, name: string)
+			local plate = Mock.new("Part")
+			plate.Name = name
+			plate.Anchored = true
+			plate.Parent = parent
+			return plate
+		end,
+	},
+	DataCentreUnion = { join = join },
 	DataCentreDeckLayout = Layout,
 	DataCentreKitDecks = D,
 	DataCentreKitFrame = require("../Build/DataCentreKitFrame"),
@@ -120,9 +160,54 @@ local root = Mock.new("Folder")
 builder.build(root)
 local panels, bars, ties, slopes, floors = 0, 0, 0, 0, 0
 local edge = margins / 2
+local origin = native.cf(0, 0, 0)
+local function near(a: number, b: number): boolean
+	return math.abs(a - b) <= Kit.Detail.JOINT_TOL * scale
+end
+
+-- Verify all centre lines, including the two boundaries of each panel and
+-- every seam between clones. Neither family can turn into an opaque sheet.
+local function checkBars(parts: { BasePart }, r: Layout.Rect, top: number, alongU: boolean, diagonal: boolean): number
+	local u0, v0, u1, v1 = r[1], r[2], r[3], r[4]
+	local lo, hi = if alongU then v0 else u0, if alongU then v1 else u1
+	local index = math.ceil((lo + D.Bar / 2) / D.Pitch - 0.5)
+	local area = 0
+	for _, batch in parts do
+		batches += 1
+		local pieces = operands[batch]
+		local offset = origin:ToObjectSpace(batch.CFrame) * pieces[1].CFrame:Inverse()
+		for _, part in pieces do
+			local p = (offset * part.CFrame).Position * scale
+			local d = part.Size * scale
+			local at = (index + 0.5) * D.Pitch
+			local cut = if diagonal then (u1 - u0) / (v1 - v0) else 0
+			assert(
+				part.Name == batch.Name and not part.CanCollide and not part.CanQuery and not part.CanTouch,
+				"non-interactive bars"
+			)
+			if alongU then
+				local start = u0 + cut * (at + D.Bar / 2 - v0)
+				assert(near(-p.Z, at) and near(d.Z, D.Bar) and near(d.Y, D.BarDepth), "bearing section")
+				assert(near(p.X - d.X / 2, start) and near(p.X + d.X / 2, u1), "bearing ends")
+				assert(near(p.Y + d.Y / 2, top), "bearing top")
+			else
+				local stop = if diagonal then v0 + (at - D.Bar / 2 - u0) / cut else v1
+				assert(near(p.X, at) and near(d.X, D.Bar) and near(d.Y, D.TieDepth), "tie section")
+				assert(near(-p.Z - d.Z / 2, v0) and near(-p.Z + d.Z / 2, stop), "tie ends")
+				assert(near(p.Y + d.Y / 2, top - D.BarDepth), "tie top")
+			end
+			area += d.X * d.Z
+			index += 1
+		end
+	end
+	assert((index + 0.5) * D.Pitch + D.Bar / 2 > hi, "missing last bars")
+	return area
+end
 local function checkGrid(model: Instance)
 	local grate, tie, footing = 0, 0, 0
-	local area = 0
+	local groups: { { BasePart } } = { {}, {} }
+	local bounds: Layout.Rect = {}
+	local top, diagonal = 0, false
 	local available = 0
 	for _, p in model:GetChildren() do
 		assert(p:IsA("BasePart"), "unexpected grate member")
@@ -130,21 +215,30 @@ local function checkGrid(model: Instance)
 		if p.Transparency == 1 then
 			assert(p.CanCollide and (p.Name == "Footing" or p.Name == "SillFooting"), "continuous grate footing")
 			footing += 1
-			available = if p:IsA("WedgePart") then size.Y * size.Z / 2 else size.X * size.Z
+			diagonal = p:IsA("WedgePart")
+			local center = origin:PointToObjectSpace(p.Position) * scale
+			local w, d = if diagonal then size.Z else size.X, if diagonal then size.Y else size.Z
+			bounds = { center.X - w / 2, -center.Z - d / 2, center.X + w / 2, -center.Z + d / 2 }
+			top = center.Y + (if diagonal then size.X else size.Y) / 2
+			available = if diagonal then w * d / 2 else w * d
 		else
 			assert(not p.CanCollide, "bars must not catch feet")
 			if p.Name == "Grate" then
-				grate += 1
-				area += size.X * size.Z
+				grate += #operands[p]
+				table.insert(groups[1], p)
 			elseif p.Name == "Tie" then
-				tie += 1
-				area += size.X * size.Z
+				tie += #operands[p]
+				table.insert(groups[2], p)
 			else
-				assert(p.Name == "Stringer" or p.Name == "Sill" or p.Name == "Channel", "visible infill in deck")
+				assert(
+					p.Name == "Stringer" or p.Name == "Sill" or p.Name == "Channel" or p.Name == "SeatWeb",
+					"visible infill in deck"
+				)
 				assert(math.round(math.min(size.X, size.Z) * 1000) <= math.round(edge * 1000), "wide support")
 			end
 		end
 	end
+	local area = checkBars(groups[1], bounds, top, true, diagonal) + checkBars(groups[2], bounds, top, false, diagonal)
 	assert(footing == 1 and grate > 0 and tie > 0 and area < available, "open lattice required")
 	bars += grate
 	ties += tie
@@ -163,12 +257,14 @@ end
 -- and lobby bridge's notched plate (three rectangles and one triangle).
 assert(panels == #A.walkwayDecks + 3 + #flights / 2 + 4, "grate coverage")
 assert(slopes == #flights and floors == #A.cafes + 1, "flights and separate interiors")
-print("PASS grate panels", panels, "bars", bars, "ties", ties)
+assert(calls < batches and batches < bars + ties, "reuse grate batches")
+print("PASS grate panels", panels, "bars", bars, "ties", ties, "batches", batches, "unions built", calls)
 
 local counts: { [string]: number } = {}
 local total = 0
 for _, p in root:GetDescendants() do
 	if p:IsA("BasePart") then
+		assert(p.Anchored and p.Locked and p:GetAttribute(Kit.STRUCTURAL), p.Name .. " unlocked")
 		total += 1
 		counts[p.Name] = (counts[p.Name] or 0) + 1
 		if p.Name == "Guard" or p.Name == "StairGuard" then
@@ -178,7 +274,40 @@ for _, p in root:GetDescendants() do
 end
 assert(counts.Handrail == counts.Guard + counts.StairGuard, "guard backing follows all rail segments")
 assert(counts.Infill == counts.Handrail * #D.RailLevels, "horizontal guard members")
-local span = A.room[4] - A.room[2]
-assert(counts.JoistWeb == 2 * math.floor((span - D.JoistFlange) / (2 * D.JoistPitch)) + 1, "joists span operations")
-assert(counts.Flange == counts.JoistWeb * 2 and counts.OakLip == 4, "cradle section and oak perimeter")
+assert(counts.JoistWeb == D.JoistCount and counts.JoistFlange == counts.JoistWeb, "joists span operations")
+assert(
+	counts.Primary == 2 and counts.Flange == counts.Primary and counts.SoffitDiffuser == counts.Primary,
+	"longitudinal beams"
+)
+assert(counts.Saddle == #A.hangers and counts.CrossHead == 2 and counts.CrossFlange == 2, "hanger support")
+local section: { [string]: typeof(D.Bed) } =
+	{ SoffitBed = D.Bed, Skirt = D.Skirt, Rim = D.Sill, Reveal = D.Reveal, OakLip = D.Oak, Stone = D.Stone }
+local frame = root:FindFirstChild("Cradle")
+for name, layer in section do
+	local p = frame:FindFirstChild(name)
+	local pieces = operands[p]
+	assert(not p.CanCollide and not p.CanQuery and #pieces == 6, "detached rounded layers")
+	assert(near(p.Size.X * scale, layer.width * S.Stretch) and near(p.Size.Z * scale, layer.length), "pan plan")
+	for i = 3, #pieces do
+		assert(near(pieces[i].Size.Y * scale, layer.radius * 2), "corner diameter")
+	end
+	local height = origin:PointToObjectSpace(p.Position).Y * scale
+	assert(near(height - p.Size.Y * scale / 2, A.walkwayLevels.top - layer.drop), "course base " .. name)
+end
+for _, r in A.hangers do
+	local x, y = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+	local seated = false
+	for _, p in frame:GetChildren() do
+		if p.Name == "Primary" then
+			local point = origin:PointToObjectSpace(p.Position) * scale
+			seated = seated or (near(point.X, x) and math.abs(-point.Z - y) <= p.Size.Z * scale / 2)
+		end
+	end
+	assert(seated, "primary does not carry a hanger axis")
+end
+assert(counts.GripShadow == counts.StairGuard, "continuous dark stair grip")
+assert(counts.Gusset == #A.hangers and counts.TieBolt == counts.Gusset * 2, "paired girder fixings")
+assert(counts.Adjuster == counts.Suspension and counts.LockNut == 2 * counts.Adjuster, "suspension connections")
+assert(counts.Grip == counts.Tread * D.RibCount and counts.NosingTab == counts.Tread * 2, "finished step edges")
+assert(counts.Newel == counts.RestBearing and counts.Newel == counts.NewelFoot, "rest supports")
 print("PASS deck parts", total, "guards", counts.Handrail, "joists", counts.JoistWeb)

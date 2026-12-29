@@ -1,11 +1,22 @@
 --!strict
 -- Suspended walk sections, metres. Plan supplies the vertical envelope and clear width.
+local Suspension = require("./DataCentreKitSuspension")
+local stretch = Suspension.Stretch
 return table.freeze({
-	Plate = 0.12, -- operations pan over the cradle
+	Plate = 0.12, -- shoulder below the first nosing
 	Pitch = 0.105, -- open steel grid, measured from the hall study
 	Bar = 0.013, -- breadth of both sets of bars
 	BarDepth = 0.052,
 	TieDepth = 0.038,
+	Batch = 32, -- parallel bars per detached union, from the native grate trial
+	SeatWeb = 0.032, -- vertical fin from the channel flange to the ties
+	ShoeLip = 0.016, -- brass wear line on top of the toe board
+	SpliceLength = 0.31, -- rod adjuster, above the handrail
+	Shoulder = 0.045, -- bearing band at either end of the adjuster
+	Rib = 0.018, -- anti-slip inserts on the stair
+	RibCount = 2,
+	SplicePlate = 0.028, -- outboard joint on the primary web
+	BoltRadius = 0.024,
 	Nosing = 0.035, -- front edge and sloped footing thickness
 	Tie = 0.025, -- raised stair nosing
 	-- GUST study: four round rails below a full-width stainless handrail.
@@ -13,13 +24,54 @@ return table.freeze({
 	LowRail = 0.054,
 	Infill = 0.026,
 	PostPitch = 2, -- intermediate fixing points on long spans
+	-- Collection 03, turned onto V and stretched across U. Offsets measured
+	-- down from the gallery floor keep the soffit registered to its shoes.
+	PrimaryWidth = 0.38 * stretch,
+	PrimaryLength = 17,
+	PrimaryDepth = 0.48,
+	PrimaryDrop = 0.86,
+	FlangeWidth = Suspension.PlateWidth,
+	FlangeDrop = 1.105,
+	FlangeDepth = 0.052,
+	StripWidth = 0.088 * stretch,
+	StripLength = 16,
+	StripDrop = 1.139,
+	StripDepth = 0.02,
+	CrossOffset = 7.73,
+	CrossWidth = 0.29,
+	CrossDrop = 0.83,
+	CrossDepth = 0.43,
+	CrossFlange = 0.48,
+	CrossSpan = 6.19 * stretch,
+	CrossFlangeDepth = 0.04,
+	CrossFlangeDrop = 1.06,
+	JoistCount = 15,
 	JoistPitch = 1,
+	JoistLength = 8.35 * stretch,
+	JoistDrop = 0.835,
 	JoistWeb = 0.14,
 	JoistFlange = 0.26,
-	FlangeDepth = 0.025,
+	JoistFlangeDrop = 0.916,
+	JoistFlangeDepth = 0.036,
+	-- Collection 03 lengths, widths, radii before the gallery transform.
+	-- Vertical courses butt from the bottom flange up to the walk datum.
+	Bed = table.freeze({ length = 15.64, width = 8.84, radius = 1.5, drop = 0.79 }),
+	Skirt = table.freeze({ length = 16.15, width = 9.35, radius = 1.75, drop = 0.60 }),
+	Sill = table.freeze({ length = 16.25, width = 9.45, radius = 1.8, drop = 0.24 }),
+	Reveal = table.freeze({ length = 16.18, width = 9.38, radius = 1.76, drop = 0.14 }),
+	Oak = table.freeze({ length = 16.32, width = 9.52, radius = 1.85, drop = 0.1025 }),
+	Stone = table.freeze({
+		length = Suspension.LiningLength,
+		width = Suspension.LiningWidth,
+		radius = Suspension.LiningRadius,
+		drop = 0.006,
+	}),
+	MarkDrop = 0.405,
+	MarkWidth = 2.8,
+	MarkHeight = 0.16, -- ink line within the narrow fascia's sign margins
+	FootCuts = 8, -- collision bands per quarter ellipse
 	PinRadius = 0.025,
 	Ferrule = 0.08,
 	Bearing = 0.25, -- end bearings under the bridge
 	Newel = 0.8, -- solid shoulder at the head of each sloping guard
-	WebBays = 8, -- divisions in each operations cradle truss
 })
