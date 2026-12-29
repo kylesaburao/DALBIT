@@ -87,6 +87,7 @@ end
 print("PASS", total, "partition parts", lights, "lights", #sleeves:GetChildren(), "service plates")
 local parts, unions, bodies, upper, ground, slots = 0, 0, 0, 0, 0, 0
 local bearings, rods, seats = 0, 0, 0
+local colliding = 0
 local zones: { [string]: { string } } =
 	{ East = { "02", "04" }, West = { "01", "03" }, North = { "01", "02" }, South = { "03", "04" } }
 local function overlap(a: L.Cut, b: L.Cut): boolean
@@ -202,6 +203,9 @@ local function testRun(run: L.Run)
 			continue
 		end
 		assert(p.Anchored and p.Locked and p.Transparency == 0, p.Name)
+		if p.CanCollide then
+			colliding += 1
+		end
 		parts += 1
 		if operands[p] then
 			unions += 1
@@ -240,9 +244,9 @@ local function testRun(run: L.Run)
 		end
 	end
 	assert(#faces.Screw == 4 * #faces.Lining, run.name .. " missing fasteners")
-	for name, support in
+	local carriers: { [string]: string } =
 		{ Pilaster = "Core", Panel = "Core", Belt = "Core", Bead = "Pilaster", Lining = "Spine", Screw = "Lining" }
-	do
+	for name, support in carriers do
 		local carrier = faces[support]
 		for _, surface in faces[name] do
 			for _, unseated in W.outside(surface, carrier) do
@@ -260,6 +264,8 @@ print(
 	"PASS",
 	parts,
 	"wall parts",
+	colliding,
+	"colliding",
 	bodies,
 	"cores",
 	unions,
