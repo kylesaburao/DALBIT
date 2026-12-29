@@ -213,3 +213,14 @@ initial trial and do not certify subsequent corrections.
     clear when open. Use automatic approach from both sides, hold the doors
     open while occupied and reopen on re-entry. Include only the essential
     door behavior. Check both directions and the hardware in Play.
+
+26. The owner said “Add bus bar connections/data-centre wide interconnect as a layer on top of the racks. The racks currently sit in isolation, but I want them to all be interconnected.”
+
+    1. Asked which services to connect overhead, the owner chose “Power, fibre and paired cooling pipes”. This changes the earlier provision for recessed cooling routes where necessary for the overhead connections.
+    2. Asked how prominent the layer should be, the owner chose “Main routes with visible branches (recommended)”.
+    3. Asked to confirm “Two distinct power routes from A and B, a separate open fibre tray, and paired supply and return pipes from the cooling plant. Supported branches connect every run to all five paths. I’d use the existing finishes, restrained identification bands, visible elbows and joints, and keep rack numbers, walkways and maintenance aisles clear. Physical construction only.” The owner said “Yes, build that design”.
+
+    Verify continuous connections for all 123 runs and their 1,694 racks.
+    Check both ends, junctions, support points and clearances against the
+    tower, plant, lift, stairs, grating, suspension and overhead equipment.
+    Keep identification visible and verify the resulting rendering cost.
