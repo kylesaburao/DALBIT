@@ -5,6 +5,61 @@
 local A = require("../Build/DataCentreLayout")
 local K = require("../Build/DataCentreKitRooms")
 local O = require("../Build/DataCentreKitOperations")
+local S = require("../Build/DataCentreKitSuspension")
+
+-- Compare measured seats and tooling against both rounded desktop profiles.
+local desk, island = O.Dispatch, O.Engineering
+local clearance = O.DispatchX - desk.depth / 2 - (A.gallery.passage / 2 + O.BackDepth + K.ChairDepth)
+assert(clearance > 0 and desk.width < K.DispatchPitch, "dispatch seat or neighbouring desk obstructed")
+for _, p in { desk, island } do
+	assert(p.width > p.pad and p.depth > p.inset and p.radius > (p.depth - p.inset) / 2, "pad crosses wrist rail")
+	assert(p.inset / 2 - math.abs(p.offset) > O.PedestalDepth / 2, "support outside desktop")
+	local radius = p.radius - (p.depth - p.inset) / 2
+	assert(p.offset + p.inset / 2 - radius > O.ExitBack and O.ExitBack > O.ExitFront, "exit leaves pad")
+end
+assert(O.FeedOffset + O.FeedRadius < O.ExitWidth / 2 and O.FeedOffset > O.FeedRadius, "feed misses fitting")
+local angle = math.rad(O.TerminalAngle)
+local drop = O.TerminalDepth * math.sin(angle)
+assert(drop > 0 and drop < O.Worktop and drop < O.TerminalHeight * math.cos(angle), "instrument angle")
+local high = island.offset + island.depth / 2
+assert(high < O.RiserY - O.BrushDepth / 2, "rear rim covers cable brush")
+assert(O.MixerY + O.WellDepth / 2 < O.TerminalY - O.TerminalDepth / 2, "bank under touch plate")
+assert(O.TerminalY + O.TerminalDepth / 2 < island.offset + island.inset / 2, "control spine leaves pad")
+for i, access in A.engineeringAccess do
+	local half = (access.seat_targets[2][1] - access.seat_targets[1][1]) / 2
+	assert(half - O.TerminalWidth / 2 > O.ExitWidth / 2, "spine fouls exit")
+	assert(half + O.TerminalWidth / 2 < O.BridgePost - 0.04, "spine fouls post")
+	local b = A.engineeringInstalled[i].bounds
+	assert(island.width <= b[3] - b[1] + 1e-6, "wrist rail leaves mat")
+end
+
+local ceiling = A.heights.room[2] - K.Roof - S.LiningDrop
+local groups = O.acoustic(ceiling)
+local panels, fins, caps, returns = 0, 0, 0, 0
+for _, batch in groups do
+	for _, item in batch.blocks do
+		local top, bottom = item.z + item.h / 2, item.z - item.h / 2
+		assert(top <= ceiling + 1e-6 and bottom > A.gallery.height + K.Lintel, "entry or lining obstruction")
+		if item.w == O.RaftWidth then
+			panels += 1
+			assert(math.abs(item.y) + item.d / 2 < S.GlassStraight, "raft leaves flat side")
+		elseif item.w == O.FinWidth then
+			fins += 1
+			local v = item.y - math.round(item.y / K.DispatchPitch) * K.DispatchPitch
+			assert(math.abs(v) + item.d / 2 < O.CapLength / 2, "fin beyond cap")
+			assert(top > O.RaftLift - O.RaftDepth / 2, "floating fin")
+		elseif item.h == O.CapHeight then
+			caps += 1
+			assert(math.abs(math.abs(item.x) - item.w / 2 - O.FinWidth / 2) < 1e-6, "end grain exposed")
+		elseif item.w == O.ReturnWidth then
+			returns += 1
+			assert(math.abs(item.y) - item.d / 2 > K.DispatchPitch + O.RaftLength / 2, "return touches raft")
+			assert(math.abs(item.y) + item.d / 2 < S.GlassEnd - S.PortalDepth / 2, "return crosses jamb")
+		end
+	end
+end
+assert(panels == 3 and fins == 75 and caps == 6 and returns == 2 and #groups[3].blocks == 12, "acoustic schedule")
+
 local keys, bars = 0, 0
 for _, batch in O.keyboard() do
 	for _, key in batch.blocks do
