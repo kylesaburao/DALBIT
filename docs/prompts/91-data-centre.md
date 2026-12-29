@@ -226,3 +226,45 @@ initial trial and do not certify subsequent corrections.
     Check both ends, junctions, support points and clearances against the
     tower, plant, lift, stairs, grating, suspension and overhead equipment.
     Keep identification visible and verify the resulting rendering cost.
+
+27. The owner said “I'm fine with segmenting the data centre into zones”,
+    “Do a test with occlusion walls directly forced into position” and,
+    after the Blender studies, “Start ROBLOX build implementation”.
+
+    Use the four-zone proposal in docs/narae-captures/partitions at
+    7bc05592e. Build the proposed screens and transfer steel, six upper
+    and two lower automatic crossings, and physical sleeves for the actual
+    services at each crossing. Hall.blend sets the placement, Portal.blend
+    and Services.blend set the detail. The forced blocks only measure
+    occlusion. Preserve the open roof view, all rack runs, both levels of
+    access, guards, deck openings, the lift approaches and the full network.
+    Resolve actual clearances against the installed model. Make door
+    destinations legible from the approach. Preserve global lighting.
+    Reuse the operations door behaviour where applicable.
+
+    In TestPlace2 compare the open hall and installed partitions with the
+    same Edit camera sweep and views, rejecting focus changes. Check
+    routes and automatic door behaviour in Play, and grade the views.
+    No performance number was promised. Keep publishing with the owner.
+
+28. Asked how to keep the south door pocket out of the stair, the owner
+    chose “Slide one full-width leaf into the south wall (recommended)”.
+    Keep the 3.6 m opening and the full stair. The other seven crossings
+    retain paired leaves.
+
+29. The owner said “Please extend the walls to the ground - I don't walls suspended in the air”.
+    Continue all partition sections to the finished machine floor except
+    at the actual doorways and protected services. Replace the open space
+    below the side screens with solid wall and continuous skirting.
+    Keep the existing rack layout, crossing access and overhead sightlines.
+
+30. The owner said “And extend them to the natural terminal point to the building structure that the wall projects into” and “The zones are contained regions”.
+    Continue each arm to actual building structure at both ends. Return
+    around obstructions where necessary. Close walk-around gaps at both
+    levels. Use working crossings on established routes. Preserve the
+    operations room, stair, lifts, cabinets, 8 m tops and exposed roof.
+
+31. The owner said “Add door at the ground level of data centre too”.
+    Provide functioning automatic crossings on the rack floor, including
+    access through the new continuations. Keep the lower passenger lift
+    blockout a finished, sign-free wall. Do not add a passenger stop there.

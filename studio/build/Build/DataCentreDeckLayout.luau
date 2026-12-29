@@ -1,6 +1,11 @@
 --!strict
 -- GUST U,V metres. Only exposed intervals get a balustrade. Stair mouths,
 -- doors, the room walls and the rotated core are reserved before rail placement.
+local Screens = require("./DataCentrePartitionLayout")
+local Crossings = require("./DataCentrePartitionCrossings")
+local WALK_SCREENS = table.clone(Screens.runs)
+table.insert(WALK_SCREENS, Crossings.north)
+table.freeze(WALK_SCREENS)
 local Layout = {}
 export type Rect = { number }
 export type Edge = { alongU: boolean, line: number, lo: number, hi: number, inward: number }
@@ -63,6 +68,52 @@ function Layout.edges(decks: { Rect }, reserved: { Rect }): { Edge }
 	return out
 end
 
+-- Each crossing meets two exposed deck edges at the outer jamb stations.
+-- Keep the continuous edge below the deck for its channel and diffuser.
+local function screenLine(edge: Edge): number?
+	for _, run in WALK_SCREENS do
+		if run.alongU == edge.alongU or run.line < edge.lo or run.line > edge.hi then
+			continue
+		end
+		for _, gate in run.gates do
+			if gate.floor > 0 and key(math.abs(edge.line - gate.station)) == key(Screens.HalfOpening) then
+				return run.line
+			end
+		end
+	end
+	return nil
+end
+
+-- The fixed pocket skins support both rail ends and carry collision between them.
+function Layout.guardRuns(edge: Edge): { Edge }
+	local line = screenLine(edge)
+	if line == nil then
+		return { edge }
+	end
+	local first, last = table.clone(edge), table.clone(edge)
+	first.hi, last.lo = line - Screens.HalfDepth, line + Screens.HalfDepth
+	return { first, last }
+end
+
+-- Move the whole hanger along its pickup channel. Reserve a nut width
+-- outside the drive so the adjuster remains accessible from the walk.
+function Layout.pinPosition(edges: { Edge }, u: number, v: number, inset: number, nut: number): (number, number)
+	local clearance = Screens.Drive + nut
+	for _, edge in edges do
+		local s, t = if edge.alongU then u else v, if edge.alongU then v else u
+		if s < edge.lo or s > edge.hi or t ~= edge.line then
+			continue
+		end
+		local line = screenLine(edge)
+		if line ~= nil and math.abs(s - line) < clearance then
+			s = line + (if s > line then clearance else -clearance)
+		end
+		t += inset * edge.inward
+		u, v = if edge.alongU then s else t, if edge.alongU then t else s
+	end
+	return u, v
+end
+
 -- The north bridge wraps the hanger before reaching the rounded pan.
 -- Leave only the portal approach (1–2) and the slanted core (7–8) open.
 function Layout.lobbyEdges(p: { Rect }): { Edge }
@@ -106,6 +157,23 @@ function Layout.guardPath(upper: Flight, lower: Flight, newel: number): { Rect }
 		{ upper.finish, upper.bottom },
 		{ lower.start, lower.top },
 		{ lower.finish, lower.bottom },
+	}
+end
+
+-- The bend posts stay at the ends of the rest. On the crossing stair
+-- the two fixed pocket faces take the rail ends between those posts.
+function Layout.stairSpans(path: { Rect }): { { Rect } }
+	local a, b = path[2], path[3]
+	local line = Crossings.stair.line
+	if line < math.min(a[1], b[1]) or line > math.max(a[1], b[1]) then
+		return { { path[1], a }, { a, b }, { b, path[4] } }
+	end
+	local depth = math.sign(b[1] - a[1]) * Screens.HalfDepth
+	return {
+		{ path[1], a },
+		{ a, { line - depth, a[2] } },
+		{ { line + depth, b[2] }, b },
+		{ b, path[4] },
 	}
 end
 

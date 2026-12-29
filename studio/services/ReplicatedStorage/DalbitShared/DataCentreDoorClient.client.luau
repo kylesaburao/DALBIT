@@ -1,6 +1,6 @@
 --!strict
--- Client-only GUST hardware. Atomic portal streaming brings the four
--- mechanisms together. Reconstruct every pose from its authored portal-local
+-- Client-only GUST hardware. Atomic portal streaming brings both pulleys
+-- and all leaves together. Reconstruct every pose from its authored portal-local
 -- open transform, even on a controller restart partway through a stroke.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -15,10 +15,12 @@ type Part = { model: Model, open: CFrame }
 type Portal = {
 	model: Model,
 	clear: number,
+	enclosed: boolean,
+	stair: Door.Stair?,
 	travel: number,
 	radius: number,
 	left: Part,
-	right: Part,
+	right: Part?,
 	drive: Part,
 	idler: Part,
 	arrival: number?,
@@ -41,6 +43,8 @@ end
 
 local function read(m: Model): Portal?
 	local clear, travel, radius = m:GetAttribute(A.Clear), m:GetAttribute(A.Travel), m:GetAttribute(A.Radius)
+	local lengths, rise = m:GetAttribute(A.Stair), m:GetAttribute(A.Rise)
+	local stair = if typeof(lengths) == "Vector3" then Door.stair(lengths, rise) else nil
 	if
 		type(clear) ~= "number"
 		or clear <= 0
@@ -48,17 +52,28 @@ local function read(m: Model): Portal?
 		or travel <= 0
 		or type(radius) ~= "number"
 		or radius <= 0
+		or ((lengths ~= nil or rise ~= nil) and stair == nil)
 	then
 		return nil
 	end
 	local left, right = component(m, N.Left), component(m, N.Right)
 	local drive, idler = component(m, N.LeftPulley), component(m, N.RightPulley)
-	if m.PrimaryPart == nil or left == nil or right == nil or drive == nil or idler == nil then
+	if m.PrimaryPart == nil or left == nil or drive == nil or idler == nil then
+		return nil
+	end
+	-- A partial pair must stay parked, even if the left leaf is complete.
+	if m:GetAttribute(A.Single) == true then
+		if m:FindFirstChild(N.Right) ~= nil then
+			return nil
+		end
+	elseif right == nil then
 		return nil
 	end
 	return {
 		model = m,
 		clear = clear,
+		enclosed = m:GetAttribute(A.Enclosed) == true,
+		stair = stair,
 		travel = travel,
 		radius = radius,
 		left = left,
@@ -78,7 +93,15 @@ local function occupied(p: Portal, frame: CFrame): boolean
 		return true
 	end
 	local pos = frame:PointToObjectSpace(root.Position)
-	return Door.inside(pos.X, pos.Y, pos.Z, p.clear, p.travel, 0)
+	if p.stair ~= nil then
+		-- A sprint from the foot enters the rest sensor during the opening.
+		-- Follow that stroke, preserving fail-open on stream-in and closure.
+		if p.arrival ~= nil and p.arrival > 0 and p.last ~= nil and p.last > 0 then
+			return false
+		end
+		return Door.onFlight(p.stair, pos.X, pos.Y, pos.Z, p.clear, nil)
+	end
+	return Door.inside(pos.X, pos.Y, pos.Z, p.clear, p.travel, 0, p.enclosed)
 end
 
 local function pose(p: Portal, now: number): boolean
@@ -88,7 +111,9 @@ local function pose(p: Portal, now: number): boolean
 		local shift = CFrame.new(dx, 0, 0)
 		local turn = CFrame.Angles(0, 0, angle)
 		p.left.model:PivotTo(origin * shift * p.left.open)
-		p.right.model:PivotTo(origin * shift:Inverse() * p.right.open)
+		if p.right ~= nil then
+			p.right.model:PivotTo(origin * shift:Inverse() * p.right.open)
+		end
 		p.drive.model:PivotTo(origin * p.drive.open * turn)
 		p.idler.model:PivotTo(origin * p.idler.open * turn)
 		p.last = dx

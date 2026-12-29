@@ -334,8 +334,10 @@ local function perimeter(parent: Instance, edges: { Edge })
 				run.hi -= EDGE
 			end
 		end
-		if run.hi > run.lo then
-			guard(parent, run, firstPost, lastPost)
+		for _, panel in Layout.guardRuns(run) do
+			if panel.hi > panel.lo then
+				guard(parent, panel, firstPost and panel.lo == run.lo, lastPost and panel.hi == run.hi)
+			end
 		end
 		if strip and strip.hi > strip.lo then
 			edgeInsert(parent, strip)
@@ -400,16 +402,7 @@ local function suspension(parent: Instance, edges: { Edge }, cafes: { Rect })
 				end
 			end
 		end
-		for _, e in edges do
-			local s, t = if e.alongU then u else v, if e.alongU then v else u
-			if s >= e.lo and s <= e.hi and t == e.line then
-				if e.alongU then
-					v += EDGE / 2 * e.inward
-				else
-					u += EDGE / 2 * e.inward
-				end
-			end
-		end
+		u, v = Layout.pinPosition(edges, u, v, EDGE / 2, D.Nut)
 		pin(parent, u, v, nuts)
 	end
 	for _, u in { APRON[1] + EDGE / 2, APRON[3] - EDGE / 2 } do
@@ -782,11 +775,8 @@ local function stairGuard(parent: Instance, upper: Layout.Flight, lower: Layout.
 
 	local plumb = { abut = 0, across = K.Joint.UP }
 	local ends = { start = plumb, finish = plumb }
-	for i, p in path do
-		if i == 1 then
-			continue
-		end
-		local prev = path[i - 1]
+	for _, span in Layout.stairSpans(path) do
+		local prev, p = span[1], span[2]
 		local slope = (p[2] - prev[2]) / (p[1] - prev[1])
 		local cosine = 1 / math.sqrt(1 + slope * slope)
 		local x, y = N.xyz(p[1], v, 0)

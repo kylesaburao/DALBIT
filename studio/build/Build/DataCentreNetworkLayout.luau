@@ -7,6 +7,8 @@ local R = require("./DataCentreKitRacks")
 local Layout = {}
 local Service = table.freeze({ A = R.Feed[1], B = R.Feed[2], Fibre = "Fibre", Supply = "Supply", Return = "Return" })
 Layout.Service = Service
+-- Stock in metres, shared by the network constructor and wall glands.
+Layout.Main = table.freeze({ bus = 0.13, depth = 0.074, ladder = 0.136, pipe = 0.04, vertical = 0.10, socket = 0.152 })
 Layout.Kind = table.freeze({ Bend = "bend", Tee = "tee", Cross = "cross" })
 
 export type Point = { u: number, v: number, h: number }
