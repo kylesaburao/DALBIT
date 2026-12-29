@@ -85,6 +85,7 @@ local PLACELESS: { string } = table.freeze({
 	BuildNames.OperationsDoor.Attr.Single,
 	BuildNames.OperationsDoor.Attr.Stair,
 	BuildNames.OperationsDoor.Attr.Rise,
+	BuildNames.OperationsDoor.Attr.TurnDepth,
 	-- the music rooms' script and its zone and door references
 	MUSIC.Interval,
 	MUSIC.Fade,

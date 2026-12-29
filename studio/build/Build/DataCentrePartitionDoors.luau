@@ -485,6 +485,10 @@ local function crossing(parent: Model, at: Site)
 	end
 	if at.yaw == STAIR_YAW then
 		stairApproach(portal, at.run.line)
+	elseif at.gate.floor == 0 and (at.run == Crossings.north or at.run == Crossings.south) then
+		-- A player can turn directly from the longitudinal aisle into the opening.
+		local aisle = N.Plan.primary[if at.run == Crossings.north then 2 else 1]
+		portal:SetAttribute(Door.Attr.TurnDepth, (at.run.line - aisle[1]) / SCALE)
 	end
 	portal:SetAttribute(Door.Attr.Travel, (if single then TRAVEL + L.HalfClear else TRAVEL) / SCALE)
 	portal:SetAttribute(Door.Attr.Clear, 2 * L.HalfClear / SCALE)
