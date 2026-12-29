@@ -179,3 +179,10 @@ initial trial and do not certify subsequent corrections.
 20. The owner said “Please have the persistent agent also have the ability to actually get new point of view in blender”.
     The reviewer may move temporary Blender cameras and render new angles
     in memory for comparison. Leave the pinned source scenes unchanged.
+
+21. The owner asked “Is this intended? elevator blockout” about the blind
+    GUST / LIFTS frontage at rack level. Item 5 puts the passenger landing
+    upstairs. The owner clarified “Don't put any unneeded signs at the lower floor, just keep it a finished wall”.
+    Close the lower core with a continuous finished wall. Omit the lower
+    lift legend, door trim and wayfinding plate. Retain the actual local
+    lift controls, passenger landing above and kitchen service.
