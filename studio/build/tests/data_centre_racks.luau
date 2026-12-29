@@ -14,6 +14,46 @@ local function extent(center: number, delta: number, r: number?, length: number)
 	return math.min(center, center + delta) - reach, math.max(center, center + delta) + reach
 end
 
+-- The near pull and its two shoulders reserve their whole box. Even the bend
+-- of the lowest fibre and the far return hose must clear it.
+local function checkPulls(groups: { R.Group })
+	local pulls: { R.Piece } = {}
+	for _, g in groups do
+		if g.name == "Handles" then
+			pulls = g.parts
+		end
+	end
+	assert(#pulls > 0, "Missing drawer pulls")
+	for _, g in groups do
+		if
+			string.match(g.name, "^ThermalLoop")
+			or string.match(g.name, "^Ivory")
+			or string.match(g.name, "^Accent")
+			or g.name == "Seals1"
+			or g.name == "Seals2"
+		then
+			for _, p in g.parts do
+				local length = math.sqrt(p.du ^ 2 + p.dv ^ 2 + p.dh ^ 2)
+				local left, right = extent(p.u, p.du, p.r, length)
+				local back, front = extent(p.v, p.dv, p.r, length)
+				local low, high = extent(p.h, p.dh, p.r, length)
+				for _, pull in pulls do
+					assert(
+						left > pull.u + pull.du / 2
+							or right < pull.u - pull.du / 2
+							or back > pull.v + pull.dv / 2
+							or front < pull.v - pull.dv / 2
+							or low > pull.h + pull.dh / 2
+							or high < pull.h - pull.dh / 2,
+						g.name .. " hits pull"
+					)
+				end
+			end
+		end
+	end
+end
+checkPulls(R.common(top))
+
 local parts = 0
 local families: { [string]: number } = {}
 for _, kind in R.Kinds do

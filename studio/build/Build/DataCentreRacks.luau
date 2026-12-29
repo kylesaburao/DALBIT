@@ -241,6 +241,20 @@ local function distribution(parent: Instance, u: number, stop: number, v: number
 			P.Grate,
 			DETAIL
 		)
+		-- Stand the service strip on the same station as the suspended ladder.
+		local inner = v + R.MaintenanceV - k.Tongue
+		N.box(
+			parent,
+			"StripSeat",
+			x - k.Tongue / 2,
+			inner - k.Tongue,
+			bottom,
+			x + k.Tongue / 2,
+			inner,
+			TOP - R.Rim,
+			P.Fin,
+			DETAIL
+		)
 		N.cylinder(parent, "Stand", x, v, R.Height, bottom - k.Tongue, k.Tube, P.Fin, DETAIL)
 		for _, s in R.Sides do
 			N.cylinder(
