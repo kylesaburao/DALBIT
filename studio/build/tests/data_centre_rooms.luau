@@ -6,14 +6,20 @@ local Plan = require("../Build/DataCentreLayout")
 local schedule = { 23, 20, 22, 32, 16 }
 local drinks: { [string]: boolean } = {}
 local titles: { [string]: boolean } = {}
+local entranceHalf = Plan.cafes[1].clear / 2
 local S = K.Station
 local span = K.MachineWidth / 2 + 2 * S.SideLayer
-local projection = K.MachineDepth / 2 + 2 * S.VentLayer
+local projection = K.MachineDepth / 2 + math.max(2 * S.VentLayer, S.GripRadius)
+assert(S.LeverX < 0 and S.CupX > 0, "visitor-right lever, visitor-left clean cups")
+assert(2 * S.LegendRise < S.PivotRise and S.PivotRise < S.GripRise - S.GripHeight / 2, "lever obstructs pull legend")
+assert(S.Tray + S.GripRise + S.GripHeight / 2 < S.FasciaBottom, "handle into fascia")
+assert(S.UrnBase < S.UrnRim, "barley tea urn must flare toward shoulder")
+assert(K.BarX - K.BarWidth / 2 >= entranceHalf and K.BarWidth > K.BarBaseWidth, "counter overhang and approach")
+assert(2 * K.PadRadius < K.SeatDepth and 2 * K.PlinthRadius < K.BarBaseDepth, "invalid rounded stock")
 assert(S.FasciaBottom + S.HeaderHeight + S.CapHeight < K.Canopy - K.BaffleDrop, "machine into raft")
 assert(S.RearSetback < S.Liner, "no liner behind rear service hatch")
 assert(K.DiffuserWidth < K.BaffleWidth and K.BaffleWidth < K.BafflePitch, "exposed or overlapping baffles")
 assert(K.BackDepth > K.BackBoard and K.BackTop + K.Cap < 1.25, "upholstery or seated sightline")
-local entranceHalf = Plan.cafes[1].clear / 2
 local aisle = 1.8
 local loungeSeats = 0
 assert(#K.Lounges == #schedule, "one lounge per outlook")
@@ -27,6 +33,16 @@ for index, bay in K.Lounges do
 	assert(#K.Rafts[index] == 2, "paired lounge rafts")
 	for _, raft in K.Rafts[index] do
 		assert(math.abs(raft[1]) - raft[3] / 2 >= entranceHalf, "raft across central approach")
+		local pins = K.canopyPins(raft)
+		assert(#pins == 4, "one suspension rod at each corner")
+		local corners: { [number]: boolean } = {}
+		for _, pin in pins do
+			local dx, dy = pin.x - raft[1], pin.y - raft[2]
+			local corner = math.sign(dx) + 2 * math.sign(dy)
+			assert(not corners[corner] and dx ~= 0 and dy ~= 0, "duplicate suspension corner")
+			assert(math.abs(dx) < raft[3] / 2 and math.abs(dy) < raft[4] / 2, "suspender outside canopy")
+			corners[corner] = true
+		end
 	end
 	local depth = math.sqrt((cafe.anchor[1] - cafe.entry[1]) ^ 2 + (cafe.anchor[2] - cafe.entry[2]) ^ 2)
 	assert(depth - bay.machine.y - projection >= 2.2, "queue at " .. bay.drink)

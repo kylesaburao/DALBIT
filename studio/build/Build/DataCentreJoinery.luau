@@ -1,0 +1,176 @@
+--!strict
+-- Edit-only lounge stock. One set of native moulds per Rooms.build, discarded
+-- after the fifth bay. Seats and lamp emitters stay separate from their shells.
+local N = require("./DataCentreNative")
+local K = require("./DataCentreKitRooms")
+local Rounded = require("./DataCentreRounded")
+local Union = require("./DataCentreUnion")
+local Kit, P, SCALE = N.Kit, N.P, N.MetresPerStud
+local DECOR = table.freeze({ decor = true, CastShadow = false })
+local BOTH = table.freeze({ -1, 1 })
+local Joinery = {}
+
+-- A C-shaped ceramic ear. Its origin sits at the foot of the cup and the
+-- two short arms disappear into the wall at both ends.
+local function handle(parent: Instance): Model
+	local m = N.model(parent, "Ear")
+	m.WorldPivot = N.cf(0, 0, 0)
+	local x, z = 0.05, 0.056
+	local members: { BasePart } = {}
+	for _, s in BOTH do
+		local endZ = z + s * 0.023
+		table.insert(members, N.tube(m, "Handle", x, 0, endZ, x + K.CupHandle, 0, endZ, 0.008, P.Ceramic, DECOR))
+	end
+	table.insert(members, N.cylinder(m, "Bend", x + K.CupHandle, 0, z - 0.03, z + 0.03, 0.008, P.Ceramic, DECOR))
+	members[1].CanQuery = false
+	Union.join(members).Parent = m
+	return m
+end
+
+-- Form the thin rib envelope once. The first cylinder sets the union's
+-- longitudinal X axis. The equatorial rib gives the full disk diameter.
+local function ribs(): BasePart
+	local stock = Instance.new("Folder")
+	local parts: { BasePart } = {}
+	local half = (K.LampBands - 1) / 2
+	for i = -half, half do
+		local z = i / (half + 1)
+		local r = math.sqrt(1 - z * z) + 0.012
+		table.insert(parts, Kit.cylinder(stock, "Binding", 0, 0, z - 0.016, z + 0.016, r, P.Oak, DECOR))
+	end
+	parts[1].CanQuery = false
+	local result = Union.join(parts)
+	stock:Destroy()
+	return result
+end
+
+local function flutedFace(): BasePart
+	local folder = Instance.new("Folder")
+	local width = K.BarBaseWidth - 2 * K.PlinthRadius
+	local pitch = width / K.BarFlutes
+	local height = Kit.Plan.COUNTER_Z * SCALE - K.BarStone - K.BarEdge - K.Toe - 0.014
+	local parts: { BasePart } = {}
+	for i = 1, K.BarFlutes do
+		local x = (i - (K.BarFlutes + 1) / 2) * pitch
+		table.insert(
+			parts,
+			Kit.boxAt(
+				folder,
+				"BarFascia",
+				x / SCALE,
+				0,
+				0,
+				pitch * 0.72 / SCALE,
+				K.BarRib / SCALE,
+				height / SCALE,
+				0,
+				P.Oak,
+				DECOR
+			)
+		)
+	end
+	parts[1].CanQuery = false
+	local result = Union.join(parts)
+	folder:Destroy()
+	return result
+end
+
+function Joinery.new(parent: Instance)
+	local function blank(w: number, d: number, r: number): BasePart
+		local piece = Rounded.stock("Mould", w, d, K.Cap, r, P.Oak, DECOR)
+		piece.Parent = parent
+		return piece
+	end
+	local bands = ribs()
+	bands.Parent = parent
+	local fascia = flutedFace()
+	fascia.Parent = parent
+	return {
+		pad = blank(K.SeatDepth, K.SeatDepth, K.PadRadius),
+		plinth = blank(2 * K.SeatDepth, K.SeatDepth, K.PlinthRadius),
+		bar = blank(K.BarBaseWidth, K.BarBaseDepth, K.PlinthRadius),
+		cabinet = blank(K.MachineWidth, K.MachineDepth, K.Station.Radius),
+		bands = bands,
+		fascia = fascia,
+		handle = handle(parent),
+	}
+end
+export type Stock = typeof(Joinery.new(Instance.new("Folder")))
+
+-- Face-up moulds have rounded corners in plan. Roll one onto its edge
+-- to put the same profile in elevation on the upholstered backs.
+local function place(
+	m: Model,
+	source: BasePart,
+	name: string,
+	cf: CFrame,
+	w: number,
+	d: number,
+	h: number,
+	finish: N.Finish,
+	solid: boolean?
+)
+	local piece = source:Clone() :: UnionOperation
+	piece.Name = name
+	piece.Size = Vector3.new(w, h, d) / SCALE
+	piece.CFrame = cf
+	piece.UsePartColor = true
+	piece.Color = finish[2] :: Color3
+	piece.Material = finish[1] :: Enum.Material
+	piece.CanCollide = solid == true
+	piece.CanQuery = solid == true
+	piece.CastShadow = solid == true
+	piece.Parent = m
+end
+Joinery.place = place
+
+function Joinery.seat(m: Model, stock: Stock, b: K.Bench, x: number, y: number, h: number, cushion: number)
+	local width = b.pitch - K.Seam
+	place(m, stock.pad, "Linen", N.cf(x, b.y, h - cushion / 2), width, K.SeatDepth, cushion, P.OatmealLinen)
+	local cf = N.cf(x, y, (h + K.BackTop) / 2) * CFrame.Angles(math.pi / 2, 0, 0)
+	place(m, stock.pad, "BackPad", cf, width, K.BackTop - h - K.Seam, K.BackDepth - K.BackBoard, P.TealVelvet)
+end
+
+function Joinery.base(m: Model, stock: Stock, b: K.Bench, width: number, deck: number)
+	local w, d = width - 2 * K.BaseInset, K.BaseDepth
+	local function layer(name: string, low: number, high: number, inset: number, finish: N.Finish, solid: boolean?)
+		place(m, stock.plinth, name, N.cf(b.x, b.y, (low + high) / 2), w - inset, d - inset, high - low, finish, solid)
+	end
+	layer("Toe", 0, K.Toe, 0.048, P.Grate, true)
+	layer("ToeGlow", K.Toe, K.Toe + K.ToeLight, 0.04, P.Glow)
+	layer("Base", K.Toe + K.ToeLight, deck - K.SeatRail, 0, P.Walnut, true)
+	place(m, stock.plinth, "SeatRail", N.cf(b.x, b.y, deck - K.SeatRail / 2), width, K.SeatDepth, K.SeatRail, P.Oak)
+end
+
+function Joinery.counter(m: Model, stock: Stock, x: number, z: number)
+	local y, w, d = K.BarY, K.BarBaseWidth, K.BarBaseDepth
+	local top = z - K.BarStone - K.BarEdge
+	place(m, stock.bar, "KickTrim", N.cf(x, y, K.Toe / 2), w - 0.08, d - 0.06, K.Toe, P.Grate, true)
+	place(m, stock.bar, "BarApron", N.cf(x, y, (top + K.Toe) / 2), w, d, top - K.Toe, P.Walnut, true)
+	place(m, stock.bar, "WristEdge", N.cf(x, y, top + K.BarEdge / 2), K.BarWidth, 0.67, K.BarEdge, P.Oak, true)
+	place(
+		m,
+		stock.bar,
+		"CounterStone",
+		N.cf(x, y, z - K.BarStone / 2),
+		K.BarWidth - 0.08,
+		0.59,
+		K.BarStone,
+		P.BlackStone,
+		true
+	)
+	local half = w / 2 - K.PlinthRadius
+	for _, side in BOTH do
+		local fascia = stock.fascia:Clone()
+		fascia.CFrame = N.cf(x, y + side * ((d + K.BarRib) / 2), (top + K.Toe) / 2)
+		fascia.Parent = m
+	end
+	local rail = y + d / 2 + 0.1
+	for _, side in BOTH do
+		local u = x + side * (half - 0.04)
+		N.tube(m, "RailStand", u, y + d / 2, 0.21, u, rail, 0.21, 0.018, P.Fin, DECOR)
+	end
+	N.tube(m, "FootRail", x - half, rail, 0.21, x + half, rail, 0.21, 0.025, P.Brass, DECOR)
+end
+
+return table.freeze(Joinery)
