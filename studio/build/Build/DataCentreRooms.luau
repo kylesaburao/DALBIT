@@ -59,7 +59,7 @@ end
 
 local function hanji(m: Model, moulds: Joinery.Stock, x: number, y: number, low: number, r: number)
 	local top = low + 2 * r
-	N.cylinder(m, "Cord", x, y, top, K.Canopy, 0.009, P.Grate, DECOR)
+	N.cylinder(m, "Cord", x, y, top, K.SoffitBottom, 0.009, P.Grate, DECOR)
 	local globe = N.boxAt(m, Fixture.Hanji, x, y, low + r, 2 * r, 2 * r, 2 * r, 0, P.Glow, DECOR) :: Part
 	globe.Shape = Enum.PartType.Ball
 	Joinery.binding(m, moulds, globe)
@@ -342,46 +342,68 @@ end
 
 local function canopy(m: Model, dimensions: { number })
 	local cx, cy, w, d = dimensions[1], dimensions[2], dimensions[3], dimensions[4]
-	local h = K.Canopy
+	local top = K.SoffitCentre + K.SoffitDepth / 2
 	local shell = N.model(m, "Canopy")
-	N.boxAt(shell, LABEL.ceiling, cx, cy, h + 0.1, w, d, 0.2, 0, P.CharcoalWool)
+	N.boxAt(shell, LABEL.ceiling, cx, cy, K.SoffitCentre, w, d, K.SoffitDepth, 0, P.Grate)
 	for _, pin in K.canopyPins(dimensions) do
-		N.cylinder(shell, "Suspender", pin.x, pin.y, h + 0.2, Plan.heights.trusses[1] - FLOOR, 0.023, P.Fin, DECOR)
+		N.cylinder(shell, "Suspender", pin.x, pin.y, top, Plan.heights.trusses[1] - FLOOR, 0.023, P.Fin, DECOR)
 	end
 	local slats = math.floor(w / K.BafflePitch)
+	local pitch = w / slats
 	local baffles: { BasePart } = {}
 	local diffusers: { BasePart } = {}
-	local length = d - 2 * K.EndRail
+	local channels: { BasePart } = {}
+	local length = d - K.DiffuserInset
+	local lip = K.DiffuserCentre + K.DiffuserDrop / 2
 	for _, side in BOTH do
 		N.boxAt(
 			shell,
 			"RaftRail",
 			cx,
-			cy + side * (d - K.EndRail) / 2,
-			h - K.BaffleDrop / 2,
-			w,
-			K.EndRail,
-			K.BaffleDrop,
+			cy + side * (d / 2 - K.RailInset),
+			K.RailCentre,
+			w - K.RailTrim,
+			K.RailDepth,
+			K.RailDrop,
 			0,
-			P.Fin,
+			P.Oak,
 			DECOR
 		)
 	end
 	for i = 1, slats do
-		local x = w * ((i - 0.5) / slats - 0.5)
+		local x = cx - w / 2 + (i - 0.5) * pitch
 		table.insert(
 			baffles,
 			N.boxAt(
 				shell,
 				"Baffle",
-				cx + x,
+				x,
 				cy,
-				h - K.BaffleDrop / 2,
-				K.BaffleWidth,
-				length,
+				K.BaffleCentre,
+				pitch - K.BaffleGap,
+				d - K.BaffleInset,
 				K.BaffleDrop,
 				0,
-				P.Walnut,
+				P.Oak,
+				DECOR
+			)
+		)
+	end
+	for i = K.FirstGap, slats - 1, K.GapStep do
+		local x = cx - w / 2 + i * pitch
+		table.insert(
+			channels,
+			N.boxAt(
+				shell,
+				"Channel",
+				x,
+				cy,
+				(lip + K.SoffitBottom) / 2,
+				K.DiffuserWidth,
+				length,
+				K.SoffitBottom - lip,
+				0,
+				P.Grate,
 				DECOR
 			)
 		)
@@ -390,19 +412,19 @@ local function canopy(m: Model, dimensions: { number })
 			N.boxAt(
 				shell,
 				"Diffuser",
-				cx + x,
+				x,
 				cy,
-				h - K.BaffleDrop - 0.01,
+				K.DiffuserCentre,
 				K.DiffuserWidth,
-				length - 2 * K.EndRail,
-				0.02,
+				length,
+				K.DiffuserDrop,
 				0,
 				P.Glow,
 				DECOR
 			)
 		)
 	end
-	for _, parts in { baffles, diffusers } do
+	for _, parts in { baffles, diffusers, channels } do
 		parts[1].CanQuery = false
 		Union.join(parts).Parent = shell
 	end

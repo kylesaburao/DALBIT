@@ -16,9 +16,20 @@ assert(S.Tray + S.GripRise + S.GripHeight / 2 < S.FasciaBottom, "handle into fas
 assert(S.UrnBase < S.UrnRim, "barley tea urn must flare toward shoulder")
 assert(K.BarX - K.BarWidth / 2 >= entranceHalf and K.BarWidth > K.BarBaseWidth, "counter overhang and approach")
 assert(2 * K.PadRadius < K.SeatDepth and 2 * K.PlinthRadius < K.BarBaseDepth, "invalid rounded stock")
-assert(S.FasciaBottom + S.HeaderHeight + S.CapHeight < K.Canopy - K.BaffleDrop, "machine into raft")
+local underside = K.BaffleCentre - K.BaffleDrop / 2
+assert(S.FasciaBottom + S.HeaderHeight + S.CapHeight < underside, "machine into raft")
 assert(S.RearSetback < S.Liner, "no liner behind rear service hatch")
-assert(K.DiffuserWidth < K.BaffleWidth and K.BaffleWidth < K.BafflePitch, "exposed or overlapping baffles")
+assert(K.DiffuserWidth < K.BaffleGap and K.BaffleGap < K.BafflePitch, "line outside baffle gap")
+assert(
+	K.DiffuserCentre - K.DiffuserDrop / 2 > underside and K.DiffuserCentre + K.DiffuserDrop / 2 < K.SoffitBottom,
+	"unrecessed line"
+)
+assert(
+	K.SoffitBottom <= K.BaffleCentre + K.BaffleDrop / 2 and K.SoffitBottom <= K.RailCentre + K.RailDrop / 2,
+	"detached trim"
+)
+local study = { { 33, 34 }, { 33, 33 }, { 34, 34 }, { 33, 33 }, { 13, 13 } }
+local blades, lines = 0, 0
 assert(K.BackDepth > K.BackBoard and K.BackTop + K.Cap < 1.25, "upholstery or seated sightline")
 local aisle = 1.8
 local loungeSeats = 0
@@ -31,7 +42,17 @@ for index, bay in K.Lounges do
 	assert(-bay.machine.x - span >= entranceHalf, "appliance trim in entry")
 	local cafe = Plan.cafes[index]
 	assert(#K.Rafts[index] == 2, "paired lounge rafts")
-	for _, raft in K.Rafts[index] do
+	for side, raft in K.Rafts[index] do
+		local count = math.floor(raft[3] / K.BafflePitch)
+		assert(count == study[index][side], "study blade count")
+		blades += count
+		local pitch = raft[3] / count
+		for i = K.FirstGap, count - 1, K.GapStep do
+			assert(i % 7 == 4, "study gap sequence")
+			local edge = math.min(i, count - i) * pitch
+			assert(edge > K.DiffuserWidth / 2 and K.DiffuserInset > K.BaffleInset, "line past trim")
+			lines += 1
+		end
 		assert(math.abs(raft[1]) - raft[3] / 2 >= entranceHalf, "raft across central approach")
 		local pins = K.canopyPins(raft)
 		assert(#pins == 4, "one suspension rod at each corner")
@@ -67,6 +88,7 @@ for index, bay in K.Lounges do
 	assert(seats == schedule[index], "seat count at " .. bay.drink)
 	loungeSeats += seats
 end
+assert(blades == 293 and lines == 44, "GUST raft schedule")
 assert(2 * K.CrescentRadius * math.sin(math.rad(K.CrescentPitch / 2)) > 2 * K.RoundSeat, "crescent seats overlap")
 print("PASS", loungeSeats, "lounge seats and", #schedule, "dedicated appliances")
 assert(Plan.gallery.portal >= 2 * aisle and Plan.gallery.north_portal >= 2 * aisle, "portal clearance")
