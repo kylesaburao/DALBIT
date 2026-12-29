@@ -10,8 +10,7 @@ local Union = require("./DataCentreUnion")
 local P, K, SCALE = N.P, N.Kit, N.MetresPerStud
 local S = Routes.Service
 local DETAIL = table.freeze({ decor = true, CastShadow = false })
-local MAIN: Terminals.Profile =
-	table.freeze({ bus = 0.13, depth = 0.074, ladder = 0.136, pipe = 0.04, vertical = 0.10, socket = 0.152 })
+local MAIN: Terminals.Profile = Routes.Main
 local BRANCH: Terminals.Profile =
 	table.freeze({ bus = 0.072, depth = 0.058, ladder = 0.078, pipe = 0.018, vertical = 0.072, socket = 0.088 })
 local JACKET = 0.044
