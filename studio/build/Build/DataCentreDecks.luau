@@ -562,6 +562,41 @@ local function floorBacking(parent: Instance)
 	end
 end
 
+-- Sink round joint stock into the porcelain. Its chord at floor level
+-- sets the clear joint width, including the gallery's stretch across U.
+local function porcelain(parent: Instance)
+	for _, j in D.stoneJoints() do
+		local gap = j.gap
+		local r = (gap * gap / 4 + D.InlayRise ^ 2) / (2 * D.InlayRise)
+		local h = TOP + D.InlayRise - r
+		local part = N.tube(parent, "StoneJoint", j.u, MID + j.v, h, j.a, MID + j.b, h, r, P.Grate, DECOR)
+		part.CanQuery = false
+	end
+end
+
+-- The three dark slots share the upper face of the metal insert.
+local function drains(parent: Instance)
+	local top = TOP + D.InlayRise
+	for _, side in { -1, 1 } do
+		local u = side * D.DrainU
+		local function strip(name: string, a: number, b: number, lo: number, hi: number, finish: N.Finish)
+			local p = N.box(parent, name, u + a, MID + lo, top - D.Stone.drop, u + b, MID + hi, top, finish, DECOR)
+			p.CanQuery = false
+		end
+		local half, reach, endV = D.DrainWidth / 2, D.SlotLength / 2, D.DrainLength / 2
+		local a = -half
+		for i = -1, 1 do
+			local x = i * D.SlotPitch - D.SlotWidth / 2
+			strip("Drain", a, x, -endV, endV, P.Stainless)
+			a = x + D.SlotWidth
+			strip("AirSlot", x, a, -reach, reach, P.Grate)
+			strip("DrainEnd", x, a, -endV, -reach, P.Stainless)
+			strip("DrainEnd", x, a, reach, endV, P.Stainless)
+		end
+		strip("Drain", a, half, -endV, endV, P.Stainless)
+	end
+end
+
 local function cradle(parent: Instance)
 	underframe(parent)
 	floorBacking(parent)
@@ -575,6 +610,8 @@ local function cradle(parent: Instance)
 	layer("Reveal", D.Reveal, D.Oak.drop, P.Glow)
 	layer("OakLip", D.Oak, D.Stone.drop, P.Oak)
 	layer("Stone", D.Stone, 0, P.Stone)
+	porcelain(parent)
+	drains(parent)
 	local name = K.Lifts.Floors[K.Lifts.Narae].en
 	local plate = Circulation.sign(
 		parent,

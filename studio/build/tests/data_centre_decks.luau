@@ -350,6 +350,32 @@ assert(counts.Saddle == #A.hangers and counts.CrossHead == 2 and counts.CrossFla
 local section: { [string]: typeof(D.Bed) } =
 	{ SoffitBed = D.Bed, Skirt = D.Skirt, Rim = D.Sill, Reveal = D.Reveal, OakLip = D.Oak, Stone = D.Stone }
 local frame = root:FindFirstChild("Cradle")
+local uLines, vLines, arcs = 0, 0, 0
+for _, j in D.stoneJoints() do
+	if j.u ~= j.a and j.v ~= j.b then
+		arcs += 1
+	elseif j.u == j.a and j.b - j.v > D.DrainLength then
+		assert(near(j.u, (uLines - D.TileHalfU + 0.5) * D.TileU), "porcelain U joints")
+		uLines += 1
+	elseif j.v == j.b and j.a - j.u > D.TileU * (2 * D.TileHalfU - 1) then
+		assert(near(j.v, (vLines - D.TileHalfV + 0.5) * D.TileV), "porcelain V joints")
+		vLines += 1
+	end
+end
+assert(uLines == 2 * D.TileHalfU and vLines == 2 * D.TileHalfV and arcs == 4 * D.FootCuts, "porcelain grid")
+assert(counts.AirSlot == 6 and counts.Drain == 8 and counts.DrainEnd == 2 * counts.AirSlot, "twin drains")
+for _, p in frame:GetChildren() do
+	if p.Name == "StoneJoint" or p.Name == "Drain" or p.Name == "DrainEnd" or p.Name == "AirSlot" then
+		local q = origin:PointToObjectSpace(p.Position) * scale
+		assert(not p.CanCollide and not p.CanQuery and not p.CanTouch, "inlaid finish only")
+		assert(near(q.Y + p.Size.Y * scale / 2, A.walkwayLevels.top + D.InlayRise), "inlay datum")
+		if p.Name == "AirSlot" then
+			assert(near(p.Size.Z * scale, D.SlotLength) and near(p.Size.X * scale, D.SlotWidth), "slot stock")
+			assert(math.abs(math.abs(q.X) - D.DrainU) <= D.SlotPitch + Kit.Detail.JOINT_TOL * scale, "drain offset")
+		end
+	end
+end
+print("PASS porcelain field", (uLines + 1) * (vLines + 1) - 4, "full cells, four corners and", counts.AirSlot, "slots")
 for name, layer in section do
 	local p = frame:FindFirstChild(name)
 	local pieces = operands[p]

@@ -2,7 +2,7 @@
 -- Suspended walk sections, metres. Plan supplies the vertical envelope and clear width.
 local Suspension = require("./DataCentreKitSuspension")
 local stretch = Suspension.Stretch
-return table.freeze({
+local D = {
 	Plate = 0.12, -- shoulder below the first nosing
 	Pitch = 0.105, -- open steel grid, measured from the hall study
 	Bar = 0.013, -- breadth of both sets of bars
@@ -82,6 +82,19 @@ return table.freeze({
 		radius = Suspension.LiningRadius,
 		drop = 0.015, -- minimum rounded course measured in detached Studio trial
 	}),
+	-- Collection 10. Thin joint inlays in the continuous rounded porcelain.
+	TileU = 1.23 * stretch,
+	TileV = 1.17,
+	TileGap = 0.004,
+	TileHalfU = 3,
+	TileHalfV = 6,
+	InlayRise = 0.001,
+	DrainU = 4.305 * stretch,
+	DrainWidth = 0.104 * stretch,
+	DrainLength = 12,
+	SlotLength = 11.97,
+	SlotWidth = 0.012 * stretch,
+	SlotPitch = 0.025 * stretch,
 	MarkDrop = 0.405,
 	MarkWidth = 2.8,
 	MarkHeight = 0.32, -- nominal font size on the transparent fascia overlay
@@ -93,4 +106,41 @@ return table.freeze({
 	Ferrule = 0.08,
 	Bearing = 0.25, -- end bearings under the bridge
 	Newel = 0.8, -- solid shoulder at the head of each sloping guard
-})
+}
+
+-- Joint endpoints in the axes of the gallery. Turn the four outer
+-- cells around the glazing and stop the transverse joints at each drain.
+export type Joint = { u: number, v: number, a: number, b: number, gap: number }
+function D.stoneJoints(): { Joint }
+	local list: { Joint } = {}
+	local function joint(u: number, v: number, a: number, b: number, gap: number)
+		table.insert(list, { u = u, v = v, a = a, b = b, gap = gap })
+	end
+	local x, y = D.TileU * (D.TileHalfU - 0.5), D.TileV * (D.TileHalfV - 0.5)
+	local endV = y + D.TileV
+	for i = 1, D.TileHalfU * 2 do
+		local u = i * D.TileU - x - D.TileU
+		joint(u, -endV, u, endV, D.TileGap * stretch)
+	end
+	for i = 1, D.TileHalfV * 2 do
+		local v = i * D.TileV - endV
+		local edge = if math.abs(v) <= D.DrainLength / 2 then D.DrainU - D.DrainWidth / 2 else D.DrainU
+		joint(-edge, v, edge, v, D.TileGap)
+	end
+	for _, side in { -1, 1 } do
+		joint(-x, side * endV, x, side * endV, D.TileGap)
+		for _, flank in { -1, 1 } do
+			local u, v = flank * x, side * endV
+			for i = 1, D.FootCuts do
+				local t = math.pi / 2 * i / D.FootCuts
+				local a, b = flank * (x + D.TileU * math.sin(t)), side * (y + D.TileV * math.cos(t))
+				joint(u, v, a, b, D.TileGap)
+				u, v = a, b
+			end
+			joint(u, v, u, side * D.DrainLength / 2, D.TileGap * stretch)
+		end
+	end
+	return list
+end
+
+return table.freeze(D)
