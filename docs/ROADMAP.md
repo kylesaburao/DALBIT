@@ -3,8 +3,8 @@
 ## GUST data centre
 
 [Brief 91](prompts/91-data-centre.md) covers construction, passenger stop
-152 NARAE, the local rack lift and automatic operations doors. MOONLIGHT
-Edit includes the [overhead network](reviews/91-grade-10.md). See the
+152 NARAE, the local rack lift and automatic operations doors. The owner
+confirmed publication including the [overhead network](reviews/91-grade-10.md). See the
 [director handoff](DIRECTOR-HANDOFF.md#brief-91-delivery) for MOONLIGHT
 delivery. In-game AI and drink interactions stay deferred.
 

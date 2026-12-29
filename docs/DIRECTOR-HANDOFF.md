@@ -22,7 +22,10 @@ showed no game script errors or obvious missing materials. See the
 [night review](reviews/91-grade-main.md) for the dark rack faces at the
 lower lift. The tester walked around console seats after automatic
 navigation caught on them twice. No player frame timings were collected.
-Save and publication remain with the owner.
+The owner confirmed publication after the writer removed all three
+backups. The published build corresponds to runtime `07e6c8554`.
+Commit `6b777b0bc` records the snapshot and reviews. The walkthrough
+ran in Studio. No public-server test was performed.
 
 ## Priority one for the next session
 
