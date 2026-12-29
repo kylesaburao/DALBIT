@@ -91,6 +91,8 @@ function Joinery.new(parent: Instance)
 	local fascia = flutedFace()
 	fascia.Parent = parent
 	return {
+		desk = blank(K.LibraryWidth, K.LibraryDepth, K.LibraryRadius),
+		blotter = blank(K.BlotterWidth, K.BlotterDepth, K.BlotterRadius),
 		pad = blank(K.SeatDepth, K.SeatDepth, K.PadRadius),
 		plinth = blank(2 * K.SeatDepth, K.SeatDepth, K.PlinthRadius),
 		bar = blank(K.BarBaseWidth, K.BarBaseDepth, K.PlinthRadius),
@@ -135,6 +137,63 @@ local function place(
 	piece.Parent = m
 end
 Joinery.place = place
+
+-- Mount both sweeps to the footrest stock. Its pivot already travels with
+-- the seat, so no union is recentered on its first chord.
+function Joinery.wrap(m: Model, z: number)
+	local function arc(
+		name: string,
+		inner: number,
+		outer: number,
+		start: number,
+		lo: number,
+		hi: number,
+		finish: N.Finish
+	)
+		local points = {}
+		local r = (inner + outer) / 2
+		for i = 0, K.PerchFacets do
+			local angle = start + (math.pi - 2 * start) * i / K.PerchFacets
+			local x, y = N.xyz(r * math.cos(angle), r * math.sin(angle), 0)
+			table.insert(points, { x, y })
+		end
+		local _, _, base = N.xyz(0, 0, z)
+		local section = { across = (outer - inner) / SCALE, z0 = base + lo / SCALE, z1 = base + hi / SCALE }
+		local parts = Kit.run(m, name, points, section, finish, DECOR)
+		parts[1].CanQuery = false
+		Union.join(parts).Parent = m
+	end
+	arc("Bentwood", 0.219, K.PerchRadius, 0.412, -0.08, 0.17, P.Oak)
+	arc("Saddle", 0.192, 0.221, 0.46, 0.002, 0.138, P.TealVelvet)
+end
+
+function Joinery.library(m: Model, stock: Stock, x: number, y: number, z: number)
+	local height = z - K.LibraryTop
+	place(
+		m,
+		stock.desk,
+		"Worktop",
+		N.cf(x, y, z - K.LibraryTop / 2),
+		K.LibraryWidth,
+		K.LibraryDepth,
+		K.LibraryTop,
+		P.Oak,
+		true
+	)
+	place(
+		m,
+		stock.blotter,
+		"Blotter",
+		N.cf(x, y, z + K.BlotterHeight / 2),
+		K.BlotterWidth,
+		K.BlotterDepth,
+		K.BlotterHeight,
+		P.TealVelvet
+	)
+	for _, side in BOTH do
+		N.boxAt(m, "Post", x + side * 1.717, y, height / 2, 0.22, 1.039, height, 0, P.Fin)
+	end
+end
 
 function Joinery.seat(m: Model, stock: Stock, b: K.Bench, x: number, y: number, h: number, cushion: number)
 	local width = b.pitch - K.Seam

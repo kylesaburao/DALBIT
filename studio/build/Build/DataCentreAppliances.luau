@@ -196,10 +196,26 @@ local function coffee(m: Model)
 	N.tube(m, "Portafilter", 0, OUTLET, HEAD - 0.12, 0.28, OUTLET + 0.16, HEAD - 0.12, 0.033, P.Walnut, DECOR)
 	N.cylinder(m, "Mill", 0, 0, HEAD, HEAD + 0.092, 0.14, P.Fin, DECOR)
 	N.cylinder(m, "BurrCollar", 0, 0, HEAD + 0.092, HEAD + 0.13, 0.168, P.Brass, DECOR)
-	N.cylinder(m, "Throat", 0, 0, HEAD + 0.13, HEAD + 0.172, 0.201, P.BrownGlass, DECOR)
-	N.cylinder(m, "Hopper", 0, 0, HEAD + 0.172, HEAD + 0.36, 0.235, P.BrownGlass, DECOR)
-	N.cylinder(m, "Beans", 0, 0, HEAD + 0.174, HEAD + 0.273, 0.225, P.Walnut, DECOR)
-	N.cylinder(m, NAME.cap, 0, 0, HEAD + 0.36, HEAD + 0.4, 0.25, P.Brass, DECOR)
+	local y, throat = 0.095, HEAD + 0.13
+	local bottom, rim = throat + 0.049, throat + 0.156
+	N.cylinder(m, "Throat", 0, y, throat, bottom, S.HopperBase, P.Fin, DECOR)
+	local steps: { BasePart } = {}
+	local rise = (rim - bottom) / S.HopperSteps
+	for i = 1, S.HopperSteps do
+		local r = S.HopperBase + (S.HopperRim - S.HopperBase) * i / S.HopperSteps
+		local z = bottom + (i - 1) * rise
+		table.insert(steps, N.cylinder(m, "Hopper", 0, y, z, z + rise, r, P.BrownGlass, DECOR))
+	end
+	table.insert(steps, N.cylinder(m, "Barrel", 0, y, rim, rim + 0.086, S.HopperRim, P.BrownGlass, DECOR))
+	steps[1].CanQuery = false
+	Union.join(steps).Parent = m
+	N.cylinder(m, "Beans", 0, y, rim, rim + 0.055, S.HopperRim - 0.01, P.Walnut, DECOR)
+	panel(m, S.HopperFins, function(i)
+		local angle = 2 * math.pi * i / S.HopperFins
+		local x, v = S.HopperRim * math.cos(angle), y + S.HopperRim * math.sin(angle)
+		return N.cylinder(m, "Knurl", x, v, rim + 0.006, rim + 0.061, 0.021, P.Fin, DECOR)
+	end)
+	N.cylinder(m, NAME.cap, 0, y, rim + 0.086, rim + 0.113, S.HopperRim + 0.013, P.Brass, DECOR)
 end
 
 local function cold(m: Model)

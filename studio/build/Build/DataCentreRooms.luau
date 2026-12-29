@@ -31,7 +31,6 @@ local LABEL = table.freeze({
 	screen = "Screen",
 	lamp = Fixture.TaskLight,
 	cap = "Cap",
-	post = "Post",
 	glass = "Glass",
 	ceiling = "Soffit",
 })
@@ -99,7 +98,7 @@ local function plant(m: Model, at: { number })
 	end
 end
 
-local function footring(): Model
+local function footring(z: number): Model
 	local radius, segments = K.FootringRadius, K.FootringSides
 	local m = Instance.new("Model")
 	m.Name = "Footrest"
@@ -127,6 +126,7 @@ local function footring(): Model
 	parts[1].CanQuery = false
 	Union.join(parts).Parent = m
 	N.tube(m, "Spoke", -radius, 0, 0, radius, 0, 0, 0.012, P.Fin, DECOR)
+	Joinery.wrap(m, z / 2)
 	return m
 end
 
@@ -135,10 +135,8 @@ local function perch(m: Model, x: number, y: number, z: number, stock: Model)
 	ring:PivotTo(N.cf(x, y, z / 2))
 	ring.Parent = m
 	for _, s in BOTH do
-		N.cylinder(m, "BackPin", x + s * 0.16, y + 0.16, z - 0.08, z + 0.23, 0.018, P.Brass, DECOR)
+		N.cylinder(m, "BackPin", x + s * 0.16, y + 0.17, z - 0.08, z + 0.175, 0.018, P.Brass, DECOR)
 	end
-	N.boxAt(m, "Bentwood", x, y + 0.17, z + 0.25, 0.41, 0.065, 0.16, 0, P.Walnut, DECOR)
-	N.boxAt(m, "Saddle", x, y + 0.124, z + 0.25, 0.364, 0.027, 0.123, 0, P.TealVelvet, DECOR)
 end
 
 local function lowTable(m: Model, moulds: Joinery.Stock, at: K.Point, r: number, hasTea: boolean)
@@ -244,15 +242,6 @@ local function crescent(m: Model, moulds: Joinery.Stock, at: K.Point)
 	end
 end
 
-local function counter(m: Model, x: number, y: number, z: number, w: number, d: number)
-	local edge = 0.055
-	N.boxAt(m, LABEL.top, x, y, z - 0.04, w, d, 0.08, 0, P.BlackStone)
-	for _, s in BOTH do
-		N.boxAt(m, LABEL.edge, x, y + s * (d + edge) / 2, z - 0.04, w, edge, 0.08, 0, P.Oak)
-		N.boxAt(m, LABEL.post, x + s * (w / 2 - 0.23), y, (z - 0.08) / 2, 0.115, d * 0.73, z - 0.08, 0, P.Stainless)
-	end
-end
-
 local function bar(m: Model, moulds: Joinery.Stock, bay: K.Cafe)
 	local top = Kit.Plan.COUNTER_Z * SCALE
 	for _, s in BOTH do
@@ -263,7 +252,7 @@ local function bar(m: Model, moulds: Joinery.Stock, bay: K.Cafe)
 		Joinery.counter(m, moulds, x, top)
 	end
 	local z = Kit.Plan.BAR_SEAT_Z * SCALE
-	local stock = footring()
+	local stock = footring(z)
 	for _, p in bay.stools do
 		perch(m, p.x, p.y, z, stock)
 		cup(m, moulds, p.x, K.BarY + 0.105, top, if math.abs(p.x) > K.BarX then P.Ceramic else P.Celadon)
@@ -275,11 +264,11 @@ local function bar(m: Model, moulds: Joinery.Stock, bay: K.Cafe)
 end
 
 local function library(m: Model, moulds: Joinery.Stock)
+	local surface = WORK + K.BlotterHeight
 	for _, side in BOTH do
 		local x, y = side * K.LibraryX, K.LibraryY
-		counter(m, x, y, WORK, 3.9, K.LibraryDepth - 0.11)
-		N.boxAt(m, "Blotter", x, y, WORK + 0.006, 3.74, 1.09, 0.012, 0, P.TealVelvet, DECOR)
-		N.boxAt(m, "Divider", x, y, WORK + 0.097, 2.67, 0.032, 0.17, 0, P.Brass, DECOR)
+		Joinery.library(m, moulds, x, y, WORK)
+		N.boxAt(m, "Divider", x, y, surface + 0.085, 2.67, 0.032, 0.17, 0, P.Brass, DECOR)
 		for _, bookSide in BOTH do
 			for i, finish in { P.Fin, P.Walnut, P.Ceramic } do
 				N.boxAt(
@@ -287,7 +276,7 @@ local function library(m: Model, moulds: Joinery.Stock)
 					"Book",
 					x + bookSide * 0.765,
 					y + bookSide * 0.312,
-					WORK + 0.012 + (i - 0.5) * 0.036,
+					surface + (i - 0.5) * 0.036,
 					0.249,
 					0.323,
 					0.036,
@@ -300,9 +289,9 @@ local function library(m: Model, moulds: Joinery.Stock)
 
 		for _, s in BOTH do
 			hanji(m, moulds, x + s * 0.958, y, 2.225, 0.219)
-			cup(m, moulds, x + s * 1.422, y + 0.335 * s, WORK + 0.012, P.Celadon)
+			cup(m, moulds, x + s * 1.422, y + 0.335 * s, surface, P.Celadon)
 			-- A ribbon crosses the closed stack and hangs beyond its fore edge.
-			N.boxAt(m, "Bookmark", x + s * 0.82, y + s * 0.35, WORK + 0.124, 0.026, 0.274, 0.008, 0, P.Brass, DECOR)
+			N.boxAt(m, "Bookmark", x + s * 0.82, y + s * 0.35, surface + 0.112, 0.026, 0.274, 0.008, 0, P.Brass, DECOR)
 			N.cylinder(m, "LampStem", x + s * 1.4, y, WORK, WORK + 0.47, 0.02, P.Brass, DECOR)
 		end
 		N.boxAt(m, "Shade", x, y, WORK + 0.51, 3.25, 0.19, 0.08, 0, P.Fin, DECOR)
@@ -445,7 +434,7 @@ local function lounge(parent: Instance, index: number, moulds: Joinery.Stock)
 		bench(m, moulds, bSeat)
 	end
 	for _, at in bay.tables do
-		lowTable(m, moulds, at, 0.4, index == 5)
+		lowTable(m, moulds, at, K.TableRadius[index], index == 5)
 		if index == 4 then
 			hanji(m, moulds, at.x, at.y, 2.193, 0.231)
 		elseif index == 5 then

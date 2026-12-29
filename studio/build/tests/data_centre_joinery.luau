@@ -69,6 +69,25 @@ for _, side in { -1, 1 } do
 	end
 end
 assert(count == 4, "both faces of both counters")
+local seat = Mock.new("Model")
+J.wrap(seat, 0)
+for _, name in { "Bentwood", "Saddle" } do
+	local arc = operands[seat:FindFirstChild(name)]
+	assert(#arc >= K.PerchFacets, "missing stool chords")
+	local first = base:PointToObjectSpace(arc[1].Position)
+	local last = base:PointToObjectSpace(arc[K.PerchFacets].Position)
+	local mid = base:PointToObjectSpace(arc[K.PerchFacets / 2].Position)
+	assert(first.X * last.X < 0 and mid.Z < first.Z and first.Z < 0, "wrap direction")
+end
+local desk = Mock.new("Model")
+J.library(desk, stock, 0, 0, Kit.Plan.TABLE_TOP_Z * scale)
+local surface, blotter = desk:FindFirstChild("Worktop"), desk:FindFirstChild("Blotter")
+assert(#operands[surface] == 6 and #operands[blotter] == 6, "two radiused layers")
+assert(surface.Size.X > blotter.Size.X and surface.Size.Z > blotter.Size.Z, "blotter overhang")
+assert(
+	math.abs((blotter.Position.Y - surface.Position.Y) - (blotter.Size.Y + surface.Size.Y) / 2) < Kit.Detail.JOINT_TOL,
+	"unseated blotter"
+)
 for index, bay in A.cafes do
 	local diameter = (0.35 + 0.03 * index)
 	local model = Mock.new("Model")
@@ -143,6 +162,11 @@ for i in K.Lounges do
 	appliances.build(root, i, stock)
 	local dispenser = root:FindFirstChild("Dispenser")
 	local flap = dispenser:FindFirstChild("Bin")
+	if i == 1 then
+		local hopper = operands[dispenser:FindFirstChild("Hopper")]
+		assert(#hopper == K.Station.HopperSteps + 1 and hopper[1].Size.Y < hopper[#hopper].Size.Y, "hopper taper")
+		assert(#operands[dispenser:FindFirstChild("Knurl")] == K.Station.HopperFins, "drum rim")
+	end
 	local front = -base:PointToObjectSpace(flap.Position).Z + flap.Size.Z / 2
 	assert(flap.Color == N.P.Hood[2] and front * scale < K.MachineDepth / 2, "dark recessed return")
 	local rails = 0

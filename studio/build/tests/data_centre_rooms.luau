@@ -68,6 +68,19 @@ for index, bay in K.Lounges do
 	local depth = math.sqrt((cafe.anchor[1] - cafe.entry[1]) ^ 2 + (cafe.anchor[2] - cafe.entry[2]) ^ 2)
 	assert(depth - bay.machine.y - projection >= 2.2, "queue at " .. bay.drink)
 	local seats = #bay.stools + #bay.crescents * K.CrescentCount
+	for _, stool in bay.stools do
+		assert(math.abs(stool.x) - K.PerchRadius >= entranceHalf, "stool wraps into approach")
+		assert(stool.y - K.PerchRadius > K.BarY + K.BarBaseDepth / 2, "stool against counter")
+	end
+	for _, at in bay.tables do
+		local r = K.TableRadius[index]
+		assert(math.abs(at.x) - r >= entranceHalf, "low table into approach")
+		for _, bench in bay.benches do
+			if math.abs(bench.x - at.x) < bench.count * bench.pitch / 2 + r then
+				assert(math.abs(bench.y - at.y) > K.SeatDepth / 2 + r, "table overlaps seat")
+			end
+		end
+	end
 	local sofaHalf = 0
 	for _, bench in bay.benches do
 		assert(bench.pitch >= 0.65, "bench pitch")
@@ -79,6 +92,12 @@ for index, bay in K.Lounges do
 			local rear = K.SeatDepth / 2 + K.BackDepth
 			assert(bench.y == K.SofaY + (if bench.yaw == 0 then rear else -rear), "sofa backboards must meet")
 		else
+			if index == 3 then
+				assert(
+					math.abs(bench.y - K.LibraryY) > (K.SeatDepth + K.LibraryDepth) / 2,
+					"library desk overlaps seat"
+				)
+			end
 			assert(math.abs(bench.x) - half >= entranceHalf, "approach width")
 			if math.abs(bench.y - K.SofaY) < K.SeatDepth then
 				assert(math.abs(bench.x) - half - sofaHalf >= aisle, "sofa bypass")
