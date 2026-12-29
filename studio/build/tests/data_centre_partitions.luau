@@ -1,0 +1,174 @@
+--!strict
+-- python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_partitions.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentrePartitionWall.luau
+-- Inspect the actual folded stock in the upper plate frame. Project each
+-- wall into station/height to check all three through-cut families.
+local kitSource, nativeSource, wallSource = ...
+local Mock = require("../../context/tests/seoul_mock")
+local L = require("../Build/DataCentrePartitionLayout")
+local W = require("../Build/DataCentrePartitionWallLayout")
+local S = require("../Build/DataCentrePartitionServiceLayout")
+local A = require("../Build/DataCentreLayout")
+local F = require("../Build/DataCentreKitFrame")
+local K = Mock.kit(kitSource)
+local N = Mock.load(
+	nativeSource,
+	"Native",
+	{ ["../Kit"] = K, ["../BuildingFrame"] = require("../BuildingFrame"), Common = {}, DataCentreLayout = A }
+)
+local operands: { [BasePart]: { BasePart } } = {}
+local function stamp(parts: { BasePart }): BasePart
+	local p = Mock.new("UnionOperation")
+	local base = parts[1]
+	p.Name, p.CFrame, p.Size = base.Name, base.CFrame, base.Size
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = base.Anchored, base.CanCollide, base.CanQuery, base.CanTouch
+	p.CastShadow = base.CastShadow
+	p.Clone = function()
+		return stamp(parts)
+	end
+	operands[p] = parts
+	return p
+end
+local wall = Mock.load(wallSource, "Wall", {
+	DataCentreNative = N,
+	DataCentreKitFrame = F,
+	DataCentrePartitionLayout = L,
+	DataCentrePartitionWallLayout = W,
+	DataCentreUnion = { join = stamp },
+})
+local scale = N.MetresPerStud
+local epsilon = K.Detail.JOINT_TOL * scale
+local parent = Mock.new("Folder")
+local stock: { [string]: BasePart } = {}
+local parts, unions, bodies, upper, ground, slots = 0, 0, 0, 0, 0, 0
+local bearings, rods, seats = 0, 0, 0
+local zones: { [string]: { string } } =
+	{ East = { "02", "04" }, West = { "01", "03" }, North = { "01", "02" }, South = { "03", "04" } }
+local function overlap(a: L.Cut, b: L.Cut): boolean
+	return math.min(a.hi, b.hi) - math.max(a.lo, b.lo) > epsilon
+		and math.min(a.top, b.top) - math.max(a.bottom, b.bottom) > epsilon
+end
+local function testRun(run: L.Run)
+	local services = S.cuts(run)
+	local cuts = W.openings(run, services)
+	for _, service in services do
+		local rod = W.stay(run, service)
+		if rod ~= nil then
+			table.insert(cuts, rod)
+			slots += 1
+		end
+		if run.alongU then
+			table.insert(cuts, W.channel(service))
+		end
+	end
+	assert(L.destination(run, -1) == zones[run.name][1] and L.destination(run, 1) == zones[run.name][2], run.name)
+	for _, gate in run.gates do
+		local u, v = L.uv(run, gate.station, 0)
+		local x, y = L.uv(run, gate.station, 1)
+		assert(if run.alongU then y - v == 1 and x == u else u - x == 1 and y == v, gate.code)
+		assert(L.HalfClear * 2 >= K.Plan.CLEAR_PRIMARY * scale, gate.code)
+		if gate.floor > 0 then
+			upper += 1
+			assert(gate.floor == A.walkwayLevels.top and math.abs(gate.head + L.Drive - L.Top) < epsilon, gate.code)
+			local found = false
+			for _, deck in A.walkwayDecks do
+				if u >= deck[1] and u <= deck[3] and v >= deck[2] and v <= deck[4] then
+					local lo, hi = if run.alongU then deck[1] else deck[2], if run.alongU then deck[3] else deck[4]
+					found = math.abs(lo - gate.station + L.HalfOpening) < epsilon
+						and math.abs(hi - gate.station - L.HalfOpening) < epsilon
+				end
+			end
+			assert(found, gate.code .. " off walk centre")
+		else
+			ground += 1
+			assert(gate.head > L.Soffit, gate.code)
+		end
+		assert(gate.station - L.header(run, -1) >= run.lo and gate.station + L.header(run, 1) <= run.hi, gate.code)
+		if L.single(run) then
+			assert(gate.station + L.pocket(run, 1) == run.hi and run.hi < A.stairs[2], "stair")
+			assert(L.pocket(run, -1) - L.HalfClear >= 2 * L.HalfClear, "single pocket")
+		end
+	end
+	wall.build(parent, run, services, stock)
+	local origin = N.cf(0, 0, 0)
+	local function inspect(p: BasePart, cf: CFrame, turned: boolean)
+		local size = p.Size * scale
+		assert(math.min(size.X, size.Y, size.Z) > epsilon, p.Name)
+		local c = origin:PointToObjectSpace(cf.Position) * scale
+		local x = if run.alongU then c.X else -c.Z
+		local width = if run.alongU or turned then size.X else size.Z
+		local r = W.rect(x - width / 2, x + width / 2, c.Y - size.Y / 2, c.Y + size.Y / 2)
+		for _, cut in cuts do
+			assert(not overlap(r, cut), `{run.name} {p.Name} crosses {cut.lo}..{cut.hi} at {cut.bottom}`)
+		end
+		if run.alongU then
+			assert(r.bottom >= L.Soffit - epsilon, "low service aisle")
+		elseif r.bottom < L.Soffit - epsilon then
+			assert(r.hi <= W.NorthReturn + epsilon and r.lo >= W.SouthReturn - epsilon, "blocked end aisle")
+		end
+		if p.Name == "Core" then
+			assert(p.ClassName == "Part" and p.CanCollide and p.CastShadow, "opaque core")
+			bodies += 1
+		elseif p.Name == "ChordBearing" then
+			assert(
+				math.abs(r.top - F.LowerChord + F.Chord / 2 - K.Detail.COPLANAR_SET * scale) < epsilon
+					and math.abs(r.bottom - W.Top) < epsilon,
+				"chord"
+			)
+			bearings += 1
+		elseif p.Name == "CollectorSeat" then
+			assert(
+				math.abs(r.top - A.heights.trusses[1]) < epsilon and math.abs(r.bottom - W.Top) < epsilon,
+				"collector"
+			)
+			bearings += 1
+		elseif p.Name == "TieRod" then
+			assert(
+				math.abs(r.bottom - L.Top - W.Collar) < epsilon and math.abs(r.top - W.Bottom + 2 * W.Collar) < epsilon,
+				"drop"
+			)
+			rods += 1
+		elseif p.Name == "TrussSeat" then
+			assert(math.abs(r.bottom - L.Top) < epsilon, "south bearing")
+			seats += 1
+		end
+	end
+	local model = assert(parent:FindFirstChild(run.name))
+	for _, p in model:GetDescendants() do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		assert(p.Anchored and p.Locked and p.Transparency == 0, p.Name)
+		parts += 1
+		if operands[p] then
+			unions += 1
+			local source = operands[p]
+			for _, bar in source do
+				inspect(bar, p.CFrame * source[1].CFrame:ToObjectSpace(bar.CFrame), true)
+			end
+		elseif p.Name ~= "Truss" then
+			inspect(p, p.CFrame, false)
+		end
+	end
+end
+for _, run in L.runs do
+	testRun(run)
+end
+assert(upper == 6 and ground == 2 and slots == 3 and seats == 3, "crossings and service rods")
+assert(bearings == #A.grid.U + 4 and rods == 4 * (#W.Hangers + 2), "suspension")
+print(
+	"PASS",
+	parts,
+	"wall parts",
+	bodies,
+	"cores",
+	unions,
+	"cloned details",
+	bearings,
+	"bearings",
+	rods,
+	"rods",
+	upper,
+	"upper",
+	ground,
+	"lower"
+)
