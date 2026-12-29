@@ -153,17 +153,69 @@ local function transfer(parent: Instance)
 	end
 end
 
+-- The south tangent carries the pier's actual grid address. The letter face
+-- sits at the survey radius and the limestone backing keys into the shaft.
+local function address(shaft: Model, u: number, v: number, radius: number)
+	local line = D.IdType
+	local width = 2 * line
+	local thickness = D.IdFace - math.sqrt(radius ^ 2 - (width / 2) ^ 2)
+	local height = line * Kit.Detail.SIGN_LEADING
+	local plate = N.boxAt(
+		shaft,
+		"Address",
+		u,
+		v - D.IdFace + thickness / 2,
+		D.IdHeight,
+		width,
+		thickness,
+		height,
+		0,
+		P.Stone,
+		DECOR
+	)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = Kit.Detail.WORDMARK_PPS
+	gui.LightInfluence = Kit.Detail.WORDMARK_LIGHT
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = P.Invisible.Transparency
+	label.Text = shaft.Name
+	label.Font = Kit.Detail.SIGN_FONT
+	label.TextColor3 = P.Grate[2]
+	Kit.fitLine(label, math.round(line / SCALE * gui.PixelsPerStud), height / SCALE * gui.PixelsPerStud)
+	label.Parent = gui
+	gui.Parent = plate
+end
+
 local function columns(parent: Instance)
 	local radius = Kit.Plan.COL_R * SCALE
 	for _, pier in L.circles do
 		local u, v, r = pier[1] :: number, pier[2] :: number, pier[3] :: number
 		local shaft = N.model(parent, pier[4] :: string)
-		N.cylinder(shaft, "Plinth", u, v, SLAB - SET, D.Collar, r, P.Grate)
-		N.cylinder(shaft, "Pier", u, v, D.Collar, HIGH, radius, P.Concrete)
-		for _, z in { D.Collar, L.walkwayLevels.top - D.Collar, LOW - D.Collar } do
-			N.cylinder(shaft, "Band", u, v, z, z + D.Band, r, P.Brass)
-			N.cylinder(shaft, "Collar", u, v, z + D.Band, z + D.Collar, r, FIXING)
+		N.cylinder(shaft, "Plinth", u, v, SLAB - SET, D.FootTop, r, FIXING)
+		N.cylinder(shaft, "FootBand", u, v, D.FootTop, D.StoneStart, r, P.Brass)
+		N.cylinder(shaft, "Pier", u, v, D.StoneStart, D.StoneEnd, radius, P.Stone)
+		N.cylinder(shaft, "HeadBand", u, v, D.StoneEnd, D.CapitalBase, r, P.Brass)
+		N.cylinder(shaft, "Collar", u, v, D.CapitalBase, D.CapitalTop, r, FIXING)
+		local orbit = radius + D.FluteStandOff
+		for j = 0, D.FluteCount - 1 do
+			local angle = j * 2 * math.pi / D.FluteCount
+			N.boxAt(
+				shaft,
+				"Flute",
+				u + orbit * math.cos(angle),
+				v + orbit * math.sin(angle),
+				(D.FluteStart + D.FluteEnd) / 2,
+				D.FluteDepth,
+				D.FluteWidth,
+				D.FluteEnd - D.FluteStart,
+				math.deg(angle),
+				P.Grate,
+				DECOR
+			)
 		end
+		address(shaft, u, v, radius)
 	end
 end
 
@@ -197,8 +249,9 @@ local function reveal(parent: Instance, i: number, centre: Point, along: Point, 
 			finish
 		)
 	end
-	part("Spandrel", 0, D.Wall / 2, 0, sill - D.Reveal, w.width, D.Wall, P.Charcoal)
-	part("Lintel", 0, D.Wall / 2, head + D.Reveal, TOP, w.width, D.Wall, P.Charcoal)
+	part("Apron", 0, D.Wall / 2, 0, D.SkirtTop, w.width, D.Wall, P.Grate)
+	part("Spandrel", 0, D.Wall / 2, D.SkirtTop, sill - D.Reveal, w.width, D.Wall, P.Stone)
+	part("Lintel", 0, D.Wall / 2, head + D.Reveal, TOP, w.width, D.Wall, P.Stone)
 	part("Sill", 0, depth / 2, sill - D.Reveal, sill, w.width, depth, P.Oak)
 	part("Head", 0, depth / 2, head, head + D.Reveal, w.width, depth, FIXING)
 	local back = depth - D.Wall
@@ -214,11 +267,37 @@ local function reveal(parent: Instance, i: number, centre: Point, along: Point, 
 			FIXING
 		)
 	end
+	-- Guard at the lounge edge. The façade's own glass remains behind the recess.
+	part("GuardGlass", 0, -D.GuardInset, D.GuardFoot, D.GuardTop, w.width, D.GuardGlass, P.Glass)
+	part("GuardPost", 0, -D.GuardInset, sill, D.GuardPostTop, D.GuardPostWidth, D.GuardPostDepth, P.Grate)
+	local u, v = centre[1] - along[2] * D.GuardInset, centre[2] + along[1] * D.GuardInset
+	N.tube(
+		parent,
+		"WindowRail",
+		u - along[1] * half,
+		v - along[2] * half,
+		D.RailHeight,
+		u + along[1] * half,
+		v + along[2] * half,
+		D.RailHeight,
+		D.RailRadius,
+		P.Brass
+	)
 	part("Outlook", 0, depth - D.Glass / 2, sill, head, w.width, D.Glass, P.Invisible)
 end
 
+local function liner(parent: Instance, path: { Point }, runs: { Point })
+	run(parent, "Skirt", path, D.Wall, 0, D.SkirtTop, P.Grate, false)
+	run(parent, "Liner", path, D.Wall, D.SkirtTop, TOP, P.Stone, false)
+	local head = D.Transoms[#D.Transoms]
+	run(parent, "Header", runs, D.TransomDepth, head[1], head[2], P.Stainless, false)
+end
+
 local function walls(parent: Instance)
-	local path = D.wallPath(RING)
+	local path = D.wallPath(RING, D.Wall / 2)
+	local rail = D.wallPath(RING, -D.TransomInset)
+	local headers = {}
+	local firstHeader: Point? = nil
 	local after = {}
 	local first: Point? = nil
 	for i, w in L.windows do
@@ -227,28 +306,37 @@ local function walls(parent: Instance)
 		local mid = { (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 }
 		local anchor = L.cafes[i].anchor
 		local depth = (mid[1] - anchor[1]) * direction[2] - (mid[2] - anchor[2]) * direction[1]
-		local function inset(p: Point, d: number): Point
-			return { p[1] - d * direction[2], p[2] + d * direction[1] }
+		local function inset(p: Point, d: number, trim: number?): Point
+			local offset = trim or 0
+			return { p[1] - d * direction[2] + offset * direction[1], p[2] + d * direction[1] + offset * direction[2] }
 		end
 		local start = inset(a, depth - D.Wall / 2)
+		local entry = inset(a, depth + D.TransomInset, -D.Reveal)
 		if first == nil then
+			firstHeader = entry
 			first = start
 		else
 			table.insert(after, start)
-			run(parent, "Liner", after, D.Wall, 0, TOP, P.Charcoal, false)
+			table.insert(headers, entry)
+			liner(parent, after, headers)
 		end
 		reveal(parent, i, inset(mid, depth), direction, depth)
+		headers = { inset(b, depth + D.TransomInset, D.Reveal) }
 		after = { inset(b, depth - D.Wall / 2) }
 		local edge = if direction[1] > 0 then 1 elseif direction[2] > 0 then 3 elseif direction[1] < 0 then 5 else 7
 		local nextBay = L.cafes[i % #L.cafes + 1]
 		if nextBay.yaw ~= L.cafes[i].yaw then
+			table.insert(headers, rail[edge + 1])
+			table.insert(headers, rail[(edge + 1) % #rail + 1])
 			table.insert(after, path[edge + 1])
 			table.insert(after, path[(edge + 1) % #path + 1])
 		end
 	end
 	assert(first ~= nil, "Frame missing window layout")
 	table.insert(after, first)
-	run(parent, "Liner", after, D.Wall, 0, TOP, P.Charcoal, false)
+	assert(firstHeader ~= nil, "Frame missing transom return")
+	table.insert(headers, firstHeader)
+	liner(parent, after, headers)
 end
 
 local function truss(parent: Instance, line: D.Member)
@@ -411,53 +499,48 @@ local function slots(parent: Instance)
 	end
 end
 
--- Liner register begins above the clear heads, with vertical fins rising
--- from the louvres to the collectors. All four outlook walls stay unbroken below.
+-- Fins align to the wall segments and turn independently at the chamfers.
+-- Trim their lower ends over the glazed bays to leave the full clear opening.
 local function register(parent: Instance)
-	local low = L.windows[1].clear[2] + D.Collar
-	local start = low + D.TilePitch
-	for i = 1, #RING do
-		local a, b = RING[i], RING[i % #RING + 1]
+	for i, a in RING do
+		local b = RING[i % #RING + 1]
 		local dx, dy = b[1] - a[1], b[2] - a[2]
 		local length = math.sqrt(dx * dx + dy * dy)
 		local yaw = math.deg(math.atan2(dy, dx))
-		local clear = length - 2 * D.Rim
-		local count = math.ceil(clear / D.RibPitch)
+		local count = math.round(length / D.RibPitch)
 		for j = 1, count do
-			local t = (D.Rim + (j - 0.5) * clear / count) / length
+			local t = (j - 0.5) / count
+			local u, v = a[1] + dx * t, a[2] + dy * t
+			local start = D.RibStart
+			for index, w in L.windows do
+				local anchor = L.cafes[index].anchor
+				if
+					(dy == 0 and a[2] == anchor[2] and math.abs(u - w.target[1]) < (w.width + D.RibWidth) / 2)
+					or (dx == 0 and a[1] == anchor[1] and math.abs(v - w.target[2]) < (w.width + D.RibWidth) / 2)
+				then
+					start = w.clear[2] + D.Reveal
+				end
+			end
 			N.boxAt(
 				parent,
 				"Rib",
-				a[1] + dx * t,
-				a[2] + dy * t,
-				(start + LOW) / 2,
-				D.Band,
-				D.Web,
-				LOW - start,
+				u - dy / length * D.RibInset,
+				v + dx / length * D.RibInset,
+				(start + D.RibEnd) / 2,
+				D.RibWidth,
+				D.RibDepth,
+				D.RibEnd - start,
 				yaw,
-				FIXING,
-				DECOR
-			)
-		end
-		local slats = math.floor((start - low) / D.Web)
-		for j = 1, slats do
-			N.boxAt(
-				parent,
-				"Louvre",
-				(a[1] + b[1]) / 2,
-				(a[2] + b[2]) / 2,
-				low + (j - 0.5) * D.Web,
-				length - D.Rim,
-				D.Baffle,
-				D.Band,
-				yaw,
-				P.Grate,
+				P.Ceramic,
 				DECOR
 			)
 		end
 	end
-	for _, z in { low, start, (start + LOW) / 2 } do
-		run(parent, "Transom", RING, D.Collar, z - D.Band, z, FIXING, true)
+	local path = D.wallPath(RING, -D.TransomInset)
+	for _, band in D.Transoms do
+		if band[1] < L.windows[1].clear[1] then
+			run(parent, "Transom", path, D.TransomDepth, band[1], band[2], P.Stainless, true)
+		end
 	end
 end
 

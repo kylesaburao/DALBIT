@@ -2,16 +2,55 @@
 -- Frame sections in upper metres unless marked. Survey datums and bearings in
 -- lower GUST studs, independent of the BBQ plate origin. No Roblox dependencies.
 local Frame = {
+	-- GUST.blend pier survey. Band boundaries and ID face relative to the shaft axis.
+	FootTop = 1.06,
+	StoneStart = 1.142,
+	StoneEnd = 14.20,
+	CapitalBase = 14.28,
+	CapitalTop = 16.98,
+	FluteCount = 30,
+	FluteStart = 1.15,
+	FluteEnd = 14.13,
+	IdFace = 2.461,
+	IdHeight = 1.82,
+	IdType = 0.305,
 	AccessDepth = 0.24, -- shallow sandwich clears the highest cap trim
 	TilePitch = 1.2, -- paired access panels per module
-	RibPitch = 0.85, -- vertical returns above the outlook heads
+	FluteWidth = 0.023,
+	FluteDepth = 0.019,
+	FluteStandOff = 0.002,
+	-- The upper register repeats on all eight faces of the working octagon.
+	RibStart = 7.01,
+	RibEnd = 16.77,
+	RibWidth = 0.106,
+	RibDepth = 0.435,
+	RibInset = 0.144,
+	RibPitch = 0.696,
+	SkirtTop = 4.695,
+	TransomDepth = 0.123,
+	TransomInset = 0.035,
+	Transoms = table.freeze({
+		table.freeze({ 2.2155, 2.3445 }),
+		table.freeze({ 4.525, 4.655 }),
+		table.freeze({
+			6.936,
+			7.064,
+		}),
+	}),
+	GuardInset = 0.04,
+	GuardGlass = 0.018,
+	GuardFoot = 5.8575,
+	GuardTop = 6.4825,
+	RailHeight = 6.507,
+	RailRadius = 0.042,
+	GuardPostWidth = 0.039,
+	GuardPostDepth = 0.085,
+	GuardPostTop = 6.5,
 	DiffuserPitch = 3.5, -- eight slots per internal long bay
-	Baffle = 0.08, -- shading depth of the high register
 	Bed = 0.6, -- machine floor to beam bearing
 	Wall = 0.36, -- insulated return outside the working octagon
 	Reveal = 0.12,
 	Glass = 0.045,
-	Collar = 0.18,
 	Band = 0.06,
 	Rim = 0.48, -- edge and shaft collectors
 	Chord = 0.36,
@@ -70,9 +109,8 @@ function Frame.foot(lines: { Member }, u: number, v: number, perimeter: boolean)
 end
 
 -- Half-offset to the wall centre line at a 135 degree inside corner.
-function Frame.wallPath(perimeter: { { number } }): { { number } }
+function Frame.wallPath(perimeter: { { number } }, half: number): { { number } }
 	local path = {}
-	local half = Frame.Wall / 2
 	local endOffset = (math.sqrt(2) - 1) * half
 	for _, p in perimeter do
 		local du = if math.abs(p[1]) == perimeter[3][1] then half else endOffset

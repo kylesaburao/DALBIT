@@ -158,3 +158,56 @@ end
 bearsOn("Plinth", "TransferGirder")
 bearsOn("EdgeBearing", "TransferRing")
 print("PASS recessed transfer steel and bearing contacts")
+
+local function checkMark(plate: BasePart, pier: BasePart)
+	local u, v, h = upper(plate)
+	local x, y = upper(pier)
+	local scale = Kit.DataCentre.MetresPerStud
+	assert(near(u, x) and near(v - plate.Size.Z * scale / 2, y - Details.IdFace), "address tangent")
+	assert(near((h - Kit.DataCentre.MachineY) * scale, Details.IdHeight), "address height")
+	local gui = plate:GetChildren()[1] :: SurfaceGui
+	local label = gui:GetChildren()[1] :: TextLabel
+	assert(
+		gui.Face.Name == "Enum.NormalId.Back" and label.Text == assert(pier.Parent, "pier parent").Name,
+		"south-facing grid address"
+	)
+end
+assert(#parts.Address == #Layout.circles, "one address per grid point")
+for _, pier in parts.Pier do
+	local n = 0
+	for _, part in pier.Parent:GetChildren() do
+		if part.Name == "Flute" then
+			n += 1
+			local lo, hi = ends(part)
+			assert(
+				near((lo - Kit.DataCentre.MachineY) * native.MetresPerStud, Details.FluteStart)
+					and near((hi - Kit.DataCentre.MachineY) * native.MetresPerStud, Details.FluteEnd),
+				"flute extent"
+			)
+		end
+	end
+	assert(n == Details.FluteCount, "shaft fluting")
+	checkMark(pier.Parent:FindFirstChild("Address"), pier)
+end
+assert(#parts.WindowRail == #Layout.windows and #parts.GuardGlass == #Layout.windows, "guard count")
+for i, w in Layout.windows do
+	local pane = parts.GuardGlass[i]
+	local rail = parts.WindowRail[i]
+	local u, v, h = upper(rail)
+	local scale = native.MetresPerStud
+	assert(
+		pane.CanCollide and near(pane.Size.X * scale, w.width) and near(rail.Size.X * scale, w.width),
+		"full-width guard"
+	)
+	assert(near((h - Kit.DataCentre.MachineY) * scale, Details.RailHeight), "guard rail height")
+	local anchor = Layout.cafes[i].anchor
+	local function along(x: number): number
+		return x - math.sign(x) * Details.GuardInset
+	end
+	if w.opening[1][1] == w.opening[2][1] then
+		assert(near(u, along(anchor[1])) and near(v, w.target[2]), "side guard")
+	else
+		assert(near(v, along(anchor[2])) and near(u, w.target[1]), "end guard")
+	end
+end
+print("PASS pier addresses, flutes and overlook guards")
