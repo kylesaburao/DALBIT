@@ -3,7 +3,29 @@
 -- DataCentreLayout.hangers. These sections are in upper U,V metres. The gallery
 -- widens across U, while the two rotated braces retain their stock sections.
 local stretch = 1.44
+local radius, straight, jamb = 1.65, 6, 0.14
 local Suspension = {
+	RoofRadius = 1.85,
+	OakLength = 16.33,
+	OakWidth = 9.53,
+	OakTop = 0.039,
+	LightLength = 16.24,
+	LightWidth = 9.44,
+	LightRadius = 1.8,
+	LiningTop = 0.197,
+	LiningDrop = 0.237,
+	GlassRadius = radius,
+	GlassFlat = 2.74 * stretch,
+	GlassSide = (2.74 + radius) * stretch,
+	GlassStraight = straight,
+	GlassEnd = straight + radius,
+	GlassDepth = 0.018,
+	Chords = 16,
+	MullionWidth = 0.11 * stretch,
+	MullionDepth = 0.046,
+	PortalDepth = 0.23,
+	JambWidth = jamb * stretch,
+	NorthRelief = 1.14,
 	Stretch = stretch,
 	LiningLength = 15.85,
 	LiningWidth = 9.05,
@@ -38,5 +60,27 @@ local Suspension = {
 	CrossheadHeight = 0.57,
 	CrossheadLift = 14.1,
 }
+
+-- One chain per side, starting at the south portal, ending at the north.
+-- Only the north jamb lies in the widened return of the approach.
+function Suspension.jamb(side: number): number
+	return Suspension.JambWidth * (if side > 0 then Suspension.NorthRelief else 1)
+end
+
+function Suspension.curtain(flank: number, south: number, north: number): { { number } }
+	local s = Suspension
+	local points = { { flank * (south / 2 + s.jamb(-1)), -s.GlassEnd } }
+	for _, side in { -1, 1 } do
+		for i = 0, s.Chords do
+			local step = if side < 0 then i else s.Chords - i
+			local theta = (math.pi / 2) * step / s.Chords
+			local u = s.GlassFlat + stretch * radius * math.sin(theta)
+			local v = straight + radius * math.cos(theta)
+			table.insert(points, { flank * u, side * v })
+		end
+	end
+	table.insert(points, { flank * (north / 2 + s.jamb(1)), s.GlassEnd })
+	return points
+end
 
 return table.freeze(Suspension)
