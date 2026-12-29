@@ -97,7 +97,7 @@ local function add(inst: Instance)
 		enclosed = inst:GetAttribute(A.Enclosed) == true,
 		single = inst:GetAttribute(A.Single) == true,
 		stair = stair,
-		turnDepth = depth,
+		turnDepth = if type(depth) == "number" then depth else nil,
 	}
 	if timer == nil then
 		scan()
