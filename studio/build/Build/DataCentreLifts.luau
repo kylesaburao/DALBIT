@@ -72,8 +72,8 @@ local function plinth(parent: Instance, bottom: number, top: number)
 	flush(parent)
 end
 
--- Collection 23, in metres along the house core's own south face. The
--- machine-level lettering belongs to the architecture, above a blind wall.
+-- Collection 23, in metres along the house core's own south face. Only the
+-- walk has a landing. The machine floor has an uninterrupted oak screen.
 local function frontage(parent: Instance, bottom: number)
 	local front, flush = Kit.chunk("LiftFront")
 	local mid = (plan.CORE[1] + plan.CORE[3]) / 2
@@ -112,28 +112,33 @@ local function frontage(parent: Instance, bottom: number)
 	local edge = (N.Plan.landing[3] - N.Plan.landing[1] - walk.net) / 2
 	local clearance = nose + edge
 	local fin, reveal = "OakFin", "Reveal"
+	local inner, outerEdge = 1.975, 7.175
+	local intervals = 21
+	-- Carry the same finish through the centre of the blind wall. Distribute
+	-- the centre fins evenly between the two fixed flanking runs.
+	panel(reveal, 0, 2 * outerEdge, 0, back, 0, walk.lowest, N.P.Charcoal)
+	local shoulder = outer - intervals * pitch
+	local spaces = math.round(2 * shoulder / pitch)
+	for i = 1, spaces - 1 do
+		panel(fin, shoulder * (2 * i / spaces - 1), width, back, nose, 0, walk.lowest, N.P.Oak)
+	end
 	for _, side in { -1, 1 } do
 		local guard = if side < 0 then left else right
-		local inner, outerEdge = 1.975, 7.175
 		local function backing(a: number, b: number, low: number, high: number)
 			panel(reveal, side * (a + b) / 2, b - a, 0, back, low, high, N.P.Charcoal)
 		end
 		-- Recess each continuous diffuser flush with the backing. The oak
 		-- masks its face, leaving the light visible only between ribs.
-		local function strip(level: number, low: number, high: number)
-			local sill, head = level + 3.4865, level + 3.5335
-			local a, b = 2.01, 7.14
-			backing(inner, outerEdge, low, sill)
-			backing(inner, a, sill, head)
-			panel("FinStrip", side * (a + b) / 2, b - a, 0, back, sill, head, N.P.Glow)
-			backing(b, outerEdge, sill, head)
-			backing(inner, outerEdge, head, high)
-		end
-		strip(0, 0, walk.lowest)
-		strip(walk.top, walk.handrail, crown)
+		local sill, head = walk.top + 3.4865, walk.top + 3.5335
+		local a, b = 2.01, 7.14
+		backing(inner, outerEdge, walk.handrail, sill)
+		backing(inner, a, sill, head)
+		panel("FinStrip", side * (a + b) / 2, b - a, 0, back, sill, head, N.P.Glow)
+		backing(b, outerEdge, sill, head)
+		backing(inner, outerEdge, head, crown)
 		backing(inner, math.abs(guard) - clearance, walk.top, walk.handrail)
 		backing(math.abs(guard) + clearance, outerEdge, walk.top, walk.handrail)
-		for i = 0, 21 do
+		for i = 0, intervals do
 			local x = side * (outer - i * pitch)
 			if x * side - width / 2 > math.abs(guard) + clearance then
 				panel(fin, x, width, back, nose, 0, crown, N.P.Oak)
@@ -148,50 +153,32 @@ local function frontage(parent: Instance, bottom: number)
 	local lightFront, lightHead = 0.15, 3.38
 	local trim = scale * RELIEF
 	local doorWidth = (plan.CORE_DOOR[2] - plan.CORE_DOOR[1]) * scale
-	for _, level in { 0, walk.top } do
-		local low, high = level + 3.32, level + 4.906
-		panel("LiftFascia", 0, fascia, 0, depth, low, high, N.P.Charcoal)
-		panel(Fixture.Cove, 0, fascia, depth, lightFront, level + 3.34, level + lightHead, N.P.Glow)
-		-- Hood only above the emitting face. Brass cheeks return onto the
-		-- oak backing outside the clear opening of the pocket leaves.
-		local cap = level + lightHead
-		panel("CoveHood", 0, fascia, depth, nose, cap, cap + back, N.P.Grate)
-		panel("CoveEdge", 0, fascia, nose, nose + trim, cap, cap + back, N.P.Brass)
-		for _, side in { -1, 1 } do
-			local x = side * (doorWidth + WING * scale) / 2
-			panel("DoorReturn", x, WING * scale, 0, depth, level, low, N.P.Grate)
-			panel("Inlay", x, trim, depth, depth + trim, level, low, N.P.Brass)
-			panel("LegendEnd", side * (fascia - trim) / 2, trim, depth, lightFront, cap + back, high, N.P.Stainless)
-		end
-		Circulation.sign(
-			front,
-			"LiftLegend",
-			"x",
-			mid,
-			face - depth / scale,
-			-1,
-			bottom + (level + 4.244) / scale,
-			3.2 / scale,
-			"G U S T     /     L I F T S",
-			0.23 / scale
-		)
+	local level = walk.top
+	local low, high = level + 3.32, level + 4.906
+	panel("LiftFascia", 0, fascia, 0, depth, low, high, N.P.Charcoal)
+	panel(Fixture.Cove, 0, fascia, depth, lightFront, level + 3.34, level + lightHead, N.P.Glow)
+	-- Hood only above the emitting face. Brass cheeks return onto the
+	-- oak backing outside the clear opening of the pocket leaves.
+	local cap = level + lightHead
+	panel("CoveHood", 0, fascia, depth, nose, cap, cap + back, N.P.Grate)
+	panel("CoveEdge", 0, fascia, nose, nose + trim, cap, cap + back, N.P.Brass)
+	for _, side in { -1, 1 } do
+		local x = side * (doorWidth + WING * scale) / 2
+		panel("DoorReturn", x, WING * scale, 0, depth, level, low, N.P.Grate)
+		panel("Inlay", x, trim, depth, depth + trim, level, low, N.P.Brass)
+		panel("LegendEnd", side * (fascia - trim) / 2, trim, depth, lightFront, cap + back, high, N.P.Stainless)
 	end
-	-- The machine-floor core is blind. The plate identifies the actual
-	-- house landing on the walk, clear of the engineering displays.
-	local walkStop = L.Shuttle.floors[L.Shuttle.home]
-	local stop = L.Floors[L.Narae]
-	local legend = string.format("↑  %s  %s    /    %s  %s  %s", walkStop.ko, walkStop.en, L.Narae, stop.ko, stop.en)
 	Circulation.sign(
 		front,
-		"WalkAccess",
+		"LiftLegend",
 		"x",
 		mid,
-		face,
+		face - depth / scale,
 		-1,
-		bottom + plan.AVATAR_H,
-		doorWidth / scale - 2 * WING,
-		legend,
-		detail.FLOOR_SIGN_LINE
+		bottom + (level + 4.244) / scale,
+		3.2 / scale,
+		"G U S T     /     L I F T S",
+		0.23 / scale
 	)
 	flush(parent)
 end

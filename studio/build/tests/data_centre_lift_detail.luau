@@ -31,6 +31,8 @@ Kit.chunk = function(name: string)
 	return model, flush
 end
 local signs: { [string]: string } = {}
+local walk = L.Floors[L.Narae].level
+local machine = walk - (Kit.DataCentre.WalkY - Kit.DataCentre.MachineY)
 local function sign(
 	parent: Instance,
 	name: string,
@@ -38,10 +40,13 @@ local function sign(
 	_at: number,
 	_c: number,
 	_out: number,
-	_z: number,
+	z: number,
 	_w: number,
 	text: string
 )
+	if parent.Name == "LiftFront" then
+		assert(z >= walk and name == "LiftLegend", "sign on blind machine wall")
+	end
 	signs[parent.Name .. name] = text
 end
 
@@ -89,9 +94,25 @@ for key, floor in bank.floors do
 	end
 	assert(jambs == 2 and header == 1, "complete trim")
 end
-local coves = 0
+local coves, backing = 0, 0
+local fins: { number } = {}
+local core = Kit.Plan.CORE
+local width = core[3] - core[1]
+local soffit = machine + native.Plan.walkwayLevels.lowest / native.MetresPerStud
 local front = root:FindFirstChild("LiftFront")
 for _, p in front:GetChildren() do
+	local low, high = p.Position.Y - p.Size.Y / 2, p.Position.Y + p.Size.Y / 2
+	if low < walk - tol then
+		assert(low <= machine + tol and high >= soffit - tol, "interrupted finish")
+		assert(p.Transparency == 0 and not p.CanCollide, "solid decorative finish")
+		if p.Name == "OakFin" then
+			table.insert(fins, p.Position.X)
+		else
+			assert(p.Name == "Reveal" and p.Size.X >= width - Kit.Plan.CORE_WALL, "false lower door or trim")
+			assert(math.abs(p.Position.X - (core[1] + core[3]) / 2) < tol, "off-centre backing")
+			backing += 1
+		end
+	end
 	if p.Name == fixtures.Cove then
 		assert(not p.CanCollide and not p.Locked, "editable cove")
 		coves += 1
@@ -100,6 +121,24 @@ for _, p in front:GetChildren() do
 		assert(b <= Kit.Plan.CORE_DOOR[1] + tol or a >= Kit.Plan.CORE_DOOR[2] - tol, "house return in opening")
 	end
 end
-assert(coves == 2 and string.find(signs.LiftFrontWalkAccess, L.Narae), "both fasciae and house direction")
+assert(coves == 1 and signs.LiftFrontLiftLegend and backing == 1, "one landing above a blind wall")
+table.sort(fins)
+assert(
+	#fins > 2 and fins[1] < core[1] + Kit.Plan.CORE_WALL and fins[#fins] > core[3] - Kit.Plan.CORE_WALL,
+	"oak extent"
+)
+local pitch = (fins[#fins] - fins[1]) / (#fins - 1)
+for i = 2, #fins do
+	assert(math.abs(fins[i] - fins[i - 1] - pitch) < tol, "gap in blind wall fins")
+end
+local top = machine
+for _, p in root:FindFirstChild("CorePlinth"):GetChildren() do
+	if p.Name == "Front" then
+		assert(p.Locked and p.CanCollide and math.abs(p.Size.X - width) < tol, "continuous structural wall")
+		assert(math.abs(p.Position.Y - p.Size.Y / 2 - top) < tol, "gap between structural bands")
+		top += p.Size.Y
+	end
+end
+assert(math.abs(walk - Kit.Detail.FINISH_T - top) < tol, "wall must meet upper slab")
 assert(doors == 4, "paired leaves at each shuttle landing")
-print("PASS", doors, "editable shuttle leaves, clear controls and", coves, "house coves")
+print("PASS", doors, "editable shuttle leaves, clear controls,", coves, "upper cove and", #fins, "blind wall fins")
