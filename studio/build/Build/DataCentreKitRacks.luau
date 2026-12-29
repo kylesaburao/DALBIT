@@ -12,6 +12,9 @@ R.Rail = 0.11
 R.Shoulder = 0.30
 R.Tray = 0.48
 R.PlantTop = 3.8
+-- Service centres in the solid transoms, at PlantTop above the machine floor.
+R.PlantPorts = table.freeze({ A = 17.6, B = 18.4, Supply = -16.5, Return = -15.9 })
+R.PortSize = 0.20
 R.Family = table.freeze({ Compute = "Compute", Network = "Network", Storage = "Storage" })
 R.Kinds = table.freeze({ R.Family.Compute, R.Family.Network, R.Family.Storage })
 R.Sides = table.freeze({ -1, 1 })
@@ -530,7 +533,8 @@ function R.endTrim(side: number, cheek: number): { Group }
 	local grip = k.PlateDepth - R.Grip
 	-- Keep the oak pull in front of the dark slats, clear of the matching
 	-- oak reveal so both the handle and the full-height edge read end-on.
-	local y = side * (half - k.PullInset)
+	-- Keep both pulls on the dry edge, clear of the two rising water lines.
+	local y = k.PullInset - half
 	local x = side * k.Tongue / 2
 	box(cap, x, 0, k.Heel / 2, k.Tongue, R.Depth - 2 * k.Border, k.Heel)
 	box(oak, side * (grip + R.Grip / 2), y, base / 2, R.Grip, R.Grip, 2 * R.Shoulder + k.Ring)
