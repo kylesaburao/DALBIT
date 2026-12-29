@@ -1,0 +1,72 @@
+# Brief 91 items 27–28 • TestPlace2 crossing check
+
+Start a fresh Play. Use PlayKitGo for arrival, then ordinary player input.
+DataCentreDoors publishes motion from player position. DataCentreDoorClient
+moves the visible hardware. Leave player position, door attributes and
+hardware under game control throughout the walk.
+
+Check the server and client PlayKit logs at startup and again on arrival.
+On a game script error or stack trace, stop, confirm Edit and report the
+trace with items NOT RUN. Use the PlayKit sky controls for dry, steady
+light before captures. Save originals locally under docs/91-captures/.
+
+## Three crossings
+
+1. Stage at **152 NARAE** using the named landing in PlayKitGo.list()
+   and PlayKitGo.go("152"). Wait for the lobby to stream in. Walk out
+   south through Operations to the stair landing. Continue straight to
+   the transverse walk and turn west to start clear of **S01**.
+2. Read the destination on each approach. Cross S01 east and west, then
+   east again. The single full-width leaf must retract south, hold while
+   occupied and close against the north jamb when clear. Step back toward
+   the door during closing and observe reversal. Include a running approach.
+   Check the flush sill, guard returns and both faces of the south pocket.
+3. At the east end turn north onto the short link, then east to the first
+   northbound walk. Follow it through **E01**, stop in the opening, walk
+   clear and return south. Verify both leaves part, hold and meet centrally
+   after departure. At the south crosswalk retrace the link to S01.
+4. Cross west and turn north to the stair landing. Let S01 close. Walk
+   east along the stair beside the north jamb and descend both flights.
+   With nobody crossing, the landing and stair must leave S01 shut.
+   Check the full stair width, handrail, newel and overhead clearance.
+5. At the foot continue east to the wide aisle between rack ends.
+   Turn north through **E02** beside D14. Check both approaches, paired
+   opening, occupied hold, closure, legible signs, overhead services and
+   clear passage. Return south and finish here.
+
+## Live evidence
+
+At each test door, confirm the player reaches the far side and the visible
+leaf clears the path. After streaming, read only the matching client model
+under Workspace.Dalbit.Building.DataCentre.Partitions. Use DoorMotion and
+workspace:GetServerTimeNow() to correlate the signed arrival with movement
+(positive opening, negative closing). Observe Left and both pulley pivots
+during travel, plus Right on the two pairs. Compare each leaf with its
+portal-relative OpenPose and DoorTravel. S01 alone has SingleLeaf true.
+Server geometry stays parked open.
+
+Report PASS, FAIL or NOT RUN for S01 in both directions, running approach,
+reversal, stair isolation, E01 and E02. Include observations of the drive
+and leaves, representative captures, and any unreadable sign, clipping,
+missing stream or unobserved motion. Recheck logs, close PlayKit, stop
+Play and confirm Edit.
+
+## Navigation reference for alternate approaches
+
+These are navigation aids from the GUST plan and partition study. North follows
++V and east follows +U. The world X,Z points in studs follow the approach
+and exit centre lines at the distance shown in the portal study. Read them in
+reverse for the return. The two hall numbers give the destination visible when
+walking forward and back respectively. Identify the crossing by level and
+location, as the passenger bank also uses E and W numbers.
+
+| Gate | Level | Forward | World X,Z from → to | Hall forward / back |
+| --- | --- | --- | --- | --- |
+| S01 | Walk by stair | East | 1359.7,−187.4 → 1376.9,−156.6 | 04 / 03 |
+| E03 | Walk outer east | North | 1521.5,−84.8 → 1552.3,−102.0 | 02 / 04 |
+| E01 | Walk inner east | North | 1477.5,−163.9 → 1508.3,−181.1 | 02 / 04 |
+| N01 | Walk north | East | 1538.4,−286.8 → 1555.6,−256.0 | 02 / 01 |
+| W03 | Walk outer west | North | 1367.9,−361.0 → 1398.8,−378.2 | 01 / 03 |
+| W01 | Walk inner west | North | 1411.9,−281.9 → 1442.7,−299.1 | 01 / 03 |
+| E02 | Racks east | North | 1487.7,−145.6 → 1518.5,−162.7 | 02 / 04 |
+| W02 | Racks west | North | 1401.7,−300.3 → 1432.5,−317.4 | 01 / 03 |
