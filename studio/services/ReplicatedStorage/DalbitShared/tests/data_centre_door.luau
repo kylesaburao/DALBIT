@@ -489,6 +489,9 @@ assert(not Door.approach(southGate, landing, 3, west, 0, 0, speed), "stair at re
 assert(not Door.approach(southGate, landing, 3 - storey, west, -speed, 0, speed), "machine aisle")
 shortTurn(start, west, walk, 18)
 shortTurn(start, west, speed, 0)
+for _, edge in { Plan.landing[1], Plan.landing[3] } do
+	shortTurn(start, west + edge / scale, speed, 0)
+end
 print("PASS short turn from Operations, with and without pausing, local and observer")
 server.dead:fire()
 pose(0)

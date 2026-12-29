@@ -68,9 +68,10 @@ end
 -- use the distance along it so a distant, glancing approach stays out.
 function Door.approach(gate: Sensor, x: number, y: number, z: number, vx: number, vz: number, speed: number): boolean
 	-- The single leaf faces a short turn from Operations on its west
-	-- side. Allow a pause at that turn, outside the stair footprint.
+	-- side. One full passage plus shoulder covers the far edge of the
+	-- landing. Hold a pause only opposite the aperture, off the stair.
 	local half = gate.clear / 2
-	local landing = gate.single and z < 0 and -z <= half + SHOULDER
+	local landing = gate.single and gate.enclosed and z < 0 and -z <= gate.clear + SHOULDER
 	if landing and math.abs(x) <= half then
 		return sameFloor(y)
 	end
