@@ -53,12 +53,34 @@ local function run(
 	)
 end
 
+-- Stop the R finish exactly against the car's outer sill. Keep a continuous
+-- bed underneath, clear of the parked car floor by one construction offset.
+local function machineCentre(parent: Instance, a: number, v: number, finish: Finish)
+	local r, lifts = DECK.LocalShaft, Kit.Lifts
+	local door = lifts.Shuttle.doors
+	local front = r[3] - (door.wall + lifts.CarGap) * SCALE
+	local back = front - (door.depth - 2 * lifts.CarGap) * SCALE
+	local centre, half = (r[2] + r[4]) / 2, door.size * SCALE / 2
+	local south, north = centre - half, centre + half
+	local base = -D.AccessDepth
+	local bed = -lifts.CarFloorT * SCALE - SET
+	N.box(parent, "MachineFloor", -a, -v, base, a, south, 0, finish)
+	N.box(parent, "MachineFloor", -a, north, base, a, v, 0, finish)
+	N.box(parent, "MachineFloor", -a, south, base, back, north, 0, finish)
+	N.box(parent, "MachineFloor", front, south, base, a, north, 0, finish)
+	N.box(parent, "ShuttleBed", back, south, base, front, north, bed, finish)
+end
+
 -- Native wedge right angle at -Y,+Z. Put it at the re-entrant corner
 -- between the rectangular centre and each wing, thickness along local X.
 local function slab(parent: Instance, name: string, lo: number, hi: number, finish: Finish)
 	local u, v = RING[3][1], RING[5][2]
 	local a, b = RING[2][1], RING[4][2]
-	N.box(parent, name, -a, -v, lo, a, v, hi, finish)
+	if name == "MachineFloor" then
+		machineCentre(parent, a, v, finish)
+	else
+		N.box(parent, name, -a, -v, lo, a, v, hi, finish)
+	end
 	for _, sx in { -1, 1 } do
 		N.box(parent, name, sx * a, -b, lo, sx * u, b, hi, finish)
 		for _, sy in { -1, 1 } do
@@ -632,17 +654,27 @@ end
 local function joints(parent: Instance)
 	local cut = RING[3][1] + RING[4][2]
 	local half = Kit.Detail.SEAM_W * SCALE / 4
+	local shaft = DECK.LocalShaft
 	for axis = 1, 2 do
+		local other = 3 - axis
 		local max = if axis == 1 then RING[3][1] else RING[5][2]
 		local cross = if axis == 1 then RING[5][2] else RING[3][1]
 		local n = math.ceil(max / D.TilePitch) - 1
 		for i = -n, n do
 			local x = D.TilePitch * i
 			local span = math.min(cross, cut - math.abs(x) - half)
-			if axis == 1 then
-				N.tube(parent, "JointU", x, -span, 0, x, span, 0, half, P.Concrete, DECOR)
+			local function bead(lo: number, hi: number)
+				if axis == 1 then
+					N.tube(parent, "JointU", x, lo, 0, x, hi, 0, half, P.Concrete, DECOR)
+				else
+					N.tube(parent, "JointV", lo, x, 0, hi, x, 0, half, P.Concrete, DECOR)
+				end
+			end
+			if x + half > shaft[axis] and x - half < shaft[axis + 2] then
+				bead(-span, shaft[other])
+				bead(shaft[other + 2], span)
 			else
-				N.tube(parent, "JointV", -span, x, 0, span, x, 0, half, P.Concrete, DECOR)
+				bead(-span, span)
 			end
 		end
 	end

@@ -4,6 +4,7 @@
 local kitSrc, facadeSrc, commonSrc, nativeSrc, frameSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
+local LiftTowers = require("../../lifts/LiftTowers")
 local Layout = require("../Build/DataCentreLayout")
 local Details = require("../Build/DataCentreKitFrame")
 local Suspension = require("../Build/DataCentreKitSuspension")
@@ -79,6 +80,56 @@ end
 local function near(x: number, y: number): boolean
 	return math.abs(x - y) < Kit.Detail.JOINT_TOL * native.MetresPerStud
 end
+
+-- Measure the actual R stop pocket against the bank's moving envelope,
+-- including the whole brass sill. Sample both cut edges of every seam.
+local function checkShuttle()
+	local bank, data = Kit.Lifts.Shuttle, Kit.DataCentre
+	local shaft = LiftTowers.shafts(bank, LiftTowers.doors(bank), Kit.Lifts)[1]
+	local unit, level = data.MetresPerStud, data.MachineY
+	local back = (shaft.back - Kit.Building.siteX) * unit
+	local front = (shaft.front - Kit.Building.siteX) * unit
+	local south = (shaft.y0 - Kit.Building.siteY) * unit
+	local north = (shaft.y1 - Kit.Building.siteY) * unit
+	local bed = parts.ShuttleBed[1]
+	local x, y, h = upper(bed)
+	local w, d = bed.Size.X * unit / 2, bed.Size.Z * unit / 2
+	assert(near(x - w, back) and near(x + w, front) and near(y - d, south) and near(y + d, north), "car footprint")
+	assert(bed.CanCollide and near((level - h + bed.Size.Y / 2) * unit, Details.AccessDepth), "continuous soffit")
+	assert(near(level - h - bed.Size.Y / 2, Kit.Lifts.CarFloorT + Kit.Detail.COPLANAR_SET), "car underside clearance")
+	local landing = false
+	for _, p in parts.MachineFloor do
+		local u, v, z = upper(p)
+		local du, dv = p.Size.X * unit / 2, p.Size.Z * unit / 2
+		if not p:IsA("WedgePart") then
+			local along = math.min(front, u + du) - math.max(back, u - du)
+			local across = math.min(north, v + dv) - math.max(south, v - dv)
+			assert(math.min(along, across) <= Kit.Detail.JOINT_TOL * unit, "stone inside parked car")
+			if near(u - du, front) and near(v - dv, south) and near(v + dv, north) then
+				landing = p.CanCollide and near(z + p.Size.Y / 2, level) and u + du >= data.LocalApron[1]
+			end
+		end
+	end
+	assert(landing, "no level landing to sill")
+	for axis, list in { parts.JointU, parts.JointV } do
+		local other = 3 - axis
+		local clipped = 0
+		local r = data.LocalShaft
+		for _, p in list do
+			local u, v = upper(p)
+			local line, mid = if axis == 1 then u else v, if axis == 1 then v else u
+			local half, radius = p.Size.X * unit / 2, p.Size.Y * unit / 2
+			if line + radius > r[axis] and line - radius < r[axis + 2] then
+				assert(near(mid + half, r[other]) or near(mid - half, r[other + 2]), "joint through R")
+				clipped += 1
+			end
+		end
+		local lines = math.floor(r[axis + 2] / Details.TilePitch) - math.ceil(r[axis] / Details.TilePitch) + 1
+		assert(clipped == 2 * lines, "lost access-panel seam")
+	end
+	print("PASS R floor", back, front, south, north, "bed thickness", bed.Size.Y * unit)
+end
+checkShuttle()
 for i, p in parts.Outlook do
 	local w = Layout.windows[i]
 	local u, v, h = upper(p)
