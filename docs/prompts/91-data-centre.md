@@ -263,3 +263,8 @@ initial trial and do not certify subsequent corrections.
     around obstructions where necessary. Close walk-around gaps at both
     levels. Use working crossings on established routes. Preserve the
     operations room, stair, lifts, cabinets, 8 m tops and exposed roof.
+
+31. The owner said “Add door at the ground level of data centre too”.
+    Provide functioning automatic crossings on the rack floor, including
+    access through the new continuations. Keep the lower passenger lift
+    blockout a finished, sign-free wall. Do not add a passenger stop there.
