@@ -191,3 +191,9 @@ initial trial and do not certify subsequent corrections.
     Reduce the broad local illumination further. Preserve the task lighting
     on equipment and desks and safe visibility at the stairs. Compare the
     same daylight and night views. Global Lighting remains unchanged.
+
+23. After a622930c7 the owner said “Opt for a more dimly lit data centre with spotlights, instead of broad global illumination”.
+    Use local spotlights to pick out equipment, controls, seating and routes.
+    Reduce the general wash and leave darker areas between pools of light.
+    Retain legibility at thresholds and stairs. Check daylight and night.
+    Preserve global Lighting and all areas outside the data centre.
