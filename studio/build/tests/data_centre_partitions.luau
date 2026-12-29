@@ -206,7 +206,10 @@ local function testRun(run: L.Run)
 				for i, sheet in source do
 					local gauge = sheet.Size.Z * scale
 					assert(gauge + epsilon >= W.Minimum, "thin stock " .. p.Name)
-					local centre = sheet.Position.Z * scale * (if i == 1 then 1 else -1)
+					local pose = p.CFrame * source[1].CFrame:ToObjectSpace(sheet.CFrame)
+					local installed = origin:PointToObjectSpace(pose.Position) * scale
+					local d = if run.alongU then -installed.Z - run.line else run.line - installed.X
+					local centre = d * (if i == 1 then -1 else 1)
 					assert(math.abs(centre - gauge / 2 - inner) < epsilon, "unseated " .. p.Name)
 					assert(math.abs(centre + gauge / 2 - p.Size.Z * scale / 2) < epsilon, "distorted " .. p.Name)
 				end
