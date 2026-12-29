@@ -8,6 +8,7 @@ export type Bench = { x: number, y: number, count: number, pitch: number, yaw: n
 export type Point = { x: number, y: number }
 export type Cafe = {
 	drink: string,
+	title: string,
 	machine: Point,
 	benches: { Bench },
 	stools: { Point },
@@ -31,6 +32,39 @@ KitRooms.CrescentCount = 5
 KitRooms.CrescentRadius = 1.12
 KitRooms.CrescentPitch = 39 -- degrees between adjacent radial chairs
 KitRooms.RoundSeat = 0.32
+-- Upholstery and backboards share one envelope. The oak cap covers both.
+KitRooms.BackDepth = KitRooms.SofaOffset - KitRooms.SeatDepth / 2
+KitRooms.BackBoard = 0.03
+KitRooms.BackTop = 0.88
+KitRooms.Cap = 0.04
+KitRooms.FlutesPerSeat = 6
+KitRooms.FootringRadius = 0.235
+KitRooms.FootringSides = 12
+KitRooms.BafflePitch = 0.24
+KitRooms.BaffleWidth = 0.13
+KitRooms.BaffleDrop = 0.1
+KitRooms.DiffuserWidth = 0.032
+KitRooms.EndRail = 0.08
+KitRooms.Station = table.freeze({
+	Tray = 0.85,
+	Head = 1.49,
+	FasciaBottom = 1.94, -- clear of every vessel and its light strip
+	Outlet = 0.17,
+	Liner = 0.08,
+	RearSetback = 0.04, -- the visitor-side legend and vents fit inside the rear edge
+	SideLayer = 0.008, -- one frame and one inset on each jamb
+	VentLayer = 0.02, -- a vent insert and the blades project toward the queue
+	CapHeight = 0.036,
+	LegendWidth = 1.59,
+	HeaderHeight = 0.34, -- the two bilingual lines share the upper fascia
+	DrinkLine = 0.082,
+	CommandLine = 0.056,
+	GrateCount = 11,
+	GratePitch = 0.045,
+	VentCount = 11,
+	VentPitch = 0.036,
+	Slats = 15,
+})
 KitRooms.HangerRadius = 0.09
 KitRooms.Mullion = 0.12
 KitRooms.Glass = 0.045
@@ -70,9 +104,10 @@ KitRooms.Plants = table.freeze({
 	{ { -3.609, 5, 0.241 }, { 3.609, 5, 0.241 } },
 })
 
-local function cafe(drink: string, sofa: number, pitch: number, machineX: number, machineY: number): Cafe
+local function cafe(title: string, drink: string, sofa: number, pitch: number, machineX: number, machineY: number): Cafe
 	local bay: Cafe = {
 		drink = drink,
+		title = title,
 		machine = { x = machineX, y = machineY },
 		benches = {},
 		stools = {},
@@ -102,11 +137,11 @@ end
 
 local function lounges(): { Cafe }
 	local machineX, machineY = -4.8, 7.12
-	local coffee = cafe("커피   COFFEE", 4, 0.68, machineX, machineY)
-	local bar = cafe("콜드 브루   COLD BREW", 2, 0.66, machineX, machineY)
-	local library = cafe("따뜻한 차   HOT TEA", 3, 0.66, machineX, machineY)
-	local north = cafe("코코아   COCOA", 4, 0.68, machineX, machineY)
-	local west = cafe("보리차   BARLEY TEA", 2, 0.66, -3.22, machineY)
+	local coffee = cafe("남쪽 카페   SOUTH CAFÉ", "커피   COFFEE", 4, 0.68, machineX, machineY)
+	local bar = cafe("창가 바   WINDOW BAR", "콜드 브루   COLD BREW", 2, 0.66, machineX, machineY)
+	local library = cafe("열람실   READING ROOM", "따뜻한 차   HOT TEA", 3, 0.66, machineX, machineY)
+	local north = cafe("북쪽 라운지   NORTH LOUNGE", "코코아   COCOA", 4, 0.68, machineX, machineY)
+	local west = cafe("서쪽 다실   WEST TEA ROOM", "보리차   BARLEY TEA", 2, 0.66, -3.22, machineY)
 	local railSeats, stoolPitch = 6, 0.75
 	for _, side in { -1, 1 } do
 		for index = 1, railSeats do

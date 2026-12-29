@@ -5,6 +5,14 @@ local K = require("../Build/DataCentreKitRooms")
 local Plan = require("../Build/DataCentreLayout")
 local schedule = { 23, 20, 22, 32, 16 }
 local drinks: { [string]: boolean } = {}
+local titles: { [string]: boolean } = {}
+local S = K.Station
+local span = K.MachineWidth / 2 + 2 * S.SideLayer
+local projection = K.MachineDepth / 2 + 2 * S.VentLayer
+assert(S.FasciaBottom + S.HeaderHeight + S.CapHeight < K.Canopy - K.BaffleDrop, "machine into raft")
+assert(S.RearSetback < S.Liner, "no liner behind rear service hatch")
+assert(K.DiffuserWidth < K.BaffleWidth and K.BaffleWidth < K.BafflePitch, "exposed or overlapping baffles")
+assert(K.BackDepth > K.BackBoard and K.BackTop + K.Cap < 1.25, "upholstery or seated sightline")
 local entranceHalf = Plan.cafes[1].clear / 2
 local aisle = 1.8
 local loungeSeats = 0
@@ -12,14 +20,16 @@ assert(#K.Lounges == #schedule, "one lounge per outlook")
 for index, bay in K.Lounges do
 	assert(not drinks[bay.drink], "duplicate appliance")
 	drinks[bay.drink] = true
-	assert(-bay.machine.x - K.MachineWidth / 2 >= entranceHalf, "appliance in entry")
+	assert(not titles[bay.title] and #bay.title > 0, "rear lounge sign")
+	titles[bay.title] = true
+	assert(-bay.machine.x - span >= entranceHalf, "appliance trim in entry")
 	local cafe = Plan.cafes[index]
 	assert(#K.Rafts[index] == 2, "paired lounge rafts")
 	for _, raft in K.Rafts[index] do
 		assert(math.abs(raft[1]) - raft[3] / 2 >= entranceHalf, "raft across central approach")
 	end
 	local depth = math.sqrt((cafe.anchor[1] - cafe.entry[1]) ^ 2 + (cafe.anchor[2] - cafe.entry[2]) ^ 2)
-	assert(depth - bay.machine.y - K.MachineDepth / 2 >= 2.2, "queue at " .. bay.drink)
+	assert(depth - bay.machine.y - projection >= 2.2, "queue at " .. bay.drink)
 	local seats = #bay.stools + #bay.crescents * K.CrescentCount
 	local sofaHalf = 0
 	for _, bench in bay.benches do
@@ -29,6 +39,8 @@ for index, bay in K.Lounges do
 		if bench.x == 0 then
 			sofaHalf = math.max(sofaHalf, half)
 			assert(bench.y - K.SeatDepth / 2 >= aisle, "window aisle")
+			local rear = K.SeatDepth / 2 + K.BackDepth
+			assert(bench.y == K.SofaY + (if bench.yaw == 0 then rear else -rear), "sofa backboards must meet")
 		else
 			assert(math.abs(bench.x) - half >= entranceHalf, "approach width")
 			if math.abs(bench.y - K.SofaY) < K.SeatDepth then
