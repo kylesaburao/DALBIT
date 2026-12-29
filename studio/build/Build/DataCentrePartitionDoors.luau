@@ -5,6 +5,7 @@
 -- partition, with each pair of trucks and its own belt dog on the leaf.
 local N = require("./DataCentreNative")
 local L = require("./DataCentrePartitionLayout")
+local Crossings = require("./DataCentrePartitionCrossings")
 local Door = require("../BuildNames").OperationsDoor
 local Circulation = require("./Circulation")
 local Rooms = require("./DataCentreKitRooms")
@@ -458,12 +459,11 @@ local function crossing(parent: Model, at: Site)
 	portal:AddTag(Door.Tag)
 end
 
-local Doors = {}
-function Doors.build(parent: Model)
-	for _, run in L.runs do
+local function buildRuns(parent: Model, runs: { L.Run })
+	for _, run in runs do
 		local yaw = if run.alongU then 0 else 90
 		for _, gate in run.gates do
-			local section = if gate.floor == 0 then SLIM else STANDARD
+			local section = if run.alongU and gate.floor == 0 then SLIM else STANDARD
 			local u, v = L.uv(run, gate.station, section.offset)
 			crossing(parent, {
 				run = run,
@@ -475,6 +475,15 @@ function Doors.build(parent: Model)
 			})
 		end
 	end
+end
+
+local Doors = {}
+function Doors.build(parent: Model)
+	buildRuns(parent, L.runs)
+end
+
+function Doors.extensions(parent: Model)
+	buildRuns(parent, Crossings.runs)
 end
 
 return table.freeze(Doors)
