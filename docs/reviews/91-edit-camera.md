@@ -22,3 +22,17 @@ These samples do not isolate individual objects or predict Play on other
 devices. The scene already uses cloned union templates. Reducing instance
 count alone could leave the triangle cost high. Compare the same views
 after simplifying repeated geometry and check close-up detail separately.
+
+## Round two · Play at night
+
+In a separate TestPlace2 Play run with rain off, the client camera at world
+(1362,127,−210) facing (1415,108,−291) across racks measured 64.8 to 83.0 ms
+over 12 frames, median 69.4 ms. Facing the adjacent wall took 7.5 to 9 ms.
+The camera differs from the Edit samples. Recheck each separately.
+
+The player called a passenger lift at 151, boarded with PlayKit and reached
+152 via G. Both door controls fit the desktop and simulated phone layout
+(844 × 390, inset 58). The player stood on Walk12 and W1 at Y 125.8, rode
+the local lift W to R in four seconds and walked along B16 at Y 107.8.
+No game errors were reported. The tester corrected a viewport argument
+error in the test harness. The run ended in Edit.
