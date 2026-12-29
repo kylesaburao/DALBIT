@@ -23,6 +23,7 @@ local LINER = 0.0525
 local JAMB = L.HalfClear + 0.100
 local CLOSURE = 0.095
 local SHOE = 0.037
+local FOOT = 0.082 -- guide and stainless jamb shoe both seat on the finished floor
 local SEAL = 0.011
 local LEAD, TAIL = 0.261, 1.553
 local TRUCK = 0.239
@@ -40,15 +41,30 @@ local CAP = 0.014
 
 -- The rack doors occupy the reveal between the end of the six-stud
 -- aisle and the rack cheeks. The header above the racks keeps full depth.
-local STANDARD = table.freeze({ offset = 0, depth = L.HalfDepth, blade = 1, jamb = LINER + 0.132, inlay = 1 })
-local SLIM = table.freeze({ offset = L.HalfDepth, depth = 0.040, blade = 0.45, jamb = 0.040, inlay = 0.125 })
+local STANDARD = table.freeze({
+	offset = 0,
+	depth = L.HalfDepth,
+	inner = LINER,
+	core = 0.033,
+	fold = 0.008,
+	shoe = 0.044,
+	relief = 0.012,
+})
+local SLIM = table.freeze({
+	offset = L.HalfDepth,
+	depth = 0.040,
+	inner = 0.025,
+	core = 0.0105,
+	fold = 0.004,
+	shoe = 0.019,
+	relief = 0.005,
+})
 type Site = { run: L.Run, gate: L.Gate, yaw: number, height: number, origin: CFrame, section: typeof(STANDARD) }
 type Stock = (string, number, number, number, number, number, number, N.Finish, boolean?) -> Part
 
-local function stock(m: Model, at: Site, solid: boolean, thickness: number?): Stock
-	local factor = thickness or 1
+local function stock(m: Model, at: Site, solid: boolean): Stock
 	return function(name, x, d, h, w, t, rise, finish, round)
-		local u, v = L.uv(at.run, at.gate.station + x, at.section.offset + d * factor)
+		local u, v = L.uv(at.run, at.gate.station + x, at.section.offset + d)
 		local p = N.boxAt(
 			m,
 			name,
@@ -56,7 +72,7 @@ local function stock(m: Model, at: Site, solid: boolean, thickness: number?): St
 			v,
 			at.gate.floor + h,
 			if round then t else w,
-			if round then w else t * factor,
+			if round then w else t,
 			rise,
 			if round then at.yaw + 90 else at.yaw,
 			finish,
@@ -85,7 +101,7 @@ local function placard(
 	text: string
 )
 	local sign = Circulation.sign(parent, name, "x", 0, 0, 1, 0, width / SCALE, text, line / SCALE, INK)
-	local depth = Kit.Detail.SIGN_T * (if d == FACE then 1 else at.section.inlay)
+	local depth = if d == FACE or at.section == STANDARD then Kit.Detail.SIGN_T else at.section.relief / SCALE
 	sign.Size = Vector3.new(sign.Size.X, sign.Size.Y, depth)
 	local u, v = L.uv(at.run, at.gate.station + x, at.section.offset + face * (d + depth * SCALE / 2))
 	sign.CFrame = N.cf(u, v, at.gate.floor + z, at.yaw + (if face > 0 then 0 else 180))
@@ -97,17 +113,23 @@ end
 local function wayfinding(m: Model, at: Site, box: Stock, face: number)
 	local nextHall, here = L.destination(at.run, face), L.destination(at.run, -face)
 	local z = at.height + L.Drive / 2
+	placard(m, at, face, -face * 1.04, FACE, z, 1.51, 0.076, "Origin", `현재 {here}홀   FROM HALL {here}`)
+	-- The north rack cheeks hide the liner right up to the jamb. Keep the
+	-- numeral beside the direction above the opening on that approach.
+	if at.section == SLIM and face > 0 then
+		placard(m, at, face, 1.04, FACE, z, 1.51, 0.095, "Ahead", `↑   {nextHall}홀 방면   TO HALL {nextHall}`)
+		return
+	end
 	local side = if L.single(at.run) then -1 else face
 	local x = side * 2.79
-	local depth, inset = at.section.depth, at.section.inlay
+	local depth, relief = at.section.depth, at.section.relief
 	placard(m, at, face, x, depth, 1.755, 1.15, 0.49, "Destination", nextHall)
 	placard(m, at, face, x, depth, 1.235, 1.15, 0.105, "Direction", "↑   방면   TO HALL")
-	box("Underline", x, face * (depth + 0.006 * inset), 1.095, 0.76, 0.012 * inset, 0.014, P.Brass)
+	box("Underline", x, face * (depth + relief / 2), 1.095, 0.76, relief, 0.014, P.Brass)
 	placard(m, at, face, face * 1.04, FACE, z, 1.51, 0.093, "Ahead", `↑   {nextHall}홀 방면   TO HALL {nextHall}`)
-	placard(m, at, face, -face * 1.04, FACE, z, 1.51, 0.076, "Origin", `현재 {here}홀   FROM HALL {here}`)
 	for i = -2, 2 do
 		local flute = if L.single(at.run) then x - 1.15 else -x
-		box("Flute", flute + i * 0.038, face * (depth + 0.011 * inset), 1.355, 0.014, 0.022 * inset, 1.919, P.Fin)
+		box("Flute", flute + i * 0.038, face * (depth + relief / 2), 1.355, 0.014, relief, 1.919, P.Fin)
 	end
 end
 
@@ -117,42 +139,61 @@ local function pocket(wall: Stock, box: Stock, s: number, at: Site)
 	local strike = L.single(at.run) and s > 0
 	local back = if strike then L.HalfClear else side - CLOSURE
 	local jamb = JAMB - L.HalfClear
-	local inner = LINER * at.section.blade
-	local depth, outer = at.section.depth, at.section.jamb
-	local relief = at.section.inlay
-	wall("PocketEnd", s * (back + side) / 2, 0, h / 2, side - back, inner * 2, h, P.Grate)
+	local inner = at.section.inner
+	local depth = at.section.depth
+	local relief = at.section.relief
+	wall("PocketEnd", s * (back + side) / 2, 0, h / 2, side - back, inner * 2, h, P.Stainless)
 	for _, f in BOTH do
 		wall("Liner", s * (side + JAMB) / 2, f * (inner + depth) / 2, h / 2, side - JAMB, depth - inner, h, P.Stainless)
-		wall("Jamb", s * (L.HalfClear + jamb / 2), f * (inner + outer) / 2, h / 2, jamb, outer - inner, h, P.Grate)
-		box("Arris", s * (L.HalfClear + 0.016), f * (outer + 0.006 * relief), h / 2, 0.032, 0.012 * relief, h, P.Brass)
+		-- The steel shoes end at the jamb toes. The full opening keeps
+		-- its existing grating or floor surface, without a raised sill.
+		local center = s * (L.HalfClear + jamb / 2)
+		local axis = f * (inner + depth) / 2
+		wall("ThresholdShoe", center, axis, FOOT / 2, jamb, depth - inner, FOOT, P.Stainless)
+		wall("Jamb", center, axis, (h + FOOT) / 2, jamb, depth - inner, h - FOOT, P.Fin)
 		box(
-			"JambLight",
-			s * (L.HalfClear + 0.049),
-			f * (outer + 0.004 * relief),
-			h / 2,
-			0.010,
-			0.008 * relief,
-			h - 0.37,
-			P.Glow
+			"Arris",
+			s * (L.HalfClear + 0.016),
+			f * (depth + relief / 2),
+			(h + FOOT) / 2,
+			0.032,
+			relief,
+			h - FOOT,
+			P.Brass
 		)
+		box("JambLight", s * (L.HalfClear + 0.049), f * (depth + relief / 2), h / 2, 0.010, relief, h - 0.37, P.Glow)
 		box(
 			"LightCurtain",
 			s * (L.HalfClear + 0.075),
-			f * (outer + 0.005 * relief),
+			f * (depth + relief / 2),
 			h / 2,
 			0.012,
-			0.010 * relief,
+			relief,
 			h - 0.26,
 			P.Black
 		)
 		-- Guides engage the common length of the leaf at both travel limits.
 		if not strike then
-			local guide = 0.006 * at.section.blade
-			box("Guide", s * (WIDTH + TRAVEL) / 2, f * (inner - guide / 2), 0.041, WIDTH - TRAVEL, guide, 0.082, P.Fin)
+			local guide = 0.006
+			box(
+				"Guide",
+				s * (WIDTH + TRAVEL) / 2,
+				f * (inner - guide / 2),
+				FOOT / 2,
+				WIDTH - TRAVEL,
+				guide,
+				FOOT,
+				P.Fin
+			)
 			local x = s * 2.12
-			box("InductionPad", x, f * (depth + 0.012 * relief), 1.31, 0.133, 0.024 * relief, 0.247, P.Grate)
-			box("Glass", x, f * (depth + 0.030 * relief), 1.31, 0.115, 0.012 * relief, 0.219, P.Black)
-			box("Active", x, f * (depth + 0.038 * relief), 1.377, 0.068, 0.004 * relief, 0.009, P.Glow)
+			if at.section == STANDARD then
+				box("InductionPad", x, f * (depth + 0.012), 1.31, 0.133, 0.024, 0.247, P.Hood)
+				box("Glass", x, f * (depth + 0.030), 1.31, 0.115, 0.012, 0.219, P.Black)
+				box("Active", x, f * (depth + 0.038), 1.377, 0.021, 0.004, 0.021, P.Glow, true)
+			else
+				box("InductionPad", x, f * (depth + relief / 2), 1.31, 0.133, relief, 0.247, P.Black)
+				box("Active", x, f * (depth + relief / 2), 1.46, 0.021, relief, 0.021, P.Glow, true)
+			end
 		end
 	end
 end
@@ -178,7 +219,8 @@ local function dog(box: Stock, x: number, top: number, s: number)
 	local z = top + DRIVE + s * RADIUS
 	local start = top + RUNNER + ROLLER
 	-- Both risers sit outboard of the return strand. Only the jaws reach in.
-	box("BeltDog", x, -0.165, (start + z) / 2, 0.063, 0.017, z - start, P.Fin)
+	local jaw = z - 0.0165
+	box("BeltDog", x, -0.165, (start + jaw) / 2, 0.063, 0.017, jaw - start, P.Fin)
 	box("Clamp", x, -0.161, z, 0.135, 0.027, 0.033, P.Brass)
 	box("Backing", x, -0.1125, z, 0.117, 0.008, 0.022, P.Grate)
 	for _, f in BOTH do
@@ -187,28 +229,47 @@ local function dog(box: Stock, x: number, top: number, s: number)
 	end
 end
 
-local function faceplate(box: Stock, s: number, f: number, edge: number, top: number, extension: number)
+local function faceplate(
+	box: Stock,
+	s: number,
+	f: number,
+	edge: number,
+	top: number,
+	extension: number,
+	section: typeof(STANDARD)
+)
 	local center, width = edge + s * (0.944 + extension / 2), 1.747 + extension
 	local seam = 1.0155
+	local plate = section.core + section.fold / 2
+	local trim = section.core + section.fold + 0.002
 	for _, limits in { { 0.115, seam - 0.0115 }, { seam + 0.0115, top - 0.04 } } do
 		local a, b = limits[1], limits[2]
-		box("FoldedLeaf", center, f * 0.037, (a + b) / 2, width, 0.008, b - a, P.Fin)
+		box("FoldedLeaf", center, f * plate, (a + b) / 2, width, section.fold, b - a, P.Fin)
 		for i = 0, 4 do
-			box("Comb", edge + s * (0.173 + i * 0.017), f * 0.043, (a + b) / 2, 0.007, 0.004, b - a - 0.080, P.Grate)
+			box("Comb", edge + s * (0.173 + i * 0.017), f * trim, (a + b) / 2, 0.007, 0.004, b - a - 0.080, P.Grate)
 		end
 	end
-	box("GuideStripe", center, f * 0.037, seam, width, 0.008, 0.009, P.Brass)
-	box("Kick", center, f * 0.037, 0.059, width, 0.008, 0.091, P.Black)
-	box("Toe", center, f * 0.043, 0.018, width, 0.004, 0.010, P.Stainless)
-	box("Stile", edge + s * 0.043, f * 0.037, (top - SHOE + SILL_GAP) / 2, 0.042, 0.008, top - SHOE - SILL_GAP, P.Brass)
-	box("InsetLight", edge + s * 0.043, f * 0.043, 1.16, 0.007, 0.004, 0.595, P.Glow)
-	box("DirectionField", edge + s * 0.449, f * 0.043, 1.412, 0.233, 0.004, 0.132, P.Grate)
+	box("GuideStripe", center, f * plate, seam, width, section.fold, 0.009, P.Brass)
+	box("Kick", center, f * plate, 0.059, width, section.fold, 0.091, P.Black)
+	box("Toe", center, f * trim, 0.018, width, 0.004, 0.010, P.Stainless)
+	box(
+		"Stile",
+		edge + s * 0.043,
+		f * plate,
+		(top - SHOE + SILL_GAP) / 2,
+		0.042,
+		section.fold,
+		top - SHOE - SILL_GAP,
+		P.Brass
+	)
+	box("InsetLight", edge + s * 0.043, f * trim, 1.16, 0.007, 0.004, 0.595, P.Glow)
+	box("DirectionField", edge + s * 0.449, f * trim, 1.412, 0.233, 0.004, 0.132, P.Grate)
 	for _, step in BOTH do
 		for _, arm in BOTH do
 			local stroke = box(
 				"Chevron",
 				edge + s * (0.449 + step * 0.032),
-				f * 0.047,
+				f * (trim + 0.004),
 				1.412 + arm * 0.018,
 				0.050,
 				0.004,
@@ -228,24 +289,23 @@ end
 
 local function leaf(portal: Model, at: Site, s: number)
 	local m = N.model(portal, if s < 0 then Door.Name.Left else Door.Name.Right)
-	local box = stock(m, at, false, at.section.blade)
+	local box = stock(m, at, false)
 	local top = at.height
 	local edge = s * TRAVEL
 	local extension = if L.single(at.run) then L.HalfClear else 0
 	local length = WIDTH - SEAL + extension
 	local x = edge + s * (SEAL + length / 2)
 	local h = top - SHOE - SILL_GAP
-	box("Core", x, 0, SILL_GAP + h / 2, length, 0.066, h, P.Grate)
-	box("ContactStrip", edge + s * SEAL / 2, 0, SILL_GAP + h / 2, SEAL, 0.057, h, P.Black)
-	local root = box("SuspensionBar", x, 0, top - SHOE / 2, length, 0.088, SHOE, P.Stainless)
+	box("Core", x, 0, SILL_GAP + h / 2, length, 2 * at.section.core, h, P.Grate)
+	box("ContactStrip", edge + s * SEAL / 2, 0, SILL_GAP + h / 2, SEAL, 1.7 * at.section.core, h, P.Black)
+	local root = box("SuspensionBar", x, 0, top - SHOE / 2, length, 2 * at.section.shoe, SHOE, P.Stainless)
 	for _, f in BOTH do
-		faceplate(box, s, f, edge, top, extension)
+		faceplate(box, s, f, edge, top, extension, at.section)
 	end
-	local gear = stock(m, at, false)
-	carriage(gear, edge + s * LEAD, top)
+	carriage(box, edge + s * LEAD, top)
 	local tail = edge + s * (TAIL + extension)
-	carriage(gear, tail, top)
-	dog(gear, tail, top, s)
+	carriage(box, tail, top)
+	dog(box, tail, top, s)
 	moving(m, root, at, CFrame.new(x / SCALE, 0, 0))
 end
 
@@ -267,7 +327,7 @@ end
 local function motor(box: Stock, axis: number, top: number)
 	local z = top + DRIVE
 	local x = axis - 0.321
-	box("GearCase", axis - 0.119, -0.063, z, 0.184, 0.090, 0.122, P.Fin)
+	box("GearCase", axis - 0.13275, -0.063, z, 0.1295, 0.090, 0.122, P.Fin)
 	box("GearHub", axis - 0.132, -0.115, z, 0.096, 0.014, 0.096, P.Stainless, true)
 	box("GearCover", axis - 0.132, -0.128, z, 0.074, 0.012, 0.074, P.Grate, true)
 	box("Motor", x, -0.100, z, 0.247, 0.164, 0.119, P.Grate)
@@ -285,8 +345,8 @@ local function motor(box: Stock, axis: number, top: number)
 		local start = x + (i - 2) * 0.013
 		local stop = axis - 0.072
 		local base = z - 0.0595
-		box("Lead", start, -0.085, (base + level) / 2, 0.010, 0.010, base - level, finish)
-		box("Loom", (start + stop) / 2, -0.085, level, stop - start, 0.009, 0.010, finish)
+		box("Lead", start, -0.085, (base + level + 0.005) / 2, 0.010, 0.010, base - level - 0.005, finish)
+		box("Loom", (start - 0.005 + stop) / 2, -0.085, level, stop - start + 0.005, 0.010, 0.010, finish)
 	end
 end
 
@@ -298,7 +358,7 @@ local function drive(portal: Model, at: Site, box: Stock, center: number, span: 
 	local mid = if L.single(at.run) then -L.HalfClear else 0
 	box("DrivePan", center, (LINER - 0.018) / 2, (pan + upper) / 2, span, LINER + 0.018, upper - pan, P.Fin)
 	if at.section == SLIM then
-		local inner = LINER * at.section.blade
+		local inner = at.section.inner
 		box("Return", center, (LINER + inner) / 2, (pan + top) / 2, span, LINER - inner, pan - top, P.Grate)
 	end
 	box("Saddle", mid, -0.060, top + RUNNER - 0.0225, 2 * AXIS, 0.084, 0.027, P.Grate)
@@ -323,20 +383,13 @@ local function fascia(m: Model, at: Site, box: Stock, f: number, left: number, r
 	local top = at.height
 	local lip = 0.010
 	local z = top + (L.Drive - CAP + lip) / 2
-	local joint = 0.006
-	local border = JAMB
-	local splits = { -left, -border, 0, border, right }
-	for i = 2, #splits do
-		local a, b = splits[i - 1], splits[i]
-		local w = b - a - joint
-		local x = (a + b) / 2
-		box("Cassette", x, f * (FACE - COVER / 2), z, w, COVER, L.Drive - CAP - lip, P.Grate)
-		box("Seam", x, f * (FACE + 0.003), top + lip + 0.008, w, 0.006, 0.012, P.Brass)
-		if b <= -border or a >= border then
-			for k = 1, math.min(19, math.floor((w - joint) / 0.025)) do
-				local u = if x < 0 then a + k * 0.025 else b - k * 0.025
-				box("Vent", u, f * (FACE + 0.003), z, 0.011, 0.006, 0.099, P.Black)
-			end
+	local width, center = left + right, (right - left) / 2
+	box("Cassette", center, f * (FACE - COVER / 2), z, width, COVER, L.Drive - CAP - lip, P.Grate)
+	box("Seam", center, f * (FACE + 0.003), top + lip, width, 0.006, 0.006, P.Brass)
+	for _, s in BOTH do
+		local edge = if s < 0 then left else right
+		for k = 1, math.min(19, math.floor((edge - JAMB) / 0.025)) do
+			box("Vent", s * (edge - k * 0.025), f * (FACE + 0.003), z, 0.011, 0.006, 0.099, P.Black)
 		end
 	end
 	box("Sensor", 0, f * (FACE + 0.031), z, 0.352, 0.062, 0.129, P.Fin)
@@ -410,17 +463,14 @@ function Doors.build(parent: Model)
 		for _, gate in run.gates do
 			local section = if gate.floor == 0 then SLIM else STANDARD
 			local u, v = L.uv(run, gate.station, section.offset)
-			crossing(
-				parent,
-				{
-					run = run,
-					gate = gate,
-					yaw = yaw,
-					height = gate.head - gate.floor,
-					origin = N.cf(u, v, gate.floor, yaw),
-					section = section,
-				}
-			)
+			crossing(parent, {
+				run = run,
+				gate = gate,
+				yaw = yaw,
+				height = gate.head - gate.floor,
+				origin = N.cf(u, v, gate.floor, yaw),
+				section = section,
+			})
 		end
 	end
 end
