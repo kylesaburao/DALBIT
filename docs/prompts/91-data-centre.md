@@ -65,3 +65,7 @@ Play evidence, deviations and unresolved items.
    The six passenger lifts serve the upper landing. The local lift connects
    the two levels alongside the public stair route. Keep kitchen service unchanged.
    This replaces the study suggestion of two new house lift stops.
+
+6. Additional test place. The owner said “I mean TestPlace2” after opening
+   the second test place. Use TestPlace2 for full tower checks alongside
+   TestPlace for the Building and lifts. The director coordinates both.
