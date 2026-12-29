@@ -52,7 +52,9 @@ in from the lounge took 54.088 ms in round four, up from 52.134 ms in
 round three. See the [camera report](reviews/91-edit-camera.md) for all
 directions and the separate round-two Play run. The [area record](builders/b1.md)
 tracks pending checks. Round three had no Play run. The director's round-four
-night Play check is open. No MOONLIGHT rebuild or publication is recorded.
+night Play check is open. The figures stop at `a622930c7`, before the
+subsequent geometry repairs and item 23 spotlight request. No MOONLIGHT
+rebuild or publication is recorded.
 
 ## The live numbers
 

@@ -9700,8 +9700,10 @@ Plant       Racks clones compute, network and storage cabinets from
             schedule. Keep the individual fibre paths in the grouped
             geometry. DataCentreRackPlant builds the feeds, switch
             banks and cooling equipment.
-Lights      DataCentreLight places area lights in Lights and attaches
-            task lighting to fixtures in Rooms and Lifts. Adjust output
-            and reach on local instances only. Keep shared presets,
-            global Lighting and the sky cycle unchanged.
+Lights      For item 23, use DataCentreLight to aim local spotlights
+            from carriers in Lights at controls, signs, selected rack
+            faces, thresholds, crossings, stair flights, tables and
+            machines. Limit broad wash to keep darker gaps between
+            pools. Retain fixture lights in Rooms and Lifts. Keep
+            shared presets, global Lighting and the sky cycle unchanged.
 ]==]
