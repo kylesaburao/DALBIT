@@ -1,8 +1,10 @@
 # Brief 91 — GUST data centre construction and lift access
 
 ```text
-The owner said “Begin phase 1”. Item 1 is active. The GUST builder holds
-TestPlace for trials coordinated with the director. No MOONLIGHT turn yet.
+The owner said “Begin phase 1”. For delivery the owner said “I want to
+start MOONLIGHT build sooner rather than later”. Apply the tested outlooks
+first, then the Building addition and sky mask. Verify the route in Play.
+The owner retains saving and publication.
 Read docs/BUILDER.md and docs/ops/rules.md. Follow docs/ops/codex.md.
 The owner said “All of your implementors must be astra 6.3 medium”.
 Launch every implementer with model gpt-6.3-astra, reasoning_effort medium

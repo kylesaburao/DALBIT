@@ -1,4 +1,11 @@
 Core count 1554 checksum 996232279
+DataCentre/Decks count 3803 checksum 894481530
+DataCentre/Frame count 3106 checksum 601224457
+DataCentre/Lifts count 707 checksum 958560152
+DataCentre/Lights count 256 checksum 907479372
+DataCentre/Network count 8121 checksum 207162653
+DataCentre/Racks count 52737 checksum 123672689
+DataCentre/Rooms count 3307 checksum 257263539
 EastWing count 150 checksum 333893848
 EastWing/Dining count 5727 checksum 692816623
 EastWing/Dining/Props count 805 checksum 254084837
@@ -55,4 +62,4 @@ Sound count 759 checksum 910670000
 Spawn count 1 checksum 987536881
 Stair count 56 checksum 656255950
 Structure count 387 checksum 314928148
-(total) count 58567 checksum 710628647
+(total) count 130604 checksum 828830921

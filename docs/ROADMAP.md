@@ -2,9 +2,11 @@
 
 ## GUST data centre
 
-[Brief 91](prompts/91-data-centre.md) covers physical construction and essential
-scripts, including passenger lift access. The director will take up the in-game
-AI features in a later phase. The [design handoff](detail-notes/narae-data-centre-design.md) is complete.
+[Brief 91](prompts/91-data-centre.md) covers construction, passenger stop
+152 NARAE, the local rack lift and automatic operations doors. MOONLIGHT
+Edit includes the [overhead network](reviews/91-grade-10.md). See the
+[director handoff](DIRECTOR-HANDOFF.md#brief-91-delivery) for MOONLIGHT
+delivery. In-game AI and drink interactions stay deferred.
 
 ## Priority one for the next session
 
