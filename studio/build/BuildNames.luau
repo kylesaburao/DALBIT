@@ -103,6 +103,10 @@ export type BuildNames = {
 			Motion: string,
 			Enclosed: string,
 			Single: string,
+			-- Stair.X/Y give the rest lengths uphill (+Z) and downhill.
+			-- Stair.Z and Rise give the run and rise of either flight.
+			Stair: string,
+			Rise: string,
 		},
 	},
 	-- the Building's sound folder (Systems.Sound): its zone models (PlaceNames.SoundPrefix .. zone), each sound's
@@ -411,6 +415,8 @@ local BuildNames: BuildNames = table.freeze({
 			Motion = "DoorMotion",
 			Enclosed = "EnclosedPockets",
 			Single = "SingleLeaf",
+			Stair = "StairApproach",
+			Rise = "FlightRise",
 		}),
 	}),
 	Sound = table.freeze({
