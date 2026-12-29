@@ -1,8 +1,8 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_partitions.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentrePartitionWall.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_partitions.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentrePartitionWall.luau studio/build/Build/DataCentrePartitions.luau studio/build/Build/DataCentrePartitionDoors.luau studio/build/Build/DataCentrePartitionServices.luau studio/build/Build/Circulation.luau studio/build/Build/Fitout.luau studio/build/Build/DataCentre.luau
 -- Inspect the actual folded stock in the upper plate frame. Project each
 -- wall into station/height to check all three through-cut families.
-local kitSource, nativeSource, wallSource = ...
+local kitSource, nativeSource, wallSource, partitionSrc, doorSrc, serviceSrc, circulationSrc, fitoutSrc, dataSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local L = require("../Build/DataCentrePartitionLayout")
 local W = require("../Build/DataCentrePartitionWallLayout")
@@ -37,8 +37,54 @@ local wall = Mock.load(wallSource, "Wall", {
 })
 local scale = N.MetresPerStud
 local epsilon = K.Detail.JOINT_TOL * scale
-local parent = Mock.new("Folder")
-local stock: { [string]: BasePart } = {}
+-- Build the complete new package through its real registration. The existing
+-- systems are separate suites and only record their call order here.
+local fitout = Mock.load(fitoutSrc, "Fitout", { Kit = K, Surfaces = {} })
+local modules = {
+	DataCentreNative = N,
+	DataCentrePartitionLayout = L,
+	DataCentrePartitionServiceLayout = S,
+	DataCentrePartitionWall = wall,
+	DataCentreKitRacks = require("../Build/DataCentreKitRacks"),
+	DataCentreKitRooms = require("../Build/DataCentreKitRooms"),
+	DataCentreLightLayout = require("../Build/DataCentreLightLayout"),
+	DataCentreNetworkLayout = require("../Build/DataCentreNetworkLayout"),
+	DataCentreUnion = { join = stamp },
+	["../BuildNames"] = require("../BuildNames"),
+	Circulation = Mock.load(circulationSrc, "Circulation", { Kit = K, Fitout = fitout, Walls = {}, Stair = {} }),
+}
+modules.DataCentrePartitionDoors = Mock.load(doorSrc, "Doors", modules)
+modules.DataCentrePartitionServices = Mock.load(serviceSrc, "Services", modules)
+local packageBuilder = Mock.load(partitionSrc, "Partitions", modules)
+local building = Mock.new("Folder")
+local function existing()
+	assert(building:FindFirstChild("Partitions") == nil, "Partitions must follow the existing packages")
+end
+local systems = Mock.load(dataSrc, "DataCentre", {
+	["../Kit"] = K,
+	DataCentrePartitions = packageBuilder,
+	DataCentreFrame = { build = existing },
+	DataCentreDecks = { build = existing },
+	DataCentreRooms = { build = existing },
+	DataCentreRacks = { build = existing },
+	DataCentreNetwork = { build = existing },
+	DataCentreLifts = { build = existing },
+	DataCentreLight = { build = existing },
+})
+systems.systems[K.DataCentre.Root](building)
+local partitions = assert(building:FindFirstChild("Partitions"))
+local parent = assert(partitions:FindFirstChild("Walls"))
+local doors = assert(partitions:FindFirstChild("Doors"))
+local sleeves = assert(partitions:FindFirstChild("Services"))
+local total, lights = 0, 0
+for _, piece in partitions:GetDescendants() do
+	if piece:IsA("BasePart") then
+		total += 1
+	elseif piece:IsA("Light") then
+		lights += 1
+	end
+end
+print("PASS", total, "partition parts", lights, "lights", #sleeves:GetChildren(), "service plates")
 local parts, unions, bodies, upper, ground, slots = 0, 0, 0, 0, 0, 0
 local bearings, rods, seats = 0, 0, 0
 local zones: { [string]: { string } } =
@@ -62,6 +108,7 @@ local function testRun(run: L.Run)
 	end
 	assert(L.destination(run, -1) == zones[run.name][1] and L.destination(run, 1) == zones[run.name][2], run.name)
 	for _, gate in run.gates do
+		assert(doors:FindFirstChild(gate.code), gate.code)
 		local u, v = L.uv(run, gate.station, 0)
 		local x, y = L.uv(run, gate.station, 1)
 		assert(if run.alongU then y - v == 1 and x == u else u - x == 1 and y == v, gate.code)
@@ -88,7 +135,6 @@ local function testRun(run: L.Run)
 			assert(L.pocket(run, -1) - L.HalfClear >= 2 * L.HalfClear, "single pocket")
 		end
 	end
-	wall.build(parent, run, services, stock)
 	local origin = N.cf(0, 0, 0)
 	local function inspect(p: BasePart, cf: CFrame, turned: boolean)
 		local size = p.Size * scale

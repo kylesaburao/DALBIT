@@ -1,0 +1,24 @@
+--!strict
+-- Edit-only NARAE screens, including their own doors and service cassettes.
+-- Keep the stock local to one pass, before the Building's final frame move.
+local N = require("./DataCentreNative")
+local Layout = require("./DataCentrePartitionLayout")
+local Wall = require("./DataCentrePartitionWall")
+local Holes = require("./DataCentrePartitionServiceLayout")
+local Doors = require("./DataCentrePartitionDoors")
+local Services = require("./DataCentrePartitionServices")
+
+local function build(parent: Instance)
+	local walls = N.model(parent, "Walls")
+	local stock: { [string]: BasePart } = {}
+	for _, run in Layout.runs do
+		Wall.build(walls, run, Holes.cuts(run), stock)
+	end
+	for _, die in stock do
+		die:Destroy()
+	end
+	Doors.build(N.model(parent, "Doors"))
+	Services.build(parent)
+end
+
+return table.freeze({ build = build })

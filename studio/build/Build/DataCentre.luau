@@ -9,6 +9,7 @@ local Racks = require("./DataCentreRacks")
 local Network = require("./DataCentreNetwork")
 local Lifts = require("./DataCentreLifts")
 local Light = require("./DataCentreLight")
+local Partitions = require("./DataCentrePartitions")
 
 local function build(parent: Instance)
 	Frame.build(Kit.folder(parent, "Frame"))
@@ -20,6 +21,7 @@ local function build(parent: Instance)
 	Racks.build(Kit.folder(parent, "Racks"))
 	Network.build(Kit.folder(parent, "Network"))
 	Light.build(Kit.folder(parent, "Lights"), rooms, lifts)
+	Partitions.build(Kit.folder(parent, "Partitions"))
 end
 
 return table.freeze({ systems = table.freeze({ [Kit.DataCentre.Root] = build }) })
