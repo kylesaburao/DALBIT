@@ -3,12 +3,16 @@
 ## Brief 91 delivery
 
 MOONLIGHT Edit has [NARAE](prompts/91-data-centre.md) at 152.
-Use `ec2ed46f3` for the next Towers comparison and `07e6c8554` for Building.
-The latter corrects a lower bar tablet transform discovered in the detached
-build. The nine tower units and 66 Building units matched their trials.
-The world has 480,372 built parts excluding Terrain. The sky mask passed
-both freshness checks. See [Towers](builders/b2.md) and [Building](builders/b1.md).
-TestPlace2 at `188881759` has the five overhead services for 123 runs.
+The owner confirmed saving and publishing the four grounded zones and 12
+crossings, including four at rack level. Use `ec2ed46f3` for the next Towers
+comparison and `86d074747` for Building. The installed world had 487,408
+built parts excluding Terrain. The graft and sky mask checks passed and
+both backups were removed. See [Towers](builders/b2.md) and [Building](builders/b1.md).
+The owner canceled Play before any crossing checks. The permanent walls
+have no matched performance result. TestPlace2 received `c151489c4`.
+
+### Before the zone walls
+
 The [visual review](reviews/91-grade-10.md) found a partly obscured optical
 tray legend at A06 and B06. Rack numbers remain readable. Wide Edit views
 still cost 56–68 ms per frame in short camera samples. These measurements
@@ -23,7 +27,7 @@ showed no game script errors or obvious missing materials. See the
 lower lift. The tester walked around console seats after automatic
 navigation caught on them twice. No player frame timings were collected.
 The owner confirmed publication after the writer removed all three
-backups. The published build corresponds to runtime `07e6c8554`.
+backups. The earlier build corresponds to runtime `07e6c8554`.
 Commit `6b777b0bc` records the snapshot and reviews. The walkthrough
 ran in Studio. No public-server test was performed.
 
