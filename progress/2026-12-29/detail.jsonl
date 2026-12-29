@@ -36,3 +36,5 @@
 {"id":"detail:36","writer":"detail","seq":36,"t":"2026-12-29T04:48:42.423Z","task":"detail:brief91round9","kind":"done","result":"pass","sha":"ce47f71ac"}
 {"id":"detail:37","writer":"detail","seq":37,"t":"2026-12-29T04:54:55.244Z","task":"detail:brief91round10","kind":"start","owner":"detail","title":"Detached rack and network","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":37116}
 {"id":"detail:38","writer":"detail","seq":38,"t":"2026-12-29T05:02:10.741Z","task":"detail:brief91round10","kind":"done","result":"pass","sha":"188881759"}
+{"id":"detail:39","writer":"detail","seq":39,"t":"2026-12-29T05:55:03.890Z","task":"detail:brief91occlusion","kind":"start","owner":"detail","title":"Forced temporary occlusion assessment","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":37116}
+{"id":"detail:40","writer":"detail","seq":40,"t":"2026-12-29T06:02:49.386Z","task":"detail:brief91occlusion","kind":"done","result":"pass","sha":"188881759"}

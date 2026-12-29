@@ -86,3 +86,5 @@
 {"id":"b1:93","writer":"b1","seq":93,"t":"2026-12-29T05:28:26.899Z","task":"b1:brief91-g91x-live-record","kind":"step","stage":"sky-mask","n":3,"total":3}
 {"id":"b1:94","writer":"b1","seq":94,"t":"2026-12-29T05:28:37.556Z","task":"b1:brief91-g91x-live-record","kind":"done","result":"pass","sha":"936721dd8"}
 {"id":"b1:95","writer":"b1","seq":95,"t":"2026-12-29T05:41:00.412Z","task":"brief91:building","kind":"done","result":"pass","sha":"07e6c8554"}
+{"id":"b1:96","writer":"b1","seq":96,"t":"2026-12-29T05:54:52.609Z","task":"brief91:occlusion","kind":"start","owner":"b1","title":"Temporary TestPlace2 Edit forced four and six hall occlusion performance comparison","cwd":"/private/tmp/g91-delivery","branch":"gust91-delivery","host_pid":3886}
+{"id":"b1:97","writer":"b1","seq":97,"t":"2026-12-29T06:02:56.370Z","task":"brief91:occlusion","kind":"done","result":"pass","sha":"188881759"}
