@@ -4,6 +4,7 @@ local kitSrc, nativeSrc, lightSrc = ...
 local L = require("../Build/DataCentreLightLayout")
 local A = require("../Build/DataCentreLayout")
 local Rooms = require("../Build/DataCentreKitRooms")
+local Ops = require("../Build/DataCentreKitOperations")
 local Suspension = require("../Build/DataCentreKitSuspension")
 local Mock = require("../../context/tests/seoul_mock")
 local Kit = Mock.kit(kitSrc)
@@ -28,10 +29,13 @@ for _, f in lights do
 	elseif f.name == names.canopy then
 		assert(not f.cool and f.h > A.walkwayLevels.top, "warm lounge")
 	elseif f.name == names.room then
-		assert(
-			f.h < A.heights.room[2] - Rooms.Roof - Suspension.LiningDrop and f.h > A.walkwayLevels.top,
-			"room cove below lining"
-		)
+		local board = Ops.WallX + Ops.WallDepth / 2 + Ops.WallRelief + Ops.CaseDepth + Ops.DisplayDepth
+		local endV = math.abs(f.v - A.gallery_origin[2]) + f.depth / 2
+		assert(not f.cool and f.h > A.walkwayLevels.top + Rooms.Lintel, "warm cove above doors")
+		assert(f.u - f.width / 2 > board and f.u + f.width / 2 < Suspension.GlassSide, "board and glazing")
+		assert(endV < Suspension.GlassEnd - Suspension.PortalDepth / 2, "both portal heads")
+		assert(endV < Ops.ReturnOffset - Ops.ReturnLength / 2, "both acoustic returns")
+		assert(f.width / 2 > Ops.DispatchX + Ops.MonitorOffset and f.depth / 2 > Rooms.DispatchPitch, "desks")
 	end
 end
 assert(counts[names.day] == 30 and counts[names.machine] == 4, "hall pools")
@@ -86,6 +90,16 @@ for _, group in { area, room, lift } do
 			assert(not p.CanQuery and not p.CanCollide and p.Transparency == 1, p.Name .. " emitter")
 			assert(light.Shadows, p.Name .. " keeps shadows")
 			local f = lights[total + 1]
+			if p.Name == names.room then
+				local ceiling = A.heights.room[2] - Rooms.Roof - Suspension.LiningDrop
+				local top = p.Position.Y + p.Size.Y / 2
+				for _, batch in Ops.acoustic(ceiling) do
+					for _, block in batch.blocks do
+						local underside = native.cf(0, 0, block.z - block.h / 2).Position.Y
+						assert(top < underside, "warm cove below " .. batch.name)
+					end
+				end
+			end
 			local target = if f.h > A.walkwayLevels.top and not f.cool then A.walkwayLevels.top else 0
 			assert(light.Range * native.MetresPerStud > f.h - target, p.Name .. " floor reach")
 		end

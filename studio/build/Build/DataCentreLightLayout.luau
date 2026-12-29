@@ -3,7 +3,7 @@
 -- reproduce broad pools independently of the visible slats and open grates.
 local A = require("./DataCentreLayout")
 local Rooms = require("./DataCentreKitRooms")
-local Suspension = require("./DataCentreKitSuspension")
+local Ops = require("./DataCentreKitOperations")
 local Deck = require("./DataCentreDeckLayout")
 local TOP = A.walkwayLevels.top
 local Preset =
@@ -159,17 +159,16 @@ local function build(apron: Rect): { Face }
 		local inset = Rooms.CanopyInset
 		pool(Name.canopy, { r[1] + inset, r[2] + inset, r[3] - inset, r[4] - inset }, TOP + head - 0.13, false)
 	end
-	-- Keep the emitter within the straight section of the elliptical
-	-- lining and below the timber rafts, clear of the glazed corners.
-	local ceiling = A.heights.room[2] - Rooms.Roof - Suspension.LiningDrop
-	local raftDrop = 0.2
+	-- Align with the portal returns across U and the three rafts along V.
+	-- Leave room for the light strips below the oak fins.
+	local capClearance = 0.04
 	add(
 		Name.room,
 		A.gallery_origin[1],
 		A.gallery_origin[2],
-		ceiling - raftDrop,
-		Suspension.LiningWidth * Suspension.Stretch,
-		Suspension.LiningLength - 2 * Suspension.LiningRadius,
+		Ops.CapLift - Ops.CapHeight / 2 - capClearance,
+		Ops.ReturnWidth,
+		Ops.RaftLength * Rooms.DeskCount,
 		Preset.wash,
 		false
 	)
