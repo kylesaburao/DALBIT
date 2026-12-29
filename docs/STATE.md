@@ -32,6 +32,7 @@ The attached TestPlace2 Edit trials used the same 1,694 cabinets in
 | Round three `28f706cdd` | 62,997 | 45,573 | 165 |
 | Round four `a622930c7` | 63,238 | 45,884 | 164 |
 | Round five `c48f69a3e` | 63,576 | 45,955 | 181 |
+| Round six `05da22d87` | 63,577 | 45,955 | 182 |
 
 At `28f706cdd` the counts were Frame 3,096, Decks 3,467, Rooms 3,148,
 Lifts 694, Racks 52,482 and Lights 110. Union collision fidelity was Hull
@@ -66,8 +67,18 @@ All five Edit cameras matched the intended aim. Wide views were slower
 in round five. Across the hall, the median interval over 12 frames rose
 from 47.191 to 54.378 ms. The lounge looking in took 57.581 ms and the
 reverse view 63.845 ms. The aisle improved from 9.136 to 8.416 ms.
-These measurements cover Edit only.
-No MOONLIGHT rebuild or publication is recorded.
+These measurements cover Edit only. In round-five night Play the director
+confirmed both directions of the local lift. The [night views](reviews/91-grade-5-night.md)
+show a clear car floor at R. The [builder record](builders/b1.md) explains
+the running clearance at W and the remaining visual limitations.
+
+At `05da22d87` the installed TestPlace2 counts matched the offline build.
+The root held 94,789 descendants, with 3,891 colliders, 7,578 structural
+locks and 131 seats. Of 182 lights, 59 cast shadows. These include 39
+of 128 aimed spots in Lights, four of 37 in Rooms and 16 of 17 in Lifts.
+The whole-place projection is 472,095 parts before runtime additions.
+Round-six evidence covers Edit and offline checks only. No MOONLIGHT
+rebuild or publication is recorded.
 
 ## The live numbers
 
