@@ -149,6 +149,9 @@ for _, run in Layout.runs do
 				continue
 			end
 			assert(p.Anchored and not p.CanTouch and not p.CanCollide and not p.CanQuery and not p.CastShadow, p.Name)
+			if p.Name == "CircuitKey" or p.Name == "Visor" then
+				assert(p.Size.Z > K.Detail.COPLANAR_TOL, "Flush overlay: " .. p.Name)
+			end
 			local stock: { BasePart } = parts[p] or { p }
 			local pose = base:ToObjectSpace(p.CFrame) * stock[1].CFrame:Inverse()
 			for _, bar in stock do
