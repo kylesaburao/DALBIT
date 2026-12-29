@@ -42,33 +42,49 @@ local function block(s: Site, name: string, r: L.Cut, near: number, far: number,
 	end
 end
 
--- Continuous black backing, folded panel faces with open joints, and
--- a raised toe rail. Cut the full sandwich at each operator or sleeve.
-local function course(s: Site, r: L.Cut)
-	block(s, CORE, r, -s.back, s.back, P.Black, true)
+-- Solid skirting continues the footing of the arms. The face is folded
+-- at each bay seam and butts its neighbour at the operator and sleeve.
+local function facing(s: Site, r: L.Cut)
 	local start = r.bottom
 	if start == 0 then
 		start = W.Kick
-		for _, side in SIDES do
-			block(s, SKIRT, rect(r.lo, r.hi, 0, start), side * s.back, side * s.trim, P.Grate, false)
-		end
+		block(s, SKIRT, rect(r.lo, r.hi, 0, start), -s.trim, s.trim, P.Grate, true)
 	end
-	local bays = math.ceil((r.hi - r.lo) / W.Pitch)
-	local pitch = (r.hi - r.lo) / bays
-	if pitch < W.Minimum + W.Joint or r.top - start < W.Minimum + W.Reveal then
-		return -- only the dark joint fits beside a cut
-	end
+	block(s, CORE, rect(r.lo, r.hi, start, r.top), -s.back, s.back, P.Black, true)
 	local cap = if r.top == L.Top then W.BottomRail else 0
 	for _, side in SIDES do
 		local back = side * s.back
 		if cap > 0 then
 			block(s, "Coping", rect(r.lo, r.hi, r.top - cap, r.top), back, side * s.trim, P.Grate, false)
 		end
-		for i = 1, bays do
-			local x = r.lo + (i - 1) * pitch
-			local slab =
-				rect(x + W.Joint / 2, x + pitch - W.Joint / 2, start + W.Reveal / 2, r.top - cap - W.Reveal / 2)
-			block(s, COVER, slab, back, side * s.face, IRON, false)
+		block(s, COVER, rect(r.lo, r.hi, start, r.top - cap), back, side * s.face, IRON, false)
+	end
+end
+
+-- The drive and sleeve jambs close the edges of their own bays.
+-- Keep the field folds continuous between those framed openings.
+local function course(s: Site, r: L.Cut, openings: { L.Cut }?)
+	local cuts: { L.Cut } = openings or {}
+	for _, piece in W.outside(r, cuts) do
+		facing(s, piece)
+	end
+	local bays = math.ceil((r.hi - r.lo) / W.Pitch)
+	local pitch = (r.hi - r.lo) / bays
+	local cap = if r.top == L.Top then W.BottomRail else 0
+	for i = 1, bays - 1 do
+		local x = r.lo + i * pitch
+		local fold = rect(x - W.Joint / 2, x + W.Joint / 2, math.max(r.bottom, W.Kick), r.top - cap)
+		local framed = false
+		for _, cut in cuts do
+			if cut.lo < fold.hi and cut.hi > fold.lo then
+				framed = true
+				break
+			end
+		end
+		if not framed then
+			for _, side in SIDES do
+				block(s, "Fold", fold, side * s.face, side * s.trim, P.Grate, false)
+			end
 		end
 	end
 end
@@ -93,9 +109,7 @@ end
 local function north(parent: Instance, arm: L.Run)
 	local s = site(parent, false, arm.line)
 	local openings = W.openings(arm, Services.cuts(C.north))
-	for _, piece in W.outside(rect(bearing(s, 2, 1), arm.lo, 0, L.Top), openings) do
-		course(s, piece)
-	end
+	course(s, rect(bearing(s, 2, 1), arm.lo, 0, L.Top), openings)
 end
 
 -- The landing posts begin below the first tread. Seat the wall against
@@ -127,9 +141,7 @@ local function south(parent: Instance, arm: L.Run)
 	local corner = site(parent, true, turn + W.Back)
 	block(corner, "Return", rect(aisle.line - W.Back, s.line + W.Back, 0, head), -W.Back, W.Back, P.Grate, true)
 	local cuts = W.openings(C.south, {})
-	for _, piece in W.outside(rect(turn + 2 * W.Back, bridge, 0, head), cuts) do
-		course(aisle, piece)
-	end
+	course(aisle, rect(turn + 2 * W.Back, bridge, 0, head), cuts)
 	course(aisle, rect(bridge, bearing(aisle, 1, -1), 0, W.Deck))
 end
 
