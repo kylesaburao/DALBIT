@@ -175,3 +175,7 @@ initial trial and do not certify subsequent corrections.
     Follow the reference through the curved corner glazing, layered steel
     base and roof, oak edging and narrow light ribbons. Verify from the same
     side and an oblique view. Preserve doorways and usable floor clearance.
+
+20. The owner said “Please have the persistent agent also have the ability to actually get new point of view in blender”.
+    The reviewer may move temporary Blender cameras and render new angles
+    in memory for comparison. Leave the pinned source scenes unchanged.
