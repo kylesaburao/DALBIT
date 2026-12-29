@@ -137,3 +137,11 @@ initial trial and do not certify subsequent corrections.
     anything unseen. Keep original screenshots in local captures. Report
     findings to the director and the builder. The High setting in item 11
     applies to the new implementers.
+
+14. Round two. The owner said “It looks too bright” and “Its also really laggy now”.
+    Asked where the lag occurs, the owner answered “Moving the camera in Studio Edit”.
+    Reduce local illumination, checking surface contrast in the lounges and
+    hall and visibility at night. Keep global Lighting unchanged. Check the
+    camera cost in Edit at comparable views before and after reducing the
+    cost of repeated geometry and local lights. Preserve the grating, views,
+    routes and equipment count. Report Play performance separately.
