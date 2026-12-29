@@ -25,10 +25,23 @@ local high = island.offset + island.depth / 2
 assert(high < O.RiserY - O.BrushDepth / 2, "rear rim covers cable brush")
 assert(O.MixerY + O.WellDepth / 2 < O.TerminalY - O.TerminalDepth / 2, "bank under touch plate")
 assert(O.TerminalY + O.TerminalDepth / 2 < island.offset + island.inset / 2, "control spine leaves pad")
+-- The glass fits the existing steelwork. Vertical limits use the top
+-- of the raised selector index and the underside of the task canopy.
+assert(O.GlassWidth == 2.771 and O.GlassHeight == 1.09 and O.GlassDepth == 0.019, "bonded glass dimensions")
+assert(O.BridgeWidth > O.GlassWidth and O.BridgeHeight > O.GlassHeight, "glass overhang")
+local edge = O.BridgePost - O.PostWidth / 2
+assert(O.BridgeWidth / 2 < edge, "no hinge between frame and upright")
+local lowest = O.BridgeLift - O.BridgeHeight / 2
+assert(lowest > O.TerminalHeight + O.Cuff + 0.108, "controls touch bridge")
+assert(O.BridgeLift + O.BridgeHeight / 2 < O.HoodBase, "bridge crosses hood")
+local front = O.BridgeRear - O.BridgeThickness - O.GlassDepth
+for _, baffle in O.baffles()[1].blocks do
+	assert(front > baffle.y + baffle.d / 2, "glass crosses task light baffles")
+end
 for i, access in A.engineeringAccess do
 	local half = (access.seat_targets[2][1] - access.seat_targets[1][1]) / 2
 	assert(half - O.TerminalWidth / 2 > O.ExitWidth / 2, "spine fouls exit")
-	assert(half + O.TerminalWidth / 2 < O.BridgePost - 0.04, "spine fouls post")
+	assert(half + O.TerminalWidth / 2 < edge, "spine fouls post")
 	local b = A.engineeringInstalled[i].bounds
 	assert(island.width <= b[3] - b[1] + 1e-6, "wrist rail leaves mat")
 end

@@ -634,10 +634,10 @@ local function engineering(parent: Model, dies: Ops.Dies, index: number, top: Mo
 		patch(m, s * O.PatchOffset, d + O.PatchRear, dies.patch)
 		instrument(m, s * OPERATOR_OFFSET, d, dies)
 		Ops.risers(m, d, s)
-		local p, feet = s * O.BridgePost, O.HoodBase
-		N.boxAt(m, "BridgePost", p, d + 0.31, WORK + feet / 2, 0.08, 0.08, feet, 0, P.Stainless, DECOR)
+		local p, feet, post = s * O.BridgePost, O.HoodBase, O.PostWidth
+		N.boxAt(m, "BridgePost", p, d + 0.31, WORK + feet / 2, post, post, feet, 0, P.Stainless, DECOR)
 		local edge = s * O.BridgeWidth / 2
-		N.box(m, "Hinge", edge, d + 0.26, WORK + 0.8, p - s * 0.04, d + 0.36, WORK + 1.2, P.Fin, TRIM)
+		N.box(m, "Hinge", edge, d + 0.26, WORK + 0.8, p - s * post / 2, d + 0.36, WORK + 1.2, P.Fin, TRIM)
 		local u, v = s * O.FeedOffset, d + (O.ExitFront + O.ExitBack) / 2
 		N.tube(
 			m,
@@ -671,11 +671,11 @@ local function engineering(parent: Model, dies: Ops.Dies, index: number, top: Mo
 		m,
 		LABEL.screen,
 		0,
-		rear - O.BridgeThickness - O.ScreenDepth / 2,
+		rear - O.BridgeThickness - O.GlassDepth / 2,
 		eye,
-		2.51,
-		O.ScreenDepth,
-		0.58,
+		O.GlassWidth,
+		O.GlassDepth,
+		O.GlassHeight,
 		0,
 		P.Black,
 		DECOR

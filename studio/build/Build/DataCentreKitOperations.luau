@@ -5,6 +5,10 @@ local K = require("./DataCentreKitRooms")
 local S = require("./DataCentreKitSuspension")
 
 export type Top = { width: number, depth: number, pad: number, inset: number, radius: number, offset: number }
+-- Engineering.blend bonded panel. The rim and post joint share the
+-- remaining space inside the fixed upright centres.
+local glassWidth, glassHeight, rim = 2.771, 1.09, 0.014
+
 local O = {
 	Dispatch = table.freeze({ width = 3.15, depth = 0.99, pad = 3.025, inset = 0.875, radius = 0.122, offset = 0 }),
 	Engineering = table.freeze({
@@ -113,9 +117,13 @@ local O = {
 	CombDepth = 0.09,
 	CombHeight = 0.035,
 	CombUpper = 0.25,
-	BridgeWidth = 2.6,
-	BridgeHeight = 0.67,
-	BridgeLift = 1,
+	GlassWidth = glassWidth,
+	GlassHeight = glassHeight,
+	GlassDepth = 0.019,
+	PostWidth = 0.08,
+	BridgeWidth = glassWidth + 2 * rim,
+	BridgeHeight = glassHeight + 2 * rim,
+	BridgeLift = 0.852,
 	BridgeRear = 0.38,
 	BridgeThickness = 0.14,
 	HoodWidth = 2.96,
