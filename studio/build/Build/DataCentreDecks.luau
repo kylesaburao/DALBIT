@@ -17,84 +17,58 @@ local Decks = {}
 type Rect = Layout.Rect
 type Edge = Layout.Edge
 
--- Local s follows the long edge, t crosses the deck. The catch plate
--- supplies continuous collision without giving individual bars a hitbox.
-local function promenade(parent: Instance, r: Rect)
-	local alongU = r[3] - r[1] >= r[4] - r[2]
-	local length, width = r[3] - r[1], r[4] - r[2]
-	if not alongU then
-		length, width = width, length
+-- Open steel lattice in tower axes. Every bay, including the triangular
+-- lobby return, carries flat bearing bars over stainless cross ties. The only
+-- continuous surface is the invisible footing, independent of the metalwork.
+local function grate(root: Instance, r: Rect, top: number, diagonal: boolean)
+	local parent = N.model(root, "Grating")
+	local u0, v0, u1, v1 = r[1], r[2], r[3], r[4]
+	local du, dv = u1 - u0, v1 - v0
+	local first = math.ceil((v0 + D.Bar / 2) / D.Pitch - 0.5)
+	local last = math.floor((v1 - D.Bar / 2) / D.Pitch - 0.5)
+	local firstU = math.ceil((u0 + D.Bar / 2) / D.Pitch - 0.5)
+	local lastU = math.floor((u1 - D.Bar / 2) / D.Pitch - 0.5)
+	local h = top - D.BarDepth
+	for i = first, last do
+		local v = (i + 0.5) * D.Pitch
+		local start = if diagonal then u0 + du * (v + D.Bar / 2 - v0) / dv else u0
+		N.box(parent, "Grate", start, v - D.Bar / 2, h, u1, v + D.Bar / 2, top, P.Grate, DECOR)
 	end
-	local inset = D.Grating
-	local function strip(
-		name: string,
-		s: number,
-		t: number,
-		z: number,
-		ds: number,
-		dt: number,
-		h: number,
-		finish: typeof(P.Grate),
-		decor: boolean
-	)
-		local u, v = if alongU then s else t, if alongU then t else s
-		N.boxAt(
-			parent,
-			name,
-			r[1] + u + (if alongU then inset else 0),
-			r[2] + v + (if alongU then 0 else inset),
-			z,
-			ds,
-			dt,
-			h,
-			if alongU then 0 else 90,
-			finish,
-			if decor then DECOR else nil
-		)
+	local foot = h - D.TieDepth
+	for i = firstU, lastU do
+		local u = (i + 0.5) * D.Pitch
+		local stop = if diagonal then v0 + dv * (u - D.Bar / 2 - u0) / du else v1
+		N.box(parent, "Tie", u - D.Bar / 2, v0, foot, u + D.Bar / 2, stop, h, P.Stainless, DECOR)
 	end
-	if width <= D.Grating * 2 or length <= WIDTH then
-		N.box(parent, "Threshold", r[1], r[2], BASE, r[3], r[4], TOP, P.Stainless)
-		return
-	end
-	-- Solid bearing plates close each grate at a transverse walk or a turn.
-	for _, start in { 0, length - inset } do
-		strip("Bearing", start - inset / 2, width / 2, (TOP + BASE) / 2, inset, width, TOP - BASE, P.Stainless, false)
-	end
-	length -= 2 * inset
-	strip("Spine", length / 2, width / 2, TOP - D.Plate / 2, length, width - 2 * D.Grating, D.Plate, P.Stainless, false)
-	local count = math.ceil(length / D.Pitch)
-	for _, offset in { 0, width - D.Grating } do
-		local t = offset + D.Grating / 2
-		strip("Catch", length / 2, t, TOP - D.Bar / 2, length, D.Grating, D.Bar, P.Invisible, false)
-		for i = 1, count do
-			strip("Grate", (i - 0.5) * length / count, t, TOP - D.Bar / 2, D.Bar, D.Grating, D.Bar, P.Grate, true)
+	local radius = EDGE / 2
+	local z = foot - radius
+	-- Side channels take the ends of the bearing bars back to the rods.
+	local base = top - (TOP - BASE)
+	for _, x in { u0, u1 - EDGE } do
+		local endV = if diagonal then v0 + dv * (x - u0) / du else v1
+		if endV > v0 then
+			N.box(parent, "Channel", x, v0, base, x + EDGE, endV, foot - EDGE, P.Grate, DECOR)
 		end
-		for _, frac in { 1 / 3, 2 / 3 } do
-			strip(
-				"Tie",
-				length / 2,
-				offset + D.Grating * frac,
-				TOP - D.Bar - D.Tie / 2,
-				length,
-				D.Tie,
-				D.Tie,
-				P.Stainless,
-				true
-			)
+	end
+	if dv > 2 * EDGE then
+		N.tube(parent, "Stringer", u0, v0 + radius, z, u1, v0 + radius, z, radius, P.Grate, DECOR)
+	else
+		N.tube(parent, "Stringer", u0, (v0 + v1) / 2, z, u1, (v0 + v1) / 2, z, radius, P.Grate, DECOR)
+	end
+	if diagonal then
+		N.tube(parent, "Sill", u0, v0, z, u1, v1, z, radius, P.Grate, DECOR)
+		local corner = Instance.new("WedgePart")
+		corner.Name = "SillFooting"
+		corner.Size = Vector3.new(D.Bar, dv, du) / METRE
+		-- Wedge back (+Z) at +U, raised toward +V from the straight joint.
+		corner.CFrame = N.cf((u0 + u1) / 2, (v0 + v1) / 2, top - D.Bar / 2, 90) * CFrame.Angles(0, 0, -math.pi / 2)
+		K.finish(corner, P.Invisible)
+		corner.Parent = parent
+	else
+		if dv > 2 * EDGE then
+			N.tube(parent, "Stringer", u0, v1 - radius, z, u1, v1 - radius, z, radius, P.Grate, DECOR)
 		end
-		for _, dt in { EDGE / 2, D.Grating - EDGE / 2 } do
-			strip(
-				"Stringer",
-				length / 2,
-				offset + dt,
-				(BASE + TOP - D.Bar) / 2,
-				length,
-				EDGE,
-				TOP - D.Bar - BASE,
-				P.Grate,
-				true
-			)
-		end
+		N.box(parent, "Footing", u0, v0, top - D.Bar, u1, v1, top, P.Invisible)
 	end
 end
 
@@ -231,26 +205,15 @@ local function cradle(parent: Instance)
 	end
 end
 
--- The core face is the hypotenuse. A horizontal wedge fills exactly
--- between the last rectangular strip and the turned lobby sill.
+-- The core face is the hypotenuse. The hanger slot stays open.
 local function bridge(parent: Instance)
 	local points = A.northLanding
 	local left, right = points[#points], points[#points - 1]
 	local base = A.heights.bridges[1]
-	local function slab(u: number, v: number, x: number, y: number)
-		N.box(parent, "Apron", u, v, base, x, y, TOP, P.Stainless)
-	end
-	slab(points[1][1], points[1][2], points[2][1], points[3][2])
-	slab(points[5][1], points[5][2], points[6][1], points[4][2])
-	slab(left[1], points[3][2], right[1], left[2])
-	local u, v = (left[1] + right[1]) / 2, (left[2] + right[2]) / 2
-	local corner = Instance.new("WedgePart")
-	corner.Name = "Sill"
-	corner.Size = Vector3.new(TOP - base, right[2] - left[2], right[1] - left[1]) / METRE
-	-- Wedge back (+Z) at +U, raised toward +V from the straight joint.
-	corner.CFrame = N.cf(u, v, (base + TOP) / 2, 90) * CFrame.Angles(0, 0, -math.pi / 2)
-	K.finish(corner, P.Stainless)
-	corner.Parent = parent
+	grate(parent, { points[1][1], points[1][2], points[2][1], points[3][2] }, TOP, false)
+	grate(parent, { points[5][1], points[5][2], points[6][1], points[4][2] }, TOP, false)
+	grate(parent, { left[1], points[3][2], right[1], left[2] }, TOP, false)
+	grate(parent, { left[1], left[2], right[1], right[2] }, TOP, true)
 	for _, p in { left, right } do
 		local inward = if p == left then 1 else -1
 		guard(parent, { alongU = false, line = p[1], lo = points[1][2], hi = p[2], inward = inward })
@@ -260,10 +223,10 @@ local function bridge(parent: Instance)
 			"BridgeSeat",
 			x,
 			points[1][2] + D.Bearing / 2,
-			base - D.Bearing / 2,
+			(base + BASE) / 2,
 			D.Bearing,
 			D.Bearing,
-			D.Bearing,
+			BASE - base,
 			0,
 			P.Grate,
 			DECOR
@@ -282,8 +245,8 @@ local function flight(parent: Instance, f: Layout.Flight)
 	local step = rise / f.steps
 	local going = run / f.steps
 	local center = (f.start + f.finish) / 2
-	local height = (f.top + f.bottom - D.Bar) / 2
-	local ramp = N.boxAt(parent, "Slope", center, v, height, length, width, D.Bar, 0, P.Invisible)
+	local height = (f.top + f.bottom - D.Nosing) / 2
+	local ramp = N.boxAt(parent, "Slope", center, v, height, length, width, D.Nosing, 0, P.Invisible)
 	ramp.CFrame = N.cf(center, v, height) * slope
 	for i = 1, f.steps do
 		local h = f.top - (i - 0.5) * step
@@ -293,10 +256,10 @@ local function flight(parent: Instance, f: Layout.Flight)
 		N.boxAt(
 			parent,
 			"Nosing",
-			x + going / 2 - math.sign(going) * D.Bar / 2,
+			x + going / 2 - math.sign(going) * D.Nosing / 2,
 			v,
 			h + D.Tie / 2,
-			D.Bar,
+			D.Nosing,
 			width - 2 * EDGE,
 			D.Tie,
 			0,
@@ -369,17 +332,17 @@ local function stairs(parent: Instance)
 		if i % 2 == 0 then
 			local x0, x1 = flights[i - 1].finish, f.start
 			local lo, hi = math.min(x0, x1), math.max(x0, x1)
-			N.box(parent, "Rest", lo, s[2], f.top - D.Plate, hi, s[4], f.top, P.Stainless)
+			grate(parent, { lo, s[2], hi, s[4] }, f.top, false)
 			for _, v in { s[2] + D.Bearing / 2, s[4] - D.Bearing / 2 } do
 				N.boxAt(
 					parent,
 					"Newel",
 					(lo + hi) / 2,
 					v,
-					(f.top - D.Plate) / 2,
+					(f.top - D.BarDepth - D.TieDepth - EDGE) / 2,
 					D.Bearing,
 					D.Bearing,
-					f.top - D.Plate,
+					f.top - D.BarDepth - D.TieDepth - EDGE,
 					0,
 					P.Grate
 				)
@@ -395,7 +358,7 @@ function Decks.build(parent: Instance)
 	local decks: { Rect } = table.clone(A.walkwayDecks)
 	local cafes: { Rect } = {}
 	for i, r in decks do
-		promenade(N.model(parent, "Walk" .. i), r)
+		grate(N.model(parent, "Walk" .. i), r, TOP, false)
 	end
 	for i, cafe in A.cafes do
 		local r = Layout.bounds(cafe.footprint)
@@ -405,14 +368,13 @@ function Decks.build(parent: Instance)
 	end
 	for _, r in { APRON, A.bridges[2] } do
 		table.insert(decks, r)
-		N.box(parent, "Link", r[1], r[2], BASE, r[3], r[4], TOP, P.Stainless)
+		grate(parent, r, TOP, false)
 	end
 	local edges = Layout.edges(decks, { A.landing, A.room, SHAFT })
 	local edgeModel = N.model(parent, "Perimeter")
 	perimeter(edgeModel, edges)
 	suspension(N.model(parent, "Hangers"), edges, cafes)
-	local r = A.landing
-	N.box(parent, "Landing", r[1], r[2], BASE, r[3], r[4], TOP, P.Stainless)
+	grate(parent, A.landing, TOP, false)
 	stairs(N.model(parent, "Stairs"))
 	bridge(N.model(parent, "LobbyBridge"))
 	cradle(N.model(parent, "Cradle"))

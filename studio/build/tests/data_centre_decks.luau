@@ -1,21 +1,22 @@
 --!strict
--- Run: python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_decks.luau kit studio/npc/tests/kit.luau
+-- Run: python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_decks.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentreDecks.luau
 -- Pinned circulation plan. Walk connected deck seams from the top stair, with
 -- both rail shoes subtracted. No rail may cross a full-width junction.
-local kitSrc, stubsSrc = ...
-local KitLoad = require("../../npc/tests/kitload")
+local kitSrc, nativeSrc, decksSrc = ...
+local Mock = require("../../context/tests/seoul_mock")
+local Frame = require("../BuildingFrame")
 local Plan = require("../Plan")
 local A = require("../Build/DataCentreLayout")
 local Layout = require("../Build/DataCentreDeckLayout")
 local D = require("../Build/DataCentreKitDecks")
-local C = KitLoad.load(kitSrc, stubsSrc, Plan).DataCentre
+local Kit = Mock.kit(kitSrc)
+local C = Kit.DataCentre
 local scale = C.MetresPerStud
 local primary = Plan.CLEAR_PRIMARY * scale
 local aisle = Plan.CLEAR_AISLE * scale
 local width = A.landing[3] - A.landing[1]
 local margins = width - A.walkwayLevels.net
 local decks: { Layout.Rect } = table.clone(A.walkwayDecks)
-assert(width - 2 * D.Grating >= aisle, "solid central lane")
 assert(margins / 4 >= D.PinRadius, "rod inside guard")
 for _, cafe in A.cafes do
 	table.insert(decks, Layout.bounds(cafe.footprint))
@@ -101,3 +102,65 @@ print(
 	"headroom",
 	(A.walkwayLevels.lowest - flights[1].bottom) / scale
 )
+
+-- Inspect the real constructor. Every flat panel is a lattice of separate
+-- crossing members over air, with just one walkable invisible face.
+local native = Mock.load(
+	nativeSrc,
+	"Native",
+	{ ["../Kit"] = Kit, ["../BuildingFrame"] = Frame, Common = {}, DataCentreLayout = A }
+)
+local builder = Mock.load(decksSrc, "Decks", {
+	DataCentreNative = native,
+	DataCentreDeckLayout = Layout,
+	DataCentreKitDecks = D,
+	DataCentreKitFrame = require("../Build/DataCentreKitFrame"),
+})
+local root = Mock.new("Folder")
+builder.build(root)
+local panels, bars, ties, slopes, floors = 0, 0, 0, 0, 0
+local edge = margins / 2
+local function checkGrid(model: Instance)
+	local grate, tie, footing = 0, 0, 0
+	local area = 0
+	local available = 0
+	for _, p in model:GetChildren() do
+		assert(p:IsA("BasePart"), "unexpected grate member")
+		local size = p.Size * scale
+		if p.Transparency == 1 then
+			assert(p.CanCollide and (p.Name == "Footing" or p.Name == "SillFooting"), "continuous grate footing")
+			footing += 1
+			available = if p:IsA("WedgePart") then size.Y * size.Z / 2 else size.X * size.Z
+		else
+			assert(not p.CanCollide, "bars must not catch feet")
+			if p.Name == "Grate" then
+				grate += 1
+				area += size.X * size.Z
+			elseif p.Name == "Tie" then
+				tie += 1
+				area += size.X * size.Z
+			else
+				assert(p.Name == "Stringer" or p.Name == "Sill" or p.Name == "Channel", "visible infill in deck")
+				assert(math.round(math.min(size.X, size.Z) * 1000) <= math.round(edge * 1000), "wide support")
+			end
+		end
+	end
+	assert(footing == 1 and grate > 0 and tie > 0 and area < available, "open lattice required")
+	bars += grate
+	ties += tie
+	panels += 1
+end
+for _, p in root:GetDescendants() do
+	if p.Name == "Grating" then
+		checkGrid(p)
+	elseif p.Name == "Slope" then
+		slopes += 1
+	elseif p.Name == "Floor" or p.Name == "Operations" then
+		floors += 1
+	end
+end
+-- Main walk and apron, operations link, upper landing, two rests,
+-- and lobby bridge's notched plate (three rectangles and one triangle).
+assert(panels == #A.walkwayDecks + 3 + #flights / 2 + 4, "grate coverage")
+assert(slopes == #flights and floors == #A.cafes + 1, "flights and separate interiors")
+print("PASS grate panels", panels, "bars", bars, "ties", ties)
