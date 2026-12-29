@@ -304,9 +304,10 @@ local function lowerBar(f: Instance, name: string, b: Bar)
 		local top = assert(m:FindFirstChild(BuildNames.Pieces.CounterTop), "lowerBar: " .. name .. " has no CounterTop")
 		local g = bar.groups[1]
 		assert(top:IsA("BasePart"), "lowerBar: expected counter part")
+		local foot = assert(barTabletAt(b), "lowerBar: missing tablet foot")
 		Kit.tabletPlace({
 			part = top,
-			foot = top.CFrame:ToObjectSpace(assert(barTabletAt(b), "lowerBar: missing tablet foot")),
+			foot = top.CFrame:ToObjectSpace(foot),
 			place = bar.place,
 			key = g.key,
 			name = g.name,
