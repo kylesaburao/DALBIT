@@ -112,7 +112,8 @@ local function placard(
 	local sign = Circulation.sign(parent, name, "x", 0, 0, 1, 0, width / SCALE, text, line / SCALE, INK)
 	local depth = if d == FACE or at.section == STANDARD then Kit.Detail.SIGN_T else at.section.relief / SCALE
 	if at.yaw == STAIR_YAW then
-		depth = at.section.relief / SCALE
+		-- Use the thin rack plate beside the sensor and landing handrails.
+		depth = SLIM.relief / SCALE
 	end
 	sign.Size = Vector3.new(sign.Size.X, sign.Size.Y, depth)
 	local u, v = location(at, x, face * (d + depth * SCALE / 2))
@@ -410,7 +411,8 @@ local function fascia(m: Model, at: Site, box: Stock, f: number, left: number, r
 	local lens = if stair then 0.005 else 0.010
 	local front = FACE + body + glass
 	box("Sensor", 0, f * (FACE + body / 2), z, 0.352, body, 0.129, P.Fin)
-	box("Aperture", 0, f * (front - glass / 2), z, 0.287, glass, 0.105, P.Black)
+	local aperture = if stair then front - glass / 2 else FACE + 0.074
+	box("Aperture", 0, f * aperture, z, 0.287, glass, 0.105, P.Black)
 	box("Ready", 0, f * (front + 0.003), z - 0.032, 0.046, 0.006, 0.006, P.Glow)
 	for _, s in BOTH do
 		box("Lens", s * 0.074, f * (front + lens / 2), z + 0.009, 0.046, lens, 0.046, P.Fin, true)
