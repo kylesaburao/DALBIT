@@ -131,6 +131,9 @@ R.CombName = "CombLabels"
 R.StripName = "MaintenanceStrip"
 R.LadderHeight = 2.768
 R.Rim = 0.016
+-- A continuous metal edge fills the narrow reveal above the ceramic bus keys.
+R.TracerWidth = 2 * R.Rim
+R.TracerHeight = R.Rim / 2
 R.Grip = 0.047
 R.Utility = table.freeze({
 	Wall = 0.16,

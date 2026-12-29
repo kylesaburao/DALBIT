@@ -74,6 +74,9 @@ local function checkFeed(index: number, id: string, side: number, stripe: string
 	assert(tap, "Tap misses rail")
 	local tile = parts[stripe][1]
 	assert(tile.v == v + side * (R.Rail + tile.dv) / 2, "Bus key on wrong rail")
+	assert(math.abs(tile.h + tile.dh / 2 - (top - R.TracerHeight)) < epsilon, "Tracer misses key")
+	assert(R.TracerHeight < R.Rail and R.TracerWidth > tile.dv, "Tracer obstructs taps or hides behind key")
+	assert(math.abs(v) + R.Rail / 2 + R.TracerWidth < R.MaintenanceV - R.End.Tongue, "Tracer reaches maintenance rail")
 	local bands = parts["Sleeves" .. id]
 	assert(#bands == 4 and bands[1].v * side > 0, "Missing tap key or three collars")
 	local count = 0

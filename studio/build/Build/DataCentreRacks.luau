@@ -130,6 +130,19 @@ local function distribution(parent: Instance, station: Model, u: number, stop: n
 		for _, face in { Enum.NormalId.Right, Enum.NormalId.Left } do
 			code(beam, R.Feed[i], face)
 		end
+		local edge = y + side * R.Rail / 2
+		N.box(
+			parent,
+			"BusTracer" .. R.Feed[i],
+			u,
+			edge,
+			TOP - R.TracerHeight,
+			stop,
+			edge + side * R.TracerWidth,
+			TOP,
+			if R.Feed[i] == "A" then P.Stainless else P.Brass,
+			DETAIL
+		)
 	end
 	-- Roof numbers and optical caps face the two U ends independently of the feed order.
 	for _, side in R.Sides do
