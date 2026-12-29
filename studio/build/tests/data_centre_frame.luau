@@ -120,3 +120,41 @@ end
 local apron = Kit.DataCentre.LocalApron
 assert(hasSeat(apron[1], apron[4]) and hasSeat(apron[3], apron[4]), "lift apron pick-ups")
 print("PASS suspension coverage")
+
+-- All transfer steel is buried between the existing slab faces. Height is
+-- along local X for the mitre wedges and cylindrical bearings, Y for beams.
+local function ends(p: BasePart): (number, number)
+	local axis = if p:IsA("WedgePart") or (p:IsA("Part") and p.Shape == parts.Pier[1].Shape) then p.Size.X else p.Size.Y
+	local y = p.Position.Y + Kit.Building.y0
+	return y - axis / 2, y + axis / 2
+end
+local underside = Kit.Plan.Z_DECK_TOP + Kit.Building.y0
+for _, name in { "Spreader", "TransferRing", "TransferRingCorner", "TransferGirder", "ShaftTrim" } do
+	for _, p in parts[name] do
+		local low, high = ends(p)
+		assert(
+			low > underside + Kit.Detail.COPLANAR_TOL and high < Details.UpperSlab - Kit.Detail.COPLANAR_TOL,
+			name .. " exposed at slab face"
+		)
+	end
+end
+local shoeLevel = ends(parts.Spreader[1])
+for _, name in { "PostShoe", "HeadSeat" } do
+	for _, p in parts[name] do
+		local _, high = ends(p)
+		assert(near(high, shoeLevel), name .. " misses spreader")
+	end
+end
+local function bearsOn(name: string, support: string)
+	local bearing = -math.huge
+	for _, p in parts[support] do
+		local _, high = ends(p)
+		bearing = math.max(bearing, high)
+	end
+	for _, p in parts[name] do
+		assert(near(ends(p), bearing), name .. " misses " .. support)
+	end
+end
+bearsOn("Plinth", "TransferGirder")
+bearsOn("EdgeBearing", "TransferRing")
+print("PASS recessed transfer steel and bearing contacts")

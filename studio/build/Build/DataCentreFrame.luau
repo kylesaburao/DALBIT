@@ -10,8 +10,12 @@ local DECK = Kit.DataCentre
 local RING = L.perimeter
 local LOW, HIGH = L.heights.trusses[1], L.heights.trusses[2]
 local TOP = L.heights.posts[2]
-local BASE = (Kit.Building.y0 + Kit.Plan.Z_DECK_TOP - DECK.MachineY) * SCALE
-local SLAB = (D.UpperSlab - DECK.MachineY) * SCALE
+-- Seat both transfer faces inside the junction slabs. Nest the crossing
+-- flanges around one centre plane, with the spreaders full depth.
+local SET = Kit.Detail.COPLANAR_SET * SCALE
+local BASE = (Kit.Building.y0 + Kit.Plan.Z_DECK_TOP - DECK.MachineY) * SCALE + SET
+local SLAB = (D.UpperSlab - DECK.MachineY) * SCALE - SET
+local RING_REBATE = 3 * SET
 local TURN = Kit.Building.yaw - Kit.GroundHall.yaw
 local DECOR = table.freeze({ decor = true })
 local Frame = {}
@@ -126,10 +130,11 @@ end
 
 local function transfer(parent: Instance)
 	supports(parent)
-	run(parent, "TransferRing", RING, D.Girder, BASE, SLAB, P.Grate, true)
+	run(parent, "TransferRing", RING, D.Girder, BASE + RING_REBATE, SLAB - RING_REBATE, P.Grate, true)
 	for _, line in L.truss_lines do
 		if D.isMain(line.type) then
-			beam(parent, "TransferGirder", line.start, line["end"], D.Girder, BASE, SLAB, P.Grate)
+			local rebate = if line.type == D.PrimaryU then SET else 2 * SET
+			beam(parent, "TransferGirder", line.start, line["end"], D.Girder, BASE + rebate, SLAB - rebate, P.Grate)
 		end
 	end
 	-- Offset the four sides by half the section to reserve the full shaft.
@@ -140,7 +145,7 @@ local function transfer(parent: Instance)
 		local q = core[(i + 1) % #core + 1]
 		table.insert(path, { p[1] + (p[1] - q[1]) * D.Rim / (2 * side), p[2] + (p[2] - q[2]) * D.Rim / (2 * side) })
 	end
-	run(parent, "ShaftTrim", path, D.Rim, BASE, SLAB, FIXING, true)
+	run(parent, "ShaftTrim", path, D.Rim, BASE + RING_REBATE + SET, SLAB - RING_REBATE - SET, FIXING, true)
 	run(parent, "ShaftHead", path, D.Rim, LOW, HIGH, FIXING, true)
 	-- Buried rack seats stop at the access panel underside.
 	for _, r in L.rows do
@@ -153,7 +158,7 @@ local function columns(parent: Instance)
 	for _, pier in L.circles do
 		local u, v, r = pier[1] :: number, pier[2] :: number, pier[3] :: number
 		local shaft = N.model(parent, pier[4] :: string)
-		N.cylinder(shaft, "Plinth", u, v, SLAB, D.Collar, r, P.Grate)
+		N.cylinder(shaft, "Plinth", u, v, SLAB - SET, D.Collar, r, P.Grate)
 		N.cylinder(shaft, "Pier", u, v, D.Collar, HIGH, radius, P.Concrete)
 		for _, z in { D.Collar, L.walkwayLevels.top - D.Collar, LOW - D.Collar } do
 			N.cylinder(shaft, "Band", u, v, z, z + D.Band, r, P.Brass)
@@ -254,15 +259,16 @@ local function truss(parent: Instance, line: D.Member)
 	if not D.isMain(line.type) then
 		inset += D.Band
 	end
-	local lo, hi = LOW + inset, HIGH - inset
 	local thickness = D.Chord - inset
-	beam(parent, "LowerChord", a, b, thickness, lo, lo + thickness, P.Grate)
-	beam(parent, "UpperChord", a, b, thickness, hi - thickness, hi, P.Grate)
+	local bottom = LOW + SET + D.Chord / 2
+	local top = HIGH - SET - D.Chord / 2
+	beam(parent, "LowerChord", a, b, thickness, bottom - thickness / 2, bottom + thickness / 2, P.Grate)
+	beam(parent, "UpperChord", a, b, thickness, top - thickness / 2, top + thickness / 2, P.Grate)
 	local count = math.ceil(math.sqrt(du * du + dv * dv) / D.Panel)
-	local bottom, top = lo + thickness / 2, hi - thickness / 2
+	-- Tubular diagonals socket into the rectangular chords.
 	for j = 1, count do
 		local t0, t1 = (j - 1) / count, j / count
-		N.segment(
+		N.tube(
 			parent,
 			"Web",
 			a[1] + du * t0,
@@ -271,7 +277,7 @@ local function truss(parent: Instance, line: D.Member)
 			a[1] + du * t1,
 			a[2] + dv * t1,
 			top,
-			D.Web,
+			D.Web / 2,
 			FIXING,
 			DECOR
 		)
@@ -281,7 +287,7 @@ end
 
 -- Group rods on transverse channels between the collectors. Turn a channel
 -- alongside the shaft rather than spanning its keep-out. The apron joins
--- the same grid. Different soffits resolve crossing channels.
+-- the same grid. Centre crossing channels on a common bearing axis.
 local function pickups(parent: Instance)
 	local us, vs = {}, {}
 	local cut = RING[3][1] + RING[4][2]
@@ -303,8 +309,17 @@ local function pickups(parent: Instance)
 				local reach = math.min(if alongU then RING[3][1] else RING[5][2], cut - math.abs(axis))
 				local a = if alongU then { -reach, axis } else { axis, -reach }
 				local b = if alongU then { reach, axis } else { axis, reach }
-				local inset = if alongU then D.Band / 4 else D.Band * 3 / 4
-				beam(parent, "Channel", a, b, D.Pickup + last - first, LOW + inset, LOW + D.PinSeat + inset, FIXING)
+				local inset = if alongU then 0 else D.Band / 2
+				beam(
+					parent,
+					"Channel",
+					a,
+					b,
+					D.Pickup + last - first,
+					LOW + 2 * SET + inset,
+					LOW + D.PinSeat + SET + D.Band / 2 - inset,
+					FIXING
+				)
 				first = axes[i + 1]
 			end
 		end
@@ -333,7 +348,7 @@ local function brace(parent: Instance)
 	for i = 2, #RING, 2 do
 		local a, b = RING[i], RING[i % #RING + 1]
 		for _, p in { a, b } do
-			N.cylinder(parent, "EdgeBearing", p[1], p[2], SLAB, LOW, D.Rim / 2, P.Grate)
+			N.cylinder(parent, "EdgeBearing", p[1], p[2], SLAB - RING_REBATE, LOW, D.Rim / 2, P.Grate)
 		end
 		local u, v = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
 		local x, y = math.sign(u) * D.Band, math.sign(v) * D.Band
@@ -344,10 +359,9 @@ local function brace(parent: Instance)
 end
 
 -- Cross-aisle panel joints, clipped to the same four chamfers as the slab.
--- Recess the strips into the floor and separate the two crossing inlays.
+-- Round joint beads sit half-buried in the access panels.
 local function joints(parent: Instance)
 	local cut = RING[3][1] + RING[4][2]
-	local unit = Kit.Detail.INLAY_STEP * SCALE
 	local half = Kit.Detail.SEAM_W * SCALE / 4
 	for axis = 1, 2 do
 		local max = if axis == 1 then RING[3][1] else RING[5][2]
@@ -357,9 +371,9 @@ local function joints(parent: Instance)
 			local x = D.TilePitch * i
 			local span = math.min(cross, cut - math.abs(x) - half)
 			if axis == 1 then
-				N.box(parent, "JointU", x - half, -span, -D.Band, x + half, span, unit, P.Concrete, DECOR)
+				N.tube(parent, "JointU", x, -span, 0, x, span, 0, half, P.Concrete, DECOR)
 			else
-				N.box(parent, "JointV", -span, x - half, -D.Band, span, x + half, unit * 2, P.Concrete, DECOR)
+				N.tube(parent, "JointV", -span, x, 0, span, x, 0, half, P.Concrete, DECOR)
 			end
 		end
 	end
@@ -407,9 +421,10 @@ local function register(parent: Instance)
 		local dx, dy = b[1] - a[1], b[2] - a[2]
 		local length = math.sqrt(dx * dx + dy * dy)
 		local yaw = math.deg(math.atan2(dy, dx))
-		local count = math.ceil(length / D.RibPitch)
+		local clear = length - 2 * D.Rim
+		local count = math.ceil(clear / D.RibPitch)
 		for j = 1, count do
-			local t = (j - 0.5) / count
+			local t = (D.Rim + (j - 0.5) * clear / count) / length
 			N.boxAt(
 				parent,
 				"Rib",
