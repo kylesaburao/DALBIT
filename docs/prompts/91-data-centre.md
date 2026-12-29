@@ -155,3 +155,16 @@ initial trial and do not certify subsequent corrections.
 16. The owner said “Ideally detail is not reduced - simply their representation is made smarter through techniques like union”.
     Preserve visible detail, individual cable paths and fittings. Compare
     close views as well as wide views when judging optimized representations.
+
+17. The owner asked “Also the suspension of the ops centre doesn't seem to match with the blender from my memory - it should be steel cross beams?”
+    Check the suspended cradle against collection 03 in GUST.blend. Restore
+    the paired steel cross members, four substantial hangers, eight forked
+    braces, collars and bolted joints. Tie them into the roof framing. Check
+    the underside and the bridge sightline, preserving the clear equipment
+    space below and open glazing.
+
+18. The owner said “Please get another persistent astra agent to look for other omitted details - You claimed to find multiple but missed out on this”.
+    Assign a separate Astra 6.3 reviewer at Persistent effort to check all
+    six Blender scenes against the implementation, tracking individual
+    components through the follow-up revision. Keep the Medium screenshot
+    review separate. Record uncertain and unexamined details explicitly.
