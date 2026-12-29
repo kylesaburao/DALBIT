@@ -123,19 +123,28 @@ reach the machine floor and the skirting is continuous at the cabinet
 backs. The four built-in runs D12–15 retain front access. The change
 added 80 parts net. The installed Building measured 135,754 / 307451303.
 
+### Contained halls
+
+Items 30 and 31 extend all four walls to the building structure.
+The twelve automatic crossings serve seven walk openings, four rack
+aisles and the east stair. The walk and stair guards meet fixed door
+casings. A sixth cassette carries five services through the north
+wall. See the [route and fit checks](builders/b1.md).
+
 ## The live numbers
 
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
   `Workspace.DalbitSeoul.Towers` holds 95,612 parts, all structural,
   locked and anchored, with 380 lights and 269 seats. GUST accounts for
   45,360 parts. See the [tower record](builders/b2.md).
-- **Building** at `07e6c8554` in MOONLIGHT Edit holds 129,331 parts,
-  641 lights and 1,001 seats. All 15,545 structural parts are locked
+- **Building** at `86d074747` in MOONLIGHT Edit holds 136,367 parts,
+  665 lights and 1,001 seats. All 19,765 structural parts are locked
   and anchored. No unanchored parts or stray locks were found.
-  `Workspace.Dalbit.Building.DataCentre` contributes 71,855 parts and
-  182 lights across Frame, Decks, Rooms, Lifts, Racks, Network and Lights.
+  `Workspace.Dalbit.Building.DataCentre` contributes 78,891 parts and
+  206 lights across Frame, Decks, Rooms, Lifts, Racks, Network, Lights
+  and Partitions.
   The graft matched the detached trial. The Building snapshot
-  (`studio/snapshots/building.sums`) measures 130,604 / 828830921.
+  (`studio/snapshots/building.sums`) measures 137,664 / 650522067.
 - **Context** `Workspace.DalbitContext` has 22,356 parts in the brief 91 survey.
   The following figures cover brief 67's turn B only. It had 22,228 parts (2026-11-13; main 3920cadbd,
   `studio/snapshots/context.sums` 22338 / 130148377 at 09f081928): no Sky Garden (retired at turn A; floor 181 is
@@ -149,10 +158,10 @@ added 80 parts net. The installed Building measured 135,754 / 307451303.
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
 - **Whole place** in MOONLIGHT Edit after the Brief 91 Building graft
-  measured 480,372 Workspace parts excluding Terrain. This matches the
+  measured 487,408 Workspace parts excluding Terrain. This matches the
   TestPlace2 projection when counted on the same basis.
-- **Sky mask** matched the live stamp `ede8fade`. The deep check covered
-  478,613 parts with zero stale entries. Both rows of
+- **Sky mask** matched the live stamp `be0146e9`. The deep check covered
+  485,649 parts with zero stale entries. Both rows of
   `studio/snapshots/skymask.sums` remained unchanged.
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
