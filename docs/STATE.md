@@ -106,6 +106,23 @@ Round-ten Edit median frame intervals were 56.395 ms across the hall,
 68.405 ms in reverse. The reverse view drew 127,750,228 triangles in
 571 calls. Wide views remain expensive. No Play timing is implied.
 
+### First four-zone trial
+
+[Items 27 and 28](prompts/91-data-centre.md) use the
+[partition studies](narae-captures/partitions/index.html). TestPlace2 Edit
+at `8c79b4841` added 4,953 parts in Partitions and 101 net
+in Decks. The installed DataCentre totals are 76,909 parts including
+48,352 unions, 198 lights including 59 with shadows, 131 seats and
+10,651 structural locks. The 16 lintel lamps use the existing downward,
+shadowless CaseGlow preset. See the [builder record](builders/b1.md)
+for fit checks and the [crossing checklist](detail-notes/91-partitions-play.md)
+for the route.
+
+At `0dd4e51b0` TestPlace2 replaced Walls only. The west and east screens
+reach the machine floor and the skirting is continuous at the cabinet
+backs. The four built-in runs D12–15 retain front access. The change
+added 80 parts net. The installed Building measured 135,754 / 307451303.
+
 ## The live numbers
 
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
