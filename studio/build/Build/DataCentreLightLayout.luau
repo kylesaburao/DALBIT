@@ -3,6 +3,7 @@
 -- reproduce broad pools independently of the visible slats and open grates.
 local A = require("./DataCentreLayout")
 local Rooms = require("./DataCentreKitRooms")
+local Suspension = require("./DataCentreKitSuspension")
 local Deck = require("./DataCentreDeckLayout")
 local TOP = A.walkwayLevels.top
 local Preset =
@@ -18,6 +19,33 @@ local Name = table.freeze({
 	room = "WarmCove",
 	lift = "Approach",
 })
+local Fixture =
+	table.freeze({ Hanji = "Hanji", Opal = "Opal", TaskLight = "TaskLight", TaskStrip = "TaskStrip", Cove = "Cove" })
+
+-- Local dimmer fractions and maximum throws in metres. The high array
+-- reaches the machine floor. Each lower wash falls away just past its
+-- work surface so adjacent aisles and pendants retain separate pools.
+export type Trim = { gain: number, reach: number }
+local function trim(gain: number, reach: number): Trim
+	return table.freeze({ gain = gain, reach = reach })
+end
+local lantern = trim(0.45, 1.8)
+local Output: { [string]: Trim } = table.freeze({
+	[Name.day] = trim(0.64, 14.4),
+	[Name.machine] = trim(0.52, 5.7),
+	[Name.bench] = trim(0.44, 4.8),
+	[Name.aisle] = trim(0.46, 5.4),
+	[Name.under] = trim(0.36, 5.7),
+	[Name.stair] = trim(0.72, 10.8),
+	[Name.lift] = trim(0.55, 4.8),
+	[Name.canopy] = trim(0.30, 4.5),
+	[Name.room] = trim(0.38, 4.8),
+	[Fixture.Hanji] = lantern,
+	[Fixture.Opal] = lantern,
+	[Fixture.TaskLight] = trim(0.50, 2.4),
+	[Fixture.TaskStrip] = trim(0.60, 1.5),
+	[Fixture.Cove] = trim(0.55, 3.6),
+})
 export type Face = {
 	name: string,
 	u: number,
@@ -29,6 +57,24 @@ export type Face = {
 	cool: boolean,
 }
 type Rect = Deck.Rect
+
+-- Rows are ordered by V then U. One narrow inspection source covers
+-- adjacent runs and the cross aisle between them. Split at the centre
+-- bank to preserve the gaps around the core, stair and engineering area.
+local function banks(): { Rect }
+	local strips: { Rect } = {}
+	for _, r in A.rows do
+		local last = strips[#strips]
+		local depth = r[4] - r[2]
+		if last ~= nil and last[2] == r[4] and math.sign(last[1] + last[3]) == math.sign(r[1] + r[3]) then
+			last[3] = r[3]
+		else
+			table.insert(strips, { r[1], r[4], r[3], r[4] + depth })
+		end
+	end
+	return strips
+end
+
 local function build(apron: Rect): { Face }
 	local faces: { Face } = {}
 	local function add(
@@ -70,13 +116,13 @@ local function build(apron: Rect): { Face }
 	-- Inspection wash across runs on a common pitch. Keep the light
 	-- below suspended steel, above the feeds, and clear of the core.
 	local inspection = (A.heights.rows[2] + A.walkwayLevels.lowest) / 2
-	for _, r in A.rows do
-		local depth = r[4] - r[2]
-		add(Name.aisle, (r[1] + r[3]) / 2, r[4] + depth / 2, inspection, r[3] - r[1], depth, Preset.wash, true)
+	for _, r in banks() do
+		pool(Name.aisle, r, inspection, true)
 	end
 	for _, r in A.walkwayDecks do
 		local w, d = r[3] - r[1], r[4] - r[2]
-		if math.max(w, d) > A.walkwayLevels.net then
+		-- Short infill and approach pieces share the adjoining pool.
+		if math.min(w, d) >= A.walkwayLevels.net then
 			local along = w > d
 			add(
 				Name.under,
@@ -113,7 +159,20 @@ local function build(apron: Rect): { Face }
 		local inset = Rooms.CanopyInset
 		pool(Name.canopy, { r[1] + inset, r[2] + inset, r[3] - inset, r[4] - inset }, TOP + head - 0.13, false)
 	end
-	pool(Name.room, A.room, A.heights.room[2] - Rooms.Roof - 0.2, false)
+	-- Keep the emitter within the straight section of the elliptical
+	-- lining and below the timber rafts, clear of the glazed corners.
+	local ceiling = A.heights.room[2] - Rooms.Roof - Suspension.LiningDrop
+	local raftDrop = 0.2
+	add(
+		Name.room,
+		A.gallery_origin[1],
+		A.gallery_origin[2],
+		ceiling - raftDrop,
+		Suspension.LiningWidth * Suspension.Stretch,
+		Suspension.LiningLength - 2 * Suspension.LiningRadius,
+		Preset.wash,
+		false
+	)
 	return faces
 end
-return table.freeze({ build = build, Name = Name, Preset = Preset })
+return table.freeze({ build = build, Name = Name, Preset = Preset, Fixture = Fixture, Output = Output })

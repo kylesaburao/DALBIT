@@ -6,6 +6,8 @@ local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
 local Layout = require("../Build/DataCentreLayout")
 local Details = require("../Build/DataCentreKitFrame")
+local Suspension = require("../Build/DataCentreKitSuspension")
+local Rooms = require("../Build/DataCentreKitRooms")
 local Tower = require("../../context/SeoulPlanTowers4")
 local Kit = Mock.kit(kitSrc)
 local facade = Mock.load(facadeSrc, "Facade", { Kit = Kit })
@@ -15,7 +17,12 @@ local native = Mock.load(
 	"Native",
 	{ ["../Kit"] = Kit, ["../BuildingFrame"] = BuildingFrame, Common = common, DataCentreLayout = Layout }
 )
-local frame = Mock.load(frameSrc, "Frame", { DataCentreNative = native, DataCentreKitFrame = Details })
+local frame = Mock.load(frameSrc, "Frame", {
+	DataCentreNative = native,
+	DataCentreKitFrame = Details,
+	DataCentreKitSuspension = Suspension,
+	DataCentreKitRooms = Rooms,
+})
 local root = Mock.new("Folder")
 frame.build(root)
 local parts = {}
@@ -100,9 +107,9 @@ for _, p in parts.Pier do
 end
 print("PASS frame on existing tower posts, full pier grid and outlooks")
 
-local function hasSeat(u: number, v: number): boolean
-	local point = native.cf(u, v, Layout.heights.trusses[1] + Details.PinSeat).Position
-	for _, beam in parts.Channel do
+local function contains(name: string, u: number, v: number, z: number): boolean
+	local point = native.cf(u, v, z).Position
+	for _, beam in parts[name] do
 		local p = beam.CFrame:PointToObjectSpace(point)
 		if
 			math.abs(p.X) <= beam.Size.X / 2
@@ -114,12 +121,29 @@ local function hasSeat(u: number, v: number): boolean
 	end
 	return false
 end
+local function hasSeat(u: number, v: number): boolean
+	return contains("Channel", u, v, Layout.heights.trusses[1] + Details.PinSeat)
+end
 for _, p in Layout.walkwayPins do
 	assert(hasSeat(p[1], p[2]), "walkway pin misses roof")
 end
 local apron = Kit.DataCentre.LocalApron
 assert(hasSeat(apron[1], apron[4]) and hasSeat(apron[3], apron[4]), "lift apron pick-ups")
 print("PASS suspension coverage")
+local rods = 0
+for i, cafe in Layout.cafes do
+	local yaw = math.rad(cafe.yaw)
+	local c, s = math.cos(yaw), math.sin(yaw)
+	for _, raft in Rooms.Rafts[i] do
+		for _, pin in Rooms.canopyPins(raft) do
+			local u = cafe.anchor[1] + pin.x * c - pin.y * s
+			local v = cafe.anchor[2] + pin.x * s + pin.y * c
+			assert(contains("RaftBearer", u, v, Layout.heights.trusses[1]), "canopy rod misses bearing in W" .. i)
+			rods += 1
+		end
+	end
+end
+print("PASS canopy bearing contacts", rods)
 
 -- All transfer steel is buried between the existing slab faces. Height is
 -- along local X for the mitre wedges and cylindrical bearings, Y for beams.
@@ -211,3 +235,69 @@ for i, w in Layout.windows do
 	end
 end
 print("PASS pier addresses, flutes and overlook guards")
+
+local scale = native.MetresPerStud
+assert(#parts.GalleryAddress == #parts.Pier and #parts.DrumSeam == #parts.Pier, "pier gallery markers")
+for _, plate in parts.GalleryAddress do
+	local u, v, z = upper(plate)
+	local pier = plate.Parent:FindFirstChild("Pier")
+	local x, y = upper(pier)
+	local side = Details.walkFace(Layout.walkwayDecks, x, y)
+	local gui = plate:GetChildren()[1]
+	assert(gui:GetChildren()[1].Text == plate.Parent.Name, "gallery label")
+	assert(gui.Face.Name == (if side > 0 then "Enum.NormalId.Front" else "Enum.NormalId.Back"), "label direction")
+	assert(near(u, x) and (v - y) * side > 0, "label side")
+	assert(near((z - Kit.DataCentre.WalkY) * scale, Details.IdHeight), "label height")
+end
+for i, shoe in parts.GlassShoe do
+	local _, top = ends(shoe)
+	assert(near(ends(parts.GuardPost[i]), top), "guard bearing")
+	assert(shoe.Size.X > parts.GuardGlass[i].Size.X and near(shoe.Size.X, parts.Valance[i].Size.X), "glazing rebate")
+end
+assert(#parts.GlassClamp == #Layout.windows * 2, "paired glass clamps")
+assert(#parts.Casing == 2 * #Layout.windows and #parts.RevealLight == #Layout.windows, "lit oak reveals")
+for i, light in parts.RevealLight do
+	local w = Layout.windows[i]
+	local lo, hi = ends(light)
+	local head = Kit.DataCentre.MachineY + w.clear[2] / scale
+	assert(lo < head and hi >= head and near(light.Size.X * scale, w.width), "inset head strip")
+end
+assert(#parts.Louvre == #parts.BaffleBed * Details.BladeCount, "louvre levels on every panel")
+for _, p in parts.Louvre do
+	local lo, hi = ends(p)
+	assert((lo - Kit.DataCentre.MachineY) * scale >= Details.SkirtTop, "blade below register")
+	assert((hi - Kit.DataCentre.MachineY) * scale <= Details.SkirtTop + Details.BaffleHeight, "blade above register")
+	assert(not p.CanCollide, "acoustic trim must not narrow walkable space")
+end
+
+-- Measure fork ends independently of the truss layout from the pinned
+-- hanger stock. Each tip must be inside the actual transverse girder.
+for _, r in Layout.hangers do
+	local u, v = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+	assert(contains("HangerSeat", u, v, Suspension.CrossheadLift), "header misses hanger")
+	assert(contains("HangerSeat", u / 2, v, Suspension.CrossheadLift), "header misses span")
+	for _, offset in { -Suspension.ForkInward, Suspension.ForkOutward } do
+		assert(contains("LowerChord", u + math.sign(u) * offset, v, Suspension.ForkTop), "fork misses pickup")
+	end
+end
+assert(#parts.Saddle == #parts.CrossPin, "missing truss pins")
+for _, web in parts.Web do
+	assert(near(web.Size.X * scale, Details.Diagonal) and near(web.Size.Y, web.Size.X), "square web")
+end
+print("PASS paired header and fork seats, truss web count", #parts.Web, "pinned saddles", #parts.Saddle)
+
+-- Full hall Blender collection 28, including the six split runs.
+assert(#parts.Diffuser == 29 and #parts.GlareShield == #parts.Diffuser * 2, "shielded roof slots")
+for i, housing in parts.Housing do
+	local u, v, h = upper(housing)
+	local w = housing.Size.X * scale / 2
+	local west, east = Details.coreCut(Layout.corePolygon, v)
+	if west < east then
+		assert(u + w <= west or u - w >= east, "housing inside rotated core")
+	end
+	assert(near((h - Kit.DataCentre.MachineY) * scale, Details.HousingHeight), "rail height")
+	assert(near(v, math.round(v / Details.DiffuserPitch) * Details.DiffuserPitch), "roof V pitch")
+	local lens = parts.Diffuser[i]
+	assert(near(lens.Size.Z * scale, Details.Aperture) and lens.Size.X < housing.Size.X, "recessed lens")
+end
+print("PASS pier returns, glazed rebate contacts and shielded U slots")

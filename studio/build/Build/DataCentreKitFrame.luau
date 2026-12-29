@@ -14,6 +14,8 @@ local Frame = {
 	IdFace = 2.461,
 	IdHeight = 1.82,
 	IdType = 0.305,
+	IdDatum = 0.035, -- brass rule and stand-off for the gallery address
+	DrumJoint = 0.046, -- steel closure of the flutes at the deck datum
 	AccessDepth = 0.24, -- shallow sandwich clears the highest cap trim
 	TilePitch = 1.2, -- paired access panels per module
 	FluteWidth = 0.023,
@@ -46,17 +48,53 @@ local Frame = {
 	GuardPostWidth = 0.039,
 	GuardPostDepth = 0.085,
 	GuardPostTop = 6.5,
-	DiffuserPitch = 3.5, -- eight slots per internal long bay
+	-- Glazed bay and horizontal acoustic register from GUST collection 27.
+	CasingWidth = 0.211,
+	CasingHeight = 2.72,
+	CasingDepth = 0.19,
+	CasingInset = 0.078,
+	HeadStrip = 0.06,
+	HeadInset = 0.46,
+	HeadDrop = 0.021,
+	HeadStripLevel = 2.467, -- relative to the lounge floor
+	BladeCount = 13,
+	BladeStart = 4.78,
+	BladePitch = 0.163,
+	BladeHeight = 0.058,
+	BladeDepth = 0.104,
+	BladeInset = 0.041,
+	BaffleHeight = 2.21,
+	BaffleDepth = 0.18,
+	BaffleInset = -0.058,
+	Shoe = 0.055, -- glass edge clamping channel at the sill
+	Clip = 0.072, -- square guard clamp over the centre stanchion
+	-- The full hall study, collection 28. Lens nests in a steel channel.
+	DiffuserPitch = 3.7,
+	DiffuserHeight = 16.45,
+	Aperture = 0.083,
+	Lens = 0.075,
+	HousingHeight = 16.6,
+	HousingWidth = 0.14,
+	HousingDepth = 0.23,
+	ShadeDrop = 0.024, -- lip below the lens
 	Bed = 0.6, -- machine floor to beam bearing
 	Wall = 0.36, -- insulated return outside the working octagon
 	Reveal = 0.12,
 	Glass = 0.045,
 	Band = 0.06,
 	Rim = 0.48, -- edge and shaft collectors
+	LowerChord = 14.26,
+	UpperChord = 16.62,
 	Chord = 0.36,
-	Panel = 4, -- nominal length of one diagonal panel
+	ChordWidth = 0.48,
+	Panel = 3.55, -- nominal length of one diagonal panel
+	Diagonal = 0.209,
 	Web = 0.16,
+	Socket = 0.58, -- lower chord diagonal bearing length
+	Ear = 0.048, -- folded cheek standing proud of each chord face
+	Stud = 0.036, -- headed pin radius at a diagonal bearing
 	PinSeat = 0.2,
+	CanopyBeam = 0.208, -- narrow pickup channel from the truss study
 	Pickup = 0.3,
 	Girder = 0.84, -- half-width clears the north core corner
 	CapPostHead = 91, -- top of the perimeter posts on SeoulPlanTowers4
@@ -84,6 +122,40 @@ function Frame.postHeads(): { { number } }
 end
 
 export type Member = { start: { number }, ["end"]: { number }, type: string }
+
+-- Cut the housing over its whole width against the slanting core.
+-- The cut ends bury in the shaft head but never enter the shaft.
+function Frame.coreCut(polygon: { { number } }, v: number): (number, number)
+	local a, b = math.huge, -math.huge
+	local half = Frame.HousingWidth / 2
+	for i, p in polygon do
+		local q = polygon[i % #polygon + 1]
+		if math.max(p[2], q[2]) >= v - half and math.min(p[2], q[2]) <= v + half then
+			for _, edge in { v - half, v + half } do
+				local t = math.clamp((edge - p[2]) / (q[2] - p[2]), 0, 1)
+				local u = p[1] + t * (q[1] - p[1])
+				a, b = math.min(a, u), math.max(b, u)
+			end
+		end
+	end
+	return a, b
+end
+
+-- Panels face the nearest transverse walk on the pier's own U line.
+-- All upper pier centres have a walk above or below them in plan.
+function Frame.walkFace(decks: { { number } }, u: number, v: number): number
+	local delta = math.huge
+	for _, deck in decks do
+		if deck[1] <= u and deck[3] >= u then
+			local gap = math.clamp(v, deck[2], deck[4]) - v
+			if math.abs(gap) < math.abs(delta) then
+				delta = gap
+			end
+		end
+	end
+	assert(delta ~= math.huge and delta ~= 0, "Missing walk opposite pier")
+	return math.sign(delta)
+end
 
 function Frame.isMain(kind: string): boolean
 	return kind == Frame.PrimaryU or kind == Frame.PrimaryV

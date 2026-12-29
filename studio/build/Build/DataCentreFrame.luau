@@ -3,6 +3,8 @@
 -- h from the machine finish. The cap and BBQ mega-deck stay intact.
 local N = require("./DataCentreNative")
 local D = require("./DataCentreKitFrame")
+local S = require("./DataCentreKitSuspension")
+local Rooms = require("./DataCentreKitRooms")
 local Kit, P, L = N.Kit, N.P, N.Plan
 local SCALE = N.MetresPerStud
 local FIXING = Kit.Room.Finish.Fixing
@@ -31,7 +33,8 @@ local function run(
 	lo: number,
 	hi: number,
 	finish: Finish,
-	closed: boolean
+	closed: boolean,
+	decor: boolean?
 )
 	local points = {}
 	for _, point in path do
@@ -40,7 +43,14 @@ local function run(
 	end
 	local _, _, z0 = N.xyz(0, 0, lo)
 	local _, _, z1 = N.xyz(0, 0, hi)
-	Kit.run(parent, name, points, { across = width / SCALE, z0 = z0, z1 = z1 }, finish, { closed = closed })
+	Kit.run(
+		parent,
+		name,
+		points,
+		{ across = width / SCALE, z0 = z0, z1 = z1 },
+		finish,
+		{ closed = closed, decor = decor }
+	)
 end
 
 -- Native wedge right angle at -Y,+Z. Put it at the re-entrant corner
@@ -153,36 +163,42 @@ local function transfer(parent: Instance)
 	end
 end
 
--- The south tangent carries the pier's actual grid address. The letter face
--- sits at the survey radius and the limestone backing keys into the shaft.
-local function address(shaft: Model, u: number, v: number, radius: number)
+-- Limestone grid marker at the south survey face, dark inset marker at
+-- the gallery. Both keys extend to the shaft behind the flutes.
+local function address(shaft: Model, u: number, v: number, radius: number, gallery: boolean)
 	local line = D.IdType
 	local width = 2 * line
-	local thickness = D.IdFace - math.sqrt(radius ^ 2 - (width / 2) ^ 2)
+	local side = if gallery then D.walkFace(L.walkwayDecks, u, v) else -1
+	local face = if gallery then radius + D.IdDatum else D.IdFace
+	local level = if gallery then L.walkwayLevels.top + D.IdHeight else D.IdHeight
+	local thickness = face - math.sqrt(radius ^ 2 - (width / 2) ^ 2)
 	local height = line * Kit.Detail.SIGN_LEADING
+	local centre = v + side * (face - thickness / 2)
 	local plate = N.boxAt(
 		shaft,
-		"Address",
+		if gallery then "GalleryAddress" else "Address",
 		u,
-		v - D.IdFace + thickness / 2,
-		D.IdHeight,
+		centre,
+		level,
 		width,
 		thickness,
 		height,
 		0,
-		P.Stone,
+		if gallery then P.Grate else P.Stone,
 		DECOR
 	)
+	N.boxAt(shaft, "Datum", u, centre, level - (height + D.IdDatum) / 2, width, thickness, D.IdDatum, 0, P.Brass, DECOR)
 	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
+	gui.Face = if side > 0 then Enum.NormalId.Front else Enum.NormalId.Back
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = Kit.Detail.WORDMARK_PPS
+	gui.MaxDistance = math.max(table.unpack(L.grid.spans)) * 2 / SCALE
 	gui.LightInfluence = Kit.Detail.WORDMARK_LIGHT
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = P.Invisible.Transparency
 	label.Text = shaft.Name
 	label.Font = Kit.Detail.SIGN_FONT
-	label.TextColor3 = P.Grate[2]
+	label.TextColor3 = if gallery then P.Ceramic[2] else P.Grate[2]
 	Kit.fitLine(label, math.round(line / SCALE * gui.PixelsPerStud), height / SCALE * gui.PixelsPerStud)
 	label.Parent = gui
 	gui.Parent = plate
@@ -215,7 +231,14 @@ local function columns(parent: Instance)
 				DECOR
 			)
 		end
-		address(shaft, u, v, radius)
+		-- Stepped head and a narrow joint at the suspended floor line.
+		local joint = D.DrumJoint
+		local floor = L.walkwayLevels.top
+		N.cylinder(shaft, "SkirtRing", u, v, D.StoneStart, D.StoneStart + joint, r - SET, P.Grate, DECOR)
+		N.cylinder(shaft, "DrumSeam", u, v, floor - joint, floor, r - SET, P.Fin, DECOR)
+		N.cylinder(shaft, "CapitalLip", u, v, D.StoneEnd - joint, D.StoneEnd, r - SET, P.Grate, DECOR)
+		address(shaft, u, v, radius, false)
+		address(shaft, u, v, radius, true)
 	end
 end
 
@@ -234,7 +257,8 @@ local function reveal(parent: Instance, i: number, centre: Point, along: Point, 
 		hi: number,
 		width: number,
 		d: number,
-		finish: Finish
+		finish: Finish,
+		opts: N.Options?
 	)
 		N.boxAt(
 			parent,
@@ -246,7 +270,8 @@ local function reveal(parent: Instance, i: number, centre: Point, along: Point, 
 			d,
 			hi - lo,
 			yaw,
-			finish
+			finish,
+			opts
 		)
 	end
 	part("Apron", 0, D.Wall / 2, 0, D.SkirtTop, w.width, D.Wall, P.Grate)
@@ -266,11 +291,64 @@ local function reveal(parent: Instance, i: number, centre: Point, along: Point, 
 			back,
 			FIXING
 		)
+		-- A shadow joint separates the oak casing from the reveal.
+		-- The projecting bronze arris protects the outer corner.
+		local x = side * (half + SET + D.CasingWidth / 2)
+		local base = L.walkwayLevels.top
+		part("Casing", x, -D.CasingDepth / 2, base, base + D.CasingHeight, D.CasingWidth, D.CasingDepth, P.Oak, DECOR)
+		part(
+			"Arris",
+			x + side * (D.CasingWidth - D.Glass) / 2,
+			-D.CasingDepth - D.Glass / 2,
+			base,
+			base + D.CasingHeight,
+			D.Glass,
+			D.Glass,
+			P.Fin,
+			DECOR
+		)
 	end
+	local clear = w.width + 2 * SET
+	part("Valance", 0, -D.CasingInset / 2, head, head + D.Reveal, clear, D.CasingInset, P.Grate, DECOR)
+	local strip = L.walkwayLevels.top + D.HeadStripLevel
+	part(
+		"RevealLight",
+		0,
+		D.HeadInset,
+		strip - D.HeadDrop / 2,
+		strip + D.HeadDrop / 2,
+		w.width,
+		D.HeadStrip,
+		P.Glow,
+		DECOR
+	)
 	-- Guard at the lounge edge. The façade's own glass remains behind the recess.
 	part("GuardGlass", 0, -D.GuardInset, D.GuardFoot, D.GuardTop, w.width, D.GuardGlass, P.Glass)
-	part("GuardPost", 0, -D.GuardInset, sill, D.GuardPostTop, D.GuardPostWidth, D.GuardPostDepth, P.Grate)
+	part("GuardPost", 0, -D.GuardInset, sill + D.Shoe, D.GuardPostTop, D.GuardPostWidth, D.GuardPostDepth, P.Grate)
+	-- Capture the glass toe in a continuous channel. Independent pads
+	-- straddle the upright below the handrail without a second glass skin.
+	local toe = D.GuardPostDepth + 2 * SET
+	part("GlassShoe", 0, -D.GuardInset, sill, sill + D.Shoe, clear, toe, P.Grate, DECOR)
+	for _, z in { sill + D.Shoe + D.Clip, D.GuardTop - D.Clip } do
+		part("GlassClamp", 0, -D.GuardInset, z - D.Clip / 2, z + D.Clip / 2, 2 * D.Clip, toe, P.Stainless, DECOR)
+	end
 	local u, v = centre[1] - along[2] * D.GuardInset, centre[2] + along[1] * D.GuardInset
+	for _, side in { -1, 1 } do
+		local du, dv = side * along[1], side * along[2]
+		N.tube(
+			parent,
+			"RailSocket",
+			u + du * (half - D.Clip),
+			v + dv * (half - D.Clip),
+			D.RailHeight,
+			u + du * (half + SET),
+			v + dv * (half + SET),
+			D.RailHeight,
+			D.Shoe,
+			P.Fin,
+			DECOR
+		)
+	end
 	N.tube(
 		parent,
 		"WindowRail",
@@ -291,6 +369,46 @@ local function liner(parent: Instance, path: { Point }, runs: { Point })
 	run(parent, "Liner", path, D.Wall, D.SkirtTop, TOP, P.Stone, false)
 	local head = D.Transoms[#D.Transoms]
 	run(parent, "Header", runs, D.TransomDepth, head[1], head[2], P.Stainless, false)
+	-- Interpolate corresponding mitres. At each free end, push along
+	-- the wall normal only so the rails stop against the oak casing.
+	local function course(inset: number, endSeat: number): { Point }
+		local points = {}
+		local t = (D.Wall / 2 + inset) / (D.Wall / 2 + D.TransomInset)
+		for i, p in runs do
+			local q = path[i]
+			if i == 1 or i == #runs then
+				local step = if i == 1 then 1 else -1
+				local nextPoint = runs[i + step]
+				local dx, dy = nextPoint[1] - p[1], nextPoint[2] - p[2]
+				local length = math.sqrt(dx * dx + dy * dy)
+				local d = step * (inset - D.TransomInset) / length
+				table.insert(points, { p[1] - dy * d - dx * endSeat / length, p[2] + dx * d - dy * endSeat / length })
+			else
+				table.insert(points, { q[1] + t * (p[1] - q[1]), q[2] + t * (p[2] - q[2]) })
+			end
+		end
+		return points
+	end
+	run(
+		parent,
+		"BaffleBed",
+		course(D.BaffleInset, SET),
+		D.BaffleDepth,
+		D.SkirtTop,
+		D.SkirtTop + D.BaffleHeight,
+		P.Grate,
+		false,
+		true
+	)
+	local louvres = course(D.BladeInset + SET, 0)
+	for j = 0, D.BladeCount - 1 do
+		local z = D.BladeStart + j * D.BladePitch
+		local lo = z - D.BladeHeight / 2
+		if z > L.walkwayLevels.top then
+			lo = math.max(lo, L.walkwayLevels.top + SET)
+		end
+		run(parent, "Louvre", louvres, D.BladeDepth, lo, z + D.BladeHeight / 2, FIXING, false, true)
+	end
 end
 
 local function walls(parent: Instance)
@@ -311,7 +429,7 @@ local function walls(parent: Instance)
 			return { p[1] - d * direction[2] + offset * direction[1], p[2] + d * direction[1] + offset * direction[2] }
 		end
 		local start = inset(a, depth - D.Wall / 2)
-		local entry = inset(a, depth + D.TransomInset, -D.Reveal)
+		local entry = inset(a, depth + D.TransomInset, -D.CasingWidth)
 		if first == nil then
 			firstHeader = entry
 			first = start
@@ -321,7 +439,7 @@ local function walls(parent: Instance)
 			liner(parent, after, headers)
 		end
 		reveal(parent, i, inset(mid, depth), direction, depth)
-		headers = { inset(b, depth + D.TransomInset, D.Reveal) }
+		headers = { inset(b, depth + D.TransomInset, D.CasingWidth) }
 		after = { inset(b, depth - D.Wall / 2) }
 		local edge = if direction[1] > 0 then 1 elseif direction[2] > 0 then 3 elseif direction[1] < 0 then 5 else 7
 		local nextBay = L.cafes[i % #L.cafes + 1]
@@ -339,36 +457,52 @@ local function walls(parent: Instance)
 	liner(parent, after, headers)
 end
 
+-- Steel saddle and cross pin at a lower web joint. Centre both on the
+-- panel node. Pins are horizontal, perpendicular to the chord axis.
+local function saddle(parent: Instance, u: number, v: number, alongU: boolean)
+	local depth = D.ChordWidth + 2 * D.Ear
+	local reach = depth / 2 + D.Stud
+	local x, y = if alongU then 0 else reach, if alongU then reach else 0
+	local h = D.LowerChord
+	N.boxAt(parent, "Saddle", u, v, h, D.Socket, depth, D.Chord + 2 * D.Band, if alongU then 0 else 90, FIXING, DECOR)
+	N.tube(parent, "CrossPin", u - x, v - y, h, u + x, v + y, h, D.Stud, P.Brass, DECOR)
+end
+
 local function truss(parent: Instance, line: D.Member)
 	local a, b = line.start, line["end"]
 	local du, dv = b[1] - a[1], b[2] - a[2]
 	-- Nest crossing flanges at distinct depths. Web ends bury into the chords.
-	local inset = if du == 0 then D.Band / 2 else 0
-	if not D.isMain(line.type) then
-		inset += D.Band
-	end
-	local thickness = D.Chord - inset
-	local bottom = LOW + SET + D.Chord / 2
-	local top = HIGH - SET - D.Chord / 2
-	beam(parent, "LowerChord", a, b, thickness, bottom - thickness / 2, bottom + thickness / 2, P.Grate)
-	beam(parent, "UpperChord", a, b, thickness, top - thickness / 2, top + thickness / 2, P.Grate)
-	local count = math.ceil(math.sqrt(du * du + dv * dv) / D.Panel)
-	-- Tubular diagonals socket into the rectangular chords.
+	local half = D.Chord / 2 - (if du == 0 then SET else 0)
+	local bottom, top = D.LowerChord, D.UpperChord
+	beam(parent, "LowerChord", a, b, D.ChordWidth, bottom - half, bottom + half, P.Grate)
+	beam(parent, "UpperChord", a, b, D.ChordWidth, top - half, top + half, P.Grate)
+	local span = math.sqrt(du * du + dv * dv)
+	local count = math.max(2, math.round(span / D.Panel))
+	-- Stop each square web inside its chord. The horizontal projection
+	-- of a half-section leaves the next web its own bearing face.
+	local rise = top - bottom
+	local pitch = span / count
+	local seat = D.Diagonal / 2 * rise / math.sqrt(pitch * pitch + rise * rise) + SET
+	local fraction = seat / pitch
 	for j = 1, count do
-		local t0, t1 = (j - 1) / count, j / count
-		N.tube(
+		local t0, t1 = (j - 1 + fraction) / count, (j - fraction) / count
+		local lift = (top - bottom) * fraction
+		N.segment(
 			parent,
 			"Web",
 			a[1] + du * t0,
 			a[2] + dv * t0,
-			bottom,
+			bottom + lift,
 			a[1] + du * t1,
 			a[2] + dv * t1,
-			top,
-			D.Web / 2,
+			top - lift,
+			D.Diagonal,
 			FIXING,
 			DECOR
 		)
+		if D.isMain(line.type) and j % 2 == 0 and j < count then
+			saddle(parent, a[1] + du * j / count, a[2] + dv * j / count, dv == 0)
+		end
 		bottom, top = top, bottom
 	end
 end
@@ -416,6 +550,36 @@ local function pickups(parent: Instance)
 	channels(vs, true)
 end
 
+-- A pair of channels per canopy bridges the perimeter collector to
+-- the first main truss, extending past it for any inboard rod.
+local function canopyBearers(parent: Instance)
+	for i, cafe in L.cafes do
+		local a = cafe.anchor
+		local yaw = math.rad(cafe.yaw)
+		local c, s = math.cos(yaw), math.sin(yaw)
+		local grid = if math.abs(c) > math.abs(s) then L.grid.V else L.grid.U
+		local edge = math.abs(a[2] * c - a[1] * s) - grid[#grid]
+		for _, raft in Rooms.Rafts[i] do
+			local pins = Rooms.canopyPins(raft)
+			for j = 2, #pins, 2 do
+				local pin = pins[j]
+				local reach = math.max(edge, pin.y + D.CanopyBeam / 2)
+				local x, y = a[1] + pin.x * c, a[2] + pin.x * s
+				beam(
+					parent,
+					"RaftBearer",
+					{ x - s * D.Rim / 2, y + c * D.Rim / 2 },
+					{ x - s * reach, y + c * reach },
+					D.CanopyBeam,
+					LOW,
+					D.LowerChord,
+					P.Grate
+				)
+			end
+		end
+	end
+end
+
 local function roof(parent: Instance)
 	slab(parent, "Deckhead", HIGH, TOP, P.Charcoal)
 	run(parent, "Collector", RING, D.Rim, LOW, HIGH, P.Grate, true)
@@ -425,9 +589,26 @@ local function roof(parent: Instance)
 		end
 	end
 	for _, r in L.hangers do
-		N.box(parent, "HangerSeat", r[1], r[2], LOW - D.Band, r[3], r[4], L.heights.hangers[2], P.Brass, DECOR)
+		-- One arm from the centreline to each cast hanger head. The outer
+		-- lip on the head receives the end face of the arm.
+		local side = math.sign(r[1] + r[3])
+		local span = S.CrossheadSpan - SET
+		N.boxAt(
+			parent,
+			"HangerSeat",
+			side * span / 2,
+			(r[2] + r[4]) / 2,
+			S.CrossheadLift,
+			span,
+			S.CrossheadDepth,
+			S.CrossheadHeight,
+			0,
+			P.Grate,
+			DECOR
+		)
 	end
 	pickups(parent)
+	canopyBearers(parent)
 end
 
 -- Wind bracing lives in the solid chamfer pockets, away from all five bays.
@@ -470,31 +651,53 @@ end
 -- Recessed white slots on either side of the core, facing the floor.
 local function slots(parent: Instance)
 	local cut = RING[3][1] + RING[4][2]
-	local n = math.floor(RING[3][1] / D.DiffuserPitch)
-	local function strip(u: number, a: number, b: number)
-		N.boxAt(parent, "Housing", u, (a + b) / 2, HIGH - D.Band / 2, D.Rim, b - a, D.Band, 0, P.Grate, DECOR)
+	local n = math.floor((RING[5][2] - D.Rim) / D.DiffuserPitch)
+	local function strip(v: number, a: number, b: number)
+		local u, length = (a + b) / 2, b - a
+		N.boxAt(parent, "Housing", u, v, D.HousingHeight, length, D.HousingWidth, D.HousingDepth, 0, P.Grate, DECOR)
 		N.boxAt(
 			parent,
 			"Diffuser",
 			u,
-			(a + b) / 2,
-			HIGH - D.Band - D.Glass / 2,
-			D.Pickup,
-			b - a - D.Band,
-			D.Glass,
+			v,
+			D.DiffuserHeight,
+			length - D.Band,
+			D.Aperture,
+			D.Lens,
 			0,
 			Kit.SeoulTowers.Finish.TowerWhite,
 			DECOR
 		)
+		-- Keep the lens bright directly underneath, but shield eyes
+		-- looking across the gallery from the grazing neon edge.
+		local lo = D.DiffuserHeight - D.Lens / 2 - D.ShadeDrop
+		local hi = D.HousingHeight - D.HousingDepth / 2
+		local width = (D.HousingWidth - D.Aperture) / 2
+		for _, side in { -1, 1 } do
+			N.boxAt(
+				parent,
+				"GlareShield",
+				u,
+				v + side * (D.Aperture + width) / 2,
+				(lo + hi) / 2,
+				length,
+				width,
+				hi - lo,
+				0,
+				P.Fin,
+				DECOR
+			)
+		end
 	end
-	for i = -n, n - 1 do
-		local u = (i + 0.5) * D.DiffuserPitch
-		local reach = math.min(RING[5][2], cut - math.abs(u)) - D.Rim
-		if u >= L.core[1] - D.Rim and u <= L.core[3] + D.Rim then
-			strip(u, -reach, L.core[2] - D.Rim)
-			strip(u, L.core[4] + D.Rim, reach)
+	for i = -n, n do
+		local v = i * D.DiffuserPitch
+		local reach = math.min(RING[3][1], cut - math.abs(v) - D.HousingWidth / 2) - D.Rim / 2
+		local west, east = D.coreCut(L.corePolygon, v)
+		if west < east then
+			strip(v, -reach, west - SET)
+			strip(v, east + SET, reach)
 		else
-			strip(u, -reach, reach)
+			strip(v, -reach, reach)
 		end
 	end
 end
@@ -515,10 +718,18 @@ local function register(parent: Instance)
 			for index, w in L.windows do
 				local anchor = L.cafes[index].anchor
 				if
-					(dy == 0 and a[2] == anchor[2] and math.abs(u - w.target[1]) < (w.width + D.RibWidth) / 2)
-					or (dx == 0 and a[1] == anchor[1] and math.abs(v - w.target[2]) < (w.width + D.RibWidth) / 2)
+					(
+						dy == 0
+						and a[2] == anchor[2]
+						and math.abs(u - w.target[1]) < (w.width + D.RibWidth) / 2 + D.CasingWidth
+					)
+					or (
+						dx == 0
+						and a[1] == anchor[1]
+						and math.abs(v - w.target[2]) < (w.width + D.RibWidth) / 2 + D.CasingWidth
+					)
 				then
-					start = w.clear[2] + D.Reveal
+					start = L.walkwayLevels.top + D.CasingHeight
 				end
 			end
 			N.boxAt(
