@@ -871,7 +871,7 @@ StreetLookData.SHOPKEEPERS = table.freeze({
 			.. "beige flats; porcelain skin",
 	}),
 	[SHOP.BOUTIQUE] = look(FEMALE_BUILD, {
-		name = "Narae",
+		name = "Jiwon",
 		role = SHOP.BOUTIQUE,
 		skin = SKIN.LIGHT_BEIGE,
 		scales = scales(0.97, 0.7, FEMALE_SHAPE),

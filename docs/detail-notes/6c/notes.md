@@ -309,7 +309,7 @@ The user kept the table at 7.39 x 3 (brief 25 answer 7).
     Glass-material part behind Glass.
   - It has six anchors, Featured1..6, with Index and Room, and a SHOP prompt on its west glass, its ObjectText
     `Kit.Profile.Display.FeaturedText` (FEATURED), as a boutique prompt's is its slot.
-- The clerk (`StreetLookData.SHOPKEEPERS.boutique`, "Narae") wears a black knit sweater and black straight-leg
+- The clerk (`StreetLookData.SHOPKEEPERS.boutique`, "Jiwon") wears a black knit sweater and black straight-leg
   trousers with black dress shoes. Garments have no turtleneck kind, so the knit stands in for one.
 - The runtime fill (`DalbitProfile/Displays.server.luau`, `DisplayRules`, `ProfileParts.display`, which moves to
   ReplicatedStorage.DalbitProfile on 6c-server):
