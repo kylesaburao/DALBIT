@@ -151,3 +151,7 @@ initial trial and do not certify subsequent corrections.
     cabinet, utility and walkway details. Check actual geometry cost alongside
     instance counts. Retain openings, material distinctions, accessible
     rack aisles and safe footing. Record measured savings and any compromises.
+
+16. The owner said “Ideally detail is not reduced - simply their representation is made smarter through techniques like union”.
+    Preserve visible detail, individual cable paths and fittings. Compare
+    close views as well as wide views when judging optimized representations.
