@@ -11,5 +11,6 @@ return table.freeze({
 	PinRadius = 0.025,
 	Ferrule = 0.08,
 	Bearing = 0.25, -- end bearings under the bridge
+	Newel = 0.8, -- solid shoulder at the head of each sloping guard
 	WebBays = 8, -- divisions in each operations cradle truss
 })

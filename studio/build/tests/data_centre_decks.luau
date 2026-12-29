@@ -74,6 +74,16 @@ for i, f in flights do
 	if i % 2 == 0 then
 		assert(f.top == flights[i - 1].bottom and f.bottom == 0, "rest to floor")
 		assert(f.finish == s[i - 1], "foot lands at apron")
+		local upper = flights[i - 1]
+		local path = Layout.guardPath(upper, f, D.Newel)
+		local direction = math.sign(f.finish - f.start)
+		assert(path[1][1] == upper.start + direction * D.Newel, "newel meets glass")
+		assert(path[1][2] > upper.bottom and path[1][2] < upper.top, "newel seats on slope")
+		assert(
+			path[2][1] == upper.finish and path[3][1] == f.start and path[2][2] == path[3][2],
+			"flat guard between slopes"
+		)
+		assert(path[4][1] == f.finish and path[4][2] == f.bottom, "guard at stair foot")
 	else
 		for _, r in A.walkwayDecks do
 			if r[4] > s[2] and r[2] < s[4] then

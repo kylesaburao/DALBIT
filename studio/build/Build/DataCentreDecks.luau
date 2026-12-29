@@ -25,6 +25,7 @@ local function promenade(parent: Instance, r: Rect)
 	if not alongU then
 		length, width = width, length
 	end
+	local inset = D.Grating
 	local function strip(
 		name: string,
 		s: number,
@@ -40,8 +41,8 @@ local function promenade(parent: Instance, r: Rect)
 		N.boxAt(
 			parent,
 			name,
-			r[1] + u,
-			r[2] + v,
+			r[1] + u + (if alongU then inset else 0),
+			r[2] + v + (if alongU then 0 else inset),
 			z,
 			ds,
 			dt,
@@ -51,10 +52,15 @@ local function promenade(parent: Instance, r: Rect)
 			if decor then DECOR else nil
 		)
 	end
-	if width <= D.Grating * 2 then
+	if width <= D.Grating * 2 or length <= WIDTH then
 		N.box(parent, "Threshold", r[1], r[2], BASE, r[3], r[4], TOP, P.Stainless)
 		return
 	end
+	-- Solid bearing plates close each grate at a transverse walk or a turn.
+	for _, start in { 0, length - inset } do
+		strip("Bearing", start - inset / 2, width / 2, (TOP + BASE) / 2, inset, width, TOP - BASE, P.Stainless, false)
+	end
+	length -= 2 * inset
 	strip("Spine", length / 2, width / 2, TOP - D.Plate / 2, length, width - 2 * D.Grating, D.Plate, P.Stainless, false)
 	local count = math.ceil(length / D.Pitch)
 	for _, offset in { 0, width - D.Grating } do
@@ -216,25 +222,12 @@ local function cradle(parent: Instance)
 			N.segment(parent, "Chord", u, ends[1], h, u, ends[2], h, D.Bearing, P.Grate, DECOR)
 		end
 		local bay = (ends[2] - ends[1]) / D.WebBays
-		for i = 1, D.WebBays do
-			local h0, h1 = bottom + D.Bearing, upper - D.Bearing
-			if i % 2 == 0 then
-				h0, h1 = h1, h0
-			end
-			N.segment(
-				parent,
-				"Web",
-				u,
-				ends[1] + bay * (i - 1),
-				h0,
-				u,
-				ends[1] + bay * i,
-				h1,
-				D.Ferrule,
-				P.Stainless,
-				DECOR
-			)
+		local path = {}
+		for i = 0, D.WebBays do
+			local h = if i % 2 == 0 then bottom + D.Bearing else upper - D.Bearing
+			table.insert(path, { N.xyz(u, ends[1] + bay * i, h) })
 		end
+		K.run(parent, "Web", path, { across = D.Ferrule / METRE, depth = D.Ferrule / METRE }, P.Stainless, DECOR)
 	end
 end
 
@@ -285,54 +278,17 @@ local function flight(parent: Instance, f: Layout.Flight)
 	local width = A.stairs[4] - A.stairs[2]
 	local v = (A.stairs[2] + A.stairs[4]) / 2
 	local slope = CFrame.Angles(0, 0, -math.atan(rise / run))
-	local function band(
-		name: string,
-		y: number,
-		offset: number,
-		w: number,
-		h: number,
-		finish: typeof(P.Grate),
-		decor: boolean
-	)
-		local frame = N.cf((f.start + f.finish) / 2, y, (f.top + f.bottom) / 2 + offset)
-		local p = N.boxAt(
-			parent,
-			name,
-			(f.start + f.finish) / 2,
-			y,
-			(f.top + f.bottom) / 2 + offset,
-			length,
-			w,
-			h,
-			0,
-			finish,
-			if decor then DECOR else nil
-		)
-		p.CFrame = frame * slope
-	end
 	-- One ramp per flight through the nosings. Feet never hit a riser lip.
 	local step = rise / f.steps
 	local going = run / f.steps
-	band("Slope", v, -D.Bar / 2, width, D.Bar, P.Invisible, false)
-	local rail = L.handrail - TOP
+	local center = (f.start + f.finish) / 2
+	local height = (f.top + f.bottom - D.Bar) / 2
+	local ramp = N.boxAt(parent, "Slope", center, v, height, length, width, D.Bar, 0, P.Invisible)
+	ramp.CFrame = N.cf(center, v, height) * slope
 	for i = 1, f.steps do
 		local h = f.top - (i - 0.5) * step
 		local x = f.start + (i - 0.5) * going
 		local depth = math.min(step, h)
-		for _, y in { A.stairs[2] + EDGE / 2, A.stairs[4] - EDGE / 2 } do
-			N.boxAt(
-				parent,
-				"StairGlass",
-				x,
-				y,
-				h + (rail - depth) / 2,
-				math.abs(going),
-				D.Glass,
-				rail + depth,
-				0,
-				P.Glass
-			)
-		end
 		N.boxAt(parent, "Tread", x, v, h - depth / 2, math.abs(going), width - 2 * EDGE, depth, 0, P.Grate, DECOR)
 		N.boxAt(
 			parent,
@@ -349,9 +305,60 @@ local function flight(parent: Instance, f: Layout.Flight)
 		)
 	end
 	for _, y in { A.stairs[2] + EDGE / 2, A.stairs[4] - EDGE / 2 } do
-		band("Waist", y, -step, EDGE, D.Plate, P.Grate, true)
-		band("Handrail", y, rail, D.Cap, D.Cap, K.Finish.CapRail, true)
+		N.tube(parent, "Waist", f.start, y, f.top - step, f.finish, y, f.bottom - step, EDGE / 2, P.Grate, DECOR)
 	end
+end
+
+-- The newel closes the return at the promenade. Stop the glass on a
+-- vertical face at both ends so that the rest meets the two slopes flush.
+local function stairGuard(parent: Instance, upper: Layout.Flight, lower: Layout.Flight, v: number)
+	local dir = math.sign(upper.finish - upper.start)
+	local s = A.stairs
+	local edge = if v < s[2] + EDGE then s[2] else s[4]
+	local outer = edge
+	for _, r in A.walkwayDecks do
+		if r[4] == edge and r[3] == A.landing[3] then
+			outer = r[2]
+		end
+	end
+	local path = Layout.guardPath(upper, lower, D.Newel)
+	N.box(
+		parent,
+		"LandingPost",
+		upper.start,
+		outer,
+		path[1][2] - D.Plate,
+		upper.start + dir * D.Newel,
+		v + math.sign(v - edge) * EDGE / 2,
+		L.handrail,
+		P.Stainless
+	)
+	local rail = L.handrail - TOP
+	local points = {}
+	local plumb = { abut = 0, across = K.Joint.UP }
+	local ends = { start = plumb, finish = plumb }
+	for i, p in path do
+		table.insert(points, { N.xyz(p[1], v, p[2] + rail) })
+		if i == 1 then
+			continue
+		end
+		local prev = path[i - 1]
+		local slope = (p[2] - prev[2]) / (p[1] - prev[1])
+		local cosine = 1 / math.sqrt(1 + slope * slope)
+		local x, y = N.xyz(p[1], v, 0)
+		local x1, y1 = N.xyz(prev[1], v, 0)
+		local high = rail - D.Cap / 2
+		local glass = { { N.xyz(prev[1], v, prev[2] + high / 2) }, { N.xyz(p[1], v, p[2] + high / 2) } }
+		K.run(
+			parent,
+			"StairGlass",
+			glass,
+			{ across = high * cosine / METRE, depth = D.Glass / METRE, normal = { y1 - y, x - x1, 0 } },
+			P.Glass,
+			ends
+		)
+	end
+	K.run(parent, "Handrail", points, { across = D.Cap / METRE, depth = D.Cap / METRE }, K.Finish.CapRail, ends)
 end
 
 local function stairs(parent: Instance)
@@ -378,20 +385,7 @@ local function stairs(parent: Instance)
 				)
 			end
 			for _, v in { s[2] + EDGE / 2, s[4] - EDGE / 2 } do
-				local high = f.top + L.handrail - TOP
-				N.boxAt(
-					parent,
-					"RestGlass",
-					(lo + hi) / 2,
-					v,
-					(high + f.top) / 2,
-					hi - lo,
-					D.Glass,
-					high - f.top,
-					0,
-					P.Glass
-				)
-				N.segment(parent, "RestRail", lo, v, high, hi, v, high, D.Cap, K.Finish.CapRail, DECOR)
+				stairGuard(parent, flights[i - 1], f, v)
 			end
 		end
 	end

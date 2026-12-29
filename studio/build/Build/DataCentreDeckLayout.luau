@@ -84,4 +84,16 @@ function Layout.flights(landing: Rect, stairs: Rect, height: number, maxRiser: n
 	return flights
 end
 
+-- U,height pairs at the newel, both ends of the rest and the stair foot.
+function Layout.guardPath(upper: Flight, lower: Flight, newel: number): { Rect }
+	local run = upper.finish - upper.start
+	local crest = upper.top - newel * (upper.top - upper.bottom) / math.abs(run)
+	return {
+		{ upper.start + math.sign(run) * newel, crest },
+		{ upper.finish, upper.bottom },
+		{ lower.start, lower.top },
+		{ lower.finish, lower.bottom },
+	}
+end
+
 return table.freeze(Layout)
