@@ -1,8 +1,8 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_joinery.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentreJoinery.luau studio/build/Build/DataCentreRounded.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_joinery.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentreJoinery.luau studio/build/Build/DataCentreRounded.luau studio/build/Build/DataCentreAppliances.luau
 -- Native unions retain the first operand's frame. Reconstruct each member's
 -- position after cloning so a displaced origin cannot hide behind a mock box.
-local kitSrc, nativeSrc, joinerySrc, roundedSrc = ...
+local kitSrc, nativeSrc, joinerySrc, roundedSrc, applianceSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local K = require("../Build/DataCentreKitRooms")
 local A = require("../Build/DataCentreLayout")
@@ -118,3 +118,48 @@ for _, at in K.Lounges[1].crescents do
 	end
 end
 print("PASS", #K.Lounges[1].crescents, "clad shells")
+
+-- Inspect the local assembly before its final pivot into each lounge.
+local native = table.clone(N)
+native.model = function(parent: Instance, name: string)
+	local m = N.model(parent, name)
+	m.PivotTo = function() end
+	return m
+end
+local appliances = Mock.load(applianceSrc, "Appliances", {
+	DataCentreNative = native,
+	DataCentreLight = require("../Build/DataCentreLightLayout"),
+	DataCentreKitRooms = K,
+	Circulation = {
+		sign = function()
+			return Mock.new("Part")
+		end,
+	},
+	DataCentreUnion = U,
+	DataCentreJoinery = J,
+})
+for i in K.Lounges do
+	local root = Mock.new("Model")
+	appliances.build(root, i, stock)
+	local dispenser = root:FindFirstChild("Dispenser")
+	local flap = dispenser:FindFirstChild("Bin")
+	local front = -base:PointToObjectSpace(flap.Position).Z + flap.Size.Z / 2
+	assert(flap.Color == N.P.Hood[2] and front * scale < K.MachineDepth / 2, "dark recessed return")
+	local rails = 0
+	for _, part in dispenser:GetChildren() do
+		if part.Name == "ReturnTrim" then
+			local y = -base:PointToObjectSpace(part.Position).Z
+			assert(
+				part.Color == N.P.Brass[2] and math.abs(y - part.Size.Y / 2 - front) < Kit.Detail.JOINT_TOL,
+				"unseated brass lip"
+			)
+			assert(
+				math.abs((y + part.Size.Y / 2) * scale - K.MachineDepth / 2) < tolerance,
+				"return trim projects into queue"
+			)
+			rails += 1
+		end
+	end
+	assert(rails == 4, "open return frame")
+end
+print("PASS", #K.Lounges, "recessed cup returns")

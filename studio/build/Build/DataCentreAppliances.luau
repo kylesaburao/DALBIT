@@ -75,6 +75,20 @@ local function service(m: Model, bay: K.Cafe, index: number)
 	N.boxAt(m, "DrawerPull", 0.325, face + S.VentLayer / 2, 0.609, 0.34, S.VentLayer, 0.024, 0, P.Brass, DECOR)
 end
 
+-- The return flap sits behind its brass lip, above the removable cassette.
+local function returnHatch(m: Model, split: number, bottom: number, sill: number)
+	local x, z = (split - HALF) / 2, (sill + bottom) / 2
+	local depth, lip = 0.032, 0.021
+	local face = FRONT - depth
+	N.box(m, "Bin", -HALF, -FRONT, bottom, split, face, sill, P.Hood)
+	local function corner(u: number, v: number)
+		return { N.xyz(x + u * 0.23, face + depth / 2, z + v * 0.09) }
+	end
+	local corners = { corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1) }
+	local section = { across = lip / N.MetresPerStud, depth = depth / N.MetresPerStud }
+	Kit.run(m, "ReturnTrim", corners, section, P.Brass, { closed = true, decor = true, CastShadow = false })
+end
+
 local function cabinet(m: Model, bay: K.Cafe, accent: N.Finish, moulds: Joinery.Stock)
 	local inner, foot, sill = HALF - 0.08, 0.09, TRAY - 0.13
 	local split = -0.29
@@ -97,12 +111,9 @@ local function cabinet(m: Model, bay: K.Cafe, accent: N.Finish, moulds: Joinery.
 		local x = (split + HALF) / 2 + i * (HALF - split) / S.Slats
 		return N.boxAt(m, "Slat", x, FRONT - 0.02, (sill + foot) / 2, 0.057, 0.04, sill - foot, 0, P.Oak, DECOR)
 	end)
-	-- Open return hatch above the removable cassette.
-	layer("Cassette", (split - HALF) / 2, 0, split + HALF, K.MachineDepth, foot, 0.39, P.Fin)
-	N.box(m, "Bin", -HALF, -FRONT, 0.39, split, 0, sill, P.Hood)
-	for _, x in { -HALF + 0.035, split - 0.035 } do
-		N.boxAt(m, "Cheek", x, FRONT / 2, (sill + 0.39) / 2, 0.07, FRONT, sill - 0.39, 0, P.Stainless)
-	end
+	local cassetteTop = 0.39
+	layer("Cassette", (split - HALF) / 2, 0, split + HALF, K.MachineDepth, foot, cassetteTop, P.Fin)
+	returnHatch(m, split, cassetteTop, sill)
 	layer("Belt", 0, 0, K.MachineWidth, K.MachineDepth, sill, TRAY - 0.035, P.Oak)
 	layer("DrainPan", 0, 0, K.MachineWidth, K.MachineDepth, TRAY - 0.035, TRAY, P.Grate)
 	N.box(m, "Liner", -inner, REAR, TRAY, inner, LINER, S.FasciaBottom, P.BlackStone)
