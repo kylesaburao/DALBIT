@@ -9,6 +9,7 @@ local Plan = require("../Plan")
 local A = require("../Build/DataCentreLayout")
 local Layout = require("../Build/DataCentreDeckLayout")
 local Screens = require("../Build/DataCentrePartitionLayout")
+local Crossings = require("../Build/DataCentrePartitionCrossings")
 local D = require("../Build/DataCentreKitDecks")
 local FrameKit = require("../Build/DataCentreKitFrame")
 local S = require("../Build/DataCentreKitSuspension")
@@ -499,17 +500,22 @@ local function checkPocket(run: Screens.Run, gate: Screens.Gate, side: number)
 			assert(face[name] == count, gate.code .. " missing " .. name .. " at skin")
 		end
 	end
+	local pins: { number } = {}
 	for _, part in root:FindFirstChild("Hangers"):GetChildren() do
 		if part.Name == "Suspension" then
 			local q = at:PointToObjectSpace(part.Position) * scale
 			if near(q.X, 0) then
 				assert(math.abs(q.Z) - D.Nut / 2 >= Screens.Drive, gate.code .. " hanger through drive")
+				for _, pin in pins do
+					assert(not near(q.Z, pin), gate.code .. " duplicate hanger")
+				end
+				table.insert(pins, q.Z)
 			end
 		end
 	end
 end
 local pockets = 0
-for _, run in Screens.runs do
+local function checkWalk(run: Screens.Run)
 	for _, gate in run.gates do
 		if gate.floor == A.walkwayLevels.top then
 			for _, side in { -1, 1 } do
@@ -519,6 +525,10 @@ for _, run in Screens.runs do
 		end
 	end
 end
+for _, run in Screens.runs do
+	checkWalk(run)
+end
+checkWalk(Crossings.north)
 print("PASS upper pocket rail pairs", pockets)
 
 -- Reconstruct the occupied rectangles from each union's first-operand

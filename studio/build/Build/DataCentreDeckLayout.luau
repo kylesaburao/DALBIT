@@ -2,6 +2,10 @@
 -- GUST U,V metres. Only exposed intervals get a balustrade. Stair mouths,
 -- doors, the room walls and the rotated core are reserved before rail placement.
 local Screens = require("./DataCentrePartitionLayout")
+local Crossings = require("./DataCentrePartitionCrossings")
+local WALK_SCREENS = table.clone(Screens.runs)
+table.insert(WALK_SCREENS, Crossings.north)
+table.freeze(WALK_SCREENS)
 local Layout = {}
 export type Rect = { number }
 export type Edge = { alongU: boolean, line: number, lo: number, hi: number, inward: number }
@@ -67,7 +71,7 @@ end
 -- Each crossing meets two exposed deck edges at the outer jamb stations.
 -- Keep the continuous edge below the deck for its channel and diffuser.
 local function screenLine(edge: Edge): number?
-	for _, run in Screens.runs do
+	for _, run in WALK_SCREENS do
 		if run.alongU == edge.alongU or run.line < edge.lo or run.line > edge.hi then
 			continue
 		end
