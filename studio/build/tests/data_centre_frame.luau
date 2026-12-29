@@ -1,0 +1,122 @@
+--!strict
+-- Run from the root:
+-- python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_frame.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentreFrame.luau
+local kitSrc, facadeSrc, commonSrc, nativeSrc, frameSrc = ...
+local Mock = require("../../context/tests/seoul_mock")
+local BuildingFrame = require("../BuildingFrame")
+local Layout = require("../Build/DataCentreLayout")
+local Details = require("../Build/DataCentreKitFrame")
+local Tower = require("../../context/SeoulPlanTowers4")
+local Kit = Mock.kit(kitSrc)
+local facade = Mock.load(facadeSrc, "Facade", { Kit = Kit })
+local common = Mock.load(commonSrc, "Common", { ["../Kit"] = Kit, Facade = facade })
+local native = Mock.load(
+	nativeSrc,
+	"Native",
+	{ ["../Kit"] = Kit, ["../BuildingFrame"] = BuildingFrame, Common = common, DataCentreLayout = Layout }
+)
+local frame = Mock.load(frameSrc, "Frame", { DataCentreNative = native, DataCentreKitFrame = Details })
+local root = Mock.new("Folder")
+frame.build(root)
+local parts = {}
+local count = 0
+for _, part in root:GetDescendants() do
+	if part:IsA("BasePart") then
+		assert(part.Anchored and part.Locked and part:GetAttribute(Kit.STRUCTURAL), part.Name .. " missing lock")
+		assert(math.min(part.Size.X, part.Size.Y, part.Size.Z) > 0, part.Name .. " degenerate")
+		count += 1
+		local list = parts[part.Name] or {}
+		table.insert(list, part)
+		parts[part.Name] = list
+	end
+end
+print("Frame parts", count)
+assert(#parts.Pier == #Layout.grid.U * #Layout.grid.V, "pier count")
+assert(#parts.HeadSeat == #Kit.Plan.COLS + 1, "BBQ bearings including cruciform")
+assert(#parts.EquipmentBearing == #Layout.rows, "equipment seats")
+assert(#parts.HangerSeat == #Layout.hangers, "room suspension")
+assert(#parts.Outlook == #Layout.windows, "outlook count")
+
+-- Existing lower post tops, independent of the new bearing table. Compare in
+-- world coordinates. Each shoe centre must bear on a distinct square post.
+local Context = require("../../context/ContextPlan")
+local posts = {}
+for _, row in Tower.Rows.Parts do
+	if
+		row[5] == Details.PostWidth
+		and row[6] == Details.PostWidth
+		and row[4] + row[7] / 2 + Context.GROUND_Z == Details.CapPostHead
+	then
+		table.insert(posts, row)
+	end
+end
+assert(#parts.PostShoe == #Details.postHeads(), "post shoe count")
+for _, p in parts.PostShoe do
+	local x, y, z = BuildingFrame.plateToWorld(Kit.Building, p.Position.X, -p.Position.Z, p.Position.Y)
+	local match: number? = nil
+	for i, row in posts do
+		if math.abs(x - row[2]) < row[5] / 2 and math.abs(z + row[3]) < row[6] / 2 then
+			match = i
+			break
+		end
+	end
+	assert(match ~= nil, "unsupported post")
+	assert(y - p.Size.Y / 2 == Details.CapPostHead, "post shoe bottom")
+	table.remove(posts, match)
+end
+local function upper(p: BasePart): (number, number, number)
+	local x, y, z = BuildingFrame.plateToWorld(Kit.Building, p.Position.X, -p.Position.Z, p.Position.Y)
+	local u, v = BuildingFrame.worldToPlate(Kit.GroundHall, x, y, z)
+	return (u - Kit.GroundHall.plateX) * native.MetresPerStud, (v - Kit.GroundHall.plateY) * native.MetresPerStud, y
+end
+local function near(x: number, y: number): boolean
+	return math.abs(x - y) < Kit.Detail.JOINT_TOL * native.MetresPerStud
+end
+for i, p in parts.Outlook do
+	local w = Layout.windows[i]
+	local u, v, h = upper(p)
+	local d = Details.Glass / 2
+	local a, b = w.opening[1], w.opening[2]
+	assert(
+		near(u, (a[1] + b[1]) / 2 - d * (b[2] - a[2]) / w.width)
+			and near(v, (a[2] + b[2]) / 2 + d * (b[1] - a[1]) / w.width),
+		"liner position"
+	)
+	assert(near(p.Size.X * native.MetresPerStud, w.width), "outlook width")
+	assert(near((h - p.Size.Y / 2 - Kit.DataCentre.MachineY) * native.MetresPerStud, w.clear[1]), "sill")
+	assert(near((h + p.Size.Y / 2 - Kit.DataCentre.MachineY) * native.MetresPerStud, w.clear[2]), "head")
+	assert(p.CanCollide and p.Transparency == 1, "outlook collision behind tower glass")
+end
+for _, p in parts.Pier do
+	local u, v = upper(p)
+	assert(near(p.Size.Y / 2, Kit.Plan.COL_R), "pier radius")
+	local match = false
+	for _, circle in Layout.circles do
+		if circle[4] == p.Parent.Name then
+			match = near(u, circle[1] :: number) and near(v, circle[2] :: number)
+		end
+	end
+	assert(match, "pier grid " .. p.Parent.Name)
+end
+print("PASS frame on existing tower posts, full pier grid and outlooks")
+
+local function hasSeat(u: number, v: number): boolean
+	local point = native.cf(u, v, Layout.heights.trusses[1] + Details.PinSeat).Position
+	for _, beam in parts.Channel do
+		local p = beam.CFrame:PointToObjectSpace(point)
+		if
+			math.abs(p.X) <= beam.Size.X / 2
+			and math.abs(p.Z) <= beam.Size.Z / 2
+			and math.abs(p.Y) <= beam.Size.Y / 2 + Kit.Detail.JOINT_TOL
+		then
+			return true
+		end
+	end
+	return false
+end
+for _, p in Layout.walkwayPins do
+	assert(hasSeat(p[1], p[2]), "walkway pin misses roof")
+end
+local apron = Kit.DataCentre.LocalApron
+assert(hasSeat(apron[1], apron[4]) and hasSeat(apron[3], apron[4]), "lift apron pick-ups")
+print("PASS suspension coverage")

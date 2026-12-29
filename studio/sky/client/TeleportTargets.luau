@@ -51,6 +51,20 @@ local STRING, NUMBER = "string", "number"
 local SPACE = "%s" -- a key is one word
 local GROUP_JOIN = "." -- between a group's id and a tower's, the id of the tower's own group
 
+-- Keep the parallel chip lists in step. A planned house floor is a
+-- destination only when the server has its lobby. Other groups are independent.
+function TeleportTargets.available(published: Published, house: string, floors: { string }): Published
+	local out: Published = { keys = {}, labels = {}, groupOf = {} }
+	for i, key in published.keys do
+		if published.groupOf[i] ~= house or table.find(floors, key) ~= nil then
+			table.insert(out.keys, key)
+			table.insert(out.labels, published.labels[i])
+			table.insert(out.groupOf, published.groupOf[i])
+		end
+	end
+	return out
+end
+
 function TeleportTargets.groups(
 	keys: { string },
 	labels: { string },

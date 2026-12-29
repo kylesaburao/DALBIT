@@ -1,0 +1,87 @@
+--!strict
+-- GUST U,V metres. Only exposed intervals get a balustrade. Stair mouths,
+-- doors, the room walls and the rotated core are reserved before rail placement.
+local Layout = {}
+export type Rect = { number }
+export type Edge = { alongU: boolean, line: number, lo: number, hi: number, inward: number }
+export type Flight = { start: number, finish: number, top: number, bottom: number, steps: number }
+
+function Layout.bounds(points: { Rect }): Rect
+	local r = { math.huge, math.huge, -math.huge, -math.huge }
+	for _, p in points do
+		r[1], r[2] = math.min(r[1], p[1]), math.min(r[2], p[2])
+		r[3], r[4] = math.max(r[3], p[1]), math.max(r[4], p[2])
+	end
+	return r
+end
+
+-- Key shared edges at the millimetre because study corners include yaw roundoff.
+local function key(x: number): number
+	return math.round(x * 1000)
+end
+
+local function side(out: { Edge }, r: Rect, axis: number, inward: number, all: { Rect })
+	local other = 3 - axis
+	local line = r[if inward == 1 then other else other + 2]
+	local cuts: { Rect } = {}
+	for _, neighbor in all do
+		if key(neighbor[if inward == 1 then other + 2 else other]) == key(line) then
+			table.insert(cuts, { neighbor[axis], neighbor[axis + 2] })
+		end
+	end
+	table.sort(cuts, function(a, b)
+		return a[1] < b[1]
+	end)
+	local cursor, stop = r[axis], r[axis + 2]
+	local function add(limit: number)
+		if key(limit) > key(cursor) then
+			table.insert(out, { alongU = axis == 1, line = line, lo = cursor, hi = limit, inward = inward })
+		end
+	end
+	for _, cut in cuts do
+		add(math.min(stop, cut[1]))
+		cursor = math.max(cursor, cut[2])
+		if cursor >= stop then
+			return
+		end
+	end
+	add(stop)
+end
+
+function Layout.edges(decks: { Rect }, reserved: { Rect }): { Edge }
+	local all = table.clone(decks)
+	for _, r in reserved do
+		table.insert(all, r)
+	end
+	local out: { Edge } = {}
+	for _, r in decks do
+		for axis = 1, 2 do
+			side(out, r, axis, 1, all)
+			side(out, r, axis, -1, all)
+		end
+	end
+	return out
+end
+
+-- Keep the intermediate rest as deep as a clear aisle. Split the remaining
+-- footprint equally between the two slopes, preserving the house riser limit.
+function Layout.flights(landing: Rect, stairs: Rect, height: number, maxRiser: number, rest: number): { Flight }
+	local flights: { Flight } = {}
+	for _, sideIndex in { 1, 3 } do
+		local start, finish = landing[sideIndex], stairs[sideIndex]
+		local sign = math.sign(finish - start)
+		local mid = (start + finish) / 2
+		local steps = math.ceil(key(height) / (2 * key(maxRiser)))
+		table.insert(
+			flights,
+			{ start = start, finish = mid - sign * rest / 2, top = height, bottom = height / 2, steps = steps }
+		)
+		table.insert(
+			flights,
+			{ start = mid + sign * rest / 2, finish = finish, top = height / 2, bottom = 0, steps = steps }
+		)
+	end
+	return flights
+end
+
+return table.freeze(Layout)

@@ -1,7 +1,7 @@
 --!strict
 -- Who is staff, and the staff teleport (phase 5d, brief 13 section 5 item 6; Kit.Atmosphere.Staff), for
 -- ServerScriptService.DalbitSky.Sky's requests.
---   SkyStaff.start(Kit, remote, running, extra) -> Staff   (extra: the Seoul plan's targets SkyTeleports.extend added)
+--   SkyStaff.start(Kit, remote, running, extra, published) -> Staff   (extra: the Seoul plan's targets SkyTeleports.extend added)
 --     staff.mark(player): the one check, passing the place's owner (game.CreatorId when a user created it; the
 --       group's owner when a group did, read once at start) and any member of the community Staff.group
 --       (Player:IsInGroupAsync, kept per player for the session once it answers; a failed call passes no one, warns once
@@ -18,7 +18,7 @@
 --       with (Fade, Out) and their SkyPanel fades the screen to black over Panel.TeleportFadeOut; it waits that long,
 --       checks again, streams the spot in (RequestStreamAroundAsync; a failure warns and goes on), stands the
 --       character's root on it (PivotTo) and fires (Fade, In) whatever happened. Yields.
---     staff.floors: the keys a teleport may name: Kit.Atmosphere.Panel.Teleports' and extra's with a landing
+--     staff.floors: the keys a teleport may name: the published panel keys with a landing
 --       (TeleportTargets.landable; one without warns at start and is left out).
 --     staff.stop(): ends its connections.
 -- ModuleScript at ServerScriptService.DalbitSky.SkyStaff. Mirror of studio/sky/SkyStaff.luau in the project folder.
@@ -91,7 +91,8 @@ function SkyStaff.start(
 	Kit: KitApi,
 	remote: RemoteEvent,
 	running: () -> boolean,
-	extra: { SkyTeleports.Landing }
+	extra: { SkyTeleports.Landing },
+	published: string
 ): Staff
 	local A, L = Kit.Atmosphere, Kit.Lifts
 	local ownerId = readOwner()
@@ -179,10 +180,9 @@ function SkyStaff.start(
 			spots[t.key] = t.teleport
 		end
 	end
-	local keys = string.split(A.Panel.Teleports, LIST_SEPARATOR)
+	local keys = if published == "" then {} else string.split(published, LIST_SEPARATOR)
 	for _, landing in extra do
 		spots[landing.key] = landing.teleport
-		table.insert(keys, landing.key)
 	end
 	local floors, unplaced = TeleportTargets.landable(keys, spots)
 	if #unplaced > 0 then
