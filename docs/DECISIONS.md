@@ -19,6 +19,15 @@ consolidated result is `studio/Workspace.README.lua`.
 - **7 (recommended).** The owner approved detached union and nested model
   movement support in the offline Building mock only. Actual CSG requires
   Studio verification.
+- **8.** The owner chose open grating across the full width of all suspended
+  walks, including turns, crossings, bridge links and the lift approach.
+  Narrow supports carry the bars. Only the separate rooms and lounges retain
+  solid floors. Any surface needed solely for avatar footing is invisible.
+- **9 (recommended).** Local illumination is approved inside the data centre.
+  Retain global Lighting, the sky cycle, shared presets, Palette and Finish.
+- **10–11.** Repair differences against the six studies in the original
+  construction pass. The floor study governs spacing and the close-ups govern
+  hardware. The director assigns further detail beyond those studies separately.
 - **Construction.** The upper grid follows GUST, with the passenger core
   turned 30 degrees from it. The local shuttle occupies the pocket beside
   the east stair. The east foot ends at U 11.75 m so a 12-stud route passes
