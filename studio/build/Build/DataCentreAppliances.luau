@@ -14,8 +14,8 @@ local S = K.Station
 local TRAY, HEAD, CROWN = S.Tray, S.Head, S.FasciaBottom + S.HeaderHeight
 local OUTLET, LINER, REAR = S.Outlet, S.Liner - FRONT, S.RearSetback - FRONT
 local SIDES = table.freeze({ -1, 1 })
-local INK = table.freeze({ plate = P.Grate, color = P.Ceramic })
-local BRONZE = table.freeze({ plate = P.Fin, color = P.Ceramic })
+local INK = table.freeze({ plate = P.Grate, color = P.Ceramic, light = K.PlateLightInfluence })
+local BRONZE = table.freeze({ plate = P.Fin, color = P.Ceramic, light = K.PlateLightInfluence })
 local NAME = table.freeze({ pipe = "Supply", band = "Band", grip = "Grip", cap = "Cap", cup = "Cup" })
 
 -- Reuse the house bilingual plate builder, moving its flush face from plate

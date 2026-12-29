@@ -5,6 +5,7 @@
 local kitSrc, nativeSrc, wallsSrc, liftsSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local Kit = Mock.kit(kitSrc)
+local Rooms = require("../Build/DataCentreKitRooms")
 local L = Kit.Lifts
 local bank = L.Shuttle
 local d = bank.doors
@@ -31,6 +32,7 @@ Kit.chunk = function(name: string)
 	return model, flush
 end
 local signs: { [string]: string } = {}
+local shuttles = 0
 local walk = L.Floors[L.Narae].level
 local machine = walk - (Kit.DataCentre.WalkY - Kit.DataCentre.MachineY)
 local function sign(
@@ -42,10 +44,16 @@ local function sign(
 	_out: number,
 	z: number,
 	_w: number,
-	text: string
+	text: string,
+	_line: number,
+	opts: { light: number? }?
 )
 	if parent.Name == "LiftFront" then
 		assert(z >= walk and name == "LiftLegend", "sign on blind machine wall")
+		assert(opts == nil or opts.light == nil, "upper legend uses house lighting")
+	else
+		assert(name == "ShuttleAccess" and opts ~= nil and opts.light == Rooms.PlateLightInfluence, "shuttle lettering")
+		shuttles += 1
 	end
 	signs[parent.Name .. name] = text
 end
@@ -53,12 +61,14 @@ end
 local fixtures = { Cove = "Cove" }
 local builder = Mock.load(liftsSrc, "Lifts", {
 	DataCentreNative = native,
+	DataCentreKitRooms = Rooms,
 	DataCentreLight = { Fixture = fixtures },
 	Walls = walls,
 	Core = { floor = function() end },
 	Circulation = { lobby = function() end, sign = sign },
 })
 builder.build(root)
+assert(shuttles == 2 and Rooms.PlateLightInfluence < Kit.Detail.WORDMARK_LIGHT, "both local landing plates")
 local tol = Kit.Detail.JOINT_TOL
 local doors = 0
 for key, floor in bank.floors do

@@ -145,12 +145,19 @@ native.model = function(parent: Instance, name: string)
 	m.PivotTo = function() end
 	return m
 end
+local legends, rearLegends = 0, 0
 local appliances = Mock.load(applianceSrc, "Appliances", {
 	DataCentreNative = native,
 	DataCentreLight = require("../Build/DataCentreLightLayout"),
 	DataCentreKitRooms = K,
 	Circulation = {
-		sign = function()
+		sign = function(parent, name, _axis, _at, _c, _out, _z, _w, _text, _line, opts)
+			assert(parent.Name == "Dispenser" and name == "Legend", "machine sign owner")
+			assert(opts.light == K.PlateLightInfluence, "machine lettering")
+			legends += 1
+			if opts.plate == N.P.Fin then
+				rearLegends += 1
+			end
 			return Mock.new("Part")
 		end,
 	},
@@ -158,8 +165,10 @@ local appliances = Mock.load(applianceSrc, "Appliances", {
 	DataCentreJoinery = J,
 })
 for i in K.Lounges do
+	legends, rearLegends = 0, 0
 	local root = Mock.new("Model")
 	appliances.build(root, i, stock)
+	assert(legends == 5 and rearLegends == 1, "four front plates and a rear sign per machine")
 	local dispenser = root:FindFirstChild("Dispenser")
 	local flap = dispenser:FindFirstChild("Bin")
 	if i == 1 then

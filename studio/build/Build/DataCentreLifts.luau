@@ -3,6 +3,7 @@
 -- on the upper grid. LiftBanks owns all live leaves, cars and controls.
 -- The parent is Building.DataCentre.Lifts, before Build.onFrame.
 local N = require("./DataCentreNative")
+local Rooms = require("./DataCentreKitRooms")
 local Fixture = require("./DataCentreLight").Fixture
 local Core = require("./Core")
 local Circulation = require("./Circulation")
@@ -252,7 +253,7 @@ local function portal(lobby: Instance, z: number, high: number, legend: string)
 		d.door,
 		legend,
 		detail.SIGN_LINE,
-		{ plate = N.P.Charcoal, color = N.P.Ceramic }
+		{ plate = N.P.Charcoal, color = N.P.Ceramic, light = Rooms.PlateLightInfluence }
 	)
 end
 

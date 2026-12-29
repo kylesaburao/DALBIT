@@ -16,6 +16,8 @@ export type Cafe = {
 	tables: { Point },
 }
 
+-- Shuttle and dispenser lettering stays readable between local spotlights.
+KitRooms.PlateLightInfluence = 0.4
 KitRooms.SofaY = 2.99
 KitRooms.SofaOffset = 0.41
 KitRooms.SeatDepth = 0.66
