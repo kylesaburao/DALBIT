@@ -97,3 +97,22 @@ Play evidence, deviations and unresolved items.
     item 1, retaining the floor study for spatial layout and the close-ups for
     equipment detail. Items 5 and 8 govern the lift and walk surfaces. Item 2
     stays deferred.
+
+11. Further physical detail, after the original builders finish.
+    The owner said “Once the original builders are done, use a new wave of astra 6.3 high agents to add FURTHER detail to what was described in the blender.”
+    The original implementers finish the reference corrections at medium.
+    For the subsequent detail work, launch fresh implementers with model
+    gpt-6.3-astra, reasoning_effort high and fork_turns none. This supersedes
+    the medium setting for the new wave only. The director releases that
+    work separately. Record additions beyond the six studies apart from
+    repairs. Preserve the route, floor plan, lift decisions and open grating.
+    Keep in-game AI and drink gameplay deferred.
+
+## Reference checks
+
+The first TestPlace2 interior used revision 9bc283351. The comparison with
+the pinned scenes covers [the hall](../reviews/91-blender-hall.md),
+[racks and plant](../reviews/91-blender-racks.md),
+[rooms](../reviews/91-blender-rooms.md) and
+[lighting](../reviews/91-blender-light.md). These reports describe the
+initial trial and do not certify subsequent corrections.
