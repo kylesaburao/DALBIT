@@ -36,3 +36,27 @@ The player called a passenger lift at 151, boarded with PlayKit and reached
 the local lift W to R in four seconds and walked along B16 at Y 107.8.
 No game errors were reported. The tester corrected a viewport argument
 error in the test harness. The run ended in Edit.
+
+## Isolating the walkway and rack costs
+
+The owner noticed lag with the grating in view. In the same attached
+round-two interior, the tester temporarily removed just the 6,744 visible
+bars and ties, the Racks group, or both. Each view used a 70° field of view,
+one second to settle and the same 12-frame median procedure. The camera
+position and look vector had zero measured drift. The second view looks
+through a grate from (14,−28.6,6.95) toward (15,−28.6,5.25).
+
+| State in test order | Across hall ms | Hall triangles | Above grate ms | Above grate triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Both visible | 109.35 | 247,297,554 | 12.95 | 9,587,026 |
+| Hide bars and ties | 101.72 | 238,158,444 | 12.29 | 9,643,490 |
+| Hide racks only | 8.34 | 282,302 | 8.99 | 34,578 |
+| Hide both | 8.33 | 199,933 | 9.03 | 32,618 |
+| Restore both | 108.12 | 248,508,435 | 10.46 | 9,586,776 |
+
+Racks account for most of the cost across the hall. The change when hiding
+bars alone includes any difference in visibility of equipment behind them.
+The smaller overhead change falls within the variation between initial and
+restored samples. The diagnostic used static views in Edit. Continuous pans
+may have other costs. Camera, original parents and instance identities were
+verified after restoration.
