@@ -168,3 +168,10 @@ initial trial and do not certify subsequent corrections.
     six Blender scenes against the implementation, tracking individual
     components through the follow-up revision. Keep the Medium screenshot
     review separate. Record uncertain and unexamined details explicitly.
+    The owner added “Make sure it also looks at the roblox screenshots”.
+    Compare actual Edit and Play captures with the corresponding studies.
+
+19. The owner supplied a side elevation and said “The ops centre has rounded corners”.
+    Follow the reference through the curved corner glazing, layered steel
+    base and roof, oak edging and narrow light ribbons. Verify from the same
+    side and an oblique view. Preserve doorways and usable floor clearance.
