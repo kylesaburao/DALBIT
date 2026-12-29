@@ -1,7 +1,8 @@
 --!strict
 -- Edit-only CSG for same-finish, detached stock. Consume the input parts and return one
 -- unparented piece. The first part owns the name, finish, shadow and collision flags.
--- Detail uses box fidelity, so keep collision on separate simple stock for open shapes.
+-- Box fidelity is requested. GeometryService can return Hull instead. Open assemblies
+-- must use noncolliding decoration with separate simple stock for collision.
 local geometry = game:GetService("GeometryService")
 local OPTIONS = table.freeze({ SplitApart = false, CollisionFidelity = Enum.CollisionFidelity.Box })
 local CSG_TRIES = 2

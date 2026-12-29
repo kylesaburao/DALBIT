@@ -77,7 +77,7 @@ local function checkPack(groups: { R.Group }): number
 	return #packed
 end
 
-local function checkDetail(groups: { R.Group }, left: number, right: number)
+local function checkDetail(groups: { R.Group }, left: number, right: number, depth: number, height: number)
 	checkPack(groups)
 	for _, g in groups do
 		for _, p in g.parts do
@@ -85,16 +85,24 @@ local function checkDetail(groups: { R.Group }, left: number, right: number)
 			local a, b = extent(p.u, p.du, p.r, length)
 			local back, front = extent(p.v, p.dv, p.r, length)
 			local bottom, high = extent(p.h, p.dh, p.r, length)
-			assert(a >= left - epsilon and b <= right + epsilon, g.name .. " exceeds end allowance")
-			assert(back >= -R.Depth / 2 and front <= R.Depth / 2, g.name .. " crosses aisle line")
-			assert(bottom >= -epsilon and high <= top + epsilon, g.name .. " outside equipment height")
+			assert(a >= left - epsilon and b <= right + epsilon, g.name .. " exceeds reservation")
+			assert(back >= -depth / 2 and front <= depth / 2, g.name .. " exceeds bay")
+			assert(bottom >= -epsilon and high <= height + epsilon, g.name .. " outside equipment height")
 		end
 	end
 end
-for _, side in R.Sides do
-	local edge = side * R.End.PlateDepth
-	checkDetail(R.endTrim(side), math.min(edge, 0), math.max(edge, 0))
+local k = R.Plant
+local function bayRoom(area: { { number } }): number
+	return area[3][1] - area[1][1] - k.StandOff - k.BayWidth - R.Utility.Wall
 end
+for i, side in R.Sides do
+	local edge = side * R.End.PlateDepth
+	checkDetail(R.endTrim(side), math.min(edge, 0), math.max(edge, 0), R.Depth, top)
+	local space = -side * (bayRoom(Plan.plant[R.Feed[i]]) - k.Skin)
+	checkDetail(R.switchFace(-side), math.min(space, 0), math.max(space, 0), k.Width, R.PlantTop)
+end
+checkDetail(R.pumpTrim(), -k.BayWidth + k.Wheel, bayRoom(Plan.plant.Cooling) - k.Wheel, k.PumpPitch, R.PlantTop)
+assert(k.Pumps * k.Panel <= k.BayWidth - k.CartWidth / 2, "Lead bins overlap trolley")
 
 local parts = 0
 local families: { [string]: number } = {}
@@ -106,10 +114,12 @@ for _, kind in R.Kinds do
 		table.insert(groups, g)
 	end
 	local batches: { [string]: number } = {}
+	local finish: { [string]: string } = {}
 	local primitives = 0
 	for _, g in groups do
 		assert(#g.parts > 0, g.name)
 		batches[g.name] = #g.parts
+		finish[g.name] = g.finish
 		for _, p in g.parts do
 			primitives += 1
 			local length = math.sqrt(p.du ^ 2 + p.dv ^ 2 + p.dh ^ 2)
@@ -129,6 +139,8 @@ for _, kind in R.Kinds do
 	end
 	assert(batches.Separators == R.Drawers * (R.Ports + 1), "Comb gaps")
 	assert(batches.NumberPlates == R.Drawers, "Comb tag count")
+	assert(finish.SleevesA ~= finish.SleevesB, "Tap feeds are indistinguishable")
+	assert(finish.SleevesA == finish.Seals1 and finish.SleevesB == finish.Seals2, "Mismatched sleeve key")
 	for i = 1, R.Drawers do
 		assert(batches["Ivory" .. i] == 3 * batches["Accent" .. i], "Missing parallel strands")
 	end
@@ -148,7 +160,7 @@ for i, rect in Plan.rows do
 	local count = Plan.counts[i]
 	local run = R.run(rect, count)
 	assert(run.cheek > R.End.PlateDepth, "End plate projects beyond cheek")
-	checkDetail(R.station(top), -run.cheek, run.cheek)
+	checkDetail(R.station(top), -run.cheek, run.cheek, R.Depth, top)
 	assert(math.abs(run.start + count * R.Pitch - run.stop) < epsilon, "Pitch leaves a gap at row end")
 	assert(math.abs(run.middle - R.Depth / 2 - rect[2]) < epsilon, "Rear depth mismatch")
 	assert(math.abs(run.middle + R.Depth / 2 - rect[4]) < epsilon, "Front depth mismatch")

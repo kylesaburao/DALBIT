@@ -29,6 +29,8 @@ R.End = table.freeze({
 	Heel = 0.14,
 	Jacket = 0.026,
 	Elbow = 0.038,
+	PullInset = 0.135,
+	Legend = "나래  NARAE   /   바람  GUST",
 })
 R.StoragePeriod = 8
 R.NetworkPeriod = 16
@@ -54,6 +56,9 @@ R.Plant = table.freeze({
 	CartHeight = 0.85,
 	CartWidth = 0.9,
 	CartLength = 1.5,
+	DialDivisions = 8,
+	Spokes = 6,
+	Stops = 2,
 })
 export type Piece = { u: number, v: number, h: number, du: number, dv: number, dh: number, r: number? }
 export type Group = { name: string, finish: string, parts: { Piece } }
@@ -86,6 +91,8 @@ local TUBES = 120
 R.First = 2.201
 R.MarkPitch = 16
 R.Finishes = table.freeze({ "Ceramic", "Brass" })
+-- Small ceramic insulators and cold-line collars carry the cool feed mark.
+R.Insulators = table.freeze({ "Celadon", "Brass" })
 R.Branch = 0.364
 R.Station = 2
 R.MaintenanceV = 0.59
@@ -219,7 +226,7 @@ local function thermal(groups: { Group })
 	local nut = batch(groups, "DryBreak", CASE)
 	local keepers = batch(groups, "Keepers", INK)
 	for i, main in R.Mains do
-		local band = batch(groups, "Seals" .. i, R.Finishes[i])
+		local band = batch(groups, "Seals" .. i, R.Insulators[i])
 		local x, y, z0 = main.x, main.y, main.height
 		local v = F + 0.027
 		pipe(steel, -R.Pitch / 2, y, z0, R.Pitch / 2, y, z0, R.End.Jacket)
@@ -260,12 +267,12 @@ local function overhead(groups: { Group }, top: number)
 	local body = batch(groups, "BusPlugs", CASE)
 	local ladder = batch(groups, "Ladder", STEEL)
 	local power = batch(groups, "DCFeeds", BLACK)
-	local bands = batch(groups, "Sleeves", BRASS)
 	local opticalBranch = batch(groups, "Breakouts", "Ceramic")
 	local ceramic = batch(groups, "TrunkWhite", "Ceramic")
 	local contrast = batch(groups, "TrunkAccent", BRASS)
 	local base = top - R.Rail
-	for _, side in R.Sides do
+	for i, side in R.Sides do
+		local bands = batch(groups, "Sleeves" .. R.Feed[i], R.Insulators[i])
 		local v = side * R.Shoulder
 		box(body, 0.05, v, base - 0.071, 0.32, 0.192, 0.142)
 		box(power, 0.05, v + 0.099, base - 0.071, 0.25, 0.017, 0.106)
@@ -459,7 +466,9 @@ function R.endTrim(side: number): { Group }
 	local light = batch(groups, "Brow", "Ceramic")
 	local inlay = batch(groups, "EdgeInlay", BRASS)
 	local grip = k.PlateDepth - R.Grip
-	local y = side * (half - k.Border)
+	-- Keep the oak pull in front of the dark slats, clear of the matching
+	-- oak reveal so both the handle and the full-height edge read end-on.
+	local y = side * (half - k.PullInset)
 	local x = side * k.Tongue / 2
 	box(cap, x, 0, k.Heel / 2, k.Tongue, R.Depth - 2 * k.Border, k.Heel)
 	box(oak, side * (grip + R.Grip / 2), y, base / 2, R.Grip, R.Grip, 2 * R.Shoulder + k.Ring)
@@ -467,6 +476,15 @@ function R.endTrim(side: number): { Group }
 		local v = s * (half - k.Border / 2)
 		box(oak, x, v, base / 2, k.Tongue, k.Border, base)
 		box(steel, side * (k.Tongue + grip) / 2, y, base / 2 + s * R.Shoulder, grip - k.Tongue, k.Border, k.Tongue)
+		box(
+			steel,
+			side * (k.PlateDepth - R.Grip / 2),
+			y,
+			base / 2 + s * (R.Shoulder + k.Ring / 2 + R.Plate / 2),
+			R.Grip,
+			R.Grip,
+			R.Plate
+		)
 		box(
 			inlay,
 			side * (k.Tongue + R.Plate / 2),
@@ -494,14 +512,18 @@ function R.endTrim(side: number): { Group }
 			base - k.Heel - 2 * k.Border
 		)
 	end
-	for _, main in R.Mains do
+	for i, main in R.Mains do
 		local u = k.Tongue + k.Elbow
+		local collar = if R.Insulators[i] == inlay.finish
+			then inlay
+			else batch(groups, "FloorGland" .. R.Feed[i], R.Insulators[i])
 		local add = path(steel, k.Jacket, 0, main.y, main.height)
 		arc(add, function(a)
 			return side * (k.Tongue + k.Elbow * math.sin(a)), main.y, main.height - k.Elbow * (1 - math.cos(a))
 		end, 4)
-		add(side * u, main.y, 0)
-		pipe(inlay, side * u, main.y, 0, side * u, main.y, k.Socket, k.Ring / 2)
+		local length = main.height - k.Elbow
+		add(side * u, main.y, length / 2)
+		pipe(collar, side * u, main.y, 0, side * u, main.y, math.min(length, k.Socket), k.Ring / 2)
 	end
 	return groups
 end
@@ -525,6 +547,75 @@ function R.station(top: number): { Group }
 		local z = if s > 0 then bottom - k.Tongue - R.Rim else R.Height
 		pipe(straps, 0, 0, z, 0, 0, z + R.Rim, k.Ring)
 		box(bars, 0, y, R.LadderHeight + k.Ring, k.Border, k.Tongue, k.Socket)
+	end
+	return groups
+end
+
+-- One switch cabinet's front, relative to its isolator. Printed identification
+-- stays on the separate panel below the analogue meter.
+function R.switchFace(sign: number): { Group }
+	local k = R.Plant
+	local groups: { Group } = {}
+	local sheet = batch(groups, "Exhaust", INK)
+	local dial = batch(groups, "Meter", "Black")
+	local scale = batch(groups, "Scale", STEEL)
+	local key = batch(groups, "Disconnect", if sign > 0 then STEEL else BRASS)
+	local pointer = batch(groups, "Pointer", BRASS)
+	local x, d, w = sign * k.Skin, sign * R.Plate, k.Width - k.Panel
+	box(dial, x / 2, 0, R.Height, k.Skin, w, k.Panel)
+	for tick = -k.Stops, k.Stops do
+		box(scale, x + d / 2, tick * k.Skin, R.Height, R.Plate, R.Rim, k.Skin)
+		if tick < k.Stops then
+			box(scale, x + d / 2, (tick + 0.5) * k.Skin, R.Height + k.Skin / 4, R.Plate, R.Plate, k.Skin / 2)
+		end
+	end
+	local axle = R.Height - k.Skin
+	pipe(pointer, x, 0, axle, x + 3 * d, 0, axle, R.Grommet)
+	pipe(pointer, x + 2 * d, 0, axle, x + 2 * d, sign * k.Skin, R.Height + k.Skin / 2, R.Plate)
+	for _, s in R.Sides do
+		box(sheet, x + d, s * (w - k.Skin) / 2, R.Height, R.Rim, R.Rim, k.Panel - R.Rim)
+		box(dial, x / 2, s * (k.Panel + k.Skin) / 2, R.Height / 2, k.Skin, k.Skin, k.Wheel)
+		box(scale, x + d, s * (k.Panel + k.Skin) / 2, R.Height / 2, R.Rim, k.Skin / 2, k.Skin / 2)
+		box(key, x, s * k.Wheel, k.BusHeight - k.Wheel, k.Skin, k.Skin / 2, k.Wheel * 2)
+	end
+	box(key, x / 2, 0, R.Height / 2, k.Skin, k.Panel, k.Skin)
+	for j = 1, k.Vents do
+		box(sheet, x / 2, 0, j * k.Skin + k.Skin, k.Skin, w, k.Skin / 2)
+	end
+	return groups
+end
+
+-- Handwheel on a distinct backplate, a pressure dial above and bolted
+-- motor flanges below. Origin at the axis of the pump on the floor.
+function R.pumpTrim(): { Group }
+	local k = R.Plant
+	local groups: { Group } = {}
+	local metal = batch(groups, "PumpRings", STEEL)
+	local ink = batch(groups, "GaugeFace", BLACK)
+	local marks = batch(groups, "Divisions", "Ceramic")
+	local pointer = batch(groups, "Needle", BRASS)
+	local z = R.Height / 2
+	local tap = z + 2 * k.Panel
+	local dial = tap + k.Panel
+	local x = k.Panel + k.Skin
+	pipe(ink, k.Panel, 0, dial, k.Panel + R.Plate, 0, dial, k.Skin)
+	for i = 0, k.DialDivisions do
+		local angle = (i / k.DialDivisions - 0.5) * 1.5 * math.pi
+		local y, h = math.sin(angle) * k.Skin, math.cos(angle) * k.Skin
+		pipe(marks, k.Panel + R.Plate, y, dial + h, k.Panel + R.Plate, y * 0.8, dial + h * 0.8, R.Plate / 2)
+	end
+	pipe(pointer, k.Panel + R.Rim, 0, dial - R.Grommet, k.Panel + R.Rim, k.Skin / 2, dial + k.Skin / 2, R.Plate)
+	pipe(pointer, k.Panel + R.Plate, 0, dial - R.Grommet, k.Panel + R.Rim * 2, 0, dial - R.Grommet, R.Rim)
+	pipe(ink, x, 0, tap, x + R.Rim, 0, tap, k.Flange)
+	pipe(metal, x + R.Rim, 0, tap, x + k.Skin / 2, 0, tap, k.Skin / 2)
+	for _, height in { k.Skin, z - R.Grommet } do
+		pipe(metal, 0, 0, height, 0, 0, height + R.Grommet, k.Wheel + R.Rim)
+	end
+	for i = 1, k.Spokes do
+		local angle = i * math.pi * 2 / k.Spokes
+		local v, h = math.sin(angle), math.cos(angle)
+		pipe(metal, x + R.Rim, 0, tap, x + R.Rim, v * k.Flange, tap + h * k.Flange, R.Rim)
+		pipe(ink, v * k.Pipe * 2, h * k.Pipe * 2, z, v * k.Pipe * 2, h * k.Pipe * 2, z + R.Rim, R.Rim)
 	end
 	return groups
 end

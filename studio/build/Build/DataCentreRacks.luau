@@ -64,7 +64,7 @@ local function assemble(groups: { R.Group }, cabinet: Model): Model
 end
 
 -- A face code is also visible from above, outside the busbars.
-local function code(plate: BasePart, id: string, side: Enum.NormalId)
+local function code(plate: BasePart, id: string, side: Enum.NormalId, subtitle: string?)
 	local d = Kit.Display
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "AssetCode"
@@ -80,7 +80,27 @@ local function code(plate: BasePart, id: string, side: Enum.NormalId)
 	label.FontFace =
 		Font.new(d.LabelFont, (assert(Enum.FontWeight:FromName(d.LabelFontWeight), "Missing label weight")))
 	label.TextColor3 = d.Led
-	Kit.fitLine(label, row - 2 * d.Unit * R.Ink.Padding, row)
+	local margin = d.Unit * R.Ink.Padding
+	if subtitle ~= nil then
+		-- The end signs face long cross aisles. Give the bilingual line its
+		-- own band above the inlay and keep the large row ID under the brow.
+		gui.MaxDistance = plate.Size.Z * R.Ink.UnitCount * 2
+		local width = 2 * margin
+		local band = Instance.new("TextLabel")
+		band.BackgroundTransparency = 1
+		band.Text = subtitle
+		band.FontFace = label.FontFace
+		band.TextColor3 = label.TextColor3
+		band.TextScaled = true
+		band.Size = UDim2.new(1, -width, 0, margin)
+		band.Position = UDim2.fromOffset(margin, row - margin - d.Unit)
+		band.Parent = gui
+		label.TextScaled = true
+		label.Size = UDim2.new(1, -width, 0, row - 2 * margin - 2 * d.Unit)
+		label.Position = UDim2.fromOffset(margin, margin)
+	else
+		Kit.fitLine(label, row - 2 * margin, row)
+	end
 	label.Parent = gui
 	gui.Parent = plate
 end
@@ -94,7 +114,7 @@ local function endPanel(parent: Instance, trim: Model, id: string, u: number, v:
 	local plate =
 		N.boxAt(parent, "Header", x, v, base + k.PlateHeight / 2, k.Tongue, R.Depth, k.PlateHeight, 0, P.Fin, DETAIL)
 	local face = if side > 0 then Enum.NormalId.Right else Enum.NormalId.Left
-	code(plate, id, face)
+	code(plate, id, face, R.End.Legend)
 	local endUnit = trim:Clone()
 	endUnit:PivotTo(N.cf(u + side * skin, v, 0))
 	endUnit.Parent = parent
@@ -284,7 +304,7 @@ local function build(parent: Instance, sample: boolean)
 		for index, rect in Plan.rows do
 			row(parent, index, rect, Plan.counts[index], templates, false)
 		end
-		Plant.build(parent, code)
+		Plant.build(parent, code, assemble)
 	end
 	templates.station:Destroy()
 	for _, trim in templates.ends do
