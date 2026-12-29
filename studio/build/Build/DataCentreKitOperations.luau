@@ -2,8 +2,48 @@
 -- Operations fit-out in metres. Repeated reliefs use their mounting face as
 -- origin, so the same shop patterns fit every desk and both engineering islands.
 local K = require("./DataCentreKitRooms")
+local S = require("./DataCentreKitSuspension")
 
+export type Top = { width: number, depth: number, pad: number, inset: number, radius: number, offset: number }
 local O = {
+	Dispatch = table.freeze({ width = 3.15, depth = 0.99, pad = 3.025, inset = 0.875, radius = 0.122, offset = 0 }),
+	Engineering = table.freeze({
+		width = 3.338,
+		depth = 1.456,
+		pad = 3.21,
+		inset = 1.335,
+		radius = 0.15,
+		offset = -0.17,
+	}),
+	Inlay = 0.016,
+	WritingPad = 0.018,
+	TerminalWidth = 1.35,
+	TerminalDepth = 0.41,
+	TerminalHeight = 0.127,
+	TerminalY = 0.19,
+	MixerY = -0.318,
+	BridgePost = 1.455,
+	FeedOffset = 0.03,
+	FeedRadius = 0.026,
+
+	RaftWidth = 8.08 * S.Stretch,
+	RaftLength = 3.936,
+	RaftDepth = 0.163,
+	RaftLift = 8.674,
+	FinWidth = 7.97 * S.Stretch,
+	FinLength = 0.119,
+	FinDepth = 0.112,
+	FinLift = 8.555,
+	FinPitch = 0.155,
+	FinCount = 25,
+	CapLift = 8.552,
+	CapHeight = 0.118,
+	CapLength = 3.87,
+	ReturnWidth = 6.49 * S.Stretch,
+	ReturnLength = 1.17,
+	ReturnOffset = 6.605,
+	ReturnHeight = 0.14,
+	ReturnLift = 8.686,
 	BackDepth = 0.1,
 	BackInset = 0.024, -- room for an upholstered outer face inside the chair envelope
 	BackHeight = 0.66,
@@ -50,7 +90,7 @@ local O = {
 	DialOffset = 0.49,
 	DialRadius = 0.062,
 	DialGuard = 0.087,
-	PostSetback = 0.23,
+	PostSetback = 0.27,
 	HatchFace = 0.339,
 	HatchDepth = 0.008,
 	HatchTop = 0.54,
@@ -131,6 +171,37 @@ end
 
 local function block(b: Batch, x: number, y: number, z: number, w: number, d: number, h: number)
 	table.insert(b.blocks, { x = x, y = y, z = z, w = w, d = d, h = h })
+end
+
+-- Rafts use the measured U stretch. Caps satisfy both sides of the
+-- sawn ends and the four existing light strips sit directly under fins.
+function O.acoustic(ceiling: number): { Batch }
+	local backing, timber, strips = batch("Raft", "Black"), batch("Fin", "Oak"), batch("Slot", "Glow")
+	local cap = (O.RaftWidth - O.FinWidth) / 2
+	local seat = O.RaftLift + O.RaftDepth / 2 - O.Bead
+	for i = 1, K.DeskCount do
+		local y = (i - (K.DeskCount + 1) / 2) * K.DispatchPitch
+		block(backing, 0, y, O.RaftLift, O.RaftWidth, O.RaftLength, O.RaftDepth)
+		for _, s in { -1, 1 } do
+			block(timber, s * (O.FinWidth + cap) / 2, y, O.CapLift, cap, O.CapLength, O.CapHeight)
+			block(backing, s * O.FinWidth / 3, y, (seat + ceiling) / 2, 0.08, O.CapLength, ceiling - seat)
+		end
+		local half = (O.FinCount - 1) / 2
+		for j = -half, half do
+			local v = y + j * O.FinPitch
+			block(timber, 0, v, O.FinLift, O.FinWidth, O.FinLength, O.FinDepth)
+			if math.abs(j) == 3 or math.abs(j) == 10 then
+				block(strips, 0.38, v, O.FinLift - (O.FinDepth + O.Bead) / 2, 10.51, 0.09, O.Bead)
+			end
+		end
+	end
+	for _, side in { -1, 1 } do
+		local at = side * O.ReturnOffset
+		block(backing, 0, at, O.ReturnLift, O.ReturnWidth, O.ReturnLength, O.ReturnHeight)
+		local top = O.ReturnLift + O.ReturnHeight / 2 - O.Bead
+		block(backing, 0, at, (top + ceiling) / 2, O.ReturnWidth - 0.2, O.ReturnLength - 0.2, ceiling - top)
+	end
+	return { backing, timber, strips }
 end
 
 function O.jackX(column: number): number
