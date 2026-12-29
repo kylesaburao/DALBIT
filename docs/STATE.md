@@ -33,6 +33,10 @@ The attached TestPlace2 Edit trials used the same 1,694 cabinets in
 | Round four `a622930c7` | 63,238 | 45,884 | 164 |
 | Round five `c48f69a3e` | 63,576 | 45,955 | 181 |
 | Round six `05da22d87` | 63,577 | 45,955 | 182 |
+| Round seven `b9e519aed` | 63,577 | 45,955 | 182 |
+| Round eight `ad373ab11` | 63,608 | 45,955 | 182 |
+| Round nine `ce47f71ac` | 63,724 | 45,955 | 182 |
+| Round ten `188881759` | 71,855 | 46,592 | 182 |
 
 At `28f706cdd` the counts were Frame 3,096, Decks 3,467, Rooms 3,148,
 Lifts 694, Racks 52,482 and Lights 110. Union collision fidelity was Hull
@@ -76,9 +80,29 @@ At `05da22d87` the installed TestPlace2 counts matched the offline build.
 The root held 94,789 descendants, with 3,891 colliders, 7,578 structural
 locks and 131 seats. Of 182 lights, 59 cast shadows. These include 39
 of 128 aimed spots in Lights, four of 37 in Rooms and 16 of 17 in Lifts.
-The whole-place projection is 472,095 parts before runtime additions.
-Round-six evidence covers Edit and offline checks only. No MOONLIGHT
-rebuild or publication is recorded.
+Round seven changed the light response of 27 signs. Round eight restored
+the bridge guard and adjusted the W2 spot. The root then held 94,820
+descendants, 3,901 colliders and 7,609 structural locks.
+
+The round-nine Operations door swap brought the TestPlace2 Edit root to
+94,948 descendants, 3,897 colliders and 7,641 structural locks. The 131
+seats and 59 shadowed lights remained. All 84 moving parts were parked
+open. In Play the director crossed both entrances in both directions.
+The [trial notes](builders/b1.md) cover the occupied holds, north reversal
+and south sprint.
+
+At `188881759` TestPlace2 Edit matched the offline build. Network added
+8,121 parts including 637 unions. Opening the three plant transoms for
+four outlets added ten parts in Racks. The root held 103,091 descendants,
+3,907 colliders, 7,641 structural locks and 131 seats. Of 182 lights, 59
+cast shadows. Adding 45 tower parts and the round-ten interior to the
+survey gives a projection of 480,373 parts before runtime additions.
+No MOONLIGHT rebuild or publication is recorded.
+
+Round-ten Edit median frame intervals were 56.395 ms across the hall,
+56.287 ms looking in, 8.633 ms in the aisle, 8.893 ms looking out and
+68.405 ms in reverse. The reverse view drew 127,750,228 triangles in
+571 calls. Wide views remain expensive. No Play timing is implied.
 
 ## The live numbers
 

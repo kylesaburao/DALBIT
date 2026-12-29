@@ -9675,6 +9675,19 @@ Operations  Four steel hangers fork into the roof frame. Collars and
             engineering tables. The curved glazing follows the rounded
             steel and oak edges of the floor and roof. Keep both
             portals clear through the room.
+Doors       Rooms.Operations.Suspension holds NorthPortal and SouthPortal.
+            Each Atomic model opens at the centre. Trucks roll on the
+            header track. Clamps on opposite belt runs draw the marked
+            glass leaves past fixed guides to stops. Keep the sill flush.
+            Author and serve both doors open with noncolliding leaves.
+            BuildNames.OperationsDoor owns the tag and attributes.
+            Build.OnFrame preserves the portal-local open poses.
+            ServerScriptService.DataCentreDoors uses the shared
+            DataCentreDoor rules for approach from either side, hold
+            and reopening. DoorMotion gives an expiring signed arrival
+            time. DalbitShared.DataCentreDoorClient uses server time to
+            slide the trucks and leaves and turn the pulleys locally.
+            Missing or stale motion leaves the passage open.
 Walk        Use full-width open grating on every suspended walkway,
             including short runs, turns, junctions, crossings, bridge
             links, approaches and the lift apron (brief 91 item 8).
@@ -9684,6 +9697,8 @@ Walk        Use full-width open grating on every suspended walkway,
             infill, centre plates and underlying slabs. Use invisible
             collision only where needed for continuous footing.
             Operations and the lounges have separate floors.
+            Continue the bridge rails and bars beside the suspension
+            posts without narrowing either Operations entrance.
             Each stair descent has a rest between flights and a smooth
             walking slope through the visible treads.
 Rooms       Rooms furnishes Operations, the engineering tables below
@@ -9700,6 +9715,14 @@ Plant       Racks clones compute, network and storage cabinets from
             schedule. Keep the individual fibre paths in the grouped
             geometry. DataCentreRackPlant builds the feeds, switch
             banks and cooling equipment.
+Network     Building.DataCentre.Network carries two power busways,
+            an open fibre ladder and paired supply and return pipes
+            above the racks. DataCentreNetworkLayout defines the five
+            routes and branches to every run. DataCentreNetwork builds
+            the spans, fittings and identification bands. Its Supports
+            model hangs from walk ribs, lounge pans and roof steel.
+            DataCentreNetworkTerminals joins the plant outlets and row
+            mains. Keep aisle clearances and row numbers visible.
 Lights      For item 23, use DataCentreLight to aim local spotlights
             from carriers in Lights at controls, signs, selected rack
             faces, thresholds, crossings, stair flights, tables and
