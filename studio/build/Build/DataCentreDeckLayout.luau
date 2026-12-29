@@ -63,6 +63,19 @@ function Layout.edges(decks: { Rect }, reserved: { Rect }): { Edge }
 	return out
 end
 
+-- The north bridge wraps the hanger before reaching the rounded pan.
+-- Leave only the portal approach (1–2) and the slanted core (7–8) open.
+function Layout.lobbyEdges(p: { Rect }): { Edge }
+	return {
+		{ alongU = false, line = p[1][1], lo = p[1][2], hi = p[8][2], inward = 1 },
+		{ alongU = false, line = p[2][1], lo = p[2][2], hi = p[3][2], inward = -1 },
+		{ alongU = true, line = p[3][2], lo = p[3][1], hi = p[4][1], inward = 1 },
+		{ alongU = false, line = p[4][1], lo = p[5][2], hi = p[4][2], inward = 1 },
+		{ alongU = true, line = p[5][2], lo = p[5][1], hi = p[6][1], inward = 1 },
+		{ alongU = false, line = p[6][1], lo = p[6][2], hi = p[7][2], inward = -1 },
+	}
+end
+
 -- Keep the intermediate rest as deep as a clear aisle. Split the remaining
 -- footprint equally between the two slopes, preserving the house riser limit.
 function Layout.flights(landing: Rect, stairs: Rect, height: number, maxRiser: number, rest: number): { Flight }

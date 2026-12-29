@@ -419,6 +419,59 @@ assert(counts.Newel == counts.RestBearing and counts.Newel == counts.NewelFoot, 
 print("PASS deck parts", total, "guards", counts.Handrail, "joists", counts.JoistWeb)
 print("PASS ribs", ribs, "batches", counts.Ribs, "unions built", ribCalls)
 
+-- Probe the built collision line through both inside and outside turns
+-- around the hanger, up to the slanted core. Keep the portal clear.
+local function checkLobby(bridge: Instance)
+	local barriers: { BasePart } = {}
+	local corners, terminals = 0, 0
+	for _, part in bridge:GetChildren() do
+		if part.Name == "Guard" or part.Name == "Corner" then
+			assert(part:IsA("BasePart") and part.CanCollide, "unbacked lobby edge")
+			table.insert(barriers, part)
+			if part.Name == "Corner" then
+				corners += 1
+			end
+		elseif part.Name == "Terminal" then
+			terminals += 1
+		end
+	end
+	assert(#barriers == 10 and corners == 4 and terminals == 4, "lobby guard turns and ends")
+	local function blocked(u: number, v: number): boolean
+		local point = native.cf(u, v, A.walkwayLevels.top + D.RailLevels[2]).Position
+		for _, part in barriers do
+			local q = part.CFrame:PointToObjectSpace(point)
+			local d = part.Size / 2
+			local tol = Kit.Detail.JOINT_TOL
+			if math.abs(q.X) <= d.X + tol and math.abs(q.Y) <= d.Y + tol and math.abs(q.Z) <= d.Z + tol then
+				return true
+			end
+		end
+		return false
+	end
+	local p, r = A.northLanding, edge / 2
+	local path = {
+		{ p[2][1] - r, p[2][2] },
+		{ p[3][1] - r, p[3][2] + r },
+		{ p[4][1] + r, p[4][2] + r },
+		{ p[5][1] + r, p[5][2] + r },
+		{ p[6][1] - r, p[6][2] + r },
+		{ p[7][1] - r, p[7][2] },
+	}
+	for i = 2, #path do
+		local a, b = path[i - 1], path[i]
+		local du, dv = b[1] - a[1], b[2] - a[2]
+		local steps = math.ceil((math.abs(du) + math.abs(dv)) / r)
+		for j = 0, steps do
+			assert(blocked(a[1] + du * j / steps, a[2] + dv * j / steps), "gap in hanger return")
+		end
+	end
+	for u = -A.walkwayLevels.net / 2, A.walkwayLevels.net / 2, r do
+		assert(not blocked(u, p[1][2]), "blocked gallery entrance")
+	end
+	print("PASS lobby guard turns", corners, "terminals", terminals)
+end
+checkLobby(root:FindFirstChild("LobbyBridge"))
+
 -- Reconstruct the occupied rectangles from each union's first-operand
 -- pivot. Every field must reach the room perimeter with only the oak joints
 -- exposed, including rotated clones on the west and east elevations.

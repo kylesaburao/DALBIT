@@ -252,7 +252,7 @@ local function edgeInsert(parent: Instance, e: Edge)
 	insert.CanQuery = false
 end
 
-local function guard(parent: Instance, e: Edge)
+local function guard(parent: Instance, e: Edge, firstPost: boolean, lastPost: boolean)
 	local center = (e.lo + e.hi) / 2
 	local line = e.line + e.inward * EDGE / 2
 	local u, v = if e.alongU then center else line, if e.alongU then line else center
@@ -265,14 +265,19 @@ local function guard(parent: Instance, e: Edge)
 	N.boxAt(parent, "ShoeLip", u, v, low + D.ShoeLip / 2, length, EDGE, D.ShoeLip, yaw, P.Brass, DECOR)
 	N.boxAt(parent, "Guard", u, v, (low + high) / 2, length, D.Infill, high - low, yaw, P.Invisible)
 	local du, dv = if e.alongU then length / 2 else 0, if e.alongU then 0 else length / 2
-	-- Portal approaches terminate without a perpendicular guard. Capture
-	-- all four infill rails in a full-height post at either end of the run.
-	if not e.alongU and (e.hi == A.room[2] or e.lo == A.room[4]) then
-		for _, y in { e.lo + EDGE / 2, e.hi - EDGE / 2 } do
-			N.cylinder(parent, "Terminal", u, y, low + D.ShoeLip, L.handrail, EDGE / 2, P.Grate, DECOR)
-		end
+	-- Stop lobby tubes on post centres. The straight southern bridge
+	-- keeps its full-length rails flush with the landings.
+	local v0, v1 = v - dv, v + dv
+	local inset = if e.hi == A.room[2] then 0 else EDGE / 2
+	if firstPost then
+		N.cylinder(parent, "Terminal", u, v0 + EDGE / 2, low + D.ShoeLip, L.handrail, EDGE / 2, P.Grate, DECOR)
+		v0 += inset
 	end
-	rails(parent, u - du, v - dv, TOP, u + du, v + dv, TOP)
+	if lastPost then
+		N.cylinder(parent, "Terminal", u, v1 - EDGE / 2, low + D.ShoeLip, L.handrail, EDGE / 2, P.Grate, DECOR)
+		v1 -= inset
+	end
+	rails(parent, u - du, v0, TOP, u + du, v1, TOP)
 end
 
 -- Butt both guard runs against a common post at each turn. For an
@@ -280,6 +285,8 @@ end
 local function perimeter(parent: Instance, edges: { Edge })
 	for _, e in edges do
 		local run = table.clone(e)
+		local approach = not e.alongU and (e.hi == A.room[2] or e.lo == A.room[4])
+		local firstPost, lastPost = approach, approach
 		local strip = if belongs(e, A.walkwayDecks) then table.clone(e) else nil
 		for _, other in edges do
 			if e.alongU == other.alongU then
@@ -290,6 +297,11 @@ local function perimeter(parent: Instance, edges: { Edge })
 			end
 			if other.line ~= e.lo and other.line ~= e.hi then
 				continue
+			end
+			if other.line == e.lo then
+				firstPost = false
+			else
+				lastPost = false
 			end
 			if strip and belongs(other, A.walkwayDecks) then
 				-- The U strip runs through the turn, with V butted against it.
@@ -323,7 +335,7 @@ local function perimeter(parent: Instance, edges: { Edge })
 			end
 		end
 		if run.hi > run.lo then
-			guard(parent, run)
+			guard(parent, run, firstPost, lastPost)
 		end
 		if strip and strip.hi > strip.lo then
 			edgeInsert(parent, strip)
@@ -641,7 +653,6 @@ local function bridge(parent: Instance, stock: Stock)
 	grate(parent, stock, { left[1], left[2], right[1], right[2] }, TOP, true)
 	for _, p in { left, right } do
 		local inward = if p == left then 1 else -1
-		guard(parent, { alongU = false, line = p[1], lo = points[1][2], hi = p[2], inward = inward })
 		local x = p[1] + inward * D.Bearing / 2
 		N.boxAt(
 			parent,
@@ -657,7 +668,7 @@ local function bridge(parent: Instance, stock: Stock)
 			DECOR
 		)
 	end
-	guard(parent, { alongU = true, line = points[3][2], lo = points[3][1], hi = points[4][1], inward = 1 })
+	perimeter(parent, Layout.lobbyEdges(points))
 end
 
 -- Ribbed tread with a passive diffuser below the stainless nosing.
