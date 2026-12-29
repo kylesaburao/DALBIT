@@ -3,6 +3,7 @@
 -- on the upper grid. LiftBanks owns all live leaves, cars and controls.
 -- The parent is Building.DataCentre.Lifts, before Build.onFrame.
 local N = require("./DataCentreNative")
+local Fixture = require("./DataCentreLight").Fixture
 local Core = require("./Core")
 local Circulation = require("./Circulation")
 local Walls = require("./Walls")
@@ -68,6 +69,88 @@ local function plinth(parent: Instance, bottom: number, top: number)
 	flush(parent)
 end
 
+-- Collection 23, in metres along the house core's own south face. The
+-- machine-level lettering belongs to the architecture, above a blind wall.
+local function frontage(parent: Instance, bottom: number)
+	local front, flush = Kit.chunk("LiftFront")
+	local mid = (plan.CORE[1] + plan.CORE[3]) / 2
+	local face, scale = plan.CORE[2], data.MetresPerStud
+	local walk = N.Plan.walkwayLevels
+	local decor = { decor = true }
+	local function panel(
+		name: string,
+		x: number,
+		width: number,
+		near: number,
+		far: number,
+		low: number,
+		high: number,
+		finish: N.Finish
+	)
+		Kit.box(
+			front,
+			name,
+			mid + (x - width / 2) / scale,
+			face - far / scale,
+			bottom + low / scale,
+			mid + (x + width / 2) / scale,
+			face - near / scale,
+			bottom + high / scale,
+			finish,
+			decor
+		)
+	end
+	local pitch, width, outer = 0.231, 0.105, 6.961
+	local back, nose, crown = 0.041, 0.219, 9.32
+	-- Cut only fins reached by the diagonal bridge. The strip at either
+	-- guard includes the full projection of a fin past the face.
+	local landing = N.Plan.northLanding
+	local left = (N.xyz(landing[#landing][1], landing[#landing][2], 0) - mid) * scale
+	local right = (N.xyz(landing[#landing - 1][1], landing[#landing - 1][2], 0) - mid) * scale
+	local edge = (N.Plan.landing[3] - N.Plan.landing[1] - walk.net) / 2
+	local clearance = nose + edge
+	local fin, reveal = "OakFin", "Reveal"
+	for _, side in { -1, 1 } do
+		local guard = if side < 0 then left else right
+		local inner, outerEdge = 1.975, 7.175
+		local function backing(a: number, b: number, low: number, high: number)
+			panel(reveal, side * (a + b) / 2, b - a, 0, back, low, high, N.P.Charcoal)
+		end
+		backing(inner, outerEdge, 0, walk.lowest)
+		backing(inner, outerEdge, walk.handrail, crown)
+		backing(inner, math.abs(guard) - clearance, walk.top, walk.handrail)
+		backing(math.abs(guard) + clearance, outerEdge, walk.top, walk.handrail)
+		for i = 0, 21 do
+			local x = side * (outer - i * pitch)
+			if x * side - width / 2 > math.abs(guard) + clearance then
+				panel(fin, x, width, back, nose, 0, crown, N.P.Oak)
+			else
+				local notch = math.abs(x - guard) < clearance + width / 2
+				panel(fin, x, width, back, nose, 0, walk.lowest, N.P.Oak)
+				panel(fin, x, width, back, nose, if notch then walk.handrail else walk.top, crown, N.P.Oak)
+			end
+		end
+	end
+	local depth = 0.07
+	for _, level in { 0, walk.top } do
+		panel("LiftFascia", 0, 3.9, 0, depth, level + 3.32, level + 4.906, N.P.Charcoal)
+		panel(Fixture.Cove, 0, 3.9, depth, 0.15, level + 3.34, level + 3.38, N.P.Glow)
+		Circulation.sign(
+			front,
+			"LiftLegend",
+			"x",
+			mid,
+			face - depth / scale,
+			-1,
+			bottom + (level + 4.244) / scale,
+			3.2 / scale,
+			"G U S T     /     L I F T S",
+			0.23 / scale
+		)
+	end
+	flush(parent)
+end
+
 local function house(parent: Instance)
 	local floor = L.Floors[L.Narae]
 	local z = floor.level
@@ -75,6 +158,7 @@ local function house(parent: Instance)
 	local foot = z - detail.FINISH_T
 	local top = bottom + N.Plan.heights.trusses[2] / data.MetresPerStud
 	plinth(parent, bottom, foot)
+	frontage(parent, bottom)
 	local core = Core.floor(parent, L.NaraeCore, z, foot, top, wallBands(z, foot, top), {
 		south = { plan.CORE_DOOR },
 	}, detail.LOWER_LOBBY_SEED, L.Narae)
