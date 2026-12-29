@@ -74,6 +74,15 @@ for _, name in L.Fixture do
 	fixtureCount += 1
 end
 builder.build(area, room, lift)
+-- Broad pools stay below one third of the shared preset, while route
+-- and task lights retain the brighter accents at labels and desks.
+local function checkOutput(name: string, gain: number, areaLight: boolean)
+	if areaLight and name ~= names.stair and name ~= names.lift then
+		assert(gain <= 1 / 3, name .. " broad wash")
+	else
+		assert(gain >= 0.4, name .. " accent")
+	end
+end
 local total = 0
 for _, group in { area, room, lift } do
 	for _, p in group:GetChildren() do
@@ -81,7 +90,9 @@ for _, group in { area, room, lift } do
 		assert(light ~= nil and light:IsA("Light"), p.Name)
 		local spec = specs[light.Name]
 		assert(light.Brightness > 0 and light.Brightness < spec.Brightness, p.Name .. " dimmer")
-		assert(light.Range > 0 and light.Range <= spec.Range, p.Name .. " reach")
+		checkOutput(p.Name, light.Brightness / spec.Brightness, group == area)
+		local reach = math.min(spec.Range, L.Output[p.Name].reach / native.MetresPerStud)
+		assert(light.Range > 0 and light.Range == reach, p.Name .. " reach")
 		assert(
 			Kit.Light[light.Name].Brightness == spec.Brightness and Kit.Light[light.Name].Range == spec.Range,
 			"shared preset"

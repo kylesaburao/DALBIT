@@ -31,15 +31,15 @@ local function trim(gain: number, reach: number): Trim
 end
 local lantern = trim(0.45, 1.8)
 local Output: { [string]: Trim } = table.freeze({
-	[Name.day] = trim(0.64, 14.4),
-	[Name.machine] = trim(0.52, 5.7),
-	[Name.bench] = trim(0.44, 4.8),
-	[Name.aisle] = trim(0.46, 5.4),
-	[Name.under] = trim(0.36, 5.7),
+	[Name.day] = trim(0.32, 14.1),
+	[Name.machine] = trim(0.26, 5.1),
+	[Name.bench] = trim(0.22, 4.5),
+	[Name.aisle] = trim(0.23, 5.1),
+	[Name.under] = trim(0.18, 5.4),
 	[Name.stair] = trim(0.72, 10.8),
 	[Name.lift] = trim(0.55, 4.8),
-	[Name.canopy] = trim(0.30, 4.5),
-	[Name.room] = trim(0.38, 4.8),
+	[Name.canopy] = trim(0.15, 4.2),
+	[Name.room] = trim(0.19, 4.2),
 	[Fixture.Hanji] = lantern,
 	[Fixture.Opal] = lantern,
 	[Fixture.TaskLight] = trim(0.50, 2.4),
