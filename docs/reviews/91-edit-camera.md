@@ -79,3 +79,39 @@ The cross-hall median fell 52% with several simultaneous geometry and
 lighting changes. That leaves about 19 fps across a wide view. The owner
 noticed a substantial improvement in camera movement. These are short
 local observations in Studio. They cannot attribute savings to one change.
+
+## Temporary rack comparison · 62c13b5b4
+
+Separating the front, overhead and rear groups retained the input pieces.
+It added 12,018 instances and increased the number of minimum-thickness
+groups from 6,450 to 11,692. Those groups can differ from the intended
+geometry because Studio clamps thin dimensions to 15 mm at this scale.
+The alternate rack set was removed and the original was restored.
+
+| Camera | Control before test ms | Split groups ms | Split triangles |
+| --- | ---: | ---: | ---: |
+| Cross hall | 55.83 | 51.785 | 117,415,518 |
+| Reverse | 57.95 | 57.501 | 122,968,124 |
+
+The reverse view showed little change and the original cross-hall sample
+was already 52.918 ms. The observed gain was too small to justify the extra
+parts and clamping. The comparison used a temporary rack swap in Edit.
+
+## Round four · a622930c7 in TestPlace2
+
+The original grouped cabinets remain. The visible interior now has 63,238
+parts and 45,884 unions. A further 105 broad light sources were halved
+relative to round three. The 10 lounge canopies carry 44 recessed lines
+among 293 slats. The lower core retained the plain oak wall.
+
+| View | Frame ms | Scene triangles | Draw calls |
+| --- | ---: | ---: | ---: |
+| Cross hall | 47.191 | 106,257,495 | 467 |
+| Lounge looking in | 54.088 | 117,183,720 | 407 |
+| Lounge looking out | 8.354 | 23,366 | 76 |
+| Aisle | 9.136 | 1,698,190 | 110 |
+| Reverse | 57.983 | 126,993,422 | 517 |
+
+The wide reverse view and the view from inside the lounge remain expensive.
+Across-hall improvements do not generalize to all views. See the
+[matched camera grades](91-grade-4-edit.md) for remaining visual issues.
