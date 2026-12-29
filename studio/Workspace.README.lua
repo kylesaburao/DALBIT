@@ -9667,11 +9667,18 @@ Structure   Building.DataCentre.Frame takes the lower column heads and
             retains the restaurant bearing, +30 degrees on the upper
             grid. Lifts holds its lobby and the separate upper-grid
             shuttle shaft. The machine floor has no house landing.
-Walk        Decks builds the bridges, suspended pans and promenade,
-            guarding exposed edges. Each stair descent has a rest
-            between flights with a smooth walking slope through the
-            visible treads. Rooms furnishes Operations, the engineering
-            tables below and the lounges. W1 through W5 have dedicated
+Walk        Use full-width open grating on every suspended walkway,
+            including short runs, turns, junctions, crossings, bridge
+            links, approaches and the lift apron (brief 91 item 8).
+            Keep the view through the bars clear from above and below.
+            Retain narrow supports and edge guards. Leave out solid
+            infill, centre plates and underlying slabs. Use invisible
+            collision only where needed for continuous footing.
+            Operations and the lounges have separate floors.
+            Each stair descent has a rest between flights and a smooth
+            walking slope through the visible treads. Rooms furnishes
+            Operations, the engineering tables below and the lounges.
+            W1 through W5 have dedicated
             machines for coffee, cold brew, hot tea, cocoa and barley
             tea respectively. Terminals and machines are physical
             fixtures only. Lift service is independent of the assistant.
