@@ -1,0 +1,48 @@
+# Brief 91 — GUST data centre construction and lift access
+
+```text
+Preparation only. No place holder, construction release or live turn assigned.
+Read docs/BUILDER.md and docs/ops/rules.md. Follow docs/ops/codex.md.
+The owner said “All of your implementors must be astra 6.3 medium”.
+Launch every implementer with model gpt-6.3-astra, reasoning_effort medium
+and fork_turns none, including those delegated by a builder.
+
+1. Physical construction and essential scripts
+
+The owner said “Focus on physical construction first and mandatory scripting
+such as elevators, for the first phase.”
+
+The destination occupies the first full GUST volume above the BBQ. Include
+the structure, façade outlooks, machine floor and equipment, engineering
+tables, suspended operations room, bridges, stairs, five furnished lounges
+and physical self-service machines. Align the interior to GUST and retain
+the actual lift core bearing. Use native Parts, unions and stock materials.
+Keep Palette, Finish and Lighting unchanged.
+
+Include working passenger lift access both ways and the controls, doors and
+other behaviour required to use the space. Preserve existing destinations.
+Keep the route usable without NARAE. The director interprets the machines
+and terminals as physical fixtures here. New drink ordering and dispensing
+gameplay is outside this construction brief.
+
+The designer's docs/detail-notes/narae-data-centre-design.md and adjacent
+drawings are working references in the designer's checkout. The director
+will identify the accepted source revision before construction. Do not
+treat study counts as approved limits. Open details include lift stops,
+the perimeter supports, window openings and the playable stair.
+
+2. Later phase — in-game AI
+
+The owner said “Defer the feature work regarding the in-game AI to a later
+phase.” The director owns the later NARAE brief. Leave assistant dialogue,
+requests, confirmations, operational reporting, simulated demand and
+AI-driven displays out of phase one. No AI dependency for lift service.
+
+Verification when released
+Follow the plan checks, existing build gates and place-wide part cap.
+In Play, ride to the floor, use the public routes to reach the lounges and
+machine floor, and return by lift. Check existing lift service still works.
+Never change HttpEnabled. Never load code over HTTP.
+Report per docs/ops/merge-and-record.md, including revision, checks, counts,
+Play evidence, deviations and unresolved items.
+```

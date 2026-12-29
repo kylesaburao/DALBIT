@@ -1,5 +1,11 @@
 # Roadmap
 
+## GUST data centre
+
+[Brief 91](prompts/91-data-centre.md) covers physical construction and essential
+scripts, including passenger lift access. The director will take up the in-game
+AI features in a later phase. The design is in preparation.
+
 ## Priority one for the next session
 
 Plan, implement and verify fixes for the [26 December engineering audit](reviews/astra-persistent-4437a1708-20261226T054101Z/summary.md)
