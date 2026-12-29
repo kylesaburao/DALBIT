@@ -19,7 +19,15 @@ local Scope = require(shared:WaitForChild(MODULE.Scope)) :: ScopeApi
 local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
 
 local A = Names.Attr
-type Portal = { motion: typeof(Door.new(0)), clear: number, travel: number, enclosed: boolean, single: boolean }
+type Portal = {
+	motion: typeof(Door.new(0)),
+	clear: number,
+	travel: number,
+	enclosed: boolean,
+	single: boolean,
+	stair: typeof(Door.stair(nil, nil)),
+	turnDepth: number?,
+}
 local portals: { [Model]: Portal } = {}
 local scope = Scope.new()
 local timer: thread? = nil
@@ -68,7 +76,17 @@ local function add(inst: Instance)
 		return
 	end
 	local clear, travel = inst:GetAttribute(A.Clear), inst:GetAttribute(A.Travel)
-	if type(clear) ~= "number" or clear <= 0 or type(travel) ~= "number" or travel <= 0 then
+	local lengths, rise = inst:GetAttribute(A.Stair), inst:GetAttribute(A.Rise)
+	local depth = inst:GetAttribute(A.TurnDepth)
+	local stair = if typeof(lengths) == "Vector3" then Door.stair(lengths, rise) else nil
+	if
+		type(clear) ~= "number"
+		or clear <= 0
+		or type(travel) ~= "number"
+		or travel <= 0
+		or ((lengths ~= nil or rise ~= nil) and stair == nil)
+		or (depth ~= nil and (type(depth) ~= "number" or depth <= 0))
+	then
 		warn("DataCentreDoors: missing portal dimensions", inst:GetFullName())
 		return
 	end
@@ -78,6 +96,8 @@ local function add(inst: Instance)
 		travel = travel,
 		enclosed = inst:GetAttribute(A.Enclosed) == true,
 		single = inst:GetAttribute(A.Single) == true,
+		stair = stair,
+		turnDepth = depth,
 	}
 	if timer == nil then
 		scan()
