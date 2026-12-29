@@ -69,3 +69,7 @@ Play evidence, deviations and unresolved items.
 6. Additional test place. The owner said “I mean TestPlace2” after opening
    the second test place. Use TestPlace2 for full tower checks alongside
    TestPlace for the Building and lifts. The director coordinates both.
+7. Offline test support. The owner chose “Approve the test-only update (Recommended)”
+   for detached unions and nested part movement in
+   studio/gates/tests/build_mock_test.luau only. Keep the code-quality gate,
+   thresholds and exceptions unchanged. Verify actual geometry in Studio.
