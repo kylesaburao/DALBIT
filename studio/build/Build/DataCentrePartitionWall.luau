@@ -215,13 +215,14 @@ local function post(site: Site, side: number)
 			part(site, "Standard", piece, -W.Edge / 2, W.Edge / 2, IRON, true)
 		end
 	end
-	if not site.run.alongU and side < 0 then
-		if L.single(site.run) then
-			upright(W.SouthReturn + W.Post / 2, 0, L.Soffit)
-			table.insert(site.cuts, rect(W.SouthReturn, W.SouthReturn + W.Post, 0, L.Soffit))
-		end
-		-- The north standard lands on the N02 drive cap. Its south
-		-- counterpart lands on the offset return beside the rack.
+	if not site.run.alongU and math.sign(e) == side then
+		local edge = if side < 0 then W.SouthReturn else W.NorthReturn
+		local center = edge - side * W.Post / 2
+		upright(center, 0, L.Soffit)
+		table.insert(site.cuts, span(center, 0, L.Soffit))
+		upright(x, L.Soffit, L.Top)
+	elseif not site.run.alongU and side < 0 then
+		-- The north standard lands on the N02 drive cap.
 		upright(x, L.Soffit, L.Top)
 	else
 		upright(x, site.bounds.bottom, L.Top)

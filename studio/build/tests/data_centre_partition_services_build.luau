@@ -6,6 +6,7 @@ local Mock = require("../../context/tests/seoul_mock")
 local Layout = require("../Build/DataCentrePartitionLayout")
 local Services = require("../Build/DataCentrePartitionServiceLayout")
 local Network = require("../Build/DataCentreNetworkLayout")
+local Crossings = require("../Build/DataCentrePartitionCrossings")
 local S = Network.Service
 local K = Mock.kit(kitSrc)
 local N = Mock.load(nativeSrc, "Native", {
@@ -118,15 +119,26 @@ end
 
 local root = Mock.new("Model")
 dies = 0
-Mock.load(serviceSrc, "PartitionServices", modules).build(root)
+local service = Mock.load(serviceSrc, "PartitionServices", modules)
+service.build(root)
 local frames = root:GetChildren()[1]:GetChildren()
 local count, bolts, total = 0, 0, 0
-for _, run in Layout.runs do
+local runs = table.clone(Layout.runs)
+table.move(Crossings.runs, 1, #Crossings.runs, #runs + 1, runs)
+local existing = Mock.new("Model")
+local added: { Model } = {}
+for index, run in runs do
 	for _, group in Services.cassettes(run) do
 		local m = assert(table.remove(frames, 1))
+		if index <= #Layout.runs then
+			m.Parent = existing
+		else
+			table.insert(added, m)
+		end
 		local u, v = Layout.uv(run, group.station, 0)
 		local base = N.cf(u, v, group.height, if run.alongU then 0 else 90)
 		local rod = pickup(base, group.cut.hi - group.cut.lo)
+		assert(rod, "Missing pickup at " .. m.Name)
 		local profiles: { Profile } = {}
 		for _, line in group.lanes do
 			local entry = profile(group, line)
@@ -166,3 +178,27 @@ for _, run in Layout.runs do
 end
 assert(#frames == 0, "Unexpected cassette")
 print("PASS", count, "open bores", bolts, "bolts", total, "parts", dies, "union dies")
+
+-- Install into the original service root and compare every new piece
+-- with its counterpart in a complete construction pass.
+local old = existing:GetChildren()
+service.extensions(existing)
+local installed = existing:GetChildren()
+assert(#installed == #old + #added and #added > 0, "Wrong incremental cassette count")
+for i, part in old do
+	assert(installed[i] == part, "Existing sleeve replaced")
+end
+for i, frame in added do
+	local incremental = installed[#old + i]
+	assert(incremental.Name == frame.Name, "Wrong incremental cassette")
+	local actual = incremental:GetDescendants()
+	local expected = frame:GetDescendants()
+	assert(#actual == #expected, frame.Name)
+	for j, part in expected do
+		assert(actual[j].Name == part.Name, part.Name)
+		if part:IsA("BasePart") then
+			assert(actual[j].CFrame == part.CFrame and actual[j].Size == part.Size, part.Name)
+		end
+	end
+end
+print("PASS", #old, "intact", #added, "matching incremental cassettes")

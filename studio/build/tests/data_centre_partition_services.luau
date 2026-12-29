@@ -4,9 +4,13 @@
 local Layout = require("../Build/DataCentrePartitionLayout")
 local Services = require("../Build/DataCentrePartitionServiceLayout")
 local Network = require("../Build/DataCentreNetworkLayout")
+local Crossings = require("../Build/DataCentrePartitionCrossings")
 local graph = Network.build()
+local runs = table.clone(Layout.runs)
+table.move(Crossings.runs, 1, #Crossings.runs, #runs + 1, runs)
+local penetrated: { [Network.Span]: boolean } = {}
 local groups, covered = 0, 0
-for _, run in Layout.runs do
+for _, run in runs do
 	local cuts = Services.cuts(run)
 	local cassettes = Services.cassettes(run)
 	assert(#cuts == #cassettes, run.name)
@@ -25,6 +29,8 @@ for _, run in Layout.runs do
 			for _, lane in group.lanes do
 				if x == lane.station and p.h == lane.height and lane.id == s.id then
 					assert(not found[lane] and not matched and s.main, "Duplicate penetration")
+					assert(not penetrated[s], "Service registered across two adjoining wall sections")
+					penetrated[s] = true
 					found[lane], matched = true, true
 					covered += 1
 				end
@@ -36,7 +42,7 @@ for _, run in Layout.runs do
 		local cut = cuts[i]
 		assert(cut.lo >= run.lo and cut.hi <= run.hi and cut.top <= Layout.Top, run.name)
 		for _, gate in run.gates do
-			if math.abs(gate.station - group.station) < Layout.HalfHeader then
+			if cut.hi > gate.station - Layout.header(run, -1) and cut.lo < gate.station + Layout.header(run, 1) then
 				assert(cut.top < gate.floor or cut.bottom > gate.head + Layout.Drive, "Portal overlap " .. gate.code)
 			end
 		end
