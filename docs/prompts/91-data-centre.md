@@ -257,3 +257,14 @@ initial trial and do not certify subsequent corrections.
     at the actual doorways and protected services. Replace the open space
     below the side screens with solid wall and continuous skirting.
     Keep the existing rack layout, crossing access and overhead sightlines.
+
+30. The owner said “And extend them to the natural terminal point to the building structure that the wall projects into” and “The zones are contained regions”.
+    Continue each arm to actual building structure at both ends. Return
+    around obstructions where necessary. Close walk-around gaps at both
+    levels. Use working crossings on established routes. Preserve the
+    operations room, stair, lifts, cabinets, 8 m tops and exposed roof.
+
+31. The owner said “Add door at the ground level of data centre too”.
+    Provide functioning automatic crossings on the rack floor, including
+    access through the new continuations. Keep the lower passenger lift
+    blockout a finished, sign-free wall. Do not add a passenger stop there.
