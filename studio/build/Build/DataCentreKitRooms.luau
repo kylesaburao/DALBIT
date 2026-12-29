@@ -98,7 +98,6 @@ KitRooms.Station = table.freeze({
 	VentPitch = 0.036,
 	Slats = 15,
 })
-KitRooms.HangerRadius = 0.09
 KitRooms.Mullion = 0.12
 KitRooms.Glass = 0.045
 KitRooms.Roof = 0.46

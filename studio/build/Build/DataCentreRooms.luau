@@ -463,30 +463,26 @@ local function lounge(parent: Instance, index: number, moulds: Joinery.Stock)
 	m.Parent = parent
 end
 
-local function patch(m: Model, x: number, y: number)
-	N.boxAt(m, "PatchCabinet", x, y, WORK / 2, 1.37, 0.42, WORK, 0, P.Grate)
-	local face = y + 0.21
-	for j = 1, K.PatchRows do
-		local z = 0.12 + j * 0.1
-		N.boxAt(m, "StrainRelief", x, face + 0.02, z, 1.22, 0.04, 0.075, 0, P.Fin, DECOR)
-		for i = 1, K.PatchColumns do
-			local u = x + (i - (K.PatchColumns + 1) / 2) * 0.118
-			N.boxAt(m, "Jack", u, face + 0.052, z, 0.073, 0.024, 0.039, 0, P.Stainless, DECOR)
-			N.boxAt(m, "Socket", u, face + 0.07, z, 0.057, 0.012, 0.029, 0, P.Black, DECOR)
-			if j == K.PatchRows then
-				local finish = if i % 3 == 0 then P.Brass else P.CharcoalWool
-				N.tube(m, "Drop", u, face + 0.076, z, u, face + 0.19, z - 0.08, 0.011, finish, DECOR)
-				N.tube(m, "Tail", u, face + 0.19, z - 0.08, u, face + 0.19, 0.065, 0.011, finish, DECOR)
-			end
-		end
-	end
-	for _, h in { 0.08, 0.25 } do
-		N.boxAt(m, "Comb", x, face + 0.16, h, 1.13, 0.09, 0.035, 0, P.Fin, DECOR)
+local Ops = require("./DataCentreOperations")
+local O = require("./DataCentreKitOperations")
+local S = require("./DataCentreKitSuspension")
+local TRIM = table.freeze({ decor = true, CastShadow = false })
+local function patch(m: Model, x: number, face: number, die: Model)
+	N.boxAt(m, "PatchCabinet", x, face - O.PatchDepth / 2, WORK / 2, O.PatchWidth, O.PatchDepth, WORK, 0, P.Grate)
+	Ops.stamp(m, die, x, face, 0)
+	Ops.patchBase(m, x, face)
+	local z = O.jackZ(K.PatchRows)
+	local y, elbow = face + O.LeadPlane, z - O.LeadDrop
+	for i = 1, K.PatchColumns do
+		local u = x + O.jackX(i)
+		local finish = if i % 3 == 0 then P.Brass else P.CharcoalWool
+		N.tube(m, "Drop", u, face + O.JackFace, z, u, y, elbow, O.LeadRadius, finish, DECOR)
+		N.tube(m, "Tail", u, y, elbow, u, y, O.TrunkTop, O.LeadRadius, finish, DECOR)
 	end
 end
 
 local function mixer(m: Model, x: number, y: number)
-	N.boxAt(m, "InputWell", x, y, WORK + 0.012, 1.25, 0.4, 0.024, 0, P.Hood, DECOR)
+	N.boxAt(m, "InputWell", x, y, WORK + O.WellRise / 2, O.WellWidth, O.WellDepth, O.WellRise, 0, P.Hood, DECOR)
 	for i = 1, K.Faders do
 		local u = x - 0.54 + (i - 1) * 0.112
 		local v = y + 0.074 * math.sin(i * 4 + x)
@@ -506,157 +502,203 @@ local function mixer(m: Model, x: number, y: number)
 				0.078,
 				0.04,
 				0,
-				if i == j then P.Brass else P.Stainless,
+				if i == j then (if x < 0 then P.Brass else P.Celadon) else P.Stainless,
 				DECOR
 			)
 		end
 	end
-	for _, s in BOTH do
-		N.cylinder(m, "Selector", x + 0.49, y + s * 0.09, WORK + 0.024, WORK + 0.09, 0.062, P.Brass, DECOR)
-	end
+	Ops.dials(m, x, y)
 end
 
-local function keyboard(m: Model, x: number, y: number)
-	N.boxAt(m, "Keybed", x, y, WORK + 0.012, 0.451, 0.166, 0.024, 0, P.Hood, DECOR)
-	for row = 0, 4 do
-		for i = 0, 13 do
-			if row ~= 0 or i < 4 or i > 9 then
-				N.boxAt(
-					m,
-					"Keycap",
-					x + (i - 6.5) * 0.0305,
-					y + (row - 2) * 0.029,
-					WORK + 0.032,
-					0.027,
-					0.024,
-					0.016,
-					0,
-					if row % 3 == 0 then P.Fin else P.Grate,
-					DECOR
-				)
-			end
-		end
-	end
-	N.boxAt(m, "Space", x, y - 0.058, WORK + 0.032, 0.178, 0.024, 0.016, 0, P.Fin, DECOR)
+local function keyboard(m: Model, x: number, y: number, die: Model)
+	N.boxAt(m, "Keybed", x, y, WORK + O.Keybed / 2, O.KeyboardWidth, O.KeyboardDepth, O.Keybed, 0, P.Hood, DECOR)
+	Ops.stamp(m, die, x, y, WORK + O.Keybed)
 	N.boxAt(m, "TouchPad", x + 0.35, y, WORK + 0.011, 0.165, 0.164, 0.022, 0, P.Fin, DECOR)
 	N.cylinder(m, "Jog", x - 0.36, y, WORK, WORK + 0.035, 0.059, P.Brass, DECOR)
-	N.cylinder(m, "Knurl", x - 0.36, y, WORK + 0.035, WORK + 0.06, 0.056, P.Grate, DECOR)
+	N.cylinder(m, "Knurl", x - 0.36, y, WORK + 0.035, WORK + O.KnurlHeight, 0.056, P.Grate, DECOR)
+	N.boxAt(m, "JogIndex", x - 0.36, y + 0.031, WORK + O.KnurlHeight + 0.004, 0.01, 0.029, 0.008, 0, P.Ceramic, TRIM)
 end
 
-local function chair(m: Model, x: number)
-	pedestal(m, x, 0, H - CUSHION - 0.04, 0.26)
-	N.boxAt(m, "Shell", x, 0, H - CUSHION - 0.02, K.ChairWidth, K.ChairDepth, 0.04, 0, P.Walnut)
-	N.boxAt(m, SEAT, x, 0, H - CUSHION / 2, K.ChairWidth, K.ChairDepth, CUSHION, 0, P.OatmealLinen, SEATED)
-	N.boxAt(m, LABEL.back, x, -K.ChairDepth / 2 - 0.05, H + 0.2, K.ChairWidth, 0.1, 0.66, 0, P.Walnut)
-	N.boxAt(
-		m,
-		"Pad",
-		x,
-		-K.ChairDepth / 2 + 0.022,
-		H + 0.31,
-		K.ChairWidth - 0.08,
-		0.044,
-		0.33,
-		0,
-		P.OatmealLinen,
-		DECOR
-	)
+local function chair(m: Model, x: number, dies: Ops.Dies)
+	pedestal(m, x, 0, H - CUSHION - O.ChairSkirt, 0.26)
+	Ops.place(m, dies.chair, x, 0, H - CUSHION - O.ChairSkirt / 2)
+	Ops.place(m, dies.seat, x, 0, H - CUSHION / 2)
+	N.boxAt(m, SEAT, x, 0, H - CUSHION / 2, K.ChairWidth, K.ChairDepth, CUSHION, 0, P.Invisible, SEATED)
+	Ops.back(m, x, H)
 	for _, s in BOTH do
 		N.boxAt(m, "Arm", x + s * K.ChairWidth / 2, -0.11, H + 0.18, 0.052, 0.5, 0.06, 0, P.Oak, DECOR)
 	end
 end
 
-local function dispatch(m: Model, x: number, d: number)
-	keyboard(m, x, d - 0.31)
-	N.boxAt(m, "MonitorFoot", x, d + 0.15, WORK + 0.024, 0.48, 0.26, 0.048, 0, P.Fin, DECOR)
-	N.boxAt(m, "Upright", x, d + 0.15, WORK + 0.16, 0.12, 0.08, 0.224, 0, P.Stainless, DECOR)
-	N.boxAt(m, "Monitor", x, d + 0.15, WORK + 0.57, 2 * K.DispatchSeat, 0.078, 0.596, 0, P.Fin, DECOR)
-	N.boxAt(m, LABEL.screen, x, d + 0.101, WORK + 0.57, 2 * K.DispatchSeat - 0.05, 0.02, 0.54, 0, P.Water, DECOR)
-	chair(m, x)
+local function dispatch(m: Model, x: number, d: number, dies: Ops.Dies)
+	keyboard(m, x, d - 0.31, dies.keys)
+	local y, z = d + O.MonitorOffset, WORK + O.MonitorLift
+	local w = O.MonitorWidth
+	local stem = O.MonitorLift - O.MonitorHeight / 2 - O.MonitorFoot
+	N.boxAt(m, "MonitorFoot", x, y, WORK + O.MonitorFoot / 2, 0.48, 0.26, O.MonitorFoot, 0, P.Fin, DECOR)
+	N.boxAt(m, "Upright", x, y, WORK + O.MonitorFoot + stem / 2, 0.12, 0.08, stem, 0, P.Stainless, DECOR)
+	N.boxAt(m, "Monitor", x, y, z, w, O.MonitorDepth, O.MonitorHeight, 0, P.Fin, DECOR)
+	local face = y - (O.MonitorDepth + O.ScreenDepth) / 2
+	N.boxAt(m, LABEL.screen, x, face, z, w - 2 * O.ScreenBorder, O.ScreenDepth, O.ScreenHeight, 0, P.Black, DECOR)
+	N.boxAt(
+		m,
+		"Chin",
+		x,
+		face,
+		z - (O.ScreenHeight + O.Piping) / 2,
+		w - 2 * O.ScreenBorder,
+		O.ScreenDepth,
+		O.Piping,
+		0,
+		P.Brass,
+		TRIM
+	)
+	chair(m, x, dies)
 end
 
 -- A common power/cooling console. Instruments face the seats on its -y side.
-local function instrument(m: Model, x: number, y: number)
+local function instrument(m: Model, x: number, y: number, dies: Ops.Dies)
 	local panel = N.boxAt(m, "Terminal", x, y, WORK + 0.32, 0.76, 0.08, 0.39, 0, P.Fin, DECOR)
 	panel.CFrame *= CFrame.Angles(math.rad(-18), 0, 0)
-	local display = N.boxAt(m, LABEL.screen, x, y, WORK + 0.32, 0.71, 0.025, 0.34, 0, P.Water, DECOR)
+	local display = N.boxAt(m, LABEL.screen, x, y, WORK + 0.32, 0.71, 0.025, 0.34, 0, P.Black, DECOR)
 	display.CFrame = panel.CFrame * CFrame.new(0, 0, 0.0525 / SCALE)
 	N.boxAt(m, "Mount", x, y + 0.09, WORK + 0.11, 0.24, 0.15, 0.22, 0, P.Stainless, DECOR)
 	mixer(m, x, y - 0.22)
-	chair(m, x)
+	chair(m, x, dies)
 end
 
-local function console(parent: Instance, x: number, y: number, z: number, yaw: number, engineering: boolean)
+local function console(parent: Instance, dies: Ops.Dies, d: number): Model
 	local m = localGroup(parent, "Console")
-	local w, d = K.DeskWidth, K.ConsoleOffset
+	local w = K.DeskWidth
 	counter(m, 0, d, WORK, w, 0.91, true)
 	for _, side in BOTH do
-		N.boxAt(m, "ServiceHatch", side * (w / 2 - 0.23), d - 0.335, 0.275, 0.21, 0.008, 0.53, 0, P.Fin, DECOR)
-		for i = 1, 10 do
-			N.boxAt(
-				m,
-				"Vent",
-				side * (w / 2 - 0.23),
-				d - 0.347,
-				0.09 + i * 0.038,
-				0.11,
-				0.016,
-				0.016,
-				0,
-				P.Grate,
-				DECOR
-			)
-		end
+		local u = side * (w / 2 - O.PostSetback)
+		local face = d - O.HatchFace
+		local seat = Kit.Detail.COPLANAR_SET * SCALE
+		N.boxAt(
+			m,
+			"Plinth",
+			u,
+			d,
+			(O.Cuff - seat) / 2,
+			O.PedestalWidth,
+			O.PedestalDepth,
+			O.Cuff + seat,
+			0,
+			P.Grate,
+			TRIM
+		)
+		local body = WORK - O.Worktop - O.Cuff
+		local front = face + O.HatchDepth
+		N.boxAt(
+			m,
+			"Pedestal",
+			u,
+			front + O.PedestalDepth / 2,
+			O.Cuff + body / 2,
+			O.PedestalWidth,
+			O.PedestalDepth,
+			body,
+			0,
+			P.Walnut,
+			TRIM
+		)
+		N.boxAt(
+			m,
+			"ServiceHatch",
+			u,
+			face + O.HatchDepth / 2,
+			(O.Cuff + O.HatchTop) / 2,
+			0.21,
+			O.HatchDepth,
+			O.HatchTop - O.Cuff,
+			0,
+			P.Black,
+			DECOR
+		)
+		Ops.stamp(m, dies.vents, u, face, 0)
+		N.boxAt(m, "Latch", u, face - O.Bead / 2, O.HatchTop - O.Cuff, 0.075, O.Bead, O.Bead, 0, P.Brass, TRIM)
 	end
-	if not engineering then
-		N.boxAt(m, "MonitorBridge", 0, d + 0.101, WORK + 0.57, 0.05, 0.02, 0.54, 0, P.Fin, DECOR)
-		for _, s in BOTH do
-			dispatch(m, s * K.DispatchSeat, d)
-		end
-		m:PivotTo(N.cf(x, y, z, yaw))
-		return
-	end
-	N.boxAt(m, "RearSpine", 0, d + 0.64, (WORK - 0.08) / 2, w - 0.12, 0.26, WORK - 0.08, 0, P.Walnut)
-	N.boxAt(m, "ServicePod", 0, d + 0.29, (WORK - 0.08) / 2, 0.4, 0.25, WORK - 0.08, 0, P.Grate)
+	N.boxAt(m, "Apron", 0, d - 0.425, WORK - 0.13, w - 0.12, 0.13, 0.1, 0, P.Hood, TRIM)
+	N.boxAt(m, "WristInlay", 0, d - 0.5, WORK - 0.086, w - 0.12, 0.02, O.Piping, 0, P.Brass, TRIM)
+	return m
+end
+
+local function dispatchPair(room: Model, dies: Ops.Dies, x: number, y: number)
+	local d = O.DispatchX - x
+	local m = console(room, dies, d)
 	for _, s in BOTH do
-		patch(m, s * 0.759, d + 0.98)
-		instrument(m, s * OPERATOR_OFFSET, d)
+		dispatch(m, s * K.DispatchSeat, d, dies)
+	end
+	m:PivotTo(N.cf(x, y, FLOOR, -90))
+end
+
+local function engineering(parent: Model, dies: Ops.Dies, index: number)
+	local m = console(parent, dies, K.ConsoleOffset)
+	local w, d = K.DeskWidth, K.ConsoleOffset
+	N.boxAt(m, "RearSpine", 0, d + 0.64, (WORK - O.Worktop) / 2, w - 0.12, 0.26, WORK - O.Worktop, 0, P.Walnut)
+	N.boxAt(m, "ServicePod", 0, d + 0.29, (WORK - O.Worktop) / 2, 0.4, 0.25, WORK - O.Worktop, 0, P.Grate)
+	for _, s in BOTH do
+		patch(m, s * O.PatchOffset, d + O.PatchRear, dies.patch)
+		instrument(m, s * OPERATOR_OFFSET, d, dies)
+		Ops.risers(m, d, s)
 		N.boxAt(m, "BridgePost", s * 1.34, d + 0.31, WORK + 0.73, 0.08, 0.08, 1.46, 0, P.Stainless, DECOR)
 		N.tube(m, "Feed", s * 0.08, d + 0.29, WORK - 0.035, s * 0.08, d + 0.29, WORK + 0.75, 0.026, P.Fin, DECOR)
 	end
-	N.boxAt(m, LABEL.frame, 0, d + 0.31, WORK + 1, 2.6, 0.14, 0.67, 0, P.Grate, DECOR)
-	N.boxAt(m, LABEL.screen, 0, d + 0.23, WORK + 1, 2.51, 0.02, 0.58, 0, P.Water, DECOR)
-	N.boxAt(m, "Hood", 0, d + 0.12, WORK + 1.5, 2.96, 0.52, 0.08, 0, P.Hood, DECOR)
+	local rear, eye = d + O.BridgeRear, WORK + O.BridgeLift
+	N.boxAt(
+		m,
+		LABEL.frame,
+		0,
+		rear - O.BridgeThickness / 2,
+		eye,
+		O.BridgeWidth,
+		O.BridgeThickness,
+		O.BridgeHeight,
+		0,
+		P.Grate,
+		DECOR
+	)
+	N.boxAt(
+		m,
+		LABEL.screen,
+		0,
+		rear - O.BridgeThickness - O.ScreenDepth / 2,
+		eye,
+		2.51,
+		O.ScreenDepth,
+		0.58,
+		0,
+		P.Black,
+		DECOR
+	)
+	N.boxAt(
+		m,
+		"Hood",
+		0,
+		d + O.HoodFront + O.HoodDepth / 2,
+		WORK + O.HoodBase + O.HoodHeight / 2,
+		O.HoodWidth,
+		O.HoodDepth,
+		O.HoodHeight,
+		0,
+		P.Hood,
+		DECOR
+	)
 	N.boxAt(m, LABEL.lamp, 0, d, WORK + 1.45, 2.7, 0.09, 0.02, 0, P.Glow, DECOR)
-	m:PivotTo(N.cf(x, y, z, yaw))
+	Ops.bridge(m, d, index, dies)
+	local access = Plan.engineeringAccess[index]
+	m:PivotTo(N.cf(access.x, access.seat_back_y + K.ChairDepth / 2 + O.BackDepth, O.Mat))
 end
 
-local ROOM = Plan.room
-local WIDTH, LENGTH = ROOM[3] - ROOM[1], ROOM[4] - ROOM[2]
-local MID = (ROOM[2] + ROOM[4]) / 2
-local ROOF = Plan.heights.room[2]
-local CEILING = ROOF - K.Roof
-local T = K.Mullion
-
-local function suspension(m: Model)
-	local low, high = Plan.heights.hangers[1], Plan.heights.hangers[2]
-	local cradle = Plan.heights.room[1]
-	for _, r in Plan.hangers do
-		local x, y = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-		N.box(m, "Shoe", r[1], r[2], low, r[3], r[4], cradle, P.Grate)
-		N.cylinder(m, "Hanger", x, y, cradle, high, K.HangerRadius, P.Stainless)
-		for _, h in { FLOOR, ROOF, high - 0.32 } do
-			N.cylinder(m, "Sleeve", x, y, h, h + 0.28, 0.14, P.Fin)
-			N.cylinder(m, "LockRing", x, y, h + 0.28, h + 0.32, 0.15, P.Brass)
-		end
-		for _, s in BOTH do
-			N.cylinder(m, "Bolt", x + s * 0.21, y, cradle, cradle + 0.045, 0.043, P.Stainless, DECOR)
-		end
-	end
-end
+local Suspension = require("./DataCentreSuspension")
+local MID = Plan.gallery_origin[2]
+local CEILING = Suspension.Ceiling
+local T = S.PortalDepth
 
 local function portal(m: Model, side: number, clear: number)
-	local y = MID + side * (LENGTH - T) / 2
+	local y = MID + side * S.GlassEnd
+	local jamb = S.jamb(side)
 	local head = FLOOR + K.Lintel
 	N.boxAt(m, "Transom", 0, y, (CEILING + head) / 2, clear, T, CEILING - head, 0, P.Grate)
 	for _, face in BOTH do
@@ -676,10 +718,10 @@ local function portal(m: Model, side: number, clear: number)
 		sign.CFrame =
 			N.cf(0, y + face * (T + Kit.Detail.SIGN_T * SCALE) / 2, (head + CEILING) / 2, if face > 0 then 0 else 180)
 	end
-	N.boxAt(m, "Fascia", 0, y + side * (T + 0.06) / 2, CEILING - 0.056, WIDTH, 0.06, 0.112, 0, P.Oak, DECOR)
+
 	local trim = N.model(m, "EntryLight")
 	trim.WorldPivot = CFrame.identity
-	local half = (clear + T) / (2 * SCALE)
+	local half = (clear + jamb) / (2 * SCALE)
 	Kit.trimRun(
 		trim,
 		"EntryTrim",
@@ -692,21 +734,22 @@ local function portal(m: Model, side: number, clear: number)
 	)
 	trim:PivotTo(N.cf(0, y + side * (T + 0.024) / 2, FLOOR))
 	for _, s in BOTH do
-		local start = clear / 2 + T
-		local span = WIDTH / 2 - T - start
-		N.boxAt(m, LABEL.post, s * (WIDTH - T) / 2, y, (FLOOR + CEILING) / 2, T, T, CEILING - FLOOR, 0, P.Fin)
-		N.boxAt(m, "Jamb", s * (start - T / 2), y, (FLOOR + CEILING) / 2, T, T, CEILING - FLOOR, 0, P.Stainless)
+		local start = clear / 2 + jamb
+		N.boxAt(m, "Jamb", s * (start - jamb / 2), y, (FLOOR + CEILING) / 2, jamb, T, CEILING - FLOOR, 0, P.Stainless)
+		local plate = y + side * (T / 2 + O.Bead)
+		N.boxAt(m, "Strike", s * (start + O.Bead), plate, FLOOR + 1.15, 0.16, 2 * O.Bead, 0.319, 0, P.Grate, TRIM)
 		N.boxAt(
 			m,
-			LABEL.glass,
-			s * (start + span / 2),
-			y,
-			(FLOOR + CEILING) / 2,
-			span,
-			K.Glass,
-			CEILING - FLOOR,
+			"SightLine",
+			s * (start + O.Bead),
+			plate + side * (O.Bead + O.Piping / 2),
+			FLOOR + 1.217,
+			0.109,
+			O.Piping,
+			0.023,
 			0,
-			P.Glass
+			P.Ceramic,
+			TRIM
 		)
 		-- Park each leaf and its pull inboard of the fixed pane, fully clear.
 		local lane = y - side * (T + K.Glass) / 2
@@ -722,14 +765,15 @@ local function portal(m: Model, side: number, clear: number)
 			0,
 			P.SmokedBronze
 		)
+		Ops.leaf(m, side, s * (start + clear / 4), lane, FLOOR, clear / 2)
 		N.boxAt(
 			m,
 			"Pull",
-			s * (start + T),
-			lane - side * (K.Glass + T) / 2,
-			FLOOR + 1.07,
+			s * (start + jamb),
+			lane - side * ((K.Glass + K.Mullion) / 2 + O.Bead),
+			FLOOR + O.PullLift,
 			0.055,
-			T,
+			K.Mullion,
 			0.55,
 			0,
 			P.Brass,
@@ -740,66 +784,49 @@ end
 
 local function envelope(parent: Instance)
 	local m = N.model(parent, "Suspension")
-	suspension(m)
+	Suspension.build(m)
 	portal(m, -1, Plan.gallery.portal)
 	portal(m, 1, Plan.gallery.north_portal)
-	local z = (FLOOR + CEILING) / 2
-	local h = CEILING - FLOOR
-	N.boxAt(m, LABEL.ceiling, 0, MID, CEILING + K.Roof / 2, WIDTH, LENGTH, K.Roof, 0, P.Grate)
-	N.boxAt(m, "Lining", ROOM[1] + T / 2, MID, z, T, LENGTH - 2 * T, h, 0, P.Oak)
-	for i = 1, 84 do
-		N.boxAt(
-			m,
-			"WallFlute",
-			ROOM[1] + T + 0.018,
-			MID + (i - 42.5) * 0.18,
-			FLOOR + 0.29,
-			0.036,
-			0.045,
-			0.58,
-			0,
-			P.Walnut,
-			DECOR
-		)
-	end
-	local panes = K.DeskCount * 2
-	local pitch = (LENGTH - 3 * T) / panes
-	for i = 0, panes do
-		local y = ROOM[2] + 1.5 * T + i * pitch
-		N.boxAt(m, "Mullion", ROOM[3] - T / 2, y, z, T, T, h, 0, P.Fin)
-		if i < panes then
-			N.boxAt(m, LABEL.glass, ROOM[3] - T / 2, y + pitch / 2, z, K.Glass, pitch - T, h, 0, P.Glass)
-		end
-	end
-	for i = 1, panes * 2 do
-		local y = ROOM[2] + T + (i - 0.5) * (LENGTH - 2 * T) / (panes * 2)
-		N.boxAt(m, "Raft", 0, y, CEILING - 0.08, WIDTH - 2 * T, 0.24, 0.16, 0, P.Oak, DECOR)
-		N.boxAt(m, "Slot", 0, y, CEILING - 0.175, WIDTH - 4 * T, 0.09, 0.03, 0, P.Glow, DECOR)
+	N.boxAt(m, "Lining", O.WallX, MID, FLOOR + O.WallHeight / 2, O.WallDepth, O.WallSpan, O.WallHeight, 0, P.Oak)
+	Ops.wainscot(m, O.WallX + O.WallDepth / 2, MID, FLOOR)
+	local count = K.DeskCount * 4
+	local wall = O.WallX + O.WallDepth / 2 + O.WallRelief
+	local width = S.GlassSide - S.MullionWidth / 2 - wall
+	for i = 1, count do
+		local y = MID + (i - (count + 1) / 2) * S.GlassStraight * 2 / count
+		N.boxAt(m, "Raft", wall + width / 2, y, CEILING - 0.08, width, 0.24, 0.16, 0, P.Oak, DECOR)
+		N.boxAt(m, "Slot", wall + width / 2, y, CEILING - 0.175, width - 2 * T, 0.09, 0.03, 0, P.Glow, DECOR)
 	end
 	Kit.structural(m)
 end
 
-local function settee(parent: Model, y: number)
+local function settee(parent: Model, y: number, dies: Ops.Dies)
 	local m = localGroup(parent, "Settee")
 	local w, d = K.SetteeWidth, K.SetteeDepth
 	local deck = H - CUSHION
-	N.boxAt(m, "Kick", 0, 0, deck / 2, w - 0.1, d - 0.1, deck, 0, P.Grate)
-	N.boxAt(m, "OakFrame", 0, 0, deck - 0.02, w, d, 0.04, 0, P.Oak)
+	Ops.place(m, dies.base, 0, 0, (deck - O.ChairSkirt) / 2)
+	Ops.place(m, dies.oak, 0, 0, deck - O.ChairSkirt / 2)
 	local pitch = w / K.SetteeSeats
 	for i = 1, K.SetteeSeats do
-		N.boxAt(
-			m,
-			SEAT,
-			(i - (K.SetteeSeats + 1) / 2) * pitch,
-			0,
-			H - CUSHION / 2,
-			pitch - K.Seam,
-			d,
-			CUSHION,
-			0,
-			P.CognacLeather,
-			SEATED
-		)
+		local x = (i - (K.SetteeSeats + 1) / 2) * pitch
+		local z = H - CUSHION / 2
+		Ops.place(m, dies.bench, x, 0, z)
+		N.boxAt(m, SEAT, x, 0, z, pitch - K.Seam, d, CUSHION, 0, P.Invisible, SEATED)
+		for _, s in BOTH do
+			N.boxAt(
+				m,
+				"Welt",
+				x,
+				s * (d + O.Piping) / 2,
+				deck + O.Piping / 2,
+				pitch - K.Seam - 2 * O.SeatRadius,
+				O.Piping,
+				O.Piping,
+				0,
+				P.CognacLeather,
+				TRIM
+			)
+		end
 	end
 	for i = 1, 16 do
 		N.boxAt(m, "Flute", (i - 8.5) * 0.133, (d - 0.08) / 2, deck * 0.46, 0.072, 0.02, 0.11, 0, P.Oak, DECOR)
@@ -810,66 +837,87 @@ end
 local function pendants(m: Model, y: number)
 	for _, s in BOTH do
 		local v = y + s * 1.24
-		local x = 3.27
-		N.cylinder(m, "PendantRod", x, v, FLOOR + 2.69, CEILING, 0.026, P.Stainless, DECOR)
-		N.cylinder(m, "Shade", x, v, FLOOR + 2.5, FLOOR + 2.69, 0.203, P.Grate, DECOR)
+		local x = O.DispatchX + O.MonitorOffset
+		N.cylinder(m, "PendantRod", x, v, FLOOR + O.PendantHead, CEILING, 0.026, P.Stainless, DECOR)
+		N.cylinder(m, "Ferrule", x, v, FLOOR + O.PendantHead, FLOOR + O.PendantHead + O.Cuff, O.Cuff * 2, P.Brass, TRIM)
+		N.cylinder(m, "Shade", x, v, FLOOR + 2.5, FLOOR + O.PendantHead, 0.203, P.Grate, DECOR)
 		N.cylinder(m, "Band", x, v, FLOOR + 2.466, FLOOR + 2.5, 0.202, P.Brass, DECOR)
-		N.cylinder(m, Fixture.Opal, x, v, FLOOR + 2.45, FLOOR + 2.466, 0.183, P.Glow, DECOR)
+		N.cylinder(
+			m,
+			"Baffle",
+			x,
+			v,
+			FLOOR + O.PendantBase - O.BaffleDrop,
+			FLOOR + O.PendantBase,
+			O.BaffleRadius,
+			P.Grate,
+			TRIM
+		)
+		N.cylinder(m, Fixture.Opal, x, v, FLOOR + O.PendantBase, FLOOR + 2.466, 0.183, P.Glow, DECOR)
 	end
 end
 
 local function boards(m: Model)
-	local x = ROOM[1] + T
-	local height, center = 2.08, FLOOR + 1.82
-	local back, face, rim = 0.12, 0.03, 0.055
-	local function panel(name: string, y: number, width: number, rows: number)
+	local x = O.WallX + O.WallDepth / 2 + O.WallRelief
+	local height, center = O.CaseHeight, FLOOR + O.CaseLift
+	local back, face, rim = O.CaseDepth, O.DisplayDepth, O.DisplayRim
+	local plane = x + back + face / 2
+	local function panel(name: string, y: number, width: number, columns: number, rows: number)
 		N.boxAt(m, name, x + back / 2, y, center, back, width, height, 0, P.Fin)
-		local plane = x + back + face / 2
-		-- Kit.trimFrame runs in local plate studs. The bezel and divider
-		-- share a single opening, with one continuous rail between site panes.
 		local bezel = N.model(m, "Bezel")
 		bezel.WorldPivot = CFrame.identity
 		local w, h = width / (2 * SCALE), height / (2 * SCALE)
 		Kit.trimFrame(bezel, "Rim", "y", -w, w, 0, -h, h, rim / SCALE, face / SCALE, P.Grate, DECOR)
 		bezel:PivotTo(N.cf(plane, y, center))
-		local inner = width - 2 * rim
-		local pitch = (height - rim) / rows
-		for i = 1, rows do
-			local z = center + (i - (rows + 1) / 2) * pitch
-			N.boxAt(m, LABEL.screen, plane, y, z, face, inner, pitch - rim, 0, P.Water, DECOR)
-			if i < rows then
-				N.boxAt(m, "Divider", plane, y, z + pitch / 2, face, inner, rim, 0, P.Grate, DECOR)
+		local pitch, step = (width - rim) / columns, (height - rim) / rows
+		for i = 1, columns do
+			local u = y + (i - (columns + 1) / 2) * pitch
+			if i < columns then
+				N.boxAt(m, "Mullion", plane, u + pitch / 2, center, face, rim, height - 2 * rim, 0, P.Grate, TRIM)
+			end
+			for j = 1, rows do
+				local z = center + (j - (rows + 1) / 2) * step
+				N.boxAt(m, LABEL.screen, plane, u, z, face, pitch - rim, step - rim, 0, P.Black, DECOR)
+				if j < rows then
+					N.boxAt(m, "Divider", plane, u, z + step / 2, face, pitch - rim, rim, 0, P.Grate, DECOR)
+				end
 			end
 		end
 	end
-	panel("Event", MID, 3.6, 1)
-	for _, s in BOTH do
-		panel("Overview", MID + s * 5.48, 4.04, 1)
-		panel("Site", MID + s * 2.63, 1.48, 2)
-	end
+	local span = O.CaseSpan
+	local south, north = MID - O.CaseOffset, MID + O.CaseOffset
+	panel("Overview", south, span, 2, 1)
+	panel("Site", north - span / 4, span / 2, 2, 2)
+	panel("Event", north + span / 4, span / 2, 1, 1)
+	Ops.cornice(m, x, south, center + height / 2, span, "운영   OPERATIONS")
+	Ops.cornice(m, x, north, center + height / 2, span, "현장   SITE VIEWS")
+	Ops.crest(m, MID, center)
 end
 
 local Rooms = {}
 function Rooms.build(parent: Instance)
+	local stock = Instance.new("Folder")
+	local dies = Ops.dies(stock)
 	local room = N.model(parent, "Operations")
 	envelope(room)
 	boards(room)
 	for _, s in BOTH do
-		settee(room, MID + s * K.SetteeOffset)
+		settee(room, MID + s * K.SetteeOffset, dies)
 	end
-	local x = Plan.gallery.passage / 2 + K.ChairDepth / 2 + 0.1
+	local x = Plan.gallery.passage / 2 + K.ChairDepth / 2 + O.BackDepth
 	for i = 1, K.DeskCount do
 		local y = MID + (i - (K.DeskCount + 1) / 2) * K.DispatchPitch
-		console(room, x, y, FLOOR, -90, false)
+		dispatchPair(room, dies, x, y)
 		pendants(room, y)
 	end
-	for i, access in Plan.engineeringAccess do
+	for i in Plan.engineeringAccess do
 		local m = N.model(parent, "Engineering" .. i)
 		local r = Plan.engineeringInstalled[i].bounds
-		local mat = 0.015
+		local mat = O.Mat
 		N.box(m, "Mat", r[1], r[2], 0, r[3], r[4], mat, P.CharcoalWool, DECOR)
-		console(m, access.x, access.seat_back_y + K.ChairDepth / 2 + 0.1, mat, 0, true)
+		engineering(m, dies, i)
 	end
+	stock:Destroy()
 	local blanks = Instance.new("Folder")
 	local moulds = Joinery.new(blanks)
 	for index in Plan.cafes do
