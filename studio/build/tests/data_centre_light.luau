@@ -30,6 +30,7 @@ end
 assert(counts.RackFace == 50 and counts.BankSign == 2 * #A.grid.V and counts.PlantDoor == 3, "equipment")
 assert(counts.Mixer == 2 * #A.engineeringAccess and counts.Keyboard == 2 * Rooms.DeskCount, "controls")
 assert(counts.Table == 2 * #A.cafes and counts.Dispenser == #A.cafes and counts.Board == 2, "warm accents")
+assert(counts.Crest == 1, "one central plaque")
 assert(counts.Crossing == 24 and counts.Threshold == 11 and counts.Flight == 4, "route")
 assert(shadowed == counts.Crossing + counts.Threshold + counts.Flight, "only routes cast spot shadows")
 print("PASS GUST spotlight counts", #spots, "shadowed", shadowed)
@@ -70,6 +71,21 @@ assert(covers("Crossing", 0, centre, top), "stair landing")
 for _, p in A.doorThresholds do
 	assert(covers("Threshold", p[1], p[2], top), "passenger landing")
 end
+-- Physical shuttle lettering is above the operating display on the
+-- door axis. Check both ends of its plate and the adjacent sill.
+local shaft = Kit.DataCentre.LocalShaft
+local display = Kit.Lifts.Display
+local opening = Kit.Lifts.Shuttle.doors.door * scale
+local doorV = (shaft[2] + shaft[4]) / 2
+local base = display.z0 + display.h + display.gap + Kit.Detail.LIFT_FRAME_W
+local header = (base + Kit.Plan.LOBBY_H) * scale / 2
+for _, level in { 0, top } do
+	for _, side in { -1, 1 } do
+		local v = doorV + side * opening / 2
+		assert(covers("Threshold", shaft[3] + 2 * Kit.Detail.SIGN_T * scale, v, level + header), "shuttle legend")
+		assert(covers("Threshold", shaft[3] + 0.35, v, level), "shuttle sill")
+	end
+end
 for i, bay in A.cafes do
 	local m = Rooms.Lounges[i].machine
 	local a = math.rad(bay.yaw)
@@ -77,7 +93,38 @@ for i, bay in A.cafes do
 	local u = bay.anchor[1] + math.cos(a) * m.x - math.sin(a) * y
 	local v = bay.anchor[2] + math.sin(a) * m.x + math.cos(a) * y
 	assert(covers("Dispenser", u, v, top + Rooms.Station.Head), "dispenser")
+	local function label(x: number, z: number)
+		local face = Kit.Detail.SIGN_T * scale
+		assert(
+			covers(
+				"Dispenser",
+				u + math.cos(a) * x - math.sin(a) * face,
+				v + math.sin(a) * x + math.cos(a) * face,
+				top + z
+			),
+			"machine label " .. i
+		)
+	end
+	local station = Rooms.Station
+	for _, s in { -1, 1 } do
+		label(s * station.LegendWidth / 2, station.FasciaBottom + station.HeaderHeight / 2)
+	end
+	label(station.CupX, station.Tray + station.LegendRise)
+	label(station.LeverX, station.Tray + station.LegendRise)
+	label(-0.615, 0.26)
 	assert(covers("Threshold", bay.entry[1], bay.entry[2], top), "lounge entry")
+	for _, side in { -1, 1 } do
+		local dx, dy = side * bay.clear / 4, 1.65
+		assert(
+			covers(
+				"Threshold",
+				bay.entry[1] + math.cos(a) * dx - math.sin(a) * dy,
+				bay.entry[2] + math.sin(a) * dx + math.cos(a) * dy,
+				top
+			),
+			"first grate"
+		)
+	end
 end
 local ceiling = A.heights.room[2] - Rooms.Roof - Suspension.LiningDrop
 for _, f in spots do
@@ -85,7 +132,7 @@ for _, f in spots do
 		assert(f.h > A.heights.rows[2] and f.h < A.walkwayLevels.lowest and f.v > f.targetV, "service side")
 		local hits = 0
 		for i, r in A.rows do
-			if r[4] == f.targetV and r[1] < f.targetU and f.targetU < r[3] then
+			if (r[2] + r[4]) / 2 + Rack.Face == f.targetV and r[1] < f.targetU and f.targetU < r[3] then
 				local first = Rack.run(r, A.counts[i]).start + Rack.Pitch / 2
 				local slot = (f.targetU - first) / Rack.Pitch
 				assert(math.abs(slot - math.round(slot)) < 1e-6, "cabinet centre")
@@ -93,7 +140,15 @@ for _, f in spots do
 			end
 		end
 		assert(hits == 1, "rack face, clear of gaps")
-	elseif f.name == "Keyboard" or f.name == "Board" then
+		for _, pipe in Rack.Mains do
+			assert(covers("RackFace", f.targetU + pipe.x, f.targetV + pipe.y - Rack.Face, Rack.First), "water main")
+		end
+	elseif f.name == "Threshold" and f.v == doorV then
+		assert(f.h < A.walkwayLevels.lowest or f.h > top, "shuttle lamp clear of apron")
+	elseif f.name == "Keyboard" or f.name == "Board" or f.name == "Crest" then
+		if f.name == "Keyboard" or f.name == "Crest" then
+			assert(f.h - f.reach - 0.02 > top + 0.09, "no light through desk or below plaque")
+		end
 		for _, batch in Ops.acoustic(ceiling) do
 			for _, block in batch.blocks do
 				assert(f.h + 0.02 < block.z - block.h / 2, "spot below " .. batch.name)
@@ -102,13 +157,32 @@ for _, f in spots do
 		assert(math.abs(f.v - A.gallery_origin[2]) < Ops.ReturnOffset - Ops.ReturnLength / 2, "clear returns")
 	end
 end
+for _, s in { -1, 1 } do
+	local x = Ops.WallX + Ops.WallDepth / 2 + Ops.WallRelief + Ops.PlaqueDepth + Kit.Detail.SIGN_T * scale
+	for _, endV in { -1, 1 } do
+		assert(
+			covers(
+				"Crest",
+				x,
+				A.gallery_origin[2] + endV * Ops.PlaqueWidth / 2,
+				top + Ops.CaseLift + s * Ops.PlaqueHeight / 8
+			),
+			"crest lettering"
+		)
+	end
+end
 for i = 1, Rooms.DeskCount do
 	local mid = A.gallery_origin[2] + (i - (Rooms.DeskCount + 1) / 2) * Rooms.DispatchPitch
 	for _, side in { -1, 1 } do
 		local v = mid + side * Rooms.DispatchSeat
-		local z = top + Kit.Plan.TABLE_TOP_Z * scale + Ops.Keybed
-		for _, edge in { -1, 1 } do
-			assert(covers("Keyboard", Ops.DispatchX - 0.31, v + edge * Ops.KeyboardWidth / 2, z), "dispatch keys")
+		local work = top + Kit.Plan.TABLE_TOP_Z * scale
+		local screen = Ops.DispatchX + Ops.MonitorOffset - Ops.MonitorDepth / 2 - Ops.ScreenDepth
+		assert(not covers("Keyboard", screen, v, work + Ops.MonitorLift - Ops.ScreenHeight / 2), "screen stays dark")
+		for _, batch in Ops.keyboard() do
+			for _, key in batch.blocks do
+				local u = Ops.DispatchX - Ops.KeyboardSetback + key.y
+				assert(covers("Keyboard", u, v - key.x, work + Ops.Keybed + key.h), "dispatch keys")
+			end
 		end
 	end
 end

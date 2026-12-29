@@ -26,8 +26,16 @@ local Output: { [string]: Trim } = table.freeze({
 	[Fixture.Cove] = trim(0.55, 3.6),
 })
 
-type Data = { LocalApron: Deck.Rect, MetresPerStud: number }
-type Plan = { TABLE_TOP_Z: number, COUNTER_Z: number, SEAT_Z: number, CLEAR_AISLE: number, STAIR_RISER: number }
+type Data = { LocalApron: Deck.Rect, LocalShaft: Deck.Rect, MetresPerStud: number }
+type Plan = {
+	TABLE_TOP_Z: number,
+	COUNTER_Z: number,
+	SEAT_Z: number,
+	CLEAR_AISLE: number,
+	STAIR_RISER: number,
+	LIFT_DOOR_H: number,
+	LOBBY_H: number,
+}
 export type Spot = {
 	name: string,
 	u: number,
@@ -50,21 +58,34 @@ end
 -- Tight beams on dense server fittings and console keys avoid the cost
 -- of tracing each small part. Cast through the open grates only at the
 -- crossings, stair flights and other changes in walking level.
-local service = lens("RackFace", 39, 1.55, true, false)
+local service = lens("RackFace", 46, 2, true, false)
 local header = lens("BankSign", 39, 1.3, true, false)
 local supply = lens("PlantDoor", 42, 1.4, true, false)
 local station = lens("Mixer", 34, 1.85, false, false)
-local console = lens("Keyboard", 31, 2.25, false, false)
+local console = lens("Keyboard", 46, 1.5, false, false)
 local display = lens("Board", 46, 1.15, false, false)
-local drink = lens("Dispenser", 50, 1.65, false, false)
+local crest = lens("Crest", 40, 1.45, false, false)
+local drink = lens("Dispenser", 58, 2.15, false, false)
 local seat = lens("Table", 48, 1.45, false, false)
 local route = lens("Crossing", 47, 1.45, true, true)
 local entry = lens("Threshold", 49, 1.65, false, true)
+local grate = lens(entry.name, 56, 2.2, false, true)
+local shuttle = lens(entry.name, 62, 1.95, false, true)
 local step = lens("Flight", 62, 2, false, true)
 
 -- Place the target near the middle of the falloff. The lamp's face is
 -- forward, so its axis always points down to the named surface.
-local function aim(spots: { Spot }, spec: Lens, u: number, v: number, h: number, x: number, y: number, z: number)
+local function aim(
+	spots: { Spot },
+	spec: Lens,
+	u: number,
+	v: number,
+	h: number,
+	x: number,
+	y: number,
+	z: number,
+	reach: number?
+)
 	local distance = math.sqrt((x - u) ^ 2 + (y - v) ^ 2 + (h - z) ^ 2)
 	table.insert(spots, {
 		name = spec.name,
@@ -75,7 +96,7 @@ local function aim(spots: { Spot }, spec: Lens, u: number, v: number, h: number,
 		targetV = y,
 		targetH = z,
 		angle = spec.angle,
-		reach = distance * 1.7,
+		reach = reach or distance * 1.7,
 		brightness = spec.brightness,
 		cool = spec.cool,
 		shadows = spec.shadows,
@@ -107,7 +128,10 @@ local function racks(spots: { Spot })
 		local run = Rack.run(r, count)
 		local fraction = 0.25 + ((j - 1) % 3) * 0.25
 		local u = run.start + (math.floor(count * fraction) + 0.5) * Rack.Pitch
-		aim(spots, service, u, r[4] + Rack.Depth, mount, u, r[4], Rack.Height * 0.58)
+		-- Rake the hose couplings and combs between the feed and aisle.
+		local face = run.middle + Rack.Face
+		local lamp = A.heights.rows[2] + 0.34
+		aim(spots, service, u + Rack.TagU, r[4] + 1.48, lamp, u, face, Rack.Height * 0.58, 4.1)
 	end
 	-- At the quarter points of each long cross aisle, pick out the
 	-- bilingual end plate nearest its centreline from the open side.
@@ -142,14 +166,21 @@ end
 local function operations(spots: { Spot }, work: number)
 	local mount = Ops.CapLift - Ops.CapHeight / 2 - 0.04
 	local mid = A.gallery_origin[2]
+	-- The short task throw from the upper bezel ends above the floor.
+	local bezel = Ops.DispatchX + Ops.MonitorOffset - Ops.MonitorDepth / 2 - Ops.ScreenDepth
+	local high = TOP + work + Ops.MonitorLift + Ops.MonitorHeight / 2
+	local keys = Ops.DispatchX - Ops.KeyboardSetback
 	for i = 1, Rooms.DeskCount do
 		local y = mid + (i - (Rooms.DeskCount + 1) / 2) * Rooms.DispatchPitch
 		for _, s in BOTH do
 			local v = y + s * Rooms.DispatchSeat
-			aim(spots, console, Ops.DispatchX - 1.1, v, mount, Ops.DispatchX - 0.31, v, TOP + work + Ops.Keybed)
+			aim(spots, console, bezel - 0.03, v, high, keys, v, TOP + work + Ops.Keybed + Ops.KeyHeight, 1.38)
 		end
 	end
-	local wall = Ops.WallX + Ops.WallDepth / 2 + Ops.WallRelief + Ops.CaseDepth + Ops.DisplayDepth
+	local lining = Ops.WallX + Ops.WallDepth / 2 + Ops.WallRelief
+	local plaque = lining + Ops.PlaqueDepth
+	aim(spots, crest, plaque + 1.28, mid, mount, plaque, mid, TOP + Ops.CaseLift, 2.9)
+	local wall = lining + Ops.CaseDepth + Ops.DisplayDepth
 	for _, s in BOTH do
 		local v = mid + s * Ops.CaseOffset
 		aim(spots, display, wall + 1.55, v, mount, wall, v, TOP + Ops.CaseLift)
@@ -173,7 +204,7 @@ local function lounges(spots: { Spot }, work: number, counter: number, low: numb
 			aim(spots, spec, u - s * offset, v + c * offset, TOP + Rooms.Canopy - 0.1, u, v, TOP + z)
 		end
 		local m = bay.machine
-		localSpot(drink, m.x, m.y + Rooms.MachineDepth / 2, Rooms.Station.Head, 1.1)
+		localSpot(drink, m.x, m.y + Rooms.MachineDepth / 2, Rooms.Station.Head, 1.8)
 		for _, side in BOTH do
 			if #bay.stools > 0 then
 				localSpot(seat, side * Rooms.BarX, Rooms.BarY, counter, 0.52)
@@ -211,7 +242,8 @@ local function routes(spots: { Spot }, data: Data, plan: Plan)
 	for _, cafe in A.cafes do
 		local x, y = cafe.entry[1], cafe.entry[2]
 		local yaw = math.rad(cafe.yaw)
-		aim(spots, entry, x - math.sin(yaw), y + math.cos(yaw), TOP + Rooms.Canopy, x, y, TOP)
+		local du, dv = -math.sin(yaw), math.cos(yaw)
+		aim(spots, grate, x + du * 0.25, y + dv * 0.25, TOP + Rooms.Canopy, x + du * 1.1, y + dv * 1.1, TOP)
 	end
 	for _, s in BOTH do
 		local y = A.gallery_origin[2] + s * A.gallery.passage * 2
@@ -222,10 +254,13 @@ local function routes(spots: { Spot }, data: Data, plan: Plan)
 	for _, p in A.doorThresholds do
 		aim(spots, entry, p[1] + 0.85, p[2] - 1.47, TOP + Rooms.Canopy, p[1], p[2], TOP + 0.72)
 	end
-	local apron = data.LocalApron
+	-- Both stop signs and sills share a beam. Centre it on the shaft,
+	-- since the landing widens on the call panel side of the doors.
+	local apron, shaft = data.LocalApron, data.LocalShaft
+	local door = centre(shaft, 2)
+	local head = (plan.LIFT_DOOR_H + (plan.LOBBY_H - plan.LIFT_DOOR_H) / 4) * data.MetresPerStud
 	for _, z in { 0, TOP } do
-		local v = centre(apron, 2)
-		aim(spots, entry, centre(apron, 1), v, z + Rooms.Canopy, apron[1] + 0.35, v, z + 0.72)
+		aim(spots, shuttle, centre(apron, 1) - 0.3, door, z + 4.78, shaft[3], door, z + head, 6.9)
 	end
 	for _, p in { A.targets.fire, A.targets.service } do
 		pool(p[1], p[2], 0)
