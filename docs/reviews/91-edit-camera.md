@@ -115,3 +115,22 @@ among 293 slats. The lower core retained the plain oak wall.
 The wide reverse view and the view from inside the lounge remain expensive.
 Across-hall improvements do not generalize to all views. See the
 [matched camera grades](91-grade-4-edit.md) for remaining visual issues.
+
+## Round five · c48f69a3e in TestPlace2
+
+Aimed spotlights replace the 110 broad emitters. Of 181 local lights, 59
+cast shadows. The 127 new spots and 11 lift spots account for 138 of the
+181. The remaining fixtures include 15 surface and 28 point lights.
+
+| View | Frame ms | Scene triangles | Draw calls |
+| --- | ---: | ---: | ---: |
+| Cross hall | 54.378 | 112,507,344 | 489 |
+| Lounge looking in | 57.581 | 120,406,982 | 420 |
+| Lounge looking out | 8.669 | 23,414 | 76 |
+| Aisle | 8.416 | 1,712,620 | 110 |
+| Reverse | 63.845 | 127,298,935 | 536 |
+
+The matched cross-hall view took about half the time of round two and
+more time than round four. The reverse view still took 63.845 ms per
+frame, about 16 fps. Additional furnishings, geometry and lighting changed
+together. These Edit timings cannot predict a player's frame rate.
