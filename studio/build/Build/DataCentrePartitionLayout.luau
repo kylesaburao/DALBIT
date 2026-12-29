@@ -13,6 +13,7 @@ export type Run = {
 	gates: { Gate },
 	positive: string,
 	negative: string,
+	slideSouth: boolean?,
 }
 export type Cut = { lo: number, hi: number, bottom: number, top: number }
 
@@ -71,6 +72,7 @@ local runs: { Run } = {
 	},
 	{
 		name = "South",
+		slideSouth = true,
 		alongU = false,
 		line = axis,
 		lo = -39.02,
@@ -93,8 +95,24 @@ function Layout.uv(run: Run, station: number, offset: number): (number, number)
 	return run.line - offset, station
 end
 
-function Layout.headerEnd(run: Run): number
-	return if run.hi < 0 and not run.alongU then Layout.HalfPortal else Layout.HalfHeader
+-- The stair terminates at the north jamb of the south gate. Its one
+-- full-width leaf and the drive both retract toward decreasing station.
+function Layout.single(run: Run): boolean
+	return run.slideSouth == true
+end
+
+function Layout.pocket(run: Run, side: number): number
+	if not Layout.single(run) then
+		return Layout.HalfPortal
+	end
+	return if side < 0 then Layout.HalfPortal + Layout.HalfClear else Layout.HalfOpening
+end
+
+function Layout.header(run: Run, side: number): number
+	if not Layout.single(run) then
+		return Layout.HalfHeader
+	end
+	return if side < 0 then Layout.HalfHeader + Layout.HalfClear else Layout.HalfOpening
 end
 
 function Layout.destination(run: Run, face: number): string
