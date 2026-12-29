@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 1160" width="1680" height="1160"><title>GUST transfer — architectural study</title><rect width="1680" height="1160" fill="#f5f3ec"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#217669" x="34" y="39" font-size="17">MOONLIGHT    /    SEOUL 2100                                     GUST    /    ABOVE THE BBQ</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#152f33" x="32" y="97" font-size="44">Where the two grids meet</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="end" fill="#bc5929" x="1635" y="84" font-size="23">NARAE     /     03</text>
+<path d="M35 121 L1645 121" stroke="#152f33" stroke-width="1"/>
+<polygon points="171.9,1066.0 1098.0,1066.0 1235.8,928.3 1235.8,285.7 1098.0,148.0 171.9,148.0 34.3,285.7 34.3,928.3" fill="#d5d8d1" stroke="#152f33" stroke-width="2" />
+<polygon points="188.7,1025.1 1081.3,1025.1 1194.8,911.5 1194.8,302.5 1081.3,188.9 188.7,188.9 75.2,302.5 75.2,911.5" fill="#f8f6ee" stroke="#899892" stroke-width="1" />
+<polygon points="203.0,1006.6 1067.0,1006.6 1175.0,898.6 1175.0,315.4 1067.0,207.4 203.0,207.4 95.0,315.4 95.0,898.6" fill="#fffef9" stroke="#81948d" stroke-width="1" stroke-dasharray="5 4"/>
+<polygon points="656.9,1012.1 1218.1,688.1 894.1,126.9 332.9,450.9" fill="#efe4d2" stroke="#b2936b" stroke-width="2" stroke-dasharray="8 5"/>
+<path d="M676.6631076695368 938.3626192848502 L406.66310766953677 470.70890124125333" stroke="#deae7c" stroke-width="3"/>
+<path d="M676.6631076695368 938.3626192848502 L1144.3168257131335 668.3626192848502" stroke="#deae7c" stroke-width="3"/>
+<path d="M910.4899666913352 803.3626192848501 L640.4899666913352 335.70890124125333" stroke="#deae7c" stroke-width="3"/>
+<path d="M541.6631076695368 704.5357602630518 L1009.3168257131335 434.53576026305177" stroke="#deae7c" stroke-width="3"/>
+<path d="M1144.3168257131335 668.3626192848502 L874.3168257131337 200.70890124125333" stroke="#deae7c" stroke-width="3"/>
+<path d="M406.66310766953677 470.70890124125333 L874.3168257131337 200.70890124125333" stroke="#deae7c" stroke-width="3"/>
+<polygon points="203.0,1006.6 1067.0,1006.6 1175.0,898.6 1175.0,315.4 1067.0,207.4 203.0,207.4 95.0,315.4 95.0,898.6" fill="none" stroke="#217669" stroke-width="6" />
+<path d="M257 1006.5999999999999 L257 207.40000000000003" stroke="#217669" stroke-width="5"/>
+<path d="M509 1006.5999999999999 L509 207.40000000000003" stroke="#217669" stroke-width="5"/>
+<path d="M761 1006.5999999999999 L761 207.40000000000003" stroke="#217669" stroke-width="5"/>
+<path d="M1013 1006.5999999999999 L1013 207.40000000000003" stroke="#217669" stroke-width="5"/>
+<path d="M127.39999999999998 931 L1142.6 931" stroke="#217669" stroke-width="5"/>
+<path d="M95 715 L1175 715" stroke="#217669" stroke-width="5"/>
+<path d="M95 499 L1175 499" stroke="#217669" stroke-width="5"/>
+<path d="M127.39999999999998 283 L1142.6 283" stroke="#217669" stroke-width="5"/>
+<path d="M509 938.3626192848502 L761 938.3626192848502" stroke="#996242" stroke-width="4"/>
+<path d="M509 704.5357602630518 L761 704.5357602630518" stroke="#996242" stroke-width="4"/>
+<path d="M257 470.70890124125333 L509 470.70890124125333" stroke="#996242" stroke-width="4"/>
+<path d="M761 803.3626192848501 L1013 803.3626192848501" stroke="#996242" stroke-width="4"/>
+<path d="M775.4899666913352 715 L775.4899666913352 499" stroke="#996242" stroke-width="4"/>
+<path d="M509 335.70890124125333 L761 335.70890124125333" stroke="#996242" stroke-width="4"/>
+<path d="M1013 668.3626192848502 L1175 668.3626192848502" stroke="#996242" stroke-width="4"/>
+<path d="M761 434.53576026305177 L1013 434.53576026305177" stroke="#996242" stroke-width="4"/>
+<path d="M874.3168257131337 200.70890124125333 L874.3168257131337 283" stroke="#996242" stroke-width="4"/>
+<circle cx="257.0" cy="931.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="257" y="936" font-size="15">A1</text>
+<circle cx="257.0" cy="715.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="257" y="720" font-size="15">A2</text>
+<circle cx="257.0" cy="499.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="257" y="504" font-size="15">A3</text>
+<circle cx="257.0" cy="283.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="257" y="288" font-size="15">A4</text>
+<circle cx="509.0" cy="931.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="509" y="936" font-size="15">B1</text>
+<circle cx="509.0" cy="715.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="509" y="720" font-size="15">B2</text>
+<circle cx="509.0" cy="499.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="509" y="504" font-size="15">B3</text>
+<circle cx="509.0" cy="283.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="509" y="288" font-size="15">B4</text>
+<circle cx="761.0" cy="931.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="761" y="936" font-size="15">C1</text>
+<circle cx="761.0" cy="715.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="761" y="720" font-size="15">C2</text>
+<circle cx="761.0" cy="499.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="761" y="504" font-size="15">C3</text>
+<circle cx="761.0" cy="283.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="761" y="288" font-size="15">C4</text>
+<circle cx="1013.0" cy="931.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="1013" y="936" font-size="15">D1</text>
+<circle cx="1013.0" cy="715.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="1013" y="720" font-size="15">D2</text>
+<circle cx="1013.0" cy="499.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="1013" y="504" font-size="15">D3</text>
+<circle cx="1013.0" cy="283.0" r="22.005" fill="#152f33" stroke="#152f33" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="1013" y="288" font-size="15">D4</text>
+<circle cx="676.7" cy="938.4" r="21.6" fill="#bc5929" stroke="#bc5929" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="676.6631076695368" y="943.3626192848502" font-size="15">A1</text>
+<circle cx="541.7" cy="704.5" r="21.6" fill="#bc5929" stroke="#bc5929" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="541.6631076695368" y="709.5357602630518" font-size="15">A2</text>
+<circle cx="406.7" cy="470.7" r="21.6" fill="#bc5929" stroke="#bc5929" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="406.66310766953677" y="475.70890124125333" font-size="15">A3</text>
+<circle cx="910.5" cy="803.4" r="21.6" fill="#bc5929" stroke="#bc5929" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="910.4899666913352" y="808.3626192848501" font-size="15">B1</text>
+<polygon points="748.9,609.8 823.7,566.6 802.1,529.2 727.3,572.4" fill="#bc5929" stroke="#bc5929" stroke-width="1" />
+<polygon points="778.4,617.7 815.8,596.1 772.6,521.3 735.2,542.9" fill="#bc5929" stroke="#bc5929" stroke-width="1" />
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="775.4899666913352" y="574.5357602630518" font-size="15">B2</text>
+<circle cx="640.5" cy="335.7" r="21.6" fill="#bc5929" stroke="#bc5929" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="640.4899666913352" y="340.70890124125333" font-size="15">B3</text>
+<circle cx="1144.3" cy="668.4" r="21.6" fill="#bc5929" stroke="#bc5929" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="1144.3168257131335" y="673.3626192848502" font-size="15">C1</text>
+<circle cx="1009.3" cy="434.5" r="21.6" fill="#bc5929" stroke="#bc5929" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="1009.3168257131335" y="439.53576026305177" font-size="15">C2</text>
+<circle cx="874.3" cy="200.7" r="21.6" fill="#bc5929" stroke="#bc5929" stroke-width="2"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="white" x="874.3168257131337" y="205.70890124125333" font-size="15">C3</text>
+<polygon points="603.2,681.5 715.4,616.7 650.6,504.5 538.4,569.3" fill="#c5d7d4" stroke="#152f33" stroke-width="3" />
+<text font-family="Helvetica, Arial, sans-serif" font-weight="700" text-anchor="middle" fill="#152f33" x="628" y="599" font-size="17">LIFTS</text>
+<path d="M34.25 139 L1235.75 139" stroke="#152f33" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" fill="#152f33" x="635" y="166" font-size="16">445 STUDS OVERALL</text>
+<path d="M1273 145 L1273 1074" stroke="#9fafab" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#152f33" x="1306" y="205" font-size="40">16</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="237" font-size="19">Upper pier positions</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#152f33" x="1306" y="313" font-size="40">9</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="345" font-size="19">Measured lower supports</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#152f33" x="1306" y="421" font-size="40">30°</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="453" font-size="19">Change of bearing</text>
+<path d="M1306 525 L1330 525" stroke="#152f33" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="531" font-size="18">Upper grid  /  A1–D4</text>
+<path d="M1306 568 L1330 568" stroke="#bc5929" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="574" font-size="18">Lower grid  /  A1–C3</text>
+<path d="M1306 611 L1330 611" stroke="#deae7c" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="617" font-size="18">Lower axes</text>
+<path d="M1306 654 L1330 654" stroke="#efe4d2" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="660" font-size="18">BBQ footprint</text>
+<path d="M1306 697 L1330 697" stroke="#217669" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="703" font-size="18">Transfer lines and ring</text>
+<path d="M1306 740 L1330 740" stroke="#996242" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="746" font-size="18">Indicative head ties</text>
+<path d="M1306 783 L1330 783" stroke="#c5d7d4" stroke-width="10"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1346" y="789" font-size="18">Core reservation</text>
+<path d="M1306 816 L1630 816" stroke="#9fafab" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#217669" x="1306" y="859" font-size="16">READING THE PLATE</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="906" font-size="19">Schematic transfer zone.</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="934" font-size="19">Tie the lower heads into the</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="962" font-size="19">upper grid and edge frame.</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="990" font-size="19">Perimeter support below</text>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="400" text-anchor="start" fill="#152f33" x="1306" y="1018" font-size="19">still needs verification.</text>
+<path d="M35 1095 L1645 1095" stroke="#152f33" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="start" fill="#217669" x="35" y="1133" font-size="16">ARCHITECTURAL STUDY    /    JUNCTION    /    PROPOSED GEOMETRY</text>
+<path d="M1370 1123 L1640 1123" stroke="#152f33" stroke-width="4"/>
+<path d="M1370 1117 L1370 1129" stroke="#152f33" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="500" text-anchor="middle" fill="#152f33" x="1370" y="1149" font-size="13">0</text>
+<path d="M1505 1117 L1505 1129" stroke="#152f33" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="500" text-anchor="middle" fill="#152f33" x="1505" y="1149" font-size="13">50</text>
+<path d="M1640 1117 L1640 1129" stroke="#152f33" stroke-width="1"/>
+<text font-family="Helvetica, Arial, sans-serif" font-weight="500" text-anchor="middle" fill="#152f33" x="1640" y="1149" font-size="13">100 STUDS</text>
+</svg>
