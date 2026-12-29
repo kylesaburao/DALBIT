@@ -38,6 +38,7 @@ local BELT_DEPTH = 0.132
 local FACE = 0.231
 local COVER = 0.038
 local CAP = 0.014
+local LIP = 0.010
 
 -- The rack doors occupy the reveal between the end of the six-stud
 -- aisle and the rack cheeks. The header above the racks keeps full depth.
@@ -381,11 +382,10 @@ end
 
 local function fascia(m: Model, at: Site, box: Stock, f: number, left: number, right: number)
 	local top = at.height
-	local lip = 0.010
-	local z = top + (L.Drive - CAP + lip) / 2
+	local z = top + (L.Drive - CAP + LIP) / 2
 	local width, center = left + right, (right - left) / 2
-	box("Cassette", center, f * (FACE - COVER / 2), z, width, COVER, L.Drive - CAP - lip, P.Grate)
-	box("Seam", center, f * (FACE + 0.003), top + lip, width, 0.006, 0.006, P.Brass)
+	box("Cassette", center, f * (FACE - COVER / 2), z, width, COVER, L.Drive - CAP - LIP, P.Grate)
+	box("Seam", center, f * (FACE + 0.003), top + LIP, width, 0.006, 0.006, P.Brass)
 	for _, s in BOTH do
 		local edge = if s < 0 then left else right
 		for k = 1, math.min(19, math.floor((edge - JAMB) / 0.025)) do
@@ -398,10 +398,6 @@ local function fascia(m: Model, at: Site, box: Stock, f: number, left: number, r
 	for _, s in BOTH do
 		box("Lens", s * 0.074, f * (FACE + 0.091), z + 0.009, 0.046, 0.010, 0.046, P.Fin, true)
 	end
-	-- A shallow local wash keeps the leaves readable on approach. The
-	-- shadowless case fixture falls off before reaching the next bay.
-	local wash = box("Wash", 0, f * (FACE - COVER / 2), top + lip / 2, L.HalfClear * 2, COVER, lip, P.Glow)
-	Kit.light(wash, Lighting.Preset.dock)
 	wayfinding(m, at, box, f)
 end
 
@@ -427,9 +423,10 @@ local function crossing(parent: Model, at: Site)
 	portal.PrimaryPart = cap
 	local single = L.single(at.run)
 	local cover = N.model(fixed, "Fascia")
+	local trim = stock(cover, at, false)
 	for _, s in BOTH do
 		pocket(wall, box, s, at)
-		fascia(cover, at, stock(cover, at, false), s, left, right)
+		fascia(cover, at, trim, s, left, right)
 		if not single or s < 0 then
 			leaf(portal, at, s)
 		end
@@ -446,6 +443,11 @@ local function crossing(parent: Model, at: Site)
 	end
 	drive(portal, at, box, center, span)
 	Kit.structural(fixed)
+	-- Lock the casing first so each shadowless lamp remains editable.
+	for _, f in BOTH do
+		local wash = trim("Wash", 0, f * (FACE - COVER / 2), at.height + LIP / 2, L.HalfClear * 2, COVER, LIP, P.Glow)
+		Kit.light(wash, Lighting.Preset.dock)
+	end
 	if single then
 		portal:SetAttribute(Door.Attr.Single, true)
 	end
