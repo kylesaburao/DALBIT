@@ -1,7 +1,8 @@
 # Brief 91 — GUST data centre construction and lift access
 
 ```text
-Preparation only. No place holder, construction release or live turn assigned.
+The owner said “Begin phase 1”. Item 1 is active. The GUST builder holds
+TestPlace for trials coordinated with the director. No MOONLIGHT turn yet.
 Read docs/BUILDER.md and docs/ops/rules.md. Follow docs/ops/codex.md.
 The owner said “All of your implementors must be astra 6.3 medium”.
 Launch every implementer with model gpt-6.3-astra, reasoning_effort medium
@@ -45,7 +46,7 @@ phase.” The director owns the later NARAE brief. Leave assistant dialogue,
 requests, confirmations, operational reporting, simulated demand and
 AI-driven displays out of phase one. No AI dependency for lift service.
 
-Verification when released
+Verification
 Follow the plan checks, existing build gates and place-wide part cap.
 In Play, ride to the floor, use the public routes to reach the lounges and
 machine floor, and return by lift. Check existing lift service still works.
