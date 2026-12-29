@@ -4,6 +4,22 @@ Open when you need detail on what a phase built, where it lives, or the
 numbers it was gated at. Each phase's status and review verdict are in [`ROADMAP.md`](ROADMAP.md); the
 design is in the place's `Workspace.README` (sections cited as §).
 
+## GUST construction candidate, 28 December 2026
+
+[Brief 91](prompts/91-data-centre.md) item 1 is on `gust91-delivery`.
+The first assembled revision is `022fb8a88`. This is test work. The
+MOONLIGHT numbers below do not include the new interior.
+
+The detached TestPlace2 trial of that revision counted 43,344 anchored
+BaseParts, including 25,410 unions. All 9,984 structural locks matched.
+The corrected revision `9bc283351` counts 42,986 parts in the offline mock.
+Frame contributes 1,743, Decks 7,148, Rooms 1,522, Lifts 519 and Racks
+32,054. There are 127 seats, including 113 in the five lounges. Six GUST
+tower elements have a net increase of 45 parts. Against the Edit survey
+of 408,473 parts including Terrain, that projects to 451,504 parts. The
+projection excludes runtime additions. See the
+[area record](builders/b1.md) for the trial scope and remaining checks.
+
 ## The live numbers
 
 - **Building** `Workspace.Dalbit.Building`: `studio/snapshots/building.sums` 58558 / 461340516 after brief 66's
