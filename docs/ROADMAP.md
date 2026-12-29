@@ -1,5 +1,10 @@
 # Roadmap
 
+## Paused after publication, 29 December 2026
+
+Next investigate the owner’s report of darkness in the published data centre.
+Compare MOONLIGHT and TestPlace2 lighting as described in the [handoff](DIRECTOR-HANDOFF.md).
+
 ## GUST data centre
 
 [Brief 91](prompts/91-data-centre.md) covers construction, passenger stop

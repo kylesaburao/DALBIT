@@ -1,4 +1,24 @@
 # Director handoff
+## Paused 29 December 2026 after publication
+
+The owner reported that NARAE is very dark in game and asked for shutdown.
+First check whether MOONLIGHT and TestPlace2 have comparable global lighting.
+No matched comparison is on record. Preserving global settings in the build
+does not establish parity. Compare Lighting, atmosphere, post effects and
+client overrides at the same time of day, weather, graphics quality and
+camera positions in Play. Check local fixture coverage and shadows from
+the new walls before proposing more light. Preserve the dim spotlight
+design. No global lighting change was approved.
+
+Brief 91 is published. The historical detail team finished and released
+Studio. No outstanding writer, pending question or partial production build.
+See the delivery record below and [Building notes](builders/b1.md).
+The owner closed both test places. Restart MOONLIGHT Studio, Rojo and
+auto-pull after shutdown as needed. Verify TestPlace2 actually has the
+final partitions before comparing. Its Edit trial may have been unsaved.
+Existing untracked NARAE study scripts, audit reports and skydive captures
+were left alone. The older audit priorities below remain separate.
+
 
 ## Brief 91 delivery
 
