@@ -12,7 +12,7 @@ stop, confirm Edit and report the trace with items NOT RUN. Use the
 PlayKit sky controls for dry, steady light before captures. Save originals
 locally under docs/91-captures/.
 
-## Four crossings
+## Five crossings
 
 1. Stage at **152 NARAE** using PlayKitGo.list() and PlayKitGo.go("152")
    on the server. Wait for the landing to stream in. Go south over the
@@ -31,19 +31,25 @@ locally under docs/91-captures/.
    shuts. Walk east down both flights. S01 must stay shut while nobody
    approaches it. Watch S03 **start opening before you reach the
    middle rest**. Its single leaf retracts north. Pause in the opening
-   to check hold. Continue past the foot and wait for closure. With
-   the stair empty, walk north toward the shuttle apron and back
+   to check hold. At the foot, run back uphill as S03 closes. Check it
+   reverses before shutting. Step back clear and wait for closure.
+   With the stair empty, walk north toward the shuttle apron and back
    without turning uphill. S03 should stay shut.
 5. Continue east to the wide aisle between rack ends. Turn north through
    **E02** beside D14. Read the overhead and left pocket signs from
    the south, then the high sign clear of the rack on return. Check
    overhead clearance. At both E01 and E02 check paired opening, hold
    in the doorway and meeting at the centre once clear.
-6. Return west to the east stair and climb. Watch S03 **start opening
-   before you reach the rest from below**. Check 04 on descent and
-   03 on ascent. Finish on the upper landing. Check both directions for
-   a clear path past the handrails, newel and header without stopping
-   for a leaf. Confirm closure once clear.
+6. From E02 go south to the cross aisle at V −17.46 m (world X,Z
+   1452.3,−125.9). Turn west through **S02** into 03. Walk clear, then
+   approach along the north–south aisle and turn directly east through
+   S02 into 04. Check the pair clears the turn and closes after exit.
+   Retrace the aisle east, turn south, then west to the stair foot.
+7. Start up the lower flight, pause on the slope, then sprint uphill.
+   Watch S03 **start opening before you reach the rest from below**.
+   Check 04 on descent and 03 on ascent. Finish on the upper landing.
+   Check both directions for clearance past the handrails, newel and
+   header without stopping for a leaf. Confirm closure once clear.
 
 At both levels stand clear and inspect the closed doors. Check
 the leaves fill the opening, walls reach the floor and returns meet the
@@ -59,16 +65,17 @@ leaf clears the path. After streaming, read only the matching client model
 under Workspace.Dalbit.Building.DataCentre.Partitions. Use DoorMotion and
 workspace:GetServerTimeNow() to correlate the signed arrival with movement
 (positive opening, negative closing). Observe Left and both pulley pivots
-during travel, plus Right on the two pairs. Compare each leaf with its
-portal-relative OpenPose and DoorTravel. Of these four, S01 and S03 have
+during travel, plus Right on the three pairs. Compare each leaf with its
+portal-relative OpenPose and DoorTravel. S01 and S03 have
 SingleLeaf true. Server geometry stays parked open. For each S03 pass,
 record the player's position at first visible movement and at the near
 edge of the rest. Mark a missed onset unobserved.
 
 Report PASS, FAIL or NOT RUN for S01 in both directions, running approach,
-reversal, S03 descent and ascent, landing isolation, containment, E01
-and E02. Include drive and leaf observations, representative captures,
-unreadable signs, clipping, missing streams and any unobserved motion.
+reversal, S03 descent, re-entry and uphill sprint, landing isolation,
+containment, E01, E02 and the S02 turn. Include drive and leaf evidence,
+representative captures and any unreadable signs, clipping, missing
+streams or unobserved motion.
 Recheck logs, close PlayKit, stop Play and confirm Edit.
 
 ## Navigation reference for alternate approaches
