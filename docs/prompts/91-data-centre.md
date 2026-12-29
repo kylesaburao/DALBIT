@@ -226,3 +226,23 @@ initial trial and do not certify subsequent corrections.
     Check both ends, junctions, support points and clearances against the
     tower, plant, lift, stairs, grating, suspension and overhead equipment.
     Keep identification visible and verify the resulting rendering cost.
+
+27. The owner said “I'm fine with segmenting the data centre into zones”,
+    “Do a test with occlusion walls directly forced into position” and,
+    after the Blender studies, “Start ROBLOX build implementation”.
+
+    Use the four-zone proposal in docs/narae-captures/partitions at
+    7bc05592e. Build the proposed screens and transfer steel, six upper
+    and two lower automatic crossings, and physical sleeves for the actual
+    services at each crossing. Hall.blend sets the placement, Portal.blend
+    and Services.blend set the detail. The forced blocks only measure
+    occlusion. Preserve the open roof view, all rack runs, both levels of
+    access, guards, deck openings, the lift approaches and the full network.
+    Resolve actual clearances against the installed model. Make door
+    destinations legible from the approach. Preserve global lighting.
+    Reuse the operations door behaviour where applicable.
+
+    In TestPlace2 compare the open hall and installed partitions with the
+    same Edit camera sweep and views, rejecting focus changes. Check
+    routes and automatic door behaviour in Play, and grade the views.
+    No performance number was promised. Keep publishing with the owner.
