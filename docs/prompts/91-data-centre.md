@@ -251,3 +251,9 @@ initial trial and do not certify subsequent corrections.
     chose “Slide one full-width leaf into the south wall (recommended)”.
     Keep the 3.6 m opening and the full stair. The other seven crossings
     retain paired leaves.
+
+29. The owner said “Please extend the walls to the ground - I don't walls suspended in the air”.
+    Continue all partition sections to the finished machine floor except
+    at the actual doorways and protected services. Replace the open space
+    below the side screens with solid wall and continuous skirting.
+    Keep the existing rack layout, crossing access and overhead sightlines.

@@ -5,6 +5,7 @@
 local kitSrc, frameSrc, onFrameSrc, serverSrc, clientSrc = ...
 local Mock = require("../../../../context/tests/seoul_mock")
 local Plan = require("../../../../build/Build/DataCentreLayout")
+local Layout = require("../../../../build/Build/DataCentrePartitionLayout")
 local Rooms = require("../../../../build/Build/DataCentreKitRooms")
 local Ops = require("../../../../build/Build/DataCentreKitOperations")
 local Suspension = require("../../../../build/Build/DataCentreKitSuspension")
@@ -73,10 +74,10 @@ print("PASS sprint lead, reversal, belt travel and fail-open tokens")
 
 -- Independent approach fixtures in portal coordinates. A diagonal run
 -- starts on the transverse link, outside the edge of the straight walk.
-local aperture = Kit.Plan.CLEAR_PRIMARY
+local aperture = 2 * Layout.HalfClear / scale
 -- Reference measurements from Portal.blend, independent of the builder.
 local overrun, pitch = 0.008 / scale, 0.035 / scale
-local pocket = { clear = aperture, travel = aperture / 2 + overrun, enclosed = true }
+local pocket = { clear = aperture, travel = aperture / 2 + overrun, enclosed = true, single = false }
 local storey = Plan.walkwayLevels.top / scale
 local crossX, crossZ = 2.5 / scale, 5.5 / scale
 local distance = math.sqrt(crossX ^ 2 + crossZ ^ 2)
@@ -281,9 +282,10 @@ assert(rendered.idle() and observer.clock.idle(), "idle without server")
 local server = run(serverSrc, false)
 assert(server.clock.idle(), "empty registry")
 server.added:fire(portal)
+local dt = Door.Scan + 0.001
 local function tick(n: number)
 	for _ = 1, n do
-		now += Door.Scan + 0.001
+		now += dt
 		server.clock.step()
 		observer.clock.step()
 		rendered:fire()
@@ -364,6 +366,57 @@ observer.added:fire(portal)
 pose(travel)
 tick(12)
 pose(travel)
+
+-- A short turn needs enough lead for the local player to see the same
+-- mechanism as an observer, including the stroke before reaching a jamb.
+local function shortTurn(start: number, z: number, pace: number, pause: number)
+	local moving = false
+	for i = math.ceil(start / (math.abs(pace) * dt)), 0, -1 do
+		stand(first, i * pace * dt, z)
+		first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(-pace, 0, 0))
+		tick(1)
+		local signed = Door.read(portal:GetAttribute(A.Motion), now)
+		assert(signed ~= nil, "missing command at the landing")
+		local remote = Door.stroke(signed, now, travel, radius, false)
+		pose(remote)
+		if remote > 0 and remote < travel then
+			moving = true
+		end
+	end
+	stand(first, 0, z)
+	tick(pause)
+	pose(0)
+	assert(moving, "no observed opening on approach to turn")
+	local forward = -math.sign(z) * speed
+	for i = 1, math.ceil(math.abs(z) / (speed * dt)) do
+		stand(first, 0, z + forward * i * dt)
+		first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(0, -forward, 0))
+		tick(1)
+		local signed = Door.read(portal:GetAttribute(A.Motion), now)
+		assert(signed ~= nil, "missing command at the crossing")
+		close(Door.stroke(signed, now, travel, radius, false), 0)
+		pose(0)
+	end
+	stand(first, landing, 1)
+	tick(50)
+	pose(travel)
+end
+
+-- Measured mid-aisle south of the offset lower cassette. The next
+-- parallel aisle begins beyond the rack bank and must not activate it.
+local lowerZ = 0.945 / scale
+local nearRack = 1.35 / scale -- approach along the south edge of the same aisle
+local nextAisle = 1.3 / scale
+for _, side in { -1, 1 } do
+	local x, vx = side * landing, -side * speed
+	assert(not Door.approach(pocket, x, 3, -nextAisle, vx, 0, speed), "next aisle")
+	assert(not Door.approach(pocket, x, 3 + storey, lowerZ, vx, 0, speed), "walk above")
+	assert(not Door.approach(pocket, x, 3, lowerZ, -vx, 0, speed), "departing sideways")
+	shortTurn(2 * landing, lowerZ, side * speed, 0)
+	shortTurn(2 * landing, nearRack, side * speed, 0)
+end
+print("PASS lower aisle turns from both sides and adjacent aisle exclusion")
+
 stand(first, crossX, crossZ)
 first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(-across, toward, 0))
 tick(4)
@@ -414,10 +467,10 @@ second.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(-
 tick(1)
 local reversal = Door.stroke(closing, now, travel, radius, false)
 assert(reversal > 0 and reversal < travel, "missed partial stroke")
--- Each command rounds its arrival separately. Compare linear continuity,
+-- Each command rounds its arrival separately. Compare stroke fractions,
 -- then check both pulley angles against the new command's displacement.
 local reentry = offset(left).Position.X + travel
-close(reentry, reversal)
+close(reentry / travel, reversal / travel)
 pose(reentry)
 tick(1)
 assert(offset(left).Position.X + travel < reversal, "no reversal on re-entry")
@@ -427,6 +480,28 @@ stand(second, 0, -100)
 tick(50)
 pose(travel)
 print("PASS single full-width stroke, re-entry, streaming and incomplete pair")
+
+local function singleRun(): Layout.Run
+	for _, wall in Layout.runs do
+		if Layout.single(wall) then
+			return wall
+		end
+	end
+	error("missing single-leaf crossing")
+end
+local south = singleRun()
+local start = (Plan.gallery_origin[2] - Suspension.GlassEnd - south.gates[1].station) / scale
+local west = -south.line / scale
+local southGate = { clear = aperture, travel = travel, enclosed = true, single = true }
+assert(not Door.approach(southGate, landing, 3, west, 0, speed, speed), "stair toward crossing")
+assert(not Door.approach(southGate, landing, 3, west, 0, 0, speed), "stair at rest")
+assert(not Door.approach(southGate, landing, 3 - storey, west, -speed, 0, speed), "machine aisle")
+shortTurn(start, west, walk, 18)
+shortTurn(start, west, speed, 0)
+for _, edge in { Plan.landing[1], Plan.landing[3] } do
+	shortTurn(start, west + edge / scale, speed, 0)
+end
+print("PASS short turn from Operations, with and without pausing, local and observer")
 server.dead:fire()
 pose(0)
 observer.dead:fire()
