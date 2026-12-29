@@ -83,20 +83,46 @@ local systems = Mock.load(dataSrc, "DataCentre", {
 systems.systems[K.DataCentre.Root](building)
 local partitions = assert(building:FindFirstChild("Partitions"))
 local parent = assert(partitions:FindFirstChild("Walls"))
-assert(partitions:FindFirstChild("Ends"))
+local ends = assert(partitions:FindFirstChild("Ends"))
 assert(partitions:FindFirstChild("Inner"))
 local doors = assert(partitions:FindFirstChild("Doors"))
 local sleeves = assert(partitions:FindFirstChild("Services"))
-local count = 0
+local count, floorDoors, walkDoors, stairDoors = 0, 0, 0, 0
 for _, runs in { L.runs, Crossings.runs, { Crossings.stair } } do
 	for _, run in runs do
 		for _, gate in run.gates do
 			assert(doors:FindFirstChild(gate.code), gate.code)
+			if gate.floor == 0 then
+				floorDoors += 1
+			elseif gate.floor == A.walkwayLevels.top then
+				walkDoors += 1
+			else
+				stairDoors += 1
+			end
 			count += 1
 		end
 	end
 end
-assert(#doors:GetChildren() == count, "unexpected door")
+assert(count == 12 and #doors:GetChildren() == count, "unexpected door")
+assert(floorDoors == 4 and walkDoors == 7 and stairDoors == 1, "crossing elevations")
+assert(#sleeves:GetChildren() == 6, "service plates")
+-- Seven posts start above the floor. Each must land on the steel
+-- beneath its centre, including the N02 cap across the package join.
+local function supported(base: BasePart): boolean
+	local foot = base.Position - base.CFrame.UpVector * (base.Size.Y / 2)
+	for _, group in { parent, ends, assert(doors:FindFirstChild("N02")) } do
+		for _, plate in group:GetDescendants() do
+			if plate.Name == "StepRail" or plate.Name == "Saddle" or plate.Name == "Cap" then
+				local p = plate.CFrame:PointToObjectSpace(foot)
+				local half = plate.Size / 2
+				if math.abs(p.Y - half.Y) * scale < epsilon and math.abs(p.X) < half.X and math.abs(p.Z) < half.Z then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
 local total, lights = 0, 0
 for _, piece in partitions:GetDescendants() do
 	if piece:IsA("BasePart") then
@@ -106,7 +132,7 @@ for _, piece in partitions:GetDescendants() do
 	end
 end
 print("PASS", total, "partition parts", lights, "lights", #sleeves:GetChildren(), "service plates")
-local parts, unions, bodies, upper, ground, slots = 0, 0, 0, 0, 0, 0
+local parts, unions, bodies, landed, slots = 0, 0, 0, 0, 0
 local bearings, rods, seats = 0, 0, 0
 local colliding = 0
 local zones: { [string]: { string } } =
@@ -135,7 +161,6 @@ local function testRun(run: L.Run)
 		assert(if run.alongU then y - v == 1 and x == u else u - x == 1 and y == v, gate.code)
 		assert(L.HalfClear * 2 >= K.Plan.CLEAR_PRIMARY * scale, gate.code)
 		if gate.floor > 0 then
-			upper += 1
 			assert(gate.floor == A.walkwayLevels.top and math.abs(gate.head + L.Drive - L.Top) < epsilon, gate.code)
 			local found = false
 			for _, deck in A.walkwayDecks do
@@ -147,7 +172,6 @@ local function testRun(run: L.Run)
 			end
 			assert(found, gate.code .. " off walk centre")
 		else
-			ground += 1
 			assert(gate.head > L.Soffit, gate.code)
 		end
 		assert(gate.station - L.header(run, -1) >= run.lo and gate.station + L.header(run, 1) <= run.hi, gate.code)
@@ -190,7 +214,10 @@ local function testRun(run: L.Run)
 				table.insert(floor, r)
 			end
 		end
-		if p.Name == "Core" then
+		if p.Name == "Plinth" and r.bottom > epsilon then
+			assert(supported(p), `{run.name} unsupported post {x}`)
+			landed += 1
+		elseif p.Name == "Core" then
 			assert(p.ClassName == "Part" and p.CanCollide and p.CastShadow, "opaque core")
 			bodies += 1
 		elseif p.Name == "ChordBearing" then
@@ -278,7 +305,7 @@ end
 for _, run in L.runs do
 	testRun(run)
 end
-assert(upper == 6 and ground == 2 and slots == 3 and seats == 3, "crossings and service rods")
+assert(landed == 7 and slots == 3 and seats == 3, "post seats and service rods")
 assert(bearings == #A.grid.U + 4 and rods == 4 * (#W.Hangers + 2), "suspension")
 print(
 	"PASS",
@@ -294,8 +321,10 @@ print(
 	"bearings",
 	rods,
 	"rods",
-	upper,
-	"upper",
-	ground,
-	"lower"
+	walkDoors,
+	"walk",
+	floorDoors,
+	"floor",
+	stairDoors,
+	"stair"
 )
