@@ -137,7 +137,10 @@ local function join(parts: { BasePart }): BasePart
 	end
 	return proxy(parts)
 end
-local rounded = Mock.load(roundedSrc, "Rounded", {
+-- This lightweight environment provides the CFrame constructor, but omits
+-- the identity constant used by detached rounded stock.
+local identity = "local CFrame = setmetatable({identity = CFrame.new(0, 0, 0)}, {__index = CFrame})\n"
+local rounded = Mock.load(identity .. roundedSrc, "Rounded", {
 	DataCentreNative = native,
 	DataCentreKitSuspension = S,
 	DataCentreUnion = { join = proxy },
@@ -354,7 +357,10 @@ for _, r in A.hangers do
 	for _, p in frame:GetChildren() do
 		if p.Name == "Primary" then
 			local point = origin:PointToObjectSpace(p.Position) * scale
-			seated = seated or (near(point.X, x) and math.abs(-point.Z - y) <= p.Size.Z * scale / 2)
+			seated = seated
+				or (near(point.X, x) and near(math.abs(-point.Z - y), (p.Size.Z * scale + S.ShaftDepth) / 2))
+			local cross = frame:FindFirstChild("CrossHead")
+			assert(near(point.Y, origin:PointToObjectSpace(cross.Position).Y * scale), "aligned crosshead centre")
 		end
 	end
 	assert(seated, "primary does not carry a hanger axis")

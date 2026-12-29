@@ -43,8 +43,6 @@ return table.freeze({
 	StripDepth = 0.02,
 	CrossOffset = 7.73,
 	CrossWidth = 0.29,
-	CrossDrop = 0.83,
-	CrossDepth = 0.43,
 	CrossFlange = 0.48,
 	CrossSpan = 6.19 * stretch,
 	CrossFlangeDepth = 0.04,

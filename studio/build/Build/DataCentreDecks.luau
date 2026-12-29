@@ -352,13 +352,17 @@ end
 
 -- The primaries bear directly on the hanger shoes. Their cap plates
 -- continue past the web, with a bright pair of fasteners at the end ties.
-local function girder(parent: Instance, u: number)
+local WEB_BOTTOM = TOP - D.FlangeDrop + D.FlangeDepth / 2
+local WEB_TOP = TOP - D.PrimaryDrop + D.PrimaryDepth / 2
+local WEB_CENTER = (WEB_BOTTOM + WEB_TOP) / 2
+local function girder(parent: Instance, u: number, hangerV: number)
 	local edge = u + math.sign(u) * D.PrimaryWidth / 2
 	local face = edge + math.sign(u) * D.SplicePlate
-	local h = TOP - D.PrimaryDrop
-	local low = TOP - D.FlangeDrop + D.FlangeDepth / 2
-	local high = h + D.PrimaryDepth / 2
-	N.boxAt(parent, "Primary", u, MID, (low + high) / 2, D.PrimaryWidth, D.PrimaryLength, high - low, 0, P.Grate, DECOR)
+	local h = WEB_CENTER
+	-- Butt the web to the inner faces of the shafts. The continuous
+	-- flange below it spans both shoes and their bearing plates.
+	local length = 2 * math.abs(hangerV - MID) - S.ShaftDepth
+	N.boxAt(parent, "Primary", u, MID, h, D.PrimaryWidth, length, WEB_TOP - WEB_BOTTOM, 0, P.Grate, DECOR)
 	N.boxAt(
 		parent,
 		"Flange",
@@ -423,7 +427,7 @@ local function underframe(parent: Instance)
 	for i, r in A.hangers do
 		local u = (r[1] + r[3]) / 2
 		if i <= 2 then
-			girder(parent, u)
+			girder(parent, u, (r[2] + r[4]) / 2)
 			width += math.abs(u)
 		end
 		-- Close the seat between the underside of each primary flange
@@ -431,9 +435,12 @@ local function underframe(parent: Instance)
 		local h = TOP - D.FlangeDrop - D.FlangeDepth / 2
 		N.box(parent, "Saddle", r[1], r[2], A.heights.room[1], r[3], r[4], h, P.Fin, DECOR)
 	end
+	-- Centre each tie on the primary webs and seat it on its own flange.
+	local bottom = TOP - D.CrossFlangeDrop + D.CrossFlangeDepth / 2
+	local depth = 2 * (WEB_CENTER - bottom)
 	for _, side in { -1, 1 } do
 		local v = MID + side * D.CrossOffset
-		N.boxAt(parent, "CrossHead", 0, v, TOP - D.CrossDrop, width, D.CrossWidth, D.CrossDepth, 0, P.Grate, DECOR)
+		N.boxAt(parent, "CrossHead", 0, v, WEB_CENTER, width - D.PrimaryWidth, D.CrossWidth, depth, 0, P.Grate, DECOR)
 		N.boxAt(
 			parent,
 			"CrossFlange",
