@@ -246,3 +246,8 @@ initial trial and do not certify subsequent corrections.
     same Edit camera sweep and views, rejecting focus changes. Check
     routes and automatic door behaviour in Play, and grade the views.
     No performance number was promised. Keep publishing with the owner.
+
+28. Asked how to keep the south door pocket out of the stair, the owner
+    chose “Slide one full-width leaf into the south wall (recommended)”.
+    Keep the 3.6 m opening and the full stair. The other seven crossings
+    retain paired leaves.
