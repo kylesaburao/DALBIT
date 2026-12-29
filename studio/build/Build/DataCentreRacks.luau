@@ -123,13 +123,16 @@ end
 local function distribution(parent: Instance, station: Model, u: number, stop: number, v: number)
 	local k = R.End
 	local bottom = TOP - R.Rail
-	for i, side in R.Sides do
+	for i, side in R.FeedSides do
 		local y = v + side * R.Shoulder
 		local beam =
 			N.box(parent, "Bus" .. R.Feed[i], u, y - R.Rail / 2, bottom, stop, y + R.Rail / 2, TOP, P.Grate, DETAIL)
 		for _, face in { Enum.NormalId.Right, Enum.NormalId.Left } do
 			code(beam, R.Feed[i], face)
 		end
+	end
+	-- Roof numbers and optical caps face the two U ends independently of the feed order.
+	for _, side in R.Sides do
 		local x = if side > 0 then stop else u
 		local roof = N.boxAt(
 			parent,

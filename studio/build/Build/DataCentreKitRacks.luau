@@ -16,6 +16,8 @@ R.Family = table.freeze({ Compute = "Compute", Network = "Network", Storage = "S
 R.Kinds = table.freeze({ R.Family.Compute, R.Family.Network, R.Family.Storage })
 R.Sides = table.freeze({ -1, 1 })
 R.Feed = table.freeze({ "A", "B" })
+-- Cabinet shoulders in feed order. A runs beside the optical tray on +V.
+R.FeedSides = table.freeze({ 1, -1 })
 R.End = table.freeze({
 	Border = 0.045,
 	Slats = 16,
@@ -304,11 +306,11 @@ local function overhead(groups: { Group }, top: number)
 	local contrast = batch(groups, "TrunkAccent", BRASS)
 	local key = batch(groups, "BusKey", "Celadon")
 	local base = top - R.Rail
-	for i, side in R.Sides do
+	for i, side in R.FeedSides do
 		local bands = batch(groups, "Sleeves" .. R.Feed[i], R.Insulators[i])
 		local v = side * R.Shoulder
 		-- Ceramic identification tiles on the outer flanks of the two graphite carriers.
-		local stripe = if side < 0 then key else ceramic
+		local stripe = if R.Feed[i] == "A" then key else ceramic
 		box(stripe, 0, v + side * (R.Rail + R.Plate) / 2, top - R.Rim, 2 * R.Rail, R.Plate, R.Rim)
 		box(body, 0.05, v, base - 0.071, 0.32, 0.192, 0.142)
 		box(power, 0.05, v + 0.099, base - 0.071, 0.25, 0.017, 0.106)

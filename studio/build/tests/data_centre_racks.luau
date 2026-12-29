@@ -56,6 +56,62 @@ local function checkPulls(groups: { R.Group })
 end
 checkPulls(R.common(top))
 
+-- Follow each power drop from the bottom of its tap to a keyed roof gland.
+local function checkFeed(index: number, id: string, side: number, stripe: string)
+	assert(R.Feed[index] == id and R.FeedSides[index] == side, "Feed on wrong shoulder")
+	local parts: { [string]: { R.Piece } } = {}
+	for _, g in R.common(top) do
+		parts[g.name] = g.parts
+	end
+	local v = side * R.Shoulder
+	local tap: R.Piece? = nil
+	for _, p in parts.BusPlugs do
+		if p.v == v and math.abs(p.h + p.dh / 2 - (top - R.Rail)) < epsilon then
+			tap = p
+			break
+		end
+	end
+	assert(tap, "Tap misses rail")
+	local tile = parts[stripe][1]
+	assert(tile.v == v + side * (R.Rail + tile.dv) / 2, "Bus key on wrong rail")
+	local bands = parts["Sleeves" .. id]
+	assert(#bands == 4 and bands[1].v * side > 0, "Missing tap key or three collars")
+	local count = 0
+	local last: R.Piece? = nil
+	for _, p in parts.DCFeeds do
+		if p.r == nil or p.v ~= v then
+			continue
+		end
+		assert(p.dv == 0, "Power lead leaves shoulder")
+		if last == nil then
+			assert(math.abs(p.u - tap.u) + p.r <= tap.du / 2, "Drop outside tap")
+			assert(math.abs(p.h - (tap.h - tap.dh / 2)) < epsilon, "Open tap")
+		else
+			assert(
+				math.abs(last.u + last.du - p.u) < epsilon and math.abs(last.h + last.dh - p.h) < epsilon,
+				"Open drop"
+			)
+		end
+		last = p
+		if math.abs(p.h + p.dh - R.Height) < epsilon then
+			count += 1
+			local band = bands[count + 1]
+			assert(band.v == v and band.u == p.u + p.du, "Sleeve misses roof entry")
+			local seated = false
+			for _, gland in parts.Ladder do
+				if gland.u == band.u and gland.v == v and gland.h == R.Height and gland.h + gland.dh >= band.h then
+					seated = true
+				end
+			end
+			assert(seated, "Missing roof gland")
+			last = nil
+		end
+	end
+	assert(count == 3 and last == nil, "Incomplete tap")
+end
+checkFeed(1, "A", 1, "BusKey")
+checkFeed(2, "B", -1, "TrunkWhite")
+
 -- Packing may only change how like stock is shared. Every original piece
 -- must occur exactly once with the same finish. The collider stays separate.
 local function checkPack(groups: { R.Group }): number
