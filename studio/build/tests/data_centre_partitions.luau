@@ -1,8 +1,9 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_partitions.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentrePartitionWall.luau studio/build/Build/DataCentrePartitions.luau studio/build/Build/DataCentrePartitionDoors.luau studio/build/Build/DataCentrePartitionServices.luau studio/build/Build/Circulation.luau studio/build/Build/Fitout.luau studio/build/Build/DataCentre.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/data_centre_partitions.luau kit studio/build/Build/DataCentreNative.luau studio/build/Build/DataCentrePartitionWall.luau studio/build/Build/DataCentrePartitions.luau studio/build/Build/DataCentrePartitionDoors.luau studio/build/Build/DataCentrePartitionServices.luau studio/build/Build/Circulation.luau studio/build/Build/Fitout.luau studio/build/Build/DataCentre.luau studio/build/Build/DataCentrePartitionEnds.luau
 -- Inspect the actual folded stock in the upper plate frame. Project each
 -- wall into station/height to check all three through-cut families.
-local kitSource, nativeSource, wallSource, partitionSrc, doorSrc, serviceSrc, circulationSrc, fitoutSrc, dataSrc = ...
+local kitSource, nativeSource, wallSource, partitionSrc, doorSrc, serviceSrc, circulationSrc, fitoutSrc, dataSrc, endsSrc =
+	...
 local Mock = require("../../context/tests/seoul_mock")
 local L = require("../Build/DataCentrePartitionLayout")
 local Crossings = require("../Build/DataCentrePartitionCrossings")
@@ -45,6 +46,8 @@ local modules = {
 	DataCentreNative = N,
 	DataCentrePartitionLayout = L,
 	DataCentrePartitionCrossings = Crossings,
+	DataCentrePartitionWallLayout = W,
+	DataCentreKitFrame = F,
 	DataCentrePartitionServiceLayout = S,
 	DataCentrePartitionWall = wall,
 	DataCentreKitRacks = require("../Build/DataCentreKitRacks"),
@@ -56,6 +59,7 @@ local modules = {
 	Circulation = Mock.load(circulationSrc, "Circulation", { Kit = K, Fitout = fitout, Walls = {}, Stair = {} }),
 }
 modules.DataCentrePartitionDoors = Mock.load(doorSrc, "Doors", modules)
+modules.DataCentrePartitionEnds = Mock.load(endsSrc, "Ends", modules)
 modules.DataCentrePartitionServices = Mock.load(serviceSrc, "Services", modules)
 local packageBuilder = Mock.load(partitionSrc, "Partitions", modules)
 local building = Mock.new("Folder")
@@ -76,6 +80,7 @@ local systems = Mock.load(dataSrc, "DataCentre", {
 systems.systems[K.DataCentre.Root](building)
 local partitions = assert(building:FindFirstChild("Partitions"))
 local parent = assert(partitions:FindFirstChild("Walls"))
+assert(partitions:FindFirstChild("Ends"))
 local doors = assert(partitions:FindFirstChild("Doors"))
 local sleeves = assert(partitions:FindFirstChild("Services"))
 local count = 0
