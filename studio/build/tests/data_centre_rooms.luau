@@ -2,6 +2,7 @@
 -- From the checkout root: luau studio/build/tests/data_centre_rooms.luau
 -- Independent furnishing schedule and clear widths from narae-data-centre-design.
 local K = require("../Build/DataCentreKitRooms")
+local O = require("../Build/DataCentreKitOperations")
 local Plan = require("../Build/DataCentreLayout")
 local schedule = { 23, 20, 22, 32, 16 }
 local drinks: { [string]: boolean } = {}
@@ -112,6 +113,28 @@ assert(2 * K.CrescentRadius * math.sin(math.rad(K.CrescentPitch / 2)) > 2 * K.Ro
 print("PASS", loungeSeats, "lounge seats and", #schedule, "dedicated appliances")
 assert(Plan.gallery.portal >= 2 * aisle and Plan.gallery.north_portal >= 2 * aisle, "portal clearance")
 assert(K.DispatchPitch > K.DeskWidth, "overlapping operations desks")
+-- Two finish groups share the same keybed. The rear rows stand taller,
+-- with visible gaps around the keys and the full length of the spacebar.
+local keyboard = O.keyboard()
+assert(#keyboard == 2 and keyboard[1].finish == "Stainless" and keyboard[2].finish == "Brass", "key finishes")
+assert(#keyboard[1].blocks == 60 and #keyboard[2].blocks == 5, "modifier and spacebar count")
+assert(O.KeyboardSetback + O.KeyboardDepth / 2 < O.Dispatch.inset / 2, "keyboard over wrist rail")
+assert(K.DispatchSeat - O.KeyboardWidth / 2 > O.ExitWidth / 2, "keyboard over cable exit")
+local keys: { O.Block } = {}
+for _, group in keyboard do
+	for _, key in group.blocks do
+		local row = math.round(key.y / O.KeyStep)
+		assert(key.z == key.h / 2 and key.h > 0, "key not seated on bed")
+		assert(math.abs(key.h - O.KeyHeight - row * 0.002) < 1e-6, "row rise")
+		assert(key.d == 0.022 and (key.w == 0.024 or key.w == O.SpaceWidth), "key size")
+		for _, other in keys do
+			local x = math.abs(key.x - other.x) - (key.w + other.w) / 2
+			local y = math.abs(key.y - other.y) - (key.d + other.d) / 2
+			assert(math.max(x, y) > 0, "touching keycaps")
+		end
+		table.insert(keys, key)
+	end
+end
 for i, access in Plan.engineeringAccess do
 	local bounds = Plan.engineeringInstalled[i].bounds
 	assert(access.x - K.DeskWidth / 2 >= bounds[1] and access.x + K.DeskWidth / 2 <= bounds[3], "engineering reserve")

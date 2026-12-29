@@ -105,6 +105,7 @@ local O = {
 	ScreenBorder = 0.025,
 	KnurlHeight = 0.06,
 	Keybed = 0.024,
+	KeyboardSetback = 0.31,
 	KeyboardWidth = 0.451,
 	KeyboardDepth = 0.166,
 	WellWidth = 1.25,
@@ -196,6 +197,10 @@ local O = {
 	SpaceWidth = 0.178,
 	KeyPitch = 0.0305,
 	KeyStep = 0.029,
+	KeyWidth = 0.024,
+	KeyDepth = 0.022,
+	KeyHeight = 0.020, -- centre row, measured up from the keybed
+	KeyRise = 0.002,
 }
 
 export type Block = { x: number, y: number, z: number, w: number, d: number, h: number }
@@ -270,22 +275,24 @@ end
 
 function O.keyboard(): { Batch }
 	local name = "Keycap"
-	local bronze, dark = batch(name, "Fin"), batch(name, "Grate")
-	local height = 0.016
+	local steel, brass = batch(name, "Stainless"), batch(name, "Brass")
 	for row = 1, O.KeyRows do
-		local y = (row - (O.KeyRows + 1) / 2) * O.KeyStep
-		local caps = if (row - 1) % 3 == 0 then bronze else dark
+		local index = row - (O.KeyRows + 1) / 2
+		local y = index * O.KeyStep
+		local height = O.KeyHeight + index * O.KeyRise
 		for column = 1, O.KeyColumns do
 			local offset = column - (O.KeyColumns + 1) / 2
 			if row > 1 or math.abs(offset) > O.SpaceKeys / 2 then
-				block(caps, offset * O.KeyPitch, y, height / 2, 0.027, 0.024, height)
+				local modifier = row == 1 and (column <= 2 or column > O.KeyColumns - 2)
+				local caps = if modifier then brass else steel
+				block(caps, offset * O.KeyPitch, y, height / 2, O.KeyWidth, O.KeyDepth, height)
 			end
 		end
 		if row == 1 then
-			block(caps, 0, y, height / 2, O.SpaceWidth, 0.024, height)
+			block(brass, 0, y, height / 2, O.SpaceWidth, O.KeyDepth, height)
 		end
 	end
-	return { bronze, dark }
+	return { steel, brass }
 end
 
 function O.vents(): { Batch }

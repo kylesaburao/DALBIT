@@ -528,7 +528,7 @@ local function chair(m: Model, x: number, dies: Ops.Dies)
 end
 
 local function dispatch(m: Model, x: number, d: number, dies: Ops.Dies)
-	keyboard(m, x, d - 0.31, dies.keys)
+	keyboard(m, x, d - O.KeyboardSetback, dies.keys)
 	local y, z = d + O.MonitorOffset, WORK + O.MonitorLift
 	local w = O.MonitorWidth
 	local stem = O.MonitorLift - O.MonitorHeight / 2 - O.MonitorFoot
