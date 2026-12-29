@@ -85,7 +85,8 @@ local function code(plate: BasePart, id: string, side: Enum.NormalId, subtitle: 
 		-- The end signs face long cross aisles. Give the bilingual line its
 		-- own band above the inlay and keep the large row ID under the brow.
 		gui.MaxDistance = plate.Size.Z * R.Ink.UnitCount * 2
-		local width = 2 * margin
+		local clear = R.Mains[1].y - R.Grommet
+		local width = math.max(2 * margin, (plate.Size.Z - 2 * clear / N.MetresPerStud) * gui.PixelsPerStud)
 		local band = Instance.new("TextLabel")
 		band.BackgroundTransparency = 1
 		band.Text = subtitle
@@ -93,11 +94,11 @@ local function code(plate: BasePart, id: string, side: Enum.NormalId, subtitle: 
 		band.TextColor3 = label.TextColor3
 		band.TextScaled = true
 		band.Size = UDim2.new(1, -width, 0, margin)
-		band.Position = UDim2.fromOffset(margin, row - margin - d.Unit)
+		band.Position = UDim2.fromOffset(width / 2, row - margin - d.Unit)
 		band.Parent = gui
 		label.TextScaled = true
 		label.Size = UDim2.new(1, -width, 0, row - 2 * margin - 2 * d.Unit)
-		label.Position = UDim2.fromOffset(margin, margin)
+		label.Position = UDim2.fromOffset(width / 2, margin)
 	else
 		Kit.fitLine(label, row - 2 * margin, row)
 	end

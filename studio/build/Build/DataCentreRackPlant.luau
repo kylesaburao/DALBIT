@@ -1,6 +1,6 @@
 --!strict
--- Edit-only plant fit-out. All connections outside these three reservations go below
--- the access floor. The cooling bay has separate machine and building headers.
+-- Edit-only plant fit-out. Transom apertures take the overhead services.
+-- The cooling bay has separate machine and building headers.
 local N = require("./DataCentreNative")
 local R = require("./DataCentreKitRacks")
 local P = N.P
@@ -238,7 +238,7 @@ local function cooling(parent: Instance, area: Area, assemble: Assemble)
 end
 
 -- Glazed service panels give inspection access to the physical equipment inside.
-local function enclosure(parent: Instance, area: { { number } }, name: string, code: Sign)
+local function enclosure(parent: Instance, area: Area, name: string, code: Sign, ports: { number })
 	local k = R.Utility
 	local u0, v0, u1, v1 = area[1][1], area[1][2], area[3][1], area[3][2]
 	local height = N.Plan.plant_height[2]
@@ -304,7 +304,18 @@ local function enclosure(parent: Instance, area: { { number } }, name: string, c
 	)
 	code(plate, name, if side > 0 then Enum.NormalId.Right else Enum.NormalId.Left)
 	N.box(bay, "DoorHead", inner, left, k.Head, front, right, k.Head + k.Trim, P.Ceramic)
-	N.box(bay, "Transom", inner, left, k.Head + k.Trim, front - side * k.RibDepth, right, height, P.Fin)
+	-- Cut only the sealed transom, leaving all jambs, ribs and glazing intact.
+	local face = front - side * k.RibDepth
+	local r = R.PortSize / 2
+	local low, high = R.PlantTop - r, R.PlantTop + r
+	N.box(bay, "Transom", inner, left, k.Head + k.Trim, face, right, low, P.Fin)
+	N.box(bay, "Transom", inner, left, high, face, right, height, P.Fin)
+	local start = left
+	for _, y in ports do
+		N.box(bay, "Transom", inner, start, low, face, y - r, high, P.Fin)
+		start = y + r
+	end
+	N.box(bay, "Transom", inner, start, low, face, right, high, P.Fin)
 end
 
 function Plant.build(parent: Instance, code: Sign, assemble: Assemble)
@@ -312,9 +323,10 @@ function Plant.build(parent: Instance, code: Sign, assemble: Assemble)
 	switchgear(parent, R.Feed[1], areas.A, code, assemble)
 	switchgear(parent, R.Feed[2], areas.B, code, assemble)
 	cooling(parent, areas.Cooling, assemble)
-	enclosure(parent, areas.Cooling, "냉각  COOLING", code)
-	for _, feed in R.Feed do
-		enclosure(parent, areas[feed], "전력  POWER  " .. feed, code)
+	local ports = R.PlantPorts
+	enclosure(parent, areas.Cooling, "냉각  COOLING", code, { ports.Supply, ports.Return })
+	for i, feed in R.Feed do
+		enclosure(parent, areas[feed], "전력  POWER  " .. feed, code, { if i == 1 then ports.A else ports.B })
 	end
 end
 return table.freeze(Plant)
