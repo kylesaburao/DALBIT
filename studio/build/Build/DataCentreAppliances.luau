@@ -2,6 +2,7 @@
 -- Physical self-service fixtures. Local +y faces the arriving guest, +x is their left.
 -- The model pivot is the centre of the plinth at floor level. No dispensing state.
 local N = require("./DataCentreNative")
+local Fixture = require("./DataCentreLight").Fixture
 local K = require("./DataCentreKitRooms")
 local Circulation = require("./Circulation")
 local P, Kit = N.P, N.Kit
@@ -19,7 +20,7 @@ local function legend(m: Model, x: number, z: number, width: number, line: numbe
 	plate.CFrame = N.cf(x, FRONT, z) * CFrame.new(0, 0, -Kit.Detail.SIGN_T / 2)
 end
 
-local function cabinet(m: Model, drink: string)
+local function cabinet(m: Model, drink: string, accent: N.Finish)
 	local inner, foot, sill = HALF - 0.08, 0.09, TRAY - 0.13
 	local split = -0.29
 	N.box(m, "Plinth", -inner, -FRONT, 0, inner, FRONT - 0.05, foot, P.Grate)
@@ -37,15 +38,34 @@ local function cabinet(m: Model, drink: string)
 	N.box(m, "DrainPan", -HALF, -FRONT, sill, HALF, FRONT, TRAY, P.Stainless)
 	N.box(m, "Liner", -inner, -FRONT, TRAY, inner, -FRONT + 0.08, CROWN, P.BlackStone)
 	for _, s in { -1, 1 } do
-		N.box(m, "Jamb", s * inner, -FRONT, TRAY, s * HALF, FRONT, CROWN, P.Oak)
+		N.box(m, "Jamb", s * inner, -FRONT, TRAY, s * HALF, FRONT, CROWN, accent)
+		N.boxAt(
+			m,
+			"BronzeEdge",
+			s * (HALF - 0.04),
+			FRONT + 0.008,
+			(TRAY + CROWN) / 2,
+			0.027,
+			0.016,
+			CROWN - TRAY,
+			0,
+			P.Brass,
+			DECOR
+		)
 	end
 	N.box(m, "Header", -inner, -FRONT + 0.08, CROWN - 0.22, inner, FRONT, CROWN, P.Grate)
-	N.box(m, "TaskStrip", -inner, -0.07, CROWN - 0.24, inner, 0.01, CROWN - 0.22, P.Glow, DECOR)
-	legend(m, 0, CROWN - 0.11, 1.48, 0.084, drink)
+	N.box(m, Fixture.TaskStrip, -inner, -0.07, CROWN - 0.24, inner, 0.01, CROWN - 0.22, P.Glow, DECOR)
+	legend(m, 0, CROWN - 0.11, 1.48, 0.056, drink .. "\n셀프 서비스   SELF SERVE")
+	N.boxAt(m, "VentInsert", 0.325, FRONT + 0.01, 0.4, 1.02, 0.02, 0.476, 0, P.Hood, DECOR)
+	for i = 1, 11 do
+		N.boxAt(m, "Louvre", 0.325, FRONT + 0.03, 0.4 + (i - 6) * 0.036, 0.91, 0.02, 0.016, 0, P.Fin, DECOR)
+	end
+	N.boxAt(m, "Crown", 0, 0, CROWN + 0.018, K.MachineWidth, K.MachineDepth, 0.036, 0, P.Brass, DECOR)
+
 	legend(m, (split - HALF) / 2, 0.26, 0.59, 0.038, "컵 반납  CUP RETURN")
 end
 
-local function controls(m: Model)
+local function controls(m: Model, accent: N.Finish)
 	local rack = 0.6
 	for _, x in { rack - 0.09, rack + 0.09 } do
 		for i = 0, 3 do
@@ -60,7 +80,7 @@ local function controls(m: Model)
 	N.box(m, "Rack", rack - 0.22, -0.36, TRAY + 0.42, rack + 0.22, FRONT, TRAY + 0.58, P.Fin, DECOR)
 	legend(m, rack, TRAY + 0.5, 0.42, 0.046, "컵  CUPS")
 	local pivot = -0.59
-	N.box(m, "Actuator", pivot - 0.21, -0.36, TRAY, pivot + 0.21, 0.04, HEAD, P.Fin)
+	N.box(m, "Actuator", pivot - 0.21, -0.36, TRAY, pivot + 0.21, 0.04, HEAD, accent)
 	N.box(m, "HandlePlate", pivot - 0.21, 0.04, HEAD - 0.16, pivot + 0.21, FRONT, HEAD, P.Fin, DECOR)
 	legend(m, pivot, HEAD - 0.08, 0.42, 0.046, "당김  PULL")
 	N.tube(m, "Pivot", pivot - 0.1, 0.08, 1.14, pivot + 0.1, 0.08, 1.14, 0.074, P.Stainless, DECOR)
@@ -137,8 +157,9 @@ function Appliances.build(parent: Instance, index: number)
 	local bay = K.Lounges[index]
 	local m = N.model(parent, "Dispenser")
 	m.WorldPivot = N.cf(0, 0, 0)
-	cabinet(m, bay.drink)
-	controls(m)
+	local accent = ({ P.Walnut, P.Stainless, P.TealVelvet, P.CognacLeather, P.Oak })[index]
+	cabinet(m, bay.drink, accent)
+	controls(m, accent)
 	N.box(m, "Manifold", -0.38, -0.36, HEAD - 0.06, 0.38, 0.36, HEAD, P.Grate, DECOR)
 	N.cylinder(m, "Nozzle", 0, OUTLET, HEAD - 0.21, HEAD - 0.06, 0.045, P.Stainless, DECOR)
 	HEADS[index](m)

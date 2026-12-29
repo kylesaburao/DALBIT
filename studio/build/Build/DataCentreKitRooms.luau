@@ -37,12 +37,38 @@ KitRooms.Glass = 0.045
 KitRooms.Roof = 0.46
 KitRooms.Lintel = 2.65
 KitRooms.Canopy = 3.15
-KitRooms.CanopyInset = 0.26
-KitRooms.DeskCount = 4 -- twin consoles along the glazed side
+KitRooms.CanopyInset = 0.26 -- perimeter clearance for the shared lounge light pool
+-- Paired floating rafts: local centres, widths and depths from Cafe.blend.
+KitRooms.Rafts = table.freeze({
+	{ { -4.912, 5, 5.168, 7.856 }, { 4.918, 5, 5.334, 8.605 } },
+	{ { -4.83, 3.945, 5.21, 5.822 }, { 4.83, 3.945, 5.21, 5.822 } },
+	{ { -4.839, 5, 5.301, 7.324 }, { 4.839, 5, 5.301, 7.324 } },
+	{ { -4.751, 5, 5.252, 8.163 }, { 4.751, 5, 5.252, 8.163 } },
+	{ { -3.201, 5, 2.043, 8.021 }, { 3.201, 5, 2.043, 8.021 } },
+})
+
+KitRooms.DeskCount = 3 -- twin consoles along the glazed side
 KitRooms.DeskWidth = 3.28
 KitRooms.ChairDepth = 0.62
 KitRooms.ChairWidth = 0.64
 KitRooms.ConsoleOffset = 1.11
+KitRooms.DispatchPitch = 4
+KitRooms.DispatchSeat = 0.659
+KitRooms.SetteeX = -2.24
+KitRooms.SetteeOffset = 2.85
+KitRooms.SetteeWidth = 2.396
+KitRooms.SetteeDepth = 0.697
+KitRooms.SetteeSeats = 3
+KitRooms.Faders = 6
+KitRooms.PatchRows = 4
+KitRooms.PatchColumns = 9
+KitRooms.Plants = table.freeze({
+	{ { -6.875, 1.35, 0.32 }, { -6.875, 8.65, 0.32 }, { 6.812, 4.967, 0.424 } },
+	{ { -6.98, 7.6, 0.32 }, { 6.98, 7.6, 0.32 } },
+	{ { 6.698, 1.148, 0.32 } },
+	{ { -6.646, 4.982, 0.411 }, { 6.646, 4.982, 0.411 } },
+	{ { -3.609, 5, 0.241 }, { 3.609, 5, 0.241 } },
+})
 
 local function cafe(drink: string, sofa: number, pitch: number, machineX: number, machineY: number): Cafe
 	local bay: Cafe = {
@@ -75,12 +101,12 @@ local function pair(bay: Cafe, x: number, y: number, offset: number, count: numb
 end
 
 local function lounges(): { Cafe }
-	local machineX, machineY = 4.8, 7.12
+	local machineX, machineY = -4.8, 7.12
 	local coffee = cafe("커피   COFFEE", 4, 0.68, machineX, machineY)
 	local bar = cafe("콜드 브루   COLD BREW", 2, 0.66, machineX, machineY)
 	local library = cafe("따뜻한 차   HOT TEA", 3, 0.66, machineX, machineY)
 	local north = cafe("코코아   COCOA", 4, 0.68, machineX, machineY)
-	local west = cafe("보리차   BARLEY TEA", 2, 0.66, 3.22, machineY)
+	local west = cafe("보리차   BARLEY TEA", 2, 0.66, -3.22, machineY)
 	local railSeats, stoolPitch = 6, 0.75
 	for _, side in { -1, 1 } do
 		for index = 1, railSeats do
@@ -89,10 +115,10 @@ local function lounges(): { Cafe }
 		end
 		pair(library, side * KitRooms.LibraryX, KitRooms.LibraryY, 1.16, 4, 0.84)
 	end
-	table.insert(bar.benches, { x = -KitRooms.BarX, y = 7.67, pitch = 0.67, count = 4, yaw = 180 })
-	table.insert(bar.tables, { x = -KitRooms.BarX, y = 6.69 })
+	table.insert(bar.benches, { x = KitRooms.BarX, y = 7.67, pitch = 0.67, count = 4, yaw = 180 })
+	table.insert(bar.tables, { x = KitRooms.BarX, y = 6.69 })
 	-- The fourth corner is always reserved for the appliance and its queue.
-	for _, corner in { { -1, -1 }, { 1, -1 }, { -1, 1 } } do
+	for _, corner in { { -1, -1 }, { 1, -1 }, { 1, 1 } } do
 		local side, row = corner[1], corner[2]
 		local x, y = side * 4.75, 5 + row * 2.395
 		pair(north, x, y, 0.965, 4, 0.74)
