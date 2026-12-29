@@ -8,6 +8,7 @@ local K = Mock.kit(kitSrc)
 local Names = require("../BuildNames")
 local D = Names.OperationsDoor
 local L = require("../Build/DataCentrePartitionLayout")
+local Crossings = require("../Build/DataCentrePartitionCrossings")
 local N = Mock.load(nativeSrc, "Native", {
 	["../Kit"] = K,
 	["../BuildingFrame"] = require("../BuildingFrame"),
@@ -19,6 +20,7 @@ local circulation = Mock.load(circulationSrc, "Circulation", { Kit = K, Fitout =
 local doors = Mock.load(doorSrc, "PartitionDoors", {
 	DataCentreNative = N,
 	DataCentrePartitionLayout = L,
+	DataCentrePartitionCrossings = Crossings,
 	["../BuildNames"] = Names,
 	Circulation = circulation,
 	DataCentreKitRooms = require("../Build/DataCentreKitRooms"),
@@ -26,6 +28,7 @@ local doors = Mock.load(doorSrc, "PartitionDoors", {
 })
 local root = Mock.new("Model")
 doors.build(root)
+doors.extensions(root)
 local scale = N.MetresPerStud
 local tol = K.Detail.JOINT_TOL * scale
 local function near(a: number, b: number): boolean
@@ -96,9 +99,10 @@ local function verify(run: L.Run, gate: L.Gate)
 	assert(single == (portal:GetAttribute(D.Attr.Single) == true), "wrong leaf mode")
 	assert(single == (portal:FindFirstChild(D.Name.Right) == nil), "unused right leaf")
 	assert(portal:HasTag(D.Tag) and portal:GetAttribute(D.Attr.Enclosed) == true, gate.code)
-	local u, v = L.uv(run, gate.station, if gate.floor == 0 then L.HalfDepth else 0)
+	local rackSlot = run.alongU and gate.floor == 0
+	local u, v = L.uv(run, gate.station, if rackSlot then L.HalfDepth else 0)
 	local origin = N.cf(u, v, gate.floor, if run.alongU then 0 else 90)
-	if gate.floor == 0 then
+	if rackSlot then
 		rackReveal(gate, v, origin, portal)
 	end
 	local actual = origin:ToObjectSpace(pivot(portal))
@@ -167,7 +171,7 @@ local function verify(run: L.Run, gate: L.Gate)
 					local expected = if face > 0 then run.negative else run.positive
 					local here = if face > 0 then run.positive else run.negative
 					local label = p:GetChildren()[1]:GetChildren()[1]
-					if gate.floor == 0 and face > 0 then
+					if rackSlot and face > 0 then
 						assert(inHeader, "hidden behind rack")
 					end
 					if p.Name == "Ahead" then
@@ -187,7 +191,7 @@ local function verify(run: L.Run, gate: L.Gate)
 			end
 		end
 	end
-	assert(ways == (if gate.floor == 0 then 5 else 6) and #belts == 2, "two approaches and two belt runs")
+	assert(ways == (if rackSlot then 5 else 6) and #belts == 2, "two approaches and two belt runs")
 	assert(washes == 2, "missing lintel lamp")
 	assert(gate.floor == 0 or skins == 4, "missing rail termination")
 	assert(shoes == 4 and #guides == (if single then 2 else 4), "incomplete threshold")
@@ -237,6 +241,24 @@ local function verify(run: L.Run, gate: L.Gate)
 end
 for _, run in L.runs do
 	for _, gate in run.gates do
+		verify(run, gate)
+	end
+end
+for _, run in Crossings.runs do
+	assert(not L.single(run), "inner arms have room for paired leaves")
+	for _, gate in run.gates do
+		assert(gate.station - L.HalfHeader >= run.lo and gate.station + L.HalfHeader <= run.hi, "header beyond cut")
+		if gate.floor == 0 then
+			local lane = N.Plan.primary[if gate.station > 0 then 4 else 3]
+			assert(gate.station - L.HalfClear >= lane[2] and gate.station + L.HalfClear <= lane[4], "outside aisle")
+			assert(gate.head + L.Drive <= L.Soffit, "header above rack transition")
+		else
+			local deck = N.Plan.walkwayDecks[4]
+			assert(
+				near(gate.station - L.HalfOpening, deck[2]) and near(gate.station + L.HalfOpening, deck[4]),
+				"jamb misses guard"
+			)
+		end
 		verify(run, gate)
 	end
 end
