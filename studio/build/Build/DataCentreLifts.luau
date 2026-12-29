@@ -11,6 +11,19 @@ local Kit = N.Kit
 local L, data, plan, detail = Kit.Lifts, Kit.DataCentre, Kit.Plan, Kit.Detail
 local Lifts = {}
 
+-- Carry the door head joint around every corner. An independent door cut
+-- would leave a short strip on the opening face alone.
+local function wallBands(floor: number, foot: number, top: number): { { number } }
+	local head = floor + plan.DOOR_H
+	local bands = Walls.bands(floor, head, foot, head)
+	local above = Kit.bands(head, top)
+	for _, band in above do
+		band[3] = -bands[#bands][3]
+		table.insert(bands, band)
+	end
+	return bands
+end
+
 -- The lower core is closed architecture, including its rear service and
 -- fire doors. The kitchen bank has no landing here.
 local function plinth(parent: Instance, bottom: number, top: number)
@@ -19,7 +32,7 @@ local function plinth(parent: Instance, bottom: number, top: number)
 	local rear = { axis = "x", a0 = r[1], a1 = r[3], c0 = r[4] - wall, c1 = r[4] }
 	local service, fire = L.Service.Doors.north, plan.FIRE_DOOR_LOWER
 	local head = bottom + plan.DOOR_H
-	local bands = Kit.bands(bottom, top)
+	local bands = wallBands(bottom, bottom, top)
 	local concrete = Kit.Palette.Concrete
 	Walls.wall(shell, "Rear", rear, bottom, top, concrete, {
 		{ service[1], service[2], bottom, head },
@@ -60,9 +73,9 @@ local function house(parent: Instance)
 	local z = floor.level
 	local bottom = z - (data.WalkY - data.MachineY)
 	local foot = z - detail.FINISH_T
-	local top = bottom + N.Plan.heights.core[2] / data.MetresPerStud
+	local top = bottom + N.Plan.heights.trusses[2] / data.MetresPerStud
 	plinth(parent, bottom, foot)
-	local core = Core.floor(parent, L.NaraeCore, z, foot, top, Walls.bands(z, top, foot, top), {
+	local core = Core.floor(parent, L.NaraeCore, z, foot, top, wallBands(z, foot, top), {
 		south = { plan.CORE_DOOR },
 	}, detail.LOWER_LOBBY_SEED, L.Narae)
 	Circulation.lobby(core, Kit.LiftHall.Console[L.Narae], { zF = z, plate = { floor.ko, floor.en } })
