@@ -164,3 +164,21 @@ end
 assert(panels == #A.walkwayDecks + 3 + #flights / 2 + 4, "grate coverage")
 assert(slopes == #flights and floors == #A.cafes + 1, "flights and separate interiors")
 print("PASS grate panels", panels, "bars", bars, "ties", ties)
+
+local counts: { [string]: number } = {}
+local total = 0
+for _, p in root:GetDescendants() do
+	if p:IsA("BasePart") then
+		total += 1
+		counts[p.Name] = (counts[p.Name] or 0) + 1
+		if p.Name == "Guard" or p.Name == "StairGuard" then
+			assert(p.Transparency == 1 and p.CanCollide, "open guard keeps collision")
+		end
+	end
+end
+assert(counts.Handrail == counts.Guard + counts.StairGuard, "guard backing follows all rail segments")
+assert(counts.Infill == counts.Handrail * #D.RailLevels, "horizontal guard members")
+local span = A.room[4] - A.room[2]
+assert(counts.JoistWeb == 2 * math.floor((span - D.JoistFlange) / (2 * D.JoistPitch)) + 1, "joists span operations")
+assert(counts.Flange == counts.JoistWeb * 2 and counts.OakLip == 4, "cradle section and oak perimeter")
+print("PASS deck parts", total, "guards", counts.Handrail, "joists", counts.JoistWeb)

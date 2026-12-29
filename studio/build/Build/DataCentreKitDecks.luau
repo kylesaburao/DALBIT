@@ -8,8 +8,15 @@ return table.freeze({
 	TieDepth = 0.038,
 	Nosing = 0.035, -- front edge and sloped footing thickness
 	Tie = 0.025, -- raised stair nosing
-	Cap = 0.055,
-	Glass = 0.025,
+	-- GUST study: four round rails below a full-width stainless handrail.
+	RailLevels = table.freeze({ 0.17, 0.38, 0.59, 0.80 }),
+	LowRail = 0.054,
+	Infill = 0.026,
+	PostPitch = 2, -- intermediate fixing points on long spans
+	JoistPitch = 1,
+	JoistWeb = 0.14,
+	JoistFlange = 0.26,
+	FlangeDepth = 0.025,
 	PinRadius = 0.025,
 	Ferrule = 0.08,
 	Bearing = 0.25, -- end bearings under the bridge
