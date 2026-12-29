@@ -73,3 +73,12 @@ Play evidence, deviations and unresolved items.
    for detached unions and nested part movement in
    studio/gates/tests/build_mock_test.luau only. Keep the code-quality gate,
    thresholds and exceptions unchanged. Verify actual geometry in Studio.
+
+8. Full-width open grating. The owner said “I'm looking right now - the suspended walkways look incorrect they should be pure grates, no physical block in the walk”.
+   This supersedes the study's solid walking strip and solid walk sections.
+   Carry open grating across the whole suspended walking surface, including
+   short segments, turns, bridge links, crossings and the lift approach.
+   Keep clear views through the bars. No solid infill, centre plate or full
+   slab beneath. Preserve continuous avatar footing with invisible collision
+   only where needed. Retain narrow structural supports, guards and the
+   separate room and lounge floors. Verify from above and below in Studio.
