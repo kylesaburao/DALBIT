@@ -8,6 +8,7 @@ local Frame = require("../BuildingFrame")
 local Plan = require("../Plan")
 local A = require("../Build/DataCentreLayout")
 local Layout = require("../Build/DataCentreDeckLayout")
+local Screens = require("../Build/DataCentrePartitionLayout")
 local D = require("../Build/DataCentreKitDecks")
 local FrameKit = require("../Build/DataCentreKitFrame")
 local S = require("../Build/DataCentreKitSuspension")
@@ -471,6 +472,54 @@ local function checkLobby(bridge: Instance)
 	print("PASS lobby guard turns", corners, "terminals", terminals)
 end
 checkLobby(root:FindFirstChild("LobbyBridge"))
+
+-- Measure the actual runs on either side of each fixed pocket. The mock's
+-- lookAt drops rotation, so use tube length along the common rail centreline.
+local sectionCounts: { [string]: number } =
+	table.freeze({ Shoe = 1, ShoeLip = 1, Guard = 1, Handrail = 1, Infill = #D.RailLevels })
+local function checkPocket(run: Screens.Run, gate: Screens.Gate, side: number)
+	local u, v = Screens.uv(run, gate.station + side * (width - edge) / 2, 0)
+	local at = native.cf(u, v, gate.floor, if run.alongU then 0 else 90)
+	local ends: { [number]: { [string]: number } } = { [-1] = {}, [1] = {} }
+	for _, part in root:FindFirstChild("Perimeter"):GetChildren() do
+		local q = at:PointToObjectSpace(part.Position) * scale
+		if q.Y < 0 or not near(q.X, 0) then
+			continue
+		end
+		local half = (if part.Name == "Stanchion" then part.Size.Y else part.Size.X) * scale / 2
+		local reach = math.abs(q.Z) - half
+		assert(reach > Screens.HalfDepth or near(reach, Screens.HalfDepth), gate.code .. " through " .. part.Name)
+		if near(reach, Screens.HalfDepth) then
+			local face = ends[math.sign(q.Z)]
+			face[part.Name] = (face[part.Name] or 0) + 1
+		end
+	end
+	for _, face in ends do
+		for name, count in sectionCounts do
+			assert(face[name] == count, gate.code .. " missing " .. name .. " at skin")
+		end
+	end
+	for _, part in root:FindFirstChild("Hangers"):GetChildren() do
+		if part.Name == "Suspension" then
+			local q = at:PointToObjectSpace(part.Position) * scale
+			if near(q.X, 0) then
+				assert(math.abs(q.Z) - D.Nut / 2 >= Screens.Drive, gate.code .. " hanger through drive")
+			end
+		end
+	end
+end
+local pockets = 0
+for _, run in Screens.runs do
+	for _, gate in run.gates do
+		if gate.floor == A.walkwayLevels.top then
+			for _, side in { -1, 1 } do
+				checkPocket(run, gate, side)
+				pockets += 1
+			end
+		end
+	end
+end
+print("PASS upper pocket rail pairs", pockets)
 
 -- Reconstruct the occupied rectangles from each union's first-operand
 -- pivot. Every field must reach the room perimeter with only the oak joints
