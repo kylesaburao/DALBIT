@@ -145,3 +145,9 @@ initial trial and do not certify subsequent corrections.
     camera cost in Edit at comparable views before and after reducing the
     cost of repeated geometry and local lights. Preserve the grating, views,
     routes and equipment count. Report Play performance separately.
+
+15. The owner said “Investigate smart part count reduction like part unions”.
+    Compare the current cloned union batches with alternatives for repeated
+    cabinet, utility and walkway details. Check actual geometry cost alongside
+    instance counts. Retain openings, material distinctions, accessible
+    rack aisles and safe footing. Record measured savings and any compromises.
