@@ -17,3 +17,6 @@
 {"id":"robot:17","writer":"robot","seq":17,"t":"2026-12-30T02:46:43.850Z","task":"brief91:robot","kind":"step","stage":"integrated gate","n":5,"total":6}
 {"id":"robot:18","writer":"robot","seq":18,"t":"2026-12-30T02:46:50.521Z","task":"robot:brief91-inspector","kind":"step","stage":"Integrated checks","n":3,"total":3}
 {"id":"robot:19","writer":"robot","seq":19,"t":"2026-12-30T02:48:34.728Z","task":"robot:brief91-inspector","kind":"done","result":"pass","sha":"b4d279c78"}
+{"id":"robot:20","writer":"robot","seq":20,"t":"2026-12-30T02:48:57.893Z","task":"robot:brief91-compat","kind":"start","owner":"robot","title":"Retain human staff row accessor","cwd":"/private/tmp/narae91-robot","branch":"narae91-robot-delivery","host_pid":78520}
+{"id":"robot:21","writer":"robot","seq":21,"t":"2026-12-30T02:49:18.796Z","task":"robot:brief91-compat","kind":"done","result":"pass","sha":"89b9d6be0"}
+{"id":"robot:22","writer":"robot","seq":22,"t":"2026-12-30T02:49:30.876Z","task":"brief91:robot","kind":"done","result":"pass","sha":"89b9d6be0"}
