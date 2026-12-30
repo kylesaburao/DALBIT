@@ -313,3 +313,7 @@ initial trial and do not certify subsequent corrections.
     interaction or real AI service. Use MOONLIGHT only. The NPC builder
     coordinates integration with the robot designer. Never change
     HttpEnabled or load code over HTTP.
+    The owner added “Take inspiration from Boston Dynamic's most recent humanoid robots”
+    and “Namely, the electric atlas”. Use the electric Atlas as the
+    reference for industrial proportions, sensors and articulated movement.
+    Keep the actual design original to GUST.
