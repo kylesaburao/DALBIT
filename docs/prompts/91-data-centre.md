@@ -341,3 +341,16 @@ initial trial and do not certify subsequent corrections.
     walks and specific work gestures. Keep the workers nonblocking. Leave
     other venues and players unchanged. MOONLIGHT only. Never change
     HttpEnabled or load code over HTTP.
+
+38. The owner asked “Also have a builder look at "electronic digtal sand tables" for command and operations usage”,
+    “Add in operations centre and in ground floor where there is wide clearing of space”,
+    chose “NARAE’s lower rack floor, in a wide clearing” and added
+    “add multiple in narae lower rack floor”. Build one digital sand table
+    in Operations and at least two in separate wide clearings among the
+    lower racks. Use actual NARAE layout data. Show a command overview
+    above and distinct locally useful views below, readable from standing
+    height. Integrate electronic relief displays into detailed physical
+    furniture. Preserve existing equipment, seats, routes and staff access.
+    No global lighting or finish changes, new gameplay or screen HUD.
+    The table builder holds only the director-released MOONLIGHT Building
+    turn. Never change HttpEnabled or load code over HTTP.
