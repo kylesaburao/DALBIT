@@ -54,6 +54,12 @@ local function study(index: number)
 	local neck = assert(throat, "throat")
 	assert(neck[1][1] < chin[1] and neck[#neck][1] > chin[1], "support")
 	assert(leftRim == rightRim, "frame")
+	local top = face[#face]
+	if leftRim then
+		local temple = face[#face - 1]
+		assert(top[1] == Faces.fringe and top[2] == -Faces.temple and top[3] == Faces.temple, "upper edge")
+		assert(top[2] == temple[2] and top[3] == temple[3], "parallel edges")
+	end
 	local offset = (chin[2] + chin[3]) / 2
 	print(index, pieces, "parts", low, high, "layers", smallest, "m minimum")
 	return { frame = leftRim, offset = offset, chin = chin[1], width = chin[3] - chin[2], eyes = eyes, smiles = smiles }
