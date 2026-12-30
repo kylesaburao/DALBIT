@@ -46,3 +46,5 @@
 {"id":"b1:149","writer":"b1","seq":149,"t":"2026-12-30T21:57:23.422Z","task":"b1:brief92-detail","kind":"start","owner":"b1","title":"Private Residence 1 detail pass","cwd":"/private/tmp/residence92-detail","branch":"residence92-detail","host_pid":60893}
 {"id":"b1:150","writer":"b1","seq":150,"t":"2026-12-30T22:00:25.231Z","task":"b1:brief92-detail","kind":"step","stage":"Shell and gallery settings ready. Rooms under way.","n":3,"total":6}
 {"id":"b1:151","writer":"b1","seq":151,"t":"2026-12-30T22:07:05.481Z","task":"b1:brief92-detail","kind":"step","stage":"Candidate passed to director for landing","n":5,"total":6}
+{"id":"b1:152","writer":"b1","seq":152,"t":"2026-12-30T22:10:46.295Z","task":"b1:brief92-detail","kind":"done","result":"pass","sha":"52b812946"}
+{"id":"b1:153","writer":"b1","seq":153,"t":"2026-12-30T22:13:30.197Z","task":"b1:brief92-hall","kind":"start","owner":"b1","title":"Continuous oak walking surfaces","cwd":"/private/tmp/residence92-detail","branch":"residence92-hall","host_pid":38910}
