@@ -1,23 +1,28 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence_art.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceArtFigures.luau studio/build/Build/ResidenceArtTrees.luau studio/build/Build/ResidenceArt.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence_art.luau kit \
+--     studio/build/Build/Facade.luau studio/build/Build/Common.luau \
+--     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau \
+--     studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceArtCities.luau \
+--     studio/build/Build/ResidenceArtFigures.luau studio/build/Build/ResidenceArtTrees.luau \
+--     studio/build/Build/ResidenceArt.luau
 -- Inspect mounted art and plantings in upper-grid coordinates against
 -- the hall axes and actual column collars, before the final building move.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furniture, figures, trees, art = ...
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furniture, cities, figures, trees, art = ...
 local Mock = require("../../context/tests/seoul_mock")
 local K, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
 local Rooms = require("../Build/ResidenceRooms")
 local Drawing = require("../Build/ResidenceArtFiguresPlan")
-local builder = Mock.load(art, "ResidenceArt", {
+local modules: { [string]: unknown } = {
 	ResidenceNative = N,
-	ResidenceFurniture = Mock.load(furniture, "ResidenceFurniture", { ResidenceNative = N }),
 	ResidenceRooms = Rooms,
-	ResidenceArtFigures = Mock.load(
-		figures,
-		"ResidenceArtFigures",
-		{ ResidenceNative = N, ResidenceArtFiguresPlan = Drawing }
-	),
-	ResidenceArtTrees = Mock.load(trees, "ResidenceArtTrees", { ResidenceNative = N }),
-})
+	ResidenceArtFiguresPlan = Drawing,
+	ResidenceArtCitiesPlan = require("../Build/ResidenceArtCitiesPlan"),
+}
+modules.ResidenceFurniture = Mock.load(furniture, "ResidenceFurniture", modules)
+modules.ResidenceArtCities = Mock.load(cities, "ResidenceArtCities", modules)
+modules.ResidenceArtFigures = Mock.load(figures, "ResidenceArtFigures", modules)
+modules.ResidenceArtTrees = Mock.load(trees, "ResidenceArtTrees", modules)
+local builder = Mock.load(art, "ResidenceArt", modules)
 local root = Mock.new("Folder")
 builder.build(root)
 local L, M = N.Plan, N.MetresPerStud

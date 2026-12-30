@@ -7,7 +7,8 @@
 --     studio/build/Build/ResidenceFrame.luau studio/build/Build/ResidenceCore.luau \
 --     studio/build/Build/ResidenceSteps.luau studio/build/Build/ResidenceShellSkin.luau \
 --     studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceFurniture.luau \
---     studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceArtFigures.luau \
+--     studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceArtCities.luau \
+--     studio/build/Build/ResidenceArtFigures.luau \
 --     studio/build/Build/ResidenceArtTrees.luau studio/build/Build/ResidenceArt.luau \
 --     studio/build/Build/ResidenceSocialDecor.luau \
 --     studio/build/Build/ResidencePrivateDetails.luau studio/build/Build/ResidencePrivate.luau \
@@ -28,6 +29,9 @@ local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
 local Door = require("../../services/ReplicatedStorage/DalbitShared/ResidenceDoor")
 local DoorsPlan = require("../Build/ResidenceDoorsPlan")
+local Drawing = require("../Build/ResidenceArtFiguresPlan")
+local Cities = require("../Build/ResidenceArtCitiesPlan")
+local GalleryPlan = require("../Build/ResidenceGalleryPlan")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
 local modules: { [string]: unknown } = {
 	["../Kit"] = Kit,
@@ -35,7 +39,8 @@ local modules: { [string]: unknown } = {
 	Kit = Kit,
 	BuildNames = require("../BuildNames"),
 	ResidenceRooms = require("../Build/ResidenceRooms"),
-	ResidenceArtFiguresPlan = require("../Build/ResidenceArtFiguresPlan"),
+	ResidenceArtFiguresPlan = Drawing,
+	ResidenceArtCitiesPlan = Cities,
 	ResidenceGalleryEdition = require("../Build/ResidenceGalleryEdition"),
 	ResidenceDoorsPlan = DoorsPlan,
 	ResidenceEnsuitePlan = require("../Build/ResidenceEnsuitePlan"),
@@ -51,7 +56,7 @@ local modules: { [string]: unknown } = {
 	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),
 	ResidenceWallsPlan = require("../Build/ResidenceWallsPlan"),
 	ResidenceCeilingsPlan = require("../Build/ResidenceCeilingsPlan"),
-	ResidenceGalleryPlan = require("../Build/ResidenceGalleryPlan"),
+	ResidenceGalleryPlan = GalleryPlan,
 	ResidenceCourtsPlan = require("../Build/ResidenceCourtsPlan"),
 	ResidenceUtilityPlan = require("../Build/ResidenceUtilityPlan"),
 	ResidenceLightPlan = require("../Build/ResidenceLightPlan"),
@@ -69,6 +74,7 @@ for index, name in
 		"ResidenceShell",
 		"ResidenceFurniture",
 		"ResidencePlumbing",
+		"ResidenceArtCities",
 		"ResidenceArtFigures",
 		"ResidenceArtTrees",
 		"ResidenceArt",
@@ -107,27 +113,29 @@ local root: Folder = Residence.build(stage)
 assert(root.Name == Kit.Residence.Root and root:IsA("Folder") and root.Parent == stage, "isolated residence")
 assert(#stage:GetChildren() == 1, "unexpected output beside residence")
 
-local function checkGroup(parent: Instance, name: string)
+local function checkGroup(parent: Instance, name: string, class: string): Instance
 	local group = parent:FindFirstChild(name)
-	assert(group ~= nil and group:IsA("Folder") and #group:GetChildren() > 0, parent:GetFullName() .. "." .. name)
+	assert(group ~= nil and group:IsA(class) and #group:GetChildren() > 0, parent:GetFullName() .. "." .. name)
+	return group
 end
 
 local function checkGroups(parent: Instance, groups: { string })
 	assert(#parent:GetChildren() == #groups, parent:GetFullName() .. " group count")
 	for _, name in groups do
-		checkGroup(parent, name)
+		checkGroup(parent, name, "Folder")
 	end
 end
 
 local DETAIL, SERVICES = "Detail", "Services"
 local DOORS, JOINERY = "Doors", "Joinery"
 local PRIVATE = "Private"
+local ART, GALLERY = "Art", "Gallery"
 checkGroups(root, {
 	"Frame",
 	Kit.Residence.Core,
 	"Steps",
 	"Shell",
-	"Art",
+	ART,
 	PRIVATE,
 	"Social",
 	SERVICES,
@@ -137,12 +145,25 @@ checkGroups(root, {
 	JOINERY,
 	"Facade",
 })
-checkGroups(
-	assert(root:FindFirstChild(DETAIL)),
-	{ "Floors", "Walls", "Ceilings", "Gallery", "Courts", SERVICES, "Lighting" }
-)
+local detail = assert(root:FindFirstChild(DETAIL))
+checkGroups(detail, { "Floors", "Walls", "Ceilings", GALLERY, "Courts", SERVICES, "Lighting" })
 checkGroups(assert(root:FindFirstChild(JOINERY)), { "Promenade", "Perimeter", "Suites", "Entertaining", "Amenities" })
-checkGroup(assert(root:FindFirstChild(PRIVATE)), "Ensuite")
+checkGroup(assert(root:FindFirstChild(PRIVATE)), "Ensuite", "Folder")
+
+local art = assert(root:FindFirstChild(ART))
+for i, title in Drawing.titles do
+	local panel = checkGroup(art, title, "Model")
+	local portrait = checkGroup(panel, Drawing.names.portrait, "Model")
+	checkGroup(portrait, Drawing.names.inlay, "Model")
+	checkGroup(portrait, Cities.names[i], "Model")
+end
+local Gallery = modules.ResidenceGallery :: typeof(require("../Build/ResidenceGallery"))
+local gallery = assert(detail:FindFirstChild(GALLERY))
+local edition = checkGroup(gallery, Gallery.edition, "Folder")
+for _, bay in GalleryPlan.bays do
+	checkGroup(gallery, bay.name, "Model")
+	checkGroup(edition, bay.name, "Model")
+end
 
 local plan, scale = N.Plan, N.MetresPerStud
 local tol = Kit.Detail.JOINT_TOL * scale
