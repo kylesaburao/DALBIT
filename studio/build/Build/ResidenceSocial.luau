@@ -216,7 +216,7 @@ local function cinema(p: Instance, r: Room)
 	end
 	local aisle = r.u1 - Rooms.doorMin - WALL
 	N.boxAt(m, "SoundScreen", aisle, face - 3.78, 1.43, 0.12, 2.34, 2.86, 0, P.Oak)
-	carpet(p, u - 0.58, face - 4.84, 0, 5.2, 6.48)
+	carpet(p, u - 0.58, face - 4.84, 0, 4.78, 6.48)
 	local crest = (Kit.Plan.SEAT_Z + Kit.Detail.STOOL_BACK_H) * N.MetresPerStud
 	for _, y in { face - 3.8, face - 6.71 } do
 		for i = -1, 1 do
@@ -348,7 +348,7 @@ end
 
 local function guestBed(p: Instance, u: number, v: number)
 	local m = N.model(p, "GuestBed")
-	carpet(m, u, v, 0, 3.85, 4.34)
+	carpet(m, u, v, 0, 3.85, 2.68)
 	N.boxAt(m, "Toe", u, v, 0.11, 1.95, 1.83, 0.22, 0, P.Fin)
 	N.boxAt(m, "Platform", u, v, 0.26, 2.2, 2, 0.08, 0, P.Oak)
 	N.boxAt(m, "Mattress", u, v, 0.42, 2.19, 1.99, 0.24, 0, P.OatmealLinen)
