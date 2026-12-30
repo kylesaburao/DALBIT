@@ -127,3 +127,4 @@ No Play, duplicate builds, unrelated system changes, save or publication.
     Fit additional usable furniture settings to measured open stretches,
     preserving the artwork, windows and uninterrupted walking routes.
     Keep both approaches to the automatic doors clear.
+24. Refine the gallery and furnished-room artwork. Preserve lighting, mounts and sightlines.
