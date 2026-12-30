@@ -94,7 +94,7 @@ local function build(parent: Instance)
 	local m, flush = Kit.chunk("Envelope")
 	local pool = R.W01
 	local roof = Rooms.galleryCeiling
-	sheet(m, "RevealFloor", { Rooms.innerGlass, L.Plate }, Kit.Residence.ShellBottom, 0, P.Paving)
+	sheet(m, "RevealFloor", { Rooms.innerGlass, L.Plate }, Kit.Residence.ShellBottom, 0, P.Oak)
 	sheet(m, "GalleryCeiling", { Rooms.innerGlass, L.Hall, pool.poly }, roof, pool.ceiling, P.Paving)
 	sheet(m, "RoofPlate", { Rooms.innerGlass, L.Hall }, pool.ceiling, Kit.Residence.ShellTop, P.Concrete)
 	for _, room in Rooms.list do

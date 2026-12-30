@@ -21,7 +21,7 @@ export type Schedule = { [string]: Field }
 
 local HALF = Rooms.wall / 2
 local TOP = 0.006 -- veneer flush through each opening, beneath loose carpets
-local JOINT = TOP -- the existing pale paving shows as a fine recessed joint
+local JOINT = TOP -- the underlying oak shows as a fine recessed joint
 local STOCK = table.freeze({
 	Oak = "OakBoard",
 	Walnut = "WalnutBoard",
@@ -221,7 +221,7 @@ local function guest(out: Field, r: Rect, lines: Shell.Lines)
 	wet(out, rect(u + HALF, v + HALF, r.u1, r.v1))
 end
 
--- Keep the stone at the water line, the diagonal return and the pier plinth.
+-- Leave the field clear at the water line, the diagonal return and the pier plinth.
 -- The two long deck panels and the short end panels share their cut lines.
 local function deck(out: Field, pool: Rect, piers: { Layout.Pier })
 	local r = inside(R.W01, HALF)
@@ -239,7 +239,7 @@ local function deck(out: Field, pool: Rect, piers: { Layout.Pier })
 	paving(out, rect(west, r.v0, r.u1, rim.v0))
 end
 
--- H01 and the two escape rooms retain the structural finish, including
+-- H01 and the two escape rooms retain the base finish, including
 -- the full width of their approaches through the outer galleries.
 local function galleries(out: Field)
 	local function band(r: Rect, alongV: boolean)
@@ -409,7 +409,17 @@ local function make(pool: Rect, piers: { Layout.Pier }): Schedule
 	return schedule
 end
 
+-- The court and both galleries use oak on the same module as the
+-- adjacent paving. Keep the dark borders and the installed piece names.
+local function finishStock(room: string, stock: string): string
+	if stock == STOCK.Paver and (room == R.H08.id or room == R.P12.id or room == R.Q05.id) then
+		return STOCK.Oak
+	end
+	return stock
+end
+
 return table.freeze({
+	finishStock = finishStock,
 	make = make,
 	guestBath = guestBath,
 	stock = STOCK,

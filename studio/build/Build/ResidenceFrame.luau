@@ -81,7 +81,7 @@ local function floor(parent: Instance)
 	local pit = { lift.u0, lift.v0, lift.u1, lift.v1 }
 	local holes = { basin, pit }
 	slab(chunk, "FloorSlab", L.Plate, holes, L.SlabBottom, -FINISH, P.Concrete)
-	slab(chunk, "StoneField", L.Plate, holes, -FINISH, 0, P.Stone)
+	slab(chunk, "StoneField", L.Plate, holes, -FINISH, 0, P.Oak)
 
 	-- The floor edge carries the basin sides down to the soffit. Continue
 	-- them below it to a bearing bed outside the full water envelope.

@@ -110,6 +110,33 @@ local floor = area("StoneField", L.Plate, 0) + holes
 local roof = area("HallRoof", L.Hall, L.RoofTop) + 4 * L.Core.halfU * L.Core.halfV
 assert(near(floor, 10368) and near(roof, 1600), "plate area")
 assert(near(area("FloorSlab", L.Plate, -Kit.Detail.FINISH_T * scale) + holes, floor), "floor support")
+-- Sample the centre of each axial passage between the hall and its gallery.
+-- Check the entire finish, including each wedge, separately from the slab.
+local function passage(u: number, v: number): boolean
+	local centre = N.cf(u, v, 0).Position
+	for _, part in parts.StoneField do
+		local p = part.CFrame:PointToObjectSpace(centre)
+		if
+			part:IsA("Part")
+			and math.abs(p.X) <= part.Size.X / 2
+			and math.abs(p.Z) <= part.Size.Z / 2
+			and near(p.Y, part.Size.Y / 2)
+		then
+			return true
+		end
+	end
+	return false
+end
+for _, part in parts.StoneField do
+	assert(part.Material == Kit.Palette.Oak[1] and part.Color == Kit.Palette.Oak[2], "hall floor finish")
+end
+for _, part in parts.FloorSlab do
+	assert(part.Material == Kit.Palette.Concrete[1] and part.Color == Kit.Palette.Concrete[2], "hall slab")
+end
+for _, side in { -1, 1 } do
+	assert(passage(side * (L.Hall[3][1] + L.Gallery[3][1]) / 2, 0), "east/west passage")
+	assert(passage(0, side * (L.Hall[5][2] + L.Gallery[5][2]) / 2), "north/south passage")
+end
 local bed = parts.BasinBed[1]
 local _, _, bedH = position(bed)
 assert(near(bedH + bed.Size.Y * scale / 2, -L.PoolDepth), "basin clear depth")

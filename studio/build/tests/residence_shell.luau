@@ -61,6 +61,15 @@ end
 local lintels: { Vector3 } = {}
 local sheets: { [string]: number } = {}
 local envelope = assert(root:FindFirstChild("Envelope"), "missing envelope")
+-- The perimeter hall runs outside the main plate. Sample the exposed
+-- centre lines between it and the surveyed glass, clear of the trim.
+local west = Rooms.byId.Q05
+local north = (Rooms.innerGlass[5][2] + L.Plate[5][2]) / 2
+local probes = {
+	N.cf((Rooms.byId.P08.u0 + Rooms.byId.P08.u1) / 2, north, 0).Position,
+	N.cf((Rooms.byId.H03.u0 + Rooms.byId.H03.u1) / 2, -north, 0).Position,
+	N.cf((Rooms.innerGlass[7][1] + west.u0) / 2, (west.v0 + west.v1) / 2, 0).Position,
+}
 local openings, frames, count = 0, 0, 0
 for _, part in root:GetDescendants() do
 	if not part:IsA("BasePart") then
@@ -94,12 +103,28 @@ for _, part in root:GetDescendants() do
 	local bottom = (origin:PointToObjectSpace(cf.Position).Y - thickness / 2) * scale
 	local surface = (if isWedge then size.Y / 2 else size.X) * size.Z * scale * scale
 	local key = if part.Name == "Ceiling" then part.Parent.Name else part.Name
+	if key == "RevealFloor" then
+		assert(part.Material == Kit.Palette.Oak[1] and part.Color == Kit.Palette.Oak[2], "perimeter floor finish")
+		assert(near(bottom, Kit.Residence.ShellBottom) and near(bottom + thickness * scale, 0), "reveal section")
+		for i = #probes, 1, -1 do
+			local p = cf:PointToObjectSpace(probes[i])
+			if
+				not isWedge
+				and math.abs(p.X) <= size.X / 2
+				and math.abs(p.Z) <= size.Z / 2
+				and near(p.Y, size.Y / 2)
+			then
+				table.remove(probes, i)
+			end
+		end
+	end
 	local room = Rooms.byId[key]
 	if room ~= nil then
 		assert(near(bottom, room.ceiling), "room soffit " .. key)
 	end
 	sheets[key] = (sheets[key] or 0) + surface
 end
+assert(#probes == 0, "uncovered outer gallery")
 local total = area(Rooms.innerGlass)
 assert(near(sheets.RevealFloor, total - area(L.Plate)), "floor ring")
 assert(near(sheets.RoofPlate, total - area(L.Hall)), "hall cutout")

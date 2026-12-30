@@ -80,6 +80,26 @@ for _, field in { schedule.P10, schedule.A07, schedule.Q01, schedule.W03 } do
 end
 assert(has(schedule.S04, S.Wool) and has(schedule.Thresholds, S.Sill), "carpet and door strips")
 
+-- Every exposed passage panel takes oak while its slate border, the pool
+-- tiles and the back-of-house paving keep their own surfaces.
+local circulation: { [string]: boolean } = table.freeze({ H08 = true, P12 = true, Q05 = true })
+local overlays = 0
+for name, field in schedule do
+	for _, p in field do
+		local stock = Plan.finishStock(name, p.stock)
+		if circulation[name] and p.stock == S.Paver then
+			assert(stock == S.Oak, name .. " passage floor")
+			overlays += 1
+		else
+			assert(stock == p.stock, name .. " unrelated finish")
+		end
+	end
+end
+for name in circulation do
+	assert(has(schedule[name], S.Paver) and has(schedule[name], S.Slate), name .. " passage border")
+end
+print("PASS oak overlays", overlays)
+
 -- A threshold fills one opening and no jamb. Internal bathroom transitions
 -- use the same returns as the wet wall panels.
 local Shell = require("../Build/ResidenceShellPlan")

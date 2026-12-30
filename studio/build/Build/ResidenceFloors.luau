@@ -1,5 +1,5 @@
 --!strict
--- Floor finishes over the structural stone, in the residence construction
+-- Floor finishes over the oak field, in the residence construction
 -- frame. Every field is non-colliding. Loose carpets belong to the furniture.
 local N = require("./ResidenceNative")
 local F = require("./ResidenceFurniture")
@@ -28,17 +28,18 @@ local function abut(slope: number): { abut: number, across: { number } }?
 	return { abut = 0, across = { a - x, b - y, 0 } }
 end
 
-local function lay(parent: Instance, p: Plan.Piece, index: number)
+local function lay(parent: Instance, room: string, p: Plan.Piece, index: number)
 	local u, v = (p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2
 	local width, depth = p.u1 - p.u0, p.v1 - p.v0
-	local finish = FINISH[p.stock]
+	local stock = Plan.finishStock(room, p.stock)
+	local finish = FINISH[stock]
 	if p.stock == S.Wool then
 		F.surface(parent, u, v, 0, width, depth, 0, Plan.top, finish)
 		return
 	end
 	local options: N.Options = { decor = true, CastShadow = false }
 	local wood = p.stock == S.Oak or p.stock == S.Walnut or p.stock == S.Parquet
-	if wood or p.stock == S.Paver or p.stock == S.Tile then
+	if wood or stock == S.Paver or stock == S.Tile then
 		-- Keep neighbouring courses distinct even on a single material.
 		local shade = K.Detail.TILE_TONE * (if wood then 3 else 1)
 		local tone = math.round(shade * math.sin(index * GOLDEN_ANGLE))
@@ -78,7 +79,7 @@ local function build(parent: Instance)
 	for name, field in Plan.make(N.Plan.Pool, N.Plan.Piers) do
 		local chunk, flush = K.chunk(name)
 		for i, p in field do
-			lay(chunk, p, i)
+			lay(chunk, name, p, i)
 		end
 		K.structural(flush(parent))
 	end
