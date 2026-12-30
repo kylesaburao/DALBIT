@@ -7,6 +7,8 @@ local Plan = require("./ResidenceShellPlan")
 local Skin = require("./ResidenceShellSkin")
 local Kit, P, SCALE = N.Kit, N.P, N.MetresPerStud
 local K, R = Kit.Residence, Rooms.byId
+local BASE_NAME, WALL_NAME = "StoneBase", "Partition"
+local FRAMES = "ViewFrames"
 local HALF, TOP = Rooms.wall / 2, Rooms.galleryCeiling
 local FRAME = Kit.Detail.BRASS_LINE_D * SCALE
 local JAMB = Kit.Detail.BRASS_LINE * SCALE
@@ -38,8 +40,8 @@ local function run(parent: Instance, name: string, points: Polygon, lo: number, 
 end
 
 local function partition(parent: Instance, points: Polygon, ends: Ends?)
-	run(parent, "StoneBase", points, 0, BASE, P.BlackStone, ends)
-	run(parent, "Partition", points, BASE, TOP, P.Paving, ends)
+	run(parent, BASE_NAME, points, 0, BASE, P.BlackStone, ends)
+	run(parent, WALL_NAME, points, BASE, TOP, P.Paving, ends)
 end
 
 local function between(a: Point, b: Point, metres: number): Point
@@ -198,7 +200,27 @@ local function chamber(parent: Instance)
 	Kit.structural(flush(parent))
 end
 
-type Window = { face: number, lo: number, hi: number, sill: number, head: number }
+export type Window = { face: number, lo: number, hi: number, sill: number, head: number }
+
+-- Each group shares one uninterrupted backing wall. North runs toward -U
+-- and west toward -V. The west bays stop short of the gym and guest returns.
+local function gallery(): { { Window } }
+	local function opening(face: number, lo: number, hi: number): Window
+		return { face = face, lo = lo, hi = hi, sill = K.NorthSill, head = K.ViewHead }
+	end
+	local half = 2.8 -- clear half-width between the gallery picture lights
+	local function bay(face: number, centre: number): Window
+		return opening(face, centre - half, centre + half)
+	end
+	return {
+		{ bay(1, -42), bay(1, -32), bay(1, -23), bay(1, 23), bay(1, 32), bay(1, 42) },
+		{ bay(5, -42), bay(5, -32), bay(5, -23) },
+		{ bay(5, 23), bay(5, 42) },
+		{ opening(7, -15, -6.5) },
+		{ opening(7, 24.5, 30) },
+	}
+end
+
 -- Counterclockwise station from each face midpoint. East returns stop before
 -- the shoulders, and north views between the existing loggia jambs.
 local function views(): { Window }
@@ -218,6 +240,17 @@ local function views(): { Window }
 	add(5, K.StudioInner, K.StudioOuter, K.NorthSill, K.ViewHead)
 	add(7, -28, -20, K.ViewSill, K.ViewHead)
 	add(7, 8, 18, K.ViewSill, K.ViewHead)
+	for _, bays in gallery() do
+		for _, w in bays do
+			table.insert(schedule, w)
+		end
+	end
+	table.sort(schedule, function(a, b)
+		if a.face == b.face then
+			return a.lo < b.lo
+		end
+		return a.face < b.face
+	end)
 	return schedule
 end
 
@@ -236,8 +269,7 @@ local function window(parent: Instance, w: Window, point: (number) -> Point)
 	piece("GlazingBar", b, b + FRAME, w.sill, w.head, P.Fin)
 end
 
-local function facade(parent: Instance)
-	local m, flush = Kit.chunk("ViewFrames")
+local function centreLines(): Polygon
 	local ring: Polygon = {}
 	local along = HALF * (SQRT2 - 1)
 	for _, p in GLASS do
@@ -246,16 +278,26 @@ local function facade(parent: Instance)
 			p[2] - math.sign(p[2]) * (if math.abs(p[2]) == V then HALF else along),
 		})
 	end
+	return ring
+end
+
+local function faceLine(ring: Polygon, face: number): (Point, (number) -> Point)
+	local a, b = ring[face], ring[face % #ring + 1]
+	local mid = { (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 }
+	return mid, function(x: number): Point
+		return between(mid, b, x)
+	end
+end
+
+local function facade(parent: Instance)
+	local m, flush = Kit.chunk(FRAMES)
+	local ring = centreLines()
 	local path: Polygon = {}
 	local first: Polygon? = nil
 	local openings = views()
 	for face, a in ring do
 		table.insert(path, a)
-		local b = ring[face % #ring + 1]
-		local mid = { (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 }
-		local function point(x: number): Point
-			return between(mid, b, x)
-		end
+		local _, point = faceLine(ring, face)
 		for _, w in openings do
 			if w.face == face then
 				table.insert(path, point(w.lo - JAMB))
@@ -276,6 +318,85 @@ local function facade(parent: Instance)
 	Kit.structural(flush(parent))
 end
 
+-- The writer supplies BuildingFrame.cframe(Kit.Building, Kit.Y0). Match both
+-- courses in installed space before making any cut, including on a repeat call.
+type Course = { part: BasePart, lo: number, hi: number }
+local function backing(children: { Instance }, axis: CFrame, bays: { Window }, name: string): Course
+	local tol = Kit.Detail.JOINT_TOL * SCALE
+	local match: Course? = nil
+	for _, part in children do
+		if part.Name ~= name or not part:IsA("BasePart") then
+			continue
+		end
+		local pos = axis:PointToObjectSpace(part.Position) * SCALE
+		local half = part.Size.X * SCALE / 2
+		local lo, hi = pos.X - half, pos.X + half
+		if math.abs(pos.Z) > tol or lo >= bays[1].lo - JAMB or hi <= bays[#bays].hi + JAMB then
+			continue
+		end
+		local bottom, top = if name == BASE_NAME then 0 else BASE, if name == BASE_NAME then BASE else TOP
+		assert(
+			match == nil and part.Anchored and part.Locked and part:GetAttribute(Kit.STRUCTURAL) == true,
+			`ResidenceShell: unexpected {name} on face {bays[1].face}`
+		)
+		assert(
+			math.abs(pos.Y - (top + bottom) / 2) <= tol
+				and math.abs(part.Size.Y * SCALE - (top - bottom)) <= tol
+				and math.abs(part.Size.Z * SCALE - Rooms.wall) <= tol
+				and (part.CFrame.RightVector - axis.RightVector).Magnitude * half <= tol,
+			`ResidenceShell: misaligned {name} on face {bays[1].face}`
+		)
+		match = { part = part, lo = lo, hi = hi }
+	end
+	return assert(match, `ResidenceShell: missing {name} on face {bays[1].face}`)
+end
+
+-- Keep the starting length of each existing member, including its mitred
+-- joint. Only the new lengths and the frame pieces need placing on site.
+local function pierce(parent: Instance, frame: CFrame)
+	assert(parent.Name == FRAMES, "ResidenceShell: expected installed ViewFrames")
+	local ring, children = centreLines(), parent:GetChildren()
+	local existing: { [Instance]: boolean } = {}
+	for _, child in children do
+		existing[child] = true
+	end
+	local cuts = {}
+	local tol = Kit.Detail.JOINT_TOL * SCALE
+	for _, bays in gallery() do
+		local face = bays[1].face
+		local mid, point = faceLine(ring, face)
+		local axis = frame * N.cf(mid[1], mid[2], 0, (face - 1) * 360 / #ring)
+		local base = backing(children, axis, bays, BASE_NAME)
+		local wall = backing(children, axis, bays, WALL_NAME)
+		assert(
+			math.abs(base.lo - wall.lo) <= tol and math.abs(base.hi - wall.hi) <= tol,
+			`ResidenceShell: unequal courses on face {face}`
+		)
+		table.insert(cuts, { bays = bays, point = point, base = base, wall = wall })
+	end
+	for _, cut in cuts do
+		local point = cut.point
+		for _, course in { cut.base, cut.wall } do
+			local part = course.part
+			local stop = cut.bays[1].lo - JAMB
+			part.Size = Vector3.new((stop - course.lo) / SCALE, part.Size.Y, part.Size.Z)
+			part.CFrame *= CFrame.new((stop - course.hi) / (2 * SCALE), 0, 0)
+		end
+		for i, w in cut.bays do
+			window(parent, w, point)
+			local nextBay = cut.bays[i + 1]
+			local stop = if nextBay ~= nil then nextBay.lo - JAMB else cut.wall.hi
+			partition(parent, { point(w.hi + JAMB), point(stop) })
+		end
+	end
+	for _, part in parent:GetChildren() do
+		if existing[part] == nil and part:IsA("BasePart") then
+			part.CFrame = frame * part.CFrame
+			Kit.structural(part)
+		end
+	end
+end
+
 local function build(parent: Instance)
 	Skin.build(parent)
 	facade(parent)
@@ -283,4 +404,4 @@ local function build(parent: Instance)
 	chamber(parent)
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, views = views, jamb = JAMB, pierce = pierce })

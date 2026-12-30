@@ -6,6 +6,8 @@ local N = require("./ResidenceNative")
 local Rooms = require("./ResidenceRooms")
 local F = require("./ResidenceFurniture")
 local Wet = require("./ResidencePlumbing")
+local Plan = require("./ResidenceSocialPlan")
+local Decor = require("./ResidenceSocialDecor")
 
 local Kit, P = N.Kit, N.P
 local SIDES = table.freeze({ -1, 1 })
@@ -31,11 +33,6 @@ local function strip(p: Instance, r: Room, u: number, v: number, yaw: number, wi
 	F.surface(p, u, v, yaw, width, 0.24, h - SHADE, h, P.Fin)
 	local lens = F.surface(p, u, v, yaw, width - 0.08, 0.17, h - SHADE - 0.02, h - SHADE, P.Glow)
 	Kit.light(lens, kind)
-end
-
-local function carpet(p: Instance, u: number, v: number, yaw: number, width: number, depth: number)
-	F.surface(p, u, v, yaw, width, depth, 0, 0.012, P.CharcoalWool)
-	F.surface(p, u, v, yaw, width - 0.24, depth - 0.24, 0.012, 0.021, P.OatmealLinen)
 end
 
 local function lowTable(p: Instance, u: number, v: number, radius: number)
@@ -110,12 +107,9 @@ end
 local function salon(p: Instance, r: Room)
 	-- R031 salon centre. Two faces of four and paired return chairs, then
 	-- a separate window pair. The arrival from the west fans out behind them.
-	local u, v = r.u0 + 6.9, r.v0 + 9.2
-	carpet(p, u, v, 0, 8.4, 7)
-	F.desk(p, u, v, 0, 2.7, 1.5, 0.42, P.BlackStone)
+	local u, v = Plan.salon.u, Plan.salon.v
 	for _, side in SIDES do
-		local y = v + side * 2.28
-		F.sofa(p, u, y, if side > 0 then 180 else 0, 4.2, 1.15, 4, P.TealVelvet)
+		local y = v + side * Plan.salon.offset
 		F.chair(p, u - 2.96, v + side * 0.84, -90 - side * 16, 1.08, 1.05, P.CognacLeather)
 		F.chair(p, u + 5.68, v + side * 1.41, -90 - side * 52, 1, 1.1, P.OatmealLinen)
 		F.lamp(p, u + 2.75, y, 0, 1.52)
@@ -130,20 +124,9 @@ local function salon(p: Instance, r: Room)
 end
 
 local function dining(p: Instance, r: Room)
-	-- R031 draw_dining. The rug, slab, seats and pendant all share the chamfer axis.
-	local u, v, yaw = r.u0 + 8.3, r.v1 - 10.2, 45
-	local length, width = 4.2, 1.25
-	carpet(p, u, v, yaw, 7.6, 4.9)
-	F.desk(p, u, v, yaw, length, width, TABLE, P.Oak)
-	strip(p, r, u, v, yaw, length - 0.6, r.ceiling - 2.28, LIGHT.task)
+	local u, v, yaw = Plan.dining.u, Plan.dining.v, Plan.dining.yaw
 	for _, side in SIDES do
-		for place = -2, 2 do
-			local x, y = F.offset(u, v, yaw, place * 0.85, side * 1.1)
-			F.chair(p, x, y, if side > 0 then yaw + 180 else yaw, 0.62, 0.64, P.OatmealLinen)
-		end
-		local x, y = F.offset(u, v, yaw, side * (length / 2 + 0.55), 0)
-		F.chair(p, x, y, yaw + side * 90, 0.65, 0.65, P.CognacLeather)
-		x, y = F.offset(u, v, yaw, side * 0.63, 0)
+		local x, y = F.offset(u, v, yaw, side * 0.63, 0)
 		vase(p, x, y, TABLE, 0.26)
 		x, y = F.offset(u, v, yaw, side * 3.7, 0)
 		strip(p, r, x, y, yaw + 90, 2.8, 0, LIGHT.wash)
@@ -157,10 +140,10 @@ end
 local function bar(p: Instance, r: Room)
 	-- The west counter is offset toward the stools for a serving aisle.
 	-- Keep the two approaches at the south end clear of the lounge.
-	local u, v, length = r.u0 + 2.16, r.v0 + 6.2, 4.2
+	local u, v, length = Plan.bar.u, Plan.bar.v, Plan.bar.length
 	local m = N.model(p, "CocktailCounter")
 	F.cabinet(m, u, v, 90, length - 0.24, 0.65, 1, P.Oak)
-	N.boxAt(m, "Onyx", u, v, 1.04, 0.99, length, 0.08, 0, P.PolishedBlack)
+	N.boxAt(m, "Onyx", u, v, Plan.bar.top - 0.04, 0.99, length, 0.08, 0, P.PolishedBlack)
 	N.tube(m, "FootRail", u + 0.57, v - 1.85, 0.19, u + 0.57, v + 1.85, 0.19, 0.035, P.Brass, DECOR)
 	for _, side in SIDES do
 		local y = v + side * 1.75
@@ -184,21 +167,18 @@ local function bar(p: Instance, r: Room)
 		end
 	end
 	strip(p, r, u, v, 90, length, 0.7, LIGHT.task)
-	local x, y = (r.u0 + r.u1) / 2, r.v1 - 3.13
-	carpet(p, x, y, 12, 4.95, 4.4)
+	local x, y = Plan.lounge.u, Plan.lounge.v
 	for _, side in SIDES do
-		local a, b = F.offset(x, y, 12, 0, side * 1.42)
-		F.sofa(p, a, b, if side > 0 then 192 else 12, 3, 0.94, 3, P.Oxblood)
 		F.lamp(p, x + side * 2.52, y, 0, 1.36)
 	end
 	lowTable(p, x, y, 0.65)
-	strip(p, r, x, y, 12, 2.75, 0, LIGHT.wash)
+	strip(p, r, x, y, Plan.lounge.yaw, 2.75, 0, LIGHT.wash)
 end
 
 local function cinema(p: Instance, r: Room)
 	-- Six seats share a flat floor. A dog-leg beside the nearer row shields
 	-- the screen from the open gallery, and a free cross-aisle serves the rear.
-	local u, face = (r.u0 + r.u1) / 2, r.v1 - 1
+	local u, face = Plan.cinema.u, Plan.cinema.face
 	local m = N.model(p, "AcousticWall")
 	N.box(m, "Baffle", u - 3.28, face, 0, u + 3.28, face + 0.44, r.ceiling, P.Black)
 	N.box(m, "Screen", u - 2.49, face - 0.04, 0.58, u + 2.49, face, 2.84, P.Charcoal, DECOR)
@@ -216,13 +196,10 @@ local function cinema(p: Instance, r: Room)
 	end
 	local aisle = r.u1 - Rooms.doorMin - WALL
 	N.boxAt(m, "SoundScreen", aisle, face - 3.78, 1.43, 0.12, 2.34, 2.86, 0, P.Oak)
-	carpet(p, u - 0.58, face - 4.84, 0, 4.78, 6.48)
-	local crest = (Kit.Plan.SEAT_Z + Kit.Detail.STOOL_BACK_H) * N.MetresPerStud
-	for _, y in { face - 3.8, face - 6.71 } do
+	for _, offset in Plan.cinema.rows do
 		for i = -1, 1 do
-			local x = u - 0.58 + i * 1.56
-			F.chair(p, x, y, 0, 1.15, 1.15, P.ClubLeather)
-			F.surface(p, x, y - 0.5, 0, 0.89, 0.15, crest, 1.13, P.CharcoalWool)
+			local x = u + Plan.cinema.offset + i * Plan.cinema.pitch
+			F.chair(p, x, face - offset, 0, Plan.cinema.size, Plan.cinema.size, P.ClubLeather)
 		end
 	end
 end
@@ -297,7 +274,7 @@ end
 local function kitchen(p: Instance, r: Room)
 	-- The full-width counter on the sheet crosses the service doorway.
 	-- End both runs outside the jambs. The island keeps both ends open.
-	local u, v = r.u1 - 5.5, r.v0 + 3.5
+	local u, v = Plan.island.u, Plan.island.v
 	local back = r.v0 + 0.63
 	F.cabinet(p, u - 2.78, back, 0, 4.76, 0.81, COUNTER, P.Oak)
 	F.cabinet(p, r.u1 - 1.79, back, 0, 2.8, 0.81, COUNTER, P.Stainless)
@@ -347,8 +324,7 @@ local function pantry(p: Instance, r: Room)
 end
 
 local function guestBed(p: Instance, u: number, v: number)
-	local m = N.model(p, "GuestBed")
-	carpet(m, u, v, 0, 3.85, 2.68)
+	local m = N.model(p, Plan.bedName)
 	N.boxAt(m, "Toe", u, v, 0.11, 1.95, 1.83, 0.22, 0, P.Fin)
 	N.boxAt(m, "Platform", u, v, 0.26, 2.2, 2, 0.08, 0, P.Oak)
 	N.boxAt(m, "Mattress", u, v, 0.42, 2.19, 1.99, 0.24, 0, P.OatmealLinen)
@@ -368,11 +344,10 @@ local function guest(p: Instance, r: Room)
 	-- Room-fitouts sheet uses the SW corner as its local origin. Keep a
 	-- clear line across the vestibule between dressing and bathroom.
 	local x, y = r.u0, r.v0
-	guestBed(p, x + 3.7, y + 9)
+	guestBed(p, Plan.guest.u, Plan.guest.v)
 	F.desk(p, x + 3.7, r.v1 - 0.58, 180, 2.12, 0.8, TABLE, P.Oak)
 	F.chair(p, x + 3.7, r.v1 - 1.44, 0, 0.65, 0.65, P.CognacLeather)
 	F.lamp(p, x + 4.46, r.v1 - 0.58, 0, 0.46, TABLE)
-	F.sofa(p, x + 2.6, y + 1.43, 0, 3.2, 0.93, 3, P.CharcoalWool)
 	F.chair(p, x + 5.53, y + 2.9, 116, 0.9, 0.9, P.OatmealLinen)
 	lowTable(p, x + 2.74, y + 2.98, 0.47)
 	F.planter(p, x + 6.89, y + 1.05, 0, 0.48, 1.38)
@@ -408,7 +383,7 @@ end
 local function project(p: Instance, r: Room)
 	-- Work stays in the broad northern bay. The display stands in the
 	-- spur between the archive link and the open partition.
-	local u, v = r.u1 - 5.45, r.v1 - 5.91
+	local u, v = Plan.studio.u, Plan.studio.v
 	F.desk(p, u, v, 0, 2.4, 1.4, TABLE, P.Oak)
 	for _, side in SIDES do
 		F.chair(p, u + side * 1.7, v, side * 90, 0.71, 0.7, P.CognacLeather)
@@ -430,7 +405,7 @@ local function project(p: Instance, r: Room)
 	strip(p, r, u, r.v0 + 2.82, 0, 6, 0, LIGHT.wash)
 end
 
-local function archive(p: Instance, r: Room)
+local function archiveRoom(p: Instance, r: Room)
 	local u, v = (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2
 	-- Unbroken trolley spine from the archive link into the packing bay,
 	-- and a cross aisle at the east entry.
@@ -497,18 +472,256 @@ local FIT: { [string]: (Instance, Room) -> () } = table.freeze({
 	S07 = pantry,
 	Q01 = guest,
 	Q02 = project,
-	Q03 = archive,
+	Q03 = archiveRoom,
 	Q04 = winter,
 	Q05 = collection,
 })
 
-local function build(parent: Instance)
-	for _, room in Rooms.list do
-		local fit = FIT[room.id]
-		if fit ~= nil then
-			fit(Kit.folder(parent, room.id), room)
+-- Keep the two window chairs and the west return clear of the conversation
+-- group. The lamps sit just beyond the upholstered arms.
+local function conversation(p: Instance, r: Room)
+	local s = Plan.salon
+	local u, v, h = s.u, s.v, 0.42
+	Decor.rug(p, u, v, 0, 8.4, 7.25, P.OatmealLinen, P.TealVelvet)
+	F.desk(p, u, v, 0, 3.05, 1.5, h, P.BlackStone)
+	for _, side in SIDES do
+		Decor.sofa(p, u, v + side * s.offset, if side > 0 then 180 else 0, s.sofa, 1.15, 4, P.TealVelvet)
+	end
+	local stack = Decor.book(p, u - 1, v + 0.11, -8, h, P.Oxblood)
+	Decor.book(p, u - 1, v + 0.11, 7, stack, P.TealVelvet)
+	F.surface(p, u + 0.32, v, 0, 1.22, 0.64, h, h + 0.035, P.Walnut)
+	vase(p, u + 0.12, v, h + 0.035, 0.38)
+	for _, side in SIDES do
+		Decor.tumbler(p, u + 0.67, v + side * 0.13, h + 0.035)
+	end
+	F.lamp(p, u - 2, r.v1 - 0.54, 0, 0.72, COUNTER)
+end
+
+local function setting(p: Instance, u: number, v: number, yaw: number)
+	local m = N.model(p, "PlaceSetting")
+	local bottom = TABLE + 0.009
+	F.surface(m, u, v, yaw, Plan.matWidth, Plan.matDepth, TABLE, bottom, P.CharcoalWool)
+	N.cylinder(m, "Charger", u, v, bottom, bottom + 0.012, 0.168, P.Brass, DECOR)
+	N.cylinder(m, "Porcelain", u, v, bottom + 0.012, bottom + 0.031, 0.152, P.Ceramic, DECOR)
+	N.cylinder(m, "Inlay", u, v, bottom + 0.031, bottom + 0.039, 0.111, P.Celadon, DECOR)
+	local a, b = F.offset(u, v, yaw, -0.238, -0.067)
+	F.surface(m, a, b, yaw, 0.096, 0.236, bottom, bottom + 0.024, P.OatmealLinen)
+	F.surface(m, a, b, yaw, 0.098, 0.042, bottom + 0.024, bottom + 0.034, P.Brass)
+	a, b = F.offset(u, v, yaw, -0.238, 0.13)
+	Decor.tumbler(m, a, b, bottom)
+	for _, side in SIDES do
+		a, b = F.offset(u, v, yaw, 0.235, side * 0.09)
+		F.surface(m, a, b, yaw, 0.078, 0.028, bottom, bottom + 0.02, P.Celadon)
+		a, b = F.offset(u, v, yaw, 0.235 + side * 0.016, 0)
+		F.surface(m, a, b, yaw, 0.012, 0.285, bottom + 0.02, bottom + 0.032, P.Stainless)
+	end
+end
+
+local function banquet(p: Instance, _r: Room)
+	local d = Plan.dining
+	Decor.rug(p, d.u, d.v, d.yaw, 8.6, 5.25, P.OatmealLinen, P.Oxblood)
+	F.desk(p, d.u, d.v, d.yaw, d.length, d.width, TABLE, P.Walnut)
+	for _, place in Plan.places do
+		local x, y = F.offset(d.u, d.v, d.yaw, place.x, place.y)
+		local yaw = d.yaw + place.yaw
+		F.chair(p, x, y, yaw, place.w, place.d, if place.head then P.CognacLeather else P.OatmealLinen)
+		x, y = F.offset(d.u, d.v, d.yaw, place.matX, place.matY)
+		setting(p, x, y, yaw)
+	end
+end
+
+local function drinks(p: Instance, _r: Room)
+	local s = Plan.lounge
+	Decor.rug(p, s.u, s.v, s.yaw, 5.25, 4.48, P.CharcoalWool, P.Oxblood)
+	for _, side in SIDES do
+		local a, b = F.offset(s.u, s.v, s.yaw, 0, side * 1.42)
+		Decor.sofa(p, a, b, if side > 0 then s.yaw + 180 else s.yaw, 3.32, 0.94, 3, P.Oxblood)
+	end
+	local counter = Plan.bar
+	local m = N.model(p, "CocktailService")
+	for index = 1, 4 do
+		local x, y = counter.u + 0.24, counter.v + index - 2.5
+		N.cylinder(m, "Coaster", x, y, counter.top, counter.top + 0.012, 0.092, P.CognacLeather, DECOR)
+		Decor.tumbler(m, x, y, counter.top + 0.012)
+	end
+	local h = counter.top + 0.034
+	local a = counter.u - 0.21
+	F.surface(m, a, counter.v, 0, 0.37, 0.93, counter.top, h, P.Walnut)
+	for _, side in SIDES do
+		local y = counter.v + side * 0.24
+		N.cylinder(m, "Shaker", a, y, h, h + 0.21, 0.084, P.Stainless, DECOR)
+		N.cylinder(m, "Collar", a, y, h + 0.21, h + 0.24, 0.072, P.Brass, DECOR)
+		N.cylinder(m, "Cap", a, y, h + 0.24, h + 0.3, 0.045, P.Stainless, DECOR)
+	end
+end
+
+local function recliner(p: Instance, x: number, y: number)
+	local m = N.model(p, "Recliner")
+	local half = Plan.cinema.size / 2
+	local crest = (Kit.Plan.SEAT_Z + Kit.Detail.STOOL_BACK_H) * N.MetresPerStud
+	local back = y - half
+	local arm = 0.16
+	N.box(m, "Wing", x - 0.53, back, crest, x + 0.53, back + 0.15, 1.23, P.ClubLeather, DECOR)
+	N.box(m, "Headrest", x - 0.39, back + 0.15, crest + 0.055, x + 0.39, back + 0.25, 1.16, P.CognacLeather, DECOR)
+	for _, side in SIDES do
+		local a = x + side * (half + arm / 2)
+		N.boxAt(m, "Console", a, y, 0.29, arm, 1.05, 0.58, 0, P.Walnut, DECOR)
+		N.boxAt(m, "Armrest", a, y, 0.62, arm, 1.05, 0.08, 0, P.ClubLeather, DECOR)
+		N.cylinder(m, "Bezel", a, y + 0.34, 0.66, 0.676, 0.068, P.Brass, DECOR)
+		N.cylinder(m, "CupWell", a, y + 0.34, 0.676, 0.685, 0.056, P.Black, DECOR)
+	end
+	-- Folded leg cushion stops below the deck so the row stays open.
+	N.boxAt(m, "LegRest", x, y + half + 0.025, 0.125, 0.97, 0.05, 0.17, 0, P.ClubLeather, DECOR)
+end
+
+local function theatre(p: Instance, _r: Room)
+	local c = Plan.cinema
+	local u = c.u + c.offset
+	Decor.rug(p, u, c.face - 4.84, 0, 5.3, 6.48, P.CharcoalWool, P.Oxblood)
+	for _, offset in c.rows do
+		for i = -1, 1 do
+			recliner(p, u + i * c.pitch, c.face - offset)
 		end
 	end
 end
 
-return table.freeze({ build = build })
+-- Guest dressing room, between the built-in wardrobe and the east bench.
+-- The luggage occupies the south end, away from the vestibule crossing.
+local function dressing(p: Instance, r: Room)
+	local x, y = r.u0 + 10.16, r.v0 + WALL
+	local m = N.model(p, "Luggage")
+	for _, side in SIDES do
+		for _, cross in SIDES do
+			N.cylinder(m, "Caster", x + side * 0.34, y + 0.36 + cross * 0.13, 0, 0.09, 0.042, P.Fin, DECOR)
+		end
+		N.boxAt(m, "Case", x, y + 0.36 + side * 0.092, 0.44, 0.83, 0.17, 0.7, 0, P.CognacLeather, DECOR)
+		N.boxAt(m, "Strap", x + side * 0.27, y + 0.55, 0.44, 0.065, 0.026, 0.7, 0, P.Walnut, DECOR)
+		N.boxAt(m, "Clasp", x + side * 0.27, y + 0.568, 0.54, 0.069, 0.01, 0.08, 0, P.Brass, DECOR)
+		N.cylinder(m, "GripPost", x + side * 0.16, y + 0.36, 0.79, 0.9, 0.024, P.Brass, DECOR)
+	end
+	N.boxAt(m, "Zipper", x, y + 0.36, 0.44, 0.84, 0.014, 0.71, 0, P.Brass, DECOR)
+	N.tube(m, "Grip", x - 0.19, y + 0.36, 0.9, x + 0.19, y + 0.36, 0.9, 0.033, P.CognacLeather, DECOR)
+	for _, side in SIDES do
+		local a = x + 0.5 + side * 0.54
+		local robe = N.model(p, "Robe")
+		N.tube(robe, "Peg", a, y, 2.15, a, y + 0.16, 2.15, 0.028, P.Brass, DECOR)
+		N.boxAt(robe, "Fold", a, y + 0.12, 1.53, 0.51, 0.07, 1.24, 0, P.OatmealLinen, DECOR)
+		N.boxAt(robe, "Sash", a, y + 0.168, 1.56, 0.54, 0.026, 0.08, 0, P.TealVelvet, DECOR)
+		for _, direction in SIDES do
+			N.boxAt(robe, "Sleeve", a + direction * 0.31, y + 0.12, 1.78, 0.11, 0.07, 0.65, 0, P.OatmealLinen, DECOR)
+			N.segment(robe, "Lapel", a + direction * 0.16, y + 0.17, 2.13, a, y + 0.17, 1.69, 0.03, P.TealVelvet, DECOR)
+		end
+	end
+end
+
+local function suite(p: Instance, r: Room)
+	local u, v = Plan.guest.u, Plan.guest.v
+	Decor.rug(p, u, v, 0, 4.15, 4.52, P.OatmealLinen, P.TealVelvet)
+	Decor.rug(p, r.u0 + 3.45, r.v0 + 2.27, 0, 5.95, 3.65, P.CharcoalWool, P.OatmealLinen)
+	Decor.sofa(p, r.u0 + 2.6, r.v0 + 1.43, 0, 3.55, 0.93, 3, P.CharcoalWool)
+	for _, side in SIDES do
+		local y = v + side * 0.49
+		F.surface(p, u + 0.88, y, 0, 0.32, 0.76, 0.69, 0.855, P.OatmealLinen)
+		F.surface(p, u + 0.88, y, 0, 0.335, 0.77, 0.855, 0.87, P.TealVelvet)
+		F.surface(p, u + 0.88, y, 0, 0.31, 0.75, 0.87, 0.915, P.OatmealLinen)
+		F.surface(p, u - 0.8, v + side * 1.04, 0, 0.43, 0.02, 0.28, 0.645, P.TealVelvet)
+		F.surface(p, u - 0.8, v + side * 0.91, 0, 0.43, 0.055, 0.645, 0.66, P.OatmealLinen)
+	end
+	for i = -3, 3 do
+		F.surface(p, u - 0.055, v + i * 0.28, 0, 1.025, 0.26, 0.61, 0.645, P.OatmealLinen)
+	end
+	Decor.book(p, u - 0.51, r.v1 - 0.58, -12, TABLE, P.Oxblood)
+	Decor.tumbler(p, u + 0.3, r.v1 - 0.6, TABLE)
+	dressing(p, r)
+end
+
+local function work(p: Instance, _r: Room)
+	local s = Plan.studio
+	Decor.book(p, s.u - 0.84, s.v, -13, TABLE, P.TealVelvet)
+	F.surface(p, s.u, s.v, 12, 0.81, 0.62, TABLE, TABLE + 0.012, P.CognacLeather)
+	F.surface(p, s.u, s.v, 12, 0.71, 0.55, TABLE + 0.012, TABLE + 0.02, P.Ceramic)
+	for i = -1, 1 do
+		local x = s.u + 0.62 + i * 0.055
+		N.tube(p, "Pencil", x, s.v - 0.14, TABLE + 0.012, x, s.v + 0.14, TABLE + 0.012, 0.012, P.Walnut, DECOR)
+	end
+	F.lamp(p, s.u + 0.9, s.v - 0.36, 0, 0.6, TABLE)
+end
+
+local function preparation(p: Instance, _r: Room)
+	local s = Plan.island
+	F.surface(p, s.u - 0.8, s.v, 0, 0.96, 0.68, COUNTER, COUNTER + 0.046, P.Walnut)
+	for i = -1, 1 do
+		local x = s.u + 0.83 + i * 0.34
+		N.cylinder(p, "Canister", x, s.v, COUNTER, COUNTER + 0.27, 0.139, P.Ceramic, DECOR)
+		N.cylinder(p, "Lid", x, s.v, COUNTER + 0.27, COUNTER + 0.3, 0.145, P.Oak, DECOR)
+		N.cylinder(p, "Grip", x, s.v, COUNTER + 0.3, COUNTER + 0.344, 0.04, P.Brass, DECOR)
+	end
+end
+
+local DETAILS = "Details"
+local DETAILS_BY_ROOM: { [string]: (Instance, Room) -> () } = table.freeze({
+	S01 = conversation,
+	S02 = banquet,
+	S03 = drinks,
+	S04 = theatre,
+	S05 = preparation,
+	Q01 = suite,
+	Q02 = work,
+})
+local function build(parent: Instance)
+	for _, room in Rooms.list do
+		local fit = FIT[room.id]
+		if fit ~= nil then
+			local group = Kit.folder(parent, room.id)
+			fit(group, room)
+			local draw = DETAILS_BY_ROOM[room.id]
+			if draw ~= nil then
+				draw(N.model(group, DETAILS), room)
+			end
+		end
+	end
+end
+
+local function selectPieces(target: Instance): { Instance }
+	local children = target:GetChildren()
+	local specs: { Plan.Child } = {}
+	for _, child in children do
+		local size = if child:IsA("BasePart") then child.Size * N.MetresPerStud else Vector3.zero
+		table.insert(specs, { name = child.Name, w = size.X, d = size.Z })
+	end
+	local items: { Instance } = {}
+	for _, index in Plan.replacements(target.Name, specs, Kit.Detail.JOINT_TOL * N.MetresPerStud) do
+		table.insert(items, children[index])
+	end
+	return items
+end
+
+-- Only the new collection enters construction space. Check every affected
+-- group before moving any installed piece and keep the bed's nested path.
+local function upgrade(parent: Instance, archive: Instance, onFrame: (Instance) -> ())
+	assert(#archive:GetChildren() == 0, "ResidenceSocial: backup occupied")
+	local changes: { { room: Room, target: Instance, removed: { Instance }, bedding: { Instance } } } = {}
+	for _, room in Rooms.list do
+		if DETAILS_BY_ROOM[room.id] == nil then
+			continue
+		end
+		local target = assert(parent:FindFirstChild(room.id), room.id)
+		assert(target:FindFirstChild(DETAILS) == nil, `ResidenceSocial: {room.id} already dressed`)
+		local bedding = if room == Rooms.byId.Q01 then selectPieces(assert(target:FindFirstChild(Plan.bedName))) else {}
+		table.insert(changes, { room = room, target = target, removed = selectPieces(target), bedding = bedding })
+	end
+	for _, change in changes do
+		local id = change.room.id
+		local chunk, flush = Kit.chunk(DETAILS)
+		DETAILS_BY_ROOM[id](chunk, change.room)
+		onFrame(chunk)
+		for _, part in change.removed do
+			part.Parent = Kit.folder(archive, id)
+		end
+		for _, part in change.bedding do
+			part.Parent = Kit.folder(Kit.folder(archive, id), Plan.bedName)
+		end
+		flush(change.target)
+	end
+end
+return table.freeze({ build = build, upgrade = upgrade })

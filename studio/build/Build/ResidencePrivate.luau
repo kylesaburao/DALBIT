@@ -7,6 +7,8 @@ local N = require("./ResidenceNative")
 local Rooms = require("./ResidenceRooms")
 local F = require("./ResidenceFurniture")
 local Wet = require("./ResidencePlumbing")
+local Plan = require("./ResidencePrivatePlan")
+local Details = require("./ResidencePrivateDetails")
 local Kit, P = N.Kit, N.P
 local Private = {}
 local SIDES = table.freeze({ -1, 1 })
@@ -14,8 +16,8 @@ local DECOR = table.freeze({ decor = true })
 local WALL = Rooms.wall / 2
 local TRIM = Kit.Detail.BRASS_LINE_D * N.MetresPerStud
 local TASK = "Trough"
-local DESK_HEIGHT = 0.75
-local COUNTER = 0.9
+local DESK_HEIGHT, COUNTER = Plan.deskHeight, Plan.counter
+local FURNISHINGS, DETAILS = "Furnishings", "Details"
 local TOP = Kit.Detail.FINISH_T * N.MetresPerStud
 local OAK, LINEN, WOOL = P.Oak, P.OatmealLinen, P.CharcoalWool
 local offset = F.offset
@@ -95,13 +97,11 @@ local function entrance(m: Instance, r: Room)
 end
 
 local function living(m: Instance, r: Room)
-	F.surface(m, 54.4, 11.95, 0, 6.9, 6.75, 0, 0.018, WOOL)
-	F.sofa(m, 53.8, 13.8, 180, 3.2, 1.1, 3, LINEN)
+	local a = Plan.living
 	F.chair(m, 56.8, 9.3, 57, 1.1, 1.2, P.CognacLeather)
 	F.chair(m, 56.8, 11.2, 85, 1.1, 1.2, P.CognacLeather)
-	F.desk(m, 54, 11.9, 0, 2.4, 1.5, 0.36, P.BlackStone)
-	tea(m, 54, 11.9, 0.36)
-	F.lamp(m, 51.55, 13.85, 0, 1.68)
+	F.desk(m, a.tableU, a.tableV, 0, 2.4, 1.5, a.tableTop, P.BlackStone)
+	tea(m, a.tableU, a.tableV, a.tableTop)
 	-- Side-wall media recess with stacked sliding fronts.
 	local face = r.v0 + WALL
 	F.cabinet(m, 53.8, face + 0.27, 0, 5.5, 0.5, 0.52)
@@ -110,24 +110,24 @@ local function living(m: Instance, r: Room)
 	for _, side in SIDES do
 		N.boxAt(m, "MediaShutter", 53.8 + side * 2.15, face + 0.2, 1.67, 1.18, 0.08, 2.06, 0, OAK, DECOR)
 	end
-	F.sofa(m, r.u1 - 1.62, 16.4, -90, 2.35, 0.8, 2, LINEN)
-	F.desk(m, r.u1 - 1.62, 14.75, 0, 0.59, 0.59, 0.42, P.BlackStone)
+	F.desk(m, a.windowU, a.windowTableV, 0, a.windowTableSize, a.windowTableSize, a.windowTableTop, P.BlackStone)
 	F.planter(m, r.u1 - 1.39, 8.55, 0, 0.48, 2.08)
 	curtains(m, r.u1 - 0.6, 15.75, -90, 13.5, r.ceiling)
-	pendant(m, 54, 11.9, 0, 2.2, 3.08, r.ceiling)
+	pendant(m, a.tableU, a.tableV, 0, 2.2, 3.08, r.ceiling)
 end
 
 local function breakfast(m: Instance, r: Room)
-	local u, v = 59, 21.7
-	F.desk(m, u, v, 0, 2.1, 1, DESK_HEIGHT, OAK)
+	local b = Plan.breakfast
+	local u, v = b.u, b.v
+	F.desk(m, u, v, 0, b.width, b.depth, DESK_HEIGHT, OAK)
 	for _, side in SIDES do
 		for i = -1, 1 do
-			F.chair(m, u + i * 0.7, v + side, if side < 0 then 0 else 180, 0.55, 0.55, LINEN)
+			F.chair(m, u + i * b.pitch, v + side, if side < 0 then 0 else 180, 0.55, 0.55, LINEN)
 		end
 	end
 	F.bench(m, r.u1 - 0.9, 23.94, 90, 1.65, 0.7, 2, WOOL)
-	F.cabinet(m, r.u0 + 0.82, r.v1 - 0.54, 180, 1.55, 0.57, COUNTER)
-	tea(m, r.u0 + 0.82, r.v1 - 0.54, COUNTER)
+	F.cabinet(m, b.teaU, b.teaV, 180, 1.55, 0.57, COUNTER)
+	tea(m, b.teaU, b.teaV, COUNTER)
 	F.surface(m, u, v, 0, 3.6, 3.1, r.ceiling - 0.1, r.ceiling, OAK)
 	pendant(m, u, v, 0, 1.55, 2.12, r.ceiling - 0.1)
 end
@@ -197,10 +197,10 @@ end
 -- inward from the R031 glass line. Keep the whole centre in front of the bed
 -- clear at eye height, with armchairs set outside that strip.
 local function bedroom(m: Instance, r: Room)
-	local a, b = Rooms.sleep[1], Rooms.sleep[2]
-	local yaw = -45
+	local b = Plan.bed
+	local yaw = b.yaw
 	local function at(t: number, d: number): (number, number)
-		return offset((a[1] + b[1]) / 2, (a[2] + b[2]) / 2, yaw, t, -d)
+		return offset(b.u, b.v, yaw, t, -d)
 	end
 	local function layer(
 		name: string,
@@ -215,44 +215,43 @@ local function bedroom(m: Instance, r: Room)
 		local x, y = at(t, d)
 		N.boxAt(m, name, x, y, (h0 + h1) / 2, w, length, h1 - h0, yaw, finish)
 	end
-	local width, length, foot = 2.1, 2.2, 5.65
+	local width, length, foot = b.width, b.length, b.foot
 	local mid = foot + length / 2
 	layer("Plinth", 0, mid, width - 0.28, length - 0.28, 0, 0.21, P.Fin)
 	layer("OakFrame", 0, mid, width, length, 0.21, 0.3, OAK)
-	layer("Mattress", 0, mid, width, length, 0.3, 0.56, LINEN)
-	layer("Quilt", 0, mid - 0.42, width, 1.36, 0.56, 0.655, P.Fabric)
-	layer("Throw", 0, foot + 0.31, width, 0.48, 0.655, 0.697, WOOL)
-	layer("Headboard", 0, 8.175, 5.6, 0.35, 0, 1.55, OAK)
+	layer("Mattress", 0, mid, width, length, 0.3, b.top, LINEN)
+	layer("Headboard", 0, 8.175, 2 * b.wing, 0.35, 0, 1.55, OAK)
 	for i = -3, 3 do
 		layer("Tuft", i * 0.77, 7.95, 0.75, 0.1, 0.34, 1.47, LINEN)
 	end
-	local u, v = at(0, 8.81)
-	F.cabinet(m, u, v, yaw + 180, 4.7, 0.52, 0.83)
-	tea(m, u, v, 0.83)
+	local u, v = at(0, b.consoleD)
+	F.cabinet(m, u, v, yaw + 180, 4.7, 0.52, b.consoleTop)
+	tea(m, u, v, b.consoleTop)
 	for _, side in SIDES do
-		layer("Pillow", side * 0.53, 7.365, 0.82, 0.57, 0.56, 0.72, P.Fabric)
 		local x, y = at(side * 1.75, 7.525)
 		F.cabinet(m, x, y, yaw, 0.7, 0.65, 0.55)
 		F.lamp(m, x, y, 0, 0.47, 0.55)
-		x, y = at(side * 3.12, 2.14)
-		F.chair(m, x, y, yaw + side * 35, 0.91, 0.94, LINEN)
+		x, y = at(side * b.chairT, b.chairD)
+		F.chair(m, x, y, yaw + side * b.chairYaw, b.chairWidth, b.chairDepth, LINEN)
 	end
-	u, v = at(0, 6.6)
-	F.surface(m, u, v, yaw, 6.1, 5.6, r.ceiling - 0.11, r.ceiling, P.Paving)
-	Kit.light(F.surface(m, u, v, yaw, 4.9, 0.12, r.ceiling - 0.14, r.ceiling - 0.11, P.Glow), "RaftDown")
+	u, v = at(0, b.raftD)
+	local soffit = r.ceiling - b.raftDrop
+	F.surface(m, u, v, yaw, b.raftWidth, b.raftLength, soffit, r.ceiling, P.Paving)
+	Kit.light(F.surface(m, u, v, yaw, b.raftStripWidth, b.raftStripDepth, soffit - TRIM, soffit, P.Glow), "RaftDown")
 	u, v = at(0, 0.6)
 	curtains(m, u, v, yaw, Kit.Residence.DiagonalWidth, r.ceiling)
 end
 
 local function reading(m: Instance, r: Room)
 	curtains(m, r.u1 - 0.6, 28.75, -90, 5.5, r.ceiling)
-	F.sofa(m, 61.1, 26.48, 0, 2.3, 0.8, 2, WOOL)
+	local couch = Plan.reading
+	F.sofa(m, couch.u, couch.v, 0, couch.w, couch.d, 2, WOOL)
 	F.chair(m, 60.75, 28.15, -73, 0.96, 1, LINEN)
 	F.chair(m, 60.75, 30.06, -107, 0.96, 1, LINEN)
 	F.desk(m, 61.35, 29.1, 0, 0.64, 0.54, 0.47, P.BlackStone)
 	tea(m, 61.35, 29.1, 0.47)
 	F.lamp(m, 60, 29.1, 0, 1.45)
-	F.cabinet(m, 61.15, 25.46, 0, 2.73, 0.38, 0.71)
+	F.cabinet(m, 61.15, couch.cabinetV, 0, 2.73, 0.38, couch.cabinetTop)
 end
 
 local function foyer(m: Instance, r: Room)
@@ -314,9 +313,9 @@ local function bath(m: Instance, r: Room)
 		local x = if side < 0 then r.u0 + 0.6 else r.u1 - 0.6
 		local yaw = side * 90
 		local v = 39.56
-		F.cabinet(m, x, v, yaw, 3.12, 0.56, 0.83 - TOP)
-		F.surface(m, x, v, yaw, 3.18, 0.6, 0.83 - TOP, 0.83, P.Stone)
-		Wet.basin(m, x - side * 0.018, v, 0.83, yaw)
+		F.cabinet(m, x, v, yaw, 3.12, 0.56, Plan.vanityTop - TOP)
+		F.surface(m, x, v, yaw, 3.18, 0.6, Plan.vanityTop - TOP, Plan.vanityTop, P.Stone)
+		Wet.basin(m, x - side * 0.018, v, Plan.vanityTop, yaw)
 		local wall = x + side * (0.6 - WALL)
 		N.boxAt(m, "WallMirror", wall - side * TRIM, v, 1.84, 2 * TRIM, 1.8, 1.52, 0, P.Stainless, DECOR)
 		for _, endSign in SIDES do
@@ -397,15 +396,16 @@ local function library(m: Instance, r: Room)
 	-- Open middle, reading lamps and a narrow writing table at the court.
 	bookcase(m, 22.1, r.v1 - 0.46, 180, 6.7, 2.76)
 	bookcase(m, 22.1, r.v0 + 0.46, 0, 6.7, 2.76)
-	F.sofa(m, 20.4, 28.73, 180, 2.29, 0.92, 2, LINEN)
+	local couch = Plan.library
+	F.sofa(m, couch.u, couch.v, 180, couch.w, couch.d, 2, LINEN)
 	F.lamp(m, 21.96, 28.79, 0, 1.55)
 	F.chair(m, 22.08, 25.72, -18, 0.94, 1, P.CognacLeather)
 	F.chair(m, 24.23, 25.72, 18, 0.94, 1, P.CognacLeather)
 	F.desk(m, 23.15, 25.92, 0, 0.64, 0.64, 0.45, P.BlackStone)
 	tea(m, 23.15, 25.92, 0.45)
-	F.desk(m, 27.18, 29.16, -90, 2, 0.85, DESK_HEIGHT)
+	F.desk(m, couch.deskU, 29.16, -90, 2, 0.85, DESK_HEIGHT)
 	F.chair(m, 26.11, 29.16, -90, 0.7, 0.75, WOOL)
-	F.lamp(m, 27.18, 29.87, 0, 0.49, DESK_HEIGHT)
+	F.lamp(m, couch.deskU, 29.87, 0, 0.49, DESK_HEIGHT)
 end
 
 local function court(m: Instance, r: Room)
@@ -433,7 +433,8 @@ local function studio(m: Instance, r: Room)
 	local toward, away = 90 * side, -90 * side
 	-- Matched 2.4 m writing surfaces with narrow side wings complete the
 	-- 3.3 m station. Each side screen is at right angles to the window.
-	local v = 40.6
+	local s = Plan.studio
+	local v = s.deskV
 	F.desk(m, u, v, 0, 2.4, 1, DESK_HEIGHT)
 	for _, sign in SIDES do
 		F.cabinet(m, u + sign * 1.425, v, 180, 0.45, 0.85, DESK_HEIGHT)
@@ -446,10 +447,10 @@ local function studio(m: Instance, r: Room)
 	F.surface(m, u, v - 0.26, 0, 0.52, 0.17, DESK_HEIGHT, DESK_HEIGHT + 0.021, P.Lacquer)
 	F.lamp(m, u - side * 1.39, v, 0, 0.52, DESK_HEIGHT)
 	F.chair(m, u, 38.8, 0, 0.7, 0.7, WOOL)
-	F.sofa(m, side * 8.85, 36.05, toward, 2.4, 0.95, 2, LINEN)
-	F.cabinet(m, side * 3.59, 36.05, away, 3.79, 0.63, 0.75)
-	N.boxAt(m, "PresentationWall", side * 3.31, 36.05, 1.94, 0.22, 3.67, 1.95, 0, OAK)
-	N.boxAt(m, "PresentationPanel", side * 3.44, 36.05, 1.94, 0.04, 3.39, 1.76, 0, P.Charcoal)
+	F.sofa(m, side * s.sofaU, s.sofaV, toward, s.sofaWidth, s.sofaDepth, 2, LINEN)
+	F.cabinet(m, side * 3.59, s.sofaV, away, 3.79, 0.63, 0.75)
+	N.boxAt(m, "PresentationWall", side * 3.31, s.sofaV, 1.94, 0.22, 3.67, 1.95, 0, OAK)
+	N.boxAt(m, "PresentationPanel", side * 3.44, s.sofaV, 1.94, 0.04, 3.39, 1.76, 0, P.Charcoal)
 	F.cabinet(m, side * 5.64, r.v0 + 0.6, 0, 3.9, 0.76, COUNTER)
 	F.cabinet(m, side * 9.63, 33.04, 0, 2.23, 0.56, 2.39)
 	local call = N.model(m, "CallBooth")
@@ -469,10 +470,10 @@ local function studio(m: Instance, r: Room)
 end
 
 local function utility(m: Instance, r: Room)
-	local v = r.v0 + 0.7
-	local fold = F.cabinet(m, 31.36, v, 0, 4, 0.78, COUNTER, P.Stone)
+	local v = Plan.foldV
+	local fold = F.cabinet(m, Plan.foldU, v, 0, 4, 0.78, COUNTER, P.Stone)
 	for _, side in SIDES do
-		local x = 31.36 + side * 0.54
+		local x = Plan.foldU + side * 0.54
 		N.boxAt(fold, "Appliance", x, v + 0.45, 0.45, 1.025, 0.12, 0.88, 0, P.Stainless)
 		N.tube(fold, "Gasket", x, v + 0.51, 0.41, x, v + 0.561, 0.41, 0.29, P.Fin, DECOR)
 		N.tube(fold, "Drum", x, v + 0.561, 0.41, x, v + 0.58, 0.41, 0.245, P.Water, DECOR)
@@ -492,7 +493,7 @@ local function utility(m: Instance, r: Room)
 		N.tube(m, "Hanger", x, dry, 1.98, x, dry, 1.79, 0.014, P.Fin, DECOR)
 		N.boxAt(m, "Linen", x, dry, 1.32, 0.12, 0.54, 0.94, 0, if i % 2 == 0 then WOOL else LINEN, DECOR)
 	end
-	pendant(m, 31.36, v, 0, 3.25, 2.52, r.ceiling)
+	pendant(m, Plan.foldU, v, 0, 3.25, 2.52, r.ceiling)
 end
 
 local FITOUT: { [string]: (Instance, Room) -> () } = table.freeze({
@@ -517,10 +518,50 @@ function Private.build(parent: Instance)
 	for _, room in Rooms.list do
 		local draw = FITOUT[room.id]
 		if draw ~= nil then
-			local chunk, flush = Kit.chunk("Furnishings")
+			local chunk, flush = Kit.chunk(FURNISHINGS)
 			draw(chunk, room)
+			local detail = Details[room.id]
+			if detail ~= nil then
+				detail(N.model(chunk, DETAILS), room)
+			end
 			flush(Kit.folder(parent, room.id))
 		end
+	end
+end
+
+-- The writer supplies the installed Private folder and an empty backup.
+-- Validate all targets first. Frame only the new pieces, once, before flush.
+function Private.upgrade(parent: Instance, archive: Instance, onFrame: (Instance) -> ())
+	assert(#archive:GetChildren() == 0, "ResidencePrivate: backup occupied")
+	local changes: { { room: Room, target: Instance, removed: { Instance } } } = {}
+	for _, room in Rooms.list do
+		local id = room.id
+		if Details[id] == nil then
+			continue
+		end
+		local group = assert(parent:FindFirstChild(id), id)
+		local target = assert(group:FindFirstChild(FURNISHINGS), id)
+		assert(target:FindFirstChild(DETAILS) == nil, `ResidencePrivate: {id} already dressed`)
+		local children = target:GetChildren()
+		local names: { string } = {}
+		for _, child in children do
+			table.insert(names, child.Name)
+		end
+		local removed: { Instance } = {}
+		for _, index in Plan.replacements(id, names) do
+			table.insert(removed, children[index])
+		end
+		table.insert(changes, { room = room, target = target, removed = removed })
+	end
+	for _, change in changes do
+		local room = change.room
+		local chunk, flush = Kit.chunk(DETAILS)
+		Details[room.id](chunk, room)
+		onFrame(chunk)
+		for _, item in change.removed do
+			item.Parent = Kit.folder(archive, room.id)
+		end
+		flush(change.target)
 	end
 end
 

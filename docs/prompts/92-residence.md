@@ -39,3 +39,72 @@ the construction is ready for passengers.
 12. “Please just get the elements built directly. Stop wasting time on indirect copy builds”
     Install the elements directly in MOONLIGHT. Keep existing work that
     the new elements do not replace.
+
+## Detail pass
+
+13. “Begin additional high detail pass - treat the plan and current state as initial V1. Ideas: Herringbone flooring, and other kinds of flooring. More detailed and larger furniture. More use of the empty space. More carpeting where appropriate. More lighting. Less vast hallways and better space utilization.”
+14. “Saved” confirms the owner saved V1, the furnished residence and GUST openings at `15e6a3c4c`.
+15. “Have astra agents debate each other and plan out”
+16. “In particular, the outer perimeter hallway should also have windows and artwork”
+17. “The existing build has purely stone wall and flooring and ceiling. There should be **much** more variety. Treat this as an actual apartment.”
+
+### Detail pass construction plan
+
+Start from the owner's saved V1 at `15e6a3c4c`. Use [b1's direct Edit procedure](../builders/b1.md)
+and Workspace README §37. Check the existing nine groups against the 10,012-part
+baseline before changing them. The design discussion below refines R031 under
+items 4 and 13–17. Preserve the agreed core, stair, outward bed axis, 12 dining
+places, lift paths, service reserves and original eleven views. Keep the global
+palette, finishes and Lighting settings unchanged. Use local fixtures.
+Handoff workflow: not offered; assessed unnecessary (one coordinated interior pass).
+
+Run the following work together in studio/build/Build. Each room owner
+uses ResidenceRooms, ResidenceShellPlan and ResidenceLayout for boundaries
+and clearances, ResidenceNative for orientation and ResidenceFurniture for
+seats. Leave original seat height, approach space and working seat panels intact.
+
+- ResidenceShell owns windows. Survey unobstructed glass along the north
+  and south outer galleries and west returns. Cut through solid backing
+  only at clear bays, frame the actual views, keep doors, mullions and
+  privacy. Use the gallery side of blank walls for staggered framed ink
+  landscapes, woven panels and shallow reliefs with picture lights. No
+  loose furnishings in the narrow perimeter runs.
+- Coordinate one floor schedule with the furniture footprints. Lay real
+  interlocking herringbone oak in everyday living, parquet with walnut
+  edging in the salon, planks in dining and sleeping spaces, wool carpets
+  and edged rugs in dry sitting and reading groups. Give wet rooms tile
+  fields and borders. Keep thresholds smooth and avoid coincident faces.
+- Replace the uniform paving appearance across partitions and ceilings.
+  Use oak joinery, linen panels and beams in everyday living, walnut and
+  a cream cove in the salon, a diagonal coffer and paired lanterns over
+  dining. Give bedrooms upholstered walls and canopy details, the library
+  walnut shelving, the drawing studio pinboards and the editing studio
+  baffles. Use dark fabric in the cinema, ribbed oak in the bar, bright
+  work surfaces and task lights in kitchens and utility rooms, pale wet
+  walls and slatted dry soffits near the pool. Respect existing fixture
+  depths and dress each shared wall face for its own room.
+- Private and Social own enlarged pieces. Target 4 m living and 4.9 m
+  salon sofas, a 5.4 × 1.55 m dining table on the existing diagonal.
+  Fit cushions, seams, throws, layered bedding, tables, place settings,
+  lamps, reading and work objects to their supports. Adjust locally at
+  obstructions. Keep the window views, chair approaches and door swings.
+- Divide wide courts by use. Test tea at (42,19.25), guest arrival at
+  (−42,19.25), games at (−42,28.6), drinks at (42,−21.7) and daybenches
+  at (42,±42) in upper GUST metres. Use local rugs and pools of light.
+  Check against collars, doorways and routes. Keep the main crossings
+  and service approaches clear. Prefer shifting a group to narrowing a path.
+
+Use focused geometry and furniture tests under studio/build/tests and
+the root AGENTS.md changed-file checks. From the checkout root run
+`tools/rs/bin/which_suites origin/main` on the committed range and the
+project landing gate. Confirm only intended residence modules sync.
+Install changed elements once in MOONLIGHT Edit. Compare against the
+saved groups, check anchored parts, locks, openings, seating and lights
+and record any unverified appearance or access. Stop on unexpected changes.
+No Play, duplicate builds, unrelated system changes, save or publication.
+18. “It's also way too dim inside”
+    Brighten the residence throughout, including circulation and occupied
+    surfaces. Preserve global Lighting and the rest of MOONLIGHT.
+19. “make general brightness a bit higher, but also add individual lighting elements as well”
+    Use a modest apartment-wide lift in background illumination and
+    distinct visible lamps, task lights, wall lights and pendants.

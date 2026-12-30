@@ -11,6 +11,7 @@ local Private = require("./ResidencePrivate")
 local Social = require("./ResidenceSocial")
 local Services = require("./ResidenceServices")
 local Lifts = require("./ResidenceLifts")
+local Detail = require("./ResidenceDetail")
 
 local function build(parent: Instance): Folder
 	local residence = Instance.new("Folder")
@@ -24,6 +25,7 @@ local function build(parent: Instance): Folder
 	Social.build(Kit.folder(residence, "Social"))
 	Services.build(Kit.folder(residence, "Services"))
 	Lifts.build(Kit.folder(residence, Kit.Residence.Lifts))
+	Detail.build(Kit.folder(residence, "Detail"))
 	residence.Parent = parent
 	return residence
 end

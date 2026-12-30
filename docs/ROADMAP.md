@@ -8,6 +8,11 @@ The private rooms, guest suite, social rooms, pool and service spaces
 surround the grand hall. The hoist and tower escape links remain
 reserved. See [the brief and source drawings](prompts/92-residence.md).
 
+The [detail pass](prompts/92-residence.md#detail-pass) gives the rooms
+individual floor, wall and ceiling finishes. It adds larger furnishings,
+lit artwork and windows along the perimeter, places to sit in the column
+courts and brighter local lighting throughout the residence.
+
 ## NARAE follow-up, 29 December 2026
 
 The [matched night comparison](DIRECTOR-HANDOFF.md) confirmed that the rack

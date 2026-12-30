@@ -109,7 +109,74 @@ for _, room in Rooms.list do
 		assert(near(sheets[room.id], area(Plan.envelope(room))), "ceiling coverage " .. room.id)
 	end
 end
-assert(frames == 2 * 11, "eleven clear apertures in the R031 master")
+-- Sweep the full clear rectangle in station space. The mock retains each
+-- part's centre and the run length on local X, including diagonal members.
+local glazing = assert(root:FindFirstChild("ViewFrames"))
+local schedule = shell.views()
+local glass = Rooms.innerGlass
+local halfWall = Rooms.wall / 2
+local houseAisle = Kit.Plan.CLEAR_AISLE * scale
+local lines = Plan.make()
+local function checkAisle(axis: CFrame, lo: number, hi: number)
+	for _, group in { lines.h, lines.v } do
+		for _, line in group do
+			local function position(x: number): Vector3
+				local h = line.axis == "h"
+				local cf = N.cf(if h then x else line.at, if h then line.at else x, 0)
+				return axis:PointToObjectSpace(cf.Position) * scale
+			end
+			for _, span in line.spans do
+				local a, b = position(span.lo), position(span.hi)
+				if math.max(a.X, b.X) + halfWall > lo and math.min(a.X, b.X) - halfWall < hi then
+					-- Inward is -Z on the counterclockwise wall frame.
+					assert(
+						-math.max(a.Z, b.Z) - Rooms.wall >= houseAisle - tolerance,
+						`partition {line.axis} {line.at} in gallery opening`
+					)
+				end
+			end
+		end
+	end
+end
+
+local gallery = 0
+for _, w in schedule do
+	local a, b = glass[w.face], glass[w.face % #glass + 1]
+	local heading = math.deg(math.atan2(b[2] - a[2], b[1] - a[1]))
+	local mid = N.cf((a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0, heading)
+	local axis = mid * (origin:ToObjectSpace(N.cf(0, halfWall, 0)))
+	local start, stop = false, false
+	for _, part in glazing:GetChildren() do
+		assert(part:IsA("BasePart"))
+		local pos = axis:PointToObjectSpace(part.Position) * scale
+		if not near(pos.Z, 0) then
+			continue
+		end
+		local half = part.Size * (scale / 2)
+		local lo, hi = pos.X - half.X, pos.X + half.X
+		if part.Name == "GlazingBar" and near(pos.Y - half.Y, w.sill) and near(pos.Y + half.Y, w.head) then
+			start = start or near(hi, w.lo)
+			stop = stop or near(lo, w.hi)
+		end
+		assert(
+			lo >= w.hi - tolerance
+				or hi <= w.lo + tolerance
+				or pos.Y - half.Y >= w.head - tolerance
+				or pos.Y + half.Y <= w.sill + tolerance,
+			`{part.Name} obstructs face {w.face} at {pos.X}`
+		)
+	end
+	assert(start and stop, `missing glazing bars on face {w.face} at {w.lo}..{w.hi}`)
+	local isGallery = w.face == 1
+		or (w.face == 5 and math.abs(w.lo) > Kit.Residence.StudioOuter)
+		or (w.face == 7 and w.sill == Kit.Residence.NorthSill)
+	if isGallery then
+		assert(w.sill == Kit.Residence.NorthSill and w.head == Kit.Residence.ViewHead, "gallery profile")
+		checkAisle(axis, w.lo - shell.jamb, w.hi + shell.jamb)
+		gallery += 1
+	end
+end
+assert(gallery == 13 and #schedule - gallery == 11 and frames == 2 * #schedule, "R031 and gallery apertures")
 local joints = Kit.Joint.audit(records)
 local faces = Kit.Joint.coplanar(records)
 assert(#joints.offenders == 0, "unresolved shell joint")
@@ -158,7 +225,6 @@ local function framed(u: number, v: number): boolean
 	return false
 end
 local seen = 0
-local lines = Plan.make()
 local minimum = math.huge
 for _, group in { lines.h, lines.v } do
 	for _, line in group do
@@ -197,7 +263,6 @@ for _, r in Rooms.list do
 	assert(r.subspace or reached[r.id], "disconnected allocation " .. r.id)
 end
 -- Finished passage widths after both partition skins have been applied.
-local houseAisle = Kit.Plan.CLEAR_AISLE * scale
 local passage = R.H08.v1 - R.H08.v0 - Rooms.wall
 local dry = R.H08.u0 - R.W01.u1 - Rooms.wall
 local private = R.P10.u0 - R.P08.u1 - Rooms.wall
@@ -208,6 +273,8 @@ print(
 	"locked",
 	openings,
 	"openings",
+	#schedule,
+	"views",
 	#queue - 1,
 	"connected allocations",
 	minimum,

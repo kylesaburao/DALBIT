@@ -2,9 +2,12 @@
 
 ## Private Residence 1, 30 December 2026
 
-[Brief 92](prompts/92-residence.md) covers Private Residence 1.
-b1 installed the furnished floor from `15017b12f` directly in MOONLIGHT
-Edit at `Workspace.Dalbit.Residence`. See [the builder record](builders/b1.md).
+The owner confirmed the V1 save at `15e6a3c4c`. [Brief 92 items 13–19](prompts/92-residence.md#detail-pass)
+cover the second interior pass in `Workspace.Dalbit.Residence`.
+See [the builder record](builders/b1.md) before changing live geometry.
+The Detail folder identifies the new floor, wall, ceiling, art, seating
+and lighting work. Check its contents before resuming a direct installation.
+Do not reapply the V1 window cuts or transform the whole residence.
 The owner stopped Play before the stair walk. No passenger ride was tested.
 The weather mask and custom seat prompts do not track this sibling.
 

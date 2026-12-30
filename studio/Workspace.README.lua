@@ -9797,7 +9797,9 @@ Lifts       ResidenceShuttle serves the Grand Hall and Balcony. The
             LiftBanks supplies the car and controls at runtime.
 Shell       ResidenceRooms defines the room polygons and openings.
             ResidenceShellPlan resolves shared walls. ResidenceShell
-            frames eleven views through the outer walls.
+            frames eleven original views and thirteen gallery windows.
+            GUST supplies the glass and the exterior fins. Keep the west
+            centre solid behind the artwork.
 Art         Trees, benches, signs and local lights line the walk to the galleries.
 Private     The owner's rooms include the bedroom, kitchen, dressing
             and bathing rooms, library, studios and utility space.
@@ -9807,6 +9809,16 @@ Services    The recessed pool has a lined basin and a decorative water
             surface. The gym, changing rooms and sauna adjoin it.
             Service rooms include plant, laundry and stores. Preserve
             the marked escape and hoist reserves.
+Detail      ResidenceDetail adds the finished floors, wall linings,
+            ceiling panels and lights. The living room and salon have
+            herringbone oak. Loose carpets belong to the furnishings.
+            Keep the perimeter passage clear between framed works and
+            windows. The wider courts take the tea and baduk settings,
+            guest seating, drinks cabinet and two viewing benches.
+            Detail.Services holds the wellness and utility accessories.
+            Detail.Lighting supplies soft local fill. Keep the picture
+            lamps, task lighting and pendants with their fittings.
+            Room-specific pieces stay under Private and Social.
 Rebuild     A Building rebuild leaves this sibling in place. Follow
             docs/builders/b1.md for direct additions. Residence remains
             outside the weather stamp traversal.

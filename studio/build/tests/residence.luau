@@ -1,6 +1,24 @@
 --!strict
 -- Run from the root:
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Surfaces.luau studio/build/Build/Walls.luau studio/build/Build/Fitout.luau studio/build/Build/Circulation.luau studio/build/Build/ResidenceFrame.luau studio/build/Build/ResidenceCore.luau studio/build/Build/ResidenceSteps.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceArtFigures.luau studio/build/Build/ResidenceArtTrees.luau studio/build/Build/ResidenceArt.luau studio/build/Build/ResidencePrivate.luau studio/build/Build/ResidenceSocial.luau studio/build/Build/ResidenceServicesWellness.luau studio/build/Build/ResidenceServices.luau studio/build/Build/ResidenceLifts.luau studio/build/Build/Residence.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence.luau kit \
+--     studio/build/Build/Facade.luau studio/build/Build/Common.luau \
+--     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau \
+--     studio/build/Build/Surfaces.luau studio/build/Build/Walls.luau \
+--     studio/build/Build/Fitout.luau studio/build/Build/Circulation.luau \
+--     studio/build/Build/ResidenceFrame.luau studio/build/Build/ResidenceCore.luau \
+--     studio/build/Build/ResidenceSteps.luau studio/build/Build/ResidenceShellSkin.luau \
+--     studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceFurniture.luau \
+--     studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceArtFigures.luau \
+--     studio/build/Build/ResidenceArtTrees.luau studio/build/Build/ResidenceArt.luau \
+--     studio/build/Build/ResidenceSocialDecor.luau \
+--     studio/build/Build/ResidencePrivateDetails.luau studio/build/Build/ResidencePrivate.luau \
+--     studio/build/Build/ResidenceSocial.luau studio/build/Build/ResidenceServicesWellness.luau \
+--     studio/build/Build/ResidenceServices.luau studio/build/Build/ResidenceLifts.luau \
+--     studio/build/Build/ResidenceFloors.luau studio/build/Build/ResidenceWalls.luau \
+--     studio/build/Build/ResidenceCeilings.luau studio/build/Build/ResidenceGallery.luau \
+--     studio/build/Build/ResidenceCourts.luau studio/build/Build/ResidenceUtility.luau \
+--     studio/build/Build/ResidenceLights.luau \
+--     studio/build/Build/ResidenceDetail.luau studio/build/Build/Residence.luau
 local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
@@ -11,6 +29,15 @@ local modules: { [string]: unknown } = {
 	BuildNames = require("../BuildNames"),
 	ResidenceRooms = require("../Build/ResidenceRooms"),
 	ResidenceShellPlan = require("../Build/ResidenceShellPlan"),
+	ResidencePrivatePlan = require("../Build/ResidencePrivatePlan"),
+	ResidenceSocialPlan = require("../Build/ResidenceSocialPlan"),
+	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),
+	ResidenceWallsPlan = require("../Build/ResidenceWallsPlan"),
+	ResidenceCeilingsPlan = require("../Build/ResidenceCeilingsPlan"),
+	ResidenceGalleryPlan = require("../Build/ResidenceGalleryPlan"),
+	ResidenceCourtsPlan = require("../Build/ResidenceCourtsPlan"),
+	ResidenceUtilityPlan = require("../Build/ResidenceUtilityPlan"),
+	ResidenceLightPlan = require("../Build/ResidenceLightPlan"),
 	ResidenceNative = N,
 	Stair = {},
 }
@@ -31,11 +58,21 @@ for index, name in
 		"ResidenceArtFigures",
 		"ResidenceArtTrees",
 		"ResidenceArt",
+		"ResidenceSocialDecor",
+		"ResidencePrivateDetails",
 		"ResidencePrivate",
 		"ResidenceSocial",
 		"ResidenceServicesWellness",
 		"ResidenceServices",
 		"ResidenceLifts",
+		"ResidenceFloors",
+		"ResidenceWalls",
+		"ResidenceCeilings",
+		"ResidenceGallery",
+		"ResidenceCourts",
+		"ResidenceUtility",
+		"ResidenceLights",
+		"ResidenceDetail",
 		"Residence",
 	}
 do
@@ -45,13 +82,33 @@ local Residence = modules.Residence :: typeof(require("../Build/Residence"))
 local stage = Mock.new("Folder")
 local root: Folder = Residence.build(stage)
 assert(root.Name == Kit.Residence.Root and root:IsA("Folder") and root.Parent == stage, "isolated residence")
-local groups =
-	{ "Frame", Kit.Residence.Core, "Steps", "Shell", "Art", "Private", "Social", "Services", Kit.Residence.Lifts }
-assert(#stage:GetChildren() == 1 and #root:GetChildren() == #groups, "unexpected build output")
-for _, name in groups do
-	local group = root:FindFirstChild(name)
-	assert(group ~= nil and group:IsA("Folder") and #group:GetChildren() > 0, name .. " missing")
+assert(#stage:GetChildren() == 1, "unexpected output beside residence")
+
+local function checkGroups(parent: Instance, groups: { string })
+	assert(#parent:GetChildren() == #groups, parent:GetFullName() .. " group count")
+	for _, name in groups do
+		local group = parent:FindFirstChild(name)
+		assert(group ~= nil and group:IsA("Folder") and #group:GetChildren() > 0, parent:GetFullName() .. "." .. name)
+	end
 end
+
+local DETAIL, SERVICES = "Detail", "Services"
+checkGroups(root, {
+	"Frame",
+	Kit.Residence.Core,
+	"Steps",
+	"Shell",
+	"Art",
+	"Private",
+	"Social",
+	SERVICES,
+	Kit.Residence.Lifts,
+	DETAIL,
+})
+checkGroups(
+	assert(root:FindFirstChild(DETAIL)),
+	{ "Floors", "Walls", "Ceilings", "Gallery", "Courts", SERVICES, "Lighting" }
+)
 
 -- Sweep the grid-aligned walk surfaces and obstructions through both portals
 -- and flights. Cut at each box edge so a gap cannot hide between samples.

@@ -1,15 +1,23 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence_social.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocial.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence_social.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidenceSocial.luau
 -- Check built pieces, including the rotated dining setting and the two
 -- non-rectangular guest rooms, in the same upper-GUST metres as R031.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furnitureSrc, plumbingSrc, socialSrc = ...
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furnitureSrc, plumbingSrc, decorSrc, socialSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local Rooms = require("../Build/ResidenceRooms")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local furniture = Mock.load(furnitureSrc, "ResidenceFurniture", { ResidenceNative = N })
+local decor = Mock.load(decorSrc, "ResidenceSocialDecor", {
+	ResidenceNative = N,
+	ResidenceFurniture = furniture,
+	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),
+})
 local social: typeof(require("../Build/ResidenceSocial")) = Mock.load(socialSrc, "ResidenceSocial", {
 	ResidenceNative = N,
 	ResidenceRooms = Rooms,
-	ResidenceFurniture = Mock.load(furnitureSrc, "ResidenceFurniture", { ResidenceNative = N }),
+	ResidenceFurniture = furniture,
+	ResidenceSocialDecor = decor,
+	ResidenceSocialPlan = require("../Build/ResidenceSocialPlan"),
 	ResidencePlumbing = Mock.load(plumbingSrc, "ResidencePlumbing", { ResidenceNative = N }),
 })
 local root: Folder = Mock.new("Folder")
@@ -104,7 +112,7 @@ end
 assert(#root:GetChildren() == 15, "allocation count")
 for id, count in seats do
 	local room = assert(root:FindFirstChild(id), id)
-	local n, light, wc, basin = 0, 0, 0, 0
+	local n, light, wc, basin, settings, recliners = 0, 0, 0, 0, 0, 0
 	for _, item in room:GetDescendants() do
 		if item:IsA("BasePart") then
 			check(item, Rooms.byId[id])
@@ -114,6 +122,10 @@ for id, count in seats do
 			end
 		elseif item:IsA("Light") then
 			light += 1
+		elseif item.Name == "PlaceSetting" then
+			settings += 1
+		elseif item.Name == "Recliner" then
+			recliners += 1
 		elseif item.Name == "WC" then
 			wc += 1
 		elseif item.Name == "WashBasin" then
@@ -121,7 +133,11 @@ for id, count in seats do
 		end
 	end
 	assert(n == count and light > 0, id .. " occupancy or lighting")
-	if id == "A07" or id == "Q01" then
+	if id == "S02" then
+		assert(settings == count, "missing table settings")
+	elseif id == "S04" then
+		assert(recliners == count, "missing recliner details")
+	elseif id == "A07" or id == "Q01" then
 		assert(wc == (if id == "A07" then 2 else 1) and basin == wc, id .. " incomplete washroom")
 	end
 	lights += light
