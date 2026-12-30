@@ -2,7 +2,7 @@ Core count 1554 checksum 996232279
 DataCentre/Decks count 3936 checksum 993518866
 DataCentre/Frame count 3106 checksum 601224457
 DataCentre/Lifts count 707 checksum 958560152
-DataCentre/Lights count 256 checksum 907479372
+DataCentre/Lights count 476 checksum 553644562
 DataCentre/Network count 8121 checksum 207162653
 DataCentre/Partitions count 6927 checksum 329426199
 DataCentre/Racks count 52737 checksum 123672689
@@ -63,4 +63,4 @@ Sound count 759 checksum 910670000
 Spawn count 1 checksum 987536881
 Stair count 56 checksum 656255950
 Structure count 387 checksum 314928148
-(total) count 137664 checksum 650522067
+(total) count 137884 checksum 622830690
