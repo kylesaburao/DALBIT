@@ -323,3 +323,9 @@ initial trial and do not certify subsequent corrections.
     The owner highlighted “seemingly infinite swivel/rotation along certain axes allowing for beyond-human motion. For example, torso can rotate 180 degrees and the rest of the body can follow along.”
     For the aisle scan the director chose a sensor-led half turn with the
     torso leading the feet and the gaze staying on target during the steps.
+    After the first two renders the owner said “Add more detail to the robot - it still looks too simple”.
+    Develop the casing and joints at both player and close viewing distances.
+    Use layered bearings, cover seams and vents, recessed fasteners, protected
+    wiring, service markings, optical elements and articulated hand details.
+    Preserve the overall industrial character. Review the revised model with
+    Sol and show the owner matching views.
