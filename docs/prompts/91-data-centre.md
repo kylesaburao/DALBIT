@@ -356,3 +356,10 @@ initial trial and do not certify subsequent corrections.
     No global lighting or finish changes, new gameplay or screen HUD.
     The table builder holds only the director-released MOONLIGHT Building
     turn. Never change HttpEnabled or load code over HTTP.
+
+39. The owner said “I want the majority of staff to be robots. Human:Robot split of 4:1”
+    and clarified “4 robots per human (80% robots)”. Retain the three human
+    workers and place twelve robot inspectors around the four halls with
+    staggered activity. Keep crossings, tables, staff paths and players clear.
+    Preserve the purely atmospheric role. MOONLIGHT only. Never change
+    HttpEnabled or load code over HTTP.
