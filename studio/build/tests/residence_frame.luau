@@ -99,13 +99,8 @@ local function opening(r: typeof(L.Pool), bottom: number): number
 	return (r.u1 - r.u0) * (r.v1 - r.v0)
 end
 
-local pit = parts.PitBed[1]
-local pitU, pitV, pitH = position(pit)
-local pitTop = L.SlabBottom + (L.Arrival - L.Ring.bottom)
-assert(near(pitH + pit.Size.Y * scale / 2, pitTop), "pit level")
-assert(near(2 * pitU, L.Domestic.u0 + L.Domestic.u1) and near(2 * pitV, L.Domestic.v0 + L.Domestic.v1), "pit centre")
-local holes = opening(L.Domestic, pitTop) + opening(L.Pool, -L.PoolDepth)
--- Independent R031 survey areas from plan_geometry.json, including the two openings and core.
+local holes = opening(L.Pool, -L.PoolDepth)
+-- Independent R031 survey areas from plan_geometry.json, including basin and core.
 local floor = area("StoneField", L.Plate, 0) + holes
 local roof = area("HallRoof", L.Hall, L.RoofTop) + 4 * L.Core.halfU * L.Core.halfV
 assert(near(floor, 10368) and near(roof, 1600), "plate area")
@@ -174,4 +169,55 @@ local joints = Kit.Joint.audit(records)
 local faces = Kit.Joint.coplanar(records)
 assert(joints.joints.corner > 0 and #joints.offenders == 0, "hall mitres")
 assert(#faces.overlaps == 0, "overlapping hall faces")
+
+-- Take the two new courses out of the fixture and check that the released
+-- installation reproduces them in place under a translated, turned frame.
+local r = L.WestInfill
+local u, v = (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2
+local bearing = parts.PitBed[1]
+local deck = assert(bearing.Parent, "missing floor")
+local before = #deck:GetChildren()
+local expected: { [string]: BasePart } = {}
+local level = L.SlabBottom + L.Arrival - L.Ring.bottom
+for _, name in { "FloorSlab", "StoneField" } do
+	for _, part in parts[name] do
+		local x, y, h = position(part)
+		if near(x, u) and near(y, v) then
+			local size = part.Size * scale
+			assert(not expected[name] and near(size.X, r.u1 - r.u0) and near(size.Z, r.v1 - r.v0), "west coverage")
+			assert(near(h - size.Y / 2, level), "west bearing gap")
+			level = h + size.Y / 2
+			expected[name] = part
+			part.Parent = nil
+		end
+	end
+end
+assert(near(level, 0) and #deck:GetChildren() == before - 2, "west floor not flush")
+local frame = N.cf(u, v, 0, 45)
+assert(not pcall(Frame.infill, deck, frame), "accepted displaced floor")
+for _, part in deck:GetChildren() do
+	assert(part:IsA("BasePart"), "unexpected floor group")
+	part.CFrame = frame * part.CFrame
+end
+local install = Frame.infill(deck, frame)
+assert(#deck:GetChildren() == before - 2, "preflight changed floor")
+install()
+local installed = deck:GetChildren()
+assert(#installed == before and not pcall(Frame.infill, deck, frame), "duplicate west infill")
+for i = before - 1, before do
+	local part = installed[i]
+	local ref = assert(expected[part.Name], "unexpected west course")
+	local pose = frame * ref.CFrame
+	assert(part:IsA("BasePart") and part.Anchored and part.Locked and part.CanCollide, "west collision")
+	assert(
+		part:GetAttribute(Kit.STRUCTURAL) and part.Material == ref.Material and part.Color == ref.Color,
+		"west finish"
+	)
+	assert(
+		(part.Size - ref.Size).Magnitude <= tolerance and (part.Position - pose.Position).Magnitude <= tolerance,
+		"west fit"
+	)
+	assert((part.CFrame.RightVector - pose.RightVector).Magnitude <= tolerance, "west heading")
+	expected[part.Name] = nil
+end
 print("PASS residence_frame", count, "structural parts", floor, "plate", roof, "hall", joints.joints.corner, "mitres")

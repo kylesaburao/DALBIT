@@ -10,6 +10,8 @@ local FINISH = Kit.Detail.FINISH_T * SCALE
 local BRONZE = Kit.Detail.BRASS_LINE * SCALE
 local REVEAL = Kit.Detail.BRASS_LINE_D * SCALE
 local BED = L.Arrival - L.Ring.bottom -- match the structural depth of the arrival deck
+local BEARING = L.SlabBottom + BED
+local FLOOR, BASE = "Floor", "PitBed"
 local DECKHEAD = (Kit.DataCentre.MachineY - L.GroundY) * SCALE + L.DeckheadOffset
 local Frame = {}
 
@@ -74,12 +76,62 @@ local function slab(
 	end
 end
 
+-- Continue both courses over the west bearing, keeping the surrounding
+-- slab joints and the same finished level across all four edges.
+local function cover(parent: Instance, frame: CFrame?)
+	local r = L.WestInfill
+	local function layer(name: string, lo: number, hi: number, finish: Finish)
+		local part = N.box(parent, name, r.u0, r.v0, lo, r.u1, r.v1, hi, finish)
+		if frame then
+			part.CFrame = frame * part.CFrame
+			Kit.structural(part)
+		end
+	end
+	layer("FloorSlab", BEARING, -FINISH, P.Concrete)
+	layer("StoneField", -FINISH, 0, P.Oak)
+end
+
+-- Survey the installed bearing in world space before releasing the two
+-- new members. All rectangular floor courses share the same grid axes.
+function Frame.infill(parent: Instance, frame: CFrame): () -> ()
+	local r = L.WestInfill
+	local centre = frame * N.cf((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2, (L.SlabBottom + BEARING) / 2)
+	local size = Vector3.new(r.u1 - r.u0, BED, r.v1 - r.v0) / SCALE
+	local tol = Kit.Detail.JOINT_TOL
+	local base = parent:FindFirstChild(BASE)
+	assert(parent.Name == FLOOR and base and base:IsA("Part"), "ResidenceFrame: missing west bearing")
+	assert(
+		base.Locked
+			and base.Anchored
+			and base.CanCollide
+			and base:GetAttribute(Kit.STRUCTURAL)
+			and base.Material == P.Concrete[1]
+			and (base.Size - size).Magnitude <= tol
+			and (base.Position - centre.Position).Magnitude <= tol
+			and (base.CFrame.RightVector - centre.RightVector).Magnitude * size.X <= tol
+			and (base.CFrame.UpVector - centre.UpVector).Magnitude * size.Y <= tol,
+		"ResidenceFrame: altered west bearing"
+	)
+	for _, part in parent:GetChildren() do
+		if part ~= base and part:IsA("Part") then
+			local p = centre:PointToObjectSpace(part.Position)
+			local extent = (size + part.Size) / 2
+			assert(
+				math.abs(p.X) >= extent.X - tol or math.abs(p.Z) >= extent.Z - tol,
+				"ResidenceFrame: west bay occupied"
+			)
+		end
+	end
+	return function()
+		cover(parent, frame)
+	end
+end
+
 local function floor(parent: Instance)
-	local chunk, flush = Kit.chunk("Floor")
-	local pool, lift = L.Pool, L.Domestic
+	local chunk, flush = Kit.chunk(FLOOR)
+	local pool, r = L.Pool, L.WestInfill
 	local basin = { pool.u0, pool.v0, pool.u1, pool.v1 }
-	local pit = { lift.u0, lift.v0, lift.u1, lift.v1 }
-	local holes = { basin, pit }
+	local holes = { basin, { r.u0, r.v0, r.u1, r.v1 } }
 	slab(chunk, "FloorSlab", L.Plate, holes, L.SlabBottom, -FINISH, P.Concrete)
 	slab(chunk, "StoneField", L.Plate, holes, -FINISH, 0, P.Oak)
 
@@ -87,11 +139,12 @@ local function floor(parent: Instance)
 	-- them below it to a bearing bed outside the full water envelope.
 	local shell = { pool.u0 - BED, pool.v0 - BED, pool.u1 + BED, pool.v1 + BED }
 	local bottom = -L.PoolDepth
-	for _, r in Surfaces.minus(shell, { basin }) do
-		N.box(chunk, "BasinReturn", r[1], r[2], bottom, r[3], r[4], L.SlabBottom, P.Concrete)
+	for _, edge in Surfaces.minus(shell, { basin }) do
+		N.box(chunk, "BasinReturn", edge[1], edge[2], bottom, edge[3], edge[4], L.SlabBottom, P.Concrete)
 	end
 	N.box(chunk, "BasinBed", shell[1], shell[2], bottom - BED, shell[3], shell[4], bottom, P.Concrete)
-	N.box(chunk, "PitBed", lift.u0, lift.v0, L.SlabBottom, lift.u1, lift.v1, L.SlabBottom + BED, P.Concrete)
+	N.box(chunk, BASE, r.u0, r.v0, L.SlabBottom, r.u1, r.v1, BEARING, P.Concrete)
+	cover(chunk)
 	Kit.structural(flush(parent))
 end
 
