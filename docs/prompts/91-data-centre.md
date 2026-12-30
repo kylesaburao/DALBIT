@@ -317,3 +317,6 @@ initial trial and do not certify subsequent corrections.
     and “Namely, the electric atlas”. Use the electric Atlas as the
     reference for industrial proportions, sensors and articulated movement.
     Keep the actual design original to GUST.
+    The owner clarified “It should not be a direct copy, but take on the general visual feeling but projected into the appropriate futuristic year”.
+    Design for Seoul in 2100. Give the worker its own silhouette, sensor
+    housing and service details within MOONLIGHT's quiet future style.
