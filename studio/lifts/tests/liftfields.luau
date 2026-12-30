@@ -411,10 +411,6 @@ local function checkStatic(kit)
 	if kit.DataCentre.Enabled then
 		eq(l.Towers[1], l.Shuttle, "NARAE local shuttle")
 	end
-	if kit.Residence.Enabled then
-		expected += 1
-		eq(l.Towers[expected], l.Domestic, "residence local shuttle")
-	end
 	eq(#l.Towers, expected, "static banks")
 end
 
@@ -465,6 +461,31 @@ test("GUST: both house banks reach the walk, service stays on the kitchen route"
 		end
 	end
 	eq(cars, 6, "passenger cars")
+end)
+
+test("GUST: residence uses the six house cars and adds no static bank", function()
+	local l = KIT.Lifts
+	checkStatic(KIT)
+	if not KIT.Residence.Enabled then
+		eq(l.Residence, nil, "no residence stop")
+		return
+	end
+	eq(l.Residence, "153", "house figure")
+	eq(l.Floors[l.Residence].frame, KIT.FRAME.Residence, "residence landing")
+	local cars = 0
+	for _, bank in LiftGeometry.banks(PLAN, l, { l.LOWER, l.MAIN, l.Residence }) do
+		eq(table.find(bank.floors, l.Residence) ~= nil, not bank.service, "passenger route only")
+		if not bank.service then
+			cars += #bank.cars
+		end
+	end
+	eq(cars, 6, "residence passenger cars")
+	local off, changed = string.gsub(kitSrc, "(Kit%.Residence = table%.freeze%({%s*Enabled = )true", "%1false", 1)
+	eq(changed, 1, "residence switch")
+	local disabled = LiftFixture.new(planSrc, off).KIT
+	checkStatic(disabled)
+	eq(disabled.Lifts.Residence, nil, "disabled stop")
+	eq(disabled.Lifts.Floors[l.Residence], nil, "disabled landing")
 end)
 
 test("GUST: local lift covers exactly both levels, aligned with the stair apron", function()

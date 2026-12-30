@@ -123,9 +123,8 @@ Kit.Residence = table.freeze({
 	Core = "Core",
 	Lobby = "LiftLobby",
 	Doors = "LandingDoors",
-	Lifts = "Lifts",
 	Arrival = 4,
-	Domestic = table.freeze({ u0 = -12.7, v0 = -5.8, u1 = -10.1, v1 = -2.6 }),
+	WestInfill = table.freeze({ u0 = -12.7, v0 = -5.8, u1 = -10.1, v1 = -2.6 }),
 	OriginX = (Plan.LOBBY[1] + Plan.LOBBY[3]) / 2,
 	OriginY = Plan.LOBBY[2] + Plan.LIFT_SIZE / 2 + (Plan.LIFTS_PER_BANK - 1) * Plan.LIFT_PITCH / 2,
 })
@@ -11711,9 +11710,8 @@ Kit.Lifts.Teleport = {
 -- pit, dock and plant level). A group with no target draws nothing; while only one group has targets the panel draws no
 -- sub-heading at all.
 Kit.Lifts.TeleportGroup = { Moonlight = "Moonlight", Towers = "Towers", Hanmadang = "Hanmadang", Below = "Below" }
--- Upper GUST's two independent local shuttles. The existing tower bank
--- runtime reads unturned site studs and turns the car about the GUST axis.
--- Each installation supplies two landing models and a separate cab well.
+-- NARAE's local shuttle uses unturned site studs. The tower bank runtime
+-- turns its car about the GUST axis.
 do
 	local L, data, axis = Kit.Lifts, Kit.DataCentre, Kit.Building
 	local skin, scale = Kit.Detail.LEAF_T, data.MetresPerStud
@@ -11768,26 +11766,6 @@ do
 			doors = doors(r[1], r[2], r[3], r[4]),
 		}
 		table.insert(L.Towers, L.Shuttle)
-	end
-	if Kit.Residence.Enabled then
-		local residence = Kit.Residence
-		local r = residence.Domestic
-		local ground, arrival = "ResidenceHall", "ResidenceArrival"
-		local path = Kit.WorldRoots.Dalbit .. "." .. residence.Root .. "." .. residence.Lifts .. "."
-		L.Domestic = {
-			id = "ResidenceShuttle",
-			group = L.TeleportGroup.Moonlight,
-			cars = { names = { "ResidenceCar" }, numbers = { "R" } },
-			tickets = false,
-			home = arrival,
-			frame = bankFrame(),
-			floors = {
-				[ground] = stop(path, ground, residence.GroundY, 1, "G", "대홀", "GRAND HALL", true),
-				[arrival] = stop(path, arrival, L.Floors[L.Residence].z, 2, "1", "발코니", "BALCONY", true),
-			},
-			doors = doors(r.u0, r.v0, r.u1, r.v1),
-		}
-		table.insert(L.Towers, L.Domestic)
 	end
 end
 Kit.Lifts.TeleportGroups = {
