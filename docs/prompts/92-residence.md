@@ -36,3 +36,6 @@ the construction is ready for passengers.
     services, art, planting, framed views and both lift arrangements.
     Keep unproven tower escape and hoist connections as identified reserves.
     Retain the agreed name, location and core. Ignore non-main GUI prompts.
+12. “Please just get the elements built directly. Stop wasting time on indirect copy builds”
+    Install the elements directly in MOONLIGHT. Keep existing work that
+    the new elements do not replace.

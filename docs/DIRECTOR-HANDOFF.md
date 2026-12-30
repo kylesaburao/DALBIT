@@ -2,11 +2,11 @@
 
 ## Private Residence 1, 30 December 2026
 
-[Brief 92](prompts/92-residence.md) is in construction. b1 installed
-`56079fdb4` in MOONLIGHT Edit at `Workspace.Dalbit.Residence`.
-The staged and installed snapshots match at 1,155 parts, checksum
-383054280. See [the builder record](builders/b1.md) before rebuilding.
-Keep the house stop closed. The weather mask does not track this sibling.
+[Brief 92](prompts/92-residence.md) covers Private Residence 1.
+b1 installed the furnished floor from `15017b12f` directly in MOONLIGHT
+Edit at `Workspace.Dalbit.Residence`. See [the builder record](builders/b1.md).
+The owner stopped Play before the stair walk. No passenger ride was tested.
+The weather mask and custom seat prompts do not track this sibling.
 
 Only MOONLIGHT is open. The director verified Rojo 7.8.1 on 34872,
 session 34731. Two active Rojo versions duplicated all six new modules.

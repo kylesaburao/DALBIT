@@ -2,10 +2,11 @@
 
 ## Brief 92, Private Residence 1
 
-MOONLIGHT Edit contains the floor, sixteen columns, grand hall,
-six-car landing, balcony and twin stairs in GUST’s third upper tier.
-Room fit-out, façade openings, weather coverage and passenger service
-remain open. See [the brief and source drawings](prompts/92-residence.md).
+MOONLIGHT Edit contains the furnished residence in GUST’s third upper
+tier. Its two lift banks face each other across the balcony landing.
+The private rooms, guest suite, social rooms, pool and service spaces
+surround the grand hall. The hoist and tower escape links remain
+reserved. See [the brief and source drawings](prompts/92-residence.md).
 
 ## NARAE follow-up, 29 December 2026
 
