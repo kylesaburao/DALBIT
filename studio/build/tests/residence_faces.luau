@@ -25,7 +25,7 @@ local function study(index: number)
 			if z == Faces.facePlate then
 				assert(jaw == nil, "duplicate jaw")
 				jaw = rows
-			elseif tone == Faces.enamel then
+			elseif tone == Faces.enamel and z > Faces.facePlate then
 				smiles += 1
 			end
 			for j = 2, #rows do
