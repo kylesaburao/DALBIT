@@ -9800,15 +9800,26 @@ Shell       ResidenceRooms defines the room polygons and openings.
             frames eleven original views and thirteen gallery windows.
             GUST supplies the glass and the exterior fins. Keep the west
             centre solid behind the artwork.
-Art         Trees, benches, signs and local lights line the walk to the galleries.
+Facade      Steel and titanium trim surround the 24 clear views. Dark
+            infill covers the slab edges and opaque walls behind the
+            existing GUST glass. Retain the tower's continuous posts.
+Art         Detail.Gallery.Edition adds the relief work across the 19 gallery bays.
+Doors       ResidenceDoorsPlan fits the straight and diagonal openings
+            with single, paired or telescoping leaves. Keep each tagged
+            portal together with its Sensor. ResidenceDoorClient uses
+            its local X axis for travel, checks both approaches and
+            holds the opening for nearby occupants. The leaves have
+            no collision. The hall arches and lifts remain independent.
 Private     The owner's rooms include the bedroom, kitchen, dressing
             and bathing rooms, library, studios and utility space.
+            Private.Ensuite occupies the wedge beside P05. Its doorway
+            crosses the diagonal wall of Shell.SleepingChamber.
 Social      Guest rooms, loggia, salon, dining room, bar, cinema and
             catering spaces share the furniture and plumbing modules.
 Services    The recessed pool has a lined basin and a decorative water
             surface. The gym, changing rooms and sauna adjoin it.
             Service rooms include plant, laundry and stores. Preserve
-            the marked escape and hoist reserves.
+            the escape and hoist reserves in H09, H10 and H01.
 Detail      ResidenceDetail adds the finished floors, wall linings,
             ceiling panels and lights. The living room and salon have
             herringbone oak. The oak walking surface runs across the
@@ -9821,6 +9832,10 @@ Detail      ResidenceDetail adds the finished floors, wall linings,
             Detail.Lighting supplies soft local fill. Keep the picture
             lamps, task lighting and pendants with their fittings.
             Room-specific pieces stay under Private and Social.
+Joinery     Perimeter and Promenade furnish the outer galleries and
+            interior walks. Suites, Entertaining and Amenities add
+            fittings to the room furniture. Keep the original pieces
+            and seat origins aligned with these additions.
 Rebuild     A Building rebuild leaves this sibling in place. Follow
             docs/builders/b1.md for direct additions. Residence remains
             outside the weather stamp traversal.
