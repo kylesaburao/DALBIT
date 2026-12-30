@@ -107,6 +107,8 @@ local function observe(npc: Body.Npc, round: Rounds.Round)
 end
 
 local function start(parent: Instance, round: Rounds.Round)
+	local Physics = require("./DataCentreStaffPhysics")
+	local Idle = require("./DataCentreWorkIdle")
 	local retry = cfg.BuildRetry
 	local function alive(): boolean
 		return parent:IsDescendantOf(workspace)
@@ -122,13 +124,8 @@ local function start(parent: Instance, round: Rounds.Round)
 			return true
 		end
 		npc.humanoid.EvaluateStateMachine = false
-		for _, part in npc.model:GetDescendants() do
-			if part:IsA("BasePart") then
-				part.CanCollide = false
-				part.CanTouch = false
-				part.CanQuery = false
-			end
-		end
+		Physics.prepare(npc.model)
+		npc.model:SetAttribute(Idle.Attribute, rng:NextNumber(0, 2 * math.pi))
 		local stop = round.stops[1]
 		Body.enter(npc, Body.facing(world(stop.u, stop.v, stop.h), world(stop.aimU, stop.aimV, stop.h)), parent)
 		if alive() then

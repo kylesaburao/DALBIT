@@ -26,6 +26,8 @@
 -- that does not load warns
 -- once per id and plays nothing in its place.
 -- ModuleScript at ReplicatedStorage.DalbitNpcs.NpcAnimBody.
+local RunService = game:GetService("RunService")
+local Idle = require("./DataCentreWorkIdle")
 local NpcAnimNames = require("./NpcAnimNames")
 local NpcAnimRecord = require("./NpcAnimRecord")
 local NpcAnimPlace = require("./NpcAnimPlace")
@@ -63,6 +65,7 @@ export type Body = {
 	slots: { [string]: NpcAnimSlotRun.Run },
 	base: NpcAnimBase.Base,
 	walkId: number?,
+	workTime: number?,
 	path: NpcAnimPathRun.Run,
 	venueName: string?,
 	watches: { RBXScriptConnection }, -- its attribute watches
@@ -205,12 +208,15 @@ local function slotsOf(load: Load, env: Env): { [string]: NpcAnimSlotRun.Run }
 	return slots
 end
 
-local function baseOf(load: Load, kit: NpcAnimBase.Cfg): NpcAnimBase.Base
+local function baseOf(load: Load, kit: NpcAnimBase.Cfg, proceduralIdle: boolean): NpcAnimBase.Base
 	return NpcAnimBase.new({
 		gait = NpcGait.gait,
 		names = NpcGait.Track,
 		cfg = kit,
 		load = function(id: number, name: string): AnimationTrack?
+			if proceduralIdle and name == NpcGait.Track.Idle then
+				return nil
+			end
 			local track = load(id)
 			if track ~= nil then
 				track.Looped = true
@@ -219,6 +225,54 @@ local function baseOf(load: Load, kit: NpcAnimBase.Cfg): NpcAnimBase.Base
 			return track
 		end,
 	})
+end
+
+-- Atomic R15 rigs arrive complete. Bind once and write after Animator,
+-- only between gestures and walks. The body owns the connection.
+type Joint = Motor6D | AnimationConstraint
+local function pitch(joint: Joint, angle: number)
+	local transform = CFrame.Angles(angle, 0, 0)
+	if joint:IsA("Motor6D") then
+		joint.Transform = transform
+		return
+	end
+	(joint :: AnimationConstraint).Transform = transform
+end
+
+local function workIdle(body: Body, phase: number): boolean
+	local joints: { [string]: Joint } = {}
+	for _, joint in body.model:GetDescendants() do
+		if joint:IsA("Motor6D") or joint:IsA("AnimationConstraint") then
+			joints[joint.Name] = joint
+		end
+	end
+	local waist, neck = joints.Waist, joints.Neck
+	local left, right = joints.LeftShoulder, joints.RightShoulder
+	local lBend, rBend = joints.LeftElbow, joints.RightElbow
+	if not (waist and neck and left and right and lBend and rBend) then
+		body.warnOnce("incomplete R15 rig: work idle unavailable", body.model.Name)
+		return false
+	end
+	table.insert(
+		body.watches,
+		RunService.PreSimulation:Connect(function()
+			local now = body.workTime
+			if
+				now == nil
+				or not Idle.active(NpcAnimBase.playing(body.base), NpcAnimSlotRun.live(body.slots[SLOT.Shot]))
+			then
+				return
+			end
+			local lean, look, arm, bend, rightBend = Idle.angles(now, phase)
+			pitch(waist, lean)
+			pitch(neck, look)
+			pitch(left, arm)
+			pitch(right, arm)
+			pitch(lBend, bend)
+			pitch(rBend, rightBend)
+		end)
+	)
+	return true
 end
 
 function NpcAnimBody.new(model: Model, env: Env): Body?
@@ -232,6 +286,7 @@ function NpcAnimBody.new(model: Model, env: Env): Body?
 	end
 	local tracks, failed = {}, {}
 	local load = loader(animator, tracks, failed, warnOnce)
+	local phase = model:GetAttribute(Idle.Attribute)
 	local body: Body = {
 		model = model,
 		humanoid = humanoid,
@@ -240,7 +295,7 @@ function NpcAnimBody.new(model: Model, env: Env): Body?
 		tracks = tracks,
 		failed = failed,
 		slots = slotsOf(load, env),
-		base = baseOf(load, kit),
+		base = baseOf(load, kit, type(phase) == "number"),
 		walkId = nil,
 		path = NpcAnimPathRun.new(NpcAnimPlace.pathAt),
 		venueName = nil,
@@ -248,6 +303,9 @@ function NpcAnimBody.new(model: Model, env: Env): Body?
 		kit = kit,
 		warnOnce = warnOnce,
 	}
+	if type(phase) == "number" and not workIdle(body, phase) then
+		body.base = baseOf(load, kit, false)
+	end
 	watch(body)
 	return body
 end
@@ -258,6 +316,7 @@ end
 
 function NpcAnimBody.step(body: Body, now: NpcAnimSlotRun.Now)
 	local server = now.server
+	body.workTime = server
 	for _, slot in PLAYED do
 		NpcAnimSlotRun.step(body.slots[slot], now)
 	end
