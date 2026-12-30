@@ -548,7 +548,7 @@ local function build(parent: Instance)
 			end
 			for _, p in Plan.pictures do
 				if p.id == room.id then
-					picture(p, CFrame.identity).Parent = m
+					picture(p, CFrame.new()).Parent = m
 				end
 			end
 		end
