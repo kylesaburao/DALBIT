@@ -21,17 +21,15 @@ local OAK, LINEN, WOOL = P.Oak, P.OatmealLinen, P.CharcoalWool
 local offset = F.offset
 type Room = Rooms.Room
 
--- Pairs of warm diffusers are set below a common bronze rail. The rail
+-- A continuous warm diffuser sits below a suspended bronze rail. The rail
 -- stops over the table and keeps task light off the glass.
 local function pendant(parent: Instance, u: number, v: number, yaw: number, width: number, h: number, ceiling: number)
 	local m = N.model(parent, "Pendant")
 	for _, side in SIDES do
 		local x, y = offset(u, v, yaw, side * width / 3, 0)
 		N.cylinder(m, "Drop", x, y, h + 0.1, ceiling, 0.014, P.Fin, DECOR)
-		local rail = width / 2 - TRIM
-		local a, b = offset(u, v, yaw, side * width / 4, 0)
-		Kit.light(F.surface(m, a, b, yaw, rail, 0.11, h, h + TRIM, P.Glow), TASK)
 	end
+	Kit.light(F.surface(m, u, v, yaw, width - TRIM, 0.11, h, h + TRIM, P.Glow), TASK)
 	F.surface(m, u, v, yaw, width, 0.14, h + TRIM, h + 0.1, P.Fin)
 end
 
@@ -114,7 +112,7 @@ local function living(m: Instance, r: Room)
 	end
 	F.sofa(m, r.u1 - 1.62, 16.4, -90, 2.35, 0.8, 2, LINEN)
 	F.desk(m, r.u1 - 1.62, 14.75, 0, 0.59, 0.59, 0.42, P.BlackStone)
-	F.planter(m, r.u1 - 1.39, 8.55, 0, 0.48, 1.86)
+	F.planter(m, r.u1 - 1.39, 8.55, 0, 0.48, 2.08)
 	curtains(m, r.u1 - 0.6, 15.75, -90, 13.5, r.ceiling)
 	pendant(m, 54, 11.9, 0, 2.2, 3.08, r.ceiling)
 end
@@ -177,10 +175,10 @@ local function kitchen(m: Instance, r: Room)
 	F.surface(m, 51.625, 24.325, 0, 6.15, 0.65, work, COUNTER, P.Stone)
 	Wet.basin(m, 50.2, 24.285, COUNTER, 180)
 	local oven = F.cabinet(m, 48.225, 20.55, -90, 2.1, 0.65, 2.45)
+	N.boxAt(oven, "Oven", 48.6, 20.55, 1.04, 0.1, 0.8, 1.26, 0, P.Fin, DECOR)
+	N.boxAt(oven, "Glass", 48.66, 20.55, 1.04, 0.02, 0.69, 1.16, 0, P.Water, DECOR)
 	for _, h in { 0.72, 1.36 } do
-		N.boxAt(oven, "Oven", 48.61, 20.55, h, 0.1, 0.8, 0.62, 0, P.Fin, DECOR)
-		N.boxAt(oven, "Glass", 48.67, 20.55, h - 0.05, 0.02, 0.69, 0.39, 0, P.Water, DECOR)
-		N.boxAt(oven, "Handle", 48.7, 20.55, h + 0.22, 0.08, 0.7, TRIM, 0, P.Brass, DECOR)
+		N.boxAt(oven, "Handle", 48.71, 20.55, h + 0.22, 0.08, 0.7, TRIM, 0, P.Brass, DECOR)
 	end
 	F.surface(m, 52.6, 24.325, 0, 1.28, 0.54, COUNTER, COUNTER + 0.015, P.Lacquer)
 	for _, side in SIDES do
