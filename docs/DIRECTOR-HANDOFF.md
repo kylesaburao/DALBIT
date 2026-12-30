@@ -79,9 +79,8 @@ and a return after streaming out remain unverified. Play stopped in Edit.
 The owner was notified to save the faster turn.
 The suspended NARAE figure is a design discussion only.
 
-MOONLIGHT is the only assigned place for this session. TestPlace2 and
-TestPlace3 were disconnected and stopped. Rojo command 83122 serves
-MOONLIGHT with auto-pull. Verify status before reuse.
+Studio closed. All agents finished. Rojo, auto-pull and the dashboard
+are stopped. Restart the assigned services and verify sync before editing.
 Existing untracked NARAE study scripts, audit reports and skydive captures
 were left alone. The older audit priorities below remain separate.
 
