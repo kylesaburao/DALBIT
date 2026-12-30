@@ -27,9 +27,52 @@ local CF = Mock.load("return CFrame", "frame", {})
 local walk = 16 -- Roblox character default in studs per second
 local speed = walk * Kit.Player.SprintScale
 local scale = Kit.DataCentre.MetresPerStud
+local body = 1.5 -- independent avatar half-width and forward extent in studs
 local now = 1800000000
 local function close(a: number, b: number)
 	assert(math.abs(a - b) < 1e-5, `unexpected stroke or angle {a} vs {b}`)
+end
+
+-- Find the first detected point. Spend a full scan and transport delay
+-- from there, then measure the actual space available at first contact.
+local function clearance(gate: Door.Sensor, side: number, pace: number, offsetX: number, slope: number)
+	local vz = -side * pace / math.sqrt(1 + slope ^ 2)
+	local vx = slope * math.abs(vz)
+	local distance = 2 * gate.clear
+	local function detected(at: number): boolean
+		return Door.approach(gate, offsetX - slope * at, 3, side * at, vx, vz, false)
+	end
+	while not detected(distance) do
+		distance -= 0.01 -- sample along the approach in studs
+		assert(distance > body, "no advance opening")
+	end
+	assert(distance < 2 * gate.clear, "premature opening across the room")
+	local t = now + 2
+	local s = Door.new(now)
+	Door.step(s, now, false)
+	local command = t + Door.Scan + 0.25 -- simulated transport in seconds
+	local arrival = Door.read(Door.step(s, command, true), command)
+	assert(arrival ~= nil and arrival > 0, "missing opening stroke")
+	local dx = Door.stroke(arrival, t + (distance - body) / math.abs(vz), gate.travel, 1)
+	local gap = gate.travel - dx
+	local x = offsetX - slope * body
+	local leftEdge = if gate.single then gate.clear / 2 - gap else -gap
+	assert(leftEdge <= x - body and (gate.single or gap >= x + body), "leaf overlaps arriving player")
+	return distance
+end
+
+local function approaches(gate: Door.Sensor)
+	for _, side in { -1, 1 } do
+		local walking = clearance(gate, side, walk, 0, 0)
+		local running = clearance(gate, side, speed, 0, 0)
+		assert(walking < running, "opening does not follow approach speed")
+		assert(not Door.approach(gate, 0, 3, side * walking, 0, side * speed, false), "departing root")
+		assert(not Door.approach(gate, 0, 3, side * walking, walk, 0, false), "parallel passer")
+		for _, sign in { -1, 1 } do
+			clearance(gate, side, speed, sign * (gate.clear / 2 - body), 0)
+			clearance(gate, side, speed, 0, sign / 2)
+		end
+	end
 end
 
 for _, width in { Plan.gallery.portal, Plan.gallery.north_portal } do
@@ -39,38 +82,28 @@ for _, width in { Plan.gallery.portal, Plan.gallery.north_portal } do
 	local closed = Door.step(state, now, false)
 	local closing = Door.read(closed, now)
 	assert(closing ~= nil and closing < 0, "initial closing")
+	local gate = { clear = clear, travel = travel, enclosed = false, single = false }
+	approaches(gate)
 	for _, side in { -1, 1 } do
-		assert(Door.inside(side * (clear / 2 + travel), 3, -side, clear, travel, speed), "occupied pocket")
-		assert(not Door.inside(0, 3 - Plan.walkwayLevels.top / scale, 0, clear, travel, speed), "machine floor")
-		assert(not Door.inside(clear * 3, 3, 0, clear, travel, speed), "remote aisle")
-		local start = 24
-		local lead = Door.lead(side * start, -side * walk, speed)
-		assert(Door.inside(side * clear / 2, 3, side * start, clear, travel, lead), "sprint advance")
-		assert(Door.lead(side * start, side * speed, speed) == 0, "departing root")
-		-- Approach after the last scan. Allow a quarter second of transport.
-		local t = now + 2
-		local s = Door.new(t - 2)
-		Door.step(s, t - 2, false)
-		local open = Door.read(Door.step(s, t + Door.Scan + 0.25, true), t + Door.Scan + 0.25)
-		assert(open ~= nil and open > 0, "sprint turn")
-		local clearance = Door.stroke(open, t + (start - 1.5) / speed, travel, radius, false)
-		close(clearance, 0)
+		assert(Door.inside(gate, side * (clear / 2 + travel), 3, -side, true), "occupied pocket")
+		assert(not Door.inside(gate, 0, 3 - Plan.walkwayLevels.top / scale, 0, true), "machine floor")
+		assert(not Door.inside(gate, clear * 3, 3, 0, true), "remote aisle")
 	end
 	local halfTime = now + (math.abs(closing) - now) / 2
-	local dx, turn = Door.stroke(closing, halfTime, travel, radius, false)
+	local dx, turn = Door.stroke(closing, halfTime, travel, radius)
 	close(dx, travel / 2)
 	close(turn * radius, -dx)
 	local changed = Door.step(state, halfTime, true)
 	local opening = Door.read(changed, halfTime)
 	assert(opening ~= nil and opening > 0, "reopening")
-	close(Door.stroke(opening, halfTime, travel, radius, false), dx)
-	close(Door.stroke(closing, halfTime, travel, radius, true), 0)
-	close(Door.stroke(opening, halfTime + 1, travel, radius, false), 0)
+	close(Door.stroke(opening, halfTime, travel, radius), dx)
+	close(Door.stroke(closing, halfTime, travel, radius, travel), 0)
+	close(Door.stroke(opening, halfTime + 1, travel, radius), 0)
 	assert(
 		Door.read(changed, now + 10) == nil and Door.read("invalid", now) == nil and Door.read(nil, now) == nil,
 		"expired token"
 	)
-	close(Door.stroke(nil, now, travel, radius, false), 0)
+	close(Door.stroke(nil, now, travel, radius), 0)
 end
 print("PASS sprint lead, reversal, belt travel and fail-open tokens")
 
@@ -80,17 +113,18 @@ local aperture = 2 * Layout.HalfClear / scale
 -- Reference measurements from Portal.blend, independent of the builder.
 local overrun, pitch = 0.008 / scale, 0.035 / scale
 local pocket = { clear = aperture, travel = aperture / 2 + overrun, enclosed = true, single = false }
+approaches(pocket)
 local storey = Plan.walkwayLevels.top / scale
-local crossX, crossZ = 2.5 / scale, 5.5 / scale
+local crossX, crossZ = 2.1 / scale, 3.6 / scale
 local distance = math.sqrt(crossX ^ 2 + crossZ ^ 2)
 local across, toward = speed * crossX / distance, speed * crossZ / distance
 for _, side in { -1, 1 } do
 	local z, vz = side * crossZ, -side * toward
-	assert(Door.approach(pocket, crossX, 3, z, -across, vz, speed), "diagonal misses the lead")
-	assert(not Door.approach(pocket, crossX, 3, z, across, vz, speed), "diagonal misses the opening")
-	assert(not Door.approach(pocket, crossX, 3, z, 0, vz, speed), "passing beside a pocket")
-	assert(not Door.approach(pocket, 0, 3 + side * storey, z, 0, vz, speed), "other floor")
-	assert(Door.approach(pocket, side * aperture / 2, 3, 0, 0, 0, speed), "occupied jamb")
+	assert(Door.approach(pocket, crossX, 3, z, -across, vz, false), "diagonal misses the lead")
+	assert(not Door.approach(pocket, crossX, 3, z, across, vz, false), "diagonal misses the opening")
+	assert(not Door.approach(pocket, crossX, 3, z, 0, vz, false), "passing beside a pocket")
+	assert(not Door.approach(pocket, 0, 3 + side * storey, z, 0, vz, false), "other floor")
+	assert(Door.approach(pocket, side * aperture / 2, 3, 0, 0, 0, false), "occupied jamb")
 end
 print("PASS enclosed aperture, diagonal link, covered pockets and floor isolation")
 
@@ -103,7 +137,15 @@ for _, seat in { { dispatchX, lastDesk }, { Rooms.SetteeX, lastCouch } } do
 	local z = (Suspension.GlassEnd - Suspension.PortalDepth - seat[2]) / scale
 	local width = Plan.gallery.north_portal / scale
 	assert(
-		not Door.inside(seat[1] / scale, 3, z, width, width / 2, Door.lead(z, 0, speed)),
+		not Door.approach(
+			{ clear = width, travel = width / 2, enclosed = false, single = false },
+			seat[1] / scale,
+			3,
+			z,
+			0,
+			0,
+			false
+		),
 		"stationary seat holds door"
 	)
 end
@@ -307,11 +349,16 @@ end
 tick(12)
 pose(travel)
 assert(rendered.idle(), "render loop after settle")
-stand(first, 0, 14)
+stand(first, 0, clear / 2 + body)
 first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(0, walk, 0))
 tick(4)
+stand(first, 0, body)
+tick(1)
 local mid = offset(left).Position.X + travel
 assert(mid > 0 and mid < travel, "no mid-stroke")
+local observerDx = Door.stroke(Door.read(portal:GetAttribute(A.Motion), now), now, travel, radius)
+pose(observerDx)
+stand(first, 0, clear / 2 + body)
 observer.removed:fire(portal)
 pose(0)
 assert(rendered.idle() and observer.clock.idle() and changed.idle(), "stream-out leak")
@@ -319,11 +366,24 @@ observer.added:fire(portal)
 pose(mid)
 tick(12)
 pose(0)
-stand(second, 0, -3)
+stand(second, 0, -5) -- stationary just outside the throat
 stand(first, 0, 100)
 tick(50)
 pose(0)
 stand(second, 0, -100)
+tick(50)
+pose(travel)
+-- Sprint from a nearby stop after the last scan. The observer still sees
+-- the beginning of the commanded stroke when the local body arrives.
+stand(first, 0, clear / 2)
+first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(0, speed, 0))
+tick(1)
+stand(first, 0, body / 2)
+tick(1)
+local late = Door.read(portal:GetAttribute(A.Motion), now)
+assert(late ~= nil and late > now and Door.stroke(late, now, travel, radius) > travel - body, "fixture cleared early")
+pose(0)
+stand(first, 0, 100)
 tick(50)
 pose(travel)
 observer.removed:fire(portal)
@@ -379,16 +439,17 @@ local function shortTurn(start: number, z: number, pace: number, pause: number)
 		tick(1)
 		local signed = Door.read(portal:GetAttribute(A.Motion), now)
 		assert(signed ~= nil, "missing command at the landing")
-		local remote = Door.stroke(signed, now, travel, radius, false)
+		local remote = Door.stroke(signed, now, travel, radius)
 		pose(remote)
 		if remote > 0 and remote < travel then
 			moving = true
 		end
 	end
 	stand(first, 0, z)
-	tick(pause)
-	pose(0)
-	assert(moving, "no observed opening on approach to turn")
+	if pause > 0 then
+		tick(pause)
+		pose(0)
+	end
 	local forward = -math.sign(z) * speed
 	for i = 1, math.ceil(math.abs(z) / (speed * dt)) do
 		stand(first, 0, z + forward * i * dt)
@@ -396,9 +457,14 @@ local function shortTurn(start: number, z: number, pace: number, pause: number)
 		tick(1)
 		local signed = Door.read(portal:GetAttribute(A.Motion), now)
 		assert(signed ~= nil, "missing command at the crossing")
-		close(Door.stroke(signed, now, travel, radius, false), 0)
-		pose(0)
+		local remote = Door.stroke(signed, now, travel, radius)
+		pose(remote)
+		moving = moving or (remote > 0 and remote < travel)
+		if math.abs(z) - speed * i * dt <= body then
+			assert(travel - remote >= body + (if right.Parent == nil then aperture / 2 else 0), "turn blocked")
+		end
 	end
+	assert(moving, "no observed opening through turn")
 	stand(first, landing, 1)
 	tick(50)
 	pose(travel)
@@ -411,9 +477,9 @@ local nearRack = 1.35 / scale -- approach along the south edge of the same aisle
 local nextAisle = 1.3 / scale
 for _, side in { -1, 1 } do
 	local x, vx = side * landing, -side * speed
-	assert(not Door.approach(pocket, x, 3, -nextAisle, vx, 0, speed), "next aisle")
-	assert(not Door.approach(pocket, x, 3 + storey, lowerZ, vx, 0, speed), "walk above")
-	assert(not Door.approach(pocket, x, 3, lowerZ, -vx, 0, speed), "departing sideways")
+	assert(not Door.approach(pocket, x, 3, -nextAisle, vx, 0, false), "next aisle")
+	assert(not Door.approach(pocket, x, 3 + storey, lowerZ, vx, 0, false), "walk above")
+	assert(not Door.approach(pocket, x, 3, lowerZ, -vx, 0, false), "departing sideways")
 	shortTurn(2 * landing, lowerZ, side * speed, 0)
 	shortTurn(2 * landing, nearRack, side * speed, 0)
 end
@@ -443,10 +509,11 @@ for _, arm in Crossings.runs do
 	local gate = { clear = aperture, travel = travel, enclosed = true, single = false, turnDepth = depth }
 	for _, side in { -1, 1 } do
 		local x, vx = side * landing, -side * speed
-		assert(not Door.approach(gate, x, 3, -depth - 1, vx, 0, speed), "outside west aisle")
-		assert(not Door.approach(gate, x, 3 + storey, -arm.line / scale, vx, 0, speed), "walk overhead")
-		assert(not Door.approach(gate, x, 3, -arm.line / scale, 0, 0, speed), "standing beside aisle")
-		shortTurn(2 * landing, -arm.line / scale, side * walk, 18)
+		assert(not Door.approach(gate, x, 3, -depth - 1, vx, 0, false), "outside west aisle")
+		assert(not Door.approach(gate, x, 3 + storey, -arm.line / scale, vx, 0, false), "walk overhead")
+		assert(not Door.approach(gate, x, 3, -arm.line / scale, 0, 0, false), "standing beside aisle")
+		assert(not Door.approach(gate, 0, 3, -depth + 1, 0, 0, false), "idle bend opens gate")
+		shortTurn(2 * landing, -arm.line / scale, side * walk, 50)
 		shortTurn(2 * landing, -depth + 1, side * speed, 0)
 	end
 end
@@ -491,7 +558,7 @@ assert(closing ~= nil and closing < 0 and -closing > now, "single leaf failed to
 stand(second, crossX, -crossZ)
 second.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(-across, -toward, 0))
 tick(1)
-local reversal = Door.stroke(closing, now, travel, radius, false)
+local reversal = Door.stroke(closing, now, travel, radius)
 assert(reversal > 0 and reversal < travel, "missed partial stroke")
 -- Each command rounds its arrival separately. Compare stroke fractions,
 -- then check both pulley angles against the new command's displacement.
@@ -519,10 +586,12 @@ local south = singleRun()
 local start = (Plan.gallery_origin[2] - Suspension.GlassEnd - south.gates[1].station) / scale
 local west = -south.line / scale
 local southGate = { clear = aperture, travel = travel, enclosed = true, single = true }
-assert(not Door.approach(southGate, landing, 3, west, 0, speed, speed), "stair toward crossing")
-assert(not Door.approach(southGate, landing, 3, west, 0, 0, speed), "stair at rest")
-assert(not Door.approach(southGate, landing, 3 - storey, west, -speed, 0, speed), "machine aisle")
-shortTurn(start, west, walk, 18)
+approaches(southGate)
+assert(not Door.approach(southGate, landing, 3, west, 0, speed, false), "stair toward crossing")
+assert(not Door.approach(southGate, landing, 3, west, 0, 0, false), "stair at rest")
+assert(not Door.approach(southGate, landing, 3 - storey, west, -speed, 0, false), "machine aisle")
+assert(not Door.approach(southGate, 0, 3, west, 0, 0, false), "idle landing opens gate")
+shortTurn(start, west, walk, 50)
 shortTurn(start, west, speed, 0)
 for _, edge in { Plan.landing[1], Plan.landing[3] } do
 	shortTurn(start, west + edge / scale, speed, 0)
@@ -564,6 +633,17 @@ for _, h in { 0, Plan.walkwayLevels.top } do
 		pose(travel)
 	end
 end
+-- Occupying the end of either flight alone must not start a stroke.
+for _, flight in { upper, lower } do
+	local at = if flight == upper then upper.start else lower.finish
+	local height = if flight == upper then upper.top else lower.bottom
+	stairRoot(at, height, 0)
+	tick(20)
+	pose(travel)
+	stairRoot(at, height, math.sign(at - axis) * walk)
+	tick(20)
+	pose(travel)
+end
 local function traverse(u: number, rate: number, pause: boolean?)
 	local count = math.ceil((axis - u) / (scale * rate * dt))
 	local moving = false
@@ -581,10 +661,13 @@ local function traverse(u: number, rate: number, pause: boolean?)
 		tick(1)
 		local signed = Door.read(portal:GetAttribute(A.Motion), now)
 		assert(signed ~= nil, "missing stair command")
-		local remote = Door.stroke(signed, now, travel, radius, false)
+		local remote = Door.stroke(signed, now, travel, radius)
 		pose(remote)
 		if remote > 0 and remote < travel then
 			moving = true
+		end
+		if math.abs(axis - at) / scale <= body then
+			assert(travel - remote >= aperture / 2 + body, "stair leaf obstructs arrival")
 		end
 	end
 	assert(moving, "stair stroke never observed")
@@ -613,10 +696,10 @@ stairRoot(lower.finish + scale, 0, 0)
 tick(20)
 local returning = Door.read(portal:GetAttribute(A.Motion), now)
 assert(returning ~= nil and returning < 0 and -returning > now, "stair not closing after departure")
-stairRoot(upper.start, upper.top, walk)
+stairRoot(upper.start, upper.top, speed)
 tick(1)
 local back = offset(left).Position.X + travel
-close(back / travel, Door.stroke(returning, now, travel, radius, false) / travel)
+close(back / travel, Door.stroke(returning, now, travel, radius) / travel)
 tick(1)
 assert(offset(left).Position.X + travel < back, "stair failed to reverse")
 tick(12)

@@ -5,7 +5,6 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local StarterPlayer = game:GetService("StarterPlayer")
 
 type Motion = typeof(require(ReplicatedStorage.DalbitShared.DataCentreDoor))
 type Names = typeof(require(ReplicatedStorage.DalbitShared.BuildNames))
@@ -16,7 +15,6 @@ local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
 local Door = require(shared:WaitForChild(MODULE.Rules)) :: Motion
 local Names = (require(shared:WaitForChild(MODULE.Names)) :: Names).OperationsDoor
 local Scope = require(shared:WaitForChild(MODULE.Scope)) :: ScopeApi
-local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
 
 local A = Names.Attr
 type Portal = {
@@ -32,14 +30,14 @@ local portals: { [Model]: Portal } = {}
 local scope = Scope.new()
 local timer: thread? = nil
 
-local function occupied(frame: CFrame, state: Portal, players: { Player }, speed: number): boolean
+local function occupied(frame: CFrame, state: Portal, players: { Player }, now: number): boolean
 	for _, player in players do
 		local avatar = player.Character
 		local root = if avatar ~= nil then avatar.PrimaryPart else nil
 		if root ~= nil then
 			local p = frame:PointToObjectSpace(root.Position)
 			local v = frame:VectorToObjectSpace(root.AssemblyLinearVelocity)
-			if Door.approach(state, p.X, p.Y, p.Z, v.X, v.Z, speed) then
+			if Door.approach(state, p.X, p.Y, p.Z, v.X, v.Z, now < state.motion.holdUntil) then
 				return true
 			end
 		end
@@ -54,9 +52,8 @@ local function scan()
 	end
 	local players = Players:GetPlayers()
 	local now = workspace:GetServerTimeNow()
-	local speed = StarterPlayer.CharacterWalkSpeed * Kit.Player.SprintScale
 	for portal, state in portals do
-		local token = Door.step(state.motion, now, occupied(portal:GetPivot(), state, players, speed))
+		local token = Door.step(state.motion, now, occupied(portal:GetPivot(), state, players, now))
 		if token ~= nil then
 			portal:SetAttribute(A.Motion, token)
 		end

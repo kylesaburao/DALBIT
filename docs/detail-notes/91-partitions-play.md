@@ -1,6 +1,6 @@
-# Brief 91 items 27–31 • TestPlace2 crossing check
+# Brief 91 items 25 and 27–32 • Operations and crossing checks
 
-Start a fresh Play. Use PlayKitGo for arrival, then ordinary player input.
+Start a fresh Play in the director-assigned place (TestPlace3 for item 32). Use PlayKitGo for arrival, then ordinary player input.
 DataCentreDoors publishes motion from player position. DataCentreDoorClient
 moves the visible hardware. Leave player position, door attributes and
 hardware under game control throughout the walk.
@@ -11,6 +11,24 @@ on arrival and at the crossings. On a game script error or stack trace,
 stop, confirm Edit and report the trace with items NOT RUN. Use the
 PlayKit sky controls for dry, steady light before captures. Save originals
 locally under docs/91-captures/.
+
+## Focused approach check for item 32
+
+1. From 152 NARAE walk over the bridge and through both Operations
+   portals at normal speed. Inside the room, walk parallel to the doors
+   clear of their thresholds and pockets. Neither should open for a pass.
+   Pause in the SouthPortal threshold and check it stays open.
+2. Turn west on the transverse walk. Wait clear for S01 to shut, then
+   sprint east through its single leaf. Check the opening clears the
+   player by arrival. Return to the stair landing.
+3. Walk down the east stair. Pause on the flight once S03 starts opening,
+   wait for it to settle, then continue through the single leaf. Check it
+   stays open for the pause and closes after exit.
+
+For the two Operations portals, S01 and S03, record where movement starts,
+clearance at arrival, any early opening or visible snap and whether the
+doors hold and close. Use the live evidence instructions below. The longer
+five-crossing check is a separate reference.
 
 ## Five crossings
 
@@ -63,12 +81,15 @@ wall without signs or call buttons.
 
 At each test door, confirm the player reaches the far side and the visible
 leaf clears the path. After streaming, read only the matching client model
-under Workspace.Dalbit.Building.DataCentre.Partitions. Use DoorMotion and
+under Workspace.Dalbit.Building.DataCentre in Rooms.Operations.Suspension
+or Partitions. Use DoorMotion and
 workspace:GetServerTimeNow() to correlate the signed arrival with movement
 (positive opening, negative closing). Observe Left and both pulley pivots
 during travel, plus Right on the three pairs. Compare each leaf with its
 portal-relative OpenPose and DoorTravel. S01 and S03 have
-SingleLeaf true. Server geometry stays parked open. For each S03 pass,
+SingleLeaf true. Server geometry stays parked open. For both Operations doors and the sampled crossings, note player position
+relative to the portal at first movement and the visible gap on arrival.
+For each S03 pass,
 record the player's position at first visible movement and at the near
 edge of the rest. Mark a missed onset unobserved.
 

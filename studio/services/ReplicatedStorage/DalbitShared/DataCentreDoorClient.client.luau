@@ -86,27 +86,27 @@ end
 
 -- A local root in the throat takes priority over a late closing command.
 -- This includes first replication while already standing between the jambs.
-local function occupied(p: Portal, frame: CFrame): boolean
+local function requiredGap(p: Portal, frame: CFrame): number?
 	local avatar = Players.LocalPlayer.Character
 	local root = if avatar ~= nil then avatar.PrimaryPart else nil
 	if root == nil then
-		return true
+		return p.travel
 	end
 	local pos = frame:PointToObjectSpace(root.Position)
-	if p.stair ~= nil then
-		-- A sprint from the foot enters the rest sensor during the opening.
-		-- Follow that stroke, preserving fail-open on stream-in and closure.
-		if p.arrival ~= nil and p.arrival > 0 and p.last ~= nil and p.last > 0 then
-			return false
-		end
-		return Door.onFlight(p.stair, pos.X, pos.Y, pos.Z, p.clear, nil)
+	if not Door.inside(p, pos.X, pos.Y, pos.Z, false) then
+		return nil
 	end
-	return Door.inside(pos.X, pos.Y, pos.Z, p.clear, p.travel, 0, p.enclosed)
+	-- Keep a stroke already opening in sync with observers as the local
+	-- root enters the throat. On stream-in there is no prior displacement.
+	if p.arrival ~= nil and p.arrival > 0 and p.last ~= nil and p.last > 0 then
+		return Door.bodyGap(p, p.right == nil, pos.X, pos.Z)
+	end
+	return p.travel
 end
 
 local function pose(p: Portal, now: number): boolean
 	local origin = p.model:GetPivot()
-	local dx, angle, moving = Door.stroke(p.arrival, now, p.travel, p.radius, occupied(p, origin))
+	local dx, angle, moving = Door.stroke(p.arrival, now, p.travel, p.radius, requiredGap(p, origin))
 	if dx ~= p.last then
 		local shift = CFrame.new(dx, 0, 0)
 		local turn = CFrame.Angles(0, 0, angle)

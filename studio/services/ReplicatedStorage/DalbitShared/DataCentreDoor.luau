@@ -9,21 +9,26 @@ local STROKE = 0.65
 local HOLD = 1.25
 local RENEW = 1
 local TIMEOUT = 3 * RENEW
-local SHOULDER = 2.5 -- studs past either jamb and ahead of the approaching root
+local SHOULDER = 2.5 -- studs past either exposed jamb
 local THROAT = 4 -- include a body beside either pocket
 local IDLE = 6 -- stationary roots in front of the opening, short of the nearest desks
+local BODY = 1.5 -- root to leading edge, also the required half-width in studs
+local PAIR_TIME = 0.4 -- quintic stroke fractions giving body clearance at centre
+local SINGLE_TIME = 0.6
 local DRIFT = 1 -- ignore tiny seated velocity and transverse motion
 local MARGIN = 0.25 -- seconds of round-trip transport and scheduling allowance
 Door.Scan = 0.08
 
 export type State = { arrival: number, holdUntil: number, publishAt: number }
 export type Stair = { upper: number, lower: number, run: number, rise: number }
-export type Sensor = {
+export type Opening = {
 	clear: number,
 	travel: number,
 	enclosed: boolean,
-	single: boolean,
 	stair: Stair?,
+}
+export type Sensor = Opening & {
+	single: boolean,
 	turnDepth: number?,
 }
 
@@ -38,97 +43,94 @@ function Door.new(now: number): State
 	return { arrival = now, holdUntil = now, publishAt = now }
 end
 
--- The longer field is for approach only. Once moving toward the plane,
--- budget for acceleration to a sprint before the next server measurement.
-function Door.lead(z: number, velocityZ: number, sprint: number): number
-	local toward = -math.sign(z) * velocityZ
-	return if toward > DRIFT then math.max(sprint, toward) else 0
+-- Budget for the gap needed when the front of the body reaches the leaf.
+-- A path at the jamb needs the entire stroke. Between centre and jamb the
+-- eased displacement stays ahead of this linear increase in opening time.
+local function reach(gate: Sensor, offset: number, speed: number): number
+	local centre = if gate.single then SINGLE_TIME else PAIR_TIME
+	local edge = math.min(1, offset / (gate.clear / 2 - BODY))
+	local duration = STROKE * (centre + (1 - centre) * edge)
+	return BODY + speed * (duration + Door.Scan + MARGIN)
 end
 
-local function sameFloor(y: number): boolean
-	return y >= -2 and y <= 12
-end
-
-local function reach(speed: number): number
-	return math.max(IDLE, SHOULDER + speed * (STROKE + Door.Scan + MARGIN))
-end
-
--- Portal +Z points uphill. Follow the flat rest, either flight and the
--- approaches beyond the ends. Roots must be above the treads and below
--- the next level, including where the rack floor runs under the stair.
--- A server scan supplies lead, even when stopped. Hold along the whole
--- flight for a restart, but only anticipate an incoming root beyond it.
--- The client checks just the throat when guarding against late commands.
-function Door.onFlight(stair: Stair, x: number, y: number, z: number, clear: number, lead: number?): boolean
-	local rest = if z >= 0 then stair.upper else stair.lower
-	local distance = math.abs(z)
-	local limit = if lead == nil then IDLE else math.max(rest + stair.run, reach(lead))
-	if math.abs(x) > clear / 2 or distance > limit then
-		return false
+-- Portal +Z points uphill. Reject the rack floor under the stair and the
+-- walk above it. A paused player already on a flight can restart safely.
+local function onLevel(gate: Opening, y: number, z: number): boolean
+	local stair = gate.stair
+	if stair == nil then
+		return y >= -2 and y <= 12
 	end
-	local floor = math.sign(z) * stair.rise * math.clamp((distance - rest) / stair.run, 0, 1)
+	local rest = if z >= 0 then stair.upper else stair.lower
+	local floor = math.sign(z) * stair.rise * math.clamp((math.abs(z) - rest) / stair.run, 0, 1)
 	return y >= floor and y < floor + stair.rise
 end
 
--- Coordinates in the fixed portal's frame, measured from the finished floor.
--- Enclosed leaves cannot sweep a person alongside a pocket. Restrict those
--- sensors to the opening, so the adjoining stair cannot hold the door open.
-function Door.inside(
-	x: number,
-	y: number,
-	z: number,
-	clear: number,
-	travel: number,
-	sprint: number,
-	enclosed: boolean?
-): boolean
-	if not sameFloor(y) then
-		return false
-	end
-	local half = clear / 2
-	if enclosed ~= true then
-		half += SHOULDER
-		if math.abs(z) <= THROAT and math.abs(x) <= half + travel then
-			return true
-		end
-	end
-	return math.abs(x) <= half and math.abs(z) <= reach(sprint)
+-- A stationary occupant can wait just outside the throat. Only exposed Operations hardware
+-- can sweep a player beside a pocket.
+function Door.inside(gate: Opening, x: number, y: number, z: number, idle: boolean): boolean
+	local depth = if idle then IDLE else THROAT
+	local side = if gate.enclosed then 0 else SHOULDER + (if math.abs(z) <= THROAT then gate.travel else 0)
+	return math.abs(z) <= depth and math.abs(x) <= gate.clear / 2 + side and onLevel(gate, y, z)
 end
 
--- A diagonal sprint from a side walkway may only enter the opening's
--- width at the jamb. Check where that trajectory crosses the plane and
--- use the distance along it so a distant, glancing approach stays out.
-function Door.approach(gate: Sensor, x: number, y: number, z: number, vx: number, vz: number, speed: number): boolean
-	local lead = Door.lead(z, vz, speed)
-	if gate.stair ~= nil then
-		return Door.onFlight(gate.stair, x, y, z, gate.clear, lead)
-	end
-	-- A single leaf faces the Operations landing, one passage plus
-	-- shoulder. Inner rack doors face a measured transverse aisle.
-	-- Hold a pause only opposite the aperture, off the adjacent stair.
-	local half = gate.clear / 2
+-- A short restart can beat a valid opening command. Park only when the
+-- local body reaches the plane before its path has cleared.
+function Door.bodyGap(gate: Opening, single: boolean, x: number, z: number): number
+	local needed = if single then gate.clear / 2 - x else math.abs(x)
+	return if math.abs(z) <= BODY then needed + BODY else 0
+end
+
+-- Count both legs of a tight turn. Only a transverse approach from the
+-- adjoining aisle needs advance notice. Keep an existing stroke through
+-- a pause opposite the aperture without activating the entire landing.
+local function turning(gate: Sensor, x: number, z: number, vx: number, vz: number, active: boolean): boolean
 	local depth = if gate.single then gate.clear + SHOULDER else gate.turnDepth
-	local westTurn = depth ~= nil and gate.enclosed and z < 0 and -z <= depth
-	if westTurn and math.abs(x) <= half then
-		return sameFloor(y)
+	local west = depth ~= nil and z < 0 and -z <= depth
+	local alongside = west or (not gate.single and z >= -THROAT and z <= gate.clear / 2)
+	if not alongside then
+		return false
 	end
-	-- Anticipate a transverse approach to an enclosed pocket. Restrict
-	-- it to the landing or the aisle immediately beside the cassette.
-	-- The offset cassette puts the next aisle closer on the negative
-	-- Z side. Stair traffic is along Z and never starts this stroke.
-	local alongside = if gate.single then westTurn and x > 0 else westTurn or (z >= -THROAT and z <= IDLE)
-	if gate.enclosed and alongside and math.abs(vx) > math.abs(vz) then
-		local lateral = Door.lead(x, vx, speed)
-		if lateral > 0 and math.abs(x) - half <= reach(lateral) then
-			return sameFloor(y)
+	if active and math.abs(x) <= gate.clear / 2 and math.max(math.abs(vx), math.abs(vz)) <= DRIFT then
+		return true
+	end
+	if gate.single and x <= 0 then
+		return false
+	end
+	local lateral = -math.sign(x) * vx
+	return lateral > math.max(DRIFT, math.abs(vz)) and math.abs(x) + math.abs(z) <= reach(gate, 0, lateral)
+end
+
+function Door.approach(gate: Sensor, x: number, y: number, z: number, vx: number, vz: number, active: boolean): boolean
+	if Door.inside(gate, x, y, z, math.max(math.abs(vx), math.abs(vz)) <= DRIFT) then
+		return true
+	end
+	if not onLevel(gate, y, z) then
+		return false
+	end
+	local stair = gate.stair
+	if stair ~= nil then
+		if math.abs(x) > gate.clear / 2 then
+			return false
 		end
+		local rest = if z >= 0 then stair.upper else stair.lower
+		if active and math.abs(z) <= rest + stair.run and math.abs(vz) <= DRIFT then
+			return true
+		end
+	elseif gate.enclosed and turning(gate, x, z, vx, vz, active) then
+		return true
 	end
-	if gate.enclosed and math.abs(x) > half and lead > 0 then
-		local lateral = -z * vx / vz
-		x += lateral
-		z = math.sqrt(z * z + lateral * lateral)
+	local toward = -math.sign(z) * vz
+	if toward <= DRIFT then
+		return false
 	end
-	return Door.inside(x, y, z, gate.clear, gate.travel, lead, gate.enclosed)
+	-- Project a diagonal onto the opening. Budget for the lateral offset
+	-- at first contact as well as at the plane, using normal speed only.
+	local crossing = x - z * vx / vz
+	if math.abs(crossing) > gate.clear / 2 then
+		return false
+	end
+	local front = crossing - BODY * vx / toward
+	return math.abs(z) <= reach(gate, math.max(math.abs(front), math.abs(crossing)), toward)
 end
 
 local function fraction(arrival: number, now: number): number
@@ -181,13 +183,16 @@ function Door.stroke(
 	now: number,
 	travel: number,
 	radius: number,
-	occupied: boolean
+	requiredGap: number?
 ): (number, number, boolean)
-	if arrival == nil or occupied then
+	if arrival == nil then
 		return 0, 0, false
 	end
 	local f = fraction(arrival, now)
 	local eased = f * f * f * (10 + f * (6 * f - 15))
+	if requiredGap ~= nil and eased * travel < requiredGap then
+		return 0, 0, false
+	end
 	local dx = (1 - eased) * travel
 	return dx, -dx / radius, now < math.abs(arrival)
 end
