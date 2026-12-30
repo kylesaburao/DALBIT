@@ -139,3 +139,7 @@ No Play, duplicate builds, unrelated system changes, save or publication.
     as shown in the owner's screenshot. Provide direct bedroom
     access and privacy, a fitted vanity, toilet, shower, wet flooring,
     storage, towels and local light. Preserve the bedroom furniture.
+30. “Guest bedroom interior door is redundant”
+    “Just make it a solid wall, and place a TV on the wall on the couch side”
+    Close the wide opening facing the guest sofa with a finished wall.
+    Mount a television facing the sofa and preserve access to both rooms.
