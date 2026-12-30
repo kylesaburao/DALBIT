@@ -370,3 +370,13 @@ initial trial and do not certify subsequent corrections.
     recent work and offset individuals. Preserve purposeful posture,
     mechanical clearance and atmospheric-only behaviour. MOONLIGHT only.
     Never change HttpEnabled or load code over HTTP.
+
+41. The owner said “The robot animation takes way too long to turn around - it doesn't need to move one limb at a time”.
+    Make both half turns brisk and continuous. Overlap head, waist,
+    pelvis and footwork. Preserve contact with the floor, clearance
+    and variation in the inspection routines. MOONLIGHT only.
+
+42. The owner asked “Look at creating some physical presence of NARAE.”
+    They clarified “I want some sort of physical "human-like" or AI existence in the real world - similar to VIKI or JARVIS in recent MCU visualizations”
+    and “I want a larger figure suspended in the air”. Research and
+    suggest a design for Seoul in 2100. Construction is unassigned.
