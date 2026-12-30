@@ -76,3 +76,107 @@ for _, worker in { technician, inspector } do
 	end
 end
 print("PASS  display, cabinet and cooling routes on their floors with open rack aisles")
+
+local Visits = require("../DataCentreVisits")
+local function stationCheck(round: Rounds.Round, at: number, side: number)
+	local station = round.station(at, side)
+	local a, b = round.stops[1], round.stops[2]
+	local front = station.front
+	assert(
+		math.abs(front.u - (a.u + (b.u - a.u) * at)) < 1e-8
+			and math.abs(front.v - (a.v + (b.v - a.v) * at)) < 1e-8
+			and front.h == a.h,
+		"outside route"
+	)
+	if round == supervisor then
+		local across = assert(station.across, "missing comparison sight")
+		local origin = Layout.gallery_origin
+		for _, p in { front, across } do
+			assert(p.u == front.u and p.v == front.v and p.aimU == a.aimU, "walk during turn")
+			assert(
+				math.abs(math.abs(p.aimV - origin[2]) - Displays.CaseOffset)
+					< Displays.CaseSpan / 2 - Displays.DisplayRim,
+				"missed a screen"
+			)
+		end
+		assert((front.aimV - origin[2]) * (across.aimV - origin[2]) < 0, "comparison on same screen")
+		if at == 0.5 then
+			local target = assert(station.command, "missing command check")
+			assert(target.v == origin[2] and target.aimV == target.v and target.aimU > target.u, "monitor gap")
+		else
+			assert(station.command == nil, "off-axis command check")
+		end
+	elseif round == technician then
+		assert(front.aimU > run.start and front.aimU < run.stop and front.aimV == row[4], "off cabinet")
+	else
+		assert(front.aimU == cooling[2][1] and front.aimV > cooling[1][2] and front.aimV < cooling[3][2], "off glass")
+	end
+end
+
+local function rotations(round: Rounds.Round, draw: (number) -> number)
+	local pool = round.pool
+	local deck = Visits.new(pool)
+	local last: { [Visits.Card]: number } = {}
+	local current, previous = 0, nil :: number?
+	local lastShot = false
+	local size = #pool.reads + #pool.records
+	for _ = 1, 12 do
+		local seen: { [string]: boolean } = {}
+		local commands, shots = 0, 0
+		for _ = 1, size do
+			local card = Visits.draw(deck, draw)
+			local signature: { string } = {}
+			local hasShot = false
+			for _, beat in card do
+				table.insert(signature, table.concat({ beat.pitch, beat.yaw, beat.lean, beat.raise, beat.bend }, ","))
+				if beat.shot then
+					assert(not hasShot and beat.weight == 0, "duplicate or blended shot")
+					hasShot = true
+					shots += 1
+				else
+					assert(beat.weight > 0, "no time for work")
+				end
+				if beat.left then
+					assert(round ~= technician, "tablet without garment")
+				end
+				if beat.command then
+					commands += 1
+				end
+				assert(round == supervisor or not (beat.command or beat.across), "display check outside operations")
+			end
+			local key = table.concat(signature, "/")
+			assert(#card >= 2 and not seen[key], "duplicate work sequence")
+			seen[key] = true
+			assert(not (lastShot and hasShot), "consecutive shots")
+			lastShot = hasShot
+			assert(last[card] == nil or deck.count - last[card] > Visits.Memory, "forgot recent work on refill")
+			last[card] = deck.count
+			if deck.count > 1 then
+				local at = Rounds.nextStation(round, card, current, previous, draw)
+				assert(at ~= current and at ~= previous, "immediate retrace")
+				previous, current = current, at
+			end
+			assert((current == 0.5) == (card[1].command == true), "wrong command station")
+		end
+		assert(commands == (if round == supervisor then 1 else 0) and shots == #pool.records, "missing checks")
+	end
+end
+math.randomseed(91)
+for _, round in rounds do
+	for _, side in { -1, 1 } do
+		for _, at in round.stations do
+			stationCheck(round, at, side)
+		end
+		stationCheck(supervisor, 0.5, side)
+	end
+	rotations(round, function(_n: number)
+		return 1
+	end)
+	rotations(round, function(n: number)
+		return n
+	end)
+	rotations(round, function(n: number)
+		return math.random(n)
+	end)
+end
+print("PASS three role decks, target geometry, recent protection, no retraces or consecutive shots")

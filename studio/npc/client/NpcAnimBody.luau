@@ -230,8 +230,8 @@ end
 -- Atomic R15 rigs arrive complete. Bind once and write after Animator,
 -- only between gestures and walks. The body owns the connection.
 type Joint = Motor6D | AnimationConstraint
-local function pitch(joint: Joint, angle: number)
-	local transform = CFrame.Angles(angle, 0, 0)
+local function rotate(joint: Joint, angle: number, yaw: number)
+	local transform = CFrame.fromEulerAnglesYXZ(angle, yaw, 0)
 	if joint:IsA("Motor6D") then
 		joint.Transform = transform
 		return
@@ -253,6 +253,16 @@ local function workIdle(body: Body, phase: number): boolean
 		body.warnOnce("incomplete R15 rig: work idle unavailable", body.model.Name)
 		return false
 	end
+	local cue: Idle.Cue? = nil
+	local function readBeat()
+		local value = body.model:GetAttribute(Idle.Beat)
+		cue = if type(value) == "string" then Idle.decode(value) else nil
+		if value ~= nil and cue == nil then
+			body.warnOnce("malformed work beat", body.model.Name)
+		end
+	end
+	readBeat()
+	table.insert(body.watches, body.model:GetAttributeChangedSignal(Idle.Beat):Connect(readBeat))
 	table.insert(
 		body.watches,
 		RunService.PreSimulation:Connect(function()
@@ -267,12 +277,13 @@ local function workIdle(body: Body, phase: number): boolean
 				return
 			end
 			local lean, look, arm, bend, rightBend = Idle.angles(now, phase)
-			pitch(waist, lean)
-			pitch(neck, look)
-			pitch(left, arm)
-			pitch(right, arm)
-			pitch(lBend, bend)
-			pitch(rBend, rightBend)
+			local dip, turn, nod, glance, leftLift, rightLift, leftFlex, rightFlex = Idle.offsets(now, cue)
+			rotate(waist, lean + dip, turn)
+			rotate(neck, look + nod, glance)
+			rotate(left, arm + leftLift, 0)
+			rotate(right, arm + rightLift, 0)
+			rotate(lBend, bend + leftFlex, 0)
+			rotate(rBend, rightBend + rightFlex, 0)
 		end)
 	)
 	return true

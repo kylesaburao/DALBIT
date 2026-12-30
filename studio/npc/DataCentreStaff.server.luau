@@ -79,39 +79,118 @@ local function travel(npc: Body.Npc, a: Record.Pose, b: Record.Pose, seconds: nu
 	end
 end
 
-local function observe(npc: Body.Npc, round: Rounds.Round)
-	local a, b = round.stops[1], round.stops[2]
-	local function sight(stop: Rounds.Stop): Record.Pose
-		return pose(world(stop.u, stop.v, stop.h), world(stop.aimU, stop.aimV, stop.h))
+local replicated = game:GetService("ReplicatedStorage")
+type IdleApi = typeof(require(replicated.DalbitNpcs.DataCentreWorkIdle))
+local NPCS, WORK_IDLE = "DalbitNpcs", "DataCentreWorkIdle"
+local Idle = require(replicated:WaitForChild(NPCS):WaitForChild(WORK_IDLE)) :: IdleApi
+local Visits = require("./DataCentreVisits")
+local function sight(stop: Rounds.Stop): Record.Pose
+	return pose(world(stop.u, stop.v, stop.h), world(stop.aimU, stop.aimV, stop.h))
+end
+
+local function walk(npc: Body.Npc, from: Record.Pose, to: Record.Pose)
+	local start = Vector3.new(from.x, from.y, from.z)
+	local finish = Vector3.new(to.x, to.y, to.z)
+	local heading = pose(start, finish)
+	local arrival = pose(finish, finish + (finish - start))
+	travel(npc, from, heading, TURN_SECONDS)
+	travel(npc, heading, arrival, (finish - start).Magnitude / cfg.WalkSpeed)
+	travel(npc, arrival, to, TURN_SECONDS)
+end
+
+local function gesture(npc: Body.Npc, round: Rounds.Round)
+	Slots.shot(npc, round.gesture, { priority = Names.Priority.Action, fade = cfg.Fade })
+	-- A cold track can have zero Length on publication. Allow the normal
+	-- load window, then honour any remaining track time before releasing it.
+	if Slots.endsAt(npc, Names.Slot.Shot) == nil then
+		task.wait(Kit.Emotes.LoadWait)
 	end
-	local first, second = sight(a), sight(b)
-	local function leg(from: Record.Pose, to: Record.Pose)
-		local start = Vector3.new(from.x, from.y, from.z)
-		local finish = Vector3.new(to.x, to.y, to.z)
-		local heading = pose(start, finish)
-		local arrival = pose(finish, finish + (finish - start))
-		Slots.shot(npc, round.gesture, { priority = Names.Priority.Action, fade = cfg.Fade })
-		task.wait(round.pause + rng:NextNumber(0, READING_SECONDS))
+	if not npc.model:IsDescendantOf(workspace) then
+		return
+	end
+	local finish = Slots.endsAt(npc, Names.Slot.Shot)
+	if finish ~= nil then
+		task.wait(math.max(0, finish - workspace:GetServerTimeNow()))
+	end
+	if npc.model:IsDescendantOf(workspace) then
+		Slots.stop(npc, Names.Slot.Shot)
+		task.wait(cfg.Fade)
+	end
+end
+
+local function inspect(
+	npc: Body.Npc,
+	round: Rounds.Round,
+	card: Visits.Card,
+	station: Rounds.Station,
+	side: number
+): Record.Pose
+	local facing = station.front
+	local weight = 0
+	for _, beat in card do
+		weight += beat.weight
+	end
+	local unit = (round.pause + rng:NextNumber(0, READING_SECONDS)) / weight
+	for _, beat in card do
+		if not npc.model:IsDescendantOf(workspace) then
+			break
+		end
+		if beat.shot then
+			gesture(npc, round)
+		else
+			local target = if beat.command
+				then assert(station.command, "command check off centre")
+				elseif beat.across then assert(station.across, "missing opposite display")
+				else station.front
+			if target ~= facing then
+				travel(
+					npc,
+					sight(facing),
+					sight(target),
+					if beat.command or facing == station.command then TURN_SECONDS * 2 else TURN_SECONDS
+				)
+				facing = target
+			end
+			if not npc.model:IsDescendantOf(workspace) then
+				break
+			end
+			local duration = unit * beat.weight
+			npc.model:SetAttribute(Idle.Beat, Idle.encode(workspace:GetServerTimeNow(), duration, beat, side))
+			task.wait(duration)
+			if npc.model:IsDescendantOf(workspace) then
+				npc.model:SetAttribute(Idle.Beat, nil)
+			end
+		end
+	end
+	return sight(facing)
+end
+
+local function observe(npc: Body.Npc, round: Rounds.Round)
+	local deck = Visits.new(round.pool)
+	local function draw(n: number): number
+		return rng:NextInteger(1, n)
+	end
+	local current, previous = 0, nil :: number?
+	local side = if draw(2) == 1 then -1 else 1
+	local station = round.station(current, side)
+	pivot(npc, sight(station.front))
+	task.wait(rng:NextNumber(cfg.Fade, READING_SECONDS))
+	local card = Visits.draw(deck, draw)
+	while npc.model:IsDescendantOf(workspace) do
+		local from = inspect(npc, round, card, station, side)
 		if not npc.model:IsDescendantOf(workspace) then
 			return
 		end
-		travel(npc, from, heading, TURN_SECONDS)
-		travel(npc, heading, arrival, (finish - start).Magnitude / cfg.WalkSpeed)
-		travel(npc, arrival, to, TURN_SECONDS)
-	end
-	pivot(npc, first)
-	while npc.model:IsDescendantOf(workspace) do
-		leg(first, second)
-		first, second = second, first
+		card = Visits.draw(deck, draw)
+		previous, current = current, Rounds.nextStation(round, card, current, previous, draw)
+		side = if draw(2) == 1 then -1 else 1
+		station = round.station(current, side)
+		walk(npc, from, sight(station.front))
 	end
 end
 
 local function start(parent: Instance, round: Rounds.Round)
 	local Physics = require("./DataCentreStaffPhysics")
-	local replicated = game:GetService("ReplicatedStorage")
-	type IdleApi = typeof(require(replicated.DalbitNpcs.DataCentreWorkIdle))
-	local NPCS, WORK_IDLE = "DalbitNpcs", "DataCentreWorkIdle"
-	local Idle = require(replicated:WaitForChild(NPCS):WaitForChild(WORK_IDLE)) :: IdleApi
 	local retry = cfg.BuildRetry
 	local function alive(): boolean
 		return parent:IsDescendantOf(workspace)
