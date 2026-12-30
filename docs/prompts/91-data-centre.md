@@ -334,6 +334,8 @@ initial trial and do not certify subsequent corrections.
     moving shells, leads, hands and limbs throughout the inspection and
     turning cycle, including transitions. Correct visible intersections
     and coplanar faces while retaining intentional mechanical connections.
+    The owner said ‘Rename "GUST" on the robot to "NARAE"’. Label the
+    robot NARAE. The tower retains its name.
 
 37. The owner said “Modify the default idle pose of the staff away from the roblox default. The roblox default currently has idle as staring continously across an arc and holding arms wide apart.”
     Give the human NARAE staff a relaxed work posture with elbows close,
