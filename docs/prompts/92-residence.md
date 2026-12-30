@@ -30,3 +30,9 @@ the construction is ready for passengers.
 10. “Please just do the work in MOONLIGHT”
     Build the structure in MOONLIGHT Edit as a separate Residence beside
     Building. Keep the house stop closed during physical construction.
+11. “Please stop with playtest and just focus on building out the whole thing”
+    Stop Play. Continue the complete physical residence in MOONLIGHT Edit.
+    Use all 50 R031 entries, including rooms, furnishings, galleries, pool,
+    services, art, planting, framed views and both lift arrangements.
+    Keep unproven tower escape and hoist connections as identified reserves.
+    Retain the agreed name, location and core. Ignore non-main GUI prompts.

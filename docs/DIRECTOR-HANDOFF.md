@@ -2,11 +2,17 @@
 
 ## Private Residence 1, 30 December 2026
 
-[Brief 92](prompts/92-residence.md) is in construction. b1 owns the
-Building work on residence92. Only MOONLIGHT is open. The director
-verified the main Rojo connection on 34872, session 34731, in Edit.
-No test place is assigned. Leave the monument recovery module uncalled.
-Check the third upper tier against the actual tower before installation.
+[Brief 92](prompts/92-residence.md) is in construction. b1 installed
+`56079fdb4` in MOONLIGHT Edit at `Workspace.Dalbit.Residence`.
+The staged and installed snapshots match at 1,155 parts, checksum
+383054280. See [the builder record](builders/b1.md) before rebuilding.
+Keep the house stop closed. The weather mask does not track this sibling.
+
+Only MOONLIGHT is open. The director verified Rojo 7.8.1 on 34872,
+session 34731. Two active Rojo versions duplicated all six new modules.
+After disconnecting both and setting aside identical duplicates, the
+director reconnected 7.8.1 and verified one of each. The owner said
+“Ignore any non-main GUI prompts”. Leave the monument recovery module uncalled.
 
 ## NARAE follow-up, 29 December 2026
 
