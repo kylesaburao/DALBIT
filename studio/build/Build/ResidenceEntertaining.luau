@@ -8,6 +8,7 @@ local F = require("./ResidenceFurniture")
 local Decor = require("./ResidenceSocialDecor")
 local Social = require("./ResidenceSocialPlan")
 local Plan = require("./ResidenceEntertainingPlan")
+local Walls = require("./ResidenceWalls")
 
 local R, P, Kit = Rooms.byId, N.P, N.Kit
 local D, S = Kit.Detail, N.MetresPerStud
@@ -410,9 +411,59 @@ local function pantry(p: Instance)
 	end
 end
 
+local TELEVISION = "Television"
+local function television(parent: Instance, frame: CFrame?): Model
+	assert(parent:FindFirstChild(TELEVISION) == nil, "ResidenceEntertaining: television already fitted")
+	local tv = Plan.television(Walls.proud)
+	local m = N.model(parent, TELEVISION)
+	local function face(
+		name: string,
+		x: number,
+		z: number,
+		width: number,
+		height: number,
+		rear: number,
+		front: number,
+		finish: N.Finish
+	)
+		local part = N.boxAt(
+			m,
+			name,
+			tv.u + x,
+			(rear + front) / 2,
+			tv.centre + z,
+			width,
+			rear - front,
+			height,
+			180,
+			finish,
+			DETAIL
+		)
+		if frame ~= nil then
+			part.CFrame = frame * part.CFrame
+		end
+	end
+	local edge = tv.bezel
+	local outer = tv.width + 2 * edge
+	face("WallPlate", 0, 0, 1.06, 0.47, tv.wall, tv.plate, P.Fin)
+	for _, side in BOTH do
+		face("Bracket", side * 0.38, 0, 0.092, 0.42, tv.plate, tv.bracket, P.Black)
+	end
+	face("Chassis", 0, 0, outer, tv.height + 2 * edge, tv.bracket, tv.back, P.Fin)
+	for _, side in BOTH do
+		face("Rail", 0, side * (tv.height + edge) / 2, outer, edge, tv.back, tv.rim, P.Black)
+		face("Bezel", side * (tv.width + edge) / 2, 0, edge, tv.height, tv.back, tv.rim, P.Black)
+	end
+	face("Screen", 0, 0, tv.width, tv.height, tv.back, tv.rim, P.Lacquer)
+	face("Glass", 0, 0, tv.width, tv.height, tv.rim, tv.front, P.Glass)
+	face("Receiver", 0, -(tv.height + edge) / 2, 0.093, edge / 2, tv.rim, tv.front, P.Grate)
+	return m
+end
+
 local function guest(p: Instance)
-	local r, g = R.Q01, Social.guest
-	sofa(p, r.u0 + 2.6, r.v0 + 1.43, 0, 3.55, 0.93, 3, P.CharcoalWool)
+	local seat, g = Social.guestSofa, Social.guest
+	sofa(p, seat.u, seat.v, 0, seat.width, seat.depth, seat.places, P.CharcoalWool)
+	television(p)
 	local m = N.model(p, "GuestSuite")
 	-- Cushioned crown on the oak headboard with inlaid brass stops.
 	local x = g.u + 1.25
@@ -707,4 +758,4 @@ local function build(parent: Instance)
 	end
 end
 
-return table.freeze({ build = build, paintings = paintings, selectArt = selectArt })
+return table.freeze({ build = build, paintings = paintings, selectArt = selectArt, television = television })

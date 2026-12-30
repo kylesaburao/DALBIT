@@ -612,7 +612,8 @@ local function suite(p: Instance, r: Room)
 	local u, v = Plan.guest.u, Plan.guest.v
 	Decor.rug(p, u, v, 0, 4.15, 4.52, P.OatmealLinen, P.TealVelvet)
 	Decor.rug(p, r.u0 + 3.45, r.v0 + 2.27, 0, 5.95, 3.65, P.CharcoalWool, P.OatmealLinen)
-	Decor.sofa(p, r.u0 + 2.6, r.v0 + 1.43, 0, 3.55, 0.93, 3, P.CharcoalWool)
+	local seat = Plan.guestSofa
+	Decor.sofa(p, seat.u, seat.v, 0, seat.width, seat.depth, seat.places, P.CharcoalWool)
 	for _, side in SIDES do
 		local y = v + side * 0.49
 		F.surface(p, u + 0.88, y, 0, 0.32, 0.76, 0.69, 0.855, P.OatmealLinen)

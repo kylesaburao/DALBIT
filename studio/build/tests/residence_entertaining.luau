@@ -4,6 +4,7 @@
 local Plan = require("../Build/ResidenceEntertainingPlan")
 local Social = require("../Build/ResidenceSocialPlan")
 local Rooms = require("../Build/ResidenceRooms")
+local Shell = require("../Build/ResidenceShellPlan")
 local doors = require("../Build/ResidenceDoorsPlan").make()
 
 assert(#Social.places == 12, "formal dining capacity")
@@ -46,6 +47,22 @@ end
 for _, u in Plan.vitrines do
 	clear(Rooms.byId.Q02, u, Plan.displayV, 1.95 / 2, 0.87 / 2)
 end
+
+local wall = Shell.guest(false)
+local seat = Social.guestSofa
+local tv = Plan.television(0)
+assert(Plan.television(tv.bezel).wall == tv.wall - tv.bezel, "wall finish offsets mount")
+local half = tv.width / 2 + tv.bezel
+local rise = tv.height / 2 + tv.bezel
+assert(tv.u == seat.u and tv.front > seat.v + seat.depth / 2, "guest viewing axis")
+assert(tv.centre > rise and tv.centre + rise < Rooms.byId.Q01.ceiling, "guest screen height")
+assert(tv.wall == wall.at - Rooms.wall / 2 and tv.wall > tv.plate and tv.plate > tv.bracket, "guest bracket")
+assert(tv.bracket > tv.back and tv.back > tv.rim and tv.rim > tv.front, "guest display layers")
+assert(tv.u - half > wall.spans[1].lo and tv.u + half < wall.spans[1].hi, "guest wall support")
+for _, gap in wall.doors do
+	assert(tv.u + half <= gap.lo or tv.u - half >= gap.hi, "guest television crosses opening")
+end
+clear(Rooms.byId.Q01, tv.u, (tv.wall + tv.front) / 2, half, (tv.wall - tv.front) / 2)
 
 local mount = Social.collection
 assert(#Plan.tides == 3 and #Plan.titles == 7, "picture schedule")

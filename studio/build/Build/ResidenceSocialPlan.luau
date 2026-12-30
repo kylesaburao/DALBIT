@@ -137,6 +137,7 @@ return table.freeze({
 	lounge = lounge,
 	cinema = cinema,
 	guest = guest,
+	guestSofa = table.freeze({ u = R.Q01.u0 + 2.6, v = R.Q01.v0 + 1.43, width = 3.55, depth = 0.93, places = 3 }),
 	studio = studio,
 	island = island,
 	matWidth = 0.64,

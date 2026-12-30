@@ -3,6 +3,7 @@
 -- in upper GUST metres. Only the applied work lives in Joinery.
 local Rooms = require("./ResidenceRooms")
 local Social = require("./ResidenceSocialPlan")
+local Shell = require("./ResidenceShellPlan")
 local R = Rooms.byId
 local BOTH = table.freeze({ -1, 1 })
 local counter, diningTop = 0.92, 0.76
@@ -245,7 +246,31 @@ local function draw(index: number): { Mark }
 	end
 	return marks
 end
+-- Layers run south from the upholstery towards the seated viewer.
+local function television(lining: number)
+	local width = 2.56
+	local wall = Shell.guestInfill.at - Rooms.wall / 2 - lining
+	local plate = wall - 0.018
+	local bracket = plate - 0.052
+	local back = bracket - 0.042
+	local rim = back - 0.014
+	return {
+		u = Social.guestSofa.u,
+		centre = 1.48,
+		width = width,
+		height = width * 9 / 16,
+		bezel = 0.026,
+		wall = wall,
+		plate = plate,
+		bracket = bracket,
+		back = back,
+		rim = rim,
+		front = rim - 0.009,
+	}
+end
+
 return table.freeze({
+	television = television,
 	titles = titles,
 	draw = draw,
 	counter = counter,
