@@ -18,3 +18,7 @@
 {"id":"b1:121","writer":"b1","seq":121,"t":"2026-12-30T02:17:33.204Z","task":"b1:brief91staff","kind":"step","stage":"implementation","n":2,"total":3}
 {"id":"b1:122","writer":"b1","seq":122,"t":"2026-12-30T02:17:50.809Z","task":"b1:staff91impl","kind":"step","stage":"implementation","n":2,"total":4}
 {"id":"b1:123","writer":"b1","seq":123,"t":"2026-12-30T02:19:32.254Z","task":"b1:staff91impl","kind":"step","stage":"tests","n":3,"total":4}
+{"id":"b1:124","writer":"b1","seq":124,"t":"2026-12-30T02:20:58.857Z","task":"b1:staff91impl","kind":"step","stage":"gates","n":4,"total":4}
+{"id":"b1:125","writer":"b1","seq":125,"t":"2026-12-30T02:20:58.899Z","task":"b1:brief91staff","kind":"step","stage":"verification","n":3,"total":3}
+{"id":"b1:126","writer":"b1","seq":126,"t":"2026-12-30T02:22:05.906Z","task":"b1:staff91impl","kind":"done","result":"pass","sha":"45b58c9279a47b1343ca599d9aac77a9e31701ed"}
+{"id":"b1:127","writer":"b1","seq":127,"t":"2026-12-30T02:22:29.987Z","task":"b1:brief91staff","kind":"done","result":"pass","sha":"45b58c927"}
