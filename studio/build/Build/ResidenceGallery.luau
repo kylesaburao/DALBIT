@@ -1,7 +1,6 @@
 --!strict
 -- Outer gallery hang in residence metres. Build once into Detail.Gallery
 -- in construction space. The shell owns the substrate and window reveals.
--- On an existing hang call refine only, into an empty Gallery.Edition.
 local N = require("./ResidenceNative")
 local Plan = require("./ResidenceGalleryPlan")
 local Edition = require("./ResidenceGalleryEdition")
@@ -14,10 +13,10 @@ local LINE = D.BRASS_LINE_D * M
 local REBATE = D.ART_GAP * M
 local LINING = D.FINISH_T * M
 local MAT_BACK = LINING + LINE + LEAF
-local EDITION = "Edition"
+local EDITION, MAT = "Edition", "Mat"
 local DECOR = table.freeze({ decor = true, CastShadow = false })
 local BOTH = table.freeze({ -1, 1 })
-local NAMES = table.freeze({ layer = "Ridge", disc = "Roundel", fold = "Fold", strip = "Inlay", patch = "Patch" })
+local NAMES = table.freeze({ layer = "Ridge", disc = "Roundel", strip = "Inlay" })
 type Bay = Plan.Bay
 type Finish = N.Finish
 type Panel = { parent: Model, origin: CFrame }
@@ -80,50 +79,6 @@ local function ink(p: Panel, w: number, h: number, hand: number)
 	disc(p, hand * w / 4, h / 4, 0, h / 4, P.Brass)
 end
 
--- Unequal patches separated by the exposed seams of two linen grounds.
--- The colour sequence turns with the second leaf of the diptych.
-local CLOTH = table.freeze({ P.TealVelvet, P.OatmealLinen, P.Oxblood, P.CharcoalWool, P.Fabric })
-local function weave(p: Panel, w: number, h: number, hand: number)
-	local function patch(x: number, w0: number, y0: number, y1: number, index: number)
-		local finish = CLOTH[(index - 1) % #CLOTH + 1]
-		panel(p, NAMES.patch, x, (y0 + y1) / 2, 0, w0 - LEAF, y1 - y0 - LEAF, LEAF, finish)
-	end
-	Edition.cloth(hand, w, h, function(x, pitch, split, index)
-		patch(x, pitch, -h / 2, split, index)
-		patch(x, pitch, split, h / 2, index + 1)
-		panel(p, NAMES.fold, x, split + SEAM, LEAF, pitch - LEAF, LEAF, LEAF, P.OatmealLinen)
-	end)
-end
-
--- Small glazed slips in a rising double wave. The return crests are
--- individual white ceramic buttons over a dark textile bed.
-local function tiles(p: Panel, w: number, h: number, hand: number)
-	Edition.wave(hand, w, h, REBATE, function(x, pitch, top)
-		panel(p, "Glaze", x, (top - h) / 2, 0, pitch - SEAM, top, LEAF, P.Celadon)
-		disc(p, x, top - h / 2 + pitch / 2, 0, pitch - SEAM, P.Ceramic)
-	end)
-end
-
--- A brass balance with a dark lacquer weight and a stepped counterweight.
-local function mobile(p: Panel, w: number, h: number, hand: number)
-	local size = math.min(w, h)
-	local y = h / 4
-	panel(p, "Beam", 0, y, 0, w * 0.87, LINE, LEAF, P.Brass)
-	for _, side in BOTH do
-		local x, drop, length = Edition.weight(w, h, side, hand, LINE)
-		panel(p, "Wire", x, y - (length + LINE) / 2, 0, LEAF, length, LEAF, P.Fin)
-		if side == hand then
-			disc(p, x, drop - size / 6, 0, size / 3, P.Lacquer)
-			disc(p, x, drop - size / 6, 1, size / 7, P.Brass)
-		else
-			for i = 1, 3 do
-				local step = size / 18
-				panel(p, NAMES.strip, x, drop - step * (i - 0.5), 0, i * step * 2, step, LEAF, P.TealVelvet)
-			end
-		end
-	end
-end
-
 -- West vista: moon above water, flanked by a pair of tapering reed beds.
 local function moon(p: Panel, w: number, h: number, hand: number)
 	local x, y, size = Edition.moon(w, h, hand)
@@ -142,11 +97,11 @@ local function moon(p: Panel, w: number, h: number, hand: number)
 end
 
 local ART = table.freeze({
-	ink = table.freeze({ draw = ink, ground = P.Ceramic, lining = P.OatmealLinen }),
-	tiles = table.freeze({ draw = tiles, ground = P.TealVelvet, lining = P.Oak }),
-	weave = table.freeze({ draw = weave, ground = P.CharcoalWool, lining = P.Oak }),
-	mobile = table.freeze({ draw = mobile, ground = P.OatmealLinen, lining = P.Walnut }),
-	moon = table.freeze({ draw = moon, ground = P.Lacquer, lining = P.Walnut }),
+	ink = table.freeze({ ground = P.Ceramic, lining = P.OatmealLinen }),
+	panorama = table.freeze({ ground = P.TealVelvet, lining = P.Oak }),
+	diptych = table.freeze({ ground = P.CharcoalWool, lining = P.Oak }),
+	scroll = table.freeze({ ground = P.OatmealLinen, lining = P.Walnut }),
+	moon = table.freeze({ ground = P.Lacquer, lining = P.Walnut }),
 })
 
 local function lining(p: Panel, bay: Bay)
@@ -196,30 +151,98 @@ local function frame(p: Panel, bay: Bay, paper: Edition.Paper)
 	panel(p, "Fillet", x, bay.centre, LINING + LINE, w - SEAM, h - SEAM, LEAF, P.Brass)
 	w, h = w - 2 * REBATE, h - 2 * REBATE
 	local art = ART[bay.medium]
-	panel(p, "Mat", x, bay.centre, MAT_BACK, w, h, LEAF, art.ground)
-	art.draw(surface(p, bay, paper), paper.w, paper.h, paper.hand)
+	panel(p, MAT, x, bay.centre, MAT_BACK, w, h, LEAF, art.ground)
+	if bay.medium == "ink" then
+		ink(surface(p, bay, paper), paper.w, paper.h, paper.hand)
+	elseif bay.medium == "moon" then
+		moon(surface(p, bay, paper), paper.w, paper.h, paper.hand)
+	end
 end
 
-local function refine(parent: Instance)
-	assert(#parent:GetChildren() == 0, "ResidenceGallery.refine requires an empty folder")
+local function paint(mat: Panel, bay: Bay, paper: Edition.Paper)
+	local stock = Edition.stock(bay, LEAF)
+	for _, mark in Edition.marks(bay, paper, LEAF) do
+		local pose = CFrame.new(mark.x / M, mark.y / M, (mark.layer + 0.5) * stock / M)
+		local size = Vector3.new(mark.w, mark.h, stock)
+		local part: BasePart
+		if mark.rise ~= 0 then
+			part = Instance.new("WedgePart")
+			pose *= CFrame.Angles(0, mark.rise * math.pi / 2, 0)
+			size = Vector3.new(stock, mark.h, mark.w)
+		else
+			local piece = Instance.new("Part")
+			if mark.round then
+				piece.Shape = Enum.PartType.Cylinder
+				pose *= CFrame.Angles(0, math.pi / 2, 0)
+				size = Vector3.new(stock, mark.h, mark.w)
+			else
+				pose *= CFrame.Angles(0, 0, mark.angle)
+			end
+			part = piece
+		end
+		mount(mat, mark.name, part, size, pose, P[mark.colour])
+	end
+end
+type Setting = { mats: { BasePart }, cuts: { BasePart } }
+local function survey(parent: Instance, bay: Bay, index: number, replace: boolean): Setting
+	local model = assert(parent:FindFirstChild(bay.name), bay.name)
+	local mats: { BasePart } = {}
+	local cuts: { BasePart } = {}
+	local expected = Edition.inventory(bay, REBATE)
+	for _, piece in model:GetChildren() do
+		if not piece:IsA("BasePart") then
+			continue
+		end
+		if piece.Name == MAT then
+			table.insert(mats, piece)
+		elseif expected[piece.Name] ~= nil and (piece.Name ~= NAMES.strip or piece.Size.X * M < bay.width) then
+			expected[piece.Name] -= 1
+			table.insert(cuts, piece)
+		end
+	end
+	for name, count in expected do
+		if replace then
+			assert(count == 0, bay.name .. " " .. name)
+		end
+	end
+	assert(replace or #cuts == 0, bay.name)
+	local papers = Edition.papers(bay, index, REBATE)
+	assert(#mats == #papers, bay.name)
+	if #mats == 2 and mats[1].CFrame:PointToObjectSpace(mats[2].Position).X < 0 then
+		mats[1], mats[2] = mats[2], mats[1]
+	end
+	for i, mat in mats do
+		local size = Vector3.new(papers[i].w + REBATE, papers[i].h + REBATE, LEAF)
+		assert((mat.Size * M - size).Magnitude <= D.JOINT_TOL * M, bay.name)
+	end
+	return { mats = mats, cuts = cuts }
+end
+local function hang(parent: Instance, backup: Instance?)
+	assert(parent:FindFirstChild(EDITION) == nil, EDITION)
+	local settings: { Setting } = {}
+	for i, bay in Plan.bays do
+		settings[i] = survey(parent, bay, i, backup ~= nil)
+	end
+	local edition = Kit.folder(parent, EDITION)
 	for index, bay in Plan.bays do
+		local setting = settings[index]
 		local m, flush = Kit.chunk(bay.name)
-		local p = { parent = m, origin = N.cf(bay.u, bay.v, 0, bay.yaw) }
-		for _, paper in Edition.papers(bay, index, REBATE) do
-			local mat = surface(p, bay, paper)
-			for _, mark in Edition.marks(bay, paper, LEAF, LINE, REBATE) do
-				local finish = P[mark.colour]
-				if mark.round then
-					disc(mat, mark.x, mark.y, mark.layer, mark.w, finish, mark.name)
-				else
-					local pose = CFrame.new(mark.x / M, mark.y / M, (mark.layer + 0.5) * LEAF / M)
-						* CFrame.Angles(0, 0, mark.angle)
-					mount(mat, mark.name, Instance.new("Part"), Vector3.new(mark.w, mark.h, LEAF), pose, finish)
-				end
+		for i, paper in Edition.papers(bay, index, REBATE) do
+			local mat = setting.mats[i]
+			paint({ parent = m, origin = mat.CFrame * CFrame.new(0, 0, mat.Size.Z / 2) }, bay, paper)
+		end
+		if backup ~= nil and #setting.cuts > 0 then
+			local folder = Kit.folder(backup, bay.name)
+			for _, piece in setting.cuts do
+				piece.Parent = folder
 			end
 		end
-		flush(parent)
+		flush(edition)
 	end
+end
+local function rehang(parent: Instance, backup: Instance)
+	assert(#backup:GetChildren() == 0, backup.Name)
+	hang(parent, backup)
 end
 
 local function build(parent: Instance)
@@ -236,7 +259,7 @@ local function build(parent: Instance)
 		end
 		flush(parent)
 	end
-	refine(Kit.folder(parent, EDITION))
+	hang(parent, nil)
 end
 
-return table.freeze({ build = build, refine = refine, edition = EDITION })
+return table.freeze({ build = build, rehang = rehang, edition = EDITION })
