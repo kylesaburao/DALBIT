@@ -1,0 +1,19 @@
+# Brief 92, Private Residence 1
+
+1. “Begin construction of the apartment described in /Users/kyle/Desktop/apartment”
+   The [R031 source package](../detail-notes/92/gust_residence_r031_source_package.zip)
+   contains the full brief, geometry, schedule, six drawings and their source.
+2. “Use Astra 6.3 high for physical construction implementation in ROBLOX”
+3. “Only MOONLIGHT.” No test place is assigned. Never change HttpEnabled,
+   never load code over HTTP. Preserve Palette, Finish and Lighting.
+4. “Treat the plan documents as designed by a lower tier LLM. Astra agents are free to do further planning and elaboration.”
+5. “Apartment should go one full tier higher for a higher view.”
+   This selects the third upper GUST tier, one above the proposed second
+   tier at world Y 224. Verify its actual limits against GUST.
+6. “Six lifts use the existing house lists with a landing aligned to the apartment. Floor is called "Private Residence 1"”
+   The six house lifts serve the upper-grid landing. Keep NARAE intact.
+
+Start with the physical floor, columns and three-storey hall including
+the arrival core, wraparound balcony and both stairs. Reserve the internal
+lift, pool, escape and service spaces. Keep live access separate until
+the construction is ready for passengers.
