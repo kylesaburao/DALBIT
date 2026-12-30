@@ -1,14 +1,10 @@
 --!strict
 -- Run from the repository root: luau studio/npc/tests/data_centre_work_idle.luau
-local Idle = require("../DataCentreWorkIdle")
-local Gait = require("../NpcGait")
+local Idle = require("../client/DataCentreWorkIdle")
 
-assert(Idle.active(Gait.Track.Idle, false), "stationary worker should hold the pose")
-assert(not Idle.active(Gait.Track.Idle, true), "work gesture owns the arms and gaze")
-assert(not Idle.active(nil, false), "no base during a whole-body action")
-for _, gait in { Gait.Track.Walk, Gait.Track.Run, Gait.Track.Sit } do
-	assert(not Idle.active(gait, false), "unexpected pose over " .. gait)
-end
+assert(Idle.active(true, false), "stationary worker should hold the pose")
+assert(not Idle.active(true, true), "work gesture owns the arms and gaze")
+assert(not Idle.active(false, false), "moving or acting should release the pose")
 
 local waist, neck, shoulder, elbow = Idle.angles(0, 0)
 local inhaled, compensated, arm, bend = Idle.angles(0, math.pi / 2)

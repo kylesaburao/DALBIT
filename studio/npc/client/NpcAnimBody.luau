@@ -259,7 +259,10 @@ local function workIdle(body: Body, phase: number): boolean
 			local now = body.workTime
 			if
 				now == nil
-				or not Idle.active(NpcAnimBase.playing(body.base), NpcAnimSlotRun.live(body.slots[SLOT.Shot]))
+				or not Idle.active(
+					NpcAnimBase.playing(body.base) == NpcGait.Track.Idle,
+					NpcAnimSlotRun.live(body.slots[SLOT.Shot])
+				)
 			then
 				return
 			end

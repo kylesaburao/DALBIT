@@ -108,7 +108,10 @@ end
 
 local function start(parent: Instance, round: Rounds.Round)
 	local Physics = require("./DataCentreStaffPhysics")
-	local Idle = require("./DataCentreWorkIdle")
+	local replicated = game:GetService("ReplicatedStorage")
+	type IdleApi = typeof(require(replicated.DalbitNpcs.DataCentreWorkIdle))
+	local NPCS, WORK_IDLE = "DalbitNpcs", "DataCentreWorkIdle"
+	local Idle = require(replicated:WaitForChild(NPCS):WaitForChild(WORK_IDLE)) :: IdleApi
 	local retry = cfg.BuildRetry
 	local function alive(): boolean
 		return parent:IsDescendantOf(workspace)
