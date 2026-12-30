@@ -6,7 +6,7 @@ DataCentre/Lights count 476 checksum 553644562
 DataCentre/Network count 8121 checksum 207162653
 DataCentre/Partitions count 6927 checksum 329426199
 DataCentre/Racks count 52737 checksum 123672689
-DataCentre/Rooms count 3307 checksum 257263539
+DataCentre/Rooms count 3475 checksum 153933851
 EastWing count 150 checksum 333893848
 EastWing/Dining count 5727 checksum 692816623
 EastWing/Dining/Props count 805 checksum 254084837
@@ -63,4 +63,4 @@ Sound count 759 checksum 910670000
 Spawn count 1 checksum 987536881
 Stair count 56 checksum 656255950
 Structure count 387 checksum 314928148
-(total) count 137884 checksum 622830690
+(total) count 138052 checksum 46502868
