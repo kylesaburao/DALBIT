@@ -11,7 +11,7 @@ local openings = require("../Build/ResidenceDoorsPlan").make()
 local R = Rooms.byId
 local scale = Rooms.doorMin / House.CLEAR_AISLE
 -- Only the pool edges and service reserves are used below.
-local layout = Layout.make(House, scale, { GroundY = 0, Arrival = 0, OriginX = 0, OriginY = 0, Domestic = R.H01 })
+local layout = Layout.make(House, scale, { GroundY = 0, Arrival = 0, OriginX = 0, OriginY = 0, WestInfill = R.H01 })
 local deck = Utility.deck(layout.Pool.u0, layout.Pool.u1)
 local half = Rooms.wall / 2
 

@@ -7,7 +7,7 @@ local Tower = require("./DataCentreLayout")
 
 export type Pier = { u: number, v: number, r: number, name: string }
 export type Reserve = { u0: number, v0: number, u1: number, v1: number }
-export type Residence = { GroundY: number, Arrival: number, Domestic: Reserve, OriginX: number, OriginY: number }
+export type Residence = { GroundY: number, Arrival: number, WestInfill: Reserve, OriginX: number, OriginY: number }
 export type House = {
 	CORE: { number },
 	CORE_WALL: number,
@@ -136,8 +136,7 @@ local function make(plan: House, metresPerStud: number, residence: Residence)
 			pierTop = 1.65,
 			stringDepth = 0.7,
 		}),
-		Domestic = residence.Domestic,
-		DomesticTop = ART_TOP, -- cover the upper car roof at the art termination line
+		WestInfill = residence.WestInfill,
 		Pool = reserve(-55, -32.5, -35, -29),
 		PoolDepth = 1.25,
 		Service = reserve(-11.2, -28, -3, -23.6), -- H01 receiving

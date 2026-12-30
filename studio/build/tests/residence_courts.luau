@@ -12,7 +12,7 @@ local layout = require("../Build/ResidenceLayout").make(require("../Plan"), 1, {
 	Arrival = 0,
 	OriginX = 0,
 	OriginY = 0,
-	Domestic = R.H01,
+	WestInfill = R.H01,
 })
 local aisle = Rooms.doorMin
 local primary = 2 * aisle

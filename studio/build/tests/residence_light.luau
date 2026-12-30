@@ -10,13 +10,13 @@ local Bed = require("../Build/ResidencePrivatePlan").bed
 local Plan = require("../Plan")
 local Layout = require("../Build/ResidenceLayout")
 local scale = Rooms.doorMin / Plan.CLEAR_AISLE
--- R031 section datum. Origin and domestic shaft are unused by the fixture plan.
+-- R031 section datum. Origin and west floor joint are unused by the fixture plan.
 local l = Layout.make(Plan, scale, {
 	GroundY = 0,
 	OriginX = 0,
 	OriginY = 0,
 	Arrival = 4,
-	Domestic = Rooms.byId.H01,
+	WestInfill = Rooms.byId.H01,
 })
 local lines = Shell.make()
 local R = Rooms.byId

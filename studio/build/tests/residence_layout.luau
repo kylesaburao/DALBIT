@@ -36,7 +36,8 @@ near(ring.halfV - core.halfV, 2, "side walk")
 near(stair.footU - ring.halfU, 7.8, "stair projection")
 assert(stair.landingStartU > ring.halfU and stair.landingEndU < stair.footU, "stair landing")
 assert(stair.clearHalfV * 2 >= plan.CLEAR_PRIMARY * scale and stair.clearHalfV < stair.halfV, "primary stair")
-assert(layout.Domestic.u1 < -ring.halfU and layout.Domestic.v1 < -stair.halfV, "west domestic lift")
+local joint = layout.WestInfill
+assert(joint.u1 < -ring.halfU and joint.v1 < -stair.halfV, "west floor joint crosses the balcony or stairs")
 local pool = layout.Pool
 near((pool.u1 - pool.u0) * (pool.v1 - pool.v0) * layout.PoolDepth, 87.5, "pool volume")
 assert(#layout.Piers == #Survey.grid.U * #Survey.grid.V, "pier count")

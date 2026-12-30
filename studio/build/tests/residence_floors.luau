@@ -11,7 +11,7 @@ local layout = Layout.make(require("../Plan"), 1, {
 	Arrival = 0,
 	OriginX = 0,
 	OriginY = 0,
-	Domestic = R.H01,
+	WestInfill = R.H01,
 })
 local schedule = Plan.make(layout.Pool, layout.Piers)
 type Piece = Plan.Piece

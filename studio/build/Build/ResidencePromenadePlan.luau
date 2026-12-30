@@ -126,8 +126,7 @@ local function fitted(name: string, u: number, v: number, yaw: number, width: nu
 end
 
 local function hall(groups: { Setting }, l: Layout.Layout)
-	-- Behind the west lift, shorten and move out the seat to leave both
-	-- the landing and the back of the shaft accessible. The three deeper
+	-- The short bench leaves the west landing clear. The three deeper
 	-- rugs stop before the portrait mounts and the planted bays.
 	local v = l.Stair.halfV + Rooms.doorMin + 1.57
 	local x = grid.U[3]

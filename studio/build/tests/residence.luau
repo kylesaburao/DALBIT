@@ -13,7 +13,7 @@
 --     studio/build/Build/ResidenceSocialDecor.luau \
 --     studio/build/Build/ResidencePrivateDetails.luau studio/build/Build/ResidencePrivate.luau \
 --     studio/build/Build/ResidenceSocial.luau studio/build/Build/ResidenceServicesWellness.luau \
---     studio/build/Build/ResidenceServices.luau studio/build/Build/ResidenceLifts.luau \
+--     studio/build/Build/ResidenceServices.luau \
 --     studio/build/Build/ResidenceFloors.luau studio/build/Build/ResidenceWalls.luau \
 --     studio/build/Build/ResidenceCeilings.luau studio/build/Build/ResidenceGallery.luau \
 --     studio/build/Build/ResidenceCourts.luau studio/build/Build/ResidenceUtility.luau \
@@ -84,7 +84,6 @@ for index, name in
 		"ResidenceSocial",
 		"ResidenceServicesWellness",
 		"ResidenceServices",
-		"ResidenceLifts",
 		"ResidenceFloors",
 		"ResidenceWalls",
 		"ResidenceCeilings",
@@ -139,7 +138,6 @@ checkGroups(root, {
 	PRIVATE,
 	"Social",
 	SERVICES,
-	Kit.Residence.Lifts,
 	DETAIL,
 	DOORS,
 	JOINERY,

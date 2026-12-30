@@ -12,8 +12,8 @@ local Settings = require("../Build/ResidencePromenadePlan")
 local R = Rooms.byId
 local scale = Rooms.doorMin / Plan.CLEAR_AISLE
 local aisle, primary = Plan.CLEAR_AISLE * scale, Plan.CLEAR_PRIMARY * scale
--- The larger west landing reserve below includes the entire lift.
-local l = Layout.make(Plan, scale, { GroundY = 0, Arrival = 0, OriginX = 0, OriginY = 0, Domestic = R.H01 })
+-- Only horizontal dimensions enter the furniture clearances.
+local l = Layout.make(Plan, scale, { GroundY = 0, Arrival = 0, OriginX = 0, OriginY = 0, WestInfill = R.H01 })
 local lines = Shell.make()
 local groups = Settings.make(l)
 type Box = Layout.Reserve
@@ -48,7 +48,7 @@ local function passages(name: string, b: Box, fitted: boolean)
 		end
 	elseif u < hallU and v < hallV and u + v < hallU + l.Hall[4][2] then
 		-- Keep the chairs under the high lanterns, clear of stairs,
-		-- landing guards, west shaft, trees and all four portrait walls.
+		-- landing guards, the west crossing, trees and all four portrait walls.
 		assert(v >= l.Stair.halfV + aisle, name)
 		local reserve = l.Ring.halfU + if b.u1 < 0 and b.v1 < 0 then primary else 0
 		assert(u >= reserve + aisle, name .. " landing")
