@@ -143,3 +143,7 @@ No Play, duplicate builds, unrelated system changes, save or publication.
     “Just make it a solid wall, and place a TV on the wall on the couch side”
     Close the wide opening facing the guest sofa with a finished wall.
     Mount a television facing the sofa and preserve access to both rooms.
+31. “Remove the elevator from the grand hall”
+    “Yes, removethe small lift”
+    Remove the domestic shuttle and its bridge. Close the pit and
+    complete the balcony guard. Keep both stairs and all six house lifts.
