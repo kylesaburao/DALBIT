@@ -4,7 +4,6 @@
 --     studio/build/Build/Facade.luau studio/build/Build/Common.luau \
 --     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau \
 --     studio/build/Build/Surfaces.luau studio/build/Build/Walls.luau \
---     studio/build/Build/Fitout.luau studio/build/Build/Circulation.luau \
 --     studio/build/Build/ResidenceFrame.luau studio/build/Build/ResidenceCore.luau \
 --     studio/build/Build/ResidenceSteps.luau studio/build/Build/ResidenceShellSkin.luau \
 --     studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceFurniture.luau \
@@ -18,16 +17,34 @@
 --     studio/build/Build/ResidenceCeilings.luau studio/build/Build/ResidenceGallery.luau \
 --     studio/build/Build/ResidenceCourts.luau studio/build/Build/ResidenceUtility.luau \
 --     studio/build/Build/ResidenceLights.luau \
---     studio/build/Build/ResidenceDetail.luau studio/build/Build/Residence.luau
+--     studio/build/Build/ResidenceDetail.luau studio/build/Build/ResidenceDoors.luau \
+--     studio/build/Build/ResidencePromenade.luau studio/build/Build/ResidencePerimeter.luau \
+--     studio/build/Build/ResidenceSuites.luau studio/build/Build/ResidenceEntertaining.luau \
+--     studio/build/Build/ResidenceAmenities.luau studio/build/Build/ResidenceJoinery.luau \
+--     studio/build/Build/ResidenceEnsuite.luau studio/build/Build/ResidenceFacade.luau \
+--     studio/build/Build/Residence.luau
 local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
+local Door = require("../../services/ReplicatedStorage/DalbitShared/ResidenceDoor")
+local DoorsPlan = require("../Build/ResidenceDoorsPlan")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
 local modules: { [string]: unknown } = {
 	["../Kit"] = Kit,
+	["../ResidenceDoor"] = Door,
 	Kit = Kit,
 	BuildNames = require("../BuildNames"),
 	ResidenceRooms = require("../Build/ResidenceRooms"),
+	ResidenceArtFiguresPlan = require("../Build/ResidenceArtFiguresPlan"),
+	ResidenceGalleryEdition = require("../Build/ResidenceGalleryEdition"),
+	ResidenceDoorsPlan = DoorsPlan,
+	ResidenceEnsuitePlan = require("../Build/ResidenceEnsuitePlan"),
+	ResidenceFacadePlan = require("../Build/ResidenceFacadePlan"),
+	ResidencePromenadePlan = require("../Build/ResidencePromenadePlan"),
+	ResidencePerimeterPlan = require("../Build/ResidencePerimeterPlan"),
+	ResidenceSuitesPlan = require("../Build/ResidenceSuitesPlan"),
+	ResidenceEntertainingPlan = require("../Build/ResidenceEntertainingPlan"),
+	ResidenceAmenitiesPlan = require("../Build/ResidenceAmenitiesPlan"),
 	ResidenceShellPlan = require("../Build/ResidenceShellPlan"),
 	ResidencePrivatePlan = require("../Build/ResidencePrivatePlan"),
 	ResidenceSocialPlan = require("../Build/ResidenceSocialPlan"),
@@ -39,15 +56,12 @@ local modules: { [string]: unknown } = {
 	ResidenceUtilityPlan = require("../Build/ResidenceUtilityPlan"),
 	ResidenceLightPlan = require("../Build/ResidenceLightPlan"),
 	ResidenceNative = N,
-	Stair = {},
 }
 local sources = { select(6, ...) }
 for index, name in
 	{
 		"Surfaces",
 		"Walls",
-		"Fitout",
-		"Circulation",
 		"ResidenceFrame",
 		"ResidenceCore",
 		"ResidenceSteps",
@@ -73,6 +87,15 @@ for index, name in
 		"ResidenceUtility",
 		"ResidenceLights",
 		"ResidenceDetail",
+		"ResidenceDoors",
+		"ResidencePromenade",
+		"ResidencePerimeter",
+		"ResidenceSuites",
+		"ResidenceEntertaining",
+		"ResidenceAmenities",
+		"ResidenceJoinery",
+		"ResidenceEnsuite",
+		"ResidenceFacade",
 		"Residence",
 	}
 do
@@ -84,37 +107,103 @@ local root: Folder = Residence.build(stage)
 assert(root.Name == Kit.Residence.Root and root:IsA("Folder") and root.Parent == stage, "isolated residence")
 assert(#stage:GetChildren() == 1, "unexpected output beside residence")
 
+local function checkGroup(parent: Instance, name: string)
+	local group = parent:FindFirstChild(name)
+	assert(group ~= nil and group:IsA("Folder") and #group:GetChildren() > 0, parent:GetFullName() .. "." .. name)
+end
+
 local function checkGroups(parent: Instance, groups: { string })
 	assert(#parent:GetChildren() == #groups, parent:GetFullName() .. " group count")
 	for _, name in groups do
-		local group = parent:FindFirstChild(name)
-		assert(group ~= nil and group:IsA("Folder") and #group:GetChildren() > 0, parent:GetFullName() .. "." .. name)
+		checkGroup(parent, name)
 	end
 end
 
 local DETAIL, SERVICES = "Detail", "Services"
+local DOORS, JOINERY = "Doors", "Joinery"
+local PRIVATE = "Private"
 checkGroups(root, {
 	"Frame",
 	Kit.Residence.Core,
 	"Steps",
 	"Shell",
 	"Art",
-	"Private",
+	PRIVATE,
 	"Social",
 	SERVICES,
 	Kit.Residence.Lifts,
 	DETAIL,
+	DOORS,
+	JOINERY,
+	"Facade",
 })
 checkGroups(
 	assert(root:FindFirstChild(DETAIL)),
 	{ "Floors", "Walls", "Ceilings", "Gallery", "Courts", SERVICES, "Lighting" }
 )
+checkGroups(assert(root:FindFirstChild(JOINERY)), { "Promenade", "Perimeter", "Suites", "Entertaining", "Amenities" })
+checkGroup(assert(root:FindFirstChild(PRIVATE)), "Ensuite")
+
+local plan, scale = N.Plan, N.MetresPerStud
+local tol = Kit.Detail.JOINT_TOL * scale
+
+-- The client translates each model along sensor X. Even the projecting
+-- hardware must disappear behind the jamb at full stroke.
+local function checkLeaf(sensor: BasePart, leaf: Model, expected: DoorsPlan.Leaf)
+	local pivot = assert(leaf.PrimaryPart, leaf:GetFullName())
+	local closed = leaf:GetAttribute(Door.Closed)
+	local travel = leaf:GetAttribute(Door.Travel)
+	local relative = sensor.CFrame:ToObjectSpace(pivot.CFrame)
+	assert(closed == relative, leaf:GetFullName() .. " closed pose")
+	assert(math.abs(relative.Position.X * scale - expected.x) <= tol, leaf:GetFullName() .. " closed position")
+	assert(math.abs(-relative.Position.Z * scale - expected.offset) <= tol, leaf:GetFullName() .. " track")
+	assert(
+		type(travel) == "number" and math.abs(travel * scale - expected.travel) <= tol,
+		leaf:GetFullName() .. " travel"
+	)
+	for _, p in leaf:GetDescendants() do
+		if p:IsA("BasePart") then
+			assert(not p.CanCollide, p:GetFullName())
+			local frame = sensor.CFrame:ToObjectSpace(p.CFrame)
+			local size = p.Size
+			local width = math.abs(frame.RightVector.X) * size.X
+				+ math.abs(frame.UpVector.X) * size.Y
+				+ math.abs(frame.LookVector.X) * size.Z
+			local clear = math.abs(frame.Position.X + travel) - width / 2
+			assert(clear >= sensor.Size.X / 2 - Kit.Detail.JOINT_TOL, p:GetFullName() .. " blocks open door")
+		end
+	end
+end
+
+local openings = DoorsPlan.make()
+local portals = assert(root:FindFirstChild(DOORS)):GetChildren()
+assert(#portals == #openings, "missing pocket doors")
+for i, portal in portals do
+	assert(portal:IsA("Model") and portal:HasTag(Door.Tag), portal:GetFullName())
+	assert(tostring(portal.ModelStreamingMode) == "Enum.ModelStreamingMode.Atomic", portal.Name)
+	local sensor = assert(portal.PrimaryPart, portal.Name)
+	local opening = openings[i]
+	local yaw = math.deg(math.atan2(opening.dv, opening.du))
+	local offset = N.cf(opening.u, opening.v, 0, yaw):ToObjectSpace(sensor.CFrame)
+	assert(math.abs(offset.Position.X) * scale <= tol and math.abs(offset.Position.Z) * scale <= tol, portal.Name)
+	assert(math.abs(offset.RightVector.X - 1) <= tol and not sensor.CanCollide, portal.Name)
+	assert(math.abs(sensor.Size.X * scale - opening.width) <= tol, portal.Name)
+	assert(math.abs(sensor.Size.Z - Door.Depth) <= Kit.Detail.JOINT_TOL, portal.Name .. " approach depth")
+	local leaves = 0
+	for _, child in portal:GetChildren() do
+		if child:IsA("Model") then
+			leaves += 1
+			local expected = assert(opening.leaves[leaves], portal.Name)
+			checkLeaf(sensor, child, expected)
+		end
+	end
+	assert(leaves == #opening.leaves and leaves > 0, portal.Name .. " leaf count")
+end
+print("PASS residence pocket doors", #portals)
 
 -- Sweep the grid-aligned walk surfaces and obstructions through both portals
 -- and flights. Cut at each box edge so a gap cannot hide between samples.
 -- The mock omits fromMatrix rotations on mitres and sloped stringers.
-local plan, scale = N.Plan, N.MetresPerStud
-local tol = Kit.Detail.JOINT_TOL * scale
 local aisle = plan.Core.portalHalfV
 assert(2 * aisle >= Kit.Plan.CLEAR_AISLE * scale, "portal narrower than house aisle")
 local head = Kit.Plan.AVATAR_H * scale
@@ -151,8 +240,10 @@ local function project(part: BasePart)
 end
 
 local parts, locks = 0, 0
+local SIGN_PLATES = table.freeze({ Directory = true, Legend = true })
 for _, part in root:GetDescendants() do
 	if part:IsA("BasePart") then
+		assert(not SIGN_PLATES[part.Name], part:GetFullName())
 		local structural = part:GetAttribute(Kit.STRUCTURAL) == true
 		assert(part.Anchored and part.Locked == structural, part:GetFullName())
 		parts += 1
@@ -164,6 +255,7 @@ for _, part in root:GetDescendants() do
 		end
 	else
 		assert(not part:IsA("LuaSourceContainer"), part:GetFullName())
+		assert(not part:IsA("TextLabel") and not part:IsA("SurfaceGui"), part:GetFullName())
 	end
 end
 assert(locks > 0, "no structure")
