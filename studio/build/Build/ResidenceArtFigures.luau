@@ -22,27 +22,35 @@ type Inlay = {
 
 -- Z toward the broad edge of each triangular return, Y toward the narrow
 -- end. The wedge's local X is normal to the artwork.
-local function cuts(leaf: (string, Vector3, CFrame, N.Finish) -> ()): Inlay
+type Stock = (number, number) -> (number, number)
+local function stock(thickness: number, layer: number): (number, number)
+	return layer * thickness, thickness
+end
+
+local function cuts(leaf: (string, Vector3, CFrame, N.Finish) -> (), plane: Stock): Inlay
 	local function line(layer: number, x: number, h: number, a: number, b: number, width: number, finish: N.Finish)
 		local dx, dy = a - x, b - h
-		local pose = CFrame.new((a + x) / (2 * M), (h + b) / (2 * M), -layer * LEAF / M)
+		local depth, gauge = plane(LEAF, layer)
+		local pose = CFrame.new((a + x) / (2 * M), (h + b) / (2 * M), -depth / M)
 			* CFrame.Angles(0, 0, math.atan2(dy, dx))
-		leaf("Fillet", Vector3.new(math.sqrt(dx * dx + dy * dy), width, LEAF), pose, finish)
+		leaf("Fillet", Vector3.new(math.sqrt(dx * dx + dy * dy), width, gauge), pose, finish)
 	end
 	local function disc(layer: number, x: number, h: number, radius: number, finish: N.Finish)
-		local pose = CFrame.new(x / M, h / M, -layer * LEAF / M) * CFrame.Angles(0, math.pi / 2, 0)
-		leaf(MEDALLION, Vector3.new(LEAF, radius * 2, radius * 2), pose, finish)
+		local depth, gauge = plane(LEAF, layer)
+		local pose = CFrame.new(x / M, h / M, -depth / M) * CFrame.Angles(0, math.pi / 2, 0)
+		leaf(MEDALLION, Vector3.new(gauge, radius * 2, radius * 2), pose, finish)
 	end
 	local function sheet(layer: number, profile: Profile, finish: N.Finish)
+		local depth, gauge = plane(LEAF, layer)
 		for i = 2, #profile do
 			local a, b = profile[i - 1], profile[i]
 			local bottom, top = a[1], b[1]
 			local left, right = math.max(a[2], b[2]), math.min(a[3], b[3])
 			local function centre(x: number)
-				return CFrame.new(x / M, (bottom + top) / (2 * M), -layer * LEAF / M)
+				return CFrame.new(x / M, (bottom + top) / (2 * M), -depth / M)
 			end
 			if right > left then
-				local size = Vector3.new(right - left, top - bottom, LEAF)
+				local size = Vector3.new(right - left, top - bottom, gauge)
 				leaf(GARMENT, size, centre((left + right) / 2), finish)
 			end
 			for side = 2, 3 do
@@ -51,7 +59,7 @@ local function cuts(leaf: (string, Vector3, CFrame, N.Finish) -> ()): Inlay
 					local yaw = if side == 2 then math.pi / 2 else -math.pi / 2
 					local topWide = if side == 2 then b[side] < a[side] else b[side] > a[side]
 					local pose = centre((a[side] + b[side]) / 2) * CFrame.Angles(0, yaw, if topWide then math.pi else 0)
-					leaf(SILHOUETTE, Vector3.new(LEAF, top - bottom, width), pose, finish)
+					leaf(SILHOUETTE, Vector3.new(gauge, top - bottom, width), pose, finish)
 				end
 			end
 		end
@@ -59,7 +67,7 @@ local function cuts(leaf: (string, Vector3, CFrame, N.Finish) -> ()): Inlay
 	return { sheet = sheet, disc = disc, line = line }
 end
 
-local function inlay(m: Model, frame: CFrame): Inlay
+local function inlay(m: Model, frame: CFrame, plane: Stock): Inlay
 	return cuts(function(name, size, pose, finish)
 		local part: BasePart = if name == SILHOUETTE then Instance.new("WedgePart") else Instance.new("Part")
 		if part:IsA("Part") and name == MEDALLION then
@@ -70,7 +78,7 @@ local function inlay(m: Model, frame: CFrame): Inlay
 		part.CFrame = frame * pose
 		N.Kit.finish(part, finish, DECOR)
 		part.Parent = m
-	end)
+	end, plane)
 end
 
 local function halo(p: Inlay)
@@ -159,11 +167,10 @@ end
 
 local SERIES = table.freeze({ suit, skirt, coat, jacket })
 
-local function embellish(m: Model, frame: CFrame, index: number)
-	Cities.build(m, frame, index)
+local function drawInlay(m: Model, frame: CFrame, index: number)
 	local detail = Instance.new("Model")
 	detail.Name = Drawing.names.inlay
-	local p = inlay(detail, frame)
+	local p = inlay(detail, frame, Drawing.depth)
 	Drawing.draw(index, {
 		line = function(layer, x, h, a, b, width, ink)
 			p.line(layer, x, h, a, b, width, P[ink])
@@ -178,8 +185,13 @@ local function embellish(m: Model, frame: CFrame, index: number)
 	detail.Parent = m
 end
 
+local function embellish(m: Model, frame: CFrame, index: number)
+	Cities.build(m, frame, index)
+	drawInlay(m, frame, index)
+end
+
 local function build(m: Model, frame: CFrame, index: number)
-	local p = inlay(m, frame)
+	local p = inlay(m, frame, stock)
 	halo(p)
 	SERIES[index](p)
 	embellish(m, frame, index)
@@ -221,23 +233,28 @@ local function survey(figure: Model, frame: CFrame, index: number): { BasePart }
 			end
 			assert(match ~= nil and table.find(removed, match) == nil, Drawing.titles[index] .. " missing " .. name)
 			table.insert(removed, match)
-		end),
+		end, stock),
 		index
 	)
 	return removed
 end
 
+local function installed(parent: Instance, title: string): (Model, CFrame)
+	local panel = assert(parent:FindFirstChild(title), title)
+	local figure = panel:FindFirstChild(Drawing.names.portrait)
+	local opal = panel:FindFirstChild(Drawing.names.opal)
+	assert(figure ~= nil and figure:IsA("Model") and opal ~= nil and opal:IsA("BasePart"), title .. " incomplete")
+	local drop = opal.Size.Y / 2 + N.Plan.Core.baseTop / M
+	return figure, opal.CFrame * CFrame.new(0, -drop, -opal.Size.Z / 2 - LEAF / M)
+end
+
+local ARCHIVE = "ResidenceArtFigures: expected empty archive"
 local function refine(parent: Instance, backup: Instance)
-	assert(#backup:GetChildren() == 0, "ResidenceArtFigures: expected empty archive")
+	assert(#backup:GetChildren() == 0, ARCHIVE)
 	local panels: { { portrait: Model, frame: CFrame, removed: { BasePart } } } = {}
 	for i, title in Drawing.titles do
-		local panel = assert(parent:FindFirstChild(title), title)
-		local figure = panel:FindFirstChild(Drawing.names.portrait)
-		local opal = panel:FindFirstChild(Drawing.names.opal)
-		assert(figure ~= nil and figure:IsA("Model") and opal ~= nil and opal:IsA("BasePart"), title .. " incomplete")
+		local figure, frame = installed(parent, title)
 		assert(figure:FindFirstChild(Drawing.names.inlay) == nil, title .. " already refined")
-		local drop = opal.Size.Y / 2 + N.Plan.Core.baseTop / M
-		local frame = opal.CFrame * CFrame.new(0, -drop, -opal.Size.Z / 2 - LEAF / M)
 		panels[i] = { portrait = figure, frame = frame, removed = survey(figure, frame, i) }
 	end
 	for index, panel in panels do
@@ -248,9 +265,42 @@ local function refine(parent: Instance, backup: Instance)
 	end
 end
 
+local EDITION = table.freeze({ 201, 221, 191, 220 })
+local function replace(parent: Instance, backup: Instance)
+	assert(#backup:GetChildren() == 0, ARCHIVE)
+	local panels: { { portrait: Model, frame: CFrame, artwork: Model } } = {}
+	for i, title in Drawing.titles do
+		local figure, frame = installed(parent, title)
+		local artwork: Model? = nil
+		for _, child in figure:GetChildren() do
+			if child.Name == Drawing.names.inlay then
+				assert(artwork == nil and child:IsA("Model"), title .. " ambiguous inlay")
+				artwork = child
+			end
+		end
+		assert(artwork ~= nil and #artwork:GetChildren() == EDITION[i], title .. " unexpected inlay")
+		for _, piece in artwork:GetDescendants() do
+			assert(
+				piece.Parent == artwork
+					and piece:IsA("BasePart")
+					and piece.Anchored
+					and not piece.CanCollide
+					and not piece.Locked,
+				title .. " unexpected piece"
+			)
+		end
+		panels[i] = { portrait = figure, frame = frame, artwork = artwork }
+	end
+	for i, panel in panels do
+		panel.artwork.Parent = backup
+		drawInlay(panel.portrait, panel.frame, i)
+	end
+end
+
 return table.freeze({
 	build = build,
 	refine = refine,
+	replace = replace,
 	titles = Drawing.titles,
 	names = Drawing.names,
 	mount = Drawing.mount,

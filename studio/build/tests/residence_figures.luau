@@ -42,13 +42,11 @@ for i, title in Art.titles do
 		assert(m.u > 0 and m.v > 0 and z % 1 == 0, title .. " invalid relief")
 		assert(math.abs(m.x) + radius(m, 1, 0) < mount.halfWidth - glass, title .. " jamb")
 		local dy = radius(m, 0, 1)
-		if z <= mount.handleLayer then
-			-- Beyond the high lapel, only the three halo discs remain.
-			assert(z > mount.haloLayer and m.y - dy > mount.highCollar, title .. " collar or halo")
-		end
-		narrowest = math.min(narrowest, 2 * m.u, 2 * m.v)
+		local depth, thickness = Art.depth(leaf, z)
+		assert(depth - thickness / 2 >= (mount.handleLayer + 0.5) * leaf, title .. " garment")
+		narrowest = math.min(narrowest, thickness, 2 * m.u, 2 * m.v)
 		assert(m.y - dy > L.Core.baseTop and m.y + dy < L.ArtTop - glass, title .. " aperture")
-		local clearance = front - (datum + (z + 0.5) * leaf)
+		local clearance = front - (datum + depth + thickness / 2)
 		assert(clearance > 0, title .. " glass")
 		gap = math.min(gap, clearance)
 		local row: { Mark } = layers[z] or {}
