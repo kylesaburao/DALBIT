@@ -60,7 +60,31 @@ local function services(out: { Block }, p: Projection, graph: Network.Graph, ser
 	end
 end
 
-local function overview(panel: Panel, p: Projection)
+local function walks(out: { Block }, p: Projection, apron: Rect)
+	-- Short links are real joints, not crop slivers. Lap the ends into the
+	-- adjoining deck or lounge when a link is thinner than one etched line.
+	local function walk(r: Rect)
+		local x, y = project(p, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2)
+		local w, d = (r[3] - r[1]) * p.scale, (r[4] - r[2]) * p.scale
+		table.insert(out, stock(x, y, math.max(w, FRAME), math.max(d, FRAME), ROW, LINE, 0))
+	end
+	for _, r in L.walkwayDecks do
+		walk(r)
+	end
+	walk(apron)
+	walk(L.stairs) -- includes the central landing
+	walk(L.bridges[2])
+
+	-- The taller, rotated core masks the lobby plate at the exact diagonal
+	-- sill. Split the gallery edge around its suspension fork.
+	local n = L.northLanding
+	local r = L.bridges[1]
+	walk({ r[1], n[3][2], r[3], r[4] })
+	walk({ r[1], r[2], n[2][1], n[3][2] })
+	walk({ n[5][1], r[2], r[3], n[4][2] })
+end
+
+local function overview(panel: Panel, p: Projection, apron: Rect)
 	local a, b, c = L.corePolygon[1], L.corePolygon[2], L.corePolygon[3]
 	local x, y = project(p, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2)
 	local du, dv = b[1] - a[1], b[2] - a[2]
@@ -70,13 +94,10 @@ local function overview(panel: Panel, p: Projection)
 	for _, cafe in L.cafes do
 		footprint(panel.landmarks, p, Deck.bounds(cafe.footprint), ROW, PLANT - ROW)
 	end
-	for _, r in L.walkwayDecks do
-		footprint(panel.traces, p, r, ROW, LINE)
-	end
-	footprint(panel.traces, p, L.stairs, ROW, LINE)
+	walks(panel.traces, p, apron)
 end
 
-local function draw(p: Projection, graph: Network.Graph, service: string?, u: number?, v: number?): Panel
+local function draw(p: Projection, graph: Network.Graph, apron: Rect, service: string?, u: number?, v: number?): Panel
 	local panel: Panel = { rows = {}, landmarks = {}, traces = {}, border = {} }
 	for _, r in L.rows do
 		footprint(panel.rows, p, r, 0, ROW)
@@ -87,7 +108,7 @@ local function draw(p: Projection, graph: Network.Graph, service: string?, u: nu
 	if service ~= nil then
 		services(panel.traces, p, graph, service)
 	else
-		overview(panel, p)
+		overview(panel, p, apron)
 	end
 	if u ~= nil and v ~= nil then
 		local x, y = project(p, u, v)
@@ -111,20 +132,20 @@ local function half(view: string): (Rect, string)
 	return { 0, site[2], site[3], site[4] }, Network.Service.B
 end
 
-function K.panels(view: string, width: number, depth: number, u: number, v: number): { Panel }
+function K.panels(view: string, width: number, depth: number, u: number, v: number, apron: Rect): { Panel }
 	local graph = Network.build()
 	local w, d = width - 2 * FRAME, depth - 2 * FRAME
 	if view ~= View.Command then
 		local r, service = half(view)
 		local scale = math.min(w / (r[4] - r[2]), d / (r[3] - r[1]))
-		return { draw({ bounds = r, x = 0, scale = scale, turn = true }, graph, service, u, v) }
+		return { draw({ bounds = r, x = 0, scale = scale, turn = true }, graph, apron, service, u, v) }
 	end
 	-- The centre keeps the whole site in proportion. The side windows zoom
 	-- to the source plant and its adjacent branches at the same orientation.
 	local scale = d / (site[4] - site[2])
 	local middle = scale * (site[3] - site[1])
 	local inset = (w - middle) / 2 - GUTTER
-	local panels = { draw({ bounds = site, x = 0, scale = scale, turn = false }, graph, nil, u, v) }
+	local panels = { draw({ bounds = site, x = 0, scale = scale, turn = false }, graph, apron, nil, u, v) }
 	for _, sector in { View.West, View.East } do
 		local r, service = half(sector)
 		local zoom = inset / (r[3] - r[1])
@@ -132,7 +153,7 @@ function K.panels(view: string, width: number, depth: number, u: number, v: numb
 		local bottom = math.clamp((plant[2] + plant[4] - d / zoom) / 2, r[2], r[4] - d / zoom)
 		r[2], r[4] = bottom, bottom + d / zoom
 		local x = math.sign(r[1] + r[3]) * (w - inset) / 2
-		table.insert(panels, draw({ bounds = r, x = x, scale = zoom, turn = false }, graph, service))
+		table.insert(panels, draw({ bounds = r, x = x, scale = zoom, turn = false }, graph, apron, service))
 	end
 	return panels
 end

@@ -19,7 +19,7 @@ function Relief.build(parent: Model, view: string, width: number, depth: number,
 		end
 		Union.join(parts).Parent = parent
 	end
-	for _, panel in K.panels(view, width, depth, u, v) do
+	for _, panel in K.panels(view, width, depth, u, v, N.Kit.DataCentre.LocalApron) do
 		batch("RackRows", panel.rows, P.Stainless)
 		batch("Landmarks", panel.landmarks, P.Brass)
 		batch("Trace", panel.traces, P.Glow, N.Kit.Display.Led)
