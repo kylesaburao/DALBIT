@@ -26,3 +26,7 @@
 {"id":"robot:26","writer":"robot","seq":26,"t":"2026-12-30T02:58:03.163Z","task":"brief91:pivot","kind":"step","stage":"verify final","n":3,"total":3}
 {"id":"robot:27","writer":"robot","seq":27,"t":"2026-12-30T02:59:58.497Z","task":"brief91:pivot","kind":"done","result":"pass","sha":"6a0eb7d6c"}
 {"id":"robot:28","writer":"robot","seq":28,"t":"2026-12-30T03:10:03.384Z","task":"brief91:figure","kind":"start","owner":"robot","title":"NARAE suspended presence","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":84050}
+{"id":"robot:29","writer":"robot","seq":29,"t":"2026-12-30T03:15:25.093Z","task":"brief91:figure","kind":"step","stage":"Shared drawing contract and placement","n":1,"total":4}
+{"id":"robot:30","writer":"robot","seq":30,"t":"2026-12-30T03:18:13.281Z","task":"brief91:figure","kind":"step","stage":"Drawing primitives delivered","n":2,"total":4}
+{"id":"robot:31","writer":"robot","seq":31,"t":"2026-12-30T03:22:33.188Z","task":"brief91:figure","kind":"step","stage":"Geometry released to Blender","n":3,"total":4}
+{"id":"robot:32","writer":"robot","seq":32,"t":"2026-12-30T03:25:48.328Z","task":"brief91:figure","kind":"step","stage":"Candidate quality checks","n":4,"total":4}
