@@ -54,7 +54,7 @@ function Decor.dress(
 	finish: N.Finish
 )
 	local m = N.model(parent, "SoftGoods")
-	local arm = math.min(D.SOFA_ARM_W * S, width / (places + 2) / 2)
+	local arm = F.sofaArm(width, places)
 	local back = D.SOFA_BACK_T * S - depth / 2
 	local seat = N.Kit.Plan.SEAT_Z * S
 	local top = D.SOFA_ARM_H * S

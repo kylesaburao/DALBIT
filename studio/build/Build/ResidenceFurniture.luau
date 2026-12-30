@@ -164,6 +164,10 @@ function F.bench(
 	return model
 end
 
+function F.sofaArm(width: number, places: number): number
+	return math.min(D.SOFA_ARM_W * S, width / (places + 2) / 2)
+end
+
 function F.sofa(
 	parent: Instance,
 	u: number,
@@ -176,7 +180,7 @@ function F.sofa(
 ): Model
 	local model, panel = piece(parent, "Sofa", u, v, yaw)
 	local cloth = finish or P.OatmealLinen
-	local arm = math.min(D.SOFA_ARM_W * S, width / (places + 2) / 2)
+	local arm = F.sofaArm(width, places)
 	local clear = width - 2 * arm
 	local back = D.SOFA_BACK_T * S
 	local deck = pads(panel, clear, depth - back, back / 2, places, SEAT_TOP, cloth)
@@ -226,6 +230,14 @@ function F.desk(
 	return model
 end
 
+-- The veneer and applied joinery share the door pitch, kick and top of the pull.
+function F.cabinetLayout(width: number, height: number): (number, number, number, number)
+	local doors = math.max(1, math.round(width / (D.PANEL_W * S / 2)))
+	local kick = math.min(D.KICK_H * S, height / 4)
+	local grip = math.min(height - BOARD - INSET, Plan.COUNTER_Z * S)
+	return doors, width / doors, kick, grip
+end
+
 function F.cabinet(
 	parent: Instance,
 	u: number,
@@ -237,20 +249,17 @@ function F.cabinet(
 	finish: Finish?
 ): Model
 	local model, panel = piece(parent, "Cabinet", u, v, yaw)
-	local kick = math.min(D.KICK_H * S, height / 4)
+	local doors, bay, kick, grip = F.cabinetLayout(width, height)
 	local inset = math.min(D.KICK_D * S, depth / 4)
 	local front = depth / 2 - BRASS
 	local top = height - BOARD
 	panel("Kick", 0, 0, width - 2 * inset, depth - 2 * inset, 0, kick, P.Fin)
 	panel("Case", 0, -(BRASS + BOARD) / 2, width, depth - BRASS - BOARD, kick, top, P.Walnut)
 	panel("Counter", 0, 0, width, depth, top, height, finish or P.Stone)
-	local doors = math.max(1, math.round(width / (D.PANEL_W * S / 2)))
-	local bay = width / doors
 	local pull = math.min(D.LIFT_PULL_W * S, bay / 2)
 	for i = 1, doors do
 		local x = (i - (doors + 1) / 2) * bay
 		panel("Veneer", x, front - BOARD / 2, bay - SEAM, BOARD, kick + SEAM, top - SEAM, finish or P.Oak)
-		local grip = math.min(top - INSET, Plan.COUNTER_Z * S)
 		panel("Pull", x, front + BRASS / 2, pull, BRASS, grip - BRASS, grip, P.Brass, DECOR)
 	end
 	return model
