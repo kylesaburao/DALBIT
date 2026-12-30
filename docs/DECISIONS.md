@@ -7,6 +7,12 @@ consolidated result is `studio/Workspace.README.lua`.
 
 ## Brief 91, GUST construction (28 December 2026)
 
+- **NARAE visual approval (29 December 2026).** The owner requires
+  explicit approval before any visual representation of NARAE herself
+  can be committed or introduced into the game. Keep work local and
+  outside served paths until then. Approval to model, review or render
+  does not authorize a Git commit, Studio sync, installation or publication.
+
 - **1–2.** Build the physical data centre and essential access first.
   Keep NARAE dialogue, reporting and simulated demand for the later phase.
   The five single-purpose drink machines are physical fixtures only.

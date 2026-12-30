@@ -1,6 +1,10 @@
 # Director handoff
 ## NARAE follow-up, 29 December 2026
 
+**Explicit owner approval required.** Keep NARAE's visual representation
+local and outside served paths until explicitly approved for the relevant
+use. See [the approval decision](DECISIONS.md#brief-91-gust-construction-28-december-2026).
+
 See [brief 91 items 32–42](prompts/91-data-centre.md). The owner requires
 test places to match MOONLIGHT lighting. See [place setup](ops/place.md#approval-and-saving).
 Keep global Lighting unchanged. Preserve the dim spotlight design.
@@ -77,7 +81,6 @@ walked 9.33 studs and paused with elbows bent and head yaw between
 −4 and 15 degrees. No game script errors. Continuous full-body clearance
 and a return after streaming out remain unverified. Play stopped in Edit.
 The owner was notified to save the faster turn.
-The suspended NARAE figure is a design discussion only.
 
 Studio closed. All agents finished. Rojo, auto-pull and the dashboard
 are stopped. Restart the assigned services and verify sync before editing.
