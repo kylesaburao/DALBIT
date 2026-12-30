@@ -320,3 +320,6 @@ initial trial and do not certify subsequent corrections.
     The owner clarified “It should not be a direct copy, but take on the general visual feeling but projected into the appropriate futuristic year”.
     Design for Seoul in 2100. Give the worker its own silhouette, sensor
     housing and service details within MOONLIGHT's quiet future style.
+    The owner highlighted “seemingly infinite swivel/rotation along certain axes allowing for beyond-human motion. For example, torso can rotate 180 degrees and the rest of the body can follow along.”
+    For the aisle scan the director chose a sensor-led half turn with the
+    torso leading the feet and the gaze staying on target during the steps.
