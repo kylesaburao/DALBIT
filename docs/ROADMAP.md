@@ -13,6 +13,11 @@ individual floor, wall and ceiling finishes. It adds larger furnishings,
 lit artwork and windows along the perimeter, places to sit in the column
 courts and brighter local lighting throughout the residence.
 
+The bedroom opens into a separate ensuite. Automatic pocket doors
+serve the room entrances. The inner and perimeter walks hold reading,
+tea and storage settings. The apartment has no directory or reserve
+signs. Dark metal behind the glass matches the adjacent GUST tiers.
+
 ## NARAE follow-up, 29 December 2026
 
 The [matched night comparison](DIRECTOR-HANDOFF.md) confirmed that the rack

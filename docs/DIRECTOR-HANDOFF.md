@@ -2,13 +2,13 @@
 
 ## Private Residence 1, 30 December 2026
 
-The owner confirmed the V1 save at `15e6a3c4c`. [Brief 92 items 13–19](prompts/92-residence.md#detail-pass)
-cover the second interior pass in `Workspace.Dalbit.Residence`.
-See [the builder record](builders/b1.md) before changing live geometry.
-The Detail folder identifies the new floor, wall, ceiling, art, seating
-and lighting work. Installed directly at `52b812946` in MOONLIGHT Edit.
-The director requested a new save. All 35 selected suites and the gate
-passed. The owner skipped Play. Rendered brightness remains unverified.
+The owner confirmed the oak floor save at `5d2a00145`. [Brief 92 items
+21–26](prompts/92-residence.md#detail-pass) landed at `8b2ba1cec`.
+All 128 selected suites and the gate passed. In MOONLIGHT Edit inspect
+`Workspace.Dalbit.Residence` and [the builder record](builders/b1.md)
+before changing live geometry. Check Joinery, Facade, Doors and
+Private.Ensuite before adding anything.
+The owner skipped Play. Automatic door motion was tested offline only.
 Do not reapply the V1 window cuts or transform the whole residence.
 The owner stopped Play before the stair walk. No passenger ride was tested.
 The weather mask and custom seat prompts do not track this sibling.
