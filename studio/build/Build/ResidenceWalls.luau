@@ -230,21 +230,31 @@ local function draw(face: Face, emit: Emit)
 	render(elevation(face, emit))
 end
 
--- ResidenceShell verifies the installed continuous wall on both sides
--- before releasing this replacement. Only the new faces take the frame.
-local function ensuite(parent: Instance, frame: CFrame, expect: (string, CFrame, Vector3) -> ()): () -> ()
-	assert(parent.Name == Rooms.byId.P05.id, "ResidenceWalls: expected chamber linings")
-	for _, face in Plan.chamber(nil, PROUD) do
+-- ResidenceShell verifies both faces against the saved member drawings
+-- before releasing a replacement. Only the new pieces take the frame.
+type Expect = (string, CFrame, Vector3) -> ()
+local function replacement(parent: Instance, frame: CFrame, expect: Expect, before: { Face }, after: { Face }): () -> ()
+	for _, face in before do
 		draw(face, function(name, u, v, h, w, d, height, yaw)
 			expect(name, frame * N.cf(u, v, h, yaw), Vector3.new(w, height, d) / S)
 		end)
 	end
 	return function()
 		local emit = place(parent, frame)
-		for _, face in Plan.chamber(JAMB, PROUD) do
+		for _, face in after do
 			draw(face, emit)
 		end
 	end
+end
+
+local function ensuite(parent: Instance, frame: CFrame, expect: Expect): () -> ()
+	assert(parent.Name == Rooms.byId.P05.id, "ResidenceWalls: expected chamber linings")
+	return replacement(parent, frame, expect, Plan.chamber(nil, PROUD), Plan.chamber(JAMB, PROUD))
+end
+
+local function guest(parent: Instance, frame: CFrame, expect: Expect): () -> ()
+	assert(parent.Name == Rooms.byId.Q01.id, "ResidenceWalls: expected guest linings")
+	return replacement(parent, frame, expect, Plan.guest(JAMB, PROUD, true), Plan.guest(JAMB, PROUD, false))
 end
 
 local function build(parent: Instance)
@@ -264,4 +274,4 @@ local function build(parent: Instance)
 	end
 end
 
-return table.freeze({ build = build, ensuite = ensuite })
+return table.freeze({ build = build, ensuite = ensuite, guest = guest, proud = PROUD })

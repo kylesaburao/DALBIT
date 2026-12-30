@@ -9,7 +9,7 @@ local Kit, P, SCALE = N.Kit, N.P, N.MetresPerStud
 local K, R = Kit.Residence, Rooms.byId
 local BASE_NAME, WALL_NAME = "StoneBase", "Partition"
 local FRAMES = "ViewFrames"
-local CHAMBER = "SleepingChamber"
+local CHAMBER, PARTITIONS = "SleepingChamber", "Partitions"
 local HALF, TOP = Rooms.wall / 2, Rooms.galleryCeiling
 local FRAME = Kit.Detail.BRASS_LINE_D * SCALE
 local JAMB = Kit.Detail.BRASS_LINE * SCALE
@@ -55,14 +55,26 @@ end
 
 local between = Plan.between
 
-local function doorway(parent: Instance, a: Point, b: Point)
+type CourseWriter = (string, Polygon, number, number, Finish) -> ()
+local function doorCourses(a: Point, b: Point, emit: CourseWriter)
 	local head = Rooms.doorHead
 	local start, stop = between(a, b, -JAMB), between(b, a, -JAMB)
-	run(parent, "DoorJamb", { start, a }, 0, head, P.Oak)
-	run(parent, "DoorJamb", { b, stop }, 0, head, P.Oak)
-	run(parent, "BronzeHead", { start, stop }, head, head + FRAME, P.Fin)
-	run(parent, "DoorHead", { start, stop }, head + FRAME, head + JAMB, P.Oak)
-	run(parent, "Overdoor", { start, stop }, head + JAMB, TOP, P.Paving)
+	emit("DoorJamb", { start, a }, 0, head, P.Oak)
+	emit("DoorJamb", { b, stop }, 0, head, P.Oak)
+	emit("BronzeHead", { start, stop }, head, head + FRAME, P.Fin)
+	emit("DoorHead", { start, stop }, head + FRAME, head + JAMB, P.Oak)
+	emit("Overdoor", { start, stop }, head + JAMB, TOP, P.Paving)
+end
+
+local function doorway(parent: Instance, a: Point, b: Point)
+	doorCourses(a, b, function(name, path, lo, hi, finish)
+		run(parent, name, path, lo, hi, finish)
+	end)
+end
+
+local function guestPartition(parent: Instance)
+	local g = Plan.guestInfill
+	partition(parent, { { g.lo - JAMB, g.at }, { g.hi + JAMB, g.at } })
 end
 
 -- Use the same door edges for the clear opening, jambs and both adjoining
@@ -77,7 +89,14 @@ local function member(parent: Instance, line: Plan.Line, lo: number, hi: number)
 			stop >= lo - Kit.Detail.JOINT_TOL * SCALE,
 			`ResidenceShell: {line.axis} {line.at} insufficient return {lo}..{stop}`
 		)
-		if stop > lo + Kit.Detail.JOINT_TOL * SCALE then
+		-- The TV bay has its own two courses, with the same joints on both
+		-- sides as the two existing stretches of the guest partition.
+		local g = Plan.guestInfill
+		if line.axis == "h" and line.at == g.at and lo < g.lo and stop > g.hi then
+			partition(parent, { point(lo), point(g.lo - JAMB) })
+			guestPartition(parent)
+			partition(parent, { point(g.hi + JAMB), point(stop) })
+		elseif stop > lo + Kit.Detail.JOINT_TOL * SCALE then
 			partition(parent, { point(lo), point(stop) })
 		end
 	end
@@ -160,7 +179,7 @@ local function corners(parent: Instance, lines: Plan.Lines)
 end
 
 local function walls(parent: Instance)
-	local m, flush = Kit.chunk("Partitions")
+	local m, flush = Kit.chunk(PARTITIONS)
 	local lines = Plan.make()
 	corners(m, lines)
 	local horizontal = ordered(lines.h)
@@ -232,11 +251,11 @@ local function survey(parent: Instance, structural: boolean, removed: Removal): 
 					and (part.Size - size).Magnitude <= tol
 					and (part.CFrame.RightVector - cf.RightVector).Magnitude * size.X <= tol
 					and (part.CFrame.UpVector - cf.UpVector).Magnitude * size.Y <= tol,
-				`ResidenceShell: unexpected ensuite member {name}`
+				`ResidenceShell: unexpected installed member {name}`
 			)
 			match = part
 		end
-		removed[assert(match, `ResidenceShell: missing ensuite member {name}`)] = true
+		removed[assert(match, `ResidenceShell: missing installed member {name}`)] = true
 	end
 end
 
@@ -257,21 +276,55 @@ local function placeNew(parent: Instance, previous: { Instance }, frame: CFrame)
 	end
 end
 
+-- Both upgrades survey the saved courses from their drawing, without
+-- building an extra wall. Only the released closure makes new parts.
+type Expect = (string, CFrame, Vector3) -> ()
+local function surveyRun(
+	expect: Expect,
+	frame: CFrame,
+	points: Polygon,
+	name: string,
+	lo: number,
+	hi: number,
+	ends: Ends?
+)
+	for _, s in Kit.Joint.plan(pathFor(points), section(lo, hi), ends) do
+		local centre = Kit.world(s.centre[1], s.centre[2], s.centre[3])
+		local cf = CFrame.fromMatrix(centre, worldDir(s.x), worldDir(s.y))
+		local label = if s.role == "corner" then name .. "Corner" else name
+		expect(label, frame * cf, Vector3.new(s.size[1], s.size[2], s.size[3]))
+	end
+end
+
+local function guest(parent: Instance, lining: Instance, frame: CFrame, backup: Instance): () -> ()
+	assert(parent.Name == PARTITIONS, "ResidenceShell: expected guest partition group")
+	local removed: Removal = {}
+	local expect = survey(parent, true, removed)
+	local g = Plan.guestInfill
+	doorCourses({ g.lo, g.at }, { g.hi, g.at }, function(name, points, lo, hi)
+		surveyRun(expect, frame, points, name, lo, hi, nil)
+	end)
+	local Walls = require("./ResidenceWalls")
+	local install = Walls.guest(lining, frame, survey(lining, false, removed))
+	return function()
+		for part in removed do
+			part.Parent = backup
+		end
+		local previous = parent:GetChildren()
+		guestPartition(parent)
+		placeNew(parent, previous, frame)
+		install()
+	end
+end
+
 local function ensuite(parent: Instance, lining: Instance, frame: CFrame, backup: Instance)
 	assert(parent.Name == CHAMBER and #backup:GetChildren() == 0, "ResidenceShell: expected chamber and empty backup")
 	local removed: Removal = {}
 	local expect = survey(parent, true, removed)
-	local path = pathFor({ Plan.chamber().endB, Rooms.sleep[3] })
-	local function course(name: string, lo: number, hi: number)
-		for _, s in Kit.Joint.plan(path, section(lo, hi), { finish = abut(0, 1) }) do
-			local centre = Kit.world(s.centre[1], s.centre[2], s.centre[3])
-			local cf = CFrame.fromMatrix(centre, worldDir(s.x), worldDir(s.y))
-			local label = if s.role == "corner" then name .. "Corner" else name
-			expect(label, frame * cf, Vector3.new(s.size[1], s.size[2], s.size[3]))
-		end
-	end
-	course(BASE_NAME, 0, BASE)
-	course(WALL_NAME, BASE, TOP)
+	local points = { Plan.chamber().endB, Rooms.sleep[3] }
+	local ends = { finish = abut(0, 1) }
+	surveyRun(expect, frame, points, BASE_NAME, 0, BASE, ends)
+	surveyRun(expect, frame, points, WALL_NAME, BASE, TOP, ends)
 	local Walls = require("./ResidenceWalls")
 	local install = Walls.ensuite(lining, frame, survey(lining, false, removed))
 	local previous = parent:GetChildren()
@@ -478,4 +531,12 @@ local function build(parent: Instance)
 	chamber(parent)
 end
 
-return table.freeze({ build = build, views = views, jamb = JAMB, pierce = pierce, ensuite = ensuite })
+return table.freeze({
+	build = build,
+	views = views,
+	jamb = JAMB,
+	pierce = pierce,
+	ensuite = ensuite,
+	guest = guest,
+	partitions = PARTITIONS,
+})
