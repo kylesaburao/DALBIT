@@ -71,7 +71,7 @@ pub(super) fn read(kit: &Kit, tower: TowerKey, key: FingerprintBuilder) -> Resul
 }
 
 impl Cuts {
-    pub(super) fn open(&self, elements: &mut Elements, prims: &[Prim], hanji: &FinishKey) -> Result<()> {
+    pub(super) fn open(&self, elements: &mut Elements, prims: &[Prim], hanji: &FinishKey, set: f64) -> Result<()> {
         let slices = Slices::of(prims);
         let tier = slices
             .all()
@@ -93,7 +93,10 @@ impl Cuts {
                 up: Vec3::Z,
                 out: inward * -1.0,
             };
-            let [bottom, top] = self.shell;
+            // At each corner the short returns of the two scenic panels intersect.
+            // Recess the chamfer end faces beyond the slab and roof by the Kit set.
+            let setback = if face.is_multiple_of(2) { set } else { 0.0 };
+            let [bottom, top] = [self.shell[0] - setback, self.shell[1] + setback];
             let keep = KeepOut::of_box(
                 [0.0, BACKING_SET / 2.0, (bottom + top) / 2.0 - host.centre.z],
                 [host.size[1], BACKING_SET + PANEL_DEPTH, top - bottom],

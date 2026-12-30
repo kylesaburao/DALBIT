@@ -317,7 +317,12 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                 )?;
                 outlooks::open(&mut game.elements, &views, (inputs.finish)(Mat::Oak, key))?;
                 if let Some(cuts) = residence {
-                    cuts.open(&mut game.elements, &built.t.prims, &(inputs.finish)(Mat::Hanji, key))?;
+                    cuts.open(
+                        &mut game.elements,
+                        &built.t.prims,
+                        &(inputs.finish)(Mat::Hanji, key),
+                        coplanar.set,
+                    )?;
                 }
                 let study = StudyTower::of_tower_key(key);
                 game.report
