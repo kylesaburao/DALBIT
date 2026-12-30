@@ -1,6 +1,7 @@
 # Brief 92, Private Residence 1
 
-1. “Begin construction of the apartment described in /Users/kyle/Desktop/apartment”
+1. “Begin construction of the apartment described in” the supplied
+   `~/Desktop/apartment` folder.
    The [R031 source package](../detail-notes/92/gust_residence_r031_source_package.zip)
    contains the full brief, geometry, schedule, six drawings and their source.
 2. “Use Astra 6.3 high for physical construction implementation in ROBLOX”
