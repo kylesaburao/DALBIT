@@ -52,3 +52,4 @@
 {"id":"b1:155","writer":"b1","seq":155,"t":"2026-12-30T22:21:32.099Z","task":"b1:brief92-furniture","kind":"start","owner":"b1","title":"Apartment furnishings, art, automatic doors, shell and ensuite","cwd":"/private/tmp/residence92-detail","branch":"residence92-furniture","host_pid":71384}
 {"id":"b1:156","writer":"b1","seq":156,"t":"2026-12-30T22:27:41.647Z","task":"b1:brief92-furniture","kind":"step","stage":"Reviewing passage, gallery, facade and automatic door evidence","n":4,"total":6}
 {"id":"b1:157","writer":"b1","seq":157,"t":"2026-12-30T22:34:13.248Z","task":"b1:brief92-furniture","kind":"step","stage":"Corner clearances, ensuite privacy, door geometry and motion checked. Four city backgrounds and distinct sitters in progress","n":5,"total":6}
+{"id":"b1:158","writer":"b1","seq":158,"t":"2026-12-30T22:45:03.880Z","task":"b1:brief92-furniture","kind":"done","result":"pass","sha":"fb963fdbb"}
