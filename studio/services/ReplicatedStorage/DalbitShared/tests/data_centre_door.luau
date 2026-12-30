@@ -172,28 +172,27 @@ local function signal()
 	}
 end
 local function timer()
-	local cb: (() -> ())? = nil
-	local due = 0
+	local pending: { [() -> ()]: number } = {}
 	return {
 		delay = function(dt: number, f: () -> ())
-			assert(cb == nil, "duplicate pending task")
-			cb = f
-			due = now + dt
+			assert(pending[f] == nil, "duplicate pending task")
+			pending[f] = now + dt
 			return f
 		end,
 		cancel = function(f)
-			assert(cb == f, "cancelled wrong task")
-			cb = nil
+			assert(pending[f] ~= nil, "cancelled wrong task")
+			pending[f] = nil
 		end,
 		step = function()
-			local f = cb
-			if f ~= nil and due <= now then
-				cb = nil
-				f()
+			for f, due in table.clone(pending) do
+				if due <= now and pending[f] == due then
+					pending[f] = nil
+					f()
+				end
 			end
 		end,
 		idle = function()
-			return cb == nil
+			return next(pending) == nil
 		end,
 	}
 end
@@ -240,6 +239,7 @@ for _, part in { left, right, drive, idler } do
 end
 print("PASS rotated and translated Building retains all local poses")
 
+local delaySignal = false
 local changed, rendered = signal(), signal()
 portal.GetAttributeChangedSignal = function(_, key)
 	assert(key == A.Motion, "unexpected subscription")
@@ -249,7 +249,9 @@ local set = portal.SetAttribute
 rawset(portal, "SetAttribute", function(_, key, value)
 	assert(key == A.Motion, "unexpected write")
 	set(portal, key, value)
-	changed:fire()
+	if not delaySignal then
+		changed:fire()
+	end
 end)
 local first, second = Mock.new("Part"), Mock.new("Part")
 local players = { { Character = { PrimaryPart = first } }, { Character = { PrimaryPart = second } } }
@@ -349,6 +351,55 @@ end
 tick(12)
 pose(travel)
 assert(rendered.idle(), "render loop after settle")
+-- Start just outside idle reach. Delay the first opening notification
+-- through contact, leaving the client with its settled closing token.
+local nearby = 7 -- SouthPortal sprint start in studs
+stand(first, 0, nearby)
+tick(50)
+pose(travel)
+delaySignal = true
+-- Turn away before the server notifies this client. The local guard
+-- must return to rest without depending on receipt of another token.
+stand(first, 0, nearby - speed * dt)
+first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(0, speed, 0))
+tick(1)
+assert(-offset(left).Position.X > 0, "missing local wake-up")
+stand(first, 0, nearby)
+tick(1)
+pose(travel)
+assert(rendered.idle(), "canceled approach left rendering active")
+tick(50)
+delaySignal = false
+changed:fire()
+pose(travel)
+delaySignal = true
+local frameTime = 1 / 60
+local visible, partial = 0, false
+for i = 1, math.ceil((nearby - body) / (speed * frameTime)) do
+	now += frameTime
+	stand(first, 0, nearby - speed * i * frameTime)
+	first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(0, speed, 0))
+	server.clock.step()
+	observer.clock.step()
+	rendered:fire()
+	local gap = -offset(left).Position.X
+	assert(gap >= visible, "gap narrowed while sprinting")
+	partial = partial or (gap > 0 and gap < body)
+	visible = gap
+end
+assert(partial, "missing gradual clearance")
+local pending = Door.read(portal:GetAttribute(A.Motion), now)
+assert(pending ~= nil and pending > now, "server failed to command opening")
+assert(-offset(left).Position.X >= body, "closed leaf at contact before first opening notification")
+delaySignal = false
+changed:fire()
+close(-offset(left).Position.X, visible)
+tick(1)
+assert(-offset(left).Position.X >= visible, "opening notification reduced clearance")
+stand(first, 0, 100)
+tick(50)
+pose(travel)
+print("PASS local sprint clearance before first opening notification")
 stand(first, 0, clear / 2 + body)
 first.AssemblyLinearVelocity = portal.WorldPivot:VectorToWorldSpace(Kit.world(0, walk, 0))
 tick(4)
@@ -382,7 +433,7 @@ stand(first, 0, body / 2)
 tick(1)
 local late = Door.read(portal:GetAttribute(A.Motion), now)
 assert(late ~= nil and late > now and Door.stroke(late, now, travel, radius) > travel - body, "fixture cleared early")
-pose(0)
+pose(travel - body)
 stand(first, 0, 100)
 tick(50)
 pose(travel)

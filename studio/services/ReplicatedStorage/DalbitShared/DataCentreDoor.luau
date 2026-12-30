@@ -73,11 +73,16 @@ function Door.inside(gate: Opening, x: number, y: number, z: number, idle: boole
 	return math.abs(z) <= depth and math.abs(x) <= gate.clear / 2 + side and onLevel(gate, y, z)
 end
 
--- A short restart can beat a valid opening command. Park only when the
--- local body reaches the plane before its path has cleared.
-function Door.bodyGap(gate: Opening, single: boolean, x: number, z: number): number
+-- A nearby restart may outrun the first notification. Grow just the
+-- needed clearance over the idle approach, reaching it at body contact.
+function Door.bodyGap(gate: Opening, single: boolean, x: number, z: number, vx: number, vz: number): (number, boolean)
+	local approaching = -math.sign(z) * vz > math.max(DRIFT, math.abs(vx))
+	if not approaching and math.abs(z) > BODY then
+		return 0, false
+	end
 	local needed = if single then gate.clear / 2 - x else math.abs(x)
-	return if math.abs(z) <= BODY then needed + BODY else 0
+	local progress = math.clamp((IDLE - math.abs(z)) / (IDLE - BODY), 0, 1)
+	return math.min(gate.travel, needed + BODY) * progress, approaching
 end
 
 -- Count both legs of a tight turn. Only a transverse approach from the
@@ -190,10 +195,7 @@ function Door.stroke(
 	end
 	local f = fraction(arrival, now)
 	local eased = f * f * f * (10 + f * (6 * f - 15))
-	if requiredGap ~= nil and eased * travel < requiredGap then
-		return 0, 0, false
-	end
-	local dx = (1 - eased) * travel
+	local dx = math.min((1 - eased) * travel, travel - (requiredGap or 0))
 	return dx, -dx / radius, now < math.abs(arrival)
 end
 

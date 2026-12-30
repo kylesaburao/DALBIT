@@ -25,6 +25,7 @@ type Portal = {
 	idler: Part,
 	arrival: number?,
 	last: number?,
+	minimum: number?,
 	expiry: thread?,
 	scope: Scope.Scope,
 }
@@ -86,27 +87,35 @@ end
 
 -- A local root in the throat takes priority over a late closing command.
 -- This includes first replication while already standing between the jambs.
-local function requiredGap(p: Portal, frame: CFrame): number?
+local function requiredGap(p: Portal, frame: CFrame, now: number): (number?, boolean)
 	local avatar = Players.LocalPlayer.Character
 	local root = if avatar ~= nil then avatar.PrimaryPart else nil
 	if root == nil then
-		return p.travel
+		return p.travel, false
 	end
 	local pos = frame:PointToObjectSpace(root.Position)
-	if not Door.inside(p, pos.X, pos.Y, pos.Z, false) then
-		return nil
+	local last, arrival = p.last, p.arrival
+	local opening = arrival ~= nil and arrival > 0
+	local floor = if opening then p.minimum else nil
+	if not Door.inside(p, pos.X, pos.Y, pos.Z, true) then
+		return floor, false
 	end
-	-- Keep a stroke already opening in sync with observers as the local
-	-- root enters the throat. On stream-in there is no prior displacement.
-	if p.arrival ~= nil and p.arrival > 0 and p.last ~= nil and p.last > 0 then
-		return Door.bodyGap(p, p.right == nil, pos.X, pos.Z)
+	if last == nil or last == 0 or (arrival ~= nil and arrival < -now) then
+		local throat = Door.inside(p, pos.X, pos.Y, pos.Z, false)
+		return if throat then p.travel else floor, false
 	end
-	return p.travel
+	local velocity = frame:VectorToObjectSpace(root.AssemblyLinearVelocity)
+	local gap, approaching = Door.bodyGap(p, p.right == nil, pos.X, pos.Z, velocity.X, velocity.Z)
+	-- Keep clearance through a pause and the first positive command. A
+	-- canceled approach releases the local floor on leaving the sensor.
+	return math.max(gap, p.minimum or 0), not opening and approaching
 end
 
 local function pose(p: Portal, now: number): boolean
 	local origin = p.model:GetPivot()
-	local dx, angle, moving = Door.stroke(p.arrival, now, p.travel, p.radius, requiredGap(p, origin))
+	local gap, tracking = requiredGap(p, origin, now)
+	local dx, angle, moving = Door.stroke(p.arrival, now, p.travel, p.radius, gap)
+	p.minimum = if dx > 0 then gap else nil
 	if dx ~= p.last then
 		local shift = CFrame.new(dx, 0, 0)
 		local turn = CFrame.Angles(0, 0, angle)
@@ -118,7 +127,18 @@ local function pose(p: Portal, now: number): boolean
 		p.idler.model:PivotTo(origin * p.idler.open * turn)
 		p.last = dx
 	end
-	return moving
+	return moving or tracking
+end
+
+-- A nearby sprint can reach a settled door before the first opening
+-- notification. Share one check across shut portals while rendering sleeps.
+local guard: thread? = nil
+local sleeping: { [Model]: () -> () } = {}
+local function checkClosed()
+	guard = nil
+	for _, wake in sleeping do
+		wake()
+	end
 end
 
 local function follow(p: Portal)
@@ -134,6 +154,21 @@ local function follow(p: Portal)
 			stop()
 		end
 	end
+	local function wake()
+		if render == nil and pose(p, workspace:GetServerTimeNow()) then
+			render = RunService.RenderStepped:Connect(frame)
+		end
+		if guard == nil then
+			guard = task.delay(Door.Scan, checkClosed)
+		end
+	end
+	local function unguard()
+		sleeping[p.model] = nil
+		if next(sleeping) == nil and guard ~= nil then
+			task.cancel(guard)
+			guard = nil
+		end
+	end
 	local function cancelExpiry()
 		if p.expiry ~= nil then
 			task.cancel(p.expiry)
@@ -141,6 +176,7 @@ local function follow(p: Portal)
 		end
 	end
 	local function park()
+		unguard()
 		stop()
 		p.arrival = nil
 		if p.model:IsDescendantOf(workspace) then
@@ -160,12 +196,18 @@ local function follow(p: Portal)
 			park()
 		end)
 		p.arrival = arrival
-		if pose(p, now) then
-			if render == nil then
-				render = RunService.RenderStepped:Connect(frame)
-			end
+		if arrival ~= nil and arrival < 0 then
+			sleeping[p.model] = wake
+			wake()
 		else
-			stop()
+			unguard()
+			if pose(p, now) then
+				if render == nil then
+					render = RunService.RenderStepped:Connect(frame)
+				end
+			else
+				stop()
+			end
 		end
 	end
 	p.scope:add(park)
