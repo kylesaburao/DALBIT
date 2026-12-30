@@ -1,5 +1,5 @@
 --!strict
--- From root: luau studio/npc/tests/data_centre_robot.luau
+-- luau studio/npc/tests/data_centre_robot.luau
 local M = require("../client/DataCentreRobotMotion")
 local Rounds = require("../DataCentreStaffRounds")
 local Stations = require("../DataCentreRobotStations")
@@ -85,36 +85,42 @@ assert(count == #M.Drawers and M.Drawers[1] < M.Drawers[2] and scanned, "alterna
 assert(previous == cycle[1].arm and gaze == cycle[1].gaze and waist == cycle[1].waist, "return to ready")
 print("PASS  alternating comb sight lines, wrist poses, swept gripper clearance and return")
 
-local feet: { [number]: M.Foot } = {
-	[-1] = { side = -1, lift = 0, yaw = 0 },
-	[1] = { side = 1, lift = 0, yaw = 0 },
-}
-local pelvis = 0
-local halfTurns = 0
-local heading = 0
-for _, step in cycle do
-	local before = waist
-	waist = step.waist or waist
-	gaze = step.gaze or gaze
-	pelvis = step.pelvis or pelvis
-	local foot = step.foot
-	if foot ~= nil then
-		local old = feet[foot.side]
-		local other = feet[-foot.side]
-		assert(other.lift == 0 and foot.lift >= 0, "one planted sole throughout")
-		assert(foot.yaw == old.yaw or (old.lift > 0 and foot.lift > 0), "turn only on raised foot")
-		assert(waist == heading and gaze.yaw == waist, "stare fixed as feet follow")
-		feet[foot.side] = foot
-		assert(pelvis == (foot.yaw + other.yaw) / 2, "pelvis between hips")
-	elseif before ~= waist and math.abs(waist - pelvis) == math.pi then
-		assert(gaze.yaw == waist and step.hold ~= nil, "half turn before stepping")
-		assert(feet[1].yaw == pelvis and feet[-1].yaw == pelvis, "original stance held")
-		heading = waist
-		halfTurns += 1
+-- A hands-down watch leaves and returns directly from ready. Between
+-- keys the client blends every bearing and both ankle slides together.
+local watch = M.cycle({})
+local pivot = M.frames(watch)
+local outbound = true
+local locked = false
+for i = 2, #pivot do
+	local a, b = pivot[i - 1], pivot[i]
+	local direction = if outbound then -1 else 1
+	local target = if outbound then M.AISLE else M.HOME.yaw
+	local foot = assert(watch[i].foot, "step throughout the pivot")
+	local old = if foot.side < 0 then a.left else a.right
+	local support = if foot.side < 0 then a.right else a.left
+	assert(support == (if foot.side < 0 then b.right else b.left) and support.lift == 0, "stationary supporting leg")
+	assert(foot.lift >= 0 and foot.lift <= M.Lift and old.lift + foot.lift > 0, "swing clears the floor")
+	assert((foot.yaw - old.yaw) * direction > 0 and b.pelvis == (foot.yaw + support.yaw) / 2, "pivot between hips")
+	assert((b.waist - a.waist) * direction > 0 and b.arm == M.READY, "continuous sweep with folded arm")
+	assert(a.gaze.yaw == target or (b.gaze.yaw - a.gaze.yaw) * direction > 0, "sensor tracks the turn")
+	local index, progress = M.sample(pivot, b.start + b.seconds / 4, 0)
+	assert(index == i and math.round(progress * 100) == 25, "no repeated easing between pivot keys")
+	if b.pelvis == target then
+		assert(locked and b.gaze.yaw == target, "gaze locks ahead of the body")
+		assert(b.left.yaw == target and b.right.yaw == target and foot.lift == 0, "land together")
+		if outbound then
+			assert(b.waist == M.AISLE and watch[i].hold ~= nil, "glance down the aisle")
+			outbound, locked = false, false
+		else
+			assert(i == #pivot and b.waist == M.TURN and b.gaze == M.HOME, "return to ready")
+		end
+	else
+		assert(watch[i].hold == nil, "no pause during a turn")
+		locked = b.gaze.yaw == target
 	end
 end
-assert(halfTurns == 2 and pelvis == 0 and feet[-1].lift == 0 and feet[1].lift == 0, "complete turn and return")
-print("PASS  half turns, one supporting leg, independent gaze and no sliding")
+assert(not outbound and pivot[#pivot].pelvis == 0, "complete turn and return")
+print("PASS  flowing half turns, early sensor lock and anchored support through every stride")
 
 -- Seek into every stroke and pause without first playing earlier frames.
 local frames = M.frames(cycle)
@@ -141,7 +147,7 @@ for index, step in cycle do
 	end
 	if frame.left.lift > 0 or frame.right.lift > 0 then
 		seenLift = true
-		assert(frame.gaze.yaw == frame.waist and frame.arm == first.arm, "stride keeps aisle stare and folded arm")
+		assert(frame.arm == first.arm, "stride keeps folded arm")
 	end
 end
 assert(seenGrip and seenLift and M.sample(frames, total, 0) == 1, "grip, lift and cycle boundary")

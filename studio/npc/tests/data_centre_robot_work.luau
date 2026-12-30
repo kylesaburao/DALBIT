@@ -1,5 +1,5 @@
 --!strict
--- From root: luau studio/npc/tests/data_centre_robot_work.luau
+-- luau studio/npc/tests/data_centre_robot_work.luau
 local Motion = require("../client/DataCentreRobotMotion")
 local Work = require("../client/DataCentreRobotWork")
 local Stations = require("../DataCentreRobotStations")

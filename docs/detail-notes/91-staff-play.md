@@ -16,10 +16,10 @@ tablet stay attached as the worker walks.
   watch the round sensor turn before the waist. Follow the left gripper
   as it reaches for fibre tags 04 and 06, rolls, closes briefly and
   withdraws. Check for space between the fingers and the cables. Watch
-  the head lead a half turn toward the aisle. The torso turns to face
-  away from the rack while both boots stay planted. Check that the gaze
-  stays steady as the feet follow, one boot lifting and turning at a time.
-  Watch the return for sliding. Capture the face, back vents, a side view
+  the head lead a brisk turn toward the aisle, pause for a glance and
+  turn back. The torso should sweep smoothly as the hips and boots turn
+  with it. Check that one boot stays planted while the other swings,
+  with no sliding either way. Capture the face, back vents, a side view
   of the reach and the turn. Look for clipping at the shoulder, wrist,
   hips, shin covers and cables.
   At the west stair, walk west along B09 to cabinet five. Watch from

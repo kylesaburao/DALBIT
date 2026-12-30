@@ -54,9 +54,14 @@ local TUCK = table.freeze({
 })
 local HOME = table.freeze({ yaw = 0, pitch = math.rad(-9) })
 local AISLE = -math.pi
-local SIDE = table.freeze({ yaw = AISLE / 2, pitch = 0 })
+local WATCH = table.freeze({ yaw = AISLE, pitch = 0 })
 Motion.Lift = 0.055
-local PAIRS = 4
+local PAIRS = 4 -- lead with the outward boot to clear the hip covers
+local STRIDES = PAIRS * 2
+local STRIDE_SECONDS = 0.17
+local ARC_SEGMENTS = 6 -- key both slopes and the crown of the lifted step
+local GAZE_TRAVEL = 0.8 -- lock on while the body finishes turning
+local GLANCE_SECONDS = 0.55
 Motion.READY = READY
 Motion.TUCK = TUCK
 Motion.HOME = HOME
@@ -97,30 +102,47 @@ function Motion.reach(depth: number, height: number): Arm
 	}
 end
 
--- Each foot swings about the centre of the stance on its own bearing.
--- The pelvic yoke bisects the two leg angles. The torso has a separate
--- bearing so the scan stays fixed while the undercarriage catches up.
+local function ease(t: number): number
+	return (1 - math.cos(math.pi * t)) / 2
+end
+
+-- Key one continuous sweep over the alternating steps. Only the moving
+-- boot eases to a stop at contact. Its mate stays planted throughout.
 function Motion.halfTurn(steps: { Step }, from: number, to: number)
-	local heading = table.freeze({ yaw = to, pitch = 0 })
-	table.insert(steps, { seconds = 0.64, gaze = SIDE })
-	table.insert(steps, { seconds = 0.76, waist = SIDE.yaw, gaze = heading })
-	table.insert(steps, { seconds = 0.76, waist = to, gaze = heading, hold = 0.35 })
+	local outbound = to == AISLE
+	local focus, target = if outbound then HOME else WATCH, if outbound then WATCH else HOME
 	local lead = math.sign(from - to)
 	local delta = (to - from) / PAIRS
-	for i = 1, PAIRS do
-		local start = from + (i - 1) * delta
-		local finish = from + i * delta
-		for _, side in { lead, -lead } do
-			local pelvis = if side == lead then (start + finish) / 2 else finish
-			table.insert(steps, { seconds = 0.13, foot = { side = side, yaw = start, lift = Motion.Lift } })
-			table.insert(
-				steps,
-				{ seconds = 0.24, foot = { side = side, yaw = finish, lift = Motion.Lift }, pelvis = pelvis }
-			)
-			table.insert(steps, { seconds = 0.13, foot = { side = side, yaw = finish, lift = 0 } })
+	for stride = 0, STRIDES - 1 do
+		local start = from + math.floor(stride / 2) * delta
+		local side = if stride % 2 == 0 then lead else -lead
+		local planted = if side == lead then start else start + delta
+		for segment = 1, ARC_SEGMENTS do
+			local phase = segment / ARC_SEGMENTS
+			local t = (stride + phase) / STRIDES
+			local body = ease(if outbound then t else 1 - t)
+			local look = ease(math.min(t / GAZE_TRAVEL, 1))
+			local swing = ease(phase)
+			local yaw = start + delta * swing
+			-- Use half the ankle travel on the short, fast steps.
+			local lift = Motion.Lift * 2 * swing * (1 - swing)
+			table.insert(steps, {
+				seconds = STRIDE_SECONDS / ARC_SEGMENTS,
+				waist = TURN * (1 - body) + AISLE * body,
+				gaze = if look == 1
+					then target
+					else {
+						yaw = focus.yaw + (target.yaw - focus.yaw) * look,
+						pitch = focus.pitch + (target.pitch - focus.pitch) * look,
+					},
+				foot = { side = side, yaw = yaw, lift = lift },
+				pelvis = (yaw + planted) / 2,
+			})
 		end
 	end
-	steps[#steps].hold = 1.5
+	if outbound then
+		steps[#steps].hold = GLANCE_SECONDS
+	end
 end
 
 -- Gaze is relative to the station, so it locks before and during the
@@ -147,10 +169,8 @@ function Motion.cycle(targets: { Target }): { Step }
 	for _, target in targets do
 		Motion.read(steps, target)
 	end
-	table.insert(steps, { seconds = 0.52, waist = 0, gaze = HOME })
 	Motion.halfTurn(steps, 0, AISLE)
 	Motion.halfTurn(steps, AISLE, 0)
-	table.insert(steps, { seconds = 0.52, waist = TURN, gaze = HOME })
 	return steps
 end
 
@@ -164,6 +184,7 @@ export type Frame = {
 	start: number,
 	seconds: number,
 	finish: number,
+	linear: boolean,
 	waist: number,
 	gaze: Gaze,
 	arm: Arm,
@@ -195,6 +216,7 @@ function Motion.frames(steps: { Step }): { Frame }
 			start = time,
 			seconds = step.seconds,
 			finish = finish,
+			linear = foot ~= nil,
 			waist = waist,
 			gaze = gaze,
 			arm = arm,
@@ -207,8 +229,8 @@ function Motion.frames(steps: { Step }): { Frame }
 	return frames
 end
 
--- The same sine ease drives every moving joint on a stroke. The phase
--- is a fraction of the station's complete work programme.
+-- The pivot keys already include their easing. Easing between them
+-- again would stop the torso at every knot. Phase spans the whole job ring.
 function Motion.sample(frames: { Frame }, now: number, phase: number): (number, number)
 	local length = frames[#frames].finish
 	local t = (now + phase * length) % length
@@ -225,7 +247,8 @@ function Motion.sample(frames: { Frame }, now: number, phase: number): (number, 
 	if t >= frame.start + frame.seconds then
 		return first, 1
 	end
-	return first, (1 - math.cos(math.pi * (t - frame.start) / frame.seconds)) / 2
+	local progress = (t - frame.start) / frame.seconds
+	return first, if frame.linear then progress else ease(progress)
 end
 
 -- Metres from the camera. Reveal the shell across the last six metres

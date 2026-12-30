@@ -9756,9 +9756,9 @@ Staff       DalbitNpcs.DataCentreStaff adds atmospheric workers
             twelve Humanoid stations across the four halls. Each model
             carries its own clock offset and fibre targets. Nearby clients
             fit the NARAE shells and animate the inspection and turns
-            from server time. The torso turns toward the aisle before
-            the feet follow. None of these workers has jobs,
-            prompts, dialogue, player reactions or collisions.
+            from server time. The sensor leads each aisle turn while
+            the torso sweeps over alternating steps. None of these
+            workers has jobs, prompts, dialogue, player reactions or collisions.
 Lights      Use DataCentreLight to aim local spotlights
             from carriers in Lights at controls, signs, selected rack
             faces, thresholds, crossings, stair flights, tables and
