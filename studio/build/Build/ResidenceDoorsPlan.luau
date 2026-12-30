@@ -129,4 +129,20 @@ local function make(): { Opening }
 	return result
 end
 
-return table.freeze({ make = make, bottom = Floors.top + GAP, top = Rooms.doorHead - 2 * GAP, gap = GAP })
+-- Pocket numbers identify installed mechanisms. The guest TV bay occupies
+-- the first station in the U-ordered sequence, so its number stays unused.
+local GUEST_INDEX = 1
+local function guest(): (number, Opening)
+	local entries: { Opening } = {}
+	straight(entries, Shell.guest(true))
+	return GUEST_INDEX, entries[1]
+end
+
+return table.freeze({
+	make = make,
+	guest = guest,
+	guestIndex = GUEST_INDEX,
+	bottom = Floors.top + GAP,
+	top = Rooms.doorHead - 2 * GAP,
+	gap = GAP,
+})

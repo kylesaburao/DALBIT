@@ -10,6 +10,19 @@ local half = Rooms.wall / 2
 local jamb, gap = half, Rooms.wall / 8
 local lines = Shell.make()
 local faces = Walls.make(jamb, gap)
+for _, old in Walls.guest(jamb, gap, true) do
+	local matches = 0
+	for _, face in faces do
+		if face.u == old.u and face.v == old.v and face.du == old.du then
+			assert(
+				old.overdoor and not face.overdoor and face.width == old.width and face.room == R.Q01,
+				"incorrect TV bay lining"
+			)
+			matches += 1
+		end
+	end
+	assert(matches == 1, "guest TV bay needs a full-height lining on each side")
+end
 local seen: { [string]: number } = {}
 local covered: { [Shell.Span]: number } = {}
 local guestBath, guestBed = false, false

@@ -88,19 +88,28 @@ local function reveals(portal: Model, o: Opening, yaw: number)
 	end
 end
 
+local SENSOR = "Sensor"
+local function name(index: number): string
+	return `Pocket{index}`
+end
+
+local function leafName(index: number): string
+	return `Leaf{index}`
+end
+
 local function build(parent: Instance)
 	for i, o in Plan.make() do
-		local portal, flush = K.chunk(`Pocket{i}`)
+		local portal, flush = K.chunk(name(if i >= Plan.guestIndex then i + 1 else i))
 		local yaw = math.deg(math.atan2(o.dv, o.du))
 		local head = Rooms.doorHead
 		local sensor =
-			N.boxAt(portal, "Sensor", o.u, o.v, head / 2, o.width, Door.Depth * SCALE, head, yaw, P.Invisible, DECOR)
+			N.boxAt(portal, SENSOR, o.u, o.v, head / 2, o.width, Door.Depth * SCALE, head, yaw, P.Invisible, DECOR)
 		sensor.CanQuery = false
 		portal.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		portal.PrimaryPart = sensor
 		reveals(portal, o, yaw)
 		for j, leaf in o.leaves do
-			local model = N.model(portal, `Leaf{j}`)
+			local model = N.model(portal, leafName(j))
 			local primary = panel(model, o, leaf, yaw)
 			model.PrimaryPart = primary
 			model:SetAttribute(Door.Closed, sensor.CFrame:ToObjectSpace(primary.CFrame))
@@ -111,4 +120,4 @@ local function build(parent: Instance)
 	end
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, name = name, leafName = leafName, sensorName = SENSOR })

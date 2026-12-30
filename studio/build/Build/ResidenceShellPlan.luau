@@ -8,6 +8,12 @@ local W = Rooms.wall
 local SAUNA_FRONT, CHANGE_FRONT = R.W05.v1 - 0.3, R.W04.v1 + 0.4
 local U = Rooms.innerGlass[3][1] - W
 local V = Rooms.innerGlass[5][2] - W
+local GUEST_CENTRE, GUEST_WIDTH = R.Q01.u0 + 4, 2.4
+local GUEST_INFILL = table.freeze({
+	at = R.Q01.v0 + 5,
+	lo = GUEST_CENTRE - GUEST_WIDTH / 2,
+	hi = GUEST_CENTRE + GUEST_WIDTH / 2,
+})
 
 export type Span = { lo: number, hi: number }
 export type Axis = "h" | "v"
@@ -115,7 +121,9 @@ local function interiors(lines: Lines)
 	add(lines, "v", screen, powder.v0, powder.v1)
 	local returnU = guest.u0 + 8
 	add(lines, "v", returnU, guest.v0, guest.v1)
-	add(lines, "h", guest.v0 + 5, guest.u0, guest.u1)
+	-- The partition ends short of the west glazing, leaving the two
+	-- halves of the guest suite connected around its free end.
+	add(lines, "h", GUEST_INFILL.at, guest.u0, guest.u1)
 	add(lines, "h", guest.v0 + 7, returnU, guest.u1)
 	for _, r in { R.H03, R.H04 } do
 		add(lines, "h", (r.v0 + r.v1) / 2, r.u0, r.u1)
@@ -191,8 +199,7 @@ local function additional(lines: Lines)
 	v(R.Q04.u1, 35)
 	v(R.Q05.u1, 10)
 	v(guest.u0 + 8, guest.v0 + 6, 1.5)
-	h(guest.u0 + 4, guest.v0 + 5, 2.4)
-	h(guest.u0 + 10.4, guest.v0 + 5)
+	h(guest.u0 + 10.4, GUEST_INFILL.at)
 	h(guest.u0 + 10.4, guest.v0 + 7)
 	for _, y in { 1, 3 } do
 		v(R.A07.u0 + 5.2, R.A07.v0 + y, 1.5)
@@ -255,4 +262,20 @@ local function make(): Lines
 	return lines
 end
 
-return table.freeze({ make = make, envelope = envelope, chamber = chamber, between = between })
+-- Surveying the installed doorway also needs its neighbouring pocket.
+local function guest(previous: boolean): Line
+	local line = make().h[GUEST_INFILL.at]
+	if previous then
+		table.insert(line.doors, 1, { lo = GUEST_INFILL.lo, hi = GUEST_INFILL.hi })
+	end
+	return line
+end
+
+return table.freeze({
+	make = make,
+	envelope = envelope,
+	chamber = chamber,
+	between = between,
+	guest = guest,
+	guestInfill = GUEST_INFILL,
+})

@@ -86,6 +86,10 @@ local function cutsFor(
 	for _, d in line.doors do
 		table.insert(cuts, { lo = d.lo - jamb, hi = d.hi + jamb })
 	end
+	local g = Shell.guestInfill
+	if horizontal and line.at == g.at then
+		table.insert(cuts, { lo = g.lo - jamb, hi = g.hi + jamb })
+	end
 	if horizontal and line.at == side * R.P05.v0 then
 		-- The two entry chamfers meet the long breakfast and salon
 		-- partitions obliquely. Project their thickness onto this side.
@@ -208,6 +212,26 @@ local function chamber(jamb: number?, reveal: number): { Face }
 	return faces
 end
 
+-- Keep the padded wall seams at the sides of the TV bay. Its lining
+-- spans the full height on both sides of the infill.
+local function guest(jamb: number, reveal: number, previous: boolean): { Face }
+	local g = Shell.guestInfill
+	local width = g.hi - g.lo + 2 * (jamb - reveal)
+	local faces: { Face } = {}
+	for _, direction in SIDES do
+		table.insert(faces, {
+			room = R.Q01,
+			u = (g.lo + g.hi - direction * width) / 2,
+			v = g.at + direction * HALF,
+			du = direction,
+			dv = 0,
+			width = width,
+			overdoor = previous,
+		})
+	end
+	return faces
+end
+
 local function make(jamb: number, reveal: number): { Face }
 	local lines = Shell.make()
 	local faces: { Face } = {}
@@ -226,6 +250,9 @@ local function make(jamb: number, reveal: number): { Face }
 		end
 	end
 	diagonals(faces)
+	for _, face in guest(jamb, reveal, false) do
+		table.insert(faces, face)
+	end
 	for _, face in chamber(jamb, reveal) do
 		table.insert(faces, face)
 	end
@@ -238,4 +265,4 @@ local function make(jamb: number, reveal: number): { Face }
 	return faces
 end
 
-return table.freeze({ make = make, chamber = chamber })
+return table.freeze({ make = make, chamber = chamber, guest = guest })

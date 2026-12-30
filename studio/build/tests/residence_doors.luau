@@ -6,6 +6,7 @@ local Doors = require("../Build/ResidenceDoorsPlan")
 local Shell = require("../Build/ResidenceShellPlan")
 local Floors = require("../Build/ResidenceFloorsPlan")
 local Rooms = require("../Build/ResidenceRooms")
+local Social = require("../Build/ResidenceSocialPlan")
 local Tower = require("../Build/DataCentreLayout")
 local openings = Doors.make()
 local lines = Shell.make()
@@ -13,6 +14,30 @@ local chamber = Shell.chamber()
 local p = Rooms.sleep
 local seen: { [Doors.Opening]: boolean } = {}
 local count, singles, pairs, stacks = 0, 0, 0, 0
+
+-- Follow the guest vestibule into the bedroom and around the free end
+-- of the television wall to the sofa.
+do
+	local room = Rooms.byId.Q01
+	local line = Shell.guest(false)
+	local index, retired = Doors.guest()
+	assert(index == 1 and retired.u < openings[1].u and retired.v == line.at, "guest pocket still active")
+	local bathU, bathV = Floors.guestBath(lines)
+	assert(#line.doors == 1 and line.doors[1].lo > bathU, "opening in TV wall")
+	local centre = (bathV + line.at) / 2
+	for _, u in { room.u1, bathU } do
+		local clear = false
+		for _, door in lines.v[u].doors do
+			clear = clear or (door.lo < centre and door.hi > centre)
+		end
+		assert(clear, "guest vestibule blocked")
+	end
+	local edge = line.spans[1].lo - Rooms.wall / 2
+	assert(edge - Shell.envelope(room)[1][1] >= Rooms.doorMin, "guest return too narrow")
+	local sofa, bed = Social.guestSofa, Social.guest
+	assert(sofa.u - sofa.width / 2 > edge and sofa.v + sofa.depth / 2 < line.at, "sofa blocks guest return")
+	assert(bed.u > edge and bed.v > centre, "bed blocks guest return")
+end
 
 type Sweep = { u: number, v: number, du: number, dv: number, half: number, depth: number }
 local sweeps: { Sweep } = {}
