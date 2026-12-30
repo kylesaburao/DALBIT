@@ -1,0 +1,148 @@
+--!strict
+-- Coordinates are metres across the panel and above the finished floor.
+local N = require("./ResidenceNative")
+local P = N.P
+local M = N.MetresPerStud
+local LEAF = N.Kit.Detail.SEAM_W * M / 2
+local DECOR = table.freeze({ decor = true, CastShadow = false })
+local BLACK = P.Hood
+local INK = P.BlackStone
+local GARMENT = "Tailoring"
+local SILHOUETTE = "Cutout"
+
+type Cut = { number }
+type Profile = { Cut }
+type Inlay = {
+	sheet: (number, Profile, N.Finish) -> (),
+	disc: (number, number, number, number, N.Finish) -> (),
+}
+
+-- Z toward the broad edge of each triangular return, Y toward the narrow
+-- end. The wedge's local X is normal to the artwork.
+local function inlay(m: Model, frame: CFrame): Inlay
+	local function leaf(name: string, part: BasePart, size: Vector3, pose: CFrame, finish: N.Finish)
+		part.Name = name
+		part.Size = size / M
+		part.CFrame = frame * pose
+		N.Kit.finish(part, finish, DECOR)
+		part.Parent = m
+	end
+	local function disc(layer: number, x: number, h: number, radius: number, finish: N.Finish)
+		local blank = Instance.new("Part")
+		blank.Shape = Enum.PartType.Cylinder
+		local pose = CFrame.new(x / M, h / M, -layer * LEAF / M) * CFrame.Angles(0, math.pi / 2, 0)
+		leaf("Medallion", blank, Vector3.new(LEAF, radius * 2, radius * 2), pose, finish)
+	end
+	local function sheet(layer: number, profile: Profile, finish: N.Finish)
+		for i = 2, #profile do
+			local a, b = profile[i - 1], profile[i]
+			local bottom, top = a[1], b[1]
+			local left, right = math.max(a[2], b[2]), math.min(a[3], b[3])
+			local function centre(x: number)
+				return CFrame.new(x / M, (bottom + top) / (2 * M), -layer * LEAF / M)
+			end
+			if right > left then
+				local size = Vector3.new(right - left, top - bottom, LEAF)
+				leaf(GARMENT, Instance.new("Part"), size, centre((left + right) / 2), finish)
+			end
+			for side = 2, 3 do
+				local width = math.abs(a[side] - b[side])
+				if width > 0 then
+					local yaw = if side == 2 then math.pi / 2 else -math.pi / 2
+					local topWide = if side == 2 then b[side] < a[side] else b[side] > a[side]
+					local pose = centre((a[side] + b[side]) / 2) * CFrame.Angles(0, yaw, if topWide then math.pi else 0)
+					leaf(SILHOUETTE, Instance.new("WedgePart"), Vector3.new(LEAF, top - bottom, width), pose, finish)
+				end
+			end
+		end
+	end
+	return { sheet = sheet, disc = disc }
+end
+
+local function portrait(p: Inlay, bun: number)
+	p.disc(0, 0, 6.36, 1.18, P.Brass)
+	p.disc(1, 0, 6.36, 1.12, P.Fin)
+	p.disc(2, 0, 6.36, 1.04, P.Oak)
+	p.sheet(3, { { 5.75, -0.27, 0.19 }, { 6.26, -0.15, 0.13 }, { 6.64, -0.21, 0.15 } }, BLACK)
+	p.disc(4, -0.04, 6.77, 0.404, BLACK)
+	p.disc(5, -0.35, bun, 0.225, BLACK)
+	p.sheet(6, {
+		{ 6.27, 0.08, 0.25 },
+		{ 6.48, -0.18, 0.32 },
+		{ 6.54, -0.19, 0.41 },
+		{ 6.72, -0.18, 0.30 },
+		{ 6.92, 0.12, 0.26 },
+	}, INK)
+	p.disc(7, -0.07, 6.55, 0.055, P.Brass)
+	p.disc(8, -0.07, 6.44, 0.04, P.Ceramic)
+end
+
+local function heels(p: Inlay)
+	for _, offset in { -0.26, 0.34 } do
+		p.sheet(3, {
+			{ 0.91, offset - 0.1, offset + 0.42 },
+			{ 1.03, offset - 0.11, offset + 0.29 },
+			{ 1.22, offset - 0.08, offset + 0.08 },
+			{ 2.7, offset - 0.16, offset + 0.14 },
+		}, BLACK)
+	end
+end
+
+local function suit(p: Inlay)
+	heels(p)
+	p.sheet(4, { { 1.12, -0.6, -0.04 }, { 3.63, -0.53, 0.08 }, { 4.48, -0.4, 0.05 } }, BLACK)
+	p.sheet(5, { { 1.12, 0.11, 0.68 }, { 3.65, 0.02, 0.54 }, { 4.48, -0.03, 0.42 } }, INK)
+	p.sheet(7, { { 3.82, -0.62, 0.59 }, { 4.65, -0.39, 0.42 }, { 5.84, -0.74, 0.67 }, { 6, -0.26, 0.2 } }, BLACK)
+	p.sheet(8, { { 4.83, -0.06, 0.02 }, { 6, -0.24, 0.2 } }, P.Paving)
+	p.sheet(9, { { 3.43, -0.94, -0.7 }, { 4.6, -0.94, -0.56 }, { 5.84, -0.74, -0.41 } }, INK)
+	p.sheet(9, { { 4.3, 0.52, 0.98 }, { 5.84, 0.4, 0.67 } }, INK)
+	p.sheet(10, { { 2.46, -1.42, -0.55 }, { 3.21, -1.33, -0.61 } }, P.Fin)
+	p.disc(11, -0.91, 3.31, 0.2, BLACK)
+	p.disc(12, -0.91, 3.31, 0.126, P.Brass)
+end
+
+local function skirt(p: Inlay)
+	heels(p)
+	p.sheet(6, { { 1.63, -1.23, 1.25 }, { 2.72, -0.84, 0.96 }, { 4.61, -0.37, 0.44 } }, BLACK)
+	p.sheet(7, { { 1.63, -1.13, -0.07 }, { 3.4, -0.48, 0.09 }, { 4.55, -0.18, -0.08 } }, INK)
+	p.sheet(7, { { 4.58, -0.42, 0.45 }, { 5.67, -0.69, 0.66 }, { 5.97, -0.24, 0.19 } }, INK)
+	p.sheet(8, { { 4.54, -0.42, 0.48 }, { 4.66, -0.45, 0.5 } }, P.Brass)
+	p.sheet(9, { { 4.46, -0.82, -0.52 }, { 5.36, -1.01, -0.56 }, { 5.75, -0.6, -0.34 } }, BLACK)
+	p.sheet(10, { { 4.37, -0.67, -0.13 }, { 4.67, -0.92, 0.19 } }, INK)
+	p.sheet(9, { { 3.73, 0.71, 0.96 }, { 5.48, 0.49, 0.98 }, { 5.75, 0.34, 0.56 } }, BLACK)
+end
+
+local function coat(p: Inlay)
+	heels(p)
+	p.sheet(6, { { 2.04, -1.34, 0.73 }, { 4.38, -0.47, 0.56 }, { 5.83, -0.76, 0.68 }, { 6.09, -0.31, 0.24 } }, BLACK)
+	p.sheet(7, { { 2.04, -1.21, -0.16 }, { 4.38, -0.43, 0.12 }, { 5.81, -0.5, 0.05 } }, INK)
+	p.sheet(8, { { 4.44, -0.18, 0.14 }, { 5.64, -0.1, 0.49 }, { 6.19, 0.1, 0.24 } }, P.Fin)
+	p.sheet(9, { { 4.35, -0.54, 0.58 }, { 4.51, -0.51, 0.58 } }, P.Fin)
+	p.sheet(10, { { 3.42, -1.17, -0.81 }, { 4.71, -0.99, -0.47 }, { 5.83, -0.76, -0.32 } }, BLACK)
+	p.sheet(10, { { 3.85, 0.38, 0.77 }, { 4.98, 0.27, 0.81 }, { 5.83, 0.33, 0.68 } }, INK)
+	for _, h in { 3.21, 3.68, 4.15, 4.85, 5.32 } do
+		p.disc(11, 0.05, h, 0.047, P.Brass)
+	end
+end
+
+local function jacket(p: Inlay)
+	heels(p)
+	p.sheet(6, { { 2, -0.46, 0.6 }, { 3.72, -0.56, 0.58 }, { 4.61, -0.39, 0.37 } }, INK)
+	p.sheet(7, { { 4.12, -0.75, 0.72 }, { 4.75, -0.39, 0.4 }, { 5.84, -0.96, 0.8 }, { 6.08, -0.23, 0.13 } }, BLACK)
+	p.sheet(8, { { 4.66, -0.06, 0.34 }, { 5.58, -0.93, 0.27 }, { 6.07, -0.64, -0.12 } }, P.Fin)
+	p.sheet(9, { { 3.7, -0.8, -0.53 }, { 5.18, -1.08, -0.56 }, { 5.84, -0.96, -0.35 } }, INK)
+	p.sheet(9, { { 4.12, 0.53, 0.88 }, { 5.2, 0.45, 1.06 }, { 5.84, 0.38, 0.8 } }, INK)
+	p.sheet(10, { { 3.83, 0.28, 1.31 }, { 4.35, 0.21, 1.24 } }, P.Fin)
+	p.disc(11, 0.76, 4.21, 0.05, P.Brass)
+	p.disc(11, 0.12, 5.57, 0.12, P.Brass)
+end
+
+local SERIES = table.freeze({ suit, skirt, coat, jacket })
+local BUN_HEIGHT = table.freeze({ 7.02, 6.62, 6.79, 7.1 })
+local function build(m: Model, frame: CFrame, index: number)
+	local p = inlay(m, frame)
+	portrait(p, BUN_HEIGHT[index])
+	SERIES[index](p)
+end
+
+return table.freeze({ build = build })

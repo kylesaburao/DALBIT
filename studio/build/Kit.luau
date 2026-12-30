@@ -102,12 +102,48 @@ Kit.GroundHallRect = table.freeze({ Plan.CORE[1], Plan.CORE[2], Plan.CORE[3], Pl
 -- walls and 2 thick, b6's numbers): the reveal the hall's lobby floor runs out through, to GUST.Lobby's local x -20.02,
 -- where a brass line meets gust-lobby's landing tiles (Build/GroundHall, Core.floor's runOut)
 Kit.GroundHallReveal = 2.02
+-- Upper GUST metres except GroundY in world studs. The house landing
+-- takes +y along U and +x along -V, centred on the middle pair of doors.
+Kit.Residence = table.freeze({
+	Enabled = true,
+	GroundY = 336,
+	-- Shared facade opening bounds for the tower shell and residence frame.
+	ShellBottom = -0.3,
+	ShellTop = 5.7,
+	EastSill = 0.35,
+	EastHead = 4.05,
+	ViewSill = 0.2,
+	ViewHead = 3.3,
+	NorthSill = 0.6,
+	DiagonalWidth = 7.4,
+	LoggiaWidth = 9,
+	StudioInner = 4,
+	StudioOuter = 8.1,
+	Root = "Residence",
+	Core = "Core",
+	Lobby = "LiftLobby",
+	Doors = "LandingDoors",
+	Lifts = "Lifts",
+	Arrival = 4,
+	Domestic = table.freeze({ u0 = -12.7, v0 = -5.8, u1 = -10.1, v1 = -2.6 }),
+	OriginX = (Plan.LOBBY[1] + Plan.LOBBY[3]) / 2,
+	OriginY = Plan.LOBBY[2] + Plan.LIFT_SIZE / 2 + (Plan.LIFTS_PER_BANK - 1) * Plan.LIFT_PITCH / 2,
+})
 -- The frames a lift floor stands on, by name (Kit.Lifts.Floors' frame; studio/build/FloorLanding.luau reads them)
-Kit.FRAME = table.freeze({ Building = "Building", GroundHall = "GroundHall", Site = "Site" })
+Kit.FRAME =
+	table.freeze({ Building = "Building", GroundHall = "GroundHall", Site = "Site", Residence = Kit.Residence.Root })
 Kit.Frames = table.freeze({
 	[Kit.FRAME.Building] = Kit.Building,
 	[Kit.FRAME.GroundHall] = Kit.GroundHall,
 	[Kit.FRAME.Site] = Kit.Site,
+	[Kit.FRAME.Residence] = table.freeze({
+		plateX = Kit.Residence.OriginX,
+		plateY = Kit.Residence.OriginY,
+		siteX = Kit.GroundHall.siteX,
+		siteY = Kit.GroundHall.siteY,
+		yaw = Kit.GroundHall.yaw - 90,
+		y0 = Kit.Residence.GroundY,
+	}),
 })
 
 -- Vertical-slice bay (plan coordinates). West edge: the east water channel's east
@@ -11533,14 +11569,29 @@ do
 	end
 	L.BuildingFloors = table.freeze(building)
 end
+-- LiftBanks and SkyTeleports only offer the stop when the fitted landing's
+-- door model is present under the installed residence.
+if Kit.Residence.Enabled then
+	local L, r = Kit.Lifts, Kit.Residence
+	L.Residence = "153"
+	L.Floors[L.Residence] = {
+		z = r.GroundY + r.Arrival / Kit.DataCentre.MetresPerStud,
+		lobby = table.concat({ Kit.WorldRoots.Dalbit, r.Root, r.Core, r.Lobby, r.Doors }, "."),
+		ko = "개인 주거동 1",
+		en = "Private Residence 1",
+		framed = true,
+	}
+end
 -- each floor's counter number: its key as a number, the street's GroundN; and its landing
 -- (studio/build/FloorLanding.luau): frame, the Kit.FRAME name of the frame it stands on, and level, its finished floor's
 -- plate z on that frame. The Building's floors (BuildingFloors) stand on Kit.Building at their plan z; G on
 -- Kit.GroundHall under Kit.ARRIVAL.Gust, its finished floor that frame's plate z = 0 (its y0), else on the site at its
--- z; every other floor on the site at its z
+-- z. The residence level is relative to its own ground, other floors use the site at z.
 for key, f in Kit.Lifts.Floors do
 	f.n = tonumber(key) or Kit.Lifts.GroundN
-	if Kit.Lifts.BuildingFloors[key] == true then
+	if key == Kit.Lifts.Residence then
+		f.frame, f.level = Kit.FRAME.Residence, f.z - Kit.Residence.GroundY
+	elseif Kit.Lifts.BuildingFloors[key] == true then
 		f.frame, f.level = Kit.FRAME.Building, f.z
 	elseif key == Kit.Lifts.STREET and Kit.Arrival == Kit.ARRIVAL.Gust then
 		f.frame, f.level = Kit.FRAME.GroundHall, 0
@@ -11660,49 +11711,84 @@ Kit.Lifts.Teleport = {
 -- pit, dock and plant level). A group with no target draws nothing; while only one group has targets the panel draws no
 -- sub-heading at all.
 Kit.Lifts.TeleportGroup = { Moonlight = "Moonlight", Towers = "Towers", Hanmadang = "Hanmadang", Below = "Below" }
--- Independent passenger shuttle beside the public stair. The tower runtime
--- expects unturned site coordinates about the GUST axis, in studs. Build
--- uses this same wall, wrapping its cab and leaf pockets in stainless sheet.
-if Kit.DataCentre.Enabled then
+-- Upper GUST's two independent local shuttles. The existing tower bank
+-- runtime reads unturned site studs and turns the car about the GUST axis.
+-- Each installation supplies two landing models and a separate cab well.
+do
 	local L, data, axis = Kit.Lifts, Kit.DataCentre, Kit.Building
-	local r, scale = data.LocalShaft, data.MetresPerStud
-	local skin = Kit.Detail.LEAF_T
-	local width = (r[4] - r[2]) / scale
-	local clear = width - 2 * skin
-	local opening = math.min(Plan.LIFT_DOOR, clear / 2 - Kit.Detail.COPLANAR_SET)
-	local middle = axis.siteY + (r[2] + r[4]) / (2 * scale)
-	local walk, racks = "NaraeWalk", "NaraeRacks"
-	local path = Kit.WorldRoots.Dalbit .. ".Building." .. data.Root .. "." .. data.Lifts .. "."
-	local function stop(key, height, n, label, ko, en)
-		return { z = height - Kit.Y0, lobby = path .. key, n = n, label = label, ko = ko, en = en, framed = false }
-	end
-	local shuttle = {
-		id = "NaraeShuttle",
-		group = L.TeleportGroup.Moonlight,
-		cars = { names = { "NaraeCar" }, numbers = { "N" } },
-		tickets = false,
-		home = walk,
-		frame = { turn = Kit.GroundHall.yaw, pivot = { x = axis.siteX, y = axis.siteY } },
-		floors = {
-			[racks] = stop(racks, data.MachineY, 1, "R", "서버실", "RACKS"),
-			[walk] = stop(walk, data.WalkY, 2, "W", "보행로", "WALK"),
-		},
-		doors = {
+	local skin, scale = Kit.Detail.LEAF_T, data.MetresPerStud
+	local function doors(u0: number, v0: number, u1: number, v1: number)
+		local clear = (v1 - v0) / scale - 2 * skin
+		local opening = math.min(Plan.LIFT_DOOR, clear / 2 - Kit.Detail.COPLANAR_SET)
+		local middle = axis.siteY + (v0 + v1) / (2 * scale)
+		return {
 			axis = "x",
-			face = axis.siteX + r[3] / scale,
+			face = axis.siteX + u1 / scale,
 			inward = 1,
 			wall = Plan.LOBBY_WALL,
 			a0 = middle - clear / 2,
 			size = clear,
 			pitch = clear,
-			depth = (r[3] - r[1]) / scale - skin - Plan.LOBBY_WALL,
+			depth = (u1 - u0) / scale - skin - Plan.LOBBY_WALL,
 			door = opening,
 			height = Plan.LIFT_DOOR_H,
 			panel = middle + (clear + opening) / 4,
-		},
-	}
-	L.Shuttle = shuttle
-	table.insert(L.Towers, shuttle)
+		}
+	end
+	local function stop(
+		path: string,
+		key: string,
+		height: number,
+		n: number,
+		label: string,
+		ko: string,
+		en: string,
+		framed: boolean
+	)
+		return { z = height - Kit.Y0, lobby = path .. key, n = n, label = label, ko = ko, en = en, framed = framed }
+	end
+	local function bankFrame()
+		return { turn = Kit.GroundHall.yaw, pivot = { x = axis.siteX, y = axis.siteY } }
+	end
+	if data.Enabled then
+		local r = data.LocalShaft
+		local walk, racks = "NaraeWalk", "NaraeRacks"
+		local path = Kit.WorldRoots.Dalbit .. ".Building." .. data.Root .. "." .. data.Lifts .. "."
+		L.Shuttle = {
+			id = "NaraeShuttle",
+			group = L.TeleportGroup.Moonlight,
+			cars = { names = { "NaraeCar" }, numbers = { "N" } },
+			tickets = false,
+			home = walk,
+			frame = bankFrame(),
+			floors = {
+				[racks] = stop(path, racks, data.MachineY, 1, "R", "서버실", "RACKS", false),
+				[walk] = stop(path, walk, data.WalkY, 2, "W", "보행로", "WALK", false),
+			},
+			doors = doors(r[1], r[2], r[3], r[4]),
+		}
+		table.insert(L.Towers, L.Shuttle)
+	end
+	if Kit.Residence.Enabled then
+		local residence = Kit.Residence
+		local r = residence.Domestic
+		local ground, arrival = "ResidenceHall", "ResidenceArrival"
+		local path = Kit.WorldRoots.Dalbit .. "." .. residence.Root .. "." .. residence.Lifts .. "."
+		L.Domestic = {
+			id = "ResidenceShuttle",
+			group = L.TeleportGroup.Moonlight,
+			cars = { names = { "ResidenceCar" }, numbers = { "R" } },
+			tickets = false,
+			home = arrival,
+			frame = bankFrame(),
+			floors = {
+				[ground] = stop(path, ground, residence.GroundY, 1, "G", "대홀", "GRAND HALL", true),
+				[arrival] = stop(path, arrival, L.Floors[L.Residence].z, 2, "1", "발코니", "BALCONY", true),
+			},
+			doors = doors(r.u0, r.v0, r.u1, r.v1),
+		}
+		table.insert(L.Towers, L.Domestic)
+	end
 end
 Kit.Lifts.TeleportGroups = {
 	{ id = Kit.Lifts.TeleportGroup.Moonlight, label = "MOONLIGHT" },

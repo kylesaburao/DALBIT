@@ -107,7 +107,7 @@ end
 assert(parts[1].CFrame == N.cf(u, v, h / 2), "centre frame")
 local wider = table.clone(plan)
 wider.CLEAR_PRIMARY = 2 * stair.halfV / scale
-local other = Layout.make(wider, scale)
+local other = Layout.make(wider, scale, Kit.Residence)
 near(other.Stair.clearHalfV, stair.halfV, "independent house clearance")
 assert(stair.clearHalfV < other.Stair.clearHalfV, "layout isolation")
 print("PASS residence survey, reserves, house lift alignment and upper frame")

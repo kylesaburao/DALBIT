@@ -7,6 +7,7 @@ local Tower = require("./DataCentreLayout")
 
 export type Pier = { u: number, v: number, r: number, name: string }
 export type Reserve = { u0: number, v0: number, u1: number, v1: number }
+export type Residence = { GroundY: number, Arrival: number, Domestic: Reserve, OriginX: number, OriginY: number }
 export type House = {
 	CORE: { number },
 	CORE_WALL: number,
@@ -49,7 +50,7 @@ local function octagon(halfU: number, halfV: number, cut: number): { { number } 
 	})
 end
 
-local ARRIVAL = 4
+local ART_TOP = 8
 local CEILING = 12
 local PROJECTION = 2
 local HALL_U, HALL_V, HALL_CUT = 24, 18, 8
@@ -60,7 +61,7 @@ local BACK_PANEL = 0.15 -- oak enclosure outside the passenger shafts
 
 -- House plate x runs toward -V and y toward +U. Centre the banks on
 -- their doors, which are offset from the lobby rectangle's midpoint.
-local function arrivalCore(plan: House, scale: number)
+local function arrivalCore(plan: House, scale: number, residence: Residence)
 	local pitch = plan.LIFT_PITCH * scale
 	local corridor = (plan.LOBBY[3] - plan.LOBBY[1]) * scale / 2
 	local front = corridor + plan.LOBBY_WALL * scale
@@ -72,8 +73,8 @@ local function arrivalCore(plan: House, scale: number)
 		table.insert(centres, (i - middle) * pitch)
 	end
 	return table.freeze({
-		originX = (plan.LOBBY[1] + plan.LOBBY[3]) / 2, -- house plate studs
-		originY = plan.LOBBY[2] + plan.LIFT_SIZE / 2 + middle * plan.LIFT_PITCH,
+		originX = residence.OriginX,
+		originY = residence.OriginY,
 		halfU = 7.75,
 		halfV = back + BACK_PANEL,
 		baseTop = 0.65,
@@ -94,21 +95,21 @@ local function arrivalCore(plan: House, scale: number)
 	})
 end
 
-local function make(plan: House, metresPerStud: number)
-	local core = arrivalCore(plan, metresPerStud)
+local function make(plan: House, metresPerStud: number, residence: Residence)
+	local core = arrivalCore(plan, metresPerStud, residence)
 	local ring = table.freeze({
 		halfU = core.halfU + PROJECTION,
 		halfV = core.halfV + PROJECTION,
-		bottom = ARRIVAL - 0.3,
-		guardTop = ARRIVAL + 1.1,
+		bottom = residence.Arrival - 0.3,
+		guardTop = residence.Arrival + 1.1,
 	})
 
 	return table.freeze({
-		GroundY = 336,
+		GroundY = residence.GroundY,
 		DeckheadOffset = Tower.heights.posts[2], -- above the NARAE machine floor
 		SlabBottom = -0.9,
-		Arrival = ARRIVAL,
-		ArtTop = 8,
+		Arrival = residence.Arrival,
+		ArtTop = ART_TOP,
 		Ceiling = CEILING,
 		RoofTop = CEILING + 0.6,
 		Plate = Tower.perimeter,
@@ -118,7 +119,7 @@ local function make(plan: House, metresPerStud: number)
 		HallWall = 0.6,
 		Gallery = octagon(HALL_U + PROMENADE, HALL_V + PROMENADE, GALLERY_CUT),
 		AxisWidth = 6,
-		AxisHead = ARRIVAL,
+		AxisHead = residence.Arrival,
 		CourtWidth = 11,
 		Core = core,
 		Ring = ring,
@@ -135,8 +136,8 @@ local function make(plan: House, metresPerStud: number)
 			pierTop = 1.65,
 			stringDepth = 0.7,
 		}),
-		Domestic = reserve(-12.7, -5.8, -10.1, -2.6),
-		DomesticTop = 6.8,
+		Domestic = residence.Domestic,
+		DomesticTop = ART_TOP, -- cover the upper car roof at the art termination line
 		Pool = reserve(-55, -32.5, -35, -29),
 		PoolDepth = 1.25,
 		Service = reserve(-11.2, -28, -3, -23.6), -- H01 receiving
@@ -145,5 +146,5 @@ local function make(plan: House, metresPerStud: number)
 	})
 end
 
-export type Layout = typeof(make({} :: House, 0))
+export type Layout = typeof(make({} :: House, 0, {} :: Residence))
 return table.freeze({ make = make })

@@ -6,7 +6,7 @@
 -- (a) Kit.Npc.FloorLevels: every floor's world height is its landing's (FloorLanding.height), at Site today's (the
 --     Building's floors on Kit.Building's y0, the rest on Kit.Y0);
 -- (b) a floor's plan point (LifeGeo.floorWorld's mapping: the landing's frame at its level): at Site today's (Kit.Building
---     for the Building's floors, Kit.world for the rest), at Gust G's through Kit.GroundHall, the lobby's middle on
+--     for the Building's floors, the upper grid for the residence, Kit.world otherwise), at Gust G's through Kit.GroundHall, the lobby's middle on
 --     GUST's axis;
 -- (c) the lift halls' crowd zones (Kit.Npc.Manners.Crowd's Lobby zones): a plate box on the floor's landing frame, at
 --     Site G's the world box Kit.world gave, at Gust G's on the G hall, holding a point of its strip there and not the
@@ -107,13 +107,17 @@ test("(a) site: today's heights (the Building's floors on its y0, the rest on Ki
 end)
 
 -- ---------------------------------------------------------------- (b) a floor's plan point
-test("(b) site: every floor's plan point is today's (Kit.Building's, else Kit.world's)", function()
+test("(b) site: each floor uses its own bearing", function()
 	for key, f in SK.Lifts.Floors do
 		for _, p in POINTS do
 			local wx, wy, wz = floorWorld(SK, p[1], p[2], key)
 			local ex, ey, ez
 			if SK.Lifts.BuildingFloors[key] then
 				ex, ey, ez = BuildingFrame.plateToWorld(SK.Building, p[1], p[2], f.z)
+			elseif key == SK.Lifts.Residence then
+				local r = SK.Residence
+				local dx, _, dz = BuildingFrame.plateVectorToWorld(SK.GroundHall, p[2] - r.OriginY, r.OriginX - p[1], 0)
+				ex, ey, ez = SK.GroundHall.siteX + dx, f.z, -SK.GroundHall.siteY + dz
 			else
 				local v = SK.world(p[1], p[2], f.z)
 				ex, ey, ez = v.X, v.Y, v.Z

@@ -92,8 +92,6 @@ local function floor(parent: Instance)
 	end
 	N.box(chunk, "BasinBed", shell[1], shell[2], bottom - BED, shell[3], shell[4], bottom, P.Concrete)
 	N.box(chunk, "PitBed", lift.u0, lift.v0, L.SlabBottom, lift.u1, lift.v1, L.SlabBottom + BED, P.Concrete)
-	N.box(chunk, "PoolLid", pool.u0, pool.v0, -FINISH, pool.u1, pool.v1, 0, P.Paving)
-	N.box(chunk, "DomesticLid", lift.u0, lift.v0, -FINISH, lift.u1, lift.v1, 0, P.Fin)
 	Kit.structural(flush(parent))
 end
 

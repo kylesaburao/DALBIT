@@ -1,8 +1,8 @@
 --!strict
 -- A01 in upper GUST metres. build(parent) makes parent.LiftLobby in
 -- construction space. House plate +y follows +U, +x follows -V. Keep
--- the six car wells open behind the static landing leaves. Only the fixed
--- architecture is structural. No controls, lights or passenger registration.
+-- the six car wells open behind the landing leaves. LiftBanks finds
+-- their model on installation, tags the leaves and fits the controls.
 local N = require("./ResidenceNative")
 local Walls = require("./Walls")
 
@@ -24,7 +24,6 @@ local BACK = FACE + Plan.LOBBY_WALL * S
 local HEAD = L.Arrival + Plan.LIFT_DOOR_H * S
 local HALF_DOOR = Plan.LIFT_DOOR * S / 2
 local FRAME = D.LIFT_FRAME_W * S
-local PROUD = D.LIFT_FRAME_D * S
 local OAK = "OakStrip"
 local FOOT = "PocketFoot"
 
@@ -123,8 +122,10 @@ end
 -- Use the house door generator in local studs, then place its leaves and
 -- seam on the same mid-wall plane LiftBanks reads. Leave the wall above
 -- each architrave and between cars bare for the house displays and calls.
-local function front(shell: Instance, lobby: Instance, u: number, side: number)
-	local half = Plan.LIFT_DOOR / 2
+-- wall is the lobby face at the finished sill. Its local X runs along
+-- the opening, out is the sign of its LookVector towards the landing.
+function Core.front(shell: Instance, lobby: Instance, wall: CFrame, out: number, opening: number)
+	local half = opening / 2
 	local t = Plan.LOBBY_WALL / 2
 	local face = { axis = "x", a0 = -half, a1 = half, c0 = -t, c1 = t }
 	local _, leaves = Walls.door(
@@ -134,23 +135,23 @@ local function front(shell: Instance, lobby: Instance, u: number, side: number)
 		face,
 		-half,
 		half,
-		0,
+		-Kit.Y0,
 		F.LiftDoorDark,
 		{ leaves = 2, h = Plan.LIFT_DOOR_H, seam = Kit.Lifts.Seam }
 	)
-	local where = N.cf(u, side * (FACE + BACK) / 2, L.Arrival)
+	local where = wall * CFrame.new(0, 0, out * t)
 	for _, leaf in leaves do
 		leaf.CFrame = where * leaf.CFrame
 	end
 
 	local function point(x: number, h: number): { number }
-		return { N.xyz(x, side * (FACE - PROUD / 2), h) }
+		local p = wall * Vector3.new(x, h, -out * D.LIFT_FRAME_D / 2)
+		return { p.X, -p.Z, p.Y - Kit.Y0 }
 	end
-	local offset = HALF_DOOR + FRAME / 2
-	local top = HEAD + FRAME / 2
-	local path =
-		{ point(u - offset, L.Arrival), point(u - offset, top), point(u + offset, top), point(u + offset, L.Arrival) }
-	local normal = N.cf(0, 0, 0).LookVector
+	local offset = half + D.LIFT_FRAME_W / 2
+	local top = Plan.LIFT_DOOR_H + D.LIFT_FRAME_W / 2
+	local path = { point(-offset, 0), point(-offset, top), point(offset, top), point(offset, 0) }
+	local normal = wall.LookVector
 	Kit.trimRun(
 		shell,
 		"LiftCasing",
@@ -194,7 +195,8 @@ local function passage(shell: Instance, fittings: Instance)
 end
 
 function Core.build(parent: Instance)
-	local lobby, flush = Kit.chunk("LiftLobby")
+	local lobby, flush = Kit.chunk(Kit.Residence.Lobby)
+	local doors = N.model(lobby, Kit.Residence.Doors)
 	local shell = N.model(lobby, "CoreShell")
 	local fittings = N.model(lobby, "Diffusers")
 	local moving = N.model(lobby, "SlidingPortals")
@@ -210,7 +212,7 @@ function Core.build(parent: Instance)
 		shafts(shell, side)
 		returns(shell, side)
 		for _, u in C.bankU do
-			front(shell, lobby, u, side)
+			Core.front(shell, doors, N.cf(u, side * FACE, L.Arrival), -side, Plan.LIFT_DOOR)
 		end
 	end
 	Kit.structural(shell)

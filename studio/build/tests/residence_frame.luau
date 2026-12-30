@@ -81,20 +81,35 @@ local function area(name: string, outline: { { number } }, top: number): number
 	return total
 end
 
-local function lid(name: string, r: typeof(L.Pool)): number
-	local p = parts[name][1]
-	local u, v = position(p)
-	assert(near(2 * u, r.u0 + r.u1) and near(2 * v, r.v0 + r.v1), name .. " centre")
-	assert(near(p.Size.X * scale, r.u1 - r.u0) and near(p.Size.Z * scale, r.v1 - r.v0), name .. " reserve")
-	return area(name, L.Plate, 0)
+local function opening(r: typeof(L.Pool), bottom: number): number
+	for _, p in root:FindFirstChild("Floor"):GetDescendants() do
+		if p:IsA("BasePart") and not p:IsA("WedgePart") then
+			local u, v, h = position(p)
+			local d = p.Size * scale / 2
+			assert(
+				h + d.Y <= bottom + tolerance
+					or u + d.X <= r.u0 + tolerance
+					or u - d.X >= r.u1 - tolerance
+					or v + d.Z <= r.v0 + tolerance
+					or v - d.Z >= r.v1 - tolerance,
+				"blocked opening " .. p.Name
+			)
+		end
+	end
+	return (r.u1 - r.u0) * (r.v1 - r.v0)
 end
 
-local covers = lid("DomesticLid", L.Domestic) + lid("PoolLid", L.Pool)
--- Independent R031 survey areas from plan_geometry.json, including the two covers and core.
-local floor = area("StoneField", L.Plate, 0) + covers
+local pit = parts.PitBed[1]
+local pitU, pitV, pitH = position(pit)
+local pitTop = L.SlabBottom + (L.Arrival - L.Ring.bottom)
+assert(near(pitH + pit.Size.Y * scale / 2, pitTop), "pit level")
+assert(near(2 * pitU, L.Domestic.u0 + L.Domestic.u1) and near(2 * pitV, L.Domestic.v0 + L.Domestic.v1), "pit centre")
+local holes = opening(L.Domestic, pitTop) + opening(L.Pool, -L.PoolDepth)
+-- Independent R031 survey areas from plan_geometry.json, including the two openings and core.
+local floor = area("StoneField", L.Plate, 0) + holes
 local roof = area("HallRoof", L.Hall, L.RoofTop) + 4 * L.Core.halfU * L.Core.halfV
 assert(near(floor, 10368) and near(roof, 1600), "plate area")
-assert(near(area("FloorSlab", L.Plate, -Kit.Detail.FINISH_T * scale) + covers, floor), "floor support")
+assert(near(area("FloorSlab", L.Plate, -Kit.Detail.FINISH_T * scale) + holes, floor), "floor support")
 local bed = parts.BasinBed[1]
 local _, _, bedH = position(bed)
 assert(near(bedH + bed.Size.Y * scale / 2, -L.PoolDepth), "basin clear depth")

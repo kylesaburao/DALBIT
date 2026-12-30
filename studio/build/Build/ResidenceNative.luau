@@ -2,7 +2,7 @@
 -- Edit constructors in residence metres. DataCentreNative owns the upper
 -- GUST transform and Kit finishes. Translate heights before that transform.
 local Upper = require("./DataCentreNative")
-local Layout = require("./ResidenceLayout").make(Upper.Kit.Plan, Upper.MetresPerStud)
+local Layout = require("./ResidenceLayout").make(Upper.Kit.Plan, Upper.MetresPerStud, Upper.Kit.Residence)
 
 export type Finish = Upper.Finish
 export type Options = Upper.Options

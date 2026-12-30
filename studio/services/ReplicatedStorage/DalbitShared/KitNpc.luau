@@ -1168,12 +1168,13 @@ return function(Kit: Kit, Plan: Plan, outer: Outer)
 	-- floor frame other than the site's: its frame (Kit.Frames, by Kit.Lifts.Floors' frame), the world heights within
 	-- FloorBand of its floors' (FloorLevels: the frame's y0 plus each floor's level, FloorLanding.height's) and its plate
 	-- box: the Building's plate (plan 0 to Plan.PLATE each way) on Kit.Building, the G hall's (GroundHallRect) on
-	-- Kit.GroundHall under Kit.ARRIVAL.Gust. Every other point (the street, the Sky Garden, the stadium) stands unturned.
+	-- Kit.GroundHall under Kit.ARRIVAL.Gust and the house landing on the residence's upper grid.
 	-- The house's walkers (Kit.Npc), the club's (Kit.ClubLife) and the street's read the same
 	do
 		local boxes = {
 			[Kit.FRAME.Building] = table.freeze({ 0, 0, Plan.PLATE, Plan.PLATE }),
 			[Kit.FRAME.GroundHall] = Kit.GroundHallRect,
+			[Kit.FRAME.Residence] = table.freeze(table.clone(Plan.LOBBY)),
 		}
 		local bands: { [string]: { number } } = {}
 		for key, f in Kit.Lifts.Floors do

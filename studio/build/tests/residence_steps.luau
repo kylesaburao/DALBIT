@@ -45,8 +45,8 @@ end
 type Piece = { u: number, finish: number, h: number, base: number, name: string }
 local stairs: { [number]: { Piece } } = { [-1] = {}, [1] = {} }
 local records = {}
-local area, westGuard = 0, false
-local sill = { N.xyz(lift.u1 + Kit.Detail.SHOE_D * M / 2, (lift.v0 + lift.v1) / 2, (L.Arrival + R.guardTop) / 2) }
+local area, returns = 0, 0
+local sill = { N.xyz(lift.u1, (lift.v0 + lift.v1) / 2, (L.Arrival + R.guardTop) / 2) }
 for _, p in root:GetDescendants() do
 	if not p:IsA("BasePart") then
 		continue
@@ -57,8 +57,14 @@ for _, p in root:GetDescendants() do
 	local pos, size = origin:PointToObjectSpace(p.Position) * M, p.Size * M
 	local u, v, h = pos.X, -pos.Z, pos.Y
 	local width, depth = size.X, size.Z
-	if p.Name == "Smoke" and J.distTo(rec, sill) < Kit.Detail.JOINT_TOL then
-		westGuard = p.CanCollide
+	assert(not p.CanCollide or J.distTo(rec, sill) > Kit.Detail.JOINT_TOL, "domestic lift obstructed")
+	if p.Name == "Smoke" and p.CanCollide then
+		for _, edge in { lift.v0 + Kit.Detail.SHOE_D * M / 2, lift.v1 - Kit.Detail.SHOE_D * M / 2 } do
+			local jamb = { N.xyz(lift.u1, edge, (L.Arrival + R.guardTop) / 2) }
+			if J.distTo(rec, jamb) <= Kit.Detail.JOINT_TOL then
+				returns += 1
+			end
+		end
 	end
 	if p.Name == "Walk" then
 		assert(p.CanCollide and near(h + size.Y / 2, L.Arrival), "balcony level")
@@ -88,7 +94,7 @@ for _, p in root:GetDescendants() do
 	end
 end
 assert(near(area, 4 * (R.halfU * R.halfV - C.halfU * C.halfV)), "full ring area")
-assert(westGuard, "unguarded domestic lift threshold")
+assert(returns == 2, "both guard returns reach the lift jambs")
 local function supported(u: number, h: number)
 	local pt = { N.xyz(u, 0, h) }
 	for _, rec in records do
@@ -131,4 +137,4 @@ for _, bad in coplanar.overlaps do
 	print("overlap", bad.a, bad.b, bad.area)
 end
 assert(#audit.offenders == 0 and #coplanar.overlaps == 0, "check visible joints")
-print("PASS residence steps", #records, "locked parts", area, "m² ring, supported flights, guarded lift threshold")
+print("PASS residence steps", #records, "locked parts", area, "m² ring, supported flights, open lift threshold")

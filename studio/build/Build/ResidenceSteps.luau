@@ -1,7 +1,7 @@
 --!strict
 -- A02 and A03 in upper GUST metres. The arrival slab stops at the four
--- outer core faces. Only the west balcony reaches the domestic lift reserve,
--- with a guard across its future threshold. Build before the Building move.
+-- outer core faces. The west balcony guards return onto the domestic lift
+-- jambs, leaving a clear threshold. Build before the Building move.
 local N = require("./ResidenceNative")
 local Kit, P, L = N.Kit, N.P, N.Plan
 local S, R, C, A = L.Stair, L.Ring, L.Core, L.Arrival
@@ -40,27 +40,32 @@ local function edge(m: Model, side: number)
 		local a, b = N.xyz(u, v, A)
 		table.insert(points, { a, b })
 	end
-	turn(-x, stop)
-	if side < 0 then
-		local r = L.Domestic
-		local face, near, far = r.u1 + SHOE / 2, r.v1 - SHOE / 2, r.v0 + SHOE / 2
-		turn(-x, near)
-		turn(face, near)
-		turn(face, far)
-		turn(-x, far)
-	end
-	turn(-x, side * y)
-	turn(x, side * y)
-	turn(x, stop)
 	local function course(name: string, lo: number, hi: number, width: number, finish: N.Finish)
 		local _, _, z0 = N.xyz(0, 0, lo)
 		local _, _, z1 = N.xyz(0, 0, hi)
 		Kit.run(m, name, points, { across = width / M, z0 = z0, z1 = z1 }, finish)
 	end
-	for _, b in BANDS do
-		course(b.name, A + b.lo, A + b.hi, b.width, b.finish)
+	local function guard()
+		for _, b in BANDS do
+			course(b.name, A + b.lo, A + b.hi, b.width, b.finish)
+		end
+		course("SoffitWash", R.bottom - LINE, R.bottom, LINE, P.Glow)
 	end
-	course("SoffitWash", R.bottom - LINE, R.bottom, LINE, P.Glow)
+	turn(-x, stop)
+	if side < 0 then
+		local r = L.Domestic
+		local near, far = r.v1 - SHOE / 2, r.v0 + SHOE / 2
+		turn(-x, near)
+		turn(r.u1, near)
+		guard()
+		points = {}
+		turn(r.u1, far)
+		turn(-x, far)
+	end
+	turn(-x, side * y)
+	turn(x, side * y)
+	turn(x, stop)
+	guard()
 end
 
 local function balcony(parent: Instance)

@@ -407,8 +407,15 @@ end
 
 local function checkStatic(kit)
 	local l = kit.Lifts
-	eq(#l.Towers, if kit.DataCentre.Enabled then 1 else 0, "static banks")
-	eq(l.Towers[1], l.Shuttle, "only the local shuttle")
+	local expected = if kit.DataCentre.Enabled then 1 else 0
+	if kit.DataCentre.Enabled then
+		eq(l.Towers[1], l.Shuttle, "NARAE local shuttle")
+	end
+	if kit.Residence.Enabled then
+		expected += 1
+		eq(l.Towers[expected], l.Domestic, "residence local shuttle")
+	end
+	eq(#l.Towers, expected, "static banks")
 end
 
 test("GUST: house walls and all six landing seams match the turned floor study", function()
