@@ -19,7 +19,7 @@ end
 local root = Mock.new("Folder")
 Mock.load(stepsSrc, "ResidenceSteps", { ResidenceNative = native }).build(root)
 local L, M = N.Plan, N.MetresPerStud
-local S, C, R, lift = L.Stair, L.Core, L.Ring, L.Domestic
+local S, C, R = L.Stair, L.Core, L.Ring
 local origin = N.cf(0, 0, 0)
 local tol = Kit.Detail.JOINT_TOL * M
 local function near(a: number, b: number): boolean
@@ -45,8 +45,11 @@ end
 type Piece = { u: number, finish: number, h: number, base: number, name: string }
 local stairs: { [number]: { Piece } } = { [-1] = {}, [1] = {} }
 local records = {}
-local area, returns = 0, 0
-local sill = { N.xyz(lift.u1, (lift.v0 + lift.v1) / 2, (L.Arrival + R.guardTop) / 2) }
+local area = 0
+local west = R.halfU - Kit.Detail.SHOE_D * M / 2
+local south = R.halfV - Kit.Detail.SHOE_D * M / 2
+local continuous: { [string]: boolean } =
+	{ Channel = false, Smoke = false, Diffuser = false, CapRail = false, SoffitWash = false }
 for _, p in root:GetDescendants() do
 	if not p:IsA("BasePart") then
 		continue
@@ -57,31 +60,20 @@ for _, p in root:GetDescendants() do
 	local pos, size = origin:PointToObjectSpace(p.Position) * M, p.Size * M
 	local u, v, h = pos.X, -pos.Z, pos.Y
 	local width, depth = size.X, size.Z
-	assert(not p.CanCollide or J.distTo(rec, sill) > Kit.Detail.JOINT_TOL, "domestic lift obstructed")
-	if p.Name == "Smoke" and p.CanCollide then
-		for _, edge in { lift.v0 + Kit.Detail.SHOE_D * M / 2, lift.v1 - Kit.Detail.SHOE_D * M / 2 } do
-			local jamb = { N.xyz(lift.u1, edge, (L.Arrival + R.guardTop) / 2) }
-			if J.distTo(rec, jamb) <= Kit.Detail.JOINT_TOL then
-				returns += 1
-			end
-		end
+	-- Kit.run puts the length along local X. A single full-length course
+	-- leaves the west newel and carries through the south corner.
+	if continuous[p.Name] ~= nil and near(u, -west) and v < -S.halfV then
+		assert(not continuous[p.Name] and p.CanCollide, "duplicate or loose " .. p.Name)
+		assert(near(v + width / 2, -S.halfV), "open newel " .. p.Name)
+		assert(near(v - width / 2, -south - depth / 2), "open west guard " .. p.Name)
+		continuous[p.Name] = true
 	end
 	if p.Name == "Walk" then
 		assert(p.CanCollide and near(h + size.Y / 2, L.Arrival), "balcony level")
 		local innerU, innerV = math.abs(u) - width / 2, math.abs(v) - depth / 2
-		if near(innerU, R.halfU) then
-			assert(
-				near(u - width / 2, lift.u1) and near(v - depth / 2, lift.v0) and near(v + depth / 2, lift.v1),
-				"lift link"
-			)
-		else
-			assert(near(innerU, C.halfU) or near(innerV, C.halfV), "balcony meets core")
-			assert(
-				math.abs(u) + width / 2 <= R.halfU + tol and math.abs(v) + depth / 2 <= R.halfV + tol,
-				"ring perimeter"
-			)
-			area += width * depth
-		end
+		assert(near(innerU, C.halfU) or near(innerV, C.halfV), "balcony meets core")
+		assert(math.abs(u) + width / 2 <= R.halfU + tol and math.abs(v) + depth / 2 <= R.halfV + tol, "ring perimeter")
+		area += width * depth
 	elseif p.Name == "Tread" or p.Name == "Nosing" or p.Name == "Rest" then
 		assert(p.CanCollide and near(v, 0) and width > 0 and depth + tol >= Kit.Plan.CLEAR_PRIMARY * M, "clear flight")
 		table.insert(stairs[math.sign(u)], {
@@ -94,7 +86,9 @@ for _, p in root:GetDescendants() do
 	end
 end
 assert(near(area, 4 * (R.halfU * R.halfV - C.halfU * C.halfV)), "full ring area")
-assert(returns == 2, "both guard returns reach the lift jambs")
+for name, found in continuous do
+	assert(found, "missing west guard " .. name)
+end
 local function supported(u: number, h: number)
 	local pt = { N.xyz(u, 0, h) }
 	for _, rec in records do
@@ -137,4 +131,4 @@ for _, bad in coplanar.overlaps do
 	print("overlap", bad.a, bad.b, bad.area)
 end
 assert(#audit.offenders == 0 and #coplanar.overlaps == 0, "check visible joints")
-print("PASS residence steps", #records, "locked parts", area, "m² ring, supported flights, open lift threshold")
+print("PASS residence steps", #records, "locked parts", area, "m² ring, supported flights, continuous west guard")

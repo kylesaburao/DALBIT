@@ -539,4 +539,5 @@ return table.freeze({
 	ensuite = ensuite,
 	guest = guest,
 	partitions = PARTITIONS,
+	survey = survey,
 })

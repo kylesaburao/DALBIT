@@ -1,7 +1,8 @@
 --!strict
--- A02 and A03 in upper GUST metres. The arrival slab stops at the four
--- outer core faces. The west balcony guards return onto the domestic lift
--- jambs, leaving a clear threshold. Build before the Building move.
+-- The arrival balcony in upper GUST metres. Each guard runs between
+-- the two stair newels. Build before placing the residence on its frame.
+-- prepare(root, frame, backup) surveys an installed bridge and returns
+-- the operation to replace its returns with the continuous west guard.
 local N = require("./ResidenceNative")
 local Kit, P, L = N.Kit, N.P, N.Plan
 local S, R, C, A = L.Stair, L.Ring, L.Core, L.Arrival
@@ -14,7 +15,7 @@ local GUARD = R.guardTop - A
 local GLASS_TOP = GUARD - D.CAP_RAIL_H * M - LINE
 local PLUMB = table.freeze({ abut = 0, across = Kit.Joint.UP })
 local ENDS = table.freeze({ start = PLUMB, finish = PLUMB })
--- A domestic half-riser gives a close rhythm on the short ceremonial flights.
+-- A half-riser gives a close rhythm on the short ceremonial flights.
 local RISE = Kit.Plan.STAIR_RISER * M / 2
 local Steps = {}
 
@@ -30,54 +31,47 @@ local BANDS: { Band } = table.freeze({
 	{ name = "CapRail", lo = GLASS_TOP + LINE, hi = GUARD, width = D.CAP_RAIL_W * M, finish = P.Brass },
 })
 
--- Carry each course round the same corners. The stair newels and the
--- domestic pocket are reserved before placing the balcony guards.
-local function edge(m: Model, side: number)
-	local x, y = R.halfU - SHOE / 2, R.halfV - SHOE / 2
+local BALCONY, STEPS = "Balcony", "Steps"
+local X, Y = R.halfU - SHOE / 2, R.halfV - SHOE / 2
+local WASH: Band = table.freeze({
+	name = "SoffitWash",
+	lo = R.bottom - LINE - A,
+	hi = R.bottom - A,
+	width = LINE,
+	finish = P.Glow,
+})
+local COURSES = table.clone(BANDS)
+table.insert(COURSES, WASH)
+table.freeze(COURSES)
+local PLATE = table.freeze({
+	{ name = "Edge", lo = R.bottom, hi = A - STONE - LINE, finish = P.BlackStone },
+	{ name = "Reveal", lo = A - STONE - LINE, hi = A - STONE, finish = P.Fin },
+	{ name = "Walk", lo = A - STONE, hi = A, finish = P.Stone },
+})
+
+local function turn(u: number, v: number): Point
+	local a, b = N.xyz(u, v, A)
+	return { a, b }
+end
+
+local function path(side: number): { Point }
 	local stop = side * S.halfV
-	local points: { Point } = {}
-	local function turn(u: number, v: number)
-		local a, b = N.xyz(u, v, A)
-		table.insert(points, { a, b })
-	end
-	local function course(name: string, lo: number, hi: number, width: number, finish: N.Finish)
-		local _, _, z0 = N.xyz(0, 0, lo)
-		local _, _, z1 = N.xyz(0, 0, hi)
-		Kit.run(m, name, points, { across = width / M, z0 = z0, z1 = z1 }, finish)
-	end
-	local function guard()
-		for _, b in BANDS do
-			course(b.name, A + b.lo, A + b.hi, b.width, b.finish)
-		end
-		course("SoffitWash", R.bottom - LINE, R.bottom, LINE, P.Glow)
-	end
-	turn(-x, stop)
-	if side < 0 then
-		local r = L.Domestic
-		local near, far = r.v1 - SHOE / 2, r.v0 + SHOE / 2
-		turn(-x, near)
-		turn(r.u1, near)
-		guard()
-		points = {}
-		turn(r.u1, far)
-		turn(-x, far)
-	end
-	turn(-x, side * y)
-	turn(x, side * y)
-	turn(x, stop)
-	guard()
+	return { turn(-X, stop), turn(-X, side * Y), turn(X, side * Y), turn(X, stop) }
+end
+
+local function section(b: Band)
+	local _, _, z0 = N.xyz(0, 0, A + b.lo)
+	local _, _, z1 = N.xyz(0, 0, A + b.hi)
+	return { across = b.width / M, z0 = z0, z1 = z1 }
 end
 
 local function balcony(parent: Instance)
-	local m, flush = Kit.chunk("Balcony")
-	-- Stone wears over a bronze reveal and a deep graphite edge.
+	local m, flush = Kit.chunk(BALCONY)
 	local function plate(u: number, v: number, u1: number, v1: number)
-		N.box(m, "Edge", u, v, R.bottom, u1, v1, A - STONE - LINE, P.BlackStone)
-		N.box(m, "Reveal", u, v, A - STONE - LINE, u1, v1, A - STONE, P.Fin)
-		N.box(m, "Walk", u, v, A - STONE, u1, v1, A, P.Stone)
+		for _, layer in PLATE do
+			N.box(m, layer.name, u, v, layer.lo, u1, v1, layer.hi, layer.finish)
+		end
 	end
-	local r = L.Domestic
-	plate(r.u1, r.v0, -R.halfU, r.v1)
 	for _, s in { -1, 1 } do
 		plate(-R.halfU, s * C.halfV, R.halfU, s * R.halfV)
 		plate(s * C.halfU, -C.halfV, s * R.halfU, C.halfV)
@@ -96,10 +90,76 @@ local function balcony(parent: Instance)
 				P.Fin
 			)
 		end
-		edge(m, s)
+		local points = path(s)
+		for _, b in COURSES do
+			Kit.run(m, b.name, points, section(b), b.finish)
+		end
 	end
 	Kit.structural(m)
 	flush(parent)
+end
+
+local function axis(v: Point): Vector3
+	return Vector3.new(v[1], v[3], -v[2])
+end
+
+-- The terminal corner of the second run stays in place. Include its
+-- through course in the survey path so the planner cuts the return
+-- exactly as it meets that corner, but select only the first two members.
+local function bridge(frame: CFrame, expect: (string, CFrame, Vector3) -> ())
+	local r = L.WestInfill
+	for _, layer in PLATE do
+		local centre = N.cf((r.u1 - R.halfU) / 2, (r.v0 + r.v1) / 2, (layer.lo + layer.hi) / 2)
+		local size = Vector3.new(-R.halfU - r.u1, layer.hi - layer.lo, r.v1 - r.v0) / M
+		expect(layer.name, frame * centre, size)
+	end
+	local near, far = r.v1 - SHOE / 2, r.v0 + SHOE / 2
+	local south = path(-1)
+	local runs = {
+		{ south[1], turn(-X, near), turn(r.u1, near) },
+		{ turn(r.u1, far), turn(-X, far), south[2], south[3], south[4] },
+	}
+	for _, points in runs do
+		for _, b in COURSES do
+			local specs = Kit.Joint.plan(points, section(b))
+			for i = 1, 2 do
+				local spec = specs[i]
+				local p, d = spec.centre, spec.size
+				local cf = CFrame.fromMatrix(Kit.world(p[1], p[2], p[3]), axis(spec.x), axis(spec.y))
+				expect(b.name, frame * cf, Vector3.new(d[1], d[2], d[3]))
+			end
+		end
+	end
+end
+
+function Steps.prepare(root: Instance, frame: CFrame, backup: Instance): () -> ()
+	assert(
+		root.Name == Kit.Residence.Root and #backup:GetChildren() == 0,
+		"ResidenceSteps: expected residence and empty backup"
+	)
+	local steps = assert(root:FindFirstChild(STEPS), "ResidenceSteps: missing stairs")
+	local parent = assert(steps:FindFirstChild(BALCONY), "ResidenceSteps: missing ring")
+	local removed: { [BasePart]: boolean } = {}
+	local Shell = require("./ResidenceShell")
+	bridge(frame, Shell.survey(parent, true, removed))
+	return function()
+		assert(#backup:GetChildren() == 0, "ResidenceSteps: occupied archive")
+		for part in removed do
+			part.Parent = backup
+		end
+		-- The west course owns the corner in the joint planner's butt join.
+		-- Stop at the outer edge of the retained south member for each width.
+		local south = path(-1)
+		for _, b in COURSES do
+			local s = section(b)
+			local opts = { finish = { extend = s.across / 2 } }
+			local parts = Kit.run(parent, b.name, { south[1], south[2] }, s, b.finish, opts)
+			for _, part in parts do
+				part.CFrame = frame * part.CFrame
+				Kit.structural(part)
+			end
+		end
+	end
 end
 
 -- A section through a flight. Cut every layer on the same two vertical
