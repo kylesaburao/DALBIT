@@ -1,27 +1,39 @@
 # Director handoff
-## Paused 29 December 2026 after publication
+## NARAE follow-up, 29 December 2026
 
-The owner reported that NARAE is very dark in game and asked for shutdown.
-First check whether MOONLIGHT and TestPlace2 have comparable global lighting.
-No matched comparison is on record. Preserving global settings in the build
-does not establish parity. Compare Lighting, atmosphere, post effects and
-client overrides at the same time of day, weather, graphics quality and
-camera positions in Play. Check local fixture coverage and shadows from
-the new walls before proposing more light. Preserve the dim spotlight
-design. No global lighting change was approved.
+See [brief 91 items 32–33](prompts/91-data-centre.md). The owner requires
+test places to match MOONLIGHT lighting. See [place setup](ops/place.md#approval-and-saving).
+Keep MOONLIGHT lighting unchanged. Preserve the dim spotlight design.
+The dry Night Play at 19.25, quality 5 (rendering 10), camera (1383,109.5,-153)
+toward (1372.3,108.2,-156.9) at 70 degrees showed nearly black cabinet faces
+in MOONLIGHT and clear detail in TestPlace2. Ambient was 37/34/32 versus
+70/70/70 and style Realistic versus Soft. Both had 206 enabled lights and
+matching Lights, Decks and Partitions snapshots. Eleven of twelve new sill
+centres lie outside the 128 spot cones. This does not prove wall occlusion.
 
-The owner also reported that the automatic data centre doors open too far
-away. Shorten the opening distance so players must approach more closely.
-Check the operations doors and zone crossings in Play, including nearby
-passersby, sprinting approaches and the stair landing. Keep the doors
-open while a player occupies the threshold. No exact distance was specified.
+The lighting operator matched 53 fields on TestPlace2 and TestPlace3 to
+MOONLIGHT Edit including Realistic, sky, atmosphere and post effects. Both
+have five Lighting children and no Terrain Clouds. Disabled DepthOfField
+is retained in ServerStorage. The TestPlace3 builder added only DataCentre
+and matched its eight snapshot rows, including 14 doors and 206 lights.
+The test changes have no confirmed save.
 
-Brief 91 is published. The historical detail team finished and released
-Studio. No outstanding writer, pending question or partial production build.
-See the delivery record below and [Building notes](builders/b1.md).
-The owner closed both test places. Restart MOONLIGHT Studio, Rojo and
-auto-pull after shutdown as needed. Verify TestPlace2 actually has the
-final partitions before comparing. Its Edit trial may have been unsaved.
+TestPlace2 retained a brighter floor in Play after matching global lighting.
+The lighting operator then matched 100 GUST lights on 52 carriers around
+NARAE. The final matched Play showed the same dark rack faces, wall and
+floor as MOONLIGHT. Individual light contributions were not isolated.
+Other parts of the tower have ten fewer lights than MOONLIGHT. TestPlace3
+lacks the corresponding tower assemblies. Use it for doors only.
+
+Door controls landed at 6c99695a8. All 84 selected suites and the gate
+passed. See [review](reviews/91-door-distance.md) for local clearance
+during a delayed sprint restart. Remote observer appearance remains untested.
+TestPlace3 Play showed the Operations threshold holding for 11 seconds,
+a clear single-leaf sprint and a stair pause over eight seconds. The owner
+ended testing and selected targeted rack and crossing light in MOONLIGHT.
+
+Brief 91 construction is published. See [Building notes](builders/b1.md).
+Rojo command 83122 serves MOONLIGHT with auto-pull. Verify status before reuse.
 Existing untracked NARAE study scripts, audit reports and skydive captures
 were left alone. The older audit priorities below remain separate.
 

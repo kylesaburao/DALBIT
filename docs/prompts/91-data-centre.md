@@ -282,3 +282,11 @@ initial trial and do not certify subsequent corrections.
     design. The lighting builder holds each test place for lighting only,
     handing TestPlace3 to the door builder for the separate build and Play.
     Never change HttpEnabled or load code over HTTP.
+
+34. The owner said “The testing is fine, focus on moonlight” and chose
+    “Add targeted local lighting at racks and dark crossings”. In MOONLIGHT
+    use narrow local light to reveal cabinet edges, cable connections and
+    dark crossing thresholds. Preserve dim gaps, global Lighting, Palette,
+    Finish, the sky cycle and the existing door assemblies. The lighting
+    builder holds the released MOONLIGHT turn for DataCentre.Lights only.
+    Never change HttpEnabled or load code over HTTP.

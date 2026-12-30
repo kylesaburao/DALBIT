@@ -42,7 +42,8 @@ quirks are in [studio-mcp.md](studio-mcp.md); build recipes in
   matching every test place to MOONLIGHT (brief 91 item 33). At test place
   setup compare against MOONLIGHT Edit, apply differences in the test place
   only and verify Realistic, lighting properties, sky, atmosphere, clouds and
-  post effects. Check client overrides under matching conditions for visual tests.
+  post effects. Include local fixtures reaching the scene even from other
+  builds such as the GUST shell. Check client overrides under matching conditions.
 
 ## How to write
 

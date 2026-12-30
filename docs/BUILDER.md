@@ -308,7 +308,7 @@ Talking to people:
 ## Landing on main
 
 **Builders don't push** (the permission classifier denies a builder's push to main or to a branch, 2026-11-19, four
-times): run `land.sh --dry-run`, then hand the director the sha; the director lands it from the shared repo.
+times): hand the checked sha to the director for one shared-repo landing. Use a dry run only for unresolved risks.
 
 `tools/land.sh [--dry-run] <branch>` lands a branch on main from your own
 worktree, with the branch checked out and the tree clean: run it as a Bash

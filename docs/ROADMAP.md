@@ -1,10 +1,14 @@
 # Roadmap
 
-## Paused after publication, 29 December 2026
+## NARAE follow-up, 29 December 2026
 
-Next investigate the owner’s report of darkness in the published data centre.
-Compare MOONLIGHT and TestPlace2 lighting as described in the [handoff](DIRECTOR-HANDOFF.md).
-Shorten the automatic data centre door trigger distance and verify approaches in Play.
+The [matched night comparison](DIRECTOR-HANDOFF.md) confirmed that the rack
+aisle appeared brighter in TestPlace2. Both open test places now match the
+53 checked MOONLIGHT lighting fields in Edit. Follow [place setup](ops/place.md#approval-and-saving)
+for every future test place. TestPlace2 also matches 100 nearby GUST lights.
+TestPlace3 has the data centre for door tests but lacks the surrounding GUST
+assemblies. The [door change](reviews/91-door-distance.md) landed at
+6c99695a8 with 84 passing suites.
 
 ## GUST data centre
 
