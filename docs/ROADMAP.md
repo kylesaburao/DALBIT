@@ -1,5 +1,11 @@
 # Roadmap
 
+## Brief 92, Private Residence 1
+
+Construction has started in the third upper tier of GUST. The first
+build covers the floor, columns, grand hall, six-car landing, balcony
+and twin stairs. See [the brief and source drawings](prompts/92-residence.md).
+
 ## NARAE follow-up, 29 December 2026
 
 The [matched night comparison](DIRECTOR-HANDOFF.md) confirmed that the rack

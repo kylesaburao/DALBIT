@@ -1,4 +1,13 @@
 # Director handoff
+
+## Private Residence 1, 30 December 2026
+
+[Brief 92](prompts/92-residence.md) is in construction. b1 owns the
+Building work on residence92. Only MOONLIGHT is open. The director
+verified the main Rojo connection on 34872, session 34731, in Edit.
+No test place is assigned. Leave the monument recovery module uncalled.
+Check the third upper tier against the actual tower before installation.
+
 ## NARAE follow-up, 29 December 2026
 
 **Explicit owner approval required.** Keep NARAE's visual representation
