@@ -4516,6 +4516,10 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   Kit.DataCentre.Enabled adds Build.DataCentre's system
                   to Build.SYSTEMS and enables the house stop and local
                   shuttle. Regenerate GUST's façade with the same switch.
+       Residence  Edit-only constructor for Private Residence 1,
+                  separate from Build.SYSTEMS (brief 92, section 37).
+                  Build the three groups under a detached parent, then
+                  call Build.onFrame once before installation.
        Stair      stair (flights, landing, sloped waist, glass guards, void
                   balustrade, light shaft); guardRuns and voidRailPoints
                   (the guards' and the void balustrade's runs, pure)
@@ -9767,4 +9771,29 @@ Lights      Use DataCentreLight to aim local spotlights
             stair rest. Limit broad wash to keep darker gaps between
             pools. Retain fixture lights in Rooms and Lifts. Keep
             shared presets, global Lighting and the sky cycle unchanged.
+
+
+37. PRIVATE RESIDENCE 1 (brief 92, construction)
+------------------------------------------------
+Location    Workspace.Dalbit.Residence stands inside the third tier of
+            upper GUST. The construction root is separate from Building.
+            The house lift list has no active stop here.
+Frame       ResidenceLayout uses the R031 working plate and the existing
+            GUST column grid. ResidenceNative translates metres above
+            the residential floor through DataCentreNative before
+            Build.onFrame places the assembly. Sixteen transfer piers
+            bear on the NARAE deckhead. The octagonal three-storey hall
+            has four axial openings. The pool and domestic lift have
+            removable covers. Keep service and escape areas clear.
+Core        The two banks of three face each other across the arrival
+            hall. The upper landing takes the house lift spacing, with
+            house plate +x toward -V and +y toward +U. The landing
+            leaves stay closed. The two end portals stand open.
+Steps       A stone balcony with glass guards wraps around the oak core.
+            Each stair has two flights with a supported landing between
+            them. The west bridge is guarded until the internal lift
+            is built.
+Rebuild     Follow the isolated recipe in docs/builders/b1.md. A normal
+            Building rebuild leaves this sibling in place. Account for
+            weather separately before opening the floor to passengers.
 ]==]
