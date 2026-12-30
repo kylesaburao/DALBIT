@@ -303,3 +303,13 @@ initial trial and do not certify subsequent corrections.
     No prompts, dialogue, job simulation, player reactions or gameplay effects.
     The lighting builder owns Building construction. Coordinate one MOONLIGHT
     check with the director. Never change HttpEnabled or load code over HTTP.
+
+36. The owner said “Also create a robotic staff type (still roblox NPC) but in the form of a robotic AI in the style of the data centre. Blender usage for meshes and textures is authorized. Designer/implementor for the robot staff should be on astra 6.3 high. Do a continuous review loop with Sol reviewer”.
+    For this item use gpt-6.3-astra high for design and implementation,
+    overriding the general medium setting above. Use Sol for repeated
+    review through the live look. Add a distinct robotic inspection worker
+    with articulated motion, a readable sensor head and equipment details
+    drawn from GUST. Keep item 35's ambient-only contract. No player
+    interaction or real AI service. Use MOONLIGHT only. The NPC builder
+    coordinates integration with the robot designer. Never change
+    HttpEnabled or load code over HTTP.
