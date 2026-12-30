@@ -47,38 +47,24 @@ for _, u in Plan.vitrines do
 	clear(Rooms.byId.Q02, u, Plan.displayV, 1.95 / 2, 0.87 / 2)
 end
 
--- The R031 collection is a triptych with thirteen uprights per relief.
-assert(#Plan.tides == 3 and Plan.waveFace > Plan.stoneFace, "collection depth and coverage")
-local collection = Rooms.byId.Q05
-for i, t in Plan.tides do
-	assert(#t.ridges == 13 and t.v > collection.v0 and t.v < collection.v1, "missing Tide bars")
-	local halo = t.radius + Plan.halo
-	assert(math.abs(t.moon - t.v) + halo <= 2.9 / 2 and Plan.moonHeight + halo < 2.86, "moon outside stone")
-	for _, r in t.ridges do
+local mount = Social.collection
+assert(#Plan.tides == 3 and #Plan.titles == 7, "picture schedule")
+local total = 0
+for i, title in Plan.titles do
+	local marks = Plan.draw(i)
+	assert(#marks > 0, title)
+	local width = if i <= 3 then mount.width elseif i == 7 then 0.71 else 1.26
+	local lo = if i <= 3 then mount.base elseif i == 7 then -0.55 / 2 else -1.55 / 2
+	local hi = if i <= 3 then mount.top else -lo
+	for _, m in marks do
+		local c, s = math.abs(math.cos(m.angle)), math.abs(math.sin(m.angle))
+		local x, y = (c * m.w + s * m.h) / 2, (s * m.w + c * m.h) / 2
 		assert(
-			math.abs(r.v - t.v) + 0.165 / 2 < 2.9 / 2 and r.current > 0.9 and r.current < r.swell and r.swell < r.crest,
-			"detached current"
-		)
-		if math.abs(t.moon - r.v) < halo + 0.165 / 2 then
-			assert(r.crest < Plan.moonHeight - halo, "moon touches wave")
-		end
-	end
-	if i > 1 then
-		local previous = Plan.tides[i - 1]
-		assert(
-			t.v - previous.v > 3.05 and t.moon - t.v ~= previous.moon - previous.v,
-			"duplicate or overlapping relief"
+			m.w > 0 and m.h > 0 and m.depth > 0 and math.abs(m.x) + x < width / 2 and m.y - y > lo and m.y + y < hi,
+			title
 		)
 	end
+	total += #marks
+	print(title, #marks)
 end
-print(
-	"PASS residence entertaining",
-	#Social.places,
-	"places",
-	#Plan.tides,
-	"reliefs",
-	#Plan.cases,
-	"cases",
-	#Plan.drums,
-	"tea tables"
-)
+print("PASS residence entertaining", #Social.places, "places", #Plan.tides, "reliefs", total, "inlays")

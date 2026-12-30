@@ -458,40 +458,19 @@ local function ceramics(p: Instance)
 	end
 end
 
+local PAPER = "ProfileStudy"
+local RELIEF = "TideRelief"
+local SURFACE = "Surface"
 local function studio(p: Instance)
 	ceramics(p)
-	-- Three raised studies of the vessels on the existing linen pinboard.
 	local u, v = R.Q02.u1 - Rooms.wall / 2 - 0.08, Social.studio.v
 	for i = -1, 1 do
-		local m = N.model(p, "ProfileStudy")
+		local m = N.model(p, PAPER)
 		local y = v + i * 1.53
 		F.surface(m, u - 0.009, y, 0, 0.018, 1.26, 1.02, 2.57, P.Ceramic)
 		for _, side in BOTH do
 			N.tube(m, "Pin", u - 0.018, y + side * 0.54, 2.49, u - 0.05, y + side * 0.54, 2.49, 0.026, P.Brass, DETAIL)
 		end
-		for j = 0, 10 do
-			local t = j / 10
-			local w = 0.29 + (0.48 + i * 0.12) * math.sin(math.pi * t) ^ 2
-			local h = 1.22 + j * 0.099
-			local depth = 0.02 + w * 0.05
-			F.surface(
-				m,
-				u - 0.018 - depth / 2,
-				y,
-				0,
-				depth,
-				w,
-				h,
-				h + 0.081,
-				if j == 8 + i then P.Brass else P.TealVelvet
-			)
-		end
-	end
-	local s = Social.studio
-	local x, y = s.u, s.v
-	for i = -2, 2 do
-		local a, b = F.offset(x, y, 12, i * 0.093, 0)
-		F.surface(p, a, b, 12, 0.073, 0.34 - math.abs(i) * 0.07, Plan.diningTop + 0.02, Plan.diningTop + 0.028, P.Fin)
 	end
 end
 
@@ -519,11 +498,9 @@ local function archive(p: Instance)
 	end
 end
 
--- The moon and flight are mounted on the recessed limestone. The two
--- strands of current run across the front of the projecting bronze bars.
 local function tide(p: Instance, t: Plan.Tide, index: number)
-	local m = N.model(p, "TideRelief")
-	local stone, face = t.u + Plan.stoneFace, t.u + Plan.waveFace
+	local m = N.model(p, RELIEF)
+	local stone = t.u + Plan.stoneFace
 	local y = t.moon
 	local h = Plan.moonHeight
 	N.tube(m, "Halo", stone, y, h, stone + 0.023, y, h, t.radius + Plan.halo, P.Fin, DETAIL)
@@ -561,39 +538,6 @@ local function tide(p: Instance, t: Plan.Tide, index: number)
 			)
 		end
 	end
-	for i, r in t.ridges do
-		N.boxAt(m, "Spindrift", face + 0.016, r.v, r.crest - 0.028, 0.032, 0.146, 0.056, 0, P.Ceramic, DETAIL)
-		N.tube(m, "Stud", face, r.v, r.current, face + 0.082, r.v, r.current, 0.043, P.Brass, DETAIL)
-		local before = t.ridges[i - 1]
-		if before ~= nil then
-			N.tube(
-				m,
-				"Swell",
-				face + 0.019,
-				before.v,
-				before.swell,
-				face + 0.019,
-				r.v,
-				r.swell,
-				0.028,
-				P.Celadon,
-				DETAIL
-			)
-			N.tube(
-				m,
-				"Undertow",
-				face + 0.058,
-				before.v,
-				before.current,
-				face + 0.058,
-				r.v,
-				r.current,
-				0.018,
-				P.Ceramic,
-				DETAIL
-			)
-		end
-	end
 	for _, side in BOTH do
 		F.surface(m, t.u + 0.095, t.v + side * 1.485, 0, 0.042, 0.039, 0.76, 2.9, P.Brass)
 		F.surface(m, t.u + 0.095, t.v, 0, 0.042, 2.931, 1.81 + side * 1.05, 1.85 + side * 1.05, P.Brass)
@@ -619,6 +563,112 @@ local function powder(p: Instance)
 	end
 end
 
+local function picture(parent: Instance, frame: CFrame, index: number)
+	local m = N.model(parent, Plan.titles[index])
+	for _, mark in Plan.draw(index) do
+		local part = Instance.new("Part")
+		local depth = 0.003 + mark.depth * 0.006
+		local cf = frame * CFrame.new(mark.x / S, mark.y / S, depth / (2 * S))
+		part.Name = if mark.round then "Petal" else "Stroke"
+		if mark.round then
+			part.Shape = Enum.PartType.Cylinder
+			part.Size = Vector3.new(depth, mark.h, mark.w) / S
+			part.CFrame = cf * CFrame.Angles(0, math.pi / 2, 0)
+		else
+			part.Size = Vector3.new(mark.w, mark.h, depth) / S
+			part.CFrame = cf * CFrame.Angles(0, 0, mark.angle)
+		end
+		Kit.finish(part, P[mark.ink], DETAIL)
+		part.Parent = m
+	end
+end
+
+local function hang(collection: Instance, work: Instance, frame: CFrame)
+	local u = R.Q02.u1 - Rooms.wall / 2 - 0.08 - 0.018
+	local s = Social.studio
+	for i, t in Plan.tides do
+		picture(collection, frame * N.cf(t.u + Plan.stoneFace, t.v, 0, 90), i)
+		picture(work, frame * N.cf(u, s.v + (i - 2) * 1.53, 1.795, -90), i + 3)
+	end
+	picture(work, frame * N.cf(s.u, s.v, Plan.diningTop + 0.02, 12) * CFrame.Angles(-math.pi / 2, 0, 0), 7)
+end
+
+local function groups(residence: Instance)
+	local joinery = assert(residence:FindFirstChild("Joinery"))
+	local parent = assert(joinery:FindFirstChild("Entertaining"))
+	return assert(parent:FindFirstChild(R.Q05.id)), assert(parent:FindFirstChild(R.Q02.id))
+end
+
+local STRANDS: { [string]: number } = table.freeze({ Spindrift = 13, Stud = 13, Swell = 12, Undertow = 12 })
+local function selectArt(residence: Instance, frame: CFrame): { BasePart }
+	local result: { BasePart } = {}
+	local collection, work = groups(residence)
+	local social = assert(residence:FindFirstChild("Social"))
+	local tol = D.JOINT_TOL * S
+	local function grab(p: Instance, name: string, count: number, w: number?, h: number?, d: number?)
+		local n = 0
+		for _, part in p:GetChildren() do
+			if part.Name ~= name or not part:IsA("BasePart") then
+				continue
+			end
+			local size = part.Size * S
+			if
+				(w == nil or math.abs(size.X - w) <= tol)
+				and (h == nil or math.abs(size.Y - h) <= tol)
+				and (d == nil or math.abs(size.Z - d) <= tol)
+			then
+				assert(part.Anchored and not part.CanCollide and #part:GetChildren() == 0, part:GetFullName())
+				table.insert(result, part)
+				n += 1
+			end
+		end
+		assert(n == count, p:GetFullName() .. " " .. name .. " count " .. n)
+	end
+	local function panels(p: Instance, name: string, visit: (Instance) -> ())
+		local count = 0
+		for _, model in p:GetChildren() do
+			if model.Name == name then
+				assert(model:IsA("Model"), model:GetFullName())
+				visit(model)
+				count += 1
+			end
+		end
+		assert(count == #Plan.tides, name)
+	end
+	for _, title in Plan.titles do
+		assert(collection:FindFirstChild(title) == nil and work:FindFirstChild(title) == nil, title)
+	end
+	panels(assert(social:FindFirstChild(R.Q05.id)), Social.collection.name, function(model)
+		grab(model, SURFACE, 13, 0.165, nil, 0.088)
+	end)
+	panels(collection, RELIEF, function(model)
+		for name, count in STRANDS do
+			grab(model, name, count, nil, nil, nil)
+		end
+	end)
+	panels(work, PAPER, function(model)
+		grab(model, SURFACE, 11, nil, 0.081, nil)
+	end)
+	grab(work, SURFACE, 5, 0.073, 0.008, nil)
+	local s = Social.studio
+	local centre = frame * N.cf(s.u, s.v, Plan.diningTop + 0.024, 12)
+	for _, part in result do
+		if part.Parent == work then
+			local pos = centre:PointToObjectSpace(part.Position) * S
+			assert(math.abs(pos.X) < 0.71 / 2 and math.abs(pos.Y) <= tol and math.abs(pos.Z) <= tol, part:GetFullName())
+		end
+	end
+	return result
+end
+
+local function paintings(residence: Instance, backup: Instance, frame: CFrame)
+	assert(#backup:GetChildren() == 0, "ResidenceEntertaining: occupied archive")
+	local collection, work = groups(residence)
+	for _, part in selectArt(residence, frame) do
+		part.Parent = backup
+	end
+	hang(collection, work, frame)
+end
 local function build(parent: Instance)
 	local function group(r: Rooms.Room)
 		return Kit.folder(parent, r.id)
@@ -649,10 +699,11 @@ local function build(parent: Instance)
 	pantry(group(R.S07))
 	guest(group(R.Q01))
 	studio(group(R.Q02))
+	hang(group(R.Q05), group(R.Q02), CFrame.new())
 	archive(group(R.Q03))
 	for i, t in Plan.tides do
 		tide(group(R.Q05), t, i)
 	end
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, paintings = paintings, selectArt = selectArt })

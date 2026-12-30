@@ -59,41 +59,195 @@ for _, place in Social.places do
 	end
 end
 
--- Each ridge aligns with one standing bronze or slate bar. Two ribbons
--- divide its exposed face, with a moon in the clear sky above the trough.
-export type Ridge = { v: number, crest: number, swell: number, current: number }
-export type Tide = { u: number, v: number, moon: number, radius: number, ridges: { Ridge } }
+local mount = Social.collection
+export type Tide = { u: number, v: number, moon: number, radius: number }
 local tides: { Tide } = {}
-local west = R.Q05.u0 + Rooms.wall / 2
 for i = -1, 1 do
-	local v = centreV(R.Q05) + i * 4.14
-	local ridges: { Ridge } = {}
-	for j = -6, 6 do
-		local crest = 1.69 + 0.55 * math.cos(j * 0.52 + i * 1.8)
-		local base = 0.9
-		table.insert(
-			ridges,
-			table.freeze({
-				v = v + j * 0.21,
-				crest = crest,
-				swell = base + (crest - base) * 0.79,
-				current = base + (crest - base) * 0.36,
-			})
-		)
-	end
+	local v = centreV(R.Q05) + i * mount.pitch
 	table.insert(
 		tides,
 		table.freeze({
-			u = west,
+			u = R.Q05.u0 + Rooms.wall / 2,
 			v = v,
 			moon = v + (if i == 0 then -0.99 else i * 0.63),
 			radius = if i == 0 then 0.29 else 0.2 + i * 0.045,
-			ridges = table.freeze(ridges),
 		})
 	)
 end
 
+export type Mark = {
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	angle: number,
+	depth: number,
+	round: boolean,
+	ink: string,
+}
+local BLACK, WHITE, GREEN, RED, GOLD = "Lacquer", "Ceramic", "TealVelvet", "Oxblood", "Brass"
+local titles = table.freeze({ "PlumMoon", "PondPavilion", "WhiteCrane", "Apricot", "Songbird", "Lotus", "Sketch" })
+local function draw(index: number): { Mark }
+	local marks: { Mark } = {}
+	local scale = if index <= 3 then 1 elseif index == 7 then 0.21 else 0.44
+	local base = if index <= 3 then 0.88 else -scale * 0.68
+	local function stroke(x: number, y: number, a: number, b: number, w: number, layer: number, ink: string)
+		local dx, dy = a - x, b - y
+		local round = dx == 0 and dy == 0
+		table.insert(marks, {
+			x = (x + a) * scale / 2,
+			y = base + (y + b) * scale / 2,
+			w = scale * (if round then w else math.sqrt(dx * dx + dy * dy)),
+			h = w * scale,
+			angle = math.atan2(dy, dx),
+			depth = scale * layer,
+			round = round,
+			ink = ink,
+		})
+	end
+	local function dot(x: number, y: number, r: number, layer: number, ink: string)
+		stroke(x, y, x, y, 2 * r, layer, ink)
+	end
+	local function bloom(x: number, y: number, r: number, ink: string)
+		for j = 1, 5 do
+			local theta = j * 2 * math.pi / 5 + x
+			dot(x + r * math.cos(theta), y + r * math.sin(theta), r * 0.84, 6 + j * 0.1, ink)
+		end
+		dot(x, y, r * 0.58, 7, GOLD)
+	end
+	local function sprig()
+		stroke(-1.21, 0.08, -0.73, 0.47, 0.119, 1, BLACK)
+		stroke(-0.75, 0.46, 0.38, 0.71, 0.067, 2, BLACK)
+		stroke(0.37, 0.71, 1.13, 1.17, 0.037, 3, BLACK)
+		stroke(-0.62, 0.48, -0.94, 1.1, 0.043, 3, BLACK)
+		stroke(0.59, 0.84, 1.17, 0.79, 0.034, 4, BLACK)
+		for j, p in
+			{
+				{ -0.94, 1.1 },
+				{ -0.78, 0.78 },
+				{ -0.53, 0.52 },
+				{ 0.44, 0.74 },
+				{ 0.76, 0.955 },
+				{ 1.12, 1.16 },
+				{
+					1.13,
+					0.79,
+				},
+			}
+		do
+			stroke(p[1], p[2], p[1] - 0.18, p[2] - 0.095, 0.056, 5, GREEN)
+			bloom(p[1], p[2], if j % 2 == 0 then 0.057 else 0.081, if j % 3 == 0 then WHITE else RED)
+		end
+	end
+	local function bird()
+		for _, s in BOTH do
+			stroke(s * 0.051, 0.59, s * 0.07, 0.8, 0.025, 3, BLACK)
+			stroke(0.13, 0.8, 0.72, 0.36 + s * 0.048, 0.075, 4 + s * 0.1, BLACK)
+		end
+		dot(-0.025, 0.88, 0.224, 5, WHITE)
+		dot(-0.165, 1.104, 0.152, 6, BLACK)
+		stroke(-0.26, 1.1, -0.48, 1.065, 0.055, 7, GOLD)
+		dot(-0.218, 1.143, 0.035, 8, WHITE)
+		dot(-0.225, 1.146, 0.02, 9, BLACK)
+		for i = 0, 3 do
+			stroke(
+				0.008,
+				0.99 - i * 0.053,
+				0.38 - i * 0.057,
+				0.694 - i * 0.03,
+				0.093,
+				7 + i,
+				if i == 1 then GREEN else BLACK
+			)
+		end
+	end
+	local function lotus(x: number, y: number)
+		for i = -3, 3 do
+			local a = i * 0.395
+			local r = 0.46 - 0.032 * math.abs(i)
+			local u, v = x + math.sin(a) * r, y + math.cos(a) * r
+			stroke(x, y, u, v, 0.114, 6 + i * 0.15, if i % 2 == 0 then RED else WHITE)
+			dot(u, v, 0.057, 6.06 + i * 0.15, if i % 2 == 0 then RED else WHITE)
+		end
+		dot(x, y, 0.097, 7, GOLD)
+	end
+	local function pavilion()
+		for _, s in BOTH do
+			stroke(s * 0.1, 0.36, s * 1.26, 0.28, 0.09, 1, GREEN)
+			for j = 1, 2 do
+				local x = s * (0.14 + j * 0.196)
+				stroke(x, 0.35, x, 0.86, 0.062, 2, RED)
+				stroke(x, 0.39, x, 0.46, 0.082, 3, GOLD)
+			end
+			stroke(s * 0.48, 1.245, s * 0.88, 0.908, 0.146, 4, BLACK)
+			stroke(s * 0.84, 0.896, s * 1.15, 1.023, 0.077, 5, BLACK)
+			stroke(s * 0.84, 0.83, s * 1.16, 0.975, 0.034, 6, GOLD)
+			stroke(s * 0.721, 0.86, s * 0.721, 0.68, 0.021, 3, BLACK)
+			dot(s * 0.721, 0.657, 0.078, 4, RED)
+			dot(s * 0.721, 0.657, 0.049, 5, GOLD)
+		end
+		stroke(-0.68, 0.313, 0.68, 0.313, 0.112, 3, BLACK)
+		stroke(-0.89, 0.855, 0.89, 0.855, 0.125, 6, GREEN)
+		stroke(-0.48, 1.064, 0.48, 1.064, 0.39, 3, BLACK)
+		stroke(-0.596, 1.262, 0.596, 1.262, 0.057, 7, GOLD)
+		for i = -5, 5 do
+			stroke(i * 0.082, 1.23, i * 0.142, 0.92, 0.026, 7, "Fin")
+			dot(i * 0.15, 0.855, 0.027, 8, GOLD)
+		end
+		for i = -1, 1 do
+			stroke(i * 0.18 - 0.082, 0.46, i * 0.18 - 0.082, 0.79, 0.021, 4, GOLD)
+			stroke(i * 0.18 - 0.082, 0.79, i * 0.18 + 0.079, 0.46, 0.023, 5, RED)
+		end
+	end
+	local function crane()
+		for _, s in BOTH do
+			stroke(s * 0.118, 0.12, s * 0.096, 0.56, 0.024, 1, BLACK)
+			stroke(s * 0.118, 0.12, s * 0.118 - 0.115, 0.089, 0.025, 2, BLACK)
+		end
+		dot(0, 0.645, 0.294, 3, WHITE)
+		stroke(-0.13, 0.62, -0.435, 0.939, 0.145, 4, WHITE)
+		stroke(-0.434, 0.91, -0.287, 1.244, 0.119, 5, BLACK)
+		stroke(-0.292, 1.219, -0.484, 1.364, 0.096, 6, WHITE)
+		dot(-0.495, 1.36, 0.102, 7, BLACK)
+		dot(-0.495, 1.42, 0.066, 8, RED)
+		dot(-0.529, 1.36, 0.018, 9, WHITE)
+		stroke(-0.584, 1.36, -0.961, 1.297, 0.039, 8, GOLD)
+		for j = 0, 5 do
+			stroke(
+				-0.085,
+				0.83 - j * 0.057,
+				0.569 - j * 0.04,
+				0.481 - j * 0.061,
+				0.089,
+				4 + j,
+				if j % 2 == 0 then BLACK else WHITE
+			)
+		end
+		lotus(0.94, 0.183)
+	end
+	if index == 1 then
+		sprig()
+		bird()
+	elseif index == 2 then
+		pavilion()
+	elseif index == 3 then
+		crane()
+	elseif index == 4 or index == 7 then
+		sprig()
+	elseif index == 5 then
+		stroke(-1.13, 0.36, 0.89, 0.79, 0.079, 1, BLACK)
+		bird()
+	else
+		stroke(0, 0.09, 0, 0.58, 0.052, 1, GREEN)
+		stroke(0, 0.24, -0.61, 0.43, 0.084, 2, GREEN)
+		stroke(0, 0.19, 0.58, 0.38, 0.093, 2, GREEN)
+		lotus(0, 0.62)
+	end
+	return marks
+end
 return table.freeze({
+	titles = titles,
+	draw = draw,
 	counter = counter,
 	diningTop = diningTop,
 	drumTop = 0.45,
@@ -112,6 +266,5 @@ return table.freeze({
 	vitrines = table.freeze({ R.Q02.u0 + 1.74, R.Q02.u0 + 7.75, R.Q02.u1 - 2.05 }),
 	displayV = R.Q02.v0 + 2.82,
 	tides = table.freeze(tides),
-	waveFace = 0.15 + 0.088 / 2,
-	stoneFace = 0.09 + 0.032 / 2,
+	stoneFace = mount.stone + mount.depth / 2,
 })

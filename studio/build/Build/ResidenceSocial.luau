@@ -443,18 +443,12 @@ local function collection(p: Instance, r: Room)
 	local u, v = r.u0 + WALL, (r.v0 + r.v1) / 2
 	F.bench(p, u + 5.4, v, 90, 3, 0.74, 4, P.OatmealLinen)
 	F.cabinet(p, r.u1 - 0.37, r.v0 + 2.38, 90, 2.6, 0.41, 1.12, P.Oak)
-	-- Three reliefs: a continuous wave sampled in bronze and stone,
-	-- with a different crest captured in each frame.
+	local mount = Plan.collection
 	for i = -1, 1 do
-		local m = N.model(p, "Tide")
-		local y = v + i * 4.14
+		local m = N.model(p, mount.name)
+		local y = v + i * mount.pitch
 		F.surface(m, u + 0.037, y, 90, 3.05, 0.074, 0.72, 2.94, P.Fin)
-		F.surface(m, u + 0.09, y, 90, 2.9, 0.032, 0.8, 2.86, P.Stone)
-		for j = -6, 6 do
-			local h = 1.69 + 0.55 * math.cos(j * 0.52 + i * 1.8)
-			local finish = if j % 3 == 0 then P.Brass else P.BlackStone
-			F.surface(m, u + 0.15, y + j * 0.21, 90, 0.165, 0.088, 0.9, h, finish)
-		end
+		F.surface(m, u + mount.stone, y, 90, mount.width, mount.depth, mount.base, mount.top, P.Stone)
 		strip(m, r, u + 0.72, y, 90, 2.82, 0, LIGHT.task)
 	end
 end
