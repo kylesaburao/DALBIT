@@ -105,11 +105,21 @@ for i, title in Art.titles do
 	}
 	local neckBottom, neckTop, chin, collar = math.huge, -math.huge, math.huge, -math.huge
 	local figure, clothes = table.clone(brush), table.clone(brush)
+	local brow, left, right = math.huge, math.huge, math.huge
+	local ends: { [number]: number } = {}
 	figure.sheet = function(z, profile, ink)
 		if z == Faces.neckPlate then
 			neckBottom, neckTop = profile[1][1], profile[#profile][1]
 		elseif z == Faces.facePlate then
 			chin = profile[1][1]
+			local edge = profile[#profile]
+			brow, left, right = edge[1], edge[2], edge[3]
+		elseif i == 1 and z > Faces.facePlate and #profile == 2 then
+			local a, b = profile[1], profile[2]
+			if a[1] <= chin and b[1] >= brow and a[2] == b[2] and a[3] == b[3] then
+				ends[a[2]] = a[1]
+				ends[a[3]] = a[1]
+			end
 		end
 		brush.sheet(z, profile, ink)
 	end
@@ -128,6 +138,9 @@ for i, title in Art.titles do
 		brush.line(z, x, y, a, b, w, ink)
 	end
 	Art.draw(i, clothes, figure)
+	if i == 1 then
+		assert(ends[left] ~= nil and ends[left] == ends[right], title .. " side plates")
+	end
 	assert(neckBottom < collar and collar < chin and chin < neckTop, title .. " disconnected profile")
 	assert(locks >= 2, title .. " missing layers over shoulder")
 	print(title, parts - before, "parts")
