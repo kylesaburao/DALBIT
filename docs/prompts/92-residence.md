@@ -128,3 +128,8 @@ No Play, duplicate builds, unrelated system changes, save or publication.
     preserving the artwork, windows and uninterrupted walking routes.
     Keep both approaches to the automatic doors clear.
 24. Refine the gallery and furnished-room artwork. Preserve lighting, mounts and sightlines.
+25. “Also, correct the outer facade of the building to match the rest of the tower. I do not want to see stone/concrete”
+    Match GUST's neighbouring glass, metal and fin treatment across the
+    residence tier. Conceal exposed concrete and stone on the outside,
+    including returns and slab edges. Preserve the clear apartment views
+    and the rest of the tower.
