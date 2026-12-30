@@ -1,0 +1,15 @@
+{"id":"b1:104","writer":"b1","seq":104,"t":"2026-12-30T01:53:25.775Z","task":"b1:brief91doors","kind":"start","owner":"b1","title":"NARAE closer approach","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":78520}
+{"id":"b1:105","writer":"b1","seq":105,"t":"2026-12-30T01:54:24.045Z","task":"b1:brief91doors","kind":"step","stage":"implementation","n":2,"total":3}
+{"id":"b1:106","writer":"b1","seq":106,"t":"2026-12-30T01:55:16.503Z","task":"b1:approach91","kind":"start","owner":"b1","title":"Shorten door approaches","expect_s":900,"cwd":"/private/tmp/narae-door91","branch":"narae-door91","host_pid":84409}
+{"id":"b1:107","writer":"b1","seq":107,"t":"2026-12-30T01:55:23.488Z","task":"b1:approach91","kind":"done","result":"pass"}
+{"id":"b1:108","writer":"b1","seq":108,"t":"2026-12-30T01:55:23.501Z","task":"b1:brief91-approach","kind":"start","owner":"b1","title":"Implement and test door approaches","expect_s":900,"cwd":"/private/tmp/narae-door91","branch":"narae-door91","host_pid":84724}
+{"id":"b1:109","writer":"b1","seq":109,"t":"2026-12-30T01:56:03.028Z","task":"b1:brief91-approach","kind":"step","stage":"implement","n":1,"total":3}
+{"id":"b1:110","writer":"b1","seq":110,"t":"2026-12-30T01:57:40.112Z","task":"b1:brief91doors","kind":"step","stage":"verification","n":3,"total":3}
+{"id":"b1:111","writer":"b1","seq":111,"t":"2026-12-30T01:58:00.179Z","task":"b1:brief91-approach","kind":"step","stage":"verify","n":2,"total":3}
+{"id":"b1:112","writer":"b1","seq":112,"t":"2026-12-30T02:01:18.944Z","task":"b1:brief91-approach","kind":"step","stage":"gate","n":3,"total":3}
+{"id":"b1:113","writer":"b1","seq":113,"t":"2026-12-30T02:01:29.521Z","task":"b1:brief91-approach","kind":"done","result":"pass","sha":"79f8f0146"}
+{"id":"b1:114","writer":"b1","seq":114,"t":"2026-12-30T02:01:55.790Z","task":"b1:brief91-late","kind":"start","owner":"b1","title":"Late door notification guard","expect_s":600,"cwd":"/private/tmp/narae-door91","branch":"narae-door91","host_pid":78520}
+{"id":"b1:115","writer":"b1","seq":115,"t":"2026-12-30T02:02:36.961Z","task":"b1:brief91-late","kind":"step","stage":"verify","n":2,"total":3}
+{"id":"b1:116","writer":"b1","seq":116,"t":"2026-12-30T02:05:48.109Z","task":"b1:brief91-late","kind":"step","stage":"gate","n":3,"total":3}
+{"id":"b1:117","writer":"b1","seq":117,"t":"2026-12-30T02:06:38.958Z","task":"b1:brief91-late","kind":"done","result":"pass","sha":"52f271893"}
+{"id":"b1:118","writer":"b1","seq":118,"t":"2026-12-30T02:06:50.692Z","task":"b1:brief91doors","kind":"done","result":"pass","sha":"3292ce7cd"}
