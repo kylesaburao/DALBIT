@@ -8,26 +8,6 @@ local Rooms = require("../Build/ResidenceRooms")
 local doors = require("../Build/ResidenceDoorsPlan").make()
 local Door = require("../../services/ReplicatedStorage/DalbitShared/ResidenceDoor")
 local scale = Rooms.doorMin / require("../Plan").CLEAR_AISLE
-local art, moon = Plan.art, Plan.moon
-local leaves = Plan.valley()
-assert(art.light < art.ridge and art.ridge < art.ground, "Valley relief faces the arrival")
-assert(
-	math.abs(moon.x) + moon.radius < art.half and moon.h - moon.radius > art.base and moon.h + moon.radius < art.top,
-	"moon outside frame"
-)
-local subjects: { [string]: boolean } = {}
-local furthest = 0
-for _, mark in leaves do
-	assert(math.max(math.abs(mark.x), math.abs(mark.x1)) + mark.radius < art.half, mark.name .. " beyond rebate")
-	assert(math.min(mark.h, mark.h1) - mark.radius > art.base, mark.name .. " below frame")
-	assert(math.max(mark.h, mark.h1) + mark.radius < art.top, mark.name .. " above frame")
-	assert(mark.x ~= mark.x1 or mark.h ~= mark.h1, mark.name .. " empty stroke")
-	assert(mark.depth > 0 and mark.radius > 0, mark.name)
-	furthest = math.max(furthest, mark.depth + mark.radius)
-	subjects[mark.name] = true
-end
-assert(art.ridge - furthest > art.light, "relief exceeds picture light")
-assert(subjects.Snowline and subjects.Flight and subjects.Reflection and subjects.Pine, "incomplete Valley")
 local a = Home.living
 local sofas = Plan.settees()
 assert(
@@ -66,4 +46,25 @@ for _, height in { 0.49, 2.17 } do
 		assert(f.high < grip - stock.brass or f.low > grip, "pull obstructed")
 	end
 end
-print("PASS residence suites", #sofas, "sofas, openings, headboard, cabinet fronts and", #leaves, "Valley strokes")
+local counts: { string } = {}
+for _, p in Plan.pictures do
+	local marks = Plan.marks(p)
+	assert(#marks > 0, p.title)
+	for _, mark in marks do
+		local c, s = math.abs(math.cos(mark.angle)), math.abs(math.sin(mark.angle))
+		local dx, dy = (mark.w * c + mark.h * s) / 2, (mark.w * s + mark.h * c) / 2
+		assert(
+			math.abs(mark.x) + dx < p.width / 2 and math.abs(mark.y) + dy < p.height / 2,
+			p.title .. " " .. mark.name
+		)
+		assert(mark.w > 0 and mark.h > 0 and mark.layer > 0, mark.name)
+	end
+	table.insert(counts, p.id .. " " .. #marks)
+end
+local names = table.create(10, "Ridge")
+table.insert(names, "Ground")
+assert(#Plan.selection(Rooms.byId.P01.id, names) == 10, "Valley ground")
+table.insert(names, "Ridge")
+assert(not pcall(Plan.selection, Rooms.byId.P01.id, names), "duplicate ridge")
+assert(not pcall(Plan.selection, Rooms.byId.P13.id, {}), "missing panel")
+print("PASS residence suites", #sofas, "sofas, openings, headboard, cabinet fronts", table.concat(counts, ", "))

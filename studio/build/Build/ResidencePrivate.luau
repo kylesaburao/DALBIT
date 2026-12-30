@@ -66,8 +66,7 @@ local function tea(parent: Instance, u: number, v: number, h: number)
 end
 
 local function entrance(m: Instance, r: Room)
-	-- A short screen turns the arrival toward the east door. The main
-	-- sightline ends on a backlit relief of staggered stone strata.
+	-- A short screen turns the arrival toward the east door.
 	F.cabinet(m, r.u0 + 0.56, 6.8, -90, 5.6, 0.68, 2.55)
 	F.bench(m, 31.1, 7.8, -90, 2.15, 0.72, 2, LINEN)
 	for i = 0, 13 do
@@ -77,21 +76,6 @@ local function entrance(m: Instance, r: Room)
 	local art = N.model(m, "Valley")
 	N.box(art, "Frame", 31.3, back - 0.09, 0.75, 35.3, back, 2.95, P.Fin, DECOR)
 	N.box(art, "Ground", 31.39, back - 0.12, 0.84, 35.21, back - 0.09, 2.86, P.Stone, DECOR)
-	for i, h in { 0.85, 1.26, 1.54, 1.1, 0.83, 0.46, 0.66, 1.16, 0.79, 0.57 } do
-		local x = 31.51 + (i - 1) * 0.36
-		N.box(
-			art,
-			"Ridge",
-			x,
-			back - 0.18,
-			0.97,
-			x + 0.34,
-			back - 0.12,
-			0.97 + h,
-			if i % 2 == 0 then P.Walnut else P.Charcoal,
-			DECOR
-		)
-	end
 	Kit.light(N.box(art, "PictureRail", 31.3, back - 0.35, 2.95, 35.3, back, 3.02, P.Glow, DECOR), "PictureLight")
 	F.planter(m, 35.6, 4, 0, 0.38, 1.55)
 end

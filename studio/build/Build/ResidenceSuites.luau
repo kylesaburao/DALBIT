@@ -79,65 +79,7 @@ local function inlay(
 	end
 end
 
-local function valley(m: Instance)
-	local a, moon = Plan.art, Plan.moon
-	local x = a.centre + moon.x
-	N.tube(m, "Halo", x, a.ground, moon.h, x, a.ground - EDGE, moon.h, moon.radius, P.Brass, DECOR)
-	N.tube(
-		m,
-		"Moon",
-		x,
-		a.ground - EDGE,
-		moon.h,
-		x,
-		a.ground - 2 * EDGE,
-		moon.h,
-		moon.radius - 2 * EDGE,
-		P.Ceramic,
-		DECOR
-	)
-	-- The glass carries the fine strokes across the open sky. Deeper pieces
-	-- attach to bronze pins through the sheet, inside the picture hood.
-	N.box(
-		m,
-		"EtchedGlass",
-		a.centre - a.half,
-		a.ridge - EDGE,
-		a.base,
-		a.centre + a.half,
-		a.ridge,
-		a.top,
-		P.Glass,
-		DECOR
-	)
-	for _, mark in Plan.valley() do
-		local v = a.ridge - mark.depth
-		N.tube(
-			m,
-			mark.name,
-			a.centre + mark.x,
-			v,
-			mark.h,
-			a.centre + mark.x1,
-			v,
-			mark.h1,
-			mark.radius,
-			P[mark.finish],
-			DECOR
-		)
-		if mark.depth > mark.radius + EDGE and mark.name ~= Plan.pine then
-			local u, h = a.centre + (mark.x + mark.x1) / 2, (mark.h + mark.h1) / 2
-			N.tube(m, "Pin", u, a.ridge - EDGE, h, u, v, h, mark.radius / 2, P.Fin, DECOR)
-		end
-	end
-	for _, pin in Plan.trunk do
-		local u = a.centre + pin[1]
-		N.tube(m, "TreePin", u, a.ridge - EDGE, pin[2], u, a.ridge - Plan.trunkDepth, pin[2], EDGE, P.Fin, DECOR)
-	end
-end
-
 local function entrance(m: Instance, r: Room)
-	valley(N.model(m, "Valley"))
 	inlay(m, r.u0 + 0.56, 6.8, -90, 5.6, 0.68, 2.55, P.Walnut)
 end
 
@@ -463,28 +405,6 @@ local function studio(m: Instance, r: Room)
 			N.boxAt(m, "Keycap", u + i * 0.055, v - 0.26 + j * 0.05, h + EDGE / 2, 0.046, 0.04, EDGE, 0, P.Fin, DECOR)
 		end
 	end
-	-- Each presentation panel has its own study, mounted on the saved
-	-- charcoal board. The two pieces share a centre line and a brass disc.
-	local panel, tube = mount(m, side * 3.46, s.sofaV, -90 * side)
-	local centre = 1.94
-	local drawing = r == Rooms.byId.P13
-	tube("Disc", 0, 0, centre, 0, EDGE, centre, 0.647, P.Brass)
-	tube("Field", 0, EDGE, centre, 0, 2 * EDGE, centre, 0.585, if drawing then P.Ceramic else P.Lacquer)
-	if drawing then
-		for i = -2, 2 do
-			local x, y = i * 0.525, (4 - i) * EDGE
-			local z = centre - 0.26 + math.cos(i * 2.65) * 0.25
-			local ink = if i % 2 == 0 then TEAL else P.Oxblood
-			tube("Ascend", x - 0.54, y, centre - 0.65, x, y, z + 0.43, 0.024, ink)
-			tube("Descend", x, y, z + 0.43, x + 0.54, y, centre - 0.65, 0.024, ink)
-		end
-	else
-		for i = -19, 19 do
-			local span = 0.13 + 0.41 * math.abs(math.cos(i * 0.5) * math.sin(i * 0.77))
-			local ink = if i % 3 == 0 then TEAL else LINEN
-			panel("Wave", i * 0.081, 2 * EDGE, 0.041, EDGE * 4, centre - span, centre + span, ink)
-		end
-	end
 end
 
 local function utility(m: Instance, _r: Room)
@@ -520,6 +440,99 @@ local DRAW: { [string]: (Instance, Room) -> () } = table.freeze({
 	P14 = studio,
 	P15 = utility,
 })
+local FACE = table.freeze({ decor = true, CastShadow = false })
+local function picture(p: Plan.Picture, frame: CFrame): Model
+	local model = Instance.new("Model")
+	model.Name = p.title
+	local origin = frame * N.cf(p.u, p.v, p.h, p.yaw)
+	for _, mark in Plan.marks(p) do
+		local depth = mark.layer * D.COPLANAR_SET * S
+		local pose = origin * CFrame.new(mark.x / S, mark.y / S, depth / (2 * S))
+		local part: BasePart
+		if mark.rise ~= 0 then
+			part = Instance.new("WedgePart")
+			part.Size = Vector3.new(depth, mark.h, mark.w) / S
+			part.CFrame = pose * CFrame.Angles(0, mark.rise * math.pi / 2, 0)
+		elseif mark.round then
+			local disc = Instance.new("Part")
+			disc.Shape = Enum.PartType.Cylinder
+			part = disc
+			part.Size = Vector3.new(depth, mark.h, mark.w) / S
+			part.CFrame = pose * CFrame.Angles(0, math.pi / 2, 0)
+		else
+			part = Instance.new("Part")
+			part.Size = Vector3.new(mark.w, mark.h, depth) / S
+			part.CFrame = pose * CFrame.Angles(0, 0, mark.angle)
+		end
+		part.Name = mark.name
+		N.Kit.finish(part, P[mark.colour], FACE)
+		part.Parent = model
+	end
+	return model
+end
+
+local function child(parent: Instance, name: string): Instance
+	return assert(parent:FindFirstChild(name), parent.Name .. " missing " .. name)
+end
+
+local function paintings(residence: Instance, archive: Instance, frame: CFrame)
+	assert(#archive:GetChildren() == 0, "ResidenceSuites: expected empty archive")
+	local private = child(residence, "Private")
+	local suites = child(child(residence, "Joinery"), "Suites")
+	local changes: { { target: Instance, parts: { Instance }, image: Model } } = {}
+	for _, p in Plan.pictures do
+		local target = child(suites, p.id)
+		assert(target:FindFirstChild(p.title) == nil, p.title .. " already present")
+		local source = target
+		local removed: { Instance } = {}
+		local backing = child(child(private, p.id), "Furnishings")
+		local ground: Instance
+		if p.id == Rooms.byId.P01.id then
+			source = child(backing, "Valley")
+			ground = child(source, "Ground")
+			local overlay = child(target, source.Name)
+			assert(overlay:IsA("Model") and #overlay:GetDescendants() == 161, "Valley assembly")
+			for _, part in overlay:GetDescendants() do
+				assert(
+					part:IsA("BasePart") and part.Anchored and not part.CanCollide and not part.Locked,
+					"Valley part"
+				)
+			end
+			table.insert(removed, overlay)
+		else
+			ground = child(backing, "PresentationPanel")
+		end
+		assert(ground:IsA("BasePart"), p.title)
+		local normal = if p.yaw == 0 then ground.Size.Z else ground.Size.X
+		local centre = frame * N.cf(p.u, p.v, p.h, p.yaw) * CFrame.new(0, 0, -normal / 2)
+		assert((ground.Position - centre.Position).Magnitude <= D.JOINT_TOL, p.title .. " mount")
+		local children = source:GetChildren()
+		local names: { string } = {}
+		for _, item in children do
+			table.insert(names, item.Name)
+		end
+		for _, i in Plan.selection(p.id, names) do
+			local item = children[i]
+			assert(
+				item:IsA("Part")
+					and item.Anchored
+					and not item.CanCollide
+					and not item.Locked
+					and #item:GetChildren() == 0,
+				item.Name
+			)
+			table.insert(removed, item)
+		end
+		table.insert(changes, { target = target, parts = removed, image = picture(p, frame) })
+	end
+	for _, change in changes do
+		local folder = N.Kit.folder(archive, change.target.Name)
+		for _, part in change.parts do
+			part.Parent = folder
+		end
+		change.image.Parent = change.target
+	end
+end
 
 local function build(parent: Instance)
 	local sofas = Plan.settees()
@@ -533,8 +546,12 @@ local function build(parent: Instance)
 					tailor(N.model(m, "Tailoring"), s)
 				end
 			end
+			for _, p in Plan.pictures do
+				if p.id == room.id then
+					picture(p, CFrame.identity).Parent = m
+				end
+			end
 		end
 	end
 end
-
-return table.freeze({ build = build })
+return table.freeze({ build = build, paintings = paintings })
