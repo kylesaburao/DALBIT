@@ -290,3 +290,16 @@ initial trial and do not certify subsequent corrections.
     Finish, the sky cycle and the existing door assemblies. The lighting
     builder holds the released MOONLIGHT turn for DataCentre.Lights only.
     Never change HttpEnabled or load code over HTTP.
+
+35. The owner said “Also create data centre staff who do various roles - you determine jobs, clothing, behaviour.
+    It doesn't actually do anything in game and is purely for atmosphere. No user interaction.”
+    The owner also said “Do remaining dev work in MOONLIGHT for this session”.
+    Use MOONLIGHT only for Studio work. The NPC builder owns runtime staff,
+    using existing NPC rigs, clothing and animation playback. The director
+    chose an operations supervisor in a smart dark jacket checking displays,
+    a rack technician in dark workwear inspecting cabinets, and a facilities
+    inspector in lighter workwear making short rounds near the plant.
+    Vary pauses and facing. Keep routes, consoles, seats and doors available.
+    No prompts, dialogue, job simulation, player reactions or gameplay effects.
+    The lighting builder owns Building construction. Coordinate one MOONLIGHT
+    check with the director. Never change HttpEnabled or load code over HTTP.
