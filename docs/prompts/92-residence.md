@@ -26,3 +26,6 @@ the construction is ready for passengers.
 9. “Yes, push and land only that brief 92 work” covers the source,
    decisions and handoff records, followed by checked apartment construction
    modules and tests on main for Rojo delivery. No game publication.
+10. “Please just do the work in MOONLIGHT”
+    Build the structure in MOONLIGHT Edit as a separate Residence beside
+    Building. Keep the house stop closed during physical construction.
