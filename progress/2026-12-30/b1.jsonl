@@ -34,3 +34,4 @@
 {"id":"b1:137","writer":"b1","seq":137,"t":"2026-12-30T21:14:28.104Z","task":"b1:brief92","kind":"start","owner":"b1","title":"Residence R031 construction","cwd":"/private/tmp/dalbit-residence92","branch":"residence92","host_pid":70064}
 {"id":"b1:138","writer":"b1","seq":138,"t":"2026-12-30T21:17:30.697Z","task":"b1:brief92","kind":"step","stage":"Third tier and landing interface","n":2,"total":4}
 {"id":"b1:139","writer":"b1","seq":139,"t":"2026-12-30T21:20:51.202Z","task":"b1:brief92","kind":"step","stage":"Combined construction","n":3,"total":4}
+{"id":"b1:140","writer":"b1","seq":140,"t":"2026-12-30T21:22:50.093Z","task":"b1:brief92","kind":"step","stage":"Candidate checks","n":4,"total":4}
