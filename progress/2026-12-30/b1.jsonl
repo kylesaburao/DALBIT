@@ -13,3 +13,8 @@
 {"id":"b1:116","writer":"b1","seq":116,"t":"2026-12-30T02:05:48.109Z","task":"b1:brief91-late","kind":"step","stage":"gate","n":3,"total":3}
 {"id":"b1:117","writer":"b1","seq":117,"t":"2026-12-30T02:06:38.958Z","task":"b1:brief91-late","kind":"done","result":"pass","sha":"52f271893"}
 {"id":"b1:118","writer":"b1","seq":118,"t":"2026-12-30T02:06:50.692Z","task":"b1:brief91doors","kind":"done","result":"pass","sha":"3292ce7cd"}
+{"id":"b1:119","writer":"b1","seq":119,"t":"2026-12-30T02:15:45.511Z","task":"b1:brief91staff","kind":"start","owner":"b1","title":"NARAE atmospheric staff","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":78520}
+{"id":"b1:120","writer":"b1","seq":120,"t":"2026-12-30T02:17:24.409Z","task":"b1:staff91impl","kind":"start","owner":"b1","title":"NARAE staff runtime","cwd":"/private/tmp/narae91-staff","branch":"narae91-staff","host_pid":29529}
+{"id":"b1:121","writer":"b1","seq":121,"t":"2026-12-30T02:17:33.204Z","task":"b1:brief91staff","kind":"step","stage":"implementation","n":2,"total":3}
+{"id":"b1:122","writer":"b1","seq":122,"t":"2026-12-30T02:17:50.809Z","task":"b1:staff91impl","kind":"step","stage":"implementation","n":2,"total":4}
+{"id":"b1:123","writer":"b1","seq":123,"t":"2026-12-30T02:19:32.254Z","task":"b1:staff91impl","kind":"step","stage":"tests","n":3,"total":4}
