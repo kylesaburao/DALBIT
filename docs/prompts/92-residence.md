@@ -108,3 +108,8 @@ No Play, duplicate builds, unrelated system changes, save or publication.
 19. “make general brightness a bit higher, but also add individual lighting elements as well”
     Use a modest apartment-wide lift in background illumination and
     distinct visible lamps, task lights, wall lights and pendants.
+20. “The hallway floors are still unfurnished”
+    “I mean the floor itself is still concrete”
+    Finish the actual walking surface throughout the apartment hallways,
+    including the perimeter and connecting passages. Use wood with the
+    existing walnut and brass trim. Preserve doorways and existing rugs.
