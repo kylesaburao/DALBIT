@@ -17,3 +17,7 @@ Start with the physical floor, columns and three-storey hall including
 the arrival core, wraparound balcony and both stairs. Reserve the internal
 lift, pool, escape and service spaces. Keep live access separate until
 the construction is ready for passengers.
+
+7. “Yes, sync the script without running it” applies to the existing
+   NaraeMonument recovery module with the apartment modules only.
+   Do not invoke it or install the monument.
