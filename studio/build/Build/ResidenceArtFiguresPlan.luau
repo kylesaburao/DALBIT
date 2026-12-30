@@ -3,7 +3,7 @@
 -- the floor line. Each numbered leaf is a separate plane toward the glass.
 local TITLES = table.freeze({ "Commuter", "Concert", "November", "Opening" })
 local NAMES = table.freeze({ portrait = "Portrait", opal = "Opal", inlay = "Inlay" })
-local BUN = table.freeze({ 7.02, 6.62, 6.79, 7.1 })
+local Faces = require("./ResidenceArtFaces")
 -- R031 draw_plans.py hall() fixes the mirrored endpoints and hall_section() the return.
 local OUTER_U, INNER_U = 22.4, 18.6
 local OUTER_V, INNER_V = 12.6, 8.8
@@ -15,76 +15,137 @@ local MOUNT = table.freeze({
 	halfWidth = math.sqrt((OUTER_U - INNER_U) ^ 2 + (OUTER_V - INNER_V) ^ 2) / 2,
 	halfDepth = 0.28,
 	handleLayer = 12, -- outermost original metalwork
+	haloLayer = 2,
+	shoulder = 5.75,
+	highCollar = 6.19,
 })
 
-export type Profile = { { number } }
-export type Brush = {
-	sheet: (number, Profile, string) -> (),
-	disc: (number, number, number, number, string) -> (),
-	line: (number, number, number, number, number, number, string) -> (),
-}
+export type Profile = Faces.Profile
+export type Brush = Faces.Brush
 
 local INK, SLATE, BRONZE = "Hood", "BlackStone", "Fin"
 local BRASS, PEARL, SKIN = "Brass", "Ceramic", "Stone"
 local JADE, RED, BLUE, WOOL = "TealVelvet", "Oxblood", "RoyalVelvet", "CharcoalWool"
-local CLOTH = table.freeze({ JADE, BLUE, RED, JADE })
-local LOOK = table.freeze({ 0.012, 0.025, -0.008, 0.005 })
-local SMILE = table.freeze({ 0.004, 0.024, -0.012, 0.035 })
 
-local function face(p: Brush, i: number)
-	p.sheet(13, { { 5.99, -0.16, 0.105 }, { 6.25, -0.1, 0.08 }, { 6.51, -0.12, 0.125 } }, BRONZE)
-	p.line(14, 0.065, 6.02, 0.033, 6.28, 0.038, BRASS)
-	p.sheet(15, {
-		{ 6.295, 0.1, 0.227 },
-		{ 6.37, 0.012, 0.255 },
-		{ 6.48, -0.05, 0.293 },
-		{ 6.535, -0.05, 0.37 },
-		{ 6.72, 0.018, 0.275 },
-		{ 6.89, 0.13, 0.24 },
-	}, BRASS)
-	p.sheet(16, {
-		{ 6.322, 0.129, 0.214 },
-		{ 6.43, 0.072, 0.24 },
-		{ 6.55, 0.064, 0.28 },
-		{ 6.61, 0.093, 0.26 },
-		{ 6.822, 0.17, 0.235 },
-	}, SKIN)
-	p.disc(16, -0.049, 6.585, 0.075, SKIN)
-	p.disc(17, -0.058, 6.593, 0.043, BRONZE)
-	p.disc(18, -0.07, 6.54, 0.039, PEARL)
-	p.line(17, 0.289, 6.529, 0.323, 6.519, 0.019, BRONZE)
-	local gaze, smile = LOOK[i], SMILE[i]
-	p.line(17, 0.066, 6.764, 0.176, 6.798 + gaze, 0.027, INK)
-	p.line(18, 0.17, 6.798 + gaze, 0.251, 6.774, 0.034, INK)
-	p.line(17, 0.122, 6.663, 0.253, 6.665 + gaze, 0.062, PEARL)
-	p.disc(18, 0.218, 6.664 + gaze, 0.034, INK)
-	p.line(19, 0.083, 6.711, 0.176, 6.698 + gaze, 0.024, INK)
-	p.line(20, 0.17, 6.7 + gaze, 0.263, 6.681 + gaze, 0.023, INK)
-	p.disc(21, 0.229, 6.671 + gaze, 0.01, PEARL)
-	p.line(17, 0.154, 6.411 + smile, 0.277, 6.43, 0.035, RED)
-	p.line(18, 0.194, 6.405, 0.257, 6.403, 0.019, BRONZE)
-	p.line(19, 0.19, 6.419 + smile / 2, 0.269, 6.42, 0.015, INK)
-end
-
-local function hair(p: Brush, i: number)
-	local h, ribbon = BUN[i], CLOTH[i]
-	p.disc(13, -0.365, h, 0.173, BRONZE)
-	p.disc(14, -0.342, h + 0.02, 0.154, INK)
-	p.disc(15, -0.38, h, 0.094, SLATE)
-	p.line(19, -0.62, h + 0.145, -0.165, h - 0.095, 0.027, BRASS)
-	p.disc(20, -0.59, h + 0.13, 0.069, ribbon)
-	p.disc(21, -0.59, h + 0.13, 0.028, PEARL)
-	for n = 0, 2 do
-		local y = 7.093 - n * 0.076
-		p.line(16, -0.31, y - 0.137, -0.073, y, 0.034, SLATE)
-		p.line(17, -0.078, y, 0.145, y - 0.057, 0.021, BRONZE)
+local function lock(p: Brush, layer: number, profile: Profile, tone: string)
+	p.sheet(layer, profile, tone)
+	local function streak(row: { number }): number
+		return row[2] + (row[3] - row[2]) * (if tone == INK then 0.29 else 0.61)
 	end
-	p.line(19, 0.125, 6.927, -0.077, 6.76, 0.065, INK)
-	p.line(20, -0.064, 6.778, 0.019, 6.566, 0.033, INK)
-	p.line(19, -0.072, 6.505, -0.111, 6.266, 0.018, BRASS)
-	p.disc(20, -0.109, 6.284, 0.046, ribbon)
-	p.disc(21, -0.103, 6.292, 0.019, PEARL)
+	for j = 2, #profile do
+		local a, b = profile[j - 1], profile[j]
+		local width = math.min(0.036, (a[3] - a[2] + b[3] - b[2]) * 0.051)
+		local plane = if tone == INK then 20 else 22
+		p.line(plane + j % 2, streak(a), a[1], streak(b), b[1], width, if tone == INK then BRONZE else "Walnut")
+	end
 end
+
+local function commuterHair(p: Brush)
+	lock(p, 17, {
+		{ 4.526, -0.881, -0.82 },
+		{ 4.827, -0.947, -0.661 },
+		{ 5.313, -0.859, -0.487 },
+		{ 5.91, -0.633, -0.261 },
+		{ 6.479, -0.526, -0.305 },
+		{ 6.86, -0.445, -0.276 },
+		{ 7.066, -0.288, -0.161 },
+		{ 7.146, -0.173, -0.055 },
+	}, INK)
+	lock(p, 18, {
+		{ 4.936, -0.55, -0.504 },
+		{ 5.239, -0.655, -0.492 },
+		{ 5.782, -0.585, -0.322 },
+		{ 6.221, -0.432, -0.282 },
+		{ 6.63, -0.391, -0.302 },
+		{ 6.972, -0.316, -0.214 },
+	}, SLATE)
+	lock(p, 17, {
+		{ 5.159, 0.614, 0.686 },
+		{ 5.547, 0.437, 0.722 },
+		{ 5.996, 0.291, 0.572 },
+		{ 6.502, 0.301, 0.505 },
+		{ 6.876, 0.283, 0.438 },
+		{ 7.035, 0.19, 0.307 },
+		{ 7.138, 0.071, 0.205 },
+	}, INK)
+end
+
+local function concertHair(p: Brush)
+	lock(p, 17, {
+		{ 4.492, -0.762, -0.688 },
+		{ 4.704, -1.037, -0.744 },
+		{ 5.063, -1.168, -0.788 },
+		{ 5.462, -0.905, -0.46 },
+		{ 5.766, -0.786, -0.317 },
+		{ 6.164, -0.926, -0.41 },
+		{ 6.464, -0.844, -0.213 },
+		{ 6.895, -0.502, -0.204 },
+		{ 7.109, -0.315, -0.116 },
+		{ 7.206, -0.128, -0.044 },
+	}, INK)
+	lock(p, 18, {
+		{ 4.975, -0.914, -0.859 },
+		{ 5.278, -0.957, -0.655 },
+		{ 5.573, -0.714, -0.394 },
+		{ 5.886, -0.744, -0.435 },
+		{ 6.193, -0.771, -0.41 },
+		{ 6.484, -0.619, -0.251 },
+		{ 6.831, -0.354, -0.246 },
+		{ 7.022, -0.302, -0.216 },
+	}, SLATE)
+end
+
+local function novemberHair(p: Brush)
+	lock(p, 17, {
+		{ 4.864, 1.163, 1.242 },
+		{ 5.267, 0.802, 1.279 },
+		{ 5.643, 0.591, 1.037 },
+		{ 5.981, 0.377, 0.922 },
+		{ 6.287, 0.229, 0.812 },
+		{ 6.572, 0.261, 0.587 },
+		{ 6.858, 0.299, 0.423 },
+		{ 7.012, 0.21, 0.317 },
+		{ 7.106, 0.066, 0.227 },
+	}, INK)
+	lock(p, 18, {
+		{ 5.407, 1.289, 1.384 },
+		{ 5.584, 1.033, 1.337 },
+		{ 5.825, 0.609, 1.159 },
+		{ 6.096, 0.459, 0.817 },
+		{ 6.319, 0.329, 0.738 },
+		{ 6.651, 0.32, 0.497 },
+		{ 6.899, 0.295, 0.36 },
+	}, SLATE)
+end
+
+local function openingHair(p: Brush)
+	lock(p, 17, {
+		{ 4.373, -0.81, -0.759 },
+		{ 4.471, -1.114, -0.78 },
+		{ 4.812, -1.189, -0.732 },
+		{ 5.052, -1.012, -0.641 },
+		{ 5.357, -1.218, -0.607 },
+		{ 5.681, -0.999, -0.429 },
+		{ 5.946, -0.797, -0.319 },
+		{ 6.26, -0.885, -0.369 },
+		{ 6.578, -0.715, -0.236 },
+		{ 6.909, -0.47, -0.262 },
+		{ 7.073, -0.289, -0.147 },
+		{ 7.142, -0.165, -0.069 },
+	}, INK)
+	lock(p, 18, {
+		{ 4.671, -0.981, -0.916 },
+		{ 4.903, -1.023, -0.75 },
+		{ 5.147, -0.877, -0.637 },
+		{ 5.376, -1.042, -0.733 },
+		{ 5.638, -0.827, -0.49 },
+		{ 5.973, -0.615, -0.395 },
+		{ 6.301, -0.716, -0.408 },
+		{ 6.614, -0.545, -0.309 },
+		{ 6.901, -0.37, -0.282 },
+	}, SLATE)
+end
+local HAIR = table.freeze({ commuterHair, concertHair, novemberHair, openingHair })
 
 local function hand(p: Brush, x: number, h: number, tilt: number)
 	local c, s = math.cos(tilt), math.sin(tilt)
@@ -102,13 +163,13 @@ end
 
 local function commuter(p: Brush)
 	for n = 0, 2 do
-		local x = -1.95 + n * 0.142
+		local x = -2.358 + n * 0.142
 		p.line(13, x, 1.21, x, 5.126, 0.048, JADE)
 		p.line(14, x, 5.11, x + 0.83, 6.24, 0.048, JADE)
 	end
 	for _, y in { 1.85, 3.36, 4.81 } do
-		p.disc(15, -1.808, y, 0.115, BRASS)
-		p.disc(16, -1.808, y, 0.063, PEARL)
+		p.disc(15, -2.216, y, 0.115, BRASS)
+		p.disc(16, -2.216, y, 0.063, PEARL)
 	end
 	p.line(13, 1.48, 5.88, 1.48, 7.43, 0.087, BRONZE)
 	p.disc(14, 1.48, 5.68, 0.265, INK)
@@ -139,7 +200,7 @@ local function concert(p: Brush)
 	for _, sign in { -1, 1 } do
 		for rank = 0, 4 do
 			local x = sign * (1.415 + rank * 0.192)
-			local top = 3.08 + rank * 0.736
+			local top = 1.66 + rank * 0.143
 			p.line(13, x, 1.375, x, top, 0.152, BLUE)
 			p.line(14, x - 0.036, 1.375, x - 0.036, top, 0.031, BRASS)
 			p.line(15, x, top - 0.143, x, top - 0.08, 0.15, PEARL)
@@ -160,12 +221,8 @@ local function concert(p: Brush)
 	p.line(14, -0.18, 4.48, 0.231, 4.72, 0.179, BLUE)
 	p.line(15, 0.146, 4.636, 1.332, 5.582, 0.036, BRASS)
 	p.line(17, 0.49, 4.903, 1.332, 5.582, 0.022, PEARL)
-	hand(p, 0.055, 4.543, 1.543)
+	hand(p, 0.165, 4.56, 1.543)
 	hand(p, 0.852, 3.638, 0.303)
-	for n = 0, 2 do
-		p.line(22, -0.485 + n * 0.071, 6.649, -0.534 + n * 0.071, 6.881, 0.028, PEARL)
-	end
-	p.line(23, -0.584, 6.858, -0.327, 6.858, 0.083, BLUE)
 end
 
 local function leaf(p: Brush, x: number, h: number, turn: number, scale: number)
@@ -186,9 +243,6 @@ local function november(p: Brush)
 	leaf(p, 2.012, 3.873, -0.463, 0.27)
 	leaf(p, 1.458, 5.182, 1.993, 0.35)
 	leaf(p, 1.908, 6.11, 0.826, 0.334)
-	p.line(15, -0.272, 6.511, -0.727, 6.324, 0.053, INK)
-	p.line(16, -0.715, 6.321, -0.967, 6.433, 0.032, INK)
-	p.line(18, -0.39, 6.372, -0.793, 6.249, 0.028, BRONZE)
 	p.line(17, -0.142, 6.05, -1.207, 5.681, 0.272, RED)
 	p.line(18, -1.162, 5.681, -1.939, 5.906, 0.228, RED)
 	p.line(19, -1.16, 5.645, -1.952, 5.875, 0.027, BRASS)
@@ -220,7 +274,7 @@ local function camellia(p: Brush, x: number, h: number, r: number)
 end
 
 local function opening(p: Brush)
-	camellia(p, -0.496, 7.175, 0.092)
+	camellia(p, 0.447, 5.595, 0.092)
 	p.line(14, -0.091, 5.928, 0.234, 4.781, 0.237, JADE)
 	p.line(15, -0.129, 5.968, 0.207, 4.812, 0.033, BRASS)
 	p.line(13, 0.552, 5.772, 0.288, 4.782, 0.045, BRASS)
@@ -241,14 +295,14 @@ local function opening(p: Brush)
 	end
 	p.line(16, -1.228, 3.593, -0.977, 3.858, 0.065, BRASS)
 	p.disc(16, 0.122, 5.567, 0.064, JADE)
-	p.line(17, -0.819, 5.457, -0.587, 5.621, 0.048, BRASS)
+	p.line(14, -0.819, 5.457, -0.587, 5.621, 0.048, BRASS)
 end
 
 local SERIES = table.freeze({ commuter, concert, november, opening })
 local function draw(index: number, p: Brush)
-	face(p, index)
-	hair(p, index)
+	Faces.draw(index, p)
+	HAIR[index](p)
 	SERIES[index](p)
 end
 
-return table.freeze({ titles = TITLES, names = NAMES, mount = MOUNT, bun = BUN, draw = draw })
+return table.freeze({ titles = TITLES, names = NAMES, mount = MOUNT, draw = draw })

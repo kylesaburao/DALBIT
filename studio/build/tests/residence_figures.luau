@@ -10,7 +10,8 @@ local glass, seam, lining = D.GLASS_T * M, D.SEAM_W * M, D.FINISH_T * M
 local leaf = seam / 2
 local datum = -mount.halfDepth + seam + lining + seam / 2
 local front = mount.halfDepth - glass
-local count, gap = 0, math.huge
+local conflicts = {}
+local count, parts, gap, narrowest = 0, 0, math.huge, leaf
 
 -- Local bounds by depth, then the axes of the two strips. Face sheets
 -- use the containing rectangle. Round beads project by their radius.
@@ -34,23 +35,32 @@ local function separate(a: Mark, b: Mark): boolean
 end
 
 for i, title in Art.titles do
+	local before, locks = parts, 0
 	local layers: { [number]: { Mark } } = {}
 	local function check(z: number, m: Mark, ink: string)
 		assert(K.Palette[ink] ~= nil, ink)
-		assert(m.u > 0 and m.v > 0 and z > mount.handleLayer, title .. " invalid relief")
+		assert(m.u > 0 and m.v > 0 and z % 1 == 0, title .. " invalid relief")
 		assert(math.abs(m.x) + radius(m, 1, 0) < mount.halfWidth - glass, title .. " jamb")
 		local dy = radius(m, 0, 1)
+		if z <= mount.handleLayer then
+			-- Beyond the high lapel, only the three halo discs remain.
+			assert(z > mount.haloLayer and m.y - dy > mount.highCollar, title .. " collar or halo")
+		end
+		narrowest = math.min(narrowest, 2 * m.u, 2 * m.v)
 		assert(m.y - dy > L.Core.baseTop and m.y + dy < L.ArtTop - glass, title .. " aperture")
 		local clearance = front - (datum + (z + 0.5) * leaf)
 		assert(clearance > 0, title .. " glass")
 		gap = math.min(gap, clearance)
 		local row: { Mark } = layers[z] or {}
 		for _, other in row do
-			assert(separate(m, other), `{title} layer {z} at ({m.x}, {m.y}) and ({other.x}, {other.y})`)
+			if not separate(m, other) then
+				table.insert(conflicts, `{title} layer {z} at ({m.x}, {m.y}) and ({other.x}, {other.y})`)
+			end
 		end
 		table.insert(row, m)
 		layers[z] = row
 		count += 1
+		parts += 1
 	end
 	Art.draw(i, {
 		line = function(z, x, y, a, b, w, ink)
@@ -67,17 +77,26 @@ for i, title in Art.titles do
 		end,
 		sheet = function(z, profile, ink)
 			local l, r = math.huge, -math.huge
+			local pieces = 0
 			for j, point in profile do
 				l, r = math.min(l, point[2]), math.max(r, point[3])
 				if j > 1 then
 					local prev = profile[j - 1]
-					assert(
-						prev[1] < point[1] and math.max(prev[2], point[2]) < math.min(prev[3], point[3]),
-						title .. " cut"
-					)
+					local span = math.min(prev[3], point[3]) - math.max(prev[2], point[2])
+					assert(prev[1] < point[1] and span >= 0, `{title} cut at layer {z}, height {point[1]}`)
+					for _, width in { span, math.abs(prev[2] - point[2]), math.abs(prev[3] - point[3]) } do
+						if width > 0 then
+							narrowest = math.min(narrowest, width, point[1] - prev[1])
+							pieces += 1
+						end
+					end
 				end
 			end
 			local a, b = profile[1][1], profile[#profile][1]
+			if a < mount.shoulder and b > mount.highCollar then
+				locks += 1
+			end
+			parts += pieces - 1
 			check(
 				z,
 				{ x = (l + r) / 2, y = (a + b) / 2, c = 1, s = 0, u = (r - l) / 2, v = (b - a) / 2, round = false },
@@ -85,6 +104,17 @@ for i, title in Art.titles do
 			)
 		end,
 	})
-	assert(next(layers) ~= nil, title .. " missing relief")
+	assert(locks >= 2, title .. " missing layers over shoulder")
+	print(title, parts - before, "parts")
 end
-print(string.format("PASS %d portraits, %d cuts, %.4f m to glass", #Art.titles, count, gap))
+assert(#conflicts == 0, table.concat(conflicts, "\n"))
+print(
+	string.format(
+		"PASS %d portraits, %d cuts, %d parts, %.4f m to glass, min %.4f studs",
+		#Art.titles,
+		count,
+		parts,
+		gap,
+		narrowest / M
+	)
+)
