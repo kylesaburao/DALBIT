@@ -6,6 +6,8 @@ local Rooms = require("./DataCentreKitRooms")
 local Ops = require("./DataCentreKitOperations")
 local Rack = require("./DataCentreKitRacks")
 local Deck = require("./DataCentreDeckLayout")
+local Partitions = require("./DataCentrePartitionLayout")
+local Crossings = require("./DataCentrePartitionCrossings")
 local TOP = A.walkwayLevels.top
 local BOTH = { -1, 1 }
 local Preset = table.freeze({ spot = "LiftDoorSpot", task = "Trough", dock = "CaseGlow", globe = "Lamp" })
@@ -59,6 +61,8 @@ end
 -- of tracing each small part. Cast through the open grates only at the
 -- crossings, stair flights and other changes in walking level.
 local service = lens("RackFace", 46, 2, true, false)
+local cable = lens("RackCable", 38, 1.85, true, false)
+local sill = lens("PartitionSill", 36, 1.65, true, false)
 local header = lens("BankSign", 39, 1.3, true, false)
 local supply = lens("PlantDoor", 42, 1.4, true, false)
 local station = lens("Mixer", 34, 1.85, false, false)
@@ -104,16 +108,42 @@ local function aim(
 	})
 end
 
+local function rackAim(
+	spots: { Spot },
+	spec: Lens,
+	i: number,
+	fraction: number,
+	setback: number,
+	height: number,
+	reach: number?
+)
+	local row, count = A.rows[i], A.counts[i]
+	local run = Rack.run(row, count)
+	local u = run.start + (math.floor(count * fraction) + 0.5) * Rack.Pitch
+	aim(
+		spots,
+		spec,
+		u + Rack.TagU,
+		row[4] + setback,
+		A.heights.rows[2] + 0.34,
+		u,
+		run.middle + Rack.Face,
+		height,
+		reach
+	)
+end
+
 -- Each bank shares a service aisle on +V. Pick a real cabinet from
 -- its longest run. Stagger the selected drawers along successive banks
 -- so the beams never land in the breaks at piers and cross aisles.
-local function racks(spots: { Spot })
+local function racks(spots: { Spot }): { [number]: number }
 	local banks: { number } = {}
+	local selected: { [number]: number } = {}
 	local mount = (A.heights.rows[2] + A.walkwayLevels.lowest) / 2
 	for i, r in A.rows do
 		local last = banks[#banks]
 		if
-			last
+			last ~= nil
 			and A.rows[last][4] == r[4]
 			and math.sign(A.rows[last][1] + A.rows[last][3]) == math.sign(r[1] + r[3])
 		then
@@ -125,14 +155,10 @@ local function racks(spots: { Spot })
 		end
 	end
 	for j, i in banks do
-		local r, count = A.rows[i], A.counts[i]
-		local run = Rack.run(r, count)
 		local fraction = 0.25 + ((j - 1) % 3) * 0.25
-		local u = run.start + (math.floor(count * fraction) + 0.5) * Rack.Pitch
+		selected[i] = fraction
 		-- Rake the hose couplings and combs between the feed and aisle.
-		local face = run.middle + Rack.Face
-		local lamp = A.heights.rows[2] + 0.34
-		aim(spots, service, u + Rack.TagU, r[4] + 1.48, lamp, u, face, Rack.Height * 0.58, 4.1)
+		rackAim(spots, service, i, fraction, 1.48, Rack.Height * 0.58, 4.1)
 	end
 	-- At the quarter points of each long cross aisle, pick out the
 	-- bilingual end plate nearest its centreline from the open side.
@@ -161,6 +187,37 @@ local function racks(spots: { Spot })
 		local x = if r[1] < 0 then r[3] else r[1]
 		local y = (r[2] + r[4]) / 2
 		aim(spots, supply, x - math.sign(x) * 1.35, y, mount, x, y, Rack.Utility.Head * 0.72)
+	end
+	return selected
+end
+
+-- A single rake across the upper fibre comb and cabinet edges. Only
+-- long banks have room for a separate pool opposite a service beam.
+local LONG_RUN = 18 -- metres of cabinet frontage
+local function cables(spots: { Spot }, selected: { [number]: number })
+	for i, count in A.counts do
+		local serviceAt = selected[i]
+		if serviceAt ~= nil and count * Rack.Pitch < LONG_RUN then
+			continue
+		end
+		local fraction = if serviceAt == nil then (2 + i % 3) / 6 elseif serviceAt < 0.5 then 0.75 else 0.25
+		rackAim(spots, cable, i, fraction, 1.4, Rack.drawer(3))
+	end
+end
+
+-- The stair rest sits in the flight pool. Elsewhere throw across the
+-- closed seam without leaf shadows, from just outside the drive face.
+local function sills(spots: { Spot })
+	for _, runs in { Partitions.runs, Crossings.runs } do
+		for _, run in runs do
+			for _, gate in run.gates do
+				local offset = if run.alongU and gate.floor == 0 then Partitions.HalfDepth else 0
+				local x, y = Partitions.uv(run, gate.station, offset)
+				local u, v = Partitions.uv(run, gate.station, offset + 0.4)
+				local drop = math.min(gate.head - gate.floor - 0.12, 2.3)
+				aim(spots, sill, u, v, gate.floor + drop, x, y, gate.floor, drop * 1.5)
+			end
+		end
 	end
 end
 
@@ -302,10 +359,12 @@ end
 local function build(data: Data, plan: Plan): { Spot }
 	local spots: { Spot } = {}
 	local work = plan.TABLE_TOP_Z * data.MetresPerStud
-	racks(spots)
+	local selected = racks(spots)
 	operations(spots, work)
 	lounges(spots, work, plan.COUNTER_Z * data.MetresPerStud, plan.SEAT_Z * data.MetresPerStud + 0.1)
 	routes(spots, data, plan)
+	cables(spots, selected)
+	sills(spots)
 	return spots
 end
 

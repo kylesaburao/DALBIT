@@ -19,6 +19,8 @@ local Rack = require("../Build/DataCentreKitRacks")
 local Frame = require("../Build/DataCentreKitFrame")
 local Deck = require("../Build/DataCentreDeckLayout")
 local Steel = require("../Build/DataCentreKitDecks")
+local Partitions = require("../Build/DataCentrePartitionLayout")
+local Crossings = require("../Build/DataCentrePartitionCrossings")
 local spots = L.build(Kit.DataCentre, Kit.Plan)
 local counts: { [string]: number } = {}
 local shadowed = 0
@@ -33,6 +35,7 @@ assert(counts.Mixer == 2 * #A.engineeringAccess and counts.Keyboard == 2 * Rooms
 assert(counts.Table == 2 * #A.cafes and counts.Dispenser == #A.cafes and counts.Board == 2, "warm accents")
 assert(counts.Crest == 1, "one central plaque")
 assert(counts.Crossing == 24 and counts.Threshold == 11 and counts.Flight == 4, "route")
+assert(counts.RackCable == 99 and counts.PartitionSill == 11, "local accents")
 assert(shadowed == counts.Crossing + counts.Threshold + counts.Flight, "only routes cast spot shadows")
 print("PASS GUST spotlight counts", #spots, "shadowed", shadowed)
 
@@ -53,6 +56,33 @@ local function covers(name: string, u: number, v: number, h: number): boolean
 end
 
 local scale = native.MetresPerStud
+for _, runs in { Partitions.runs, Crossings.runs, { Crossings.stair } } do
+	for _, run in runs do
+		for _, gate in run.gates do
+			local slim = run.alongU and gate.floor == 0
+			local offset = if slim then Partitions.HalfDepth else 0
+			local x, y = Partitions.uv(run, gate.station, offset)
+			if run == Crossings.stair then
+				assert(covers("Flight", x, y, gate.floor), gate.code)
+				continue
+			end
+			local hits = 0
+			for _, f in spots do
+				if f.name == "PartitionSill" and f.targetU == x and f.targetV == y and f.targetH == gate.floor then
+					assert(f.h < gate.head and not f.shadows, gate.code .. " clear of drive and leaf shadows")
+					hits += 1
+				end
+			end
+			assert(hits == 1, gate.code .. " sill centre")
+			for _, side in Rack.Sides do
+				local u, v = Partitions.uv(run, gate.station, offset + side * 2 * Partitions.HalfDepth)
+				assert(covers("PartitionSill", u, v, gate.floor), gate.code .. " approach")
+			end
+		end
+	end
+end
+-- Owner's B04 view, projected onto the cabinet face in upper metres.
+assert(covers("RackCable", 6.75, -33.41, 1.26), "B04 drawers")
 local top = A.walkwayLevels.top
 local flights = Deck.flights(A.landing, A.stairs, top, Kit.Plan.STAIR_RISER * scale, Kit.Plan.CLEAR_AISLE * scale)
 local centre = (A.stairs[2] + A.stairs[4]) / 2
@@ -163,8 +193,9 @@ for _, f in spots do
 end
 assert(rakes == 1, "one W2 entry beam")
 local ceiling = A.heights.room[2] - Rooms.Roof - Suspension.LiningDrop
+local lit: { [number]: boolean } = {}
 for _, f in spots do
-	if f.name == "RackFace" then
+	if f.name == "RackFace" or f.name == "RackCable" then
 		assert(f.h > A.heights.rows[2] and f.h < A.walkwayLevels.lowest and f.v > f.targetV, "service side")
 		local hits = 0
 		for i, r in A.rows do
@@ -172,12 +203,20 @@ for _, f in spots do
 				local first = Rack.run(r, A.counts[i]).start + Rack.Pitch / 2
 				local slot = (f.targetU - first) / Rack.Pitch
 				assert(math.abs(slot - math.round(slot)) < 1e-6, "cabinet centre")
+				lit[i] = true
+				if f.name == "RackCable" then
+					local v = (r[2] + r[4]) / 2 + Rack.plane(1)
+					assert(covers(f.name, f.targetU + Rack.TagU, v, Rack.First), "upper fibre comb")
+					for _, side in Rack.Sides do
+						assert(covers(f.name, f.targetU + side * Rack.Pitch / 2, f.targetV, Rack.First), "cabinet edge")
+					end
+				end
 				hits += 1
 			end
 		end
 		assert(hits == 1, "rack face, clear of gaps")
 		for _, pipe in Rack.Mains do
-			assert(covers("RackFace", f.targetU + pipe.x, f.targetV + pipe.y - Rack.Face, Rack.First), "water main")
+			assert(covers(f.name, f.targetU + pipe.x, f.targetV + pipe.y - Rack.Face, Rack.First), "water main")
 		end
 	elseif f.name == "Threshold" and f.v == doorV then
 		assert(f.h < A.walkwayLevels.lowest or f.h > top, "shuttle lamp clear of apron")
@@ -192,6 +231,9 @@ for _, f in spots do
 		end
 		assert(math.abs(f.v - A.gallery_origin[2]) < Ops.ReturnOffset - Ops.ReturnLength / 2, "clear returns")
 	end
+end
+for i in A.rows do
+	assert(lit[i], Rack.id(i) .. " has no cabinet highlight")
 end
 for _, s in { -1, 1 } do
 	local x = Ops.WallX + Ops.WallDepth / 2 + Ops.WallRelief + Ops.PlaqueDepth + Kit.Detail.SIGN_T * scale
