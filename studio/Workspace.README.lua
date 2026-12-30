@@ -9811,7 +9811,9 @@ Services    The recessed pool has a lined basin and a decorative water
             the marked escape and hoist reserves.
 Detail      ResidenceDetail adds the finished floors, wall linings,
             ceiling panels and lights. The living room and salon have
-            herringbone oak. Loose carpets belong to the furnishings.
+            herringbone oak. The oak walking surface runs across the
+            courts and connecting galleries to the windows. Preserve
+            the walnut and brass borders and the loose carpets.
             Keep the perimeter passage clear between framed works and
             windows. The wider courts take the tea and baduk settings,
             guest seating, drinks cabinet and two viewing benches.
