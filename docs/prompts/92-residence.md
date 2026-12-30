@@ -118,3 +118,8 @@ No Play, duplicate builds, unrelated system changes, save or publication.
     directories and three reserve signs including their backing plates.
     Preserve the actual reserves and working lifts. Refine furniture in
     place throughout the residence, retaining seats, circulation and views.
+22. “Also add in sliding doors that slot to inside the wall, and they automatically open”
+    Fit automatic pocket doors at apartment room entrances. Recess the
+    leaves into adjacent wall space. Open on approach from either side,
+    hold for occupants and close after the doorway clears. Keep open
+    arches, lift mechanisms and circulation routes clear.
