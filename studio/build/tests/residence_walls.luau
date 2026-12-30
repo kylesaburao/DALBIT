@@ -15,6 +15,10 @@ local covered: { [Shell.Span]: number } = {}
 local guestBath, guestBed = false, false
 local salon, dining = false, false
 local lintels = 0
+local bathHeads, dryHeads = 0, 0
+local chamber = Shell.chamber()
+local bathMid = (chamber.e[1] + chamber.f[1] + chamber.e[2] + chamber.f[2]) / 2
+local bathPlane = chamber.e[2] - chamber.e[1]
 local corner = Rooms.innerGlass[4]
 local diagonal = corner[1] + corner[2] - math.sqrt(2) * Rooms.wall
 for _, face in faces do
@@ -35,6 +39,25 @@ for _, face in faces do
 	assert(math.max(math.abs(face.v), math.abs(v)) < Rooms.innerGlass[5][2] - Rooms.wall, "north or south reveal")
 	assert(math.max(math.abs(face.u) + math.abs(face.v), math.abs(u) + math.abs(v)) < diagonal, "chamfer reveal")
 	if face.du ~= 0 and face.dv ~= 0 then
+		if face.ensuite ~= nil then
+			-- On this diagonal the sum measures distance along the wall,
+			-- and the difference identifies its wet side.
+			local wet = face.v - face.u > bathPlane
+			assert(wet == face.ensuite, "incorrect finish in ensuite")
+			local a, b = face.u + face.v, u + v
+			local lo, hi = math.min(a, b), math.max(a, b)
+			local halfDoor = Rooms.doorMin / math.sqrt(2)
+			if face.overdoor then
+				assert(lo < bathMid - halfDoor and hi > bathMid + halfDoor, "short transom")
+				if wet then
+					bathHeads += 1
+				else
+					dryHeads += 1
+				end
+			else
+				assert(hi < bathMid - halfDoor or lo > bathMid + halfDoor, "blocked ensuite")
+			end
+		end
 		continue
 	end
 	local horizontal = face.dv == 0
@@ -85,6 +108,7 @@ for _, face in faces do
 	assert(over == face.overdoor, "orphan overdoor")
 end
 assert(guestBath and guestBed, "guest room needs distinct wet and dry linings")
+assert(bathHeads == 1 and dryHeads == 1, "ensuite needs tiled and upholstered faces")
 assert(salon and dining, "shared partition lost one room")
 for _, group in { lines.h, lines.v } do
 	for _, line in group do

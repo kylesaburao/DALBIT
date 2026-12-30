@@ -9,6 +9,7 @@ local Kit, P, SCALE = N.Kit, N.P, N.MetresPerStud
 local K, R = Kit.Residence, Rooms.byId
 local BASE_NAME, WALL_NAME = "StoneBase", "Partition"
 local FRAMES = "ViewFrames"
+local CHAMBER = "SleepingChamber"
 local HALF, TOP = Rooms.wall / 2, Rooms.galleryCeiling
 local FRAME = Kit.Detail.BRASS_LINE_D * SCALE
 local JAMB = Kit.Detail.BRASS_LINE * SCALE
@@ -28,15 +29,23 @@ local function abut(u: number, v: number): Abut
 	return { abut = Rooms.wall / SCALE, across = { a - x, b - y, 0 } }
 end
 
-local function run(parent: Instance, name: string, points: Polygon, lo: number, hi: number, finish: Finish, ends: Ends?)
+local function pathFor(points: Polygon): Polygon
 	local path = {}
 	for _, p in points do
 		local x, y = N.xyz(p[1], p[2], 0)
 		table.insert(path, { x, y })
 	end
+	return path
+end
+
+local function section(lo: number, hi: number)
 	local _, _, z0 = N.xyz(0, 0, lo)
 	local _, _, z1 = N.xyz(0, 0, hi)
-	Kit.run(parent, name, path, { across = Rooms.wall / SCALE, z0 = z0, z1 = z1 }, finish, ends)
+	return { across = Rooms.wall / SCALE, z0 = z0, z1 = z1 }
+end
+
+local function run(parent: Instance, name: string, points: Polygon, lo: number, hi: number, finish: Finish, ends: Ends?)
+	Kit.run(parent, name, pathFor(points), section(lo, hi), finish, ends)
 end
 
 local function partition(parent: Instance, points: Polygon, ends: Ends?)
@@ -44,11 +53,7 @@ local function partition(parent: Instance, points: Polygon, ends: Ends?)
 	run(parent, WALL_NAME, points, BASE, TOP, P.Paving, ends)
 end
 
-local function between(a: Point, b: Point, metres: number): Point
-	local x, y = b[1] - a[1], b[2] - a[2]
-	local factor = metres / math.sqrt(x * x + y * y)
-	return { a[1] + factor * x, a[2] + factor * y }
-end
+local between = Plan.between
 
 local function doorway(parent: Instance, a: Point, b: Point)
 	local head = Rooms.doorHead
@@ -181,23 +186,101 @@ local function walls(parent: Instance)
 	Kit.structural(flush(parent))
 end
 
+local function bathWall(m: Instance)
+	local c = Plan.chamber()
+	local endPoint = Rooms.sleep[3]
+	partition(m, { c.endB, between(c.e, c.endB, JAMB) })
+	partition(m, { between(c.f, endPoint, JAMB), endPoint }, { finish = abut(0, 1) })
+	doorway(m, c.e, c.f)
+end
+
 -- The sleeping chamber sits square to the diagonal view. Its back turn is
 -- mitred and the offset opening lands behind the console.
 local function chamber(parent: Instance)
-	local m, flush = Kit.chunk("SleepingChamber")
+	local m, flush = Kit.chunk(CHAMBER)
 	local p = Rooms.sleep
-	local glassSet = (p[1][1] + p[1][2] - GLASS[4][1] - GLASS[4][2]) / SQRT2 + Rooms.wall
-	local endA, endB = between(p[1], p[5], glassSet), between(p[2], p[3], glassSet)
-	local centre = between(p[5], p[4], math.sqrt((p[1][1] - p[2][1]) ^ 2 + (p[1][2] - p[2][2]) ^ 2) / 2)
-	local a, b = between(centre, p[5], 0.2), between(centre, p[5], 1.7)
-	local c, d = between(p[1], p[5], 3), between(p[1], p[5], 5)
-	partition(m, { endB, p[3] }, { finish = abut(0, 1) })
+	local openings = Plan.chamber()
+	local a, b, c, d = openings.a, openings.b, openings.c, openings.d
+	bathWall(m)
 	partition(m, { p[4], between(a, p[4], JAMB) }, { start = abut(0, 1) })
 	partition(m, { between(b, p[5], JAMB), p[5], between(d, p[5], JAMB) })
-	partition(m, { between(c, p[1], JAMB), endA })
+	partition(m, { between(c, p[1], JAMB), openings.endA })
 	doorway(m, a, b)
 	doorway(m, c, d)
 	Kit.structural(flush(parent))
+end
+
+-- Survey the exact members at the installed frame, including the two
+-- wedges against the west return. A miss or a duplicate aborts before
+-- anything is unparented. The backup holds the intact original pieces.
+type Removal = { [BasePart]: boolean }
+local function survey(parent: Instance, structural: boolean, removed: Removal): (string, CFrame, Vector3) -> ()
+	local children = parent:GetChildren()
+	local tol = Kit.Detail.JOINT_TOL
+	return function(name, cf, size)
+		local match: BasePart? = nil
+		for _, part in children do
+			if not part:IsA("BasePart") or part.Name ~= name or (part.Position - cf.Position).Magnitude > tol then
+				continue
+			end
+			assert(
+				match == nil
+					and removed[part] == nil
+					and part.Anchored
+					and part.Locked == structural
+					and (part:GetAttribute(Kit.STRUCTURAL) == true) == structural
+					and (part.Size - size).Magnitude <= tol
+					and (part.CFrame.RightVector - cf.RightVector).Magnitude * size.X <= tol
+					and (part.CFrame.UpVector - cf.UpVector).Magnitude * size.Y <= tol,
+				`ResidenceShell: unexpected ensuite member {name}`
+			)
+			match = part
+		end
+		removed[assert(match, `ResidenceShell: missing ensuite member {name}`)] = true
+	end
+end
+
+local function worldDir(v: Point): Vector3
+	return Vector3.new(v[1], v[3], -v[2])
+end
+
+local function placeNew(parent: Instance, previous: { Instance }, frame: CFrame)
+	local existing: { [Instance]: boolean } = {}
+	for _, child in previous do
+		existing[child] = true
+	end
+	for _, child in parent:GetChildren() do
+		if existing[child] == nil and child:IsA("BasePart") then
+			child.CFrame = frame * child.CFrame
+			Kit.structural(child)
+		end
+	end
+end
+
+local function ensuite(parent: Instance, lining: Instance, frame: CFrame, backup: Instance)
+	assert(parent.Name == CHAMBER and #backup:GetChildren() == 0, "ResidenceShell: expected chamber and empty backup")
+	local removed: Removal = {}
+	local expect = survey(parent, true, removed)
+	local path = pathFor({ Plan.chamber().endB, Rooms.sleep[3] })
+	local function course(name: string, lo: number, hi: number)
+		for _, s in Kit.Joint.plan(path, section(lo, hi), { finish = abut(0, 1) }) do
+			local centre = Kit.world(s.centre[1], s.centre[2], s.centre[3])
+			local cf = CFrame.fromMatrix(centre, worldDir(s.x), worldDir(s.y))
+			local label = if s.role == "corner" then name .. "Corner" else name
+			expect(label, frame * cf, Vector3.new(s.size[1], s.size[2], s.size[3]))
+		end
+	end
+	course(BASE_NAME, 0, BASE)
+	course(WALL_NAME, BASE, TOP)
+	local Walls = require("./ResidenceWalls")
+	local install = Walls.ensuite(lining, frame, survey(lining, false, removed))
+	local previous = parent:GetChildren()
+	for part in removed do
+		part.Parent = backup
+	end
+	bathWall(parent)
+	placeNew(parent, previous, frame)
+	install()
 end
 
 export type Window = { face: number, lo: number, hi: number, sill: number, head: number }
@@ -356,10 +439,6 @@ end
 local function pierce(parent: Instance, frame: CFrame)
 	assert(parent.Name == FRAMES, "ResidenceShell: expected installed ViewFrames")
 	local ring, children = centreLines(), parent:GetChildren()
-	local existing: { [Instance]: boolean } = {}
-	for _, child in children do
-		existing[child] = true
-	end
 	local cuts = {}
 	local tol = Kit.Detail.JOINT_TOL * SCALE
 	for _, bays in gallery() do
@@ -389,12 +468,7 @@ local function pierce(parent: Instance, frame: CFrame)
 			partition(parent, { point(w.hi + JAMB), point(stop) })
 		end
 	end
-	for _, part in parent:GetChildren() do
-		if existing[part] == nil and part:IsA("BasePart") then
-			part.CFrame = frame * part.CFrame
-			Kit.structural(part)
-		end
-	end
+	placeNew(parent, children, frame)
 end
 
 local function build(parent: Instance)
@@ -404,4 +478,4 @@ local function build(parent: Instance)
 	chamber(parent)
 end
 
-return table.freeze({ build = build, views = views, jamb = JAMB, pierce = pierce })
+return table.freeze({ build = build, views = views, jamb = JAMB, pierce = pierce, ensuite = ensuite })

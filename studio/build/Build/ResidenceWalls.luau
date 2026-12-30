@@ -1,6 +1,6 @@
 --!strict
 -- Edit-only joinery on the fixed R031 partitions. All depths are measured
--- from the shell face, behind the plumbing plates, mirrors and sign fronts.
+-- from the shell face, behind the plumbing plates and mirrors.
 -- The black skirting, jambs and the building envelope remain exposed.
 local N = require("./ResidenceNative")
 local Rooms = require("./ResidenceRooms")
@@ -21,7 +21,9 @@ type Piece = (string, number, number, number, number, number, number, Finish) ->
 type Elevation = { face: Face, width: number, top: number, box: Piece }
 type Draw = (Elevation) -> ()
 
-local function elevation(parent: Instance, face: Face): Elevation
+type Emit = (string, number, number, number, number, number, number, number, Finish) -> ()
+
+local function elevation(face: Face, emit: Emit): Elevation
 	local yaw = math.deg(math.atan2(face.dv, face.du))
 	local function box(
 		name: string,
@@ -34,8 +36,7 @@ local function elevation(parent: Instance, face: Face): Elevation
 		finish: Finish
 	)
 		local x, y = (a + b) / 2, (back + front) / 2
-		N.boxAt(
-			parent,
+		emit(
 			name,
 			face.u + x * face.du - y * face.dv,
 			face.v + x * face.dv + y * face.du,
@@ -44,12 +45,20 @@ local function elevation(parent: Instance, face: Face): Elevation
 			front - back,
 			top - bottom,
 			yaw,
-			finish,
-			DECOR
+			finish
 		)
 	end
 	local ceiling = if face.room ~= nil then face.room.ceiling else Rooms.galleryCeiling
 	return { face = face, width = face.width, top = math.min(ceiling, Rooms.galleryCeiling), box = box }
+end
+
+local function place(parent: Instance, frame: CFrame?): Emit
+	return function(name, u, v, h, w, d, height, yaw, finish)
+		local part = N.boxAt(parent, name, u, v, h, w, d, height, yaw, finish, DECOR)
+		if frame ~= nil then
+			part.CFrame = frame * part.CFrame
+		end
+	end
 end
 
 local function head(e: Elevation, finish: Finish)
@@ -213,6 +222,31 @@ local SCHEDULE: { [string]: Draw } = table.freeze({
 	H10 = work,
 })
 
+local function draw(face: Face, emit: Emit)
+	local render: Draw = if face.guestBath == true or face.ensuite == true
+		then tiled
+		elseif face.room == nil then passage
+		else assert(SCHEDULE[face.room.id], `ResidenceWalls: no finish for {face.room.id}`)
+	render(elevation(face, emit))
+end
+
+-- ResidenceShell verifies the installed continuous wall on both sides
+-- before releasing this replacement. Only the new faces take the frame.
+local function ensuite(parent: Instance, frame: CFrame, expect: (string, CFrame, Vector3) -> ()): () -> ()
+	assert(parent.Name == Rooms.byId.P05.id, "ResidenceWalls: expected chamber linings")
+	for _, face in Plan.chamber(nil, PROUD) do
+		draw(face, function(name, u, v, h, w, d, height, yaw)
+			expect(name, frame * N.cf(u, v, h, yaw), Vector3.new(w, height, d) / S)
+		end)
+	end
+	return function()
+		local emit = place(parent, frame)
+		for _, face in Plan.chamber(JAMB, PROUD) do
+			draw(face, emit)
+		end
+	end
+end
+
 local function build(parent: Instance)
 	local groups: { [string]: { Face } } = {}
 	for _, face in Plan.make(JAMB, PROUD) do
@@ -222,15 +256,12 @@ local function build(parent: Instance)
 	end
 	for id, faces in groups do
 		local m, flush = Kit.chunk(id)
+		local emit = place(m)
 		for _, face in faces do
-			local draw: Draw = if face.guestBath == true
-				then tiled
-				elseif face.room == nil then passage
-				else assert(SCHEDULE[id], `ResidenceWalls: no finish for {id}`)
-			draw(elevation(m, face))
+			draw(face, emit)
 		end
 		flush(parent)
 	end
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, ensuite = ensuite })

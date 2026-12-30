@@ -267,7 +267,13 @@ for _, group in { lines.h, lines.v } do
 		end
 	end
 end
-assert(openings == seen + 2, "framed doors including both diagonal passages")
+local chamber = Plan.chamber()
+for _, pair in { { chamber.a, chamber.b }, { chamber.c, chamber.d }, { chamber.e, chamber.f } } do
+	local a, b = pair[1], pair[2]
+	assert(framed((a[1] + b[1]) / 2, (a[2] + b[2]) / 2), "unframed sleeping chamber opening")
+	seen += 1
+end
+assert(openings == seen and #lintels == 0, "framed doors including the ensuite")
 local queue = { "Gallery" }
 local reached: { [string]: boolean } = { Gallery = true }
 local function visit(i: number)

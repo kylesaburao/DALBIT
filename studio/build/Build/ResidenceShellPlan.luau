@@ -13,6 +13,32 @@ export type Span = { lo: number, hi: number }
 export type Axis = "h" | "v"
 export type Line = { axis: Axis, at: number, spans: { Span }, doors: { Span } }
 export type Lines = { h: { [number]: Line }, v: { [number]: Line } }
+type Point = { number }
+
+local function between(a: Point, b: Point, metres: number): Point
+	local x, y = b[1] - a[1], b[2] - a[2]
+	local factor = metres / math.sqrt(x * x + y * y)
+	return { a[1] + factor * x, a[2] + factor * y }
+end
+
+-- The chamber doors are oblique to the grid. Both the shell and the
+-- moving joinery use these clear jamb edges, ordered toward the mitre.
+local function chamber()
+	local p, glass = Rooms.sleep, Rooms.innerGlass
+	local glassSet = (p[1][1] + p[1][2] - glass[4][1] - glass[4][2]) / math.sqrt(2) + W
+	local centre = between(p[5], p[4], math.sqrt((p[1][1] - p[2][1]) ^ 2 + (p[1][2] - p[2][2]) ^ 2) / 2)
+	local bath = 4.5 -- clear approach between the window chair and the bedside cabinet
+	return {
+		endA = between(p[1], p[5], glassSet),
+		endB = between(p[2], p[3], glassSet),
+		a = between(centre, p[5], 0.2),
+		b = between(centre, p[5], 1.7),
+		c = between(p[1], p[5], 3),
+		d = between(p[1], p[5], 5),
+		e = between(p[2], p[3], bath - Rooms.doorMin / 2),
+		f = between(p[2], p[3], bath + Rooms.doorMin / 2),
+	}
+end
 
 local function add(lines: Lines, axis: Axis, at: number, a: number, b: number)
 	local group = lines[axis]
@@ -229,4 +255,4 @@ local function make(): Lines
 	return lines
 end
 
-return table.freeze({ make = make, envelope = envelope })
+return table.freeze({ make = make, envelope = envelope, chamber = chamber, between = between })

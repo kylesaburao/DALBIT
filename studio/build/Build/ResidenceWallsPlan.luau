@@ -19,6 +19,7 @@ export type Face = {
 	width: number,
 	overdoor: boolean,
 	guestBath: boolean?,
+	ensuite: boolean?,
 }
 type Zone = { room: Rooms.Room, poly: Rooms.Polygon }
 type Point = { number }
@@ -152,36 +153,59 @@ local function straight(
 	end
 end
 
+local function side(faces: { Face }, room: Rooms.Room?, a: Point, b: Point, inset: number): Face
+	local x, y = b[1] - a[1], b[2] - a[2]
+	local length = math.sqrt(x * x + y * y)
+	local du, dv = x / length, y / length
+	local face: Face = {
+		room = room,
+		u = a[1] + du * inset - dv * HALF,
+		v = a[2] + dv * inset + du * HALF,
+		du = du,
+		dv = dv,
+		width = length - 2 * inset,
+		overdoor = false,
+	}
+	table.insert(faces, face)
+	return face
+end
+
 -- Short square ends leave the shell's mitres exposed as corner beads.
--- The chamber's two pierced walls retain their recessed oak door surrounds.
 local function diagonals(faces: { Face })
-	local function side(room: Rooms.Room?, a: Point, b: Point, inset: number)
-		local x, y = b[1] - a[1], b[2] - a[2]
-		local length = math.sqrt(x * x + y * y)
-		local du, dv = x / length, y / length
-		table.insert(faces, {
-			room = room,
-			u = a[1] + du * inset - dv * HALF,
-			v = a[2] + dv * inset + du * HALF,
-			du = du,
-			dv = dv,
-			width = length - 2 * inset,
-			overdoor = false,
-		})
-	end
-	side(R.W01, R.W01.poly[5], R.W01.poly[1], Rooms.wall)
-	side(R.Q04, R.Q04.poly[3], R.Q04.poly[4], Rooms.wall)
+	side(faces, R.W01, R.W01.poly[5], R.W01.poly[1], Rooms.wall)
+	side(faces, R.Q04, R.Q04.poly[3], R.Q04.poly[4], Rooms.wall)
 	for _, r in { R.P05, R.S02 } do
 		local i = if r == R.P05 then 1 else #r.poly - 1
 		local a, b = r.poly[i], r.poly[i + 1]
-		side(r, a, b, 2 * Rooms.wall)
-		side(nil, b, a, 2 * Rooms.wall)
+		side(faces, r, a, b, 2 * Rooms.wall)
+		side(faces, nil, b, a, 2 * Rooms.wall)
 	end
-	-- Retreat from the view reveal at the head and the angled abutment
-	-- at the foot of the uninterrupted sleeping-chamber wall.
+end
+
+-- The ensuite is left of the return from the inner corner to the glass.
+-- With no jamb, describe the uninterrupted lining for the Edit survey.
+local function chamber(jamb: number?, reveal: number): { Face }
+	local faces: { Face } = {}
 	local p = Rooms.sleep
-	side(R.P05, p[2], p[3], 2 * Rooms.wall)
-	side(R.P05, p[3], p[2], 2 * Rooms.wall)
+	local c = Shell.chamber()
+	for _, direction in SIDES do
+		local wet = direction > 0
+		local a, b = if wet then p[3] else p[2], if wet then p[2] else p[3]
+		if jamb == nil then
+			side(faces, R.P05, a, b, 2 * Rooms.wall)
+			continue
+		end
+		local begin = Shell.between(a, b, 2 * Rooms.wall)
+		local finish = Shell.between(b, a, 2 * Rooms.wall)
+		local e, f = if wet then c.f else c.e, if wet then c.e else c.f
+		local near = Shell.between(e, a, jamb)
+		local far = Shell.between(f, b, jamb)
+		side(faces, R.P05, begin, near, reveal).ensuite = wet
+		local head = side(faces, R.P05, near, far, reveal)
+		head.ensuite, head.overdoor = wet, true
+		side(faces, R.P05, far, finish, reveal).ensuite = wet
+	end
+	return faces
 end
 
 local function make(jamb: number, reveal: number): { Face }
@@ -202,6 +226,9 @@ local function make(jamb: number, reveal: number): { Face }
 		end
 	end
 	diagonals(faces)
+	for _, face in chamber(jamb, reveal) do
+		table.insert(faces, face)
+	end
 	local u, v = Floors.guestBath(lines)
 	for _, face in faces do
 		if face.room == R.Q01 then
@@ -211,4 +238,4 @@ local function make(jamb: number, reveal: number): { Face }
 	return faces
 end
 
-return table.freeze({ make = make })
+return table.freeze({ make = make, chamber = chamber })
