@@ -363,3 +363,10 @@ initial trial and do not certify subsequent corrections.
     staggered activity. Keep crossings, tables, staff paths and players clear.
     Preserve the purely atmospheric role. MOONLIGHT only. Never change
     HttpEnabled or load code over HTTP.
+
+40. The owner said “Have another astra agent elaborate further actions and work done by the staff. I essentially want a deep pool of actions such that the staff do not appear to repeat actions in a decently long viewing period.”
+    Use another Astra agent for both human and robotic roles. Vary visible
+    work, attention, gesture order and route or target choice. Remember
+    recent work and offset individuals. Preserve purposeful posture,
+    mechanical clearance and atmospheric-only behaviour. MOONLIGHT only.
+    Never change HttpEnabled or load code over HTTP.
