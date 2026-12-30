@@ -35,3 +35,7 @@
 {"id":"b1:138","writer":"b1","seq":138,"t":"2026-12-30T21:17:30.697Z","task":"b1:brief92","kind":"step","stage":"Third tier and landing interface","n":2,"total":4}
 {"id":"b1:139","writer":"b1","seq":139,"t":"2026-12-30T21:20:51.202Z","task":"b1:brief92","kind":"step","stage":"Combined construction","n":3,"total":4}
 {"id":"b1:140","writer":"b1","seq":140,"t":"2026-12-30T21:22:50.093Z","task":"b1:brief92","kind":"step","stage":"Candidate checks","n":4,"total":4}
+{"id":"b1:141","writer":"b1","seq":141,"t":"2026-12-30T21:31:35.407Z","task":"b1:brief92","kind":"step","stage":"R031 full construction","n":1,"total":3}
+{"id":"b1:142","writer":"b1","seq":142,"t":"2026-12-30T21:33:03.902Z","task":"b1:brief92-exterior","kind":"start","owner":"b1","title":"Residence upper GUST framed cuts","cwd":"/private/tmp/dalbit-residence92-exterior","branch":"residence92-all-exterior","host_pid":65266}
+{"id":"b1:143","writer":"b1","seq":143,"t":"2026-12-30T21:36:45.416Z","task":"b1:brief92-exterior","kind":"step","stage":"Cut scenery and join lattice","n":2,"total":4}
+{"id":"b1:144","writer":"b1","seq":144,"t":"2026-12-30T21:37:38.162Z","task":"b1:brief92","kind":"step","stage":"Build all room groups","n":2,"total":3}
