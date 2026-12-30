@@ -43,3 +43,6 @@
 {"id":"b1:146","writer":"b1","seq":146,"t":"2026-12-30T21:45:29.982Z","task":"b1:brief92-exterior","kind":"done","result":"pass","sha":"d3a958713"}
 {"id":"b1:147","writer":"b1","seq":147,"t":"2026-12-30T21:49:19.936Z","task":"b1:brief92","kind":"step","stage":"Interior installed. Targeted GUST openings released.","n":8,"total":9}
 {"id":"b1:148","writer":"b1","seq":148,"t":"2026-12-30T21:51:20.512Z","task":"b1:brief92","kind":"done","result":"pass","sha":"b077b6ddf"}
+{"id":"b1:149","writer":"b1","seq":149,"t":"2026-12-30T21:57:23.422Z","task":"b1:brief92-detail","kind":"start","owner":"b1","title":"Private Residence 1 detail pass","cwd":"/private/tmp/residence92-detail","branch":"residence92-detail","host_pid":60893}
+{"id":"b1:150","writer":"b1","seq":150,"t":"2026-12-30T22:00:25.231Z","task":"b1:brief92-detail","kind":"step","stage":"Shell and gallery settings ready. Rooms under way.","n":3,"total":6}
+{"id":"b1:151","writer":"b1","seq":151,"t":"2026-12-30T22:07:05.481Z","task":"b1:brief92-detail","kind":"step","stage":"Candidate passed to director for landing","n":5,"total":6}
