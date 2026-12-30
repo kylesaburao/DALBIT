@@ -3,12 +3,18 @@
 ## NARAE follow-up, 29 December 2026
 
 The [matched night comparison](DIRECTOR-HANDOFF.md) confirmed that the rack
-aisle appeared brighter in TestPlace2. Both open test places now match the
+aisle appeared brighter in TestPlace2. Both test places received the
 53 checked MOONLIGHT lighting fields in Edit. Follow [place setup](ops/place.md#approval-and-saving)
 for every future test place. TestPlace2 also matches 100 nearby GUST lights.
 TestPlace3 has the data centre for door tests but lacks the surrounding GUST
 assemblies. The [door change](reviews/91-door-distance.md) landed at
 6c99695a8 with 84 passing suites.
+
+The owner confirmed saving MOONLIGHT after the [targeted lighting](reviews/91-staff-light.md)
+and door update, then again after the three illuminated [sand tables](reviews/91-tables.md)
+and staff were installed.
+The ambient staff scripts place three [humans](builders/routines.md)
+and twelve [robot inspectors](reviews/91-robot-sol.md).
 
 ## GUST data centre
 

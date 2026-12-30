@@ -1,9 +1,9 @@
 # Director handoff
 ## NARAE follow-up, 29 December 2026
 
-See [brief 91 items 32–33](prompts/91-data-centre.md). The owner requires
+See [brief 91 items 32–42](prompts/91-data-centre.md). The owner requires
 test places to match MOONLIGHT lighting. See [place setup](ops/place.md#approval-and-saving).
-Keep MOONLIGHT lighting unchanged. Preserve the dim spotlight design.
+Keep global Lighting unchanged. Preserve the dim spotlight design.
 The dry Night Play at 19.25, quality 5 (rendering 10), camera (1383,109.5,-153)
 toward (1372.3,108.2,-156.9) at 70 degrees showed nearly black cabinet faces
 in MOONLIGHT and clear detail in TestPlace2. Ambient was 37/34/32 versus
@@ -33,7 +33,55 @@ a clear single-leaf sprint and a stair pause over eight seconds. The owner
 ended testing and selected targeted rack and crossing light in MOONLIGHT.
 
 Brief 91 construction is published. See [Building notes](builders/b1.md).
-Rojo command 83122 serves MOONLIGHT with auto-pull. Verify status before reuse.
+The owner confirmed “Saved” after the door and lighting work. No new
+publication confirmed. The lighting graft at d2916b154 added 99 RackCable
+and 11 PartitionSill beams. Both trial pages matched, all 569 moves passed,
+the sky mask passed its deep check and both backups were removed. Snapshot
+8826c854d records 137884 entries and Lights 476/553644562. The B04 night
+view shows additional cable detail and floor light while the gaps stay dim.
+
+The [human staff](builders/routines.md) at d7eef3635 have 18 visits per
+role and remember seven recent visits. The twelve [robot inspectors](reviews/91-robot-sol.md)
+at 73da41e08 have 18 jobs each.
+Gestures repeat within a programme. Only roots and Humanoids replicate for
+robots. Check visible shells nearby on the client. Staff are atmospheric.
+The two changes passed 10 and 11 landing suites respectively.
+At 1362afb66 the robot turns in 1.36 seconds each way with a 0.55-second
+glance. The 12 programmes now run 261.49 to 273.50 seconds. Five landing
+suites passed. Sol checked the live appearance before the motion change
+and reviewed the revised turn and offline results.
+
+The [three sand tables](reviews/91-tables.md) use fixed relief views of
+Operations and the network, west cooling supply and east power B. The
+command map includes the lobby and stair links at fef393a2b. No live
+service reporting or AI interaction is installed.
+
+Use a2dbc3848 for the next Building comparison. All 570 Building moves matched the trial. Rooms gained 168 entries
+including 29 unions, reaching 3475/153933851. Building is 138052/46502868.
+The installed centre Trace width is 2.035665 studs. The sky mask passed
+its deep check at 5b2d9af1 with no stale rows. The installed world has
+487,687 parts excluding Terrain.
+
+MOONLIGHT Play confirmed 12 robot Humanoids and three humans, no staff
+prompts, and noncolliding player and staff groups on server and client.
+The technician changed stops. The robot reached into the cabinet view.
+The badge was too dim to judge. All three raised maps were accessible
+with small, legible legends from standing height at 1862 by 1080.
+No game script errors. Both table backups were removed with snapshots
+unchanged. The owner confirmed saving the tables and staff before the
+faster robot turns. No new publication confirmed.
+The second Play confirmed all three robots per hall. At B10 the head,
+torso and hips turned together and the head finished first. The full
+sequence took 3.27 seconds across the client observation. The technician
+walked 9.33 studs and paused with elbows bent and head yaw between
+−4 and 15 degrees. No game script errors. Continuous full-body clearance
+and a return after streaming out remain unverified. Play stopped in Edit.
+The owner was notified to save the faster turn.
+The suspended NARAE figure is a design discussion only.
+
+MOONLIGHT is the only assigned place for this session. TestPlace2 and
+TestPlace3 were disconnected and stopped. Rojo command 83122 serves
+MOONLIGHT with auto-pull. Verify status before reuse.
 Existing untracked NARAE study scripts, audit reports and skydive captures
 were left alone. The older audit priorities below remain separate.
 
@@ -43,7 +91,7 @@ were left alone. The older audit priorities below remain separate.
 MOONLIGHT Edit has [NARAE](prompts/91-data-centre.md) at 152.
 The owner confirmed saving and publishing the four grounded zones and 12
 crossings, including four at rack level. Use `ec2ed46f3` for the next Towers
-comparison and `86d074747` for Building. The installed world had 487,408
+comparison. Building was then at `86d074747`. The installed world had 487,408
 built parts excluding Terrain. The graft and sky mask checks passed and
 both backups were removed. See [Towers](builders/b2.md) and [Building](builders/b1.md).
 The owner canceled Play before any crossing checks. The permanent walls

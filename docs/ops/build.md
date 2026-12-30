@@ -51,12 +51,11 @@ unparented Folder. For example, `Build.system(root, "Stair")` constructs the
 stair in local coordinates. Never remove or rebuild a system in the live
 `Workspace.Dalbit.Building`.
 
-For a live change, follow the Building graft recipe below. Build the complete
-kit in a separate, unparented Folder named `Building`. Finish with
-`Build.onFrame(root)` exactly once after motion, as `Build.building` already
-does. Compare the planned paths and every trial page against the expected
-changes before applying. Reserve the parented sibling `Building_Kit` for
-the whole swap below. Rebuild the sky mask after all swaps.
+For a live graft build the full unparented `Building`. Before framing,
+an isolated fix can replace its entire independent system from a fresh
+clone while retaining unaffected groups. Run `Build.onFrame(root)` once
+after motion. Verify paths and every trial page before applying. Reserve
+parented `Building_Kit` for whole swaps. Refresh the sky mask last.
 
 **Rebuild the slice** in the place (it changes the place; the standing yes
 covers it):
