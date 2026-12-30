@@ -9791,10 +9791,9 @@ Core        The two banks of three face each other across the arrival
             leaves and their seams together. Both end portals stay open.
 Steps       A stone balcony with glass guards wraps around the oak core.
             Each stair has two flights with a supported landing between
-            them. The west bridge connects to the domestic lift.
-Lifts       ResidenceShuttle serves the Grand Hall and Balcony. The
-            enclosure and both landings live under Residence.Lifts.
-            LiftBanks supplies the car and controls at runtime.
+            them. Both stairs link the Grand Hall and Balcony. The west
+            guard runs continuously. Frame carries the flush oak floor
+            at Kit.Residence.WestInfill beneath that side of the balcony.
 Shell       ResidenceRooms defines the room polygons and openings.
             ResidenceShellPlan resolves shared walls. ResidenceShell
             frames eleven original views and thirteen gallery windows.
