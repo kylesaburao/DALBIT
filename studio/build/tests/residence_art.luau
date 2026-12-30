@@ -6,11 +6,16 @@ local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furniture, figures, tre
 local Mock = require("../../context/tests/seoul_mock")
 local K, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
 local Rooms = require("../Build/ResidenceRooms")
+local Drawing = require("../Build/ResidenceArtFiguresPlan")
 local builder = Mock.load(art, "ResidenceArt", {
 	ResidenceNative = N,
 	ResidenceFurniture = Mock.load(furniture, "ResidenceFurniture", { ResidenceNative = N }),
 	ResidenceRooms = Rooms,
-	ResidenceArtFigures = Mock.load(figures, "ResidenceArtFigures", { ResidenceNative = N }),
+	ResidenceArtFigures = Mock.load(
+		figures,
+		"ResidenceArtFigures",
+		{ ResidenceNative = N, ResidenceArtFiguresPlan = Drawing }
+	),
 	ResidenceArtTrees = Mock.load(trees, "ResidenceArtTrees", { ResidenceNative = N }),
 })
 local root = Mock.new("Folder")
@@ -43,7 +48,7 @@ local function clear(p: BasePart, round: boolean)
 	end
 end
 
-local parts, lights, portraits, specimens, signs, seats = 0, 0, 0, 0, 0, 0
+local parts, lights, portraits, specimens, seats = 0, 0, 0, 0, 0
 local litArea, perimeter = 0, 0
 local function mid(i: number): (number, number)
 	local h, g = L.Hall[i], L.Gallery[i]
@@ -71,13 +76,12 @@ local function check(node: Model, layers: { string }, round: boolean, top: numbe
 	assert(near(h, top), node.Name .. " datum")
 end
 for _, p in root:GetDescendants() do
+	assert(p.Name ~= "Directory" and not p:IsA("SurfaceGui") and not p:IsA("TextLabel"), p:GetFullName())
 	if p:IsA("BasePart") then
 		parts += 1
 		assert(p.Anchored and p.Locked == (p:GetAttribute(K.STRUCTURAL) == true), p:GetFullName() .. " lock")
 		assert(math.min(p.Size.X, p.Size.Y, p.Size.Z) > 0, p:GetFullName() .. " zero part")
-		if p.Name == "Directory" then
-			signs += 1
-		elseif p.Name == "Seat" then
+		if p.Name == "Seat" then
 			seats += 1
 		elseif p.Name == "Slot" then
 			litArea += p.Size.X * p.Size.Z
@@ -93,8 +97,8 @@ for _, p in root:GetDescendants() do
 	elseif p.Name == "Mount" then
 		portraits += 1
 		check(p, { "Shoe", "Bed", "ChampagneGlass", "Crown" }, false, L.ArtTop)
-		assert(p.Parent:FindFirstChild("Portrait"):FindFirstChild("Cutout") ~= nil, "missing silhouette")
-		assert(p.Parent:FindFirstChild("Opal"):FindFirstChild("Panel") ~= nil, "unlit artwork")
+		assert(p.Parent:FindFirstChild(Drawing.names.portrait):FindFirstChild("Cutout") ~= nil, "missing silhouette")
+		assert(p.Parent:FindFirstChild(Drawing.names.opal):FindFirstChild("Panel") ~= nil, "unlit artwork")
 	elseif p.Name == "RootBowl" then
 		specimens += 1
 		check(p, { "DrainTray", "Planter", "Coping" }, true, L.Core.baseTop)
@@ -102,7 +106,7 @@ for _, p in root:GetDescendants() do
 		assert(p.Parent:FindFirstChild("GrowLens"):FindFirstChild("HoodLight") ~= nil, "missing grow spot")
 	end
 end
-assert(portraits == 4 and specimens == 4 and signs == 4, "four quadrants and axes")
+assert(portraits == 4 and specimens == 4, "four quadrants")
 assert(near(litArea * M / K.Detail.GLASS_T, perimeter), "open seam in promenade diffuser")
 print(
 	"PASS residence art",

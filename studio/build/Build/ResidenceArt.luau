@@ -16,24 +16,18 @@ local DECOR = table.freeze({ decor = true })
 local SIDES = table.freeze({ -1, 1 })
 local LIGHT = table.freeze({ art = "Panel", down = "RestroomDown", shelf = "CaseGlow", wall = "Shaft" })
 local NAMES = table.freeze({ jamb = "Jamb", trim = "Stile", bracket = "Anchor", hatch = "Fastener" })
--- draw_plans.py hall(): one pair of endpoints mirrored into each quadrant.
--- hall_section() fixes the width in section. Keep the full return behind
--- each light box open for servicing the back panels.
-local OUTER_U, INNER_U = 22.4, 18.6
-local OUTER_V, INNER_V = 12.6, 8.8
-local HALF_DEPTH = 0.28
-local HALF_WIDTH = math.sqrt((OUTER_U - INNER_U) ^ 2 + (OUTER_V - INNER_V) ^ 2) / 2
-local TITLES = table.freeze({ "Commuter", "Concert", "November", "Opening" })
+-- Keep the full return behind each light box clear for servicing the back panels.
+local MOUNT = Figures.mount
 local ART_FOOT = L.Core.baseTop
 local ART_HEAD = L.ArtTop - EDGE
 
 local function artwork(parent: Instance, su: number, sv: number, index: number)
-	local m, flush = K.chunk(TITLES[index])
+	local m, flush = K.chunk(Figures.titles[index])
 	local mount = N.model(m, "Mount")
-	local u = su * (INNER_U + OUTER_U) / 2
-	local v = sv * (INNER_V + OUTER_V) / 2
+	local u = su * (MOUNT.innerU + MOUNT.outerU) / 2
+	local v = sv * (MOUNT.innerV + MOUNT.outerV) / 2
 	local yaw = math.deg(math.atan2(su, -sv))
-	local d, w = HALF_DEPTH, HALF_WIDTH
+	local d, w = MOUNT.halfDepth, MOUNT.halfWidth
 	local function stock(
 		node: Instance,
 		name: string,
@@ -74,10 +68,10 @@ local function artwork(parent: Instance, su: number, sv: number, index: number)
 	stock(mount, "ChampagneGlass", 0, d - EDGE / 2, w * 2, EDGE, ART_FOOT, ART_HEAD, P.Crystal)
 	stock(mount, "RearPanel", 0, -d + LINE / 2, w * 2, LINE, ART_FOOT, ART_HEAD, P.Fin)
 	K.structural(mount)
-	local diffuser = stock(m, "Opal", 0, -d + LINE + SKIN / 2, w * 2, SKIN, ART_FOOT, ART_HEAD, P.Glow)
+	local diffuser = stock(m, Figures.names.opal, 0, -d + LINE + SKIN / 2, w * 2, SKIN, ART_FOOT, ART_HEAD, P.Glow)
 	K.light(diffuser, LIGHT.art, Enum.NormalId.Front)
 	local a, b = Furniture.offset(u, v, yaw, 0, -d + LINE + SKIN + LINE / 2)
-	Figures.build(N.model(m, "Portrait"), N.cf(a, b, 0, yaw), index)
+	Figures.build(N.model(m, Figures.names.portrait), N.cf(a, b, 0, yaw), index)
 	local hatch = ART_FOOT / 2
 	stock(m, "DriverAccess", 0, -d - LINE / 2, w, LINE, EDGE, ART_FOOT - 2 * EDGE, P.Fin)
 	for _, side in SIDES do
@@ -99,35 +93,10 @@ local function artwork(parent: Instance, su: number, sv: number, index: number)
 	flush(parent)
 end
 
-local function plaque(parent: Instance, u: number, v: number, yaw: number, words: { string })
-	local line = D.FLOOR_SIGN_LINE
-	local height = #words * line * D.SIGN_LEADING + 2 * D.SIGN_MARGIN
-	local h = L.AxisHead + height * M / 2 + EDGE
-	local x, y = Furniture.offset(u, v, yaw, 0, D.SIGN_T * M / 2)
-	local plate =
-		N.boxAt(parent, "Directory", x, y, h, L.AxisWidth / 2, D.SIGN_T * M, height * M, yaw, P.BlackStone, DECOR)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = D.WORDMARK_PPS
-	gui.MaxDistance = H[3][1] / M
-	gui.LightInfluence = D.WORDMARK_LIGHT
-	for i, text in words do
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = P.Invisible.Transparency
-		label.Text = text
-		label.Font = D.SIGN_FONT
-		label.TextColor3 = P.Stone[2] :: Color3
-		K.fitLine(label, math.round(line * gui.PixelsPerStud), height * gui.PixelsPerStud / #words, i, #words)
-		label.Parent = gui
-	end
-	gui.Parent = plate
-end
-
 -- Recessed seating faces the stairs from the straight returns. A row of
 -- tapering oak fins contains each bay without advancing into the axes.
 local function bay(m: Model, su: number, sv: number)
-	local along = (L.AxisWidth / 2 + INNER_V) / 2
+	local along = (L.AxisWidth / 2 + MOUNT.innerV) / 2
 	local wall = H[3][1] - L.HallWall
 	local width = L.AxisWidth / 2
 	local depth = K.Plan.LOBBY_BENCH_D * M
@@ -240,11 +209,6 @@ local function build(parent: Instance)
 			niche(m, su, sv)
 		end
 	end
-	local u, v = H[3][1] - L.HallWall, H[5][2] - L.HallWall
-	plaque(m, u, 0, 90, { "전망실", "CITY VIEW" })
-	plaque(m, -u, 0, -90, { "객실   웰니스", "GUEST   WELLNESS" })
-	plaque(m, 0, v, 180, { "서재   작업실", "LIBRARY   STUDIOS" })
-	plaque(m, 0, -v, 0, { "서비스", "SERVICE" })
 	galleries(m)
 	flush(parent)
 end

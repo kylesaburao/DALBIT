@@ -1,12 +1,11 @@
 --!strict
 -- R031 domestic support and wellness. The three tower connections are
--- labelled planning holds with intact slabs, independent of the house bank.
+-- planning holds with intact slabs, independent of the house bank.
 local N = require("./ResidenceNative")
 local Rooms = require("./ResidenceRooms")
 local F = require("./ResidenceFurniture")
 local Bath = require("./ResidencePlumbing")
 local Wellness = require("./ResidenceServicesWellness")
-local Circulation = require("./Circulation")
 local Kit, P, L = N.Kit, N.P, N.Plan
 local R = Rooms.byId
 local SCALE = N.MetresPerStud
@@ -15,23 +14,6 @@ local HALF = Rooms.wall / 2
 local TRIM = table.freeze({ decor = true })
 local TASK = "ShopDown"
 local BOTH = table.freeze({ -1, 1 })
-
-local function plaque(parent: Instance, u: number, v: number, h: number, yaw: number, w: number, text: string)
-	local p = Circulation.sign(
-		parent,
-		"Legend",
-		"x",
-		0,
-		0,
-		1,
-		0,
-		w / SCALE,
-		text,
-		w / 19 / SCALE,
-		{ plate = P.Hood, color = P.Ceramic }
-	)
-	p.CFrame = N.cf(u, v, h, yaw) * CFrame.new(0, 0, -p.Size.Z / 2)
-end
 
 -- A surface diffuser under a folded dark tray. Read the local clear
 -- height, including the two different tall sports rooms.
@@ -50,7 +32,6 @@ local function receiving(parent: Instance)
 	N.box(shell, "BlindReturn", r.u0 + HALF, y - Rooms.wall, 0, x, y, R.H01.ceiling, P.Charcoal)
 	N.box(shell, "BlindFront", x - Rooms.wall, r.v0 + HALF, 0, x, y - Rooms.wall, R.H01.ceiling, P.Charcoal)
 	Kit.structural(shell)
-	plaque(parent, x, r.v0 + side / 2, 1.55, -90, 2.3, "화물 승강기 예비 공간\nHOIST RESERVE")
 	local v = r.v1 - 0.59
 	F.cabinet(parent, x + 1.22, v, 180, 2, 0.74, 0.9, P.Stone).Name = "Unpacking"
 	F.cabinet(parent, x + 3.89, v, 180, 2.28, 0.74, 2.2, P.Oak).Name = "Parcels"
@@ -271,15 +252,6 @@ end
 
 local function escape(parent: Instance, r: Rooms.Room)
 	local u, v = (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2
-	local north = r.id == R.H09.id
-	local title = if north
-		then "북측 피난 연결 예비 공간\nNORTH ESCAPE RESERVE"
-		else "남측 피난 연결 예비 공간\nSOUTH ESCAPE RESERVE"
-	if north then
-		plaque(parent, r.u1 - HALF, v, 1.55, 90, 3.2, title)
-	else
-		plaque(parent, u, r.v0 + HALF, 1.55, 0, 3.2, title)
-	end
 	local w, d = (r.u1 - r.u0) / 2 - 1, (r.v1 - r.v0) / 2 - 1
 	for _, s in BOTH do
 		N.boxAt(parent, "ReserveEdge", u + s * w, v, LINE / 2, LINE, 2 * d, LINE, 0, P.Fin, TRIM)
