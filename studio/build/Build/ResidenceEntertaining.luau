@@ -593,9 +593,10 @@ local function hang(collection: Instance, work: Instance, frame: CFrame)
 	picture(work, frame * N.cf(s.u, s.v, Plan.diningTop + 0.02, 12) * CFrame.Angles(-math.pi / 2, 0, 0), 7)
 end
 
+local GROUP = table.freeze({ joinery = "Joinery", entertaining = "Entertaining", social = "Social" })
 local function groups(residence: Instance)
-	local joinery = assert(residence:FindFirstChild("Joinery"))
-	local parent = assert(joinery:FindFirstChild("Entertaining"))
+	local joinery = assert(residence:FindFirstChild(GROUP.joinery))
+	local parent = assert(joinery:FindFirstChild(GROUP.entertaining))
 	return assert(parent:FindFirstChild(R.Q05.id)), assert(parent:FindFirstChild(R.Q02.id))
 end
 
@@ -603,7 +604,7 @@ local STRANDS: { [string]: number } = table.freeze({ Spindrift = 13, Stud = 13, 
 local function selectArt(residence: Instance, frame: CFrame): { BasePart }
 	local result: { BasePart } = {}
 	local collection, work = groups(residence)
-	local social = assert(residence:FindFirstChild("Social"))
+	local social = assert(residence:FindFirstChild(GROUP.social))
 	local tol = D.JOINT_TOL * S
 	local function grab(p: Instance, name: string, count: number, w: number?, h: number?, d: number?)
 		local n = 0
