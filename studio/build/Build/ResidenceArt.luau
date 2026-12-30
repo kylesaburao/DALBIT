@@ -114,7 +114,7 @@ local function bay(m: Model, su: number, sv: number)
 	K.light(tube, LIGHT.wall, Enum.NormalId.Front)
 end
 
-local PROMENADE, FLUTE = "Promenade", "Flute"
+local ART, PROMENADE, FLUTE = "Art", "Promenade", "Flute"
 local SEASONS = table.freeze({ "Spring", "Summer", "Autumn", "Winter" })
 local SPAN = L.AxisWidth / 2
 local MID = (Rooms.doorHead + ART_FOOT) / 2
@@ -273,7 +273,7 @@ local function niche(m: Model, su: number, sv: number, index: number)
 end
 
 local function paintings(residence: Instance, archive: Instance, frame: CFrame): (number, number)
-	local art = assert(residence:FindFirstChild("Art"), "ResidenceArt: missing art")
+	local art = assert(residence:FindFirstChild(ART), "ResidenceArt: missing art")
 	local m = art:FindFirstChild(PROMENADE)
 	assert(m ~= nil and m:IsA("Model") and #archive:GetChildren() == 0, "ResidenceArt: check target and archive")
 	for _, name in SEASONS do
