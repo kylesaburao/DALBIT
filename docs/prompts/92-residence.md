@@ -23,3 +23,6 @@ the construction is ready for passengers.
    Do not invoke it or install the monument.
 8. “Yes, use a 15.5 × 13.5 m core and retain the 2 m balcony”
    This supersedes the R031 depth to accommodate the six house cars.
+9. “Yes, push and land only that brief 92 work” covers the source,
+   decisions and handoff records, followed by checked apartment construction
+   modules and tests on main for Rojo delivery. No game publication.
