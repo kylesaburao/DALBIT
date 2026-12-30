@@ -277,7 +277,7 @@ local function refine(parent: Instance, backup: Instance)
 	end
 end
 
-local EDITION = table.freeze({ [2] = 442, [3] = 412, [4] = 448 })
+local EDITION = table.freeze({ [4] = 568 })
 local function replace(parent: Instance, backup: Instance)
 	assert(#backup:GetChildren() == 0, ARCHIVE)
 	local panels: { { portrait: Model, frame: CFrame, artwork: Model } } = {}

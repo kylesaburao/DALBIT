@@ -793,6 +793,7 @@ local function draw(index: number, p: Brush)
 end
 return table.freeze({
 	draw = draw,
+	stroke = stroke,
 	facePlate = FACE_PLATE,
 	neckPlate = NECK_PLATE,
 	iris = INK,

@@ -35,6 +35,30 @@ local function separate(a: Mark, b: Mark): boolean
 	return clear(1, 0) or clear(0, 1) or clear(a.c, a.s) or clear(-a.s, a.c) or clear(b.c, b.s) or clear(-b.s, b.c)
 end
 
+local function checkScale(index: number, plates: { [number]: Art.Profile })
+	Faces.draw(index, {
+		line = function() end,
+		disc = function() end,
+		sheet = function(z, original)
+			local plate = plates[z]
+			if plate == nil then
+				return
+			end
+			local scale = if z == Faces.neckPlate then 1 else 1.19
+			assert(#plate == #original, "plate rows")
+			for j, row in original do
+				for edge = 2, 3 do
+					assert(math.abs(plate[j][edge] - scale * row[edge]) < 1e-6, "plate width")
+				end
+				if z == Faces.facePlate then
+					local rise = row[1] - original[1][1]
+					assert(math.abs(plate[j][1] - plate[1][1] - scale * rise) < 1e-6, "plate height")
+				end
+			end
+		end,
+	})
+end
+
 for i, title in Art.titles do
 	local before, locks = parts, 0
 	local layers: { [number]: { Mark } } = {}
@@ -107,10 +131,13 @@ for i, title in Art.titles do
 	local figure, clothes = table.clone(brush), table.clone(brush)
 	local brow, left, right = math.huge, math.huge, math.huge
 	local ends: { [number]: number } = {}
+	local plates: { [number]: Art.Profile } = {}
 	figure.sheet = function(z, profile, ink)
 		if z == Faces.neckPlate then
+			plates[z] = profile
 			neckBottom, neckTop = profile[1][1], profile[#profile][1]
 		elseif z == Faces.facePlate then
+			plates[z] = profile
 			chin = profile[1][1]
 			local edge = profile[#profile]
 			brow, left, right = edge[1], edge[2], edge[3]
@@ -140,6 +167,8 @@ for i, title in Art.titles do
 	Art.draw(i, clothes, figure)
 	if i == 1 then
 		assert(ends[left] ~= nil and ends[left] == ends[right], title .. " side plates")
+	elseif i == 4 then
+		checkScale(i, plates)
 	end
 	assert(neckBottom < collar and collar < chin and chin < neckTop, title .. " disconnected profile")
 	assert(locks >= 2, title .. " missing layers over shoulder")
