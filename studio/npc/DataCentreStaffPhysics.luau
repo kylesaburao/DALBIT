@@ -7,8 +7,14 @@ local Scripts = game:GetService("ServerScriptService")
 local Storage = game:GetService("ReplicatedStorage")
 type BodiesApi = typeof(require(Scripts.DalbitSkyCar.SkyCarBodies))
 type KitApi = typeof(require(Storage.DalbitShared.Kit))
-local Bodies = require(Scripts:WaitForChild("DalbitSkyCar"):WaitForChild("SkyCarBodies")) :: BodiesApi
-local Kit = require(Storage:WaitForChild("DalbitShared"):WaitForChild("Kit")) :: KitApi
+local MODULE = table.freeze({
+	SkyCar = "DalbitSkyCar",
+	Bodies = "SkyCarBodies",
+	Shared = "DalbitShared",
+	Kit = "Kit",
+})
+local Bodies = require(Scripts:WaitForChild(MODULE.SkyCar):WaitForChild(MODULE.Bodies)) :: BodiesApi
+local Kit = require(Storage:WaitForChild(MODULE.Shared):WaitForChild(MODULE.Kit)) :: KitApi
 local GROUP = "NaraeStaff"
 local groups = Kit.SkyCar.Bodies.Groups
 
