@@ -1,6 +1,7 @@
 --!strict
 -- Coordinates are metres across the panel and above the finished floor.
 local N = require("./ResidenceNative")
+local Drawing = require("./ResidenceArtFiguresPlan")
 local P = N.P
 local M = N.MetresPerStud
 local LEAF = N.Kit.Detail.SEAM_W * M / 2
@@ -10,11 +11,11 @@ local INK = P.BlackStone
 local GARMENT = "Tailoring"
 local SILHOUETTE = "Cutout"
 
-type Cut = { number }
-type Profile = { Cut }
+type Profile = Drawing.Profile
 type Inlay = {
 	sheet: (number, Profile, N.Finish) -> (),
 	disc: (number, number, number, number, N.Finish) -> (),
+	line: (number, number, number, number, number, number, N.Finish) -> (),
 }
 
 -- Z toward the broad edge of each triangular return, Y toward the narrow
@@ -26,6 +27,12 @@ local function inlay(m: Model, frame: CFrame): Inlay
 		part.CFrame = frame * pose
 		N.Kit.finish(part, finish, DECOR)
 		part.Parent = m
+	end
+	local function line(layer: number, x: number, h: number, a: number, b: number, width: number, finish: N.Finish)
+		local dx, dy = a - x, b - h
+		local pose = CFrame.new((a + x) / (2 * M), (h + b) / (2 * M), -layer * LEAF / M)
+			* CFrame.Angles(0, 0, math.atan2(dy, dx))
+		leaf("Fillet", Instance.new("Part"), Vector3.new(math.sqrt(dx * dx + dy * dy), width, LEAF), pose, finish)
 	end
 	local function disc(layer: number, x: number, h: number, radius: number, finish: N.Finish)
 		local blank = Instance.new("Part")
@@ -56,7 +63,7 @@ local function inlay(m: Model, frame: CFrame): Inlay
 			end
 		end
 	end
-	return { sheet = sheet, disc = disc }
+	return { sheet = sheet, disc = disc, line = line }
 end
 
 local function portrait(p: Inlay, bun: number)
@@ -98,7 +105,7 @@ local function suit(p: Inlay)
 	p.sheet(9, { { 4.3, 0.52, 0.98 }, { 5.84, 0.4, 0.67 } }, INK)
 	p.sheet(10, { { 2.46, -1.42, -0.55 }, { 3.21, -1.33, -0.61 } }, P.Fin)
 	p.disc(11, -0.91, 3.31, 0.2, BLACK)
-	p.disc(12, -0.91, 3.31, 0.126, P.Brass)
+	p.disc(Drawing.mount.handleLayer, -0.91, 3.31, 0.126, P.Brass)
 end
 
 local function skirt(p: Inlay)
@@ -138,11 +145,55 @@ local function jacket(p: Inlay)
 end
 
 local SERIES = table.freeze({ suit, skirt, coat, jacket })
-local BUN_HEIGHT = table.freeze({ 7.02, 6.62, 6.79, 7.1 })
-local function build(m: Model, frame: CFrame, index: number)
-	local p = inlay(m, frame)
-	portrait(p, BUN_HEIGHT[index])
-	SERIES[index](p)
+
+local function embellish(m: Model, frame: CFrame, index: number)
+	local detail = Instance.new("Model")
+	detail.Name = Drawing.names.inlay
+	local p = inlay(detail, frame)
+	Drawing.draw(index, {
+		line = function(layer, x, h, a, b, width, ink)
+			p.line(layer, x, h, a, b, width, P[ink])
+		end,
+		sheet = function(layer, profile, ink)
+			p.sheet(layer, profile, P[ink])
+		end,
+		disc = function(layer, x, h, radius, ink)
+			p.disc(layer, x, h, radius, P[ink])
+		end,
+	})
+	detail.Parent = m
 end
 
-return table.freeze({ build = build })
+local function build(m: Model, frame: CFrame, index: number)
+	local p = inlay(m, frame)
+	portrait(p, Drawing.bun[index])
+	SERIES[index](p)
+	embellish(m, frame, index)
+end
+
+-- The installed diffuser already carries the world transform. Its lower
+-- edge rests on the bed, one leaf behind the first medallion's centre.
+local function refine(parent: Instance)
+	local panels: { { portrait: Model, frame: CFrame } } = {}
+	for i, title in Drawing.titles do
+		local panel = assert(parent:FindFirstChild(title), title)
+		local figure = panel:FindFirstChild(Drawing.names.portrait)
+		local opal = panel:FindFirstChild(Drawing.names.opal)
+		assert(figure ~= nil and figure:IsA("Model") and opal ~= nil and opal:IsA("BasePart"), title .. " incomplete")
+		assert(figure:FindFirstChild(Drawing.names.inlay) == nil, title .. " already refined")
+		local drop = opal.Size.Y / 2 + N.Plan.Core.baseTop / M
+		local frame = opal.CFrame * CFrame.new(0, -drop, -opal.Size.Z / 2 - LEAF / M)
+		panels[i] = { portrait = figure, frame = frame }
+	end
+	for index, panel in panels do
+		embellish(panel.portrait, panel.frame, index)
+	end
+end
+
+return table.freeze({
+	build = build,
+	refine = refine,
+	titles = Drawing.titles,
+	names = Drawing.names,
+	mount = Drawing.mount,
+})
