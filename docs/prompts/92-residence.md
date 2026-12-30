@@ -113,3 +113,8 @@ No Play, duplicate builds, unrelated system changes, save or publication.
     Finish the actual walking surface throughout the apartment hallways,
     including the perimeter and connecting passages. Use wood with the
     existing walnut and brass trim. Preserve doorways and existing rugs.
+21. “Saved. Continue further high detail passes for furniture. Also remove signage such as "Guest wellness". No signage in this apartment. Further refine detail with extra high or high effort astra agents”
+    Owner confirmed the oak floor save at `5d2a00145`. Remove all four
+    directories and three reserve signs including their backing plates.
+    Preserve the actual reserves and working lifts. Refine furniture in
+    place throughout the residence, retaining seats, circulation and views.
