@@ -29,6 +29,7 @@ pub mod park;
 pub mod park_hooks;
 pub mod park_runtime;
 pub mod place;
+mod residence;
 pub mod stage1;
 pub mod tower;
 
@@ -265,6 +266,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                 .str(&format!("{tower_places:?} {storey:?} {:?}", site.seat_fit)),
             |b, print| b.fingerprint(print),
         );
+        let (residence, tower_key) = residence::read(&kit, key, tower_key)?;
         let (views, tower_kit) = outlooks::read(&kit, &placement, tower_key)?;
         let container = ElementId::container(key);
         let fingerprint = tower_fingerprint(
@@ -314,6 +316,9 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                     },
                 )?;
                 outlooks::open(&mut game.elements, &views, (inputs.finish)(Mat::Oak, key))?;
+                if let Some(cuts) = residence {
+                    cuts.open(&mut game.elements, &built.t.prims, &(inputs.finish)(Mat::Hanji, key))?;
+                }
                 let study = StudyTower::of_tower_key(key);
                 game.report
                     .fits

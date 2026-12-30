@@ -27,7 +27,7 @@ use crate::study::poly::rot2;
 const PACKAGE: &str = "DataCentre";
 const ENABLED: [&str; 2] = [PACKAGE, "Enabled"];
 const MACHINE: [&str; 2] = [PACKAGE, "MachineY"];
-const DATUM: [&str; 1] = ["Y0"];
+pub(super) const DATUM: [&str; 1] = ["Y0"];
 /// Match the backing panel gauge at the jambs and across the sill and head.
 const TRIM: f64 = PANEL_DEPTH;
 
@@ -68,7 +68,7 @@ pub(super) fn read(kit: &Kit, place: &Placement, key: FingerprintBuilder) -> Res
     Ok((views, key.finish()))
 }
 
-type Elements = BTreeMap<ElementId, ElementGame>;
+pub(super) type Elements = BTreeMap<ElementId, ElementGame>;
 
 /// Find the backing from its actual inside face, including the lowering's set-backs at corners.
 fn backing(elements: &Elements, view: &View) -> Result<(ElementId, Basis, GameRow)> {
@@ -112,7 +112,7 @@ fn backing(elements: &Elements, view: &View) -> Result<(ElementId, Basis, GameRo
 }
 
 /// Project upright panels onto (along, depth, up) so the bay cutter parts their elevations.
-fn split(rows: &mut Vec<GameRow>, basis: Basis, keep: &KeepOut) -> Result<()> {
+pub(super) fn split(rows: &mut Vec<GameRow>, basis: Basis, keep: &KeepOut) -> Result<()> {
     let mut parts = Vec::new();
     for row in std::mem::take(rows) {
         let host = Host::of_row(&row.part).map_err(|e| RunError::Value(e.to_string()))?;
