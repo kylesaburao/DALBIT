@@ -1,8 +1,10 @@
 --!strict
 -- Outer gallery hang in residence metres. Build once into Detail.Gallery
 -- in construction space. The shell owns the substrate and window reveals.
+-- On an existing hang call refine only, into an empty Gallery.Edition.
 local N = require("./ResidenceNative")
 local Plan = require("./ResidenceGalleryPlan")
+local Edition = require("./ResidenceGalleryEdition")
 local Shell = require("./ResidenceShell")
 local Kit, P, M = N.Kit, N.P, N.MetresPerStud
 local D = Kit.Detail
@@ -11,6 +13,8 @@ local LEAF = SEAM / 2
 local LINE = D.BRASS_LINE_D * M
 local REBATE = D.ART_GAP * M
 local LINING = D.FINISH_T * M
+local MAT_BACK = LINING + LINE + LEAF
+local EDITION = "Edition"
 local DECOR = table.freeze({ decor = true, CastShadow = false })
 local BOTH = table.freeze({ -1, 1 })
 local NAMES = table.freeze({ layer = "Ridge", disc = "Roundel", fold = "Fold", strip = "Inlay", patch = "Patch" })
@@ -44,11 +48,11 @@ local function panel(
 	return mount(p, name, Instance.new("Part"), Vector3.new(w, h, depth), centre, finish)
 end
 
-local function disc(p: Panel, x: number, y: number, layer: number, diameter: number, finish: Finish)
+local function disc(p: Panel, x: number, y: number, layer: number, diameter: number, finish: Finish, name: string?)
 	local part = Instance.new("Part")
 	part.Shape = Enum.PartType.Cylinder
 	local pose = CFrame.new(x / M, y / M, (layer + 0.5) * LEAF / M) * CFrame.Angles(0, math.pi / 2, 0)
-	mount(p, NAMES.disc, part, Vector3.new(LEAF, diameter, diameter), pose, finish)
+	mount(p, name or NAMES.disc, part, Vector3.new(LEAF, diameter, diameter), pose, finish)
 end
 
 -- The valley follows the eye down through three nested silhouettes.
@@ -84,31 +88,20 @@ local function weave(p: Panel, w: number, h: number, hand: number)
 		local finish = CLOTH[(index - 1) % #CLOTH + 1]
 		panel(p, NAMES.patch, x, (y0 + y1) / 2, 0, w0 - LEAF, y1 - y0 - LEAF, LEAF, finish)
 	end
-	local count = if hand < 0 then 3 else 4
-	local pitch = w / count
-	for i = 1, count do
-		local x = (i - 0.5) * pitch - w / 2
-		local split = math.sin(i * hand) * h / 4
-		local index = i * 2 + hand
+	Edition.cloth(hand, w, h, function(x, pitch, split, index)
 		patch(x, pitch, -h / 2, split, index)
 		patch(x, pitch, split, h / 2, index + 1)
 		panel(p, NAMES.fold, x, split + SEAM, LEAF, pitch - LEAF, LEAF, LEAF, P.OatmealLinen)
-	end
+	end)
 end
 
 -- Small glazed slips in a rising double wave. The return crests are
 -- individual white ceramic buttons over a dark textile bed.
 local function tiles(p: Panel, w: number, h: number, hand: number)
-	local count = math.ceil(w / (2 * REBATE))
-	local pitch = w / count
-	for i = 1, count do
-		local t = (i - 0.5) / count
-		local x = (t - 0.5) * w
-		local swell = hand * math.sin(4 * math.pi * t) + math.cos(6 * math.pi * t) / 2
-		local top = h * (0.58 + 0.18 * swell)
+	Edition.wave(hand, w, h, REBATE, function(x, pitch, top)
 		panel(p, "Glaze", x, (top - h) / 2, 0, pitch - SEAM, top, LEAF, P.Celadon)
 		disc(p, x, top - h / 2 + pitch / 2, 0, pitch - SEAM, P.Ceramic)
-	end
+	end)
 end
 
 -- A brass balance with a dark lacquer weight and a stepped counterweight.
@@ -117,10 +110,8 @@ local function mobile(p: Panel, w: number, h: number, hand: number)
 	local y = h / 4
 	panel(p, "Beam", 0, y, 0, w * 0.87, LINE, LEAF, P.Brass)
 	for _, side in BOTH do
-		local x = side * w / 4
-		local length = if side == hand then h / 4 else h / 2
+		local x, drop, length = Edition.weight(w, h, side, hand, LINE)
 		panel(p, "Wire", x, y - (length + LINE) / 2, 0, LEAF, length, LEAF, P.Fin)
-		local drop = y - LINE / 2 - length
 		if side == hand then
 			disc(p, x, drop - size / 6, 0, size / 3, P.Lacquer)
 			disc(p, x, drop - size / 6, 1, size / 7, P.Brass)
@@ -135,9 +126,7 @@ end
 
 -- West vista: moon above water, flanked by a pair of tapering reed beds.
 local function moon(p: Panel, w: number, h: number, hand: number)
-	local size = math.min(w, h)
-	local x = hand * w / 12
-	local y = h / 7
+	local x, y, size = Edition.moon(w, h, hand)
 	disc(p, x, y, 0, size * 0.6, P.Brass)
 	disc(p, x + hand * LEAF, y, 1, size * 0.55, P.Ceramic)
 	for i = 1, 5 do
@@ -146,8 +135,7 @@ local function moon(p: Panel, w: number, h: number, hand: number)
 	end
 	for _, side in BOTH do
 		for i = 1, 6 do
-			local height = h * (0.22 + i / 14 + side / 11)
-			local station = side * w * (0.385 + i / 60)
+			local station, height = Edition.reed(w, h, side, i)
 			panel(p, "Reed", station, (height - h) / 2, 0, LEAF, height, LEAF, P.Oak)
 		end
 	end
@@ -196,16 +184,42 @@ local function wash(p: Panel, bay: Bay)
 	Kit.light(light, "CaseGlow")
 end
 
-local function frame(p: Panel, bay: Bay, x: number, w: number, hand: number)
+local function surface(p: Panel, bay: Bay, paper: Edition.Paper): Panel
+	local datum = p.origin * CFrame.new(paper.x / M, bay.centre / M, (MAT_BACK + LEAF) / M)
+	return { parent = p.parent, origin = datum }
+end
+
+local function frame(p: Panel, bay: Bay, paper: Edition.Paper)
+	local x, w = paper.x, paper.width
 	local h = bay.height
 	panel(p, "Frame", x, bay.centre, LINING, w, h, LINE, P.Fin)
 	panel(p, "Fillet", x, bay.centre, LINING + LINE, w - SEAM, h - SEAM, LEAF, P.Brass)
 	w, h = w - 2 * REBATE, h - 2 * REBATE
-	local back = LINING + LINE + LEAF
 	local art = ART[bay.medium]
-	panel(p, "Mat", x, bay.centre, back, w, h, LEAF, art.ground)
-	local datum = p.origin * CFrame.new(x / M, bay.centre / M, (back + LEAF) / M)
-	art.draw({ parent = p.parent, origin = datum }, w - REBATE, h - REBATE, hand)
+	panel(p, "Mat", x, bay.centre, MAT_BACK, w, h, LEAF, art.ground)
+	art.draw(surface(p, bay, paper), paper.w, paper.h, paper.hand)
+end
+
+local function refine(parent: Instance)
+	assert(#parent:GetChildren() == 0, "ResidenceGallery.refine requires an empty folder")
+	for index, bay in Plan.bays do
+		local m, flush = Kit.chunk(bay.name)
+		local p = { parent = m, origin = N.cf(bay.u, bay.v, 0, bay.yaw) }
+		for _, paper in Edition.papers(bay, index, REBATE) do
+			local mat = surface(p, bay, paper)
+			for _, mark in Edition.marks(bay, paper, LEAF, LINE, REBATE) do
+				local finish = P[mark.colour]
+				if mark.round then
+					disc(mat, mark.x, mark.y, mark.layer, mark.w, finish, mark.name)
+				else
+					local pose = CFrame.new(mark.x / M, mark.y / M, (mark.layer + 0.5) * LEAF / M)
+						* CFrame.Angles(0, 0, mark.angle)
+					mount(mat, mark.name, Instance.new("Part"), Vector3.new(mark.w, mark.h, LEAF), pose, finish)
+				end
+			end
+		end
+		flush(parent)
+	end
 end
 
 local function build(parent: Instance)
@@ -217,17 +231,12 @@ local function build(parent: Instance)
 		local p = { parent = m, origin = N.cf(bay.u, bay.v, 0, bay.yaw) }
 		lining(p, bay)
 		wash(p, bay)
-		local hand = if index % 2 == 0 then -1 else 1
-		if bay.medium == "weave" then
-			local width = (bay.width - REBATE) / 2
-			for _, side in BOTH do
-				frame(p, bay, side * (width + REBATE) / 2, width, side * hand)
-			end
-		else
-			frame(p, bay, 0, bay.width, hand)
+		for _, paper in Edition.papers(bay, index, REBATE) do
+			frame(p, bay, paper)
 		end
 		flush(parent)
 	end
+	refine(Kit.folder(parent, EDITION))
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, refine = refine, edition = EDITION })
