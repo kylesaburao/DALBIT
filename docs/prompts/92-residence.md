@@ -21,3 +21,5 @@ the construction is ready for passengers.
 7. “Yes, sync the script without running it” applies to the existing
    NaraeMonument recovery module with the apartment modules only.
    Do not invoke it or install the monument.
+8. “Yes, use a 15.5 × 13.5 m core and retain the 2 m balcony”
+   This supersedes the R031 depth to accommodate the six house cars.
