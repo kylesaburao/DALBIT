@@ -48,3 +48,7 @@
 {"id":"b1:151","writer":"b1","seq":151,"t":"2026-12-30T22:07:05.481Z","task":"b1:brief92-detail","kind":"step","stage":"Candidate passed to director for landing","n":5,"total":6}
 {"id":"b1:152","writer":"b1","seq":152,"t":"2026-12-30T22:10:46.295Z","task":"b1:brief92-detail","kind":"done","result":"pass","sha":"52b812946"}
 {"id":"b1:153","writer":"b1","seq":153,"t":"2026-12-30T22:13:30.197Z","task":"b1:brief92-hall","kind":"start","owner":"b1","title":"Continuous oak walking surfaces","cwd":"/private/tmp/residence92-detail","branch":"residence92-hall","host_pid":38910}
+{"id":"b1:154","writer":"b1","seq":154,"t":"2026-12-30T22:17:13.594Z","task":"b1:brief92-hall","kind":"done","result":"pass","sha":"0848fa0da"}
+{"id":"b1:155","writer":"b1","seq":155,"t":"2026-12-30T22:21:32.099Z","task":"b1:brief92-furniture","kind":"start","owner":"b1","title":"Apartment furnishings, art, automatic doors, shell and ensuite","cwd":"/private/tmp/residence92-detail","branch":"residence92-furniture","host_pid":71384}
+{"id":"b1:156","writer":"b1","seq":156,"t":"2026-12-30T22:27:41.647Z","task":"b1:brief92-furniture","kind":"step","stage":"Reviewing passage, gallery, facade and automatic door evidence","n":4,"total":6}
+{"id":"b1:157","writer":"b1","seq":157,"t":"2026-12-30T22:34:13.248Z","task":"b1:brief92-furniture","kind":"step","stage":"Corner clearances, ensuite privacy, door geometry and motion checked. Four city backgrounds and distinct sitters in progress","n":5,"total":6}
