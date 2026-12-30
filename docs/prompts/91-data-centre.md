@@ -329,3 +329,8 @@ initial trial and do not certify subsequent corrections.
     wiring, service markings, optical elements and articulated hand details.
     Preserve the overall industrial character. Review the revised model with
     Sol and show the owner matching views.
+    The owner added “Furthermore, ensure proper cutout and avoidance of intra-model clipping”.
+    Shape actual openings around joints and recessed fittings. Verify the
+    moving shells, leads, hands and limbs throughout the inspection and
+    turning cycle, including transitions. Correct visible intersections
+    and coplanar faces while retaining intentional mechanical connections.
