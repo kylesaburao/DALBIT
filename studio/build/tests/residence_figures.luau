@@ -4,6 +4,7 @@
 local source, globals = ...
 local K = require("../../npc/tests/kitload").load(source, globals, require("../Plan"))
 local Art = require("../Build/ResidenceArtFiguresPlan")
+local Faces = require("../Build/ResidenceArtFaces")
 local D, M, mount = K.Detail, K.DataCentre.MetresPerStud, Art.mount
 local L = require("../Build/ResidenceLayout").make(K.Plan, M, K.Residence)
 local glass, seam, lining = D.GLASS_T * M, D.SEAM_W * M, D.FINISH_T * M
@@ -60,7 +61,7 @@ for i, title in Art.titles do
 		count += 1
 		parts += 1
 	end
-	Art.draw(i, {
+	local brush: Art.Brush = {
 		line = function(z, x, y, a, b, w, ink)
 			local dx, dy = a - x, b - y
 			local d = math.sqrt(dx * dx + dy * dy)
@@ -101,7 +102,33 @@ for i, title in Art.titles do
 				ink
 			)
 		end,
-	})
+	}
+	local neckBottom, neckTop, chin, collar = math.huge, -math.huge, math.huge, -math.huge
+	local figure, clothes = table.clone(brush), table.clone(brush)
+	figure.sheet = function(z, profile, ink)
+		if z == Faces.neckPlate then
+			neckBottom, neckTop = profile[1][1], profile[#profile][1]
+		elseif z == Faces.facePlate then
+			chin = profile[1][1]
+		end
+		brush.sheet(z, profile, ink)
+	end
+	clothes.sheet = function(z, profile, ink)
+		for _, row in profile do
+			if row[2] <= 0 and row[3] >= 0 then
+				collar = math.max(collar, row[1])
+			end
+		end
+		brush.sheet(z, profile, ink)
+	end
+	clothes.line = function(z, x, y, a, b, w, ink)
+		if x * a < 0 then
+			collar = math.max(collar, y + (b - y) * x / (x - a))
+		end
+		brush.line(z, x, y, a, b, w, ink)
+	end
+	Art.draw(i, clothes, figure)
+	assert(neckBottom < collar and collar < chin and chin < neckTop, title .. " disconnected profile")
 	assert(locks >= 2, title .. " missing layers over shoulder")
 	print(title, parts - before, "parts")
 end

@@ -167,21 +167,33 @@ end
 
 local SERIES = table.freeze({ suit, skirt, coat, jacket })
 
+local function brush(p: Inlay, palette: (string) -> N.Finish): Drawing.Brush
+	return {
+		line = function(layer, x, h, a, b, width, ink)
+			p.line(layer, x, h, a, b, width, palette(ink))
+		end,
+		sheet = function(layer, profile, ink)
+			p.sheet(layer, profile, palette(ink))
+		end,
+		disc = function(layer, x, h, radius, ink)
+			p.disc(layer, x, h, radius, palette(ink))
+		end,
+	}
+end
+
+local function pigment(key: string): N.Finish
+	return { BLACK[1], P[key][2] }
+end
+
+local function textile(key: string): N.Finish
+	return P[key]
+end
+
 local function drawInlay(m: Model, frame: CFrame, index: number)
 	local detail = Instance.new("Model")
 	detail.Name = Drawing.names.inlay
 	local p = inlay(detail, frame, Drawing.depth)
-	Drawing.draw(index, {
-		line = function(layer, x, h, a, b, width, ink)
-			p.line(layer, x, h, a, b, width, P[ink])
-		end,
-		sheet = function(layer, profile, ink)
-			p.sheet(layer, profile, P[ink])
-		end,
-		disc = function(layer, x, h, radius, ink)
-			p.disc(layer, x, h, radius, P[ink])
-		end,
-	})
+	Drawing.draw(index, brush(p, textile), brush(p, pigment))
 	detail.Parent = m
 end
 
@@ -265,7 +277,7 @@ local function refine(parent: Instance, backup: Instance)
 	end
 end
 
-local EDITION = table.freeze({ 201, 221, 191, 220 })
+local EDITION = table.freeze({ 341, 339, 290, 336 })
 local function replace(parent: Instance, backup: Instance)
 	assert(#backup:GetChildren() == 0, ARCHIVE)
 	local panels: { { portrait: Model, frame: CFrame, artwork: Model } } = {}
