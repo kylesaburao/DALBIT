@@ -5,6 +5,7 @@ local N = require("./DataCentreNative")
 local Fixture = require("./DataCentreLight").Fixture
 local K = require("./DataCentreKitRooms")
 local Doors = require("./DataCentreDoors")
+local Tables = require("./DataCentreTables")
 local Appliances = require("./DataCentreAppliances")
 local Union = require("./DataCentreUnion")
 local Joinery = require("./DataCentreJoinery")
@@ -834,6 +835,7 @@ function Rooms.build(parent: Instance)
 	local room = N.model(parent, "Operations")
 	envelope(room)
 	boards(room)
+	Tables.build(parent, room)
 	for _, s in BOTH do
 		settee(room, MID + s * K.SetteeOffset, dies)
 	end

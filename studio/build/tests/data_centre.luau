@@ -40,7 +40,54 @@ local function distance(x: number, y: number, r: Rect): number
 	local dy = math.max(r[2] - y, 0, y - r[4])
 	return math.sqrt(dx * dx + dy * dy)
 end
+local Tables = require("../Build/DataCentreKitTables")
+local Operations = require("../Build/DataCentreKitOperations")
+local Suspension = require("../Build/DataCentreKitSuspension")
+local Rounds = require("../../npc/DataCentreStaffRounds")
+local Racks = require("../Build/DataCentreKitRacks")
+local command = Tables.Command
+local aisle = Plan.CLEAR_AISLE * scale
+local desk = Operations.DispatchX + Operations.Dispatch.offset + Operations.Dispatch.depth / 2
+assert(command.h == Layout.walkwayLevels.top and command.yaw == -90, "approach from dispatch")
+assert(command.u - command.depth / 2 - desk >= aisle, "dispatch working aisle")
+assert(command.u + command.depth / 2 < Suspension.GlassSide - Suspension.MullionWidth / 2, "window post")
+assert(math.abs(command.v - Layout.gallery_origin[2]) + command.width / 2 < Suspension.GlassStraight, "portal returns")
+local rounds = Rounds.make(Layout, Operations, Racks.Pitch, Kit.Npc.Anim)
+local function staff(site: Tables.Site, du: number, dv: number)
+	for _, round in rounds do
+		local a, b = round.stops[1], round.stops[2]
+		if a.h == site.h then
+			local path = { math.min(a.u, b.u), math.min(a.v, b.v), math.max(a.u, b.u), math.max(a.v, b.v) }
+			assert(distance(site.u, site.v, path) > math.sqrt(du * du + dv * dv) / 2 + aisle / 2, round.look.name)
+		end
+	end
+	assert(site.width - site.fieldWidth >= 2 * Tables.Corner, "relief clips curved corners")
+	assert(site.depth - site.fieldDepth > 2 * Tables.Legend, "legend crosses relief")
+end
+staff(command, command.depth, command.width)
 local obstacles = table.clone(Layout.rows)
+local service = { Tables.West, Tables.East }
+assert(Tables.West.u < 0 and Tables.East.u > 0, "distinct west and east service bays")
+for _, site in service do
+	assert(site.h == 0 and site.yaw == 0, "approach from south")
+	staff(site, site.width, site.depth)
+	local x, y = site.width / 2, site.depth / 2
+	local r = { site.u - x, site.v - y, site.u + x, site.v + y }
+	local function gap(box: Rect): number
+		return math.max(r[1] - box[3], box[1] - r[3], r[2] - box[4], box[2] - r[4])
+	end
+	for _, bay in Layout.engineering do
+		assert(gap(bay) >= aisle, "engineering aisle")
+	end
+	for _, row in Layout.rows do
+		assert(gap(row) >= aisle, "service aisle")
+	end
+	for _, lane in Layout.primary do
+		assert(gap(lane) > 0, "primary route")
+	end
+	table.insert(obstacles, r)
+end
+print("PASS sand table aisles, staff rounds and window posts")
 table.insert(obstacles, D.LocalShaft)
 table.insert(obstacles, Layout.stairs)
 for _, island in Layout.engineeringInstalled do
@@ -147,6 +194,9 @@ local function walk(width: number)
 		assert(reached(x, (plant[2] + plant[4]) / 2), "plant")
 	end
 	if width == Plan.CLEAR_AISLE then
+		for _, site in service do
+			assert(reached(site.u, site.v - site.depth / 2 - radius), "sand table approach")
+		end
 		for _, island in Layout.engineeringAccess do
 			for _, p in island.seat_targets do
 				assert(reached(p[1], p[2]), "engineering")
