@@ -1,27 +1,54 @@
 --!strict
 -- Run from the root:
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Surfaces.luau studio/build/Build/Walls.luau studio/build/Build/ResidenceFrame.luau studio/build/Build/ResidenceCore.luau studio/build/Build/ResidenceSteps.luau studio/build/Build/Residence.luau
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, surfaces, walls, frame, core, steps, residence = ...
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Surfaces.luau studio/build/Build/Walls.luau studio/build/Build/Fitout.luau studio/build/Build/Circulation.luau studio/build/Build/ResidenceFrame.luau studio/build/Build/ResidenceCore.luau studio/build/Build/ResidenceSteps.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceArtFigures.luau studio/build/Build/ResidenceArtTrees.luau studio/build/Build/ResidenceArt.luau studio/build/Build/ResidencePrivate.luau studio/build/Build/ResidenceSocial.luau studio/build/Build/ResidenceServicesWellness.luau studio/build/Build/ResidenceServices.luau studio/build/Build/ResidenceLifts.luau studio/build/Build/Residence.luau
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
-local Residence = Mock.load(residence, "Residence", {
+local modules: { [string]: unknown } = {
 	["../Kit"] = Kit,
-	ResidenceFrame = Mock.load(frame, "ResidenceFrame", {
-		ResidenceNative = N,
-		Surfaces = Mock.load(surfaces, "Surfaces", { Kit = Kit }),
-	}),
-	ResidenceCore = Mock.load(core, "ResidenceCore", {
-		ResidenceNative = N,
-		Walls = Mock.load(walls, "Walls", { Kit = Kit, BuildNames = require("../BuildNames") }),
-	}),
-	ResidenceSteps = Mock.load(steps, "ResidenceSteps", { ResidenceNative = N }),
-})
+	Kit = Kit,
+	BuildNames = require("../BuildNames"),
+	ResidenceRooms = require("../Build/ResidenceRooms"),
+	ResidenceShellPlan = require("../Build/ResidenceShellPlan"),
+	ResidenceNative = N,
+	Stair = {},
+}
+local sources = { select(6, ...) }
+for index, name in
+	{
+		"Surfaces",
+		"Walls",
+		"Fitout",
+		"Circulation",
+		"ResidenceFrame",
+		"ResidenceCore",
+		"ResidenceSteps",
+		"ResidenceShellSkin",
+		"ResidenceShell",
+		"ResidenceFurniture",
+		"ResidencePlumbing",
+		"ResidenceArtFigures",
+		"ResidenceArtTrees",
+		"ResidenceArt",
+		"ResidencePrivate",
+		"ResidenceSocial",
+		"ResidenceServicesWellness",
+		"ResidenceServices",
+		"ResidenceLifts",
+		"Residence",
+	}
+do
+	modules[name] = Mock.load(sources[index], name, modules)
+end
+local Residence = modules.Residence :: typeof(require("../Build/Residence"))
 local stage = Mock.new("Folder")
 local root: Folder = Residence.build(stage)
-assert(root.Name == "Residence" and root:IsA("Folder") and root.Parent == stage, "isolated residence")
-assert(#stage:GetChildren() == 1 and #root:GetChildren() == 3, "unexpected build output")
-for _, name in { "Frame", "Core", "Steps" } do
+assert(root.Name == Kit.Residence.Root and root:IsA("Folder") and root.Parent == stage, "isolated residence")
+local groups =
+	{ "Frame", Kit.Residence.Core, "Steps", "Shell", "Art", "Private", "Social", "Services", Kit.Residence.Lifts }
+assert(#stage:GetChildren() == 1 and #root:GetChildren() == #groups, "unexpected build output")
+for _, name in groups do
 	local group = root:FindFirstChild(name)
 	assert(group ~= nil and group:IsA("Folder") and #group:GetChildren() > 0, name .. " missing")
 end
@@ -79,7 +106,7 @@ for _, part in root:GetDescendants() do
 			project(part)
 		end
 	else
-		assert(part:IsA("Folder") or part:IsA("Model"), part:GetFullName())
+		assert(not part:IsA("LuaSourceContainer"), part:GetFullName())
 	end
 end
 assert(locks > 0, "no structure")
