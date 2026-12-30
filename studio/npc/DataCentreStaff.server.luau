@@ -1,6 +1,6 @@
 --!strict
--- NARAE's three observers live under the built centre. Only the animation
--- tag is shared with Life. No party, jobs, physics, prompts or player input.
+-- NARAE's observers live under the built centre. Only the animation
+-- tag is shared with Life. The robot runs on its own rig.
 local Storage = game:GetService("ServerStorage")
 local Body = require("./NpcBody")
 local Slots = require("./NpcAnimSlots")
@@ -221,3 +221,9 @@ end
 for _, round in Rounds.make(plan, displays, racks.Pitch, cfg.Anim) do
 	task.spawn(start, centre, round)
 end
+
+-- A custom rig has no wardrobe or shared animation slots. Load it in
+-- its own task so a failed constructor cannot interrupt the human rounds.
+task.spawn(function()
+	require("./DataCentreRobot").start(centre, world, Kit, plan, racks)
+end)

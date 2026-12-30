@@ -9725,6 +9725,11 @@ Rooms       Rooms furnishes Operations, the engineering tables below
             machines for coffee, cold brew, hot tea, cocoa and barley
             tea respectively. Terminals and machines are physical
             fixtures only. Lift service is independent of the assistant.
+Tables      Operations shows a relief of the centre and two service views.
+            The machine floor has a cooling supply table west of Engineering
+            and a Power B table to the east. DataCentreTables builds the
+            cases and DataCentreRelief groups the illuminated drawings by
+            finish.
 Outlooks    seoul-facades uses the same study windows to cut the
             matching scenery behind the glass. The outer glazing,
             mullions and fins stay in place. Frame lines the reveals.
@@ -9742,12 +9747,17 @@ Network     Building.DataCentre.Network carries two power busways,
             model hangs from walk ribs, lounge pans and roof steel.
             DataCentreNetworkTerminals joins the plant outlets and row
             mains. Keep aisle clearances and row numbers visible.
-Staff       DalbitNpcs.DataCentreStaff adds three atmospheric workers
+Staff       DalbitNpcs.DataCentreStaff adds atmospheric workers
             under the built centre at runtime. A supervisor checks the
             Operations wall displays, a technician inspects B10 and an
             inspector walks beside the cooling plant. DataCentreStaffRounds
             sets their looks and stops. NpcAnimSlots publishes turns,
-            walks and gestures for client playback. They have no jobs,
+            walks and gestures for client playback. DataCentreRobot adds
+            twelve Humanoid stations across the four halls. Each model
+            carries its own clock offset and fibre targets. Nearby clients
+            fit the NARAE shells and animate the inspection and turns
+            from server time. The torso turns toward the aisle before
+            the feet follow. None of these workers has jobs,
             prompts, dialogue, player reactions or collisions.
 Lights      Use DataCentreLight to aim local spotlights
             from carriers in Lights at controls, signs, selected rack

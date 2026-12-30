@@ -20,6 +20,7 @@ type Layout = typeof(require(game:GetService("ServerStorage").DalbitBuild.Build.
 type Displays = typeof(require(game:GetService("ServerStorage").DalbitBuild.Build.DataCentreKitOperations))
 
 local EAST_RUN = 26 -- first short row just south of the east stair apron
+Rounds.EAST_RUN = EAST_RUN
 local CABINET_OFFSET = 2.5 -- cabinets two and seven relative to the row centre, in pitches
 local SCREEN_DISTANCE = 1.24 -- metres back from the display, between sill and settees
 local SCREEN_STEP = 1.2 -- stay between the two seating groups
