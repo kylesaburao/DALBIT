@@ -114,25 +114,194 @@ local function bay(m: Model, su: number, sv: number)
 	K.light(tube, LIGHT.wall, Enum.NormalId.Front)
 end
 
--- A shallow bronze niche on the promenade side of the hall. The individual
--- fins suggest the ridge line carried on the taller illuminated glass.
-local function niche(m: Model, su: number, sv: number)
-	local u, v = su * H[2][1] / 2, sv * H[5][2]
-	local base, head = L.Core.baseTop, Rooms.doorHead
-	local span = L.AxisWidth / 2
-	N.box(m, "Felt", u - span / 2, v, base, u + span / 2, v + sv * SKIN, head, P.CharcoalWool, DECOR)
-	local count = math.floor(span / EDGE)
-	for i = 1, count do
-		local phase = i / count
-		local x = u + span * (phase - 0.5) - EDGE / 2
-		local crest = (head - base)
-			* (0.55 + math.sin(phase * math.pi * 3) / 4 + su * math.sin(phase * math.pi * 7) / 8)
-		N.box(m, "Flute", x - LINE / 2, v + sv * SKIN, base, x + LINE / 2, v + sv * EDGE, base + crest, P.Brass, DECOR)
+local PROMENADE, FLUTE = "Promenade", "Flute"
+local SEASONS = table.freeze({ "Spring", "Summer", "Autumn", "Winter" })
+local SPAN = L.AxisWidth / 2
+local MID = (Rooms.doorHead + ART_FOOT) / 2
+local LEAF = LINE / 4
+local PAINT = table.freeze({ decor = true, CastShadow = false })
+
+local function centre(su: number, sv: number): (number, number)
+	return su * H[2][1] / 2, sv * H[5][2]
+end
+
+local function painting(parent: Model, su: number, sv: number, index: number, transform: CFrame): number
+	local u, v = centre(su, sv)
+	local face = transform * N.cf(u, v + sv * SKIN, MID, if sv > 0 then 0 else 180)
+	local model = N.model(parent, SEASONS[index])
+	local function mark(p: BasePart, name: string, size: Vector3, pose: CFrame, finish: N.Finish)
+		p.Name = name
+		p.Size = size / M
+		p.CFrame = face * pose
+		K.finish(p, finish, PAINT)
+		p.Parent = model
 	end
+	local function disc(x: number, y: number, r: number, layer: number, color: N.Finish)
+		local d = layer * LEAF
+		local part = Instance.new("Part")
+		part.Shape = Enum.PartType.Cylinder
+		mark(
+			part,
+			"Roundel",
+			Vector3.new(d, 2 * r, 2 * r),
+			CFrame.new(x / M, y / M, -d / (2 * M)) * CFrame.Angles(0, math.pi / 2, 0),
+			color
+		)
+	end
+	local function brush(x: number, y: number, a: number, b: number, w: number, layer: number, color: N.Finish)
+		local d = layer * LEAF
+		local length = math.sqrt((a - x) ^ 2 + (b - y) ^ 2)
+		local pose = CFrame.new((x + a) / (2 * M), (y + b) / (2 * M), -d / (2 * M))
+			* CFrame.Angles(0, 0, math.atan2(b - y, a - x))
+		mark(Instance.new("Part"), "Brush", Vector3.new(length, w, d), pose, color)
+	end
+	local function leaf(
+		x: number,
+		y: number,
+		length: number,
+		width: number,
+		angle: number,
+		layer: number,
+		color: N.Finish
+	)
+		local d = layer * LEAF
+		local base = CFrame.new(x / M, y / M, -d / (2 * M)) * CFrame.Angles(0, 0, angle)
+		for _, side in SIDES do
+			local pose = base
+				* CFrame.new(length / (2 * M), side * width / (4 * M), 0)
+				* CFrame.Angles(0, -math.pi / 2, if side < 0 then math.pi else 0)
+			mark(Instance.new("WedgePart"), "Leaf", Vector3.new(d, width / 2, length), pose, color)
+		end
+	end
+	local function plum(x: number, y: number, r: number, color: N.Finish)
+		for i = 1, 5 do
+			local a = i * math.pi * 2 / 5 + y
+			disc(x + 0.59 * r * math.cos(a), y + 0.59 * r * math.sin(a), r * 0.42, 9 + i % 3, color)
+		end
+		disc(x, y, r * 0.27, 12, P.Brass)
+	end
+	local paper = if index == 4 then P.TealVelvet else P.OatmealLinen
+	brush(-SPAN / 2 + SKIN, 0, SPAN / 2 - SKIN, 0, Rooms.doorHead - ART_FOOT - 2 * SKIN, 1, paper)
+	if index == 1 then
+		disc(0.77, 0.39, 0.4, 2, P.Brass)
+		brush(-1.34, -0.67, -0.35, -0.19, 0.117, 3, P.Bark)
+		brush(-0.4, -0.21, 0.44, 0.55, 0.064, 4, P.Bark)
+		brush(-0.18, -0.03, 0.95, 0.14, 0.042, 5, P.Bark)
+		brush(-0.81, -0.45, -0.94, 0.5, 0.049, 5, P.Bark)
+		for i, point in
+			{
+				{ -0.95, 0.49 },
+				{ -0.9, 0.1 },
+				{ -0.65, -0.36 },
+				{ -0.2, -0.02 },
+				{ 0.11, 0.27 },
+				{ 0.47, 0.57 },
+				{
+					0.46,
+					0.07,
+				},
+				{
+					0.94,
+					0.14,
+				},
+			}
+		do
+			plum(point[1], point[2], if i % 2 == 0 then 0.158 else 0.212, if i % 3 == 0 then P.Oxblood else P.Ceramic)
+		end
+	elseif index == 2 then
+		disc(-0.83, 0.44, 0.29, 2, P.Ceramic)
+		for i, x in { -0.65, 0.38 } do
+			local y = if i == 1 then -0.34 else -0.06
+			brush(x - 0.11, -0.84, x, y, 0.052, 3, P.TealVelvet)
+			for j = -3, 3 do
+				leaf(
+					x,
+					y,
+					0.78 - 0.06 * math.abs(j),
+					0.33,
+					math.pi / 2 + j * 0.37,
+					9 - math.abs(j),
+					if j % 2 == 0 then P.Ceramic else P.Oxblood
+				)
+			end
+			disc(x, y + 0.035, 0.104, 11, P.Brass)
+		end
+		leaf(-0.21, -0.79, 1.17, 0.33, 0.34, 12, P.TealVelvet)
+		leaf(-0.3, -0.78, 0.96, 0.23, 2.91, 13, P.Celadon)
+	elseif index == 3 then
+		disc(0.93, 0.51, 0.24, 2, P.Oxblood)
+		for i, point in { { -0.78, 0.06 }, { -0.02, 0.42 }, { 0.67, -0.27 } } do
+			local x, y = point[1], point[2]
+			brush(x * 0.6, -0.86, x, y, 0.049, 3, P.TealVelvet)
+			leaf(x * 0.7, -0.72, 0.43, 0.21, if i == 2 then 0.56 else 2.54, 4, P.TealVelvet)
+			for j = 1, 14 do
+				local angle = j * math.pi / 7 + i
+				leaf(x, y, 0.39, 0.113, angle, 5 + j % 2, if i == 2 then P.Oxblood else P.Brass)
+				leaf(x, y, 0.28, 0.094, angle + 0.22, 7 + j % 2, if i == 2 then P.Brass else P.Ceramic)
+			end
+			disc(x, y, 0.089, 10, P.Walnut)
+		end
+	else
+		disc(-0.75, 0.34, 0.43, 2, P.Ceramic)
+		brush(1.34, -0.75, 0.47, -0.16, 0.145, 3, P.Walnut)
+		brush(0.51, -0.2, -0.86, -0.04, 0.096, 4, P.Walnut)
+		brush(0.54, -0.18, 0.34, 0.58, 0.074, 5, P.Walnut)
+		for _, point in { { -0.83, -0.04 }, { -0.29, -0.11 }, { 0.34, 0.51 }, { 0.87, -0.45 } } do
+			local x, y = point[1], point[2]
+			for j = -3, 3 do
+				leaf(x, y, 0.37, 0.113, math.pi / 2 + j * 0.52, 6 + j % 2, P.Bark)
+			end
+			for j = -1, 1 do
+				disc(x + 0.144 * j, y + 0.19 - 0.043 * j * j, 0.095, 10 + j % 2, P.Ceramic)
+			end
+			disc(x, y, 0.071, 12, P.Oxblood)
+		end
+	end
+	return #model:GetChildren()
+end
+
+local function niche(m: Model, su: number, sv: number, index: number)
+	local u, v = centre(su, sv)
+	local base, head = ART_FOOT, Rooms.doorHead
+	local span = SPAN
+	N.box(m, "Felt", u - span / 2, v, base, u + span / 2, v + sv * SKIN, head, P.CharcoalWool, DECOR)
+	painting(m, su, sv, index, CFrame.new(0, 0, 0))
 	local lip = v + sv * EDGE * 2
 	N.box(m, "Shelf", u - span / 2, v, base - SKIN, u + span / 2, lip, base, P.BlackStone, DECOR)
 	local wash = N.box(m, "NicheLamp", u - span / 2, v, head, u + span / 2, lip, head + SKIN, P.Glow, DECOR)
 	K.light(wash, LIGHT.shelf)
+end
+
+local function paintings(residence: Instance, archive: Instance, frame: CFrame): (number, number)
+	local art = assert(residence:FindFirstChild("Art"), "ResidenceArt: missing art")
+	local m = art:FindFirstChild(PROMENADE)
+	assert(m ~= nil and m:IsA("Model") and #archive:GetChildren() == 0, "ResidenceArt: check target and archive")
+	for _, name in SEASONS do
+		assert(m:FindFirstChild(name) == nil, name .. " already present")
+	end
+	local count = math.floor(SPAN / EDGE)
+	local removed: { BasePart } = {}
+	for _, p in m:GetChildren() do
+		if p.Name == FLUTE then
+			assert(
+				p:IsA("BasePart") and p.Anchored and not p.CanCollide and not p.Locked,
+				"ResidenceArt: altered flute"
+			)
+			table.insert(removed, p)
+		end
+	end
+	assert(#removed == #SEASONS * count, "ResidenceArt: check flute count")
+	for _, part in removed do
+		part.Parent = archive
+	end
+	local index, added = 0, 0
+	for _, su in SIDES do
+		for _, sv in SIDES do
+			index += 1
+			added += painting(m, su, sv, index, frame)
+		end
+	end
+	return #removed, added
 end
 
 local function cassette(m: Model, u: number, v: number, yaw: number)
@@ -199,17 +368,17 @@ end
 
 local function build(parent: Instance)
 	local index = 0
-	local m, flush = K.chunk("Promenade")
+	local m, flush = K.chunk(PROMENADE)
 	for _, su in SIDES do
 		for _, sv in SIDES do
 			index += 1
 			artwork(parent, su, sv, index)
 			Trees.build(parent, su, sv, index)
 			bay(m, su, sv)
-			niche(m, su, sv)
+			niche(m, su, sv, index)
 		end
 	end
 	galleries(m)
 	flush(parent)
 end
-return table.freeze({ build = build })
+return table.freeze({ build = build, paintings = paintings, seasons = SEASONS })

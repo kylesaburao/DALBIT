@@ -111,6 +111,38 @@ for _, p in root:GetDescendants() do
 		assert(p.Parent:FindFirstChild("GrowLens"):FindFirstChild("HoodLight") ~= nil, "missing grow spot")
 	end
 end
+local walk = assert(root:FindFirstChild("Promenade"))
+assert(walk:FindFirstChild("Flute") == nil, "niche backing")
+for i, name in builder.seasons do
+	local group = assert(walk:FindFirstChild(name), name)
+	local u = (if i <= 2 then -1 else 1) * L.Hall[2][1] / 2
+	local v = (if i % 2 == 1 then -1 else 1) * L.Hall[5][2]
+	local width, depth = L.AxisWidth / 4, 2 * K.Detail.GLASS_T * M
+	assert(group:FindFirstChild("Roundel") ~= nil, name)
+	for _, piece in group:GetChildren() do
+		assert(piece:IsA("BasePart") and not piece.CanCollide and not piece.Locked, name)
+		local half = piece.Size / 2
+		for _, sx in { -1, 1 } do
+			for _, sy in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					local cf = piece.CFrame
+					local pos = piece.Position
+						+ cf.RightVector * (sx * half.X)
+						+ cf.UpVector * (sy * half.Y)
+						+ cf.LookVector * (sz * half.Z)
+					local point = origin:PointToObjectSpace(pos) * M
+					assert(math.abs(point.X - u) <= width + tolerance, name .. " width")
+					assert(
+						point.Y >= L.Core.baseTop - tolerance and point.Y <= Rooms.doorHead + tolerance,
+						name .. " height"
+					)
+					local out = (-point.Z - v) * math.sign(v)
+					assert(out >= K.Detail.FINISH_T * M - tolerance and out <= depth + tolerance, name .. " depth")
+				end
+			end
+		end
+	end
+end
 assert(portraits == 4 and specimens == 4, "four quadrants")
 assert(near(litArea * M / K.Detail.GLASS_T, perimeter), "open seam in promenade diffuser")
 print(
