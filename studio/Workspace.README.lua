@@ -9742,10 +9742,19 @@ Network     Building.DataCentre.Network carries two power busways,
             model hangs from walk ribs, lounge pans and roof steel.
             DataCentreNetworkTerminals joins the plant outlets and row
             mains. Keep aisle clearances and row numbers visible.
-Lights      For item 23, use DataCentreLight to aim local spotlights
+Staff       DalbitNpcs.DataCentreStaff adds three atmospheric workers
+            under the built centre at runtime. A supervisor checks the
+            Operations wall displays, a technician inspects B10 and an
+            inspector walks beside the cooling plant. DataCentreStaffRounds
+            sets their looks and stops. NpcAnimSlots publishes turns,
+            walks and gestures for client playback. They have no jobs,
+            prompts, dialogue, player reactions or collisions.
+Lights      Use DataCentreLight to aim local spotlights
             from carriers in Lights at controls, signs, selected rack
             faces, thresholds, crossings, stair flights, tables and
-            machines. Limit broad wash to keep darker gaps between
+            machines. Narrow RackCable and PartitionSill beams pick out
+            rack connections and dark sills. Flight beams cover the S03
+            stair rest. Limit broad wash to keep darker gaps between
             pools. Retain fixture lights in Rooms and Lifts. Keep
             shared presets, global Lighting and the sky cycle unchanged.
 ]==]
