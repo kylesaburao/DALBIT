@@ -1,0 +1,2 @@
+{"id":"inspector:1","writer":"inspector","seq":1,"t":"2026-12-30T02:24:24.850Z","task":"inspector:robot91","kind":"start","owner":"inspector","title":"NARAE robotic inspection worker","cwd":"/private/tmp/narae91-robot","branch":"narae91-robot","host_pid":51881}
+{"id":"inspector:2","writer":"inspector","seq":2,"t":"2026-12-30T02:24:41.638Z","task":"inspector:robot91","kind":"done","result":"pass"}

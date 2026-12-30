@@ -22,3 +22,12 @@
 {"id":"b1:125","writer":"b1","seq":125,"t":"2026-12-30T02:20:58.899Z","task":"b1:brief91staff","kind":"step","stage":"verification","n":3,"total":3}
 {"id":"b1:126","writer":"b1","seq":126,"t":"2026-12-30T02:22:05.906Z","task":"b1:staff91impl","kind":"done","result":"pass","sha":"45b58c9279a47b1343ca599d9aac77a9e31701ed"}
 {"id":"b1:127","writer":"b1","seq":127,"t":"2026-12-30T02:22:29.987Z","task":"b1:brief91staff","kind":"done","result":"pass","sha":"45b58c927"}
+{"id":"b1:128","writer":"b1","seq":128,"t":"2026-12-30T02:34:19.755Z","task":"b1:brief91idle","kind":"start","owner":"b1","title":"NARAE human idle and collision","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":78520}
+{"id":"b1:129","writer":"b1","seq":129,"t":"2026-12-30T02:34:48.517Z","task":"b1:n91workidle","kind":"start","owner":"b1","title":"Human work idle and pass-through","cwd":"/private/tmp/narae91-idle","branch":"narae91-idle","host_pid":67063}
+{"id":"b1:130","writer":"b1","seq":130,"t":"2026-12-30T02:35:13.232Z","task":"b1:n91workidle","kind":"step","stage":"implementation","n":1,"total":3}
+{"id":"b1:131","writer":"b1","seq":131,"t":"2026-12-30T02:35:51.947Z","task":"b1:brief91idle","kind":"step","stage":"implementation","n":2,"total":3}
+{"id":"b1:132","writer":"b1","seq":132,"t":"2026-12-30T02:36:41.148Z","task":"b1:n91workidle","kind":"step","stage":"checks","n":2,"total":3}
+{"id":"b1:133","writer":"b1","seq":133,"t":"2026-12-30T02:38:01.563Z","task":"b1:brief91idle","kind":"step","stage":"verification","n":3,"total":3}
+{"id":"b1:134","writer":"b1","seq":134,"t":"2026-12-30T02:38:17.985Z","task":"b1:n91workidle","kind":"step","stage":"verification","n":3,"total":3}
+{"id":"b1:135","writer":"b1","seq":135,"t":"2026-12-30T02:39:51.793Z","task":"b1:n91workidle","kind":"done","result":"pass","sha":"c9273259d"}
+{"id":"b1:136","writer":"b1","seq":136,"t":"2026-12-30T02:40:05.278Z","task":"b1:brief91idle","kind":"done","result":"pass","sha":"c9273259d"}

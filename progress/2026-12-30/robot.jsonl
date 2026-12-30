@@ -1,1 +1,16 @@
 {"id":"robot:1","writer":"robot","seq":1,"t":"2026-12-30T02:23:37.802Z","task":"brief91:robot","kind":"start","owner":"robot","title":"NARAE articulated robot","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":50307}
+{"id":"robot:2","writer":"robot","seq":2,"t":"2026-12-30T02:24:41.143Z","task":"brief91:robot","kind":"step","stage":"concrete design","n":2,"total":4}
+{"id":"robot:3","writer":"robot","seq":3,"t":"2026-12-30T02:24:41.646Z","task":"robot:brief91-inspector","kind":"start","owner":"robot","title":"NARAE robotic inspection worker","cwd":"/private/tmp/narae91-robot","branch":"narae91-robot","host_pid":52297}
+{"id":"robot:4","writer":"robot","seq":4,"t":"2026-12-30T02:24:47.600Z","task":"robot:brief91-inspector","kind":"step","stage":"Building optical inspection rig","n":1,"total":3}
+{"id":"robot:5","writer":"robot","seq":5,"t":"2026-12-30T02:28:01.993Z","task":"robot:brief91-inspector","kind":"step","stage":"verification","n":2,"total":3}
+{"id":"robot:6","writer":"robot","seq":6,"t":"2026-12-30T02:28:08.998Z","task":"brief91:robot","kind":"step","stage":"implementation review","n":3,"total":4}
+{"id":"robot:7","writer":"robot","seq":7,"t":"2026-12-30T02:29:41.528Z","task":"robot:brief91-inspector","kind":"step","stage":"gate","n":3,"total":3}
+{"id":"robot:8","writer":"robot","seq":8,"t":"2026-12-30T02:30:36.950Z","task":"robot:brief91-inspector","kind":"step","stage":"Half turn","n":1,"total":3}
+{"id":"robot:9","writer":"robot","seq":9,"t":"2026-12-30T02:31:32.917Z","task":"brief91:robot","kind":"step","stage":"swivel and surface detail","n":3,"total":4}
+{"id":"robot:10","writer":"robot","seq":10,"t":"2026-12-30T02:36:20.920Z","task":"robot:brief91-inspector","kind":"step","stage":"Swept clearances","n":2,"total":3}
+{"id":"robot:11","writer":"robot","seq":11,"t":"2026-12-30T02:37:08.156Z","task":"robot:brief91-inspector","kind":"block","reason":"Waiting for builder rebase onto physics helper"}
+{"id":"robot:12","writer":"robot","seq":12,"t":"2026-12-30T02:37:30.656Z","task":"robot:brief91-inspector","kind":"step","stage":"Collision helper","n":2,"total":3}
+{"id":"robot:13","writer":"robot","seq":13,"t":"2026-12-30T02:37:48.333Z","task":"robot:brief91-inspector","kind":"block","reason":"Awaiting builder badge integration"}
+{"id":"robot:14","writer":"robot","seq":14,"t":"2026-12-30T02:37:51.499Z","task":"brief91:robot","kind":"step","stage":"final-checks","n":4,"total":4}
+{"id":"robot:15","writer":"robot","seq":15,"t":"2026-12-30T02:39:21.013Z","task":"robot:brief91-inspector","kind":"step","stage":"Distributed robot inspectors","n":1,"total":3}
+{"id":"robot:16","writer":"robot","seq":16,"t":"2026-12-30T02:40:28.676Z","task":"brief91:robot","kind":"step","stage":"distributed inspections","n":4,"total":6}
