@@ -123,3 +123,7 @@ No Play, duplicate builds, unrelated system changes, save or publication.
     leaves into adjacent wall space. Open on approach from either side,
     hold for occupants and close after the doorway clears. Keep open
     arches, lift mechanisms and circulation routes clear.
+23. “The hallways still have a lot of unused space”
+    Fit additional usable furniture settings to measured open stretches,
+    preserving the artwork, windows and uninterrupted walking routes.
+    Keep both approaches to the automatic doors clear.
