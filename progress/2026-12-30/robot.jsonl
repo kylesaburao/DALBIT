@@ -14,3 +14,6 @@
 {"id":"robot:14","writer":"robot","seq":14,"t":"2026-12-30T02:37:51.499Z","task":"brief91:robot","kind":"step","stage":"final-checks","n":4,"total":4}
 {"id":"robot:15","writer":"robot","seq":15,"t":"2026-12-30T02:39:21.013Z","task":"robot:brief91-inspector","kind":"step","stage":"Distributed robot inspectors","n":1,"total":3}
 {"id":"robot:16","writer":"robot","seq":16,"t":"2026-12-30T02:40:28.676Z","task":"brief91:robot","kind":"step","stage":"distributed inspections","n":4,"total":6}
+{"id":"robot:17","writer":"robot","seq":17,"t":"2026-12-30T02:46:43.850Z","task":"brief91:robot","kind":"step","stage":"integrated gate","n":5,"total":6}
+{"id":"robot:18","writer":"robot","seq":18,"t":"2026-12-30T02:46:50.521Z","task":"robot:brief91-inspector","kind":"step","stage":"Integrated checks","n":3,"total":3}
+{"id":"robot:19","writer":"robot","seq":19,"t":"2026-12-30T02:48:34.728Z","task":"robot:brief91-inspector","kind":"done","result":"pass","sha":"b4d279c78"}

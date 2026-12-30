@@ -1,3 +1,5 @@
 {"id":"sandtable:1","writer":"sandtable","seq":1,"t":"2026-12-30T02:37:33.779Z","task":"brief91:sandtable","kind":"start","owner":"sandtable","title":"Physical relief maps in Operations and two rack halls","cwd":"/private/tmp/narae91-tables","branch":"narae91-tables","host_pid":81644}
 {"id":"sandtable:2","writer":"sandtable","seq":2,"t":"2026-12-30T02:41:30.144Z","task":"brief91:sandtable","kind":"step","stage":"Offline joints pass. Integrated candidate deb90da49","n":3,"total":4}
 {"id":"sandtable:3","writer":"sandtable","seq":3,"t":"2026-12-30T02:41:56.798Z","task":"brief91:sandtable","kind":"done","result":"pass","sha":"deb90da49"}
+{"id":"sandtable:4","writer":"sandtable","seq":4,"t":"2026-12-30T02:45:14.268Z","task":"brief91:sandlinks","kind":"start","owner":"sandtable","title":"Operations links","cwd":"/private/tmp/narae91-relief-links","branch":"narae91-relief-links","host_pid":38732}
+{"id":"sandtable:5","writer":"sandtable","seq":5,"t":"2026-12-30T02:47:50.255Z","task":"brief91:sandlinks","kind":"done","result":"pass","sha":"16c434ef5"}
