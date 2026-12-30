@@ -334,3 +334,10 @@ initial trial and do not certify subsequent corrections.
     moving shells, leads, hands and limbs throughout the inspection and
     turning cycle, including transitions. Correct visible intersections
     and coplanar faces while retaining intentional mechanical connections.
+
+37. The owner said “Modify the default idle pose of the staff away from the roblox default. The roblox default currently has idle as staring continously across an arc and holding arms wide apart.”
+    Give the human NARAE staff a relaxed work posture with elbows close,
+    attention on their station or tablet, and subtle movement. Preserve
+    walks and specific work gestures. Keep the workers nonblocking. Leave
+    other venues and players unchanged. MOONLIGHT only. Never change
+    HttpEnabled or load code over HTTP.
