@@ -38,8 +38,11 @@ quirks are in [studio-mcp.md](studio-mcp.md); build recipes in
   and until it is saved a Studio crash loses the work. Even so, nothing waits
   on a save (`DIRECTOR.md` "No save gates"): once a turn's Play passes and has
   stopped, the director pushes one notification asking the user to save.
-- Palette, finishes and the Lighting service are frozen: change them only
-  with the user's yes.
+- Keep Palette, finishes and MOONLIGHT Lighting frozen. The owner approved
+  matching every test place to MOONLIGHT (brief 91 item 33). At test place
+  setup compare against MOONLIGHT Edit, apply differences in the test place
+  only and verify Realistic, lighting properties, sky, atmosphere, clouds and
+  post effects. Check client overrides under matching conditions for visual tests.
 
 ## How to write
 

@@ -268,3 +268,17 @@ initial trial and do not certify subsequent corrections.
     Provide functioning automatic crossings on the rack floor, including
     access through the new continuations. Keep the lower passenger lift
     blockout a finished, sign-free wall. Do not add a passenger stop there.
+
+32. Per the 29 December handoff, shorten automatic opening distances at
+    Operations and the zone crossings. Keep the threshold clear while occupied.
+    Check passing nearby, walking, sprinting and the stair landing. The owner
+    chose “Both — compare lighting in TestPlace2 and test doors in TestPlace3”
+    and “Build NARAE in TestPlace3 for a separate door test”.
+
+33. The owner said “Ensure testplaces have realistic lighting, from now on”
+    and “They must match with the actual game”. Use MOONLIGHT as the read-only
+    lighting reference for all test places per docs/ops/place.md. Compare
+    NARAE at the same hour, weather and viewpoint. Preserve the dim spotlight
+    design. The lighting builder holds each test place for lighting only,
+    handing TestPlace3 to the door builder for the separate build and Play.
+    Never change HttpEnabled or load code over HTTP.
