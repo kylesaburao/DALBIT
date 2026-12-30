@@ -277,11 +277,12 @@ local function refine(parent: Instance, backup: Instance)
 	end
 end
 
-local EDITION = table.freeze({ 400, 360, 311, 370 })
+local EDITION = table.freeze({ [2] = 442, [3] = 412, [4] = 448 })
 local function replace(parent: Instance, backup: Instance)
 	assert(#backup:GetChildren() == 0, ARCHIVE)
 	local panels: { { portrait: Model, frame: CFrame, artwork: Model } } = {}
-	for i, title in Drawing.titles do
+	for i, size in EDITION do
+		local title = Drawing.titles[i]
 		local figure, frame = installed(parent, title)
 		local artwork: Model? = nil
 		for _, child in figure:GetChildren() do
@@ -290,7 +291,7 @@ local function replace(parent: Instance, backup: Instance)
 				artwork = child
 			end
 		end
-		assert(artwork ~= nil and #artwork:GetChildren() == EDITION[i], title .. " unexpected inlay")
+		assert(artwork ~= nil and #artwork:GetChildren() == size, title .. " unexpected inlay")
 		for _, piece in artwork:GetDescendants() do
 			assert(
 				piece.Parent == artwork
