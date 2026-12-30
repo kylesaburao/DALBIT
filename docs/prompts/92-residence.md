@@ -134,6 +134,8 @@ No Play, duplicate builds, unrelated system changes, save or publication.
     including returns and slab edges. Preserve the clear apartment views
     and the rest of the tower.
 26. “Private/PO5 has an empty unused enclosed area which should become an ensuite washroom for the bedroom”
-    Use the unused enclosure at Private/P05. Provide direct bedroom
+    “It's not in P05, its next to it”
+    Use the empty wedge next to the bedroom, beyond its diagonal wall
+    as shown in the owner's screenshot. Provide direct bedroom
     access and privacy, a fitted vanity, toilet, shower, wet flooring,
     storage, towels and local light. Preserve the bedroom furniture.
