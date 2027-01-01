@@ -1,5 +1,5 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_suites.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/Residence93SuitesDetails.luau studio/build/Build/Residence93SuitesDrapery.luau studio/build/Build/Residence93SuitesWest.luau studio/build/Build/Residence93SuitesPrimary.luau studio/build/Build/Residence93Suites.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_suites.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/Residence93SuitesDetails.luau studio/build/Build/Residence93SuitesDrapery.luau studio/build/Build/Residence93SuitesWest.luau studio/build/Build/Residence93SuitesPrimary.luau studio/build/Build/Surfaces.luau studio/build/Build/Residence93StructureBasins.luau studio/build/Build/Residence93Structure.luau studio/build/Build/Residence93Suites.luau
 -- Build the actual suites and project their panels into upper GUST.
 -- Check both elevations independently and use the whole fitted solid,
 -- including non-colliding decorative channels on the backs of sofas.
@@ -8,6 +8,7 @@ local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(sources[1], sources[2], sources[3], sources[4], sources[5])
 local Plan = require("../Build/Residence93Plan")
 local Upper = require("../Build/Residence93StructurePlan")
+local Door = require("../ResidenceDoor")
 local Names = require("../Build/Residence93Names")
 local Rooms = require("../Build/ResidenceRooms")
 local Tower = require("../Build/DataCentreLayout")
@@ -37,6 +38,7 @@ end
 record.tube = capture
 local modules: { [string]: unknown } = {
 	ResidenceNative = record,
+	Kit = Kit,
 	Residence93Names = Names,
 	ResidenceRooms = Rooms,
 	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),
@@ -58,6 +60,8 @@ for i, name in
 		"Residence93SuitesDrapery",
 		"Residence93SuitesWest",
 		"Residence93SuitesPrimary",
+		"Surfaces",
+		"Residence93StructureBasins",
 	}
 do
 	modules[name] = Mock.load(sources[5 + i], name, modules)
@@ -65,6 +69,7 @@ end
 local Decor: typeof(require("../Build/ResidenceSocialDecor")) =
 	modules.ResidenceSocialDecor :: typeof(require("../Build/ResidenceSocialDecor"))
 local root = Mock.new("Folder")
+Mock.load(sources[#sources - 1], "Residence93Structure", modules).build(root)
 Mock.load(sources[#sources], "Residence93Suites", modules).build(root)
 local suites = assert(root:FindFirstChild("Suites"))
 local scale = N.MetresPerStud
@@ -96,12 +101,31 @@ local function count(m: Instance, tag: string, kind: string?): number
 	end
 	return n
 end
+local function fittedPart(m: Instance, name: string): BasePart
+	for _, p in m:GetDescendants() do
+		if p.Name == name and p:IsA("BasePart") then
+			return p
+		end
+	end
+	error(m.Name .. " missing " .. name)
+end
 local function checkRoom(room: string, bath: string)
 	local m = assert(suites:FindFirstChild(room), room)
 	local wet = assert(m:FindFirstChild(bath), bath)
 	local primary = room == Room.Primary
 	local places = if primary then 2 else 1
 	local pose = Names.Pose
+	local cover = fittedPart(m, "Coverlet")
+	assert(cover.Material == N.P.OatmealLinen[1] and cover.Transparency == 0, room .. " throw")
+	if room == Room.Suite02 then
+		assert(cover.Color == N.P.Brass[2], "amber")
+	elseif room == Room.Suite03 then
+		assert(cover.Color == N.P.Celadon[2], "sage")
+		local day = fittedPart(m, "DayCushion")
+		assert(day:IsA("Seat") and day:GetAttribute(A.Kind) == pose.Lie and day.Size.Z >= Kit.Plan.AVATAR_H, "daybed")
+		local pad = box(day)
+		assert(pad.u1 - pad.u0 > pad.v1 - pad.v0, "lie along window")
+	end
 	assert(count(m, Tag.Seat, pose.Sleep) == 2 and count(m, Tag.Seat, pose.Sit) > 0, room .. " seats")
 	assert(count(m, Tag.Device, Names.Device.TV) == 1, room .. " TV")
 	assert(count(m, Tag.Mirror) >= places + 1, room .. " dressing and vanity")
@@ -131,6 +155,30 @@ assert(count(primary, Tag.Device, Names.Device.Laundry) == 2, "washer and dryer"
 assert(count(primary, Tag.Device, Names.Device.Jet) == 4, "jacuzzi")
 local retreat = assert(primary:FindFirstChild("Retreat"))
 assert(count(retreat, Tag.Seat, Names.Pose.Lie) == 2, "upper divan")
+-- Include the actual column and its shoe beyond the landing, even if a
+-- new support changes the projection. Reserve that width for the whole run.
+local rearU, rearV = -math.huge, -math.huge
+for _, p in assert(root:FindFirstChild("PrivateRetreat")):GetDescendants() do
+	if p:IsA("BasePart") and (p.Name == "Column" or p.Name == "PierShoe") then
+		local b = box(p)
+		if math.abs(b.u0 - Upper.void[3]) < tol and math.abs(b.v0 - Upper.void[4]) < tol then
+			rearU, rearV = math.max(rearU, b.u1), math.max(rearV, b.v1)
+		end
+	end
+end
+assert(rearU > Upper.void[3] and rearV > Upper.void[4], "rear stair support")
+local function wall(name: string): Plan.Wall
+	for _, w in Plan.walls do
+		if w.name == name then
+			return w
+		end
+	end
+	error("Missing partition " .. name)
+end
+local annex = wall("Outer02")
+local fern = annex.doors[1]
+local sensor = Door.Depth * scale / 2
+local lamp = math.huge
 local total, lights, seats, actions = 0, 0, 0, 0
 local gap, west, south, north, stair = math.huge, math.huge, math.huge, math.huge, math.huge
 local southEdge, chairEdge = -math.huge, -math.huge
@@ -181,8 +229,11 @@ local function check(b: Bounds)
 	if intersects(b, -26, 42.5, -20.3, 44.3) then
 		chairEdge = math.max(chairEdge, b.u1)
 	end
-	if intersects(b, Upper.void[3], Upper.void[2], 56, Upper.void[4]) then
+	if intersects(b, Upper.void[3], Upper.void[2], 56, rearV) then
 		stair = math.min(stair, b.u0)
+	end
+	if intersects(b, fern.centre, annex.at - sensor, Plan.rooms.Fern.u1, annex.at + sensor) then
+		lamp = math.min(lamp, b.u0 - fern.centre - fern.width / 2)
 	end
 end
 for _, p in suites:GetDescendants() do
@@ -202,25 +253,17 @@ for _, p in suites:GetDescendants() do
 		lights += 1
 	end
 end
-local function wall(name: string): Plan.Wall
-	for _, w in Plan.walls do
-		if w.name == name then
-			return w
-		end
-	end
-	error("Missing partition " .. name)
-end
 local half = Plan.typical / 2
 local width = Rooms.doorMin
-local fern = wall("Outer02").doors[1]
 local walk = wall("Dressing04").doors[1]
 local turn = south - southEdge
 local bay = north - (Plan.rooms.Writing.v0 + half)
 local ward = walk.centre - walk.width / 2 - chairEdge
-local stairGap = stair - Upper.void[3]
+local stairGap = stair - rearU
+assert(lamp >= -tol and lamp < math.huge, "02 lamp table past garden sensor")
 assert(turn >= width - tol and west - Plan.rooms.Suite02.u0 >= width - tol and fern.width >= width, "02 approach")
 assert(bay >= width - tol and ward >= width - tol, "03 writing bay and 04 wardrobe")
-assert(stairGap >= 1.84 - tol, "stair to winged sofa")
+assert(stairGap >= 1.84 - tol and stairGap < math.huge, "stair support to winged sofa")
 assert(Plan.rooms.Reading.v0 - Plan.rooms.StudioA.v1 - 2 * half >= width - tol, "snug passage")
 local upright = Names.Slide
 for _, p in suites:GetDescendants() do
@@ -250,12 +293,14 @@ print(
 	"02 turn",
 	west - Plan.rooms.Suite02.u0,
 	"02 west",
+	lamp,
+	"02 lamp beyond sensor",
 	bay,
 	"03 bay",
 	ward,
 	"04 wardrobe",
 	stairGap,
-	"primary stair"
+	"primary stair support"
 )
 
 -- Each return separates the dry and wet sides. Project the full opening

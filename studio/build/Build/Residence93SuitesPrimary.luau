@@ -19,7 +19,8 @@ local P, ROOM, WET = N.P, R.Room.Primary, R.Room.PrimaryBath
 local B, D, SIDES = A.board, A.trim, A.sides
 local Space = Plan.rooms
 local HALF = Plan.typical / 2
-local SCHEME: S.Scheme = table.freeze({ room = ROOM, wood = P.Oak, cloth = P.OatmealLinen, accent = P.CognacLeather })
+local SCHEME: S.Scheme =
+	table.freeze({ room = ROOM, wood = P.Oak, cloth = P.OatmealLinen, accent = S.woven(P.CognacLeather) })
 local NAME = table.freeze({
 	top = "StoneCap",
 	slat = "Fin",
@@ -212,16 +213,17 @@ local function sitting(parent: Instance)
 	A.lamp(m, ROOM, 48.412, 31.033, 0.817, 0.642)
 	S.moon(m, ROOM, 49.851, 31.37, 180, 2.61, P.Oak, 4)
 	Decor.rug(m, 56.865, 27.83, 0, 5.24, 3.887, P.OatmealLinen, P.CognacLeather)
-	-- Reserve 1.84 m from the outside of the stair to the rearmost
-	-- applied channel. The rail and all supports are inside the void.
+	-- The rear landing post is one guard width beyond the stair void.
+	-- Reserve 1.84 m from that post to the rearmost applied channel.
 	local w, d = 3.16, 1.16
-	local u = Upper.void[3] + 1.84 + d / 2 + B + N.Kit.Detail.SEAM_W * N.MetresPerStud
+	local u = Upper.void[3] + Upper.guard + 1.84 + d / 2 + B + N.Kit.Detail.SEAM_W * N.MetresPerStud
 	local sofa = A.sofa(m, u, 27.94, -90, w, d, 3, P.OatmealLinen)
 	local t = A.at(sofa, u, 27.94, -90)
+	local arm = N.Kit.Detail.SOFA_ARM_H * N.MetresPerStud
 	for _, s in SIDES do
-		t.panel("Wing", s * (w / 2 - 0.082), -0.242, 0.164, 0.559, 0.54, 1.13, P.CognacLeather, D)
+		t.panel("Wing", s * (w / 2 - 0.082), -0.242, 0.164, 0.559, arm, 1.13, P.CognacLeather, D)
 	end
-	A.bench(m, 55.95, 26.973, -90, 1.046, 0.628, 1, P.CognacLeather)
+	A.bench(m, u + d / 2 + 0.375, 26.973, -90, 1.046, 0.628, 1, P.CognacLeather)
 	A.books(m, 56.869, 28.095, 0, 0.893, 1.551)
 	A.drum(m, 56.927, 26.903, 0.317)
 	A.chair(m, 58.632, 28.746, 114, 1.216, 1.219, P.CognacLeather)

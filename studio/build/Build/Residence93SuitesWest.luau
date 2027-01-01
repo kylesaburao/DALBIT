@@ -12,19 +12,28 @@ local Bath = require("./Residence93Bath")
 local Drapes = require("./Residence93SuitesDrapery")
 local Decor = require("./ResidenceSocialDecor")
 local Home = require("./ResidencePrivatePlan")
+local Fit = require("./Residence93SuitesFit")
+local Floor = require("./ResidenceFloorsPlan").top
 local P, Room, D = N.P, R.Room, A.trim
 local HALF = Plan.typical / 2
 local Space = Plan.rooms
 local KING, DEPTH = 2.38, 2.3
 local LINEN, COATS = C.Stock.Towels, C.Stock.Coats
 local WARDROBE_DEPTH, WARDROBE_HEIGHT = 0.65, 2.33
-local IVORY: S.Scheme = table.freeze({ room = Room.Suite01, wood = P.Oak, cloth = P.Fabric, accent = P.OatmealLinen })
-local AMBER: S.Scheme =
-	table.freeze({ room = Room.Suite02, wood = P.Walnut, cloth = P.CognacLeather, accent = P.Brass })
+local IVORY: S.Scheme =
+	table.freeze({ room = Room.Suite01, wood = P.Oak, cloth = N.Kit.Finish.Upholstery, accent = P.OatmealLinen })
+-- Keep the northern lamp table clear of the garden sensor.
+local AMBER: S.Scheme = table.freeze({
+	room = Room.Suite02,
+	wood = P.Walnut,
+	cloth = P.CognacLeather,
+	accent = S.woven(P.Brass),
+	tableInset = 0.3,
+})
 local SAGE: S.Scheme =
-	table.freeze({ room = Room.Suite03, wood = P.Oak, cloth = P.OatmealLinen, accent = P.TealVelvet })
+	table.freeze({ room = Room.Suite03, wood = P.Oak, cloth = P.OatmealLinen, accent = S.woven(P.Celadon) })
 local BRONZE: S.Scheme =
-	table.freeze({ room = Room.Suite04, wood = P.Fin, cloth = P.CharcoalWool, accent = P.CognacLeather })
+	table.freeze({ room = Room.Suite04, wood = P.Fin, cloth = P.CharcoalWool, accent = S.woven(P.CognacLeather) })
 
 local function westBathroom(parent: Model, room: string, bath: Plan.Room, hand: number)
 	local m = N.model(parent, room)
@@ -98,17 +107,39 @@ local function amber(parent: Instance)
 	A.bench(study, -55.53, 37.88, 90, 1.89, 0.77, 2, P.OatmealLinen)
 end
 
+-- The 03 daybed lies along the window. A single full-length cushion
+-- keeps the occupant's legs out of the approach to the writing desk.
+local function daybed(parent: Instance)
+	local t = A.at(N.model(parent, "Daybed"), -44.84, 43.36, -90)
+	local w, d = 1.275, 2.97
+	local top = N.Kit.Plan.SEAT_Z * N.MetresPerStud
+	local welt = N.Kit.Detail.WELT_D * N.MetresPerStud
+	t.panel("Shadow", 0, 0, w - 0.24, d - 0.26, Floor, 0.14, P.Fin)
+	A.rounded(t, w, d, 0.14, 0.22, 0.136, SAGE.wood)
+	A.rounded(t, w - 0.03, d - 0.03, 0.22, top - welt, 0.122, SAGE.cloth)
+	t.panel("Welt", 0, 0, w - 0.03, d - 0.26, top - welt, top, SAGE.accent, D)
+	local pad = t.panel("DayCushion", 0, 0, w - 0.06, d - 0.29, top, top + 0.043, SAGE.accent, Fit.seat)
+	R.seat(pad, R.Pose.Lie)
+	t.panel("Headrest", 0, -1.012, w - 0.17, 0.328, top + 0.043, top + 0.173, SAGE.cloth, D)
+	local a, b = t.point(-0.55, -1.322)
+	local x, y = t.point(0.55, -1.322)
+	N.tube(t.model, "Bolster", a, b, top + 0.17, x, y, top + 0.17, 0.127, SAGE.accent, D)
+	for _, sign in A.sides do
+		t.panel("Piping", 0, 1.091 + sign * 0.028, w - 0.06, welt, top + 0.043, top + 0.043 + welt, SAGE.cloth, D)
+	end
+end
+
 local function sage(parent: Instance)
 	local m = N.model(parent, SAGE.room)
 	local room = SAGE.room
-	Decor.rug(m, -50.65, 37.92, 0, 4.39, 3.94, P.OatmealLinen, P.TealVelvet)
+	Decor.rug(m, -50.65, 37.92, 0, 4.39, 3.94, SAGE.cloth, SAGE.accent)
 	S.bed(m, -50.65, 37.25, 0, KING, DEPTH, SAGE)
 	S.television(m, room, -50.65, 40.6, 180, 2.35, P.Oak)
 	S.shelves(m, -50.65, 40.9, 0, 2.26, 1.18, P.Oak)
 	A.panel(m, Space.Suite03.u1 - HALF - 0.014, 38.55, 90, room)
 	local bay = N.model(m, "WritingBay")
-	Decor.rug(bay, -44.45, 42.51, 0, 5.39, 3.29, P.OatmealLinen, P.TealVelvet)
-	A.sofa(bay, -44.84, 43.36, 180, 2.97, 1.275, 3, P.TealVelvet)
+	Decor.rug(bay, -44.45, 42.51, 0, 5.39, 3.29, SAGE.cloth, SAGE.accent)
+	daybed(bay)
 	A.books(bay, -42.48, 43.12, 0, 1.28, 0.82)
 	A.lamp(bay, room, -46.96, 43.17, 0, 1.53)
 	F.planter(bay, -48.03, 43.23, 0, 0.45, 1.973)

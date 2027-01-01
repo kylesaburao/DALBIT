@@ -14,9 +14,10 @@ local P, B, D, SIDES = N.P, A.board, A.trim, A.sides
 local WELT = N.Kit.Detail.WELT_D * N.MetresPerStud
 local HEAD = 1.47
 local TASK = "CaseGlow"
+local LINEN = N.Kit.Finish.Upholstery
 local TOP = Home.deskHeight
 local S = {}
-export type Scheme = { room: string, wood: N.Finish, cloth: N.Finish, accent: N.Finish }
+export type Scheme = { room: string, wood: N.Finish, cloth: N.Finish, accent: N.Finish, tableInset: number? }
 local NAME = table.freeze({
 	plate = "Plate",
 	light = "Wash",
@@ -27,6 +28,11 @@ local NAME = table.freeze({
 	glass = "DressingMirror",
 	side = "Return",
 })
+
+-- Borrow only the palette colour. Woven cloth stays matte and opaque.
+function S.woven(tone: N.Finish): N.Finish
+	return { P.OatmealLinen[1], tone[2] }
+end
 
 function S.light(panel: BasePart, room: string, side: Enum.NormalId)
 	R.glow(panel, room)
@@ -96,30 +102,31 @@ function S.bed(parent: Instance, u: number, v: number, yaw: number, w: number, d
 	t.panel("Recess", 0, 0, w - 0.23, d - 0.23, Floor, 0.14, P.BlackStone)
 	A.rounded(t, w, d, 0.14, 0.28, 0.12, scheme.wood)
 	A.rounded(t, w - 0.04, d - 0.04, 0.28, 0.36, 0.12, scheme.cloth)
-	A.rounded(t, w - 0.07, d - 0.07, 0.36, top, 0.12, P.Fabric)
-	A.rounded(t, w - 0.04, d - 0.04, top, top + 0.038, 0.104, P.Ceramic)
+	A.rounded(t, w - 0.07, d - 0.07, 0.36, top, 0.12, LINEN)
+	A.rounded(t, w - 0.04, d - 0.04, top, top + 0.038, 0.104, S.woven(P.Ceramic))
 	local sheet = top + 0.038
 	headboard(t, w, d, scheme)
 	local seats: { BasePart } = {}
 	local spread = sheet + 0.084
 	local endY = d / 2 - 0.41
+	local piping, sham = S.woven(scheme.wood), S.woven(scheme.cloth)
 	for _, side in SIDES do
 		local x = side * w / 4
-		local a, b = t.point(side * (w / 2 + 0.42), -d / 2 + 0.255)
+		local a, b = t.point(side * (w / 2 + 0.42), -d / 2 + 0.255 + (scheme.tableInset or 0))
 		nightstand(m, a, b, yaw, side, scheme)
-		cushion(t, x, 0.32 - d / 2, sheet, w / 2 - 0.15, 0.494, 0.165, P.OatmealLinen, scheme.wood)
-		cushion(t, x, 0.39 - d / 2, sheet + 0.165, w / 2 - 0.28, 0.398, 0.118, scheme.cloth, P.Fabric)
+		cushion(t, x, 0.32 - d / 2, sheet, w / 2 - 0.15, 0.494, 0.165, P.OatmealLinen, piping)
+		cushion(t, x, 0.39 - d / 2, sheet + 0.165, w / 2 - 0.28, 0.398, 0.118, sham, LINEN)
 		t.panel("Duvet", x, 0.244, w / 2 - WELT, d - 0.66, sheet, spread, P.OatmealLinen, D)
-		t.panel("Fold", x, 0.672 - d / 2, w / 2 - WELT, 0.18, spread, spread + 0.046, P.Fabric, D)
+		t.panel("Fold", x, 0.672 - d / 2, w / 2 - WELT, 0.18, spread, spread + 0.046, LINEN, D)
 		local seat = t.panel("Rest", x, 0.048, w / 2 - 0.024, 0.595, spread, spread + WELT, P.OatmealLinen, Fit.seat)
 		table.insert(seats, seat)
 		t.panel("Drop", side * (w + WELT) / 2, endY, WELT, 0.504, 0.225, spread + 0.037, scheme.accent, D)
-		t.panel("Hem", side * (w + WELT) / 2, endY, WELT, 0.504, 0.205, 0.225, scheme.wood, D)
+		t.panel("Hem", side * (w + WELT) / 2, endY, WELT, 0.504, 0.205, 0.225, piping, D)
 	end
 	R.pair(seats[1], seats[2], R.Pose.Sleep)
 	t.panel("Coverlet", 0, endY, w, 0.504, spread, spread + 0.037, scheme.accent, D)
 	for i = 1, 3 do
-		t.panel(NAME.seam, 0, endY + 0.17 - i * 0.028, w, WELT, spread + 0.037, spread + 0.044, scheme.cloth, D)
+		t.panel(NAME.seam, 0, endY + 0.17 - i * 0.028, w, WELT, spread + 0.037, spread + 0.044, sham, D)
 	end
 	return m
 end
