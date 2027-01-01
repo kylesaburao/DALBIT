@@ -231,6 +231,8 @@ These updates govern the earlier interview answers and drawings.
 
 44. “The karaoke room makes no sense - there's no TV. Rotate the seating 180” / “Place a TV on the wall far the door” Rotate the karaoke seating group 180° around its table. Mount the main working karaoke TV on the wall farthest from the door, facing the group. Confirm sightlines, controls and a clear entrance. Supersedes earlier east-only display positioning.
 
+45. “Opening door right next to the huge hall entry to the bar is redundant. Remove that opening door” Close the Lounge pocket-door opening in ArtWall with matching walnut, remove the leaves, sensor and redundant threshold. Keep the open piano-side arch, artwork, records route and concealed listening entry. Supersedes the paired doorway on sheet 02.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
