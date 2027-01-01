@@ -12,15 +12,14 @@ rest to its normal travel speed. The cause has not been verified.
 
 ### Apartment door audio
 
-**Open — Brief 93, item 65.** The owner reported “FYI I don't hear any sound effects from doors?”
-Offline checks covered door motion and playback commands. Audibility has
-not been verified in Play. The cause and affected door types are unknown.
+**Open — Brief 93, item 65.** The owner clarified “I noticed door audio but its extremely quiet. I have to use max OS volume to hear it.”
+Playback is confirmed by the owner. The cause of the low volume is unknown.
 
-In the next Play session, listen beside an apartment door as it opens and
-closes. Check for the motor during travel and the catch at each stop. If
-silent, check the Effects level, audio asset readiness and console warnings,
-then trace the emitter and privacy filter in `ResidenceDoorAudio`. Verify
-audible playback before closing this issue.
+In the next Play session, keep OS volume at a normal listening level.
+Check whether the motor and latch are clearly audible over room ambience
+from a normal doorway approach. Compare the Effects mix, door gains,
+distance attenuation and privacy filtering before adjusting levels.
+Verify that closed partitions still muffle sounds from other rooms.
 
 ### Apartment attendant movement
 

@@ -21,7 +21,7 @@ place's `Workspace.README`.
   with the prompt. They should ease into motion.
 
 - **Open issue — apartment door sounds (Brief 93, item 65).** The owner
-  reported no audible effects from doors. See the [next Play check](DIRECTOR-HANDOFF.md#apartment-door-audio).
+  can hear the effects only at maximum OS volume. See the [next Play check](DIRECTOR-HANDOFF.md#apartment-door-audio).
 
 - [Brief 93](prompts/93-residence-detail.md#latest-owner-direction)
   continues with the [residence follow-up](builders/b1.md#residence-follow-up).
