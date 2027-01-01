@@ -40,20 +40,40 @@ export type State = {
 	round: number?,
 }
 
-local function new(index: number): State
-	local s = Drive.new(Drive.Routes[index])
-	local dock = s.route.dock
+local function parked(path: Drive.Route): Drive.State
+	local s = Drive.new(path)
+	local dock = path.dock
 	s.x, s.y, s.yaw = dock.x, dock.y, dock.yaw
+	return s
+end
+
+local function new(index: number): State
 	-- Launch through the first half of the working window. Reserve
 	-- time to finish a U-turn, pivot and reverse down the approach.
 	local fraction = (index - 1) / #Drive.Routes
 	return {
-		drive = s,
+		drive = parked(Drive.Routes[index]),
 		phase = Phase.Parked,
 		start = fraction * WORK / 2,
 		recall = WORK - Service.Quiet * (0.5 + fraction),
 		round = nil,
 	}
+end
+
+local function recalled(state: State, elapsed: number): boolean
+	local s = state.drive
+	return elapsed + math.abs(s.route.dock.entry - s.x) / Drive.Speed >= state.recall
+end
+
+-- Only resume a hidden cleaner. If it has missed the time to head
+-- home from its last position, show it at the charger. Retain the
+-- served round so it cannot depart a second time in the same cycle.
+local function resume(state: State, now: number)
+	local round = state.round
+	if state.phase ~= Phase.Parked and round ~= nil and recalled(state, now - round * Service.Cycle) then
+		state.drive = parked(state.drive.route)
+		state.phase = Phase.Parked
+	end
 end
 
 local function straight(state: State, dt: number, x: number, y: number, after: Phase)
@@ -109,7 +129,7 @@ local function step(state: State, now: number, dt: number): boolean
 	elseif state.phase == Phase.Face then
 		face(state, dt, 0, Phase.Sweep)
 	elseif state.phase == Phase.Sweep then
-		local due = elapsed + math.abs(x - s.x) / Drive.Speed >= state.recall or state.round ~= round
+		local due = recalled(state, elapsed) or state.round ~= round
 		if due and s.arc == nil then
 			face(state, dt, if x < s.x then math.pi else 0, Phase.Return)
 		else
@@ -129,11 +149,4 @@ local function step(state: State, now: number, dt: number): boolean
 	return true
 end
 
--- When a whole round has expired out of view, re-enter at the dock.
--- Never snap a machine that's on screen.
-local function expired(state: State, now: number): boolean
-	local age = state.round
-	return state.phase ~= Phase.Parked and age ~= nil and now - age * Service.Cycle >= WORK
-end
-
-return table.freeze({ new = new, step = step, expired = expired, Phase = Phase })
+return table.freeze({ new = new, step = step, resume = resume, Phase = Phase })

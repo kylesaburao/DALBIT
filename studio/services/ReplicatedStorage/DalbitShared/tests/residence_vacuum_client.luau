@@ -178,6 +178,28 @@ for i = 0, math.floor((Service.Cycle - Service.Quiet) / SCAN) do
 	assert(idle:GetAttribute(Drive.Running) == moving, "motor during " .. scheduled.phase)
 	assert((idle.WorldPivot.Position - target.Position).Magnitude <= Kit.Detail.JOINT_TOL, scheduled.phase)
 end
+-- Leave the cleaner out on its pass, then return with too little time
+-- to get from that stale position to the charger before quiet hours.
+cycle += Service.Cycle
+local leave = 80 -- LibraryWalk camera departure in the late-return reproduction
+for i = 0, math.floor(leave / SCAN) do
+	now = cycle + i * SCAN
+	camera.CFrame = idle.WorldPivot
+	tick(SCAN)
+end
+local away = idle.WorldPivot
+assert(idle:GetAttribute(Drive.Running) == true and away.Position ~= start.Position, "left on a pass")
+camera.CFrame = cf()
+tick(SCAN)
+assert(cleaner() == nil, "left camera range")
+camera.CFrame = away
+now = cycle + Service.Cycle - Service.Quiet - SCAN
+tick(SCAN)
+local returned = assert(cleaner(), "late re-entry")
+assert((returned.WorldPivot.Position - start.Position).Magnitude <= Kit.Detail.JOINT_TOL, "late return missed dock")
+now += SCAN
+tick(SCAN)
+assert(returned:GetAttribute(Drive.Running) == false, "quiet after re-entry")
 assert(scans == 0, "vacuum queried players or obstructions")
 assert(destroying.listener, "missing unload hook")(0)
 assert(heartbeat.listener == nil and cleaner() == nil, "unload releases models and connection")

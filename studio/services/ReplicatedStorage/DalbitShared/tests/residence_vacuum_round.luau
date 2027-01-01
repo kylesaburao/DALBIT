@@ -9,6 +9,20 @@ local Plan = require("../Residence93Plan")
 local dt = Drive.Pitch / Drive.Speed / 8
 local work = Service.Cycle - Service.Quiet
 local lanes = math.round((Drive.RightExtent + Drive.HalfWidth - 2 * Drive.Reach) / Drive.Pitch) + 1
+local function reentry(state: Round.State, now: number, round: number)
+	local hidden = table.clone(state)
+	hidden.drive = table.clone(state.drive)
+	local previous = hidden.drive
+	Round.resume(hidden, now)
+	assert(hidden.drive == previous and hidden.phase == state.phase, "short absence reset a pass")
+	local lastTick = Service.Cycle * round + work - dt
+	Round.resume(hidden, lastTick)
+	local at, dock = hidden.drive, state.drive.route.dock
+	assert(hidden.phase == Round.Phase.Parked and at.x == dock.x and at.y == dock.y, state.drive.route.name)
+	assert(not Round.step(hidden, lastTick, dt), "departed again after recall")
+	assert(Round.step(hidden, Service.Cycle * (round + 1) + state.start, dt), "missed next departure")
+end
+
 local previous = -1
 local latest = 0
 for i, path in Drive.Routes do
@@ -61,7 +75,8 @@ for i, path in Drive.Routes do
 				assert(math.abs(drift) < 1e-10, "sliding sideways into charger")
 			end
 			assert(s.y - Drive.Reach >= -Drive.RightExtent, "crossed into attendant lane")
-			if state.phase == Round.Phase.Sweep then
+			if not cleaned and state.phase == Round.Phase.Sweep then
+				reentry(state, now, round)
 				cleaned = true
 			end
 		end
@@ -72,5 +87,6 @@ end
 local late = Round.new(1)
 assert(not Round.step(late, late.recall, dt), "departed too late")
 assert(Round.step(late, Service.Cycle, dt), "missed next round")
-assert(not Round.expired(late, Service.Cycle) and Round.expired(late, Service.Cycle + work), "stream state")
+Round.resume(late, Service.Cycle * 2)
+assert(late.phase == Round.Phase.Parked and Round.step(late, Service.Cycle * 2, dt), "streamed over a cycle")
 print("PASS staggered vacuum rounds, full lane coverage, charging contacts and shared rest", Service.Cycle - latest)

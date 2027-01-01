@@ -81,9 +81,9 @@ local function scan()
 	local service = home:FindFirstChild(Service.Root)
 	local docks = if service ~= nil then service:FindFirstChild(Drive.Docks) else nil
 	local now = workspace:GetServerTimeNow()
-	for index, m in machines do
-		if m.model == nil and Round.expired(m.work, now) then
-			m.work = Round.new(index)
+	for _, m in machines do
+		if m.model == nil then
+			Round.resume(m.work, now)
 		end
 		if
 			m.work.phase == Round.Phase.Parked
