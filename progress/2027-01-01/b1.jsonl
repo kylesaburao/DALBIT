@@ -20,3 +20,4 @@
 {"id":"b1:178","writer":"b1","seq":178,"t":"2027-01-01T05:44:31.950Z","task":"b1:brief93-suites-fidelity","kind":"step","stage":"wet","n":1,"total":5}
 {"id":"b1:179","writer":"b1","seq":179,"t":"2027-01-01T05:46:25.636Z","task":"b1:brief93-motion","kind":"start","owner":"b1","title":"Residence pocket door timing and fitting physics","expect_s":1200,"cwd":"/private/tmp/dalbit93-motion","branch":"r93-motion","host_pid":12603}
 {"id":"b1:180","writer":"b1","seq":180,"t":"2027-01-01T05:46:25.652Z","task":"b1:brief93-motion","kind":"step","stage":"Constant rate doors committed, implementing guided fittings","n":1,"total":4}
+{"id":"b1:181","writer":"b1","seq":181,"t":"2027-01-01T05:48:58.400Z","task":"b1:brief93-suites-fidelity","kind":"step","stage":"beds","n":2,"total":5}
