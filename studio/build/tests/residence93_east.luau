@@ -176,6 +176,18 @@ local function check(part: BasePart)
 		end
 		return false
 	end
+	-- The west route turns inside the entrance screen and again around the
+	-- end of the north sofa. Include the reading lamp and planting.
+	local fixture = part.Parent
+	if fixture and (part.CanCollide or fixture.Name == "Lantern" or fixture.Name == "Planter") then
+		local west, radius = 20.36, 0.9
+		assert(
+			clear(west, 28.15, 23.9, 28.15, radius)
+				and clear(west, 27.25, west, 42.42, radius)
+				and clear(west, 41.52, 22.85, 41.52, radius),
+			"Studio B aisle " .. label
+		)
+	end
 	for _, w in Plan.walls do
 		if y - dh < w.top - tol and y + dh > w.base + tol then
 			local function outside(lo: number, hi: number, width: number)
@@ -304,9 +316,9 @@ end
 laundryCorner()
 -- Reserve the full drum footprint at cushion height. Evaluate oriented
 -- pads, rails, sofa arms and the neighbouring lacquer table in their own frames.
-local function teaClearance()
-	local room = named[Names.Room.Salon]
-	local drum = assert(room:FindFirstChild("Drum"), "Salon tea table")
+local function teaClearance(name: string)
+	local room = named[name]
+	local drum = assert(room:FindFirstChild("Drum"), name .. " tea table")
 	local top = drum:FindFirstChild("Top")
 	assert(top and top:IsA("BasePart"), "missing tea surface")
 	local radius = top.Size.Y * M / 2
@@ -323,9 +335,10 @@ local function teaClearance()
 			checked += 1
 		end
 	end
-	assert(checked > 0, "missing salon seating")
+	assert(checked > 0, "missing seats in " .. name)
 end
-teaClearance()
+teaClearance(Names.Room.Salon)
+teaClearance(Names.Room.StudioB)
 -- The three pull-out banks move in straight lines. Project their complete
 -- sweeps into each handle frame and test neighbours in the same frame.
 local function drawerSweeps(room: Instance, expected: number)
