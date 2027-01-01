@@ -211,6 +211,8 @@ These updates govern the earlier interview answers and drawings.
 
 34. “Doors also appear to immediately jump open if I approach from certain angles. Don't overcomplicate the doors and just have them open at a consistent rate” Keep residence pocket doors simple. Use constant opening speed independent of angle, proximity and predicted time of arrival. Preserve continuous reversal and hold-open behavior.
 
+35. “When ready, progress with playtests and verify the UI. I noticed already that bed sleep toggle often doesn't switch states, and there is UI overlap on sit and sleep” Correct intermittent sleep state and overlapping actions. Verify repeated Sit, Sleep, wake, exit and re-entry with visible UI evidence in the final Play phase after item 27.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
