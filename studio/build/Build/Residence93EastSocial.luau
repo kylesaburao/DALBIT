@@ -26,7 +26,7 @@ local function breakfast(parent: Instance)
 		A.chair(m, u, v + 1.94 * s, if s == 1 then 180 else 0, 1.08, 0.89, P.TealVelvet)
 		t.round("Plate", 1.045 * s, 0, h, h + 0.022, 0.21, P.Ceramic)
 		for _, j in A.sides do
-			local yaw = -s * (90 + 13 * j)
+			local yaw = s * (90 + 13 * j)
 			A.chair(m, u + s * 1.495, v + j * 0.62, yaw, 0.98, 0.92, P.TealVelvet)
 			t.round("Plate", j * 0.55, s * 0.521, h, h + 0.022, 0.21, P.Ceramic)
 			C.glass(t, j * 0.33, s * 0.755, h)

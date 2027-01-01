@@ -277,6 +277,15 @@ local function places(name: string, n: number)
 end
 places("SupperForTwelve", 12)
 places("Breakfast", 6)
+local breakfast = named.Breakfast
+local centre = breakfast:FindFirstChild("Tulip")
+assert(centre and centre:IsA("BasePart"), "Breakfast pedestal")
+for _, seat in breakfast:GetDescendants() do
+	if seat:IsA("Seat") then
+		local point = seat.CFrame:PointToObjectSpace(centre.Position)
+		assert(point.Z < 0 and math.abs(point.X) < -point.Z, "Breakfast chair faces away from its table")
+	end
+end
 places("AtlasTable", 6)
 places("UpperReadingRoom", 4)
 places(Names.Room.Kitchen, 4)
