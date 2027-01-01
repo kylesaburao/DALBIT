@@ -263,6 +263,22 @@ These updates govern the earlier interview answers and drawings.
 62. “Also add grand hall in third pass scope. Art work, railing, stairs, detailing. There should have also been an automatic heavy/thick sliding door for the elevator on both sides of the elevator corridor.” Detail the retained grand hall and make both corridor end portals automatic using their thick paired leaves and pockets. This supersedes keeping those two portals permanently open. Preserve the six independent car and landing door sets, approaches and lift operation.
 63. “Let me save before play starts” For this delivery, notify the owner once installation and Edit verification finish. Wait for their confirmation of saving before starting Play. This supersedes the automatic start in item 56 for this delivery.
 
+64. “Improve grandhall art.” Improve the pictures themselves with flowing relief, natural figures, drapery and seasonal motifs readable from stairs and floor. Preserve subjects and items 30–31.
+65. “Add sound effects for doors (based on door type).” Follow travel, reversals and stops. Distinguish light, paired, telescoping and heavy corridor doors. Keep house lifts independent.
+66. “Add appropriate ambient sounds in general, and for specific zones.” Use quiet interior room tone and local sources such as water at the spa and garden and working services. Keep bedrooms and library hushed. Supersede item 50 only for apartment ambience. Preserve exterior, restaurant and thunder isolation, voice and deliberate playback.
+67. “Avoid/suppress global illumination lightning flash while inside apartment.” Suppress the strike contribution for the indoor viewer, including entry during a strike. Keep normal weather elsewhere and preserve installed lighting.
+68. “Add automatically moving roombas across the apartment cleaning the floor.” Low autonomous vacuums sweep dry floor in multiple wings. Keep clear of obstacles, stairs, doors and players.
+69. “In the library 2nd floor, change the glass walling to something opaque material - treat it as a private intimate zone.” Use warm opaque wood panels upstairs. Protect seated and standing privacy, access and fall protection.
+70. “Grand hall staircase railing should be continuous. This is not appropriate for a staircase” The screenshot shows rounded wood ends separated at the level to diagonal bend on a continuous base. Join both handrails through turns, landings and balcony transitions.
+71. “Make the glass wall for the pool darker tint.” Darken the pool enclosure only. Keep it translucent.
+72. “Add water object raising physics to the pool water. Not hottubs.” / “Players and loose objects should float” / “If possible, reuse native swimming controls” / “and native water/swimming physics”. Prefer native swimming and buoyancy in the lap pool if the fitted basin can contain it. Check edges, entry and exit. Preserve other basins and unrelated terrain.
+
+For items 64–72 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+The owner confirmed “No test places” and “Push to github is approved.”
+The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
+Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
+Never change `HttpEnabled` or load code over HTTP. No assistant Roblox save or publication.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
