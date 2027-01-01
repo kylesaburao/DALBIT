@@ -7,6 +7,7 @@ local Plan = require("./Residence93Plan")
 local Doors = require("./ResidenceDoorsPlan")
 local Floor = require("./ResidenceFloorsPlan")
 local Rooms = require("./ResidenceRooms")
+local Upper = require("./Residence93StructurePlan")
 local Views = require("./ResidenceShell").views()
 local K, P, M = N.Kit, N.P, N.MetresPerStud
 type Wall = Plan.Wall
@@ -42,8 +43,94 @@ local names = table.freeze({
 	seal = "GlazingSeal",
 })
 local glass, felt, slatted = "Glass", "Acoustic", "Slatted"
+local sealOptions = table.freeze({ decor = true, CastShadow = true })
+
+-- Embed continuous, lapped flashings in the existing solid courses.
+-- A narrow leg fits inside the wall. The wider return starts inside
+-- the slab so the visible head and the glazing aperture are untouched.
+local function perimeter(parent: Instance)
+	local l, level = N.Plan, Rooms.galleryCeiling
+	local function collar(name: string, outline: Rooms.Polygon, inset: number, width: number, lo: number, hi: number)
+		local path = {}
+		local bevel = inset * (math.sqrt(2) - 1)
+		for _, p in outline do
+			local u = p[1] - math.sign(p[1]) * (if math.abs(p[1]) == outline[3][1] then inset else bevel)
+			local v = p[2] - math.sign(p[2]) * (if math.abs(p[2]) == outline[5][2] then inset else bevel)
+			local x, y = N.xyz(u, v, 0)
+			table.insert(path, { x, y })
+		end
+		local _, _, z0 = N.xyz(0, 0, lo)
+		local _, _, z1 = N.xyz(0, 0, hi)
+		local section = { across = width / M, z0 = z0, z1 = z1 }
+		K.run(parent, name, path, section, P.Fin, { closed = true, decor = true, CastShadow = true })
+	end
+	local band = l.HallWall
+	local top = (Upper.roof + K.Residence.ShellTop) / 2
+	local foot = level - band / 2
+	for _, w in Views do
+		assert(w.head < foot, "Residence93Architecture: head above shell flashing")
+	end
+	collar("ShellUpstand", Rooms.innerGlass, Rooms.wall / 2, Rooms.wall - 2 * trim, foot, top)
+	collar("ShellLap", Rooms.innerGlass, band / 2 + trim, band, level + trim, top - trim)
+	collar("HallUpstand", l.Hall, band / 2, band - 2 * trim, foot, top)
+	collar("HallLap", l.Hall, 0, band, level + trim, top - trim)
+	collar("HallCrown", l.Hall, band / 2, band - 2 * trim, l.Ceiling - band / 2, (l.Ceiling + l.RoofTop) / 2)
+end
 local function uv(w: Wall, x: number, y: number): (number, number)
 	return if w.alongV then w.at - y else x, if w.alongV then x else w.at + y
+end
+
+-- Only lap solid heads. End over the cheek of a permanent opening,
+-- and omit any part opposite an upper gallery or the pool recess.
+local function wallSeal(parent: Instance, w: Wall, first: number, last: number)
+	local radius = w.depth / 4
+	local function span(lo: number, hi: number)
+		if hi - lo > tolerance then
+			local u, v = uv(w, (lo + hi) / 2, 0)
+			N.boxAt(
+				parent,
+				"CrownLap",
+				u,
+				v,
+				w.top + shadow,
+				hi - lo,
+				2 * radius,
+				4 * shadow,
+				if w.alongV then 90 else 0,
+				P.Fin,
+				sealOptions
+			)
+		end
+	end
+	local intervals = { { first, last } }
+	local function omit(u0: number, v0: number, u1: number, v1: number)
+		local a, b = if w.alongV then u0 else v0, if w.alongV then u1 else v1
+		if w.at + radius <= a or w.at - radius >= b then
+			return
+		end
+		local from, to = if w.alongV then v0 else u0, if w.alongV then v1 else u1
+		local keep = {}
+		for _, interval in intervals do
+			local lo, hi = interval[1], interval[2]
+			if lo < from then
+				table.insert(keep, { lo, math.min(hi, from) })
+			end
+			if hi > to then
+				table.insert(keep, { math.max(lo, to), hi })
+			end
+		end
+		intervals = keep
+	end
+	if w.top == Rooms.galleryCeiling then
+		local pool = Rooms.byId.W01
+		omit(pool.u0, pool.v0, pool.u1, pool.v1)
+		for _, r in Upper.cuts do
+			omit(r[1], r[2], r[3], r[4])
+		end
+	end
+	for _, pair in intervals do
+		span(pair[1], pair[2])
+	end
 end
 
 -- An abutment vector follows the adjacent face at the chamfer. Shorten
@@ -250,9 +337,12 @@ local function glazing(parent: Instance, w: Wall)
 	end
 end
 local function build(parent: Instance)
+	local seals, finish = K.chunk("RoofJunctions")
+	perimeter(seals)
 	for _, w in Plan.walls do
 		local panel, flush = K.chunk(w.name)
 		local cursor = w.lo
+		local start = w.lo + math.abs(w.startSlope) * w.depth / 4
 		for _, d in w.doors do
 			local lo, hi = Plan.recess(d)
 			assert(
@@ -261,11 +351,17 @@ local function build(parent: Instance)
 			)
 			fixed(panel, w, cursor, lo)
 			portal(panel, w, d, lo, hi)
+			if d.leaves == 0 then
+				wallSeal(seals, w, start, lo)
+				start = hi
+			end
 			cursor = hi
 		end
 		fixed(panel, w, cursor, w.hi)
+		wallSeal(seals, w, start, w.hi - math.abs(w.endSlope) * w.depth / 4)
 		glazing(panel, w)
 		K.structural(flush(parent))
 	end
+	K.structural(finish(parent))
 end
 return table.freeze({ build = build })

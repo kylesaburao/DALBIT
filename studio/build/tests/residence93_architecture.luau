@@ -18,11 +18,13 @@ local Names = require("../Build/Residence93Names")
 local Motion = require("../Build/ResidenceDoorsPlan")
 local Floors = require("../Build/ResidenceFloorsPlan")
 local Rooms = require("../Build/ResidenceRooms")
+local Upper = require("../Build/Residence93StructurePlan")
 local Ceiling = require("../Build/Residence93FinishesCeiling")
 local modules: { [string]: unknown } = {
 	ResidenceNative = N,
 	Residence93Form = Form,
 	Residence93Plan = Plan,
+	Residence93StructurePlan = Upper,
 	Residence93FinishesPlan = require("../Build/Residence93FinishesPlan"),
 	Residence93Names = Names,
 	ResidenceDoorsPlan = Motion,
@@ -213,7 +215,44 @@ for _, w in Plan.walls do
 	end
 end
 assert(next(stops) == nil, "missing glazing seal")
-assert(#moving:GetChildren() == portalCount and #walls:GetChildren() == #Plan.walls, "extra assembly")
+local function checkSeals()
+	local group = assert(walls:FindFirstChild("RoofJunctions"))
+	local count: { [string]: number } = {}
+	local interior = 0
+	for _, p in group:GetChildren() do
+		assert(p:IsA("BasePart") and p.Locked and p.Anchored and p:GetAttribute(K.STRUCTURAL), p.Name)
+		assert(p.CastShadow and p.Transparency == 0 and not p.CanCollide, p.Name .. " concealed shadow")
+		if string.find(p.Name, "Corner") then
+			continue
+		end
+		local h = N.cf(0, 0, 0):PointToObjectSpace(p.Position).Y * scale
+		local lo, hi = h - p.Size.Y * scale / 2, h + p.Size.Y * scale / 2
+		if p.Name == "CrownLap" then
+			local top = if h > Upper.roof
+				then Upper.roof
+				elseif h > Rooms.galleryCeiling then Rooms.galleryCeiling
+				else Plan.rooms.Sauna.ceiling
+			assert(lo < top and hi > top and lo >= top - K.Detail.BRASS_LINE_D * scale, p.Name .. " at " .. tostring(h))
+			interior += 1
+			continue
+		end
+		count[p.Name] = (count[p.Name] or 0) + 1
+		if p.Name == "HallCrown" then
+			assert(lo < N.Plan.Ceiling and hi > N.Plan.Ceiling and hi < N.Plan.RoofTop, p.Name)
+		else
+			assert(lo > K.Residence.EastHead and hi > Upper.roof and hi < K.Residence.ShellTop, p.Name)
+			assert((lo < Rooms.galleryCeiling) == (string.find(p.Name, "Upstand") ~= nil), p.Name)
+		end
+	end
+	for _, name in { "ShellUpstand", "ShellLap", "HallUpstand", "HallLap", "HallCrown" } do
+		assert(count[name] == #N.Plan.Hall, name .. " incomplete octagon")
+	end
+	assert(interior >= #Plan.walls, "missing partition laps")
+	total += #group:GetChildren()
+	print(interior, "interior head laps", #group:GetChildren() - interior, "perimeter parts")
+end
+checkSeals()
+assert(#moving:GetChildren() == portalCount and #walls:GetChildren() == #Plan.walls + 1, "extra assembly")
 assert(attenuated == 4, "music room attenuation")
 print(
 	"PASS residence93 architecture",
