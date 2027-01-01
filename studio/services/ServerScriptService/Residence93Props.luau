@@ -45,23 +45,31 @@ local function attach(
 	if kind == D.Sleeve then
 		-- Grip the lower inside edge, with the print facing out.
 		offset *= CFrame.new((if left then -1 else 1) * copy.Size.X / 3, copy.Size.Y / 3, -copy.Size.Z / 2)
+	elseif kind == D.Glass then
+		-- A turned vessel has local X up. An upright routed cup can have local
+		-- Y up instead. Read the authored axis before moving the entire setting.
+		local up = target.CFrame:VectorToObjectSpace(Vector3.yAxis)
+		offset *= CFrame.Angles(0, 0, math.atan2(up.X, up.Y))
 	elseif copy:IsA("Part") and copy.Shape == Enum.PartType.Cylinder then
 		offset *= CFrame.Angles(0, 0, math.pi / 2)
 	end
 	copy.CFrame = hand.CFrame * offset
-	if Shared.Rules.loan(kind) then
-		for _, ref in target:GetChildren() do
-			if ref:IsA("ObjectValue") and ref.Name == N.Ref.Detail then
-				local detail = ref.Value
-				if detail ~= nil and detail:IsA("BasePart") and detail.Parent == target.Parent then
-					local piece = cleanCopy(detail)
-					piece.CFrame = copy.CFrame * target.CFrame:ToObjectSpace(detail.CFrame)
-					weld(copy, piece, GRIP)
-					piece.Parent = copy
+	local loan = Shared.Rules.loan(kind)
+	for _, ref in target:GetChildren() do
+		if ref:IsA("ObjectValue") and ref.Name == N.Ref.Detail then
+			local detail = ref.Value
+			if detail ~= nil and detail:IsA("BasePart") and detail.Parent == target.Parent then
+				local piece = cleanCopy(detail)
+				piece.CFrame = copy.CFrame * target.CFrame:ToObjectSpace(detail.CFrame)
+				weld(copy, piece, GRIP)
+				piece.Parent = copy
+				if loan then
 					borrow(scope, detail)
 				end
 			end
 		end
+	end
+	if loan then
 		borrow(scope, target)
 	end
 	weld(hand, copy, GRIP)

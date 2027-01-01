@@ -70,12 +70,12 @@ local shelfModel = Mock.new("Model")
 local body, hand = Mock.new("Model"), part()
 local frame = Mock.load("return CFrame.new", "Location", {})
 hand.CFrame = frame(2, 1, 0)
-local function portable(height: number)
-	local original = part()
+local function portable(height: number, class: string?)
+	local original = Mock.new(class or "Part")
 	original.Parent = shelfModel
 	original.CFrame = frame(0, height, 0)
 	original.Clone = function()
-		local piece = part()
+		local piece = Mock.new(class or "Part")
 		piece.ClearAllChildren = function() end
 		piece:AddTag(Tag.Device)
 		piece:SetAttribute(A.Kind, N.Device.Mic)
@@ -100,6 +100,22 @@ for _, kind: N.Device in { N.Device.Mic, N.Device.Sleeve } :: { N.Device } do
 		copy.Parent == nil and grip.Transparency == 0 and collar.Transparency == 0 and head.Transparency == 0.3,
 		"return complete prop"
 	)
+end
+
+for _, angle in { 0, math.pi / 2, -math.pi / 2 } do
+	local cup, foot, trim = portable(0, "UnionOperation"), portable(-0.5), portable(0.5)
+	cup.CFrame = engine.turn(0, 0, angle)
+	R.prop(cup, { foot, trim })
+	local held = Scope.new()
+	local copy = props.attach(held, body, hand, cup, N.Device.Glass, false, frame(0, 0, 0), function() end)
+	assert(copy:IsA("UnionOperation") and #copy:GetChildren() == 2, "portable CSG setting")
+	local top = copy:GetChildren()[2]
+	assert(
+		math.abs(top.Position.Y - copy.Position.Y - 0.5) < 1e-5,
+		"keep trim above the bowl regardless of local up axis"
+	)
+	assert(cup.Transparency == 0 and foot.Transparency == 0 and trim.Transparency == 0, "glassware remains stocked")
+	held:clean()
 end
 
 local clock = 123
