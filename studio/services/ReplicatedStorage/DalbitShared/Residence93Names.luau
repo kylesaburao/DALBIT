@@ -25,6 +25,7 @@ export type Device =
 export type Deck = "Cue" | "Sync" | "Loop" | "Fader"
 export type Action = Pose | Slide | Control | Device | Deck
 local Names = {
+	CurtainStack = 0.12, -- folded share of full horizontal travel, authored open
 	Tag = table.freeze({
 		Button = "ResidenceButton",
 		Device = "ResidenceDevice",

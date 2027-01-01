@@ -11,6 +11,7 @@ export type Device = Names.Device
 export type Deck = Names.Deck
 
 local R = {
+	CurtainStack = Names.CurtainStack,
 	Pose = Names.Pose,
 	Slide = Names.Slide,
 	Control = Names.Control,
