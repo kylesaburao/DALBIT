@@ -42,31 +42,15 @@ local function build(parent: Instance): Folder
 	end)
 end
 
-local function total(rows: string): string
-	return assert(string.match(rows, "(%(total%) count %d+ checksum %d+)\n$"), "Residence93: snapshot format")
-end
 local function origin(): CFrame
 	return require("../BuildingFrame").cframe(K.Building, K.Y0) * N.cf(0, 0, 0)
 end
 
-local function edit(root: Instance)
-	local service = game:GetService("RunService")
-	assert(service:IsStudio() and not service:IsRunning(), "Residence93: Edit only")
-	Survey.target(root)
-end
-local function storage(root: Instance, backup: Folder)
-	edit(root)
-	assert(
-		backup:IsA("Folder") and backup.Parent == game:GetService("ServerStorage"),
-		"Residence93: ServerStorage backup required"
-	)
-end
-
 local function preflight(root: Instance): string
-	edit(root)
+	Survey.edit(root)
 	local rows = Snapshot.rows(root, false)
 	task.wait()
-	edit(root)
+	Survey.edit(root)
 	Survey.inspect(root, origin())
 	Survey.signature(root)
 	return rows
@@ -79,7 +63,7 @@ export type Prepared = {
 }
 local function prepare(root: Instance, before: string): Prepared
 	local baseline = preflight(root)
-	assert(total(baseline) == before, "Residence93: stale writer total")
+	assert(Survey.total(baseline) == before, "Residence93: stale writer total")
 	local old = Survey.inspect(root, origin())
 	local changed: { [Instance]: Instance } = {}
 	for _, member in old.removed do
@@ -114,14 +98,14 @@ local function prepare(root: Instance, before: string): Prepared
 		Survey.west(old.floor, origin())
 		Survey.inventory(root)
 		local installed = Snapshot.rows(root, false)
-		assert(total(installed) == after, "Residence93: unexpected installed geometry")
+		assert(Survey.total(installed) == after, "Residence93: unexpected installed geometry")
 		return installed
 	end
 	local function commit(backup: Folder): string
 		-- The detached preview is complete. Allow one final frame before
 		-- validating and exchanging the installed members without a yield.
 		task.wait()
-		storage(root, backup)
+		Survey.storage(root, backup)
 		local current = Survey.inspect(root, origin())
 		for _, item in current.removed do
 			assert(item.Parent ~= nil and item.Parent == changed[item], "Residence93: altered original " .. item.Name)
@@ -139,10 +123,10 @@ local function install(root: Instance, backup: Folder, before: string): string
 	return prepare(root, before).install(backup)
 end
 local function restore(root: Instance, backup: Folder): string
-	storage(root, backup)
+	Survey.storage(root, backup)
 	local before = Swap.restore(root, backup)
 	local rows = preflight(root)
-	assert(total(rows) == before, "Residence93: restored snapshot differs")
+	assert(Survey.total(rows) == before, "Residence93: restored snapshot differs")
 	return rows
 end
 return table.freeze({ build = build, preflight = preflight, prepare = prepare, install = install, restore = restore })

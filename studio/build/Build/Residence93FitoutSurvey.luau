@@ -151,6 +151,25 @@ local function target(residence: Instance)
 	local home = one(workspace, K.WorldRoots.Dalbit)
 	assert(one(home, K.Residence.Root) == residence, "Residence93: wrong apartment")
 end
+
+local function total(rows: string): string
+	return assert(string.match(rows, "(%(total%) count %d+ checksum %d+)\n$"), "Residence93: snapshot format")
+end
+
+local function edit(root: Instance)
+	local service = game:GetService("RunService")
+	assert(service:IsStudio() and not service:IsRunning(), "Residence93: Edit only")
+	target(root)
+end
+
+local function storage(root: Instance, backup: Folder)
+	edit(root)
+	assert(
+		backup:IsA("Folder") and backup.Parent == game:GetService("ServerStorage"),
+		"Residence93: ServerStorage backup required"
+	)
+end
+
 local function checkBaseline(residence: Instance)
 	assert(residence.Name == K.Residence.Root and residence:IsA("Folder"), "Residence93: wrong target")
 	local seen = 0
@@ -321,7 +340,11 @@ end
 
 -- Project the final total without creating a second apartment. Include
 -- individual parts that sit directly under retained frame models.
-local function forecast(root: Instance, stage: Instance, old: Survey): (string, { [Instance]: Instance })
+local function forecast(
+	root: Instance,
+	stage: Instance,
+	old: { removed: { Instance } }
+): (string, { [Instance]: Instance })
 	local omitted: { [Instance]: boolean } = {}
 	for _, node in old.removed do
 		omitted[node] = true
@@ -351,6 +374,9 @@ end
 
 return table.freeze({
 	one = one,
+	total = total,
+	edit = edit,
+	storage = storage,
 	forecast = forecast,
 	target = target,
 	signature = signature,
