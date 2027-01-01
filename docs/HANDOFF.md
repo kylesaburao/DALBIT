@@ -17,13 +17,13 @@ place's `Workspace.README`.
 ## Current state
 
 - [Brief 93](prompts/93-residence-detail.md#latest-owner-direction)
-  is installed in MOONLIGHT Edit through the receiving insert at
-  `ada4fe330`. The six house lifts serve
+  is installed in MOONLIGHT Edit through the fitted planting, wardrobe
+  lamps and spa water at `3f35bfe7e`. The six house lifts serve
   **167 Private Residence 1**. Keep all [recovery journals](builders/b1.md)
   in order. Never repeat the [initial installation](detail-notes/93/install.md).
-  Under item 56 the director can start a fresh Play check after installation
-  and Edit verification. Stop Play afterwards. Leave saving and publication
-  to the owner.
+  The [builder record](builders/b1.md) covers the first Play and all
+  108 threshold views. Item 56 authorizes Play after Edit verification.
+  Stop Play afterwards. Leave saving and publication to the owner.
 - [Brief 91](prompts/91-data-centre.md) adds the GUST data centre as a
   Building system. The [builder record](builders/b1.md) tracks the candidate
   and verification. The [passenger checklist](detail-notes/91-lifts-play.md)

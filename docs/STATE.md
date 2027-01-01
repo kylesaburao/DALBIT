@@ -4,7 +4,7 @@ Open when you need detail on what a phase built, where it lives, or the
 numbers it was gated at. Each phase's status and review verdict are in [`ROADMAP.md`](ROADMAP.md); the
 design is in the place's `Workspace.README` (sections cited as §).
 
-## Private Residence 1, 31 December 2026
+## Private Residence 1, 1 January 2027
 
 [Brief 93](prompts/93-residence-detail.md) connects four galleries by a
 ring around the grand hall. Five suites share the floor with a library,
@@ -12,12 +12,15 @@ two studios, a conservatory, kitchens, dining, screened entertainment
 rooms and a spa. The garden walkway, reading gallery and private retreat
 sit under the retained roof. The lap pool, hot tub and plunge occupy
 local recesses. The [builder record](builders/b1.md) separates offline
-checks, Edit measurements and outstanding Play checks.
+checks, installed measurements, the 108 eye-level views and Play evidence.
 
 The house lifts use **167** for the existing landing. The separate
 ride correction carries the view and car door motion in the cabin frame.
-The passenger view, interactions, effects, mirror simulation, sound and
-runtime performance require Play after installation and Edit verification.
+The first Play run reached the apartment using the test destination and
+checked bedroom controls, shower spray, the gym bench, listening-room
+coverage, karaoke and the garden. It left the passenger ride unverified.
+The near mirror showed a moving replica. The view did not establish its
+likeness. Audio measurements cover signal routing only.
 
 ## GUST data centre, 28 December 2026
 
@@ -148,9 +151,9 @@ wall. See the [route and fit checks](builders/b1.md).
 
 ## The live numbers
 
-- **Residence** in MOONLIGHT Edit at `ada4fe330` holds 86,156 anchored
-  parts, 29,813 locks, 371 seats and 606 lights. Two reads matched
-  86,762 world rows and checksum 352047745. See [b1](builders/b1.md)
+- **Residence** in MOONLIGHT Edit at `3f35bfe7e` holds 86,183 anchored
+  parts, 29,813 locks, 371 seats and 615 lights. Two reads matched
+  86,798 world rows and checksum 468372688. See [b1](builders/b1.md)
   for group totals, the recovery journals and TexturePack warnings.
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
   `Workspace.DalbitSeoul.Towers` holds 95,612 parts, all structural,
@@ -176,9 +179,9 @@ wall. See the [route and fit checks](builders/b1.md).
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place** after the Brief 93 installation projects to 581,688
-  active parts. Adding 97,254 archived parts matches the observed
-  `Stats.PrimitivesCount` of 678,942. Only the apartment had an exact
+- **Whole place** after the Brief 93 installation projects to 581,715
+  active parts. Adding 98,617 archived parts matches the observed
+  `Stats.PrimitivesCount` of 680,332. Only the apartment had an exact
   BasePart census in this turn.
   MOONLIGHT Edit after the Brief 91 Building graft measured 487,408
   Workspace parts excluding Terrain. This matches the
