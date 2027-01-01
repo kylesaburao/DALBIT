@@ -64,7 +64,7 @@ R.press(left, D.Deck, 25, nil)
 R.press(left, B.Sync, 26, nil)
 assert(not left.active and not left.synced, "no partner cannot autostart deck")
 for _, action: N.Device in
-	{ D.TV, D.Cinema, D.Karaoke, D.Vinyl, D.Shower, D.Bidet, D.Jet, D.Wok, D.Laundry, D.Mic, D.Piano } :: { N.Device }
+	{ D.TV, D.Cinema, D.Karaoke, D.Vinyl, D.Shower, D.Jet, D.Wok, D.Laundry, D.Mic, D.Piano } :: { N.Device }
 do
 	local mine, theirs = R.device(), R.device()
 	R.press(mine, action, 5, nil)

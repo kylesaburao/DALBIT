@@ -83,7 +83,7 @@ end)
 assert(bound == 1, "one installed lamp")
 local fitting = child(home, "Model", "Fitting")
 local button = child(fitting, "Part", "Button")
-button:SetAttribute(N.Attr.Kind, N.Device.TV)
+button:SetAttribute(N.Attr.Kind, N.Device.Shower)
 local point = child(button, "Attachment", "Position")
 local ref = child(button, "ObjectValue", N.Ref.Target)
 local wall = child(home, "Part", "Lining")
@@ -109,7 +109,7 @@ assert(not available(), "target absent")
 ref.Value = installed
 assert(available(), "target streamed")
 obstacle = wall
-assert(not available(), "a hidden bidet cannot steal focus through the powder-room wall")
+assert(not available(), "a hidden shower control cannot steal focus through the powder-room wall")
 obstacle = housing
 assert(available(), "fitting housing is part of the control")
 obstacle = nil

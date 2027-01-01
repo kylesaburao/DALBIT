@@ -166,7 +166,25 @@ end
 local volume, master = control(room, N.Control.Volume)
 local dim = control(room, N.Control.Brightness)
 local all = control(N.Room.Gallery, N.Control.Central)
+local old = part()
+old:SetAttribute(A.Kind, "Bidet")
+old:AddTag(Tag.Device)
+circuits.register(home, old, room)
 home.start()
+assert(
+	not Rules.button(old:GetAttribute(A.Kind))
+		and old:GetAttribute(A.Active) == nil
+		and old:GetAttribute(A.Volume) == nil,
+	"retired wash stamps cannot create a prompt or an output"
+)
+assert(
+	Rules.button(N.Device.Shower)
+		and Rules.button(N.Control.Scene)
+		and Rules.button(N.Deck.Cue)
+		and Rules.button(N.Slide.Cabinet),
+	"other bindings remain valid"
+)
+
 assert(screenA:GetAttribute(A.Active) == false and spindle:GetAttribute(A.Active) == false, "idle until use")
 sing()
 assert(screenA:GetAttribute(A.Start) == clock and screenB:GetAttribute(A.Start) == clock, "paired displays")

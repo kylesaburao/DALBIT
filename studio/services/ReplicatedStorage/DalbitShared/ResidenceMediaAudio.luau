@@ -30,7 +30,6 @@ local EFFECT = table.freeze({
 	[CITY] = { key = TRAFFIC, roll = Z.City, level = 0.3 },
 	[WATER] = { key = STREAM, roll = Z.Water, level = 0.22 },
 	[D.Jet] = { key = STREAM, roll = Z.Fire, level = 0.18 },
-	[D.Bidet] = { key = STREAM, roll = Z.Record, level = 0.28 },
 	[D.Shower] = { key = STREAM, roll = Z.Fire, level = 0.8 },
 	[D.TV] = { key = STREAM, roll = Z.Umbra, level = 0.6 },
 	[D.Fire] = { key = FIRE, roll = Z.Fire, level = 1 },

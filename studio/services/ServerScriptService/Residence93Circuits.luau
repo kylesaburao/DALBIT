@@ -9,7 +9,6 @@ local MEDIA = table.freeze({ [D.Deck] = true, [D.Vinyl] = true } :: { [string]: 
 local TEXT = table.freeze({
 	[D.Jet] = "JET",
 	[D.Shower] = "SHOWER",
-	[D.Bidet] = "BIDET",
 	[D.Fire] = "HEARTH",
 	[D.Wok] = "WOK",
 	[D.Laundry] = "LAUNDRY",
@@ -30,7 +29,6 @@ local TEXT = table.freeze({
 	[B.Loop] = "LOOP",
 } :: { [string]: string })
 local CYCLE = table.freeze({
-	[D.Bidet] = 5,
 	[D.Laundry] = 30,
 	[D.Shower] = 120,
 	[D.Wok] = 45,
@@ -216,8 +214,10 @@ local function register(circuits: Circuits, inst: Instance, key: string)
 	if inst:HasTag(N.Tag.Device) and inst:IsA("BasePart") then
 		local name = inst:GetAttribute(A.Kind)
 		assert(type(name) == "string", "Residence93Circuits: missing device")
-		local kind: Shared.Device = Rules.Kinds.device[name]
-		assert(kind ~= nil, "Residence93Circuits: device kind missing")
+		local kind: Shared.Device? = Rules.Kinds.device[name]
+		if kind == nil then
+			return
+		end
 		zone.outputs[inst] = { kind = kind, state = Rules.device(), controls = {} }
 		table.insert(zone.ambience, inst)
 	elseif inst:HasTag(N.Tag.Water) then

@@ -78,6 +78,9 @@ local function bind(
 )
 	local kind = button:GetAttribute(A.Kind)
 	assert(type(kind) == "string", "Residence93: button has no action")
+	if not Rules.button(kind) then
+		return
+	end
 	local key = button:GetAttribute(A.Room)
 	local ref = button:FindFirstChild(N.Ref.Target)
 	local target = if ref ~= nil and ref:IsA("ObjectValue") then ref.Value else nil

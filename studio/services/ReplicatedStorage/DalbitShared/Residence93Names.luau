@@ -7,7 +7,6 @@ export type Slide = "Wardrobe" | "Drawer" | "Cabinet" | "Sheer" | "Blackout" | "
 export type Control = "Scene" | "Brightness" | "Central" | "Volume"
 export type Device =
 	"Jet"
-	| "Bidet"
 	| "Shower"
 	| "Fire"
 	| "TV"
@@ -150,7 +149,6 @@ local Names = {
 	}),
 	Device = table.freeze({
 		Jet = "Jet" :: "Jet",
-		Bidet = "Bidet" :: "Bidet",
 		Shower = "Shower" :: "Shower",
 		Fire = "Fire" :: "Fire",
 		TV = "TV" :: "TV",

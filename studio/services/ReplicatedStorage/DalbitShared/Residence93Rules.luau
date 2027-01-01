@@ -165,6 +165,12 @@ Rules.Kinds = table.freeze({
 	slide = table.freeze(slideKeys),
 })
 
+-- A saved fitting can carry a retired stamp until the next rebuild.
+-- Do not create a prompt, trigger or output state for an unknown kind.
+function Rules.button(kind: string): boolean
+	return deviceKeys[kind] ~= nil or deckKeys[kind] ~= nil or controlKeys[kind] ~= nil or slideKeys[kind] ~= nil
+end
+
 -- One signed start time represents both direction and current travel.
 -- Epochs are server seconds. Zero means the authored, stationary pose.
 local CLOTH_TIME = 1.6
