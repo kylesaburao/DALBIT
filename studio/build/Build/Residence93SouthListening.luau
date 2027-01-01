@@ -45,8 +45,10 @@ local function wave(parent: Instance)
 			local f = i / count
 			table.insert(
 				points,
-				{ at = start.at + (dest - start.at) * f, rise = start.rise
-					+ (z - underside - start.rise) * (1 - math.cos(math.pi * f)) / 2 }
+				{
+					at = start.at + (dest - start.at) * f,
+					rise = start.rise + (z - underside - start.rise) * (1 - math.cos(math.pi * f)) / 2,
+				}
 			)
 		end
 	end

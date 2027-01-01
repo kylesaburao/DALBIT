@@ -285,7 +285,15 @@ local function board(parent: Instance, u: number, v: number, h: number)
 			t.round("Reserve", x, y, h + 0.014, h + 0.078, r - 0.015, P.Ceramic)
 			for i = 1, 8 do
 				local angle = math.pi * i / 4
-				t.round("Counter", x + 0.077 * math.cos(angle), y + 0.077 * math.sin(angle), h + 0.078, h + 0.1, 0.022, P.Ceramic)
+				t.round(
+					"Counter",
+					x + 0.077 * math.cos(angle),
+					y + 0.077 * math.sin(angle),
+					h + 0.078,
+					h + 0.1,
+					0.022,
+					P.Ceramic
+				)
 			end
 		end
 	end
