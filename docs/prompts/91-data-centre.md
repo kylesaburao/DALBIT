@@ -389,3 +389,5 @@ initial trial and do not certify subsequent corrections.
     separately and distinguish offline counts from measured frame times.
     Coordinate with the director for MOONLIGHT. Keep HttpEnabled unchanged
     and never load code over HTTP.
+
+44. “Make the path finding and walking of all the robots more efficient. They should not be walking to waypoints, stopping, rotating in place, then resuming.” Carry movement through intermediate points and blend heading along the route. Keep genuine inspection stops, target alignment, clearances and work variation. See also Brief 93 item 124. MOONLIGHT only. Never change HttpEnabled or load code over HTTP.
