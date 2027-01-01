@@ -74,7 +74,7 @@ local function bottles(parent: Instance)
 			if i % 2 == 0 then
 				local x = centre + a + 0.159
 				Form.bowl(m, "Decanter", x, y, 0.148, 0.148, h, h + 0.201, 0, 0.067, 0.01, P.Crystal, TRIM)
-				N.cylinder(m, "Spirit", x, y, h + 0.011, h + 0.118, 0.058, P.BrownGlass, TRIM)
+				N.cylinder(m, "Spirit", x, y, h + 0.011, h + 0.118, 0.058, N.Kit.Finish.BarBrown, TRIM)
 				N.cylinder(m, "Shoulder", x, y, h + 0.201, h + 0.223, 0.063, P.Crystal, TRIM)
 				Form.rim(m, "Neck", x, y, 0.064, 0.064, h + 0.223, h + 0.255, 0, 0.032, 0.009, P.Brass, TRIM)
 				Fit.bead(m, "Stopper", x, y, h + 0.274, 0.03, P.Crystal)

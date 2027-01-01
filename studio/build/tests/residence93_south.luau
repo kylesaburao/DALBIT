@@ -177,6 +177,51 @@ local function devices(m: Instance, key: string, n: number)
 	end
 	return out
 end
+-- Check the same wine bay as East in addition to every stored vessel
+-- in the three south cabinet groups. Opaque champagne glass must be
+-- distinguishable from served, clear tableware.
+local function glassCases()
+	local c = deps.Residence93EastCabinets
+	local shelf = c.case(Mock.new("Folder"), 24.49, -7.02, -90, 5.65, 0.86, 2.47, c.Stock.Wine)
+	local n = count(shelf, "Bottle")
+	assert(
+		n > 0
+			and n == count(shelf, "Shoulder")
+			and n == count(shelf, "Neck")
+			and n == count(shelf, "Cork")
+			and n == count(shelf, "Label"),
+		"complete bottle shells"
+	)
+	local function opaque(model: Instance)
+		for _, p in model:GetDescendants() do
+			if
+				p:IsA("BasePart")
+				and (
+					p.Name == "Bottle"
+					or p.Name == "Shoulder"
+					or p.Name == "Neck"
+					or p.Name == "Goblet"
+					or p.Name == "Stem"
+					or p.Name == "Lip"
+					or p.Name == "Jar"
+				)
+			then
+				assert(p.Transparency == 0, p:GetFullName() .. " hidden by glazing")
+			end
+		end
+	end
+	opaque(shelf)
+	local spirits = find(bar, "Spirits")
+	for _, room in { spirits, cinema, booth } do
+		local glasses = find(room, c.Stock.Glass)
+		assert(count(glasses, "Goblet") > 0, "stocked case")
+		opaque(glasses)
+	end
+	opaque(find(spirits, c.Stock.Chilled))
+	assert(part(tagged(bar, T.Device, Names.Device.Glass)[1]).Transparency > 0, "clear served goblet")
+	print("Wine case", n, "opaque bottles")
+end
+glassCases()
 devices(bar, Names.Device.Glass, 1)
 devices(bar, Names.Device.Mix, 1)
 devices(piano, Names.Device.Piano, 1)

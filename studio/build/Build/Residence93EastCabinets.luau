@@ -23,21 +23,30 @@ local Stock = table.freeze({
 export type Stock = string
 local C = { Stock = Stock }
 
+-- Glass panes suppress translucent parts behind them. Use the same
+-- opaque casts as the glass-sided bar, retaining each bottle's tint.
+local finishes = N.Kit.Finish
 function C.bottle(t: A.Frame, x: number, y: number, h: number, finish: N.Finish)
-	t.round("Bottle", x, y, h, h + 0.19, 0.056, finish)
+	local glaze = if finish == P.SojuGlass
+		then finishes.BarSoju
+		elseif finish == P.BrownGlass then finishes.BarBrown
+		else finishes.BarIce
+	t.round("Bottle", x, y, h, h + 0.19, 0.056, glaze)
 	local a, b = t.point(x, y)
 	Form.rim(t.model, "Label", a, b, 0.116, 0.116, h + 0.058, h + 0.147, t.yaw, 0.058, 0.003, P.Ceramic)
-	t.round("Shoulder", x, y, h + 0.134, h + 0.246, 0.056, finish).Shape = Enum.PartType.Ball
-	t.round("Neck", x, y, h + 0.241, h + 0.31, 0.021, finish)
+	t.round("Shoulder", x, y, h + 0.134, h + 0.246, 0.056, glaze).Shape = Enum.PartType.Ball
+	t.round("Neck", x, y, h + 0.241, h + 0.31, 0.021, glaze)
 	t.round("Cork", x, y, h + 0.31, h + 0.327, 0.023, P.Fin)
 end
 
 local function goblet(t: A.Frame, x: number, y: number, h: number, served: boolean): BasePart
-	local foot = t.round("Foot", x, y, h, h + 0.012, 0.049, P.Glass)
-	local stem = t.round("Stem", x, y, h + 0.012, h + 0.098, 0.009, P.Crystal)
+	-- The glass served on an open counter remains clear.
+	local stock = if served then P.Crystal else finishes.BarIce
+	local foot = t.round("Foot", x, y, h, h + 0.012, 0.049, if served then P.Glass else stock)
+	local stem = t.round("Stem", x, y, h + 0.012, h + 0.098, 0.009, stock)
 	local a, b = t.point(x, y)
-	local body = Form.bowl(t.model, "Goblet", a, b, 0.116, 0.116, h + 0.098, h + 0.206, t.yaw, 0.058, 0.005, P.Crystal)
-	local ring = Form.rim(t.model, "Lip", a, b, 0.116, 0.116, h + 0.206, h + 0.211, t.yaw, 0.058, 0.005, P.Crystal)
+	local body = Form.bowl(t.model, "Goblet", a, b, 0.116, 0.116, h + 0.098, h + 0.206, t.yaw, 0.058, 0.005, stock)
+	local ring = Form.rim(t.model, "Lip", a, b, 0.116, 0.116, h + 0.206, h + 0.211, t.yaw, 0.058, 0.005, stock)
 	if served then
 		R.prop(body, { foot, stem, ring })
 	end
@@ -127,7 +136,8 @@ local function stockRow(t: A.Frame, x: number, w: number, d: number, z: number, 
 				local h = if (i + index) % 2 == 0 then 0.195 else 0.242
 				t.round("Fill", dx, 0, z + 0.004, z + h - 0.012, 0.065, if i % 2 == 0 then P.Greens else P.Oak)
 				local a, b = t.point(dx, 0)
-				Form.bowl(t.model, "Jar", a, b, 0.136, 0.136, z, z + h, t.yaw, 0.068, 0.003, P.Glass)
+				local body = if i % 2 == 0 then finishes.BarSoju else finishes.BarBrown
+				Form.bowl(t.model, "Jar", a, b, 0.136, 0.136, z, z + h, t.yaw, 0.068, 0.003, body)
 				t.round(
 					"Lid",
 					dx,
