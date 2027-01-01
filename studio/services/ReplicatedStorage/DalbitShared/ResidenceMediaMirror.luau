@@ -21,6 +21,7 @@ local NAME = table.freeze({ GUI = "Reflection", Body = "Dressing", Room = "Room"
 local Mirror = {}
 
 type Copies = { [BasePart]: BasePart }
+type Scenery = { [BasePart]: { proxy: BasePart, source: CFrame } }
 type Glass = { part: BasePart, frame: CFrame, root: Instance, rays: RaycastParams }
 type Scene = { glass: Glass, avatar: Model, scope: Scope.Scope }
 export type Controller = {
@@ -93,7 +94,7 @@ end
 
 -- Only anchored, opaque residence parts in front of the dry face can be
 -- scenery. A wall or return between the mirror and the fitting excludes it.
-local function sample(g: Glass, parent: Instance): Copies
+local function sample(g: Glass, parent: Instance): Scenery
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
 	overlap.FilterDescendantsInstances = { g.root }
@@ -101,7 +102,7 @@ local function sample(g: Glass, parent: Instance): Copies
 	local centre = g.frame * CFrame.new(0, 0, -DEPTH / 2)
 	local nearby = workspace:GetPartBoundsInBox(centre, Vector3.new(2 * DEPTH, DEPTH, DEPTH), overlap)
 	local origin = g.frame.Position + g.frame.LookVector * g.part.Size.Z
-	local copies: Copies = {}
+	local copies: Scenery = {}
 	local count = 0
 	-- Prefer the room envelope and larger furniture before the small fittings.
 	table.sort(nearby, function(a, b)
@@ -129,13 +130,31 @@ local function sample(g: Glass, parent: Instance): Copies
 		if proxy == nil then
 			continue
 		end
+		local source = part.CFrame
 		proxy.Anchored = true
-		proxy.CFrame = pose(g.frame, part.CFrame)
+		proxy.CFrame = pose(g.frame, source)
 		proxy.Parent = parent
-		copies[part] = proxy
+		copies[part] = { proxy = proxy, source = source }
 		count += 1
 	end
 	return copies
+end
+
+-- The mirror frame is fixed for this mount. Moving the eye changes the
+-- crop, while only a change to a fitting's own frame changes its pose.
+local function updateScenery(g: Glass, scenery: Scenery)
+	for part, copy in scenery do
+		if not part:IsDescendantOf(g.root) or not inFront(g, part) then
+			scenery[part] = nil
+			copy.proxy:Destroy()
+			continue
+		end
+		local source = part.CFrame
+		if source ~= copy.source then
+			copy.proxy.CFrame = pose(g.frame, source)
+			copy.source = source
+		end
+	end
 end
 
 -- Use individual body mesh and accessory handles. No gameplay descendants,
@@ -268,14 +287,7 @@ local function mount(g: Glass, avatar: Model): Scene
 			for part, proxy in copies do
 				proxy.CFrame = pose(g.frame, part.CFrame)
 			end
-			for part, proxy in scenery do
-				if not part:IsDescendantOf(g.root) or not inFront(g, part) then
-					scenery[part] = nil
-					proxy:Destroy()
-				else
-					proxy.CFrame = pose(g.frame, part.CFrame)
-				end
-			end
+			updateScenery(g, scenery)
 		end
 	end))
 	return { glass = g, avatar = avatar, scope = scope }
