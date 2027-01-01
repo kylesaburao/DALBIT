@@ -9863,6 +9863,17 @@ Controls    ResidenceDoor opens at a constant rate across approaches.
             effects. ResidenceMediaClient handles displays, door-dependent
             audio and a simulated mirror showing the local avatar and
             nearby fittings in a ViewportFrame.
+            The apartment has no automatic ambience. ResidenceMix
+            silences restaurant and exterior audio for that listener
+            only. It keeps voice and manually started room devices
+            audible and restores current mixer levels on exit.
+            ResidenceMediaAudio routes decks and vinyl to the main
+            stereo pair and nearby fill speakers in the listening room.
+            TowerSound follows the rotated inner glazing from pool
+            level to the shell roof and the higher hall ceiling.
+            ThunderSound cancels pending strikes and stops active rolls
+            inside that boundary and inside the data centre liner.
+            Other data centre sounds and weather elsewhere continue.
 Install     A Building rebuild leaves Residence alone. For direct Edit
             follow docs/detail-notes/93/install.md. Residence93Fitout
             checks the saved world rows in preflight. Its prepare step
