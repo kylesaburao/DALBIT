@@ -151,7 +151,77 @@ devices(bar, Names.Device.Glass, 1)
 devices(bar, Names.Device.Mix, 1)
 devices(piano, Names.Device.Piano, 1)
 devices(powder, Names.Device.Bidet, 1)
-devices(booth, Names.Device.Mic, 2)
+local function portable(room: Instance, kind: string, n: number, trim: string, button: string)
+	local seen: { [Instance]: boolean } = {}
+	for _, p in devices(room, kind, n) do
+		local body = part(p)
+		assert(not body.CanCollide and body:GetAttribute(A.Room) == room.Name, body:GetFullName())
+		local parts: { [string]: BasePart? } = {}
+		for _, ref in body:GetChildren() do
+			if ref.Name ~= Names.Ref.Detail then
+				continue
+			end
+			assert(ref:IsA("ObjectValue") and ref.Value ~= nil, "portable detail")
+			local detail = part(ref.Value)
+			assert(
+				detail.Parent == body.Parent and not detail.CanCollide and not seen[detail],
+				"shared or colliding prop"
+			)
+			assert(parts[detail.Name] == nil and (detail.Name == trim or detail.Name == button), detail.Name)
+			seen[detail] = true
+			parts[detail.Name] = detail
+		end
+		local grip, detail = parts[button], parts[trim]
+		assert(grip ~= nil and detail ~= nil, "complete removable fitting")
+		assert(grip:HasTag(T.Button) and target(grip) == body, "take button on item")
+		if kind == Names.Device.Sleeve then
+			local centre = body.CFrame:PointToObjectSpace(grip.Position)
+			same(centre.X * M, 0, "centred print")
+			assert(-centre.Z > body.Size.Z / 2, "jacket label faces out")
+		else
+			-- The fixture mock records tube centres, without lookAt rotation.
+			same((body.Position - detail.Position).Magnitude * M, (body.Size.X + detail.Size.X) * M / 2, "mic collar")
+			same(
+				(grip.Position - body.Position).Magnitude * M,
+				((body.Size.X + grip.Size.X) / 2 + detail.Size.X) * M,
+				"mic head"
+			)
+		end
+	end
+end
+portable(booth, Names.Device.Mic, 2, "Collar", "Mesh")
+portable(records, Names.Device.Sleeve, 12, "DiscPrint", "Label")
+portable(music, Names.Device.Sleeve, 4, "DiscPrint", "Label")
+for _, room in { records, music } do
+	local island = find(room, "RecordIsland")
+	for _, bin in island:GetChildren() do
+		if bin.Name == "RecordBin" then
+			local face = part(devices(bin, Names.Device.Sleeve, 1)[1])
+			local aim = frame:VectorToObjectSpace(face.CFrame.LookVector)
+			same(aim.Z, if room == records then -1 else 1, "front sleeve toward browsing aisle")
+		end
+	end
+end
+local function circuit(key: string, n: number)
+	local switches, lights = 0, 0
+	for _, p in tagged(bar, T.Button, Names.Control.Brightness) do
+		if p:GetAttribute(A.Room) == key then
+			assert(p:IsDescendantOf(find(bar, "StoneCounter")), "work edge switch")
+			switches += 1
+		end
+	end
+	for _, lens in tagged(bar, T.Glow, nil) do
+		if lens.Name == key then
+			assert(lens:GetAttribute(A.Room) == key, "separate glow")
+			local bulbs = tagged(lens, T.Light, nil)
+			assert(#bulbs == 1 and bulbs[1]:GetAttribute(A.Room) == key, "separate lamp")
+			lights += 1
+		end
+	end
+	assert(switches == 1 and lights == n, key .. " independent dimmer")
+end
+circuit(rooms.BottleWash, 3)
+circuit(rooms.ApronLight, 1)
 assert(#tagged(powder, T.Mirror, nil) == 1 and #tagged(powder, T.Light, nil) > 0, "lit vanity")
 assert(count(piano, "Ivory") == 52 and count(piano, "Ebony") == 36 and count(piano, "Pedal") == 3, "grand piano")
 assert(count(tasting, "Swivel") == 2, "tasting pair")
@@ -287,6 +357,78 @@ local function privacy()
 	end
 end
 privacy()
+-- Check cylindrical pots against upright furniture in the furniture's
+-- own axes, including the corner beside the piano's sofa.
+local function checkPlanters()
+	assert(count(piano, "Planter") == 1, "piano planter")
+	local minimum = math.huge
+	for _, room in root:GetChildren() do
+		local items = room:GetDescendants()
+		for _, pot in items do
+			if not (pot.Name == "Pot" and pot:IsA("BasePart") and pot.Parent and pot.Parent.Name == "Planter") then
+				continue
+			end
+			for _, p in items do
+				if not p:IsA("BasePart") or not p.CanCollide or p.Parent == pot.Parent then
+					continue
+				end
+				local delta = p.CFrame:PointToObjectSpace(pot.Position)
+				local size = p.Size / 2
+				local gap = math.huge
+				if math.abs(p.CFrame.UpVector.Y) == 1 and math.abs(delta.Y) < (pot.Size.X / 2 + size.Y) then
+					local dx, dz = math.max(0, math.abs(delta.X) - size.X), math.max(0, math.abs(delta.Z) - size.Z)
+					gap = math.sqrt(dx * dx + dz * dz)
+				elseif math.abs(p.CFrame.RightVector.Y) == 1 and math.abs(delta.X) < (pot.Size.X / 2 + size.X) then
+					gap = math.sqrt(delta.Y * delta.Y + delta.Z * delta.Z) - size.Y
+				end
+				gap = (gap - pot.Size.Y / 2) * M
+				assert(gap >= -tol, p:GetFullName() .. " planter gap " .. gap)
+				minimum = math.min(minimum, gap)
+			end
+		end
+	end
+	return minimum
+end
+
+-- Simultaneously extend every drawer of both perpendicular record
+-- cabinets. The footprint includes its contents, runners and handle.
+local function recordsClearance()
+	type Sweep = { x: number, y: number, w: number, d: number }
+	local strokes: { Sweep } = {}
+	local pot = named(find(records, "Planter"), "Pot")
+	local px, py = coords(pot)
+	local minimum = math.huge
+	for _, grip in tagged(records, T.Button, Names.Slide.Drawer) do
+		local handle = part(grip)
+		local travel = handle.CFrame:VectorToWorldSpace(handle:GetAttribute(A.Travel) :: Vector3)
+		local stroke = frame:VectorToObjectSpace(travel) * M
+		local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+		for _, p in target(handle):GetDescendants() do
+			if p:IsA("BasePart") then
+				local x, y = coords(p)
+				local w, d = span(p)
+				x0, y0 = math.min(x0, x - w), math.min(y0, y - d)
+				x1, y1 = math.max(x1, x + w), math.max(y1, y + d)
+			end
+		end
+		local x, y = (x0 + x1 + stroke.X) / 2, (y0 + y1 - stroke.Z) / 2
+		local w, d = (x1 - x0 + math.abs(stroke.X)) / 2, (y1 - y0 + math.abs(stroke.Z)) / 2
+		local dx, dy = math.max(0, math.abs(px - x) - w), math.max(0, math.abs(py - y) - d)
+		local gap = math.sqrt(dx * dx + dy * dy) - pot.Size.Y * M / 2
+		assert(gap >= -tol, "open drawer crosses planter")
+		minimum = math.min(minimum, gap)
+		for _, other in strokes do
+			assert(
+				math.abs(x - other.x) >= w + other.w - tol or math.abs(y - other.y) >= d + other.d - tol,
+				"record drawers cross"
+			)
+		end
+		table.insert(strokes, { x = x, y = y, w = w, d = d })
+	end
+	assert(#strokes == 20, "both sideboards")
+	return minimum
+end
+local potGap, drawerGap = checkPlanters(), recordsClearance()
 local door = require("../ResidenceDoor")
 local parts, seats, minimum = 0, 0, math.huge
 local reserve = Kit.Plan.CLEAR_COLUMN * M
@@ -344,4 +486,16 @@ for _, p in root:GetDescendants() do
 		end
 	end
 end
-print("PASS Residence93 south", parts, "parts", seats, "seats", minimum, "m minimum pier clearance")
+print(
+	"PASS Residence93 south",
+	parts,
+	"parts",
+	seats,
+	"seats",
+	minimum,
+	"m minimum pier clearance",
+	potGap,
+	"m planter clearance",
+	drawerGap,
+	"m drawer to planter"
+)
