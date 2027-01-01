@@ -513,12 +513,16 @@ local function exchange(
 		Pearl = 1,
 	})
 	local b = fixture(2, { Fold = 4, Silk = 9 })
-	local d = fixture(4, { Fold = 3, Silk = 7, Lapel = 1 })
+	local d = fixture(4, { Fold = 4, Silk = 6, Lapel = 1 })
 	local ref = Mock.new("ObjectValue")
 	ref.Value, ref.Parent = work, Mock.ServerStorage
 	local backup = Mock.new("Folder")
 	backup.Parent = Mock.ServerStorage
 	local before = Snapshot.rows(root, false)
+	local testPiece = c.parts(d, "Fold")[1]
+	testPiece.Name = "Silk"
+	assert(not pcall(api.preparePanel, root, survey.total(Snapshot.rows(root, false))), "incorrect multiplicity")
+	testPiece.Name = "Fold"
 	local plan = api.preparePanel(root, survey.total(before))
 	local delta = string.split(plan.pages[1], "\n")[3]
 	print("Panel preview", delta)

@@ -177,7 +177,7 @@ local STOCK: { [number]: { [string]: number } } = {
 		Pearl = 1,
 	},
 	[2] = { Fold = 4, Silk = 9 },
-	[4] = { Fold = 3, Silk = 7, Lapel = 1 },
+	[4] = { Fold = 4, Silk = 6, Lapel = 1 },
 }
 
 local function checkGroup(group: Instance, stock: { [string]: number }?)
