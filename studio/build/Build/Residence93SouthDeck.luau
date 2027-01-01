@@ -3,6 +3,7 @@
 -- The performer stands on −V. Separate play and transport keys address the
 -- same spindle, while the mixer's last strip controls room output.
 local N = require("./ResidenceNative")
+local Form = require("./Residence93Form")
 local Fit = require("./Residence93SouthFit")
 local R = require("./Residence93")
 local P, DECOR, BOTH = N.P, Fit.decor, Fit.both
@@ -40,21 +41,122 @@ local function dial(
 	return N.cylinder(m, name, U + x, V + y, h0, h1, r, finish, DECOR)
 end
 
+-- Deck faces and caps share an eased footprint. The spindles stay
+-- native X-axis cylinders so live position markers rotate about their axis.
+local function cap(
+	m: Instance,
+	name: string,
+	x: number,
+	y: number,
+	w: number,
+	d: number,
+	h0: number,
+	h1: number,
+	r: number,
+	finish: N.Finish
+)
+	return Form.rounded(m, name, U + x, V + y, w, d, h0, h1, 0, r, finish, DECOR)
+end
+local function band(
+	m: Instance,
+	name: string,
+	x: number,
+	y: number,
+	r: number,
+	lo: number,
+	hi: number,
+	t: number,
+	finish: N.Finish
+)
+	return Form.rim(m, name, U + x, V + y, 2 * r, 2 * r, lo, hi, 0, r, t, finish, DECOR)
+end
+local function frame(m: Model, name: string, x: number, width: number, depth: number)
+	cap(m, name, x, -0.011, width, depth, H, PANEL - 0.009, 0.036, P.Hood)
+	cap(m, "Faceplate", x, -0.011, width - 0.012, depth - 0.012, PANEL - 0.009, PANEL, 0.031, P.Charcoal)
+	Form.rim(
+		m,
+		"ProtectiveEdge",
+		U + x,
+		V - 0.011,
+		width + 0.004,
+		depth + 0.004,
+		PANEL - 0.021,
+		PANEL - 0.007,
+		0,
+		0.038,
+		0.006,
+		P.Fin,
+		DECOR
+	)
+	for _, s in BOTH do
+		local a = x + s * (width / 2 - 0.034)
+		for _, j in BOTH do
+			local b = -0.011 + j * (depth / 2 - 0.035)
+			dial(m, "Screw", a, b, 0.008, PANEL, PANEL + 0.004, P.Stainless)
+			part(m, "Nick", a, b, 0.012, 0.003, PANEL + 0.004, PANEL + 0.006, P.Fin)
+		end
+		-- Connectors and locking centres are visible to listeners.
+		local rear = V - 0.011 + depth / 2
+		for i = 0, 1 do
+			local u = U + x + s * (0.141 + 0.056 * i)
+			N.tube(m, "Jack", u, rear, H + 0.038, u, rear + 0.025, H + 0.038, 0.021, P.Stainless, DECOR)
+			N.tube(m, "Socket", u, rear + 0.025, H + 0.038, u, rear + 0.03, H + 0.038, 0.013, P.Fin, DECOR)
+		end
+	end
+end
+
 local function knob(m: Instance, name: string, x: number, y: number, r: number)
 	dial(m, "Detent", x, y, r + 0.006, PANEL, PANEL + 0.004, P.Stainless)
-	dial(m, name, x, y, r, PANEL + 0.004, PANEL + 0.041, P.Grate)
+	dial(m, name, x, y, r, PANEL + 0.004, PANEL + 0.035, P.Grate)
+	dial(m, "Satin", x, y, r * 0.89, PANEL + 0.035, PANEL + 0.041, P.Fin)
+	for i = 1, 6 do
+		local a = i * math.pi / 3
+		dial(m, "Knurl", x + r * math.cos(a), y + r * math.sin(a), r * 0.11, PANEL + 0.007, PANEL + 0.033, P.Charcoal)
+	end
 	return part(m, "Pointer", x, y + r * 0.52, 0.005, r * 0.87, PANEL + 0.041, PANEL + 0.045, P.Ceramic)
 end
 
 -- Raised scope with abstract level traces. No song, tempo or track data.
 local function scope(m: Model, x: number)
 	local y = 0.282
-	part(m, "DisplayHood", x, y, 0.454, 0.222, PANEL, PANEL + 0.065, P.Fin)
-	part(m, "Lens", x, y, 0.438, 0.204, PANEL + 0.065, PANEL + 0.071, GLASS)
+	cap(m, "DisplayHood", x, y, 0.454, 0.222, PANEL, PANEL + 0.065, 0.022, P.Fin)
+	Form.rim(
+		m,
+		"ScopeBezel",
+		U + x,
+		V + y,
+		0.452,
+		0.22,
+		PANEL + 0.065,
+		PANEL + 0.077,
+		0,
+		0.021,
+		0.011,
+		P.Stainless,
+		DECOR
+	)
+	cap(m, "Lens", x, y, 0.429, 0.197, PANEL + 0.065, PANEL + 0.071, 0.01, GLASS)
 	local face = PANEL + 0.071
-	for i = -20, 20 do
-		local amp = 0.015 + 0.038 * math.abs(math.sin(i * 0.7) * math.cos(i * 0.32))
-		part(m, "Pulse", x + i * 0.0097, y, 0.005, amp * 1.8, face, face + 0.004, if i % 5 == 0 then AMBER else ICE)
+	local function signal(i: number)
+		local a = 0.016 + 0.047 * math.abs(math.cos(i * 0.166))
+		return V + y + a * math.sin(i * 1.39) * math.cos(i * 0.44)
+	end
+	for i = -32, 31 do
+		local c = if i < 0 then ICE else CREAM
+		local pitch = 0.0061
+		N.tube(
+			m,
+			"Pulse",
+			U + x + i * pitch,
+			signal(i),
+			face + 0.002,
+			U + x + (i + 1) * pitch,
+			signal(i + 1),
+			face + 0.002,
+			0.002,
+			c,
+			DECOR
+		)
 	end
 	part(m, "Playhead", x, y, 0.007, 0.178, face + 0.004, face + 0.008, CREAM)
 	part(m, "Progress", x - 0.072, y - 0.078, 0.22, 0.008, face, face + 0.004, P.Stainless)
@@ -65,7 +167,9 @@ local function scope(m: Model, x: number)
 	part(m, "Load", x + 0.257, 0.226, 0.05, 0.038, PANEL, PANEL + 0.012, P.Hood)
 	for i = 1, 8 do
 		local colour = if i % 4 == 2 then AMBER elseif i % 4 == 3 then CREAM else ICE
-		part(m, "HotCue", x + (i - 4.5) * 0.052, 0.14, 0.041, 0.039, PANEL, PANEL + 0.016, colour)
+		local dx = x + (i - 4.5) * 0.052
+		cap(m, "HotCue", dx, 0.14, 0.041, 0.039, PANEL, PANEL + 0.016, 0.008, colour)
+		cap(m, "Pad", dx, 0.14, 0.032, 0.03, PANEL + 0.016, PANEL + 0.02, 0.006, P.Hood)
 	end
 end
 
@@ -73,7 +177,9 @@ local function jog(m: Model, x: number): BasePart
 	local y = -0.14
 	local top = PANEL + 0.047
 	dial(m, "Bearing", x, y, 0.207, PANEL, PANEL + 0.014, P.Fin)
-	dial(m, "JogWheel", x, y, 0.196, PANEL + 0.014, top, P.Grate)
+	band(m, "JogWheel", x, y, 0.196, PANEL + 0.014, top, 0.044, P.Grate)
+	band(m, "OuterRing", x, y, 0.202, PANEL + 0.014, top - 0.011, 0.006, P.Stainless)
+	dial(m, "TurnPlate", x, y, 0.152, PANEL + 0.014, top, P.Fin)
 	local count = 48
 	for i = 1, count do
 		local yaw = i * 360 / count
@@ -93,6 +199,8 @@ local function jog(m: Model, x: number): BasePart
 		)
 	end
 	dial(m, "Platter", x, y, 0.156, top, top + 0.009, P.Hood)
+	band(m, "SeekRing", x, y, 0.144, top + 0.009, top + 0.012, 0.004, P.Stainless)
+	band(m, "JogLens", x, y, 0.083, top + 0.009, top + 0.018, 0.008, P.Celadon)
 	local hub = dial(m, "PositionDisplay", x, y, 0.075, top + 0.009, top + 0.018, Fit.ink)
 	dial(m, "Spindle", x, y, 0.026, top + 0.018, top + 0.024, ICE)
 	part(m, "Needle", x, y + 0.048, 0.008, 0.037, top + 0.018, top + 0.023, CREAM)
@@ -100,18 +208,35 @@ local function jog(m: Model, x: number): BasePart
 end
 
 local function slot(m: Model, x: number, y: number, travel: number)
-	part(m, "Track", x, y, 0.016, travel, PANEL, PANEL + 0.005, P.Black)
+	cap(m, "Track", x, y, 0.016, travel, PANEL, PANEL + 0.005, 0.008, P.Black)
+	Form.rim(
+		m,
+		"TrackGuide",
+		U + x,
+		V + y,
+		0.025,
+		travel + 0.01,
+		PANEL,
+		PANEL + 0.007,
+		0,
+		0.012,
+		0.004,
+		P.Stainless,
+		DECOR
+	)
 	for i = -2, 2 do
 		part(m, "Division", x - 0.022, y + i * travel / 5, 0.012, 0.004, PANEL, PANEL + 0.005, P.Stainless)
 	end
-	local key = part(m, "Slider", x, y + 0.014, 0.05, 0.03, PANEL + 0.005, PANEL + 0.035, P.Fin)
+	local key = cap(m, "Slider", x, y + 0.014, 0.05, 0.03, PANEL + 0.007, PANEL + 0.035, 0.006, P.Fin)
+	for _, s in BOTH do
+		part(m, "Flute", x, y + 0.014 + s * 0.009, 0.041, 0.004, PANEL + 0.035, PANEL + 0.039, P.Grate)
+	end
 	part(m, "Line", x, y + 0.014, 0.047, 0.005, PANEL + 0.035, PANEL + 0.039, P.Oak)
 	return key
 end
 
 local function player(m: Model, x: number): BasePart
-	part(m, "Player", x, -0.011, 0.62, 0.886, H, PANEL - 0.009, P.Hood)
-	part(m, "Faceplate", x, -0.011, 0.608, 0.874, PANEL - 0.009, PANEL, P.Charcoal)
+	frame(m, "Player", x, 0.62, 0.886)
 	scope(m, x)
 	local spindle = jog(m, x - 0.018)
 	slot(m, x + 0.248, -0.217, 0.303)
@@ -123,10 +248,26 @@ local function player(m: Model, x: number): BasePart
 		return dial(m, name, x - 0.254, y, 0.042, PANEL + 0.012, PANEL + 0.026, P.Hood)
 	end
 	R.device(key("Play", -0.36, ICE), spindle, R.Device.Deck, ROOM)
-	R.deck(key("Cue", -0.237, AMBER), spindle, R.Deck.Cue, ROOM)
-	local loop = part(m, "Loop", x - 0.119, -0.383, 0.088, 0.048, PANEL, PANEL + 0.016, P.Brass)
-	local exit = part(m, "Release", x - 0.018, -0.383, 0.088, 0.048, PANEL, PANEL + 0.016, P.Grate)
-	local sync = part(m, "Sync", x + 0.083, -0.383, 0.088, 0.048, PANEL, PANEL + 0.016, P.Stainless)
+	R.deck(key("Cue", -0.246, AMBER), spindle, R.Deck.Cue, ROOM)
+	for _, s in BOTH do
+		N.boxAt(
+			m,
+			"PlayMark",
+			U + x - 0.254,
+			V - 0.36 + s * 0.009,
+			PANEL + 0.028,
+			0.038,
+			0.006,
+			0.004,
+			-s * 28,
+			ICE,
+			DECOR
+		)
+	end
+	band(m, "CueMark", x - 0.254, -0.246, 0.021, PANEL + 0.026, PANEL + 0.03, 0.005, AMBER)
+	local loop = cap(m, "Loop", x - 0.119, -0.383, 0.088, 0.048, PANEL, PANEL + 0.016, 0.012, P.Brass)
+	local exit = cap(m, "Release", x - 0.018, -0.383, 0.088, 0.048, PANEL, PANEL + 0.016, 0.012, P.Grate)
+	local sync = cap(m, "Sync", x + 0.083, -0.383, 0.088, 0.048, PANEL, PANEL + 0.016, 0.012, P.Stainless)
 	R.deck(loop, spindle, R.Deck.Loop, ROOM)
 	R.deck(exit, spindle, R.Deck.Loop, ROOM)
 	R.deck(sync, spindle, R.Deck.Sync, ROOM)
@@ -144,7 +285,7 @@ local function channel(m: Model, index: number, source: BasePart?)
 		part(m, "Level", x + 0.043, -0.052 + i * 0.022, 0.008, 0.014, PANEL, PANEL + 0.006, lens)
 	end
 	local cue =
-		part(m, "ChannelCue", x, -0.105, 0.062, 0.031, PANEL, PANEL + 0.016, if index == 2 then AMBER else P.Fin)
+		cap(m, "ChannelCue", x, -0.105, 0.062, 0.031, PANEL, PANEL + 0.016, 0.007, if index == 2 then AMBER else P.Fin)
 	local slider = slot(m, x, -0.222, 0.156)
 	if source ~= nil then
 		R.deck(slider, source, R.Deck.Fader, ROOM)
@@ -156,8 +297,7 @@ end
 
 local function mixer(parent: Model, left: BasePart, right: BasePart, phono: BasePart)
 	local m = N.model(parent, "Mixer")
-	part(m, "Chassis", 0, -0.01, 0.68, 0.89, H, PANEL - 0.009, P.Hood)
-	part(m, "Faceplate", 0, -0.01, 0.668, 0.878, PANEL - 0.009, PANEL, P.Charcoal)
+	frame(m, "Chassis", 0, 0.68, 0.89)
 	channel(N.model(m, "LineA"), 1, left)
 	channel(N.model(m, "LineB"), 2, right)
 	channel(N.model(m, "Phono"), 3, phono)
@@ -167,7 +307,23 @@ local function mixer(parent: Model, left: BasePart, right: BasePart, phono: Base
 		knob(m, "Effects", 0.27, 0.42 - i * 0.093, 0.03)
 	end
 	part(m, "CrossSlot", 0, -0.37, 0.33, 0.016, PANEL, PANEL + 0.005, P.Hood)
-	part(m, "Crossfader", -0.032, -0.37, 0.028, 0.067, PANEL + 0.005, PANEL + 0.037, P.Stainless)
+	cap(m, "Crossfader", -0.032, -0.37, 0.028, 0.067, PANEL + 0.005, PANEL + 0.037, 0.009, P.Stainless)
+	part(m, "Index", -0.032, -0.37, 0.004, 0.063, PANEL + 0.037, PANEL + 0.041, P.Hood)
+	for _, s in BOTH do
+		for i = 1, 7 do
+			part(
+				m,
+				"PanIndex",
+				s * i * 0.022,
+				-0.391,
+				0.004,
+				if i == 7 then 0.016 else 0.009,
+				PANEL,
+				PANEL + 0.004,
+				P.Stainless
+			)
+		end
+	end
 end
 
 local function vinyl(parent: Model): BasePart
@@ -179,27 +335,20 @@ local function vinyl(parent: Model): BasePart
 		end
 	end
 	local h = H + 0.114
-	part(m, "SuspendedBase", x, 0, 0.7, 0.8, H + 0.04, h, P.Grate)
+	cap(m, "SuspendedBase", x, 0, 0.7, 0.8, H + 0.04, h, 0.051, P.Grate)
 	local disc = x - 0.04
 	dial(m, "Rim", disc, 0, 0.263, h, h + 0.03, P.Stainless)
 	dial(m, "Mat", disc, 0, 0.257, h + 0.03, h + 0.037, P.Grate)
 	dial(m, "LP", disc, 0, 0.25, h + 0.037, h + 0.047, P.Black)
-	for i = 1, 6 do
-		dial(
-			m,
-			"Groove",
-			disc,
-			0,
-			0.245 - 0.024 * i,
-			h + 0.047 + (i - 1) * 0.004,
-			h + 0.047 + i * 0.004,
-			if i % 2 == 0 then GLASS else P.Hood
-		)
+	for i = 1, 7 do
+		band(m, "Groove", disc, 0, 0.25 - 0.021 * i, h + 0.047, h + 0.05, 0.003, GLASS)
 	end
-	local label = dial(m, "Paper", disc, 0, 0.077, h + 0.071, h + 0.078, Fit.ink)
-	dial(m, "Pin", disc, 0, 0.008, h + 0.078, h + 0.095, P.Brass)
+	local label = dial(m, "Paper", disc, 0, 0.077, h + 0.047, h + 0.054, Fit.ink)
+	dial(m, "Pin", disc, 0, 0.008, h + 0.054, h + 0.071, P.Brass)
 	dial(m, "Pivot", x + 0.254, 0.282, 0.047, h, h + 0.12, P.Stainless)
 	local z = h + 0.117
+	N.tube(m, "Weight", U + x + 0.254, V + 0.301, z, U + x + 0.256, V + 0.368, z, 0.032, P.Fin, DECOR)
+	band(m, "ToneBearing", x + 0.254, 0.282, 0.055, h + 0.068, h + 0.086, 0.009, P.Brass)
 	N.tube(m, "Arm", U + x + 0.254, V + 0.282, z, U + x + 0.241, V - 0.018, z, 0.008, P.Brass, DECOR)
 	N.tube(m, "Headshell", U + x + 0.241, V - 0.018, z, U + x + 0.158, V - 0.12, z, 0.008, P.Stainless, DECOR)
 	part(m, "Stylus", x + 0.158, -0.12, 0.029, 0.06, h + 0.05, z + 0.008, P.Brass)
@@ -210,7 +359,8 @@ end
 local function headphones(parent: Model)
 	local m = N.model(parent, "Headphones")
 	local x = 1.39
-	part(m, "LinedTray", x, 0, 0.68, 0.8, H, H + 0.016, P.Bark)
+	cap(m, "LinedTray", x, 0, 0.68, 0.8, H, H + 0.016, 0.061, P.Bark)
+	Form.rim(m, "TrayRim", U + x, V, 0.68, 0.8, H + 0.016, H + 0.037, 0, 0.061, 0.023, P.Walnut, DECOR)
 	for i = 1, 13 do
 		part(
 			m,
@@ -224,27 +374,16 @@ local function headphones(parent: Model)
 			if i % 3 == 1 then P.Oak elseif i % 3 == 2 then Fit.ink else P.Fin
 		)
 	end
-	local z = H + 0.067
-	for i = 1, 16 do
-		local a, b = math.pi * (i - 1) / 16, math.pi * i / 16
-		N.tube(
-			m,
-			"Band",
-			U + x + 0.16 * math.cos(a),
-			V - 0.25 + 0.16 * math.sin(a),
-			z,
-			U + x + 0.16 * math.cos(b),
-			V - 0.25 + 0.16 * math.sin(b),
-			z,
-			0.019,
-			P.Hood,
-			DECOR
-		)
-	end
+	local z = H + 0.096
+	local crown = N.cf(U + x, V - 0.25, z, 180)
+	Fit.arc(m, "Band", crown, 0.15, 0.175, 180, 0.029, P.Hood)
+	Fit.arc(m, "HeadPad", crown, 0.123, 0.15, 103, 0.038, Fit.ink)
+	Fit.arc(m, "Yoke", crown, 0.175, 0.181, 180, 0.019, P.Stainless)
 	for _, s in BOTH do
 		local a = U + x + s * 0.16
 		N.tube(m, "Cup", a - s * 0.052, V - 0.253, z, a + s * 0.023, V - 0.253, z, 0.072, P.Lacquer, DECOR)
-		N.tube(m, "Pad", a - s * 0.065, V - 0.253, z, a - s * 0.052, V - 0.253, z, 0.073, Fit.ink, DECOR)
+		Fit.bezel(m, "Pad", N.cf(a - s * 0.064, V - 0.253, z, 90), 0.146, 0.146, 0.024, 0.073, 0.023, Fit.ink)
+		N.tube(m, "CupCap", a + s * 0.023, V - 0.253, z, a + s * 0.029, V - 0.253, z, 0.047, P.Brass, DECOR)
 	end
 end
 
