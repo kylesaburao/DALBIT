@@ -23,3 +23,4 @@
 {"id":"b1:181","writer":"b1","seq":181,"t":"2027-01-01T05:48:58.400Z","task":"b1:brief93-suites-fidelity","kind":"step","stage":"beds","n":2,"total":5}
 {"id":"b1:182","writer":"b1","seq":182,"t":"2027-01-01T05:50:24.191Z","task":"b1:brief93-suites-fidelity","kind":"step","stage":"furniture","n":3,"total":5}
 {"id":"b1:183","writer":"b1","seq":183,"t":"2027-01-01T05:50:24.423Z","task":"b1:brief93-motion","kind":"step","stage":"Guided fittings committed, applying owner label and sleep corrections","n":2,"total":4}
+{"id":"b1:184","writer":"b1","seq":184,"t":"2027-01-01T05:55:01.036Z","task":"b1:brief93-suites-fidelity","kind":"step","stage":"wc","n":3,"total":5}
