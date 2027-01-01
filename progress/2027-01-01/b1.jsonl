@@ -74,3 +74,12 @@
 {"id":"b1:232","writer":"b1","seq":232,"t":"2027-01-01T07:25:26.141Z","task":"b1:brief93-water","kind":"step","stage":"focus","n":1,"total":2}
 {"id":"b1:233","writer":"b1","seq":233,"t":"2027-01-01T07:25:54.621Z","task":"b1:brief93-water","kind":"step","stage":"verified","n":2,"total":2}
 {"id":"b1:234","writer":"b1","seq":234,"t":"2027-01-01T07:25:54.637Z","task":"b1:brief93-water","kind":"done","result":"pass","sha":"a6359b1e8"}
+{"id":"b1:235","writer":"b1","seq":235,"t":"2027-01-01T14:41:13.211Z","task":"b1:brief93-opt-planters","kind":"start","owner":"b1","title":"Reuse fitted planter spray stock per residence build","cwd":"/private/tmp/dalbit93-opt-planters","branch":"r93-opt-planters","host_pid":70981}
+{"id":"b1:236","writer":"b1","seq":236,"t":"2027-01-01T14:42:00.095Z","task":"b1:brief93-opt","kind":"start","owner":"b1","title":"Residence controls, stock and matching floors","cwd":"/private/tmp/dalbit93-opt","branch":"residence93-opt","host_pid":72964}
+{"id":"b1:237","writer":"b1","seq":237,"t":"2027-01-01T14:42:00.104Z","task":"b1:brief93-opt","kind":"step","stage":"Offline implementation","n":1,"total":3}
+{"id":"b1:238","writer":"b1","seq":238,"t":"2027-01-01T14:43:04.383Z","task":"b1:brief93-opt-planters","kind":"step","stage":"Fitted stock lifetime","n":1,"total":3}
+{"id":"b1:239","writer":"b1","seq":239,"t":"2027-01-01T14:45:48.805Z","task":"b1:brief93-opt-planters","kind":"step","stage":"Offline assembly and source checks","n":2,"total":3}
+{"id":"b1:240","writer":"b1","seq":240,"t":"2027-01-01T14:46:48.789Z","task":"b1:brief93-opt-planters","kind":"step","stage":"Selected suites and quality gate","n":3,"total":3}
+{"id":"b1:241","writer":"b1","seq":241,"t":"2027-01-01T14:48:01.799Z","task":"b1:brief93-opt-planters","kind":"done","result":"pass","sha":"491dac645d9dfe7dedaf753e4e6df963117c7548"}
+{"id":"b1:242","writer":"b1","seq":242,"t":"2027-01-01T14:48:35.943Z","task":"b1:brief93-opt","kind":"step","stage":"Integrating checked changes and floor replacement evidence","n":2,"total":3}
+{"id":"b1:243","writer":"b1","seq":243,"t":"2027-01-01T14:50:26.493Z","task":"b1:brief93-opt","kind":"block","reason":"Candidate b0e2a2c8c handed to director for landing and separate Edit release"}
