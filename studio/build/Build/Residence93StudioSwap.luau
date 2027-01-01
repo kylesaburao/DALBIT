@@ -62,14 +62,14 @@ local function surfaces(west: number): Folder
 	return holder
 end
 
-local function take(parts: { Instance }, source: BasePart): BasePart?
+local function take(parts: { Instance }, source: BasePart, tolerance: number): BasePart?
 	for i, p in parts do
 		if
 			p:IsA("BasePart")
 			and p.Name == source.Name
 			and p.ClassName == source.ClassName
-			and (p.Position - source.Position).Magnitude < TOL
-			and (p.Size - source.Size).Magnitude < TOL
+			and (p.Position - source.Position).Magnitude < tolerance
+			and (p.Size - source.Size).Magnitude < tolerance
 			and (p.CFrame.RightVector - source.CFrame.RightVector).Magnitude < TOL
 			and (p.CFrame.UpVector - source.CFrame.UpVector).Magnitude < TOL
 		then
@@ -135,8 +135,10 @@ local function assemble(root: Instance): Detail.Plan
 		local replacements = one(fresh, name):GetChildren()
 		for _, p in group:GetChildren() do
 			assert(p:IsA("BasePart"), p.Name)
-			local actual = assert(take(members, p), "Studio: missing " .. name .. "." .. p.Name)
-			if not take(replacements, p) then
+			local actual = assert(take(members, p, TOL), "Studio: missing " .. name .. "." .. p.Name)
+			-- Only identical scheduled cuts can stay. Even a two-millimetre
+			-- extension of a board to the next splice changes its joint.
+			if not take(replacements, p, TOL / 4) then
 				table.insert(removed, actual)
 			end
 		end
