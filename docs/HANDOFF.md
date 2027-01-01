@@ -17,8 +17,10 @@ place's `Workspace.README`.
 ## Current state
 
 - [Brief 93](prompts/93-residence-detail.md#latest-owner-direction)
-  is installed in MOONLIGHT Edit through the fitted planting, wardrobe
-  lamps and spa water at `3f35bfe7e`. The six house lifts serve
+  items 58–59 cover residence prompts, pocket door scans, mirror
+  scenery, reusable shapes and the matching floor pieces. The installed
+  baseline is `3f35bfe7e`. Stage only the [two floor models](builders/b1.md#matching-floors-and-client-work).
+  The six house lifts serve
   **167 Private Residence 1**. Keep all [recovery journals](builders/b1.md)
   in order. Never repeat the [initial installation](detail-notes/93/install.md).
   The [builder record](builders/b1.md) covers the first Play and all

@@ -22,6 +22,12 @@ coverage, karaoke and the garden. It left the passenger ride unverified.
 The near mirror showed a moving replica. The view did not establish its
 likeness. Audio measurements cover signal routing only.
 
+Items 58–59 reduce repeat work on distant controls, seat choices, door
+approaches and stationary mirror scenery. The constructors reuse planter
+sprays and curved upholstery cuts. The [floor comparison](builders/b1.md#matching-floors-and-client-work)
+projects 4,506 fewer parts in Dining and Piers combined. Lighting stays
+unchanged. The offline checks do not measure runtime performance.
+
 ## GUST data centre, 28 December 2026
 
 [Brief 91](prompts/91-data-centre.md) item 1 landed on main at
