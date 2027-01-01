@@ -1,31 +1,21 @@
 # Roadmap
 
-## Next brief
+## Brief 93, Private Residence 1
 
-[Brief 93](prompts/93-residence-detail.md) redesigns Private Residence 1
-around four primary galleries and a continuous internal ring. The [six drawings](detail-notes/93/study-02.pdf)
-identify pending ceiling and wet-area changes. See [study 03](detail-notes/93/furnishing.md) for furniture and self-service use. Use GPT-6.3 Astra
-Extra High for all implementation agents, design and independent review.
-Separately, correct the elevator camera and rider orientation so the
-ride from MOONLIGHT to Private Residence 1 has no visible rotation or shift.
+[Brief 93](prompts/93-residence-detail.md) is installed in MOONLIGHT Edit.
+Four galleries and a continuous 4 m route connect the five suites, east
+winter garden, library, spa, dining and screened entertainment rooms.
+The garden bridge, library gallery and primary retreat sit beneath the
+retained roof. The west bathing court has a recessed 25 m pool, hot tub
+and cold plunge. [Brief 92](prompts/92-residence.md) supplies the original
+structure and hall.
 
-## Brief 92, Private Residence 1
-
-MOONLIGHT Edit contains the furnished residence in GUST’s third upper
-tier. Its two lift banks face each other across the balcony landing.
-The private rooms, guest suite, social rooms, pool and service spaces
-surround the grand hall. The hoist and tower escape links remain
-reserved. See [the brief and source drawings](prompts/92-residence.md).
-
-The [detail pass](prompts/92-residence.md#detail-pass) gives the rooms
-individual floor, wall and ceiling finishes. It adds larger furnishings,
-lit artwork and windows along the perimeter, places to sit in the column
-courts and brighter local lighting throughout the residence.
-
-The bedroom opens into a separate ensuite. Automatic pocket doors
-serve the room entrances. The inner and perimeter walks hold reading,
-tea and storage settings. The apartment has no directory or reserve
-signs. Dark metal behind the glass matches the adjacent GUST tiers.
+The lift displays use 167 for the existing landing. The camera follows
+the cabin transfer. [Lift review](reviews/93-lifts.md) and
+[interaction review](reviews/93-runtime.md) passed offline after corrections.
+The [interior review](reviews/93-interior.md) covers the second pass,
+including room approaches, carved furniture, floor borders, artwork,
+and roof collision. Item 56 authorizes Play after installation.
 
 ## NARAE follow-up, 29 December 2026
 

@@ -1,31 +1,63 @@
 # Director handoff
 
-## Private Residence 1, 30 December 2026
+## Private Residence 1, 1 January 2027
 
-The owner confirmed the latest MOONLIGHT save. [Brief 93](prompts/93-residence-detail.md)
-now records the complete redesign and 76 interview decisions (31 December).
-Use [study 02](detail-notes/93/study-02.pdf) and [furnishing study 03](detail-notes/93/furnishing.md) with the saved interior.
-The residence is self-service throughout. Piano and sweets are proposals.
-Brief 93 items 21–23 cover implementation. b1 coordinates offline, MOONLIGHT only.
-Include all three upper areas and wet recesses subject to verified fit before release. Use GPT-6.3 Astra
-Extra High for every implementation agent, design and independent review.
+[Brief 93](prompts/93-residence-detail.md) is installed in MOONLIGHT Edit.
+The second pass at `559339382` matched 86,472 snapshot rows and checksum
+35864597 before the separate receiving-room insert. Preserve every
+recovery journal from `ServerStorage.Residence93_PreFitout_518244c78`
+through `Residence93_PreCanopy_2ec4cbee0`. At `ada4fe330` the receiving insert
+added 290 parts. Two successive reads returned 86,762 rows and checksum
+352047745. At `3f35bfe7e` the final foliage, wardrobe lights and spa
+surfaces measured 86,798 rows and checksum 468372688 with 86,183 anchored
+parts, 371 seats and 615 lights. See the
+[installation instructions](detail-notes/93/install.md) and [builder record](builders/b1.md).
+Do not reapply the installation or move the residence as a whole.
+The owner accepted the wardrobe appearance under item 57. Leave the lights
+and casework as installed. The pool tint remains uneven from some angles.
 
-The owner confirmed the oak floor save at `5d2a00145`. [Brief 92 items
-21–26](prompts/92-residence.md#detail-pass) landed at `8b2ba1cec`.
-All 128 selected suites and the gate passed. In MOONLIGHT Edit inspect
-`Workspace.Dalbit.Residence` and [the builder record](builders/b1.md)
-before changing live geometry. Check Joinery, Facade, Doors and
-Private.Ensuite before adding anything.
-The owner skipped Play. Automatic door motion was tested offline only.
-Do not reapply the V1 window cuts or transform the whole residence.
-The owner stopped Play before the stair walk. No passenger ride was tested.
-The weather mask and custom seat prompts do not track this sibling.
+The director owns the only Studio connection. Rojo 7.8.1 on 34872, command
+session 36599. Confirm status before reuse. No test places. Keep HTTP off.
+Do not call the monument recovery module. The owner reported publication
+after the final Play run stopped. No published server was tested.
+Use GPT-6.3 Astra Extra High for all Brief 93 implementation and review agents.
 
-Only MOONLIGHT is open. The director verified Rojo 7.8.1 on 34872,
-session 34731. Two active Rojo versions duplicated all six new modules.
-After disconnecting both and setting aside identical duplicates, the
-director reconnected 7.8.1 and verified one of each. The owner said
-“Ignore any non-main GUI prompts”. Leave the monument recovery module uncalled.
+Item 56 supersedes the save wait in item 27. The owner authorized
+autonomous MOONLIGHT Play after installation. Use a fresh player for each run. Keep the
+[interaction review](reviews/93-runtime.md), [lift review](reviews/93-lifts.md)
+and [interior review](reviews/93-interior.md) separate from live evidence.
+
+The [efficiency review](reviews/93-efficiency.md) separates counts and proposals.
+See the [Play record](reviews/93-play.md) for observed results and remaining checks.
+
+For future large capture sets, precompute camera frames and paths. Run
+one serial MCP loop per group. Move immediately after each capture,
+copy and check the previous file while lighting settles for two seconds,
+then capture again. Restore the original camera on group exit or error.
+Resume with the first missing view.
+
+### Repeatable player checks
+
+- Call the passenger lift at 151 and ride to 167. Watch the door seam
+  and cabin transfer, then pan deliberately. Approach pocket doors
+  straight on, diagonally and from a stop beside the jamb.
+- Open, reverse and close a cabinet and drawer repeatedly. Try a blind,
+  a shower leaf and the cinema screen. Look for jumps and drifting pulls.
+- On a double bed try Sit, Sleep, Sit Up, a quick reversal, jump and
+  re-entry. Repeat on the upper retreat divan. Check head, hips and feet
+  from the side. Capture prompts in the desktop and 844 × 390 layouts.
+  At the bench press check both sitting and lying with feet toward the
+  open end. Walk from all four guest bedrooms to their washrooms.
+- Check lighting presets and brightness, ordinary WC seating, mirrors
+  and both single and paired showers from the side. Try the spa jets.
+  Verify the low roofs with jumps.
+- Reach the bar from the piano. Mix a drink and put it away. Check the
+  karaoke TV and queue control from the end seats. Start the vinyl,
+  walk through both listening groups to the rear glass, jump, then
+  compare the entrance with both doors shut. Check deck cue and sync.
+- Check idle quiet inside the residence. Verify thunder suppression
+  there and in the data centre, with exterior sound restored on exit.
+  Check the garden waterline and roof joins in daylight.
 
 ## NARAE follow-up, 29 December 2026
 
