@@ -6,7 +6,7 @@ local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, reliefSrc, fur
 local Mock = require("../../context/tests/seoul_mock")
 local Names = require("../Build/Residence93Names")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
-local Form = require("./residence_form_fixture").load(formSrc, N)
+local Form, operations = require("./residence_form_fixture").load(formSrc, N)
 local modules: { [string]: unknown } = {
 	ResidenceNative = N,
 	Residence93Form = Form,
@@ -280,6 +280,60 @@ for _, p in root:GetDescendants() do
 end
 -- The southwest hall face follows the octagon. Extremes of an oriented
 -- box projected on its normal vary linearly over the whole slide stroke.
+-- QuieterEdge's visible seam is a single true diagonal. Inspect the cut
+-- stock, the clipping planes and the die used to hollow out its binding.
+local function quietCorner()
+	local quiet = named.QuieterEdge
+	local rug = assert(quiet:FindFirstChild("BoundRug"))
+	assert(#rug:GetChildren() == 8, "six rectangular courses, one diagonal border and one inset")
+	local function near(a: number, b: number)
+		assert(math.abs(a - b) < tol, `salon rug {a}, expected {b}`)
+	end
+	local function bevel(name: string, margin: number)
+		local part = rug:FindFirstChild(name)
+		assert(part and part:IsA("UnionOperation"), name)
+		local pose = frame:ToObjectSpace(part.CFrame)
+		near(pose.RightVector.X, 12 / 13)
+		near(-pose.RightVector.Z, 5 / 13)
+		-- Signed distance from the lower tangent to the gallery centreline.
+		local centre = pose.Position * M
+		near(((-centre.Z + 24) * 12 - (centre.X - 35) * 5) / 13 - part.Size.Z * M / 2, Plan.ringWidth / 2 + margin)
+		for _, op in operations do
+			if op.output ~= part then
+				continue
+			end
+			assert(op.subtract and #op.others == (if margin > 0 then 4 else 5), name)
+			local base = pose * op.stock.CFrame:Inverse()
+			local function clip(k: number)
+				local tool = op.others[k]
+				local pt = (base * tool.CFrame).Position * M
+				return if k < 3
+					then pt.X + (if k == 1 then 1 else -1) * tool.Size.X * M / 2
+					else -pt.Z + (if k == 3 then 1 else -1) * tool.Size.Z * M / 2
+			end
+			near(clip(1), 41.5)
+			near(clip(2), 44 - margin)
+			near(clip(3), -19 + margin)
+			near(clip(4), -17.75)
+			return op
+		end
+		error("missing installed diagonal")
+	end
+	local outer = bevel("MitredBinding", 0)
+	local inset = bevel("WovenField", 0.125)
+	local die = outer.others[5]
+	assert(die:IsA("UnionOperation") and die.Size.Y > outer.stock.Size.Y, "cut through the entire border")
+	assert(
+		die.CFrame == inset.stock.CFrame and die.Size.X == inset.stock.Size.X and die.Size.Z == inset.stock.Size.Z,
+		"matching field"
+	)
+	local coffee = assert(quiet:FindFirstChild("LacquerTable"))
+	local surface = coffee:FindFirstChild("Centre")
+	assert(surface and surface:IsA("UnionOperation") and not coffee:FindFirstChild("Return"), "continuous lacquer slab")
+	near(surface.Size.X * M, 2.15)
+	near(surface.Size.Z * M, 0.7)
+end
+quietCorner()
 local function laundryCorner()
 	local hall = N.Plan.Hall
 	local a, b = hall[#hall], hall[1]
@@ -412,9 +466,19 @@ local function teaClearance(name: string)
 			continue
 		end
 		local relative = p.CFrame:PointToObjectSpace(top.Position)
-		local dx = math.max(0, math.abs(relative.X) - p.Size.X / 2)
-		local dz = math.max(0, math.abs(relative.Z) - p.Size.Z / 2)
-		assert(math.sqrt(dx ^ 2 + dz ^ 2) * M >= radius, "tea table overlaps " .. p:GetFullName())
+		-- A turned cylinder or upright upholstery mould can use any local
+		-- axis as vertical. Project its two horizontal axes into the plan.
+		local function planar(coordinate: number, span: number, axis: Vector3)
+			if math.abs(axis.Y) > 1 - tol then
+				return 0
+			end
+			assert(math.abs(axis.Y) < tol, "tilted collider requires a polygon projection")
+			return math.max(0, math.abs(coordinate) - span / 2) ^ 2
+		end
+		local distanceSquared = planar(relative.X, p.Size.X, p.CFrame.RightVector)
+			+ planar(relative.Y, p.Size.Y, p.CFrame.UpVector)
+			+ planar(relative.Z, p.Size.Z, p.CFrame.LookVector)
+		assert(math.sqrt(distanceSquared) * M >= radius, "tea table overlaps " .. p:GetFullName())
 		if p:IsA("Seat") then
 			checked += 1
 		end

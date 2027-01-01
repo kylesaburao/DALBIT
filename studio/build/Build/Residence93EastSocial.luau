@@ -2,8 +2,10 @@
 -- Furnishing 03 sheets 04 and 05. The salon leaves the ring on the
 -- open side of D2. All twelve supper places share one diagonal datum.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
-local D = require("./ResidenceSocialDecor")
+local F = require("./ResidenceFurniture").fitted
+local D = require("./ResidenceSocialDecor").fitted
+local Form = require("./Residence93Form")
+local Cut = require("./Residence93FinishesCut")
 local floor = require("./ResidenceFloorsPlan").top
 local R = require("./Residence93")
 local Plan = require("./Residence93Plan")
@@ -77,28 +79,72 @@ local function living(parent: Instance)
 	F.planter(m, 59.09, 20.53, 0, 0.41, 1.62)
 end
 
--- Woven strips keep the southeast corner of the quiet group off the ring.
+-- Cut both pentagons from the same grain frame, parallel with the SE
+-- gallery. Plane the four square sides, then use the actual inset to
+-- hollow out the border. Working thick at the origin avoids wafer cuts.
 local function salonRug(parent: Instance)
 	local m = N.model(parent, "BoundRug")
 	local a, b = Plan.ring[6], Plan.ring[7]
 	local gradient = (a[2] - b[2]) / (a[1] - b[1])
-	local shift = Plan.ringWidth / 2 * math.sqrt(1 + gradient ^ 2)
-	local width, step = 6, 0.125
-	local north, south = -16.27, -19
-	for i = 1, width / step do
-		local edge = 38 + i * step
-		local lo = math.max(south, b[2] + (edge - b[1]) * gradient + shift)
-		local u = edge - step / 2
-		local function band(v0: number, v1: number, finish: N.Finish)
-			F.surface(m, u, (v0 + v1) / 2, 0, step, v1 - v0, floor, D.rugTop, finish)
+	local yaw = math.deg(math.atan(gradient))
+	local edge = b[2] + Plan.ringWidth / 2 * math.sqrt(1 + gradient ^ 2)
+	local west, east, south, north = 41.5, 44, -19, -17.75
+	local left, top, binding = 38, -16.27, 0.125
+	local outline: Cut.Path = {
+		{ west, south },
+		{ b[1] + (south - edge) / gradient, south },
+		{ east, edge + (east - b[1]) * gradient },
+		{ east, north },
+		{ west, north },
+	}
+	local M = N.MetresPerStud
+	local centreU, centreV = (west + east) / 2, (south + north) / 2
+	local span = 2 * (east - west)
+	local function blank(u: number, v: number, w: number, d: number, angle: number, gauge: number): BasePart
+		local piece = Instance.new("Part")
+		piece.Anchored = true
+		piece.Size = Vector3.new(w, gauge, d) / M
+		piece.CFrame = CFrame.new((u - centreU) / M, 0, (centreV - v) / M) * CFrame.Angles(0, math.rad(angle), 0)
+		return piece
+	end
+	local function cut(path: Cut.Path, name: string, cloth: N.Finish, centre: BasePart?): BasePart
+		local p = Cut.bounds(Cut.turn(path, -yaw, 0, 0))
+		local u, v = F.offset(0, 0, yaw, (p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2)
+		local bolt = blank(u, v, p.u1 - p.u0, p.v1 - p.v0, yaw, 1)
+		local rect = Cut.bounds(path)
+		local trimSides = {
+			blank(rect.u0 - span / 2, centreV, span, span, 0, 3),
+			blank(rect.u1 + span / 2, centreV, span, span, 0, 3),
+			blank(centreU, rect.v0 - span / 2, span, span, 0, 3),
+			blank(centreU, rect.v1 + span / 2, span, span, 0, 3),
+		}
+		if centre then
+			local die = centre:Clone()
+			die.Size = Vector3.new(centre.Size.X, 3 / M, centre.Size.Z)
+			table.insert(trimSides, die)
 		end
-		if i == 1 or i == width / step then
-			band(lo, north, P.CharcoalWool)
-		else
-			band(lo, lo + step, P.CharcoalWool)
-			band(lo + step, north - step, if i % 4 == 0 then P.Fabric else P.OatmealLinen)
-			band(north - step, north, P.CharcoalWool)
-		end
+		return Form.combine(m, name, { bolt }, trimSides, cloth, trim)
+	end
+	-- Keep rectangular courses on their grain. Only the clipped corner
+	-- needs a sloping blank. Its oriented envelope also clears pier D2.
+	local function course(x: number, y: number, right: number, high: number, shade: N.Finish)
+		F.surface(m, (x + right) / 2, (y + high) / 2, 0, right - x, high - y, floor, D.rugTop, shade)
+	end
+	course(left, south, west, south + binding, P.CharcoalWool)
+	course(left, south + binding, left + binding, top - binding, P.CharcoalWool)
+	course(left, top - binding, east, top, P.CharcoalWool)
+	course(east - binding, north, east, top - binding, P.CharcoalWool)
+	course(left + binding, south + binding, west, north, P.OatmealLinen)
+	course(left + binding, north, east - binding, top - binding, P.OatmealLinen)
+	local inner = Cut.offset(outline, binding)
+	inner[1][1], inner[5][1] = west, west
+	inner[4][2], inner[5][2] = north, north
+	local insert = cut(inner, "WovenField", P.OatmealLinen, nil)
+	local border = cut(outline, "MitredBinding", P.CharcoalWool, insert)
+	local origin = N.cf(centreU, centreV, (floor + D.rugTop) / 2)
+	for _, fabric in { insert, border } do
+		fabric.Size = Vector3.new(fabric.Size.X, (D.rugTop - floor) / M, fabric.Size.Z)
+		fabric.CFrame = origin * fabric.CFrame
 	end
 end
 
