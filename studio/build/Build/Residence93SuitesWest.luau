@@ -13,6 +13,7 @@ local Drapes = require("./Residence93SuitesDrapery")
 local Decor = require("./ResidenceSocialDecor").fitted
 local Home = require("./ResidencePrivatePlan")
 local Fit = require("./Residence93SuitesFit")
+local Form = require("./Residence93Form")
 local Floor = require("./ResidenceFloorsPlan").top
 local P, Room, D = N.P, R.Room, A.trim
 local HALF = Plan.typical / 2
@@ -114,17 +115,20 @@ local function daybed(parent: Instance)
 	local w, d = 1.275, 2.97
 	local top = N.Kit.Plan.SEAT_Z * N.MetresPerStud
 	local welt = N.Kit.Detail.WELT_D * N.MetresPerStud
-	t.panel("Shadow", 0, 0, w - 0.24, d - 0.26, Floor, 0.14, P.Fin)
+	Fit.pad(t, "Shadow", 0, 0, w - 0.24, d - 0.26, Floor, 0.14, 0.129, P.Fin)
 	A.rounded(t, w, d, 0.14, 0.22, 0.136, SAGE.wood)
 	A.rounded(t, w - 0.03, d - 0.03, 0.22, top - welt, 0.122, SAGE.cloth)
-	t.panel("Welt", 0, 0, w - 0.03, d - 0.26, top - welt, top, SAGE.accent, D)
+	Fit.pad(t, "Welt", 0, 0, w - 0.03, d - 0.03, top - welt, top, 0.122, SAGE.accent, D)
 	local pad = t.panel("DayCushion", 0, 0, w - 0.06, d - 0.29, top, top + 0.043, SAGE.accent, Fit.seat)
 	R.seat(pad, R.Pose.Lie)
-	t.panel("Headrest", 0, -1.012, w - 0.17, 0.328, top + 0.043, top + 0.173, SAGE.cloth, D)
+	Fit.pad(t, "Headrest", 0, -1.012, w - 0.17, 0.328, top + 0.043, top + 0.173, 0.137, SAGE.cloth, D)
 	local a, b = t.point(-0.55, -1.322)
 	local x, y = t.point(0.55, -1.322)
 	N.tube(t.model, "Bolster", a, b, top + 0.17, x, y, top + 0.17, 0.127, SAGE.accent, D)
 	for _, sign in A.sides do
+		local i, j = t.point(sign * 0.55, -1.322)
+		local k, l = t.point(sign * 0.568, -1.322)
+		N.tube(t.model, "EndCap", i, j, top + 0.17, k, l, top + 0.17, 0.113, SAGE.cloth, D)
 		t.panel("Piping", 0, 1.091 + sign * 0.028, w - 0.06, welt, top + 0.043, top + 0.043 + welt, SAGE.cloth, D)
 	end
 end
@@ -191,14 +195,19 @@ local function linen(m: Instance)
 		for _, s in A.sides do
 			t.round("Feed", 0.26 * s, 0.152, 0, 2.11, 0.034, P.Stainless)
 			t.round("Sleeve", 0.26 * s, 0.152, 0.87, 1.01, 0.045, P.Brass)
+			local a, b = t.point(s * 0.26, 0.181)
+			local c, d = t.point(s * 0.26, 0.191)
+			N.tube(service, "IsolationValve", a, b, 0.937, c, d, 0.937, 0.071, P.Fin, D)
+			t.panel("Lever", s * 0.26, 0.199, 0.139, 0.016, 0.925, 0.949, P.Brass, D)
 		end
 		t.panel("Skirt", 0, 0.113, 1.9, 0.226, 0, 0.11, P.Fin)
 		t.panel("Fixed", 0.475, 0.212, 0.94, 0.027, 0.11, 2.13, P.Walnut)
 		local x, b = t.point(-0.475, 0.251)
 		local pull = N.model(service, "RemovableFace")
 		local panel = A.at(pull, x, b, 0)
-		panel.panel("Veneer", 0, 0, 0.94, 0.028, 0.11, 2.13, P.Walnut)
-		local grip = panel.panel("Tab", -0.315, 0.022, 0.16, 0.016, 1, 1.075, P.Brass, D)
+		Fit.face(panel, "Veneer", 0, 0, 0.94, 0.028, 0.11, 2.13, 0.036, P.Walnut)
+		Fit.face(panel, "Frame", 0, 0.018, 0.857, 0.008, 0.159, 2.081, 0.032, P.Fin, 0.014)
+		local grip = Fit.face(panel, "Tab", -0.315, 0.022, 0.16, 0.016, 1, 1.075, 0.03, P.Brass)
 		R.slide(grip, pull, R.Slide.Cabinet, grip.CFrame.RightVector * (0.95 / N.MetresPerStud))
 	end
 	C.case(m, -47.414, 10.52, -90, 5.92, 0.726, 2.35, LINEN)
@@ -223,10 +232,15 @@ end
 local function board(parent: Instance, u: number, v: number, h: number)
 	local t = A.at(N.model(parent, "Baduk"), u, v, 0)
 	local size, pitch = 0.97, 0.048
-	t.panel("Goban", 0, 0, size, size, h, h + 0.075, P.Oak)
+	Fit.pad(t, "Goban", 0, 0, size, size, h, h + 0.075, 0.031, P.Oak)
 	for i = -9, 9 do
 		t.panel("File", i * pitch, 0, 0.008, 18 * pitch, h + 0.075, h + 0.083, P.Fin, D)
 		t.panel("Rank", 0, i * pitch, 18 * pitch, 0.008, h + 0.083, h + 0.091, P.Fin, D)
+	end
+	for _, x in { -6, 0, 6 } do
+		for _, y in { -6, 0, 6 } do
+			t.round("StarPoint", x * pitch, y * pitch, h + 0.091, h + 0.094, 0.012, P.Fin)
+		end
 	end
 	for i, pos in
 		{
@@ -261,8 +275,19 @@ local function board(parent: Instance, u: number, v: number, h: number)
 		)
 	end
 	for _, s in A.sides do
-		t.round("Bowl", s * 0.734, s * 0.425, h, h + 0.121, 0.126, P.Walnut)
-		t.round("Lid", s * 0.734, s * 0.425, h + 0.121, h + 0.146, 0.136, P.Lacquer)
+		local x, y, r = s * 0.734, s * 0.425, 0.126
+		local a, b = t.point(x, y)
+		Form.bowl(t.model, "Bowl", a, b, 2 * r, 2 * r, h, h + 0.121, 0, r, 0.014, P.Walnut)
+		local lidX, base = if s > 0 then x + 0.308 else x, if s > 0 then h else h + 0.121
+		t.round("Lid", lidX, y, base, base + 0.025, 0.136, P.Lacquer)
+		t.round("Knob", lidX, y, base + 0.025, base + 0.044, 0.044, P.Walnut)
+		if s > 0 then
+			t.round("Reserve", x, y, h + 0.014, h + 0.078, r - 0.015, P.Ceramic)
+			for i = 1, 8 do
+				local angle = math.pi * i / 4
+				t.round("Counter", x + 0.077 * math.cos(angle), y + 0.077 * math.sin(angle), h + 0.078, h + 0.1, 0.022, P.Ceramic)
+			end
+		end
 	end
 end
 

@@ -32,16 +32,21 @@ local function layer(
 	local pitch = R.CurtainStack * w / count
 	local x = sign * (w / 2 - 0.086)
 	frame.panel(LABEL.track, 0, y, w, 0.042, DROP, DROP + 0.025, P.Fin, D)
-	frame.panel(LABEL.drive, x, y, 0.152, 0.082, DROP + 0.025, DROP + 0.109, P.Hood, D)
+	Fit.pad(frame, LABEL.drive, x, y, 0.152, 0.082, DROP + 0.025, DROP + 0.109, 0.033, P.Hood, D)
+	frame.panel("TrackStop", -x, y, 0.052, 0.082, DROP + 0.025, DROP + 0.109, P.Brass, D)
 	local finish = if sheer then P.Fabric else P.CharcoalWool
 	local options: N.Options =
 		{ decor = true, CastShadow = false, Transparency = if sheer then P.SmokedBronze.Transparency else 0 }
+	-- Alternating folds retain a flat overlapping depth at each seam.
+	-- Width alone expands, so both courses close without slits.
+	local stagger, radius = 0.018, pitch * 0.36
+	local depth = stagger + 2 * radius + N.Kit.Detail.SEAM_W * N.MetresPerStud
 	for i = 1, count do
 		local at = sign * (w / 2 - (i - 0.5) * pitch)
-		f.panel(LABEL.pleat, at, y + (i % 2) * 0.018, pitch, 0.041, CLEAR, DROP, finish, options)
+		Fit.pad(f, LABEL.pleat, at, y + (i % 2) * stagger, pitch, depth, CLEAR, DROP, radius, finish, options)
 	end
 	local elevation = if sheer then 1.174 else 1.037
-	local button = frame.panel(LABEL.key, x, 0.174, 0.076, 0.015, elevation, elevation + 0.084, P.Brass, D)
+	local button = Fit.face(frame, LABEL.key, x, 0.174, 0.076, 0.015, elevation, elevation + 0.084, 0.021, P.Brass)
 	frame.panel(LABEL.led, x, 0.186, 0.028, 0.009, elevation + 0.018, elevation + 0.03, P.Glow, D)
 	R.slide(button, pleats, kind, f.move(sign * w, 0))
 end
@@ -52,8 +57,8 @@ local function rail(parent: Instance, a: number, b: number, yaw: number, opening
 	local u, v = F.offset(a, b, yaw, 0, FRONT)
 	local f = Fit.at(m, u, v, yaw)
 	local p = f.panel
-	p("Box", 0, 0, w, FRONT * 2, DROP + 0.109, DROP + 0.146, P.Walnut, D)
-	p("Valance", 0, FRONT - 0.012, w, 0.024, DROP - 0.056, DROP + 0.109, P.Oak, D)
+	Fit.pad(f, "Box", 0, 0, w, FRONT * 2, DROP + 0.109, DROP + 0.146, 0.041, P.Walnut, D)
+	Fit.face(f, "Valance", 0, FRONT - 0.012, w, 0.024, DROP - 0.056, DROP + 0.109, 0.042, P.Oak)
 	p("Shadow", 0, FRONT - 0.012, w, 0.024, DROP - 0.068, DROP - 0.056, P.Brass, D)
 	p("ControlStile", sign * (w / 2 - 0.086), 0.138, 0.136, 0.057, CLEAR, DROP - 0.068, P.Fin, D)
 	for i = 1, #BOTH do
