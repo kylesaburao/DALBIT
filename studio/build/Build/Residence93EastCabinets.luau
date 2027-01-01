@@ -3,7 +3,8 @@
 -- fixed light within each bay. Depth includes the tracks, pull projects
 -- 40 mm. Seat under-drawers pull forward as a single tray and its load.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
+local F = require("./ResidenceFurniture").fitted
+local Form = require("./Residence93Form")
 local A = require("./Residence93EastDetails")
 local R = require("./Residence93")
 local P, B, TRIM = N.P, A.board, A.trim
@@ -30,10 +31,20 @@ function C.bottle(t: A.Frame, x: number, y: number, h: number, finish: N.Finish)
 	t.round("Cork", x, y, h + 0.31, h + 0.327, 0.023, P.Fin)
 end
 
+local function goblet(t: A.Frame, x: number, y: number, h: number, served: boolean): BasePart
+	local foot = t.round("Foot", x, y, h, h + 0.012, 0.049, P.Glass)
+	local stem = t.round("Stem", x, y, h + 0.012, h + 0.098, 0.009, P.Crystal)
+	local a, b = t.point(x, y)
+	local body = Form.bowl(t.model, "Goblet", a, b, 0.116, 0.116, h + 0.098, h + 0.206, t.yaw, 0.058, 0.005, P.Crystal)
+	local ring = Form.rim(t.model, "Lip", a, b, 0.116, 0.116, h + 0.206, h + 0.211, t.yaw, 0.058, 0.005, P.Crystal)
+	if served then
+		R.prop(body, { foot, stem, ring })
+	end
+	return body
+end
+
 function C.glass(t: A.Frame, x: number, y: number, h: number): BasePart
-	t.round("Foot", x, y, h, h + 0.012, 0.049, P.Glass)
-	t.round("Stem", x, y, h + 0.012, h + 0.098, 0.009, P.Crystal)
-	return t.round("Goblet", x, y, h + 0.098, h + 0.211, 0.058, P.Crystal)
+	return goblet(t, x, y, h, true)
 end
 
 local function jackets(t: A.Frame, x: number, w: number, d: number, h: number)
@@ -87,7 +98,7 @@ local function stockRow(t: A.Frame, x: number, w: number, d: number, z: number, 
 			if kind == Stock.Wine then
 				C.bottle(t, dx, 0, z, if (i + index) % 3 == 1 then P.SojuGlass else P.BrownGlass)
 			elseif kind == Stock.Glass then
-				C.glass(t, dx, 0, z)
+				goblet(t, dx, 0, z, false)
 			else
 				local h = if (i + index) % 2 == 0 then 0.195 else 0.242
 				t.round("Fill", dx, 0, z, z + h, 0.065, if i % 2 == 0 then P.Greens else P.Oak)

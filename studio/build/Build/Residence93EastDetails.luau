@@ -2,8 +2,9 @@
 -- Repeated fittings for the furnished east and north drawings. All positions
 -- and edge heights in upper GUST metres. Local +V faces the occupant.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
-local D = require("./ResidenceSocialDecor")
+local F = require("./ResidenceFurniture").fitted
+local D = require("./ResidenceSocialDecor").fitted
+local Form = require("./Residence93Form")
 local R = require("./Residence93")
 local P, K, S = N.P, N.Kit, N.MetresPerStud
 local Fit = require("./Residence93SuitesFit")
@@ -138,6 +139,41 @@ function A.books(parent: Instance, u: number, v: number, yaw: number, w: number,
 	D.book(t.model, a, b, yaw + 6, h, P.CognacLeather)
 	a, b = t.point(w * 0.31, 0)
 	D.tumbler(t.model, a, b, TOP)
+end
+
+-- The cup is also the grip for served coffee. Keep the foot, rolled lip
+-- and pierced handle as siblings for the handheld copy.
+function A.cup(t: Frame, x: number, y: number, z: number, r: number, h: number, finish: N.Finish): BasePart
+	local a, b = t.point(x, y)
+	local wall = math.min(0.006, r * 0.12, h * 0.1)
+	local foot = Form.rim(t.model, "Foot", a, b, r * 1.38, r * 1.38, z, z + wall, 0, r * 0.69, wall, finish)
+	local cup = Form.bowl(t.model, "Cup", a, b, r * 2, r * 2, z + wall, z + h - wall, 0, r, wall, finish)
+	local lip = Form.rim(t.model, "Lip", a, b, r * 2, r * 2, z + h - wall, z + h, 0, r, wall, P.Brass)
+	local c, e = t.point(x + 1.29 * r, y)
+	local profile = N.cf(c, e, z + 0.52 * h, t.yaw) * CFrame.Angles(math.pi / 2, 0, 0)
+	local handle = Form.rimAt(
+		t.model,
+		"Handle",
+		profile,
+		r * 0.58 + wall,
+		h * 0.62,
+		wall * 2.2,
+		math.min(r * 0.285, h * 0.3),
+		wall * 1.4,
+		finish
+	)
+	R.prop(cup, { foot, lip, handle })
+	return cup
+end
+
+-- Returns the recessed dish. Rest food in its well, inside the gold lip.
+function A.plate(t: Frame, x: number, y: number, z: number, r: number, h: number, finish: N.Finish): BasePart
+	local a, b = t.point(x, y)
+	local wall = math.min(h / 4, r / 10)
+	Form.rim(t.model, "PlateFoot", a, b, 1.29 * r, 1.29 * r, z, z + wall, t.yaw, 0.645 * r, wall, finish)
+	local body = Form.bowl(t.model, "Dish", a, b, r * 2, r * 2, z + wall, z + h - wall, t.yaw, r, wall, finish)
+	Form.rim(t.model, "GiltEdge", a, b, r * 2, r * 2, z + h - wall, z + h, t.yaw, r, wall, P.Brass)
+	return body
 end
 
 function A.tea(t: Frame, x: number, y: number, z: number)
