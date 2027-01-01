@@ -3,6 +3,7 @@
 -- dimensions. Bearing, membrane and tile all sit outside those faces.
 -- The wellness fittings start on the finished tank and plant riser.
 local N = require("./ResidenceNative")
+local Form = require("./Residence93Form")
 local Plan = require("./Residence93StructurePlan")
 local Surfaces = require("./Surfaces")
 local Floors = require("./ResidenceFloorsPlan")
@@ -43,16 +44,22 @@ local function tank(m: Instance, b: Basin)
 	course(m, "ShadowBand", tile, { clear }, b.water - FINISH * 2, b.water - FINISH, P.BlackStone)
 
 	local rim = Plan.rim(b)
-	course(m, "Coping", rim, { clear }, -FINISH, Floors.top - INLAY, P.Stone)
 	local edge = Plan.bounds(b, INLAY)
-	course(m, "CopingEdge", edge, { clear }, Floors.top - INLAY, Floors.top, P.Fin)
-	course(m, "HonedStone", rim, { edge }, Floors.top - INLAY, Floors.top, P.Paving)
+	local rebate = Plan.bounds(b, FACE)
+	local top = Floors.top - INLAY
+	course(m, "Coping", rim, { edge }, -FINISH, top, P.Stone)
+	course(m, "Drip", edge, { clear }, -FINISH, -FACE, P.BlackStone)
+	course(m, "WaterNose", edge, { clear }, -FACE, top, P.Fin)
+	course(m, "CopingEdge", edge, { clear }, top, Floors.top, P.Brass)
+	course(m, "CopingEdge", rebate, { edge }, top, Floors.top, P.BlackStone)
+	course(m, "HonedStone", rim, { rebate }, top, Floors.top, P.Paving)
 end
 
 -- The long sides own all four corners. Size the rectangular tesserae to
 -- close the course at both ends without a short sliver against a return.
 local function mosaic(m: Instance, b: Basin)
-	local lo, hi = b.water - FINISH, -FINISH
+	local lo, hi = b.water - FINISH, -FINISH - Floors.joint
+	course(m, "MosaicJoint", Plan.bounds(b, FACE), { Plan.bounds(b, 0) }, hi, -FINISH, P.Fin)
 	local function band(a: number, z: number, fixed: number, outside: number, alongU: boolean)
 		local count = math.ceil((z - a) / TILE)
 		local pitch = (z - a) / count
@@ -76,10 +83,35 @@ local function drain(m: Instance, d: Outlet): Rect
 	local u, v, h = d.u, d.v, d.bottom
 	local r = { u - TRAP, v - TRAP, u + TRAP, v + TRAP }
 	N.box(m, "Trap", r[1], r[2], h - FACE, r[3], r[4], h - INLAY, P.Grate)
-	for i = 0, math.round(2 * TRAP / FINISH) - 1 do
-		local x = r[1] + i * FINISH
-		N.box(m, GRATE, x, r[2], h - INLAY, x + FACE, r[4], h, P.Stainless)
+	-- Pierce one plate, with a solid web around all four edges.
+	-- The trap shows through the slots and the hull stays walkable.
+	local die = Instance.new("Folder")
+	local span = 2 * TRAP
+	local scale = 1 / FINISH
+	local blank = Form.place(die, "Plate", CFrame.new(), span * scale, span * scale, INLAY * scale, 0, P.Stainless)
+	local cuts: { BasePart } = {}
+	local count = math.floor(span / FACE) - 1
+	for i = 1, count do
+		local x = span * (i / (count + 1) - 0.5)
+		local cf = CFrame.new(x * scale / N.MetresPerStud, 0, 0)
+		table.insert(
+			cuts,
+			Form.place(
+				die,
+				"Slot",
+				cf,
+				INLAY * scale,
+				(span - 2 * FACE) * scale,
+				FACE * scale,
+				INLAY * scale / 2,
+				P.Fin
+			)
+		)
 	end
+	local screen = Form.combine(m, GRATE, { blank }, cuts, P.Stainless)
+	die:Destroy()
+	screen.Size = Vector3.new(span, INLAY, span) / N.MetresPerStud
+	screen.CFrame = N.cf(u, v, h - INLAY / 2)
 	return r
 end
 
@@ -102,7 +134,7 @@ local function manifold(parent: Instance, drains: { Outlet })
 	local h = -B.lap.depth - BEARING - SOCKET * 2
 	local line = (B.lap.v0 + B.plunge.v1) / 2
 	local function joint(u: number, v: number)
-		N.boxAt(m, "Coupling", u, v, h, SOCKET * 2, SOCKET * 2, SOCKET * 2, 0, P.Fin)
+		Form.rounded(m, "Coupling", u, v, SOCKET * 2, SOCKET * 2, h - SOCKET, h + SOCKET, 0, FACE, P.Fin)
 	end
 	local function vertical(u: number, v: number, top: number)
 		N.cylinder(m, "Sleeve", u, v, h + SOCKET, top, PIPE, P.Stainless)

@@ -3,6 +3,7 @@
 -- Frame.floor and Skin.ceiling. The reading portal is an automatic assembly
 -- supplied with the room doors. Fixed glass stops at both pocket ends.
 local N = require("./ResidenceNative")
+local Form = require("./Residence93Form")
 local Plan = require("./Residence93StructurePlan")
 local Basins = require("./Residence93StructureBasins")
 local Surfaces = require("./Surfaces")
@@ -23,6 +24,7 @@ local GLASS = "Balustrade"
 local PILLAR = "Column"
 local PIER = "PierShoe"
 local PORTAL = Plan.reading
+local FILLET = LINE / 2
 
 type Point = { number }
 type Rect = Plan.Rect
@@ -30,17 +32,24 @@ type Flight = Plan.Flight
 type Band = { name: string, lo: number, hi: number, width: number, finish: N.Finish }
 
 local RAILS: { Band } = table.freeze({
-	{ name = "Channel", lo = 0, hi = SHOE, width = G, finish = P.Fin },
+	{ name = "Heel", lo = 0, hi = LINE, width = G, finish = P.BlackStone },
+	{ name = "Channel", lo = LINE, hi = SHOE - LINE, width = G, finish = P.Fin },
+	{ name = "ShoeCap", lo = SHOE - LINE, hi = SHOE - FILLET, width = G, finish = P.Brass },
+	{ name = "GlassSeat", lo = SHOE - FILLET, hi = SHOE, width = G - LINE, finish = P.BlackStone },
 	{ name = GLASS, lo = SHOE, hi = GUARD - CAP - LINE, width = LINE, finish = P.Glass },
 	{ name = "Diffuser", lo = GUARD - CAP - LINE, hi = GUARD - CAP, width = LINE, finish = P.Glow },
-	{ name = "Handrail", lo = GUARD - CAP, hi = GUARD, width = G, finish = P.Brass },
+	{ name = "LightCove", lo = GUARD - CAP, hi = GUARD - CAP + FILLET, width = G - LINE, finish = P.Fin },
+	{ name = "CapMoulding", lo = GUARD - CAP + FILLET, hi = GUARD - FLOOR, width = G, finish = P.Brass },
+	{ name = "Handrail", lo = GUARD - FLOOR, hi = GUARD, width = G, finish = P.Walnut },
 })
 
 -- The two adjacent flights of the private stair share a solid oak cheek.
 -- A narrower graspable rail follows its rake, instead of doubling the glass
 -- in the centre and beside the guard around the upper opening.
 local RETURN: { Band } = table.freeze({
-	{ name = "Cheek", lo = 0, hi = GUARD - FLOOR, width = G, finish = P.Oak },
+	{ name = "Heel", lo = 0, hi = SHOE, width = G, finish = P.Walnut },
+	{ name = "Cheek", lo = SHOE, hi = GUARD - CAP, width = G, finish = P.Oak },
+	{ name = "GripBed", lo = GUARD - CAP, hi = GUARD - FLOOR, width = G, finish = P.Walnut },
 	{ name = "Grip", lo = GUARD - FLOOR, hi = GUARD, width = FLOOR, finish = P.Brass },
 })
 
@@ -58,7 +67,13 @@ local function guard(m: Instance, h: number, path: { Point })
 end
 
 local function newel(m: Instance, u: number, v: number, reveal: number?)
-	N.box(m, "Newel", u - K, v - K, TOP, u + K + (reveal or 0), v + K, TOP + GUARD, P.Fin)
+	local extension = reveal or 0
+	local x, width = u + extension / 2, G + extension
+	local cap = TOP + GUARD
+	N.boxAt(m, "NewelSocket", x, v, TOP + SHOE / 2, width, G, SHOE, 0, P.Fin)
+	Form.rounded(m, "Newel", x, v, width, G, TOP + SHOE, cap - CAP, 0, FILLET, P.Walnut)
+	Form.rounded(m, "NewelBand", x, v, width, G, cap - CAP, cap - FLOOR, 0, FILLET, P.Brass)
+	Form.rounded(m, "NewelCap", x, v, width, G, cap - FLOOR, cap, 0, LINE, P.Walnut)
 end
 
 -- The side of the stair is a continuous cut string. Each metal course and
@@ -113,9 +128,14 @@ local function flight(m: Instance, name: string, f: Flight, finish: N.Finish)
 	for i = 1, f.rises - 1 do
 		local a, b = (i - 1) * Plan.going, i * Plan.going
 		local h = f.low + rise * i
-		strip("Riser", a, b, 0, h - FLOOR, P.Fin)
-		strip("Nosing", a, a + LINE, h - FLOOR, h, P.Brass)
-		strip("Tread", a + LINE, b, h - FLOOR, h, finish)
+		strip("Riser", a, b, 0, h - FLOOR - FILLET, if finish == P.Stone then P.BlackStone else P.Walnut)
+		strip("Rebate", a, b, h - FLOOR - FILLET, h - FLOOR, P.Fin)
+		local d = a + LINE / 2
+		-- A radiused solid leading edge backed by a contrasting grip
+		-- strip. All three courses finish on the same walking plane.
+		Form.rounded(stair, "Nosing", f.u + f.du * d, f.v + f.dv * d, LINE, width, h - FLOOR, h, turn, FILLET, P.Brass)
+		strip("Traction", a + LINE, a + LINE + FILLET, h - FLOOR, h, P.Fin)
+		strip("Tread", a + LINE + FILLET, b, h - FLOOR, h, finish)
 	end
 	for _, hand in { -1, 1 } do
 		stringer(stair, f, hand)
@@ -123,10 +143,15 @@ local function flight(m: Instance, name: string, f: Flight, finish: N.Finish)
 end
 
 local function column(m: Instance, u: number, v: number)
-	local x, y = u - POST / 2, v - POST / 2
-	N.box(m, PIER, x, y, Floors.top, x + POST, y + POST, SHOE, P.Fin)
-	N.box(m, PILLAR, x, y, SHOE, x + POST, y + POST, TOP - DEPTH - SHOE, P.Walnut)
-	N.box(m, "Bearing", x, y, TOP - DEPTH - SHOE, x + POST, y + POST, TOP - DEPTH, P.Fin)
+	local head = TOP - DEPTH
+	local function block(name: string, width: number, lo: number, hi: number, finish: N.Finish)
+		Form.rounded(m, name, u, v, width, width, lo, hi, 0, FILLET, finish)
+	end
+	block(PIER, POST, Floors.top, SHOE - LINE, P.Fin)
+	block("Ferrule", POST, SHOE - LINE, SHOE, P.Brass)
+	block(PILLAR, POST - FILLET, SHOE, head - SHOE, P.Walnut)
+	block("Collar", POST, head - SHOE, head - SHOE + LINE, P.Brass)
+	block("Bearing", POST, head - SHOE + LINE, head, P.Fin)
 end
 
 local function supports(m: Instance, r: Rect, inset: number, stations: { number })
@@ -174,7 +199,8 @@ local function deck(m: Instance, area: Rect, holes: { Rect }, finish: N.Finish)
 			N.box(m, name, p[1], p[2], lo, p[3], p[4], hi, material)
 		end
 		layer("Soffit", TOP - DEPTH, TOP - DEPTH + LINE, P.Oak)
-		layer("Girder", TOP - DEPTH + LINE, TOP - FLOOR - LINE, P.BlackStone)
+		layer("Girder", TOP - DEPTH + LINE, TOP - FLOOR - CAP, P.BlackStone)
+		layer("Fascia", TOP - FLOOR - CAP, TOP - FLOOR - LINE, if finish == P.Stone then P.Stone else P.Walnut)
 		layer("BrassReveal", TOP - FLOOR - LINE, TOP - FLOOR, P.Brass)
 		surface(m, p, finish)
 	end
@@ -220,14 +246,22 @@ local function reading(m: Instance, r: Rect)
 			local t = (a + b) / (2 * length)
 			N.boxAt(m, label, u + (x - u) * t, v + (y - v) * t, (lo + hi) / 2, b - a, width, hi - lo, yaw, material)
 		end
-		panel("GlassBase", 0, length, TOP, TOP + CAP, G, P.Fin)
-		panel("GlassHead", 0, length, Plan.roof - CAP, Plan.roof, G, P.Fin)
+		-- Continue the guard's metal sill into the glazed enclosure.
+		for _, band in RAILS do
+			if band.hi <= SHOE then
+				panel(band.name, 0, length, TOP + band.lo, TOP + band.hi, band.width, band.finish)
+			end
+		end
+		panel("GlassHead", 0, length, Plan.roof - CAP + FILLET, Plan.roof, G, P.Fin)
+		panel("HeadBead", 0, length, Plan.roof - CAP, Plan.roof - CAP + FILLET, G, P.Brass)
 		local pitch = (length + G) / bays
 		for i = 1, bays do
 			local a, b = (i - 1) * pitch, i * pitch - G
-			panel("ReadingPane", a, b, TOP + CAP, Plan.roof - CAP, LINE, P.Glass)
+			panel("ReadingPane", a, b, TOP + SHOE, Plan.roof - CAP, LINE, P.Glass)
 			if i < bays then
-				panel("Stile", b, b + G, TOP + CAP, Plan.roof - CAP, G, P.Fin)
+				panel("PaneGasket", b, b + FILLET, TOP + SHOE, Plan.roof - CAP, FLOOR, P.Fin)
+				panel("Stile", b + FILLET, b + G - FILLET, TOP + SHOE, Plan.roof - CAP, G, P.Walnut)
+				panel("PaneGasket", b + G - FILLET, b + G, TOP + SHOE, Plan.roof - CAP, FLOOR, P.Fin)
 			end
 		end
 	end

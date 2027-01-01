@@ -9,7 +9,7 @@ local Plan = require("../Build/Residence93StructurePlan")
 local Rooms = require("../Build/ResidenceRooms")
 local Floors = require("../Build/ResidenceFloorsPlan")
 local Kit, N = Fixture.load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
-local Form = require("./residence_form_fixture").load(formSrc, N)
+local Form, operations = require("./residence_form_fixture").load(formSrc, N)
 local L, M, J = N.Plan, N.MetresPerStud, Kit.Joint
 local tol = Kit.Detail.JOINT_TOL * M
 local origin = N.cf(0, 0, 0)
@@ -306,6 +306,18 @@ for _, f in Plan.flights do
 	assert(occupied(parts.Border, u, v, f.high) or occupied(parts.Rest, u, v, f.high), "missing last riser")
 end
 assert(#parts.Nosing == treads and #parts.Tread == treads, "tread count")
+assert(#parts.Traction == treads and #parts.Rebate == treads, "step profiles")
+assert(#parts.Column == 21 and #parts.Ferrule == #parts.Column and #parts.Collar == #parts.Column, "column hardware")
+assert(#parts.PaneGasket == 2 * #parts.Stile and #parts.GlassHead == #parts.HeadBead, "reading seals")
+assert(#parts.MosaicJoint == #parts.Drip and #parts.WaterNose == #parts.Drip, "pool courses")
+local screens = 0
+for _, op in operations do
+	if op.output.Name == "Grate" then
+		assert(op.subtract and #op.others >= 5, "unperforated drain")
+		screens += 1
+	end
+end
+assert(screens == 4 and #parts.Grate == screens, "drain count")
 
 local slab, field, tank = 0, 0, 0
 local gap, edge = math.huge, math.huge
