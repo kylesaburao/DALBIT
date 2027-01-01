@@ -16,6 +16,8 @@ local FRONT = Enum.NormalId.Front
 local BOARD = N.Kit.Detail.BOARD_T * N.MetresPerStud
 local GLASS = 0.012 -- toughened interior shower leaf
 local NAME = table.freeze({
+	plate = "SprayPlate",
+	dial = "Dial",
 	diffuser = "Halo",
 	mirror = "Mirror",
 	seal = "Seal",
@@ -135,8 +137,8 @@ local function chase(m: Model, f: Fit.Plane, w: number, d: number, yaw: number, 
 		local x = (i - (heads + 1) / 2) * w / heads
 		local a, b = f.point(x, y)
 		local rain = Wet.shower(m, a, b, yaw)
-		local plate = assert(rain:FindFirstChild("SprayPlate"))
-		local dial = assert(rain:FindFirstChild("Dial"))
+		local plate = assert(rain:FindFirstChild(NAME.plate))
+		local dial = assert(rain:FindFirstChild(NAME.dial))
 		assert(plate:IsA("BasePart") and dial:IsA("BasePart"), "Missing rain controls")
 		R.device(dial, plate, R.Device.Shower, room)
 		p("Drain", x, y + 0.4, w / heads * 0.65, 0.088, 0.05, 0.056, P.Grate, D)
