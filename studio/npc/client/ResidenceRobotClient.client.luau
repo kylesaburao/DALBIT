@@ -6,13 +6,13 @@ local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local Service = require("../DalbitShared/ResidenceService")
 local Staff = require("../DalbitShared/ResidenceStaff")
+local Native = require("../DalbitShared/ResidenceRobotPaths")
 local Names = require("../DalbitShared/Residence93Names")
 local M = require("./DataCentreRobotMotion")
 local Motion = require("./ResidenceRobotMotion")
 local Rig = require("./ResidenceRobotRig")
 local SCALE, GROUND = Kit.DataCentre.MetresPerStud, Kit.Residence.GroundY
-local SITE = Kit.GroundHall
-local ORIGIN = CFrame.new(SITE.siteX, GROUND, -SITE.siteY) * Kit.yaw(SITE.yaw)
+local ORIGIN = Native.origin(Kit)
 local SCAN = Kit.ClientGate.Ambient.ScanInterval
 local PROBE = Vector3.yAxis * M.Lift / SCALE
 local support = RaycastParams.new()
@@ -22,6 +22,7 @@ local owner = Scope.new()
 
 type Station = {
 	worker: Rig.Worker,
+	schedule: Staff.Round,
 	floor: CFrame,
 	leg: Staff.Segment?,
 	surface: BasePart?,
@@ -29,6 +30,7 @@ type Station = {
 	parked: boolean,
 }
 local visible: { [Staff.Round]: Station } = {}
+local prepared: { Staff.Round }? = nil
 local function release(round: Staff.Round)
 	local station = visible[round]
 	if station ~= nil then
@@ -81,9 +83,12 @@ local function surface(home: Instance, floor: CFrame, leg: Staff.Segment): (Base
 	return nil, nil
 end
 
-local function scan(home: Instance, camera: Vector3, now: number, round: Staff.Round)
+local function scan(home: Instance, camera: Vector3, now: number, round: Staff.Round, ready: Staff.Round)
 	local station = visible[round]
-	local leg, t = Staff.sample(round, now)
+	-- A late publication takes effect on acquisition or at the charger.
+	-- Never swap under a planted boot during a walk.
+	local schedule = if station ~= nil and not station.parked then station.schedule else ready
+	local leg, t = Staff.sample(schedule, now)
 	local pose = if leg == nil then round.home elseif leg.count > 0 then Motion.gait(leg, t) else leg.a
 	local feet = ORIGIN:PointToWorldSpace(Vector3.new(pose.u / SCALE, 0, -pose.v / SCALE))
 	local keep, alpha = M.visibility((camera - feet).Magnitude * SCALE, camera.Y - GROUND, station ~= nil)
@@ -109,9 +114,10 @@ local function scan(home: Instance, camera: Vector3, now: number, round: Staff.R
 	end
 	local floor = ORIGIN + Vector3.yAxis * (height - GROUND)
 	if station == nil then
-		station = { worker = Rig.make(Kit, round), floor = floor, parked = false }
+		station = { worker = Rig.make(Kit, round), floor = floor, parked = false, schedule = schedule }
 		visible[round] = station
 	end
+	station.schedule = schedule
 	station.floor = floor
 	if leg ~= nil and leg.task ~= nil then
 		station.surface, station.target = surface(home, floor, leg)
@@ -140,12 +146,19 @@ owner:add(RunService.Heartbeat:Connect(function()
 			return
 		end
 		support.FilterDescendantsInstances = { home }
-		for _, round in Staff.rounds do
-			scan(home, camera.CFrame.Position, now, round)
+		if prepared == nil then
+			local provider = Native.provider()
+			if provider ~= nil then
+				prepared = Staff.prepare(provider)
+			end
+		end
+		local schedules = if prepared ~= nil then prepared else Staff.rounds
+		for i, round in Staff.rounds do
+			scan(home, camera.CFrame.Position, now, round, schedules[i])
 		end
 	end
 	for round, station in visible do
-		local leg, t = Staff.sample(round, now)
+		local leg, t = Staff.sample(station.schedule, now)
 		if leg == nil and station.parked then
 			continue
 		end

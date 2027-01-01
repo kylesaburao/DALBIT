@@ -9,7 +9,7 @@ local Floor = require("../Build/ResidenceFloorsPlan").top
 type Native = typeof(require("../Build/ResidenceNative"))
 type Kit = typeof(require("../Build/Residence93CraftKit"))
 type Equivalent = (Instance, Instance, number) -> ()
-local WIDTH, HEIGHT = 0.85, 1.85 -- reserve shoulder turns and head clearance in metres
+local WIDTH, HEIGHT = 2 * Staff.HalfWidth, 1.85 -- shoulder turns and head clearance in metres
 local walls: { [string]: string } = { Gardener = "PrepSouth", Housekeeper = "Ink", Technician = "Equipment" }
 local axis = Mock.load("return CFrame.new", "axis", {})
 

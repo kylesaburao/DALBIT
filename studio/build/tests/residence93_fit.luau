@@ -1189,6 +1189,20 @@ local function staff(scene: Scene, root: Folder)
 		end
 		points[#points] = start
 		route(scene, round.name, points, width, false, Floor.top, case, Attendant.height)
+		-- Rounded corners and qualified native offsets share one margin.
+		-- Inside the cupboards the approach stays on the contact axis.
+		table.remove(points)
+		table.remove(points, 1)
+		route(
+			scene,
+			round.name .. " walking",
+			points,
+			width + 2 * Staff.Margin,
+			false,
+			Floor.top,
+			case,
+			Attendant.height
+		)
 	end
 end
 

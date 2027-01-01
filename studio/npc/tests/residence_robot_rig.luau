@@ -92,6 +92,28 @@ local function group(parent: Instance, name: string)
 end
 local site = Kit.GroundHall
 local origin = cf(site.siteX, Kit.Residence.GroundY, -site.siteY) * Kit.yaw(site.yaw)
+local ready, prepared = false, 0
+local function waypoint(a: Staff.Pose, b: Staff.Pose): { Staff.Point }?
+	-- Retain a direct span for the occupied-crossing check.
+	if a.u < -18 and b.u > -18 then
+		return nil
+	end
+	local x, y = b.u - a.u, b.v - a.v
+	local side = Staff.Margin / math.sqrt(x * x + y * y)
+	return { { u = (a.u + b.u) / 2 - y * side, v = (a.v + b.v) / 2 + x * side } }
+end
+modules["../DalbitShared/ResidenceRobotPaths"] = {
+	origin = function()
+		return origin
+	end,
+	provider = function(): Staff.Provider?
+		if not ready then
+			return nil
+		end
+		prepared += 1
+		return waypoint
+	end,
+}
 local function at(u: number, height: number, v0: number)
 	return origin * cf(u / M, height / M, -v0 / M)
 end
@@ -134,13 +156,16 @@ end
 local tip = { Skim = "NetRim", Dust = "Tuft", Dial = "Probe" }
 local SKIM_HEIGHT = 0.252 -- centre of the rim just below the test tray surface
 local minimum = math.huge
-local function treadClearance(treads: { BasePart }, axis: Vector3)
+local function treadClearance(treads: { BasePart })
 	local left, right = world(treads[1]), world(treads[2])
-	local function projection(p: BasePart, frame: CFrame): number
+	local function projection(p: BasePart, frame: CFrame, axis: Vector3): number
 		return (math.abs(frame.RightVector:Dot(axis)) * p.Size.X + math.abs(frame.LookVector:Dot(axis)) * p.Size.Z) / 2
 	end
-	local width = projection(treads[1], left) + projection(treads[2], right)
-	local clearance = (math.abs((left.Position - right.Position):Dot(axis)) - width) * M
+	local clearance = -math.huge
+	for _, axis in { left.RightVector, right.RightVector, left.LookVector, right.LookVector } do
+		local width = projection(treads[1], left, axis) + projection(treads[2], right, axis)
+		clearance = math.max(clearance, (math.abs((left.Position - right.Position):Dot(axis)) - width) * M)
+	end
 	minimum = math.min(minimum, clearance)
 	assert(clearance > 0, `overlapping treads {clearance} m at {now}`)
 end
@@ -188,17 +213,33 @@ for index, round in Staff.rounds do
 	end
 	table.sort(heels)
 	assert(math.abs(heels[1]) < 1e-5 and math.abs(heels[2] - Motion.Lift) < 1e-5, "grounded gait")
+	ready = true
 	local sampled: { [string]: boolean } = {}
 	for _, leg in round.route do
 		local a, b = leg.a, leg.b
-		local axis = (origin * Kit.yaw(math.deg(a.yaw))).RightVector
-		local shift = at(b.u, 0, b.v).Position - at(a.u, 0, a.v).Position
-		if math.abs(shift:Dot(axis)) * M > 0.01 then
+		if leg.task == nil then
 			for tick = 0, leg.count * 10 do
-				watch.CurrentCamera = { CFrame = at(a.u, 2, a.v) }
-				now = epoch + round.starts[1] + leg.start + leg.time * tick / (leg.count * 10)
+				local t = tick / (leg.count * 10)
+				local u, z = a.u + t * (b.u - a.u), a.v + t * (b.v - a.v)
+				watch.CurrentCamera = { CFrame = at(u, 2, z) }
+				now = epoch + round.starts[1] + leg.start + leg.time * t
 				run.Heartbeat.fire()
-				treadClearance(treads, axis)
+				treadClearance(treads)
+				if
+					t == 0.5
+					and not leg.launch
+					and not leg.arrive
+					and math.sqrt((b.u - a.u) ^ 2 + (b.v - a.v) ^ 2) >= 4 * Staff.Stride
+				then
+					local path = waypoint(a, b)
+					local pos = origin:PointToObjectSpace(worker.PrimaryPart.Position) * M
+					local deviation = math.sqrt((pos.X - u) ^ 2 + (pos.Z + z) ^ 2)
+					local expected = if index == 1 or path == nil then 0 else Staff.Margin
+					assert(
+						math.abs(deviation - expected) < 1e-5,
+						"native walk switched during a round or missing on acquisition"
+					)
+				end
 			end
 		end
 		if leg.task and not sampled[leg.task] then
@@ -228,7 +269,8 @@ for index, round in Staff.rounds do
 	now = epoch + Service.Cycle - Service.Quiet
 	run.Heartbeat.fire()
 end
-print("Minimum sidestep tread gap in metres", minimum)
+assert(prepared == 1, "repeat native preparation")
+print("Minimum walking tread gap in metres", minimum)
 
 -- The housekeeper crosses a stationary visitor on schedule, dusts
 -- the first table and returns to the contacts on the same shell.

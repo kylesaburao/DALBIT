@@ -20,17 +20,22 @@ local longest, latest = 0, 0
 for _, round in Staff.rounds do
 	local last = round.home
 	local length = 0
-	for _, leg in round.route do
+	local previous = round.home
+	for j, leg in round.route do
 		assert(same(last, leg.a), "discontinuous route " .. round.name)
 		last = leg.b
 		if leg.task then
 			local task = leg.task
 			assert(leg.count == 0 and same(leg.a, leg.b), "work from a planted stance")
+			assert(same(previous, leg.a), "missed task")
 			jobs[task] = (jobs[task] or 0) + 1
 			continue
 		end
 		length += math.sqrt((leg.b.u - leg.a.u) ^ 2 + (leg.b.v - leg.a.v) ^ 2)
-		local stance: { [number]: Staff.Pose } = { [-1] = leg.a, [1] = leg.a }
+		assert(leg.a.u ~= leg.b.u or leg.a.v ~= leg.b.v, "turn in place")
+		local startPose = Motion.gait(leg, 0)
+		assert(same(startPose, previous), "unjoined corner")
+		local stance: { [number]: Staff.Pose } = { [-1] = previous, [1] = previous }
 		local steps = leg.count
 		for i = 0, steps - 1 do
 			local _, planted, start, side, h = Motion.gait(leg, (i + 1e-5) / steps)
@@ -41,9 +46,21 @@ for _, round in Staff.rounds do
 			local _, _, nextFoot = Motion.gait(leg, (i + 1 - 1e-5) / steps)
 			stance[side] = nextFoot
 		end
-		assert(same(stance[1], leg.b) and same(stance[-1], leg.b), "both boots down")
+		previous = Motion.gait(leg, 1)
+		assert(same(stance[1], previous) and same(stance[-1], previous), "both boots down")
+		local nextLeg = round.route[j + 1]
+		if nextLeg ~= nil and nextLeg.task == nil then
+			-- Both samples must be close enough that the curved portion's
+			-- acceleration is below the velocity comparison's resolution.
+			local dt = 1e-6
+			local p = Motion.gait(leg, 1 - dt / leg.time)
+			local q = Motion.gait(nextLeg, dt / nextLeg.time)
+			local du, dv = previous.u - p.u, previous.v - p.v
+			assert(du * (q.u - previous.u) + dv * (q.v - previous.v) > 0, "stopped or reversed at a waypoint")
+			assert(equal(du / dt, (q.u - previous.u) / dt) and equal(dv / dt, (q.v - previous.v) / dt), "velocity snap")
+		end
 	end
-	assert(same(last, round.home), "return to contacts")
+	assert(same(last, round.home) and same(previous, round.home), "return to contacts")
 	if round.tool == "Dust" then
 		assert(
 			Staff.Lane > Vacuum.RightExtent + Staff.HalfWidth and Staff.Lane + Staff.HalfWidth < Plan.ringWidth / 2,
@@ -75,7 +92,7 @@ local visits: { [Staff.Pose]: Staff.Pose } = {}
 local prepared = Staff.prepare(function(a, b)
 	visits[a] = b
 	if b.u > a.u and b.v == a.v then
-		return { { u = (a.u + b.u) / 2, v = a.v + M.Lift } }
+		return { { u = (a.u + b.u) / 2, v = a.v + Staff.Margin } }
 	end
 	return nil
 end)
@@ -86,15 +103,23 @@ for i, round in Staff.rounds do
 	for j, leg in round.route do
 		local nextLeg = copy.route[j]
 		local length = math.sqrt((leg.b.u - leg.a.u) ^ 2 + (leg.b.v - leg.a.v) ^ 2)
-		local eligible = j > 1 and j < #round.route and length >= 2 * Staff.Stride
+		local eligible = j > 1 and j < #round.route and length >= 4 * Staff.Stride
 		assert((visits[leg.a] == leg.b) == eligible, "wrong native query")
 		assert(leg.path == nil and nextLeg.a == leg.a and nextLeg.b == leg.b, "mutated drawn leg")
 		local path = nextLeg.path
 		if path ~= nil then
 			detours += 1
-			assert(#path == 3 and path[1].t == 0 and path[3].t == 1, "native endpoints")
-			assert(equal(path[2].t, 0.5) and equal(path[2].v, leg.a.v + M.Lift), "native midpoint")
-			assert(path[1].bend > 0 and path[2].bend < 0, "turn direction")
+			local middle = Motion.gait(nextLeg, 0.5)
+			assert(
+				same(Motion.gait(nextLeg, 0), (Motion.gait(leg, 0)))
+					and same(Motion.gait(nextLeg, 1), (Motion.gait(leg, 1))),
+				"native endpoints"
+			)
+			assert(
+				equal(middle.u, (leg.a.u + leg.b.u) / 2) and equal(middle.v, leg.a.v + Staff.Margin),
+				"native midpoint"
+			)
+			assert(path[1].slope > 0 and path[2].slope < 0, "turn direction")
 		else
 			assert(nextLeg == leg, "unavailable path")
 		end
@@ -154,7 +179,7 @@ for i = 0, Service.Cycle * 10 * lanes - 1 do
 	end
 end
 print("Closest east passing distance and clearance to vacuum brush", closest, shoe)
-assert(closest > Staff.Width and shoe > Staff.Width / 2, "overlapping rounds")
+assert(closest - 2 * Staff.Margin > Staff.Width and shoe - Staff.Margin > Staff.Width / 2, "overlapping rounds")
 -- Reconstruct the physical tip from the two weld angles and wrist.
 local fixtures: { { job: Motion.Task, depth: number, height: number } } = {
 	{ job = "Skim", depth = 0.802, height = 0.255 },

@@ -9,7 +9,8 @@ local Service = require("./ResidenceService")
 export type Pose = { u: number, v: number, yaw: number }
 export type Point = { u: number, v: number }
 export type Provider = (Pose, Pose) -> { Point }?
-type Station = { u: number, v: number, t: number, bend: number }
+type Station = { u: number, v: number, t: number, slope: number }
+type Turn = { u: number, v: number, time: number }
 export type Task = "Skim" | "Dust" | "Dial" | "Valve"
 export type Segment = {
 	a: Pose,
@@ -17,6 +18,11 @@ export type Segment = {
 	start: number,
 	time: number,
 	count: number,
+	heading: number,
+	launch: boolean,
+	arrive: boolean,
+	into: Turn?,
+	out: Turn?,
 	task: Task?,
 	path: { Station }?,
 }
@@ -44,43 +50,83 @@ local function distance(a: Point, b: Point): number
 	return math.sqrt((b.u - a.u) ^ 2 + (b.v - a.v) ^ 2)
 end
 
+local function angle(d: number): number
+	return math.atan2(math.sin(d), math.cos(d))
+end
+
+-- The two halves of a quadratic arc share the same position and velocity.
+-- Its peak displacement from the straight walks is delta velocity * time / 4.
+local function join(a: Segment, b: Segment)
+	local u = (b.b.u - b.a.u) / b.time - (a.b.u - a.a.u) / a.time
+	local v = (b.b.v - b.a.v) / b.time - (a.b.v - a.a.v) / a.time
+	local change = math.sqrt(u * u + v * v)
+	if change == 0 then
+		return
+	end
+	local time = math.min(a.time / 2, b.time / 2, 4 * Staff.Margin / change, BEAT)
+	local turn = { u = u * time / 4, v = v * time / 4, time = time }
+	a.out, b.into = turn, turn
+end
+
+-- Each transit has a cruising heading, independent of travel for side
+-- steps and backing into a berth. Share the halfway yaw at a corner and
+-- leave the whole straight inside each charging bay square to its plate.
 local function draw(name: string, tool: Task, home: Pose, starts: { number })
 	local route: { Segment } = {}
 	local round: Round = { name = name, tool = tool, home = home, route = route, length = 0, starts = starts }
 	local last = home
 	local function add(to: Pose, steps: number, time: number, task: Task?)
-		table.insert(route, { a = last, b = to, start = round.length, time = time, count = steps, task = task })
+		local previous = route[#route]
+		local launch = previous == nil or previous.task ~= nil
+		if not launch then
+			if task ~= nil then
+				previous.arrive = true
+			elseif #route > 1 then
+				last.yaw += (to.yaw - last.yaw) / 2
+			end
+		end
+		table.insert(route, {
+			a = last,
+			b = to,
+			start = round.length,
+			time = time,
+			count = steps,
+			task = task,
+			heading = to.yaw,
+			launch = launch,
+			arrive = false,
+		})
 		round.length += time
 		last = to
 	end
-	local function turn(yaw: number)
-		local d = yaw - last.yaw
-		d = math.atan2(math.sin(d), math.cos(d))
-		if math.abs(d) > 0.001 then
-			local steps = 2 * math.ceil(math.abs(d) / HALF * 2)
-			add(pose(last.u, last.v, last.yaw + d), steps, steps * BEAT * 0.8)
-		end
+	local function walk(u: number, v: number, yaw: number)
+		local to = pose(u, v, last.yaw + angle(yaw - last.yaw))
+		local steps = 2 * math.ceil(distance(last, to) / (2 * Staff.Stride))
+		add(to, steps, steps * BEAT)
 	end
-	local function walk(u: number, v: number)
-		local length = math.sqrt((u - last.u) ^ 2 + (v - last.v) ^ 2)
-		local steps = 2 * math.ceil(length / (2 * Staff.Stride))
-		if steps > 0 then
-			add(pose(u, v, last.yaw), steps, steps * BEAT)
+	local function work(task: Task, seconds: number, yaw: number?)
+		if yaw ~= nil then
+			last.yaw += angle(yaw - last.yaw)
 		end
-	end
-	local function work(task: Task, seconds: number)
 		add(last, 0, seconds, task)
 	end
 	local function dock(): Round
-		turn(home.yaw)
-		walk(home.u, home.v)
+		walk(home.u, home.v, home.yaw)
+		local final = route[#route]
+		final.a.yaw = final.heading
+		final.arrive = true
+		for i = 2, #route do
+			if route[i].task == nil and not route[i].launch then
+				join(route[i - 1], route[i])
+			end
+		end
 		for i, start in starts do
 			local limit = starts[i + 1] or Service.Cycle - Service.Quiet
 			assert(start + round.length < limit, "late service return " .. name)
 		end
 		return round
 	end
-	return walk, turn, work, dock
+	return walk, work, dock
 end
 
 local function garden(): Round
@@ -89,26 +135,18 @@ local function garden(): Round
 	-- housekeeper has the east walk throughout the pond round.
 	local wall = Plan.rooms.Prep.v0 - Plan.typical / 2
 	local home = pose(29.44, wall - Staff.Back, math.pi)
-	local walk, turn, work, dock = draw("Gardener", "Skim", home, { 10, 186, 335 })
+	local walk, work, dock = draw("Gardener", "Skim", home, { 10, 186, 335 })
 	local cross, bank = 2.18, 37.61
-	walk(home.u, cross)
-	turn(-HALF)
-	walk(bank, cross)
-	turn(0)
-	walk(bank, 7.96)
-	turn(-HALF)
-	walk(43.36, 7.96)
-	turn(math.pi)
-	for _, u in { 43.21, 42.61, 42.01, 41.41 } do
-		walk(u - Staff.ShoulderX, 7.96)
-		work("Skim", 10)
+	walk(home.u, cross, home.yaw)
+	walk(bank, cross, -HALF)
+	walk(bank, 7.96, 0)
+	for i, u in { 43.21, 42.61, 42.01, 41.41 } do
+		walk(u - Staff.ShoulderX, 7.96, if i == 1 then -HALF else math.pi)
+		work("Skim", 10, math.pi)
 	end
-	turn(HALF)
-	walk(bank, 7.96)
-	turn(math.pi)
-	walk(bank, cross)
-	turn(HALF)
-	walk(home.u, cross)
+	walk(bank, 7.96, HALF)
+	walk(bank, cross, math.pi)
+	walk(home.u, cross, HALF)
 	return dock()
 end
 
@@ -117,26 +155,21 @@ local function plant(): Round
 	-- maintenance arch squarely and leave the filter bank on the left.
 	local wall = Plan.rooms.Plant.u1 - Plan.typical / 2
 	local home = pose(wall - Staff.Back, 3.71, HALF)
-	local walk, turn, work, dock = draw("Technician", "Dial", home, { 90, 259, 408 })
+	local walk, work, dock = draw("Technician", "Dial", home, { 90, 259, 408 })
 	local aisle = -56.95
-	walk(Structure.riser.u, home.v)
-	turn(math.pi)
-	walk(Structure.riser.u, 2.12)
-	turn(HALF)
-	walk(aisle, 2.12)
+	walk(Structure.riser.u, home.v, home.yaw)
+	walk(Structure.riser.u, 2.12, math.pi)
 	for _, v in { 1.89, -0.19, -2.27 } do
-		walk(aisle, v + Staff.ShoulderX)
+		walk(aisle, v + Staff.ShoulderX, HALF)
 		work("Dial", 6)
 	end
 	local v = Structure.riser.v + 0.88
-	walk(aisle, v)
-	turn(math.pi)
+	walk(aisle, v, HALF)
 	for _, x in { -0.315, 0.315 } do
-		walk(Structure.riser.u + x - Staff.ShoulderX, v)
+		walk(Structure.riser.u + x - Staff.ShoulderX, v, math.pi)
 		work("Valve", 5)
 	end
-	turn(0)
-	walk(Structure.riser.u, home.v)
+	walk(Structure.riser.u, home.v, 0)
 	return dock()
 end
 
@@ -163,50 +196,53 @@ end
 local function gallery(): Round
 	local wall = Plan.rooms.StudioA.v0 - Plan.typical / 2
 	local home = pose(-33.9, wall - Staff.Back, math.pi)
-	local walk, turn, work, dock = draw("Housekeeper", "Dust", home, { 23 })
+	local walk, work, dock = draw("Housekeeper", "Dust", home, { 23 })
 	local route = corners()
 	local north = route[1]
-	walk(home.u, north.v)
-	turn(north.yaw)
+	walk(home.u, north.v, home.yaw)
 	for _, x in { -12.86, -7.22, 6.05, 11.42 } do
 		local u = x - Staff.ShoulderX
-		walk(u, north.v)
-		turn(math.pi)
-		walk(u, 22.05)
+		walk(u, north.v, north.yaw)
+		walk(u, 22.05, math.pi)
 		work("Dust", 8)
-		walk(u, north.v)
-		turn(north.yaw)
+		walk(u, north.v, math.pi)
 	end
 	for i = 2, #route do
 		local corner = route[i]
-		walk(corner.u, corner.v)
-		turn(corner.yaw)
+		walk(corner.u, corner.v, route[i - 1].yaw)
 	end
-	walk(north.u, north.v)
-	walk(home.u, north.v)
-	walk(home.u, 24.9)
+	local west = route[#route].yaw
+	walk(north.u, north.v, west)
+	walk(home.u, north.v, west)
+	walk(home.u, 24.9, west)
 	return dock()
 end
 
 Staff.rounds = table.freeze({ garden(), gallery(), plant() })
 
--- The provider supplies qualified intermediate floor points only. Preserve
--- the agreed endpoints and distribute each walk's time by travelled distance.
--- A bend is the signed departure of an edge from the drawn heading.
-local function path(a: Pose, b: Pose, points: { Point }): { Station }
-	local stations = { { u = a.u, v = a.v, t = 0, bend = 0 } }
-	local axis = math.atan2(b.v - a.v, b.u - a.u)
-	local total = 0
+-- Travel at the scheduled rate along the lane. Ease the lateral offset
+-- through native stations only between the two corner arcs so their
+-- clearances never add. Slope is transverse travel per metre forward.
+local function path(leg: Segment, points: { Point }): { Station }
+	local a, b = leg.a, leg.b
+	local length = distance(a, b)
+	local du, dv = (b.u - a.u) / length, (b.v - a.v) / length
+	local start = if leg.into ~= nil then leg.into.time / leg.time else 0
+	local finish = if leg.out ~= nil then 1 - leg.out.time / leg.time else 1
+	local stations = { { u = 0, v = 0, t = start, slope = 0 } }
+	local lateral = 0
 	for i = 1, #points + 1 do
-		local p = if i <= #points then points[i] else b
+		local p = points[i]
+		local t, offset = finish, 0
+		if p ~= nil then
+			local u, v = p.u - a.u, p.v - a.v
+			t = (u * du + v * dv) / length
+			offset = v * du - u * dv
+		end
 		local prev = stations[i]
-		total += distance(prev, p)
-		local angle = math.atan2(p.v - prev.v, p.u - prev.u) - axis
-		prev.bend = math.atan2(math.sin(angle), math.cos(angle))
-		stations[i + 1] = { u = p.u, v = p.v, t = total, bend = 0 }
-	end
-	for _, p in stations do
-		p.t /= total
+		prev.slope = (offset - lateral) / ((t - prev.t) * length)
+		stations[i + 1] = { u = -dv * offset, v = du * offset, t = t, slope = 0 }
+		lateral = offset
 	end
 	return stations
 end
@@ -221,13 +257,13 @@ function Staff.prepare(provider: Provider): { Round }
 		rounds[i] = copy
 		for j = 2, #round.route - 1 do
 			local leg = round.route[j]
-			if leg.task ~= nil or distance(leg.a, leg.b) < 2 * Staff.Stride then
+			if leg.task ~= nil or distance(leg.a, leg.b) < 4 * Staff.Stride then
 				continue
 			end
 			local points = provider(leg.a, leg.b)
 			if points ~= nil and #points > 0 then
 				local walk = table.clone(leg)
-				walk.path = path(leg.a, leg.b, points)
+				walk.path = path(leg, points)
 				copy.route[j] = walk
 			end
 		end

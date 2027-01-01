@@ -27,45 +27,92 @@ local function blend(a: number, b: number, t: number): number
 	return a + (b - a) * t
 end
 
-local function between(leg: Leg, at: number): Pose
-	local a, b = leg.a, leg.b
-	local t = math.clamp(at / leg.count, 0, 1)
-	return { u = blend(a.u, b.u, t), v = blend(a.v, b.v, t), yaw = blend(a.yaw, b.yaw, t) }
+-- A pair of steps carries an eighth turn. Phase both sides of a
+-- waypoint together so the waist turns fastest as it passes the corner.
+local function turns(d: number): number
+	if math.abs(d) < 0.001 then
+		return 0
+	end
+	return 2 * math.max(1, math.round(math.abs(d) / (math.pi / 4)))
 end
 
--- Ease only the first and final half-stride. Each planted foot stays at
--- the same station in world space until the opposite heel is down.
+local function heading(leg: Leg, at: number, entry: number, exit: number): number
+	local course = leg.heading
+	if at < entry then
+		local t = at / entry
+		return blend(leg.a.yaw, course, if leg.launch then ease(t) else math.sin(t * math.pi / 2))
+	elseif at > exit then
+		local t = (leg.count - at) / (leg.count - exit)
+		return blend(leg.b.yaw, course, if leg.arrive then ease(t) else math.sin(t * math.pi / 2))
+	end
+	return course
+end
+
+-- Both feet and waist follow the same curve. The derivative of the
+-- lateral smoothstep steers the shell through each native waypoint.
+local function between(leg: Leg, at: number, entry: number, exit: number): Pose
+	local t = at / leg.count
+	local yaw = heading(leg, at, entry, exit)
+	local u, v = blend(leg.a.u, leg.b.u, t), blend(leg.a.v, leg.b.v, t)
+	local arc = if t < 0.5 then leg.into else leg.out
+	local edge = math.min(t, 1 - t) * leg.time
+	if arc ~= nil and edge < arc.time then
+		local w = (1 - edge / arc.time) ^ 2
+		return { u = u + arc.u * w, v = v + arc.v * w, yaw = yaw }
+	end
+	local path = leg.path
+	if path == nil then
+		return { u = u, v = v, yaw = yaw }
+	end
+	local i = 1
+	while i < #path - 1 and path[i + 1].t < t do
+		i += 1
+	end
+	local a, b = path[i], path[i + 1]
+	local f = (t - a.t) / (b.t - a.t)
+	local w = f * f * (3 - 2 * f)
+	return {
+		u = u + blend(a.u, b.u, w),
+		v = v + blend(a.v, b.v, w),
+		yaw = yaw + math.atan(a.slope * 6 * f * (1 - f)),
+	}
+end
+
+-- Ease only when leaving or reaching a task or a charging plate. Each
+-- planted foot stays at its world station until the opposite heel is down.
 function Motion.gait(leg: Leg, t: number): (Pose, Pose, Pose, number, number)
 	local endAt = leg.count
-	local at = t * endAt
-	local edge = math.min(at, endAt - at)
-	if edge < 0.5 then
-		local eased = edge * ease(edge * 2)
-		at = if at < 0.5 then eased else endAt - eased
+	local at = math.clamp(t, 0, 1) * endAt
+	if leg.launch and at < 0.5 then
+		at *= ease(at * 2)
+	elseif leg.arrive and at > endAt - 0.5 then
+		local edge = endAt - at
+		at = endAt - edge * ease(edge * 2)
 	end
+	local entry = math.min(endAt, turns(leg.a.yaw - leg.heading))
+	local exit = math.max(entry, endAt - turns(leg.b.yaw - leg.heading))
 	local step = math.min(math.floor(at), endAt - 1)
 	local phase = at - step
 	local side = if step % 2 == 0 then -1 else 1
 	local lift = M.Lift * math.sin(math.pi * phase) ^ 2
 	local dx, dv = leg.b.u - leg.a.u, leg.b.v - leg.a.v
-	local lateral = dx * math.cos(leg.a.yaw) + dv * math.sin(leg.a.yaw)
-	if math.abs(lateral) > 0.01 then
+	local first = step - step % 2
+	local yaw = heading(leg, first + 1, entry, exit)
+	local lateral = dx * math.cos(yaw) + dv * math.sin(yaw)
+	local base = between(leg, at, entry, exit)
+	if step < entry or step >= exit or math.abs(lateral) > 0.01 then
 		-- Lead with the foot on the travel side, then bring its mate
 		-- level. A passing stride here would cross the two boots.
-		local first = step - step % 2
 		local support = if side < 0 then first else first + 2
-		local leading = -side * math.sign(lateral)
-		return between(leg, at), between(leg, support), between(leg, first + 2 * ease(phase)), leading, lift
+		local leading = if lateral > 0 then -side else side
+		local swing = between(leg, first + 2 * ease(phase), entry, exit)
+		return base, between(leg, support, entry, exit), swing, leading, lift
 	end
-	local planted = between(leg, step + 0.5)
-	local a = if step < 2 then 0 else step - 0.5
-	local b = if step + 2 >= endAt then endAt else step + 1.5
-	-- The first stance begins at home. The last stance finishes there.
-	if step == 0 or step == endAt - 1 then
-		planted = if step == 0 then leg.a else leg.b
-	end
-	local swing = between(leg, blend(a, b, ease(phase)))
-	return between(leg, at), planted, swing, side, lift
+	local support = if step == entry then entry elseif step == exit - 1 then exit else step + 0.5
+	local a = if step < entry + 2 then entry else step - 0.5
+	local b = if step + 2 >= exit then exit else step + 1.5
+	local swing = between(leg, blend(a, b, ease(phase)), entry, exit)
+	return base, between(leg, support, entry, exit), swing, side, lift
 end
 
 -- Plan radius about the waist axis for route separation. A working
