@@ -141,6 +141,12 @@ end
 -- The gallery axes continue from the four retained hall portals to their
 -- destinations. The west end frames the plant doors, the south end the art.
 local r = Plan.rooms
+local galleryEnd = r.Bar.v1 + Plan.typical / 2
+for _, box in boxes do
+	if box.y > galleryEnd + tol and box.v < -18 - tol then
+		assert(box.x <= -3 + tol or box.u >= 3 - tol, box.name .. " overhangs south approach")
+	end
+end
 for _, a in
 	{
 		{ { -24, 0 }, { r.Plant.u1 + Plan.typical / 2 + 3, 0 } },

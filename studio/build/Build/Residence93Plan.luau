@@ -497,7 +497,10 @@ local function south()
 	)
 	wall("PowderReturn", false, -28.2, -13.3, wc.u1 - half, "Stone")
 	wall("PowderScreen", true, -9.1, -30.55, h.v0 - half, "Slatted")
-	wall("HoistNorth", false, h.v1 - half, h.u0 - half, h.u1 + half, "Oak")
+	-- Rebate the outside corner to the hoist reserve. The gallery is
+	-- six metres clear right up to the art wall.
+	wall("HoistNorth", false, h.v1 - half, h.u0 - half, h.u1, "Oak")
+	wall("HoistReturn", true, h.u1 - half / 2, bar.v1 + half, h.v1 - typical, "Oak", nil, half)
 	wall("HoistWest", true, h.u0, h.v0 + half, h.v1 - typical, "Oak")
 	wall(
 		"HoistSouth",
@@ -509,7 +512,7 @@ local function south()
 		{ opening("Receiving", -5.5, Shell.doorMin, 2, 0, Shell.doorHead, true) }
 	)
 	wall("ArtWall", false, bar.v1, bar.u0 + half, bar.u1 + half, "Walnut", { pair("Lounge", 6.9) })
-	wall("LoungeWest", true, bar.u0, music.v1 + seal, h.v1 - typical, "Walnut", { single("Records", -29.32, 1.8, -1) })
+	wall("LoungeWest", true, bar.u0, music.v1 + seal, bar.v1 + half, "Walnut", { single("Records", -29.32, 1.8, -1) })
 	wall("LoungeEast", true, bar.u1, music.v1 + seal, bar.v1 - half, "Walnut", { arch("Piano", -25.55, 2) })
 	wall("LobbyScreen", false, -27, 1, bar.u1 - half, "Walnut")
 	wall("HiddenEntry", false, vest.v1, vest.u0 - half, vest.u1 - half, "Walnut", {
