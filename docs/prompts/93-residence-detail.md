@@ -203,6 +203,8 @@ These updates govern the earlier interview answers and drawings.
 
 30. “Also, I had enforced a ban on \"Data science\" art” / “Recreate it” Remake EveningOverHan without chart-like bars. Apply the ban across the fit-out, including other reliefs.
 
+31. “This is lazy at trying to create a circular table. Start a second pass on every single furniture and artwork to use part union and other advanced techniques like more complex shapes.” Cover every residence furniture and artwork instance, including retained pieces. Replace stepped curves with continuous contours. Use actual part unions, cuts and shaped primitives appropriate to each form. Keep usability, materials, routes and interactions intact. Check each family and its installed instances.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
