@@ -38,12 +38,14 @@ local function steam(part: BasePart, scope: Scope.Scope, watch: Watch, surface: 
 	end, nil)
 end
 
+-- The shoreline stays fixed for every slab, union and circular face.
+-- Vary only a small share of its authored reflection on the house clock.
+local SHEEN = 0.06
 local function wet(part: BasePart, scope: Scope.Scope, watch: Watch)
-	local rest = part.CFrame
-	local swell = part.Size.Y / 4
-	local phase = rest.Position.X
+	local rest = part.Reflectance
+	local phase = part.Position.X
 	local function reset()
-		part.CFrame = rest
+		part.Reflectance = rest
 	end
 	scope:add(reset)
 	watch(scope, part, function(near)
@@ -51,8 +53,8 @@ local function wet(part: BasePart, scope: Scope.Scope, watch: Watch)
 			reset()
 		end
 	end, function(now)
-		local ripple = math.sin(now * 2 + phase) + math.sin(now * 3 - phase) / 2
-		part.CFrame = rest + Vector3.yAxis * (swell * ripple)
+		local ripple = math.clamp(math.noise(now / M.RipplePeriod, phase), -1, 1)
+		part.Reflectance = math.clamp(rest * (1 + SHEEN * ripple), 0, 1)
 	end)
 	if part:GetAttribute(A.Steam) == true then
 		steam(part, scope, watch, true)
