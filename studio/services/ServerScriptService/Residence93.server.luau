@@ -43,17 +43,7 @@ local function guard(root: Instance, scope: Shared.Lifetime): Shared.Measure
 			return nil
 		end
 		local delta = point.WorldPosition - origin.Position
-		local skip: { Instance } = { body, part }
-		if target ~= nil then
-			table.insert(skip, target)
-		end
-		local ray = RaycastParams.new()
-		ray.RespectCanCollide = true
-		ray.FilterType = Enum.RaycastFilterType.Exclude
-		ray.FilterDescendantsInstances = skip
-		local hit = workspace:Raycast(origin.Position, delta, ray)
-		local clear = hit == nil
-			or (part.Parent ~= nil and part.Parent:IsA("Model") and hit.Instance.Parent == part.Parent)
+		local clear = Shared.Sight.clear(body, origin.Position, delta, part, target)
 		return if Rules.permitted(delta.Magnitude, p.MaxActivationDistance + S.Reach, h.Health > 0, clear)
 			then h
 			else nil

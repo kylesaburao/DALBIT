@@ -7,6 +7,7 @@ local Scope = require("./Scope")
 local N = require("./Residence93Names")
 local Rules = require("./Residence93Rules")
 local Kit = require("./Kit")
+local Sight = require("./Residence93Sight")
 local A, Tag = N.Attr, N.Tag
 local PLAYER, REACH = Players.LocalPlayer, Kit.Seats.Distance
 type Bind = (scope: Scope.Scope, inst: Instance) -> ()
@@ -60,18 +61,18 @@ end
 
 -- A streamed grip can arrive ahead of its target. Only controls with
 -- local circuits are operable without a loaded target.
-local function available(point: Attachment): boolean
+local function available(point: Attachment, body: Model, origin: Vector3, delta: Vector3): boolean
 	local button = point.Parent
 	if button == nil or not active(button) then
 		return false
 	end
 	local kind = button:GetAttribute(A.Kind)
 	if type(kind) == "string" and Rules.Kinds.control[kind] ~= nil then
-		return true
+		return Sight.clear(body, origin, delta, button, nil)
 	end
 	local ref = button:FindFirstChild(N.Ref.Target)
 	local target = if ref ~= nil and ref:IsA("ObjectValue") then ref.Value else nil
-	return target ~= nil and active(target)
+	return target ~= nil and active(target) and Sight.clear(body, origin, delta, button, target)
 end
 
 local function choice(scope: Scope.Scope, inst: Instance)

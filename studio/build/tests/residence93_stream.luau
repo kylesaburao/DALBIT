@@ -2,12 +2,14 @@
 -- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_stream.luau \
 --     studio/services/ReplicatedStorage/DalbitShared/Residence93Stream.luau \
 --     studio/services/ReplicatedStorage/DalbitShared/Residence93Rest.luau \
---     studio/services/ServerScriptService/Residence93Seats.luau
+--     studio/services/ServerScriptService/Residence93Seats.luau \
+--     studio/services/ReplicatedStorage/DalbitShared/Residence93Sight.luau
 -- Execute tag admission and a real occupied-seat binding, tracking the
 -- animation lifetime without simulating an engine pose or a render frame.
-local streamSrc, restSrc, seatsSrc = ...
+local streamSrc, restSrc, seatsSrc, sightSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local shared = {
+	Residence93Sight = Mock.load(sightSrc, "Residence93Sight", {}),
 	Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope"),
 	Residence93Pose = require("../../services/ReplicatedStorage/DalbitShared/Residence93Pose"),
 	Residence93Names = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names"),
@@ -79,15 +81,45 @@ stream.bind(session, N.Tag.Glow, function(_, item: Instance)
 	bound += 1
 end)
 assert(bound == 1, "one installed lamp")
-local button = child(home, "Part", "Button")
+local fitting = child(home, "Model", "Fitting")
+local button = child(fitting, "Part", "Button")
 button:SetAttribute(N.Attr.Kind, N.Device.TV)
 local point = child(button, "Attachment", "Position")
 local ref = child(button, "ObjectValue", N.Ref.Target)
-assert(not stream.available(point), "target absent")
+local wall = child(home, "Part", "Lining")
+local housing = child(fitting, "Part", "Frame")
+local obstacle: Instance? = nil
+local direction = Mock.load("return Vector3.new(1,0,0)", "Direction", {})
+Mock.workspace.Raycast = function(_, _, _, ray)
+	assert(
+		ray.RespectCanCollide
+			and table.find(ray.FilterDescendantsInstances, body)
+			and table.find(ray.FilterDescendantsInstances, button),
+		"exclude character and grip only"
+	)
+	if ref.Value == installed then
+		assert(table.find(ray.FilterDescendantsInstances, installed), "target does not obscure its grip")
+	end
+	return if obstacle == nil then nil else { Instance = obstacle }
+end
+local function available(): boolean
+	return stream.available(point, body, body.PrimaryPart.Position, direction)
+end
+assert(not available(), "target absent")
 ref.Value = installed
-assert(stream.available(point), "target streamed")
+assert(available(), "target streamed")
+obstacle = wall
+assert(not available(), "a hidden bidet cannot steal focus through the powder-room wall")
+obstacle = housing
+assert(available(), "fitting housing is part of the control")
+obstacle = nil
 ref.Value = trial
-assert(not stream.available(point), "staged target rejected")
+assert(not available(), "staged target rejected")
+ref.Value = nil
+button:SetAttribute(N.Attr.Kind, N.Control.Scene)
+assert(available(), "a local control has no output reference")
+obstacle = wall
+assert(not available(), "wall blocks a local control too")
 session:clean()
 assert(count == 0, "stream disconnects all listeners")
 

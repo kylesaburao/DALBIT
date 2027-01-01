@@ -112,7 +112,7 @@ end
 local function focus(camera: Camera)
 	local body = PLAYER.Character
 	local root = if body ~= nil then body.PrimaryPart else nil
-	if root == nil then
+	if body == nil or root == nil then
 		return
 	end
 	local cursor = if Input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
@@ -121,10 +121,10 @@ local function focus(camera: Camera)
 	local best, selected = math.huge, nil :: ProximityPrompt?
 	for p, point in nearby do
 		local delta = point.WorldPosition - root.Position
-		if p.Enabled and delta.Magnitude <= REACH and Stream.available(point) then
+		if p.Enabled and delta.Magnitude <= REACH then
 			local pixel, visible = camera:WorldToViewportPoint(point.WorldPosition)
 			local score = (Vector2.new(pixel.X, pixel.Y) - cursor).Magnitude
-			if visible and score < best then
+			if visible and score < best and Stream.available(point, body, root.Position, delta) then
 				best, selected = score, p
 			end
 		end
