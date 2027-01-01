@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Brief 93, Private Residence 1
-[Items 64–108](prompts/93-residence-detail.md) are in offline development.
+[Items 64–116](prompts/93-residence-detail.md) are installed in MOONLIGHT Edit. The owner deferred Play to a later session.
 The [director handoff](DIRECTOR-HANDOFF.md) tracks installation and review.
 The new work includes the upper library, pool, hall, bedrooms, curtains,
 sound, service robots and game-wide desktop walk-on seating.
@@ -31,6 +31,13 @@ covers prompt, door and mirror updates, planter and curved seat construction
 and the unchanged lighting.
 
 ## NARAE follow-up, 29 December 2026
+
+[Brief 91 item 43](prompts/91-data-centre.md) tests camera distance for
+two fibre fittings per cabinet. The [comparison](reviews/91-rack-distance.md)
+is on main without automatic startup. The reader counted 3,388 fittings
+across 1,694 cabinets in Edit. Measure the same client views with the
+controller stopped and running before deciding whether to enable it.
+The client does not change ordinary Studio Edit rendering.
 
 The [matched night comparison](DIRECTOR-HANDOFF.md) confirmed that the rack
 aisle appeared brighter in TestPlace2. Both test places received the
