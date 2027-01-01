@@ -13,8 +13,9 @@ local Ground = require("../Build/Residence93FinishesPlan")
 local Cut = require("../Build/Residence93FinishesCut")
 local Ceiling = require("../Build/Residence93FinishesCeiling")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
-local Form = require("./residence_form_fixture").load(formSrc, N)
-local package: typeof(require("../Build/Residence93Finishes")) = Mock.load(buildSrc, "Residence93Finishes", {
+local Fixture = require("./residence_form_fixture")
+local Form, operations, server = Fixture.load(formSrc, N)
+local modules = {
 	ResidenceNative = N,
 	Residence93Form = Form,
 	ResidenceFurniture = Mock.load(furnitureSrc, "ResidenceFurniture", { ResidenceNative = N, Residence93Form = Form }),
@@ -24,7 +25,9 @@ local package: typeof(require("../Build/Residence93Finishes")) = Mock.load(build
 	Residence93FinishesCeiling = Ceiling,
 	ResidenceLightPlan = require("../Build/ResidenceLightPlan"),
 	Residence93 = Mock.load(actionSrc, "Residence93", { Residence93Names = Names }),
-})
+}
+type Finishes = typeof(require("../Build/Residence93Finishes"))
+local package: Finishes = Mock.load(buildSrc, "Residence93Finishes", modules)
 local line = Kit.Detail.BRASS_LINE_D * N.MetresPerStud
 local edge = Kit.Detail.BRASS_LINE * N.MetresPerStud
 local gap = Kit.Detail.PANELLING_REVEAL * N.MetresPerStud
@@ -170,6 +173,115 @@ for i, p in replacement:GetChildren() do
 	assert(p.Color == q.Color and p.Material == q.Material, "salon finish")
 	assert(p.Anchored and p.Locked and p:GetAttribute(Kit.STRUCTURAL) and not p.CanCollide, "salon structure")
 end
+
+-- Render the entire cut table as primitives for comparison, retaining
+-- the actual masks, index-based tones and native construction frame.
+local plain = Mock.new("Folder")
+local ungrouped = table.clone(Ground)
+ungrouped.make = function(layout)
+	local groups = Ground.make(layout)
+	for _, field in groups do
+		for _, piece in field do
+			piece.pattern = nil
+		end
+	end
+	return groups
+end
+local reference = table.clone(modules)
+reference.Residence93FinishesPlan = ungrouped
+local raw: Finishes = Mock.load(buildSrc, "Residence93Finishes", reference)
+raw.buildMatchedFloors(plain)
+
+-- Trace every clone to its actual operands. The fixture retains the die's
+-- original extents as well as the resized, installed copy.
+local origins: { [BasePart]: Fixture.Operation } = {}
+local union = server.UnionAsync
+server.UnionAsync = function(...)
+	local result = union(...)
+	local source, op = result[1], operations[#operations]
+	local clone = source.Clone
+	source.Clone = function()
+		local part = clone()
+		origins[part] = op
+		return part
+	end
+	return result
+end
+local matched = Mock.new("Folder")
+local before = #operations
+assert(not pcall(package.buildMatchedFloors, Mock.workspace), "live floor staging")
+package.buildMatchedFloors(matched)
+assert(#matched:GetChildren() == 2, "stage only the two affected fields")
+assert(#operations - before == 5, "two stave hands and three pier bands")
+
+local function sameFinish(p: BasePart, q: BasePart)
+	assert(p.Name == q.Name and p.Color == q.Color and p.Material == q.Material, "stock or tone changed")
+	assert(p.Transparency == q.Transparency and p.Reflectance == q.Reflectance, "surface changed")
+	assert(p.Anchored and p.Locked and p:GetAttribute(Kit.STRUCTURAL), "floor lock")
+	assert(not p.CastShadow and not p.CanCollide and not p.CanTouch and p.CanQuery ~= false, "floor flags")
+end
+local function matchDie(p: UnionOperation, cuts: { Instance }, first: number)
+	local op = assert(origins[p], "untraced floor union")
+	assert(not op.subtract and op.output.Parent == nil and #op.others == 2, "detached three-piece die")
+	assert(p.UsePartColor, "per-piece tone")
+	local frame = op.output.ExtentsCFrame
+	local scale = p.Size.Y / op.output.ExtentsSize.Y
+	local tol = Kit.Detail.JOINT_TOL
+	assert((p.Size - op.output.ExtentsSize * scale).Magnitude < tol, "distorted die")
+	for i, part in { op.stock, op.others[1], op.others[2] } do
+		local q = cuts[first + i - 1]
+		assert(q:IsA("BasePart") and q.ClassName == part.ClassName, "wrong section")
+		sameFinish(p, q)
+		local offset = frame:ToObjectSpace(part.CFrame)
+		local pose = p.CFrame * offset
+		assert((p.CFrame * (offset.Position * scale) - q.Position).Magnitude < tol, q.Name .. " joint")
+		assert((part.Size * scale - q.Size).Magnitude < tol, q.Name .. " section")
+		assert((pose.RightVector - q.CFrame.RightVector).Magnitude < tol, q.Name .. " grain")
+		assert((pose.UpVector - q.CFrame.UpVector).Magnitude < tol, q.Name .. " mitre")
+	end
+end
+local function matchFloor(name: string, expected: { [string]: number })
+	local staged = assert(matched:FindFirstChild(name)):GetChildren()
+	local built = assert(floor:FindFirstChild(name)):GetChildren()
+	local cuts = assert(plain:FindFirstChild(name)):GetChildren()
+	local cursor = 1
+	assert(#built == #staged, name .. " staging count")
+	for i, p in staged do
+		local q, installedPart = cuts[cursor], built[i]
+		assert(p:IsA("BasePart") and installedPart:IsA("BasePart") and q:IsA("BasePart"), "floor pieces")
+		sameFinish(installedPart, p)
+		assert(
+			p.ClassName == installedPart.ClassName and p.CFrame == installedPart.CFrame and p.Size == installedPart.Size,
+			name .. " staging geometry"
+		)
+		if p:IsA("UnionOperation") then
+			matchDie(p, cuts, cursor)
+			expected[p.Name] -= 1
+			cursor += 3
+		else
+			sameFinish(p, q)
+			assert(
+				p.ClassName == q.ClassName and p.CFrame == q.CFrame and p.Size == q.Size,
+				name .. " offcut or border"
+			)
+			cursor += 1
+		end
+	end
+	assert(cursor == #cuts + 1, name .. " lost cuts")
+	for stock, n in expected do
+		assert(n == 0, `{name} {stock} full pieces short by {n}`)
+	end
+	print(name, #cuts, "cuts to", #staged, "parts")
+end
+-- Independent full-piece census in docs/reviews/93-efficiency.md, finding 2.
+local G = Ground.stock
+matchFloor(Ground.names.dining, { [G.chevron] = 565 + 536 })
+matchFloor(Ground.names.piers, {
+	[G.pierEdge] = 384,
+	[G.pier] = 192,
+	[G.pierKey] = 192,
+	[Floors.stock.String] = 384,
+})
 for _, child in root:GetDescendants() do
 	if child:IsA("BasePart") then
 		parts += 1

@@ -1,6 +1,7 @@
 --!strict
 -- Edit-only surface and general lighting package outside the grand hall.
 -- Floors and backing rafts are fixed architecture. Fittings remain editable.
+-- buildMatchedFloors stages only the Dining and Piers models in construction coordinates.
 local N = require("./ResidenceNative")
 local F = require("./ResidenceFurniture")
 local Form = require("./Residence93Form")
@@ -76,24 +77,62 @@ local FINISH: { [string]: N.Finish } = table.freeze({
 
 -- Local +Z of a WedgePart points to the square end. Roll the grain frame
 -- so its X is vertical and Y runs toward the high corner in the cut table.
+local function wedge(p: Cut.Part, frame: CFrame, height: number, metresPerStud: number): WedgePart
+	local part = Instance.new("WedgePart")
+	part.Size = Vector3.new(height, p.d, p.w) / metresPerStud
+	part.CFrame = frame * CFrame.Angles(0, math.pi / 2, -p.hand * math.pi / 2)
+	return part
+end
+
 local function sheet(parent: Instance, p: Cut.Part, stock: string, lo: number, hi: number, opts: N.Options): BasePart
 	local finish = assert(FINISH[stock], `Residence93Finishes: unknown material {stock}`)
 	local centre = (lo + hi) / 2
 	if p.hand == 0 then
 		return N.boxAt(parent, stock, p.u, p.v, centre, p.w, p.d, hi - lo, p.yaw, finish, opts)
 	end
-	local wedge = Instance.new("WedgePart")
-	wedge.Name = stock
-	wedge.Size = Vector3.new(hi - lo, p.d, p.w) / M
-	wedge.CFrame = N.cf(p.u, p.v, centre, p.yaw) * CFrame.Angles(0, math.pi / 2, -p.hand * math.pi / 2)
-	K.finish(wedge, finish, opts)
-	wedge.Parent = parent
-	return wedge
+	local part = wedge(p, N.cf(p.u, p.v, centre, p.yaw), hi - lo, M)
+	part.Name = stock
+	K.finish(part, finish, opts)
+	part.Parent = parent
+	return part
+end
+
+-- Cut at the origin with one stud of thickness so even the fine string
+-- mitres survive. Cut.parts orders these as the grain-aligned centre and
+-- two ends pointing inward. Scale the union and its offset together.
+local function floorDie(parent: Instance, stock: string, pattern: { Cut.Part }): UnionOperation
+	local core, left, right = pattern[1], pattern[2], pattern[3]
+	local height = Floors.top
+	local middle = Instance.new("Part")
+	middle.Anchored = true
+	middle.CFrame = CFrame.new()
+	middle.Size = Vector3.new(core.w, height, core.d) / height
+	local function tip(p: Cut.Part, side: number): WedgePart
+		local frame = CFrame.new(side * (core.w + p.w) / (2 * height), 0, 0)
+		local part = wedge(p, frame * K.yaw(if side < 0 then 0 else 180), height, height)
+		part.Anchored = true
+		return part
+	end
+	local parts: { BasePart } = { middle, tip(left, -1), tip(right, 1) }
+	local die = Form.combine(parent, stock, parts, {}, FINISH[stock], HARDWARE)
+	local size = Vector3.new(core.w + left.w + right.w, height, core.d)
+	assert(
+		die:IsA("UnionOperation") and (die.Size - size / height).Magnitude <= K.Detail.JOINT_TOL,
+		`Residence93Finishes: incorrect {stock} die bounds`
+	)
+	die.Size = size / M
+	die.CFrame = CFrame.new(die.Position * (height / M - 1)) * die.CFrame
+	return die
 end
 
 local function floorGroup(parent: Instance, name: string, group: { Ground.Panel }): Model
 	local m, flush = K.chunk(name)
+	local dies: { [{ Cut.Part }]: UnionOperation } = {}
 	for _, piece in group do
+		local pattern, p = piece.pattern, piece.part
+		if pattern ~= nil and p.hand ~= 0 then
+			continue -- both mitres are part of the centre's stamp
+		end
 		local finish = FINISH[piece.stock]
 		local opts: N.Options = { decor = true, CastShadow = false }
 		local timber = finish == P.Oak or finish == P.Walnut
@@ -101,7 +140,22 @@ local function floorGroup(parent: Instance, name: string, group: { Ground.Panel 
 			local shade = K.Detail.TILE_TONE * (if timber then 3 else 1)
 			opts.color = K.tone(finish[2], math.round(shade * math.sin(GOLDEN * piece.index)))
 		end
-		sheet(m, piece.part, piece.stock, 0, Floors.top, opts)
+		if pattern == nil then
+			sheet(m, p, piece.stock, 0, Floors.top, opts)
+		else
+			local cached: UnionOperation? = dies[pattern]
+			local die = if cached ~= nil then cached else floorDie(m, piece.stock, pattern)
+			dies[pattern] = die
+			local part = die:Clone()
+			part.Name = piece.stock
+			part.CFrame = N.cf(p.u, p.v, Floors.top / 2, p.yaw) * die.CFrame
+			part.UsePartColor = true
+			K.finish(part, finish, opts)
+			part.Parent = m
+		end
+	end
+	for _, die in dies do
+		die:Destroy()
 	end
 	return K.structural(flush(parent))
 end
@@ -111,6 +165,14 @@ end
 local function buildSalon(parent: Instance): Model
 	local name = Ground.names.salon
 	return floorGroup(parent, name, Ground.make(N.Plan)[name])
+end
+
+local function buildMatchedFloors(stage: Instance)
+	assert(not stage:IsDescendantOf(game), "Residence93Finishes: detached stage required")
+	local groups = Ground.make(N.Plan)
+	for _, name in { Ground.names.dining, Ground.names.piers } do
+		floorGroup(stage, name, groups[name])
+	end
 end
 
 local function expose(part: BasePart, s: Overhead.Light, preset: string, face: Enum.NormalId)
@@ -250,4 +312,4 @@ local function build(parent: Instance)
 	install(parent)
 end
 
-return table.freeze({ build = build, buildSalon = buildSalon, names = NAME })
+return table.freeze({ build = build, buildSalon = buildSalon, buildMatchedFloors = buildMatchedFloors, names = NAME })

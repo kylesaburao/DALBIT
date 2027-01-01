@@ -10,10 +10,12 @@ local Cut = require("./Residence93FinishesCut")
 
 type Path = Cut.Path
 type Rect = Layout.Reserve
-type Lay = (string, Path, number?) -> ()
-export type Panel = { part: Cut.Part, stock: string, index: number }
+type Lay = (string, Path, number?, string?) -> ()
+-- Keep every cut in the schedule for the survey and tone indices. An intact
+-- repeated profile shares its three cuts as the pattern for a single die.
+export type Panel = { part: Cut.Part, stock: string, index: number, pattern: { Cut.Part }? }
 export type Schedule = { [string]: { Panel } }
-type State = { masks: { Cut.Mask }, groups: Schedule }
+type State = { masks: { Cut.Mask }, groups: Schedule, patterns: { [string]: { Cut.Part } } }
 local rect, inside, box = Floors.rect, Floors.inside, Cut.rect
 local R, S = Plan.rooms, Floors.stock
 local OUTLINE = Cut.offset(Rooms.innerGlass, Rooms.wall)
@@ -46,20 +48,43 @@ local NAME = table.freeze({
 	axis = "Gallery",
 	threshold = "Thresholds",
 	piers = "Piers",
+	dining = "Dining",
 	salon = "Salon",
 })
+
+-- Cut.clip keeps the original points in order and creates a new point at
+-- each intersection. A trimmed quadrilateral can still have four corners.
+local function intact(source: Path, cut: Path): boolean
+	if #source ~= #cut then
+		return false
+	end
+	for i, point in source do
+		if point ~= cut[i] then
+			return false
+		end
+	end
+	return true
+end
 
 local function field(state: State, name: string, region: Path): Lay
 	local trim = Cut.claim(state.masks, OUTLINE, region)
 	local list = state.groups[name] or {}
 	state.groups[name] = list
 	local index = #list
-	return function(stock, path, yaw)
+	return function(stock, path, yaw, key)
 		index += 1
 		local inlay = stock == S.String or stock == STOCK.pierEdge or stock == STOCK.binding
-		for _, cut in trim(path) do
-			for _, part in Cut.parts(cut, yaw or 0, inlay) do
-				table.insert(list, { stock = stock, part = part, index = index })
+		local cuts = trim(path)
+		for _, cut in cuts do
+			local parts = Cut.parts(cut, yaw or 0, inlay)
+			local pattern: { Cut.Part }? = nil
+			if key ~= nil and #cuts == 1 and intact(path, cut) and #parts == 3 and parts[1].hand == 0 then
+				local template = state.patterns[key] or parts
+				state.patterns[key] = template
+				pattern = template
+			end
+			for _, part in parts do
+				table.insert(list, { stock = stock, part = part, index = index, pattern = pattern })
 			end
 		end
 	end
@@ -186,6 +211,8 @@ local function chevron(lay: Lay, fieldRect: Rect)
 	local gap = JOINT / math.sqrt(2)
 	for i = first, last - 1 do
 		local across = i % 2 == 0
+		local yaw = if across then 0 else 90
+		local key = `{STOCK.chevron}/{yaw}`
 		local lo, hi = if across then r.v0 else r.u0, if across then r.v1 else r.u1
 		local function point(t: number, sign: number): { number }
 			local run = (i + (1 + sign) / 2) * length - gap * sign
@@ -196,7 +223,7 @@ local function chevron(lay: Lay, fieldRect: Rect)
 			local stave = { point(a, -1), point(a, 1), point(b, 1), point(b, -1) }
 			local clipped = Cut.clip(stave, bound)
 			if #clipped > 0 then
-				lay(STOCK.chevron, clipped, if across then 0 else 90)
+				lay(STOCK.chevron, clipped, yaw, if intact(stave, clipped) then key else nil)
 			end
 		end
 	end
@@ -269,10 +296,12 @@ local function piers(state: State, l: Layout.Layout)
 		local lay = field(state, NAME.piers, outer)
 		local inner = socket(pier, pier.r)
 		local function band(nextRing: Path, stock: string)
+			-- The two stone finishes alternate on the same sector profile.
+			local profile = `{stock}/{pier.r}`
 			for i = 1, SIDES do
 				local j = i % SIDES + 1
 				local key = if stock == STOCK.pier and i % 2 == 0 then STOCK.pierKey else stock
-				lay(key, { inner[i], nextRing[i], nextRing[j], inner[j] }, 360 * i / SIDES + 90)
+				lay(key, { inner[i], nextRing[i], nextRing[j], inner[j] }, 360 * i / SIDES + 90, profile)
 			end
 			inner = nextRing
 		end
@@ -559,7 +588,7 @@ end
 
 local function entertaining(state: State)
 	local dining = extend(R.Dining)
-	chevron(field(state, "Dining", box(dining)), dining)
+	chevron(field(state, NAME.dining, box(dining)), dining)
 	salon(state, extend(rect(R.PantryLink.u1, R.Salon.v0, R.Salon.u1, R.Salon.v1)))
 	local garden = extend(rect(R.Prep.u1, R.Garden.v0, R.Garden.u1, R.Garden.v1))
 	local lay = field(state, "Garden", box(garden))
@@ -569,7 +598,7 @@ local function entertaining(state: State)
 end
 
 local function make(l: Layout.Layout): Schedule
-	local state: State = { masks = { Cut.mask(l.Hall) }, groups = {} }
+	local state: State = { masks = { Cut.mask(l.Hall) }, groups = {}, patterns = {} }
 	for _, basin in Structure.basins do
 		local rim = Structure.rim(basin)
 		table.insert(state.masks, Cut.mask(box(rect(rim[1], rim[2], rim[3], rim[4]))))
