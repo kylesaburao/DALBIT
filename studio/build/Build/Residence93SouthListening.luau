@@ -193,7 +193,7 @@ local function build(parent: Instance)
 		)
 	end
 	Fit.panel(screen, ROOM, west + 0.385, RETURN + 0.096, 0)
-	Fit.bins(parent, -1.14, FRONT - 0.33, 2.22, 0.5, 4)
+	Fit.bins(parent, ROOM, -1.14, FRONT - 0.33, 180, 2.22, 0.5, 4)
 	Fit.sofa(parent, Desk.u, -38.13, 180, 3.82, 1.58, 3, P.CharcoalWool)
 	Fit.sofa(parent, 7, -38.42, 180, 3.33, 1.44, 2, Fit.taupe)
 	A.books(parent, Desk.u, -40.01, 0, 2.11, 0.872)

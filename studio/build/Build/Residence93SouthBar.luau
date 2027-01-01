@@ -98,8 +98,8 @@ local function bottles(parent: Instance)
 			TRIM
 		)
 		local light = N.boxAt(m, "BottleWash", centre, y + 0.094, h + 0.514, w - 0.142, 0.21, 0.034, 0, P.Glow, TRIM)
-		R.light(N.Kit.light(light, "BackBar"), ROOM)
-		R.glow(light, ROOM)
+		R.light(N.Kit.light(light, "BackBar"), R.Room.BottleWash)
+		R.glow(light, R.Room.BottleWash)
 	end
 	for _, s in BOTH do
 		N.boxAt(m, "Cheek", centre + s * (w / 2 - 0.024), v, 1.807, 0.048, 0.602, 1.82, 0, P.Walnut)
@@ -141,6 +141,18 @@ local function footrail(parent: Model)
 	end
 end
 
+-- Flush paired dimmers on the working side between shaker and sink.
+local function dimmers(t: A.Frame)
+	local y = -DEPTH / 2 + 0.121
+	t.panel("Dimmers", 0.362, y, 0.478, 0.166, HIGH, HIGH + 0.012, P.Fin, TRIM)
+	for i, room in { R.Room.BottleWash, R.Room.ApronLight } do
+		local x = 0.362 + (i - 1.5) * 0.228
+		local key = t.round("Dimmer", x, y, HIGH + 0.012, HIGH + 0.038, 0.062, P.Brass)
+		t.panel("Index", x, y + 0.031, 0.011, 0.052, HIGH + 0.038, HIGH + 0.042, P.Lacquer, TRIM)
+		R.control(key, R.Control.Brightness, room)
+	end
+end
+
 local function counter(parent: Instance)
 	local m = N.model(parent, "StoneCounter")
 	local t = A.at(m, 0, V, 0)
@@ -171,9 +183,10 @@ local function counter(parent: Instance)
 	A.rounded(t, WIDTH - 0.04, DEPTH - 0.04, under, under + 0.022, 0.36, P.Brass)
 	A.rounded(t, WIDTH, DEPTH, under + 0.022, HIGH, 0.38, P.PolishedBlack)
 	local wash = t.panel("ApronLight", 0, 0.416, 4.13, 0.088, under - 0.032, under, P.Glow, TRIM)
-	R.light(N.Kit.light(wash, "CaseGlow"), ROOM)
-	R.glow(wash, ROOM)
+	R.light(N.Kit.light(wash, "CaseGlow"), R.Room.ApronLight)
+	R.glow(wash, R.Room.ApronLight)
 	footrail(m)
+	dimmers(t)
 	Wet.basin(m, 1.682, V - 0.058, HIGH, 180)
 	local arm = N.boxAt(m, "TaskHood", -1.37, V - 0.065, 2.2, 1.368, 0.415, 0.078, 0, P.Fin, TRIM)
 	for _, side in BOTH do

@@ -105,7 +105,7 @@ local function piano(parent: Instance)
 	Fit.sofa(parent, 16.77, -27.493, 90, 3.308, 1.211, 3, P.TealVelvet)
 	A.drum(parent, 16.745, -29.707, 0.336)
 	Fit.lamp(parent, PIANO, 16.745, -29.707, A.low)
-	F.planter(parent, 17.522, -29.325, 0, 0.296, 1.39)
+	F.planter(parent, 17.832, -29.325, 0, 0.296, 1.39)
 	Fit.panel(parent, PIANO, SCREEN.at + SCREEN.depth / 2 + 0.014, -27.38, -90)
 	-- Keep a full aisle behind the cold case. Applied timber panels sit
 	-- inside the 0.2 m margin between the service wall and that aisle.

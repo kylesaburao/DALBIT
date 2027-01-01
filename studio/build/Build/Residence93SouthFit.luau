@@ -181,34 +181,41 @@ function Fit.vent(parent: Instance, u: number, v: number, h: number)
 	end
 end
 
-function Fit.bins(parent: Instance, u: number, v: number, w: number, d: number, n: number)
+function Fit.bins(parent: Instance, room: string, u: number, v: number, yaw: number, w: number, d: number, n: number)
 	local m = N.model(parent, "RecordIsland")
-	N.boxAt(m, "Inset", u, v, 0.065, w - 0.14, d - 0.14, 0.13, 0, P.Fin)
-	N.boxAt(m, "Carcass", u, v, 0.395, w, d, 0.53, 0, P.Walnut)
+	local t = East.at(m, u, v, yaw)
+	t.panel("Inset", 0, 0, w - 0.14, d - 0.14, 0, 0.13, P.Fin)
+	t.panel("Carcass", 0, 0, w, d, 0.13, 0.66, P.Walnut)
 	local bay = (w - BOARD) / n
 	for i = 0, n do
-		N.boxAt(m, "Divider", u + (i - n / 2) * bay, v, 0.78, BOARD, d, 0.24, 0, P.Walnut)
+		t.panel("Divider", (i - n / 2) * bay, 0, BOARD, d, 0.66, 0.9, P.Walnut)
 	end
 	for i = 1, n do
-		local x = u + (i - (n + 1) / 2) * bay
+		local x, y = t.point((i - (n + 1) / 2) * bay, 0)
 		local tray = N.model(m, "RecordBin")
-		N.boxAt(tray, "Lip", x, v - d / 2 + BOARD / 2, 0.768, bay - BOARD, BOARD, 0.216, 0, P.Fin)
-		local count = math.floor((d - 2 * BOARD) / 0.036)
+		local slot = East.at(tray, x, y, yaw)
+		slot.panel("Lip", 0, (BOARD - d) / 2, bay - BOARD, BOARD, 0.66, 0.876, P.Fin)
+		-- Leave one pitch between the stack and the removable front sleeve.
+		local pitch = 0.036
+		local count = math.floor((d - 2 * BOARD) / pitch) - 1
 		for j = 1, count do
 			local colour = if (i + j) % 3 == 1 then Fit.ink elseif j % 4 == 0 then P.TealVelvet else P.Oak
-			N.boxAt(tray, "Album", x, v + (j - (count + 1) / 2) * 0.036, 0.84, 0.36, 0.03, 0.36, 0, colour, DECOR)
+			slot.panel("Album", 0, BOARD - d / 2 + (j - 0.5) * pitch, 0.36, 0.03, 0.66, 1.02, colour, DECOR)
 		end
-		Fit.sleeve(tray, x, v + d / 2 - 0.026, 0, 0.66, P.CognacLeather)
+		local a, b = slot.point(0, d / 2 - 0.031)
+		Fit.sleeve(tray, room, a, b, yaw, 0.66, if i % 2 == 0 then Fit.ink else P.CognacLeather)
 	end
 end
 
-function Fit.sleeve(parent: Instance, u: number, v: number, yaw: number, base: number, colour: N.Finish)
-	local x, y = F.offset(u, v, yaw, 0, 0.017)
-	N.boxAt(parent, "Sleeve", u, v, base + 0.18, 0.36, 0.032, 0.36, yaw, colour, DECOR)
+function Fit.sleeve(parent: Instance, room: string, u: number, v: number, yaw: number, base: number, colour: N.Finish)
+	local x, y = F.offset(u, v, yaw, 0, 0.016)
+	local jacket = N.boxAt(parent, "Sleeve", u, v, base + 0.18, 0.36, 0.032, 0.36, yaw, colour, DECOR)
 	local a, b = F.offset(u, v, yaw, 0, 0.026)
-	N.tube(parent, "DiscPrint", x, y, base + 0.18, a, b, base + 0.18, 0.138, P.Lacquer, DECOR)
+	local disc = N.tube(parent, "DiscPrint", x, y, base + 0.18, a, b, base + 0.18, 0.138, P.Lacquer, DECOR)
 	x, y = F.offset(u, v, yaw, 0, 0.031)
-	N.tube(parent, "Label", a, b, base + 0.18, x, y, base + 0.18, 0.057, P.Oak, DECOR)
+	local label = N.tube(parent, "Label", a, b, base + 0.18, x, y, base + 0.18, 0.057, P.Oak, DECOR)
+	R.device(label, jacket, R.Device.Sleeve, room)
+	R.prop(jacket, { disc, label })
 end
 
 -- A bank of separate pull-outs with usable interiors. The drawer and its

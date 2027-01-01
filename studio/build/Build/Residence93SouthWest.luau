@@ -174,13 +174,18 @@ local function cinema(parent: Instance)
 end
 
 local function microphone(m: Instance, x: number, y: number, h: number)
-	local a, b = x - 0.091, y - 0.142
-	local c, d = x + 0.072, y + 0.106
-	local body = N.tube(m, "Microphone", a, b, h, c, d, h, 0.034, P.Grate, TRIM)
-	N.tube(m, "Collar", c, d, h, c + 0.014, d + 0.024, h, 0.041, P.Brass, TRIM)
-	local head = N.tube(m, "Mesh", c + 0.014, d + 0.024, h, c + 0.062, d + 0.1, h, 0.058, P.Fin, TRIM)
-	N.boxAt(m, "Rest", x - 0.06, y - 0.09, h - 0.049, 0.119, 0.079, 0.029, -34, P.Walnut, TRIM)
+	local yaw = -34
+	local function section(name: string, start: number, finish: number, radius: number, material: N.Finish)
+		local a, b = F.offset(x, y, yaw, 0, start)
+		local c, d = F.offset(x, y, yaw, 0, finish)
+		return N.tube(m, name, a, b, h, c, d, h, radius, material, TRIM)
+	end
+	local body = section("Microphone", -0.168, 0.128, 0.034, P.Grate)
+	local collar = section("Collar", 0.128, 0.156, 0.041, P.Brass)
+	local head = section("Mesh", 0.156, 0.246, 0.058, P.Fin)
+	N.boxAt(m, "Rest", x - 0.06, y - 0.09, h - 0.049, 0.119, 0.079, 0.029, yaw, P.Walnut, TRIM)
 	R.device(head, body, R.Device.Mic, KARA)
+	R.prop(body, { collar, head })
 end
 
 local function karaoke(parent: Instance)
@@ -239,20 +244,21 @@ local function records(parent: Instance)
 	A.tea(t, 0, 0, A.low)
 	Fit.lamp(parent, REC, -8, -37.93, 0)
 	Fit.lamp(parent, REC, -11.156, -41.613, 0)
-	Fit.bins(parent, -7.575, -34.903, 3.5, 1.119, 5)
-	Fit.drawers(parent, -10.89, -43.937, 0, 13.77, 0.704, 0.774, 12, Fit.folios)
+	Fit.bins(parent, REC, -7.575, -34.903, 0, 3.5, 1.119, 5)
+	-- Stop short of the perpendicular bank's fully extended first drawer.
+	Fit.drawers(parent, -11.23, -43.937, 0, 13.09, 0.704, 0.774, 12, Fit.folios)
 	Fit.drawers(parent, -3.55, -39.702, 90, 8.9, 0.71, 0.774, 8, Fit.folios)
 	for i = 0, 3 do
 		local x = -16.79 + i * 3.647
-		Fit.sleeve(parent, x, -44.014, 0, 0.774, if i % 2 == 0 then Fit.ink else P.Celadon)
+		Fit.sleeve(parent, REC, x, -44.014, 0, 0.774, if i % 2 == 0 then Fit.ink else P.Celadon)
 		Fit.lamp(parent, REC, x + 0.67, -43.951, 0.774)
 	end
 	for i = 0, 2 do
 		local y = -42.76 + i * 2.98
-		Fit.sleeve(parent, -3.56, y, 90, 0.774, P.Brass)
+		Fit.sleeve(parent, REC, -3.56, y, 90, 0.774, P.Brass)
 		Fit.lamp(parent, REC, -3.55, y + 0.731, 0.774)
 	end
-	F.planter(parent, -17.601, -42.815, 0, 0.419, 1.69)
+	F.planter(parent, -17.601, -42.405, 0, 0.419, 1.69)
 	Fit.panel(parent, REC, Plan.rooms.Bar.u0 - Plan.typical / 2 - 0.014, -33.4, 90)
 end
 
