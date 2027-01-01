@@ -233,6 +233,8 @@ These updates govern the earlier interview answers and drawings.
 
 45. “Opening door right next to the huge hall entry to the bar is redundant. Remove that opening door” Close the Lounge pocket-door opening in ArtWall with matching walnut, remove the leaves, sensor and redundant threshold. Keep the open piano-side arch, artwork, records route and concealed listening entry. Supersedes the paired doorway on sheet 02.
 
+46. “music listening room vinyl is bugged. I don't hear the music in the pocket in the rear of the listening room” Restore continuous coverage for the existing vinyl playback through the rear pocket, both listening groups and the path between. Preserve isolation at the vestibule. Verify rear versus front and closed-door behavior.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
