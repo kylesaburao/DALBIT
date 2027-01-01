@@ -1,7 +1,7 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_east.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93SuitesFit.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_east.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceGallery.luau studio/build/Build/Residence93EastCollection.luau studio/build/Build/Residence93EastHall.luau studio/build/Build/Residence93EastKitchen.luau studio/build/Build/Residence93EastSocial.luau studio/build/Build/Residence93EastGarden.luau studio/build/Build/Residence93EastLibrary.luau studio/build/Build/Residence93East.luau
 -- Check fitted furniture and bindings in the offline construction frame.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furnitureSrc, decorSrc, actionSrc, detailSrc, caseSrc, fitSrc =
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furnitureSrc, decorSrc, actionSrc, detailSrc, caseSrc, fitSrc, plumbingSrc, bathSrc, skinSrc, shellSrc, gallerySrc, collectionSrc, hallSrc, kitchenSrc, socialSrc, gardenSrc, librarySrc, eastSrc =
 	...
 local Mock = require("../../context/tests/seoul_mock")
 local Names = require("../Build/Residence93Names")
@@ -69,4 +69,222 @@ for _, p in group:GetChildren() do
 	end
 end
 assert(paired == 2, "one pair and a single")
-print("PASS residence east cabinetry, orientation and seating")
+
+local Plan = require("../Build/Residence93Plan")
+local Upper = require("../Build/Residence93StructurePlan")
+modules.Residence93Plan = Plan
+modules.Residence93StructurePlan = Upper
+modules.ResidenceRooms = require("../Build/ResidenceRooms")
+modules.ResidencePrivatePlan = require("../Build/ResidencePrivatePlan")
+modules.ResidenceShellPlan = require("../Build/ResidenceShellPlan")
+modules.ResidenceGalleryPlan = require("../Build/ResidenceGalleryPlan")
+modules.ResidenceGalleryEdition = require("../Build/ResidenceGalleryEdition")
+load("ResidencePlumbing", plumbingSrc)
+load("Residence93Bath", bathSrc)
+load("ResidenceShellSkin", skinSrc)
+load("ResidenceShell", shellSrc)
+load("ResidenceGallery", gallerySrc)
+load("Residence93EastCollection", collectionSrc)
+load("Residence93EastHall", hallSrc)
+load("Residence93EastKitchen", kitchenSrc)
+load("Residence93EastSocial", socialSrc)
+load("Residence93EastGarden", gardenSrc)
+load("Residence93EastLibrary", librarySrc)
+local East: typeof(require("../Build/Residence93East")) = load("Residence93East", eastSrc)
+local root: Folder = Mock.new("Folder")
+East.build(root)
+local count, seats, buttons, lights = 0, 0, 0, 0
+for _, part in root:GetDescendants() do
+	if part:IsA("BasePart") then
+		count += 1
+		assert(part.Anchored and math.min(part.Size.X, part.Size.Y, part.Size.Z) > 0, part:GetFullName())
+		if part:IsA("Seat") then
+			seats += 1
+			assert(part:HasTag(Names.Tag.Seat) and part.CanTouch and part.CanCollide, part:GetFullName())
+		end
+		if part:HasTag(Names.Tag.Button) then
+			buttons += 1
+		end
+	elseif part:IsA("Light") then
+		lights += 1
+		assert(part:HasTag(Names.Tag.Light), part:GetFullName())
+	end
+end
+print("East totals", count, seats, buttons, lights)
+local M = N.MetresPerStud
+local frame = N.cf(0, 0, 0)
+local tol = Kit.Detail.JOINT_TOL * M
+local function extent(cf: CFrame, d: Vector3)
+	local a, b, c = cf.RightVector, cf.UpVector, cf.LookVector
+	return (math.abs(a.X * d.X) + math.abs(b.X * d.Y) + math.abs(c.X * d.Z)) * M / 2,
+		(math.abs(a.Z * d.X) + math.abs(b.Z * d.Y) + math.abs(c.Z * d.Z)) * M / 2,
+		(math.abs(a.Y * d.X) + math.abs(b.Y * d.Y) + math.abs(c.Y * d.Z)) * M / 2
+end
+local function check(part: BasePart)
+	local pose = frame:ToObjectSpace(part.CFrame)
+	local u, v, y = pose.Position.X * M, -pose.Position.Z * M, pose.Position.Y * M
+	local du, dv, dh = extent(pose, part.Size)
+	local label = part:GetFullName()
+	local ceiling = Plan.rooms.Library.ceiling
+	for _, r in Upper.cuts do
+		if u - du >= r[1] - tol and u + du <= r[3] + tol and v - dv >= r[2] - tol and v + dv <= r[4] + tol then
+			ceiling = Upper.roof
+		end
+	end
+	assert(y + dh <= ceiling + tol, "ceiling " .. label)
+	local function gap(x: number, z: number)
+		local p = part.CFrame:PointToObjectSpace(N.cf(x, z, y).Position)
+		local function delta(q: number, d: number)
+			return math.max(0, math.abs(q) - d / 2) ^ 2
+		end
+		return math.sqrt(delta(p.X, part.Size.X) + delta(p.Y, part.Size.Y) + delta(p.Z, part.Size.Z)) * M
+	end
+	for _, pier in N.Plan.Piers do
+		local clear = pier.r + Kit.Plan.CLEAR_COLUMN * M
+		if math.abs(pier.u - u) < du + clear and math.abs(pier.v - v) < dv + clear then
+			assert(gap(pier.u, pier.v) >= clear - tol, pier.name .. " " .. label)
+		end
+	end
+	-- Test the plan against each projected oriented footprint, including
+	-- sloping ring legs. Check circular joins separately below.
+	local function clear(a: number, b: number, c: number, d: number, r: number)
+		if
+			math.abs(u - (a + c) / 2) > math.abs(a - c) / 2 + du + r
+			or math.abs(v - (b + d) / 2) > math.abs(b - d) / 2 + dv + r
+		then
+			return true
+		end
+		local length = math.sqrt((c - a) ^ 2 + (d - b) ^ 2)
+		local x, z = (c - a) / length, (d - b) / length
+		local function separated(p: number, q: number)
+			local function span(axis: Vector3, dim: number)
+				return math.abs(axis.X * p - axis.Z * q) * dim * M / 2
+			end
+			local width = span(pose.RightVector, part.Size.X)
+				+ span(pose.UpVector, part.Size.Y)
+				+ span(pose.LookVector, part.Size.Z)
+			local reach = length / 2 * math.abs(x * p + z * q) + r * math.abs(z * p - x * q)
+			return math.abs((u - (a + c) / 2) * p + (v - (b + d) / 2) * q) >= width + reach - tol
+		end
+		if separated(x, z) or separated(-z, x) then
+			return true
+		end
+		for _, axis in { pose.RightVector, pose.UpVector, pose.LookVector } do
+			if math.abs(axis.Y) < tol and separated(axis.X, -axis.Z) then
+				return true
+			end
+		end
+		return false
+	end
+	for _, w in Plan.walls do
+		if y - dh < w.top - tol and y + dh > w.base + tol then
+			local function outside(lo: number, hi: number, width: number)
+				if w.alongV then
+					return clear(w.at, lo, w.at, hi, width)
+				end
+				return clear(lo, w.at, hi, w.at, width)
+			end
+			-- The mock does not orient lookAt tubes. Use physical solids
+			-- for the wall test and all parts for the clear approaches.
+			if part.CanCollide then
+				assert(outside(w.lo, w.hi, w.depth / 2), w.name .. " " .. label)
+			end
+			for _, door in w.doors do
+				assert(
+					outside(door.centre - door.width / 2, door.centre + door.width / 2, w.depth / 2 + 1.8),
+					door.name .. " " .. label
+				)
+			end
+		end
+	end
+	if y - dh >= Upper.level - tol then
+		return
+	end
+	for i, p in Plan.ring do
+		local q = Plan.ring[i % #Plan.ring + 1]
+		local r = Plan.ringWidth / 2
+		assert(clear(p[1], p[2], q[1], q[2], r), "ring leg " .. i .. " " .. label)
+		if math.abs(u - p[1]) < du + r and math.abs(v - p[2]) < dv + r then
+			assert(gap(p[1], p[2]) >= r - tol, "ring turn " .. i .. " " .. label)
+		end
+	end
+	assert(clear(-35, 0, 60, 0, 3) and clear(0, 18, 0, Upper.decks.library[2], 3), "gallery axis " .. label)
+	for id, f in Upper.flights do
+		local run = (f.rises - 1) * Upper.going
+		assert(clear(f.u, f.v, f.u + run * f.du, f.v + run * f.dv, Upper.width / 2), id .. " " .. label)
+	end
+end
+for _, p in root:GetDescendants() do
+	if p:IsA("BasePart") then
+		check(p)
+	end
+end
+local actions: { [string]: number } = {}
+local scenes: { [string]: boolean } = {}
+local brightness: { [string]: boolean } = {}
+local lit: { [string]: boolean } = {}
+local water = 0
+local named: { [string]: Instance } = {}
+for _, p in root:GetDescendants() do
+	if p:IsA("Model") then
+		named[p.Name] = p
+	end
+	local room = p:GetAttribute(Names.Attr.Room)
+	if p:HasTag(Names.Tag.Water) then
+		assert(p:IsA("BasePart") and not p.CanCollide and room == Names.Room.Garden, p:GetFullName())
+		water += 1
+	elseif p:HasTag(Names.Tag.Light) then
+		assert(type(room) == "string", p:GetFullName())
+		lit[room] = true
+	elseif p:IsA("BasePart") and p:HasTag(Names.Tag.Button) then
+		local kind = p:GetAttribute(Names.Attr.Kind)
+		assert(type(kind) == "string", p:GetFullName())
+		actions[kind] = (actions[kind] or 0) + 1
+		if kind == Names.Control.Scene or kind == Names.Control.Brightness or kind == Names.Control.Central then
+			assert(type(room) == "string", p:GetFullName())
+			if kind == Names.Control.Scene then
+				scenes[room] = true
+			elseif kind == Names.Control.Brightness then
+				brightness[room] = true
+			end
+		elseif p:GetAttribute(Names.Attr.Travel) then
+			assert(p:IsDescendantOf(target(p)), p:GetFullName())
+		else
+			local output = target(p)
+			assert(output:IsDescendantOf(root) and output:HasTag(Names.Tag.Device), p:GetFullName())
+			assert(
+				output:GetAttribute(Names.Attr.Kind) == kind and output:GetAttribute(Names.Attr.Room) == room,
+				p:GetFullName()
+			)
+		end
+	end
+end
+local device = Names.Device
+assert(actions[device.Laundry] == 4 and actions[device.Wok] == 2 and actions[device.Bidet] == 2, "appliance counts")
+assert(actions[device.Glass] == 3 and actions[Names.Control.Central] == 2 and water == 1, "glass, controls and water")
+for room in lit do
+	assert(scenes[room] and brightness[room], "missing circuit control " .. room)
+end
+local function places(name: string, n: number)
+	local groupModel = assert(named[name], name)
+	local actual = 0
+	for _, p in groupModel:GetDescendants() do
+		if p:IsA("Seat") then
+			actual += 1
+		end
+	end
+	assert(actual == n, name .. " has " .. actual .. " seats")
+end
+places("SupperForTwelve", 12)
+places("Breakfast", 6)
+places("AtlasTable", 6)
+places("UpperReadingRoom", 4)
+places(Names.Room.Kitchen, 4)
+places(Names.Room.Garden, 14)
+places(Names.Room.StudioA, 5)
+places(Names.Room.StudioB, 8)
+places("NorthWalk", 10)
+for _, name in { "Mist", "Orbit", "Indigo", "Counterweight", "Tide", "Pendulum", "Fulcrum", "HighPass", "Foothills" } do
+	assert(named[name] and #named[name]:GetChildren() > 0, "missing edition " .. name)
+end
+print("PASS east residence clearance, stock, seating, controls and gallery")
