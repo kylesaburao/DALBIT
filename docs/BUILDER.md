@@ -6,6 +6,10 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 
 ## Process rules (the user, 2026-10-30): these override anything below
 
+- **[Verify once](ops/rules.md#verify-once).** Give each check one owner across the batch.
+  Reuse unchanged results, including in independent review. Skip redundant offline builds
+  and rehearsal copies. Use one detached trial for the actual staged swap.
+
 - **A builder is the director's subagent** (the user, 2026-10-31), started as `subagent_type: "builder"` (`.claude/agents/builder.md`). It reports to the director as `main` with `SendMessage` and in its final message each turn, spawns its own `implementer`, `playtest` and `general-purpose` helpers, and never talks to the user.
 - **Rojo is the director's and always on.** The director runs `rojo serve` from the main checkout and never stops or repoints it. Builders work in their own worktree and go live by merging into main (the user: "BUILDERS WORK ON WORKTREE, THEN THEIR CHANGES ARE MERGED INTO MAIN"). Builders never start, stop or repoint Rojo ([`ops/rojo.md`](ops/rojo.md)).
 - **Send improvements to the director** (the user, 2026-11-11: "if process improvements or efficiencies are identified, they should automatically be written into the agent rules and processes"): when you or your helpers find a process improvement or efficiency, message the director at once with the change and why, so it goes into the rules (`DIRECTOR.md` "Improvements become rules"). Apply it in your own work from then on.
@@ -72,7 +76,10 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **Before removing a worktree**, check that nothing is running in it (`lsof +D <path>` or `ps` for its path). A director's check or landing may be using it: removing gust-hall-turn mid-run broke dir-1's Rust check (2026-11-13).
 - **Generated data that names a commit's sha:** stamp a rebase-stable id (the source file's git blob id) instead, as `skycar_pieces.json` does for `bays.js` (brief 62 item 7(c)).
 - **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool). The code-quality gate (any mode) and the full suite are heavy runs. `tools/land.sh` ("Landing on main") does the rebase, picks the suites, runs the gate once and catches up when main moved before it pushes; the items say what you still decide.
-  1. Implementers never start the full suite. They run only the suites their change touches (`run_suites --cache --only <name>`, with the list checked non-empty first: an empty `--only` falls back to the full suite until run_suites refuses it, b4's next tooling item; gust-sky, 2026-11-12), then the gate as `tools/rs/bin/code_quality --check-new` once before hand-back as a background job waited on with `mwait`, reporting its last three lines; any FAIL is fixed first (a new file passes as `NEW <path>`) (the user, 2026-11-11: "Yes, before hand-back"; warm, it takes 6 to 16 s).
+  1. Implementers run focused changed behaviour and reader tests with `--cache`, checking the list is
+     nonempty before using `--only`. Share results. The final gate covers the batch once. For delivery use
+     the gate in step 2. For a standalone handoff one owner runs `tools/rs/bin/code_quality --check-new`
+     on final Luau with `mwait`. Report the last three lines, fix failures and retain per-file checks.
   2. A docs-only branch (every file a `docs/` .md, .svg or .png) lands through land.sh too, which rebases and pushes it with no gate
      or suites ("Landing on main" step 3). One gate run per merge candidate, by `tools/land.sh`. land.sh runs that gate once, as the plain `tools/rs/bin/code_quality` on the rebased tip (it ratchets against the merge-base with `origin/main`); nobody runs it by hand first (b4, gameplay's g2, 2026-11-11). The full suite runs once per delivery batch (the rule above), only when `which_suites` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time (`run_suites` holds the lock, `ops/gates.md`). A branch holding merge commits of pre-landing copies is squashed first (`git merge --squash` onto a fresh branch from `origin/main`), and that branch goes through land.sh (b5, 2026-11-12).
   3. Each builder has at most two heavy runs queued or running at once, across all its worktrees.
@@ -100,8 +107,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      suite count and wall time. **Every suite run passes `--cache`** (implementers' runs and hand landings alike, as
      land.sh does; the user, 2026-11-11, on an implementer "waiting on its own suite run": "this is exactly the kind of
      crap we are trying to avoid"), so a suite already passed on the same inputs is reused, never rerun at integration.
-  3c. **Final checks that read separate inputs overlap** (the bays implementer, brief 68, whose final runs went one after
-     another and paid for a second crate run): `code_quality --check-new` starts once the Luau side is final, beside the
+  3c. **Independent checks overlap.** For a standalone handoff,
+     `code_quality --check-new` starts once the Luau side is final, beside the
      Rust runs (it reads only `studio/` Luau); a `towers --check` with a scratch switch flip may start beside a running
      `cargo test` once that run prints its first "Running" line (every test binary is built); a crate-wide `cargo test`
      takes `--no-fail-fast`, so one failing target doesn't force a whole rerun.

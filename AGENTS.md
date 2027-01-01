@@ -71,12 +71,15 @@ Before delegating or acting as a project agent, follow [Codex delegation](docs/o
 
 ## Verify changes
 
+Apply [Verify once](docs/ops/rules.md#verify-once) in every session and role.
+Reuse passing checks and avoid duplicate offline builds and rehearsal copies.
+
 - For Luau behavior changes, update offline tests in the subsystem's `tests/`.
   Each new pure module needs a test with its run command in the header. Run new
   tests directly if suite discovery misses them.
 - Select affected suites with `tools/rs/bin/which_suites --files <paths...>`
   for local edits or `tools/rs/bin/which_suites <base-ref>` for a committed range.
-  Include shared readers. With a nonempty selection, run
+  Include shared readers. Skip unrelated folder-only matches locally. For a nonempty focused selection run
   `tools/rs/bin/run_suites --cache --only <name>`, repeating `--only` per suite.
   Reserve full runs for the delivery procedure. For Rust run `./check.sh`
   from `tools/rs/`.
@@ -91,8 +94,9 @@ Before delegating or acting as a project agent, follow [Codex delegation](docs/o
   stylua --check "$file"
   ```
 
-- Implementers run `tools/rs/bin/code_quality --check-new` once on final Luau
-  before handoff and report the last three lines. Fix failures. Follow **Runs
+- Share one final Luau gate result across the batch. Use the landing gate for
+  delivery or `tools/rs/bin/code_quality --check-new` once for a standalone
+  handoff. Report the last three lines and fix failures. Follow **Runs
   and waits** in Builder for long jobs, using background execution, separate
   logs and `mwait`. Stop only your own processes. For authorized landing,
   `tools/land.sh` owns the candidate gate, rebase and push.

@@ -10,9 +10,14 @@ mode ([place.md](place.md)).
 
 ## The checklist
 
-1. Re-run `cd plans && python3 render_plan.py <scratch>.svg`. Both checks
+Apply [Verify once](rules.md#verify-once). Select only checks affected by the diff.
+Inspect code and existing evidence independently. Reuse matching results, including the
+writer's trial and installed measurements. Reproduce a specific unresolved risk or failed
+case when needed. Never create an extra build copy just for review.
+
+1. For changed plan inputs without current evidence, run `cd plans && python3 render_plan.py <scratch>.svg`. Both checks
    must pass. `cmp` the SVG with the repo's.
-2. Re-run `python3 export_luau.py <scratch>.luau` and `cmp` it with
+2. For changed export inputs without current evidence, run `python3 export_luau.py <scratch>.luau` and `cmp` it with
    `studio/build/Plan.luau` (generated files must never be hand-edited).
 3. `require` `ServerStorage.DalbitBuild.Snapshot` from a fresh clone and take
    the built folder's per-model count and checksum rows in Studio (only the

@@ -4,6 +4,9 @@ Moonlight (달빛), a Korean BBQ restaurant on a two-floor "sky junction" ~600 m
 Seoul megatall in the year 2100, built in Roblox from parts and built-in
 materials.
 
+Apply [Verify once](docs/ops/rules.md#verify-once) in every session and role.
+Share passing evidence and avoid duplicate offline builds and rehearsal copies.
+
 ## Read by role
 
 - **Director** (asked to be, or continue as, the entry point that directs the

@@ -36,9 +36,10 @@ other sections:
 **Tests and the gate**
 - Every new pure module ships with an offline test under its folder's `tests/`, whose header names its run command
   (see `tools/rs/bin/run_suites`). Changed behaviour gets a test change.
-- **Heavy runs** (docs/BUILDER.md "Heavy runs" item 1): never run the full suite. Before hand-back,
-  run `tools/rs/bin/code_quality --check-new` once as a background job with `mwait`, fix any FAIL
-  and report its last three lines. Run only the affected suites
+- **Heavy runs** (docs/BUILDER.md "Heavy runs" item 1). Follow [Verify once](../../docs/ops/rules.md#verify-once).
+  Share one final gate across the batch. For delivery use the landing gate. For a standalone handoff
+  the assigned owner runs `tools/rs/bin/code_quality --check-new` once and reports its last three lines.
+  Fix failures. Never launch the full suite. Run only affected suites without matching evidence
   (`tools/rs/bin/run_suites --cache --only <a> --only <b>`, one `--only` per name) from the worktree's root (`--only` exits 1 on a name that matches no suite; a new suite file is listed only once committed), and check each file you changed with
   the gate's per-file tools: `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
   --sourcemap=<scratch>/sourcemap.json <file>` (the sourcemap made once with `rojo sourcemap default.project.json -o

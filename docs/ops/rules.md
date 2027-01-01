@@ -368,6 +368,25 @@ DO NOT OWN THIS COMPUTER OR ANY COMPUTER."): no global or user-level settings, s
 installed into a shared interpreter, brew installs, or config files outside the repo and its worktrees. Project needs go
 in the repo (for example its `.python-version`), and anything machine-wide is a request to the user.
 
+## Verify once
+
+The owner asked to reduce offline checks and prebuild trials in copies across all project sessions.
+Apply this to direct work, delegated work and review in both hosts.
+
+- Give each check one owner. Run the smallest test that exercises the change and its affected readers.
+  Share the command, revision, result and log in the existing handoff. Reuse passing evidence across
+  worktrees and agents when the inputs match. A new commit hash or reviewer alone changes no input.
+- Review the actual diff and evidence independently. Repeat only the case affected by changed inputs,
+  a failure, missing evidence or a concrete unresolved risk. Name that reason before an expensive rerun.
+  Do not regenerate unaffected plans, replay old installs or rebuild an entire offline copy for a local edit.
+- Batch related changes for one candidate gate. During implementation skip incidental folder matches
+  and reserve broad checks for delivery. Keep the required landing checks, per-file checks and tests for
+  changed behaviour. Never alter the gate, its inputs, cache or thresholds to save time.
+- Use one focused detached Studio trial for the actual swap. Inspect and install the same staged result
+  on an exact match. Stop on an unexpected diff. No separate rehearsal copy unless it resolves a
+  specific risk the required trial cannot answer. Runtime-only changes need no construction trial.
+  Preserve backups, one writer, post-install checks and player verification.
+
 ## No invented checks (the user, 2026-11-07)
 
 "Please stop all of these arbitrary checks", on a 90% beam pass share and a 0.54 lit-share floor that no brief asked for. A check, threshold, floor, share or tolerance goes into code, tests or a gate only when it enforces a rule the user answered, or the code-quality gate. Don't invent a number to judge a look or to accept partial failure. If a rule seems to need a number the user never gave, bring it to the director as a question instead of picking one. Don't add in-game work (casting, sampling, preparation) to settle something the data already fixes.
