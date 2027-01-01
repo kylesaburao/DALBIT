@@ -329,6 +329,7 @@ local function forecast(root: Instance, stage: Instance, old: Survey): (string, 
 	end
 	local kept: { [Instance]: Instance } = {}
 	local lines = Snapshot.lines(stage)
+	task.wait()
 	local function visit(parent: Instance)
 		for _, item in parent:GetChildren() do
 			if omitted[item] then
@@ -344,6 +345,7 @@ local function forecast(root: Instance, stage: Instance, old: Survey): (string, 
 	end
 	visit(root)
 	table.sort(lines)
+	task.wait()
 	local sum = Snapshot.sum(table.concat(lines, "\n") .. "\n")
 	return `(total) count {#lines} checksum {sum}`, kept
 end

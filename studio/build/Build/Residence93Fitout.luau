@@ -61,6 +61,8 @@ end
 local function preflight(root: Instance): string
 	edit(root)
 	local rows = Snapshot.rows(root, false)
+	task.wait()
+	edit(root)
 	Survey.inspect(root, origin())
 	Survey.signature(root)
 	return rows
@@ -88,6 +90,7 @@ local function prepare(root: Instance, before: string): Prepared
 			member:Destroy()
 		end
 	end
+	task.wait()
 	require("./OnFrame").set(stage, K.Building, K.Y0)
 	local added: { Swap.Addition } = {
 		{ item = interior, home = root },
@@ -96,6 +99,7 @@ local function prepare(root: Instance, before: string): Prepared
 	for _, part in floor:GetChildren() do
 		table.insert(added, { item = part, home = old.floor })
 	end
+	task.wait()
 	local rows = Snapshot.rows(stage, false)
 	task.wait()
 	local after, kept = Survey.forecast(root, stage, old)
@@ -110,6 +114,9 @@ local function prepare(root: Instance, before: string): Prepared
 		return installed
 	end
 	local function commit(backup: Folder): string
+		-- The detached preview is complete. Allow one final frame before
+		-- validating and exchanging the installed members without a yield.
+		task.wait()
 		storage(root, backup)
 		local current = Survey.inspect(root, origin())
 		for _, item in current.removed do

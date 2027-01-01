@@ -174,6 +174,9 @@ for _, group in fitout:GetChildren() do
 	report(group)
 end
 report(root)
+local forecast = require("../Snapshot").rows(root, false)
+local parts, _, _, lights = Survey.inventory(root)
+assert(tonumber(forecast:match("%(total%) count (%d+) checksum %d+\n$")) == parts + lights, "snapshot coverage")
 for _, item in root:GetDescendants() do
 	assert(
 		not item:IsA("LuaSourceContainer") and not item:IsA("TextLabel") and not item:IsA("SurfaceGui"),
@@ -185,3 +188,5 @@ for _, item in root:GetDescendants() do
 end
 assert(#root:GetChildren() == 9 and #fitout:GetChildren() == 8, "apartment owners")
 print("PASS residence93 complete assembly")
+local Decor = modules.ResidenceSocialDecor :: typeof(require("../Build/ResidenceSocialDecor"))
+require("./residence93_fit").run(root, N, Decor.rugTop)
