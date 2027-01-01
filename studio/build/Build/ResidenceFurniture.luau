@@ -2,6 +2,8 @@
 -- R031 loose furnishings in residence metres. The footprint centre stands on
 -- G. Local +V is the front at yaw zero, yaw turns counterclockwise in degrees.
 -- Heights are finished tops. Lamp height is measured from its supporting top.
+-- fitted.withPlanterStock owns one detached spray while its callback builds
+-- the rooms. fitted.canopy previews always use the caller's own stock.
 local Form = require("./Residence93Form")
 local N = require("./ResidenceNative")
 local P, D, Plan, S = N.P, N.Kit.Detail, N.Kit.Plan, N.MetresPerStud
@@ -46,6 +48,7 @@ local FRONT_RADIUS: { [string]: number } = table.freeze({
 	Pull = 0.012,
 })
 local TREE = table.freeze({
+	planter = "Planter",
 	pot = "Pot",
 	moss = "Moss",
 	trunk = "Trunk",
@@ -66,7 +69,10 @@ local function measure(shape: UnionOperation, joint: Vector3): Spray
 	end
 	local right = (box.RightVector - shape.CFrame.RightVector).Magnitude
 	local up = (box.UpVector - shape.CFrame.UpVector).Magnitude
-	assert(math.max(right, up) < D.JOINT_TOL, "Planter spray axes")
+	if math.max(right, up) >= D.JOINT_TOL then
+		shape:Destroy()
+		error("Planter spray axes")
+	end
 	return table.freeze({
 		shape = shape,
 		joint = fraction(box:PointToObjectSpace(joint)),
@@ -186,7 +192,7 @@ end
 
 local function stockPart(plant: Model, name: string): Part
 	local p = plant:FindFirstChild(name)
-	assert(p and p:IsA("Part") and p.Shape == Enum.PartType.Cylinder, "Planter missing " .. name)
+	assert(p ~= nil and p:IsA("Part") and p.Shape == Enum.PartType.Cylinder, "Planter missing " .. name)
 	return p
 end
 
@@ -220,7 +226,7 @@ local function canopy(destination: Instance, plant: Model, source: Spray?): Spra
 	local top = bud.Y + radius * BUD_DROP
 	local axis = math.atan2(-fork.Z, fork.X)
 	local phase = axis * 3 + bud.Y / radius
-	local mould = source or trifoliate()
+	local mould = if source ~= nil then source else trifoliate()
 	local first = source == nil
 	local function spray(start: Vector3, tip: Vector3, turn: number, count: number, lift: number)
 		for i = 1, count do
@@ -259,7 +265,24 @@ local function canopy(destination: Instance, plant: Model, source: Spray?): Spra
 end
 
 local function collection(fitted: boolean)
-	local F = { canopy = canopy }
+	local F = { canopy = canopy, tree = TREE }
+
+	-- Kit.chunk keeps each room detached until flush. Follow the building
+	-- thread across CSG yields so overlapping builds never borrow a spray.
+	local sprays: { [thread]: Spray? } = {}
+	function F.withPlanterStock<T>(build: () -> T): T
+		local owner = coroutine.running()
+		local previous = sprays[owner]
+		local stock = trifoliate()
+		sprays[owner] = stock
+		local ok, result = pcall(build)
+		sprays[owner] = previous
+		stock.shape:Destroy()
+		if not ok then
+			error(result, 0)
+		end
+		return result
+	end
 
 	function F.offset(u: number, v: number, yaw: number, du: number, dv: number): (number, number)
 		local c, s = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
@@ -585,7 +608,7 @@ local function collection(fitted: boolean)
 	end
 
 	function F.planter(parent: Instance, u: number, v: number, yaw: number, radius: number, height: number): Model
-		local model = N.model(parent, "Planter")
+		local model = N.model(parent, TREE.planter)
 		local rim = math.min(D.HEAD_RIM * S, radius / 4)
 		local pot = math.min(D.HWA_PLANTER_H * S, height / 3)
 		local soil = pot + rim / 2
@@ -623,22 +646,22 @@ local function collection(fitted: boolean)
 					DECOR
 				)
 			end
-			canopy(model, model, nil)
+			canopy(model, model, sprays[coroutine.running()])
 			return model
 		end
 		N.cylinder(model, "Foot", u, v, 0, rim, radius - rim, P.Fin)
-		N.cylinder(model, "Pot", u, v, rim, pot - rim / 2, radius, P.Stone)
+		N.cylinder(model, TREE.pot, u, v, rim, pot - rim / 2, radius, P.Stone)
 		N.cylinder(model, "Lip", u, v, pot - rim / 2, pot, radius, P.Brass, DECOR)
-		N.cylinder(model, "Moss", u, v, pot, soil, radius - rim, P.Lawn, DECOR)
+		N.cylinder(model, TREE.moss, u, v, pot, soil, radius - rim, P.Lawn, DECOR)
 		local crown = height - radius / 2
-		N.cylinder(model, "Trunk", u, v, soil, crown, rim / 2, P.Bark, DECOR)
+		N.cylinder(model, TREE.trunk, u, v, soil, crown, rim / 2, P.Bark, DECOR)
 		local count = D.PLANTER_TREE_STEMS
 		for i = 1, count do
 			local angle = yaw + i * 360 / count
 			local x, y = F.offset(u, v, angle, radius / 2, 0)
 			local branch = soil + (crown - soil) * i / (count + 1)
 			local tip = branch + (crown - branch) / 2
-			N.tube(model, "Branch", u, v, branch, x, y, tip, rim / 3, P.Bark, DECOR)
+			N.tube(model, TREE.branch, u, v, branch, x, y, tip, rim / 3, P.Bark, DECOR)
 			N.boxAt(model, "Spray", x, y, tip, radius, radius / 2, radius / 2, angle, P.Foliage, DECOR)
 		end
 		N.boxAt(model, "Crown", u, v, crown, radius, radius, radius, yaw, P.Foliage, DECOR)

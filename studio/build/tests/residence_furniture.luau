@@ -113,7 +113,7 @@ local function foliage(radius: number, height: number)
 	local materials: { [Enum.Material]: boolean } = {}
 	for _, p in plant:GetChildren() do
 		assert(p:IsA("BasePart"), p.Name)
-		if p.Name == "Leaf" then
+		if p.Name == F.fitted.tree.leaf then
 			assert(p:IsA("UnionOperation") and p.UsePartColor and p.Transparency == 0, "formed blade")
 			assert(
 				p.Anchored and not p.Locked and not p.CanCollide and not p.CanTouch and p.CanQuery ~= false,
@@ -191,3 +191,48 @@ for i, p in shifted:GetChildren() do
 	assert((centre - box.Position).Magnitude < tol and (p.Size - box.Size).Magnitude < tol, "spray pivot")
 end
 print("PASS fitted planter blade cuts, crown bounds and detached replacement")
+
+-- The pot moulds are warm. Only the detached spray should require CSG
+-- during each build, even when a room fails after placing its planters.
+local function batch(fail: boolean): BasePart
+	local count, releases = #ops, 0
+	local failure = "room failed"
+	local ok, result = pcall(F.fitted.withPlanterStock, function()
+		carving()
+		local stock = ops[#ops].output
+		local cf, size, destroy = stock.CFrame, stock.Size, stock.Destroy
+		assert(type(stock) == "table", "mock stock")
+		rawset(stock, "Destroy", function(self: BasePart)
+			releases += 1
+			destroy(self)
+		end)
+		for _ = 1, 2 do
+			local tree = F.fitted.planter(root, u, v, yaw, w, 3 * z)
+			local n = 0
+			for _, p in tree:GetChildren() do
+				if p.Name == F.fitted.tree.leaf then
+					n += 1
+					local old = reference[n]
+					assert(p:IsA("UnionOperation") and old:IsA("UnionOperation") and p ~= stock, "independent spray")
+					assert(p.Size == old.Size and p.CFrame == old.CFrame, "spray pose")
+					assert(p.Material == old.Material and p.Color == old.Color and p.UsePartColor, "spray finish")
+				end
+			end
+			assert(n == #reference and releases == 0, "complete crown before release")
+			assert(stock.Parent == nil and stock.CFrame == cf and stock.Size == size, "detached spray changed")
+		end
+		if fail then
+			error(failure, 0)
+		end
+		return stock
+	end)
+	assert(if fail then not ok and result == failure else ok and result == ops[#ops].output, tostring(result))
+	assert(releases == 1 and #ops == count + 3, "one carving and one release per build")
+	return ops[#ops].output
+end
+local failed = batch(true)
+local completed = batch(false)
+assert(completed ~= failed, "new build reused disposed stock")
+local standalone = F.fitted.planter(root, u, v, yaw, w, 3 * z)
+assert(ops[#ops].output.Parent == standalone, "build stock escaped its scope")
+print("PASS fitted planter shared carving, pose, finish and cleanup on success and failure")

@@ -118,10 +118,9 @@ local function inventory(root: Instance)
 	local seats, lights, parts, locks = 0, 0, 0, 0
 	for _, p in root:GetDescendants() do
 		if p:IsA("BasePart") then
-			assert(
-				p.Anchored and p.Locked == (p:GetAttribute(K.STRUCTURAL) == true),
-				"Residence93: anchor/lock " .. p:GetFullName()
-			)
+			if not p.Anchored or p.Locked ~= (p:GetAttribute(K.STRUCTURAL) == true) then
+				error("Residence93: anchor/lock " .. p:GetFullName())
+			end
 			parts += 1
 			if p.Locked then
 				locks += 1

@@ -38,7 +38,7 @@
 local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
-local Form = require("./residence_form_fixture").load(formSrc, N)
+local Form, operations = require("./residence_form_fixture").load(formSrc, N)
 local modules: { [string]: unknown } = {
 	["../Kit"] = Kit,
 	["../Snapshot"] = require("../Snapshot"),
@@ -160,6 +160,32 @@ local function facing(pos: Vector3, target: Vector3, up: Vector3?): CFrame
 end
 local Residence = modules.Residence :: typeof(require("../Build/Residence"))
 local Survey = modules.Residence93FitoutSurvey :: typeof(require("../Build/Residence93FitoutSurvey"))
+local Furniture = modules.ResidenceFurniture :: typeof(require("../Build/ResidenceFurniture"))
+
+-- Successful surveys need no paths. A bad anchor or lock still names the offending part.
+do
+	local folder, part = Mock.new("Folder"), Mock.new("Part")
+	part.Anchored = true
+	part.Parent = folder
+	local path, reads = part:GetFullName(), 0
+	rawset(part, "GetFullName", function()
+		reads += 1
+		return path
+	end)
+	assert(Survey.inventory(folder) == 1 and reads == 0, "valid part path requested")
+	local function rejected()
+		local ok, reason = pcall(Survey.inventory, folder)
+		assert(
+			not ok and string.find(tostring(reason), "Residence93: anchor/lock " .. path, 1, true),
+			"missing part path"
+		)
+	end
+	part.Anchored = false
+	rejected()
+	part.Anchored, part.Locked = true, true
+	rejected()
+end
+
 local stage = Mock.new("Folder")
 local look, matrix = env.cf.lookAt, env.cf.fromMatrix
 env.cf.lookAt, env.cf.fromMatrix = facing, frame
@@ -167,6 +193,17 @@ local root = Residence.build(stage)
 env.cf.lookAt, env.cf.fromMatrix = look, matrix
 assert(root.Parent == stage and #stage:GetChildren() == 1 and root.Name == Kit.Residence.Root, "residence only")
 local fitout = assert(root:FindFirstChild(Survey.names.group))
+local cuts, unions, planters, leaves = 0, 0, 0, 0
+local TREE = Furniture.fitted.tree
+for _, operation in operations do
+	if operation.output.Name == TREE.leaf then
+		if operation.subtract then
+			cuts += 1
+		else
+			unions += 1
+		end
+	end
+end
 local function report(group: Instance)
 	local parts, locks, seats, lights = Survey.inventory(group)
 	print(group.Name, parts, locks, seats, lights)
@@ -180,9 +217,19 @@ for _, group in fitout:GetChildren() do
 end
 report(root)
 local forecast = require("../Snapshot").rows(root, false)
+print(forecast:match("%(total%) count %d+ checksum %d+"))
 local parts, _, _, lights = Survey.inventory(root)
 assert(tonumber(forecast:match("%(total%) count (%d+) checksum %d+\n$")) == parts + lights, "snapshot coverage")
 for _, item in root:GetDescendants() do
+	if item:IsA("Model") and item.Name == TREE.planter then
+		planters += 1
+		for _, part in item:GetChildren() do
+			if part.Name == TREE.leaf then
+				assert(part:IsA("UnionOperation"), "fitted planter spray")
+				leaves += 1
+			end
+		end
+	end
 	assert(
 		not item:IsA("LuaSourceContainer") and not item:IsA("TextLabel") and not item:IsA("SurfaceGui"),
 		item:GetFullName()
@@ -191,6 +238,10 @@ for _, item in root:GetDescendants() do
 		assert(item.Value and item.Value:IsDescendantOf(root), item:GetFullName())
 	end
 end
+print("Planters / sprays / cuts / unions / all CSG", planters, leaves, cuts, unions, #operations)
+-- The installed crown inventory in docs/builders/b1.md is the geometry reference.
+assert(planters == 68 and leaves == 1360, "installed planter inventory")
+assert(cuts == 2 and unions == 1, "one hollow blade and one joined spray for the fit-out")
 local receiving = modules.Residence93Receiving :: typeof(require("../Build/Residence93Receiving"))
 local insert = assert(root:FindFirstChild(receiving.names.root), "receiving owner")
 local detached = Mock.new("Folder")

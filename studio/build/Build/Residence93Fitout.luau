@@ -13,6 +13,7 @@ local Architecture = require("./Residence93Architecture")
 local Doors = require("./Residence93Doors")
 local Structure = require("./Residence93Structure")
 local Finishes = require("./Residence93Finishes")
+local Furniture = require("./ResidenceFurniture")
 local Suites = require("./Residence93Suites")
 local South = require("./Residence93South")
 local Wellness = require("./Residence93Wellness")
@@ -31,12 +32,14 @@ local function build(parent: Instance): Folder
 	group(NAME.doors, Doors.build)
 	group("Structure", Structure.build)
 	group("Finishes", Finishes.build)
-	group("Suites", Suites.build)
-	group("South", South.build)
-	group("Wellness", Wellness.build)
-	group("East", East.build)
-	require("./Residence93Exhibition").fitout(interior)
-	return interior
+	return Furniture.fitted.withPlanterStock(function()
+		group("Suites", Suites.build)
+		group("South", South.build)
+		group("Wellness", Wellness.build)
+		group("East", East.build)
+		require("./Residence93Exhibition").fitout(interior)
+		return interior
+	end)
 end
 
 local function total(rows: string): string
