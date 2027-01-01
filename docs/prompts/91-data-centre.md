@@ -380,3 +380,12 @@ initial trial and do not certify subsequent corrections.
     They clarified “I want some sort of physical "human-like" or AI existence in the real world - similar to VIKI or JARVIS in recent MCU visualizations”
     and “I want a larger figure suspended in the air”. Research and
     suggest a design for Seoul in 2100. Construction is unassigned.
+
+43. “Spawn another codex thread to investigate further NARAE data centre optimizations. I had the idea of distance LoD to help reduce performance load for things that don't necessarily need to be rendered or attempt to be rendered at maximum quality.” / “Get the data centre optimizations underway”
+    Implement and evaluate distance-based detail for the racks. Start with
+    the small fibre fittings. Preserve the near view, silhouettes, labels,
+    raised services, lighting and inspection targets. Compare the cost of
+    updating visibility with the rendering work saved. Treat Edit and Play
+    separately and distinguish offline counts from measured frame times.
+    Coordinate with the director for MOONLIGHT. Keep HttpEnabled unchanged
+    and never load code over HTTP.
