@@ -166,11 +166,11 @@ local piano = seating(rooms.Piano, 5)
 local tasting = seating(rooms.Wagashi, 6)
 local quiet = seating(rooms.Alcove, 12)
 local powder = seating(rooms.WC3, 1)
-local function devices(m: Instance, key: string, n: number)
+local function devices(m: Instance, key: string, n: number, inputsPerOutput: number?)
 	local out = tagged(m, T.Device, key)
 	assert(#out == n, m.Name .. " device " .. key)
 	local inputs = tagged(m, T.Button, key)
-	assert(#inputs == #out, key .. " button coverage")
+	assert(#inputs == #out * (inputsPerOutput or 1), key .. " button coverage")
 	for _, button in inputs do
 		local obj = target(button)
 		assert(table.find(out, obj) and button:GetAttribute(A.Room) == obj:GetAttribute(A.Room), key .. " target")
@@ -317,6 +317,7 @@ local speakers = tagged(music, T.Speaker, nil)
 local towers, walls, ceiling, rear = 0, 0, 0, 0
 for _, speaker in speakers do
 	assert(speaker:GetAttribute(A.Room) == rooms.Listening, "shared audio zone")
+	assert(speaker:GetAttribute(A.MainSpeaker) == (speaker.Name == "Dome"), "main pair identified explicitly")
 	local _, at = coords(part(speaker))
 	if speaker.Name == "Dome" then
 		towers += 1
@@ -365,7 +366,7 @@ for _, kind in rollers do
 		assert(shade == screen, "independent projection roller")
 	end
 end
-local tv = part(devices(booth, Names.Device.Karaoke, 1)[1])
+local tv = part(devices(booth, Names.Device.Karaoke, 1, 5)[1])
 local tvU, tvV = coords(tv)
 same(axis(tv).X, 1, "west-wall TV faces east")
 same(tv.Size.X / tv.Size.Y, 16 / 9, "karaoke screen")
@@ -378,8 +379,10 @@ local function sightlines()
 	same(tableU, -23.765, "retain table U")
 	same(tableV, -29.14, "retain table V")
 	same(tvV, tableV, "TV aligned to table")
-	local back, half, minimum = -math.huge, math.huge, math.huge
+	local rearEdge, half, minimum = -math.huge, math.huge, math.huge
 	local wings = 0
+	local worst, nearEdge = 0, math.huge
+	local keys = tagged(booth, T.Button, Names.Device.Karaoke)
 	for _, wing in booth:GetChildren() do
 		if wing.Name ~= "Crescent" then
 			continue
@@ -391,14 +394,22 @@ local function sightlines()
 			if p:IsA("BasePart") then
 				local x, y = coords(p)
 				local w, d = span(p)
-				back = math.max(back, x + w)
+				rearEdge = math.max(rearEdge, x + w)
 				half = math.min(half, math.abs(y - tableV) - d)
 			end
 		end
 		for _, s in seats do
 			local seat = part(s)
-			local x, y = coords(seat)
+			local x, y, h = coords(seat)
 			local look = axis(seat)
+			local nearest = math.huge
+			for _, key in keys do
+				local a, b, c = coords(part(key))
+				local eye = h
+					+ (Kit.Plan.AVATAR_H - Kit.ClubLife.StrideHipHeight - Kit.Profile.Display.Rig.Head.Y / 2) * M
+				nearest = math.min(nearest, math.sqrt((a - x) ^ 2 + (b - y) ^ 2 + (c - eye) ^ 2))
+			end
+			worst = math.max(nearest, worst)
 			local length = math.sqrt((x - tvU) ^ 2 + (y - tvV) ^ 2)
 			same((look.X * (tvU - x) - look.Z * (tvV - y)) / length, 1, "seated aim")
 			for _, other in seats do
@@ -410,6 +421,11 @@ local function sightlines()
 				if ahead > 0 then
 					local distance = math.abs((a - x) * look.Z + (b - y) * look.X)
 					minimum = math.min(minimum, distance)
+					local dx, deltaV = tvU - x, tvV + (if y > tvV then 1 else -1) * tv.Size.X * M / 2 - y
+					nearEdge = math.min(
+						nearEdge,
+						math.abs(dx * (b - y) - deltaV * (a - x)) / math.sqrt(dx * dx + deltaV * deltaV)
+					)
 				end
 			end
 		end
@@ -417,11 +433,14 @@ local function sightlines()
 	assert(wings == 2, "split U")
 	local width = Kit.Plan.CLEAR_COLUMN * M
 	assert(
-		2 * half >= width and east - back >= width and entrance.doors[2].width >= width,
+		2 * half >= width and east - rearEdge >= width and entrance.doors[2].width >= width,
 		"continuous karaoke walk from east"
 	)
 	assert(minimum > Kit.Profile.Display.Rig.Head.X * M / 2, "karaoke sightlines past seated heads")
-	print("TV", tvU, tvV, "east approach", east - back, "central aisle", 2 * half, "nearest head axis", minimum)
+	assert(worst <= Kit.Seats.Distance * M, "seated queue range " .. worst)
+	assert(nearEdge > Kit.Profile.Display.Rig.Head.X * M / 2, "near screen edge " .. nearEdge)
+	print("TV nearest screen edge ray", nearEdge, "farthest seated reach", worst)
+	print("TV", tvU, tvV, "east approach", east - rearEdge, "central aisle", 2 * half, "nearest head axis", minimum)
 end
 sightlines()
 local rows: { number } = {}

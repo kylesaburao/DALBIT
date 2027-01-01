@@ -298,6 +298,13 @@ function Fit.crescent(parent: Instance, arc: Arc, finish: N.Finish)
 		-- At the karaoke wings the line of sight is off the radius.
 		-- Turn the occupant to the display within the pad's footprint.
 		local view = arc.screenU
+		-- Stagger the last three places slightly so a seated neighbour
+		-- clears even the near vertical edge of the display.
+		if view then
+			local place = if arc.start < 0 then arc.count + 1 - i else i
+			local shift = if place == 5 then 0.13 elseif place == 4 then -0.035 elseif place == 3 then -0.055 else 0
+			x, y = F.offset(x, y, yaw, 0, -shift)
+		end
 		local aim = if view then 90 + math.deg(math.atan2(y - arc.v, x - view)) else yaw
 		local seatWidth = if view then math.min(width, depth) * 0.81 else width
 		local seatDepth = if view then seatWidth else depth
@@ -320,7 +327,7 @@ function Fit.crescent(parent: Instance, arc: Arc, finish: N.Finish)
 			Fit.taupe,
 			DECOR
 		)
-		if i % 2 == 1 then
+		if i % 2 == 1 and (not view or i == 3) then
 			u, v = F.offset(arc.u, arc.v, yaw, 0.173, -post + 0.12)
 			local frame = N.cf(u, v, top + 0.203, yaw) * CFrame.Angles(-0.15, 0, 0.104)
 			Fit.face(model, "Silk", frame, 0.384, 0.406, 0.143, 0.073, P.OatmealLinen)

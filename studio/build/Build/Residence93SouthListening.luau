@@ -176,7 +176,7 @@ local function tower(parent: Instance, u: number)
 	end
 	cone(0.44, 0.607, 0.303)
 	cone(0.44, 1.284, 0.303)
-	R.speaker(cone(0.285, 1.983, 0.16), ROOM)
+	R.speaker(cone(0.285, 1.983, 0.16), ROOM, true)
 end
 
 local function integrated(parent: Instance)

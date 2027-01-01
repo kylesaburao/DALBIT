@@ -274,13 +274,13 @@ end
 
 -- A single west-wall television leaves the entrance and the walk from
 -- the table open. The lower cabinet remains usable under the sound bar.
-local function television(parent: Instance, v: number, button: BasePart): number
+local function television(parent: Instance, v: number, button: BasePart): (number, BasePart)
 	local m = N.model(parent, "KaraokeDisplay")
 	local u = WEST + 0.245
-	local w = 4.016
+	local w = 3.68
 	local h = w * 9 / 16
 	local yaw = -90
-	local z = 1.98
+	local z = 2.196
 	local t = A.at(m, u, v, yaw)
 	local function frame(offset: number)
 		local x, y = t.point(0, offset)
@@ -303,7 +303,7 @@ local function television(parent: Instance, v: number, button: BasePart): number
 		Fit.bezel(m, "Tweeter", N.cf(a, b, 0.716, yaw), 0.098, 0.098, 0.008, 0.049, 0.006, P.Brass)
 	end
 	C.case(parent, WEST + 0.487, v, yaw, 2.993, 0.64, 0.597, C.Stock.Glass)
-	return u + 0.081
+	return u + 0.081, display
 end
 
 local function karaoke(parent: Instance)
@@ -330,9 +330,16 @@ local function karaoke(parent: Instance)
 	local base = Form.rounded(m, "Controller", u, v, 0.452, 0.356, h, h + 0.038, 0, 0.084, P.Lacquer, TRIM)
 	R.light(N.Kit.light(base, "Lamp"), KARA)
 	local key = Form.rounded(m, "Queue", u, v, 0.32, 0.222, h + 0.038, h + 0.048, 0, 0.056, P.Brass, TRIM)
-	local view = television(parent, v, key)
+	local view, display = television(parent, v, key)
 	for _, s in BOTH do
 		microphone(m, u + s * 0.57, v, h + 0.064)
+		for _, dx in { -0.579, 0.697 } do
+			local x, y = u + dx, v + s * 0.538
+			Form.rounded(m, "Remote", x, y, 0.221, 0.125, h, h + 0.02, 0, 0.058, P.Lacquer, TRIM)
+			local queue =
+				Form.rounded(m, "SeatedQueue", x, y, 0.188, 0.095, h + 0.02, h + 0.034, 0, 0.047, P.Brass, TRIM)
+			R.device(queue, display, R.Device.Karaoke, KARA)
+		end
 		-- Split the rotated crescent on its east centreline so the
 		-- approach reaches the table directly between the two wings.
 		Fit.crescent(parent, {
@@ -340,8 +347,8 @@ local function karaoke(parent: Instance)
 			v = v,
 			r = 3.345,
 			depth = 1.056,
-			start = if s > 0 then 30 else -120,
-			span = 90,
+			start = if s > 0 then 30 else -116,
+			span = 86,
 			count = 5,
 			screenU = view,
 		}, Fit.moss)
