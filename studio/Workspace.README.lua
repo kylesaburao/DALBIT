@@ -9826,6 +9826,10 @@ Fitout      Residence93Fitout.build gives each constructor its own folder
             overlaps the wall heads and slabs inside their solid courses.
             Both groups leave the saved structure intact. Finishes lays
             patterned floors and adds ceiling panels and general lighting.
+            Whole dining staves and pier sectors use shared moulds.
+            Borders and trimmed boards follow their individual cuts.
+            Each fit-out shares one spray shape across the fitted planters.
+            Each crescent shares its own curved profiles across its seats.
 Structure   Residence93StructurePlan coordinates the openings in
             Frame.Floor and Shell.Envelope.GalleryCeiling with Structure.
             The spa deck has recesses for the lap pool, hot tub and plunge.
@@ -9849,16 +9853,22 @@ Wellness    The west gallery looks through glass toward the bathing
             pool deck and plant room. Structure owns the basin linings.
 Doors       Residence93Doors builds single, paired and telescoping
             leaves in Doors. Each tagged portal streams with its Sensor.
-            ResidenceDoorClient checks both approaches and moves the
-            noncolliding leaves along the sensor's local X axis. Keep
-            the hall arches and house lifts independent. The 50 portals
-            have 79 leaves. Reach the screened bar from the piano arch
+            ResidenceDoorClient skips players outside the combined height
+            range of the streamed sensors and their wake distances. It
+            checks both approaches and moves the noncolliding leaves
+            along the sensor's local X axis. Keep the hall arches and
+            house lifts independent. The 50 portals have 79 leaves.
+            Reach the screened bar from the piano arch
             and the record lounge. Breakfast opens onto the garden.
 Controls    ResidenceDoor opens at a constant rate across approaches.
             Build.Residence93 and Residence93Names bind the fittings.
             ServerScriptService.Residence93 checks each request. Use
             the prompts by touch or keyboard. E sits on a bed, F
             switches between SLEEP and SIT UP and jump leaves the seat.
+            Residence93Client selects one nearby control with a clear
+            sightline. Residence93Stream shows vacant seat offers only
+            when standing. It checks each occupied choice against the
+            seated player.
             Residence93Seats requires both occupants to choose G to
             lean closer. WC seats support ordinary sitting only.
             Residence93Rest blends both ways from the displayed pose.
@@ -9869,7 +9879,9 @@ Controls    ResidenceDoor opens at a constant rate across approaches.
             Residence93Client renders lighting and nearby water and fire
             effects. ResidenceMediaClient handles displays, door-dependent
             audio and a simulated mirror showing the local avatar and
-            nearby fittings in a ViewportFrame.
+            nearby fittings in a ViewportFrame. The active mirror keeps
+            each fitting's reflected pose until the fitting moves or
+            leaves the scene.
             The apartment has no automatic ambience. ResidenceMix
             silences restaurant and exterior audio for that listener
             only. It keeps voice and manually started room devices
@@ -9892,6 +9904,9 @@ Install     A Building rebuild leaves Residence alone. For the initial
             Call the prepared install once with a fresh ServerStorage
             journal. Verify the installed rows and keep the journal for
             restore. Never clone or reframe the installed apartment.
+            Residence93Finishes.buildMatchedFloors stages just Dining
+            and Piers. Apply OnFrame once to that detached pair and
+            keep their existing Fitout.Finishes.Floors parent.
             Build the H01 trim on a detached folder with
             Residence93Receiving.build and mount it separately as
             Residence.ReceivingDetail without moving the original fixtures.
