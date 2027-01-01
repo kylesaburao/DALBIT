@@ -1,6 +1,8 @@
 --!strict
 -- Edit-only horizontal construction. Slice the surveyed contours once at
 -- their vertices, pairing crossings so the plate, pool and hall stay clear.
+-- build93 shares the perimeter and full roof. ceiling makes only the gallery
+-- layer with the three double-height openings beneath that roof.
 local N = require("./ResidenceNative")
 local Rooms = require("./ResidenceRooms")
 local Plan = require("./ResidenceShellPlan")
@@ -8,6 +10,7 @@ local Kit, P, L = N.Kit, N.P, N.Plan
 local R = Rooms.byId
 local SCALE = N.MetresPerStud
 local TOL = Kit.Detail.JOINT_TOL * SCALE
+local GALLERY, ENVELOPE = "GalleryCeiling", "Envelope"
 type Polygon = Rooms.Polygon
 type Edge = { south: number, north: number }
 type Sheet = { parent: Instance, name: string, lo: number, hi: number, finish: N.Finish }
@@ -90,13 +93,43 @@ local function sheet(parent: Instance, name: string, paths: { Polygon }, lo: num
 	end
 end
 
-local function build(parent: Instance)
-	local m, flush = Kit.chunk("Envelope")
-	local pool = R.W01
-	local roof = Rooms.galleryCeiling
+local function envelope(m: Instance)
 	sheet(m, "RevealFloor", { Rooms.innerGlass, L.Plate }, Kit.Residence.ShellBottom, 0, P.Oak)
-	sheet(m, "GalleryCeiling", { Rooms.innerGlass, L.Hall, pool.poly }, roof, pool.ceiling, P.Paving)
-	sheet(m, "RoofPlate", { Rooms.innerGlass, L.Hall }, pool.ceiling, Kit.Residence.ShellTop, P.Concrete)
+	sheet(m, "RoofPlate", { Rooms.innerGlass, L.Hall }, R.W01.ceiling, Kit.Residence.ShellTop, P.Concrete)
+end
+
+local function gallery(m: Instance, openings: { Polygon })
+	local contours = { Rooms.innerGlass, L.Hall, R.W01.poly }
+	for _, opening in openings do
+		table.insert(contours, opening)
+	end
+	sheet(m, GALLERY, contours, Rooms.galleryCeiling, R.W01.ceiling, P.Paving)
+end
+
+local function ceiling(parent: Instance): Model
+	local upper = require("./Residence93StructurePlan")
+	local m, flush = Kit.chunk(GALLERY)
+	local openings: { Polygon } = {}
+	for _, r in upper.cuts do
+		table.insert(openings, { { r[1], r[2] }, { r[3], r[2] }, { r[3], r[4] }, { r[1], r[4] } })
+	end
+	gallery(m, openings)
+	return Kit.structural(flush(parent))
+end
+
+local function build93(parent: Instance)
+	local m, flush = Kit.chunk(ENVELOPE)
+	envelope(m)
+	Kit.structural(m)
+	ceiling(m)
+	flush(parent)
+end
+
+local function build(parent: Instance)
+	local m, flush = Kit.chunk(ENVELOPE)
+	local roof = Rooms.galleryCeiling
+	envelope(m)
+	gallery(m, {})
 	for _, room in Rooms.list do
 		if not room.subspace and room.ceiling < roof then
 			local zone = N.model(m, room.id)
@@ -106,4 +139,4 @@ local function build(parent: Instance)
 	Kit.structural(flush(parent))
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, build93 = build93, ceiling = ceiling })

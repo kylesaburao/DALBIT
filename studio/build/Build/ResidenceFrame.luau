@@ -1,6 +1,8 @@
 --!strict
 -- R031 working plate, structural grid and three-storey hall. Build into the
 -- residence's Frame folder in construction space. The core owns its roof plug.
+-- build93 uses the bathing court openings. floor replaces just the horizontal
+-- assembly, including the west bearing and its oak cover, under an existing grid.
 local N = require("./ResidenceNative")
 local Surfaces = require("./Surfaces")
 
@@ -127,13 +129,34 @@ function Frame.infill(parent: Instance, frame: CFrame): () -> ()
 	end
 end
 
-local function floor(parent: Instance)
+local function plate(chunk: Instance, voids: { Rect }, finishes: { Rect })
+	local r = L.WestInfill
+	local infill = { r.u0, r.v0, r.u1, r.v1 }
+	table.insert(voids, infill)
+	table.insert(finishes, infill)
+	slab(chunk, "FloorSlab", L.Plate, voids, L.SlabBottom, -FINISH, P.Concrete)
+	slab(chunk, "StoneField", L.Plate, finishes, -FINISH, 0, P.Oak)
+	N.box(chunk, BASE, r.u0, r.v0, L.SlabBottom, r.u1, r.v1, BEARING, P.Concrete)
+	cover(chunk)
+end
+
+function Frame.floor(parent: Instance): Model
+	local Plan = require("./Residence93StructurePlan")
 	local chunk, flush = Kit.chunk(FLOOR)
-	local pool, r = L.Pool, L.WestInfill
+	local voids, finishes = {}, {}
+	for _, b in Plan.basins do
+		table.insert(voids, Plan.bounds(b, FINISH))
+		table.insert(finishes, Plan.rim(b))
+	end
+	plate(chunk, voids, finishes)
+	return Kit.structural(flush(parent))
+end
+
+local function floor(parent: Instance)
+	local pool = L.Pool
 	local basin = { pool.u0, pool.v0, pool.u1, pool.v1 }
-	local holes = { basin, { r.u0, r.v0, r.u1, r.v1 } }
-	slab(chunk, "FloorSlab", L.Plate, holes, L.SlabBottom, -FINISH, P.Concrete)
-	slab(chunk, "StoneField", L.Plate, holes, -FINISH, 0, P.Oak)
+	local chunk, flush = Kit.chunk(FLOOR)
+	plate(chunk, { basin }, { basin })
 
 	-- The floor edge carries the basin sides down to the soffit. Continue
 	-- them below it to a bearing bed outside the full water envelope.
@@ -143,8 +166,6 @@ local function floor(parent: Instance)
 		N.box(chunk, "BasinReturn", edge[1], edge[2], bottom, edge[3], edge[4], L.SlabBottom, P.Concrete)
 	end
 	N.box(chunk, "BasinBed", shell[1], shell[2], bottom - BED, shell[3], shell[4], bottom, P.Concrete)
-	N.box(chunk, BASE, r.u0, r.v0, L.SlabBottom, r.u1, r.v1, BEARING, P.Concrete)
-	cover(chunk)
 	Kit.structural(flush(parent))
 end
 
@@ -213,6 +234,12 @@ end
 
 function Frame.build(parent: Instance)
 	floor(parent)
+	columns(parent)
+	hall(parent)
+end
+
+function Frame.build93(parent: Instance)
+	Frame.floor(parent)
 	columns(parent)
 	hall(parent)
 end
