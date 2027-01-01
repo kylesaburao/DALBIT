@@ -8,6 +8,7 @@ local Door = {
 	Travel = "Travel",
 	Closed = "Closed",
 	Depth = 5, -- stationary coverage on both sides of the wall
+	Wake = 32, -- studs beyond the aperture for a sprint through an idle scan and opening stroke
 	Scan = 0.08,
 	IdleScan = 0.5,
 	Open = 0.45,
