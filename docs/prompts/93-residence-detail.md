@@ -333,6 +333,7 @@ The owner said “Take these recommendations.” The accepted additions are:
 124. “Make the path finding and walking of all the robots more efficient. They should not be walking to waypoints, stopping, rotating in place, then resuming.” Keep moving and turn through intermediate waypoints. Preserve real task stops, contact positions and docking. Include the vacuums and the [NARAE robots](91-data-centre.md).
     “Use more natural roblox pathfinding if not already.” Evaluate and use native Roblox pathfinding for walks while maintaining the required routes and uninterrupted movement.
 125. “StudioA and Suite Snug room walls should be aligned/flush. No random mismatch of size.” Align the corridor-facing finished wall planes, including the pictured junction and trim. Preserve room functions, door operation and clear circulation.
+126. “I’m looking at the playtest and the reflection for character looks 100% wrong” / “distorted body”. Match the player’s actual body, clothing and limb proportions in the rendered reflection. Check the visible image in Play.
 
 The owner confirmed publication through item 116. Keep the level theatre rows, wall-mounted robot stations and Suite 01 window-facing carpet placement. Run the [deferred player checks](../builders/b1.md#player-checks-for-the-follow-up) in MOONLIGHT. Never change HttpEnabled or load code over HTTP.
 
