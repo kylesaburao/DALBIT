@@ -27,7 +27,9 @@ export type Stock = string
 local SCALE = N.MetresPerStud
 local FRONT = 0.09
 local PANE_CENTRE, PANE_DEPTH = 0.058, 0.03
-local CLEAR = N.Kit.Detail.JOINT_TOL * SCALE
+-- Allow five percent beyond joint tolerance on both sides for rounding
+-- in the fitted cap and fixed pane after the building transform.
+local CLEAR = N.Kit.Detail.JOINT_TOL * SCALE * 1.05
 local REVEAL = FRONT - PANE_CENTRE - PANE_DEPTH / 2 - 2 * CLEAR
 local LIP = 0.004
 local LENS = 0.006
