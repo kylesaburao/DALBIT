@@ -63,6 +63,34 @@ local function candidate(g: Glass, head: Vector3, camera: Camera): number?
 	return if exposed(g, head) and exposed(g, camera.CFrame.Position) then dist else nil
 end
 
+-- Keep the actual CSG surface. Strip interaction state while still
+-- unparented so a reflected fitting cannot register as a live control.
+local function fitting(part: BasePart): BasePart?
+	if part:IsA("Part") then
+		local proxy = Instance.new("Part")
+		proxy.Shape = part.Shape
+		proxy.Material = part.Material
+		proxy.Color = part.Color
+		proxy.Size = part.Size
+		return proxy
+	elseif part:IsA("UnionOperation") and part.Archivable then
+		local proxy = part:Clone()
+		proxy:ClearAllChildren()
+		for _, tag in proxy:GetTags() do
+			proxy:RemoveTag(tag)
+		end
+		for key in proxy:GetAttributes() do
+			proxy:SetAttribute(key, nil)
+		end
+		return proxy
+	end
+	return nil
+end
+
+local function inFront(g: Glass, part: BasePart): boolean
+	return (part.Position - g.frame.Position):Dot(g.frame.LookVector) > 0
+end
+
 -- Only anchored, opaque residence parts in front of the dry face can be
 -- scenery. A wall or return between the mirror and the fitting excludes it.
 local function sample(g: Glass, parent: Instance): Copies
@@ -83,10 +111,12 @@ local function sample(g: Glass, parent: Instance): Copies
 		if count >= Rules.RoomParts then
 			break
 		end
-		if part == g.part or not part.Anchored or part.Transparency > 0 or not part:IsA("Part") then
+		if part == g.part or not part.Anchored or part.Transparency > 0 or not inFront(g, part) then
 			continue
 		end
-		local point = part:GetClosestPointOnSurface(centre.Position)
+		-- Query the centre of a union directly. Its collision hull need
+		-- not coincide with the visible surface of a rounded cushion.
+		local point = if part:IsA("Part") then part:GetClosestPointOnSurface(centre.Position) else part.Position
 		local ray = point - origin
 		if ray:Dot(g.frame.LookVector) <= 0 or ray.Magnitude > DEPTH then
 			continue
@@ -95,12 +125,11 @@ local function sample(g: Glass, parent: Instance): Copies
 		if hit ~= nil and hit.Instance ~= part then
 			continue
 		end
-		local proxy = Instance.new("Part")
+		local proxy = fitting(part)
+		if proxy == nil then
+			continue
+		end
 		proxy.Anchored = true
-		proxy.Shape = part.Shape
-		proxy.Material = part.Material
-		proxy.Color = part.Color
-		proxy.Size = part.Size
 		proxy.CFrame = pose(g.frame, part.CFrame)
 		proxy.Parent = parent
 		copies[part] = proxy
@@ -240,7 +269,7 @@ local function mount(g: Glass, avatar: Model): Scene
 				proxy.CFrame = pose(g.frame, part.CFrame)
 			end
 			for part, proxy in scenery do
-				if not part:IsDescendantOf(g.root) then
+				if not part:IsDescendantOf(g.root) or not inFront(g, part) then
 					scenery[part] = nil
 					proxy:Destroy()
 				else

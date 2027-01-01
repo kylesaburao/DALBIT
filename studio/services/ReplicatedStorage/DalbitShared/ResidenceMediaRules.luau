@@ -101,6 +101,12 @@ function Rules.reflect(x: number, y: number, z: number): (number, number, number
 	return x, y, -z
 end
 
+-- A parked screen's local Size rounds to float32. A sub-joint discrepancy
+-- after the roller has stopped must never leave a sliver of picture.
+function Rules.screenVisible(height: number, full: number, tolerance: number): boolean
+	return height > full * Names.CurtainStack + tolerance
+end
+
 -- One complete crossing, both ends fully off screen. Reduce Motion holds
 -- the subject in frame instead of freezing it somewhere outside the crop.
 function Rules.crossing(age: number, period: number, width: number, reduce: boolean): number

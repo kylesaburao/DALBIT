@@ -1,7 +1,7 @@
 --!strict
 -- Local moving artwork on the actual output faces. Television carries a
 -- drifting boat beneath layered hills. The cinema shows a skyline train.
--- The two noraebang panels draw a history of the same backing player's
+-- The noraebang TV draws a history of the backing player's
 -- measured level and position. No microphone capture or song text.
 local Fusion = require("../Packages/Fusion")
 local Kit = require("./Kit")
@@ -186,7 +186,7 @@ local function show(part: BasePart, kind: string, epoch: number, fullHeight: num
 		-- then the parked fold above the window goes dark.
 		local function roll()
 			local height = part.Size.Y
-			gui.Enabled = height > fullHeight * N.CurtainStack
+			gui.Enabled = Rules.screenVisible(height, fullHeight, Kit.Detail.JOINT_TOL)
 			canvas.Size = UDim2.fromScale(1, fullHeight / height)
 		end
 		table.insert(life, part:GetPropertyChangedSignal("Size"):Connect(roll))
