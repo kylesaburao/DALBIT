@@ -83,3 +83,39 @@
 {"id":"b1:241","writer":"b1","seq":241,"t":"2027-01-01T14:48:01.799Z","task":"b1:brief93-opt-planters","kind":"done","result":"pass","sha":"491dac645d9dfe7dedaf753e4e6df963117c7548"}
 {"id":"b1:242","writer":"b1","seq":242,"t":"2027-01-01T14:48:35.943Z","task":"b1:brief93-opt","kind":"step","stage":"Integrating checked changes and floor replacement evidence","n":2,"total":3}
 {"id":"b1:243","writer":"b1","seq":243,"t":"2027-01-01T14:50:26.493Z","task":"b1:brief93-opt","kind":"block","reason":"Candidate b0e2a2c8c handed to director for landing and separate Edit release"}
+{"id":"b1:244","writer":"b1","seq":244,"t":"2027-01-01T14:51:59.238Z","task":"b1:brief93-opt","kind":"step","stage":"Director release to stage and verify floor pair in Edit","n":3,"total":3}
+{"id":"b1:245","writer":"b1","seq":245,"t":"2027-01-01T14:58:25.057Z","task":"b1:brief93-opt","kind":"done","result":"pass","sha":"2594895b3"}
+{"id":"b1:246","writer":"b1","seq":246,"t":"2027-01-01T15:06:18.640Z","task":"b1:brief93third","kind":"start","owner":"b1","title":"Third residence detail pass","cwd":"/private/tmp/dalbit93-third","branch":"residence93-third","host_pid":63491}
+{"id":"b1:247","writer":"b1","seq":247,"t":"2027-01-01T15:07:33.615Z","task":"b1:brief93-r93d-pickup","kind":"start","owner":"b1","title":"Remove apartment pickups and retain fixed controls","expect_s":1800,"cwd":"/private/tmp/r93d-pickup","branch":"r93d-pickup","host_pid":39711}
+{"id":"b1:248","writer":"b1","seq":248,"t":"2027-01-01T15:08:18.850Z","task":"b1:brief93d-suites","kind":"start","owner":"b1","title":"Craft sleeping suites and library","cwd":"/private/tmp/r93d-suites","branch":"r93d-suites","host_pid":49807}
+{"id":"b1:249","writer":"b1","seq":249,"t":"2027-01-01T15:08:18.862Z","task":"b1:brief93d-suites","kind":"step","stage":"survey","n":1,"total":4}
+{"id":"b1:250","writer":"b1","seq":250,"t":"2027-01-01T15:08:19.767Z","task":"b1:brief93d-core","kind":"start","owner":"b1","title":"Residence craft staging and integration tests","cwd":"/private/tmp/r93d-core","branch":"r93d-core","host_pid":49861}
+{"id":"b1:251","writer":"b1","seq":251,"t":"2027-01-01T15:08:35.537Z","task":"b1:brief93-r93d-pickup","kind":"step","stage":"Inventory","n":1,"total":4}
+{"id":"b1:252","writer":"b1","seq":252,"t":"2027-01-01T15:08:43.425Z","task":"b1:brief93d-south","kind":"start","owner":"b1","title":"Residence entertainment furniture and equipment","cwd":"/private/tmp/r93d-south","branch":"r93d-south","host_pid":55013}
+{"id":"b1:253","writer":"b1","seq":253,"t":"2027-01-01T15:08:43.438Z","task":"b1:brief93d-south","kind":"step","stage":"Inspect captured views and constructors","n":1,"total":4}
+{"id":"b1:254","writer":"b1","seq":254,"t":"2027-01-01T15:09:35.941Z","task":"b1:brief93d-south","kind":"block","reason":"Awaiting builder design approval and shared helper"}
+{"id":"b1:255","writer":"b1","seq":255,"t":"2027-01-01T15:09:42.126Z","task":"b1:brief93d-core","kind":"step","stage":"Typed placement API","n":1,"total":4}
+{"id":"b1:256","writer":"b1","seq":256,"t":"2027-01-01T15:09:45.040Z","task":"b1:brief93d-spa","kind":"start","owner":"b1","title":"R93 bathing court, gym and washroom detail","expect_s":2100,"cwd":"/private/tmp/r93d-spa","branch":"r93d-spa","host_pid":63800}
+{"id":"b1:257","writer":"b1","seq":257,"t":"2027-01-01T15:09:53.741Z","task":"b1:brief93-r93d-east","kind":"start","owner":"b1","title":"Brief 93 item 60 east and household detailing","expect_s":1800,"cwd":"/private/tmp/r93d-east","branch":"r93d-east","host_pid":65561}
+{"id":"b1:258","writer":"b1","seq":258,"t":"2027-01-01T15:09:53.751Z","task":"b1:brief93-r93d-east","kind":"step","stage":"host-measurements","n":1,"total":4}
+{"id":"b1:259","writer":"b1","seq":259,"t":"2027-01-01T15:10:13.316Z","task":"b1:brief93-r93d-pickup","kind":"step","stage":"Remove bindings and build metadata","n":2,"total":4}
+{"id":"b1:260","writer":"b1","seq":260,"t":"2027-01-01T15:10:18.395Z","task":"b1:brief93d-spa","kind":"step","stage":"support-geometry","n":2,"total":5}
+{"id":"b1:261","writer":"b1","seq":261,"t":"2027-01-01T15:10:26.489Z","task":"b1:brief93d-gallery","kind":"start","owner":"b1","title":"Brief 93 gallery and architectural craft","expect_s":1560,"cwd":"/private/tmp/r93d-gallery","branch":"r93d-gallery","host_pid":70843}
+{"id":"b1:262","writer":"b1","seq":262,"t":"2027-01-01T15:10:26.498Z","task":"b1:brief93d-gallery","kind":"step","stage":"inspect","n":1,"total":4}
+{"id":"b1:263","writer":"b1","seq":263,"t":"2027-01-01T15:10:27.797Z","task":"b1:brief93third","kind":"step","stage":"design","n":1,"total":4}
+{"id":"b1:264","writer":"b1","seq":264,"t":"2027-01-01T15:10:35.106Z","task":"b1:brief93d-south","kind":"step","stage":"Anchor fittings to retained furniture and equipment","n":2,"total":4}
+{"id":"b1:265","writer":"b1","seq":265,"t":"2027-01-01T15:10:47.359Z","task":"b1:brief93d-gallery","kind":"step","stage":"make","n":2,"total":4}
+{"id":"b1:266","writer":"b1","seq":266,"t":"2027-01-01T15:11:34.815Z","task":"b1:brief93d-suites","kind":"step","stage":"implement","n":2,"total":4}
+{"id":"b1:267","writer":"b1","seq":267,"t":"2027-01-01T15:12:12.882Z","task":"b1:brief93-r93d-east","kind":"step","stage":"build","n":2,"total":4}
+{"id":"b1:268","writer":"b1","seq":268,"t":"2027-01-01T15:12:16.507Z","task":"b1:brief93d-core","kind":"step","stage":"Staging and recovery","n":2,"total":4}
+{"id":"b1:269","writer":"b1","seq":269,"t":"2027-01-01T15:13:34.074Z","task":"b1:brief93d-spa","kind":"step","stage":"fittings","n":3,"total":5}
+{"id":"b1:270","writer":"b1","seq":270,"t":"2027-01-01T15:14:45.350Z","task":"b1:brief93third","kind":"step","stage":"implementation","n":2,"total":4}
+{"id":"b1:271","writer":"b1","seq":271,"t":"2027-01-01T15:15:19.761Z","task":"b1:brief93-r93d-pickup","kind":"step","stage":"Verify","n":3,"total":4}
+{"id":"b1:272","writer":"b1","seq":272,"t":"2027-01-01T15:16:55.606Z","task":"b1:brief93d-south","kind":"step","stage":"Check detached host coverage, seats, strokes and circulation","n":3,"total":4}
+{"id":"b1:273","writer":"b1","seq":273,"t":"2027-01-01T15:17:01.276Z","task":"b1:brief93d-spa","kind":"step","stage":"fit-checks","n":4,"total":5}
+{"id":"b1:274","writer":"b1","seq":274,"t":"2027-01-01T15:17:08.551Z","task":"b1:brief93d-suites","kind":"step","stage":"verify","n":3,"total":4}
+{"id":"b1:275","writer":"b1","seq":275,"t":"2027-01-01T15:17:33.739Z","task":"b1:brief93-r93d-pickup","kind":"step","stage":"Gate and selected suites","n":4,"total":4}
+{"id":"b1:276","writer":"b1","seq":276,"t":"2027-01-01T15:18:21.919Z","task":"b1:brief93-r93d-pickup","kind":"done","result":"pass","sha":"87866a0cf"}
+{"id":"b1:277","writer":"b1","seq":277,"t":"2027-01-01T15:18:24.181Z","task":"b1:brief93-r93d-east","kind":"step","stage":"offline","n":3,"total":4}
+{"id":"b1:278","writer":"b1","seq":278,"t":"2027-01-01T15:18:36.297Z","task":"b1:brief93d-suites","kind":"step","stage":"gate","n":4,"total":4}
+{"id":"b1:279","writer":"b1","seq":279,"t":"2027-01-01T15:19:24.891Z","task":"b1:brief93d-core","kind":"step","stage":"Assembly and journal checks","n":3,"total":4}
