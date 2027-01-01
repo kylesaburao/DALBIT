@@ -1,0 +1,286 @@
+--!strict
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_wellness.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceGallery.luau studio/build/Build/Residence93WellnessKit.luau studio/build/Build/Residence93WellnessGym.luau studio/build/Build/Residence93WellnessDeck.luau studio/build/Build/Residence93WellnessPools.luau studio/build/Build/Residence93Wellness.luau
+-- Fit sheet 09 with the real shared constructors, checking positions and
+-- bindings in the saved building frame. Live player motion is outside this test.
+local sources = { ... }
+local Mock = require("../../context/tests/seoul_mock")
+local Kit, N = require("./residence_fixture").load(sources[1], sources[2], sources[3], sources[4], sources[5])
+local Names = require("../Build/Residence93Names")
+local Plan = require("../Build/Residence93Plan")
+local Structure = require("../Build/Residence93StructurePlan")
+local deps: { [string]: unknown } = {
+	ResidenceNative = N,
+	Residence93Names = Names,
+	Residence93Plan = Plan,
+	Residence93StructurePlan = Structure,
+	ResidenceRooms = require("../Build/ResidenceRooms"),
+	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),
+	ResidencePrivatePlan = require("../Build/ResidencePrivatePlan"),
+	ResidenceGalleryPlan = require("../Build/ResidenceGalleryPlan"),
+	ResidenceGalleryEdition = require("../Build/ResidenceGalleryEdition"),
+	ResidenceShellPlan = require("../Build/ResidenceShellPlan"),
+}
+local modules = {
+	"ResidenceFurniture",
+	"ResidencePlumbing",
+	"ResidenceSocialDecor",
+	"Residence93",
+	"Residence93SuitesFit",
+	"Residence93EastDetails",
+	"Residence93EastCabinets",
+	"Residence93Bath",
+	"ResidenceShellSkin",
+	"ResidenceShell",
+	"ResidenceGallery",
+	"Residence93WellnessKit",
+	"Residence93WellnessGym",
+	"Residence93WellnessDeck",
+	"Residence93WellnessPools",
+	"Residence93Wellness",
+}
+for i, name in modules do
+	deps[name] = Mock.load(sources[5 + i], name, deps)
+end
+local Wellness = deps.Residence93Wellness :: typeof(require("../Build/Residence93Wellness"))
+local root = Mock.new("Folder")
+Wellness.build(root)
+local origin = N.cf(0, 0, 0)
+local scale = N.MetresPerStud
+local tol = Kit.Detail.JOINT_TOL * scale
+local tag, attr, room, ref = Names.Tag, Names.Attr, Names.Room, Names.Ref
+local function near(a: number, b: number)
+	assert(math.abs(a - b) <= tol, `{a} expected {b}`)
+end
+
+local function position(p: BasePart): (number, number, number)
+	local pos = origin:PointToObjectSpace(p.Position) * scale
+	return pos.X, -pos.Z, pos.Y
+end
+
+local function unique(parent: Instance, key: string): Instance
+	local result: Instance? = nil
+	for _, p in parent:GetDescendants() do
+		if p.Name == key then
+			assert(result == nil, key .. " duplicated")
+			result = p
+		end
+	end
+	return assert(result, key .. " missing")
+end
+
+local function part(parent: Instance, key: string): BasePart
+	local p = unique(parent, key)
+	assert(p:IsA("BasePart"), p:GetFullName())
+	return p
+end
+
+local function target(owner: Instance, key: string): BasePart
+	local obj = owner:FindFirstChild(key)
+	assert(obj and obj:IsA("ObjectValue") and obj.Value and obj.Value:IsA("BasePart"), owner:GetFullName())
+	return obj.Value
+end
+
+local function count(parent: Instance, key: string): number
+	local total = 0
+	for _, p in parent:GetDescendants() do
+		if p.Name == key then
+			total += 1
+		end
+	end
+	return total
+end
+
+local function tagged(parent: Instance, key: string, action: string?): number
+	local n = 0
+	for _, piece in parent:GetDescendants() do
+		if piece:HasTag(key) and (action == nil or piece:GetAttribute(attr.Kind) == action) then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function checkGym()
+	local gym = unique(root, room.Gym)
+	local weights = unique(gym, "FreeWeights")
+	local bar = part(weights, "Bar")
+	local u, v = position(bar)
+	near(u, -53.62)
+	near(v, -14.64)
+	assert(count(weights, "Upright") == 2 and count(weights, "Plate") == 2, "bar cradle and plate set")
+	for _, p in weights:GetDescendants() do
+		if p:IsA("BasePart") then
+			local a, b = position(p)
+			if p.Name == "Upright" or p.Name == "Plate" then
+				near(math.abs(a - u), if p.Name == "Plate" then 0.95 else 0.77)
+				near(b, v)
+			end
+		end
+	end
+	for _, name in { "PressPad", "TailPad" } do
+		local p = part(weights, name)
+		local x = position(p)
+		near(x, u)
+		near(origin:ToObjectSpace(p.CFrame).LookVector.Z, -1)
+	end
+	assert(part(weights, "PressPad"):GetAttribute(attr.Kind) == Names.Pose.Lie, "press along pad axis")
+	assert(count(gym, "Mat") == 2, "parallel stretching space")
+	for _, key in { "Treadmill", "Rower", "Cycle", "CableCrossover", "Pilates", "TowelChiller" } do
+		unique(gym, key)
+	end
+end
+
+local function checkDeck()
+	local spa = unique(root, room.Spa)
+	assert(count(spa, "Daybed") == 2, "paired daybed count")
+	local centres: { number } = {}
+	for _, m in spa:GetDescendants() do
+		if m.Name == "Daybed" then
+			local x, v = position(part(m, "RecessedToe"))
+			table.insert(centres, x)
+			near(v, -35.16)
+			assert(count(m, "Roll") == 3 and count(m, "StillWater") == 1, "stocked towel ledge")
+			assert(tagged(m, tag.Seat, Names.Pose.Recline) == 2, "paired reclining pads")
+			for _, p in m:GetDescendants() do
+				if p:IsA("Seat") then
+					local partner = target(p, ref.Partner)
+					assert(target(partner, ref.Partner) == p and partner.Parent == p.Parent, "partner order")
+					near(origin:ToObjectSpace(p.CFrame).LookVector.Z, -1)
+				end
+			end
+		end
+	end
+	table.sort(centres)
+	near(centres[1], -53.15)
+	near(centres[2], -48.23)
+	near(centres[2] - centres[1] - 2.76, 2.16)
+	assert(count(unique(spa, "EveningTea"), "Cup") == 4, "four-place tea service")
+	assert(count(unique(spa, "TeaCourt"), "Chair") == 2, "angled court chairs")
+end
+
+local function checkBasin(name: string, b: Structure.Basin, stairs: number, steam: boolean)
+	local group = unique(root, name)
+	assert(count(group, "Tread") == stairs and count(group, "StepLight") == 2, "approach treads and independent lights")
+	local surface = part(group, "Water")
+	local u, v, h = position(surface)
+	local size = surface.Size * scale
+	near(u - size.X / 2, b.u0)
+	near(u + size.X / 2, b.u1)
+	near(v - size.Z / 2, b.v0)
+	near(v + size.Z / 2, b.v1)
+	near(h + size.Y / 2, b.water)
+	assert(
+		surface:HasTag(tag.Water) and surface:GetAttribute(attr.Steam) == steam and not surface.CanCollide,
+		"waterline binding"
+	)
+	for _, p in group:GetDescendants() do
+		if p:IsA("BasePart") and p.Name == "Tread" then
+			local _, _, z = position(p)
+			near(z - p.Size.Y * scale / 2, -b.depth)
+			assert(p.Locked and p.CanCollide and z + p.Size.Y * scale / 2 < b.water, "immersed structural tread")
+		end
+	end
+end
+
+local function checkJets()
+	local tub = unique(root, "JetBath")
+	local b = Structure.basins.hot
+	local centre = (b.u0 + b.u1) / 2
+	local seats = 0
+	for _, m in tub:GetChildren() do
+		if m.Name == "JetSeat" or m.Name == "BathRecliner" then
+			local seat, switch = part(m, "SoakSeat"), part(m, "JetButton")
+			local u, v, h = position(seat)
+			local recline = m.Name == "BathRecliner"
+			local nozzle = target(switch, ref.Target)
+			assert(nozzle == part(m, "JetNozzle") and nozzle:HasTag(tag.Device), "unique outlet")
+			assert(switch:HasTag(tag.Button) and switch:GetAttribute(attr.Kind) == Names.Device.Jet, "local jet toggle")
+			assert(
+				seat:GetAttribute(attr.Kind) == (if recline then Names.Pose.Recline else Names.Pose.Soak),
+				"bathing pose"
+			)
+			near(origin:ToObjectSpace(seat.CFrame).LookVector.X, math.sign(centre - u))
+			near(b.water - h - seat.Size.Y * scale / 2, if recline then 0.45 else 0.65)
+			local _, jetV = position(nozzle)
+			local _, intakeV = position(part(m, "Intake"))
+			near((jetV + intakeV) / 2, v)
+			assert(jetV ~= intakeV, "separate intake and outlet")
+			seats += 1
+		end
+	end
+	assert(
+		seats == 8 and count(tub, "BathRecliner") == 4 and tagged(tub, tag.Device, Names.Device.Jet) == seats,
+		"individual hot tub places"
+	)
+end
+
+local parts, seats, lights = 0, 0, 0
+local panels: { [string]: number } = {}
+local nearest = math.huge
+for _, piece in root:GetDescendants() do
+	if piece:IsA("BasePart") then
+		local p = piece
+		local size = p.Size * scale
+		assert(p.Anchored and math.min(size.X, size.Y, size.Z) > 0, p:GetFullName())
+		parts += 1
+		if p:IsA("Seat") then
+			assert(p.CanCollide and p.CanTouch and p:HasTag(tag.Seat), p:GetFullName())
+			seats += 1
+		end
+		if p:GetAttribute(attr.Kind) == Names.Control.Scene then
+			local key = p:GetAttribute(attr.Room) :: string
+			panels[key] = (panels[key] or 0) + 1
+		end
+		if not p.CanCollide then
+			continue
+		end
+		local u, v, h = position(p)
+		local frame = origin:ToObjectSpace(p.CFrame)
+		local x, y, z = frame.RightVector, frame.UpVector, frame.LookVector
+		local function span(a: number, b: number, c: number)
+			return (math.abs(a) * size.X + math.abs(b) * size.Y + math.abs(c) * size.Z) / 2
+		end
+		local dx, dy = span(x.X, y.X, z.X), span(x.Z, y.Z, z.Z)
+		-- Check clear travel through the two measured returns and by A1/A2.
+		for _, pier in N.Plan.Piers do
+			local a, b = math.max(math.abs(u - pier.u) - dx, 0), math.max(math.abs(v - pier.v) - dy, 0)
+			local clearance = math.sqrt(a * a + b * b) - pier.r
+			nearest = math.min(nearest, clearance)
+			assert(clearance + tol >= Kit.Plan.CLEAR_COLUMN * scale, `{p:GetFullName()} {clearance} from {pier.name}`)
+		end
+		local function clear(a: number, b: number, c: number, d: number)
+			assert(u + dx <= a + tol or v + dy <= b + tol or u - dx >= c - tol or v - dy >= d - tol, p:GetFullName())
+		end
+		if h > 0 then
+			clear(-57, 3.1, -55, 5)
+			clear(-53.9, -1, -48, 1)
+			clear(-51.77, -37.06, -49.61, -33.26)
+			clear(-49.7, -20.27, -47.90, -17.38)
+			clear(-45.82, -22.65, -44.02, -18.6)
+			clear(-52, -26.85, -41, -23.91)
+			clear(-39.55, -23.8, -37.24, -5)
+			clear(-37.7, -33.12, -28, -31.15)
+		end
+	elseif piece:IsA("Light") then
+		lights += 1
+	end
+end
+
+for _, name in { room.West, room.Plant, room.Gym, room.WC4, room.Changing, room.Sauna, room.Spa } do
+	assert(panels[name] == 1, name .. " scene/brightness control")
+end
+checkGym()
+checkDeck()
+checkBasin("LapPool", Structure.basins.lap, 6, false)
+checkBasin("ColdPlunge", Structure.basins.plunge, 5, false)
+checkBasin("JetBath", Structure.basins.hot, 5, true)
+checkJets()
+assert(count(unique(root, "HarvestMoon"), "Star") == 7, "HarvestMoon edition")
+assert(
+	tagged(root, tag.Device, Names.Device.Shower) == 3 and tagged(root, tag.Button, Names.Slide.ShowerDoor) == 3,
+	"enclosed showers with operable doors"
+)
+assert(tagged(root, tag.Device, Names.Device.Bidet) == 1 and tagged(root, tag.Mirror) == 1, "WC4 fittings")
+assert(tagged(unique(root, room.Sauna), tag.Seat) == 8, "tiered sauna")
+assert(count(root, "Filter") == 3 and count(root, "DrainConnection") == 1, "plant filters and drain")
+print(`PASS residence93_wellness {parts} parts {seats} seats {lights} lights. Nearest solid to a pier {nearest} m`)
