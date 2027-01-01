@@ -9847,9 +9847,10 @@ Suites      Four northwest suites share a lounge. Bedroom 02 opens
             has a bath and enclosed shower. In the primary dressing
             room the washer and dryer face the aisle beside the
             folding counter. Keep the tall linen case in its corner.
-            The primary hearth faces the window sofa. CeilingOLED
-            faces the king bed. Residence93OLED moves the flexible
-            picture, side guides, ballast and linked backing around
+            The primary hearth sits at the open edge of the lounge
+            rug facing the window sofa. CeilingOLED faces the king
+            bed. Residence93OLED moves the flexible picture,
+            side guides, ballast and linked backing around
             the reel in one streamed assembly. Use either bedside TV
             switch for the screen alone. The cinema switch also closes
             the bedroom blackouts and dims both bedside circuits.
@@ -9879,13 +9880,16 @@ South       The ring bypasses the screened bar and quiet alcove. A
             The listening room has angled monitor stands, door seals,
             timber shelving and a record cleaning station. Use the
             nearby volume dials from the sofa and chaise. The turntable
-            stays on its stand. Seven steps raise the rear cinema row.
+            stays on its stand. Both cinema rows share the same floor.
+            Keep the passage between them clear. The 6.32 m screen
+            drops to 432 mm above the floor datum.
             Wall and armrest keys share the screen and blackout drives.
             SeatKeys includes the guest bedside TV keys and the primary
             sofa's hearth controls. Keep the original devices linked.
-Wellness    The west gallery looks through tinted glass toward the bathing
-            court. Wellness fits the gym, changing area, showers, sauna,
-            pool deck and plant room. Structure owns the basin linings.
+Wellness    The gym and bathing court share the same translucent tint
+            across fixed panes and sliding entrances. Wellness fits
+            the gym, changing area, showers, sauna, pool deck and
+            plant room. Structure owns the basin linings.
             The fluted BathScreen rises a quarter higher from the
             finished floor with its light strip under the top edge.
             Dry lounge seating has leather pads on slatted timber.

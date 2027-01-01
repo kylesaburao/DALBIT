@@ -1,10 +1,9 @@
 --!strict
--- Run the bundled residence93.luau command. Measure seated sightlines in
--- both postures, then compare a fresh build with an installed refit.
+-- Run the bundled residence93.luau command. Check the original floor-level
+-- screening room, retained controls and recovery of both journal generations.
 local Mock = require("../../context/tests/seoul_mock")
 local Snapshot = require("../Snapshot")
 local Names = require("../Build/Residence93Names")
-local Plan = require("../Build/Residence93Plan")
 local Pose = require("../../services/ReplicatedStorage/DalbitShared/Residence93Pose")
 local crosses = require("./residence93_views").intersects
 local axes = Mock.load("return {up = Vector3.yAxis, cf = CFrame.new, vector=Vector3.new}", "viewAxes", {})
@@ -58,82 +57,162 @@ local function reachable(
 	return best * n.MetresPerStud
 end
 
-local function cinema(n: Native, c: Kit, room: Instance, keys: Instance, trim: Instance)
-	local panel = c.part(c.one(room, "Projection"), "ProjectionSurface")
-	local rig = n.Kit.Profile.Display.Rig
-	local seats: { BasePart } = {}
-	for _, p in room:GetDescendants() do
-		if p:IsA("Seat") then
-			table.insert(seats, p)
+local function cinema(n: Native, c: Kit, room: Instance, keys: Instance, origin: CFrame)
+	local distance, count = 0, 0
+	local actions: { string } = { Names.Device.Cinema, Names.Slide.Screen, Names.Slide.Blackout, Names.Control.Volume }
+	local expected = {}
+	for _, u in { -25.274, -23.970, -22.630, -21.326 } do
+		for _, v in { -36.682, -40.482 } do
+			expected[string.format("%.3f/%.3f", u, v)] = true
 		end
 	end
-	assert(#seats == 8, "screening capacity")
-	local distance, rays, clearance = 0, 0, math.huge
-	assert(math.abs(panel.Size.X / panel.Size.Y - 6.32 / 2.868) < 0.00001, "screen aspect")
-	for _, seat in seats do
+	for _, seat in room:GetDescendants() do
+		if not seat:IsA("Seat") then
+			continue
+		end
+		local at = origin:PointToObjectSpace(seat.Position) * n.MetresPerStud
+		local id = string.format("%.3f/%.3f", at.X, -at.Z)
+		assert(expected[id] and math.abs(at.Y - 0.4405) < 0.00001, "seat axis " .. id)
+		expected[id] = nil
+		assert(origin:VectorToObjectSpace(seat.CFrame.LookVector).Z > 0.99999, "facing screen")
+		count += 1
 		for _, reclined in { false, true } do
-			local origin = eye(n, seat, reclined)
-			local actions: { string } =
-				{ Names.Device.Cinema, Names.Slide.Screen, Names.Slide.Blackout, Names.Control.Volume }
 			for _, kind in actions do
-				distance = math.max(distance, reachable(n, seat, keys, kind, room, origin))
+				distance = math.max(distance, reachable(n, seat, keys, kind, room, eye(n, seat, reclined)))
 			end
-			for _, x in { -0.48, 0, 0.48 } do
-				for _, y in { -0.5, -0.25, 0, 0.48 } do
-					local aim = panel.Position
-						+ panel.CFrame.RightVector * (x * panel.Size.X)
-						+ up * (y * panel.Size.Y)
-						+ panel.CFrame.LookVector * (panel.Size.Z / 2)
-					for _, list in { room, trim, keys } do
-						for _, p in list:GetDescendants() do
-							if p:IsA("BasePart") and p.Transparency < 1 and p ~= panel then
-								assert(not crosses(p, origin, aim), "screen blocked by " .. p:GetFullName())
-							end
-						end
-					end
-					for _, other in seats do
-						if other == seat then
-							continue
-						end
-						for _, lean in { false, true } do
-							local head = eye(n, other, lean)
-							-- At the far edge of each front head, even a ray
-							-- along exactly the same axis must clear the top.
-							local localHead = panel.CFrame:PointToObjectSpace(head)
-							local depth = panel.CFrame:PointToObjectSpace(origin).Z
-							local otherDepth = localHead.Z + rig.Head.Z / 2
-							if
-								panel.CFrame:PointToObjectSpace(other.Position).Z
-									- panel.CFrame:PointToObjectSpace(seat.Position).Z
-								> rig.Head.Z
-							then
-								local t = (otherDepth - depth) / (-panel.Size.Z / 2 - depth)
-								local margin = origin.Y + t * (aim.Y - origin.Y) - head.Y - rig.Head.Y / 2
-								clearance = math.min(clearance, margin * n.MetresPerStud)
-								assert(margin > 0, `occupied sightline margin {margin} at {t}`)
-							end
-							local ray = aim - origin
-							local along = math.clamp(
-								(head.Y - origin.Y) * ray.Y + (head.X - origin.X) * ray.X + (head.Z - origin.Z) * ray.Z,
-								0,
-								ray.Magnitude ^ 2
-							)
-							local gap = (origin + ray * (along / ray.Magnitude ^ 2) - head).Magnitude
-							assert(gap > rig.Head.Y / 2, "front head obscures screen")
-						end
-					end
-					rays += 1
+		end
+	end
+	-- The full-width crossing stays clear between the two deployed banks.
+	local half = n.Kit.Plan.CLEAR_AISLE * n.MetresPerStud / 2
+	for _, p in room:GetDescendants() do
+		if p:IsA("BasePart") and p.CanCollide then
+			for _, v in { -38.64 - half, -38.64, -38.64 + half } do
+				for _, h in { 0.15, 0.35, 0.7, 1.1, 1.5 } do
+					local a = c.offset(origin, -26.5, h, -v)
+					local b = c.offset(origin, -19.735, h, -v)
+					assert(not crosses(p, a.Position, b.Position), "crossing blocked by " .. p:GetFullName())
 				end
 			end
 		end
 	end
-	print("Screening room rays, max control m, min head clearance m", rays, distance, clearance)
+	local panel = c.part(c.one(room, "Projection"), "ProjectionSurface")
+	local size = panel.Size * n.MetresPerStud
+	local at = origin:PointToObjectSpace(panel.Position) * n.MetresPerStud
+	assert(math.abs(size.X - 6.32) < 0.00001 and math.abs(size.Y - 2.868) < 0.00001, "sheet")
+	assert(math.abs(at.Y - size.Y / 2 - 0.432) < 0.00001 and math.abs(at.Z - 43.98) < 0.00001, "drop")
+	assert(count == 8 and next(expected) == nil, "complete seating")
+	print("Screening seats, max control m", count, distance)
+end
+
+local function storage(): Folder
+	local backup = Mock.new("Folder")
+	backup.Parent = Mock.ServerStorage
+	return backup
+end
+
+-- Reproduce the compound exchange, including its 33 live member links.
+-- Use the fitted pieces as templates so the test also covers existing
+-- upholstery, button orientation, paired seats and receiver references.
+local function compound(
+	root: Folder,
+	n: Native,
+	modules: { [string]: unknown },
+	room: Instance,
+	trim: Instance,
+	keys: Instance,
+	origin: CFrame
+)
+	local c = modules.Residence93CraftKit :: Kit
+	local swap = modules.Residence93FitoutSwap :: typeof(require("../Build/Residence93FitoutSwap"))
+	local survey = modules.Residence93FitoutSurvey :: typeof(require("../Build/Residence93FitoutSurvey"))
+	local theatre = modules.Residence93Theatre :: typeof(require("../Build/Residence93Theatre"))
+	local removed: { Instance } = {}
+	local added: { { item: Instance, home: Instance } } = {}
+	local mates: { [Instance]: Instance } = {}
+	local function replace(source: Instance): Instance
+		table.insert(removed, source)
+		local p = source:Clone()
+		table.insert(added, { item = p, home = assert(source.Parent, source.Name) })
+		return p
+	end
+	local rise = 1.302 / n.MetresPerStud
+	local function rear(part: BasePart): boolean
+		return origin:PointToObjectSpace(part.Position).Z * n.MetresPerStud < 38.64
+	end
+	local function lift(p: BasePart)
+		p.CFrame = axes.cf(0, rise, 0) * p.CFrame
+	end
+	for _, chair in room:GetChildren() do
+		if chair.Name == "Recliner" and rear(c.part(chair, "Seat")) then
+			local copy = replace(chair)
+			mates[c.part(chair, "Seat")] = c.part(copy, "Seat")
+			for _, p in copy:GetChildren() do
+				if p:IsA("BasePart") then
+					lift(p)
+				end
+			end
+		end
+	end
+	for _, seat in mates do
+		local ref = c.one(seat, Names.Ref.Partner)
+		assert(ref:IsA("ObjectValue") and ref.Value, "seat pair")
+		ref.Value = assert(mates[ref.Value], "missing partner")
+	end
+	for _, p in trim:GetChildren() do
+		if p:IsA("BasePart") and table.find({ "Boss", "HingeCap", "PocketFold", "FeltPocket" }, p.Name) and rear(p) then
+			lift(replace(p) :: BasePart)
+		end
+	end
+	local station = c.one(room, "Projection")
+	local panel = replace(c.part(station, "ProjectionSurface")) :: BasePart
+	local size = panel.Size
+	local height = 2.46 / n.MetresPerStud
+	panel.Size = axes.vector(size.X * height / size.Y, height, size.Z)
+	panel.CFrame = axes.cf(0, (size.Y - height) / 2, 0) * panel.CFrame
+	local controls = keys:Clone()
+	local function retarget(p: BasePart)
+		local ref = c.one(p, Names.Ref.Target)
+		assert(ref:IsA("ObjectValue"))
+		ref.Value = panel
+		if p:GetAttribute(A.Kind) == Names.Slide.Screen then
+			p:SetAttribute(A.Travel, (p:GetAttribute(A.Travel) :: Vector3) * (height / size.Y))
+		end
+	end
+	for _, name in { "Roll", "Show" } do
+		retarget(replace(c.part(station, name)) :: BasePart)
+	end
+	for _, p in c.one(controls, Room.Cinema):GetDescendants() do
+		if p:IsA("BasePart") then
+			if rear(p) then
+				lift(p)
+			end
+			if p.Name == "Roll" or p.Name == "Show" then
+				retarget(p)
+			end
+		end
+	end
+	local tier = n.model(Mock.new("Folder"), theatre.tier)
+	for i = 1, 7 do
+		local top = rise * n.MetresPerStud * i / 7
+		n.boxAt(tier, "Tread", -23.3, -39.4 + i * 0.235, top / 2, 5.32, 0.235, top, 0, n.P.Walnut)
+		n.boxAt(tier, "Nosing", -23.3, -39.4 + i * 0.235, top, 5.32, 0.018, 0.004, 0, n.P.Brass)
+		n.boxAt(tier, "Reveal", -23.3, -39.4 + i * 0.235, top - 0.039, 5.32, 0.006, 0.026, 0, n.P.Fin)
+	end
+	table.insert(added, { item = tier :: Instance, home = room })
+	table.insert(added, { item = controls, home = root :: Instance })
+	assert(#removed == 31 and #added == 33, "compound inventory")
+	local backup = storage()
+	local baseline = Snapshot.rows(root, false)
+	swap.apply(root, backup, survey.total(baseline), removed, added, function()
+		return Snapshot.rows(root, false)
+	end)
+	return backup, tier, controls, panel, baseline
 end
 
 local function check(root: Folder, n: Native, modules: { [string]: unknown }, craft: Instance)
 	local c = modules.Residence93CraftKit :: Kit
 	local api = modules.Residence93SeatKeys :: typeof(require("../Build/Residence93SeatKeys"))
-	local south = modules.Residence93SouthWest :: typeof(require("../Build/Residence93SouthWest"))
+	local theatre = modules.Residence93Theatre :: typeof(require("../Build/Residence93Theatre"))
 	local survey = modules.Residence93FitoutSurvey :: typeof(require("../Build/Residence93FitoutSurvey"))
 	local frame = modules["../BuildingFrame"] :: typeof(require("../BuildingFrame"))
 	local fit = c.hosts(root).fitout
@@ -155,72 +234,71 @@ local function check(root: Folder, n: Native, modules: { [string]: unknown }, cr
 	end
 	assert(count == 11, "guest beds and sofa")
 	print("Beds and sofa seated max control m", worst)
-	cinema(n, c, room, c.one(keys, Room.Cinema), trim)
-	local tier = c.one(room, south.tier)
-	local treads = c.parts(tier, "Tread")
-	table.sort(treads, function(a, b)
-		return a.Size.Y < b.Size.Y
-	end)
-	assert(#treads == 7, "riser count")
-	local height = 0
-	for _, p in treads do
-		assert(p.CanCollide and p.Size.Y - height < n.Kit.Profile.Display.Rig.LeftUpperLeg.Z, "unwalkable tread")
-		height = p.Size.Y
+	local origin = frame.cframe(n.Kit.Building, n.Kit.Y0) * n.cf(0, 0, 0)
+	assert(room:FindFirstChild(theatre.tier) == nil, "unexpected riser")
+	local floor = c.one(c.one(c.one(fit, "Finishes"), "Floors"), Room.Cinema)
+	local function fresh(group: Instance)
+		return Snapshot.take(room) .. Snapshot.take(trim) .. Snapshot.take(floor) .. Snapshot.take(group)
 	end
-	assert((height + n.Kit.Plan.AVATAR_H) * n.MetresPerStud < Plan.rooms.Cinema.ceiling, "standing headroom")
-	local expected = Snapshot.take(room) .. Snapshot.take(trim) .. Snapshot.take(keys)
-	local seam = frame.cframe(n.Kit.Building, n.Kit.Y0) * n.cf(0, south.divide, 0)
-	local saved: { [BasePart]: CFrame } = {}
-	local function lower(p: BasePart)
-		saved[p] = p.CFrame
-		p.CFrame = axes.cf(0, -height, 0) * p.CFrame
-	end
-	for _, chair in room:GetChildren() do
-		if chair.Name == south.chair and seam:PointToObjectSpace(c.part(chair, "Seat").Position).Z < 0 then
-			for _, p in chair:GetChildren() do
-				if p:IsA("BasePart") then
-					lower(p)
+	local expected = fresh(keys)
+	cinema(n, c, room, c.one(keys, Room.Cinema), origin)
+	keys.Parent = nil
+	local parent, tier, controls, panel, flat = compound(root, n, modules, room, trim, keys, origin)
+	local before = Snapshot.rows(root, false)
+	local function exchange(interrupted: boolean)
+		local backup = storage()
+		local stage = theatre.prepare(root, survey.total(before))
+		local first = c.parts(tier, "Tread")[1]
+		local ref = Mock.new("ObjectValue")
+		ref.Value, ref.Parent = first, parent
+		assert(not pcall(stage.install, backup) and #backup:GetChildren() == 0, "referenced tread")
+		ref:Destroy()
+		local changed = stage.install(backup)
+		assert(survey.total(changed) == stage.after and fresh(controls) == expected, "theatre parity")
+		assert(#tier:GetChildren() == 0 and c.one(room, theatre.tier) == tier, "preserve tier owner")
+		assert(c.one(root, api.root) == controls and panel:IsDescendantOf(room), "retained links")
+		cinema(n, c, room, c.one(controls, Room.Cinema), origin)
+		print("Theatre", stage.pages[1]:match("rows changed [^\n]+"))
+		if not interrupted then
+			for _, attr in { "OriginalTravel", "OriginalSize" } do
+				local found = false
+				for _, entry in backup:GetChildren() do
+					local original = entry:GetAttribute(attr)
+					if original ~= nil then
+						entry:SetAttribute(attr, nil)
+						assert(not pcall(theatre.restore, root, backup), "incomplete " .. attr)
+						entry:SetAttribute(attr, original)
+						found = true
+						break
+					end
 				end
+				assert(found, attr)
 			end
 		end
-	end
-	for _, p in trim:GetChildren() do
-		if
-			p:IsA("BasePart")
-			and seam:PointToObjectSpace(p.Position).Z < 0
-			and table.find({ "HingeCap", "Boss", "PocketFold", "FeltPocket" }, p.Name)
-		then
-			lower(p)
+		if interrupted then
+			first.Parent = tier
+			backup:SetAttribute("State", "Moving")
 		end
+		assert(theatre.restore(root, backup) == before and first.Parent == tier, "theatre restore")
+		return backup
 	end
-	local station = c.one(room, "Projection")
-	local panel, roll = c.part(station, "ProjectionSurface"), c.part(station, "Roll")
-	local size, sheetFrame, travel = panel.Size, panel.CFrame, roll:GetAttribute(A.Travel) :: Vector3
-	panel.Size = axes.vector(6.32 / n.MetresPerStud, 2.868 / n.MetresPerStud, size.Z)
-	panel.CFrame = axes.cf(0, (size.Y - panel.Size.Y) / 2, 0) * sheetFrame
-	roll:SetAttribute(A.Travel, travel * (panel.Size.Y / size.Y))
-	keys.Parent, tier.Parent = nil, nil
-	local before = Snapshot.rows(root, false)
-	local stage = api.prepare(root, survey.total(before))
-	local backup = Mock.new("Folder")
-	backup.Parent = Mock.ServerStorage
-	local changed = stage.install(backup)
-	assert(survey.total(changed) == stage.after, "seat forecast")
-	assert(
-		Snapshot.take(room) .. Snapshot.take(trim) .. Snapshot.take(c.one(root, api.root)) == expected,
-		"seat stage equivalence"
-	)
-	assert(api.restore(root, backup) == before, "seat journal restore")
-	for p, cf in saved do
-		assert(p:IsDescendantOf(root), "missing original")
-		p.CFrame = cf
-	end
-	assert(panel.Parent == station and roll.Parent == station, "projection restore")
-	panel.Size, panel.CFrame = size, sheetFrame
-	roll:SetAttribute(A.Travel, travel)
-	keys.Parent, tier.Parent = root, room
+	local first = exchange(false)
+	local second = exchange(true)
+	local retry = theatre.prepare(root, survey.total(before))
+	assert(retry.stage.Parent == nil, "retry after interrupted restore")
+	retry.stage:Destroy()
+	assert(api.restore(root, parent) == flat, "compound journal recovery")
+	first:Destroy()
+	second:Destroy()
+	parent:Destroy()
+	local addition = api.prepare(root, survey.total(flat))
+	local backup = storage()
+	addition.install(backup)
+	assert(fresh(c.one(root, api.root)) == expected, "control-only parity")
+	assert(api.restore(root, backup) == flat, "control-only recovery")
 	backup:Destroy()
-	print("PASS seat controls and tier", stage.pages[1]:match("rows changed [^\n]+"))
+	keys.Parent = root
+	print("PASS seat controls, level theatre, retained targets, recovery and retry")
 end
 
 return table.freeze({ check = check })

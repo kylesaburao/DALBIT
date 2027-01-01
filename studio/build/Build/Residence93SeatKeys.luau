@@ -1,24 +1,19 @@
 --!strict
 -- Controls at seated reach. The wall stations stay live and own the
--- fittings. For Edit, a raised rear bank, its matching upholstery trim
--- and the controls travel together under one reversible journal.
+-- fittings. A fresh Edit installation adds just one linked control group.
 local N = require("./ResidenceNative")
-local Frame = require("../BuildingFrame")
-local OnFrame = require("./OnFrame")
 local Names = require("./Residence93Names")
 local R = require("./Residence93")
 local C = require("./Residence93CraftKit")
-local South = require("./Residence93SouthWest")
-local Trim = require("./Residence93CraftSouth")
+local Theatre = require("./Residence93SouthWest").theatre
 local Stand = require("./Residence93SuitesDetails").name
 local Main = require("./Residence93SuitesPrimary").name
 local Swap = require("./Residence93FitoutSwap")
 local Detail = require("./Residence93DetailSwap")
 local A, Tag, M, K = Names.Attr, Names.Tag, N.MetresPerStud, N.Kit
 local ROOM, ROOT = Names.Room, "SeatKeys"
-local SOUTH, SUITES, CRAFT = "South", "Suites", "Craft"
+local SOUTH, SUITES = "South", "Suites"
 local MARK = table.freeze({ seat = "Seat", show = "Show", roll = "Roll", shade = "Shade", volume = "Volume" })
-local TRIM = table.freeze({ FeltPocket = 4, PocketFold = 4, HingeCap = 8, Boss = 8 } :: { [string]: number })
 type Key = { source: BasePart, copy: BasePart, target: Instance?, kind: string, room: string? }
 
 local function target(button: BasePart): Instance?
@@ -57,14 +52,12 @@ local function key(m: Model, keys: { Key }, cf: CFrame, source: BasePart, kind: 
 	table.insert(keys, { source = source, copy = button, target = output, kind = kind, room = room })
 end
 
-local function validate(root: Instance, keys: { Key }, panel: Instance?)
+local function validate(root: Instance, keys: { Key })
 	assert(#keys == 42, "SeatKeys: incomplete stations")
 	for _, k in keys do
-		if panel == nil or k.target ~= panel then
-			assert(k.source:IsDescendantOf(root), k.source.Name)
-			if k.target ~= nil then
-				assert(k.target:IsDescendantOf(root), "SeatKeys: detached output")
-			end
+		assert(k.source:IsDescendantOf(root), k.source.Name)
+		if k.target ~= nil then
+			assert(k.target:IsDescendantOf(root), "SeatKeys: detached output")
 		end
 		for _, button in { k.source, k.copy } do
 			assert(button:HasTag(Tag.Button) and target(button) == k.target, button.Name)
@@ -112,7 +105,7 @@ local function bedside(root: Folder, keys: { Key }, suites: Instance)
 	end
 end
 
-local function arms(parent: Instance, keys: { Key }, cinema: Instance, chair: Instance, picture: Instance)
+local function arms(parent: Instance, keys: { Key }, cinema: Instance, chair: Instance)
 	local projection = C.one(cinema, "Projection")
 	local cup = C.part(chair, "CupRing")
 	local seat = C.part(chair, MARK.seat)
@@ -126,8 +119,8 @@ local function arms(parent: Instance, keys: { Key }, cinema: Instance, chair: In
 			key(m, keys, first, C.part(projection, MARK.shade), Names.Slide.Blackout)
 			key(m, keys, second, C.part(cinema, MARK.volume), Names.Control.Volume, ROOM.Cinema)
 		else
-			key(m, keys, first, C.part(picture, MARK.show), Names.Device.Cinema, ROOM.Cinema)
-			key(m, keys, second, C.part(picture, MARK.roll), Names.Slide.Screen)
+			key(m, keys, first, C.part(projection, MARK.show), Names.Device.Cinema, ROOM.Cinema)
+			key(m, keys, second, C.part(projection, MARK.roll), Names.Slide.Screen)
 		end
 	end
 end
@@ -136,122 +129,51 @@ local function cinema(fit: Instance): Instance
 	return C.one(C.one(fit, SOUTH), ROOM.Cinema)
 end
 
-local function controls(root: Instance, chairs: { Instance }, picture: Instance?): (Folder, { Key })
+local function controls(root: Instance): (Folder, { Key })
+	assert(root:FindFirstChild(ROOT) == nil, ROOT)
 	local fit = C.hosts(root).fitout
 	local group = Instance.new("Folder")
 	group.Name = ROOT
 	local keys: { Key } = {}
 	bedside(group, keys, C.one(C.one(fit, SUITES), SUITES))
 	local room, seats = cinema(fit), N.model(group, ROOM.Cinema)
-	for _, chair in chairs do
-		arms(seats, keys, room, chair, picture or C.one(room, "Projection"))
+	for _, chair in room:GetChildren() do
+		if chair.Name == Theatre.chair then
+			arms(seats, keys, room, chair)
+		end
 	end
-	validate(root, keys, if picture then C.part(picture, "ProjectionSurface") else nil)
 	return group, keys
 end
 
 local function build(root: Instance)
-	assert(root:FindFirstChild(ROOT) == nil and not root:IsDescendantOf(game), ROOT)
-	local chairs: { Instance } = {}
-	for _, m in cinema(C.hosts(root).fitout):GetChildren() do
-		if m.Name == South.chair then
-			table.insert(chairs, m)
-		end
-	end
-	local group = controls(root, chairs, nil)
+	assert(not root:IsDescendantOf(game), ROOT)
+	local group, keys = controls(root)
+	validate(root, keys)
 	group.Parent = root
 end
 
-local function originals(room: Instance, trim: Instance): ({ Instance }, { Instance })
-	local frame = Frame.cframe(K.Building, K.Y0) * N.cf(0, South.divide, 0)
-	local chairs: { Instance }, removed: { Instance } = {}, {}
-	for _, m in room:GetChildren() do
-		if m.Name == South.chair then
-			local seat = C.part(m, MARK.seat)
-			assert(
-				seat:IsA("Seat") and seat:HasTag(Tag.Seat) and seat:GetAttribute(A.Kind) == Names.Pose.Recline,
-				m.Name
-			)
-			local row = if frame:PointToObjectSpace(seat.Position).Z < 0 then removed else chairs
-			table.insert(row, m)
-		end
-	end
-	assert(#removed == 4 and #chairs == 4, "SeatKeys: seating inventory")
-	for name, count in TRIM do
-		local found = 0
-		for _, p in C.parts(trim, name) do
-			if frame:PointToObjectSpace(p.Position).Z < 0 then
-				table.insert(removed, p)
-				found += 1
-			end
-		end
-		assert(found == count, "SeatKeys: trim " .. name)
-	end
-	local projection = C.one(room, "Projection")
-	local screen = C.part(projection, "ProjectionSurface")
-	assert(screen:HasTag(Tag.Device) and screen:GetAttribute(A.Kind) == Names.Device.Cinema, screen.Name)
-	table.insert(removed, screen)
-	local actions: { [string]: string } = { [MARK.show] = Names.Device.Cinema, [MARK.roll] = Names.Slide.Screen }
-	for name, kind in actions do
-		local source = C.part(projection, name)
-		assert(source:HasTag(Tag.Button) and source:GetAttribute(A.Kind) == kind and target(source) == screen, name)
-		table.insert(removed, source)
-	end
-	return removed, chairs
-end
-
 local function plan(root: Instance): Detail.Plan
-	local room, trim = cinema(C.hosts(root).fitout), cinema(C.one(root, CRAFT))
-	local removed, chairs = originals(room, trim)
-	local bank, applied = Instance.new("Folder"), Instance.new("Folder")
-	South.rear(bank)
-	for _, m in bank:GetChildren() do
-		if m.Name == South.chair then
-			Trim.recliner(applied, function(p: BasePart)
-				return p.CFrame
-			end, m)
-			table.insert(chairs, m)
-		end
-	end
-	local added: { Swap.Addition } = {}
-	for _, folder in { bank, applied } do
-		OnFrame.set(folder, K.Building, K.Y0)
-		for _, item in folder:GetChildren() do
-			item.Parent = nil
-			table.insert(added, { item = item, home = if folder == bank then room else trim })
-		end
-		folder:Destroy()
-	end
-	local picture = Instance.new("Folder")
-	South.projection(picture)
-	OnFrame.set(picture, K.Building, K.Y0)
-	local panel = C.part(picture, "ProjectionSurface")
-	local group, keys = controls(root, chairs, picture)
-	local projection = C.one(room, "Projection")
-	for _, item in picture:GetChildren() do
-		item.Parent = nil
-		table.insert(added, { item = item, home = projection })
-	end
-	picture:Destroy()
-	table.insert(added, { item = group :: Instance, home = root })
-	local function check()
-		assert(root:FindFirstChild(ROOT) == nil and room:FindFirstChild(South.tier) == nil, "SeatKeys: already fitted")
-		local current = originals(room, trim)
-		for _, item in removed do
-			assert(table.find(current, item) ~= nil, "SeatKeys: changed original")
-		end
-		validate(root, keys, panel)
-	end
-	return { target = root, removed = removed, added = added, validate = check }
+	local group, keys = controls(root)
+	return {
+		target = root,
+		addition = ROOT,
+		removed = {},
+		added = { { item = group, home = root } },
+		validate = function()
+			validate(root, keys)
+		end,
+	}
 end
 
 local function prepare(root: Instance, before: string): Detail.Prepared
 	return Detail.prepare(root, before, plan)
 end
 
+-- A compound installation has replacements in the cinema as well as
+-- the control group. Only single-root additions carry an addition name.
 local function restore(root: Instance, backup: Folder): string
-	assert(Swap.replaces(backup, cinema(C.hosts(root).fitout)), "SeatKeys: wrong journal")
-	return Detail.restore(root, backup, root)
+	local compound = Swap.replaces(backup, cinema(C.hosts(root).fitout))
+	return Detail.restore(root, backup, root, if compound then nil else ROOT)
 end
 
 return table.freeze({ build = build, prepare = prepare, restore = restore, root = ROOT })

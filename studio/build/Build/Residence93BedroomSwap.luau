@@ -37,15 +37,8 @@ end
 
 -- Desk tenons and divan caps also carry Peg. Accept only the two veneer
 -- pairs inside this board's own perimeter and on its reverse.
-local function originals(room: Instance, craft: Instance): { Instance }
-	assert(room:FindFirstChild(OLED.unit) == nil, "Residence93Bedroom: OLED already fitted")
-	local old = C.one(room, NAME.hearth)
-	assert(old:IsA("Model") and #old:GetChildren() == 41, "Residence93Bedroom: unexpected hearth inventory")
-	C.part(old, "MediaFrame")
-	linked(C.part(old, OLED.power), C.part(old, DISPLAY), N.Device.TV)
-	linked(C.part(old, NAME.key), C.part(old, NAME.ember), N.Device.Fire)
-	local board = C.part(old, NAME.back)
-	local result: { Instance } = { old }
+local function panels(board: BasePart, craft: Instance): { BasePart }
+	local result: { BasePart } = {}
 	local expected: { [string]: number } = { Surround = 1, Veneer = 2, Peg = 4 }
 	local half = board.Size / 2
 	for _, item in craft:GetChildren() do
@@ -62,6 +55,20 @@ local function originals(room: Instance, craft: Instance): { Instance }
 	end
 	for name, count in expected do
 		assert(count == 0, "Residence93Bedroom: unexpected " .. name)
+	end
+	return result
+end
+
+local function originals(room: Instance, craft: Instance): { Instance }
+	assert(room:FindFirstChild(OLED.unit) == nil, "Residence93Bedroom: OLED already fitted")
+	local old = C.one(room, NAME.hearth)
+	assert(old:IsA("Model") and #old:GetChildren() == 41, "Residence93Bedroom: unexpected hearth inventory")
+	C.part(old, "MediaFrame")
+	linked(C.part(old, OLED.power), C.part(old, DISPLAY), N.Device.TV)
+	linked(C.part(old, NAME.key), C.part(old, NAME.ember), N.Device.Fire)
+	local result: { Instance } = { old }
+	for _, item in panels(C.part(old, NAME.back), craft) do
+		table.insert(result, item)
 	end
 	return result
 end
@@ -118,4 +125,4 @@ local function restore(root: Instance, backup: Folder): string
 	return Detail.restore(root, backup, root)
 end
 
-return table.freeze({ prepare = prepare, restore = restore })
+return table.freeze({ prepare = prepare, restore = restore, chamber = chamber, linked = linked, panels = panels })

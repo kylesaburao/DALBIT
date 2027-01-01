@@ -18,12 +18,12 @@ place's `Workspace.README`.
 
 - [Brief 93](prompts/93-residence-detail.md#latest-owner-direction)
   continues with the [residence follow-up](builders/b1.md#residence-follow-up).
-  The Edit survey found the [third detail pass](builders/b1.md#third-detail-pass)
-  in place, including the automatic corridor doors, the grand hall trim
-  and all twelve recovery journals. Keep the matched floors, installed
-  lighting and pickup removal. The six house lifts serve **167 Private
-  Residence 1**. Use the [focused exchanges](builders/b1.md#installation-and-recovery-for-the-follow-up)
-  and retain every journal. Never repeat the [initial installation](detail-notes/93/install.md).
+  The writer installed all sixteen [focused exchanges](builders/b1.md#installation-and-recovery-for-the-follow-up)
+  at `3910f2cb8`. MOONLIGHT Edit reached 88,200 world snapshot rows
+  with checksum 249272857. Keep the twenty-eight journals, matched
+  floors, installed lighting and pickup removal. The six house lifts
+  serve **167 Private Residence 1**. Never repeat the
+  [initial installation](detail-notes/93/install.md).
   The first Play and 108 original threshold views predate these changes.
   Check the [game-wide walk-on change](DECISIONS.md) on desktop and
   mobile as well as the apartment's two-sided private door controls.

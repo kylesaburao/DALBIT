@@ -33,6 +33,7 @@ export type Skin =
 	| "SolidOak"
 -- Metal frames accept both glazing and opaque timber.
 local panel = table.freeze({ smoke = "SmokedGlass" :: Skin, wood = "OakPanel" :: Skin, walnut = "WalnutPanel" :: Skin })
+local training = "Training"
 -- The solid wall beds directly on the slab across the break in the floorboards.
 local salon = table.freeze({
 	track = "SalonTrack",
@@ -370,12 +371,12 @@ local function west()
 	wall("Supplies", false, 3, plant.u0, plant.u1 - half, "Walnut", { arch("Maintenance", -56, 2) })
 	wall("GymBack", false, gym.v1, -faceU, plant.u1, "Stone")
 	wall(
-		"Training",
+		training,
 		false,
 		gym.v1,
 		plant.u1,
 		gym.u1,
-		"Glass",
+		panel.smoke,
 		{ opening("Gym", -50, 2.2, 2, 0, Shell.doorHead, false, true) }
 	)
 	local glassAt = -37.2
@@ -498,5 +499,6 @@ return table.freeze({
 	faceV = faceV,
 	typical = typical,
 	panel = panel,
+	training = training,
 	screens = screens,
 })

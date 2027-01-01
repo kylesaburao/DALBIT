@@ -26,11 +26,16 @@ local Space = Plan.rooms
 local HALF = Plan.typical / 2
 local BED = table.freeze({ u = 51.6, v = 35.8, yaw = -45, depth = 2.98 })
 local SOFA = table.freeze({ u = 46.7, v = 42.56 })
+local RUG = table.freeze({ u = 46.5, v = 41.62, width = 4.72, depth = 3.67 })
+local DEPTH = 0.596
+-- Set the plinth on the parquet, one narrow reveal off the rug binding.
+local FIRE = table.freeze({ u = SOFA.u, v = RUG.v - RUG.depth / 2 - 0.067 - DEPTH / 2 })
 local SCHEME: S.Scheme =
 	table.freeze({ room = ROOM, wood = P.Oak, cloth = P.OatmealLinen, accent = S.woven(P.CognacLeather) })
 local NAME = table.freeze({
 	chamber = "Bedchamber",
 	hearth = "LinearHearth",
+	base = "Stone",
 	back = "Back",
 	ember = "Coals",
 	key = "Ignition",
@@ -42,15 +47,12 @@ local NAME = table.freeze({
 })
 
 local function hearth(parent: Instance)
-	-- Reserve D4 to the west, the dressing passage behind the fire and
-	-- the turn at the bedside drawer. Aim the centreline through the sofa.
 	local m = N.model(parent, NAME.hearth)
-	local u, v = 47.135, 33.82
-	local t = A.at(m, u, v, math.deg(math.atan2(u - SOFA.u, SOFA.v - v)))
+	local t = A.at(m, FIRE.u, FIRE.v, 0)
 	local p = t.panel
-	local w, d = 2.31, 0.596
+	local w, d = 2.31, DEPTH
 	p("Recess", 0, 0, w - 0.12, d - 0.12, Floor, 0.089, P.BlackStone)
-	Fit.pad(t, "Stone", 0, 0, w, d, 0.089, 0.309, 0.053, P.Stone)
+	Fit.pad(t, NAME.base, 0, 0, w, d, 0.089, 0.309, 0.053, P.Stone)
 	p("Firebox", 0, 0, w - 0.08, d - 0.036, 0.309, 0.394, P.Grate)
 	p(NAME.back, 0, -0.23, w, 0.136, 0.309, 2.62, P.Walnut)
 	for _, side in SIDES do
@@ -201,7 +203,7 @@ local function oled(parent: Instance, king: Instance, world: CFrame?)
 end
 
 local function windowLibrary(m: Model)
-	Decor.rug(m, 46.5, 41.62, 0, 4.72, 3.67, P.OatmealLinen, P.CognacLeather)
+	Decor.rug(m, RUG.u, RUG.v, 0, RUG.width, RUG.depth, P.OatmealLinen, P.CognacLeather)
 	A.sofa(m, SOFA.u, SOFA.v, 180, 3.52, 1.256, 3, P.OatmealLinen)
 	A.chair(m, 44.99, 40.63, -68, 1.25, 1.221, P.CognacLeather)
 	A.chair(m, 48.77, 39.92, 44, 1.22, 1.27, P.TealVelvet)
@@ -442,4 +444,12 @@ local function build(parent: Instance)
 	sitting(m)
 	retreat(m)
 end
-return table.freeze({ build = build, bathingPair = bathingPair, hearth = hearth, oled = oled, name = NAME })
+return table.freeze({
+	build = build,
+	bathingPair = bathingPair,
+	hearth = hearth,
+	hearthAt = FIRE,
+	sofa = SOFA,
+	oled = oled,
+	name = NAME,
+})

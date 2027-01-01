@@ -46,9 +46,9 @@ entrances remain automatic. The partition between the conservatory
 and salon is solid oak. Elsewhere in the game the same seating change
 applies as in the apartment. Desktop and laptop players walk onto
 seats, while mobile players retain a Sit prompt.
-The Edit baseline below precedes these changes. Keep the [recovery
-order](builders/b1.md#installation-and-recovery-for-the-follow-up) with
-the apartment.
+The writer verified each transfer against its detached trial in
+MOONLIGHT Edit. Use the [installation record and recovery order](builders/b1.md#installation-and-recovery-for-the-follow-up)
+for the sixteen journals from this pass.
 
 ## GUST data centre, 28 December 2026
 
@@ -179,11 +179,11 @@ wall. See the [route and fit checks](builders/b1.md).
 
 ## The live numbers
 
-- **Residence** in the Edit survey before item 64 matched 84,720
-  world snapshot rows with checksum 743554432. The 2,262 parts in
-  Craft include 1,276 in Gallery. All twelve residence journals were
-  present. See [b1](builders/b1.md#residence-follow-up) for the
-  installed groups and the earlier floor revision.
+- **Residence** after the sixteen Edit exchanges at `3910f2cb8` held
+  87,543 anchored parts with 26,667 locks, 379 seats and 657 lights.
+  The 88,200 world snapshot rows matched checksum 249272857. All 665
+  local references resolved. See [b1](builders/b1.md#residence-follow-up)
+  for the starting survey, running checksums and recovery journals.
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
   `Workspace.DalbitSeoul.Towers` holds 95,612 parts, all structural,
   locked and anchored, with 380 lights and 269 seats. GUST accounts for
@@ -208,7 +208,9 @@ wall. See the [route and fit checks](builders/b1.md).
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place** in the item 60 baseline survey had 569,378 active
+- **Whole place** after the sixteen exchanges at `3910f2cb8` measured
+  691,779 in `Stats.PrimitivesCount`, including stored models and
+  engine primitives. The item 60 baseline survey had 569,378 active
   parts across Dalbit (218,754), DalbitContext (22,356), DalbitDistrict
   (107,248) and DalbitSeoul (221,020). The nine residence recovery
   journals hold another 106,289 parts. `Stats.PrimitivesCount` reported

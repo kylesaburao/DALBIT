@@ -267,15 +267,19 @@ end
 
 local ARCHIVE = "ResidenceArtFigures: expected empty archive"
 
--- The installed suit and the silk appliqué use different thicknesses.
--- Replay only their source strokes. Face, hair, hands, jewellery, background
--- and footwear are outside both drawing callbacks.
-local function tailoring(parent: Instance): (CFrame, { BasePart })
+local function footing(parent: Instance): (CFrame, { BasePart }, Model)
 	local figure, frame = installed(parent, Drawing.titles[1])
-	local detail = figure:FindFirstChild(Drawing.names.inlay)
-	assert(detail and detail:IsA("Model"), "Commuter inlay")
 	local removed: { BasePart } = {}
-	garment(selectCuts(figure, frame, 1, stock, removed))
+	heels(selectCuts(figure, frame, 1, stock, removed))
+	assert(#removed == 18, "ResidenceArtFigures: incomplete stock")
+	return frame, removed, figure
+end
+
+local function tailoring(parent: Instance): (CFrame, { BasePart })
+	local frame, removed, portrait = footing(parent)
+	local detail = portrait:FindFirstChild(Drawing.names.inlay)
+	assert(detail and detail:IsA("Model"), "Commuter inlay")
+	garment(selectCuts(portrait, frame, 1, stock, removed))
 	local p = brush(selectCuts(detail, frame, 1, Drawing.depth, removed), textile)
 	for _, side in { -1, 1 } do
 		Drawing.piping(p, side)
@@ -339,5 +343,6 @@ return table.freeze({
 	titles = Drawing.titles,
 	names = Drawing.names,
 	mount = Drawing.mount,
+	footing = footing,
 	tailoring = tailoring,
 })

@@ -65,7 +65,7 @@ end
 -- Count the two fitted stocks separately. Every remaining part in the
 -- Tokyo portrait, including all hair, face and city pieces, stays in its
 -- original parent with its exact geometry. No height-based selection.
-local function portrait(art: Instance, removed: { Instance }): () -> ()
+local function portrait(art: Instance, removed: { Instance }, expected: number, trim: number): () -> ()
 	local panel = C.one(art, Figures.titles[1])
 	local figure = C.one(panel, Figures.names.portrait)
 	local inlay = C.one(figure, Figures.names.inlay)
@@ -73,15 +73,17 @@ local function portrait(art: Instance, removed: { Instance }): () -> ()
 	for _, obj in removed do
 		outgoing[obj] = true
 	end
-	local cloth, edgings = 0, 0
-	local fixed: { [BasePart]: { home: Instance, cf: CFrame, size: Vector3 } } = {}
+	local cloth, edgings, kept = 0, 0, 0
+	local fixed: { [BasePart]: { home: Instance, cf: CFrame, size: Vector3, color: Color3, stock: Enum.Material } } = {}
 	for _, piece in figure:GetDescendants() do
 		if not piece:IsA("BasePart") then
 			continue
 		end
 		local home = assert(piece.Parent, piece.Name)
 		if not outgoing[piece] then
-			fixed[piece] = { home = home, cf = piece.CFrame, size = piece.Size }
+			fixed[piece] =
+				{ home = home, cf = piece.CFrame, size = piece.Size, color = piece.Color, stock = piece.Material }
+			kept += 1
 		elseif home == figure and (piece.Name == Figures.names.cutout or piece.Name == Figures.names.cloth) then
 			cloth += 1
 		elseif home == inlay and piece.Name == Figures.names.fillet then
@@ -90,11 +92,15 @@ local function portrait(art: Instance, removed: { Instance }): () -> ()
 			error("Residence93HallSwap: protected Tokyo detail " .. piece.Name)
 		end
 	end
-	assert(cloth == 32 and edgings == 10, "Residence93HallSwap: unexpected Tokyo garment stock")
+	assert(cloth == expected and edgings == trim and kept == 770, "Residence93HallSwap: unexpected stock")
 	return function()
 		for item, original in fixed do
 			assert(
-				item.Parent == original.home and item.CFrame == original.cf and item.Size == original.size,
+				item.Parent == original.home
+					and item.CFrame == original.cf
+					and item.Size == original.size
+					and item.Color == original.color
+					and item.Material == original.stock,
 				"Residence93HallSwap: changed Tokyo detail " .. item.Name
 			)
 		end
@@ -105,7 +111,7 @@ local function plan(root: Instance): Detail.Plan
 	local fixed = architecture(root)
 	local art = C.one(root, Survey.names.art)
 	local relief, removed = Art.preview(root)
-	local unchanged = portrait(art, removed)
+	local unchanged = portrait(art, removed, 50, 10)
 	local marks = #removed
 	local added: { Swap.Addition } = { { item = relief, home = art } }
 	local host = C.hosts(root, Frame.cframe(K.Building, K.Y0))
@@ -156,4 +162,85 @@ local function restore(root: Instance, backup: Folder): string
 	return Detail.restore(root, backup, root)
 end
 
-return table.freeze({ prepare = prepare, restore = restore })
+local STOCK: { [number]: { [string]: number } } = {
+	[1] = {
+		HosieryLeft = 1,
+		HosieryRight = 1,
+		Skirt = 1,
+		Blazer = 1,
+		Blouse = 1,
+		LeftSleeve = 1,
+		RightSleeve = 1,
+		Lapel = 2,
+		Silk = 5,
+		Fold = 3,
+		Pearl = 1,
+	},
+	[2] = { Fold = 4, Silk = 9 },
+	[4] = { Fold = 3, Silk = 7, Lapel = 1 },
+}
+
+local function checkGroup(group: Instance, stock: { [string]: number }?)
+	independent(group, false)
+	assert(group:IsA("Model"), "Residence93HallSwap: unexpected group")
+	local required = if stock ~= nil then table.clone(stock) else nil
+	for _, p in group:GetChildren() do
+		independent(p, false)
+		assert(p:IsA("BasePart") and not p.CanQuery, "Residence93HallSwap: invalid insert")
+		if required ~= nil then
+			local n = required[p.Name]
+			assert(n ~= nil, "Residence93HallSwap: unexpected piece " .. p.Name)
+			required[p.Name] = n - 1
+		end
+	end
+	if required ~= nil then
+		for _, n in required do
+			assert(n == 0, "Residence93HallSwap: incomplete group")
+		end
+	end
+end
+
+local function panel(root: Instance): Detail.Plan
+	local art = C.one(root, Survey.names.art)
+	local relief = C.one(art, Art.name)
+	local removed: { Instance } = {}
+	local groups: { [number]: Instance } = {}
+	for index in STOCK do
+		local group = C.one(relief, Figures.titles[index])
+		checkGroup(group, STOCK[index])
+		groups[index] = group
+		table.insert(removed, group)
+	end
+	local insert, parts = Art.insert(art)
+	for _, p in parts do
+		table.insert(removed, p)
+	end
+	local unchanged = portrait(art, removed, #parts, 0)
+	local function validate()
+		unchanged()
+		assert(C.one(root, Survey.names.art) == art and C.one(art, Art.name) == relief, "Residence93HallSwap: owner")
+		for index, group in groups do
+			assert(C.one(relief, Figures.titles[index]) == group, "Residence93HallSwap: changed group")
+			checkGroup(group, STOCK[index])
+		end
+		for _, p in parts do
+			independent(p, false)
+		end
+		assert(insert.Name == Figures.titles[1], "Residence93HallSwap: wrong insert")
+		checkGroup(insert, nil)
+	end
+	return { target = art, removed = removed, added = { { item = insert, home = relief } }, validate = validate }
+end
+
+local function preparePanel(root: Instance, before: string): Detail.Prepared
+	return Detail.prepare(root, before, panel)
+end
+
+local function restorePanel(root: Instance, backup: Folder): string
+	Survey.storage(root, backup)
+	local art = C.one(root, Survey.names.art)
+	assert(Swap.replaces(backup, C.one(art, Art.name)), "Residence93HallSwap: wrong journal")
+	return Detail.restore(root, backup, art)
+end
+
+return table.freeze({ prepare = prepare, restore = restore, preparePanel = preparePanel, restorePanel = restorePanel })

@@ -15,6 +15,7 @@ local POOL: { [string]: number } =
 local WELLNESS = "Wellness"
 local READING, SPA, ENTRY = "ReadingRoom", "Spa", "UpperReading"
 local SHARED, FLOOR, LIGHTS = "SharedStudy", "StudyFloor", "Lights"
+local GYM = Names.Room.Gym
 local Upper = require("../Build/Residence93StructurePlan")
 local function library(fitout: Instance, one: (Instance, string) -> Instance)
 	return one(one(one(fitout, "East"), "NorthRooms"), Names.Room.Library)
@@ -47,18 +48,133 @@ local function sample(root: Folder, n: Native, survey: Survey, origin: CFrame): 
 		end
 	end
 	assert(#lights:GetChildren() == 36, "two study coves")
+	for _, p in one(one(fit, "Finishes"), LIGHTS):GetChildren() do
+		if p:GetAttribute(Names.Attr.Room) == GYM then
+			p:Clone().Parent = lights
+		end
+	end
+	local heads = one(one(one(one(root, "Craft"), "Gallery"), "ArchitecturalInlay"), "DoorHeads")
+	local inlay = k.folder(k.folder(k.folder(sampleRoot, "Craft"), "Gallery"), "ArchitecturalInlay")
+	one(heads, GYM):Clone().Parent = k.folder(inlay, heads.Name)
+	one(one(root, "DoorMarkers"), GYM):Clone().Parent = k.folder(sampleRoot, "DoorMarkers")
 	for name in POOL do
 		branch(WALLS, name)
 	end
 	for _, name in { READING, DIVIDERS, "Training" } do
 		branch(WALLS, name)
 	end
-	for _, name in { SPA, ENTRY, "Gym" } do
+	for _, name in { SPA, ENTRY, GYM } do
 		branch(survey.names.doors, name)
 	end
 	local bath = one(one(one(fit, WELLNESS), Names.Room.Spa), "BathScreen")
 	bath:Clone().Parent = k.folder(k.folder(out, WELLNESS), Names.Room.Spa)
 	return sampleRoot
+end
+
+-- Match every clear centre and pocket to the pool's actual fitted stock.
+-- Only after this check, rewind the nine infills to the surveyed clear finish.
+local function clearGym(fit: Instance, n: Native, survey: Survey)
+	local one = survey.one
+	local walls, doors = one(fit, WALLS), one(fit, survey.names.doors)
+	local pool = assert(one(walls, "PoolEntrance"):FindFirstChild("LowIron"), "pool pane")
+	assert(pool:IsA("BasePart") and pool.Transparency > 0 and pool.Transparency < 1, "pool tint")
+	local counts: { [string]: number } = { LowIron = 2, Cheek = 4, Header = 1, Core = 2 }
+	local function pane(p: BasePart)
+		assert(p.Material == pool.Material and p.Color == pool.Color and p.Transparency == pool.Transparency, p.Name)
+		assert(p.Reflectance == pool.Reflectance and p.CastShadow == pool.CastShadow, p.Name)
+		counts[p.Name] -= 1
+		n.Kit.finish(p, n.Kit.SeoulTowers.Finish.TowerClearGlass)
+	end
+	for _, p in one(walls, "Training"):GetChildren() do
+		assert(p:IsA("BasePart") and p.Locked and p.CanCollide and p.CanTouch, p.Name)
+		if p.Transparency > 0 then
+			pane(p)
+		end
+	end
+	for _, leaf in one(doors, GYM):GetChildren() do
+		if leaf:IsA("Model") then
+			local core = assert(leaf.PrimaryPart, leaf.Name)
+			assert(not core.Locked and not core.CanCollide and not core.CanTouch, leaf.Name)
+			pane(core)
+		end
+	end
+	for name, left in counts do
+		assert(left == 0, "gym infill " .. name)
+	end
+end
+
+-- Exercise the follow-up with the pool/library journal still installed,
+-- then repeat with the first gym rollback journal present in storage.
+local function gymStage(root: Folder, survey: Survey, api: Privacy, fresh: string, prior: Folder)
+	local one = survey.one
+	local fit = one(root, survey.names.group)
+	local wall = one(one(fit, WALLS), "Training")
+	local portal = one(one(fit, survey.names.doors), GYM)
+	assert(portal:IsA("Model") and portal.PrimaryPart and portal:HasTag(Door.Tag), GYM)
+	local sensor, leaf = portal.PrimaryPart, one(portal, "Leaf1")
+	local leaves = { leaf, one(portal, "Leaf2") }
+	local target = one(prior, "Target")
+	local before = Snapshot.rows(root, false)
+	local total = survey.total(before)
+	local kept: { [Instance]: Instance } = {}
+	local lights = 0
+	for _, p in root:GetDescendants() do
+		if p:IsA("Light") and p:GetAttribute(Names.Attr.Room) == GYM then
+			lights += 1
+		end
+		if
+			(p:IsDescendantOf(portal) and p ~= sensor)
+			or (p.Parent == wall and p:IsA("BasePart") and p.Transparency > 0)
+		then
+			continue
+		end
+		kept[p] = assert(p.Parent, p.Name)
+	end
+	assert(lights == 6, "gym light inventory")
+	local link = Mock.new("ObjectValue")
+	link.Parent, link.Value = Mock.ServerStorage, one(leaf, "Core")
+	assert(not pcall(api.prepareGym, root, total), "gym accepted an active reference")
+	link.Value = sensor
+	local journals: { Folder } = {}
+	for _ = 1, 2 do
+		local archive = Mock.new("Folder")
+		archive.Parent = Mock.ServerStorage
+		table.insert(journals, archive)
+		local plan = api.prepareGym(root, total)
+		local incoming, locked, seats, lamps = survey.inventory(plan.stage)
+		assert(incoming == 37 and locked == 7 and seats == 0 and lamps == 0, "unexpected gym replacement stock")
+		assert(#plan.pages > 0 and Snapshot.rows(root, false) == before, "gym preview mutated installed stock")
+		local travel = leaf:GetAttribute(Door.Travel)
+		leaf:SetAttribute(Door.Travel, nil)
+		assert(not pcall(plan.install, archive) and #archive:GetChildren() == 0, "accepted stale gym travel")
+		leaf:SetAttribute(Door.Travel, travel)
+		local installed = plan.install(archive)
+		assert(survey.total(installed) == plan.after and Snapshot.rows(root, true) == fresh, "gym stage mismatch")
+		local outgoing, oldLocks = survey.inventory(archive)
+		assert(incoming == outgoing and locked == oldLocks, "gym count drift")
+		for p, parent in kept do
+			assert(p.Parent == parent, "gym changed " .. p.Name)
+		end
+		assert(link.Value == sensor and portal.PrimaryPart == sensor and portal:HasTag(Door.Tag), "gym sensor")
+		assert(target:IsA("ObjectValue") and target.Value == root, "lost privacy journal")
+		for _, original in leaves do
+			local moved = one(portal, original.Name)
+			assert(original:IsDescendantOf(archive), "missing gym leaf")
+			assert(moved:IsA("Model") and moved.PrimaryPart == one(moved, "Core"), "gym core")
+			for _, attribute in { Door.Closed, Door.Travel } do
+				local value = original:GetAttribute(attribute)
+				assert(value ~= nil and moved:GetAttribute(attribute) == value, moved.Name)
+			end
+		end
+		assert(not pcall(api.prepareGym, root, plan.after), "duplicate gym tint")
+		assert(not pcall(api.restoreGym, root, prior), "accepted other journal")
+		assert(api.restoreGym(root, archive) == before and leaf.Parent == portal, "gym recovery")
+	end
+	for _, archive in journals do
+		archive:Destroy()
+	end
+	link:Destroy()
+	print("PASS gym tint matches pool, 7 fixed, 2 moving, 6 lights retained, marker continuity, recovery and retry")
 end
 
 -- Reconstruct the surveyed direct inventory from examples of each member.
@@ -169,8 +285,10 @@ local function check(root: Folder, n: Native, modules: { [string]: unknown })
 	local home = assert(root.Parent, "missing world")
 	root.Parent = nil
 	old.Parent = home
-	local fresh = Snapshot.rows(old, true)
+	local tinted = Snapshot.rows(old, true)
 	local fit = survey.one(old, survey.names.group)
+	clearGym(fit, n, survey)
+	local fresh = Snapshot.rows(old, true)
 	local trim = survey.one(survey.one(survey.one(old, "Craft"), "Suites"), Names.Room.Library)
 	local count = 0
 	for _, p in trim:GetChildren() do
@@ -192,6 +310,9 @@ local function check(root: Folder, n: Native, modules: { [string]: unknown })
 	local lights = survey.one(survey.one(fit, "Finishes"), LIGHTS)
 	for _, p in lights:GetChildren() do
 		assert(p:IsA("BasePart"))
+		if p:GetAttribute(Names.Attr.Room) == GYM then
+			continue
+		end
 		local q = origin:PointToObjectSpace(p.Position) * n.MetresPerStud
 		local south = -q.Z < Upper.desk.v
 		local row = Upper.desk.v + (if south then -1 else 1) * Upper.desk.row
@@ -256,6 +377,7 @@ local function check(root: Folder, n: Native, modules: { [string]: unknown })
 	assert(refs.Value == retained and retained:IsDescendantOf(fit), "lost retained reading furniture")
 	refs:Destroy()
 	assert(not pcall(api.prepare, old, plan.after), "duplicate screens")
+	gymStage(old, survey, api, tinted, backup)
 	assert(api.restore(old, backup) == before and not pcall(api.restore, old, backup), "recovery")
 	for item, parent in originals do
 		assert(item.Parent == parent, "lost original " .. item.Name)

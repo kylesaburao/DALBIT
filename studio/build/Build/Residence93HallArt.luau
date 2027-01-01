@@ -157,118 +157,163 @@ local function silk(c: Canvas, x: number, y: number, a: number, b: number, w: nu
 	sweep(c, NAME.arc, NAME.arc, x, y, a, b, w, layer, tone)
 end
 
--- Tokyo. Work in the recessed garment stack, behind the original hair,
--- hand and neck inlays. Each pattern gives height along the die and the
--- two cut edges. The same paper pattern turns over for the second lapel.
-local function commuter(c: Canvas, jig: Folder)
-	local function tailor(
-		key: string,
-		bottom: number,
-		top: number,
-		layer: number,
-		ink: N.Finish,
-		rows: Figures.Profile,
-		pair: boolean?
-	)
-		local die = mould(jig, key, function(t)
-			for i = 2, #rows do
-				local a, b = rows[i - 1], rows[i]
-				if t <= b[1] then
-					local k = (t - a[1]) / (b[1] - a[1])
-					local l, r = a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k
-					return (l + r) / 2, (r - l) / 2
-				end
-			end
-			error("Residence93HallArt: incomplete pattern " .. key)
-		end)
-		c.dies[key] = die
-		sweep(c, key, key, 0, bottom, 0, top, die.span, layer, ink)
-		if pair then
-			sweep(c, key, key, 0, bottom, 0, top, -die.span, layer, ink)
+type Plate = (string, number, N.Finish, Figures.Profile) -> ()
+
+local function cutter(group: Model, frame: CFrame): Plate
+	return function(key, layer, finish, rows)
+		local p = Relief.drawing(key, CFrame.new(), 1, 1)
+		for i = 2, #rows do
+			local a, b = rows[i - 1], rows[i]
+			p.sheet(key, 0, finish, {
+				{ a[2] + 0.5, a[1] + 0.5 },
+				{ a[3] + 0.5, a[1] + 0.5 },
+				{ b[3] + 0.5, b[1] + 0.5 },
+				{ b[2] + 0.5, b[1] + 0.5 },
+			})
 		end
+		local blanks: { BasePart } = {}
+		for _, piece in p.model:GetChildren() do
+			assert(piece:IsA("BasePart"))
+			local s, t = piece.Size, LEAF / M
+			piece.Size = if piece:IsA("Part") then Vector3.new(s.X, s.Y, t) else Vector3.new(t, s.Y, s.Z)
+			piece.CFrame = CFrame.new(0, 0, -piece.Position.Z) * piece.CFrame
+			table.insert(blanks, piece)
+		end
+		local plate = Form.combine(group, key, blanks, {}, finish, C.DECOR)
+		plate.CFrame = C.offset(frame, 0, 0, -layer * LEAF) * plate.CFrame
+		plate.CanQuery = false
+		p.model:Destroy()
 	end
-	local hem = 3.08
-	tailor("HosieryLeft", 2.7, hem + 0.26, 4, P.Hood, { { 0, -0.42, -0.12 }, { 1, -0.434, -0.091 } })
-	tailor("HosieryRight", 2.7, hem + 0.26, 4, P.Hood, { { 0, 0.18, 0.48 }, { 1, 0.137, 0.502 } })
-	tailor("Skirt", hem, 4.57, 5, P.CharcoalWool, {
-		{ 0, -0.552, 0.569 },
-		{ 0.42, -0.552, 0.569 },
-		{ 0.625, -0.548, 0.564 },
-		{ 0.8, -0.511, 0.53 },
-		{
-			1,
-			-0.415,
-			0.434,
-		},
-	})
-	tailor("Blazer", 3.86, 5.85, 7, K.Profile.Finish.BlackCloth, {
-		{ 0, -0.52, 0.492 },
-		{ 1 / 24, -0.591, 0.549 },
-		{ 0.208, -0.478, 0.484 },
-		{ 0.375, -0.408, 0.431 },
-		{ 0.5, -0.438, 0.45 },
-		{ 0.79, -0.59, 0.572 },
-		{ 0.958, -0.701, 0.657 },
-		{ 1, -0.679, 0.631 },
-	})
-	tailor(
-		"Blouse",
-		4.69,
-		5.85,
-		8,
-		K.Profile.Finish.SilkIvory,
-		{ { 0, -0.03, 0.041 }, { 0.46, -0.155, 0.175 }, { 1, -0.268, 0.229 } }
-	)
-	tailor(
-		"LeftSleeve",
-		3.43,
-		5.84,
-		9,
-		P.CharcoalWool,
-		{ { 0, -0.95, -0.73 }, { 0.49, -0.908, -0.55 }, { 0.84, -0.812, -0.485 }, { 1, -0.698, -0.45 } }
-	)
-	tailor(
-		"RightSleeve",
-		4.3,
-		5.84,
-		9,
-		P.CharcoalWool,
-		{ { 0, 0.565, 0.972 }, { 0.38, 0.483, 0.912 }, { 0.92, 0.44, 0.698 }, { 1, 0.44, 0.653 } }
-	)
-	tailor(NAME.turn, 4.71, 5.818, 10, P.CharcoalWool, {
-		{ 0, 0.017, 0.036 },
-		{ 0.625, 0.159, 0.374 },
-		{ 0.75, 0.19, 0.381 },
-		{ 19 / 24, 0.196, 0.307 },
-		{ 20 / 24, 0.201, 0.347 },
-		{ 1, 0.21, 0.292 },
-	}, true)
-	for _, side in SIDES do
-		silk(c, side * 0.215, 5.79, side * 0.031, 4.752, side * 0.032, 11, P.Brass)
-		silk(c, side * 0.129, 4.183, side * 0.457, 4.224, side * 0.051, 10, P.Fin)
-		fold(c, side * 0.327, 3.88, side * 0.402, hem + 0.026, -side * 0.088, 6, K.Profile.Finish.BlackCloth)
-	end
-	fold(c, 0.095, 5.673, 0.021, 4.918, 0.062, 9, P.OatmealLinen)
-	silk(c, -0.538, hem + 0.046, 0.552, hem + 0.046, -0.028, 6, P.Fin)
-	pearl(c, 0.261, 5.426, 0.038, 12, P.Ceramic)
 end
 
-local function concert(c: Canvas)
-	-- Crossed sweeps spread through the train, leaving the conductor's
-	-- baton, waist brooch and bare hands in the clear.
-	fold(c, 0.38, 4.38, -1.98, 1.56, 1.06, 1, P.RoyalVelvet)
-	fold(c, -0.38, 4.37, 1.88, 1.45, -1.22, 2, P.TealVelvet)
-	fold(c, 0.22, 4.37, -1.28, 1.38, 0.89, 3, P.TealVelvet)
-	fold(c, -0.22, 4.36, 1.25, 1.43, -0.83, 4, P.RoyalVelvet)
-	silk(c, -2.15, 1.49, 0.55, 2.08, -0.47, 5, P.Celadon)
-	silk(c, -2.11, 1.45, 0.5, 2.04, -0.34, 6, P.Brass)
-	silk(c, -0.62, 1.93, 2.22, 1.38, 0.53, 7, P.Fin)
-	silk(c, -0.64, 1.87, 2.16, 1.37, 0.36, 8, P.Brass)
-	silk(c, -0.55, 5.72, -0.89, 4.68, -0.44, 2, P.RoyalVelvet)
-	silk(c, -0.87, 4.78, -0.12, 4.53, -0.24, 3, P.Celadon)
-	silk(c, 0.54, 5.72, 0.83, 3.96, 0.44, 3, P.RoyalVelvet)
-	silk(c, -0.41, 5.65, 0.38, 5.64, -0.4, 5, P.TealVelvet)
-	silk(c, -0.38, 5.62, 0.35, 5.59, -0.18, 6, P.Brass)
+local HEM = 2.84
+local WOOL = P.CharcoalWool
+local PLEAT: N.Finish = { WOOL[1], P.BlackStone[2] }
+local FACING: N.Finish = { WOOL[1], P.Charcoal[2] }
+local TONE: N.Finish = { P.Ceramic[1], P.Stone[2] }
+local WHITE = K.Profile.Finish.SilkIvory
+
+local function lower(cut: Plate)
+	for _, x in { -0.26, 0.34 } do
+		cut("Figure", 3, TONE, {
+			{ 1.052, x - 0.079, x + 0.201 },
+			{ 1.159, x - 0.086, x + 0.116 },
+			{ 1.278, x - 0.081, x + 0.074 },
+			{ 1.441, x - 0.088, x + 0.081 },
+			{ 1.795, x - 0.13, x + 0.12 },
+			{ 2.074, x - 0.161, x + 0.139 },
+			{ 2.21, x - 0.165, x + 0.144 },
+			{ 2.382, x - 0.156, x + 0.138 },
+			{ 2.521, x - 0.146, x + 0.133 },
+			{ 2.63, x - 0.15, x + 0.142 },
+			{ HEM + 0.12, x - 0.18, x + 0.164 },
+		})
+		cut("Heel", 2, P.Hood, {
+			{ 0.91, x - 0.09, x - 0.037 },
+			{ 1.01, x - 0.091, x - 0.023 },
+			{ 1.121, x - 0.106, x + 0.013 },
+		})
+		cut("Court", 4, P.Hood, {
+			{ 0.91, x + 0.132, x + 0.356 },
+			{ 0.94, x + 0.082, x + 0.412 },
+			{ 0.983, x + 0.027, x + 0.39 },
+			{ 1.026, x - 0.052, x + 0.314 },
+			{ 1.048, x - 0.108, x + 0.248 },
+			{ 1.076, x - 0.109, x + 0.191 },
+			{ 1.094, x - 0.111, x + 0.075 },
+			{ 1.14, x - 0.105, x - 0.025 },
+			{ 1.181, x - 0.102, x - 0.065 },
+		})
+	end
+	cut("Skirt", 5, WOOL, {
+		{ HEM, -0.516, 0.542 },
+		{ 3.348, -0.526, 0.552 },
+		{ 3.748, -0.532, 0.556 },
+		{ 4.125, -0.462, 0.47 },
+	})
+end
+
+local function upper(cut: Plate)
+	cut("Blazer", 7, WOOL, {
+		{ 3.582, -0.534, 0.53 },
+		{ 3.618, -0.574, 0.571 },
+		{ 3.799, -0.564, 0.567 },
+		{ 4.042, -0.509, 0.521 },
+		{ 4.355, -0.431, 0.451 },
+		{ 4.541, -0.414, 0.429 },
+		{ 4.743, -0.432, 0.447 },
+		{ 5.212, -0.543, 0.531 },
+		{ 5.619, -0.644, 0.612 },
+		{ 5.827, -0.69, 0.641 },
+		{ 5.925, -0.463, 0.432 },
+	})
+	cut("Blouse", 8, WHITE, {
+		{ 4.682, -0.048, 0.029 },
+		{ 5.32, -0.196, 0.179 },
+		{ 5.825, -0.242, 0.228 },
+	})
+	cut("LeftSleeve", 8, WOOL, {
+		{ 3.523, -0.956, -0.704 },
+		{ 4.328, -0.929, -0.586 },
+		{ 4.619, -0.909, -0.544 },
+		{ 5.57, -0.795, -0.446 },
+		{ 5.757, -0.754, -0.403 },
+		{ 5.84, -0.671, -0.398 },
+	})
+	cut("RightSleeve", 8, WOOL, {
+		{ 4.326, 0.568, 0.958 },
+		{ 4.58, 0.487, 0.937 },
+		{ 5.598, 0.427, 0.736 },
+		{ 5.77, 0.42, 0.706 },
+		{ 5.835, 0.406, 0.646 },
+	})
+end
+
+local function edges(cut: Plate, side: number)
+	local function pair(key: string, layer: number, finish: N.Finish, rows: Figures.Profile)
+		if side < 0 then
+			for _, row in rows do
+				row[2], row[3] = -row[3], -row[2]
+			end
+		end
+		cut(key, layer, finish, rows)
+	end
+	pair(NAME.turn, 9, FACING, {
+		{ 4.599, 0.008, 0.014 },
+		{ 4.908, 0.051, 0.14 },
+		{ 5.311, 0.123, 0.324 },
+		{ 5.483, 0.152, 0.39 },
+		{ 5.537, 0.164, 0.269 },
+		{ 5.588, 0.174, 0.343 },
+		{ 5.85, 0.211, 0.26 },
+	})
+	pair("Collar", 10, WHITE, {
+		{ 5.44, 0.216, 0.221 },
+		{ 5.605, 0.112, 0.251 },
+		{ 5.748, 0.015, 0.209 },
+		{ 5.815, 0.159, 0.188 },
+	})
+	pair("Welt", 8, PLEAT, {
+		{ 3.906, 0.421, 0.472 },
+		{ 3.962, 0.148, 0.462 },
+		{ 4.022, 0.147, 0.183 },
+	})
+end
+
+local function commuter(group: Model, frame: CFrame)
+	local cut = cutter(group, frame)
+	lower(cut)
+	upper(cut)
+	for _, side in SIDES do
+		edges(cut, side)
+	end
+	cut("Cuff", 7, WHITE, { { 3.468, -0.944, -0.711 }, { 3.54, -0.936, -0.719 } })
+	cut("Cuff", 7, WHITE, { { 4.27, 0.623, 0.94 }, { 4.35, 0.596, 0.931 } })
+	cut("Placket", 9, P.Stone, { { 4.738, -0.037, -0.011 }, { 5.789, -0.026, -0.005 } })
+	for _, y in { 4.899, 5.12, 5.341, 5.562 } do
+		local at = C.offset(frame, 0.017, y, -10 * LEAF) * TURN
+		C.solid(group, "Button", at, 0.054, 0.054, LEAF, 0.027, K.Profile.Finish.Pearl)
+	end
 end
 
 local function november(c: Canvas)
@@ -285,26 +330,11 @@ local function november(c: Canvas)
 	silk(c, 0.35, 4.76, 1.54, 4.19, 0.45, 5, P.CognacLeather)
 end
 
-local function opening(c: Canvas)
-	fold(c, -0.78, 5.77, -0.68, 3.84, -0.58, 1, P.TealVelvet)
-	silk(c, -0.87, 5.81, -0.68, 3.86, -0.27, 2, P.Brass)
-	fold(c, 0.69, 5.72, 0.81, 4.7, 0.4, 2, P.RoyalVelvet)
-	sweep(c, NAME.blade, NAME.turn, -0.57, 5.98, 0.07, 4.69, -0.31, 2, P.TealVelvet)
-	silk(c, -0.55, 5.97, 0.07, 4.72, -0.19, 3, P.Brass)
-	fold(c, 0.35, 4.58, -0.39, 1.95, -0.72, 1, P.RoyalVelvet)
-	fold(c, 0.07, 4.25, 0.7, 1.89, -0.47, 3, P.TealVelvet)
-	silk(c, -0.52, 2.09, 0.59, 2.14, -0.28, 5, P.Celadon)
-	silk(c, 0.27, 4.24, 1.23, 4.31, -0.29, 4, P.CognacLeather)
-	silk(c, -1.7, 4.22, -0.75, 3.53, 0.26, 3, P.Celadon)
-	silk(c, -1.98, 4.09, -1.05, 3.68, -0.26, 4, P.TealVelvet)
-end
-
-local SERIES = table.freeze({ [2] = concert, [3] = november, [4] = opening })
-local function portrait(group: Model, panel: Instance, index: number, dies: Stock)
+local function portrait(group: Model, panel: Instance, dies: Stock)
 	local glass = C.part(C.one(panel, "Mount"), "ChampagneGlass")
 	local frame =
 		C.offset(glass.CFrame, 0, -glass.Size.Y * M / 2 - N.Plan.Core.baseTop, glass.Size.Z * M / 2 + 12 * FOIL)
-	SERIES[index]({ group = group, dies = dies, frame = frame, gauge = FOIL })
+	november({ group = group, dies = dies, frame = frame, gauge = FOIL })
 end
 
 local function concertStrips(art: Instance, old: { Instance })
@@ -513,6 +543,14 @@ local function bank(c: Canvas, season: number)
 	end
 end
 
+local function insert(art: Instance): (Model, { BasePart })
+	local frame, parts = Drawing.footing(art)
+	local group = Instance.new("Model")
+	group.Name = Figures.titles[1]
+	commuter(group, frame)
+	return group, parts
+end
+
 local function preview(root: Instance): (Model, { Instance })
 	local art = C.one(root, Survey.names.art)
 	assert(art:FindFirstChild(NAME.root) == nil, "Residence93HallArt: already fitted")
@@ -524,18 +562,13 @@ local function preview(root: Instance): (Model, { Instance })
 	local jig = Instance.new("Folder")
 	local ok, failure = pcall(function()
 		local dies = tools(jig)
-		for index, title in Figures.titles do
-			local group = N.model(relief, title)
-			if index == 1 then
-				local base, stock = Drawing.tailoring(art)
-				for _, p in stock do
-					table.insert(old, p)
-				end
-				commuter({ group = group, frame = C.offset(base, 0, 0, -LEAF / 2), dies = dies, gauge = LEAF }, jig)
-			else
-				portrait(group, C.one(art, title), index, dies)
-			end
+		local base, stock = Drawing.tailoring(art)
+		for _, p in stock do
+			table.insert(old, p)
 		end
+		commuter(N.model(relief, Figures.titles[1]), base)
+		local third = Figures.titles[3]
+		portrait(N.model(relief, third), C.one(art, third), dies)
 		for index, title in Art.seasons do
 			seasonal(N.model(relief, title), C.one(hall, title), index, dies, old)
 		end
@@ -561,4 +594,4 @@ local function fit(root: Instance)
 	relief.Parent = C.one(root, Survey.names.art)
 end
 
-return table.freeze({ fit = fit, preview = preview, name = NAME.root })
+return table.freeze({ fit = fit, preview = preview, insert = insert, name = NAME.root })

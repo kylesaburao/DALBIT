@@ -256,7 +256,8 @@ local function route(
 	width: number,
 	closed: boolean,
 	level: number?,
-	cupboard: Instance?
+	ignore: Instance?,
+	height: number?
 )
 	local half, minimum = width / 2, math.huge
 	local floor = level or scene.floor
@@ -264,11 +265,10 @@ local function route(
 	for i = 1, count do
 		local a, z = stations[i], stations[i % #stations + 1]
 		local function check(b: Box)
-			if (not closed and b.p:IsDescendantOf(scene.doors)) or (cupboard and b.p:IsDescendantOf(cupboard)) then
+			if (not closed and b.p:IsDescendantOf(scene.doors)) or (ignore and b.p:IsDescendantOf(ignore)) then
 				return
 			end
-			local height = if cupboard then Attendant.height else scene.head
-			if b.hi <= floor + scene.tol or b.lo >= floor + height then
+			if b.hi <= floor + scene.tol or b.lo >= floor + (height or scene.head) then
 				return
 			end
 			local separation = gap(b, a, z)
@@ -623,6 +623,74 @@ end
 type Point = { number }
 local function child(parent: Instance, name: string): Instance
 	return assert(parent:FindFirstChild(name), parent:GetFullName() .. " missing " .. name)
+end
+
+local function fireplace(scene: Scene, room: Instance, stone: Box)
+	local front = stone.v + span(stone, 0, 1)
+	local centre = child(child(room, "LacquerTable"), "Centre")
+	assert(centre:IsA("BasePart"), "tea table top")
+	local top = measured(scene, centre)
+	local tea = top.v - span(top, 0, 1) - front
+	local fire = child(room, "LinearHearth")
+	local edge, pier, seat = math.huge, math.huge, math.huge
+	for _, p in scene.N.Plan.Piers do
+		pier = math.min(pier, point(stone, p.u, p.v) - p.r)
+	end
+	local sofa = child(room, "Sofa")
+	for _, p in room:GetDescendants() do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		if p.Name == "BoundEdge" then
+			local band = measured(scene, p)
+			if band.v > stone.v and math.abs(band.u - stone.u) < stone.w then
+				edge = math.min(edge, band.v - span(band, 0, 1) - front)
+			end
+		elseif p.Parent == fire then
+			clear(scene, p.Name, measured(scene, p), false, fire)
+		elseif p:IsA("Seat") and p.Parent == sofa then
+			local cushion = measured(scene, p)
+			if math.abs(cushion.u - stone.u) < scene.tol then
+				seat = cushion.v - front
+			end
+		end
+	end
+	assert(seat > tea and seat < math.huge and tea > 0, "plinth and centre seat share an axis")
+	assert(edge > scene.tol and edge < 0.1, "hearth close to rug binding")
+	print("Hearth rug / table / sofa seat / pier clearances, m", edge, tea, seat, pier)
+end
+
+-- Leave each wing chair on the outer side. Ignore only that occupied
+-- seat on the transfer to the adjacent standing position. The walk from
+-- there must clear every seat, the tea service and the complete hearth.
+local function lounge(scene: Scene)
+	local suites = child(child(scene.fit, "Suites"), "Suites")
+	local room = child(child(suites, Names.Room.Primary), "Bedchamber")
+	local plinth = child(child(room, "LinearHearth"), "Stone")
+	assert(plinth:IsA("BasePart"), "hearth plinth")
+	local stone = measured(scene, plinth)
+	fireplace(scene, room, stone)
+	local rig, scale = scene.N.Kit.Profile.Display.Rig, scene.N.MetresPerStud
+	local width = math.max(rig.Head.X, rig.UpperTorso.X) * scale
+	local count = 0
+	local left, right = { 45.45, 38 }, { 49, 38 }
+	print("Fireside seated transfer and exit sweep diameter, m", width)
+	for _, b in scene.seats do
+		local chair = b.p.Parent
+		if not chair or chair.Parent ~= room or chair.Name ~= "Chair" then
+			continue
+		end
+		count += 1
+		local west = b.u < stone.u
+		local label = if west then "West fireside" else "East fireside"
+		local aisle = if west
+			then { { 44.45, 41.5 }, { 43.6, 41.3 }, { 43.6, 39.8 }, { 44.98, 38.45 }, left }
+			else { { 49.7, 40.58 }, { 50.1, 40.1 }, { 50.1, 38.45 }, right }
+		route(scene, label .. " transfer", { { b.u, b.v }, aisle[1] }, width, false, nil, chair)
+		route(scene, label .. " exit", aisle, width, false)
+	end
+	assert(count == 2, "wing chairs")
+	route(scene, "Hearth rear passage", { left, right }, scene.aisle, false)
 end
 
 local function partition(scene: Scene, name: string): Box
@@ -1120,7 +1188,7 @@ local function staff(scene: Scene, root: Folder)
 			end
 		end
 		points[#points] = start
-		route(scene, round.name, points, width, false, Floor.top, case)
+		route(scene, round.name, points, width, false, Floor.top, case, Attendant.height)
 	end
 end
 
@@ -1165,6 +1233,7 @@ local function run(root: Folder, N: Native, rugTop: number)
 	cabinets(scene)
 	occupants(scene)
 	dressing(scene)
+	lounge(scene)
 	staff(scene, root)
 	laundry(scene)
 	route(scene, "ring", Plan.ring, Plan.ringWidth, true)

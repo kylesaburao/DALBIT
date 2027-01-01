@@ -99,8 +99,9 @@ end
 
 type Collect = (Instance, N.Finish, N.Finish) -> ()
 type Stock = { [Plan.Skin]: boolean }
+type SelectWall = (Plan.Wall) -> boolean
 
-local function collect(fitout: Instance, stock: Stock, replace: Collect)
+local function collect(fitout: Instance, selected: SelectWall, replace: Collect)
 	local function fixed(owner: Instance, names: { [string]: boolean }, from: N.Finish, to: N.Finish)
 		local found = false
 		for _, item in owner:GetChildren() do
@@ -114,7 +115,7 @@ local function collect(fitout: Instance, stock: Stock, replace: Collect)
 	end
 	local walls, doors = one(fitout, ARCHITECTURE), one(fitout, Survey.names.doors)
 	for _, wall in Plan.walls do
-		if not stock[wall.skin] then
+		if not selected(wall) then
 			continue
 		end
 		local finish = Architecture.inserts[wall.skin]
@@ -276,11 +277,16 @@ local function divider(fitout: Instance, removed: { Instance }, added: { Swap.Ad
 	end
 end
 
--- Each staged job claims only its own stock. A bedroom can be exchanged
--- before or after the library and pool without visiting their hardware.
-local function inserts(fitout: Instance, stock: Stock, removed: { Instance }, added: { Swap.Addition }): () -> ()
+-- The gym and pool share a finish but have separate journals. Select by
+-- wall schedule before visiting the installed panes and their moving leaves.
+local function exchange(
+	fitout: Instance,
+	selected: SelectWall,
+	removed: { Instance },
+	added: { Swap.Addition }
+): () -> ()
 	local checks: { () -> () } = {}
-	collect(fitout, stock, function(old, from, to)
+	collect(fitout, selected, function(old, from, to)
 		check(old, from)
 		local home = assert(old.Parent, old.Name)
 		local copy = assert(old:Clone(), old.Name)
@@ -306,12 +312,66 @@ local function inserts(fitout: Instance, stock: Stock, removed: { Instance }, ad
 	end
 end
 
+local function inserts(fitout: Instance, stock: Stock, removed: { Instance }, added: { Swap.Addition }): () -> ()
+	return exchange(fitout, function(wall)
+		return stock[wall.skin] == true
+	end, removed, added)
+end
+
+local function gym(root: Instance): Detail.Plan
+	local fitout = one(root, Survey.names.group)
+	local wall = one(one(fitout, ARCHITECTURE), Plan.training)
+	local portal = one(one(fitout, Survey.names.doors), Names.Room.Gym)
+	local sensor = one(portal, Doors.sensor)
+	local removed: { Instance } = {}
+	local added: { Swap.Addition } = {}
+	local panels = exchange(fitout, function(w)
+		return w.name == Plan.training and w.skin == Plan.panel.smoke
+	end, removed, added)
+	-- Surveyed infills only. The transom, fixed framing, lighting and
+	-- sensor remain attached to their current owners throughout.
+	local counts: { [string]: number } = { [WALL.glazing] = 2, [WALL.cheek] = 4, [WALL.head] = 1 }
+	local leaves = 0
+	for _, part in removed do
+		if part.Parent == wall then
+			counts[part.Name] -= 1
+		else
+			assert(part.Parent == portal and part:IsA("Model") and #part:GetChildren() == 15, part.Name)
+			leaves += 1
+		end
+	end
+	for name, left in counts do
+		assert(left == 0, "Residence93Privacy: gym inventory " .. name)
+	end
+	assert(leaves == 2, "Residence93Privacy: gym leaves")
+	local function validate()
+		panels()
+		assert(portal:IsA("Model") and portal.PrimaryPart == sensor, "Residence93Privacy: gym sensor")
+	end
+	return { target = fitout, removed = removed, added = added, validate = validate }
+end
+
+local function prepareGym(root: Instance, before: string): Detail.Prepared
+	return Detail.prepare(root, before, gym)
+end
+
+local function restoreGym(root: Instance, backup: Folder): string
+	local fitout = one(root, Survey.names.group)
+	assert(
+		Swap.replaces(backup, one(one(fitout, ARCHITECTURE), Plan.training)),
+		"Residence93Privacy: wrong gym journal"
+	)
+	return Detail.restore(root, backup, fitout)
+end
+
 local function assemble(root: Instance): Detail.Plan
 	local fitout = one(root, Survey.names.group)
 	local walls = one(fitout, ARCHITECTURE)
 	local removed: { Instance } = {}
 	local added: { Swap.Addition } = {}
-	local panels = inserts(fitout, { [Plan.panel.wood] = true, [Plan.panel.smoke] = true }, removed, added)
+	local panels = exchange(fitout, function(w)
+		return w.name ~= Plan.training and (w.skin == Plan.panel.wood or w.skin == Plan.panel.smoke)
+	end, removed, added)
 	-- Edit inventory of direct fixed infills and the two portals' leaves.
 	assert(#removed == 34, "Residence93Privacy: wrong installed inventory")
 	local bath = divider(fitout, removed, added)
@@ -358,4 +418,10 @@ local function restore(root: Instance, backup: Folder): string
 	return Detail.restore(root, backup, root)
 end
 
-return table.freeze({ prepare = prepare, restore = restore, inserts = inserts })
+return table.freeze({
+	prepare = prepare,
+	restore = restore,
+	inserts = inserts,
+	prepareGym = prepareGym,
+	restoreGym = restoreGym,
+})

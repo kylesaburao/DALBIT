@@ -78,7 +78,11 @@ local function pictures(c: Kit, art: Instance, relief: Instance, seasons: { stri
 		end
 		assert(curved > 0, title .. " missing relief")
 	end
-	for _, title in Figures.titles do
+	for index, title in Figures.titles do
+		if index == 2 or index == 4 then
+			assert(relief:FindFirstChild(title) == nil, "unexpected layer")
+			continue
+		end
 		local panel = c.one(art, title)
 		local glass = c.part(c.one(panel, "Mount"), GLAZING)
 		local opal = c.part(panel, Figures.names.opal)
@@ -303,7 +307,7 @@ local function original(c: Kit, art: Instance): (Folder, Instance, Native) -> ()
 				end
 			end
 		end
-		assert(held == 788 and background == 364 and removed == 32 and edged == 10, "Tokyo inventory")
+		assert(held == 770 and background == 364 and removed == 50 and edged == 10, "Tokyo inventory")
 		local suit = c.one(work, title)
 		local blouse = c.part(suit, "Blouse")
 		local silk = n.Kit.Profile.Finish.SilkIvory
@@ -327,6 +331,231 @@ local function original(c: Kit, art: Instance): (Folder, Instance, Native) -> ()
 	end
 end
 
+local function front(n: Native, c: Kit, panel: Instance, overlay: Instance?, operations: { Operation })
+	local m = n.MetresPerStud
+	local plate = c.part(panel, Figures.names.opal)
+	local base = c.offset(
+		plate.CFrame,
+		0,
+		-plate.Size.Y * m / 2 - n.Plan.Core.baseTop,
+		-plate.Size.Z * m / 2 - n.Kit.Detail.SEAM_W * m / 2
+	)
+	local figure = c.one(panel, Figures.names.portrait)
+	local ops: { [Instance]: Operation } = {}
+	for _, op in operations do
+		ops[op.output] = op
+	end
+	type Face = { key: BasePart, cf: CFrame, half: Vector3, wedge: boolean, circle: boolean, depth: number }
+	local faces: { Face } = {}
+	local function face(key: BasePart, part: BasePart, at: CFrame)
+		local q = base:ToObjectSpace(at)
+		local side = math.abs(q.RightVector.Z) > 0.99
+		local half = part.Size * (m / 2)
+		local depth = -q.Position.Z * m + (if side then half.X else half.Z)
+		table.insert(faces, {
+			key = key,
+			cf = q,
+			half = half,
+			depth = depth,
+			wedge = part:IsA("WedgePart"),
+			circle = side and part:IsA("Part"),
+		})
+	end
+	for _, item in figure:GetDescendants() do
+		if item:IsA("BasePart") then
+			face(item, item, item.CFrame)
+		end
+	end
+	if overlay ~= nil then
+		for _, item in overlay:GetChildren() do
+			assert(item:IsA("BasePart"))
+			if item:IsA("UnionOperation") then
+				local op = assert(ops[item], item.Name)
+				local transform = item.CFrame * item.ExtentsCFrame:Inverse()
+				face(item, op.stock, transform * op.stock.CFrame)
+				for _, part in op.others do
+					face(item, part, transform * part.CFrame)
+				end
+			else
+				face(item, item, item.CFrame)
+			end
+		end
+	end
+	table.sort(faces, function(a, b)
+		return a.depth > b.depth
+	end)
+	return function(x: number, y: number): BasePart?
+		for _, hit in faces do
+			local q, s = hit.cf, hit.half
+			local a, b = x - q.Position.X * m, y - q.Position.Y * m
+			local v = a * q.UpVector.X + b * q.UpVector.Y
+			if math.abs(v) > s.Y then
+				continue
+			end
+			if hit.circle or hit.wedge then
+				local z = -(a * q.LookVector.X + b * q.LookVector.Y)
+				if hit.circle then
+					if (v / s.Y) ^ 2 + (z / s.Z) ^ 2 <= 1 then
+						return hit.key
+					end
+				elseif math.abs(z) <= s.Z and v * s.Z <= z * s.Y then
+					return hit.key
+				end
+			elseif math.abs(a * q.RightVector.X + b * q.RightVector.Y) <= s.X then
+				return hit.key
+			end
+		end
+		return nil
+	end
+end
+
+local function layers(n: Native, c: Kit, art: Instance, relief: Instance, operations: { Operation })
+	local title = Figures.titles[1]
+	local group = c.one(relief, title)
+	local at = front(n, c, c.one(art, title), group, operations)
+	local count = 0
+	local function check(x: number, y: number, key: string, ink: Color3?)
+		local p = at(x, y)
+		assert(
+			p ~= nil and p.Parent == group and p.Name == key and (ink == nil or p.Color == ink),
+			`surface {x} {y}: {if p ~= nil then p.Name else "empty"}`
+		)
+		count += 1
+	end
+	for _, x in { -0.26, 0.34 } do
+		for i = 0, 40 do
+			for _, dx in { -0.055, 0, 0.055 } do
+				check(x + dx, 1.198 + i * 0.04, "Figure", n.P.Stone[2] :: Color3)
+			end
+		end
+		check(x + 0.2, 0.969, "Court", n.P.Hood[2] :: Color3)
+		check(x - 0.068, 0.951, "Heel", n.P.Hood[2] :: Color3)
+		for _, y in { 2.856, 3.12, 3.565 } do
+			check(x, y, "Skirt", n.P.CharcoalWool[2] :: Color3)
+		end
+		check(x, 3.68, "Blazer", n.P.CharcoalWool[2] :: Color3)
+	end
+	for _, side in { -1, 1 } do
+		check(side * 0.19, 5.195, "Lapel")
+		check(side * 0.175, 5.6, "Collar")
+		check(side * 0.65, 4.63, if side == -1 then "LeftSleeve" else "RightSleeve")
+	end
+	check(0.068, 5.237, "Blouse", n.Kit.Profile.Finish.SilkIvory[2])
+	local plate = c.part(c.one(art, title), Figures.names.opal)
+	for _, p in c.parts(group, "Button") do
+		local centre = plate.CFrame:PointToObjectSpace(p.Position)
+		check(centre.X * n.MetresPerStud, (centre.Y + plate.Size.Y / 2) * n.MetresPerStud + n.Plan.Core.baseTop, p.Name)
+	end
+	for _, index in { 2, 4 } do
+		local panel = c.one(art, Figures.titles[index])
+		local drawing = c.one(panel, Figures.names.portrait)
+		local query = front(n, c, panel, nil, operations)
+		assert(relief:FindFirstChild(panel.Name) == nil, "unexpected mount")
+		for i = -6, 6 do
+			for j = 0, 23 do
+				local p = query(i * 0.05, (if index == 2 then 1.66 else 2.03) + j * 0.1)
+				assert(
+					p ~= nil and (p.Parent == drawing or p.Parent == c.one(drawing, Figures.names.inlay)),
+					"gap in plate"
+				)
+				count += 1
+			end
+		end
+	end
+	print("Panel samples", count)
+end
+
+local function exchange(
+	root: Folder,
+	n: Native,
+	modules: { [string]: unknown },
+	compare: Compare,
+	operations: { Operation },
+	work: Instance,
+	parts: { BasePart },
+	figure: Model
+)
+	local api = modules.Residence93HallSwap :: Hall
+	local c = modules.Residence93CraftKit :: Kit
+	local survey = modules.Residence93FitoutSurvey :: Survey
+	local title = Figures.titles[1]
+	local expected = c.one(work, title)
+	local saved: { [Instance]: Instance } = {}
+	for _, piece in parts do
+		saved[piece] = assert(piece.Parent, "missing holder")
+		piece.Parent = figure
+	end
+	expected.Parent = nil
+	local function fixture(index: number, keys: { [string]: number }): Model
+		local group = n.model(work, Figures.titles[index])
+		for key, count in keys do
+			for _ = 1, count do
+				local p = Mock.new(if key == "Pearl" then "Part" else "UnionOperation")
+				p.Name, p.CFrame, p.Size = key, parts[1].CFrame, parts[1].Size
+				n.Kit.finish(p, n.P.Hood, c.DECOR)
+				p.CanQuery = false
+				p.Parent = group
+			end
+		end
+		return group
+	end
+	local a = fixture(1, {
+		HosieryLeft = 1,
+		HosieryRight = 1,
+		Skirt = 1,
+		Blazer = 1,
+		Blouse = 1,
+		LeftSleeve = 1,
+		RightSleeve = 1,
+		Lapel = 2,
+		Silk = 5,
+		Fold = 3,
+		Pearl = 1,
+	})
+	local b = fixture(2, { Fold = 4, Silk = 9 })
+	local d = fixture(4, { Fold = 3, Silk = 7, Lapel = 1 })
+	local ref = Mock.new("ObjectValue")
+	ref.Value, ref.Parent = work, Mock.ServerStorage
+	local backup = Mock.new("Folder")
+	backup.Parent = Mock.ServerStorage
+	local before = Snapshot.rows(root, false)
+	local plan = api.preparePanel(root, survey.total(before))
+	local delta = string.split(plan.pages[1], "\n")[3]
+	print("Panel preview", delta)
+	assert(delta == "rows changed 4 removed 60 added 24", delta)
+	assert(plan.stage.Parent == nil and plan.rows == Snapshot.rows(plan.stage, true), "preview")
+	local linked: { Instance } = { a, parts[1], c.parts(d, "Fold")[1] }
+	for _, member in linked do
+		ref.Value = member
+		assert(not pcall(plan.install, backup), "reference guard")
+	end
+	ref.Value = work
+	local result = plan.install(backup)
+	assert(survey.total(result) == plan.after and ref.Value == work, "panel forecast")
+	assert(a:IsDescendantOf(backup) and b:IsDescendantOf(backup) and d:IsDescendantOf(backup), "group archive")
+	for p in saved do
+		assert(p:IsDescendantOf(backup), "stock archive")
+	end
+	local replacement = c.one(work, title)
+	compare(expected, replacement, n.Kit.Detail.JOINT_TOL)
+	layers(n, c, c.one(root, survey.names.art), work, operations)
+	assert(not pcall(api.preparePanel, root, plan.after), "duplicate")
+	assert(not pcall(api.restore, root, backup), "foreign journal")
+	backup:SetAttribute("State", "Restoring")
+	replacement.Parent = c.one(c.one(backup, "Replacement"), work.Name)
+	assert(api.restorePanel(root, backup) == before and not pcall(api.restorePanel, root, backup), "restoration")
+	for p, parent in saved do
+		assert(p.Parent == figure, "missing original")
+		p.Parent = parent
+	end
+	backup:Destroy()
+	ref:Destroy()
+	a:Destroy()
+	b:Destroy()
+	d:Destroy()
+	expected.Parent = work
+end
+
 local function check(
 	root: Folder,
 	n: Native,
@@ -345,6 +574,8 @@ local function check(
 	root.Parent = nil
 	old.Parent = home
 	local hall = c.one(old, survey.names.art)
+	local drawing = modules.ResidenceArtFigures :: typeof(require("../Build/ResidenceArtFigures"))
+	local _, parts, figure = drawing.footing(hall)
 	local verify = original(c, hall)
 	unrelated(old, hall, api, modules.Residence93FitoutSwap :: Swap)
 	local before = Snapshot.rows(old, false)
@@ -352,7 +583,7 @@ local function check(
 	local plan = api.prepare(old, survey.total(before))
 	assert(plan.stage.Parent == nil and plan.rows == Snapshot.rows(plan.stage, true), "world preview")
 	local delta = string.split(plan.pages[1], "\n")[3]
-	assert(delta == "rows changed 13 removed 422 added 470", delta)
+	assert(delta == "rows changed 13 removed 440 added 452", delta)
 	print("Hall preview", delta)
 	local backup = Mock.new("Folder")
 	backup.Parent = Mock.ServerStorage
@@ -363,7 +594,7 @@ local function check(
 	assert(not pcall(plan.install, backup), "accepted a journal pointing at a withdrawal")
 	prior.Value = summer
 	local picture = c.one(c.one(plan.stage, hall:GetFullName()), relief.name)
-	local piece = c.parts(c.one(picture, Figures.titles[2]), "Fold")[1]
+	local piece = c.parts(c.one(picture, Figures.titles[3]), "Fold")[1]
 	piece.CanQuery = true
 	assert(not pcall(plan.install, backup), "accepted queryable relief")
 	piece.CanQuery = false
@@ -380,6 +611,7 @@ local function check(
 	end
 	local work = c.one(hall, relief.name)
 	verify(backup, work, n)
+	layers(n, c, hall, work, operations)
 	compare(c.one(c.one(root, survey.names.art), relief.name), work, tol)
 	landing(root, n, c, modules, c.one(c.one(root, survey.names.art), relief.name))
 	pictures(c, hall, work, art.seasons, n)
@@ -387,6 +619,9 @@ local function check(
 	local inlay = c.one(c.one(c.one(hall, Figures.titles[2]), Figures.names.portrait), Figures.names.inlay)
 	assert(#c.parts(inlay, "Fillet") == 139, "unexpected Concert cuts")
 	assert(not pcall(api.prepare, old, plan.after), "accepted duplicate relief")
+	backup.Parent = nil
+	exchange(old, n, modules, compare, operations, work, parts, figure)
+	backup.Parent = Mock.ServerStorage
 	backup:SetAttribute("State", "Restoring")
 	work.Parent = c.one(c.one(backup, "Replacement"), hall.Name)
 	assert(api.restore(old, backup) == before and not pcall(api.restore, old, backup), "resume interrupted restore")

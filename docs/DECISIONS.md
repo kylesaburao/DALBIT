@@ -189,7 +189,7 @@ for furniture, including sheet 02 for the screened bar entrances.
   Separate the library from the ring with freestanding partitions
   inside the room, leaving an open entrance and paths to the seats
   and stairs. These choices amend Q56.
-- **Items 71–72.** Darken only the translucent pool enclosure. Float
+- **Items 71–72.** Darken the translucent pool enclosure. Float
   swimmers and loose objects in the lap pool alone. Use native water
   only if the fitted liner can contain it. Preserve the deck, steps,
   other baths and all unrelated terrain.
@@ -296,6 +296,15 @@ for furniture, including sheet 02 for the screened bar entrances.
   in oak, including the short glazed return. Retire the automatic
   door and its hardware, markers and threshold. Keep the passage
   around the end, the dining doors and the exterior window coverage.
+- **Item 109.** Extend the pool tint to the gym wall and its sliding
+  entrance. Retain the glazing stops, frames, drive and room lights.
+- **Item 110.** Centre the entire fireplace on the window sofa at
+  the open edge of its rug. Keep both chairs usable, the aisle clear,
+  the existing switches in reach and the OLED independent.
+- **Item 111.** Keep both cinema rows at the original floor level
+  with the original screen size and drop. Preserve the armrest
+  controls and access between the rows. This supersedes the rear
+  platform used in the item 104 sightline checks.
 - **Locks for the follow-up.** Lock the fixed study deck, guard,
   supports and architectural trim, wall panels, wet-edge courses
   and recessed housings. The free library screens, furniture, art,

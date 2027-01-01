@@ -43,13 +43,16 @@
 --     studio/build/Build/Residence93VacuumDocks.luau studio/build/Build/Residence93Service.luau \
 --     studio/build/Build/Residence93LaundrySwap.luau \
 --     studio/build/Build/Residence93CraftEast.luau studio/build/Build/Residence93CraftSouth.luau \
+--     studio/build/Build/Residence93PoseJournal.luau \
 --     studio/build/Build/Residence93SeatKeys.luau \
+--     studio/build/Build/Residence93Theatre.luau \
 --     studio/build/Build/Residence93CraftSpa.luau studio/build/Build/Residence93CraftGallery.luau \
 --     studio/build/Build/Residence93Craft.luau studio/build/Build/Residence93HallRiver.luau \
 --     studio/build/Build/Residence93HallArt.luau studio/build/Build/Residence93ShoeBench.luau \
 --     studio/build/Build/Residence93PoolSeats.luau \
 --     studio/build/Build/Residence93PoolEdge.luau \
 --     studio/build/Build/Residence93HallSwap.luau studio/build/Build/Residence93BedroomSwap.luau \
+--     studio/build/Build/Residence93HearthMove.luau \
 --     studio/build/Build/Residence93NightLights.luau \
 --     studio/build/Build/Residence93SalonSwap.luau \
 --     studio/build/Build/Residence.luau
@@ -179,7 +182,9 @@ for index, name in
 		"Residence93LaundrySwap",
 		"Residence93CraftEast",
 		"Residence93CraftSouth",
+		"Residence93PoseJournal",
 		"Residence93SeatKeys",
+		"Residence93Theatre",
 		"Residence93CraftSpa",
 		"Residence93CraftGallery",
 		"Residence93Craft",
@@ -190,6 +195,7 @@ for index, name in
 		"Residence93PoolEdge",
 		"Residence93HallSwap",
 		"Residence93BedroomSwap",
+		"Residence93HearthMove",
 		"Residence93NightLights",
 		"Residence93SalonSwap",
 		"Residence",
