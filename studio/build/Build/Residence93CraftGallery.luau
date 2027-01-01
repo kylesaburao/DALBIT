@@ -37,6 +37,7 @@ local NAME = table.freeze({
 	stamp = "Eclipse",
 	bowl = "RootBowl",
 	balcony = "Balcony",
+	bench = "Bench",
 	stile = "Stile",
 })
 type Hosts = C.Hosts
@@ -620,7 +621,7 @@ local function build(parent: Instance, hosts: Hosts)
 	end
 	local hall = C.one(art, Art.promenade)
 	for _, bay in hall:GetChildren() do
-		if bay.Name == "Bench" then
+		if bay.Name == NAME.bench then
 			bench(N.model(decoration, bay.Name), hosts, hall, bay)
 		end
 	end
