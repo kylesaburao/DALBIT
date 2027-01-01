@@ -37,6 +37,7 @@
 --                                    least `capSize` square (HudChips.key)
 --   HousePromptRules.layout(action, detail, room, look) -> Layout: one flush circular end, a single
 --      fixed height and up to two lines fitted independently inside the available screen width.
+--      Both left-aligned labels use column pixels from start, including room for font rounding.
 --   HousePromptRules.endsHold(same, heldMouse, endedMouse) -> boolean: whether an input ending anywhere on the screen
 --                                    ends the pill's hold: the very input that began it (`same`, a touch), or the
 --                                    primary mouse button when the hold began with it (both `heldMouse` and
@@ -48,7 +49,7 @@ export type Input = "Keyboard" | "Gamepad" | "Touch"
 export type Parent = "Attachment" | "BasePart" | "Model" | "Other"
 export type Reason = "no Attachment, BasePart or PrimaryPart to stand on" | "no cap for the input"
 export type Look = { Prompt: number, PromptGap: number, PromptPad: number, PromptText: number, Meta: number }
-export type Layout = { w: number, h: number, start: number, action: string, detail: string }
+export type Layout = { w: number, h: number, start: number, column: number, action: string, detail: string }
 
 local Input: { Keyboard: Input, Gamepad: Input, Touch: Input } = table.freeze({
 	Keyboard = "Keyboard" :: Input,
@@ -145,10 +146,15 @@ function HousePromptRules.layout(action: string, detail: string, room: number, l
 	local width = HudFontMetrics.width
 	local main = HudTypeRules.cut(action, available, width, look.PromptText)
 	local sub = HudTypeRules.cut(detail, available, width, look.Meta)
+	local box = math.max(HudTypeRules.box(main, look.PromptText, width), HudTypeRules.box(sub, look.Meta, width))
 	return {
-		w = fixed + math.max(HudTypeRules.box(main, look.PromptText, width), HudTypeRules.box(sub, look.Meta, width)),
+		w = fixed + box,
 		h = look.Prompt,
 		start = start,
+		-- At sizes interpolated from font metrics, native advances can run
+		-- wider than the estimate. Keep the cut and hit target unchanged,
+		-- letting the labels extend into the pad up to the cap's own gap.
+		column = box + math.max(0, look.PromptPad - look.PromptGap),
 		action = main,
 		detail = sub,
 	}

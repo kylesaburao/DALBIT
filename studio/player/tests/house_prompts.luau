@@ -6,6 +6,10 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/house_prompts.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local HousePromptRules = require("../client/HousePromptRules")
+local Font = require("../client/HudFontMetrics")
+local TypeRules = require("../client/HudTypeRules")
+local Residence = require("../../services/ReplicatedStorage/DalbitShared/Residence93Rules")
+local Names = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names")
 local KitArg = require("./kit_arg")
 local ScreenMatrix = require("./screen_matrix")
 
@@ -134,16 +138,21 @@ test("endsHold: the input that began the hold ends it, wherever it is released",
 	eq(HousePromptRules.endsHold(false, false, true), false, "the mouse while a touch holds")
 end)
 
+local function promptLook(phone: boolean): HousePromptRules.Look
+	local D = Kit.Display
+	return {
+		Prompt = if phone then D.ScreenCompactPrompt else D.ScreenPrompt,
+		PromptText = if phone then D.ScreenCompactPromptText else D.ScreenPromptText,
+		PromptPad = if phone then D.ScreenCompactPromptPad else D.ScreenPromptPad,
+		PromptGap = D.ScreenPromptGap,
+		Meta = if phone then D.ScreenCompactMeta else D.ScreenMeta,
+	}
+end
+
 test("a flush key and fixed height through new words, long details and their removal", function()
 	local D = Kit.Display
 	for _, screen in ScreenMatrix.Screens do
-		local look = {
-			Prompt = if screen.phone then D.ScreenCompactPrompt else D.ScreenPrompt,
-			PromptText = if screen.phone then D.ScreenCompactPromptText else D.ScreenPromptText,
-			PromptPad = if screen.phone then D.ScreenCompactPromptPad else D.ScreenPromptPad,
-			PromptGap = D.ScreenPromptGap,
-			Meta = if screen.phone then D.ScreenCompactMeta else D.ScreenMeta,
-		}
+		local look = promptLook(screen.phone)
 		local single = HousePromptRules.layout("MENU", "", screen.w, look)
 		local long = string.rep("TABLE ", screen.w)
 		local pair = HousePromptRules.layout("MENU", long, screen.w, look)
@@ -155,6 +164,44 @@ test("a flush key and fixed height through new words, long details and their rem
 		eq(pair.action, single.action, screen.name .. " preserve action")
 		assert(pair.w <= screen.w and changed.w <= screen.w, screen.name)
 		assert(pair.detail ~= "" and changed.action ~= "", screen.name)
+		for _, row in { single, pair, changed } do
+			assert(row.start + row.column <= row.w - look.PromptGap, screen.name .. " end padding")
+			assert(row.column > TypeRules.box(row.action, look.PromptText, Font.width), screen.name .. " action")
+			assert(row.column > TypeRules.box(row.detail, look.Meta, Font.width), screen.name .. " detail")
+		end
+	end
+end)
+
+test("bedroom controls fit the measured text without changing the pill or caption", function()
+	local state = Residence.room(Names.Room.Suite02)
+	local brightness = Residence.label(state, Names.Control.Brightness)
+	eq(brightness, "BRIGHTNESS", "full caption")
+	local words = { "SLEEP", "SIT UP", "LEAN CLOSER", "LEAN AWAY", "LIE DOWN", "SOAK", "RECLINE" }
+	for _, control: Names.Control in Residence.Kinds.control do
+		local room = Residence.room(Names.Room.Suite02)
+		local seen: { [string]: boolean } = {}
+		local word = Residence.label(room, control)
+		while not seen[word] do
+			seen[word] = true
+			table.insert(words, word)
+			Residence.control(room, control)
+			word = Residence.label(room, control)
+		end
+	end
+	for _, screen in ScreenMatrix.Screens do
+		local look = promptLook(screen.phone)
+		-- Suite 02 settled TextBounds.X and outer billboard widths measured in Play.
+		local measured = if screen.phone then 80 else 85
+		local pill = HousePromptRules.layout(brightness, "", screen.w, look)
+		eq(pill.w, if screen.phone then 153 else 168, screen.name .. " width")
+		assert(pill.column >= TypeRules.boxOf(measured), screen.name .. " measured BRIGHTNESS")
+		for _, word in words do
+			local row = HousePromptRules.layout(word, "", screen.w, look)
+			eq(row.action, word, screen.name .. " action")
+			local box = TypeRules.box(word, look.PromptText, Font.width)
+			eq(row.w, row.start + box + look.PromptPad, screen.name .. " hit target")
+			assert(row.column > box and row.start + row.column <= row.w - look.PromptGap, word)
+		end
 	end
 end)
 

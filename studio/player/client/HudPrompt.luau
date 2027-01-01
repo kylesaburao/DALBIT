@@ -71,10 +71,9 @@ local function Prompt(scope: HudProps.Scope, billboard: BillboardGui): Handle
 		compact:set(small)
 		local style = HudLook.screen(small)
 		local row = Rules.layout(HudText.upper(words), HudText.upper(detail), room, style)
-		local column = row.w - row.start - style.PromptPad
 		local height = if row.detail == "" then row.h else row.h / 2
 		action.Position = UDim2.fromOffset(row.start, 0)
-		action.Size = UDim2.fromOffset(column, height)
+		action.Size = UDim2.fromOffset(row.column, height)
 		sub.Position = UDim2.fromOffset(row.start, height)
 		sub.Size = action.Size
 		sub.Visible = row.detail ~= ""
