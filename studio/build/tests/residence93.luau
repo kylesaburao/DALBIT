@@ -32,7 +32,11 @@
 --     studio/build/Build/Residence93EastGarden.luau studio/build/Build/Residence93EastLibrary.luau \
 --     studio/build/Build/Residence93East.luau studio/build/Build/Residence93FitoutSwap.luau \
 --     studio/build/Build/Residence93Exhibition.luau studio/build/Build/Residence93Fitout.luau \
---     studio/build/Build/Residence93Receiving.luau studio/build/Build/Residence.luau
+--     studio/build/Build/Residence93Receiving.luau studio/build/BuildingFrame.luau studio/build/Build/OnFrame.luau \
+--     studio/build/Build/Residence93CraftKit.luau studio/build/Build/Residence93CraftSuites.luau \
+--     studio/build/Build/Residence93CraftEast.luau studio/build/Build/Residence93CraftSouth.luau \
+--     studio/build/Build/Residence93CraftSpa.luau studio/build/Build/Residence93CraftGallery.luau \
+--     studio/build/Build/Residence93Craft.luau studio/build/Build/Residence.luau
 
 -- Build every owner together in construction coordinates.
 local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc = ...
@@ -41,6 +45,7 @@ local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc,
 local Form, operations = require("./residence_form_fixture").load(formSrc, N)
 local modules: { [string]: unknown } = {
 	["../Kit"] = Kit,
+	["../BuildNames"] = require("../BuildNames"),
 	["../Snapshot"] = require("../Snapshot"),
 	Kit = Kit,
 	BuildNames = require("../BuildNames"),
@@ -134,6 +139,15 @@ for index, name in
 		"Residence93Exhibition",
 		"Residence93Fitout",
 		"Residence93Receiving",
+		"../BuildingFrame",
+		"OnFrame",
+		"Residence93CraftKit",
+		"Residence93CraftSuites",
+		"Residence93CraftEast",
+		"Residence93CraftSouth",
+		"Residence93CraftSpa",
+		"Residence93CraftGallery",
+		"Residence93Craft",
 		"Residence",
 	}
 do
@@ -249,7 +263,7 @@ local before = require("../Snapshot").take(insert)
 local preview = receiving.build(detached)
 assert(insert:IsA("Model") and insert.Parent == root and preview.Parent == detached, "independent trim")
 assert(before == require("../Snapshot").take(preview), "receiving detached equivalence")
-assert(#root:GetChildren() == 10 and #fitout:GetChildren() == 8, "apartment owners")
+assert(#root:GetChildren() == 11 and #fitout:GetChildren() == 8, "apartment owners")
 require("./residence93_coats").check(
 	fitout,
 	N,
@@ -265,3 +279,6 @@ require("./residence93_relief").check(
 )
 local Decor = modules.ResidenceSocialDecor :: typeof(require("../Build/ResidenceSocialDecor"))
 require("./residence93_fit").run(root, N, Decor.rugTop)
+env.cf.lookAt, env.cf.fromMatrix = facing, frame
+require("./residence93_craft").check(root, N, modules, operations)
+env.cf.lookAt, env.cf.fromMatrix = look, matrix
