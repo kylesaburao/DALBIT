@@ -400,6 +400,69 @@ local function occupied(bath: Instance): { Bounds }
 	return solids
 end
 
+-- Project the occupied bed and both nightstands through full drawer
+-- travel. The complete footprint stays on the wall side of the jamb.
+local function standard(room: string, id: string)
+	local group = assert(suites:FindFirstChild(room), room)
+	local bed = assert(group:FindFirstChild("King"), "bed")
+	local tv = assert(group:FindFirstChild("MediaSpine"), "media wall")
+	local basin = wall("Basin" .. id)
+	local door = basin.doors[1]
+	local edge = if id == "01" then door.centre - door.width / 2 else door.centre + door.width / 2
+	local front = -math.huge
+	local clear = math.huge
+	for _, b in occupied(bed) do
+		if id == "03" then
+			clear = math.min(clear, basin.at + basin.depth / 2 - b.u1)
+			front = math.max(front, b.v1)
+		else
+			clear = math.min(clear, if id == "01" then edge - b.v1 else b.v0 - edge)
+			front = math.max(front, b.u1)
+		end
+	end
+	assert(clear > tol, room .. " lamp tables project into washroom approach")
+	assert(count(bed, Tag.Button, Names.Slide.Drawer) == 2, room .. " bedside drawers")
+	assert(count(bed, Tag.Button, Names.Control.Scene) == 2, room .. " bedside scenes")
+	assert(count(bed, Tag.Button, Names.Control.Brightness) == 2, room .. " bedside dimmers")
+	local back = fittedPart(bed, "Backboard")
+	for _, seat in bed:GetChildren() do
+		if not seat:IsA("Seat") then
+			continue
+		end
+		local behind = seat.CFrame:PointToObjectSpace(back.Position).Z - back.Size.Z / 2
+		assert(behind > Kit.Plan.AVATAR_H / 2, room .. " headboard clearance")
+		local keys = 0
+		for _, key in bed:GetDescendants() do
+			if
+				key:IsA("BasePart")
+				and key.Name == "Touch"
+				and (key.Position - seat.Position).Magnitude <= Kit.Seats.Distance
+			then
+				keys += 1
+			end
+		end
+		assert(keys >= 2, room .. " reachable bedside keys")
+	end
+	local passage = math.huge
+	if id == "04" then
+		local bench = assert(group:FindFirstChild("Bench"), "foot bench")
+		for _, b in occupied(bench) do
+			assert(box(b.p).u0 >= front - tol, "foot bench touches the king")
+			passage = math.min(passage, basin.at - basin.depth / 2 - b.u1)
+		end
+	else
+		for _, b in occupied(tv) do
+			passage = math.min(passage, (if id == "03" then b.v0 else b.u0) - front)
+		end
+	end
+	assert(passage >= width - tol, room .. " foot turn " .. passage)
+	print("PASS", room, "washroom setback", clear, "foot turn", passage)
+end
+standard(Room.Suite01, "01")
+standard(Room.Suite02, "02")
+standard(Room.Suite03, "03")
+standard(Room.Suite04, "04")
+
 local function towelRoute(bath: Instance)
 	local entry, screen, side = wall(FIXTURE.entry), wall(FIXTURE.screen), wall("PrimaryEast")
 	local opening = entry.doors[1]

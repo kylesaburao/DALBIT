@@ -170,7 +170,7 @@ local function bronze(parent: Instance)
 	Decor.rug(m, u + 1.01, v, 0, 4.51, 4.14, P.CharcoalWool, P.OatmealLinen)
 	S.bed(m, u, v, -90, KING, DEPTH, BRONZE)
 	-- A shallow bench at the foot of the king leaves the turn around the bath clear.
-	A.bench(m, u + 1.43, v, -90, 1.64, 0.51, 2, P.CognacLeather)
+	A.bench(m, u + 1.39, v, -90, 1.64, 0.45, 2, P.CognacLeather)
 	S.television(m, room, -22.06, v, 90, 2.41, P.Fin)
 	S.desk(m, room, -27.55, 37.33, -90, 2.72, 0.79, P.Walnut)
 	A.chair(m, -24.64, 43.44, -23, 1.29, 1.07, P.CharcoalWool)
