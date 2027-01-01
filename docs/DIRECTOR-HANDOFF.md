@@ -2,6 +2,14 @@
 
 ## Private Residence 1, 1 January 2027
 
+### Manual door opening
+
+**Open — Brief 93, items 96 and 106.** The owner reported “open manual door looks janky. It jump animates to full speed instead of having some sort of animation tween or ramp”
+
+In the next Play session, use the Open prompt on a fully closed private
+door. Watch the first movement. The door should accelerate smoothly from
+rest to its normal travel speed. The cause has not been verified.
+
 ### Apartment door audio
 
 **Open — Brief 93, item 65.** The owner reported “FYI I don't hear any sound effects from doors?”

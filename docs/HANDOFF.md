@@ -16,6 +16,10 @@ place's `Workspace.README`.
 
 ## Current state
 
+- **Open issue — [manual door opening](DIRECTOR-HANDOFF.md#manual-door-opening).**
+  The owner reports that doors jump straight to full speed when opened
+  with the prompt. They should ease into motion.
+
 - **Open issue — apartment door sounds (Brief 93, item 65).** The owner
   reported no audible effects from doors. See the [next Play check](DIRECTOR-HANDOFF.md#apartment-door-audio).
 
