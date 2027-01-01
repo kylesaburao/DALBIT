@@ -94,7 +94,8 @@ export type Bank = {
 -- a car: LiftBuild's record's pieces, and its bank, doors (floor -> its landing door), shaft, state (its Cars.<car>
 -- Configuration), shown (the state attributes as last set), at (the floor it stands at), landing (floor -> its
 -- landing's leaves there), lit (its panel's buttons as last lit), fixtures (what LiftBuild built under its model),
--- loads, arrival and focus (Lifts' loadRide), boarded (RideStart's players), npcs (the Scan's), doorSince
+-- loads, arrival, focus and rideCab (LiftCars.loadRide, the residence ride's destination Cab until moveTo),
+-- boarded (RideStart's players), npcs (the Scan's), doorSince
 -- (Lifts.doorBlocks' memory) and glide (a moving car's ride: its model's pivot at the start and the end, RideStart to
 -- RideEnd)
 export type Car = {
@@ -118,6 +119,7 @@ export type Car = {
 	loads: number,
 	arrival: Wait?,
 	focus: Focus?,
+	rideCab: CFrame?,
 	boarded: { [Model]: CFrame }?,
 	npcs: boolean,
 	doorSince: { [Model]: number },
@@ -250,6 +252,7 @@ local function carRecord(setup: CarSetup, bank: Bank, states: Folder): Car
 		loads = 0,
 		arrival = nil,
 		focus = nil,
+		rideCab = nil,
 		boarded = nil,
 		npcs = false,
 		doorSince = {},

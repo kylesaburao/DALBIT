@@ -1,16 +1,15 @@
 --!strict
--- The ride's rumble on each client (a part of LiftClient, over LiftWorld). While the player's car is Riding and their
--- character is alive, unless the car is a moving one (its Kind Config's Moving: its glide is the ride's feel), the camera takes the ride's jolt, rumble and settle (ReplicatedStorage.DalbitLifts.Rumble, from
--- the car's RideT0 and RideDuration): bound to the render step just after the camera's update, laid on its fresh CFrame
--- each frame, and taken back off just before the next update, so the camera's own control and zoom never see it and it
--- never accumulates. Unbound, with the offset taken off, as soon as the ride ends, the player leaves the car (the HUD
--- hides), or the character dies or respawns; never with reduce motion on.
+-- LiftClient's passenger view. On a residence ride the server moves the car and the rider between landing frames.
+-- RideCab gives the destination Cab pose. Follow the physical move even if the Riding flag clears first. At that
+-- render step carry the current view and focus once, before the normal camera processes input and occlusion.
+-- Nothing is restored on exit. Reduced motion keeps this transfer and the moving park lift remains LiftGlide's.
 --
---   LiftRide.new(world) -> Ride   ride.step(still): each frame, the rumble bound while the player rides (world.riding)
---       and still is false, else unbound
--- State: whether the rumble is bound, the offset laid on and the camera it is on, and the character's death watch, held
---   in the Ride it was made for and written only here. The character watches are the session's (world.own); the death
---   watch is the character's, let go as it leaves.
+-- Other stationary rides have a jolt, rumble and settle unless reduce motion is on. The offset goes on after
+-- the camera's update and comes off before the next so the controls never see it and it never accumulates.
+--   LiftRide.new(world) -> Ride   ride.step(still): select the ride effect while aboard
+--       ride.destroy(): release the session's render steps, offset and death watch
+-- State: the ride owns the pending Cab transfer, rumble and character's death watch. Character changes are
+-- watched through world.own.
 -- Types: Ride.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftRide. Mirror of studio/lifts/client/LiftRide.luau in the project
 -- folder.
@@ -19,17 +18,24 @@ local RunService = game:GetService("RunService")
 local N = require("./LiftNames")
 local Rumble = require("./Rumble")
 local LiftWorld = require("./LiftWorld")
+local Interior = require("../DalbitSky/Interior")
 
 local ATTR, CONFIG = N.Attr, N.Config
 
 local LiftRide = {}
 
-export type Ride = { step: (still: boolean) -> () }
+export type Ride = { step: (still: boolean) -> (), destroy: () -> () }
 type World = LiftWorld.World
 
--- the rumble's state: bound (shaking), the offset laid on (applied) and the camera it is on (shaken), the character's
--- death watch (died)
-type Shake = { shaking: boolean, applied: CFrame, shaken: Camera?, died: RBXScriptConnection? }
+-- The rumble and its offset, the rider's death watch and the car being followed or awaiting its Cab.
+type View = {
+	shaking: boolean,
+	applied: CFrame,
+	shaken: Camera?,
+	died: RBXScriptConnection?,
+	carrying: Instance?,
+	missing: Instance?,
+}
 
 -- Rumble's values (Kit.Lifts.Rumble and RideFar), read from Config by name
 local function paramsOf(w: World): Rumble.Params
@@ -52,93 +58,159 @@ local function paramsOf(w: World): Rumble.Params
 end
 
 -- takes the offset back off the camera it was laid on
-local function undo(sh: Shake)
-	local shaken = sh.shaken
-	if shaken ~= nil and sh.applied ~= CFrame.identity then
-		shaken.CFrame *= sh.applied:Inverse()
+local function undo(view: View)
+	local shaken = view.shaken
+	if shaken ~= nil and view.applied ~= CFrame.identity then
+		shaken.CFrame *= view.applied:Inverse()
 	end
-	sh.applied, sh.shaken = CFrame.identity, nil
+	view.applied, view.shaken = CFrame.identity, nil
 end
 
-local function stop(sh: Shake)
-	if sh.shaking then
-		sh.shaking = false
+local function stopShake(view: View)
+	if view.shaking then
+		view.shaking = false
 		RunService:UnbindFromRenderStep(N.Bind.Undo)
 		RunService:UnbindFromRenderStep(N.Bind.Shake)
 	end
-	undo(sh)
+	undo(view)
 end
 
-local function start(w: World, sh: Shake, params: Rumble.Params)
-	if sh.shaking then
+local function release(view: View)
+	if view.carrying ~= nil then
+		view.carrying = nil
+		RunService:UnbindFromRenderStep(N.Bind.Carry)
+	end
+end
+
+local function stop(view: View)
+	release(view)
+	stopShake(view)
+end
+
+local function inside(frame: CFrame, size: Vector3, point: Vector3): boolean
+	return Interior.inside(point, frame.Position, frame.RightVector, frame.UpVector, frame.LookVector, size)
+end
+
+-- A client's physics and model updates can land in either order. Complete only the missing half of the server's
+-- rigid move, at the first frame one of the two has arrived. Never apply it twice or move an unrelated body.
+local function carry(w: World, view: View, s: Instance, humanoid: Humanoid, target: CFrame)
+	if view.carrying == s then
 		return
 	end
-	sh.shaking = true
+	local model = LiftWorld.carModel(w, s)
+	local cab = if model ~= nil then model.PrimaryPart else nil
+	if model == nil or cab == nil then
+		if view.missing ~= s then
+			view.missing = s
+			warn("LiftRide: waiting for the Cab of " .. s.Name)
+		end
+		return
+	end
+	view.missing = nil
+	local character = w.player.Character
+	local root = humanoid.RootPart
+	local from = cab.CFrame
+	if character == nil or root == nil or inside(target, cab.Size, from.Position) then
+		return
+	end
+	view.carrying = s
+	RunService:BindToRenderStep(N.Bind.Carry, Enum.RenderPriority.Camera.Value - 1, function()
+		if w.aboard() ~= s or w.player.Character ~= character or humanoid.Health <= 0 or humanoid.RootPart ~= root then
+			release(view)
+			return
+		end
+		local to = cab.CFrame
+		if to == from and math.abs(target.Position.Y - root.Position.Y) > cab.Size.Y / 2 then
+			return
+		end
+		local arrived = inside(target, cab.Size, root.Position)
+		if to == from and not arrived then
+			return
+		end
+		release(view)
+		if to == from then
+			to = target
+			model:PivotTo(to * from:ToObjectSpace(model:GetPivot()))
+		elseif not inside(target, cab.Size, to.Position) then
+			warn("LiftRide: " .. s.Name .. " moved off its route")
+			return
+		elseif not arrived and inside(from, cab.Size, root.Position) then
+			character:PivotTo(to * from:ToObjectSpace(character:GetPivot()))
+		end
+		local camera = workspace.CurrentCamera
+		if camera ~= nil and camera.CameraType ~= Enum.CameraType.Scriptable and camera.CameraSubject == humanoid then
+			camera.CFrame = to * from:ToObjectSpace(camera.CFrame)
+			camera.Focus = to * from:ToObjectSpace(camera.Focus)
+		end
+	end)
+end
+
+local function start(w: World, view: View, params: Rumble.Params)
+	if view.shaking then
+		return
+	end
+	view.shaking = true
 	-- before the camera's update: last frame's offset off, so the camera works from its own CFrame
 	RunService:BindToRenderStep(N.Bind.Undo, Enum.RenderPriority.Camera.Value - 1, function()
-		undo(sh)
+		undo(view)
 	end)
 	-- after it: this frame's offset on, at the ride's time on the server clock
 	RunService:BindToRenderStep(N.Bind.Shake, Enum.RenderPriority.Camera.Value + 1, function()
 		local s = w.riding()
 		local camera = workspace.CurrentCamera
 		if s == nil or camera == nil then
-			stop(sh)
+			stop(view)
 			return
 		end
 		local t0, d = w.attr(s, ATTR.RideT0), w.attr(s, ATTR.RideDuration)
 		if t0 ~= nil and d ~= nil then
 			local x, y, roll = Rumble.at(workspace:GetServerTimeNow() - t0, d, params)
-			sh.applied, sh.shaken = CFrame.new(x, y, 0) * CFrame.Angles(0, 0, roll), camera
-			camera.CFrame *= sh.applied
+			view.applied, view.shaken = CFrame.new(x, y, 0) * CFrame.Angles(0, 0, roll), camera
+			camera.CFrame *= view.applied
 		end
 	end)
 end
 
 -- the death watch let go
-local function forgetDeath(sh: Shake)
-	local died = sh.died
+local function forgetDeath(view: View)
+	local died = view.died
 	if died ~= nil then
 		died:Disconnect()
-		sh.died = nil
-	end
-end
-
--- a death, a departing character or a new one takes the rumble off at once
-local function watchCharacters(w: World, sh: Shake)
-	local player = w.player
-	local function watchCharacter(character: Model)
-		stop(sh)
-		forgetDeath(sh)
-		local humanoid = character:WaitForChild(N.Class.Humanoid) :: Humanoid
-		sh.died = humanoid.Died:Connect(function()
-			stop(sh)
-		end)
-	end
-	w.own(player.CharacterAdded:Connect(watchCharacter))
-	w.own(player.CharacterRemoving:Connect(function()
-		forgetDeath(sh)
-		stop(sh)
-	end))
-	if player.Character ~= nil then
-		task.spawn(watchCharacter, player.Character)
+		view.died = nil
 	end
 end
 
 function LiftRide.new(w: World): Ride
 	local params = paramsOf(w)
 	local moving = w.cfg(CONFIG.Moving)
-	local sh: Shake = { shaking = false, applied = CFrame.identity, shaken = nil, died = nil }
-	watchCharacters(w, sh)
+	local view: View =
+		{ shaking = false, applied = CFrame.identity, shaken = nil, died = nil, carrying = nil, missing = nil }
+	local function reset()
+		stop(view)
+		forgetDeath(view)
+	end
+	w.own(w.player.CharacterAdded:Connect(reset))
+	w.own(w.player.CharacterRemoving:Connect(reset))
 	return {
 		step = function(still: boolean)
-			local s = w.riding()
-			if s ~= nil and not still and w.attr(s, ATTR.Kind) ~= moving then
-				start(w, sh, params)
+			local s, humanoid = w.riding()
+			if humanoid ~= nil and view.died == nil then
+				view.died = humanoid.Died:Connect(reset)
+			end
+			if view.carrying ~= nil and w.aboard() ~= view.carrying then
+				release(view)
+			end
+			local target = if s ~= nil then w.attr(s, ATTR.RideCab) else nil
+			if s ~= nil and target ~= nil and humanoid ~= nil then
+				stopShake(view)
+				carry(w, view, s, humanoid, target)
+			elseif s ~= nil and not still and view.carrying == nil and w.attr(s, ATTR.Kind) ~= moving then
+				start(w, view, params)
 			else
-				stop(sh)
+				stopShake(view)
 			end
 		end,
+		destroy = reset,
 	}
 end
 

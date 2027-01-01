@@ -46,13 +46,11 @@ end
 
 -- the car of state s as its ride starts: its Cab and the Cab's offset from the model's pivot; or nil
 local function begin(w: World, cars: Cars, s: Instance, to: CFrame): Ride?
-	local folder = workspace:FindFirstChild(w.cfg(CONFIG.Folder))
-	local found = if folder ~= nil then folder:FindFirstChild(s.Name) else nil
-	if found == nil or not found:IsA(N.Class.Model) then
+	local model = LiftWorld.carModel(w, s)
+	if model == nil then
 		skip(cars, s.Name, "no car model")
 		return nil
 	end
-	local model = found :: Model
 	local cab = model.PrimaryPart
 	if cab == nil then
 		skip(cars, s.Name, "no Cab")

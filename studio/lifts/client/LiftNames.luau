@@ -20,7 +20,7 @@
 --   LiftNames.Part.<p>     -- the parts and GUI objects LiftBuild makes (decor and fittings included)
 --   LiftNames.Look.<k>     -- Kit.Display's entries the client reads from ReplicatedStorage.DalbitDisplay
 --   LiftNames.Role.<r>, LiftNames.Size.<s>  -- HudText's text roles and sizes the HUD uses
---   LiftNames.Bind.<b>     -- the rumble's render step bindings
+--   LiftNames.Bind.<b>     -- the passenger view's render step bindings
 --   LiftNames.Kit.<k>      -- Kit keys the build passes by name (Kit.light's)
 --   LiftNames.Type.<t>     -- value types an attribute is tested for (typeof's names)
 --   LiftNames.Separator    -- what joins a list attribute's keys (Floors, Calls, Halls, LiftServes)
@@ -48,6 +48,8 @@ LiftNames.Module = table.freeze({
 	HudViewport = "HudViewport",
 	Display = "DalbitDisplay",
 	Shared = "DalbitShared",
+	Sky = "DalbitSky",
+	Interior = "Interior",
 	Scope = "Scope",
 	Limiter = "Limiter",
 	SayOnce = "SayOnce",
@@ -121,6 +123,7 @@ LiftNames.Attr = table.freeze({
 	RideTo = "RideTo",
 	RideT0 = "RideT0",
 	RideDuration = "RideDuration",
+	RideCab = "RideCab", -- destination Cab on a residence ride
 	Ride = "Ride",
 	Loading = "Loading",
 	DoorState = "DoorState",
@@ -363,6 +366,7 @@ LiftNames.Size = table.freeze({
 })
 
 LiftNames.Bind = table.freeze({
+	Carry = "LiftCarryView",
 	Undo = "LiftRumbleUndo",
 	Shake = "LiftRumble",
 })

@@ -26,8 +26,8 @@
 --                                            a ride the number runs from the start floor's to the destination's, and
 --                                            below the street only the ride's stops show: LiftRead.counter)
 --   halls()                                  the Halls Configuration (the lit hall calls), or nil while none is published
---   aboardName(), aboard(), riding()         the car the player's PlayerAttribute names, its state; that state while it
---                                            rides and the character is alive with a root
+--   aboardName(), aboard(), riding()         the car the player's PlayerAttribute names, its state; riding returns
+--                                            that state and the living rider's Humanoid while riding with a root
 --   calm()                                   whether the player has reduce motion on (Config's ReduceMotion attribute)
 --   look, glide, period                      Kit.Display's spacing, glide, arrow and pulse values (LiftGui.Look), and
 --                                            the arrow's ArrowGlide and ArrowPeriod
@@ -42,6 +42,7 @@
 --                                            now and as each arrives, removed(part) as each leaves (after the set has
 --                                            dropped it); either may be nil. Called from the tag watch's connections,
 --                                            which are the session's, so a follower holds no connection of its own
+--   LiftWorld.carModel(w, s)                 the car model for a state, if available on this client
 -- Types: World, Own, Follower.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftWorld. Mirror of studio/lifts/client/LiftWorld.luau in the project
 -- folder.
@@ -85,7 +86,7 @@ export type World = {
 	halls: () -> Instance?,
 	aboardName: () -> string?,
 	aboard: () -> Instance?,
-	riding: () -> Instance?,
+	riding: () -> (Instance?, Humanoid?),
 	calm: () -> boolean,
 	look: LiftGui.Look,
 	glide: number,
@@ -100,6 +101,12 @@ export type World = {
 }
 
 local NO_TEXT = ""
+
+function LiftWorld.carModel(w: World, s: Instance): Model?
+	local folder = workspace:FindFirstChild(w.cfg(CONFIG.Folder))
+	local found = if folder ~= nil then folder:FindFirstChild(s.Name) else nil
+	return if found ~= nil and found:IsA(N.Class.Model) then found :: Model else nil
+end
 
 -- tag's parts kept in into (part -> value(part)) as they stream in and out, each arrival and leaving told to hooks (the
 -- set's followers); each connection the session's
@@ -278,7 +285,7 @@ local function shownOf(
 end
 
 -- car state s while it rides and player's character is alive with a root, else nil
-local function ridingOf(s: Instance?, player: Player): Instance?
+local function ridingOf(s: Instance?, player: Player): (Instance?, Humanoid?)
 	local character = player.Character
 	local humanoid = if character ~= nil then character:FindFirstChildOfClass(N.Class.Humanoid) :: Humanoid? else nil
 	if
@@ -288,9 +295,9 @@ local function ridingOf(s: Instance?, player: Player): Instance?
 		and humanoid.Health > 0
 		and (humanoid.RootPart :: BasePart?) ~= nil
 	then
-		return s
+		return s, humanoid
 	end
-	return nil
+	return nil, nil
 end
 
 -- folder's child named name, looked up again after each ChildAdded until it is there (no timeout and no warning:
@@ -464,7 +471,7 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 		end,
 		aboardName = aboardName,
 		aboard = aboard,
-		riding = function(): Instance?
+		riding = function(): (Instance?, Humanoid?)
 			return ridingOf(aboard(), player)
 		end,
 		calm = function(): boolean

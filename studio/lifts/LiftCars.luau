@@ -14,7 +14,8 @@
 --   LiftCars.exitsAt(car, floor, n) -> { CFrame }   n places in front of car's landing door on floor, facing out
 --   LiftCars.stepOutAt(car, floor, k, n) -> { Vector3 }   guest k's (of n) straight step out of car at floor
 --   LiftCars.setOut(S, car, floor)          every player in car's Cab set out in front of its doors on floor
---   LiftCars.loadRide(S, car, to, duration, riders)   the ride starting now: its arrival wait and destination focus
+--   LiftCars.loadRide(S, car, to, duration, riders)   the ride starting now: its arrival wait, focus and, on a
+--                                                    residence ride, the Cab pose the client carries the view to
 --   LiftCars.unfocus(car, player?)          the ride's destination focus taken off player, or off every player
 --   LiftCars.arrive(S, car)                 car's arrival wait stepped (each Heartbeat and on a Loaded)
 --   LiftCars.rescue(S, player)              the void net for a player in no Cab
@@ -150,6 +151,7 @@ local function moveTo(S: Runtime, car: Car, floor: string)
 		end
 	end
 	car.boarded = nil
+	car.rideCab = nil
 	for model, root in riders do
 		local player = Players:GetPlayerFromCharacter(model)
 		if player ~= nil then
@@ -231,7 +233,8 @@ end
 -- on no more (arrive). A later ride's wait replaces an earlier one's
 local function loadRide(S: Runtime, car: Car, to: string, duration: number, riders: { [Model]: BasePart })
 	local landings = car.bank.landings
-	local destination = carry(landings[car.at], landings[to], car.cab.CFrame).Position
+	local destination = carry(landings[car.at], landings[to], car.cab.CFrame)
+	car.rideCab = if car.at == L.Residence or to == L.Residence then destination else nil
 	car.loads += 1
 	local wait: Wait = { ride = car.loads, players = {}, settling = carriesCargo(car), settleAt = nil }
 	local landing = car.landing[to]
@@ -249,7 +252,13 @@ local function loadRide(S: Runtime, car: Car, to: string, duration: number, ride
 					warn("Lifts: AddReplicationFocus failed for " .. player.Name .. ": " .. tostring(err))
 				end
 			end
-			task.spawn(pcall, player.RequestStreamAroundAsync, player, destination, duration + L.ArrivalLoadMax)
+			task.spawn(
+				pcall,
+				player.RequestStreamAroundAsync,
+				player,
+				destination.Position,
+				duration + L.ArrivalLoadMax
+			)
 		else
 			wait.settling = true
 		end

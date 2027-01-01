@@ -159,7 +159,8 @@
 --     Kit.Display).
 --   Cars.<car> (Configuration per car): Bank; Kind (Kit.Lifts.Kind's); GlideSoft (a moving car's); Number (its car number, Kit.Lifts.Numbers); Floors (its bank's floors,
 --     lowest first, comma-separated: the HUD's floor buttons); Floor (where it stands; a ride's start floor while
---     riding), Dir (1, -1, 0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); GlideFrom, GlideTo (a
+--     riding), Dir (1, -1, 0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only), RideCab (the destination
+--     Cab CFrame on rides to or from the residence, independent of the loading wait); GlideFrom, GlideTo (a
 --     moving car's pivots at the ride's ends, CFrames, riding only); Ride (the ride's number,
 --     from its start while its arrival waits: loadRide); Loading (landed, the doors shut till the ride's arrival is
 --     ready); DoorState (Closed, Opening, Open, Closing),

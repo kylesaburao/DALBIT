@@ -5426,7 +5426,7 @@ Counts          Context with the garden 27,088 parts in MOONLIGHT, 20,015
 22. THE LIFTS (phase 5o; docs/detail-notes/5o/lifts.md)
 ------------------------------------------------------
 Two banks of three passenger cars serve the available house lobbies at
-G, 150, 151 and 152 (section 25). The kitchen's stainless freight car
+G, 150, 151, 152 and 167 (section 25). The kitchen's stainless freight car
 serves only 150 and 151. Anyone may ride it. At 152 change on foot to
 the separate walk-to-racks shuttle or use the public stair (section 36).
 Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
@@ -5436,7 +5436,7 @@ Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 service car), LiftServer (calls Lifts.start).
                 ReplicatedStorage.DalbitLifts: LiftClient (RunContext
                 Client: the doors' slide, the displays, the HUD, the
-                camera rumble while riding), Rumble (the rumble's pure
+                passenger view and ride rumble), Rumble (the rumble's pure
                 curve: a jolt, a rumble scaled by the ride's length, a
                 settle) and LiftGui (the HUD's pure layout and glyphs'
                 bars, the one lift arrow (LiftGui.triangle and draw) and
@@ -5613,9 +5613,17 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 comes during the ride opens the doors at its end. Everyone aboard rides together: a player aboard as
                 the ride started whom the server no longer sees aboard at
                 its end (a lagging client's stale position) is set at
-                their place in the cab as it started. A bank's Kind
-                (Kit.Lifts.Kind, the car state's Kind) is Teleport, the
-                ride above, or Moving (the park lift alone): the car
+                their place in the cab as it started.
+Residence view  On each ride to or from Private Residence 1, LiftRide
+                carries the current camera and focus between the two
+                Cab frames with the rider, before the camera handles
+                input. RideCab supplies the destination pose. If the car
+                and rider reach the client on different frames, LiftRide
+                places the other one on the same frame. These rides omit
+                rumble at either reduce motion setting.
+Ride kinds      A bank's Kind (Kit.Lifts.Kind, the car state's Kind) is
+                Teleport, the ride above, or Moving (the park lift
+                alone): the car
                 glides its shaft with its riders aboard, its ride's
                 length the bank's own (Park.Ride, 8 s). At RideStart the
                 server publishes the car model's pivot at each end

@@ -1,6 +1,6 @@
 --!strict
 -- The lifts on each client (phase 5o; docs/detail-notes/5o/lifts.md): the doors' slide, the landing displays and call
--- LEDs, the held strips, the car HUD, the call panels' prompts, the ride's rumble and the arrival's load, all drawn from
+-- LEDs, the held strips, the car HUD, the call panels' prompts, the passenger view and the arrival's load, all drawn from
 -- the server's attributes (ServerScriptService.DalbitLifts.Lifts' header has the contract) on the shared clock,
 -- workspace:GetServerTimeNow(). Values come from ReplicatedStorage.DalbitLifts.Config (Kit.Lifts) and the look from
 -- ReplicatedStorage.DalbitDisplay (Kit.Display).
@@ -14,15 +14,15 @@
 --                  set through this script's surface setters)
 --   LiftTravel     the car HUD while the player is aboard (its floor, door open and door close buttons)
 --   LiftPrompts    the call panels' prompts, off while the player is aboard
---   LiftRide       the camera's rumble while the player rides (not in a moving car)
+--   LiftRide       cabin-relative passenger view on residence rides, rumble on other stationary rides
 --   LiftGlide      a moving car's glide along its shaft while it rides (Glide: its soft start, cruise and soft stop)
 --   LiftLoad       the arrival's Loaded report once the destination has streamed in
 -- Each frame (RenderStepped), in order: the moving cars' glide (LiftGlide: each car's Cab, its assembly's root, so the
 -- leaves the doors then set from the Cab follow it in the same frame, and both stand placed before the physics step
 -- their riders stand on them in), the doors, the displays, the LEDs, the held strips, the HUD, the prompts, the
--- rumble and the load. A frame does only the work something changed for (world.wake, LiftWake's header): the doors,
+-- passenger view and the load. A frame does only the work something changed for (world.wake, LiftWake's header): the doors,
 -- displays and held strips of the cars that are riding, held, calling or settling after a change; the LEDs on a frame
--- the wake says changed; the HUD, prompts, rumble and load while the player is aboard (or settling after boarding or
+-- the wake says changed; the HUD, prompts, passenger view and load while the player is aboard (or settling after boarding or
 -- leaving, or a ride is watched). With every car idle and the player not aboard, a frame reads the clock and does
 -- nothing else. The session's connections (the tag watches, the HUD's buttons, the character watches, the
 -- arrivals' count and the frame) are held in one DalbitShared Scope for the script's life (the HUD has ResetOnSpawn
@@ -71,6 +71,7 @@ local LiftDisplays = require("./LiftDisplays")
 local LiftTravel = require("./LiftTravel")
 local Fusion = require("../Packages/Fusion")
 local LiftPrompts = require("./LiftPrompts")
+ReplicatedStorage:WaitForChild(M.Sky):WaitForChild(M.Interior) -- Ride's oriented box test
 local LiftRide = require("./LiftRide")
 local LiftLoad = require("./LiftLoad")
 local LiftGlide = require("./LiftGlide")
@@ -105,6 +106,7 @@ end)
 local hud = LiftTravel.new(scope, world)
 local prompts = LiftPrompts.new(world)
 local ride = LiftRide.new(world)
+session:add(ride.destroy)
 local load = LiftLoad.new(world)
 local glide = LiftGlide.new(world)
 
