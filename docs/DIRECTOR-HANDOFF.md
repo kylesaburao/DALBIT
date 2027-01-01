@@ -17,7 +17,7 @@ The owner accepted the wardrobe appearance under item 57. Leave the lights
 and casework as installed. The pool tint remains uneven from some angles.
 
 The director owns the only Studio connection. Rojo 7.8.1 on 34872, command
-session 36599. Confirm status before reuse. No test places. Keep HTTP off.
+session 82511. Confirm status before reuse. No test places. Keep HTTP off.
 Do not call the monument recovery module. The owner reported publication
 after the final Play run stopped. No published server was tested.
 Use GPT-6.3 Astra Extra High for all Brief 93 implementation and review agents.
@@ -26,6 +26,11 @@ Item 56 supersedes the save wait in item 27. The owner authorized
 autonomous MOONLIGHT Play after installation. Use a fresh player for each run. Keep the
 [interaction review](reviews/93-runtime.md), [lift review](reviews/93-lifts.md)
 and [interior review](reviews/93-interior.md) separate from live evidence.
+
+Brief 93 items 58–59 are with b1 for implementation. The director holds
+MOONLIGHT. Replace only the matching floors after a detached comparison.
+Keep lighting unchanged. Reuse construction shapes on fresh builds without
+replacing installed planters or furnishings.
 
 The [efficiency review](reviews/93-efficiency.md) separates counts and proposals.
 See the [Play record](reviews/93-play.md) for observed results and remaining checks.

@@ -17,6 +17,9 @@ The [interior review](reviews/93-interior.md) covers the second pass,
 including room approaches, carved furniture, floor borders, artwork,
 and roof collision. Item 56 authorizes Play after installation.
 
+[Items 58–59](prompts/93-residence-detail.md) cover matching floor pieces,
+planter construction and interaction costs. Keep lighting unchanged.
+
 ## NARAE follow-up, 29 December 2026
 
 The [matched night comparison](DIRECTOR-HANDOFF.md) confirmed that the rack
