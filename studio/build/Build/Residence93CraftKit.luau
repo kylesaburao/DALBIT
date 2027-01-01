@@ -29,6 +29,18 @@ local function part(parent: Instance, name: string): BasePart
 	return host
 end
 
+local function parts(parent: Instance, name: string): { BasePart }
+	local found: { BasePart } = {}
+	for _, child in parent:GetChildren() do
+		if child.Name == name then
+			assert(child:IsA("BasePart"), "Residence93Craft: expected part " .. name)
+			table.insert(found, child)
+		end
+	end
+	assert(#found > 0, "Residence93Craft: missing " .. parent.Name .. "." .. name)
+	return found
+end
+
 local function offset(cf: CFrame, x: number, y: number, z: number): CFrame
 	return cf * CFrame.new(x / M, y / M, z / M)
 end
@@ -69,6 +81,7 @@ return table.freeze({
 	hosts = hosts,
 	one = Survey.one,
 	part = part,
+	parts = parts,
 	offset = offset,
 	solid = solid,
 	rim = rim,
