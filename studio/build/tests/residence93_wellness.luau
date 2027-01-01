@@ -8,6 +8,8 @@ local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(sources[1], sources[2], sources[3], sources[4], sources[5])
 local Form = require("./residence_form_fixture").load(formSrc, N)
 local Names = require("../Build/Residence93Names")
+local Frame = require("../BuildingFrame")
+local Snapshot = require("../Snapshot")
 local Plan = require("../Build/Residence93Plan")
 local Structure = require("../Build/Residence93StructurePlan")
 local deps: { [string]: unknown } = {
@@ -47,6 +49,7 @@ for i, name in modules do
 	deps[name] = Mock.load(sources[6 + i], name, deps)
 end
 local Wellness = deps.Residence93Wellness :: typeof(require("../Build/Residence93Wellness"))
+local W = deps.Residence93WellnessKit :: typeof(require("../Build/Residence93WellnessKit"))
 local root = Mock.new("Folder")
 Wellness.build(root)
 local origin = N.cf(0, 0, 0)
@@ -281,6 +284,64 @@ local function checkDeck()
 	profiles(unique(spa, "TeaCourt"), { Cup = 2, Dish = 2, PlateFoot = 2, GiltEdge = 2 })
 end
 
+local function waterFlags(p: BasePart, steam: boolean)
+	assert(p.Name == "Water" and p:IsA("Part") and #p:GetChildren() == 0, "bare water sheet")
+	assert(
+		p.Anchored and not p.Locked and not p.CanTouch and not p.CanCollide and p.CanQuery and not p.CastShadow,
+		"water flags"
+	)
+	assert(
+		p:HasTag(tag.Water)
+			and #p:GetTags() == 1
+			and p:GetAttribute(attr.Room) == room.Spa
+			and p:GetAttribute(attr.Steam) == steam,
+		"water binding"
+	)
+end
+
+-- Rehearse the narrow exchange against the original fitted glass, in the
+-- final frame. The emitter, sheen and immersion all use this exact pose.
+local function exchange(p: BasePart, steam: boolean)
+	assert(p:IsA("Part"), "plain spa sheet")
+	local cf = Mock.load("return CFrame", "pose", {})
+	local v = p.Position
+	local x, y, z = Frame.plateToWorld(Kit.Building, v.X, -v.Z, v.Y - Kit.Y0)
+	local world = cf.new(x, y, z) * Kit.yaw(Kit.Building.yaw) * cf.new(v):ToObjectSpace(p.CFrame)
+	local group = Mock.new("Model")
+	group.Name, group.Parent = assert(p.Parent, "water host").Name, Mock.workspace
+	local old = Mock.new("Part")
+	old.Name, old.Size, old.CFrame = p.Name, p.Size, world
+	Kit.finish(old, N.P.Glass, { decor = true, Reflectance = N.P.Water.Reflectance })
+	old.CanQuery, old.Parent = true, group
+	old:AddTag(tag.Water)
+	old:SetAttribute(attr.Room, room.Spa)
+	old:SetAttribute(attr.Steam, steam)
+	local before = Snapshot.take(group)
+	local stage = Mock.new("Folder")
+	assert(not pcall(W.stageWater, group, old), "reject mounted destination")
+	local preview = W.stageWater(stage, old)
+	assert(
+		#stage:GetChildren() == 1 and preview.Parent == stage and preview ~= old and old.Parent == group,
+		"one detached sheet"
+	)
+	assert(preview.CFrame == world and preview.Size == p.Size and preview.Shape == p.Shape, "keep installed envelope")
+	assert(
+		preview.Color == p.Color
+			and preview.Material == p.Material
+			and preview.Transparency == p.Transparency
+			and preview.Reflectance == p.Reflectance,
+		"match canonical water"
+	)
+	waterFlags(preview, steam)
+	assert(Snapshot.take(group) == before, "no change to original")
+	old.Parent, preview.Parent = nil, group
+	assert(part(group, p.Name) == preview, "mount once")
+	preview.Parent, old.Parent = stage, group
+	waterFlags(old, steam)
+	assert(part(group, p.Name) == old and before == Snapshot.take(group), "identity and geometry recovery")
+	group:Destroy()
+end
+
 local function checkBasin(name: string, b: Structure.Basin, stairs: number, steam: boolean)
 	local group = unique(root, name)
 	profiles(group, {
@@ -300,17 +361,38 @@ local function checkBasin(name: string, b: Structure.Basin, stairs: number, stea
 	near(v - size.Z / 2, b.v0)
 	near(v + size.Z / 2, b.v1)
 	near(h + size.Y / 2, b.water)
+	near(size.Y, 0.02)
+	waterFlags(surface, steam)
+	local tower = Kit.SeoulTowers.Finish
+	assert(surface.Color == tower.TowerWater[2] and surface.Material == tower.TowerClearGlass[1], "cool clear water")
 	assert(
-		surface:HasTag(tag.Water) and surface:GetAttribute(attr.Steam) == steam and not surface.CanCollide,
-		"waterline binding"
+		surface.Transparency == N.P.SmokedBronze.Transparency and surface.Reflectance == N.P.SmokedBronze.Reflectance,
+		"half transmission and quiet sheen"
 	)
+	exchange(surface, steam)
+	local seats = 0
 	for _, p in group:GetDescendants() do
-		if p:IsA("BasePart") and p.Name == "Tread" then
+		if p:IsA("Seat") then
+			local _, _, z = position(p)
+			local contact = z + p.Size.Y * scale / 2
+			local pose = p:GetAttribute(attr.Kind)
+			assert(p:HasTag(tag.Seat) and (pose == Names.Pose.Soak or pose == Names.Pose.Recline), "raised bath prompt")
+			assert(
+				contact < b.water - size.Y and contact + 2 * Kit.Seats.PromptHeight * scale > b.water,
+				"immersed seat, offer above surface"
+			)
+			seats += 1
+		elseif p:IsA("BasePart") and p.Name == "LaneMark" then
+			local _, _, z = position(p)
+			assert(z + p.Size.Y * scale / 2 < b.water - size.Y, "lane stripe below water")
+			near(z - p.Size.Y * scale / 2, -b.depth)
+		elseif p:IsA("BasePart") and p.Name == "Tread" then
 			local _, _, z = position(p)
 			near(z - p.Size.Y * scale / 2, -b.depth)
 			assert(p.Locked and p.CanCollide and z + p.Size.Y * scale / 2 < b.water, "immersed structural tread")
 		end
 	end
+	assert(seats == (if steam then 8 elseif name == "ColdPlunge" then 1 else 0), "all submerged seats")
 end
 
 local function checkJets()
@@ -333,7 +415,9 @@ local function checkJets()
 			)
 			near(origin:ToObjectSpace(seat.CFrame).LookVector.X, math.sign(centre - u))
 			near(b.water - h - seat.Size.Y * scale / 2, if recline then 0.45 else 0.65)
-			local _, jetV = position(nozzle)
+			local _, _, switchH = position(switch)
+			local _, jetV, jetH = position(nozzle)
+			assert(switchH > b.water and jetH + nozzle.Size.Y * scale / 2 < b.water, "dry switch and submerged outlet")
 			local _, intakeV = position(part(m, "Intake"))
 			near((jetV + intakeV) / 2, v)
 			assert(jetV ~= intakeV, "separate intake and outlet")
@@ -409,6 +493,22 @@ assert(count(root, "SubmergedLens") == 15, "light bays")
 assert(count(root, "Leaflet") == 26 * 7 * 6, "paired fern leaves")
 checkGym()
 checkDeck()
+local rill = part(unique(root, "WaterGarden"), "Water")
+assert(
+	rill.Material == N.P.Glass[1]
+		and rill.Color == N.P.Glass[2]
+		and rill.Transparency == N.P.Glass.Transparency
+		and rill.Reflectance == N.P.Water.Reflectance,
+	"original garden rill"
+)
+assert(
+	rill:GetAttribute(attr.Room) == room.West and not pcall(W.stageWater, Mock.new("Folder"), rill),
+	"exclude rill from pool exchange"
+)
+assert(
+	tagged(unique(root, room.Spa), tag.Water) == 3 and count(root, "LaneMark") == 19,
+	"three pool sheets, complete lap markings"
+)
 checkBasin("LapPool", Structure.basins.lap, 6, false)
 checkBasin("ColdPlunge", Structure.basins.plunge, 5, false)
 checkBasin("JetBath", Structure.basins.hot, 5, true)

@@ -5,6 +5,7 @@ local N = require("./ResidenceNative")
 local Form = require("./Residence93Form")
 local F = require("./ResidenceFurniture")
 local R = require("./Residence93")
+local Names = require("./Residence93Names")
 local floor = require("./ResidenceFloorsPlan").top
 local P, Kit = N.P, N.Kit
 local Fit = require("./Residence93SuitesFit")
@@ -40,6 +41,20 @@ function W.controls(parent: Instance, room: string, u: number, v: number, yaw: n
 	A.panel(parent, a, b, yaw, room)
 end
 
+local WATER = "Water"
+local SHEET = 0.02 -- metres, with its top exactly at the basin datum
+local TOWER = Kit.SeoulTowers.Finish
+-- Cool teal across the full opening, with a quieter reflection than the
+-- garden rill. Use the sauna's clear glazing material to avoid refractive
+-- Glass hiding transparent objects beneath the water.
+local POOL = table.freeze({
+	decor = true,
+	material = TOWER.TowerClearGlass[1],
+	Transparency = P.SmokedBronze.Transparency,
+	Reflectance = P.SmokedBronze.Reflectance,
+})
+local RILL = table.freeze({ decor = true, Reflectance = P.Water.Reflectance })
+
 function W.water(
 	parent: Instance,
 	u0: number,
@@ -50,11 +65,40 @@ function W.water(
 	room: string,
 	steam: boolean
 )
-	local surface = N.box(parent, "Water", u0, v0, top - 0.02, u1, v1, top, P.Glass, {
-		decor = true,
-		Reflectance = P.Water.Reflectance,
-	})
+	local pool = room == R.Room.Spa
+	local finish = if pool then TOWER.TowerWater else P.Glass
+	local surface = N.box(parent, WATER, u0, v0, top - SHEET, u1, v1, top, finish, if pool then POOL else RILL)
+	if pool then
+		surface.CanQuery = true
+	end
 	R.water(surface, room, steam)
+end
+
+-- Stage a single fitted basin in the saved frame. Its original stays in
+-- place for the caller's comparison. Never transform the preview again.
+function W.stageWater(parent: Instance, source: Part): Part
+	assert(parent ~= game and not parent:IsDescendantOf(game), "Water: detached parent required")
+	local room, steam = source:GetAttribute(Names.Attr.Room), source:GetAttribute(Names.Attr.Steam)
+	assert(source.Name == WATER and source:HasTag(Names.Tag.Water) and room == R.Room.Spa, "Water: expected spa water")
+	assert(
+		type(steam) == "boolean" and #source:GetChildren() == 0 and source.Shape == Enum.PartType.Block,
+		"Water: expected bare surface"
+	)
+	assert(#source:GetTags() == 1, "Water: unexpected tag")
+	for key in source:GetAttributes() do
+		assert(key == Names.Attr.Room or key == Names.Attr.Steam, "Water: unexpected property")
+	end
+	assert(
+		source.Anchored and not source.Locked and not source.CanCollide and not source.CanTouch and source.CanQuery,
+		"Water: unexpected flags"
+	)
+	local part = Instance.new("Part")
+	part.Name, part.CFrame, part.Size = source.Name, source.CFrame, source.Size
+	Kit.finish(part, TOWER.TowerWater, POOL)
+	part.CanQuery = source.CanQuery
+	R.water(part, R.Room.Spa, steam)
+	part.Parent = parent
+	return part
 end
 
 -- Keep the real Seat and its contact height under a radiused skin.
