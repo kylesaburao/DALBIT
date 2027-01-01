@@ -85,7 +85,7 @@ load("ResidenceShellSkin", skinSrc)
 load("ResidenceShell", shellSrc)
 load("ResidenceGallery", gallerySrc)
 load("Residence93EastCollection", collectionSrc)
-load("Residence93EastHall", hallSrc)
+local Hall: typeof(require("../Build/Residence93EastHall")) = load("Residence93EastHall", hallSrc)
 load("Residence93EastKitchen", kitchenSrc)
 load("Residence93EastSocial", socialSrc)
 load("Residence93EastGarden", gardenSrc)
@@ -314,6 +314,83 @@ local function laundryCorner()
 	assert(fronts == 1, "missing laundry corner front")
 end
 laundryCorner()
+-- The two detached items must be exactly the fittings made by the room
+-- constructor. No surrounding cabinet, sofa, lamp or artwork travels with them.
+local function checkReturns()
+	local stage = Mock.new("Folder")
+	local ledge = Hall.ledge(stage)
+	local pane = Hall.winePane(stage)
+	assert(#stage:GetDescendants() == 4 and #ledge:GetChildren() == 2, "only dado, cap and fixed glass")
+	local function same(a: BasePart, b: BasePart)
+		assert(a.Name == b.Name and a.Size == b.Size and a.CFrame == b.CFrame, a:GetFullName())
+		assert(a.Material == b.Material and a.Color == b.Color and a.CanCollide == b.CanCollide, a:GetFullName())
+		assert(a:GetAttribute(Names.Attr.Travel) == b:GetAttribute(Names.Attr.Travel), a:GetFullName())
+	end
+	local walk = named.CeramicWalk
+	local installed = assert(walk:FindFirstChild(ledge.Name), "missing ceramic ledge")
+	assert(#installed:GetDescendants() == 2, "blind china must have no sliding fronts")
+	for _, part in ledge:GetChildren() do
+		local match = installed:FindFirstChild(part.Name)
+		assert(part:IsA("BasePart") and match and match:IsA("BasePart"), part.Name)
+		same(part, match)
+	end
+	local china, pulls = 0, 0
+	for _, child in walk:GetChildren() do
+		if child.Name == C.Stock.China then
+			china += 1
+			for _, item in child:GetDescendants() do
+				if item:HasTag(Names.Tag.Button) then
+					pulls += 1
+				end
+			end
+		end
+	end
+	assert(china == 5 and pulls == 18, "keep all accessible china fronts")
+	local prior = C.case(Mock.new("Folder"), 24.49, -7.02, -90, 5.65, 0.86, 2.47, C.Stock.Wine)
+	local function bank(caseModel: Instance, skip: Instance): { BasePart }
+		local result: { BasePart } = {}
+		for _, part in caseModel:GetDescendants() do
+			if part:IsA("BasePart") and part ~= skip and not part:IsDescendantOf(skip) then
+				table.insert(result, part)
+			end
+		end
+		return result
+	end
+	local blocked: Instance? = nil
+	for _, part in prior:GetDescendants() do
+		if part:IsA("BasePart") and part:HasTag(Names.Tag.Button) then
+			local at = frame:PointToObjectSpace(part.Position) * M
+			if math.abs(at.X - 24.945) < tol and math.abs(at.Z - 4.29) < tol then
+				blocked = target(part)
+			end
+		end
+	end
+	assert(blocked, "missing corner control in ordinary case")
+	local expected = bank(prior, blocked)
+	local found = 0
+	for _, part in root:GetDescendants() do
+		if part.Name ~= pane.Name or not part:IsA("BasePart") then
+			continue
+		end
+		found += 1
+		same(part, pane)
+		assert(not part:HasTag(Names.Tag.Button), "fixed glass must not prompt")
+		local fitted = bank(assert(part.Parent, "missing return"), part)
+		assert(#expected == 679 and #fitted == #expected, "preserve every unaffected part of the wine bank")
+		local reachable = 0
+		for i, item in fitted do
+			same(item, expected[i])
+			if item:HasTag(Names.Tag.Button) then
+				reachable += 1
+				local at = frame:PointToObjectSpace(item.Position) * M
+				assert(at.Z >= 5.411 - tol, "corner return hides the pull")
+			end
+		end
+		assert(reachable == 4, "keep the remaining wine fronts")
+	end
+	assert(found == 1, "one blind corner")
+end
+checkReturns()
 -- Reserve the full drum footprint at cushion height. Evaluate oriented
 -- pads, rails, sofa arms and the neighbouring lacquer table in their own frames.
 local function teaClearance(name: string)
