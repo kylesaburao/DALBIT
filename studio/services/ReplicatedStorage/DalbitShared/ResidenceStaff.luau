@@ -66,24 +66,25 @@ end
 
 local function garden(): Round
 	-- The blank bay between the ceramic cabinet and the prep portal.
-	-- Pass the pond along its short east bank, inside the vacuum lane.
+	-- Follow the west bank between the prep wall and the kerb. The
+	-- housekeeper has the east walk even when either clock is paused.
 	local wall = Plan.rooms.Prep.v0 - Plan.typical / 2
 	local home = pose(29.44, wall - Staff.Back, math.pi)
 	local walk, turn, work, dock = draw("Gardener", "Skim", home, { 10, 186, 335 })
-	local cross, bank = 2.18, 46.28
+	local cross, bank = 2.18, 37.61
 	walk(home.u, cross)
 	turn(-HALF)
 	walk(bank, cross)
 	turn(0)
 	walk(bank, 7.96)
-	turn(HALF)
+	turn(-HALF)
 	walk(43.36, 7.96)
 	turn(math.pi)
 	for _, u in { 43.21, 42.61, 42.01, 41.41 } do
 		walk(u - Staff.ShoulderX, 7.96)
 		work("Skim", 10)
 	end
-	turn(-HALF)
+	turn(HALF)
 	walk(bank, 7.96)
 	turn(math.pi)
 	walk(bank, cross)

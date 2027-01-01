@@ -352,6 +352,36 @@ local parked = origin:PointToObjectSpace(waist.Position) * M
 assert(math.abs(parked.X - garden.home.u) < 1e-5 and math.abs(parked.Z + garden.home.v) < 1e-5, "late garden dock")
 local plate = world(assert(gardener:FindFirstChild("Terminal")))
 assert(math.abs((plate.Position.Y - Kit.Residence.GroundY) * M - Staff.Terminal - 0.006) < 1e-5, "charger")
+
+-- An east-bank visitor holds the housekeeper, then walks towards the
+-- windows. Local yielding must never put another shell inside its swing.
+present = false
+now += 1
+run.Heartbeat.fire()
+present = true
+watch.CurrentCamera = { CFrame = at(48, 2, 6) }
+local passing = math.huge
+local held: Vector3? = nil
+for step = 188 * 30, 223 * 30 do
+	local elapsed = step / 30
+	now = Service.Cycle * 6 + elapsed
+	root.CFrame = at(46.52 + math.clamp(3 * (elapsed - 211), 0, 3.2), 1, 6.5)
+	run.Heartbeat.fire()
+	local cleanerRoot = assert(watch:FindFirstChild("Housekeeper")).PrimaryPart
+	local gardenerRoot = assert(watch:FindFirstChild("Gardener")).PrimaryPart
+	local a = origin:PointToObjectSpace(cleanerRoot.Position) * M
+	local b = origin:PointToObjectSpace(gardenerRoot.Position) * M
+	passing = math.min(passing, math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2))
+	if elapsed == 200 then
+		held = a
+	elseif elapsed == 211 then
+		assert(held and (held - a).Magnitude < 1e-5, "did not yield on east walk")
+	elseif elapsed == 223 then
+		assert(held and (held - a).Magnitude > 2, "east walk stayed blocked")
+	end
+end
+assert(passing > Staff.Width, `attendant approach {passing} m after hold`)
+print("Closest waist distance after east walk hold", passing)
 destroy.fire()
 for _, round in Staff.rounds do
 	assert(watch:FindFirstChild(round.name) == nil, "orphaned attendant")

@@ -65,8 +65,28 @@ for _, round in Staff.rounds do
 end
 assert(latest <= Service.Cycle - Service.Quiet, "all docked")
 assert(jobs.Skim == 4 and jobs.Dust == 4 and jobs.Dial == 3 and jobs.Valve == 2, "physical tasks")
--- The gardener's approach and the dusting round share a short piece
--- of the walk near the east bank. They must not meet on a normal round.
+-- A visitor hold can offset any pair of local phases. Bound each segment
+-- by its whole plan rectangle and test every combination, including turns.
+local function distance(a: number, b: number, c: number, d: number): number
+	return math.max(0, math.min(a, b) - math.max(c, d), math.min(c, d) - math.max(a, b))
+end
+local separation = math.huge
+for i, round in Staff.rounds do
+	for j = i + 1, #Staff.rounds do
+		for _, a in round.route do
+			for _, b in Staff.rounds[j].route do
+				local u = distance(a.a.u, a.b.u, b.a.u, b.b.u)
+				local v = distance(a.a.v, a.b.v, b.a.v, b.b.v)
+				local d = math.sqrt(u * u + v * v)
+				separation = math.min(separation, d)
+				assert(d > Motion.clearance(a) + Motion.clearance(b) + M.Lift, "intersecting staff routes")
+			end
+		end
+	end
+end
+print("Minimum staff path separation across independent phases", separation)
+
+-- Simulate the staggered assignments with every vacuum departure lane.
 local function position(round: Staff.Round, now: number): Staff.Pose
 	local leg, t = Staff.sample(round, now)
 	return if not leg then round.home elseif leg.count == 0 then leg.a else Motion.gait(leg, t)
