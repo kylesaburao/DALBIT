@@ -41,3 +41,17 @@
 {"id":"b1:199","writer":"b1","seq":199,"t":"2027-01-01T06:26:40.719Z","task":"b1:brief93-prompt","kind":"start","owner":"b1","title":"Assess occluded residence seat prompts","expect_s":600,"cwd":"/private/tmp/dalbit93-motion","branch":"r93-prompt","host_pid":87625}
 {"id":"b1:200","writer":"b1","seq":200,"t":"2027-01-01T06:30:01.333Z","task":"b1:brief93-prompt","kind":"step","stage":"Gate and selected suites","n":2,"total":2}
 {"id":"b1:201","writer":"b1","seq":201,"t":"2027-01-01T06:30:33.455Z","task":"b1:brief93-prompt","kind":"done","result":"pass","sha":"25ed2b756"}
+{"id":"b1:202","writer":"b1","seq":202,"t":"2027-01-01T06:36:41.133Z","task":"b1:brief93","kind":"done","result":"pass","sha":"7a58f9cc5"}
+{"id":"b1:203","writer":"b1","seq":203,"t":"2027-01-01T06:38:32.864Z","task":"b1:brief93-views","kind":"start","owner":"b1","title":"Verify residence two-way threshold stations and coordinate released capture groups","cwd":"/private/tmp/dalbit93-handoff","branch":"r93-handoff","host_pid":5328}
+{"id":"b1:204","writer":"b1","seq":204,"t":"2027-01-01T06:38:32.874Z","task":"b1:brief93-views","kind":"step","stage":"offline","n":1,"total":7}
+{"id":"b1:205","writer":"b1","seq":205,"t":"2027-01-01T06:39:28.711Z","task":"b1:brief93-views","kind":"block","reason":"Waiting for explicit director Edit camera release after Play"}
+{"id":"b1:206","writer":"b1","seq":206,"t":"2027-01-01T06:44:42.482Z","task":"b1:brief93-input","kind":"start","owner":"b1","title":"Assess Sleep pose support and phone override prompt behavior from Play evidence","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":40491}
+{"id":"b1:207","writer":"b1","seq":207,"t":"2027-01-01T06:47:34.829Z","task":"b1:brief93-label","kind":"start","owner":"b1","title":"Brief 93 prompt text fit","expect_s":360,"cwd":"/private/tmp/dalbit93-motion","branch":"r93-label","host_pid":7776}
+{"id":"b1:208","writer":"b1","seq":208,"t":"2027-01-01T06:47:34.847Z","task":"b1:brief93-label","kind":"step","stage":"Check measured desktop and phone action widths","n":1,"total":2}
+{"id":"b1:209","writer":"b1","seq":209,"t":"2027-01-01T06:49:33.510Z","task":"b1:brief93-label","kind":"step","stage":"Gate and selected suites","n":2,"total":2}
+{"id":"b1:210","writer":"b1","seq":210,"t":"2027-01-01T06:50:11.323Z","task":"b1:brief93-label","kind":"done","result":"pass","sha":"f949cd190"}
+{"id":"b1:211","writer":"b1","seq":211,"t":"2027-01-01T06:51:18.109Z","task":"b1:brief93-input","kind":"step","stage":"label","n":2,"total":3}
+{"id":"b1:212","writer":"b1","seq":212,"t":"2027-01-01T06:55:08.927Z","task":"b1:brief93-input","kind":"step","stage":"checks","n":3,"total":3}
+{"id":"b1:213","writer":"b1","seq":213,"t":"2027-01-01T06:55:08.940Z","task":"b1:brief93-input","kind":"done","result":"pass","sha":"94f236bfb"}
+{"id":"b1:214","writer":"b1","seq":214,"t":"2027-01-01T07:03:46.841Z","task":"b1:brief93-views","kind":"step","stage":"west","n":1,"total":7}
+{"id":"b1:215","writer":"b1","seq":215,"t":"2027-01-01T07:03:46.848Z","task":"b1:brief93-seat","kind":"start","owner":"b1","title":"Check dining occupancy race against native seating","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":40491}
