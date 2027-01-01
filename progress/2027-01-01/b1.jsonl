@@ -21,3 +21,5 @@
 {"id":"b1:179","writer":"b1","seq":179,"t":"2027-01-01T05:46:25.636Z","task":"b1:brief93-motion","kind":"start","owner":"b1","title":"Residence pocket door timing and fitting physics","expect_s":1200,"cwd":"/private/tmp/dalbit93-motion","branch":"r93-motion","host_pid":12603}
 {"id":"b1:180","writer":"b1","seq":180,"t":"2027-01-01T05:46:25.652Z","task":"b1:brief93-motion","kind":"step","stage":"Constant rate doors committed, implementing guided fittings","n":1,"total":4}
 {"id":"b1:181","writer":"b1","seq":181,"t":"2027-01-01T05:48:58.400Z","task":"b1:brief93-suites-fidelity","kind":"step","stage":"beds","n":2,"total":5}
+{"id":"b1:182","writer":"b1","seq":182,"t":"2027-01-01T05:50:24.191Z","task":"b1:brief93-suites-fidelity","kind":"step","stage":"furniture","n":3,"total":5}
+{"id":"b1:183","writer":"b1","seq":183,"t":"2027-01-01T05:50:24.423Z","task":"b1:brief93-motion","kind":"step","stage":"Guided fittings committed, applying owner label and sleep corrections","n":2,"total":4}
