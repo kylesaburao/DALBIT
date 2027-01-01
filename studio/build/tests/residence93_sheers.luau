@@ -92,8 +92,17 @@ local function reach(button: BasePart, solids: { BasePart }, n: Native, datum: n
 	local forward, side = button.CFrame.UpVector, button.CFrame.RightVector
 	local lift = button.CFrame.LookVector * (button.Position.Y - datum - half)
 	local obstruction = ""
+	local positions: { Vector3 } = {}
 	for _, offset in { 0, -radius, radius, -2 * radius, 2 * radius } do
-		local delta = forward * (radius * 2) + side * offset + lift
+		table.insert(positions, forward * (radius * 2) + side * offset + lift)
+	end
+	-- The Suite 01 planter occupies the near corner. Test the straight
+	-- approach from the clear aisle beyond the pot, under the same range,
+	-- full standing volume and line-of-sight requirements.
+	if button:GetAttribute(A.Room) == Room.Suite01 then
+		table.insert(positions, forward * (5 * radius) + lift)
+	end
+	for _, delta in positions do
 		assert(Rules.permitted(delta.Magnitude, k.Seats.Distance, true, true), "outside prompt reach")
 		local clear = true
 		for _, p in solids do
