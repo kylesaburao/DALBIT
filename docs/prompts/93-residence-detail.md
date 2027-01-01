@@ -259,6 +259,7 @@ These updates govern the earlier interview answers and drawings.
 58. “Optimize prompts, reuse planter shapes and consolidate matching floor pieces. Keep lighting unchanged.” See the [efficiency review](../reviews/93-efficiency.md), findings 2 (matching floor pieces only), 4 and 5. Never change `HttpEnabled` or load code over HTTP.
 59. “Continue locating other optimizations, and autonomously applying them if judged to be worth it.” Keep item 58’s lighting decision in force.
 60. “Start third high detail pass with extra high Astra 6.3 agents.” Continue the residence-wide scope of items 31–32 from the published items 58–59. Preserve approved layouts, lighting, wardrobe, working systems, floor consolidation and recovery journals. Use GPT-6.3 Astra with explicit Extra High for design, implementation and review. Never change `HttpEnabled` or load code over HTTP.
+61. “Also delete the pick up features in the apartment like records, or drinks. You seemed to create an ad-hoc tool system which doesn't abide by the game tools/items. Drop it.” Remove residence pickup, carry and put-away behavior and its prompts. Preserve decorative objects and independent fixed equipment controls. Do not introduce replacement inventory behavior.
 
 ## Owner decisions
 
