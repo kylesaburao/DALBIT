@@ -213,6 +213,8 @@ These updates govern the earlier interview answers and drawings.
 
 35. “When ready, progress with playtests and verify the UI. I noticed already that bed sleep toggle often doesn't switch states, and there is UI overlap on sit and sleep” Correct intermittent sleep state and overlapping actions. Verify repeated Sit, Sleep, wake, exit and re-entry with visible UI evidence in the final Play phase after item 27.
 
+36. “This tiling for carpet or flooring looks terrible. This is lazy” Replace the stair-stepped diagonal rug binding and table corner pictured beside the walnut ring. Apply the same quality check across all carpets, insets and floor edges. Use clean unbroken diagonals, consistent binding widths, smooth curves and no sawtooth clipping.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
