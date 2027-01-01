@@ -5,7 +5,8 @@
 -- landing's (with LiftFloor) only while its car stands at that floor, from the CFrame it was first seen at (the server
 -- never moves it); a car's from its Cab's CFrame times LiftShut, and one with LiftServes (the service car's gates: the
 -- floors whose landing door its wall meets, comma-separated) only while the car stands at one of those floors.
--- LiftSlide is any world offset: the passenger leaves slide sideways, the service lift's leaves and gates rise. Linear
+-- LiftSlide is in the same frame as the shut pose: the Cab's for car parts, the world's for landing parts.
+-- The passenger leaves slide sideways, the service lift's leaves and gates rise. Linear
 -- in time, as the dispatch reckons a reopening door. Client-side CFrames only, so nothing replicates; a leaf streamed
 -- out and in again is a fresh, shut copy and is picked up by its tag.
 -- Held strips. Every member tagged HeldTag (round each landing door and each car's) pulses from HeldOff to HeldLit and
@@ -15,8 +16,8 @@
 --
 --   LiftDoors.new(world) -> Doors   doors.step(t) -> unresolved: the leaves at server time t; doors.held(t) ->
 --       unresolved: the held strips; each part set only when it changes. Only a part whose car is awake (world.wake) is
---       read; unresolved counts the parts that could not be drawn yet (a car leaf whose Cab has not streamed in, a
---       part whose car state is missing), which keep every car awake until they can
+--       read; unresolved counts the parts still waiting for a Cab, leaf attributes or car state, which keep every car
+--       awake until they can be drawn
 -- Types: Doors.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftDoors. Mirror of studio/lifts/client/LiftDoors.luau in the project
 -- folder.
@@ -82,25 +83,26 @@ local function heldStep(
 	return unresolved
 end
 
--- where a car's leaf stands shut (its Cab's CFrame times LiftShut), how far it is open at time t (only at one of its
--- LiftServes floors, when it has them) and whether its Cab is there to stand it by
+-- Both the shut pose and slide are local. A turn of the Cab carries the whole door rail in the same frame.
 local function carLeaf(
 	w: LiftWorld.World,
 	fracs: Frame,
 	leaf: BasePart,
-	first: CFrame,
+	slide: Vector3,
 	s: Instance,
 	t: number
-): (CFrame, number, boolean)
+): CFrame?
 	local parent = leaf.Parent
 	local cab = if parent ~= nil and parent:IsA(N.Class.Model) then (parent :: Model).PrimaryPart else nil
 	local offset = w.attr(leaf, ATTR.LiftShut)
-	local shut = if cab ~= nil and offset ~= nil then cab.CFrame * offset else first
+	if cab == nil or offset == nil then
+		return nil
+	end
 	local serves = w.attr(leaf, ATTR.LiftServes)
 	if serves == nil or (not w.attr(s, ATTR.Riding) and w.listed(serves, w.attr(s, ATTR.Floor))) then
-		return shut, fracOf(w, fracs, s, t), cab ~= nil
+		offset += slide * fracOf(w, fracs, s, t)
 	end
-	return shut, 0, cab ~= nil
+	return cab.CFrame * offset
 end
 
 -- the leaves of the awake cars at time t; the number of leaves that could not be drawn yet
@@ -113,24 +115,19 @@ local function doorStep(w: LiftWorld.World, fracs: Frame, t: number): number
 			unresolved += 1
 		elseif w.wake.awake(s) then
 			local slide = w.attr(leaf, ATTR.LiftSlide)
+			local goal: CFrame? = nil
 			if slide ~= nil then
 				local floor = w.attr(leaf, ATTR.LiftFloor)
-				local shut, f = first, 0
 				if floor ~= nil then
-					if w.standsAt(s, floor) then
-						f = fracOf(w, fracs, s, t)
-					end
+					goal = if w.standsAt(s, floor) then first + slide * fracOf(w, fracs, s, t) else first
 				else
-					local placed: boolean
-					shut, f, placed = carLeaf(w, fracs, leaf, first, s, t)
-					if not placed then
-						unresolved += 1
-					end
+					goal = carLeaf(w, fracs, leaf, slide, s, t)
 				end
-				local goal = shut + slide * f
-				if leaf.CFrame ~= goal then
-					leaf.CFrame = goal
-				end
+			end
+			if goal == nil then
+				unresolved += 1
+			elseif leaf.CFrame ~= goal then
+				leaf.CFrame = goal
 			end
 		end
 	end

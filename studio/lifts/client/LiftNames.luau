@@ -123,7 +123,7 @@ LiftNames.Attr = table.freeze({
 	RideTo = "RideTo",
 	RideT0 = "RideT0",
 	RideDuration = "RideDuration",
-	RideCab = "RideCab", -- destination Cab on a residence ride
+	RideCab = "RideCab", -- residence ride's destination Cab, false on other stationary rides
 	Ride = "Ride",
 	Loading = "Loading",
 	DoorState = "DoorState",
@@ -138,7 +138,7 @@ LiftNames.Attr = table.freeze({
 	-- a leaf's, a held strip's, a display's
 	LiftCar = "LiftCar",
 	LiftFloor = "LiftFloor",
-	LiftSlide = "LiftSlide",
+	LiftSlide = "LiftSlide", -- full opening travel in Cab space for a car leaf, in world space for a landing
 	LiftShut = "LiftShut",
 	LiftServes = "LiftServes",
 	FloorUnit = "FloorUnit",

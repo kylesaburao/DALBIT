@@ -160,7 +160,8 @@
 --   Cars.<car> (Configuration per car): Bank; Kind (Kit.Lifts.Kind's); GlideSoft (a moving car's); Number (its car number, Kit.Lifts.Numbers); Floors (its bank's floors,
 --     lowest first, comma-separated: the HUD's floor buttons); Floor (where it stands; a ride's start floor while
 --     riding), Dir (1, -1, 0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only), RideCab (the destination
---     Cab CFrame on rides to or from the residence, independent of the loading wait); GlideFrom, GlideTo (a
+--     Cab CFrame on rides to or from the residence, false on other stationary rides, absent otherwise;
+--     independent of the loading wait); GlideFrom, GlideTo (a
 --     moving car's pivots at the ride's ends, CFrames, riding only); Ride (the ride's number,
 --     from its start while its arrival waits: loadRide); Loading (landed, the doors shut till the ride's arrival is
 --     ready); DoorState (Closed, Opening, Open, Closing),
@@ -178,10 +179,11 @@
 --     ride and that player. Each player's Floor, Open and Close go through DalbitShared.Limiter, one per action per
 --     Kit.Lifts.RequestGap seconds; Loaded is taken at most once per player and ride, so it needs no limit. A malformed,
 --     refused or too-quick request is dropped without a word (a client's bad request is never the server's to report).
---   Leaves and their seam strips (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open: sideways for the
---     passenger leaves, straight up for the service lift's, LiftBuild.rise), and LiftFloor (a landing's) or LiftShut (a
---     car's: its shut CFrame in its Cab's frame); a service car gate and its stiffeners also LiftServes (the floors
---     whose landing door its wall meets, comma-separated). Displays (tagged DisplayTag): LiftCar, and
+--   Leaves and their seam strips (tagged LeafTag): LiftCar, LiftSlide (the offset fully open: sideways for the
+--     passenger leaves, straight up for the service lift's, LiftBuild.rise), and LiftFloor (a landing's, slide in
+--     world space) or LiftShut (a car's, shut CFrame and slide in the Cab frame). A service car gate and its
+--     stiffeners also have LiftServes (the floors whose landing door its wall meets, comma-separated).
+--     Displays (tagged DisplayTag): LiftCar, and
 --     LiftFloor (a landing's). Held strips (tagged HeldTag): LiftCar, and LiftFloor (a landing's). Call panels (tagged
 --     CallTag): Lit (either way's hall call waits there).
 --   Players: the LiftCar attribute (Kit.Lifts.PlayerAttribute) while they are aboard a car (the Scan).

@@ -6,7 +6,8 @@
 -- A bank's frame (LiftFrame) meets the world here: every piece is built from its bank's local plan numbers, then
 --   LiftParts.turnOf(frame) -> CFrame         the frame as a world CFrame: its yaw about its pivot (identity unturned)
 --   LiftParts.turn(m, frame)                  a built model (a car or a landing) turned into the world by it
---   LiftParts.turnVector(frame, v) -> Vector3 a world offset worked out in the local layout (a leaf's slide) turned
+--   LiftParts.tagLeaf(part, carName, cab, slide, serves?)   tag a car leaf with its shut pose and travel in the
+--                                             Cab frame, from its pose and full world offset at construction
 --   LiftParts.onFloor(frame, landing, x, y) -> Vector3   a local plan point's world point on a floor's landing (its
 --                                             frame's, at its level: BuildingFrame.toWorld of LiftFrame.toWorld)
 --   LiftParts.facing(frame, p, o, landing) -> CFrame   standing at local plan point p on the landing's floor, facing
@@ -15,9 +16,7 @@
 -- other floor on the site) meets the world through
 --   LiftParts.onLanding(m, landing)           a model built in construction space at the landing's level (a car at its
 --                                             home floor, a landing's fittings) set on the landing's frame
---                                             (BuildingFrame.setModel), every LiftSlide under it turned with it
---   LiftParts.turnSlides(m, cf)               every LiftSlide (a world offset) under m turned by cf's rotation: what a
---                                             model's move by cf does to them (a ride between floors of two turns)
+--                                             (BuildingFrame.setModel)
 -- An identity frame leaves every number as built.
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftParts. Mirror of studio/lifts/LiftParts.luau in the project
 -- folder.
@@ -191,14 +190,6 @@ function LiftParts.turn(m: Model, frame: LiftFrame.Frame)
 	end
 end
 
-function LiftParts.turnVector(frame: LiftFrame.Frame, v: Vector3): Vector3
-	if LiftFrame.isIdentity(frame) then
-		return v
-	end
-	local t = LiftParts.turnOf(frame)
-	return t * v - t.Position
-end
-
 function LiftParts.onFloor(frame: LiftFrame.Frame, landing: Landing, x: number, y: number): Vector3
 	local p = LiftFrame.toWorld(frame, { x, y })
 	return BuildingFrame.toWorld(landing.frame, p[1], p[2], landing.z)
@@ -215,20 +206,7 @@ function LiftParts.facing(
 end
 
 function LiftParts.onLanding(m: Model, landing: Landing)
-	if BuildingFrame.isIdentity(landing.frame) then
-		return
-	end
 	BuildingFrame.setModel(landing.frame, Kit.Y0, m)
-	LiftParts.turnSlides(m, BuildingFrame.cframe(landing.frame, Kit.Y0))
-end
-
-function LiftParts.turnSlides(m: Instance, cf: CFrame)
-	for _, d in m:GetDescendants() do
-		local slide = d:GetAttribute(ATTR.LiftSlide)
-		if typeof(slide) == N.Type.Vector3 then
-			d:SetAttribute(ATTR.LiftSlide, cf:VectorToWorldSpace(slide :: Vector3))
-		end
-	end
 end
 
 -- the world offset that raises part (a service lift leaf or gate, or a piece riding it) fully open: height (the door's)
@@ -666,13 +644,13 @@ local function cabin(m: Model, r: LiftGeometry.Rect, z: number, zTop: number): (
 end
 
 -- A car's moving part (a leaf, its seam strip, a gate or a gate's stiffener) for the clients, tagged LeafTag: LiftCar
--- (carName), LiftShut (its shut CFrame in the cab's frame), LiftSlide (slide: the world offset fully open) and, on a car
+-- (carName), LiftShut and LiftSlide (its shut pose and travel to fully open in the Cab frame) and, on a car
 -- with a door per floor, LiftServes (serves: the floors whose landing door it meets, comma-separated; LiftClient opens
 -- it only there). A car's moving parts carry no LiftFloor: that marks a landing's.
 local function tagLeaf(part: BasePart, carName: string, cab: BasePart, slide: Vector3, serves: string?)
 	part:SetAttribute(ATTR.LiftCar, carName)
 	part:SetAttribute(ATTR.LiftShut, cab.CFrame:ToObjectSpace(part.CFrame))
-	part:SetAttribute(ATTR.LiftSlide, slide)
+	part:SetAttribute(ATTR.LiftSlide, cab.CFrame:VectorToObjectSpace(slide))
 	if serves ~= nil then
 		part:SetAttribute(ATTR.LiftServes, serves)
 	end

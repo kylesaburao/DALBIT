@@ -5619,13 +5619,17 @@ Residence view  On each ride to or from Private Residence 1, LiftRide
                 Cab frames with the rider, before the camera handles
                 input. RideCab supplies the destination pose. If the car
                 and rider reach the client on different frames, LiftRide
-                places the other one on the same frame. These rides omit
-                rumble at either reduce motion setting.
+                places the other one on the same frame. A missing RideCab
+                keeps the view still. Only a false value confirms a
+                stationary ride with rumble, subject to reduce motion.
+Door travel     Each car leaf and seam strip uses its shut pose (LiftShut)
+                and travel (LiftSlide) in the Cab frame. LiftDoors places
+                them together as the car turns. Landing leaves use world
+                offsets.
 Ride kinds      A bank's Kind (Kit.Lifts.Kind, the car state's Kind) is
                 Teleport, the ride above, or Moving (the park lift
-                alone): the car
-                glides its shaft with its riders aboard, its ride's
-                length the bank's own (Park.Ride, 8 s). At RideStart the
+                alone): the car glides along the shaft with its riders
+                for the bank's ride time (Park.Ride, 8 s). At RideStart the
                 server publishes the car model's pivot at each end
                 (GlideFrom, GlideTo: CFrames on the car state, cleared
                 as the ride ends) and leaves the car where it stands;

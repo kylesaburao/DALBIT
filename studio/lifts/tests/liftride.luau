@@ -1,8 +1,8 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/lifts/tests/liftride.luau studio/build/Plan.luau kit studio/build/BuildingFrame.luau studio/build/FloorLanding.luau studio/lifts/LiftBodies.luau studio/lifts/LiftCars.luau studio/lifts/LiftLoop.luau studio/lifts/client/LiftWorld.luau studio/lifts/client/LiftRide.luau
+-- python3 studio/gates/luau_bundle.py studio/lifts/tests/liftride.luau studio/build/Plan.luau kit studio/build/BuildingFrame.luau studio/build/FloorLanding.luau studio/lifts/LiftBodies.luau studio/lifts/LiftCars.luau studio/lifts/LiftLoop.luau studio/lifts/client/LiftWorld.luau studio/lifts/client/LiftRide.luau studio/lifts/LiftParts.luau studio/lifts/client/LiftDoors.luau
 -- Drive the server's actual landing transform and the local render callback separately. Check the view in the
 -- physical Cab frame, including when the rider, car and state attributes arrive on different frames.
-local planSrc, kitSrc, plateSrc, landingSrc, bodiesSrc, carsSrc, loopSrc, worldSrc, rideSrc = ...
+local planSrc, kitSrc, plateSrc, landingSrc, bodiesSrc, carsSrc, loopSrc, worldSrc, rideSrc, partsSrc, doorsSrc = ...
 local F = require("./LiftFixture").new(planSrc, kitSrc)
 local K = F.KIT
 local L = K.Lifts
@@ -15,6 +15,22 @@ local Landing = Mock.load(landingSrc, "FloorLanding", { BuildingFrame = Plate })
 local CF = Mock.load("return CFrame", "CFrame", {})
 local Vec = Mock.load("return Vector3", "Vector3", {})
 CF.identity = CF.new()
+-- Two operators the mock does not implement: a world translation and a vector dot product.
+local cfMeta = getmetatable(CF.identity)
+cfMeta.__add = function(frame: any, delta: any)
+	return CF.new(delta) * frame
+end
+local vecMeta = getmetatable(Vec.new())
+local indexVector = vecMeta.__index
+vecMeta.__index = function(v: any, key: string)
+	if key == "Dot" then
+		return function(a: any, b: any)
+			return a.X * b.X + a.Y * b.Y + a.Z * b.Z
+		end
+	end
+	return indexVector(v, key)
+end
+local mock = Mock.load("return {Font = Font, Enum = Enum, typeof = typeof}", "types", {})
 
 -- Stand-ins for services, signals and the camera clock. Each binding holds one live function.
 local callbacks: { [string]: () -> () } = {}
@@ -64,7 +80,8 @@ local function get(t: any, key: string)
 	return assert(t[key], key)
 end
 local services = {
-	CollectionService = {},
+	CollectionService = Mock.CollectionService,
+	TextService = {},
 	RunService = run,
 	Players = {
 		GetPlayerFromCharacter = function(_: any, model: any)
@@ -72,7 +89,7 @@ local services = {
 		end,
 	},
 	ReplicatedStorage = {
-		DalbitLifts = { LiftNames = Names.Module.Names },
+		DalbitLifts = { LiftNames = Names.Module.Names, LiftGui = Names.Module.Gui },
 		DalbitShared = { SayOnce = Names.Module.SayOnce },
 	},
 	ServerStorage = {
@@ -88,6 +105,9 @@ local services = {
 local camera = Mock.new("Camera")
 camera.CameraSubject = humanoid
 Mock.workspace.CurrentCamera = camera
+Mock.workspace.GetServerTimeNow = function()
+	return L.Rumble.JoltTime / (4 * L.Rumble.JoltCycles)
+end
 local folder = Mock.new("Folder")
 folder.Name, folder.Parent = L.Folder, Mock.workspace
 local scriptable = {}
@@ -111,9 +131,9 @@ local modules: { [string]: any } = {
 	Dispatch = { loading = function() end },
 	LiftBanks = {},
 	LiftBuild = {},
-	LiftGui = {},
+	LiftGui = require("../client/LiftGui"),
 	LiftWake = {},
-	LiftParts = { turnSlides = function() end },
+	LiftTypes = {},
 	LiftState = {
 		aboardIn = function()
 			return { [character] = root }
@@ -127,6 +147,9 @@ local function loadModule(source: string, name: string)
 	local chunk = assert(loadstring(source, name))
 	setfenv(chunk, {
 		math = math,
+		string = string,
+		typeof = mock.typeof,
+		Font = mock.Font,
 		pcall = pcall,
 		table = table,
 		next = next,
@@ -140,6 +163,8 @@ local function loadModule(source: string, name: string)
 		CFrame = CF,
 		Vector3 = Vec,
 		Enum = {
+			FontWeight = mock.Enum.FontWeight,
+			TextXAlignment = mock.Enum.TextXAlignment,
 			CameraType = { Scriptable = scriptable },
 			RenderPriority = { Camera = { Value = priority } },
 			RaycastFilterType = {},
@@ -162,26 +187,25 @@ local function loadModule(source: string, name: string)
 	modules[name] = chunk()
 	return modules[name]
 end
+local Parts = loadModule(partsSrc, "LiftParts")
 loadModule(bodiesSrc, "LiftBodies")
 local Cars = loadModule(carsSrc, "LiftCars")
 local Loop = loadModule(loopSrc, "LiftLoop")
 loadModule(worldSrc, "LiftWorld")
 local Ride = loadModule(rideSrc, "LiftRide")
+local Doors = loadModule(doorsSrc, "LiftDoors")
 
 local current: any = nil
 local function aboard()
 	return current
 end
-local client = Ride.new({
+local world = {
 	player = player,
 	own = function() end,
 	attr = function(s: any, key: string)
 		return s:GetAttribute(key)
 	end,
 	cfg = function(name: string)
-		if name == Names.Config.Moving then
-			return L.Kind.Moving
-		end
 		return L[name] or L.Rumble[name]
 	end,
 	aboard = aboard,
@@ -191,7 +215,8 @@ local client = Ride.new({
 		end
 		return nil, nil
 	end,
-})
+}
+local client = Ride.new(world)
 local function same(actual: any, expected: any, label: string)
 	F.near((actual.Position - expected.Position).Magnitude, 0, label .. " position")
 	F.near((actual.LookVector - expected.LookVector).Magnitude, 0, label .. " facing")
@@ -223,6 +248,7 @@ local function board(index: number, start: string, finish: string)
 	local rider = CF.new(0.4, -1, 0.3) * CF.Angles(0, 0.7, 0)
 	cab.CFrame, root.CFrame = from, from * rider
 	local state = Mock.new("Configuration")
+	local duration = Geometry.ride(L, start, finish)
 	state.Name = name
 	state:SetAttribute(A.Kind, L.Kind.Teleport)
 	local car: any = {
@@ -233,16 +259,16 @@ local function board(index: number, start: string, finish: string)
 		loads = 0,
 		landing = {},
 		fixtures = {},
-		bank = { landings = landings },
+		bank = { landings = landings, kind = L.Kind.Teleport },
 		state = state,
-		dispatch = { riding = true, calls = {} },
+		dispatch = { riding = true, calls = {}, from = start, to = finish, t0 = 0, duration = duration },
 		shown = { [A.Calls] = "" },
 	}
 	local requested
 	player.RequestStreamAroundAsync = function(_: any, position: Vector3)
 		requested = position
 	end
-	Cars.loadRide(runtime, car, finish, Geometry.ride(L, start, finish), { [character] = root })
+	Cars.loadRide(runtime, car, finish, duration, { [character] = root })
 	F.near((requested - to.Position).Magnitude, 0, "stream destination")
 	car.arrival = nil -- loading can finish long before the move
 	Loop.publish(runtime, car)
@@ -250,9 +276,89 @@ local function board(index: number, start: string, finish: string)
 	return car, rider, from, to, shaft
 end
 
+local function rendererFor(state: any, leaves: any)
+	return Doors.new({
+		leaves = leaves,
+		cfg = world.cfg,
+		attr = world.attr,
+		wake = {
+			awake = function()
+				return true
+			end,
+		},
+		carOf = function()
+			return state
+		end,
+		standsAt = function(s: any, floor: string)
+			return not s:GetAttribute(A.Riding) and s:GetAttribute(A.Floor) == floor
+		end,
+		listed = function(list: string, floor: string)
+			return modules.LiftRead.listed(list, floor, Names.Separator)
+		end,
+		doorFrac = function(s: any, t: number)
+			return modules.LiftRead.doorFrac(s:GetAttribute(A.DoorState), 0, 0, L.SlideTime, t, Names.Door)
+		end,
+	})
+end
+
+-- Tag the car's two leaves and the seam that travels with the first one. Keep the arrival's slide attributes in a
+-- separate delivery so an early opening must still follow the door rail at the destination.
+local function opening(car: any, index: number, shaft: any, to: any): () -> ()
+	local state, cab = car.state, car.cab
+	local x, y = (shaft.inner[1] + shaft.inner[3]) / 2, (shaft.inner[2] + shaft.inner[4]) / 2
+	local dx, dy = (shaft.front + shaft.frontIn) / 2 - x, (K.Plan.LIFT_DOOR_H - L.CarH) / 2
+	local mid = cab.CFrame * Vec.new(dx, dy, y - doors[index].mid)
+	local leaves, parts = {}, {}
+	local function tag(a: number, b: number, width: number, direction: number, name: string)
+		local leaf = Mock.new("Part")
+		local localShut = CF.new(dx, dy, y - (a + b) / 2)
+		leaf.Name, leaf.CFrame, leaf.Parent = name, cab.CFrame * localShut, car.model
+		Parts.tagLeaf(leaf, car.name, cab, Parts.slide(leaf, mid, cab.CFrame.LookVector, width))
+		assert(leaf:HasTag(L.LeafTag), "missing leaf tag")
+		leaves[leaf] = leaf.CFrame
+		table.insert(parts, {
+			leaf = leaf,
+			initial = leaf:GetAttribute(A.LiftSlide),
+			shut = localShut,
+			travel = Vec.new(0, 0, direction * (width + K.Detail.COPLANAR_SET)),
+		})
+	end
+	for k, span in shaft.leaves do
+		local a, b = span[1], span[2]
+		if k == 1 then
+			tag(a, b - L.Seam.w, b - a, 1, Names.Part.CarDoor)
+			tag(b - L.Seam.w, b, b - a, 1, L.Seam.name)
+		else
+			tag(a, b, b - a, -1, Names.Part.CarDoor)
+		end
+	end
+	local renderer = rendererFor(state, leaves)
+	return function()
+		state:SetAttribute(A.DoorState, Names.Door.Opening)
+		for _, p in parts do
+			p.delivered = p.leaf:GetAttribute(A.LiftSlide)
+			p.leaf:SetAttribute(A.LiftSlide, p.initial)
+		end
+		local function verify(f: number, label: string)
+			F.eq(renderer.step(f * L.SlideTime), 0, "all leaves resolved")
+			for _, p in parts do
+				same(p.leaf.CFrame, to * (p.shut + p.travel * f), p.leaf.Name .. label)
+			end
+		end
+		verify(0, " closed")
+		verify(0.5, " before slide delivery")
+		for _, p in parts do
+			p.leaf:SetAttribute(A.LiftSlide, p.delivered)
+		end
+		verify(0.5, " after slide delivery")
+		verify(1, " open")
+	end
+end
+
 local function trip(index: number, start: string, finish: string, first: string, pan: boolean, still: boolean)
 	local car, rider, from, to, shaft = board(index, start, finish)
 	local state, cab, door = car.state, car.cab, doors[index]
+	local checkOpening = opening(car, index, shaft, to)
 	local x, y = (shaft.inner[1] + shaft.inner[3]) / 2, (shaft.inner[2] + shaft.inner[4]) / 2
 	same(state:GetAttribute(A.RideCab), to, "published Cab")
 	-- Aim at the door seam, then optionally turn toward the button panel and zoom.
@@ -301,7 +407,7 @@ local function trip(index: number, start: string, finish: string, first: string,
 	same(camera.Focus, to * focus, "focus after transfer")
 	camera.CFrame *= CF.Angles(0, 0.2, 0)
 	local chosen = camera.CFrame
-	state:SetAttribute(A.DoorState, Names.Door.Opening)
+	checkOpening()
 	client.step(still)
 	current = nil
 	client.step(still)
@@ -311,12 +417,37 @@ local function trip(index: number, start: string, finish: string, first: string,
 end
 
 for index in doors do
-	F.test("house car " .. index .. ": seam, panel, staggered delivery and return", function()
+	F.test("house car " .. index .. ": seam, panel, staggered delivery, door opening and return", function()
 		trip(index, L.MAIN, L.Residence, "both", false, false)
 		trip(index, L.MAIN, L.Residence, "car", true, true)
+		trip(index, L.MAIN, L.Residence, "rider", false, false)
 		trip(index, L.Residence, L.MAIN, "rider", true, false)
 	end)
 end
+F.test("landing leaves keep world travel and a service gate rises only at its own floor", function()
+	local car, _, from = board(1, L.MAIN, L.LOWER)
+	local state = car.state
+	local landing, gate = Mock.new("Part"), Mock.new("Part")
+	local slide = from.LookVector * ((doors[1].a1 - doors[1].a0) / 2 + K.Detail.COPLANAR_SET)
+	landing.CFrame = from
+	landing:SetAttribute(A.LiftFloor, L.MAIN)
+	landing:SetAttribute(A.LiftSlide, slide)
+	local rise = Vec.new(0, L.Service.DoorH + K.Detail.COPLANAR_SET, 0)
+	gate.CFrame, gate.Parent = from, car.model
+	Parts.tagLeaf(gate, car.name, car.cab, rise, L.MAIN)
+	local renderer = rendererFor(state, { [landing] = from, [gate] = from })
+	state:SetAttribute(A.Riding, false)
+	state:SetAttribute(A.Floor, L.MAIN)
+	state:SetAttribute(A.DoorState, Names.Door.Open)
+	F.eq(renderer.step(0), 0, "doors resolved")
+	same(landing.CFrame, from + slide, "landing")
+	same(gate.CFrame, from + rise, "gate")
+	state:SetAttribute(A.Floor, L.LOWER)
+	F.eq(renderer.step(0), 0, "doors resolved on other floor")
+	same(landing.CFrame, from, "other landing")
+	same(gate.CFrame, from, "other gate")
+	car.model:Destroy()
+end)
 F.test("an interrupted transfer releases on exit, death or character removal", function()
 	local car = board(1, L.MAIN, L.Residence)
 	local old = camera.CFrame
@@ -348,14 +479,45 @@ F.test("a scriptable camera keeps its own view", function()
 	camera.CameraType = nil
 	car.model:Destroy()
 end)
+F.test("independent departure flags never shake a residence ride", function()
+	for _, delayed in { A.RideCab, A.Riding } do
+		local car = board(1, L.MAIN, L.Residence)
+		local state = car.state
+		local value = state:GetAttribute(delayed)
+		local original, focus = camera.CFrame, camera.Focus
+		state:SetAttribute(delayed, nil)
+		client.step(false)
+		if callbacks[B.Shake] ~= nil then
+			callbacks[B.Shake]()
+		end
+		same(camera.CFrame, original, "waiting for " .. delayed)
+		assert(next(callbacks) == nil, "armed before " .. delayed)
+		state:SetAttribute(delayed, value)
+		client.step(false)
+		assert(callbacks[B.Carry] and not callbacks[B.Shake], "confirmed residence ride")
+		callbacks[B.Carry]()
+		same(camera.CFrame, original, "departure after " .. delayed)
+		same(camera.Focus, focus, "focus after " .. delayed)
+		current = nil
+		client.step(false)
+		car.model:Destroy()
+	end
+end)
 F.test("a different route still rumbles only for stationary cars with motion enabled", function()
 	local car = board(1, L.MAIN, L.STREET)
-	assert(car.state:GetAttribute(A.RideCab) == nil, "unrelated route armed")
+	local original = camera.CFrame
+	F.eq(car.state:GetAttribute(A.RideCab), false, "ordinary ride confirmed")
 	client.step(false)
 	assert(callbacks[B.Shake] ~= nil and callbacks[B.Undo] ~= nil and callbacks[B.Carry] == nil, "ride rumble")
+	callbacks[B.Shake]()
+	assert((camera.CFrame.Position - original.Position).Magnitude > 0, "ordinary jolt")
 	client.step(true)
+	same(camera.CFrame, original, "rumble removed")
 	assert(next(callbacks) == nil, "reduce motion")
+	car.bank.kind = L.Kind.Moving
 	car.state:SetAttribute(A.Kind, L.Kind.Moving)
+	Loop.publish(runtime, car)
+	F.eq(car.state:GetAttribute(A.RideCab), nil, "moving lift has no stationary effect")
 	client.step(false)
 	assert(next(callbacks) == nil, "moving lift")
 	car.model:Destroy()

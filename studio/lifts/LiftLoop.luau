@@ -6,7 +6,7 @@
 --   LiftLoop.heartbeat(S)                   one Heartbeat (Lifts.start connects it), one player roster per synchronous Scan
 --   LiftLoop.onRequest(S, player, car, action, floor)   LiftRequest's handler (Lifts.start connects it)
 --   LiftLoop.publish(S, car)                car's state attributes and its panel's buttons, each set only when it
---                                           changes (a residence ride's RideCab or a moving car's GlideFrom and GlideTo: RideStart
+--                                           changes (a stationary ride's RideCab or a moving car's GlideFrom and GlideTo: RideStart
 --                                           notes them); an empty car standing at another floor (summoned) moved
 --                                           there first (LiftArrive's summonCar too)
 -- Kit values: Kit.Lifts (Scan, SettleHold, Ways, hallName, HeldAttribute, PlayerAttribute, Kind and the geometry's).
@@ -143,7 +143,10 @@ local function publish(S: Runtime, car: Car)
 	values[ATTR.Calls] = table.concat(s.calls, N.Separator)
 	local arrival = car.arrival
 	values[ATTR.Ride] = if arrival ~= nil then arrival.ride else nil
-	values[ATTR.RideCab] = if s.riding then car.rideCab else nil
+	-- One attribute selects the stationary ride effect. Missing data cannot start the rumble.
+	if s.riding and car.bank.kind == L.Kind.Teleport then
+		values[ATTR.RideCab] = if car.rideCab ~= nil then car.rideCab else false
+	end
 	local glide = car.glide
 	values[ATTR.GlideFrom] = if s.riding and glide ~= nil then glide.from else nil
 	values[ATTR.GlideTo] = if s.riding and glide ~= nil then glide.to else nil

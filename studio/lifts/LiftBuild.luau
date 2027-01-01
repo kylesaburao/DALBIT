@@ -36,8 +36,8 @@
 --                  shut: the record's doorway)
 --   LiftSeam       Kit.Lifts.Seam's strip in that gap (Seam.finish, Seam.d back from both of the leaves' faces): the
 --                  dark reveal between the leaves, filling it, so the shut car is light-tight; it rides the first leaf.
---                  The leaves and the strip tagged LeafTag with LiftCar, LiftShut (their shut CFrame in the Cab's
---                  frame) and LiftSlide
+--                  The leaves and the strip tagged LeafTag with LiftCar, LiftShut and LiftSlide (their shut
+--                  CFrame and opening offset in the Cab's frame)
 --   Cab            invisible, no collision, touch, query or audio collision: the inside, door line to back wall,
 --                  floor to ceiling; it carries the AudioEmitter (the lobby zone's roll-off) and the Hum and Chime
 --                  AudioPlayers wired to it, and is a LiftHall interior zone (Kit.interior)
@@ -98,7 +98,7 @@
 -- each over the names of the bank that serves it (TowerDirectory.stops). Every bank's displays, panels and LEDs size
 -- their text for that bank's floors and car numbers alone (LiftGeometry.Served). A bank is built from its frame's local
 -- plan numbers (LiftFrame), each car and landing then turned into the world by its frame (LiftParts.turn) before it is
--- parented, a car leaf's LiftSlide turned with it; Moonlight's own banks pass LiftFrame.IDENTITY, built as laid out
+-- parented. Moonlight's own banks pass LiftFrame.IDENTITY, built as laid out
 -- at each floor's level and set on that floor's landing (FloorLanding: LiftParts.onLanding), the cars at the home floor's.
 -- The pieces (faceplates, buttons, displays, held strips, call panels, a car's panel, cab, moving parts and doorways) are
 -- LiftParts', the service car and its landings ServiceBuild's; LiftBuild re-exports measure, slide, rise, light,
@@ -481,7 +481,7 @@ function LiftBuild.car(
 	end
 	for _, p in sliding do
 		local slide = LiftBuild.slide(p.part, mid, axis, p.span[2] - p.span[1])
-		tagLeaf(p.part, m.Name, cab, LiftParts.turnVector(bankFrame, slide))
+		tagLeaf(p.part, m.Name, cab, slide)
 	end
 	-- the doorway, from the door line to the lobby face, door high: where someone holds the doors
 	local way = doorway(cab, rect(s.frontIn, door.a0, door.face, door.a1), z, served.doorH, leaves)

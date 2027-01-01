@@ -4,7 +4,8 @@
 -- render step carry the current view and focus once, before the normal camera processes input and occlusion.
 -- Nothing is restored on exit. Reduced motion keeps this transfer and the moving park lift remains LiftGlide's.
 --
--- Other stationary rides have a jolt, rumble and settle unless reduce motion is on. The offset goes on after
+-- RideCab false confirms another stationary ride. Only those rides have a jolt, rumble and settle unless reduce
+-- motion is on. A missing RideCab never starts rumble, even if Riding arrives first. The offset goes on after
 -- the camera's update and comes off before the next so the controls never see it and it never accumulates.
 --   LiftRide.new(world) -> Ride   ride.step(still): select the ride effect while aboard
 --       ride.destroy(): release the session's render steps, offset and death watch
@@ -158,7 +159,7 @@ local function start(w: World, view: View, params: Rumble.Params)
 	RunService:BindToRenderStep(N.Bind.Shake, Enum.RenderPriority.Camera.Value + 1, function()
 		local s = w.riding()
 		local camera = workspace.CurrentCamera
-		if s == nil or camera == nil then
+		if s == nil or camera == nil or w.attr(s, ATTR.RideCab) ~= false then
 			stop(view)
 			return
 		end
@@ -182,7 +183,6 @@ end
 
 function LiftRide.new(w: World): Ride
 	local params = paramsOf(w)
-	local moving = w.cfg(CONFIG.Moving)
 	local view: View =
 		{ shaking = false, applied = CFrame.identity, shaken = nil, died = nil, carrying = nil, missing = nil }
 	local function reset()
@@ -201,11 +201,11 @@ function LiftRide.new(w: World): Ride
 				release(view)
 			end
 			local target = if s ~= nil then w.attr(s, ATTR.RideCab) else nil
-			if s ~= nil and target ~= nil and humanoid ~= nil then
+			if target == false and not still and view.carrying == nil then
+				start(w, view, params)
+			elseif s ~= nil and target ~= nil and target ~= false and humanoid ~= nil then
 				stopShake(view)
 				carry(w, view, s, humanoid, target)
-			elseif s ~= nil and not still and view.carrying == nil and w.attr(s, ATTR.Kind) ~= moving then
-				start(w, view, params)
 			else
 				stopShake(view)
 			end

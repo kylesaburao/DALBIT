@@ -16,8 +16,7 @@
 --                                                -- landings of the same turn (FloorLanding.sameTurn)
 --   LiftBodies.turnOf(from, to)                  -- that move as a CFrame where the two landings' frames turn apart
 --                                                -- (FloorLanding.cframe's), nil where it is a straight rise
---   LiftBodies.carryCar(model, from, to)         -- a car's Model carried so, its leaves' LiftSlide (world offsets)
---                                                -- turned with it where the move turns (LiftParts.turnSlides)
+--   LiftBodies.carryCar(model, from, to)         -- a car's Model carried so, its leaves travelling in the Cab frame
 --   LiftBodies.sample uses LiftFrame.sample to convert one world position per rescue pass
 --   LiftBodies.localXY(v, frame, floor)          -- a world point's plan x and y on floor `floor` (planXY) in a bank's
 --                                                -- frame (LiftFrame.toLocal)
@@ -62,7 +61,6 @@ local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftHolds = require("./LiftHolds")
-local LiftParts = require("./LiftParts")
 -- Kit's type from its static path; the runtime require waits for it by name
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 type BuildingFrameApi = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
@@ -121,10 +119,6 @@ end
 
 function LiftBodies.carryCar(model: Model, from: Landing, to: Landing)
 	model:PivotTo(LiftBodies.carry(from, to, model:GetPivot()))
-	local turn = LiftBodies.turnOf(from, to)
-	if turn ~= nil then
-		LiftParts.turnSlides(model, turn)
-	end
 end
 function LiftBodies.planXY(v: Vector3, floor: string): LiftGeometry.Point
 	local x, y = planOf(v, floor)
