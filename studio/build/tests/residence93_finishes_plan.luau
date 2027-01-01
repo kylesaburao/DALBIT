@@ -167,6 +167,28 @@ for _, side in { -1, 1 } do
 		completeMitres(Ground.names.ring, S.String, Cut.offset(Plan.ring, distance))
 	end
 end
+-- Both applied rugs and flush inlays share exact 45-degree corners.
+for _, name in { "MusicCarpet1", "MusicCarpet2", "Karaoke", "Cinema", "Daybed1", "Daybed2" } do
+	local trim = if string.sub(name, 1, 6) == "Daybed" then S.String else G.binding
+	local corners: Path = {}
+	for _, piece in groups[name] do
+		if piece.stock == trim then
+			for _, q in shape(piece.part) do
+				table.insert(corners, q)
+			end
+		end
+	end
+	local outer = Cut.bounds(corners)
+	completeMitres(name, trim, Cut.rect(outer))
+	if trim == G.binding and name ~= "Karaoke" and name ~= "Cinema" then
+		local second = Floors.inside(outer, 4 * JOINT + Floors.stave / 3)
+		completeMitres(name, trim, Cut.rect(second))
+	end
+end
+-- The lounge leaf has gone. Nothing interrupts the walnut at the old
+-- opening, while the piano arch still carries its threshold.
+at("Bar", S.Border, 6.9, Plan.rooms.Bar.v1 - Plan.typical / 4)
+at(Ground.names.threshold, S.Sill, Plan.rooms.Bar.u1, -25.55)
 -- Measure both end lines over the full six metres. The former overhangs
 -- are finished in the surrounding oak, allowing just the board joints.
 local function endLine(side: number, v: number, stop: number)

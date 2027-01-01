@@ -193,15 +193,35 @@ local function checkGym()
 			end
 		end
 	end
-	for _, name in { "PressPad", "TailPad" } do
-		local p = part(weights, name)
-		local x = position(p)
-		near(x, u)
-		near(origin:ToObjectSpace(p.CFrame).LookVector.Z, 1)
+	-- With the bar at +Z behind the hips, upright faces out, the head
+	-- lies under the rack, and the entire sit-up arc fits below the bar.
+	local press = part(weights, "PressPad")
+	local head = part(weights, "HeadPad")
+	local function relative(seat: BasePart, p: BasePart)
+		local c = seat.CFrame:PointToObjectSpace(p.Position) * scale
+		near(c.X, 0)
+		return c.Z, c.Y - seat.Size.Y * scale / 2
 	end
-	assert(part(weights, "PressPad"):GetAttribute(attr.Kind) == Names.Pose.Lie, "press along pad axis")
-	local press, pilates = part(weights, "PressPad"), part(unique(gym, "Pilates"), "Pad")
-	assert(press.CFrame:PointToObjectSpace(bar.Position).Z > 0, "head toward rack")
+	local behind, above = relative(press, bar)
+	near(behind, 0.98)
+	near(above, 0.938)
+	near(bar.Size.Y * scale / 2, 0.038)
+	near(origin:ToObjectSpace(press.CFrame).LookVector.Z, 1)
+	near(origin:ToObjectSpace(head.CFrame).LookVector.Z, 1)
+	local headZ, headY = relative(press, head)
+	near(headY + head.Size.Y * scale / 2, 0)
+	assert(headZ - head.Size.Z * scale / 2 >= press.Size.Z * scale / 2, "extension behind head")
+	assert(press:GetAttribute(attr.Kind) == Names.Pose.Lie, "press along pad axis")
+	for _, key in { "Cycle", "Rower" } do
+		local machine = unique(gym, key)
+		local seat = part(machine, if key == "Cycle" then "Saddle" else "Carriage")
+		assert(seat:IsA("Seat") and seat:GetAttribute(attr.Kind) == Names.Pose.Sit, "upright cardio")
+		assert(relative(seat, part(machine, "Grip")) < 0, "feet toward grips")
+		assert(relative(seat, part(machine, "MonitorBezel")) < 0, "face the screen")
+	end
+	local carriage = unique(gym, "Pilates")
+	local pilates = part(carriage, "Pad")
+	assert(relative(pilates, part(carriage, "Footbar")) < -1, "feet toward reformer bar")
 	assert(press.Size.Z * scale >= 2 and pilates.Size.Z * scale >= 2, "lying support length")
 	profiles(gym, {
 		MonitorBezel = 3,
@@ -258,6 +278,7 @@ local function checkDeck()
 	near(centres[2] - centres[1] - 2.76, 2.16)
 	profiles(unique(spa, "EveningTea"), { Cup = 4, Dish = 4, PlateFoot = 4, GiltEdge = 4, Teapot = 1, PotHandle = 1 })
 	assert(count(unique(spa, "TeaCourt"), "Chair") == 2, "angled court chairs")
+	profiles(unique(spa, "TeaCourt"), { Cup = 2, Dish = 2, PlateFoot = 2, GiltEdge = 2 })
 end
 
 local function checkBasin(name: string, b: Structure.Basin, stairs: number, steam: boolean)

@@ -12,7 +12,9 @@ local W = require("./Residence93WellnessKit")
 local P, floor, TRIM = N.P, W.floor, W.trim
 local GYM = R.Room.Gym
 local Plan = require("./Residence93Plan")
-local BAR = table.freeze({ u = -53.62, v = -14.64, post = 0.77, plate = 0.95, h = 1.32 })
+-- Sheet 09 fixes the bar station. Keep the hip line far enough toward
+-- the open end to clear the bar throughout a sit-up, in either direction.
+local BAR = table.freeze({ u = -53.62, v = -14.64, post = 0.77, plate = 0.95, h = 1.42, hip = 0.98 })
 local RUBBER = floor + 0.025
 local RACK_TOP = 0.482
 local HANDLE, GRIP = "Knurl", "Grip"
@@ -172,16 +174,16 @@ local function bench(parent: Instance)
 		N.tube(m, HANDLE, x + side * 0.28, v, BAR.h, x + side * 0.55, v, BAR.h, 0.041, P.Fin, TRIM)
 	end
 	N.tube(m, "Bar", x - 1.2, v, BAR.h, x + 1.2, v, BAR.h, 0.038, P.Stainless)
-	for _, shift in { 0.23, -1.46 } do
+	for _, shift in { 0.12, -1.80 } do
 		local y = v + shift
 		N.boxAt(m, "Foot", x, y, (0.32 + Decor.rugTop) / 2, 0.59, 0.13, 0.32 - Decor.rugTop, 0, P.Fin)
 	end
-	N.boxAt(m, "Spine", x, v - 0.62, 0.36, 0.24, 2.27, 0.08, 0, P.Grate)
+	N.boxAt(m, "Spine", x, v - 0.83, 0.36, 0.24, 2.36, 0.08, 0, P.Grate)
 	local seat = N.boxAt(
 		m,
 		"PressPad",
 		x,
-		v - 0.48,
+		v - BAR.hip,
 		(0.40 + RACK_TOP) / 2,
 		0.79,
 		2.06,
@@ -192,7 +194,7 @@ local function bench(parent: Instance)
 	)
 	R.seat(seat, R.Pose.Lie)
 	W.pad(seat, 0.12, P.CharcoalWool)
-	Form.rounded(m, "TailPad", x, v - 1.63, 0.79, 0.22, 0.40, RACK_TOP, 180, 0.08, P.CharcoalWool)
+	Form.rounded(m, "HeadPad", x, v + 0.215, 0.79, 0.27, 0.40, RACK_TOP, 180, 0.08, P.CharcoalWool)
 	dumbbells(m)
 end
 
