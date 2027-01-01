@@ -253,6 +253,8 @@ These updates govern the earlier interview answers and drawings.
 
 55. “Suppress thundersound while inside apartment and data centre. I don't want to hear it there” Mute thunder for each listener inside either space, including active tails and delayed strikes. Preserve weather elsewhere.
 
+56. “Autonomously proceed to play testing when ready.” Supersedes item 27's wait for a separate save confirmation. Start Play in MOONLIGHT once the installation and Edit checks are ready. Stop Play afterward. No assistant save or publication.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
