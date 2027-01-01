@@ -28,8 +28,8 @@ local function check(class: string, round: boolean, steam: boolean)
 	local frame, size, gloss, alpha = surface.CFrame, surface.Size, surface.Reflectance, surface.Transparency
 	local scope = Scope.new()
 	local ticks, steamers = 0, 0
-	Effects.water(surface, scope, function(_, part, near: (boolean) -> (), step: ((number) -> ())?)
-		assert(part == surface)
+	Effects.water(surface, scope, function(_, part: BasePart, near: (boolean) -> (), step: ((number) -> ())?)
+		assert(part == surface, "tag owner")
 		near(true)
 		if step ~= nil then
 			local changed = false
@@ -47,14 +47,20 @@ local function check(class: string, round: boolean, steam: boolean)
 			ticks += 1
 		else
 			local mist = surface:GetChildren()[1]
-			assert(mist:IsA("ParticleEmitter") and mist.Enabled)
-			assert(tostring(mist.EmissionDirection) == (if round then "Enum.NormalId.Right" else "Enum.NormalId.Top"))
+			assert(mist:IsA("ParticleEmitter") and mist.Enabled, "steam enabled")
+			assert(
+				tostring(mist.EmissionDirection) == (if round then "Enum.NormalId.Right" else "Enum.NormalId.Top"),
+				"steam follows surface normal"
+			)
 			steamers += 1
 		end
 	end)
-	assert(ticks == 1 and steamers == (if steam then 1 else 0))
+	assert(ticks == 1 and steamers == (if steam then 1 else 0), "one reflection callback and optional steam")
 	scope:clean()
-	assert(surface.Reflectance == gloss and surface.CFrame == frame and #surface:GetChildren() == 0)
+	assert(
+		surface.Reflectance == gloss and surface.CFrame == frame and #surface:GetChildren() == 0,
+		"no residual motion or mist"
+	)
 end
 check("Part", true, false)
 check("Part", false, false)
