@@ -1,10 +1,11 @@
 --!strict
 -- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_stream.luau \
 --     studio/services/ReplicatedStorage/DalbitShared/Residence93Stream.luau \
---     studio/services/ReplicatedStorage/DalbitShared/Residence93Rest.luau
+--     studio/services/ReplicatedStorage/DalbitShared/Residence93Rest.luau \
+--     studio/services/ServerScriptService/Residence93Seats.luau
 -- Execute tag admission and a real occupied-seat binding, tracking the
 -- animation lifetime without simulating an engine pose or a render frame.
-local streamSrc, restSrc = ...
+local streamSrc, restSrc, seatsSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local shared = {
 	Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope"),
@@ -100,4 +101,28 @@ rest.bind(occupied, seat)
 assert(count > 1, "occupant rig installed")
 occupied:clean()
 assert(count == 0, "vacating releases every character, joint and PreSimulation listener")
-print("PASS residence93 streamed prompts, held item ownership and occupied seat teardown")
+local seats = Mock.load(
+	seatsSrc,
+	"Residence93Seats",
+	{
+		Residence93Shared = {
+			Names = N,
+			Rules = shared.Residence93Rules,
+			Kit = { Display = { ScreenPrompt = 10, ScreenPromptGap = 1 }, Seats = { PointName = "Point", ActionText = "SIT" } },
+		},
+	}
+)
+local art = child(home, "Folder", "Art")
+local walk = child(art, "Folder", "Promenade")
+for _ = 1, 4 do
+	local bench = child(walk, "Model", "Bench")
+	for _ = 1, 3 do
+		child(bench, "Seat", "Seat")
+	end
+end
+local retained = seats.retained(home)
+assert(#retained == 12, "retained promenade seating")
+retained[1]:AddTag(N.Tag.Seat)
+child(retained[2], "Attachment", "Point")
+assert(#seats.retained(home) == #retained - 2, "do not bind an existing seat twice")
+print("PASS residence93 streamed prompts, held item ownership, retained seats and occupied seat teardown")

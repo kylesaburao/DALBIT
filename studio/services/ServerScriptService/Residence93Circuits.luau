@@ -20,6 +20,7 @@ local TEXT = table.freeze({
 	[D.Deck] = "DECK",
 	[D.Vinyl] = "VINYL",
 	[D.Mic] = "MICROPHONE",
+	[D.Sleeve] = "BORROW RECORD",
 	[D.Mix] = "MIX HIGHBALL",
 	[D.Glass] = "GLASS",
 	[D.Wagashi] = "WAGASHI",
@@ -93,6 +94,9 @@ local function publish(target: BasePart, device: Output)
 	target:SetAttribute(A.Active, s.active)
 	for prompt, kind: Switch in device.controls do
 		prompt.ActionText = label(kind, s)
+		if Rules.loan(kind) then
+			prompt.Enabled = not s.active
+		end
 	end
 end
 

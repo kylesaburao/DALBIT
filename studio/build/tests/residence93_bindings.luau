@@ -1,9 +1,10 @@
 --!strict
 -- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_bindings.luau \
---     studio/build/Build/Residence93.luau studio/services/ServerScriptService/Residence93Circuits.luau
+--     studio/build/Build/Residence93.luau studio/services/ServerScriptService/Residence93Circuits.luau \
+--     studio/services/ServerScriptService/Residence93Props.luau
 -- Exercise authored references and the actual circuit owner. The mock
 -- provides only the framework, player reference and server clock.
-local buildSrc, circuitsSrc = ...
+local buildSrc, circuitsSrc, propsSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local N = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names")
 local Rules = require("../../services/ReplicatedStorage/DalbitShared/Residence93Rules")
@@ -63,6 +64,43 @@ assert(speaker:HasTag(Tag.Speaker) and speaker:GetAttribute(A.Room) == room, "ro
 assert(mirror:HasTag(Tag.Mirror) and mirror:GetAttribute(A.Face) == engine.front.Name, "mirror face")
 assert(water:HasTag(Tag.Water) and water:GetAttribute(A.Steam) and not water.CanCollide, "immersion")
 assert(lens:HasTag(Tag.Glow) and bulb:HasTag(Tag.Light), "lamp pair")
+
+local props = Mock.load(propsSrc, "Residence93Props", { Residence93Shared = { Names = N, Rules = Rules } })
+local shelfModel = Mock.new("Model")
+local body, hand = Mock.new("Model"), part()
+local frame = Mock.load("return CFrame.new", "Location", {})
+hand.CFrame = frame(2, 1, 0)
+local function portable(height: number)
+	local original = part()
+	original.Parent = shelfModel
+	original.CFrame = frame(0, height, 0)
+	original.Clone = function()
+		local piece = part()
+		piece.ClearAllChildren = function() end
+		piece:AddTag(Tag.Device)
+		piece:SetAttribute(A.Kind, N.Device.Mic)
+		return piece
+	end
+	return original
+end
+for _, kind: N.Device in { N.Device.Mic, N.Device.Sleeve } :: { N.Device } do
+	local grip, collar, head = portable(0), portable(1), portable(2)
+	head.Transparency = 0.3
+	R.prop(grip, { collar, head })
+	local loan = Scope.new()
+	local welds = 0
+	local copy = props.attach(loan, body, hand, grip, kind, false, frame(0, 0, 0), function()
+		welds += 1
+	end)
+	assert(copy.Parent == body and #copy:GetChildren() == 2 and welds == 3, "complete portable assembly")
+	assert(copy:GetAttribute(A.Kind) == nil and not copy:HasTag(Tag.Device), "no duplicate controls")
+	assert(grip.Transparency == 1 and collar.Transparency == 1 and head.Transparency == 1, "empty rest while borrowed")
+	loan:clean()
+	assert(
+		copy.Parent == nil and grip.Transparency == 0 and collar.Transparency == 0 and head.Transparency == 0.3,
+		"return complete prop"
+	)
+end
 
 local clock = 123
 Mock.workspace.GetServerTimeNow = function()

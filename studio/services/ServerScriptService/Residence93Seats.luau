@@ -155,4 +155,28 @@ local function bind(scope: Shared.Lifetime, seat: Seat, pose: Shared.Pose, check
 	scope:add(seat:GetPropertyChangedSignal(PROP.Occupant):Connect(occupant))
 	occupant()
 end
-return table.freeze({ bind = bind })
+-- Hall benches predate the fitted controls and remain in the saved
+-- structure. Use their actual seats without stamping them in Edit.
+local ART = table.freeze({ Root = "Art", Walk = "Promenade", Bench = "Bench" })
+local function retained(root: Instance): { Seat }
+	local seats: { Seat } = {}
+	local art = root:FindFirstChild(ART.Root)
+	local walk = if art ~= nil then art:FindFirstChild(ART.Walk) else nil
+	if walk ~= nil then
+		for _, part in walk:GetDescendants() do
+			local parent = part.Parent
+			if
+				part:IsA("Seat")
+				and parent ~= nil
+				and parent.Name == ART.Bench
+				and not part:HasTag(Tag.Seat)
+				and part:FindFirstChild(S.PointName) == nil
+			then
+				table.insert(seats, part)
+			end
+		end
+	end
+	return seats
+end
+
+return table.freeze({ bind = bind, retained = retained })

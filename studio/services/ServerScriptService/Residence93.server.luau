@@ -127,6 +127,9 @@ local function install(root: Instance, scope: Shared.Lifetime)
 			Seats.bind(scope, seat, K.pose[kind], check)
 		end
 	end
+	for _, seat in Seats.retained(root) do
+		Seats.bind(scope, seat, N.Pose.Sit, check)
+	end
 	for _, button in CollectionService:GetTagged(Tag.Button) do
 		if button:IsA("BasePart") and button:IsDescendantOf(root) then
 			bind(scope, root, circuits, button, check)

@@ -1,9 +1,10 @@
 --!strict
--- The personal glass, sweet and microphone belong to one live character.
+-- The personal glass, sweet, sleeve and microphone belong to one live character.
 -- The house's Eat API owns the mixed drink from the moment it is served,
 -- including inventory limits, the sip animation, fill and empty vessel.
 local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = require("./Residence93Shared")
+local Props = require("./Residence93Props")
 local N, Kit = Shared.Names, Shared.Kit
 local D, A = N.Device, N.Attr
 local E, T = Kit.Food.Eat, Kit.Food.Tools
@@ -38,7 +39,13 @@ local function serve(body: Model, say: (string, string) -> ())
 	end
 end
 
-local function hold(body: Model, left: boolean, target: BasePart): BasePart?
+local function hold(
+	scope: Shared.Lifetime,
+	body: Model,
+	left: boolean,
+	target: BasePart,
+	kind: Shared.Device
+): BasePart?
 	local hand = body:FindFirstChild(if left then E.GripPartLeft else E.GripPart)
 		or body:FindFirstChild(if left then E.GripPartLeftR6 else E.GripPartR6)
 	if hand == nil or not hand:IsA("BasePart") then
@@ -47,31 +54,13 @@ local function hold(body: Model, left: boolean, target: BasePart): BasePart?
 	local at = hand:FindFirstChild(if left then E.GripAttachmentLeft else E.GripAttachment)
 	local fist = if at ~= nil and at:IsA("Attachment") then { at.Position.X, at.Position.Y, at.Position.Z } else nil
 	local by = Grip.offset(fist, { 0, 0, -E.GripOut })
-	local copy = target:Clone()
-	copy:ClearAllChildren()
-	for _, tag in copy:GetTags() do
-		copy:RemoveTag(tag)
-	end
-	for key in copy:GetAttributes() do
-		copy:SetAttribute(key, nil)
-	end
-	copy.Name = GRIP
-	copy.CanCollide, copy.CanTouch, copy.CanQuery = false, false, false
-	copy.Massless, copy.Anchored = true, false
-	local offset = CFrame.new(by[1], by[2], by[3])
-	if copy:IsA("Part") and copy.Shape == Enum.PartType.Cylinder then
-		offset *= CFrame.Angles(0, 0, math.pi / 2)
-	end
-	copy.CFrame = hand.CFrame * offset
-	Size.weld(hand, copy, GRIP)
-	copy.Parent = body
-	return copy
+	return Props.attach(scope, body, hand, target, kind, left, CFrame.new(by[1], by[2], by[3]), Size.weld)
 end
 
 -- The house prompt renderer shows this only to the holder, even in a crowd.
 local function releaseButton(scope: Shared.Lifetime, part: BasePart, owner: Player, kind: Shared.Device)
 	local p = Instance.new("ProximityPrompt")
-	p.ActionText = if kind == D.Wagashi then "TASTE" else "PUT AWAY"
+	p.ActionText = if kind == D.Wagashi then "TASTE" elseif Shared.Rules.loan(kind) then "RETURN" else "PUT AWAY"
 	p.MaxActivationDistance = Kit.Seats.Distance
 	p.RequiresLineOfSight = false
 	p.KeyboardKeyCode = Enum.KeyCode.H
@@ -114,7 +103,7 @@ local function new(owner: Shared.Lifetime): Use
 		if kind == D.Mix then
 			serve(body, say)
 			return
-		elseif take == nil or (kind == D.Mic and target:GetAttribute(A.Active) == true) then
+		elseif take == nil or (Shared.Rules.loan(kind) and target:GetAttribute(A.Active) == true) then
 			return
 		end
 		local humanoid = body:FindFirstChildOfClass("Humanoid")
@@ -123,27 +112,26 @@ local function new(owner: Shared.Lifetime): Use
 		end
 		humanoid:UnequipTools()
 		local left = player:GetAttribute(Kit.Food.Hand.LeftHandedAttr) == true
-		local copy = hold(body, left, target)
+		local scope = Shared.Scope.new()
+		local copy = hold(scope, body, left, target, kind)
 		if copy == nil then
 			say(GRIP, LABEL .. ": missing grip on " .. body.Name)
 			return
 		end
-		local scope = Shared.Scope.new()
 		hands[player] = {
 			kind = kind,
 			release = function()
 				scope:clean()
 			end,
 		}
-		scope:add(copy)
 		scope:add(function()
 			hands[player] = nil
 			pose.hold(body, false, left)
-			if kind == D.Mic then
+			if Shared.Rules.loan(kind) then
 				set(false)
 			end
 		end)
-		if kind == D.Mic then
+		if Shared.Rules.loan(kind) then
 			set(true)
 		end
 		scope:add(player.CharacterRemoving:Connect(function()
