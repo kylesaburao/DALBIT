@@ -9,36 +9,30 @@ local Scope = require("./Scope")
 local SayOnce = require("./SayOnce")
 local Rules = require("./ResidenceMediaRules")
 local Acoustics = require("./ResidenceMediaAcoustics")
-local A, D, R, T = N.Attr, N.Device, N.Room, N.Tag
+local A, D, T = N.Attr, N.Device, N.Tag
 local S = Kit.Sound
 local Z = S.Zones
 local AUDIO = Kit.Audio
 local LOAD = S.Sync.loadTimeout
 local FULL = S.Muffle.Inside.frequency
 local THROUGH = S.Muffle.Open.frequency
-local RANGE = Z.Dining.far
-local CITY, AIR, WATER = "City", "Vent", "Basin"
-local VENT = Z.Lobby.sounds[1]
+local WASHER = Z.Lobby.sounds[1]
 local FIRE = Z.Fire.sounds[1]
 local STREAM = Z.Water.sounds[1]
-local TRAFFIC = Z.City.sounds[1]
 
 -- Device faders are relative to Kit's existing asset levels. Several
 -- simultaneous jet seats share one pool, so each is a small layer.
 local EFFECT = table.freeze({
-	[AIR] = { key = VENT, roll = Z.Lobby, level = 0.3 },
-	[CITY] = { key = TRAFFIC, roll = Z.City, level = 0.3 },
-	[WATER] = { key = STREAM, roll = Z.Water, level = 0.22 },
 	[D.Jet] = { key = STREAM, roll = Z.Fire, level = 0.18 },
 	[D.Shower] = { key = STREAM, roll = Z.Fire, level = 0.8 },
 	[D.TV] = { key = STREAM, roll = Z.Umbra, level = 0.6 },
 	[D.Fire] = { key = FIRE, roll = Z.Fire, level = 1 },
-	[D.Laundry] = { key = VENT, roll = Z.Fire, level = 1 },
+	[D.Laundry] = { key = WASHER, roll = Z.Fire, level = 1 },
 	[D.Wok] = { key = S.Sizzle.loops[1], roll = Z.Fire, level = 1 },
 })
 type Roll = { mode: Enum.DistanceAttenuationMode, near: number, far: number }
 type Effect = { key: string, roll: Roll, level: number }
-type Source = { kind: string, room: string, part: BasePart, fx: Effect, continuous: boolean }
+type Source = { kind: string, room: string, part: BasePart, fx: Effect }
 export type Meter = { player: AudioPlayer, analyzer: AudioAnalyzer }
 type Output = { emitter: AudioEmitter, fader: AudioFader, main: boolean, weight: number }
 type Speakers = { [BasePart]: string }
@@ -60,7 +54,7 @@ export type Controller = {
 	remove: (string, BasePart) -> (),
 	update: (Vector3?, number, Vector3?) -> Meter?,
 }
-local Audio = { Range = RANGE }
+local Audio = { Range = Z.Dining.far }
 
 local function deck(kind: string): boolean
 	return kind == D.Deck or kind == D.Vinyl
@@ -190,7 +184,7 @@ local function transport(channel: Channel, source: Source, now: number, say: Say
 		return
 	end
 	local part = source.part
-	local epoch = if source.continuous then 0 else part:GetAttribute(A.Start)
+	local epoch = part:GetAttribute(A.Start)
 	if type(epoch) ~= "number" then
 		return
 	end
@@ -213,8 +207,6 @@ end
 type Registry = {
 	doors: Acoustics.Doors,
 	speakers: Speakers,
-	lamps: { [BasePart]: string },
-	controls: { [BasePart]: string },
 	sources: { [BasePart]: Source },
 	playing: { [BasePart]: Channel },
 }
@@ -252,20 +244,12 @@ local function register(reg: Registry, tag: string, part: BasePart, say: SayOnce
 		reg.doors[part] = door
 	elseif tag == T.Speaker then
 		reg.speakers[part] = room
-	elseif tag == T.Button and part:GetAttribute(A.Kind) == N.Control.Volume then
-		reg.controls[part] = room
-	elseif tag == T.Glow then
-		reg.lamps[part] = room
-	elseif tag == T.Water or tag == T.Device then
-		local basin = tag == T.Water
-		if basin and room ~= R.Spa and room ~= R.West and room ~= R.Garden then
-			return -- a still domestic bath makes no sound until its jets run
-		end
-		local kind = if basin then WATER else part:GetAttribute(A.Kind)
+	elseif tag == T.Device then
+		local kind = part:GetAttribute(A.Kind)
 		if type(kind) == "string" then
 			local fx = effect(kind, part)
 			if fx ~= nil then
-				reg.sources[part] = { part = part, room = room, kind = kind, fx = fx, continuous = basin }
+				reg.sources[part] = { part = part, room = room, kind = kind, fx = fx }
 			elseif deck(kind) then
 				say(kind, "ResidenceMediaAudio: missing deck record at " .. part:GetFullName())
 			end
@@ -273,49 +257,7 @@ local function register(reg: Registry, tag: string, part: BasePart, say: SayOnce
 	end
 end
 
--- One room tone at a time. A cove stands beside its ventilation return.
--- Window rooms carry the filtered city bed. Staying in a room keeps the
--- same emitter while the listener walks between neighbouring fixtures.
-local function bed(reg: Registry, previous: BasePart?, ear: Vector3): BasePart?
-	local lamp: BasePart? = nil
-	local best = RANGE
-	for part in reg.lamps do
-		local distance = (ear - part.Position).Magnitude
-		if distance < best then
-			lamp, best = part, distance
-		end
-	end
-	if previous ~= nil and lamp ~= nil and reg.lamps[lamp] == reg.lamps[previous] then
-		local prior = reg.sources[previous]
-		if prior ~= nil and (ear - previous.Position).Magnitude < prior.fx.roll.far then
-			return previous
-		end
-	end
-	if previous ~= nil then
-		stop(reg, previous)
-		reg.sources[previous] = nil
-	end
-	if lamp ~= nil then
-		local room = reg.lamps[lamp]
-		local kind = if Rules.Windows[room] == true then CITY else AIR
-		local fx = assert(effect(kind, lamp))
-		reg.sources[lamp] = { part = lamp, kind = kind, room = room, fx = fx, continuous = true }
-	end
-	return lamp
-end
-
-local function settings(reg: Registry, source: Source): number
-	if source.kind == CITY or source.kind == AIR then
-		for part, room in reg.controls do
-			if room == source.room then
-				local level = part:GetAttribute(A.Volume)
-				if type(level) == "number" then
-					return level
-				end
-			end
-		end
-		return 1 -- rooms without a local audio dial retain the ambient mix
-	end
+local function settings(source: Source): number
 	local part = source.part
 	local volume = part:GetAttribute(A.Volume)
 	if type(volume) ~= "number" then
@@ -354,7 +296,7 @@ local function mix(
 	say: SayOnce.Say
 ): Meter?
 	local part = source.part
-	local volume = settings(reg, source)
+	local volume = settings(source)
 	local sound = Acoustics.gain(reg.doors, source.room, part, ear, rays, root)
 	if volume <= 0 or sound <= 0 then
 		stop(reg, part)
@@ -373,25 +315,18 @@ local function mix(
 end
 
 function Audio.new(owner: Scope.Scope): Controller
-	local reg: Registry = { doors = {}, speakers = {}, lamps = {}, controls = {}, sources = {}, playing = {} }
+	local reg: Registry = { doors = {}, speakers = {}, sources = {}, playing = {} }
 	local say = SayOnce.new(warn)
 	local rays = RaycastParams.new()
 	rays.RespectCanCollide = true
 	rays.FilterType = Enum.RaycastFilterType.Include
 	local root: Instance? = nil
-	local current: BasePart? = nil
 	local function remove(tag: string, part: BasePart)
 		if tag == T.Speaker then
 			dropSpeaker(reg, part)
 		elseif tag == T.Door then
 			reg.doors[part] = nil
-		elseif tag == T.Button then
-			reg.controls[part] = nil
-		else
-			if current == part then
-				current = nil
-			end
-			reg.lamps[part] = nil
+		elseif tag == T.Device then
 			reg.sources[part] = nil
 			stop(reg, part)
 		end
@@ -407,11 +342,10 @@ function Audio.new(owner: Scope.Scope): Controller
 			halt()
 			return nil
 		end
-		current = bed(reg, current, ear)
 		local meter: Meter? = nil
 		for part, source in reg.sources do
 			if
-				(source.continuous or part:GetAttribute(A.Active) == true)
+				part:GetAttribute(A.Active) == true
 				and inRange(source, reg.speakers, ear)
 				and (source.kind ~= D.Karaoke or meter == nil)
 			then

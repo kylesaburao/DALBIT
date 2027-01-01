@@ -11,7 +11,7 @@ local Displays = require("./ResidenceMediaDisplays")
 local Mirror = require("./ResidenceMediaMirror")
 
 local Tag = N.Tag
-local TAGS = table.freeze({ Tag.Device, Tag.Water, Tag.Mirror, Tag.Glow, Tag.Door, Tag.Speaker, Tag.Button })
+local TAGS = table.freeze({ Tag.Device, Tag.Mirror, Tag.Door, Tag.Speaker, Tag.Button })
 local player = Players.LocalPlayer
 local owner = Scope.new()
 local audio = Audio.new(owner)
@@ -37,8 +37,10 @@ end
 local function add(tag: string, part: BasePart)
 	if tag == Tag.Mirror then
 		glass.add(part)
+	elseif tag == Tag.Button then
+		screens.add(part)
 	else
-		if tag == Tag.Device or tag == Tag.Button then
+		if tag == Tag.Device then
 			screens.add(part)
 		end
 		audio.add(tag, part)
@@ -52,8 +54,10 @@ end
 local function remove(tag: string, part: BasePart)
 	if tag == Tag.Mirror then
 		glass.remove(part)
+	elseif tag == Tag.Button then
+		screens.remove(part)
 	else
-		if tag == Tag.Device or tag == Tag.Button then
+		if tag == Tag.Device then
 			screens.remove(part)
 		end
 		audio.remove(tag, part)
@@ -68,7 +72,7 @@ local function stream(tag: string)
 			return
 		end
 		local kind = inst:GetAttribute(N.Attr.Kind)
-		if tag == Tag.Button and kind ~= N.Control.Volume and kind ~= N.Slide.Screen then
+		if tag == Tag.Button and kind ~= N.Slide.Screen then
 			return
 		end
 		local world = workspace:FindFirstChild(Kit.WorldRoots.Dalbit)

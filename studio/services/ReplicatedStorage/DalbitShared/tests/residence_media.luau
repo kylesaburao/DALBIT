@@ -294,3 +294,43 @@ assert(node(a, PLAYER) ~= nil or node(b, PLAYER) ~= nil, "open karaoke")
 owner:clean()
 assert(node(a, PLAYER) == nil and node(b, PLAYER) == nil, "scope retains source")
 print("PASS residence twin-screen routing, one-door spill and cleanup")
+
+-- Passing a window, vent or still water never starts a local bed. Devices
+-- beside those fixtures still respond to their own switches and volume.
+local quietOwner = Scope.new()
+local quiet = Audio.new(quietOwner)
+Mock.workspace.Raycast = function()
+	return nil
+end
+for _, room in { R.Spa, R.West, R.Garden, R.Listening, R.Primary } do
+	local light, pool = part(room, 0), part(room, 1)
+	quiet.add(T.Glow, light)
+	quiet.add(T.Water, pool)
+	for _, z in { -Audio.Range, 0, 1, Audio.Range, 1 } do
+		quiet.update(position(z), 120)
+		assert(node(light, PLAYER) == nil and node(pool, PLAYER) == nil, "automatic room tone in " .. room)
+	end
+	quiet.remove(T.Glow, light)
+	quiet.remove(T.Water, pool)
+end
+for _, kind in { D.Jet, D.Shower, D.Fire, D.Laundry, D.TV, D.Wok } :: { N.Device } do
+	local target = part(R.Spa, 1)
+	target:SetAttribute(A.Kind, kind)
+	target:SetAttribute(A.Level, 1)
+	target:SetAttribute(A.Start, 120)
+	quiet.add(T.Device, target)
+	quiet.update(position(0), 120)
+	assert(node(target, PLAYER) == nil, "inactive " .. kind)
+	target:SetAttribute(A.Active, true)
+	quiet.update(position(0), 121)
+	local playing = assert(node(target, PLAYER), "manual " .. kind)
+	ready(playing)
+	quiet.update(position(0), 121)
+	assert(playing.IsPlaying and node(playing, FADER).Volume > 0, "muted " .. kind)
+	target:SetAttribute(A.Active, false)
+	quiet.update(position(0), 122)
+	assert(node(target, PLAYER) == nil and node(target, EMITTER) == nil, "idle " .. kind)
+	quiet.remove(T.Device, target)
+end
+quietOwner:clean()
+print("PASS residence quiet on arrival, near windows and pools, and after manual devices stop")

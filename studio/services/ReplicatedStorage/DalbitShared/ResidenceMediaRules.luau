@@ -13,20 +13,6 @@ local Rules = {
 	RoomParts = 48,
 	Screen = table.freeze({ [D.TV] = true, [D.Cinema] = true, [D.Karaoke] = true } :: { [string]: boolean }),
 	Sealed = table.freeze({ [R.Cinema] = 1, [R.Karaoke] = 1, [R.Listening] = 2 } :: { [string]: number }),
-	Windows = table.freeze({
-		[R.Primary] = true,
-		[R.Suite01] = true,
-		[R.Suite02] = true,
-		[R.Suite03] = true,
-		[R.Suite04] = true,
-		[R.Everyday] = true,
-		[R.Garden] = true,
-		[R.Library] = true,
-		[R.West] = true,
-		[R.Spa] = true,
-		[R.Dining] = true,
-		[R.Salon] = true,
-	} :: { [string]: boolean }),
 }
 
 -- The two deck addresses survive independent stream-in. No advance, random
