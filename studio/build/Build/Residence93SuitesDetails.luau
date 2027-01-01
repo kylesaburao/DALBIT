@@ -40,24 +40,25 @@ end
 
 -- The bedside keys sit on the inner edge of each table, clear of the
 -- shaded lamp. A pull-out tray uses the same runner as the fitted kitchen.
-local function nightstand(parent: Instance, u: number, v: number, yaw: number, side: number, scheme: Scheme)
+local function nightstand(parent: Instance, u: number, v: number, yaw: number, side: number, scheme: Scheme, w: number)
 	local m = N.model(parent, "LampTable")
 	local t = A.at(m, u, v, yaw)
 	local top = 0.57
-	local w = 0.64
-	Fit.pad(t, NAME.base, 0, 0, w - B, w - B, Floor, 0.11, 0.053, P.Fin)
-	Fit.pad(t, "Well", 0, 0, w, w, 0.11, 0.278, 0.056, scheme.wood)
+	local d = 0.64
+	Fit.pad(t, NAME.base, 0, 0, w - B, d - B, Floor, 0.11, 0.053, P.Fin)
+	Fit.pad(t, "Well", 0, 0, w, d, 0.11, 0.278, 0.056, scheme.wood)
 	for _, sign in SIDES do
-		t.panel(NAME.side, sign * (w - B) / 2, 0, B, w, 0.278, top - B, scheme.wood)
+		t.panel(NAME.side, sign * (w - B) / 2, 0, B, d, 0.278, top - B, scheme.wood)
 	end
-	C.drawer(m, u, v, yaw, w - 2 * B - WELT, w, 0.284, top - B - 0.29, C.Stock.Paper)
-	A.rounded(t, w, w, top - B, top, 0.056, P.Stone)
-	local a, b = t.point(side * 0.08, -0.062)
+	C.drawer(m, u, v, yaw, w - 2 * B - WELT, d, 0.284, top - B - 0.29, C.Stock.Paper)
+	A.rounded(t, w, d, top - B, top, 0.056, P.Stone)
+	local a, b = t.point(side * (w / 2 - 0.24), -0.062)
 	A.lamp(m, scheme.room, a, b, top, 0.58)
-	Fit.pad(t, NAME.plate, -side * 0.11, 0.206, 0.32, 0.116, top, top + 0.015, 0.039, P.Fin, D)
+	local keys = -side * (w / 2 - 0.21)
+	Fit.pad(t, NAME.plate, keys, 0.206, 0.32, 0.116, top, top + 0.015, 0.039, P.Fin, D)
 	local controls: { R.Control } = { R.Control.Scene, R.Control.Brightness }
 	for i = 1, #controls do
-		local x = -side * 0.11 + 0.118 * (i - 1.5)
+		local x = keys + 0.118 * (i - 1.5)
 		local key = t.round("Touch", x, 0.206, top + 0.015, top + 0.028, 0.041, P.Brass)
 		R.control(key, controls[i], scheme.room)
 	end
@@ -112,10 +113,16 @@ function S.bed(parent: Instance, u: number, v: number, yaw: number, w: number, d
 	local spread = sheet + 0.084 + WELT
 	local endY = d / 2 - 0.41
 	local piping, sham = S.woven(scheme.wood), S.woven(scheme.cloth)
+	-- Narrow the standard tables to keep the whole group behind the
+	-- bath jamb. Bring them just forward of the upholstered wings.
+	local primary = scheme.room == R.Room.Primary
+	local width = if primary then 0.64 else 0.54
+	local offset = w / 2 + width / 2 + (if primary then 0.1 else 0.06)
+	local along = (if primary then 0.255 else 0.34) + (scheme.tableInset or 0)
 	for _, side in SIDES do
 		local x = side * w / 4
-		local a, b = t.point(side * (w / 2 + 0.42), -d / 2 + 0.255 + (scheme.tableInset or 0))
-		nightstand(m, a, b, yaw, side, scheme)
+		local a, b = t.point(side * offset, -d / 2 + along)
+		nightstand(m, a, b, yaw, side, scheme, width)
 		cushion(t, x, 0.32 - d / 2, sheet, w / 2 - 0.15, 0.494, 0.115, P.OatmealLinen, piping)
 		cushion(t, x, 0.39 - d / 2, sheet + 0.115, w / 2 - 0.28, 0.398, 0.086, sham, LINEN)
 		Fit.pad(t, "Duvet", x, 0.244, w / 2 - WELT, d - 0.66, sheet, spread, 0.079, P.OatmealLinen, D)

@@ -59,9 +59,10 @@ end
 local function ivory(parent: Instance)
 	local m = N.model(parent, IVORY.room)
 	local room = IVORY.room
-	Decor.rug(m, -55.87, 8.34, 0, 4.62, 4.04, P.OatmealLinen, P.CognacLeather)
-	S.bed(m, -56.2, 8.34, -90, KING, DEPTH, IVORY)
-	S.television(m, room, -53.07, 8.34, 90, 2.78, IVORY.wood)
+	local u, v = -56.37, 8.015
+	Decor.rug(m, u + 0.33, v, 0, 4.62, 3.74, P.OatmealLinen, P.CognacLeather)
+	S.bed(m, u, v, -90, KING, DEPTH, IVORY)
+	S.television(m, room, -53.07, v, 90, 2.78, IVORY.wood)
 	Decor.rug(m, -57.48, 12.26, 0, 4.44, 3.71, P.Fabric, P.OatmealLinen)
 	A.sofa(m, -56.24, 12.25, 90, 2.78, 1.28, 2, IVORY.cloth)
 	A.bench(m, -58, 12.22, -90, 0.87, 0.73, 1, IVORY.accent)
@@ -83,9 +84,10 @@ end
 local function amber(parent: Instance)
 	local m = N.model(parent, AMBER.room)
 	local room = AMBER.room
-	Decor.rug(m, -56.11, 26.66, 0, 4.67, 4.08, P.CognacLeather, P.OatmealLinen)
-	S.bed(m, -56.45, 26.66, -90, KING, DEPTH, AMBER)
-	S.television(m, room, -53.07, 26.66, 90, 2.78, P.Walnut)
+	local u, v = -56.45, 26.945
+	Decor.rug(m, u + 0.34, v, 0, 4.67, 3.74, P.CognacLeather, P.OatmealLinen)
+	S.bed(m, u, v, -90, KING, DEPTH, AMBER)
+	S.television(m, room, -53.07, v, 90, 2.78, P.Walnut)
 	Decor.rug(m, -57.79, 21.04, 0, 4.7, 3.51, P.OatmealLinen, P.CharcoalWool)
 	A.sofa(m, -58.78, 20.995, -90, 2.72, 1.24, 2, P.CognacLeather)
 	A.chair(m, -56.8, 22, 55, 1.08, 1.08, P.OatmealLinen)
@@ -137,10 +139,11 @@ end
 local function sage(parent: Instance)
 	local m = N.model(parent, SAGE.room)
 	local room = SAGE.room
-	Decor.rug(m, -50.65, 37.92, 0, 4.39, 3.94, SAGE.cloth, SAGE.accent)
-	S.bed(m, -50.65, 37.25, 0, KING, DEPTH, SAGE)
-	S.television(m, room, -50.65, 40.6, 180, 2.35, P.Oak)
-	S.shelves(m, -50.65, 40.9, 0, 2.26, 1.18, P.Oak)
+	local u = -51.83
+	Decor.rug(m, u, 37.92, 0, 3.96, 3.94, SAGE.cloth, SAGE.accent)
+	S.bed(m, u, 37.25, 0, KING, DEPTH, SAGE)
+	S.television(m, room, u, 40.6, 180, 2.35, P.Oak)
+	S.shelves(m, u, 40.9, 0, 2.26, 1.18, P.Oak)
 	A.panel(m, Space.Suite03.u1 - HALF - 0.014, 38.55, 90, room)
 	local bay = N.model(m, "WritingBay")
 	Decor.rug(bay, -44.45, 42.51, 0, 5.39, 3.29, SAGE.cloth, SAGE.accent)
@@ -163,11 +166,12 @@ end
 local function bronze(parent: Instance)
 	local m = N.model(parent, BRONZE.room)
 	local room = BRONZE.room
-	Decor.rug(m, -25.83, 40.75, 0, 4.51, 4.14, P.CharcoalWool, P.OatmealLinen)
-	S.bed(m, -26.84, 40.75, -90, KING, DEPTH, BRONZE)
+	local u, v = -26.87, 41.04
+	Decor.rug(m, u + 1.01, v, 0, 4.51, 4.14, P.CharcoalWool, P.OatmealLinen)
+	S.bed(m, u, v, -90, KING, DEPTH, BRONZE)
 	-- A shallow bench at the foot of the king leaves the turn around the bath clear.
-	A.bench(m, -25.41, 40.75, -90, 1.64, 0.51, 2, P.CognacLeather)
-	S.television(m, room, -22.06, 40.75, 90, 2.41, P.Fin)
+	A.bench(m, u + 1.43, v, -90, 1.64, 0.51, 2, P.CognacLeather)
+	S.television(m, room, -22.06, v, 90, 2.41, P.Fin)
 	S.desk(m, room, -27.55, 37.33, -90, 2.72, 0.79, P.Walnut)
 	A.chair(m, -24.64, 43.44, -23, 1.29, 1.07, P.CharcoalWool)
 	A.drum(m, -26.1, 43.41, 0.384)
