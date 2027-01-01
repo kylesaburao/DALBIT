@@ -336,16 +336,25 @@ local CUTS: { [string]: boolean } =
 -- Keep the existing phase, stars, mat and full-width frame inlays. The
 -- gallery's mat faces out along +Z. Return its displaced marks separately
 -- so a caller can journal them without changing any mounted object.
-function Relief.banks(printModel: Model): (Model, { BasePart })
+function Relief.banks(printModel: Model, edition: Model?): (Model, { BasePart })
 	local mat = printModel:FindFirstChild(GALLERY.mat)
-	local phase = printModel:FindFirstChild(GALLERY.phase)
+	local phase = (edition or printModel):FindFirstChild(GALLERY.phase)
 	assert(mat and mat:IsA("BasePart") and phase and phase:IsA("BasePart"), "Residence93: lunar print")
 	local removed: { BasePart } = {}
-	for _, part in printModel:GetChildren() do
-		if part:IsA("BasePart") and (CUTS[part.Name] or (part.Name == GALLERY.strip and part.Size.X < mat.Size.X)) then
-			table.insert(removed, part)
+	local function collect(model: Model)
+		for _, part in model:GetChildren() do
+			if
+				part:IsA("BasePart") and (CUTS[part.Name] or (part.Name == GALLERY.strip and part.Size.X < mat.Size.X))
+			then
+				table.insert(removed, part)
+			end
 		end
 	end
+	collect(printModel)
+	if edition ~= nil then
+		collect(edition)
+	end
+
 	local pose = mat.CFrame * CFrame.new(0, 0, mat.Size.Z / 2)
 	local p = panel("Marsh", pose, mat.Size.X * M, mat.Size.Y * M, GAUGE)
 	local x = 0.5 + pose:PointToObjectSpace(phase.Position).X / mat.Size.X
@@ -425,4 +434,10 @@ function Relief.study(paper: BasePart, room: string): Model
 	return p.model
 end
 
+-- Share the same physical sheet cutter for additional ornament. The face
+-- frame is centred in studs, looking into the backing along its LookVector.
+export type Drawing = Panel
+function Relief.drawing(name: string, face: CFrame, w: number, h: number): Drawing
+	return panel(name, face, w, h, GAUGE)
+end
 return table.freeze(Relief)

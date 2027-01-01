@@ -31,7 +31,7 @@
 --     studio/build/Build/Residence93EastKitchen.luau studio/build/Build/Residence93EastSocial.luau \
 --     studio/build/Build/Residence93EastGarden.luau studio/build/Build/Residence93EastLibrary.luau \
 --     studio/build/Build/Residence93East.luau studio/build/Build/Residence93FitoutSwap.luau \
---     studio/build/Build/Residence93Fitout.luau \
+--     studio/build/Build/Residence93Exhibition.luau studio/build/Build/Residence93Fitout.luau \
 --     studio/build/Build/Residence.luau
 
 -- Build every owner together in construction coordinates.
@@ -131,6 +131,7 @@ for index, name in
 		"Residence93EastLibrary",
 		"Residence93East",
 		"Residence93FitoutSwap",
+		"Residence93Exhibition",
 		"Residence93Fitout",
 		"Residence",
 	}
@@ -191,5 +192,12 @@ for _, item in root:GetDescendants() do
 end
 assert(#root:GetChildren() == 9 and #fitout:GetChildren() == 8, "apartment owners")
 print("PASS residence93 complete assembly")
+require("./residence93_relief").check(
+	root,
+	N,
+	modules.ResidenceArt :: typeof(require("../Build/ResidenceArt")),
+	modules.ResidenceGallery :: typeof(require("../Build/ResidenceGallery")),
+	modules.Residence93Exhibition :: typeof(require("../Build/Residence93Exhibition"))
+)
 local Decor = modules.ResidenceSocialDecor :: typeof(require("../Build/ResidenceSocialDecor"))
 require("./residence93_fit").run(root, N, Decor.rugTop)
