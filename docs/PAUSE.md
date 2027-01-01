@@ -72,7 +72,7 @@ their current call (the dashboard agent included), then leave them idle.
 2. Write the **pause section** in `DIRECTOR-HANDOFF.md`: when and why,
    each session's name, phase, step and notes path, open questions for the
    user, messages awaited, the resume order. Update the dashboard (status
-   "Paused"). Commit and push.
+   "Paused"). Land the handoff before shutting down.
 3. Tell the user, in a few lines: each session's stopping point, anything
    half-built, open questions, and **"Save the place in Studio now"**
    (only the user can save it).
