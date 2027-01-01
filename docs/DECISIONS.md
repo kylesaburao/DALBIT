@@ -5,6 +5,64 @@ interview used `AskUserQuestion`; "(rec)" marks the option I recommended.
 **Status** shows whether a later decision superseded it. The current,
 consolidated result is `studio/Workspace.README.lua`.
 
+## Brief 93, Private Residence 1 (31 December 2026)
+
+The [owner's latest direction](prompts/93-residence-detail.md#latest-owner-direction)
+governs the [interview answers](prompts/93-residence-detail.md#owner-decisions)
+and drawings. Use [study 02](detail-notes/93/study-02.pdf) for room limits
+and routes, [wall sheets 04–05](detail-notes/93/walls-04.pdf) for the hall
+and east side, and [furnishing study 03](detail-notes/93/furnishing-03.pdf)
+for furniture, including sheet 02 for the screened bar entrances.
+
+- **Q1–12 and Q38–42.** Keep the four primary galleries open from the
+  grand hall. A 4 m ring connects their destinations through the social
+  spaces without entering private rooms. The 3 m drawing is a comparison.
+  Keep skyline views and gardens inside GUST. Reveal the pool through
+  glass and screen the hot tub and sauna. Q6–11 follow the recommendations.
+- **Q13–28 and Q43–67.** Give the northeast primary suite a study, twin
+  dressing rooms, sitting room and private bath. Four individual suites
+  share a northwest lounge. Every suite has a bath, enclosed shower and
+  electronic bidet. Use automatic doors and solid privacy returns.
+  The four shared washrooms include the spa washroom. Keep the library
+  and studios north, family rooms, garden and dining east, bathing and gym
+  west, and entertainment south. Rounds 7 and 8 follow the recommendations.
+- **Items 23–24.** The owner released the local ceiling and slab changes
+  despite the holds on the study sheets. Include the garden walkway,
+  library gallery, primary retreat, enlarged lap pool, hot tub and plunge.
+  Preserve the roof, envelope and piers. Verify the clearances.
+- **Item 26.** The owner chose a direct entrance from bedroom 02 to the
+  planted study. Include the study in 02's 158.4 m² allocation. This
+  supersedes the Q46 target for 02. Extend the plant room to 01's wall
+  without shrinking 01. Keep Studio B's wall straight past C4. Fit laundry,
+  coats, linen and kitchen storage against the hall and keep the east walk
+  clear of seating.
+- **Q29–37 and Q68–76.** Combine contemporary Seoul interiors with
+  Japanese garden framing and joinery. Use substantial furniture grouped
+  by activity, patterned floors, stocked storage and local lighting.
+  Align each bench with its rack and keep the bar perpendicular.
+  Preserve Palette, Finish and global Lighting. Exclude red velvet.
+  Provide all ten Q33 interactions, local and central controls, independent
+  scenes and room sound. Check privacy from standing and resting positions.
+- **Entertainment.** The ring bypasses the private bar. Screen the counter,
+  bottles and stools even with the doors open. Keep the quiet alcove and
+  a concealed acoustic entrance to a separate listening room with two
+  CDJs, a four-channel mixer and an ink-blue wave chaise. Keep cinema and
+  dim Korean karaoke separate. Use the spare bays for a reading snug and
+  open record lounge. Omit gaming tables, escape rooms and staff roles.
+  Residents can operate both sides of the bar alone. Under item 23 the
+  director included the four counter stools, piano salon and self-serve
+  wagashi lounge as drawn on furnishing sheet 02.
+- **Items 20 and 25.** Handle the cabin view independently of construction.
+  Keep the rider and view steady relative to the cabin while preserving
+  player input. Count floor intervals from MOONLIGHT to the existing
+  landing, rounded to the nearest floor. All six cars serve **167**.
+- **Items 3, 21–22 and 27.** Use Astra 6.3 Extra High for implementation
+  and review. Reviewers derive their own checklist from the brief and
+  drawings, challenge completion claims with direct evidence and recheck
+  corrections. Use only MOONLIGHT, one released Edit writer and the
+  existing apartment. The owner saves the completed installation before
+  Play. No test places, HTTP changes or publication.
+
 ## Brief 91, GUST construction (28 December 2026)
 
 - **NARAE visual approval (29 December 2026).** The owner requires

@@ -4,6 +4,21 @@ Open when you need detail on what a phase built, where it lives, or the
 numbers it was gated at. Each phase's status and review verdict are in [`ROADMAP.md`](ROADMAP.md); the
 design is in the place's `Workspace.README` (sections cited as §).
 
+## Private Residence 1, 31 December 2026
+
+[Brief 93](prompts/93-residence-detail.md) connects four galleries by a
+ring around the grand hall. Five suites share the floor with a library,
+two studios, a conservatory, kitchens, dining, screened entertainment
+rooms and a spa. The garden walkway, reading gallery and private retreat
+sit under the retained roof. The lap pool, hot tub and plunge occupy
+local recesses. The [builder record](builders/b1.md) separates offline
+checks, Edit measurements and outstanding Play checks.
+
+The house lifts use **167** for the existing landing. The separate
+ride correction carries the view and car door motion in the cabin frame.
+The passenger view, interactions, effects, mirror simulation, sound and
+runtime performance require Play after the owner confirms the save.
+
 ## GUST data centre, 28 December 2026
 
 [Brief 91](prompts/91-data-centre.md) item 1 landed on main at
@@ -133,6 +148,10 @@ wall. See the [route and fit checks](builders/b1.md).
 
 ## The live numbers
 
+- **Residence** in MOONLIGHT Edit at `932b7abf0` holds 74,231 anchored
+  parts, 30,383 locks, 371 seats and 606 lights. A second read matched
+  the 74,837 world rows and checksum 492667256. See [b1](builders/b1.md)
+  for group totals, the recovery journal and TexturePack warnings.
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
   `Workspace.DalbitSeoul.Towers` holds 95,612 parts, all structural,
   locked and anchored, with 380 lights and 269 seats. GUST accounts for
@@ -157,8 +176,12 @@ wall. See the [route and fit checks](builders/b1.md).
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place** in MOONLIGHT Edit after the Brief 91 Building graft
-  measured 487,408 Workspace parts excluding Terrain. This matches the
+- **Whole place** after the Brief 93 installation projects to 569,763
+  active parts. Adding 29,929 archived parts matches the observed
+  `Stats.PrimitivesCount` of 599,692. Only the apartment had an exact
+  BasePart census in this turn.
+  MOONLIGHT Edit after the Brief 91 Building graft measured 487,408
+  Workspace parts excluding Terrain. This matches the
   TestPlace2 projection when counted on the same basis.
 - **Sky mask** matched the live stamp `be0146e9`. The deep check covered
   485,649 parts with zero stale entries. Both rows of
@@ -177,8 +200,11 @@ wall. See the [route and fit checks](builders/b1.md).
 
 ## The place
 
+- `Workspace.Dalbit.Residence` is a sibling of Building in upper GUST
+  (README §37). A Building rebuild leaves it in place. Follow the
+  [residence procedure](detail-notes/93/install.md) for the direct fit-out.
 - `Workspace.Dalbit.Building` holds both restaurant floors and the NARAE
-  data centre (README §§5, 6, 18, 36). The house lifts serve 152.
+  data centre (README §§5, 6, 18, 36). Both house banks serve 152 and 167.
   A local shuttle connects W WALK and R RACKS. `Build.building` builds
   the shell and fit-out. The lower floor includes HWA's glass bar, communal trench grill,
   bar lounge, eight private rooms and coves; ECLIPSE, behind the flush door;
