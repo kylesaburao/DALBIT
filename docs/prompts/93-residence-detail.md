@@ -327,8 +327,9 @@ The owner said “Take these recommendations.” The accepted additions are:
 118. “Increase door sound effects substantially. Currently I need maximum OS volume to hear them.” Keep room isolation and check the motor and catch from a normal approach.
 119. “Smooth manual door opening and closing with natural acceleration and deceleration.” Keep threshold safety and automatic entrances.
 120. “Investigate and fix mirrors. They currently appear to reflect nothing.” Check the rendered player and room from the vanity, dressing area and lift recess.
-121. “Allow robotic staff to walk through players without stopping or avoiding them.” Apply to the three attendants in items 86–87. Leave the floor vacuums under item 68.
+121. “Allow robotic staff to walk through players without stopping or avoiding them.” Apply to the three attendants in items 86–87. See item 123 for floor vacuums.
 122. “Set piano playback ON by default.” / “Set listening room vinyl playback ON by default.” Preserve independent off controls.
+123. “vacuums drop obstacle behaviour. no obstacle behaviour.” Remove player and obstacle reactions from floor vacuums. Preserve their planned paths and scheduled cleaning and docking.
 
 The owner confirmed publication through item 116. Keep the level theatre rows, wall-mounted robot stations and Suite 01 window-facing carpet placement. Run the [deferred player checks](../builders/b1.md#player-checks-for-the-follow-up) in MOONLIGHT. Never change HttpEnabled or load code over HTTP.
 
