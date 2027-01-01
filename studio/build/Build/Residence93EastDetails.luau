@@ -44,6 +44,42 @@ local function seating(m: Model, pose: R.Pose)
 	end
 end
 
+-- In plan the mould lies on its bed. Stand it on edge for curved
+-- elevations while keeping depth and the installed face register.
+function A.edge(
+	t: Frame,
+	name: string,
+	radius: number,
+	x: number,
+	y: number,
+	w: number,
+	d: number,
+	lo: number,
+	hi: number,
+	finish: N.Finish,
+	opts: N.Options?
+): BasePart
+	local a, b = t.point(x, y)
+	return Form.rounded(t.model, name, a, b, w, d, lo, hi, t.yaw, math.min(radius, w / 2, d / 2), finish, opts)
+end
+function A.face(
+	t: Frame,
+	name: string,
+	radius: number,
+	x: number,
+	y: number,
+	w: number,
+	d: number,
+	lo: number,
+	hi: number,
+	finish: N.Finish,
+	opts: N.Options?
+): BasePart
+	local a, b = t.point(x, y)
+	local cf = N.cf(a, b, (lo + hi) / 2, t.yaw) * CFrame.Angles(math.pi / 2, 0, 0)
+	return Form.place(t.model, name, cf, w, hi - lo, d, math.min(radius, w / 2, (hi - lo) / 2), finish, opts)
+end
+
 function A.sofa(
 	parent: Instance,
 	u: number,
@@ -65,14 +101,29 @@ function A.sofa(
 		local a, b = t.point(x, (d - arm) / 2)
 		local c, e = t.point(x, (arm - d) / 2)
 		N.tube(m, "RolledArm", a, b, h, c, e, h, arm / 2, cloth, TRIM)
-		t.round("Button", x, (d - arm) / 2, h, h + arm / 2, arm / 2, cloth)
+		for _, side in SIDES do
+			t.round("EndRoll", x, side * (d - arm) / 2, h - arm / 2, h + arm / 2, arm / 2, cloth).Shape =
+				Enum.PartType.Ball
+		end
 	end
 	local pitch = (w - 2 * arm) / n
 	local seam = K.Detail.SEAM_W * S
 	for i = 1, n do
 		local x = (i - (n + 1) / 2) * pitch
-		t.panel("FlutedBack", x, -(d + BOARD) / 2, pitch - seam, BOARD, 0.21, back - BOARD, cloth, TRIM)
-		t.panel("Channel", x, -d / 2 - BOARD - seam / 2, 2 * seam, seam, 0.25, back - 2 * BOARD, P.Walnut, TRIM)
+		A.face(t, "FlutedBack", 0.1, x, -(d + BOARD) / 2, pitch - seam, BOARD, 0.21, back - BOARD, cloth, TRIM)
+		A.face(
+			t,
+			"Channel",
+			0.014,
+			x,
+			-d / 2 - BOARD - seam / 2,
+			2 * seam,
+			seam,
+			0.25,
+			back - 2 * BOARD,
+			P.Walnut,
+			TRIM
+		)
 	end
 	return m
 end
@@ -116,9 +167,21 @@ function A.table(parent: Instance, u: number, v: number, yaw: number, w: number,
 	local m = N.model(parent, "LacquerTable")
 	local t = A.at(m, u, v, yaw)
 	local base = TOP - BOARD
-	t.panel("Foot", 0, 0, w * 0.58, d * 0.52, 0, BOARD, P.Fin)
-	t.panel("Plinth", 0, 0, w * 0.45, d * 0.46, BOARD, base - BOARD, P.Walnut)
-	t.panel("Ribbon", 0, 0, w - 2 * BOARD, d - 2 * BOARD, base - BOARD, base, P.Brass, TRIM)
+	A.edge(t, "Foot", 0.15, 0, 0, w * 0.58, d * 0.52, 0, BOARD, P.Fin)
+	A.edge(t, "Plinth", 0.13, 0, 0, w * 0.45, d * 0.46, BOARD, base - BOARD, P.Walnut)
+	A.edge(
+		t,
+		"Ribbon",
+		math.min(w, d) / 6 - BOARD,
+		0,
+		0,
+		w - 2 * BOARD,
+		d - 2 * BOARD,
+		base - BOARD,
+		base,
+		P.Brass,
+		TRIM
+	)
 	A.rounded(t, w, d, base, TOP, math.min(w, d) / 6, P.Walnut)
 	return t
 end
@@ -168,18 +231,36 @@ function A.plate(t: Frame, x: number, y: number, z: number, r: number, h: number
 end
 
 function A.tea(t: Frame, x: number, y: number, z: number)
-	t.round("TeaTray", x, y, z, z + 0.016, 0.327, P.Lacquer)
-	t.round("Lip", x, y, z + 0.016, z + 0.023, 0.319, P.Brass)
-	t.round("Pot", x, y + 0.06, z + 0.023, z + 0.16, 0.109, P.Celadon)
-	t.round("Lid", x, y + 0.06, z + 0.16, z + 0.18, 0.084, P.Ceramic)
-	t.round("Handle", x, y + 0.06, z + 0.18, z + 0.21, 0.028, P.Walnut)
-	local a, b = t.point(x + 0.08, y + 0.06)
-	local c, e = t.point(x + 0.19, y + 0.06)
-	N.tube(t.model, "Spout", a, b, z + 0.09, c, e, z + 0.17, 0.022, P.Celadon, TRIM)
+	local m = t.model
+	local a, b = t.point(x, y)
+	Form.bowl(m, "TeaTray", a, b, 0.654, 0.654, z, z + 0.024, t.yaw, 0.327, 0.012, P.Lacquer)
+	Form.rim(m, "Lip", a, b, 0.654, 0.654, z + 0.024, z + 0.029, t.yaw, 0.327, 0.012, P.Brass)
+	local base = z + 0.012
+	t.round("FootRing", x, y + 0.064, base, base + 0.024, 0.078, P.Celadon)
+	t.round("Pot", x, y + 0.064, base + 0.003, base + 0.203, 0.1, P.Celadon).Shape = Enum.PartType.Ball
+	t.round("Lid", x, y + 0.064, base + 0.175, base + 0.204, 0.078, P.Ceramic)
+	t.round("Knob", x, y + 0.064, base + 0.204, base + 0.233, 0.024, P.Walnut)
+	a, b = t.point(x - 0.128, y + 0.064)
+	Form.rimAt(
+		m,
+		"PotHandle",
+		N.cf(a, b, base + 0.112, t.yaw) * CFrame.Angles(math.pi / 2, 0, 0),
+		0.127,
+		0.158,
+		0.029,
+		0.061,
+		0.021,
+		P.Walnut
+	)
+	a, b = t.point(x + 0.064, y + 0.064)
+	local c, e = t.point(x + 0.171, y + 0.064)
+	N.tube(m, "Spout", a, b, base + 0.106, c, e, base + 0.156, 0.024, P.Celadon, TRIM)
+	Form.rim(m, "Mouth", c, e, 0.048, 0.048, base + 0.156, base + 0.193, t.yaw, 0.024, 0.007, P.Celadon)
 	for _, s in SIDES do
-		t.round("Saucer", x + s * 0.136, y - 0.125, z + 0.023, z + 0.036, 0.095, P.Walnut)
-		t.round("Cup", x + s * 0.136, y - 0.125, z + 0.036, z + 0.118, 0.061, P.Ceramic)
-		t.round("Tea", x + s * 0.136, y - 0.125, z + 0.118, z + 0.125, 0.049, P.BrownGlass)
+		local dx, dy = x + s * 0.131, y - 0.133
+		A.plate(t, dx, dy, base, 0.095, 0.018, P.Walnut)
+		A.cup(t, dx, dy, base + 0.009, 0.057, 0.082, P.Ceramic)
+		t.round("Tea", dx, dy, base + 0.022, base + 0.073, 0.05, P.BrownGlass)
 	end
 end
 
@@ -187,7 +268,13 @@ function A.drum(parent: Instance, u: number, v: number, r: number): Frame
 	local m = N.model(parent, "Drum")
 	N.cylinder(m, "Foot", u, v, 0, BOARD, r * 0.85, P.BlackStone)
 	N.cylinder(m, "Stem", u, v, BOARD, TOP - BOARD * 2, r * 0.55, P.Oak)
-	N.cylinder(m, "Ring", u, v, TOP - BOARD * 2, TOP - BOARD, r - BOARD / 2, P.Brass)
+	local lip = r - BOARD / 2
+	Form.rim(m, "Ring", u, v, lip * 2, lip * 2, TOP - BOARD * 2, TOP - BOARD, 0, lip, r * 0.54, P.Brass)
+	for i = 0, 5 do
+		local a, b = F.offset(u, v, i * 60, r * 0.57, 0)
+		local c, e = F.offset(u, v, i * 60, r * 0.76, 0)
+		N.tube(m, "Brace", a, b, TOP - BOARD * 2, c, e, BOARD, BOARD * 0.47, P.Walnut, TRIM)
+	end
 	N.cylinder(m, "Top", u, v, TOP - BOARD, TOP, r, P.Lacquer)
 	return A.at(m, u, v, 0)
 end
@@ -195,20 +282,23 @@ end
 function A.panel(parent: Instance, u: number, v: number, yaw: number, room: string, central: boolean?)
 	local t = A.at(N.model(parent, "ScenePanel"), u, v, yaw)
 	local width = if central then 0.39 else 0.28
-	t.panel("Plate", 0, 0, width, 0.028, 1.02, 1.18, P.Fin, TRIM)
+	A.face(t, "Plate", 0.028, 0, 0, width, 0.028, 1.02, 1.18, P.Fin, TRIM)
 	local keys: { R.Control } = { R.Control.Scene, R.Control.Brightness }
 	if central then
 		table.insert(keys, R.Control.Central)
 	end
 	for i = 1, #keys do
 		local x = 0.11 * (i - (#keys + 1) / 2)
-		local button = t.panel("Switch", x, 0.021, 0.092, 0.014, 1.055, 1.145, P.Lacquer, TRIM)
-		t.panel("Indicator", x, 0.032, 0.018 * i, 0.008, 1.078, 1.086, P.Glow, TRIM)
+		local button = A.face(t, "Switch", 0.02, x, 0.021, 0.092, 0.014, 1.055, 1.145, P.Lacquer, TRIM)
+		A.face(t, "Indicator", 0.004, x, 0.032, 0.018 * i, 0.008, 1.078, 1.086, P.Glow, TRIM)
 		R.control(button, keys[i], room)
 	end
-	t.panel("Outlet", 0, 0, width, 0.027, 0.23, 0.34, P.Fin, TRIM)
+	A.face(t, "Outlet", 0.025, 0, 0, width, 0.027, 0.23, 0.34, P.Fin, TRIM)
 	for _, s in SIDES do
-		t.panel("Socket", s * 0.058, 0.016, 0.068, 0.01, 0.253, 0.317, P.Hood, TRIM)
+		A.face(t, "Socket", 0.032, s * 0.058, 0.016, 0.064, 0.01, 0.253, 0.317, P.Hood, TRIM)
+		for _, pin in SIDES do
+			A.face(t, "Contact", 0.005, s * 0.058 + pin * 0.013, 0.023, 0.01, 0.004, 0.28, 0.29, P.Fin, TRIM)
+		end
 	end
 end
 return table.freeze(A)
