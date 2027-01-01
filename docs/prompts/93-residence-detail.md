@@ -197,6 +197,8 @@ These updates govern the earlier interview answers and drawings.
 
 27. “Defer all play testing until the end. Let me save the game first, then you can play test.” This supersedes the earlier no-Play instruction only after the full installation and the owner’s save confirmation. Use MOONLIGHT only. No publication.
 
+28. “This flooring is a visual mess” / “Wide oak planks with a single clean perimeter border.” Replace the salon Versailles pattern only. Carry the uninterrupted planks to the pier trim and finish the actual boundary with one border.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
