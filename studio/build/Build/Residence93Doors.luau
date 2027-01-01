@@ -3,6 +3,7 @@
 -- anchored leaf per track. Signed travels follow the sensor's local X.
 local N = require("./ResidenceNative")
 local F = require("./ResidenceFurniture")
+local Form = require("./Residence93Form")
 local Plan = require("./Residence93Plan")
 local Ground = require("./Residence93FinishesPlan")
 local Motion = require("./ResidenceDoorsPlan")
@@ -26,11 +27,15 @@ local REVEAL = K.Detail.PANELLING_REVEAL * M
 local BEAD = K.Detail.BRASS_LINE_D * M
 local WAIST = K.Plan.COUNTER_Z * M
 local SILL = K.Detail.SKIRTING_H * M
+local STILE = 4 * BEAD
+local PULL = STILE - 2 * REVEAL
+local HEIGHT = 3 * SILL
+local VERTICAL = CFrame.Angles(math.pi / 2, 0, 0)
 local NAME = table.freeze({
 	panel = "Core",
 	band = "Inlay",
 	grip = "FingerPull",
-	lip = "Lip",
+	lip = "Escutcheon",
 	jamb = "Stile",
 	rib = "Flute",
 	shoe = "Shoe",
@@ -42,24 +47,50 @@ type Wall = Plan.Wall
 type Doorway = Plan.Door
 type Leaf = Motion.Leaf
 type Piece = (string, number, number, number, number, number, number, N.Finish) -> BasePart
+type Profile = (string, number, number, number, number, number, number, number, N.Finish) -> ()
 
-local function glass(box: Piece, panel: Leaf, bottom: number, top: number)
+-- The backplate sits below the open brass lip. On the two sides of
+-- the moving panel the entire fitting occupies just the veneer depth.
+local function pull(shape: Profile, panel: Leaf, face: number, inset: number)
+	local pad = GAP / 3
+	local x = (STILE - panel.width) / 2 + inset
+	local y = panel.depth / 2 - GAP
+	local z = WAIST + HEIGHT / 2
+	shape(NAME.grip, x, face * (y + pad / 2), z, PULL, HEIGHT, pad, PULL / 2, P.BlackStone)
+	shape(NAME.lip, x, face * (y + 2 * pad), z, PULL, HEIGHT, 2 * pad, PULL / 2, P.Brass)
+end
+
+local function glass(box: Piece, shape: Profile, panel: Leaf, bottom: number, top: number)
 	local stile = BEAD
+	local width = panel.width - 2 * stile
 	for _, sign in BOTH do
 		local x = sign * (panel.width - stile) / 2
 		box(NAME.jamb, x, 0, bottom, stile, panel.depth, top, P.Fin)
 		local y = sign * (panel.depth - GAP) / 2
-		box(NAME.grip, -panel.width / 2 + 3 * BEAD, y, WAIST, BEAD, GAP, WAIST + 0.45, P.Brass)
+		for _, edge in BOTH do
+			box("GlazingBead", edge * (width - GAP) / 2, y, bottom + stile, GAP, GAP, top - stile, P.Brass)
+		end
+		box("SettingBlock", 0, y, bottom + stile, width - 2 * GAP, GAP, bottom + stile + REVEAL, P.Brass)
+		if panel.leading then
+			pull(shape, panel, sign, stile)
+		end
 	end
-	local width = panel.width - 2 * stile
 	box(NAME.shoe, 0, 0, bottom, width, panel.depth, bottom + BEAD, P.Fin)
 	box(NAME.header, 0, 0, top - BEAD, width, panel.depth, top, P.Fin)
 end
 
-local function timber(box: Piece, d: Doorway, panel: Leaf, bottom: number, top: number, finish: N.Finish)
+local function timber(
+	box: Piece,
+	shape: Profile,
+	d: Doorway,
+	panel: Leaf,
+	bottom: number,
+	top: number,
+	finish: N.Finish
+)
 	local width = panel.width
 	local depth = panel.depth
-	local rail = if d.concealed then GAP else 2 * BEAD
+	local rail = STILE
 	for _, face in BOTH do
 		local y = face * (depth - GAP) / 2
 		if d.concealed then
@@ -73,14 +104,21 @@ local function timber(box: Piece, d: Doorway, panel: Leaf, bottom: number, top: 
 		else
 			local field = width - 2 * rail
 			box(NAME.shoe, 0, y, bottom, field, GAP, SILL, P.Fin)
-			box(NAME.skin, 0, y, SILL, field, GAP, WAIST, finish)
+			local function fieldAt(lo: number, hi: number)
+				shape(NAME.skin, 0, y, (lo + hi) / 2, field - 2 * GAP, hi - lo - 2 * GAP, GAP, BEAD, finish)
+			end
+			fieldAt(SILL, WAIST)
 			box(NAME.band, 0, y, WAIST, field, GAP, WAIST + REVEAL, P.Brass)
-			box(NAME.skin, 0, y, WAIST + REVEAL, field, GAP, top - rail, finish)
+			fieldAt(WAIST + REVEAL, top - rail)
+			box(NAME.header, 0, y, top - rail, field, GAP, top, P.Walnut)
+			box(NAME.jamb, (width - rail) / 2, y, bottom, rail, GAP, top, P.Walnut)
+			local x = (rail - width) / 2
 			if panel.leading then
-				local x = (rail - width) / 2
-				local height = 0.34 -- recessed grip above the stringing
-				box(NAME.grip, x - REVEAL / 2, y, WAIST, rail - REVEAL, GAP, WAIST + height, P.BlackStone)
-				box(NAME.lip, x + (rail - REVEAL) / 2, y, WAIST, REVEAL, GAP, WAIST + height, P.Brass)
+				box(NAME.jamb, x, y, bottom, rail, GAP, WAIST - GAP, P.Walnut)
+				box(NAME.jamb, x, y, WAIST + HEIGHT + GAP, rail, GAP, top, P.Walnut)
+				pull(shape, panel, face, 0)
+			else
+				box(NAME.jamb, x, y, bottom, rail, GAP, top, P.Walnut)
 			end
 		end
 	end
@@ -98,6 +136,25 @@ local function leaf(
 	yaw: number
 )
 	local model = N.model(parent, `Leaf{index}`)
+	local function shape(
+		name: string,
+		x: number,
+		y: number,
+		z: number,
+		width: number,
+		height: number,
+		depth: number,
+		radius: number,
+		finish: N.Finish
+	)
+		local a, b = F.offset(u, v, yaw, panel.x + math.sign(panel.travel) * x, panel.offset + y)
+		local cf = N.cf(a, b, w.base + z, yaw) * VERTICAL
+		if name == NAME.lip then
+			Form.rimAt(model, name, cf, width, height, depth, radius, REVEAL, finish, DECOR)
+		else
+			Form.place(model, name, cf, width, height, depth, radius, finish, DECOR)
+		end
+	end
 	local function piece(
 		name: string,
 		x: number,
@@ -114,14 +171,14 @@ local function leaf(
 	local bottom, top = Motion.bottom, d.head - 2 * GAP
 	local width = if d.glazed then panel.width - 2 * BEAD else panel.width
 	local margin = if d.glazed then BEAD else 0
-	local core = if d.glazed then K.SeoulTowers.Finish.TowerClearGlass else P.Walnut
+	local core = if d.glazed then K.SeoulTowers.Finish.TowerClearGlass else P.Fin
 	local root = piece(NAME.panel, 0, 0, bottom + margin, width, panel.depth - 2 * GAP, top - margin, core)
 	if d.glazed then
 		-- The two metal skins sit at the glass surface.
-		glass(piece, panel, bottom, top)
+		glass(piece, shape, panel, bottom, top)
 	else
 		local finish = if w.skin == "Acoustic" then P.CharcoalWool elseif w.skin == "Walnut" then P.Walnut else P.Oak
-		timber(piece, d, panel, bottom, top, finish)
+		timber(piece, shape, d, panel, bottom, top, finish)
 	end
 	model.PrimaryPart = root
 	model:SetAttribute(Door.Closed, sensor.CFrame:ToObjectSpace(root.CFrame))

@@ -52,26 +52,56 @@ local function roof(room: Plan.Room): number
 	error("missing acoustic backing")
 end
 local leafCount, portalCount, partCount, attenuated = 0, 0, 0, 0
-local function checkLeaf(sensor: BasePart, leaf: Model, parts: { Instance }, expected: Motion.Leaf)
+local vector3 = Mock.load("return Vector3.new", "vector3", {})
+local function extent(sensor: BasePart, p: BasePart): Vector3
+	local frame = sensor.CFrame:ToObjectSpace(p.CFrame)
+	local function project(v: Vector3): Vector3
+		return vector3(math.abs(v.X), math.abs(v.Y), math.abs(v.Z))
+	end
+	return (
+		project(frame.RightVector) * p.Size.X
+		+ project(frame.UpVector) * p.Size.Y
+		+ project(frame.LookVector) * p.Size.Z
+	) / 2
+end
+local function checkLeaf(sensor: BasePart, leaf: Model, parts: { Instance }, expected: Motion.Leaf, d: Plan.Door)
 	local pivot = assert(leaf.PrimaryPart, leaf.Name)
 	local closed = leaf:GetAttribute(Door.Closed)
 	local travel = leaf:GetAttribute(Door.Travel)
 	assert(closed == sensor.CFrame:ToObjectSpace(pivot.CFrame), leaf.Name .. " closed pivot")
 	assert(type(travel) == "number" and math.abs(travel * scale - expected.travel) < tol, leaf.Name .. " travel")
+	local pulls, bezels, fields, beads = 0, 0, 0, 0
 	for _, p in leaf:GetDescendants() do
 		if not p:IsA("BasePart") then
 			continue
 		end
 		assert(not p.CanCollide and not p.Locked and p.Anchored, p:GetFullName())
 		local pos = sensor.CFrame:PointToObjectSpace(p.Position)
-		local size = p.Size / 2
+		local size = extent(sensor, p)
+		assert(
+			math.abs(pos.Z * scale + expected.offset) + size.Z * scale <= expected.depth / 2 + tol,
+			p:GetFullName() .. " track depth"
+		)
+		assert(
+			math.abs(pos.X * scale - expected.x) + size.X * scale <= expected.width / 2 + tol,
+			p:GetFullName() .. " track width"
+		)
+		if p.Name == "FingerPull" then
+			pulls += 1
+		elseif p.Name == "Escutcheon" then
+			bezels += 1
+		elseif p.Name == "Field" then
+			fields += 1
+		elseif p.Name == "GlazingBead" then
+			beads += 1
+		end
 		assert(math.abs(pos.X + travel) - size.X >= sensor.Size.X / 2 - tol, p:GetFullName() .. " open clearance")
 		for _, panel in parts do
 			if not panel:IsA("BasePart") then
 				continue
 			end
 			local q = sensor.CFrame:PointToObjectSpace(panel.Position)
-			local limit = (panel.Size + p.Size) / 2
+			local limit = extent(sensor, panel) + size
 			local dx = math.abs(pos.X + travel / 2 - q.X) - math.abs(travel / 2)
 			assert(
 				dx >= limit.X - tol or math.abs(pos.Z - q.Z) >= limit.Z - tol or math.abs(pos.Y - q.Y) >= limit.Y - tol,
@@ -80,6 +110,9 @@ local function checkLeaf(sensor: BasePart, leaf: Model, parts: { Instance }, exp
 		end
 		partCount += 1
 	end
+	assert(pulls == (if expected.leading and not d.concealed then 2 else 0) and pulls == bezels, d.name .. " pulls")
+	assert(fields == (if d.concealed or d.glazed then 0 else 4), d.name .. " inset faces")
+	assert(beads == (if d.glazed then 4 else 0), d.name .. " glass stops")
 end
 local function check(w: Plan.Wall, d: Plan.Door, parts: { Instance })
 	local portal = moving:FindFirstChild(d.name)
@@ -135,7 +168,7 @@ local function check(w: Plan.Wall, d: Plan.Door, parts: { Instance })
 	for _, child in portal:GetChildren() do
 		if child:IsA("Model") then
 			count += 1
-			checkLeaf(sensor, child, parts, panels[count])
+			checkLeaf(sensor, child, parts, panels[count], d)
 		end
 	end
 	assert(count == d.leaves, d.name .. " missing leaf")
