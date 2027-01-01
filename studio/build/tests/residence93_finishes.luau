@@ -189,7 +189,9 @@ for _, child in root:GetDescendants() do
 				and math.min(child.Size.X, child.Size.Y, child.Size.Z) >= 0.001,
 			child:GetFullName()
 		)
-		if child:IsDescendantOf(floor) then
+		if child:IsDescendantOf(ceiling) then
+			assert(child.CastShadow and child.Transparency == 0, "ceiling leaks daylight: " .. child:GetFullName())
+		elseif child:IsDescendantOf(floor) then
 			assert(child.Locked and child:GetAttribute(Kit.STRUCTURAL), child:GetFullName())
 			local thickness = if child:IsA("WedgePart") then child.Size.X else child.Size.Y
 			local y = N.cf(0, 0, 0):PointToObjectSpace(child.Position).Y
