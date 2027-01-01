@@ -299,11 +299,24 @@ The owner said “Take these recommendations.” The accepted additions are:
 94. **Grand hall landscape.** Carry one landscape across a series of panels, with overlapping carved foregrounds, softer distant ridges and small scenes revealed from the stair landing. Use the existing collection and leave the floor clear.
 95. “Request to japanese grand hall art. Convert outfit to modern/contemporary japanese salary woman office outfit. Use a short skirt. Do not modify hair/face. Still maintain the general high-end design language.” Change only the Tokyo portrait clothing to a tailored contemporary office suit with a short straight skirt, fine lapels, silk blouse and discreet detailing. Keep all hair and facial pieces unchanged and check their identity against the original. Preserve the background and pose.
 
+“Take all proposals from this 2nd list.” / “Don't bother with point #6 giving guest suites purpose.” No other guest suite themes.
+
+96. “No internal lock. Private rooms are interactable by user interaction door prompt - no automatic opening. First classify what exactly constitutes as private before proceeding.” Classify before implementation. Preserve free exit and no lock.
+97. Group sheers by room, including sidelights. Retain individual control and separate upper and lower conservatory operation.
+98. Fit a recessed shoe bench, slippers, key tray and full-height mirror near the coat storage without obstructing the lift arrival or central sightline.
+99. “If possible, shoes are automatically removed when leaving the residential elevator hall, and put back on when leaving the apartment (i.e. entering the residential hall). Just simply remove the shoe and put them back when leaving - no excessive animations.” Handle separate footwear reversibly, preserve other accessories and restore appearance on exit or respawn.
+100. Shield low night lights under selected benches, on stair edges and below bathroom vanities. Preserve manual controls, darkness in sleeping areas and global Lighting.
+101. Arrange the pond stones, plants and pine canopy for the view from the upper conservatory walkway. Provide a skyline viewing spot clear of the bridge.
+102. Fit door seals, a record cleaning station, angled speaker stands and acoustic timber shelving in the listening room. Keep the concealed vestibule quiet and preserve playback.
+103. Give the lap pool a mineral tile waterline, clear submerged step edges and small local entry and surfacing ripples. Keep resting water calm.
+104. Check the views from the bed, study chairs, loungers and sofas. Correct obstructed views or awkward seated controls and recheck affected positions.
+105. “Changes to entire game” / “On non-mobile (desktop, laptop), remove the seating user interaction prompts.” Apply across the game. Preserve mobile prompts and unrelated actions.
+
 Keep established controls and avoid new screen UI. Apply items 88–94 within the relevant work above. No changes to global Lighting, Palette or Finish.
 
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–95 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–105 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
