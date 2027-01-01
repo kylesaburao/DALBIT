@@ -158,3 +158,7 @@
 {"id":"b1:316","writer":"b1","seq":316,"t":"2027-01-01T21:09:07.260Z","task":"b1:brief93four","kind":"step","stage":"Checking final sightlines, activity and install recovery for the release","n":5,"total":5}
 {"id":"b1:317","writer":"b1","seq":317,"t":"2027-01-01T21:10:05.919Z","task":"b1:brief93four","kind":"done","result":"pass","sha":"3910f2cb8"}
 {"id":"b1:318","writer":"b1","seq":318,"t":"2027-01-01T21:10:40.524Z","task":"b1:robotclearance","kind":"start","owner":"b1","title":"Stop a streamed tool before contact","expect_s":480,"cwd":"/private/tmp/dalbit93-four-build","branch":"r93-four-build","host_pid":40062}
+{"id":"b1:319","writer":"b1","seq":319,"t":"2027-01-01T21:12:34.177Z","task":"turn:b1brief93four","kind":"start","owner":"b1","title":"Install 16 approved residence exchanges in Edit","expect_s":3600,"cwd":"/private/tmp/dalbit93-four-build","branch":"r93-four-build","host_pid":65271}
+{"id":"b1:320","writer":"b1","seq":320,"t":"2027-01-01T21:12:38.897Z","task":"b1:robotclearance","kind":"step","stage":"73b6248de passed focused suites, awaiting separate gate slot","n":2,"total":3}
+{"id":"b1:321","writer":"b1","seq":321,"t":"2027-01-01T21:12:38.906Z","task":"turn:b1brief93four","kind":"step","stage":"Writer released, baseline","n":0,"total":16}
+{"id":"b1:322","writer":"b1","seq":322,"t":"2027-01-01T21:13:29.705Z","task":"b1:robotclearance","kind":"done","result":"pass","sha":"73b6248de"}
