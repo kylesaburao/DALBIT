@@ -1,7 +1,7 @@
 # Director handoff
 
 ## Private Residence 1, 1 January 2027
-The director holds MOONLIGHT with no test places. b1 coordinates [items 64–76](prompts/93-residence-detail.md) covering hall art and rails, privacy, sound, lightning, cleaning and the pool. Verify installed groups before release.
+The director holds MOONLIGHT with no test places. b1 coordinates [items 64–77](prompts/93-residence-detail.md) covering hall art and rails, privacy, sound, lightning, cleaning and the pool. Verify installed groups before release.
 
 
 Items 60–61 start from the published floor revision below. The director

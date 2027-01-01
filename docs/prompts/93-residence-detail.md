@@ -276,10 +276,11 @@ These updates govern the earlier interview answers and drawings.
 74. “Master bedroom TV should be removed the fireplace wall, and converted into an unravelling OLED panel which rolls down from the roof. It should not use a projected - this is flexible OLED technology. Design it as a cinema scale system which can neatly tuck away.” Clear the wall of the fixed television and frame. Face the bed with a large self-emitting display that feeds from a concealed ceiling roller and retracts flush when switched off. Keep picture proportions, controls, hearth, views and routes usable. No projection equipment.
 75. “Master bedroom fireplace should be rotated to face the main couch” Aim the firebox at the main sofa in the primary bedroom window seating group. Rotate the full hearth including trim, ignition and effects. Keep the ceiling OLED independent and oriented to the bed.
 76. “master bedroom washing machine placement makes no sense. The door could not open from there.” The pictured folding counter and cabinet block the lower drum. Refit the primary dressing area to clear both appliance door swings and leave standing room for loading. Preserve appliance controls and wardrobe access.
+77. “I want the OLED panel itself to have structural backing that also unrolls or projects from the roof. It needs to make physical sense” Support the sheet across its rear with linked horizontal battens that feed from a ceiling cassette, guided at the sides into a rigid deployed plane with a weighted lower rail. Show the attachment, room for the roll and coordinated retraction. Keep the image surface continuous.
 
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–76 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–77 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
