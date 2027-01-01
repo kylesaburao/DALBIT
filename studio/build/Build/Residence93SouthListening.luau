@@ -2,8 +2,9 @@
 -- Listening room from furnishing sheets 01 and 02. Enter past the fully
 -- upholstered return. Main seating, stereo image and desk share one axis.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
-local D = require("./ResidenceSocialDecor")
+local Form = require("./Residence93Form")
+local F = require("./ResidenceFurniture").fitted
+local D = require("./ResidenceSocialDecor").fitted
 local A = require("./Residence93EastDetails")
 local R = require("./Residence93")
 local Fit = require("./Residence93SouthFit")
@@ -22,56 +23,82 @@ local RETURN = -37.5
 local TOWER_Z = Desk.v + 0.15
 local SUB = 1.44
 
--- Equal tangent at both crests and at the saddle. The narrow end slopes
--- meet the base behind a rolled edge. Extruded sections share exact heights.
+-- A continuous profiled shell. Both end radii meet the centre saddle
+-- with horizontal tangents. Piping uses the exact contour stations.
 local function wave(parent: Instance)
 	local m = N.model(parent, "WaveChaise")
 	local u, v = 7.57, -42.06
 	local w, length = 1.68, 3.43
-	local underside = 0.14
-	N.boxAt(m, "FloatingFoot", u, v, 0.09, w - 0.22, length - 0.26, 0.1, 0, P.Lacquer)
+	local underside, centre = 0.14, 0.428
+	Form.rounded(m, "FloatingFoot", u, v, w - 0.22, length - 0.26, 0.04, underside, 0, 0.295, P.Lacquer)
+	Form.rim(m, "BaseLip", u, v, w - 0.204, length - 0.244, 0.102, 0.118, 0, 0.301, 0.018, P.Brass, TRIM)
 	for _, s in BOTH do
 		for i = -1, 1 do
-			local x = u + s * (w / 2 - 0.16)
-			local y = v + i * (length / 2 - 0.24)
+			local x, y = u + s * (w / 2 - 0.16), v + i * (length / 2 - 0.24)
 			N.tube(m, "Caster", x - 0.033, y, 0.04, x + 0.033, y, 0.04, 0.04, P.Fin, TRIM)
 		end
 	end
-	-- Profile in metres, measured from the high end. Vertical pieces
-	-- terminate at the lower knot and the wedge supplies the changing rise.
-	local function slice(a: number, h: number, b: number, k: number)
-		local mid = v + (a + b - length) / 2
-		local low = math.min(h, k)
-		local run = b - a
-		N.boxAt(m, "Upholstery", u, mid, (low + underside) / 2, w, run, low - underside, 0, Fit.ink)
-		if h ~= k then
-			local cap = Instance.new("WedgePart")
-			cap.Name = "Swell"
-			cap.Size = Vector3.new(w, math.abs(h - k), run) / N.MetresPerStud
-			cap.CFrame = N.cf(u, mid, (h + k) / 2, if h > k then 0 else 180)
-			N.Kit.finish(cap, Fit.ink)
-			cap.Parent = m
-		end
-		for _, s in BOTH do
-			local x = u + s * w / 2
-			N.tube(m, "Piping", x, v + a - length / 2, h, x, v + b - length / 2, k, 0.012, Fit.taupe, TRIM)
-		end
-	end
-	local function curve(start: number, finish: number, z0: number, z1: number, count: number)
-		local a, h = start, z0
+	local points: { Fit.Node } = { { at = 0, rise = 0.64 - underside } }
+	local function curve(dest: number, z: number, count: number)
+		local start = points[#points]
 		for i = 1, count do
 			local f = i / count
-			local b = start + (finish - start) * f
-			local k = z0 + (z1 - z0) * (1 - math.cos(math.pi * f)) / 2
-			slice(a, h, b, k)
-			a, h = b, k
+			table.insert(
+				points,
+				{ at = start.at + (dest - start.at) * f, rise = start.rise
+					+ (z - underside - start.rise) * (1 - math.cos(math.pi * f)) / 2 }
+			)
 		end
 	end
-	local centre = 0.428
-	curve(0, 0.45, 0.64, 1.02, 7)
-	curve(0.45, length / 2, 1.02, centre, 13)
-	curve(length / 2, length - 0.49, centre, 0.818, 12)
-	curve(length - 0.49, length, 0.818, 0.58, 6)
+	curve(0.45, 1.02, 8)
+	curve(length / 2, centre, 13)
+	curve(length - 0.49, 0.818, 12)
+	curve(length, 0.58, 8)
+	local v0 = v - length / 2
+	Fit.profile(m, "Upholstery", N.cf(u, v0, underside), w, points, Fit.ink, TRIM)
+	-- The hidden support stays below the saddle and does not close the
+	-- air gap between the floating toe and the floor.
+	Form.rounded(m, "Core", u, v, w - 0.034, length - 0.056, underside, centre - 0.004, 0, 0.1, P.Invisible)
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		for _, s in BOTH do
+			local x = u + s * w / 2
+			N.tube(
+				m,
+				"Piping",
+				x,
+				v0 + a.at,
+				underside + a.rise,
+				x,
+				v0 + b.at,
+				underside + b.rise,
+				0.012,
+				Fit.taupe,
+				TRIM
+			)
+		end
+		N.tube(
+			m,
+			"CentreSeam",
+			u,
+			v0 + a.at,
+			underside + a.rise,
+			u,
+			v0 + b.at,
+			underside + b.rise,
+			0.005,
+			P.Grate,
+			TRIM
+		)
+	end
+	for _, edge in { points[1], points[#points] } do
+		local y, h = v0 + edge.at, underside + edge.rise
+		N.tube(m, "EndPiping", u - w / 2, y, h, u + w / 2, y, h, 0.012, Fit.taupe, TRIM)
+		for _, s in BOTH do
+			local x = u + s * w / 2
+			N.tube(m, "TurnUnder", x, y, underside, x, y, h, 0.012, Fit.taupe, TRIM)
+		end
+	end
 	local function pad(s: number)
 		return N.boxAt(
 			m,
@@ -93,16 +120,28 @@ end
 local function tower(parent: Instance, u: number)
 	local m = N.model(parent, "Floorstander")
 	local v = TOWER_Z
-	N.boxAt(m, "Granite", u, v, 0.065, 1.04, 1.12, 0.13, 0, P.BlackStone)
+	Form.rounded(m, "Granite", u, v, 1.04, 1.12, 0, 0.13, 0, 0.217, P.BlackStone)
+	Form.rim(m, "IsolatorBead", u, v, 1.021, 1.101, 0.13, 0.136, 0, 0.209, 0.016, P.Brass, TRIM)
 	for _, s in BOTH do
 		for _, t in BOTH do
 			N.cylinder(m, "Coupler", u + 0.308 * s, v + 0.348 * t, 0.13, 0.193, 0.055, P.Fin, TRIM)
 		end
 	end
-	N.boxAt(m, "Enclosure", u, v, 0.998, 0.742, 0.88, 1.61, 0, P.Lacquer)
+	Form.rounded(m, "Enclosure", u, v, 0.742, 0.88, 0.193, 1.803, 0, 0.109, P.Lacquer)
+	Fit.face(m, "Baffle", N.cf(u, v + 0.416, 0.992), 0.689, 1.548, 0.046, 0.171, P.Fin)
+	Fit.face(m, "Terminals", N.cf(u, v - 0.449, 0.712), 0.346, 0.304, 0.018, 0.06, P.Grate)
+	for _, side in BOTH do
+		local x = u + side * 0.094
+		N.tube(m, "BindingPost", x, v - 0.458, 0.663, x, v - 0.51, 0.663, 0.037, P.Brass, TRIM)
+		N.tube(m, "Socket", x, v - 0.51, 0.663, x, v - 0.514, 0.663, 0.018, P.Fin, TRIM)
+	end
 	N.cylinder(m, "UpperCabinet", u, v, 1.803, 2.164, 0.336, P.Walnut)
 	for _, s in BOTH do
-		N.cylinder(m, "CurvedFlank", u + s * 0.348, v, 0.193, 1.793, 0.114, P.Walnut, TRIM)
+		local x = u + s * 0.34
+		Form.rounded(m, "CurvedFlank", x, v, 0.241, 0.764, 0.193, 1.793, 0, 0.12, P.Walnut, TRIM)
+		for _, height in { 0.257, 1.712 } do
+			Form.rim(m, "Band", x, v, 0.249, 0.772, height, height + 0.021, 0, 0.124, 0.009, P.Brass, TRIM)
+		end
 		for i = 1, 3 do
 			N.boxAt(m, "Port", u + s * 0.26, v - 0.446, 0.276 + i * 0.06, 0.117, 0.012, 0.027, 0, P.Hood, TRIM)
 		end
@@ -111,10 +150,30 @@ local function tower(parent: Instance, u: number)
 		local function disc(name: string, a: number, b: number, scale: number, finish: N.Finish)
 			return N.tube(m, name, u, v + y + a, z, u, v + y + b, z, r * scale, finish, TRIM)
 		end
-		disc("Rim", 0, 0.023, 1, P.Brass)
-		disc("Roll", 0.023, 0.056, 0.94, P.Hood)
-		disc("Cone", 0.056, 0.065, 0.806, P.Fin)
-		return disc("Dome", 0.065, 0.092, 0.32, P.Grate)
+		local function annulus(name: string, f: number, g: number, radius: number, thickness: number, finish: N.Finish)
+			Fit.bezel(
+				m,
+				name,
+				N.cf(u, v + y + (f + g) / 2, z),
+				radius * 2,
+				radius * 2,
+				g - f,
+				radius,
+				thickness,
+				finish
+			)
+		end
+		disc("Basket", 0, 0.021, 1, P.Hood)
+		annulus("Rim", 0.021, 0.03, r, r * 0.094, P.Brass)
+		annulus("Roll", 0.021, 0.055, r * 0.906, r * 0.172, P.Fin)
+		disc("Cone", 0.021, 0.032, 0.734, P.Grate)
+		annulus("Surround", 0.032, 0.036, r * 0.58, r * 0.034, P.Fin)
+		for i = 1, 6 do
+			local a = math.rad(i * 60)
+			local x, h = u + r * 0.953 * math.cos(a), z + r * 0.953 * math.sin(a)
+			N.tube(m, "Bolt", x, v + y + 0.03, h, x, v + y + 0.034, h, 0.027 * r, P.Fin, TRIM)
+		end
+		return Fit.bead(m, "Dome", u, v + y + 0.029, z, r * 0.264, P.Grate)
 	end
 	cone(0.44, 0.607, 0.303)
 	cone(0.44, 1.284, 0.303)
@@ -128,6 +187,8 @@ local function integrated(parent: Instance)
 		N.cylinder(m, "Coaxial", u, v, TOP - 0.025, TOP, 0.234, P.Brass, TRIM)
 		N.cylinder(m, "Mesh", u, v, TOP - 0.032, TOP - 0.025, 0.217, P.Grate, TRIM)
 		N.cylinder(m, "Diaphragm", u, v, TOP - 0.038, TOP - 0.032, 0.114, P.Fin, TRIM)
+		Form.rim(m, "Suspension", u, v, 0.36, 0.36, TOP - 0.04, TOP - 0.032, 0, 0.18, 0.018, P.Fin, TRIM)
+		N.cylinder(m, "PhasePlug", u, v, TOP - 0.047, TOP - 0.038, 0.042, P.Brass, TRIM)
 	end
 	for _, s in BOTH do
 		local u = if s < 0 then L else RIM
@@ -142,11 +203,15 @@ local function integrated(parent: Instance)
 		for _, z in { 1.12, 2.1 } do
 			N.tube(m, "Recess", x - s * 0.055, y, z, x - s * 0.076, y, z, 0.245, P.Fin, TRIM)
 			N.tube(m, "WallSpeaker", x - s * 0.076, y, z, x - s * 0.095, y, z, 0.207, P.Grate, TRIM)
+			Fit.bezel(m, "SpeakerTrim", N.cf(x - s * 0.087, y, z, 90), 0.446, 0.446, 0.031, 0.223, 0.014, P.Brass)
+			Fit.bezel(m, "InnerRoll", N.cf(x - s * 0.101, y, z, 90), 0.337, 0.337, 0.014, 0.1685, 0.025, P.Fin)
+			N.tube(m, "DustCover", x - s * 0.095, y, z, x - s * 0.108, y, z, 0.069, P.Fin, TRIM)
 		end
 	end
 	Fit.vent(m, -2, -36, TOP)
 	local y = Desk.v - 0.4
-	N.boxAt(m, "EquipmentHood", Desk.u, y, TOP - 0.04, 1.95, 0.2, 0.08, 0, P.Fin, TRIM)
+	Form.rounded(m, "EquipmentHood", Desk.u, y, 1.99, 0.242, TOP - 0.08, TOP, 0, 0.056, P.Fin, TRIM)
+	Form.rim(m, "Shield", Desk.u, y, 1.984, 0.237, TOP - 0.123, TOP - 0.08, 0, 0.054, 0.012, P.Brass, TRIM)
 	local taskStrip = N.boxAt(m, "DeskLight", Desk.u, y, TOP - 0.09, 1.78, 0.155, 0.02, 0, P.Glow, TRIM)
 	N.Kit.light(taskStrip, "Trough")
 end
@@ -159,10 +224,36 @@ local function bass(parent: Instance)
 	N.box(m, "Backing", L, REAR - 0.66, 0, endU, REAR - 0.58, TOP, P.Walnut)
 	for _, s in BOTH do
 		local u = Desk.u + s * 1.973
-		N.boxAt(m, "Subwoofer", u, REAR - 0.365, 0.68, SUB, 0.43, 1.36, 0, P.Lacquer)
+		Form.rounded(m, "Subwoofer", u, REAR - 0.365, SUB, 0.43, 0.035, 1.36, 0, 0.065, P.Lacquer)
+		Form.rounded(m, "DampingPad", u, REAR - 0.365, SUB - 0.054, 0.361, 0, 0.035, 0, 0.051, P.Fin)
+		Fit.bezel(m, "BassRing", N.cf(u, REAR - 0.123, 0.72), 1.14, 1.14, 0.061, 0.57, 0.038, P.Grate)
 		N.tube(m, "BassCone", u, REAR - 0.15, 0.72, u, REAR - 0.04, 0.72, 0.522, P.Hood, TRIM)
 	end
 	N.box(m, "Textile", L, REAR - 0.03, 0, endU, REAR, TOP, P.CharcoalWool)
+	Fit.bezel(
+		m,
+		"RearServiceBead",
+		N.cf((L + endU) / 2, REAR - 0.666, TOP / 2),
+		endU - L - 0.169,
+		TOP - 0.167,
+		0.014,
+		0.116,
+		0.018,
+		P.Oak
+	)
+	for _, s in BOTH do
+		Fit.bezel(
+			m,
+			"BassSeam",
+			N.cf(Desk.u + s * 1.81, REAR + 0.003, TOP / 2),
+			3.103,
+			TOP - 0.163,
+			0.007,
+			0.122,
+			0.014,
+			Fit.taupe
+		)
+	end
 	for i = 0, 8 do
 		local x = L + (endU - L - 0.042) * i / 8
 		N.box(m, "Rib", x, REAR - 0.58, 0, x + 0.042, REAR - 0.03, TOP, P.Walnut)
@@ -178,20 +269,40 @@ local function build(parent: Instance)
 	N.box(screen, "Panel", west + 0.04, RETURN + 0.055, 0.12, RIM - 0.03, RETURN + 0.082, TOP - 0.14, Fit.moss, TRIM)
 	for i = 1, 8 do
 		local x = west + (RIM - west) * (i - 0.5) / 8
-		N.boxAt(
+		local width = (RIM - west) / 8 - 0.019
+		Fit.face(
 			screen,
 			"Upholstery",
-			x,
-			RETURN - 0.072,
-			TOP / 2,
-			(RIM - west) / 8 - 0.019,
-			0.034,
+			N.cf(x, RETURN - 0.072, TOP / 2),
+			width,
 			TOP - 0.21,
-			0,
-			P.CharcoalWool,
-			TRIM
+			0.034,
+			0.097,
+			P.CharcoalWool
+		)
+		Fit.bezel(
+			screen,
+			"StitchedEdge",
+			N.cf(x, RETURN - 0.091, TOP / 2),
+			width - 0.057,
+			TOP - 0.27,
+			0.005,
+			0.068,
+			0.009,
+			Fit.taupe
 		)
 	end
+	Fit.bezel(
+		screen,
+		"LobbyReveal",
+		N.cf((RIM + west) / 2, RETURN + 0.083, TOP / 2),
+		RIM - west - 0.183,
+		TOP - 0.394,
+		0.008,
+		0.154,
+		0.014,
+		P.Brass
+	)
 	Fit.panel(screen, ROOM, west + 0.385, RETURN + 0.096, 0)
 	Fit.bins(parent, ROOM, -1.14, FRONT - 0.33, 180, 2.22, 0.5, 4)
 	Fit.sofa(parent, Desk.u, -38.13, 180, 3.82, 1.58, 3, P.CharcoalWool)

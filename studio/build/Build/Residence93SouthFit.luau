@@ -2,9 +2,10 @@
 -- Southern furniture fittings. Footprints are in upper GUST metres. +V is
 -- the user side of cabinets and the direction an occupant faces at yaw 0.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
+local Form = require("./Residence93Form")
+local F = require("./ResidenceFurniture").fitted
 local East = require("./Residence93EastDetails")
-local D = require("./ResidenceSocialDecor")
+local D = require("./ResidenceSocialDecor").fitted
 local R = require("./Residence93")
 local Plan = require("./Residence93Plan")
 local P, M, Kit = N.P, N.MetresPerStud, N.Kit
@@ -20,6 +21,131 @@ local Fit = {
 	seatTop = SEAT_TOP,
 	floor = require("./ResidenceFloorsPlan").top,
 }
+
+-- Profile frames run across local X, rise on +Y and advance along -Z.
+-- The diagonal in each span is a real slope. Its low edge sinks into
+-- the web so the union has one continuous skin and no exposed joints.
+export type Node = { at: number, rise: number }
+function Fit.profile(
+	parent: Instance,
+	name: string,
+	cf: CFrame,
+	width: number,
+	nodes: { Node },
+	finish: N.Finish,
+	opts: N.Options?
+)
+	local operands = Instance.new("Folder")
+	local parts: { BasePart } = {}
+	local function span(lo: number, hi: number, base: number, top: number, flip: boolean?)
+		local p: BasePart
+		if flip ~= nil then
+			p = Instance.new("WedgePart")
+		else
+			p = Instance.new("Part")
+		end
+		p.Size = Vector3.new(width, top - base, hi - lo) / M
+		p.CFrame = cf
+			* CFrame.new(0, (base + top) / (2 * M), -(lo + hi) / (2 * M))
+			* CFrame.Angles(0, if flip == true then math.pi else 0, 0)
+		Kit.finish(p, finish, DECOR)
+		p.Parent = operands
+		table.insert(parts, p)
+	end
+	local low = math.huge
+	for _, node in nodes do
+		low = math.min(low, node.rise)
+	end
+	span(nodes[1].at, nodes[#nodes].at, 0, low / 2)
+	for i = 2, #nodes do
+		local a, b = nodes[i - 1], nodes[i]
+		local lower, upper = math.min(a.rise, b.rise), math.max(a.rise, b.rise)
+		span(a.at, b.at, low / 3, lower)
+		if upper - lower > 0.0001 then
+			span(a.at, b.at, lower - 0.0015, upper, b.rise > a.rise)
+		end
+	end
+	local solid = Form.combine(parent, name, parts, {}, finish, opts)
+	operands:Destroy()
+	return solid
+end
+
+-- A bent shell follows the arc about local Y with its midpoint on +Z.
+-- Two radial planes and a bore leave genuine inner and outer returns.
+function Fit.arc(
+	parent: Instance,
+	name: string,
+	cf: CFrame,
+	inner: number,
+	outer: number,
+	angle: number,
+	h: number,
+	stock: N.Finish
+)
+	assert(angle > 0 and angle <= 180 and inner > 0 and outer > inner, "annular section")
+	local operands = Instance.new("Folder")
+	local function blank(r: number, height: number)
+		local p = Instance.new("Part")
+		p.Shape = Enum.PartType.Cylinder
+		p.Size = Vector3.new(height, 2 * r, 2 * r) / M
+		p.CFrame = cf * CFrame.Angles(0, 0, math.pi / 2)
+		Kit.finish(p, stock, DECOR)
+		p.Parent = operands
+		return p
+	end
+	local core = blank(outer, h)
+	local cuts: { BasePart } = { blank(inner, h + 0.04) }
+	for _, s in BOTH do
+		local p = Instance.new("Part")
+		p.Size = Vector3.new(outer * 2, h + 0.06, outer * 2.2) / M
+		p.CFrame = cf * CFrame.Angles(0, s * math.rad(angle / 2), 0) * CFrame.new(s * outer / M, 0, 0)
+		Kit.finish(p, stock, DECOR)
+		p.Parent = operands
+		table.insert(cuts, p)
+		if angle == 180 then
+			break
+		end
+	end
+	local solid = Form.combine(parent, name, { core }, cuts, stock, DECOR)
+	operands:Destroy()
+	return solid
+end
+
+function Fit.bead(parent: Instance, name: string, u: number, v: number, h: number, r: number, stock: N.Finish)
+	local p = N.boxAt(parent, name, u, v, h, 2 * r, 2 * r, 2 * r, 0, stock, DECOR)
+	assert(p:IsA("Part"), "sphere")
+	p.Shape = Enum.PartType.Ball
+	return p
+end
+
+-- A vertical milled face reads left-to-right from +V. Width and height
+-- follow the face, with depth normal to it.
+function Fit.face(
+	parent: Instance,
+	name: string,
+	frame: CFrame,
+	w: number,
+	h: number,
+	d: number,
+	r: number,
+	stock: N.Finish
+)
+	return Form.place(parent, name, frame * CFrame.Angles(math.pi / 2, 0, 0), w, h, d, r, stock, DECOR)
+end
+
+function Fit.bezel(
+	parent: Instance,
+	name: string,
+	frame: CFrame,
+	w: number,
+	h: number,
+	d: number,
+	r: number,
+	lip: number,
+	stock: N.Finish
+)
+	return Form.rimAt(parent, name, frame * CFrame.Angles(math.pi / 2, 0, 0), w, h, d, r, lip, stock, DECOR)
+end
 
 function Fit.wall(name: string): Plan.Wall
 	for _, wall in Plan.walls do
@@ -107,9 +233,10 @@ function Fit.sofa(
 		local x = (w / 2 - arm - 0.22) * side
 		local a, b = F.offset(u, v, yaw, x, y + 0.06)
 		local slip = if finish == P.OatmealLinen then Fit.moss else P.OatmealLinen
-		N.boxAt(m, "SilkCushion", a, b, SEAT_TOP + 0.19, 0.37, 0.14, 0.4, yaw + side * 8, slip, DECOR)
-		a, b = F.offset(u, v, yaw, x, y + 0.138)
-		N.boxAt(m, "WovenBand", a, b, SEAT_TOP + 0.19, 0.052, 0.024, 0.4, yaw + side * 8, P.Walnut, DECOR)
+		local cf = N.cf(a, b, SEAT_TOP + 0.192, yaw + side * 8) * CFrame.Angles(-0.136, 0, side * 0.086)
+		Fit.face(m, "SilkCushion", cf, 0.37, 0.4, 0.14, 0.074, slip)
+		Fit.bezel(m, "Seam", cf, 0.381, 0.411, 0.015, 0.08, 0.012, P.CognacLeather)
+		Fit.face(m, "WovenBand", cf * CFrame.new(0, 0, -0.074 / M), 0.052, 0.394, 0.009, 0.019, P.Walnut)
 	end
 end
 
@@ -118,52 +245,62 @@ end
 export type Arc = { u: number, v: number, r: number, depth: number, start: number, span: number, count: number }
 function Fit.crescent(parent: Instance, arc: Arc, finish: N.Finish)
 	local model = N.model(parent, "Crescent")
-	local step = arc.span / arc.count
 	local back = Kit.Detail.SOFA_BACK_T * M
+	local step = arc.span / arc.count
 	local half = math.rad(step / 2)
-	local outer = arc.r * math.cos(half)
+	local outer = arc.r
 	local inner = outer - arc.depth
+	local mid = (outer + inner - back) / 2 - outer * (1 - math.cos(half))
 	local seats: { BasePart } = {}
-	for i = 1, arc.count do
-		local yaw = arc.start + (i - 0.5) * step + 90
-		local function radial(
-			label: string,
-			r: number,
-			depth: number,
-			z: number,
-			h: number,
-			stock: N.Finish,
-			opts: N.Options?
-		)
-			local u, v = F.offset(arc.u, arc.v, yaw, 0, -r)
-			local width = (2 * r - depth) * math.tan(half) - JOINT
-			local extra = depth * math.tan(half)
-			for _, side in BOTH do
-				local x, y = F.offset(u, v, yaw, side * (width + extra) / 2, 0)
-				local wing = Instance.new("WedgePart")
-				wing.Name = "Gusset"
-				wing.Size = Vector3.new(h, extra, depth) / M
-				wing.CFrame = N.cf(x, y, z, yaw) * CFrame.Angles(0, 0, -side * math.pi / 2)
-				Kit.finish(wing, stock, DECOR)
-				wing.Parent = model
-			end
-			return N.boxAt(model, label, u, v, z, width, depth, h, yaw, stock, opts)
-		end
-		local centre = (outer + inner - back) / 2
-		local top = SEAT_TOP
-		radial("RecessedToe", centre, arc.depth - back - 0.1, 0.065, 0.13, P.Fin, nil)
-		radial("Pad", centre, arc.depth - back, 0.13 + (top - 0.16) / 2, top - 0.16, finish, DECOR)
-		local seat = radial("Place", centre, arc.depth - back, top - 0.015, 0.03, finish, SEAT)
-		table.insert(seats, seat)
-		radial("Spine", outer - back / 2, back, 0.46, 0.92, P.Walnut, nil)
-		radial("Lumbar", outer - back - 0.04, 0.08, 0.645, 0.57, finish, DECOR)
-		radial("Crown", outer - back / 2, back + 0.03, 0.94, 0.04, P.Brass, DECOR)
-		if i % 2 == 1 then
-			local x, y = F.offset(arc.u, arc.v, yaw, 0.21, -outer + back + 0.168)
-			N.boxAt(model, "Silk", x, y, top + 0.195, 0.38, 0.16, 0.39, yaw, P.OatmealLinen, DECOR)
+	local top = SEAT_TOP
+	local function sweep(name: string, ri: number, ro: number, h: number, rise: number, stock: N.Finish)
+		local segments = math.ceil(arc.span / 160)
+		local angle = arc.span / segments
+		for section = 1, segments do
+			local yaw = arc.start + 90 + (section - 0.5) * angle
+			Fit.arc(model, name, N.cf(arc.u, arc.v, h, yaw), ri, ro, angle, rise, stock)
 		end
 	end
-	-- Increasing polar angle runs left to right for an inward-facing user.
+	sweep("RecessedToe", inner + 0.092, outer - 0.074, 0.065, 0.13, P.Fin)
+	sweep("Spine", outer - back, outer, 0.525, 0.79, P.Walnut)
+	sweep("Inlay", outer - back, outer, 0.924, 0.008, P.Brass)
+	sweep("Crown", outer - back - 0.027, outer + 0.006, 0.956, 0.056, finish)
+	sweep("SeatWelt", inner - 0.003, inner + 0.026, top - 0.039, 0.017, P.CognacLeather)
+	local width = 2 * math.sin(half) * inner - JOINT
+	for i = 1, arc.count do
+		local yaw = arc.start + 90 + (i - 0.5) * step
+		local seam = math.deg(JOINT / mid)
+		local function radial(name: string, ri: number, ro: number, h: number, rise: number, stock: N.Finish)
+			Fit.arc(model, name, N.cf(arc.u, arc.v, h, yaw), ri, ro, step - seam, rise, stock)
+		end
+		radial("Pad", inner, outer - back, (0.13 + top) / 2, top - 0.13, finish)
+		radial("Lumbar", outer - back - 0.098, outer - back, (0.925 + top) / 2, 0.925 - top, finish)
+		local x, y = F.offset(arc.u, arc.v, yaw, 0, -mid)
+		local depth = 2 * math.min(mid - inner, (outer - back) * math.cos(half) - mid)
+		N.boxAt(model, "Support", x, y, top / 2 - 0.025, width, depth, top - 0.05, yaw, P.Invisible)
+		table.insert(seats, N.boxAt(model, "Place", x, y, top - 0.019, width, depth, 0.04, yaw, P.Invisible, SEAT))
+		local post = outer - back - 0.11
+		local u, v = F.offset(arc.u, arc.v, yaw, 0, -post)
+		N.tube(
+			model,
+			"KidneyRoll",
+			u - 0.24 * math.cos(math.rad(yaw)),
+			v - 0.24 * math.sin(math.rad(yaw)),
+			top + 0.1,
+			u + 0.24 * math.cos(math.rad(yaw)),
+			v + 0.24 * math.sin(math.rad(yaw)),
+			top + 0.1,
+			0.099,
+			Fit.taupe,
+			DECOR
+		)
+		if i % 2 == 1 then
+			u, v = F.offset(arc.u, arc.v, yaw, 0.173, -post + 0.12)
+			local frame = N.cf(u, v, top + 0.203, yaw) * CFrame.Angles(-0.15, 0, 0.104)
+			Fit.face(model, "Silk", frame, 0.384, 0.406, 0.143, 0.073, P.OatmealLinen)
+			Fit.bezel(model, "SilkCord", frame, 0.395, 0.417, 0.021, 0.078, 0.015, P.CognacLeather)
+		end
+	end
 	for i = 1, arc.count, 2 do
 		if i < arc.count then
 			R.pair(seats[i], seats[i + 1], R.Pose.Sit)
@@ -175,9 +312,11 @@ end
 
 function Fit.vent(parent: Instance, u: number, v: number, h: number)
 	local m = N.model(parent, "OffsetReturn")
-	N.boxAt(m, "Duct", u, v, h - 0.045, 0.55, 1.02, 0.09, 0, P.Hood, DECOR)
+	Form.rounded(m, "Duct", u, v, 0.55, 1.02, h - 0.082, h, 0, 0.064, P.Hood, DECOR)
+	Form.rim(m, "Rebate", u, v, 0.554, 1.024, h - 0.113, h - 0.081, 0, 0.066, 0.023, P.Brass, DECOR)
 	for i = -4, 4 do
-		N.boxAt(m, "Baffle", u, v + i * 0.106, h - 0.099, 0.53, 0.026, 0.018, 0, P.Fin, DECOR)
+		local blade = N.boxAt(m, "Baffle", u, v + i * 0.106, h - 0.097, 0.489, 0.064, 0.013, 0, P.Fin, DECOR)
+		blade.CFrame *= CFrame.Angles(math.rad(28), 0, 0)
 	end
 end
 
@@ -185,7 +324,10 @@ function Fit.bins(parent: Instance, room: string, u: number, v: number, yaw: num
 	local m = N.model(parent, "RecordIsland")
 	local t = East.at(m, u, v, yaw)
 	t.panel("Inset", 0, 0, w - 0.14, d - 0.14, 0, 0.13, P.Fin)
-	t.panel("Carcass", 0, 0, w, d, 0.13, 0.66, P.Walnut)
+	Form.rounded(m, "Carcass", u, v, w, d, 0.13, 0.655, yaw, 0.086, P.Walnut)
+	Form.rounded(m, "Ledgelip", u, v, w, d, 0.655, 0.66, yaw, 0.086, P.Brass)
+	local back = N.cf(u, v, 0.394, yaw) * CFrame.new(0, 0, (d / 2 + 0.003) / M)
+	Fit.bezel(m, "BackInlay", back, w - 0.21, 0.387, 0.008, 0.075, 0.011, P.Brass)
 	local bay = (w - BOARD) / n
 	for i = 0, n do
 		t.panel("Divider", (i - n / 2) * bay, 0, BOARD, d, 0.66, 0.9, P.Walnut)
@@ -203,6 +345,8 @@ function Fit.bins(parent: Instance, room: string, u: number, v: number, yaw: num
 			slot.panel("Album", 0, BOARD - d / 2 + (j - 0.5) * pitch, 0.36, 0.03, 0.66, 1.02, colour, DECOR)
 		end
 		local a, b = slot.point(0, d / 2 - 0.031)
+		local lipA, lipB = slot.point(0, d / 2 - 0.006)
+		N.tube(tray, "Keeper", lipA - 0.198, lipB, 0.68, lipA + 0.198, lipB, 0.68, 0.008, P.Brass, DECOR)
 		Fit.sleeve(tray, room, a, b, yaw, 0.66, if i % 2 == 0 then Fit.ink else P.CognacLeather)
 	end
 end
@@ -250,7 +394,10 @@ function Fit.drawers(
 		return N.boxAt(p, name, a, b, (low + high) / 2, width, depth, high - low, yaw, finish, DECOR)
 	end
 	N.boxAt(m, "Plinth", u, v, toe / 2, w - 0.09, d - 0.09, toe, yaw, P.Fin)
-	N.boxAt(m, "Counter", u, v, top - BOARD / 2, w, d, BOARD, yaw, P.Walnut)
+	Form.rounded(m, "Counter", u, v, w, d, top - BOARD, top, yaw, 0.035, P.Walnut)
+	Form.rim(m, "EdgeInlay", u, v, w - 0.026, d - 0.026, top, top + 0.003, yaw, 0.028, 0.008, P.Brass, DECOR)
+	local rear = N.cf(u, v, (toe + top - BOARD) / 2, yaw) * CFrame.new(0, 0, (d / 2 + 0.002) / M)
+	Fit.bezel(m, "BackBead", rear, w - 0.117, top - toe - BOARD - 0.098, 0.006, 0.045, 0.009, P.Oak)
 	board(m, "Lining", 0, (BOARD - d) / 2, w, BOARD, toe, top - BOARD, P.Bark)
 	for i = 0, count do
 		local x = if i == 0 then (BOARD - w) / 2 elseif i == count then (w - BOARD) / 2 else i * pitch - w / 2
@@ -264,12 +411,39 @@ function Fit.drawers(
 		local drawer = N.model(m, "Pullout")
 		local h = toe + BOARD + JOINT
 		board(drawer, "Bottom", x, 0, width, d - 2 * BOARD, h - BOARD, h, P.Fin)
-		board(drawer, "Face", x, front - BOARD / 2, width, BOARD, toe + JOINT, top - BOARD - JOINT, P.Walnut)
+		local faceH = top - BOARD - toe - 2 * JOINT
+		local panel = N.cf(u, v, toe + JOINT + faceH / 2, yaw) * CFrame.new(x / M, 0, (BOARD / 2 - front) / M)
+		Fit.face(drawer, "Face", panel, width, faceH, BOARD, 0.022, P.Walnut)
+		Fit.bezel(
+			drawer,
+			"RaisedBead",
+			panel * CFrame.new(0, 0, -(BOARD / 2 + 0.003) / M),
+			width - 0.072,
+			faceH - 0.084,
+			0.007,
+			0.028,
+			0.01,
+			P.Oak
+		)
 		for _, side in BOTH do
 			board(drawer, "Runner", x + side * (width - BOARD) / 2, 0, BOARD, d - 2 * BOARD, h, h + 0.12, P.Fin)
 		end
 		board(drawer, "Back", x, 1.5 * BOARD - front, width - 2 * BOARD, BOARD, h, h + 0.12, P.Bark)
-		local handle = board(drawer, "Grip", x, front + 0.025, width * 0.4, 0.05, top - 0.17, top - 0.12, P.Brass)
+		local grip = N.cf(u, v, top - 0.145, yaw) * CFrame.new(x / M, 0, -(front + 0.039) / M)
+		local handle = Fit.face(drawer, "Grip", grip, width * 0.4, 0.05, 0.022, 0.022, P.Brass)
+		for _, side in BOTH do
+			board(
+				drawer,
+				"Return",
+				x + side * (width * 0.2 - 0.028),
+				front + 0.014,
+				0.031,
+				0.028,
+				top - 0.16,
+				top - 0.13,
+				P.Brass
+			)
+		end
 		local a, b = F.offset(u, v, yaw, x, 0)
 		stock(drawer, a, b, h, i)
 		R.slide(handle, drawer, R.Slide.Drawer, travel)

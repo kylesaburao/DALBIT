@@ -2,7 +2,7 @@
 -- West of the bar, furnishing sheet 03. Both sound rooms face the west
 -- gallery independently. Keep the entire approach west of B1 clear.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
+local F = require("./ResidenceFurniture").fitted
 local A = require("./Residence93EastDetails")
 local Bath = require("./Residence93Bath")
 local Fit = require("./Residence93SouthFit")

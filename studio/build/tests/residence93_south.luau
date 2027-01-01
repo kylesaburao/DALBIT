@@ -36,6 +36,32 @@ deps.Residence93SouthSalon = Mock.load(salonSrc, "Residence93SouthSalon", deps)
 deps.Residence93South = Mock.load(southSrc, "Residence93South", deps)
 local root: Model = Mock.new("Model")
 deps.Residence93South.build(root)
+-- Count actual instances after constructing every owner from scratch.
+for _, room in root:GetChildren() do
+	local groups: { [string]: number } = {}
+	local parts, lights, seats, actions = 0, 0, 0, 0
+	for _, item in room:GetDescendants() do
+		if item:IsA("Model") then
+			groups[item.Name] = (groups[item.Name] or 0) + 1
+		elseif item:IsA("BasePart") then
+			parts += 1
+			if item:IsA("Seat") then
+				seats += 1
+			end
+			if item:HasTag(Names.Tag.Button) then
+				actions += 1
+			end
+		elseif item:IsA("Light") then
+			lights += 1
+		end
+	end
+	local list = {}
+	for family, n in groups do
+		table.insert(list, family .. "=" .. n)
+	end
+	table.sort(list)
+	print(room.Name, parts, lights, seats, actions, table.concat(list, " "))
+end
 local T, A = Names.Tag, Names.Attr
 local function count(model: Instance, name: string): number
 	local n = 0
