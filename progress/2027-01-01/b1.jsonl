@@ -162,3 +162,12 @@
 {"id":"b1:320","writer":"b1","seq":320,"t":"2027-01-01T21:12:38.897Z","task":"b1:robotclearance","kind":"step","stage":"73b6248de passed focused suites, awaiting separate gate slot","n":2,"total":3}
 {"id":"b1:321","writer":"b1","seq":321,"t":"2027-01-01T21:12:38.906Z","task":"turn:b1brief93four","kind":"step","stage":"Writer released, baseline","n":0,"total":16}
 {"id":"b1:322","writer":"b1","seq":322,"t":"2027-01-01T21:13:29.705Z","task":"b1:robotclearance","kind":"done","result":"pass","sha":"73b6248de"}
+{"id":"b1:323","writer":"b1","seq":323,"t":"2027-01-01T21:16:42.172Z","task":"turn:b1brief93four","kind":"step","stage":"HallSwap transferred and verified 84768/827850742","n":1,"total":16}
+{"id":"b1:324","writer":"b1","seq":324,"t":"2027-01-01T21:17:48.103Z","task":"turn:b1brief93four","kind":"step","stage":"Privacy, BedroomSwap, LaundrySwap verified 85805/358651788","n":4,"total":16}
+{"id":"b1:325","writer":"b1","seq":325,"t":"2027-01-01T21:18:40.516Z","task":"turn:b1brief93four","kind":"step","stage":"PoolSeats to SalonSwap verified 86417/44485792","n":8,"total":16}
+{"id":"b1:326","writer":"b1","seq":326,"t":"2027-01-01T21:19:42.214Z","task":"turn:b1brief93four","kind":"step","stage":"Garden through SeatKeys verified 86882/222276279","n":12,"total":16}
+{"id":"b1:327","writer":"b1","seq":327,"t":"2027-01-01T21:21:06.112Z","task":"turn:b1brief93four","kind":"step","stage":"All transfers verified 88200/249272857","n":16,"total":16}
+{"id":"b1:328","writer":"b1","seq":328,"t":"2027-01-01T21:22:46.333Z","task":"turn:b1brief93four","kind":"done","result":"pass","sha":"3910f2cb8"}
+{"id":"b1:329","writer":"b1","seq":329,"t":"2027-01-01T21:22:46.343Z","task":"b1:brief93extras","kind":"start","owner":"b1","title":"Finish residence updates","expect_s":1800,"cwd":"/private/tmp/dalbit93-four-build","branch":"r93-four-edit-evidence","host_pid":85427}
+{"id":"b1:330","writer":"b1","seq":330,"t":"2027-01-01T21:27:37.080Z","task":"b1:brief93extras","kind":"step","stage":"Two independent focused operations complete","n":2,"total":5}
+{"id":"b1:331","writer":"b1","seq":331,"t":"2027-01-01T21:33:31.404Z","task":"b1:brief93extras","kind":"step","stage":"Four production operations integrated and checked","n":3,"total":5}
