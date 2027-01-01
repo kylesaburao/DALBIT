@@ -3,7 +3,8 @@
 -- marked paper and palette feed each relief. Library bays share shelf pitch
 -- with the ordinary oak shelving, down to the plinth and head boards.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
+local Form = require("./Residence93Form")
+local F = require("./ResidenceFurniture").fitted
 local Gallery = require("./ResidenceGalleryPlan")
 local GalleryBuilder = require("./ResidenceGallery")
 local A = require("./Residence93EastDetails")
@@ -52,9 +53,21 @@ function Collection.books(parent: Instance, u: number, v: number, yaw: number, w
 				local top = z + (rise - B) * (0.69 + ((k * k + j * 3 + i) % 5) * 0.065)
 				local shade = SPINES[1 + (i + j * 3 + k + math.floor(k / 3)) % #SPINES]
 				local depth = math.min(d - B, 0.27 + k % 3 * 0.025)
-				t.panel("Volume", dx, (d - depth) / 2, step - 0.006, depth, z, top, shade, D)
+				A.edge(t, "Volume", 0.029, dx, (d - depth) / 2, step - 0.006, depth, z, top, shade, D)
 				if k % 3 == 1 then
-					t.panel("TitleBand", dx, (d + 0.008) / 2, step - 0.008, 0.008, top - 0.072, top - 0.049, P.Brass, D)
+					A.face(
+						t,
+						"TitleBand",
+						0.0115,
+						dx,
+						(d + 0.008) / 2,
+						step - 0.008,
+						0.008,
+						top - 0.072,
+						top - 0.049,
+						P.Brass,
+						D
+					)
 				end
 			end
 		end
@@ -63,11 +76,31 @@ end
 
 function Collection.jar(parent: Instance, u: number, v: number, z: number, r: number, finish: N.Finish)
 	local m = N.model(parent, "MoonJar")
-	local profile = { 0.58, 0.72, 0.86, 0.94, 0.98, 1, 1, 0.975, 0.91, 0.82, 0.69, 0.5, 0.37, 0.39 }
-	local step = r * 2 / #profile
-	for i, radius in profile do
-		N.cylinder(m, "Porcelain", u, v, z + step * (i - 1), z + step * i, r * radius, finish, D)
+	-- Turn a single round body, neck and foot. Bore the mouth through
+	-- the shoulder into the inner sphere before adding the rolled lip.
+	local mould = Instance.new("Model")
+	local scale = N.MetresPerStud
+	local function spindle(y: number, width: number, h: number)
+		return Form.place(mould, "Clay", CFrame.new(0, y / scale, 0), width, width, h, width / 2, finish, D)
 	end
-	N.cylinder(m, "Mouth", u, v, z + r * 2, z + r * 2 + 0.008, r * 0.3, P.Charcoal, D)
+	local function orb(radius: number)
+		local ball = spindle(0.93, 2 * radius, 2 * radius)
+		assert(ball:IsA("Part"))
+		ball.Shape = Enum.PartType.Ball
+		ball.CFrame = CFrame.new(0, 0.93 / scale, 0)
+		return ball
+	end
+	local jar = Form.combine(
+		m,
+		"Porcelain",
+		{ orb(0.93), spindle(1.866, 0.752, 0.212), spindle(0.088, 1.028, 0.176) },
+		{ orb(0.833), spindle(1.79, 0.612, 0.6) },
+		finish,
+		D
+	)
+	jar.Size = jar.Size * r
+	jar.CFrame = N.cf(u, v, z, 0) * CFrame.new(0, 0.986 * r / scale, 0)
+	Form.rim(m, "Mouth", u, v, 0.798 * r, 0.798 * r, z + 1.972 * r, z + 2 * r, 0, 0.399 * r, 0.093 * r, finish)
+	mould:Destroy()
 end
 return table.freeze(Collection)

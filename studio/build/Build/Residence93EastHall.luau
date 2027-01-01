@@ -3,7 +3,8 @@
 -- the receiving enclosure with the architectural shell. The coats, linen,
 -- west reading room, laundry, service link and tasting group face the walk.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
+local Form = require("./Residence93Form")
+local F = require("./ResidenceFurniture").fitted
 local Bath = require("./Residence93Bath")
 local R = require("./Residence93")
 local Plan = require("./Residence93Plan")
@@ -78,22 +79,25 @@ local function laundry(parent: Instance)
 	F.desk(m, u, v, 0, 3.53, 2.82, h, P.Oak)
 	for i = 1, 4 do
 		local z = h + (i - 1) * 0.081
-		N.boxAt(
-			m,
-			"FoldedLinen",
-			u - 0.62,
-			v + 0.26,
-			z + 0.0405,
-			1.02,
-			1.16,
-			0.081,
-			5,
-			if i == 2 then P.OatmealLinen else P.Ceramic,
-			D
-		)
+		local cloth = if i == 2 then P.OatmealLinen else P.Ceramic
+		Form.rounded(m, "FoldedLinen", u - 0.62, v + 0.26, 1.02, 1.16, z, z + 0.081, 5, 0.056, cloth, D)
+		local x, y = F.offset(u - 0.62, v + 0.26, 5, 0, 0.574)
+		A.face(A.at(m, x, y, 5), "LinenEdge", 0.008, 0, 0.009, 0.919, 0.006, z + 0.027, z + 0.048, P.OatmealLinen, D)
 	end
 	N.cylinder(m, "Soap", u + 0.77, v - 0.38, h, h + 0.24, 0.13, P.Celadon, D)
 	N.cylinder(m, "Cap", u + 0.77, v - 0.38, h + 0.24, h + 0.28, 0.12, P.Fin, D)
+	N.cylinder(m, "Stem", u + 0.77, v - 0.38, h + 0.28, h + 0.34, 0.018, P.Stainless, D)
+	Form.rounded(m, "Pump", u + 0.7, v - 0.38, 0.231, 0.059, h + 0.34, h + 0.371, 0, 0.0295, P.Fin, D)
+	Form.bowl(m, "Hamper", u + 0.64, v + 0.529, 0.92, 0.683, h, h + 0.44, -4, 0.103, 0.035, P.Oak)
+	for i = -1, 1 do
+		local x, y = F.offset(u + 0.64, v + 0.529, -4, i * 0.259, 0)
+		local a, b = F.offset(x, y, -4, 0, -0.281)
+		local c, e = F.offset(x, y, -4, 0, 0.281)
+		for j = 1, 2 do
+			local high = h + 0.163 + (j - 1) * 0.25
+			N.tube(m, "RolledLinen", a, b, high, c, e, high, 0.125, if i == 0 then P.TealVelvet else P.Ceramic, D)
+		end
+	end
 	Art.hang(m, Room.Laundry, "Orbit", u, l.v0 + half, 0, 2.02)
 	C.case(m, -28.49, -3.55, 0, 8.5, 0.62, 0.93, S.China)
 end
@@ -107,11 +111,13 @@ local function readingBench(parent: Instance, u: number)
 	local top = detail.LOUNGE_BACK_H * scale
 	local bottom = (N.Kit.Plan.SEAT_Z - detail.CUSHION_T - detail.BOARD_T) * scale
 	local board = A.board
-	t.panel("Spine", 0, (board - d) / 2, w, board, 0, top, P.Walnut)
-	t.panel("HeadRail", 0, (board + back - d) / 2, w, back - board, top - board, top, P.Oak)
+	A.face(t, "Spine", 0.076, 0, (board - d) / 2, w, board, 0, top, P.Walnut)
+	A.edge(t, "HeadRail", 0.07, 0, (board + back - d) / 2, w, back - board, top - board, top, P.Oak)
 	for i = -1, 1 do
-		t.panel(
+		A.face(
+			t,
 			"Bolster",
+			0.104,
 			i * w / 3,
 			(board + back - d) / 2,
 			w / 3 - detail.SEAM_W * scale,
@@ -120,8 +126,10 @@ local function readingBench(parent: Instance, u: number)
 			top - board,
 			P.TealVelvet
 		)
-		t.panel(
+		A.face(
+			t,
 			"Welt",
+			0.006,
 			i * w / 3,
 			back - d / 2 + 0.005,
 			w / 3 - detail.SEAM_W * scale,
@@ -142,7 +150,7 @@ local function readingBench(parent: Instance, u: number)
 	local bay = (span - board) / 2
 	for _, s in A.sides do
 		local x = s * (bay + board) / 2
-		t.panel("Runner", x, (d - drawerDepth) / 2, bay, drawerDepth, 0, 0.026, P.Oak)
+		A.edge(t, "Runner", 0.023, x, (d - drawerDepth) / 2, bay, drawerDepth, 0, 0.026, P.Oak)
 		C.drawer(t.model, u + x, v + (d - drawerDepth) / 2, 0, bay - 0.018, drawerDepth, 0.026, 0.123, S.Towels)
 	end
 end
@@ -187,7 +195,7 @@ local function bottleRoom(parent: Instance)
 	C.case(m, w.u, w.v, w.yaw, w.width, w.depth, w.height, S.Wine, true)
 	C.case(m, 27.28, -4.49, 180, 4.63, 0.71, 2.47, S.Wine)
 	C.case(m, 29.22, -7.58, 90, 4.43, 0.78, 2.47, S.Glass)
-	local light = N.box(m, "Display", 24.06, -9.83, 2.47, 24.92, -4.2, 2.49, P.Glow, D)
+	local light = Form.rounded(m, "Display", 24.49, -7.015, 0.86, 5.63, 2.47, 2.49, 0, 0.088, P.Glow, D)
 	R.light(N.Kit.light(light, "CaseGlow"), Room.Wine)
 	R.glow(light, Room.Wine)
 	A.panel(m, rooms.PantryLink.u0 - half - 0.014, -5.12, 90, Room.Wine)
@@ -220,8 +228,8 @@ local function ledge(parent: Instance): Model
 	local m = N.model(parent, "CeramicLedge")
 	local t = A.at(m, 32.72, -12.51, -90)
 	local width, depth, top = 16.21, 0.75, 0.79
-	t.panel("Dado", 0, 0, width, depth, 0, top - A.board, P.Walnut)
-	t.panel("Counter", 0, 0, width, depth, top - A.board, top, P.Stone)
+	A.edge(t, "Dado", 0.058, 0, 0, width, depth, 0, top - A.board, P.Walnut)
+	A.edge(t, "Counter", 0.072, 0, 0, width, depth, top - A.board, top, P.Stone)
 	return m
 end
 

@@ -26,27 +26,31 @@ local function breakfast(parent: Instance)
 	A.rounded(t, 2.94, 1.88, h - 0.08, h, 0.92, P.Oak)
 	for _, s in A.sides do
 		A.chair(m, u, v + 1.94 * s, if s == 1 then 180 else 0, 1.08, 0.89, P.TealVelvet)
-		t.round("Plate", 1.045 * s, 0, h, h + 0.022, 0.21, P.Ceramic)
+		A.plate(t, 1.045 * s, 0, h, 0.21, 0.022, P.Ceramic)
+		C.glass(t, 1.045 * s, 0.32 * s, h)
+		A.edge(t, "Napkin", 0.032, 1.045 * s, -0.31 * s, 0.336, 0.126, h, h + 0.018, P.OatmealLinen, trim)
 		for _, j in A.sides do
 			local yaw = s * (90 + 13 * j)
 			A.chair(m, u + s * 1.495, v + j * 0.62, yaw, 0.98, 0.92, P.TealVelvet)
-			t.round("Plate", j * 0.55, s * 0.521, h, h + 0.022, 0.21, P.Ceramic)
+			A.plate(t, j * 0.55, s * 0.521, h, 0.21, 0.022, P.Ceramic)
+			A.edge(t, "Napkin", 0.032, j * 0.831, s * 0.51, 0.113, 0.324, h, h + 0.018, P.OatmealLinen, trim)
 			C.glass(t, j * 0.33, s * 0.755, h)
 		end
 	end
-	t.round("FruitBowl", 0, 0, h, h + 0.123, 0.265, P.Celadon)
+	Form.bowl(m, "FruitBowl", u, v, 0.53, 0.53, h, h + 0.123, t.yaw, 0.265, 0.021, P.Celadon)
 	for i = 0, 4 do
 		local angle = math.rad(i * 72)
 		local fruit = t.round(
 			"Pear",
 			math.sin(angle) * 0.14,
 			math.cos(angle) * 0.14,
-			h + 0.098,
-			h + 0.252,
+			h + 0.021,
+			h + 0.179,
 			0.079,
 			if i == 1 then P.Oak else P.Greens
 		)
 		fruit.Shape = Enum.PartType.Ball
+		t.round("PearStem", math.sin(angle) * 0.14, math.cos(angle) * 0.14, h + 0.172, h + 0.208, 0.007, P.Walnut)
 	end
 end
 
@@ -55,11 +59,17 @@ local function living(parent: Instance)
 	breakfast(m)
 	C.case(m, 51.07, 20.85, 180, 2.96, 0.91, 0.92, stock.Tea)
 	local t = A.at(m, 50.69, 20.87, 180)
-	t.panel("Espresso", 0, -0.16, 1.37, 0.33, 0.92, 1.45, P.Lacquer)
-	t.panel("Crown", 0, 0.08, 1.37, 0.65, 1.45, 1.52, P.Stainless)
+	A.edge(t, "Espresso", 0.062, 0, -0.16, 1.37, 0.33, 0.92, 1.45, P.Lacquer)
+	A.edge(t, "Crown", 0.067, 0, 0.08, 1.37, 0.65, 1.45, 1.52, P.Stainless)
 	for i = -1, 1 do
 		t.round("Portafilter", 0.41 * i, 0.146, 1.36, 1.45, 0.086, P.Brass)
-		local cup = t.round("Cup", 0.41 * i, 0.146, 0.92, 1.059, 0.093, P.Ceramic)
+		t.round("GroupHead", 0.41 * i, 0.146, 1.327, 1.36, 0.041, P.Fin)
+		local a, b = t.point(0.41 * i, 0.218)
+		local c, e = t.point(0.41 * i, 0.366)
+		N.tube(m, "Grip", a, b, 1.394, c, e, 1.394, 0.018, P.Walnut, trim)
+		A.face(t, "Pressure", 0.045, 0.41 * i, 0.016, 0.09, 0.021, 1.183, 1.273, P.SmokedBronze, trim)
+		A.plate(t, 0.41 * i, 0.161, 0.92, 0.133, 0.016, P.Stainless)
+		local cup = A.cup(t, 0.41 * i, 0.161, 0.928, 0.093, 0.131, P.Ceramic)
 		if i == 0 then
 			R.device(cup, cup, R.Device.Glass, Room.Everyday)
 		end
@@ -188,15 +198,20 @@ local function setting(parent: Instance, x: number, y: number, yaw: number, head
 		if head then 0.95 else 0.9,
 		if head then P.CognacLeather else P.TealVelvet
 	)
-	t.panel("Placemat", 0, 0.355, 0.81, 0.59, h, h + 0.009, P.OatmealLinen, trim)
-	t.round("Charger", 0, 0.32, h + 0.009, h + 0.023, 0.221, P.Brass)
-	t.round("DinnerPlate", 0, 0.32, h + 0.023, h + 0.047, 0.208, P.Ceramic)
-	t.round("Celadon", 0, 0.32, h + 0.047, h + 0.089, 0.124, P.Celadon)
-	t.panel("Napkin", -0.304, 0.32, 0.122, 0.41, h + 0.009, h + 0.03, P.CharcoalWool, trim)
-	t.panel("Band", -0.304, 0.32, 0.133, 0.058, h + 0.03, h + 0.042, P.Brass, trim)
-	t.panel("Rest", 0.285, 0.32, 0.124, 0.052, h + 0.009, h + 0.033, P.Fin, trim)
+	A.edge(t, "Placemat", 0.047, 0, 0.355, 0.81, 0.59, h, h + 0.009, P.OatmealLinen, trim)
+	A.plate(t, 0, 0.32, h + 0.009, 0.221, 0.014, P.Brass)
+	A.plate(t, 0, 0.32, h + 0.016, 0.208, 0.024, P.Ceramic)
+	A.plate(t, 0, 0.32, h + 0.028, 0.124, 0.055, P.Celadon)
+	A.edge(t, "Napkin", 0.033, -0.304, 0.32, 0.122, 0.41, h + 0.009, h + 0.03, P.CharcoalWool, trim)
+	A.edge(t, "Band", 0.015, -0.304, 0.32, 0.133, 0.058, h + 0.03, h + 0.042, P.Brass, trim)
+	A.edge(t, "Rest", 0.025, 0.285, 0.32, 0.124, 0.052, h + 0.009, h + 0.033, P.Fin, trim)
 	for i = 1, 2 do
-		t.panel("Chopstick", 0.236 + i * 0.033, 0.32, 0.013, 0.34, h + 0.033, h + 0.046, P.Stainless, trim)
+		local stick = 0.236 + i * 0.033
+		local p, q = t.point(stick, 0.15)
+		local c, e = t.point(stick, 0.49)
+		N.tube(t.model, "Chopstick", p, q, h + 0.0395, c, e, h + 0.0395, 0.0065, P.Stainless, trim)
+		c, e = t.point(stick, 0.196)
+		N.tube(t.model, "LacquerGrip", p, q, h + 0.0395, c, e, h + 0.0395, 0.0075, P.Fin, trim)
 	end
 	C.glass(t, 0.311, 0.559, h + 0.009)
 end
@@ -209,12 +224,13 @@ local function lantern(t: A.Frame, x: number)
 	N.cylinder(m, "Suspension", u, v, top - 0.07, top, 0.15, P.Walnut, trim)
 	N.cylinder(m, "Drop", u, v, z + 0.74, top - 0.07, 0.018, P.Brass, trim)
 	N.cylinder(m, "Crown", u, v, z + 0.68, z + 0.74, 0.372, P.Fin, trim)
-	local paper = N.cylinder(m, "Shade", u, v, z + 0.034, z + 0.68, 0.407, N.Kit.Finish.Screen, trim)
+	local paper =
+		Form.rim(m, "Shade", u, v, 0.814, 0.814, z + 0.034, z + 0.68, t.yaw, 0.407, 0.013, N.Kit.Finish.Screen)
 	for i = 0, 11 do
 		local a, b = F.offset(u, v, i * 30, 0.407, 0)
 		N.cylinder(m, "Rib", a, b, z + 0.034, z + 0.68, 0.012, P.Oak, trim)
 	end
-	N.cylinder(m, "Rim", u, v, z, z + 0.034, 0.42, P.Brass, trim)
+	Form.rim(m, "Rim", u, v, 0.84, 0.84, z, z + 0.034, t.yaw, 0.42, 0.045, P.Brass)
 	N.cylinder(m, "Pool", u, v, z - 0.017, z, 0.375, P.Glow, trim)
 	R.light(N.Kit.light(paper, "Chandelier"), Room.Dining)
 end
@@ -224,18 +240,18 @@ local function tableForTwelve(parent: Instance)
 	local t = A.at(m, dinner.u, dinner.v, dinner.yaw)
 	D.rug(m, dinner.u, dinner.v, dinner.yaw, 8.86, 4.78, P.OatmealLinen, P.TealVelvet)
 	for _, s in A.sides do
-		t.panel("Foot", s * 1.88, 0, 0.78, 1.31, 0, 0.045, P.Fin)
-		t.panel("Pedestal", s * 1.88, 0, 0.48, 0.97, 0.045, h - 0.15, P.Walnut)
+		A.edge(t, "Foot", 0.225, s * 1.88, 0, 0.78, 1.31, 0, 0.045, P.Fin)
+		A.edge(t, "Pedestal", 0.198, s * 1.88, 0, 0.48, 0.97, 0.045, h - 0.15, P.Walnut)
 		lantern(t, s * 1.72)
 		for i = -2, 2 do
 			setting(m, i * 1.08, s * dinner.d / 2, if s == 1 then 180 else 0, false)
 		end
 		setting(m, s * dinner.w / 2, 0, 90 * s, true)
 	end
-	t.panel("Apron", 0, 0, 5.94, 1.29, h - 0.15, h - 0.115, P.Oak)
+	A.edge(t, "Apron", 0.321, 0, 0, 5.94, 1.29, h - 0.15, h - 0.115, P.Oak)
 	A.rounded(t, 6.27, 1.66, h - 0.115, h - 0.073, 0.48, P.Brass)
 	A.rounded(t, dinner.w, dinner.d, h - 0.073, h, 0.59, P.Walnut)
-	t.panel("Runner", 0, 0, 5.3, 0.44, h, h + 0.009, P.OatmealLinen, trim)
+	A.edge(t, "Runner", 0.152, 0, 0, 5.3, 0.44, h, h + 0.009, P.OatmealLinen, trim)
 	Art.jar(m, dinner.u, dinner.v, h + 0.009, 0.163, P.Celadon)
 end
 

@@ -2,7 +2,8 @@
 -- A freestanding reflecting tray, shaped pine and three low groups. Guard
 -- planting hangs on the garden side of the bridge, outside its clear width.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
+local Form = require("./Residence93Form")
+local F = require("./ResidenceFurniture").fitted
 local R = require("./Residence93")
 local A = require("./Residence93EastDetails")
 local Plan = require("./Residence93Plan")
@@ -27,10 +28,21 @@ local function stone(
 	block.Shape = Enum.PartType.Ball
 end
 
+local function frond(parent: Instance, u: number, v: number, z: number, angle: number, length: number, shade: N.Finish)
+	local pitch = math.rad(26)
+	local x, y = F.offset(u, v, angle, 0.45 * length, 0)
+	local cf = N.cf(x, y, z + 0.22 * length, angle) * CFrame.Angles(0, 0, pitch)
+	Form.place(parent, "Leaf", cf, length, length * 0.244, length * 0.056, length * 0.122, shade, trim)
+end
+
 local function pine(parent: Instance, u: number, v: number, z: number, scale: number, yaw: number)
 	local m = N.model(parent, "CloudPine")
 	local function point(x: number, y: number)
 		return F.offset(u, v, yaw, x * scale, y * scale)
+	end
+	for i = 1, 5 do
+		local x, y = F.offset(u, v, yaw + i * 72, scale * (if i == 3 then 0.52 else 0.39), 0)
+		N.tube(m, "Root", x, y, z, u, v, z + scale * 0.16, 0.061 * scale, P.Bark, trim)
 	end
 	local x, y, h = u, v, z
 	for i, bend in { { 0.28, -0.095, 1.17 }, { -0.06, 0.17, 2.01 }, { 0.46, 0.09, 2.87 }, { 0.31, 0.24, 3.62 } } do
@@ -49,6 +61,17 @@ local function pine(parent: Instance, u: number, v: number, z: number, scale: nu
 				local dx, dy = F.offset(c, e, turn, scale * 0.39, 0)
 				local crown = tip + scale * (0.26 + 0.085 * (j % 3))
 				N.tube(m, "Twig", c, e, tip, dx, dy, crown, 0.031 * scale, P.Bark, trim)
+				for k = -1, 1 do
+					frond(
+						m,
+						dx,
+						dy,
+						crown + scale * 0.055,
+						turn + k * 51,
+						scale * 0.419,
+						if k == 0 then P.Lawn else P.Foliage
+					)
+				end
 				stone(
 					m,
 					"Needles",
@@ -72,7 +95,8 @@ local function tray(parent: Instance)
 	A.rounded(t, 7.53, 4.17, 0, 0.153, 1.44, P.BlackStone)
 	A.rounded(t, 7.36, 4.03, 0.153, 0.225, 1.33, P.Lawn)
 	local water = A.at(t.model, 42.26, 5.51, 0)
-	A.rounded(water, 6.35, 3.4, 0.225, 0.261, 1.32, P.Water)
+	Form.rim(t.model, "Shore", 42.26, 5.51, 6.35, 3.4, 0.225, 0.289, 0, 1.32, 0.052, P.Paving)
+	A.rounded(water, 6.246, 3.296, 0.225, 0.261, 1.268, P.Water)
 	-- One emitter serves the middle of the pool. The small stones interrupt
 	-- the reflection across it without cutting into the tower slab.
 	local surface = N.cylinder(t.model, "Ripple", 44.25, 5.52, 0.261, 0.268, 0.64, P.Water, trim)
@@ -115,6 +139,7 @@ local function tray(parent: Instance)
 	pine(t.model, 39.8, 5.41, 0.414, 1.03, 12)
 	for _, u in { 39.22, 40.65 } do
 		N.cylinder(t.model, "Well", u, 4.47, 0.261, 0.514, 0.086, P.Fin, trim)
+		Form.rim(t.model, "Lip", u, 4.47, 0.19, 0.19, 0.514, 0.565, 0, 0.095, 0.016, P.Brass)
 		local glow = N.cylinder(t.model, "WellLight", u, 4.47, 0.514, 0.565, 0.079, P.Glow, trim)
 		R.light(N.Kit.light(glow, "Lamp"), room)
 	end
@@ -139,13 +164,23 @@ local function bridge(parent: Instance)
 	for _, s in A.sides do
 		local v = 4.48 * s
 		local t = A.at(N.model(parent, "SpecimenRail"), u - 0.139, v, 90)
-		t.panel("Trough", 0, 0, 1.63, 0.278, h, h + 0.149, P.Fin, trim)
-		t.panel("Soil", 0, 0, 1.57, 0.235, h + 0.149, h + 0.165, P.Bark, trim)
+		Form.bowl(t.model, "Trough", u - 0.139, v, 1.63, 0.278, h, h + 0.171, 90, 0.101, 0.021, P.Fin)
+		A.edge(t, "Soil", 0.08, 0, 0, 1.57, 0.235, h + 0.021, h + 0.165, P.Bark, trim)
 		for i = -4, 4 do
 			local a, b = t.point(i * 0.161, 0)
 			local high = h + 0.336 + 0.045 * (i % 3)
 			N.tube(t.model, "Stem", a, b, h + 0.165, a, b, high, 0.012, P.Bark, trim)
-			stone(t.model, "Fern", a, b, high, 0.308, 0.169, 0.207, 14 * i, P.Foliage)
+			for j = -2, 2 do
+				frond(
+					t.model,
+					a,
+					b,
+					high - 0.045 + math.abs(j) * 0.021,
+					180 + 37 * j + 3 * i,
+					0.213 - 0.019 * math.abs(j),
+					if j == 0 then P.Lawn else P.Foliage
+				)
+			end
 		end
 	end
 end

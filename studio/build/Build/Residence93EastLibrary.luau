@@ -2,8 +2,9 @@
 -- Furnishing 03 sheet 08 and section B. Ground stacks face two reading
 -- bays flanking the six-metre opening. The gallery looks into the void.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
-local D = require("./ResidenceSocialDecor")
+local Form = require("./Residence93Form")
+local F = require("./ResidenceFurniture").fitted
+local D = require("./ResidenceSocialDecor").fitted
 local A = require("./Residence93EastDetails")
 local C = require("./Residence93EastCabinets")
 local Art = require("./Residence93EastCollection")
@@ -16,13 +17,25 @@ local library = Room.Library
 local work = 0.764 -- drafting height for the broad writing and atlas desks
 local function screen(parent: Instance, u: number, v: number, w: number)
 	local t = A.at(N.model(parent, "PaperScreen"), u, v, 0)
-	t.panel("Screen", 0, 0, w, 0.12, 0, 2.12, P.Oak)
-	local count = math.floor(w / 0.156)
+	A.face(t, "Screen", 0.57, 0, 0, w, 0.12, 0, 2.12, P.Oak)
 	for _, s in A.sides do
-		t.panel("Hanji", 0, 0.066 * s, w - 0.088, 0.012, 0.16, 2.02, P.Fabric, trim)
-		for i = 0, count do
-			local x = (w - 0.06) * (i / count - 0.5)
-			t.panel("Slat", x, 0.091 * s, 0.03, 0.038, 0.13, 2.06, P.Walnut, trim)
+		local a, b = t.point(0, 0.081 * s)
+		local cf = N.cf(a, b, 1.09, t.yaw) * CFrame.Angles(math.pi / 2, 0, 0)
+		Form.rimAt(t.model, "MoonWindow", cf, w - 0.06, 1.92, 0.04, 0.56, 0.058, P.Walnut)
+		A.face(t, "Hanji", 0.51, 0, 0.066 * s, w - 0.162, 0.012, 0.184, 1.996, P.Fabric, trim)
+		for _, side in A.sides do
+			a, b = t.point(side * w * 0.252, 0.087 * s)
+			Form.rimAt(
+				t.model,
+				"Lattice",
+				N.cf(a, b, 1.09, t.yaw) * CFrame.Angles(math.pi / 2, 0, 0),
+				1.32,
+				1.32,
+				0.03,
+				0.66,
+				0.025,
+				P.Oak
+			)
 		end
 	end
 end
@@ -35,11 +48,19 @@ local function desk(parent: Instance, u: number, v: number, w: number, d: number
 	local Relief = require("./Residence93Relief")
 	local paper = t.panel("Paper", 0, 0, 1.38, 0.96, work, work + 0.008, P.Ceramic, trim)
 	Relief.study(paper, room).Parent = m
-	t.round("BrushPot", w / 2 - 0.42, 0.166, work, work + 0.214, 0.078, P.Celadon)
+	local x, y = t.point(w / 2 - 0.42, 0.166)
+	Form.bowl(m, "BrushPot", x, y, 0.156, 0.156, work, work + 0.214, t.yaw, 0.078, 0.011, P.Celadon)
 	for i = -1, 1 do
-		t.round("Brush", w / 2 - 0.42 + i * 0.034, 0.166, work + 0.214, work + 0.36 + 0.054 * i, 0.011, P.Walnut)
+		local a, b = t.point(w / 2 - 0.42 + i * 0.02, 0.166)
+		local c, e = t.point(w / 2 - 0.42 + i * 0.069, 0.166 + 0.032 * i)
+		local tip = work + 0.359 + 0.026 * i
+		N.tube(m, "Brush", a, b, work + 0.011, c, e, tip, 0.011, P.Walnut, trim)
+		N.cylinder(m, "Ferrule", c, e, tip, tip + 0.025, 0.012, P.Brass, trim)
+		N.cylinder(m, "Bristles", c, e, tip + 0.025, tip + 0.062, 0.012, P.Charcoal, trim)
 	end
-	t.round("Inkstone", w / 2 - 0.43, -0.192, work, work + 0.042, 0.134, P.BlackStone)
+	x, y = t.point(w / 2 - 0.43, -0.192)
+	Form.bowl(m, "Inkstone", x, y, 0.266, 0.231, work, work + 0.042, 0, 0.093, 0.031, P.BlackStone)
+	N.cylinder(m, "Ink", x, y, work + 0.031, work + 0.036, 0.08, P.Lacquer, trim)
 end
 
 local function ink(parent: Instance)
@@ -58,14 +79,14 @@ local function ink(parent: Instance)
 	local t = A.at(N.model(m, "Archive"), shift - 8.39, floorShift + 19.54, 180)
 	local board = A.board
 	t.panel("Back", 0, -0.305 - board / 2, 1.94, board, 0, 0.908, P.Walnut)
-	t.panel("Base", 0, -0.005, 1.94, 0.6, 0, 0.04, P.Oak)
-	t.panel("Cap", 0, -0.005, 1.94, 0.6, 0.873, 0.908, P.Oak)
+	A.edge(t, "Base", 0.044, 0, -0.005, 1.94, 0.6, 0, 0.04, P.Oak)
+	A.edge(t, "Cap", 0.044, 0, -0.005, 1.94, 0.6, 0.873, 0.908, P.Oak)
 	for _, s in A.sides do
-		t.panel("Side", s * (1.94 - board) / 2, -0.005, board, 0.6, 0.04, 0.873, P.Walnut)
+		A.edge(t, "Side", 0.015, s * (1.94 - board) / 2, -0.005, board, 0.6, 0.04, 0.873, P.Walnut)
 	end
 	for i = 0, 3 do
 		local bottom = 0.047 + i * 0.211
-		t.panel("Shelf", 0, -0.005, 1.94 - 2 * board, 0.6, bottom - 0.007, bottom, P.Oak)
+		A.edge(t, "Shelf", 0.029, 0, -0.005, 1.94 - 2 * board, 0.6, bottom - 0.007, bottom, P.Oak)
 		C.drawer(
 			t.model,
 			shift - 8.39,
@@ -126,20 +147,78 @@ local function stacks(parent: Instance)
 		Art.books(m, 2.66 * s, 43.93, 180, 2.4, 0.61, 2.78)
 	end
 	local t = A.at(m, 0, 43.84, 180)
-	t.panel("Walnut", 0, -0.392, 2.77, 0.096, 0, 2.78, P.Walnut)
-	t.panel("Stand", 0, 0.048, 2.77, 0.784, 0, 0.73, P.Walnut)
-	t.panel("Inlay", 0, 0.048, 2.77, 0.784, 0.73, 0.763, P.Brass)
-	t.panel("Header", 0, 0.048, 2.77, 0.784, 2.66, 2.78, P.Walnut)
-	for i = -10, 10 do
-		t.panel("Flute", i * 0.128, -0.304, 0.046, 0.08, 0.763, 2.66, P.Oak, trim)
-	end
+	A.face(t, "Walnut", 0.09, 0, -0.392, 2.77, 0.096, 0, 2.78, P.Walnut)
+	A.edge(t, "Stand", 0.123, 0, 0.048, 2.77, 0.784, 0, 0.73, P.Walnut)
+	A.edge(t, "Inlay", 0.123, 0, 0.048, 2.77, 0.784, 0.73, 0.763, P.Brass)
+	A.edge(t, "Header", 0.123, 0, 0.048, 2.77, 0.784, 2.66, 2.78, P.Walnut)
+	local a, b = t.point(0, -0.345)
+	Form.rimAt(
+		m,
+		"Halo",
+		N.cf(a, b, 1.706, t.yaw) * CFrame.Angles(math.pi / 2, 0, 0),
+		1.751,
+		1.751,
+		0.037,
+		0.8755,
+		0.039,
+		P.Brass
+	)
 	Art.jar(m, 0, 43.775, 0.763, 0.416, P.Ceramic)
 	for _, s in A.sides do
 		A.lamp(m, library, s * 1.04, 43.79, 0.763, 0.69)
 	end
-	local lens = t.panel("NicheLight", 0, 0.19, 1.73, 0.13, 2.637, 2.66, P.Glow, trim)
+	local lens = A.edge(t, "NicheLight", 0.065, 0, 0.19, 1.73, 0.13, 2.637, 2.66, P.Glow, trim)
 	R.light(N.Kit.light(lens, "CaseGlow"), library)
 	R.glow(lens, library)
+end
+
+-- Cut circular stock between two true radial planes. Short concentric
+-- sectors meet edge-to-edge and keep each envelope clear of the pier.
+local function arcTrim(parent: Instance, u: number, v: number, radius: number, right: boolean)
+	local angle = math.rad(11)
+	local width = if right then 0.316 else 0.117
+	local inner, outer = radius - width, radius + width
+	local min = inner * math.cos(angle)
+	local extent = 2 * outer
+	local holder = Instance.new("Model")
+	local stock = Form.place(
+		holder,
+		"Blank",
+		CFrame.new((min + outer) / (2 * S), 0, 0),
+		outer - min + 0.02,
+		extent * math.sin(angle) + 0.02,
+		0.5,
+		0,
+		P.Oak,
+		trim
+	)
+	local cuts = {
+		Form.place(holder, "Inside", CFrame.new(), 2 * inner, 2 * inner, 1, inner, P.Oak, trim),
+		Form.rimAt(holder, "Outside", CFrame.new(), extent + 2, extent + 2, 1, outer + 1, 1, P.Oak),
+	}
+	for _, s in A.sides do
+		local plane = CFrame.Angles(0, s * angle, 0) * CFrame.new(0, 0, -s * outer / S)
+		table.insert(cuts, Form.place(holder, "Mitre", plane, extent * 2, extent, 1, 0, P.Oak, trim))
+	end
+	local part = Form.combine(
+		holder,
+		if right then "ArcCrown" else "ArcInlay",
+		{ stock },
+		cuts,
+		if right then P.Walnut else P.Brass,
+		trim
+	)
+	local low, high = if right then 1.026 else require("./ResidenceFloorsPlan").top, if right then 1.054 else D.rugTop
+	part.Size = Vector3.new(part.Size.X, (high - low) / S, part.Size.Z)
+	for i = -2, 2 do
+		local panel = part:Clone()
+		panel.Name = part.Name
+		N.Kit.finish(panel, if right then P.Walnut else P.Brass, trim)
+		panel.CFrame = N.cf(u, v, (low + high) / 2, i * 22 + (if right then 180 else 0)) * part.CFrame
+		panel.Parent = parent
+	end
+	holder:Destroy()
+	return high
 end
 
 local function arc(parent: Instance)
@@ -148,6 +227,7 @@ local function arc(parent: Instance)
 		if pier.name == "C4" or pier.name == "B4" then
 			local right = pier.u > 0
 			local radius = pier.r + N.Kit.Plan.CLEAR_COLUMN * S + 0.493
+			local trimTop = arcTrim(m, pier.u, pier.v, radius, right)
 			local delta = 10
 			local width = 2 * (radius - 0.29) * math.tan(math.rad(delta / 2)) - 0.014
 			for i = -5, 5 do
@@ -155,11 +235,9 @@ local function arc(parent: Instance)
 				local u, v = F.offset(pier.u, pier.v, angle, radius, 0)
 				if right then
 					Art.books(m, u, v, angle - 90, width, 0.58, 1.026)
-				else
-					N.boxAt(m, "ArcInlay", u, v, D.rugTop / 2, width, 0.234, D.rugTop, angle + 90, P.Brass, trim)
 				end
 				if math.abs(i) == 5 then
-					A.lamp(m, library, u, v, if right then 1.026 else D.rugTop, 0.32)
+					A.lamp(m, library, u, v, trimTop, 0.32)
 				end
 			end
 		end
@@ -230,11 +308,34 @@ local function atlas(parent: Instance)
 			A.chair(m, 13.95 + 1.48 * i, 29.2 + 1.57 * s, if s == 1 then 180 else 0, 1.03, 0.97, P.CognacLeather)
 		end
 		A.lamp(m, library, 13.95 + s * 1.86, 29.2, work, 0.48)
-		t.panel("OpenPage", s * 0.517, 0, 1, 1.02, work, work + 0.032, P.Ceramic, trim)
+		A.edge(t, "OpenPage", 0.036, s * 0.517, 0, 1, 1.02, work, work + 0.032, P.Ceramic, trim)
 	end
-	for i = -3, 3 do
-		local x, y = t.point(i * 0.256, math.sin(i) * 0.22)
-		N.boxAt(m, "Coast", x, y, work + 0.039, 0.213, 0.224, 0.014, i * 23, P.Celadon, trim)
+	-- The open atlas carries clusters of islands across both pages.
+	for i, p in
+		{
+			{ -0.66, 0.19, 0.47, 0.285, -29 },
+			{ -0.47, -0.036, 0.265, 0.353, 28 },
+			{ -0.274, -0.25, 0.21, 0.09, -14 },
+			{ 0.424, -0.023, 0.47, 0.323, 16 },
+			{ 0.681, 0.15, 0.326, 0.213, 25 },
+			{ 0.646, -0.285, 0.128, 0.062, 18 },
+		}
+	do
+		local x, y = t.point(p[1], p[2])
+		Form.rounded(
+			m,
+			"Coast",
+			x,
+			y,
+			p[3],
+			p[4],
+			work + 0.032,
+			work + 0.036 + i * 0.001,
+			p[5],
+			math.min(p[3], p[4]) / 2,
+			P.Celadon,
+			trim
+		)
 	end
 	N.cylinder(m, "Court", 8.26, 28.43, 0, 0.27, 1.05, P.Fin)
 	N.cylinder(m, "Moss", 8.26, 28.43, 0.27, 0.32, 1.015, P.Lawn, trim)
