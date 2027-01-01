@@ -243,18 +243,22 @@ local function gap(b: Box, a: { number }, z: { number }): number
 	return best
 end
 
-local function ring(scene: Scene)
-	local half, minimum = Plan.ringWidth / 2, math.huge
-	for i, a in Plan.ring do
-		local z = Plan.ring[i % #Plan.ring + 1]
+local function route(scene: Scene, label: string, stations: { { number } }, width: number, closed: boolean)
+	local half, minimum = width / 2, math.huge
+	local count = if closed then #stations else #stations - 1
+	for i = 1, count do
+		local a, z = stations[i], stations[i % #stations + 1]
 		local function check(b: Box)
+			if not closed and b.p:IsDescendantOf(scene.doors) then
+				return
+			end
 			if b.hi <= scene.floor + scene.tol or b.lo >= scene.floor + scene.head then
 				return
 			end
 			local separation = gap(b, a, z)
 			minimum = math.min(minimum, separation)
 			if separation < half - scene.tol then
-				table.insert(scene.failures, `ring leg {i} radius {separation} at {describe(b)}`)
+				table.insert(scene.failures, `{label} leg {i} radius {separation} at {describe(b)}`)
 			end
 		end
 		nearby(
@@ -266,7 +270,29 @@ local function ring(scene: Scene)
 			check
 		)
 	end
-	print("ring", #Plan.ring, "segments including rounded corners, nearest face", minimum, "m")
+	print(label, count, "segments including rounded corners, nearest face", minimum, "m")
+end
+
+-- From the open bedroom threshold to the front of the narrower dressing
+-- doorway. The passage bends around the bath, foot bench and TV spine.
+local function dressing(scene: Scene)
+	local function sensor(name: string): Box
+		local door = scene.doors:FindFirstChild(name)
+		assert(door and door:IsA("Model") and door.PrimaryPart, name)
+		return measured(scene, door.PrimaryPart)
+	end
+	local entry, wardrobe = sensor("Bedroom04"), sensor("Wardrobe04")
+	route(scene, "04 dressing approach", {
+		{ entry.u, entry.v },
+		{ entry.u, 35.45 },
+		{ -24.225, 37.25 },
+		{ -24.225, 39.6 },
+		{ -24.09, 40.05 },
+		{ -23.4, 40.75 },
+		{ -23.26, 42.05 },
+		{ -22.866, 43.42 },
+		{ wardrobe.u, 43.42 },
+	}, scene.aisle, false)
 end
 
 local function piers(scene: Scene)
@@ -726,7 +752,8 @@ local function run(root: Folder, N: Native, rugTop: number)
 	assert(#scene.seats > 0, "no physical seats")
 	cabinets(scene)
 	occupants(scene)
-	ring(scene)
+	dressing(scene)
+	route(scene, "ring", Plan.ring, Plan.ringWidth, true)
 	piers(scene)
 	galleries(scene)
 	sitting(scene)
