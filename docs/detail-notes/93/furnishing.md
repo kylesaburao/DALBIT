@@ -4,7 +4,7 @@
 
 ## A home that works for one player
 
-No staff, assigned roles or attendant prompts. Walk up to the shelves, take a glass and mix a drink. Inside the screened lounge, keep the east end of the counter accessible from the seating side. Put ingredients, ice, glassware and rinsing within reach. Let people use the kitchen, tasting cabinet, cinema, sound system and spa independently. A friend can take a turn at the decks or share a meal without entering a job or starting an event. Keep mechanical enclosures separate from household storage.
+No staff, assigned roles or attendant prompts. Inside the screened lounge, keep the east end of the counter accessible from the seating side. Show the ingredients, ice, glassware and rinsing area together. Under [item 61](../../prompts/93-residence-detail.md#latest-owner-direction) the bar setting, sweets, records and microphones stay in place. Players can operate the fixed turntable, decks, cinema and spa independently. Keep mechanical enclosures separate from household storage.
 
 The piano and sweets are proposals. Both leave the main route open. The first gives friends a place to gather around a player. The second gives two people something to share in a quieter corner. Give the piano an open lid, visible harp and strings, a full keyboard and a padded duet bench. Keep the lacquer table low enough to see one another over the tray. Use chilled drawers for seasonal sweets, a tea caddy and paired ceramic cups. Verify interaction and any instrument audio separately.
 

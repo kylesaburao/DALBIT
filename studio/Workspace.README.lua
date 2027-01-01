@@ -9770,7 +9770,9 @@ Core        The two banks of three face each other across the arrival
             when Kit.Residence.Enabled is true. Keep all six pairs of
             leaves and their seams together. LiftLobby.SlidingPortals
             holds the two automatic pairs at the corridor ends. They
-            run independently of the landing doors.
+            use the residence door drive independently of the landing
+            doors. Each leaf is 380 mm deep and slides 1.25 m into its
+            own pocket. Keep the jambs and pocket linings stationary.
 Steps       A stone balcony with glass guards wraps around the oak core.
             Each stair has two flights with a supported landing between
             them. Both stairs link the Grand Hall and Balcony. The west
@@ -9794,6 +9796,12 @@ Fitout      Residence93Fitout.build gives each constructor its own folder
             Borders and trimmed boards follow their individual cuts.
             Each fit-out shares one spray shape across the fitted planters.
             Each crescent shares its own curved profiles across its seats.
+Craft       Residence93Craft fits stationary details to existing surfaces.
+            Residence.Craft groups them as Suites, East, South, Spa and
+            Gallery. Gallery includes the grand hall grips, stair inlays,
+            portrait mounts and scrolls. Preserve the original hosts.
+            These additions have no interaction, collision, touch, query
+            or shadow. Only fixed architectural details take locks.
 Structure   Residence93StructurePlan coordinates the openings in
             Frame.Floor and Shell.Envelope.GalleryCeiling with Structure.
             The spa deck has recesses for the lap pool, hot tub and plunge.
@@ -9878,6 +9886,12 @@ Install     A Building rebuild leaves Residence alone. For the initial
             Build the H01 trim on a detached folder with
             Residence93Receiving.build and mount it separately as
             Residence.ReceivingDetail without moving the original fixtures.
+            Residence93PickupCut archives the pickup links and removes
+            their control metadata. Residence93PortalSwap exchanges only
+            SlidingPortals. Residence93Craft installs one new Craft folder
+            at the apartment root. Use a separate journal for each.
+            For recovery follow docs/builders/b1.md newest first. Each
+            of these three modules has its own restore entry point.
             Once installation and Edit checks pass, test in MOONLIGHT
             Play and stop afterward without saving or publishing.
 ]==]

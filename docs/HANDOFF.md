@@ -17,13 +17,15 @@ place's `Workspace.README`.
 ## Current state
 
 - [Brief 93](prompts/93-residence-detail.md#latest-owner-direction)
-  continues with the [third detail pass](builders/b1.md#third-detail-pass)
-  and [pickup removal](builders/b1.md#apartment-pickups). Keep the item
+  continues with the [third detail pass](builders/b1.md#third-detail-pass),
+  including the grand hall and two automatic lift corridor doors.
+  [Pickup removal](builders/b1.md#apartment-pickups) was verified in
+  MOONLIGHT Edit at `7078c541b`. Keep the item
   58–59 optimizations and the installed lighting. The owner reported
   publication of the [matched floor revision](builders/b1.md#matching-floors-and-client-work)
   at `2594895b3`. The six house lifts serve
-  **167 Private Residence 1**. Keep all [recovery journals](builders/b1.md)
-  in order. Never repeat the [initial installation](detail-notes/93/install.md).
+  **167 Private Residence 1**. Follow the [focused stage and recovery order](builders/b1.md#third-pass-installation-and-recovery).
+  Never repeat the [initial installation](detail-notes/93/install.md).
   The [builder record](builders/b1.md) covers the first Play and all
   108 threshold views. Item 56 authorizes Play after Edit verification.
   Stop Play afterwards. Leave saving and publication to the owner.

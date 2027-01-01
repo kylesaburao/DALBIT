@@ -28,6 +28,14 @@ sprays and curved upholstery cuts. The [floor comparison](builders/b1.md#matchin
 confirmed 4,506 fewer active parts in Dining and Piers combined. Lighting stays
 unchanged. The offline checks do not measure runtime performance.
 
+The [third detail pass](builders/b1.md#third-detail-pass) fits five
+groups of fixed details to the retained apartment, including the grand
+hall stairs, railing and art. Two automatic pairs serve the lift corridor
+ends independently of the six landing doors. [Item 61](builders/b1.md#apartment-pickups)
+retires apartment pickups. The decorations and fixed music controls stay.
+See the builder record for the separate installation checks and recovery
+order.
+
 ## GUST data centre, 28 December 2026
 
 [Brief 91](prompts/91-data-centre.md) item 1 landed on main at
