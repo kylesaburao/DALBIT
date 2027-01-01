@@ -227,3 +227,9 @@
 {"id":"b1:385","writer":"b1","seq":385,"t":"2027-01-01T23:00:31.472Z","task":"b1:brief93-walk","kind":"step","stage":"Blackouts installed and verified, folding route and wall changes","n":3,"total":4}
 {"id":"b1:386","writer":"b1","seq":386,"t":"2027-01-01T23:02:54.110Z","task":"b1:brief93-walk","kind":"done","result":"pass","sha":"5737bb4f7"}
 {"id":"b1:387","writer":"b1","seq":387,"t":"2027-01-01T23:05:34.790Z","task":"b1:brief93-avatar","kind":"start","owner":"b1","title":"Brief 93 reflected avatar proportions and clothing","expect_s":900,"cwd":"/private/tmp/ml-next93-walk","branch":"next93-walk","host_pid":40062}
+{"id":"b1:388","writer":"b1","seq":388,"t":"2027-01-01T23:06:31.589Z","task":"b1:brief93-reflection","kind":"start","owner":"b1","title":"Preserve posed layered avatar in apartment reflections","cwd":"/private/tmp/ml-next93-reflection","branch":"next93-reflection","host_pid":97193}
+{"id":"b1:389","writer":"b1","seq":389,"t":"2027-01-01T23:07:48.582Z","task":"b1:brief93-reflection","kind":"step","stage":"Implement","n":1,"total":2}
+{"id":"b1:390","writer":"b1","seq":390,"t":"2027-01-01T23:08:36.246Z","task":"b1:brief93-avatar","kind":"step","stage":"Confirmed missing body and garment cages in Play; checking reflected rig","n":2,"total":3}
+{"id":"b1:391","writer":"b1","seq":391,"t":"2027-01-01T23:09:53.808Z","task":"b1:brief93-reflection","kind":"step","stage":"Verify","n":2,"total":2}
+{"id":"b1:392","writer":"b1","seq":392,"t":"2027-01-01T23:10:34.656Z","task":"b1:brief93-reflection","kind":"done","result":"pass","sha":"b46102c3e4ba8ab0c25327db69e333698443efc4"}
+{"id":"b1:393","writer":"b1","seq":393,"t":"2027-01-01T23:10:45.039Z","task":"b1:brief93-avatar","kind":"done","result":"pass","sha":"a67b03dad"}
