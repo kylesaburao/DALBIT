@@ -16,21 +16,22 @@ place's `Workspace.README`.
 
 ## Current state
 
+- **Open issue — apartment door sounds (Brief 93, item 65).** The owner
+  reported no audible effects from doors. See the [next Play check](DIRECTOR-HANDOFF.md#apartment-door-audio).
+
 - [Brief 93](prompts/93-residence-detail.md#latest-owner-direction)
   continues with the [residence follow-up](builders/b1.md#residence-follow-up).
   The writer installed all sixteen [focused exchanges](builders/b1.md#installation-and-recovery-for-the-follow-up)
   and the [room and service changes](builders/b1.md#changes-after-the-sixteen-exchanges).
   MOONLIGHT Edit reached 88,143 world snapshot rows with checksum
-  977428584 after the Suite 01 move. Keep all 34 journals, matched
+  858873125 at close. Keep all 35 journals, matched
   floors, installed lighting and pickup removal. The six house lifts
   serve **167 Private Residence 1**. Never repeat the
   [initial installation](detail-notes/93/install.md).
   The first Play and 108 original threshold views predate these changes.
   Check the [game-wide walk-on change](DECISIONS.md) on desktop and
   mobile as well as the apartment's two-sided private door controls.
-  Under item 63 leave the camera alone while the owner saves.
-  Wait for their explicit confirmation of saving before
-  starting Play. Stop Play afterwards. Only the owner saves or publishes.
+  The owner confirmed saving and publishing. Play was deferred to a later session.
 - [Brief 91](prompts/91-data-centre.md) adds the GUST data centre as a
   Building system. The [builder record](builders/b1.md) tracks the candidate
   and verification. The [passenger checklist](detail-notes/91-lifts-play.md)

@@ -2,14 +2,32 @@
 
 ## Private Residence 1, 1 January 2027
 
+### Apartment door audio
+
+**Open — Brief 93, item 65.** The owner reported “FYI I don't hear any sound effects from doors?”
+Offline checks covered door motion and playback commands. Audibility has
+not been verified in Play. The cause and affected door types are unknown.
+
+In the next Play session, listen beside an apartment door as it opens and
+closes. Check for the motor during travel and the catch at each stop. If
+silent, check the Effects level, audio asset readiness and console warnings,
+then trace the emitter and privacy filter in `ResidenceDoorAudio`. Verify
+audible playback before closing this issue.
+
+### Apartment attendant movement
+
+The owner said “Also dont bother with robot collision with players, just let them move through and walk through.”
+Keep the three attendants nonblocking and let them continue through players
+without pausing or detouring. The published version still yields to players.
+Apply this change in the next session. Preserve docking and obstacle clearance.
+
 ### Apartment installation and rack comparison
 
 [Brief 93 items 64–108](prompts/93-residence-detail.md) landed at
 `3910f2cb8` with 173 selected suites passing. The [attendant](reviews/93-apartment-robots.md)
 correction `73b6248de` and the NARAE comparison landed through
 `4a6f68826` with 87 suites passing. Both quality gates passed.
-The owner approved GitHub pushes. Only MOONLIGHT is open, no test
-places. Check the connection afresh after session close.
+The owner confirmed saving and publishing, then closed Roblox.
 
 The [sixteen exchanges](builders/b1.md) on Workspace.Dalbit.Residence
 took the prior 84,720 rows to 88,200, checksum 249272857. The follow-up
@@ -28,8 +46,7 @@ At close the writer confirmed Edit, 88,143 rows, checksum 858873125,
 35 journals and 14,533 preserved references. The final delivery at
 `fbacbcc66` passed 25 selected suites and the quality gate. The director
 sent a new save notification.
-The owner said “Defer playtest to later session”. No Play or publication
-this pass. Defer minor follow-ups as requested. Confirm the latest save under item 63 before a future Play.
+The owner said “Defer playtest to later session”. Minor follow-ups are also deferred.
 
 
 [Brief 91 item 43](prompts/91-data-centre.md) has
