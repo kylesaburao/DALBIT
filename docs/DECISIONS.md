@@ -25,7 +25,10 @@ for furniture, including sheet 02 for the screened bar entrances.
   electronic bidet. Use automatic doors and solid privacy returns.
   The four shared washrooms include the spa washroom. Keep the library
   and studios north, family rooms, garden and dining east, bathing and gym
-  west, and entertainment south. Rounds 7 and 8 follow the recommendations.
+  west, and entertainment south. The owner selected the recommended Q13
+  program, automatic bedroom and bathroom doors for Q14–15 and separate
+  activities for Q16. The interview records A for Q17–28 and the
+  recommendations for rounds 7–9, subject to later overrides.
 - **Items 23–24.** The owner released the local ceiling and slab changes
   despite the holds on the study sheets. Include the garden walkway,
   library gallery, primary retreat, enlarged lap pool, hot tub and plunge.
@@ -43,6 +46,9 @@ for furniture, including sheet 02 for the screened bar entrances.
   Preserve Palette, Finish and global Lighting. Exclude red velvet.
   Provide all ten Q33 interactions, local and central controls, independent
   scenes and room sound. Check privacy from standing and resting positions.
+  The owner selected A for Q29–32 and Q34–37, all Q33 activities and
+  the round 10 recommendations with Japanese influences. Items 50 and
+  55 override the automatic atmosphere in Q71.
 - **Entertainment.** The ring bypasses the private bar. Screen the counter,
   bottles and stools even with the doors open. Keep the quiet alcove and
   a concealed acoustic entrance to a separate listening room with two
@@ -80,8 +86,7 @@ for furniture, including sheet 02 for the screened bar entrances.
   body on the cushion through sleep, lie and recline, keeping the head
   clear of nearby rolls and furniture. Blend both ways from the current
   pose, including interrupted transitions. Verify visible prompts over
-  repeated sitting, sleeping, waking, exiting and re-entry after the
-  owner's save confirmation.
+  repeated sitting, sleeping, waking, exiting and re-entry.
 - **Items 36 and 42.** Keep true diagonal rug edges, continuous curved
   profiles and uniform binding widths. Finish short gallery parquet runs
   flush with the outer walnut border. Keep through routes to rooms and
@@ -104,12 +109,35 @@ for furniture, including sheet 02 for the screened bar entrances.
 - **Item 46.** Cover the whole listening room with the existing playback,
   including the rear pocket and both seating groups. Keep the vestibule
   acoustically isolated when either door closes.
-- **Items 3, 21–22 and 27.** Use Astra 6.3 Extra High for implementation
+- **Item 48.** Move the entire bed group towards the wall in each of
+  bedrooms 01–04. Keep nightstands and lamps clear of the route to the
+  ensuite, the wardrobe and the entrance to the planted study in 02.
+- **Item 49.** Face the seated bench press user away from the rack with
+  the feet towards the open end. Support the head below the bar when
+  lying down and check clearance through the full transition. Check all
+  other seated gym equipment for the same alignment.
+- **Item 50.** Keep ambient restaurant and exterior sound, wind and hum
+  out of the apartment. Preserve deliberate in-room playback and device
+  sounds. Restore normal atmosphere on exit.
+- **Item 51.** Seal the wall and ceiling joints against daylight without
+  altering windows, views, ceiling height or global Lighting.
+- **Item 52.** Leave the winter garden open to the daily table. Remove
+  the full freestanding Breakfast assembly, its marker and its sensor.
+  Keep the exterior glazing and stair guards.
+- **Items 53–54.** Give the garden pool a visible submerged bed, shoreline
+  and transparent reflecting surface. Avoid detached ripple discs and
+  mechanical bobbing. Check every water surface in its installed frame.
+- **Item 55.** Silence thunder, including delayed strikes and active tails,
+  for listeners in the residence and the data centre. Preserve other data
+  centre audio and outdoor weather elsewhere.
+- **Items 3, 21–22 and 56.** Use Astra 6.3 Extra High for implementation
   and review. Reviewers derive their own checklist from the brief and
   drawings, challenge completion claims with direct evidence and recheck
   corrections. Use only MOONLIGHT, one released Edit writer and the
-  existing apartment. The owner saves the completed installation before
-  Play. No test places, HTTP changes or publication.
+  existing apartment. Item 56 supersedes the save hold in item 27.
+  Proceed autonomously to Play once installation and Edit checks pass,
+  then stop Play. No test places, HTTP changes, assistant saves or
+  publication.
 
 ## Brief 91, GUST construction (28 December 2026)
 

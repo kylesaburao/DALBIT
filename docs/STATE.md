@@ -17,7 +17,7 @@ checks, Edit measurements and outstanding Play checks.
 The house lifts use **167** for the existing landing. The separate
 ride correction carries the view and car door motion in the cabin frame.
 The passenger view, interactions, effects, mirror simulation, sound and
-runtime performance require Play after the owner confirms the save.
+runtime performance require Play after installation and Edit verification.
 
 ## GUST data centre, 28 December 2026
 
@@ -148,9 +148,9 @@ wall. See the [route and fit checks](builders/b1.md).
 
 ## The live numbers
 
-- **Residence** in MOONLIGHT Edit after item 41 holds 71,889 anchored
-  parts, 28,107 locks, 371 seats and 606 lights. A second read matched
-  the 72,495 world rows and checksum 331157135. See [b1](builders/b1.md)
+- **Residence** in MOONLIGHT Edit at `ada4fe330` holds 86,156 anchored
+  parts, 29,813 locks, 371 seats and 606 lights. Two reads matched
+  86,762 world rows and checksum 352047745. See [b1](builders/b1.md)
   for group totals, the recovery journals and TexturePack warnings.
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
   `Workspace.DalbitSeoul.Towers` holds 95,612 parts, all structural,
@@ -176,9 +176,9 @@ wall. See the [route and fit checks](builders/b1.md).
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place** after the Brief 93 washroom changes projects to 567,421
-  active parts. Adding 33,814 archived parts matches the observed
-  `Stats.PrimitivesCount` of 601,235. Only the apartment had an exact
+- **Whole place** after the Brief 93 installation projects to 581,688
+  active parts. Adding 97,254 archived parts matches the observed
+  `Stats.PrimitivesCount` of 678,942. Only the apartment had an exact
   BasePart census in this turn.
   MOONLIGHT Edit after the Brief 91 Building graft measured 487,408
   Workspace parts excluding Terrain. This matches the
@@ -201,8 +201,8 @@ wall. See the [route and fit checks](builders/b1.md).
 ## The place
 
 - `Workspace.Dalbit.Residence` is a sibling of Building in upper GUST
-  (README §37). A Building rebuild leaves it in place. Follow the
-  [residence procedure](detail-notes/93/install.md) for the direct fit-out.
+  (README §37). A Building rebuild leaves it in place. See the
+  [builder record](builders/b1.md) for the installation and journals.
 - `Workspace.Dalbit.Building` holds both restaurant floors and the NARAE
   data centre (README §§5, 6, 18, 36). Both house banks serve 152 and 167.
   A local shuttle connects W WALK and R RACKS. `Build.building` builds
