@@ -120,10 +120,23 @@ local function sit(
 	end
 end
 
+-- A deep bath rim, a water sheet or a raised footrest can cover the
+-- usual chest-height point. Lift just these offers and their occupant
+-- controls by one more prompt height, keeping the seat centre and reach.
+local function height(seat: Seat, pose: Shared.Pose): number
+	local half = seat.Size.Y / 2
+	local raised = pose == P.Soak
+	if pose == P.Recline then
+		local incline = seat:GetAttribute(A.LongPad)
+		raised = seat.Position.Y + half < Kit.Residence.GroundY or (type(incline) == "number" and incline > 0)
+	end
+	return half + (if raised then 2 else 1) * S.PromptHeight
+end
+
 local function bind(scope: Shared.Lifetime, seat: Seat, pose: Shared.Pose, check: Shared.Measure)
 	local point = scope:add(Instance.new("Attachment"))
 	point.Name = S.PointName
-	point.Position = Vector3.yAxis * (seat.Size.Y / 2 + S.PromptHeight)
+	point.Position = Vector3.yAxis * height(seat, pose)
 	point.Parent = seat
 	local p = Instance.new("ProximityPrompt")
 	p.Name = S.Name
