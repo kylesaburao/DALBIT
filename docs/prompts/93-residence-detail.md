@@ -283,10 +283,11 @@ These updates govern the earlier interview answers and drawings.
 81. “Suite 03 fern study is boring and has a lot of empty space. Substantially improve and redesign it. Replace the floors with appropriate luxury wooden flooring. Change the glass wall from the joining bedroom to something else like some wooden option” Target the unique FernStudy and adjoining partition, built under Suite02 per item 26. Create a furnished walnut study with a working desk and chair, a planted window reading area, fitted bookshelves, detailed objects and distinct connected seating. Fit wide oak boards with a tailored walnut perimeter, and opaque walnut panelling and matching automatic pocket door on the bedroom side. Retain daylight at the exterior, clear routes and bedroom access.
 82. “Yes, I meant Suite 02” This confirms the bedroom adjoining the Fern Study in item 81. Keep Suite 03 unchanged.
 83. “All windows must have sheer curtains, even if the window itself is a thin vertical slice.” / “All sheer curtains must be black, not the current brown/white colour.” Fit operable black translucent fabric to every apartment exterior window, including narrow sidelights, corners and upper openings. Reconcile all built openings with curtain coverage. Preserve separate blackout operation, exterior glazing and frozen palette. Supersede selective sheer coverage in Q70.
+84. “By windows, I mean facade wall windows on the exterior.” Item 83 covers only exterior façade windows. Do not curtain interior glass walls, doors or guards.
 
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–83 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–84 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.

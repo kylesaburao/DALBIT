@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Brief 93, Private Residence 1
-The director holds MOONLIGHT with no test places. b1 coordinates [items 64–83](prompts/93-residence-detail.md) covering hall art and rails, privacy, sound, lightning, cleaning and the pool. Verify installed groups before release.
+The director holds MOONLIGHT with no test places. b1 coordinates [items 64–84](prompts/93-residence-detail.md) covering hall art and rails, privacy, sound, lightning, cleaning and the pool. Verify installed groups before release.
 
 
 Items 60–61 cover the third residence detail pass and removal of apartment
