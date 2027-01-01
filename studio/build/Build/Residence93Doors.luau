@@ -4,6 +4,7 @@
 local N = require("./ResidenceNative")
 local F = require("./ResidenceFurniture")
 local Plan = require("./Residence93Plan")
+local Ground = require("./Residence93FinishesPlan")
 local Motion = require("./ResidenceDoorsPlan")
 local Door = require("../ResidenceDoor")
 local Bind = require("./Residence93")
@@ -145,9 +146,13 @@ local function portal(parent: Instance, w: Wall, d: Doorway)
 	end
 	if d.sound ~= nil then
 		local room = assert(SOUND[d.sound], "Residence93Doors: unbound sound door")
-		local bounds = if d.concealed then Plan.rooms.Vestibule else ROOMS[room]
-		local a = sensor.CFrame:PointToObjectSpace(N.cf(bounds.u0, math.max(bounds.v0, -Plan.faceV), 0).Position)
-		local b = sensor.CFrame:PointToObjectSpace(N.cf(bounds.u1, bounds.v1, bounds.ceiling).Position)
+		local space = if d.concealed then Plan.rooms.Vestibule else ROOMS[room]
+		local bounds = Ground.extend(space)
+		-- The solid acoustic backing starts above the decorative lining.
+		-- The vestibule has no dropped ceiling and keeps its own volume.
+		local ceiling = if d.concealed then space.ceiling else space.ceiling + BEAD
+		local a = sensor.CFrame:PointToObjectSpace(N.cf(bounds.u0, bounds.v0, 0).Position)
+		local b = sensor.CFrame:PointToObjectSpace(N.cf(bounds.u1, bounds.v1, ceiling).Position)
 		Bind.door(
 			sensor,
 			room,

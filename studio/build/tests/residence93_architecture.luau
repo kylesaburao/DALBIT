@@ -18,10 +18,12 @@ local Names = require("../Build/Residence93Names")
 local Motion = require("../Build/ResidenceDoorsPlan")
 local Floors = require("../Build/ResidenceFloorsPlan")
 local Rooms = require("../Build/ResidenceRooms")
+local Ceiling = require("../Build/Residence93FinishesCeiling")
 local modules: { [string]: unknown } = {
 	ResidenceNative = N,
 	Residence93Form = Form,
 	Residence93Plan = Plan,
+	Residence93FinishesPlan = require("../Build/Residence93FinishesPlan"),
 	Residence93Names = Names,
 	ResidenceDoorsPlan = Motion,
 	ResidenceFloorsPlan = Floors,
@@ -38,6 +40,17 @@ local moving = Mock.new("Folder")
 Mock.load(architecture, "Residence93Architecture", modules).build(walls)
 Mock.load(doors, "Residence93Doors", modules).build(moving)
 local scale, tol = N.MetresPerStud, K.Detail.JOINT_TOL
+local ceiling = Ceiling.make(N.Plan, K.Detail.BRASS_LINE_D * scale, K.Detail.PANELLING_REVEAL * scale)
+local function roof(room: Plan.Room): number
+	local u, v = (room.u0 + room.u1) / 2, (room.v0 + room.v1) / 2
+	for _, panel in ceiling.panels do
+		local p = panel.part
+		if panel.stock == Ceiling.stock.back and math.abs(u - p.u) < p.w / 2 and math.abs(v - p.v) < p.d / 2 then
+			return panel.bottom
+		end
+	end
+	error("missing acoustic backing")
+end
 local leafCount, portalCount, partCount, attenuated = 0, 0, 0, 0
 local function checkLeaf(sensor: BasePart, leaf: Model, parts: { Instance }, expected: Motion.Leaf)
 	local pivot = assert(leaf.PrimaryPart, leaf.Name)
@@ -99,12 +112,21 @@ local function check(w: Plan.Wall, d: Plan.Door, parts: { Instance })
 			elseif d.sound == Plan.sound.Cinema then Plan.rooms.Cinema
 			elseif d.sound == Plan.sound.Karaoke then Plan.rooms.Karaoke
 			else Plan.rooms.Listening
-		local south = math.max(room.v0, -Plan.faceV)
-		local centre = N.cf((room.u0 + room.u1) / 2, (south + room.v1) / 2, room.ceiling / 2)
+		local south = if room == Plan.rooms.Listening or room == Plan.rooms.Cinema then -Plan.faceV else room.v0
+		local top = if d.concealed then room.ceiling else roof(room)
+		local centre = N.cf((room.u0 + room.u1) / 2, (south + room.v1) / 2, top / 2)
 		assert(a.X < b.X and a.Y < b.Y and a.Z < b.Z, d.name .. " bounds order")
 		assert((sensor.CFrame * ((a + b) / 2) - centre.Position).Magnitude <= tol, d.name .. " room centre")
 		local volume = (b.X - a.X) * (b.Y - a.Y) * (b.Z - a.Z) * scale ^ 3
-		assert(math.abs(volume - (room.u1 - room.u0) * (room.v1 - south) * room.ceiling) <= tol, d.name .. " room size")
+		assert(math.abs(volume - (room.u1 - room.u0) * (room.v1 - south) * top) <= tol, d.name .. " room size")
+		for _, y in { 0, top } do
+			local rear = sensor.CFrame:PointToObjectSpace(N.cf(room.u0, south, y).Position)
+			assert((rear - a).Y >= -tol and (b - rear).Y >= -tol, d.name .. " acoustic height")
+			assert(
+				rear.X >= a.X - tol and rear.Z >= a.Z - tol and rear.X <= b.X + tol and rear.Z <= b.Z + tol,
+				d.name .. " rear coverage"
+			)
+		end
 		attenuated += 1
 	end
 	local lo, hi = Plan.recess(d)
