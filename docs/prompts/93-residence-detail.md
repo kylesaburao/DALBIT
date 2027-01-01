@@ -223,6 +223,8 @@ These updates govern the earlier interview answers and drawings.
 
 40. “Shower effect starts above the showerhead” Emit only under the spray face, within its footprint. Account for visible streak extent at both ends. Check single and paired heads in side view while running, dry when switched off.
 
+41. “Remove the Bidet interaction/UI - that is crude and unwanted” Remove all bidet actions, prompts, control bindings and effects. Keep the fixtures and ordinary seating. Supersedes previous bidet requirements.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
