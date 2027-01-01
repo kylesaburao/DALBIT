@@ -2,3 +2,9 @@
 {"id":"b1:160","writer":"b1","seq":160,"t":"2027-01-01T04:59:08.971Z","task":"b1:brief93","kind":"step","stage":"construction","n":1,"total":4}
 {"id":"b1:161","writer":"b1","seq":161,"t":"2027-01-01T05:13:55.149Z","task":"b1:brief93","kind":"step","stage":"integration","n":2,"total":4}
 {"id":"b1:162","writer":"b1","seq":162,"t":"2027-01-01T05:29:36.857Z","task":"b1:brief93","kind":"step","stage":"landing","n":3,"total":4}
+{"id":"b1:163","writer":"b1","seq":163,"t":"2027-01-01T05:32:34.132Z","task":"b1:brief93","kind":"step","stage":"release","n":4,"total":4}
+{"id":"b1:164","writer":"b1","seq":164,"t":"2027-01-01T05:36:05.504Z","task":"b1:brief93-ensuite","kind":"start","owner":"b1","title":"Reach primary ensuite towel bank","cwd":"/private/tmp/dalbit93-ensuite","branch":"r93-ensuite","host_pid":37073}
+{"id":"b1:165","writer":"b1","seq":165,"t":"2027-01-01T05:36:17.240Z","task":"b1:brief93-salon","kind":"start","owner":"b1","title":"Replace salon parquet with bordered oak planks","cwd":"/private/tmp/dalbit93-salon","branch":"r93-salon","host_pid":38628}
+{"id":"b1:166","writer":"b1","seq":166,"t":"2027-01-01T05:37:05.806Z","task":"b1:brief93-ensuite","kind":"step","stage":"layout","n":1,"total":4}
+{"id":"b1:167","writer":"b1","seq":167,"t":"2027-01-01T05:37:31.608Z","task":"b1:brief93-ensuite","kind":"step","stage":"construction","n":2,"total":4}
+{"id":"b1:168","writer":"b1","seq":168,"t":"2027-01-01T05:37:42.009Z","task":"b1:brief93-salon","kind":"step","stage":"geometry","n":1,"total":3}
