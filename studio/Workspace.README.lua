@@ -9862,7 +9862,10 @@ Windows     Residence93Sheers follows the exterior glazing returns.
             seven double pockets. Use the individual rockers or the
             room switches for the translucent black sheers. The
             conservatory has separate upper and lower controls. The
-            blackouts and cinema projection screen operate separately.
+            blackout at each exterior opening operates separately
+            behind the sheer, between it and the glass. Include the
+            narrow sidelights and upper glazing. Keep the cinema
+            projection screen independent.
             Keep interior doors, partitions and stair guards clear.
 East        Hall storage, laundry and prep rooms serve the household.
             The oak wall separates the conservatory from the salon.
@@ -9903,14 +9906,14 @@ Wellness    The gym and bathing court share the same translucent tint
             Residence93PoolEffects adds local entry and surfacing ripples
             and fading tracks when a swimmer walks onto the nearby deck.
 Cleaning    ResidenceVacuumClient runs one local machine on each of
-            four stretches of the ring. It checks the streamed floor,
-            nearby obstacles and players before advancing. Machines
-            turn early or wait when blocked. They have no collision.
+            four stretches of the ring. The vacuums follow their routes
+            without stopping or steering around players or obstacles.
+            They have no collision.
             ResidenceService shares the work cycle and quiet interval
             with the three attendants. The pond, plant and dusting
-            rounds use the data centre's robot design. Each local
-            attendant yields to nearby players before resuming its
-            path. Keep all three cupboard backs and four vacuum
+            rounds use the data centre's robot design. Attendants
+            pass through players without pausing or changing course.
+            Keep all three cupboard backs and four vacuum
             charging bases flush with the permanent walls. Leave
             the approach to each contact clear. The garden vacuum
             passes the foot of the stair before joining its lane.
@@ -9928,7 +9931,8 @@ Doors       Residence93Doors builds single, paired and telescoping
             baths, WCs, the changing room, sauna and upper reading
             room. Residence93PrivateDoors makes closed private cores
             solid and watches the occupied passage until the door shuts.
-            Shared entrances still open on approach.
+            Manual travel eases into motion and slows to a stop in
+            both directions. Shared entrances open on approach.
             DoorMarkers fits recessed diffusers at both faces of all
             51 fixed heads. Leave the reader trims clear. These markers
             use the surface finish and add no lights.
@@ -9966,8 +9970,9 @@ Controls    ResidenceDoor opens at a constant rate across approaches.
             leaves the scene.
             ResidenceMix silences restaurant and exterior audio for
             the indoor listener. It keeps voice, apartment ambience and
-            manually started devices audible and restores the current
-            mixer levels on exit.
+            active devices audible and restores the current mixer levels
+            on exit. The piano and listening room vinyl start on.
+            Each can be switched off independently.
             ResidenceAmbience supplies quiet air, plant ventilation
             and local water at the west rill, winter garden and spa.
             The bedrooms, library and enclosed media rooms stay quiet.
