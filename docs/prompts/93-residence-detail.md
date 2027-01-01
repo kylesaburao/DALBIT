@@ -209,6 +209,8 @@ These updates govern the earlier interview answers and drawings.
 
 33. “Furniture animation is extremely jittery. I'm assuming the implementor used manual cframing animation. Use better approaches like physics based movement + scripted enforcement on final pose” / “for example, opening cabinets is extremely bad looking” Prioritize cabinet opening and closing. Use guided physical movement and exact scripted endpoints for rigid fittings. Prevent server frame-by-frame pose replication, handle reversals and obstruction safely, and give deforming fabric smooth local motion. Verify in Play only after owner save.
 
+34. “Doors also appear to immediately jump open if I approach from certain angles. Don't overcomplicate the doors and just have them open at a consistent rate” Keep residence pocket doors simple. Use constant opening speed independent of angle, proximity and predicted time of arrival. Preserve continuous reversal and hold-open behavior.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
