@@ -151,23 +151,30 @@ Rules.Kinds = table.freeze({
 -- A saved fitting can carry a retired stamp until the next rebuild.
 -- Do not create a prompt, trigger or output state for an unknown kind.
 function Rules.button(kind: string): boolean
-	return deviceKeys[kind] ~= nil or deckKeys[kind] ~= nil or controlKeys[kind] ~= nil or slideKeys[kind] ~= nil
+	return kind == N.Movie
+		or kind == N.RoomSheers
+		or deviceKeys[kind] ~= nil
+		or deckKeys[kind] ~= nil
+		or controlKeys[kind] ~= nil
+		or slideKeys[kind] ~= nil
 end
 
 -- One signed start time represents both direction and current travel.
 -- Epochs are server seconds. Zero means the authored, stationary pose.
 local CLOTH_TIME = 1.6
-function Rules.cloth(stamp: number, now: number): (number, boolean)
+Rules.TV_SECONDS = 4.8 -- slow feed for the weighted display
+function Rules.cloth(stamp: number, now: number, seconds: number?): (number, boolean)
 	if stamp == 0 then
 		return 0, false
 	end
-	local phase = math.clamp((now - math.abs(stamp)) / CLOTH_TIME, 0, 1)
+	local phase = math.clamp((now - math.abs(stamp)) / (seconds or CLOTH_TIME), 0, 1)
 	return if stamp > 0 then phase else 1 - phase, phase < 1
 end
 
-function Rules.reverse(stamp: number, now: number): number
-	local phase = Rules.cloth(stamp, now)
-	return if stamp > 0 then -(now - (1 - phase) * CLOTH_TIME) else now - phase * CLOTH_TIME
+function Rules.reverse(stamp: number, now: number, seconds: number?): number
+	local duration = seconds or CLOTH_TIME
+	local phase = Rules.cloth(stamp, now, duration)
+	return if stamp > 0 then -(now - (1 - phase) * duration) else now - phase * duration
 end
 
 -- Fold the moving fabric towards the fixed end of its track. Distances

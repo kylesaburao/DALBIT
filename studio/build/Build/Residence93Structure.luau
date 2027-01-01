@@ -1,7 +1,7 @@
 --!strict
 -- Upper GUST mezzanines and wet works. Build in construction space after
 -- Frame.floor and Skin.ceiling. The reading portal is an automatic assembly
--- supplied with the room doors. Fixed glass stops at both pocket ends.
+-- supplied with the room doors. Fixed oak stops at both pocket ends.
 local N = require("./ResidenceNative")
 local Form = require("./Residence93Form")
 local Plan = require("./Residence93StructurePlan")
@@ -21,6 +21,13 @@ local POST = G -- square posts on the same axes as the upper guards
 local PLUMB = table.freeze({ abut = 0, across = Kit.Joint.UP })
 local ENDS = table.freeze({ start = PLUMB, finish = PLUMB })
 local GLASS = "Balustrade"
+local LIBRARY = table.freeze({
+	name = "LibraryGallery",
+	projection = "StudyFloor",
+	pane = "ReadingPane",
+	rail = GLASS,
+	finish = P.Oak,
+})
 local PILLAR = "Column"
 local PIER = "PierShoe"
 local PORTAL = Plan.reading
@@ -58,11 +65,12 @@ local function point(u: number, v: number): Point
 	return { x, y }
 end
 
-local function guard(m: Instance, h: number, path: { Point })
+local function guard(m: Instance, h: number, path: { Point }, infill: N.Finish?)
 	for _, b in RAILS do
 		local _, _, z0 = N.xyz(0, 0, h + b.lo)
 		local _, _, z1 = N.xyz(0, 0, h + b.hi)
-		Kit.run(m, b.name, path, { across = b.width / M, z0 = z0, z1 = z1 }, b.finish)
+		local finish = if b.name == GLASS and infill ~= nil then infill else b.finish
+		Kit.run(m, b.name, path, { across = b.width / M, z0 = z0, z1 = z1 }, finish)
 	end
 end
 
@@ -142,16 +150,17 @@ local function flight(m: Instance, name: string, f: Flight, finish: N.Finish)
 	end
 end
 
-local function column(m: Instance, u: number, v: number)
-	local head = TOP - DEPTH
+local function column(m: Instance, u: number, v: number, breadth: number?, drop: number?)
+	local head = TOP - DEPTH - (drop or 0)
+	local post = breadth or POST
 	local function block(name: string, width: number, lo: number, hi: number, finish: N.Finish)
 		Form.rounded(m, name, u, v, width, width, lo, hi, 0, FILLET, finish)
 	end
-	block(PIER, POST, Floors.top, SHOE - LINE, P.Fin)
-	block("Ferrule", POST, SHOE - LINE, SHOE, P.Brass)
-	block(PILLAR, POST - FILLET, SHOE, head - SHOE, P.Walnut)
-	block("Collar", POST, head - SHOE, head - SHOE + LINE, P.Brass)
-	block("Bearing", POST, head - SHOE + LINE, head, P.Fin)
+	block(PIER, post, Floors.top, SHOE - LINE, P.Fin)
+	block("Ferrule", post, SHOE - LINE, SHOE, P.Brass)
+	block(PILLAR, post - FILLET, SHOE, head - SHOE, P.Walnut)
+	block("Collar", post, head - SHOE, head - SHOE + LINE, P.Brass)
+	block("Bearing", post, head - SHOE + LINE, head, P.Fin)
 end
 
 local function supports(m: Instance, r: Rect, inset: number, stations: { number })
@@ -228,9 +237,56 @@ local function garden(parent: Instance)
 	Kit.structural(flush(parent))
 end
 
--- Bronze stiles break the reading enclosure at the stack bays. The front
--- stiles meet the sliding assembly directly against its two pocket ends.
+-- A deep transverse bearer rests on the two south columns. Five bays of
+-- walnut ribs run back to the gallery girder. Recessed panels and narrow
+-- brass fillets pick up the rhythm of the oak screen above.
+local BAYS = 5
+local function studyFloor(m: Instance)
+	local r = Plan.study
+	deck(m, r, {}, P.Oak)
+	local left, front, right, back = r[1], r[2], r[3], r[4]
+	local soffit = TOP - DEPTH
+	local depth, breadth = SHOE, DEPTH
+	for _, u in { left + breadth / 2, right - breadth / 2 } do
+		column(m, u, front + breadth / 2, breadth, depth)
+	end
+	N.box(m, "Bearer", left, front, soffit - depth, right, front + breadth, soffit, P.Walnut)
+	local start, joist = front + breadth, breadth / 2
+	local pitch = (right - left - joist) / BAYS
+	local rise = (back - start - joist) / (BAYS - 1)
+	local function rib(u0: number, v0: number, u1: number, v1: number)
+		N.box(m, "Beam", u0, v0, soffit - G + FILLET, u1, v1, soffit, P.Walnut)
+		N.box(m, "BeamBead", u0, v0, soffit - G, u1, v1, soffit - G + FILLET, P.Brass)
+	end
+	for i = 0, BAYS do
+		local x = left + i * pitch
+		rib(x, start, x + joist, back)
+		if i < BAYS then
+			for j = 0, BAYS - 1 do
+				local y = start + j * rise
+				rib(x + joist, y, x + pitch, y + joist)
+				if j < BAYS - 1 then
+					N.box(
+						m,
+						"Coffer",
+						x + joist + LINE,
+						y + joist + LINE,
+						soffit - LINE,
+						x + pitch - LINE,
+						y + rise - LINE,
+						soffit,
+						P.Oak
+					)
+				end
+			end
+		end
+	end
+end
+
+-- The landing opens west of the door into the gallery, then south into
+-- the workroom. Each turn shares a corner post between the two sill runs.
 local function reading(m: Instance, r: Rect)
+	local ceiling = Plan.roof - LINE
 	local function screen(u: number, v: number, x: number, y: number, bays: number)
 		local yaw = math.deg(math.atan2(y - v, x - u))
 		local length = math.sqrt((x - u) ^ 2 + (y - v) ^ 2)
@@ -241,57 +297,97 @@ local function reading(m: Instance, r: Rect)
 			lo: number,
 			hi: number,
 			width: number,
-			material: N.Finish
+			material: N.Finish,
+			offset: number?
 		)
 			local t = (a + b) / (2 * length)
-			N.boxAt(m, label, u + (x - u) * t, v + (y - v) * t, (lo + hi) / 2, b - a, width, hi - lo, yaw, material)
+			local face = (offset or 0) / length
+			local atU = u + (x - u) * t - (y - v) * face
+			local atV = v + (y - v) * t + (x - u) * face
+			N.boxAt(m, label, atU, atV, (lo + hi) / 2, b - a, width, hi - lo, yaw, material)
 		end
-		-- Continue the guard's metal sill into the glazed enclosure.
+		-- Continue the guard's metal sill into the reading enclosure.
 		for _, band in RAILS do
 			if band.hi <= SHOE then
 				panel(band.name, 0, length, TOP + band.lo, TOP + band.hi, band.width, band.finish)
 			end
 		end
-		panel("GlassHead", 0, length, Plan.roof - CAP + FILLET, Plan.roof, G, P.Fin)
+		panel("GlassHead", 0, length, Plan.roof - CAP + FILLET, ceiling, G, P.Fin)
 		panel("HeadBead", 0, length, Plan.roof - CAP, Plan.roof - CAP + FILLET, G, P.Brass)
 		local pitch = (length + G) / bays
 		for i = 1, bays do
 			local a, b = (i - 1) * pitch, i * pitch - G
-			panel("ReadingPane", a, b, TOP + SHOE, Plan.roof - CAP, LINE, P.Glass)
+			panel(LIBRARY.pane, a, b, TOP + SHOE, Plan.roof - CAP, LINE, LIBRARY.finish)
+			-- A framed lower field and planted brass bead on both faces.
+			local base, dado = TOP + SHOE, TOP + GUARD
+			for _, hand in { -1, 1 } do
+				local offset = hand * (LINE + FILLET) / 2
+				panel("Dado", a, b, base + LINE, dado, FILLET, P.Walnut, offset)
+				panel("DadoBead", a, b, dado, dado + FILLET, FILLET, P.Brass, offset)
+			end
 			if i < bays then
-				panel("PaneGasket", b, b + FILLET, TOP + SHOE, Plan.roof - CAP, FLOOR, P.Fin)
-				panel("Stile", b + FILLET, b + G - FILLET, TOP + SHOE, Plan.roof - CAP, G, P.Walnut)
-				panel("PaneGasket", b + G - FILLET, b + G, TOP + SHOE, Plan.roof - CAP, FLOOR, P.Fin)
+				panel("PaneGasket", b, b + LINE, TOP + SHOE, Plan.roof - CAP, FLOOR, P.Fin)
+				panel("Stile", b + LINE, b + G - LINE, TOP + SHOE, Plan.roof - CAP, G, P.Walnut)
+				panel("PaneGasket", b + G - LINE, b + G, TOP + SHOE, Plan.roof - CAP, FLOOR, P.Fin)
 			end
 		end
 	end
-	local front, back = PORTAL.v - PORTAL.depth / 2, r[4]
-	local edge = r[3] - G
-	for _, hand in { -1, 1 } do
-		local u = (edge + K) * hand
-		for _, v in { front + K, back - K } do
-			N.box(m, "ReadingCorner", u - K, v - K, TOP, u + K, v + K, Plan.roof, P.Fin)
-		end
-		screen(u, front + G, u, back - G, 1)
-		screen(hand * PORTAL.half, front + K, hand * edge, front + K, 3)
+	local function corner(u: number, v: number, width: number?)
+		N.box(m, "ReadingCorner", u - K, v - K, TOP, u - K + (width or G), v + K, ceiling, P.Fin)
 	end
-	screen(-edge, back - K, edge, back - K, 6)
+	local front, back = PORTAL.v - PORTAL.depth / 2, r[4]
+	local west, east = r[1] + K, r[3] - K
+	local extension = Plan.study
+	local left, right = extension[1] + K, extension[3] - K
+	local start, landing = extension[2] + K, r[2] + K
+	local jamb = -PORTAL.half - K
+	corner(east, front + K)
+	corner(east, back - K)
+	corner(west, back - K)
+	corner(west, landing)
+	corner(left, landing)
+	corner(left, start)
+	corner(right, start)
+	corner(right, landing, G + Plan.flights.library.u - W / 2 - extension[3])
+	corner(jamb, landing)
+	screen(PORTAL.half, front + K, east - K, front + K, 3)
+	screen(east, front + G, east, back - G, 1)
+	screen(east - K, back - K, west + K, back - K, 6)
+	screen(west, back - G, west, landing + K, 2)
+	screen(west + K, landing, left - K, landing, 2)
+	screen(left, landing - K, left, start + K, BAYS - 1)
+	screen(left + K, start, right - K, start, BAYS)
+	screen(right, start + K, right, landing - K, BAYS - 1)
+	screen(right - K, landing, jamb + K, landing, 3)
+	screen(jamb, landing + K, jamb, front + PORTAL.depth, 2)
+end
+
+local function study(parent: Instance): Model
+	local m, flush = Kit.chunk(LIBRARY.projection)
+	local r, f = Plan.decks.library, Plan.flights.library
+	studyFloor(m)
+	local side, opening = r[3] - K, f.u + W / 2
+	newel(m, f.u - W / 2 + K, r[2] + K)
+	newel(m, opening - K, r[2] + K)
+	guard(m, TOP, {
+		point(opening, r[2] + K),
+		point(side, r[2] + K),
+		point(side, PORTAL.v - PORTAL.depth / 2),
+	}, LIBRARY.finish)
+	reading(m, r)
+	local model = flush(parent)
+	Kit.structural(model)
+	return model
 end
 
 local function library(parent: Instance)
-	local m, flush = Kit.chunk("LibraryGallery")
+	local m, flush = Kit.chunk(LIBRARY.name)
 	local r, f = Plan.decks.library, Plan.flights.library
 	local edge = r[3] - POST / 2
 	deck(m, r, {}, P.Oak)
 	supports(m, r, POST / 2, { -edge, r[1] / 3, r[3] / 3, edge })
 	flight(m, "StackStair", f, P.Oak)
-	local front = PORTAL.v - PORTAL.depth / 2
-	for _, hand in { -1, 1 } do
-		local side, opening = hand * (r[3] - K), f.u + hand * W / 2
-		newel(m, opening - hand * K, r[2] + K)
-		guard(m, TOP, { point(opening, r[2] + K), point(side, r[2] + K), point(side, front) })
-	end
-	reading(m, r)
+	study(m)
 	Kit.structural(flush(parent))
 end
 
@@ -338,4 +434,4 @@ local function build(parent: Instance)
 	Basins.build(parent)
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, library = LIBRARY, study = study })

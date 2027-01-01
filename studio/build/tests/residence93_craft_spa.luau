@@ -148,7 +148,27 @@ local function check(root: Instance, N: Native, C: Craft)
 	pools(spa, wing, C, tol)
 	equipment(spa, wing, C, N)
 	assert(#C.parts(C.one(spa, "PressureVessels"), "Shoulder") == 3, "three filters")
-	assert(#C.parts(C.one(spa, "Poolside"), "FootWelt") == 4, "paired daybed feet")
+	local welts = C.parts(C.one(spa, "Poolside"), "FootWelt")
+	assert(#welts == 4, "paired daybed feet")
+	for _, welt in welts do
+		assert(welt.Material == N.P.CognacLeather[1], "leather edge at foot")
+		local touches = 0
+		for _, bed in C.one(wing, Rooms.Spa):GetChildren() do
+			if bed.Name == "Daybed" then
+				for _, pad in C.parts(bed, "LegCushion") do
+					local p = pad.CFrame:PointToObjectSpace(welt.Position)
+					if
+						math.abs(p.X) < tol
+						and math.abs(p.Y) < tol
+						and math.abs(p.Z + (pad.Size.Z + welt.Size.Y) / 2) < tol
+					then
+						touches += 1
+					end
+				end
+			end
+		end
+		assert(touches == 1, "foot welt follows the leg pad")
+	end
 	for _, item in spa:GetDescendants() do
 		if item:IsA("BasePart") then
 			count += 1

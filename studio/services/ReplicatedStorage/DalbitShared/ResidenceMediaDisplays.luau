@@ -6,6 +6,7 @@
 local Fusion = require("../Packages/Fusion")
 local Kit = require("./Kit")
 local N = require("./Residence93Names")
+local Reel = require("./Residence93Reel")
 local Audio = require("./ResidenceMediaAudio")
 local Rules = require("./ResidenceMediaRules")
 
@@ -168,6 +169,10 @@ end
 
 local function show(part: BasePart, kind: string, epoch: number, fullHeight: number): Show
 	local life = Fusion.scoped(Fusion)
+	local oled = kind == N.Device.TV and part:HasTag(N.Tag.Fabric)
+	if oled then
+		fullHeight = part.Size.X * Reel.height / Reel.width
+	end
 	local aspect = part.Size.X / fullHeight
 	local gui = life:New("SurfaceGui")({
 		Name = GUI_NAME,
@@ -181,15 +186,25 @@ local function show(part: BasePart, kind: string, epoch: number, fullHeight: num
 		Parent = part,
 	}) :: SurfaceGui
 	local canvas = rect(life, gui, Color3.new(1, 1, 1), 0, 0, 1, 1)
-	if kind == N.Device.Cinema then
-		-- Project from a fixed head. The moving sheet crops the picture,
-		-- then the parked fold above the window goes dark.
+	if oled or kind == N.Device.Cinema then
+		-- The cinema image stays registered to the fixed head. OLED pixels
+		-- travel with the lower rail, revealing the image from below.
+		if oled then
+			canvas.AnchorPoint = Vector2.new(0, 1)
+			canvas.Position = UDim2.fromScale(0, 1)
+		end
 		local function roll()
 			local height = part.Size.Y
-			gui.Enabled = Rules.screenVisible(height, fullHeight, Kit.Detail.JOINT_TOL)
+			gui.Enabled = if oled
+				then part:GetAttribute(N.Attr.Active) == true
+					and height > fullHeight * Reel.leader / Reel.height + Kit.Detail.JOINT_TOL
+				else Rules.screenVisible(height, fullHeight, Kit.Detail.JOINT_TOL)
 			canvas.Size = UDim2.fromScale(1, fullHeight / height)
 		end
 		table.insert(life, part:GetPropertyChangedSignal("Size"):Connect(roll))
+		if oled then
+			table.insert(life, part:GetAttributeChangedSignal(N.Attr.Active):Connect(roll))
+		end
 		roll()
 	end
 	local frame = if kind == N.Device.Karaoke

@@ -2,6 +2,7 @@
 -- Bathing court fit-out. StructurePlan owns clear liner faces, waterlines
 -- and depths. Stair origins are points on those faces, descending along +V
 -- in their own frames. Steps are fixed stone. Seats and fixtures stay editable.
+-- screenWall also builds just the upright courses for the fitted exchange.
 local N = require("./ResidenceNative")
 local Form = require("./Residence93Form")
 local F = require("./ResidenceFurniture")
@@ -15,6 +16,7 @@ local SEAM = D.SEAM_W * N.MetresPerStud
 local STEP_GLOW = "CaseGlow"
 local BANK_DEPTH = 1.18
 local RAIL = 0.03
+local STRIP = 1.8
 type Basin = Plan.Basin
 
 local function basin(parent: Instance, name: string, b: Basin, steam: boolean): Model
@@ -36,10 +38,41 @@ local function steps(m: Model, b: Basin, u: number, v: number, yaw: number, widt
 		local a, c = at(0, (i - 0.5) * pitch)
 		local h = W.floor - drop * i
 		N.boxAt(stone, "Tread", a, c, (h - b.depth) / 2, width, pitch, h + b.depth, yaw, P.Paving)
-		a, c = at(0, i * pitch - 0.05)
-		Form.rounded(stone, "Grip", a, c, width - 0.06, 0.05, h, h + 0.008, yaw, 0.025, P.Grate, TRIM)
-		local noseU, noseV = at(0, i * pitch - 0.012)
-		Form.rounded(stone, "Nosing", noseU, noseV, width - 0.06, 0.016, h, h + 0.006, yaw, 0.008, P.Stainless, TRIM)
+		-- A broad dark band immediately behind a pale ceramic nose remains
+		-- legible under the lap water, with both ends clear of the rail.
+		local lap = b == Plan.basins.lap
+		local grip, nose = if lap then 0.064 else 0.05, if lap then 0.028 else 0.016
+		a, c = at(0, i * pitch - (if lap then 0.068 else 0.05))
+		local span = if lap and (i == 1 or i == n) then 2 * (side - RAIL * 3) else width - 0.06
+		Form.rounded(
+			stone,
+			"Grip",
+			a,
+			c,
+			span,
+			grip,
+			h,
+			h + 0.008,
+			yaw,
+			grip / 2,
+			if lap then P.BlackStone else P.Grate,
+			TRIM
+		)
+		local noseU, noseV = at(0, i * pitch - (if lap then 0.017 else 0.012))
+		Form.rounded(
+			stone,
+			"Nosing",
+			noseU,
+			noseV,
+			width - 0.06,
+			nose,
+			h,
+			h + 0.006,
+			yaw,
+			nose / 2,
+			if lap then P.Ceramic else P.Stainless,
+			TRIM
+		)
 		if i == 1 or i == n then
 			local x, y = at(0, i * pitch + 0.008)
 			local bezel = N.cf(x, y, h - drop / 2, yaw) * CFrame.Angles(math.pi / 2, 0, 0)
@@ -82,13 +115,17 @@ local function underwater(m: Model, u: number, v: number, h: number, yaw: number
 	W.wash(lens, Enum.NormalId.Front, SPA)
 end
 
+local function lapSteps(m: Model)
+	local b = Plan.basins.lap
+	steps(m, b, b.u0, b.v1 - STRIP / 2, -90, STRIP, STRIP, 6)
+end
+
 local function lapPool(parent: Instance)
 	local b = Plan.basins.lap
 	local m = basin(parent, "LapPool", b, false)
-	local strip = 1.8
-	steps(m, b, b.u0, b.v1 - strip / 2, -90, strip, strip, 6)
+	lapSteps(m)
 	-- Keep the dashed tile line centred in the uninterrupted lane.
-	local middle = (b.v0 + b.v1 - strip) / 2
+	local middle = (b.v0 + b.v1 - STRIP) / 2
 	local pitch = (b.u1 - b.u0) / 19
 	for i = 1, 19 do
 		local x = b.u0 + (i - 0.5) * pitch
@@ -202,19 +239,41 @@ local function hotTub(parent: Instance)
 	end
 end
 
-local function screen(parent: Instance)
-	local m = N.model(parent, "BathScreen")
-	local start, stop, back = -37.7, Layout.rooms.Bathhouse.u1, -33.5
-	local front, endBed = back + 0.38, -31.2
-	local wall = N.box(m, "Backing", start, back, W.floor, stop, back + 0.1, 2.66, P.Walnut)
+local DATUM = 2.66 -- BathScreen survey, measured above G
+local SCREEN = table.freeze({
+	name = "BathScreen",
+	backing = "Backing",
+	flute = "Flute",
+	strip = "WallWash",
+	count = 28,
+	height = DATUM - W.floor,
+})
+local START, STOP, BACK = -37.7, Layout.rooms.Bathhouse.u1, -33.5
+local FACE, MOSS = BACK + 0.1, 0.41
+
+-- Add one quarter of the clear height. Keep the planter at the foot
+-- and the light's recess and flute reveals registered to the top.
+local function screenWall(m: Instance)
+	local top = DATUM + SCREEN.height / 4
+	local wall = N.box(m, SCREEN.backing, START, BACK, W.floor, STOP, FACE, top, P.Walnut)
 	N.Kit.structural(wall)
-	local stride = (stop - start) / 28
-	for i = 1, 28 do
-		local u = start + (i - 0.5) * stride
-		N.cylinder(m, "Flute", u, back + 0.12, 0.41, 2.65, 0.02, P.Oak, TRIM)
+	local stride = (STOP - START) / SCREEN.count
+	local radius = 0.02
+	for i = 1, SCREEN.count do
+		local u = START + (i - 0.5) * stride
+		N.cylinder(m, SCREEN.flute, u, FACE + radius, MOSS, top - radius / 2, radius, P.Oak, TRIM)
 	end
-	local width, depth = endBed - start, front - (back + 0.1)
-	local x, y = (start + endBed) / 2, front - depth / 2
+	local lo, edge = top - (FACE - BACK), FACE + 2 * radius
+	local strip = N.box(m, SCREEN.strip, START, edge, lo, STOP, edge + 2 * radius, lo + 0.03, P.Glow, TRIM)
+	W.wash(strip, Enum.NormalId.Bottom, SPA)
+end
+
+local function screen(parent: Instance)
+	local m = N.model(parent, SCREEN.name)
+	screenWall(m)
+	local front, endBed = BACK + 0.38, -31.2
+	local width, depth = endBed - START, front - FACE
+	local x, y = (START + endBed) / 2, front - depth / 2
 	Form.bowl(m, "Trough", x, y, width, depth, W.floor, 0.37, 0, 0.11, SEAM, P.BlackStone, {})
 	Form.rounded(
 		m,
@@ -224,17 +283,15 @@ local function screen(parent: Instance)
 		width - 2 * SEAM,
 		depth - 2 * SEAM,
 		W.floor + SEAM,
-		0.41,
+		MOSS,
 		0,
 		0.11 - SEAM,
 		P.Lawn,
 		TRIM
 	)
 	for i = 1, 15 do
-		W.fern(m, start + (i - 0.5) * (endBed - start) / 15, front - 0.12, 0, 0.41, 0.21)
+		W.fern(m, START + (i - 0.5) * width / 15, front - 0.12, 0, MOSS, 0.21)
 	end
-	local strip = N.box(m, "WallWash", start, back + 0.14, 2.56, stop, back + 0.18, 2.59, P.Glow, TRIM)
-	W.wash(strip, Enum.NormalId.Bottom, SPA)
 end
 
 local function saunaBench(m: Model, v: number, h: number)
@@ -340,4 +397,4 @@ local function build(parent: Instance)
 	sauna(parent)
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, screen = SCREEN, screenWall = screenWall, lapSteps = lapSteps })

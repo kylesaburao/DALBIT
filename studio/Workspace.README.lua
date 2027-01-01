@@ -1575,9 +1575,12 @@ Storm             (brief 34; ReplicatedStorage.DalbitSky.WeatherConfig and
                   while the level is under Storm.minLevel. On each client
                   SkyCycle flashes the sky from FlashAt (StormPlan.envelope:
                   a rise, a fall and a restrike; WeatherConfig.Flash's look
-                  and exposure); with the player's REDUCE MOTION on the
-                  flash is scaled down by Flash.calmScale. The bolts are in
-                  section 13, the thunder in section 14.
+                  and exposure). REDUCE MOTION scales the flash by
+                  Flash.calmScale. Inside Private Residence 1 the camera
+                  receives no flash. Entering during a strike clears its
+                  effect immediately and leaving reveals only the rest
+                  of the pulse. The bolts are in section 13 and thunder
+                  is in section 14.
 Misty dawn        (brief 34; WeatherConfig.Mist, DawnMist, pure.) While it
                   rains in a dark night the server sets SkySync's MistNight
                   to the night count; while MistNight is the count shown
@@ -3523,7 +3526,15 @@ like ECLIPSE LIFE's, not building geometry.
   Values   Kit.Npc (every tunable, the roster, the errands, the animation ids) and
         Kit.Lifts (the floors, slide time, open and board holds, spots);
         posts and lift doors from Plan.
-  Sit on any seat (phase 5q)   SeatPrompts puts a "Sit" ProximityPrompt
+  Sit on any seat (phase 5q)   Walk onto a free seat on desktop and
+        laptop. The Sit prompt, its press action and its shortcut are
+        available only on mobile. Keep menu, grill, bill and lift
+        prompts independent of seat acquisition.
+        SeatOffers treats a touchscreen with both keyboard and
+        mouse as a laptop. TowerSeats checks the original GUST and
+        SkyGate caps and lifts only the covered invisible seat pads
+        at runtime. The visible stone and timber stay in place.
+        SeatPrompts puts a "Sit" ProximityPrompt
         (SitPrompt, the house look of section 29, a press) in every Seat of the
         Building, the ground district and the Seoul development
         (Kit.Seats.Roots; 650 and 78 seats by the last counts for the
@@ -3543,7 +3554,7 @@ like ECLIPSE LIFE's, not building geometry.
         finds the prompts by their tag (Kit.Seats.Name, published on that
         folder's SitPromptName attribute) and zeroes their
         MaxActivationDistance on that client only, putting it back as
-        they stand; the menu, grill, bill and lift prompts are untouched. A booth seat closed by the glass is
+        they stand on mobile. A booth seat closed by the glass is
         sat at its bench's open end and slid along with the NPCs'
         NpcWalk.slide when the way is clear, else sat directly (a seat
         whose bench lookup fails is warned about once and sat directly). A
@@ -4969,7 +4980,7 @@ Props folder:
              the stone backing behind them; walking aisles at the house
              riser, steel nosing lines on every tread, joints on the risers,
              treads and cheeks; and 192 oak seat pads (Seats, the house's
-             Sit prompt, players only: no NPC seat group) with steel cleats
+             mobile Sit prompt, players only, no NPC seat group) with steel cleats
              and board lines.
   Main       8 x 8 stone floor (the slice bay's field unchanged plus the rest
              of the interior, its tiles trimmed to the channels), the south
@@ -9285,8 +9296,9 @@ VIP booths    studio/npc VipBooths (pure rules in client/VipBooth): the seats of
               each chunk named VipBooth_* are held as one claim while a VIP
               holder (Pass_Vip) is inside Kit.clubBox() and nobody sits in the
               booth, with the seat attribute VipHeld; NPC parties skip a held
-              booth and anyone else's sit press is refused (the prompt reads
-              RESERVED, VipBoothClient). Nobody is ever moved; the claim ends on
+              booth. A reserved seat still checks entitlement before
+              admitting a walk-on player. The mobile prompt reads
+              RESERVED through VipBoothClient. The claim ends on
               any sit, foreign claim or when no VIP holder is in the club.
 Photo extras  Section 28's Extras row (PHOTO EXTRAS pass); BuyRobux (Pass,
               PhotoExtras) from its dimmed chips.
@@ -9773,6 +9785,11 @@ Core        The two banks of three face each other across the arrival
             use the residence door drive independently of the landing
             doors. Each leaf is 380 mm deep and slides 1.25 m into its
             own pocket. Keep the jambs and pocket linings stationary.
+            Residence93Shoes hides separate footwear beyond the two
+            lobby doors and restores it on return or exit. Clothing
+            textures and other accessories stay in place.
+            Use the recessed shoe bench, key ledge and mirror beside
+            the existing coat storage. Keep the lift axis clear.
 Steps       A stone balcony with glass guards wraps around the oak core.
             Each stair has two flights with a supported landing between
             them. Both stairs link the Grand Hall and Balcony. The west
@@ -9785,8 +9802,9 @@ Retained    Keep the hall, columns, Core, Steps, west infill, roof,
             niches, benches, portraits and trees. Residence93FitoutSurvey
             pairs the retained gallery frames with their relief editions.
 Fitout      Residence93Fitout.build gives each constructor its own folder
-            under Residence.Fitout. Residence93Plan sets out rooms, walls,
-            door pockets and the ring linking all four galleries.
+            under Residence.Fitout. DalbitShared.Residence93Plan owns
+            the room bounds and the ring linking all four galleries.
+            Build.Residence93Plan adds walls and door pockets.
             Architecture builds fixed partitions. Its RetainedTrim adds
             hall casings, glass clamps and window fittings. RoofJunctions
             overlaps the wall heads and slabs inside their solid courses.
@@ -9796,10 +9814,19 @@ Fitout      Residence93Fitout.build gives each constructor its own folder
             Borders and trimmed boards follow their individual cuts.
             Each fit-out shares one spray shape across the fitted planters.
             Each crescent shares its own curved profiles across its seats.
+            Residence93NightLights guides the way under four promenade
+            benches and nine vanities and along both hall stairs. The
+            local dimmer follows the night interval and room controls.
 Craft       Residence93Craft fits stationary details to existing surfaces.
             Residence.Craft groups them as Suites, East, South, Spa and
             Gallery. Gallery includes the grand hall grips, stair inlays,
             portrait mounts and scrolls. Preserve the original hosts.
+            Carry the walnut grip and its support continuously through
+            the stair and balcony turns. Art.HallRelief fits bent stems,
+            petals, leaves and folded cloth to the four seasonal scrolls
+            and four portraits. Preserve the original faces and hands.
+            Tokyo's sitter wears a tailored office suit. The landscape
+            above the west stair joins across six carved panels.
             These additions have no interaction, collision, touch, query
             or shadow. Only fixed architectural details take locks.
 Structure   Residence93StructurePlan coordinates the openings in
@@ -9807,42 +9834,114 @@ Structure   Residence93StructurePlan coordinates the openings in
             The spa deck has recesses for the lap pool, hot tub and plunge.
             Stairs lead to the east garden walkway, north library gallery
             and private retreat beneath the continuous roof.
-            The reading gallery sill continues the guard channels.
-            Each of the four slotted grates sits over its own trap.
+            Opaque oak screens the upper reading room and its door.
+            Its shared table seats five on the extension above the
+            lower library. Each place has a reading light, power recess
+            and bag storage. Keep the gallery landing and stair clear.
+            Each of the four original slotted grates sits over its own
+            trap. The lap pool has a separate perimeter overflow.
 Suites      Four northwest suites share a lounge. Bedroom 02 opens
-            directly into its planted FernStudy. The northeast primary
-            suite has two dressing rooms, a study and a sitting room
-            below the retreat. Each suite has a bath and enclosed shower.
+            directly into its planted FernStudy through a walnut pocket
+            door. The northeast primary suite has two dressing rooms,
+            a study and a sitting room below the retreat. Each suite
+            has a bath and enclosed shower. In the primary dressing
+            room the washer and dryer face the aisle beside the
+            folding counter. Keep the tall linen case in its corner.
+            The primary hearth faces the window sofa. CeilingOLED
+            faces the king bed. Residence93OLED moves the flexible
+            picture, side guides, ballast and linked backing around
+            the reel in one streamed assembly. Use either bedside TV
+            switch for the screen alone. The cinema switch also closes
+            the bedroom blackouts and dims both bedside circuits.
+            Switch it off to restore the individual settings.
+            FernStudy has a framed oak floor, a specimen drawer,
+            a botanical bench and a reading chair with footrest.
+Windows     Residence93Sheers follows the exterior glazing returns.
+            Fitout.ExteriorSheers serves windows outside the original
+            seven double pockets. Use the individual rockers or the
+            room switches for the translucent black sheers. The
+            conservatory has separate upper and lower controls. The
+            blackouts and cinema projection screen operate separately.
+            Keep interior doors, partitions and stair guards clear.
 East        Hall storage, laundry and prep rooms serve the household.
-            The conservatory joins everyday living to the formal salon
-            and dining room. East also fits the library and both studios.
+            The oak wall separates the conservatory from the salon.
+            Use the free end to pass between them. Keep the dining
+            doors separate. East also fits the library and both studios.
+            SkyGarden frames the pond from above. The skyline viewing
+            ledge stays clear of the upper bridge.
+            Freestanding timber screens separate the library from the
+            ring. The open central threshold and side aisles lead to
+            the reading groups and stair.
 South       The ring bypasses the screened bar and quiet alcove. A
             concealed door leads through an acoustic vestibule to the
             listening room and DJ decks. Cinema, karaoke, record lounge,
             piano and wagashi settings are separate. All are self-service.
-Wellness    The west gallery looks through glass toward the bathing
+            The listening room has angled monitor stands, door seals,
+            timber shelving and a record cleaning station. Use the
+            nearby volume dials from the sofa and chaise. The turntable
+            stays on its stand. Seven steps raise the rear cinema row.
+            Wall and armrest keys share the screen and blackout drives.
+            SeatKeys includes the guest bedside TV keys and the primary
+            sofa's hearth controls. Keep the original devices linked.
+Wellness    The west gallery looks through tinted glass toward the bathing
             court. Wellness fits the gym, changing area, showers, sauna,
             pool deck and plant room. Structure owns the basin linings.
+            The fluted BathScreen rises a quarter higher from the
+            finished floor with its light strip under the top edge.
+            Dry lounge seating has leather pads on slatted timber.
+            Lift-out grates cover the lap pool overflow. The used
+            towel return and shoe bench flank the changing room.
+            Residence93Buoyancy uses the fitted LapPool water sheet and
+            submerged treads. Residence93Swim handles the local swimmer
+            and Residence93Float supports loose assemblies on the server.
+            The assembly centre must enter the basin. The pool uses no
+            Terrain water. The jet bath and cold plunge keep their seats.
+            Residence93PoolEffects adds local entry and surfacing ripples
+            and fading tracks when a swimmer walks onto the nearby deck.
+Cleaning    ResidenceVacuumClient runs one local machine on each of
+            four stretches of the ring. It checks the streamed floor,
+            nearby obstacles and players before advancing. Machines
+            turn early or wait when blocked. They have no collision.
+            ResidenceService shares the work cycle and quiet interval
+            with the three attendants. The pond, plant and dusting
+            rounds use the data centre's robot design. Each local
+            attendant yields to nearby players before resuming its
+            path. Keep the service contacts clear for its return.
 Doors       Residence93Doors builds single, paired and telescoping
             leaves in Doors. Each tagged portal streams with its Sensor.
             ResidenceDoorClient skips players outside the combined height
             range of the streamed sensors and their wake distances. It
-            checks both approaches and moves the noncolliding leaves
+            checks both approaches and moves the leaves
             along the sensor's local X axis. Keep the hall arches and
-            house lifts independent. The fit-out has 50 portals with
-            79 leaves. The lift corridor adds two pairs at the landing
-            level, each with its own approach sensor.
+            house lifts independent. The fit-out has 49 portals with
+            75 leaves. The lift corridor adds two pairs at the landing
+            level, each with its own approach sensor. The 27 private
+            doors require a deliberate request from either side and
+            never lock. This includes bedrooms and their inner rooms,
+            baths, WCs, the changing room, sauna and upper reading
+            room. Residence93PrivateDoors makes closed private cores
+            solid and watches the occupied passage until the door shuts.
+            Shared entrances still open on approach.
+            DoorMarkers fits recessed diffusers at both faces of all
+            51 fixed heads. Leave the reader trims clear. These markers
+            use the surface finish and add no lights.
+            ResidenceDoorAudio uses each nearby sensor for the motor
+            and catch. The pitch, level and roller pattern distinguish
+            single leaves, pairs, telescoping doors and heavy portals.
+            A reversal keeps the motor running. The catch follows the
+            actual end of travel. Both sounds follow the Effects slider.
             Reach the screened bar from the piano arch
             and the record lounge. Breakfast opens onto the garden.
 Controls    ResidenceDoor opens at a constant rate across approaches.
             Build.Residence93 and Residence93Names bind the fittings.
             ServerScriptService.Residence93 checks each request. Use
-            the prompts by touch or keyboard. E sits on a bed, F
-            switches between SLEEP and SIT UP and jump leaves the seat.
+            the prompts by touch or keyboard. On desktop and laptop
+            walk onto a seat to sit. Mobile keeps its Sit offer. On a
+            bed F switches between SLEEP and SIT UP. Jump leaves the seat.
             Residence93Client selects one nearby control with a clear
             sightline. Residence93Stream shows vacant seat offers only
-            when standing. It checks each occupied choice against the
-            seated player.
+            on mobile when standing. It checks each occupied choice
+            against the seated player.
             Residence93Seats requires both occupants to choose G to
             lean closer. WC seats support ordinary sitting only.
             Residence93Rest blends both ways from the displayed pose.
@@ -9858,10 +9957,16 @@ Controls    ResidenceDoor opens at a constant rate across approaches.
             nearby fittings in a ViewportFrame. The active mirror keeps
             each fitting's reflected pose until the fitting moves or
             leaves the scene.
-            The apartment has no automatic ambience. ResidenceMix
-            silences restaurant and exterior audio for that listener
-            only. It keeps voice and manually started room devices
-            audible and restores current mixer levels on exit.
+            ResidenceMix silences restaurant and exterior audio for
+            the indoor listener. It keeps voice, apartment ambience and
+            manually started devices audible and restores the current
+            mixer levels on exit.
+            ResidenceAmbience supplies quiet air, plant ventilation
+            and local water at the west rill, winter garden and spa.
+            The bedrooms, library and enclosed media rooms stay quiet.
+            ResidencePrivacyAudio muffles the water, cleaning motors
+            and door drives behind partitions. Opening a door gradually
+            restores level and treble. Keep the upper study hushed.
             ResidenceMediaAudio routes decks and vinyl to the main
             stereo pair and nearby fill speakers in the listening room.
             TowerSound follows the rotated inner glazing from pool
@@ -9890,10 +9995,13 @@ Install     A Building rebuild leaves Residence alone. For the initial
             their control metadata. Residence93PortalSwap exchanges only
             SlidingPortals. Residence93Craft installs one new Craft folder
             at the apartment root. Use a separate journal for each.
-            For recovery follow docs/builders/b1.md newest first. Each
-            of these three modules has its own restore entry point.
-            For the third pass, notify the owner after installation and
-            Edit checks. Wait for them to confirm saving before testing
+            Residence93DetailSwap prepares focused replacements
+            against the installed groups. Check all diff pages and the
+            world total before and after each exchange. For recovery
+            follow docs/builders/b1.md newest first, using the owning
+            module's restore entry point and matching journal.
+            Notify the owner after installation and Edit checks.
+            Wait for them to confirm saving before testing
             in MOONLIGHT Play. Stop afterward. Only the owner saves or
             publishes.
 ]==]

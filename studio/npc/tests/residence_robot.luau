@@ -1,0 +1,101 @@
+--!strict
+-- luau studio/npc/tests/residence_robot.luau
+local Staff = require("../../services/ReplicatedStorage/DalbitShared/ResidenceStaff")
+local Service = require("../../services/ReplicatedStorage/DalbitShared/ResidenceService")
+local Plan = require("../../services/ReplicatedStorage/DalbitShared/Residence93Plan")
+local Vacuum = require("../../services/ReplicatedStorage/DalbitShared/ResidenceVacuum")
+local Racks = require("../../build/Build/DataCentreKitRacks")
+local M = require("../client/DataCentreRobotMotion")
+local Motion = require("../client/ResidenceRobotMotion")
+local function equal(a: number, b: number): boolean
+	return math.abs(a - b) < 1e-5
+end
+local function same(a: Staff.Pose, b: Staff.Pose): boolean
+	return equal(a.u, b.u) and equal(a.v, b.v) and equal(math.cos(a.yaw - b.yaw), 1)
+end
+assert(Staff.ShoulderX == Racks.TagU and #Staff.rounds == 3, "NARAE shoulder and crew")
+local jobs: { [string]: number } = {}
+local longest, latest = 0, 0
+for _, round in Staff.rounds do
+	local last = round.home
+	local length = 0
+	for _, leg in round.route do
+		assert(same(last, leg.a), "discontinuous route " .. round.name)
+		last = leg.b
+		if leg.task then
+			local task = leg.task
+			assert(leg.count == 0 and same(leg.a, leg.b), "work from a planted stance")
+			jobs[task] = (jobs[task] or 0) + 1
+			continue
+		end
+		length += math.sqrt((leg.b.u - leg.a.u) ^ 2 + (leg.b.v - leg.a.v) ^ 2)
+		local stance: { [number]: Staff.Pose } = { [-1] = leg.a, [1] = leg.a }
+		local steps = leg.count
+		for i = 0, steps - 1 do
+			local _, planted, start, side, h = Motion.gait(leg, (i + 1e-5) / steps)
+			assert(same(stance[side], start) and same(stance[-side], planted), "foot jump")
+			assert(equal(h, 0), "heel strike")
+			local _, contact, _, raised, lift = Motion.gait(leg, (i + 0.5) / steps)
+			assert(side == raised and same(contact, planted) and equal(lift, M.Lift), "sliding stance")
+			local _, _, nextFoot = Motion.gait(leg, (i + 1 - 1e-5) / steps)
+			stance[side] = nextFoot
+		end
+		assert(same(stance[1], leg.b) and same(stance[-1], leg.b), "both boots down")
+	end
+	assert(same(last, round.home), "return to contacts")
+	if round.tool == "Dust" then
+		assert(Staff.Lane > Vacuum.RightExtent + 0.425 and Staff.Lane + 0.425 < Plan.ringWidth / 2, "separate lanes")
+		for _, p in Plan.ring do
+			local best = math.huge
+			for _, leg in round.route do
+				best = math.min(best, math.sqrt((leg.b.u - p[1]) ^ 2 + (leg.b.v - p[2]) ^ 2))
+			end
+			assert(best <= Staff.Lane * math.sqrt(2) + 1e-5, "missed gallery corner")
+		end
+	end
+	longest = math.max(longest, length)
+	for _, start in round.starts do
+		local finish = start + round.length
+		assert(Staff.sample(round, start) == round.route[1], "departure")
+		assert(Staff.sample(round, finish + 0.001) == nil, "parked")
+		latest = math.max(latest, finish)
+	end
+	print(round.name, "path metres / seconds", length, round.length)
+end
+assert(latest <= Service.Cycle - Service.Quiet, "all docked")
+assert(jobs.Skim == 4 and jobs.Dust == 4 and jobs.Dial == 3 and jobs.Valve == 2, "physical tasks")
+-- Reconstruct the physical tip from the two weld angles and wrist.
+local fixtures: { { job: Motion.Task, depth: number, height: number } } = {
+	{ job = "Skim", depth = 0.802, height = 0.255 },
+	{ job = "Dust", depth = 0.565, height = 0.414 },
+	{ job = "Dial", depth = 0.762, height = 1.474 },
+	{ job = "Valve", depth = 0.67, height = 0.834 },
+}
+for _, fixture in fixtures do
+	local contacts = 0
+	local reach = 0
+	for i = 0, 200 do
+		local stroke = Motion.work(fixture.job, i / 200, fixture)
+		local s, e = stroke.shoulder, stroke.shoulder + stroke.elbow
+		local p = e + stroke.wrist
+		local d = M.Upper * math.sin(s) + M.Fore * math.sin(e) + stroke.length * math.sin(p)
+		local h = M.Shoulder - M.Upper * math.cos(s) - M.Fore * math.cos(e) - stroke.length * math.cos(p)
+		assert(equal(h, stroke.height) and equal(d, stroke.depth), `unreachable {fixture.job} {i}`)
+		reach = math.max(reach, d)
+		if fixture.job == "Dust" or fixture.job == "Skim" then
+			if d > fixture.depth then
+				if fixture.job == "Dust" then
+					assert(h >= fixture.height - 1e-5, "brush below table")
+				end
+				if h <= fixture.height + 1e-5 then
+					contacts += 1
+				end
+			end
+		elseif equal(d, fixture.depth) and equal(h, fixture.height) then
+			contacts += 1
+		end
+	end
+	assert(contacts > 0, "missing tool contact " .. fixture.job)
+	print(fixture.job, "peak depth / contact samples", reach, contacts)
+end
+print("PASS NARAE residence rounds, planted boots, tools and returns", longest, Service.Cycle - latest)

@@ -337,7 +337,7 @@ function C.drawer(
 	z: number,
 	h: number,
 	stock: Stock
-)
+): Model
 	local m = N.model(parent, "PullOut")
 	local t = A.at(m, u, v, yaw)
 	local y = d / 2
@@ -351,6 +351,7 @@ function C.drawer(
 	A.edge(t, stock, 0.037, 0, 0, w - 3 * B, d - 3 * B, z + B, z + h - B, load, TRIM)
 	local grip = A.edge(t, "Pull", 0.018, 0, y + B / 2, w / 3, B, z + h * 0.57, z + h * 0.7, P.Brass, TRIM)
 	R.slide(grip, m, R.Slide.Drawer, grip.CFrame.LookVector * (d * 0.72 / N.MetresPerStud))
+	return m
 end
 -- Centred on the appliance body. The datum allows a matching stacked pair.
 local machine = table.freeze({ w = 0.86, d = 0.78, h = 0.94 })

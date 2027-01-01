@@ -89,13 +89,14 @@ local Instance = {new=function(class)
  return obj
 end}
 ]]
-local sight = Mock.load(sightSource, "Residence93Sight", {})
+local sight = Mock.load(sightSource, "Residence93Sight", { Residence93Names = Names })
 local shared = {
 	Names = Names,
 	Kit = kit,
 	Rules = Rules,
 	Scope = Scope,
 	Seats = require("../../npc/SeatPrompt"),
+	Offers = require("../../services/ReplicatedStorage/DalbitShared/SeatOffers"),
 	Sight = sight,
 	Humanoid = "Humanoid",
 	Limiter = require("../../services/ReplicatedStorage/DalbitShared/Limiter"),
@@ -202,6 +203,8 @@ local function approach(pose: string, top: number, ceiling: number, across: numb
 		Stopping = stop,
 		Residence93Shared = shared,
 		Residence93Motion = {},
+		Residence93Float = {},
+		Residence93PrivateDoors = { bind = function() end },
 		Residence93Seats = seats,
 		Residence93Circuits = {
 			new = function()

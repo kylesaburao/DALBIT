@@ -28,7 +28,8 @@
 -- The storm's flash (item 8): StormPlan.envelope since SkySync's FlashAt, times FlashStrength (times
 -- WeatherConfig.Flash.calmScale while the local player's REDUCE MOTION is on, the attribute WeatherWorld's
 -- ReduceMotion names) and the rain's weight, takes the look by Flash.Shift and Flash.Toward and adds Flash.exposure to
--- ExposureCompensation; it updates every frame while a flash lasts.
+-- ExposureCompensation. Check the camera against the residence on every frame of a strike, so entering clears
+-- all three changes immediately and leaving shows only the remaining pulse.
 -- No haze indoors: while the sky mask (SkyMaskLive) says something stands over the camera, the weight of the open air
 -- eases (IndoorHaze, at Interiors.EaseS) to 0 and the Atmosphere takes WeatherConfig.Indoor.Scale by it, so haze and
 -- mist ease out under a roof and back in outside; no mask, no change.
@@ -69,6 +70,7 @@ local IndoorHaze = require("./IndoorHaze")
 local SkyMaskLive = require("./SkyMaskLive")
 local Outdoors = require("./Outdoors")
 local SkyClock = require("./SkyClock")
+local TowerSound = require("../DalbitShared/TowerSound")
 
 local FLASH, MIST, STREET = WeatherConfig.Flash, WeatherConfig.Mist, WeatherConfig.Street
 local INDOOR = WeatherConfig.Indoor
@@ -367,8 +369,24 @@ local mistShown: number?, weatherUpdatedAt: number? = nil, nil
 local outdoorShown: number? = nil -- the outdoor weight shown (IndoorHaze.toward)
 local mask = SkyMaskLive.get()
 
+-- Only the residence screens the flash. The data centre also silences thunder but keeps the sky's light.
+local function flashAt(now: number): number
+	local at, strength = v[N.Attr.FlashAt], v[N.Attr.FlashStrength]
+	if type(at) ~= "number" or type(strength) ~= "number" then
+		return 0
+	end
+	local flash = StormPlan.envelope(now - at, FLASH) * strength
+	if flash > 0 then
+		local camera = workspace.CurrentCamera
+		if camera ~= nil and TowerSound.at(camera.CFrame.Position).residence then
+			return 0
+		end
+	end
+	return flash
+end
+
 -- the weather's weights at server time `now`, the sky's place t and the floor's weight w
-local function weatherAt(now: number, t: number, w: number): Weather
+local function weatherAt(now: number, t: number, w: number, flash: number): Weather
 	local camera = workspace.CurrentCamera
 	local world = v[N.Inst.WeatherWorld]
 	local outside = w
@@ -387,11 +405,9 @@ local function weatherAt(now: number, t: number, w: number): Weather
 	mistShown, weatherUpdatedAt = fog, now
 	local rainShown = rainLevel(sync, now)
 	local mist = DawnMist.clearOf(fog, rainShown) * w
-	local flash = 0
-	local at, strength = v[N.Attr.FlashAt], v[N.Attr.FlashStrength]
-	if type(at) == "number" and type(strength) == "number" then
+	if flash > 0 then
 		local calm = world ~= nil and player ~= nil and player:GetAttribute(world.ReduceMotion) == true
-		flash = StormPlan.envelope(now - at, FLASH) * strength * (if calm then FLASH.calmScale else 1) * outside
+		flash = flash * (if calm then FLASH.calmScale else 1) * outside
 	end
 	local covered = false -- no mask yet (SkyMaskLive.ready false): the haze stays as it is
 	if camera ~= nil and mask.ready() then
@@ -401,12 +417,6 @@ local function weatherAt(now: number, t: number, w: number): Weather
 	local outdoor = IndoorHaze.toward(outdoorShown, covered, weatherDt, v.Interiors.EaseS)
 	outdoorShown = outdoor
 	return { rain = rainShown * outside, mist = mist, flash = flash, outdoor = outdoor }
-end
-
--- whether a flash is lighting the sky at `now`, so the update runs every frame
-local function flashing(now: number): boolean
-	local at = v[N.Attr.FlashAt]
-	return type(at) == "number" and now >= at and now - at < FLASH.duration
 end
 
 -- ---------------------------------------------------------------- the interior zones
@@ -464,6 +474,7 @@ local easeAt: number?, easeFrom: Look? = nil, nil -- the CueAt being eased from,
 local lastAt, lastW = -math.huge, nil :: number?
 local lastScale: number?, lastExposure: number? = nil, nil
 local lastEasing = false -- whether the interior's ease ran at the last update (its Scale factors moved)
+local wasFlashing = false -- reapply the unlit look on the first frame after entry or expiry
 local warnedClock = false -- a SkySync without CycleStart is warned of once
 
 -- the ease toward the latest cue's look at `now`: its weight while it runs (nil once it is done or with no cue)
@@ -500,14 +511,16 @@ local function update(dt: number)
 	-- the ease's last step (easing just ended) still moved the Scale factors
 	local moved = w ~= lastW or scale ~= lastScale or exposure ~= lastExposure or easing or lastEasing
 	lastEasing = easing
-	if k ~= nil or moved or flashing(now) or os.clock() - lastAt >= v.UpdateInterval then
+	local flash = flashAt(now)
+	if k ~= nil or moved or flash > 0 or wasFlashing or os.clock() - lastAt >= v.UpdateInterval then
 		local look = lookAt(t)
 		if k ~= nil and easeFrom ~= nil then
 			local clock = nearer(easeFrom.ClockTime, look.ClockTime, k)
 			look = mix(easeFrom, look, k)
 			look.ClockTime = clock
 		end
-		apply(look, w, weatherAt(now, t, w), { scale = scale, exposure = exposure, scales = scales })
+		apply(look, w, weatherAt(now, t, w, flash), { scale = scale, exposure = exposure, scales = scales })
+		wasFlashing = flash > 0
 		shown, lastW, lastAt = look, w, os.clock()
 		lastScale, lastExposure = scale, exposure
 	end

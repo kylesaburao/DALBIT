@@ -1,7 +1,8 @@
 --!strict
 -- Sit on any seat (phase 5q, brief 18 §1 item 4, README section 14 "HOUSE LIFE"): a ProximityPrompt ("Sit") on every
 -- Seat under Kit.Seats.Roots (the Building, the ground district, the Seoul development), shown only
--- while the seat is free, and on a press the server sits the player there. Values come from Kit.Seats (Kit.Npc for the bench slide, Kit.Lifts
+-- while the seat is free on mobile. SeatClient disables activation on walk-only clients.
+-- On a press the server sits the player there. Values come from Kit.Seats (Kit.Npc for the bench slide, Kit.Lifts
 -- for the call panels' tag); the rules are SeatPrompt's (pure, tested offline).
 --
 -- A seat's prompt (Kit.Seats.Name; the default ProximityPrompt look; RequiresLineOfSight) sits on an Attachment in the
@@ -58,9 +59,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require(ServerStorage.DalbitBuild.Kit)
+local Seoul = require(ServerStorage.DalbitContext.SeoulNames)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
+local SeatOffers = require(ReplicatedStorage.DalbitShared.SeatOffers)
 local VipSeats = require("./VipSeats")
 local SeatPrompt = require("./SeatPrompt")
+local TowerSeats = require("./TowerSeats")
 local SeatGroups = require("./SeatGroups")
 local NpcWalk = require("./NpcWalk")
 local Claims = require("./Claims")
@@ -82,12 +86,20 @@ local BODY_FOLDERS = table.freeze({ NpcNames.Inst.DalbitHouse, Kit.ClubLife.Crow
 -- the bench slide's values: Kit.Npc's, one table for the whole server (NpcWalk keeps each seat's floor points per cfg)
 local cfg = SeatPrompt.benchCfg(Kit.Npc)
 
--- the prompts' name for SeatClient (a seated player sees none), on its folder
+-- The tag is published for the VIP booth labels.
 npcShared:SetAttribute(NpcNames.Attr.SitPromptName, S.Name)
 
 local alive = true
 local roots: { [number]: { inst: Instance?, added: RBXScriptConnection? } } = {} -- index in S.Roots -> { inst, added (its DescendantAdded connection) }
-local prompts: { [Seat]: { root: Instance, point: Attachment, prompt: ProximityPrompt, conns: { RBXScriptConnection } } } =
+local prompts: {
+	[Seat]: {
+		root: Instance,
+		point: Attachment,
+		prompt: ProximityPrompt,
+		conns: { RBXScriptConnection },
+		restore: TowerSeats.Restore?,
+	},
+} =
 	{} -- seat -> { prompt, root (the instance it was found under), conns }
 local count = 0
 local sliding: { [Humanoid]: boolean } = {} -- humanoid -> true while it slides
@@ -112,10 +124,7 @@ end
 local function refresh(seat: Seat)
 	local entry = prompts[seat]
 	if entry then
-		local want = offered(seat, entry.point)
-		if entry.prompt.Enabled ~= want then
-			entry.prompt.Enabled = want
-		end
+		SeatOffers.publish(entry.prompt, offered(seat, entry.point))
 	end
 end
 
@@ -131,6 +140,9 @@ local function drop(seat: Seat)
 		c:Disconnect()
 	end
 	entry.point:Destroy()
+	if entry.restore ~= nil then
+		entry.restore()
+	end
 end
 
 -- the instances a seat's own furniture group stops at: the Workspace and the roots (a Model is climbed no further)
@@ -276,6 +288,7 @@ local function add(seat: Seat, root: Instance)
 			old:Destroy()
 		end
 	end
+	local restore = TowerSeats.expose(root, seat, Seoul, Kit.Detail.COPLANAR_SET)
 	-- the prompt's point, above the seat's top (the prompt's line of sight runs to its parent's position)
 	local point = Instance.new("Attachment")
 	point.Name = S.PointName
@@ -287,7 +300,7 @@ local function add(seat: Seat, root: Instance)
 	prompt.HoldDuration = S.HoldDuration
 	prompt.MaxActivationDistance = S.Distance
 	prompt.RequiresLineOfSight = S.LineOfSight
-	prompt.Enabled = offered(seat, point)
+	SeatOffers.publish(prompt, offered(seat, point))
 	prompt:AddTag(S.Name)
 	local conns = {
 		prompt.Triggered:Connect(function(player)
@@ -315,7 +328,7 @@ local function add(seat: Seat, root: Instance)
 		end),
 	}
 	prompt.Parent = point
-	prompts[seat] = { prompt = prompt, point = point, root = root, conns = conns }
+	prompts[seat] = { prompt = prompt, point = point, root = root, conns = conns, restore = restore }
 	count += 1
 end
 

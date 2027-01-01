@@ -780,6 +780,59 @@ for _, seat in breakfast:GetDescendants() do
 end
 places("AtlasTable", 6)
 places("UpperReadingRoom", 4)
+places("SharedStudy", 5)
+local function checkStudy()
+	local m = named.SharedStudy
+	local desk = assert(m:FindFirstChild("Table"))
+	local top = desk:FindFirstChild("Worktop")
+	assert(top and top:IsA("UnionOperation"), "shared cut worktop")
+	local mortises = 0
+	for _, cut in operations do
+		if cut.output == top and cut.subtract then
+			mortises += #cut.others
+		end
+	end
+	assert(mortises == 5, "recessed sockets")
+	local circuit: { [string]: boolean } = {}
+	for i = 1, 5 do
+		local place = assert(m:FindFirstChild("Place" .. i))
+		local room = ""
+		local inventory: { [string]: number } = {}
+		for _, item in place:GetDescendants() do
+			inventory[item.Name] = (inventory[item.Name] or 0) + 1
+			if item:IsA("Seat") then
+				local p = item.CFrame:PointToObjectSpace(top.Position)
+				assert(p.Z < 0 and math.abs(p.X) < top.Size.X / 2, "reader facing outside")
+			end
+			if item:IsA("Light") or item:HasTag(Names.Tag.Button) then
+				local key = item:GetAttribute(Names.Attr.Room)
+				assert(type(key) == "string" and (room == "" or room == key), "mixed study circuit")
+				room = key
+			end
+			if item:IsA("BasePart") and item.Name == "Socket" then
+				local socket = top.CFrame:PointToObjectSpace(item.Position)
+				if item.Parent == place then
+					assert(socket.Y < top.Size.Y / 2, "socket proud")
+				end
+			end
+		end
+		assert(inventory.Seat == 1 and inventory.Lantern == 1 and inventory.Switch == 2, "desk service")
+		assert(inventory.Outlet == 1 and inventory.Contact == 4 and inventory.PowerRim == 1, "power")
+		assert(inventory.BagShelf == 1 and inventory.BagSide == 2 and inventory.BagBack == 1, "bag storage")
+		assert(inventory.Blotter == 1 and inventory.Folio == 1 and inventory.Monograph == 1, "writing space")
+		assert(not circuit[room] and scenes[room] and brightness[room] and lit[room], "individual task circuit")
+		circuit[room] = true
+	end
+	local shelf = assert(m:FindFirstChild("ReferenceShelf"))
+	local volumes = 0
+	for _, item in shelf:GetDescendants() do
+		if item.Name == "Volume" then
+			volumes += 1
+		end
+	end
+	assert(volumes >= 5, "reference books")
+end
+checkStudy()
 places(Names.Room.Kitchen, 4)
 places(Names.Room.Garden, 14)
 places(Names.Room.StudioA, 5)

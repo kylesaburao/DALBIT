@@ -47,8 +47,8 @@ for furniture, including sheet 02 for the screened bar entrances.
   Provide all ten Q33 interactions, local and central controls, independent
   scenes and room sound. Check privacy from standing and resting positions.
   The owner selected A for Q29–32 and Q34–37, all Q33 activities and
-  the round 10 recommendations with Japanese influences. Items 50 and
-  55 override the automatic atmosphere in Q71.
+  the round 10 recommendations with Japanese influences. Items 50, 55
+  and 66 govern which sounds reach the rooms in Q71.
 - **Entertainment.** The ring bypasses the private bar. Screen the counter,
   bottles and stools even with the doors open. Keep the quiet alcove and
   a concealed acoustic entrance to a separate listening room with two
@@ -165,10 +165,142 @@ for furniture, including sheet 02 for the screened bar entrances.
   corrections. Use only MOONLIGHT, one released Edit writer and the
   existing apartment. Item 56 lifted the first save hold in item 27.
   No test places, HTTP changes, assistant saves or publication.
-- **Item 63.** For the third pass, notify the owner after installation
+- **Item 63.** For the third pass and the follow-up, notify the owner after installation
   and Edit verification. Wait for the owner to confirm saving before
   starting Play. This takes precedence over item 56 for this delivery.
   Stop Play after testing.
+- **Items 64 and 70.** Work inside the four grand hall portraits and
+  seasonal scrolls. Keep their subjects and add flowing contours, drapery
+  and planting that read from the floor and stairs. Carry the walnut
+  grips through changes of grade and direction on both staircases and
+  the balcony. Lock the fixed rail trim and keep the artwork editable.
+- **Items 65–66.** Give single, paired, telescoping and heavy corridor
+  doors distinct travel and stop sounds. Keep lift sounds independent.
+  Allow a quiet interior tone, local water and household sounds. Keep
+  the bedrooms and library hushed. Item 50 still excludes restaurant
+  and exterior sound. Keep voices and intentional playback audible.
+- **Item 67.** Remove the lightning flash from the local camera's
+  lighting while inside the residence, even during a strike. Preserve
+  the installed lights, other weather and both thunder exclusions.
+- **Item 68.** Run low automatic vacuums on dry routes in multiple
+  wings. Keep the stair approaches, doors, furniture and people clear.
+- **Items 69 and 73.** Screen the upstairs reading room with opaque
+  wood, including its moving leaves. Keep the guard and access.
+  Separate the library from the ring with freestanding partitions
+  inside the room, leaving an open entrance and paths to the seats
+  and stairs. These choices amend Q56.
+- **Items 71–72.** Darken only the translucent pool enclosure. Float
+  swimmers and loose objects in the lap pool alone. Use native water
+  only if the fitted liner can contain it. Preserve the deck, steps,
+  other baths and all unrelated terrain.
+- **Items 74, 75 and 77.** Replace the primary bedroom wall TV with
+  a retractable, self-emitting OLED facing the bed. Its ceiling cassette
+  feeds the continuous picture and linked support battens into side
+  guides above a weighted lower rail. Keep the hearth, controls, trim
+  and effects together and face them toward the window sofa.
+- **Item 76.** Keep both drum doors in the primary dressing area
+  clear of the folding surface and cabinetry. Allow room to stand and
+  load either machine. Preserve wardrobe access and both controls.
+- **Item 78.** Mark both approaches to each automatic apartment
+  door with a shielded, recessed line in the house diffuser finish.
+  Keep the music entrance discreet and include both heavy portals.
+  Lock fixed bronze housings. Leave the diffuser inserts editable.
+  Leave all six lift sets and room lighting levels alone.
+- **Item 79.** Increase the sauna screen's height by one quarter from
+  the finished floor. Continue the fluting and keep the light strip
+  recessed. Preserve the footprint, planting and lighting controls.
+- **Item 80.** Use slatted timber frames with leather pads for the
+  dry poolside seating. Keep all seating, paired poses, recline choices
+  and deck paths. Leave the seats in the water and sauna alone.
+- **Items 81–82.** The owner confirmed the planted study belongs
+  to Suite 02. Fit a walnut desk and bookshelves, connected seating
+  and a planted reading alcove at the solid corner. Frame wide oak
+  boards in walnut and screen the bedroom with walnut panelling and
+  a pocket door, now opened manually under item 106. Preserve the shell
+  and the Suite 03 study.
+- **Items 83–84.** Fit operable, translucent black sheers at every
+  exterior window, including narrow sidelights, corner panes and
+  upper openings. Keep separate blackout controls. Leave interior
+  glazing, guards and doors uncovered. This supersedes the selective
+  coverage in Q70.
+- **Item 85.** Extend the private reading gallery over the centre
+  of the library. Give five readers a shared study table, storage,
+  books and individual working places on the extension. Integrate
+  supports, edges and underside with the open space below. Keep
+  stair access, headroom, lower seating and circulation clear.
+- **Items 86–87.** Use the existing data centre robot design for
+  three apartment attendants. Tend the conservatory pond, dust
+  furnishings along the full circulation loop and inspect the plant
+  gauges. Give each a distinct working gesture and a tool that reaches
+  its target. Preserve the data centre jobs and rigs.
+- **Item 88.** Give each of the five study places a reading light,
+  recessed power, space to write and somewhere to put a bag. Include
+  shared reference books. Allow passage behind all five readers.
+- **Item 89.** Provide charging contacts, tidy tool storage and
+  separate slots for used dusters. Return the attendants between
+  rounds. Dock the vacuums when idle. Stagger work and leave periods
+  when all machines are quiet.
+- **Item 90.** Give the lap pool a narrow overflow with removable
+  slatted grates, a used towel return and a seat for changing shoes.
+  After a swim, leave fading wet footprints on the nearby deck only.
+- **Item 91.** A bedroom cinema switch lowers the OLED, closes
+  the room's blackouts and dims the bedside lights. Switching off
+  restores the previous state of each. Keep the individual controls.
+- **Item 92.** Muffle water, cleaning and door sounds through closed
+  partitions. Ease the attenuation as the door opens. Preserve the
+  particularly quiet upper study.
+- **Item 93.** Kit out the Suite 02 botanical bench with a shallow
+  drawer, pressed specimens, a magnifier and a book cradle. Give the
+  reading chair a deep seat and a footrest.
+- **Item 94.** Add a continuous landscape in panels to the grand
+  hall collection. Layer overlapping carved banks over quiet distant
+  ridges. Include details best seen from the landing.
+- **Item 95.** Change only the Tokyo sitter's clothes to a modern
+  Japanese office suit with a short straight skirt, fine lapels and
+  a silk blouse. Keep every hair and face piece, the pose and the
+  original background.
+- **Items 96 and 106.** Use a prompt on both sides of 27 private
+  doors. These include the four bedroom entrances, four ensuite baths,
+  four walk-in wardrobes, Fern Study, primary suite entrance, bedchamber,
+  both primary study and both dressing room doors, primary bath, four
+  shared WCs, changing room, sauna and upper reading room. No locks or
+  opening on approach. Keep occupants safe in the opening. Shared
+  rooms, service routes, lifts and corridor portals remain automatic.
+- **Item 97.** Add room controls for exterior sheers and sidelights.
+  Retain individual operation. Give the conservatory separate upper
+  and lower controls.
+- **Items 98–99.** Provide a recessed shoe bench, slippers, key tray
+  and full-height mirror near coat storage. Keep the arrival clear.
+  Remove separate shoes on leaving the lift hall for the apartment.
+  Restore footwear on return, exit or respawn. Keep other accessories
+  intact and avoid extra animation.
+- **Item 100.** Shield low lights at selected benches, stair edges
+  and vanities. Preserve manual controls and dark sleeping areas.
+  Leave global Lighting alone.
+- **Item 101.** Arrange pond stones, planting and pine canopy for
+  the upper walkway. Keep a skyline viewing spot off the bridge.
+- **Item 102.** Fit acoustic seals, angled speaker stands, timber
+  record storage and a record cleaning station. Keep existing playback
+  and the concealed vestibule quiet.
+- **Item 103.** Give the lap pool a mineral tile waterline and legible
+  underwater steps. Limit ripples to entry and surfacing nearby.
+- **Item 104.** Check the eye lines and controls at the bed, study
+  chairs, loungers and sofas. Correct obstructions from the seated
+  or reclining pose and recheck the affected places.
+- **Items 105 and 107.** Across the game, desktop and laptop players
+  sit by walking onto a seat. Remove the Sit prompt, its action and
+  key binding for them. Preserve mobile prompts, unrelated actions,
+  table and booth rules and controls for seated players. Report any
+  places that cannot be entered on foot.
+- **Item 108.** Close the partition between conservatory and salon
+  in oak, including the short glazed return. Retire the automatic
+  door and its hardware, markers and threshold. Keep the passage
+  around the end, the dining doors and the exterior window coverage.
+- **Locks for the follow-up.** Lock the fixed study deck, guard,
+  supports and architectural trim, wall panels, wet-edge courses
+  and recessed housings. The free library screens, furniture, art,
+  movable leaves, lamps, service cupboards, controls and accessories
+  stay editable. Preserve the lock status of retained parts.
 
 ## Brief 91, GUST construction (28 December 2026)
 

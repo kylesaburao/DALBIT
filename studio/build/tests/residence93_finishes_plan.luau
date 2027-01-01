@@ -77,6 +77,7 @@ local function insert(path: Path, name: string)
 	end
 end
 insert(l.Hall, "retained hall")
+insert(Cut.rect(Floors.rect(52, -10.3, 57, -10.1)), "salon sole plate")
 for _, basin in Structure.basins do
 	local rim = Structure.rim(basin)
 	insert(Cut.rect(Floors.rect(rim[1], rim[2], rim[3], rim[4])), "coping")
@@ -237,7 +238,9 @@ at("MusicCarpet2", G.carpet, 7, -40)
 at("Daybed1", G.grill, -53, -35)
 at("Daybed2", G.grill, -48, -35)
 at("Garden", G.stone, 54, 5)
-at("Fern", S.Paver, -57, 31)
+at(Ground.names.fern, S.Oak, -57, 31)
+at(Ground.names.fern, S.Oak, -55.25, 38.4)
+at(Ground.names.fern, S.Border, -60, Plan.rooms.Fern.v0 + Floors.stave / 2)
 at("PoolDeck", G.spa, -48, -32)
 for _, name in { "Bath01", "Bath02", "Bath03", "Bath04", "BathPrimary", "ArrivalWC", "DailyWC", "SpaWC", "BarWC" } do
 	local mosaic, stone = false, false

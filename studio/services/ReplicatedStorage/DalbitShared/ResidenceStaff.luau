@@ -1,0 +1,164 @@
+--!strict
+-- Apartment staff drawing in upper GUST metres. The boot datum faces +V
+-- at yaw zero. Both the fitted joinery and the travelling shells use it.
+-- Tests in studio/npc/tests/residence_robot.luau.
+local Plan = require("./Residence93Plan")
+local Structure = require("./Residence93StructurePlan")
+local Service = require("./ResidenceService")
+
+export type Pose = { u: number, v: number, yaw: number }
+export type Task = "Skim" | "Dust" | "Dial" | "Valve"
+export type Segment = { a: Pose, b: Pose, start: number, time: number, count: number, task: Task? }
+export type Round = { name: string, tool: Task, home: Pose, route: { Segment }, length: number, starts: { number } }
+
+local Staff = {
+	ShoulderX = 0.249, -- NARAE yoke to the working arm centre
+	Lane = 1.48, -- clockwise side of the walk, outside the vacuum runs
+	Contact = 0.139, -- from the waist axis to the back of the power terminal
+	Terminal = 1.244,
+	Width = 1.32,
+}
+local HALF = math.pi / 2
+local STRIDE, BEAT = 0.3, 0.36
+local function pose(u: number, v: number, yaw: number): Pose
+	return { u = u, v = v, yaw = yaw }
+end
+
+local function draw(name: string, tool: Task, home: Pose, starts: { number })
+	local route: { Segment } = {}
+	local round: Round = { name = name, tool = tool, home = home, route = route, length = 0, starts = starts }
+	local last = home
+	local function add(to: Pose, steps: number, time: number, task: Task?)
+		table.insert(route, { a = last, b = to, start = round.length, time = time, count = steps, task = task })
+		round.length += time
+		last = to
+	end
+	local function turn(yaw: number)
+		local d = yaw - last.yaw
+		d = math.atan2(math.sin(d), math.cos(d))
+		if math.abs(d) > 0.001 then
+			local steps = 2 * math.ceil(math.abs(d) / HALF * 2)
+			add(pose(last.u, last.v, last.yaw + d), steps, steps * BEAT * 0.8)
+		end
+	end
+	local function walk(u: number, v: number)
+		local length = math.sqrt((u - last.u) ^ 2 + (v - last.v) ^ 2)
+		local steps = 2 * math.ceil(length / (2 * STRIDE))
+		if steps > 0 then
+			add(pose(u, v, last.yaw), steps, steps * BEAT)
+		end
+	end
+	local function work(task: Task, seconds: number)
+		add(last, 0, seconds, task)
+	end
+	local function dock(): Round
+		turn(home.yaw)
+		walk(home.u, home.v)
+		for i, start in starts do
+			local limit = starts[i + 1] or Service.Cycle - Service.Quiet
+			assert(start + round.length < limit, "late service return " .. name)
+		end
+		return round
+	end
+	return walk, turn, work, dock
+end
+
+local function garden(): Round
+	local walk, turn, work, dock = draw("Gardener", "Skim", pose(45.6, 8.12, HALF), { 12, 181, 350 })
+	walk(44.28, 8.12)
+	walk(43.36, 7.96)
+	turn(math.pi)
+	for _, u in { 43.21, 42.61, 42.01, 41.41 } do
+		walk(u - Staff.ShoulderX, 7.96)
+		work("Skim", 10)
+	end
+	turn(-HALF)
+	walk(44.28, 8.12)
+	return dock()
+end
+
+local function plant(): Round
+	local walk, turn, work, dock = draw("Technician", "Dial", pose(-54.38, 2.12, HALF), { 90, 259, 408 })
+	local aisle = -56.95
+	walk(aisle, 2.12)
+	for _, v in { 1.89, -0.19, -2.27 } do
+		walk(aisle, v + Staff.ShoulderX)
+		work("Dial", 6)
+	end
+	local v = Structure.riser.v + 0.88
+	walk(aisle, v)
+	turn(math.pi)
+	for _, x in { -0.315, 0.315 } do
+		walk(Structure.riser.u + x - Staff.ShoulderX, v)
+		work("Valve", 5)
+	end
+	turn(0)
+	walk(Structure.riser.u, 2.12)
+	return dock()
+end
+
+-- Intersection of successive parallels to the finished circulation line.
+-- The mitre keeps the right-hand lane continuous through the chamfers.
+local function corners(): { Pose }
+	local ring = Plan.ring
+	local normals: { { number } } = {}
+	for i, a in ring do
+		local b = ring[i % #ring + 1]
+		local x, y = b[1] - a[1], b[2] - a[2]
+		local len = math.sqrt(x * x + y * y)
+		normals[i] = { y / len, -x / len }
+	end
+	local result: { Pose } = {}
+	for i, p in ring do
+		local a, b = normals[(i - 2) % #ring + 1], normals[i]
+		local d = Staff.Lane / (1 + a[1] * b[1] + a[2] * b[2])
+		result[i] = pose(p[1] + (a[1] + b[1]) * d, p[2] + (a[2] + b[2]) * d, math.atan2(b[2], b[1]))
+	end
+	return result
+end
+
+local function gallery(): Round
+	local home = pose(-24, 21.28, 0)
+	local walk, turn, work, dock = draw("Housekeeper", "Dust", home, { 38 })
+	local route = corners()
+	local north = route[1]
+	walk(home.u, north.v)
+	turn(north.yaw)
+	for _, x in { -12.86, -7.22, 6.05, 11.42 } do
+		local u = x - Staff.ShoulderX
+		walk(u, north.v)
+		turn(math.pi)
+		walk(u, 22.05)
+		work("Dust", 8)
+		walk(u, north.v)
+		turn(north.yaw)
+	end
+	for i = 2, #route + 1 do
+		local corner = route[(i - 1) % #route + 1]
+		walk(corner.u, corner.v)
+		turn(corner.yaw)
+	end
+	walk(home.u, north.v)
+	return dock()
+end
+
+Staff.rounds = table.freeze({ garden(), gallery(), plant() })
+
+-- Resolve from server time even after streaming out. At rest the foot and
+-- contact positions are identical to the endpoints of the two dock legs.
+function Staff.sample(round: Round, now: number): (Segment?, number)
+	local phase = Service.clock(now)
+	for _, start in round.starts do
+		local elapsed = phase - start
+		if elapsed >= 0 and elapsed < round.length then
+			for _, leg in round.route do
+				if elapsed < leg.start + leg.time then
+					return leg, (elapsed - leg.start) / leg.time
+				end
+			end
+		end
+	end
+	return nil, 0
+end
+
+return table.freeze(Staff)

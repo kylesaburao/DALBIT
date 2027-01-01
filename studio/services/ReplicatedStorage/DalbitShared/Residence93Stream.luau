@@ -48,15 +48,15 @@ local function stream(owner: Scope.Scope, tag: string, bind: Bind)
 	end
 end
 
--- A streamed grip can arrive ahead of its target. Only controls with
--- local circuits are operable without a loaded target.
+-- A room circuit has no individual target. A streamed grip for a single
+-- fitting must wait for its target before it can take focus.
 local function available(point: Attachment, body: Model, origin: Vector3, delta: Vector3): boolean
 	local button = point.Parent
 	if button == nil or not active(button) then
 		return false
 	end
 	local kind = button:GetAttribute(A.Kind)
-	if type(kind) == "string" and Rules.Kinds.control[kind] ~= nil then
+	if kind == N.RoomSheers or (type(kind) == "string" and Rules.Kinds.control[kind] ~= nil) then
 		return Sight.clear(body, origin, delta, button, nil)
 	end
 	local ref = button:FindFirstChild(N.Ref.Target)

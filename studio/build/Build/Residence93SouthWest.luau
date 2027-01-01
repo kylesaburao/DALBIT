@@ -82,8 +82,11 @@ local function lining(m: Instance, v0: number, v1: number)
 	N.Kit.light(exit, "Trough")
 end
 
-local function recliner(parent: Instance, u: number, v: number, side: number)
-	local m = N.model(parent, "Recliner")
+local CHAIR, TIER = "Recliner", "ScreeningTier"
+local REAR, PITCH = -36.74, 3.8
+local STEPS, RISE, RUN = 7, 0.186, 0.235
+local function recliner(parent: Instance, u: number, v: number, side: number, elevation: number)
+	local m = N.model(parent, CHAIR)
 	local t = A.at(m, u, v, 180)
 	local h = Fit.seatTop + 0.092
 	local w = 1.278
@@ -145,30 +148,71 @@ local function recliner(parent: Instance, u: number, v: number, side: number)
 	x, y = t.point(side * 0.552, 0.208)
 	Form.bowl(m, "DrinksWell", x, y, 0.142, 0.142, 0.596, 0.709, 180, 0.071, 0.008, P.Hood, TRIM)
 	Form.rim(m, "CupRing", x, y, 0.156, 0.156, 0.709, 0.724, 180, 0.078, 0.015, P.Brass, TRIM)
+	if elevation > 0 then
+		local lift = CFrame.new(0, elevation / M, 0)
+		for _, p in m:GetChildren() do
+			if p:IsA("BasePart") then
+				p.CFrame = lift * p.CFrame
+			end
+		end
+	end
 	return seat
+end
+
+local function row(parent: Instance, v: number, elevation: number)
+	for _, s in BOTH do
+		local centre = AXIS + s * 1.322
+		local left = recliner(parent, centre + 0.652, v, -1, elevation)
+		local right = recliner(parent, centre - 0.652, v, 1, elevation)
+		R.pair(left, right, R.Pose.Recline)
+	end
+end
+
+-- A full-width stepped aisle is open on both sides. Each tread is a
+-- walkable block. Brass and the shadow strip are flush furniture trim.
+local function rear(parent: Instance)
+	local tier = N.model(parent, TIER)
+	local crest, width = REAR - 1.36, 5.32
+	for i = 1, STEPS do
+		local start = crest - (STEPS - i) * RUN
+		local finish = if i == STEPS then REAR + 1 else start + RUN
+		local top = i * RISE
+		N.box(tier, "Tread", AXIS - width / 2, start, 0, AXIS + width / 2, finish, top, P.Walnut)
+		N.boxAt(tier, "Nosing", AXIS, start + 0.024, top + 0.002, width, 0.018, 0.004, 0, P.Brass, TRIM)
+		N.boxAt(tier, "Reveal", AXIS, start - 0.003, top - 0.039, width, 0.006, 0.026, 0, P.Fin, TRIM)
+	end
+	row(parent, REAR, STEPS * RISE)
+end
+
+local SCREEN_V, CASING, HEAD = -43.98, 6.32, N.Kit.Residence.ViewHead
+local function switch(m: Instance, i: number)
+	local u, v = A.at(m, EAST - 0.027, -38.84, 90).point(i * 0.176, 0.04)
+	return N.cf(u, v, 1.14, 90)
+end
+
+local function screenKey(m: Instance, name: string, i: number)
+	return Fit.face(m, name, switch(m, i), 0.134, 0.132, 0.026, 0.031, P.Brass)
+end
+
+-- Keep the complete image at its original aspect ratio under the fixed
+-- pelmet. The lower edge clears occupied front seats from both postures.
+local function projection(m: Instance)
+	local height = HEAD - 0.84
+	local width = height * CASING / 2.868
+	local screen =
+		N.boxAt(m, "ProjectionSurface", AXIS, SCREEN_V, HEAD - height / 2, width, 0.041, height, 0, P.Ceramic, TRIM)
+	R.slide(screenKey(m, "Roll", 1), screen, R.Slide.Screen, Vector3.new(0, screen.Size.Y, 0))
+	R.device(screenKey(m, "Show", 0), screen, R.Device.Cinema, CIN)
 end
 
 local function screens(parent: Instance)
 	local m = N.model(parent, "Projection")
-	-- Each roller keeps its head fixed and compresses the sheet vertically.
-	local t = A.at(m, EAST - 0.027, -38.84, 90)
 	Fit.face(m, "Remote", N.cf(EAST - 0.027, -38.84, 1.14, 90), 0.56, 0.28, 0.054, 0.044, P.Lacquer)
-	local function key(name: string, i: number)
-		local u, v = t.point(i * 0.176, 0.04)
-		local cf = N.cf(u, v, 1.14, 90)
-		Fit.bezel(m, "SwitchBead", cf, 0.149, 0.147, 0.021, 0.037, 0.009, P.Fin)
-		return Fit.face(m, name, cf, 0.134, 0.132, 0.026, 0.031, P.Brass)
+	for i = -1, 1 do
+		Fit.bezel(m, "SwitchBead", switch(m, i), 0.149, 0.147, 0.021, 0.037, 0.009, P.Fin)
 	end
-	local function roller(
-		name: string,
-		button: BasePart,
-		kind: R.Slide,
-		v: number,
-		z: number,
-		w: number,
-		stock: N.Finish
-	)
-		local head = N.Kit.Residence.ViewHead
+	local function roller(v: number, w: number)
+		local head = HEAD
 		local r = math.min(0.068, (TOP - head) / 2)
 		local mid = head + r
 		N.tube(m, "Roller", AXIS - w / 2, v, mid, AXIS + w / 2, v, mid, r, P.Fin, TRIM)
@@ -177,14 +221,15 @@ local function screens(parent: Instance)
 			local a = AXIS + s * w / 2
 			N.tube(m, "Cap", a, v, mid, a + s * 0.03, v, mid, r, P.Brass, TRIM)
 		end
-		local panel = N.boxAt(m, name, AXIS, v, (head + z) / 2, w, 0.041, head - z, 0, stock, TRIM)
-		R.slide(button, panel, kind, Vector3.new(0, panel.Size.Y, 0))
-		return panel
 	end
-	roller("Blackout", key("Shade", -1), R.Slide.Blackout, -Plan.faceV + 0.14, Fit.floor, 8.34, P.Black)
-	local v = -43.98
-	local screen = roller("ProjectionSurface", key("Roll", 1), R.Slide.Screen, v, 0.432, 6.32, P.Ceramic)
-	R.device(key("Show", 0), screen, R.Device.Cinema, CIN)
+	local window, span = -Plan.faceV + 0.14, 8.34
+	roller(window, span)
+	local panel =
+		N.boxAt(m, "Blackout", AXIS, window, (HEAD + Fit.floor) / 2, span, 0.041, HEAD - Fit.floor, 0, P.Black, TRIM)
+	R.slide(screenKey(m, "Shade", -1), panel, R.Slide.Blackout, Vector3.new(0, panel.Size.Y, 0))
+	local v = SCREEN_V
+	roller(v, CASING)
+	projection(m)
 	for _, s in BOTH do
 		local x = AXIS + s * 3.73
 		Form.rounded(m, "Isolation", x, v, 0.749, 0.74, 0, 0.106, 0, 0.107, P.Fin)
@@ -238,14 +283,8 @@ local function cinema(parent: Instance)
 			end
 		end
 	end
-	for _, row in { -36.74, -36.74 - 3.8 } do
-		for _, s in BOTH do
-			local centre = AXIS + s * 1.322
-			local left = recliner(parent, centre + 0.652, row, -1)
-			local right = recliner(parent, centre - 0.652, row, 1)
-			R.pair(left, right, R.Pose.Recline)
-		end
-	end
+	rear(parent)
+	row(parent, REAR - PITCH, 0)
 	Fit.panel(parent, CIN, EAST - 0.014, -39.52, 90)
 	screens(parent)
 end
@@ -396,4 +435,14 @@ local function records(parent: Instance)
 	Fit.panel(parent, REC, Plan.rooms.Bar.u0 - Plan.typical / 2 - 0.014, -33.4, 90)
 end
 
-return table.freeze({ cinema = cinema, karaoke = karaoke, powder = powder, records = records })
+return table.freeze({
+	cinema = cinema,
+	karaoke = karaoke,
+	powder = powder,
+	records = records,
+	rear = rear,
+	projection = projection,
+	chair = CHAIR,
+	tier = TIER,
+	divide = REAR - PITCH / 2,
+})

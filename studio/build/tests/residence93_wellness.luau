@@ -244,8 +244,61 @@ local function checkGym()
 	end
 end
 
+local function checkFurniture(spa: Instance)
+	local pieces, seats, links = 0, 0, 0
+	local settings: { [string]: boolean } = { Chair = true, Bench = true, Sofa = true, Daybed = true }
+	local towels: { [string]: boolean } = { Roll = true, Selvedge = true, Hem = true, Fold = true, Curl = true }
+	for _, home in { unique(spa, "SpaArrival"), unique(spa, "TeaCourt"), unique(spa, "EveningTea"), spa } do
+		for _, item in home:GetChildren() do
+			if not settings[item.Name] then
+				continue
+			end
+			pieces += 1
+			local slats = 0
+			for _, p in item:GetChildren() do
+				if not p:IsA("BasePart") then
+					continue
+				end
+				if p.Name == "DeckSlat" or p.Name == "BackSlat" then
+					assert(p:IsA("UnionOperation") and p.Color == N.P.Oak[2], "eased oak slats")
+					slats += 1
+				elseif p:IsA("Seat") then
+					assert(p.Material == N.P.CognacLeather[1] and p:HasTag(tag.Seat), "leather seat")
+					if p:FindFirstChild(ref.Partner) then
+						local peer = target(p, ref.Partner)
+						assert(peer.Parent == item and target(peer, ref.Partner) == p, "paired within frame")
+						links += 1
+					end
+					if item.Name == "Daybed" then
+						assert(p:GetAttribute(attr.LongPad) == 0, "flat leg rest")
+					else
+						assert(p:GetAttribute(attr.Kind) == Names.Pose.Sit, "sitting pose")
+					end
+					seats += 1
+				else
+					assert(towels[p.Name] or p.Material ~= N.P.OatmealLinen[1], "dry seating textile " .. p.Name)
+				end
+			end
+			assert(slats >= 4 and count(item, "Throw") == 0, item.Name .. " deck")
+			if item.Name == "Sofa" or item.Name == "Chair" then
+				assert(count(item, "BackSlat") >= 3, "open wooden backs")
+			end
+		end
+	end
+	assert(pieces == 8 and seats == 17 and links == 14, "pool seating inventory")
+end
+
 local function checkDeck()
 	local spa = unique(root, room.Spa)
+	checkFurniture(spa)
+	local shoe = unique(spa, "Footwear")
+	local seat = part(shoe, "Seat")
+	assert(tagged(shoe, tag.Seat, Names.Pose.Sit) == 1 and count(shoe, "ShoeSlat") == 9, "shoe bench")
+	local _, seatV = position(seat)
+	near(origin:ToObjectSpace(seat.CFrame).LookVector.Z, 1)
+	local toe = seatV - Kit.Plan.AVATAR_H * scale / 3
+	assert(toe - Structure.rim(Structure.basins.lap)[4] >= 2, "occupied footwear bench aisle")
+	profiles(unique(spa, "UsedTowels"), { Liner = 1, Mouth = 1, Gather = 3, Drape = 2 })
 	assert(count(spa, "Daybed") == 2, "paired daybed count")
 	local centres: { number } = {}
 	for _, m in spa:GetDescendants() do
@@ -433,6 +486,7 @@ end
 local parts, seats, lights = 0, 0, 0
 local panels: { [string]: number } = {}
 local nearest = math.huge
+local bays = unique(root, "ChangingBays")
 for _, piece in root:GetDescendants() do
 	if piece:IsA("BasePart") then
 		local p = piece
@@ -473,7 +527,12 @@ for _, piece in root:GetDescendants() do
 			clear(-51.77, -37.06, -49.61, -33.26)
 			clear(-49.7, -20.27, -47.90, -17.38)
 			clear(-45.82, -22.65, -44.02, -18.6)
-			clear(-52, -26.85, -41, -23.91)
+			if p:IsDescendantOf(bays) then
+				clear(-52, -26.85, -41, -24.85)
+				clear(-50.20, -26.85, -48.80, -23.80)
+			else
+				clear(-52, -26.85, -41, -23.91)
+			end
 			clear(-39.55, -23.8, -37.24, -5)
 			clear(-37.7, -33.12, -28, -31.15)
 		end

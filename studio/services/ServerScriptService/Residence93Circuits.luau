@@ -30,6 +30,7 @@ local CYCLE = table.freeze({
 
 type Switch = Shared.Device | Shared.Deck
 type Controls = { [ProximityPrompt]: Switch }
+type Blackouts = { [Instance]: () -> () }
 type Output = { kind: Shared.Device, state: Shared.DeviceState, controls: Controls, timer: thread? }
 type Room = {
 	state: Shared.RoomState,
@@ -37,18 +38,23 @@ type Room = {
 	ambience: { Instance },
 	controls: { [ProximityPrompt]: Shared.Control },
 	outputs: { [BasePart]: Output },
+	sheers: { [Instance]: () -> () },
+	groupKey: ProximityPrompt?,
 }
 export type Circuits = {
 	room: (key: string) -> Room,
+	blackouts: Blackouts,
 	switch: (room: Room, kind: Shared.Control, button: BasePart, prompt: ProximityPrompt) -> (Player) -> (),
 	output: (room: Room, target: BasePart, kind: Switch, prompt: ProximityPrompt) -> (Player) -> (),
 	start: () -> (),
 }
 
-local function apply(room: Room)
-	for _, lamp in room.lamps do
-		lamp:SetAttribute(A.Level, room.state.manual)
-		lamp:SetAttribute(A.Scene, room.state.scene)
+local function apply(room: Room, audioOnly: boolean?)
+	if not audioOnly then
+		for _, lamp in room.lamps do
+			lamp:SetAttribute(A.Level, room.state.manual)
+			lamp:SetAttribute(A.Scene, room.state.scene)
+		end
 	end
 	for _, source in room.ambience do
 		source:SetAttribute(A.Volume, room.state.volume)
@@ -76,6 +82,14 @@ end
 
 local function publish(target: BasePart, device: Output)
 	local s = device.state
+	if device.kind == D.TV and target:HasTag(N.Tag.Fabric) then
+		local value = target:GetAttribute(A.Stroke)
+		local stamp = if type(value) == "number" then value else 0
+		if s.active ~= (stamp > 0) then
+			stamp = Rules.reverse(stamp, workspace:GetServerTimeNow(), Rules.TV_SECONDS)
+		end
+		target:SetAttribute(A.Stroke, stamp)
+	end
 	if MEDIA[device.kind] == true then
 		target:SetAttribute(A.Gain, s.gain)
 		target:SetAttribute(A.Synced, s.synced)
@@ -130,7 +144,104 @@ local function partner(room: Room, device: Output): number?
 end
 
 local function make(key: string): Room
-	return { state = Rules.room(key), lamps = {}, ambience = {}, controls = {}, outputs = {} }
+	return { state = Rules.room(key), lamps = {}, ambience = {}, controls = {}, outputs = {}, sheers = {} }
+end
+
+-- A mixed room closes on the first press. Use each motor's current
+-- destination, so an interrupted stroke reverses from the visible pose.
+local function allClosed(room: Room): boolean
+	for sheet in room.sheers do
+		if sheet:GetAttribute(A.Stroke) <= 0 then
+			return false
+		end
+	end
+	return true
+end
+
+local function describe(room: Room)
+	if room.groupKey then
+		room.groupKey.ActionText = if allClosed(room) then "OPEN ALL" else "CLOSE ALL"
+	end
+end
+
+local function sheer(room: Room, sheet: Instance, move: () -> ()): () -> ()
+	assert(not room.sheers[sheet], "Residence93: duplicate sheer")
+	room.sheers[sheet] = move
+	describe(room)
+	return function()
+		move()
+		describe(room)
+	end
+end
+
+local function roomSheers(room: Room, prompt: ProximityPrompt): () -> ()
+	assert(not room.groupKey, "Residence93: duplicate room sheer key")
+	room.groupKey = prompt
+	prompt.ObjectText = "SHEERS"
+	describe(room)
+	return function()
+		local close = not allClosed(room)
+		for sheet, move in room.sheers do
+			if (sheet:GetAttribute(A.Stroke) > 0) ~= close then
+				move()
+			end
+		end
+		describe(room)
+	end
+end
+
+-- The shared key recalls the settings at activation, including a TV
+-- already playing or a blackout already closing. Reuse each real switch
+-- so a reversal always starts at the current position, even mid-stroke.
+local function movie(circuits: Circuits, panel: BasePart, prompt: ProximityPrompt): () -> ()
+	local room = circuits.room(N.Room.Primary)
+	local device = assert(room.outputs[panel], "Residence93: unregistered OLED")
+	assert(device.kind == D.TV and panel:HasTag(N.Tag.Fabric), "Residence93: missing OLED")
+	local unit = assert(panel.Parent, "Residence93: detached OLED")
+	local chamber = assert(unit.Parent, "Residence93: detached bedroom")
+	local bed = assert(chamber:FindFirstChild(N.Bed), "Residence93: missing bed")
+	local lamps: { [Instance]: { level: number?, scene: string } } = {}
+	local curtains: { [Instance]: boolean } = {}
+	local power: boolean? = nil
+	local night = Rules.level(N.Lighting.Scene.Night, nil, 1)
+	prompt.ActionText = "CINEMA ON"
+	return function()
+		local prior = power
+		if prior == nil then
+			power = device.state.active
+			for _, lamp in room.lamps do
+				if lamp:IsDescendantOf(bed) then
+					local value, scene = lamp:GetAttribute(A.Level), lamp:GetAttribute(A.Scene)
+					local level = if type(value) == "number" then value else nil
+					assert(type(scene) == "string", "Residence93: uninitialised bedside lamp")
+					lamps[lamp] = { level = level, scene = scene }
+					lamp:SetAttribute(A.Level, math.min(night, Rules.level(scene, level, 1) / 2))
+				end
+			end
+			for blind in circuits.blackouts do
+				if blind:IsDescendantOf(chamber) then
+					curtains[blind] = blind:GetAttribute(A.Stroke) > 0
+				end
+			end
+			prompt.ActionText = "CINEMA OFF"
+		else
+			for lamp, state in lamps do
+				lamp:SetAttribute(A.Level, state.level)
+				lamp:SetAttribute(A.Scene, state.scene)
+			end
+			power = nil
+			prompt.ActionText = "CINEMA ON"
+		end
+		for blind, wasClosed in curtains do
+			if (blind:GetAttribute(A.Stroke) > 0) ~= (prior == nil or wasClosed) then
+				circuits.blackouts[blind]()
+			end
+		end
+		if device.state.active ~= (prior == nil or prior) then
+			Rules.press(device.state, device.kind, workspace:GetServerTimeNow(), nil)
+			send(room, panel, device)
+		end
+	end
 end
 
 local function new(scope: Shared.Lifetime): Circuits
@@ -152,7 +263,7 @@ local function new(scope: Shared.Lifetime): Circuits
 		end
 		return function()
 			Rules.control(group.state, kind)
-			apply(group)
+			apply(group, kind == C.Volume)
 			if group == master then
 				for _, each in rooms do
 					Rules.select(each.state, master.state.scene)
@@ -185,7 +296,7 @@ local function new(scope: Shared.Lifetime): Circuits
 			end
 		end
 	end)
-	return { room = room, switch = switch, output = output, start = start }
+	return { room = room, switch = switch, output = output, start = start, blackouts = {} }
 end
 
 local function register(circuits: Circuits, inst: Instance, key: string)
@@ -206,4 +317,4 @@ local function register(circuits: Circuits, inst: Instance, key: string)
 	end
 end
 
-return table.freeze({ new = new, register = register })
+return table.freeze({ new = new, register = register, movie = movie, sheer = sheer, group = roomSheers })

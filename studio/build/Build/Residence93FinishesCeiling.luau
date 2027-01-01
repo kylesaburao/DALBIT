@@ -40,6 +40,10 @@ export type Schedule = { panels: { Panel }, lights: { Light } }
 
 -- Coordinates in clear lanes between piers, speaker cones, screen tracks
 -- and pendant cords. A length and yaw denote a shielded linear cove.
+local STUDY_COVES: { Station } = table.freeze({
+	table.freeze({ 0, Structure.desk.v - Structure.desk.row, 6 }),
+	table.freeze({ 0, Structure.desk.v + Structure.desk.row, 5 }),
+})
 local BAYS: { [string]: { Station } } = table.freeze({
 	[C.Suite01] = { { -59, 9 }, { -55, 13.8 }, { -49.5, 14 }, { -60.5, 11, 6, 90 } },
 	[C.Suite02] = { { -59, 26 }, { -55, 21 }, { -49.5, 21 }, { -60.5, 24, 6, 90 }, { -57, 32, 4 }, { -55.8, 38 } },
@@ -86,8 +90,8 @@ local BAYS: { [string]: { Station } } = table.freeze({
 		{ 16, 30 },
 		{ 16, 43 },
 		{ 11.7, 41 },
-		{ -5, 35, 6 },
-		{ 3.4, 35, 5 },
+		STUDY_COVES[1],
+		STUDY_COVES[2],
 		{ -6, 38.5 },
 		{ 0, 38.5 },
 		{ 6, 38.5 },
@@ -476,4 +480,4 @@ local function make(l: Layout.Layout, lining: number, gap: number): Schedule
 	return { panels = panels(l, lining, gap), lights = lights }
 end
 
-return table.freeze({ make = make, height = height, radius = RADIUS, stock = STOCK })
+return table.freeze({ make = make, height = height, radius = RADIUS, stock = STOCK, studyCoves = STUDY_COVES })

@@ -1,25 +1,35 @@
 --!strict
--- Atomic residence doors are anchored and noncolliding. One client scan
+-- Atomic residence doors have anchored leaves. One client scan
 -- considers every streamed player, including the local avatar immediately.
--- Only moving portals render, with no server writes or replicated strokes.
+-- Only moving portals render. Private doors receive the signed time of
+-- an intentional stroke. Shared openings respond directly to approach.
+-- The local listener's wake range also prepares that portal's 3D effects.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Door = require("./ResidenceDoor")
+local Audio = require("./ResidenceDoorAudio")
+local SayOnce = require("./SayOnce")
 local Scope = require("./Scope")
 
 type Leaf = { model: Model, closed: CFrame, shift: Vector3 }
 type Portal = {
+	manual: Model?,
+	command: number?,
+	sensor: BasePart,
 	frame: CFrame,
 	halfWidth: number,
 	halfHeight: number,
 	wakeRadius: number,
 	leaves: { Leaf },
+	tracks: number,
+	audio: Audio.Channel?,
 	state: Door.State,
 	last: number?,
 }
 
 local owner = Scope.new()
+local say = SayOnce.new(warn)
 local portals: { [Instance]: Portal } = {}
 local minY, maxY = math.huge, -math.huge
 local boundsDirty = true
@@ -34,12 +44,16 @@ local function read(model: Model): Portal?
 	end
 	local frame = sensor.CFrame
 	local leaves: { Leaf } = {}
+	local left = 0
 	for _, child in model:GetChildren() do
 		if child:IsA("Model") then
 			local travel = child:GetAttribute(Door.Travel)
 			local closed = child:GetAttribute(Door.Closed)
 			if child.PrimaryPart == nil or type(travel) ~= "number" or typeof(closed) ~= "CFrame" then
 				return nil
+			end
+			if travel < 0 then
+				left += 1
 			end
 			table.insert(leaves, { model = child, closed = frame * closed, shift = frame.RightVector * travel })
 		end
@@ -49,13 +63,24 @@ local function read(model: Model): Portal?
 	end
 	local halfWidth = sensor.Size.X / 2
 	return {
+		manual = if Door.Private[model.Name] ~= nil then model else nil,
+		sensor = sensor,
 		frame = frame,
 		halfWidth = halfWidth,
 		halfHeight = sensor.Size.Y / 2,
 		wakeRadius = Door.Wake + halfWidth,
 		leaves = leaves,
+		-- Multiple leaves entering the same pocket telescope together.
+		tracks = math.max(left, #leaves - left),
 		state = Door.new(),
 	}
+end
+
+local function quiet(p: Portal)
+	if p.audio ~= nil then
+		p.audio.destroy()
+		p.audio = nil
+	end
 end
 
 local function pose(p: Portal, fraction: number)
@@ -67,9 +92,15 @@ local function pose(p: Portal, fraction: number)
 	end
 end
 
-local function update(p: Portal, now: number)
+local function update(p: Portal, now: number, listener: Vector3?)
 	local fraction, active = Door.pose(p.state, now)
 	pose(p, fraction)
+	if p.audio ~= nil and listener ~= nil then
+		p.audio.sample(listener, fraction, active or moving[p] ~= nil)
+	end
+	if p.audio ~= nil and (active or moving[p] ~= nil) then
+		p.audio.update(fraction, p.state.target, active, now)
+	end
 	if active then
 		moving[p] = true
 	else
@@ -99,12 +130,18 @@ end
 local positions: { Vector3 } = {}
 local velocities: { Vector3 } = {}
 
-local function contact(p: Portal): (number?, boolean)
+local function contact(p: Portal, listener: number?): (number?, boolean, boolean)
 	local earliest: number? = nil
-	local near = false
+	local near, localNear = false, false
 	for i, position in positions do
 		if (position - p.frame.Position).Magnitude <= p.wakeRadius then
 			near = true
+			if i == listener then
+				localNear = true
+			end
+			if p.manual ~= nil then
+				continue
+			end
 			local x = p.frame:PointToObjectSpace(position)
 			local v = p.frame:VectorToObjectSpace(velocities[i])
 			local eta = Door.approach(p.halfWidth, p.halfHeight, x.X, x.Y, x.Z, v.X, v.Z)
@@ -113,7 +150,7 @@ local function contact(p: Portal): (number?, boolean)
 			end
 		end
 	end
-	return earliest, near
+	return earliest, near, localNear
 end
 
 local function scan()
@@ -131,6 +168,7 @@ local function scan()
 	end
 	table.clear(positions)
 	table.clear(velocities)
+	local listener: number? = nil
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = if character ~= nil then character.PrimaryPart else nil
@@ -139,15 +177,31 @@ local function scan()
 			if position.Y >= minY and position.Y <= maxY then
 				table.insert(positions, position)
 				table.insert(velocities, root.AssemblyLinearVelocity)
+				if player == Players.LocalPlayer then
+					listener = #positions
+				end
 			end
 		end
 	end
 	local now = os.clock()
 	local interval = Door.IdleScan
 	for _, p in portals do
-		local eta, near = contact(p)
-		Door.step(p.state, now, eta)
-		update(p, now)
+		local eta, near, localNear = contact(p, listener)
+		if not localNear then
+			quiet(p)
+		elseif p.audio == nil then
+			p.audio = Audio.new(p.sensor, #p.leaves, p.tracks, now, say)
+		end
+		if p.manual ~= nil then
+			local command = p.manual:GetAttribute(Door.Command)
+			if type(command) == "number" and p.command ~= command then
+				p.command = command
+				Door.follow(p.state, command, workspace:GetServerTimeNow(), now)
+			end
+		else
+			Door.step(p.state, now, eta)
+		end
+		update(p, now, if listener then positions[listener] else nil)
 		if near or p.state.target ~= 0 then
 			interval = Door.Scan
 		end
@@ -186,6 +240,7 @@ local function remove(inst: Instance)
 		portals[inst] = nil
 		boundsDirty = true
 		moving[p] = nil
+		quiet(p)
 		if inst:IsDescendantOf(workspace) then
 			pose(p, 0)
 		end

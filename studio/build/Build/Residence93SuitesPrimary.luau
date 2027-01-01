@@ -1,8 +1,11 @@
 --!strict
--- Furnishing 06. The diagonal bed and north window library share the hearth,
--- the bar stays downstairs. The retreat looks east over the sitting room.
+-- Furnishing 06. The rollable TV faces the diagonal bed. The fire faces
+-- the window sofa. The retreat looks east over the sitting room.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture").fitted
+local Reel = require("./Residence93Reel")
+local Tag = require("./Residence93Names").Tag
+local Furniture = require("./ResidenceFurniture")
+local F = Furniture.fitted
 local R = require("./Residence93")
 local Plan = require("./Residence93Plan")
 local Floor = require("./ResidenceFloorsPlan").top
@@ -21,9 +24,16 @@ local P, ROOM, WET = N.P, R.Room.Primary, R.Room.PrimaryBath
 local B, D, SIDES = A.board, A.trim, A.sides
 local Space = Plan.rooms
 local HALF = Plan.typical / 2
+local BED = table.freeze({ u = 51.6, v = 35.8, yaw = -45, depth = 2.98 })
+local SOFA = table.freeze({ u = 46.7, v = 42.56 })
 local SCHEME: S.Scheme =
 	table.freeze({ room = ROOM, wood = P.Oak, cloth = P.OatmealLinen, accent = S.woven(P.CognacLeather) })
 local NAME = table.freeze({
+	chamber = "Bedchamber",
+	hearth = "LinearHearth",
+	back = "Back",
+	ember = "Coals",
+	key = "Ignition",
 	top = "StoneCap",
 	slat = "Fin",
 	lamp = "Glow",
@@ -32,20 +42,25 @@ local NAME = table.freeze({
 })
 
 local function hearth(parent: Instance)
-	local m = N.model(parent, "LinearHearth")
-	local t = A.at(m, 46.7, 35.8, -90)
+	-- Reserve D4 to the west, the dressing passage behind the fire and
+	-- the turn at the bedside drawer. Aim the centreline through the sofa.
+	local m = N.model(parent, NAME.hearth)
+	local u, v = 47.135, 33.82
+	local t = A.at(m, u, v, math.deg(math.atan2(u - SOFA.u, SOFA.v - v)))
 	local p = t.panel
-	local w, d = 3.6, 0.596
+	local w, d = 2.31, 0.596
 	p("Recess", 0, 0, w - 0.12, d - 0.12, Floor, 0.089, P.BlackStone)
 	Fit.pad(t, "Stone", 0, 0, w, d, 0.089, 0.309, 0.053, P.Stone)
 	p("Firebox", 0, 0, w - 0.08, d - 0.036, 0.309, 0.394, P.Grate)
-	p("Back", 0, -0.23, w, 0.136, 0.309, 2.62, P.Walnut)
+	p(NAME.back, 0, -0.23, w, 0.136, 0.309, 2.62, P.Walnut)
 	for _, side in SIDES do
 		p(NAME.jamb, side * (w / 2 - 0.102), 0.054, 0.204, d - 0.164, 0.394, 1.054, P.BlackStone)
 	end
-	local ember = p("Coals", 0, 0.022, 2.916, 0.296, 0.394, 0.422, P.Ember, D)
-	for i = 1, 25 do
-		local dx = (i - 13) * 0.113
+	local bed = w - 0.684
+	local ember = p(NAME.ember, 0, 0.022, bed, 0.296, 0.394, 0.422, P.Ember, D)
+	local stones = math.floor(bed / 0.113)
+	for i = 1, stones do
+		local dx = bed * ((i - 0.5) / stones - 0.5)
 		local size = 0.083 + (i % 3) * 0.013
 		local pebble = p("Pebble", dx, 0.023 + (i % 2 - 0.5) * 0.119, size, size, 0.416, 0.416 + size, P.BlackStone, D)
 		assert(pebble:IsA("Part"))
@@ -56,17 +71,138 @@ local function hearth(parent: Instance)
 	p("Lintel", 0, 0.054, w, d - 0.164, 1.054, 1.194, P.BlackStone)
 	p("Mantel", 0, 0.054, w, d - 0.164, 1.194, 2.62, P.Walnut)
 	Fit.pad(t, NAME.top, 0, 0, w, d, 2.62, 2.665, 0.046, P.Stone)
-	local key = Fit.face(t, "Ignition", 1.696, 0.277, 0.127, 0.014, 0.882, 0.969, 0.032, P.Brass)
+	local key = Fit.face(t, NAME.key, w / 2 - 0.104, 0.277, 0.127, 0.014, 0.882, 0.969, 0.032, P.Brass)
 	R.device(key, ember, R.Device.Fire, ROOM)
-	local tv = p("GalleryDisplay", 0, 0.291, 2.164, 0.042, 1.292, 2.509, P.Lacquer, D)
-	Fit.face(t, "MediaFrame", 0, 0.291, 2.226, 0.042, 1.261, 2.54, 0.043, P.Fin, 0.027)
-	local on = p("Power", 1.294, 0.284, 0.084, 0.028, 1.368, 1.443, P.Brass, D)
-	R.device(on, tv, R.Device.TV, ROOM)
+	return m
+end
+
+local M, OLED = N.MetresPerStud, Reel.name
+local GUIDE = Reel.guide
+local SPAN = Reel.width + 2 * GUIDE
+local TRIM: N.Options = table.freeze({ decor = true, CastShadow = false })
+
+-- The top plate bears on the finished ceiling. A full-depth cheek on
+-- either end captures the travelling axle. The bar fills the feed slot.
+local function cassette(t: A.Frame, bottom: number, top: number)
+	local p = t.panel
+	local skin, nose, tail = 0.02, 0.46, 0.07
+	local depth, centre = nose + tail, (nose - tail) / 2
+	local width = SPAN + 2 * skin
+	local slot = 0.04
+	p(OLED.mount, 0, centre, width + 2 * B, depth, top - skin, top, P.Fin, D)
+	local cap = top - skin
+	p("FrontFascia", 0, nose - skin / 2, width, skin, bottom, cap, P.Oak, D)
+	p("RearFascia", 0, skin / 2 - tail, width, skin, bottom, cap, P.Oak, D)
+	local function lip(a: number, b: number)
+		p("FeedLip", 0, (a + b) / 2, width, b - a, bottom, bottom + skin, P.Fin, D)
+	end
+	lip(skin - tail, -slot)
+	lip(slot, nose - skin)
+	for _, side in SIDES do
+		local x = side * (width + B) / 2
+		p("Bearing", x, centre, B, depth, bottom, cap, P.Walnut, D)
+		local a, b = t.point(x + side * B / 2, centre)
+		local c, e = t.point(x + side * (B / 2 + skin / 2), centre)
+		N.tube(t.model, "AxleCover", a, b, (bottom + cap) / 2, c, e, (bottom + cap) / 2, 0.09, P.Brass, D)
+		p("FeedShoe", side * (SPAN + skin) / 2, 0, skin, 2 * slot, bottom, bottom + Reel.rail + Reel.pitch, P.Brass, D)
+	end
+end
+
+-- The inclined links fit inside the housing even with the picture wound
+-- all the way in. Each link has its own hinge. No seams cross the front.
+local function backing(m: Model, frame: CFrame)
+	local radius = Reel.radius(Reel.leader)
+	local axle = frame * CFrame.new(0, Reel.axis / M, Reel.spindle(radius) / M)
+	local drum = Form.place(m, OLED.axle, axle, SPAN + 2 * B, 2 * Reel.core, 2 * Reel.core, 0, P.Hood, TRIM)
+	assert(drum:IsA("Part"))
+	drum.Shape = Enum.PartType.Cylinder
+	for i = 1, Reel.count do
+		local y, z, turn = Reel.link(i, Reel.leader, radius)
+		local cf = frame * CFrame.new(0, y / M, z / M) * CFrame.Angles(turn, 0, 0)
+		-- Rolled knuckles meet along the pitch line. Both ends ride in
+		-- the side channels. Extrude one shared die along the axle.
+		Form.place(
+			m,
+			OLED.link .. i,
+			cf * CFrame.Angles(0, 0, Reel.extrusion),
+			Reel.pitch,
+			Reel.back,
+			Reel.width + 2 * Reel.tongue,
+			Reel.back / 2,
+			P.Grate,
+			TRIM
+		)
+	end
+end
+
+-- A C section captures the batten ends. Cut the channel at the origin,
+-- then set only its length for the straight run below the cassette.
+local function channel(m: Model, frame: CFrame, side: number)
+	local name = if side < 0 then OLED.left else OLED.right
+	local origin = CFrame.new()
+	local strip = Form.place(m, name, origin, 1, 2, 1, 0, P.Fin, TRIM)
+	local gap = origin * CFrame.new(-side / (2 * M), 0, (Reel.film + Reel.back) / (2 * M * GUIDE))
+	local cut = Form.place(m, name, gap, 1, (Reel.back + Reel.film) / GUIDE, 2, 0, P.Fin, TRIM)
+	local rail = Form.combine(m, name, { strip }, { cut }, P.Fin, TRIM)
+	rail.Size = Vector3.new(GUIDE, Reel.leader, GUIDE * 2) / M
+	rail.CFrame = frame * CFrame.new(side * (Reel.width + GUIDE) / (2 * M), 0, 0)
+end
+
+-- Fit a separate TV key at the free outer end of each bedside switch
+-- plate. Read the real stone-top datum in either construction or world.
+local function controls(m: Model, king: Instance, panel: BasePart, world: CFrame?)
+	local bed = N.cf(BED.u, BED.v, 0, BED.yaw)
+	local sides: { [number]: boolean } = {}
+	for _, stand in king:GetChildren() do
+		if stand.Name ~= S.name.stand then
+			continue
+		end
+		local plate = stand:FindFirstChild(S.name.plate)
+		assert(plate ~= nil and plate:IsA("BasePart"), "Residence93: missing bedside plate")
+		local cf = if world ~= nil then world:ToObjectSpace(plate.CFrame) else plate.CFrame
+		local side = math.sign(bed:PointToObjectSpace(cf.Position).X)
+		assert(not sides[side], "Residence93: duplicate bedside station")
+		sides[side] = true
+		local x = side * (plate.Size.X / 2 + 0.11 / M)
+		local key = cf * CFrame.new(x, 0, 0)
+		Form.place(m, "Keywell", key, 0.18, plate.Size.Z * M, plate.Size.Y * M, 0.038, P.Fin, D)
+		local face = key * CFrame.new(0, (plate.Size.Y + 0.014 / M) / 2, 0)
+		local on = Form.place(m, OLED.power, face, 0.115, 0.065, 0.014, 0.024, P.Brass, D)
+		R.device(on, panel, R.Device.TV, ROOM)
+	end
+	assert(sides[-1] and sides[1], "Residence93: missing bedside station")
+	-- The setting shared by both pillows sits on the headboard centre seam.
+	local t = A.at(m, BED.u, BED.v, BED.yaw)
+	local back = -BED.depth / 2
+	Fit.face(t, "CinemaPlate", 0, back + 0.009, 0.154, 0.018, 1.164, 1.276, 0.032, P.Fin)
+	local film = Fit.face(t, OLED.movie, 0, back + 0.024, 0.111, 0.012, 1.188, 1.252, 0.019, P.Brass)
+	R.movie(film, panel)
+end
+
+local function oled(parent: Instance, king: Instance, world: CFrame?)
+	local m = N.model(parent, OLED.unit)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	-- Beyond the foot aisle, on the bed side of the ceiling light.
+	local u, v = Furniture.offset(BED.u, BED.v, BED.yaw, 0, 3.36)
+	local t = A.at(m, u, v, BED.yaw + 180)
+	local ceiling = Space.Primary.ceiling - N.Kit.Detail.BRASS_LINE_D * M
+	local bottom = ceiling - Reel.casing
+	local seat, feed = bottom + Reel.rail, bottom + Reel.rail + Reel.leader
+	cassette(t, bottom, ceiling)
+	backing(m, N.cf(u, v, feed, t.yaw))
+	local panel = t.panel(OLED.panel, 0, 0, Reel.width, Reel.film, seat, feed, P.Lacquer, TRIM)
+	panel:AddTag(Tag.Fabric)
+	for _, side in SIDES do
+		channel(m, panel.CFrame, side)
+	end
+	Fit.pad(t, OLED.bar, 0, 0, SPAN, 0.074, bottom, seat, 0.022, P.Brass, TRIM)
+	controls(m, king, panel, world)
+	return m
 end
 
 local function windowLibrary(m: Model)
 	Decor.rug(m, 46.5, 41.62, 0, 4.72, 3.67, P.OatmealLinen, P.CognacLeather)
-	A.sofa(m, 46.7, 42.56, 180, 3.52, 1.256, 3, P.OatmealLinen)
+	A.sofa(m, SOFA.u, SOFA.v, 180, 3.52, 1.256, 3, P.OatmealLinen)
 	A.chair(m, 44.99, 40.63, -68, 1.25, 1.221, P.CognacLeather)
 	A.chair(m, 48.77, 39.92, 44, 1.22, 1.27, P.TealVelvet)
 	A.tea(A.table(m, 46.72, 40.94, 0, 1.56, 0.875), 0, 0, A.low)
@@ -95,10 +231,11 @@ local function windowLibrary(m: Model)
 end
 
 local function suite(parent: Instance)
-	local m = N.model(parent, "Bedchamber")
-	Decor.rug(m, 51.6, 35.8, -45, 5.62, 4.49, P.OatmealLinen, P.CognacLeather)
-	S.bed(m, 51.6, 35.8, -45, 3.12, 2.98, SCHEME)
+	local m = N.model(parent, NAME.chamber)
+	Decor.rug(m, BED.u, BED.v, BED.yaw, 5.62, 4.49, P.OatmealLinen, P.CognacLeather)
+	local king = S.bed(m, BED.u, BED.v, BED.yaw, 3.12, BED.depth, SCHEME)
 	hearth(m)
+	oled(m, king)
 	windowLibrary(m)
 	Drapes.primary(m)
 	C.case(m, 58.1, 32.041, 0, 1.833, 0.743, 0.66, C.Stock.Tea)
@@ -166,9 +303,9 @@ local function study(parent: Instance)
 end
 
 local function dressing(parent: Instance)
-	local m = N.model(parent, "Dressing")
-	local d = 0.745
-	local h = 2.435
+	local laundry = require("./Residence93Laundry")
+	local m = N.model(parent, laundry.names.dressing)
+	local d, h = laundry.depth, laundry.height
 	local west, east = Space.DressingWest, Space.DressingEast
 	for _, room in { west, east } do
 		local u = (room.u0 + room.u1) / 2
@@ -178,18 +315,15 @@ local function dressing(parent: Instance)
 	end
 	C.wardrobe(m, ROOM, west.u1 - HALF - d / 2, 29.2, 90, 3.935, d, h)
 	A.bench(m, 39.93, 28.452, 180, 1.606, 0.81, 2, P.CharcoalWool)
-	C.case(m, east.u1 - HALF - d / 2, 29.782, 90, 2.851, d, h, C.Stock.Towels)
-	local stack = east.u1 - HALF - C.machine.d / 2
-	C.appliance(m, ROOM, stack, 27.721, 90, Floor, false)
-	C.appliance(m, ROOM, stack, 27.721, 90, Floor + C.machine.h, true)
+	C.case(m, east.u1 - HALF - d / 2, laundry.linenV, 90, laundry.linenWidth, d, h, C.Stock.Towels)
+	laundry.build(m)
 	local folding = Home.counter
-	C.case(m, 45.02, 27.584, 0, 2.995, 0.646, folding, C.Stock.Towels)
-	local t = A.at(m, 45.02, 27.584, 0)
+	local t = A.at(m, 44.297, laundry.foldV, 0)
 	for i = 1, 3 do
 		Fit.pad(
 			t,
 			"PressedShirt",
-			-0.723,
+			0,
 			0,
 			0.458,
 			0.427,
@@ -201,10 +335,10 @@ local function dressing(parent: Instance)
 		)
 	end
 	local top = folding + 3 * 0.047
-	local collarU, collarV = t.point(-0.723, -0.116)
+	local collarU, collarV = t.point(0, -0.116)
 	Form.rim(m, "Collar", collarU, collarV, 0.184, 0.147, top, top + 0.034, 0, 0.071, 0.017, P.Fabric)
 	for i = 1, 3 do
-		t.round("Button", -0.723, 0.057 * i, top, top + 0.008, 0.009, P.Stone)
+		t.round("Button", 0, 0.057 * i, top, top + 0.008, 0.009, P.Stone)
 	end
 	A.bench(m, 45.073, 28.545, 180, 0.831, 0.724, 1, P.OatmealLinen)
 end
@@ -308,4 +442,4 @@ local function build(parent: Instance)
 	sitting(m)
 	retreat(m)
 end
-return table.freeze({ build = build, bathingPair = bathingPair })
+return table.freeze({ build = build, bathingPair = bathingPair, hearth = hearth, oled = oled, name = NAME })

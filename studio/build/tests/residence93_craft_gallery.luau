@@ -13,7 +13,7 @@ local function heads(C: Kit, fitout: Instance, fixed: Instance, tol: number)
 	for _, wall in Plan.walls do
 		for _, opening in wall.doors do
 			local m = mounts:FindFirstChild(opening.name)
-			if opening.concealed or (opening.leaves < 2 and not opening.glazed) then
+			if opening.concealed or (opening.leaves < 2 and not opening.framed) then
 				assert(m == nil, "exposed concealed door or changed single " .. opening.name)
 				continue
 			end
@@ -40,39 +40,86 @@ local function heads(C: Kit, fitout: Instance, fixed: Instance, tol: number)
 	print("Gallery door heads", total)
 end
 
-local function guards(C: Kit, steps: Instance, fixed: Instance, tol: number)
-	local total = 0
+local function guards(C: Kit, steps: Instance, fixed: Instance, N: Native)
+	local j, d, scale = N.Kit.Joint, N.Kit.Detail, N.MetresPerStud
+	local records, timber = {}, {}
+	local function point(p: Vector3)
+		return { p.X, -p.Z, p.Y }
+	end
+	local function record(p: BasePart)
+		local cf = p.CFrame
+		local r = {
+			path = p:GetFullName(),
+			shape = if p:IsA("WedgePart") then "Wedge" else "Block",
+			pos = point(cf.Position),
+			axes = { point(cf.RightVector), point(cf.UpVector), point(cf.LookVector * -1) },
+			size = { p.Size.X, p.Size.Y, p.Size.Z },
+			key = p.Name:gsub("Corner$", ""),
+		}
+		table.insert(records, r)
+		if r.key == "HandRest" then
+			assert(p.Material == N.P.Walnut[1] and p.Color == N.P.Walnut[2], "continuous walnut")
+			table.insert(timber, r)
+		end
+	end
 	for _, stair in steps:GetChildren() do
 		local m = C.one(fixed, stair.Name)
-		local rails = C.parts(stair, "CapRail")
-		local seats = C.parts(m, "GripSeat")
-		local flat = stair.Name == "Balcony"
-		assert(#rails == #seats and #rails == #C.parts(m, "HandRest"), stair.Name)
-		if flat then
-			assert(#C.parts(stair, "Newel") == #C.parts(m, "Capital"), "arrival caps")
+		local rail = C.one(m, "Handrail")
+		if stair.Name == "Balcony" then
+			assert(#C.parts(stair, "Newel") == #C.parts(rail, "Rose"), "arrival caps")
 		else
 			assert(#C.parts(m, "PierPanel") == 2, stair.Name .. " pier faces")
 		end
-		local matched: { [BasePart]: boolean } = {}
-		for _, rail in rails do
-			for _, p in seats do
-				local cf = p.CFrame:ToObjectSpace(rail.CFrame)
-				if math.abs(cf.Position.X) > tol or math.abs(cf.Position.Z) > tol then
-					continue
-				end
-				local height = if flat then rail.Size.Y else rail.Size.Z
-				local depth = if flat then rail.Size.Z else rail.Size.Y
-				assert(not matched[rail], stair.Name .. " double grip")
-				assert(p.CFrame.UpVector.Y > 0 and math.abs(1 - cf.RightVector.X) <= tol, stair.Name .. " pitch")
-				assert(math.abs(cf.Position.Y + (height + p.Size.Y) / 2) <= tol, stair.Name .. " detached")
-				assert(p.Size.X < rail.Size.X and p.Size.Z < depth, stair.Name .. " encroachment")
-				matched[rail] = true
-				total += 1
+		for _, p in rail:GetChildren() do
+			assert(p:IsA("BasePart"))
+			if p.Name:match("^HandRest") or p.Name:match("^GripSeat") then
+				record(p)
 			end
-			assert(matched[rail], stair.Name .. " missing grip")
 		end
 	end
-	print("Gallery balcony and stair grips", total)
+	local seams = j.audit(records)
+	for _, bad in seams.offenders do
+		print(bad.kind, bad.a, bad.b, bad.gap, bad.plane, bad.height)
+	end
+	assert(#seams.offenders == 0 and #j.coplanar(records).overlaps == 0, "guard joint")
+	local s, r = N.Plan.Stair, N.Plan.Ring
+	local half = scale * d.SHOE_D / 2
+	local run, top = s.clearHalfV + half, r.guardTop
+	local grip = (d.CAP_RAIL_W - d.BRASS_LINE_D - d.PANELLING_REVEAL) * scale / 2
+	local tested = 0
+	local function covered(u: number, v: number, h: number)
+		for _, level in { 0, d.BRASS_LINE_D } do
+			local q = { N.xyz(u, v, h + (level + d.PANELLING_REVEAL) * scale) }
+			local found = false
+			for _, piece in timber do
+				if j.distTo(piece, q) <= d.JOINT_TOL then
+					found = true
+					break
+				end
+			end
+			assert(found, `open grip at {u}, {v}, {h}`)
+			tested += 1
+		end
+	end
+	for _, side in { -1, 1 } do
+		for _, endAt in { -1, 1 } do
+			-- Each side is checked on the crown and underside, including
+			-- both edges of every plumb cut and the far tips of each turn.
+			for _, offset in { -grip, 0, grip } do
+				local v = side * (run + offset)
+				covered(endAt * s.footU, v, top - N.Plan.Arrival)
+				covered(endAt * s.landingEndU, v, top - N.Plan.Arrival + s.landingH)
+				covered(endAt * s.landingStartU, v, top - N.Plan.Arrival + s.landingH)
+				covered(endAt * r.halfU, v, top)
+				local u = endAt * (r.halfU - half + offset)
+				covered(u, side * (run - offset), top)
+				covered(u, side * s.halfV, top)
+				covered(u, side * (r.halfV - half + offset), top)
+				covered(0, side * (r.halfV - half + offset), top)
+			end
+		end
+	end
+	print("PASS gallery walnut coverage", tested, "points", #timber, "blocks and plumb returns")
 end
 
 local function strings(C: Kit, fitout: Instance, fixed: Instance, tol: number)
@@ -297,7 +344,7 @@ local function check(root: Instance, N: Native, C: Kit)
 	assert(#C.parts(fixed, "Knot") == #C.parts(trim, "ArchKey"), "arch crests")
 	assert(#C.parts(fixed, "RollerSeat") == #C.parts(trim, "BlindBracket"), "blind rollers")
 	heads(C, C.one(root, "Fitout"), fixed, tol)
-	guards(C, C.one(root, "Steps"), fixed, tol)
+	guards(C, C.one(root, "Steps"), fixed, N)
 	grand(C, C.one(root, "Steps"), fixed, tol)
 	benches(C, C.one(C.one(root, "Art"), "Promenade"), C.one(gallery, "Collection"), tol)
 	strings(C, C.one(root, "Fitout"), fixed, tol)

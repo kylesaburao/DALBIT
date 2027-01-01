@@ -22,6 +22,8 @@ arrives, or when the director updates the user.
 - Questions to the user stay for layout and detail choices and for anything
   outside the brief. Inside an answered brief the builder has a standing yes
   (the process rules); part locks are the builder's call, never a question.
+- When the user removes a Sit prompt, remove its action and key binding
+  too. Do not ask separately about retaining an invisible shortcut.
 - Never show the user a plan that hasn't passed the checks and been
   inspected in a crop ([plan.md](plan.md)).
 - **Propose, don't defer** (the user, 2026-10-31, to the designer about items marked "builder proposes": "NO, you

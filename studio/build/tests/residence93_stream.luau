@@ -9,16 +9,17 @@
 -- binding. The harness supplies heartbeat events, visibility and ray hits.
 local streamSrc, restSrc, seatsSrc, sightSrc, clientSrc, kitSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
+local N = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names")
 local shared = {
-	Residence93Sight = Mock.load(sightSrc, "Residence93Sight", {}),
+	Residence93Sight = Mock.load(sightSrc, "Residence93Sight", { Residence93Names = N }),
 	Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope"),
 	Residence93Support = require("../../services/ReplicatedStorage/DalbitShared/Residence93Support"),
 	Residence93Pose = require("../../services/ReplicatedStorage/DalbitShared/Residence93Pose"),
-	Residence93Names = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names"),
+	Residence93Names = N,
 	Residence93Rules = require("../../services/ReplicatedStorage/DalbitShared/Residence93Rules"),
 	Kit = Mock.kit(kitSrc),
 }
-local N, Scope = shared.Residence93Names, shared.Scope
+local Scope = shared.Scope
 local count = 0
 local function signal()
 	local listener: ((Instance) -> ())? = nil
@@ -260,6 +261,8 @@ end
 body.ChildAdded, body.ChildRemoved = signal(), signal()
 local human = humanoid(body)
 local sun = child(Mock.game, "Lighting", "Lighting")
+local sky = shared.Kit.Atmosphere
+sun.ClockTime = sky.Keys.Noon.ClockTime
 sun.GetSunDirection = function()
 	return direction
 end
@@ -291,8 +294,10 @@ Mock.load(init .. clientSrc, "Residence93Client", {
 	Kit = shared.Kit,
 	Residence93Names = N,
 	Residence93Rules = shared.Residence93Rules,
+	Residence93Night = require("../../services/ReplicatedStorage/DalbitShared/Residence93Night"),
 	Residence93Stream = stream,
 	Residence93Effects = {},
+	Residence93Swim = {},
 	Residence93Fabric = {},
 	Residence93Rest = rest,
 	ProximityGate = require("../../services/ReplicatedStorage/DalbitShared/ProximityGate"),
@@ -301,6 +306,21 @@ assert(near.MaxActivationDistance == 0 and far.MaxActivationDistance == 0, "hidd
 local farWrites = far.calls.writes
 scan()
 assert(near.MaxActivationDistance == 0, "no target yet")
+ref.Parent = nil
+button:SetAttribute(N.Attr.Kind, N.RoomSheers)
+button:SetAttribute(N.Attr.Room, N.Room.GardenUpper)
+scan()
+assert(near.MaxActivationDistance == S.Distance, "a room sheer rocker operates without a target")
+obstacle = wall
+run.Heartbeat.Fire(run)
+assert(near.MaxActivationDistance == 0, "a wall still blocks the room rocker")
+obstacle = nil
+button:SetAttribute(N.Attr.Kind, N.Slide.Sheer)
+scan()
+assert(near.MaxActivationDistance == 0, "an individual sheer still needs its target")
+button:SetAttribute(N.Attr.Kind, N.Device.Shower)
+button:SetAttribute(N.Attr.Room, nil)
+ref.Parent = button
 ref.Value = installed
 run.Heartbeat.Fire(run)
 assert(near.MaxActivationDistance == S.Distance, "late target at exact reach")
@@ -355,6 +375,42 @@ assert(accesses(offer) + accesses(neighbor) == before, "choice arrivals leave of
 human.Sit = true
 human.sitting.Fire(human)
 assert(offer.MaxActivationDistance == 0 and neighbor.MaxActivationDistance == 0, "touch seating")
+-- From an occupied chair, aim at each distinct armrest key. A screen and
+-- its power key can share the same output without competing for focus.
+do
+	local raycast = Mock.workspace.Raycast
+	Mock.workspace.Raycast = function()
+		return nil
+	end
+	local keys = {}
+	local positions = {}
+	local actions: { string } = { N.Device.Cinema, N.Slide.Screen, N.Slide.Blackout, N.Control.Volume }
+	for i, kind in actions do
+		local cap = child(home, "Part", kind)
+		cap:SetAttribute(N.Attr.Kind, kind)
+		if kind ~= N.Control.Volume then
+			child(cap, "ObjectValue", N.Ref.Target).Value = if kind == N.Slide.Blackout then housing else installed
+		end
+		local at = child(cap, "Attachment", "Aim")
+		positions[i] = direction * (i * S.Distance / 7)
+		at.WorldPosition = positions[i]
+		keys[i] = prompt(at, Tag.Prompt)
+		arriving[Tag.Prompt].Fire(keys[i])
+	end
+	for selected, position in positions do
+		camera.ViewportSize = position * 2
+		scan()
+		for i, key in keys do
+			assert(key.MaxActivationDistance == (if i == selected then S.Distance else 0), actions[i])
+		end
+	end
+	for _, key in keys do
+		leaving[Tag.Prompt].Fire(key)
+	end
+	camera.ViewportSize = direction * 0
+	Mock.workspace.Raycast = raycast
+	scan()
+end
 local late = prompt(adjacent, Tag.Offer)
 arriving[Tag.Offer].Fire(late)
 assert(late.MaxActivationDistance == 0, "newly streamed offer suppressed while seated")
@@ -394,6 +450,64 @@ assert(neighbor.MaxActivationDistance == 0, "wait for new humanoid")
 local nextHuman = humanoid(replacement)
 replacement.ChildAdded.Fire(nextHuman)
 assert(neighbor.MaxActivationDistance == S.Distance, "respawn")
+
+-- Hold the sun vector still across both clock boundaries. The same streamed
+-- pair takes manual settings and releases its projections on stream-out.
+do
+	local a, scene = N.Attr, N.Lighting.Scene
+	local rating = N.Lighting.level(scene.Night, nil, 1)
+	local white = shared.Kit.Palette.Glow[2]
+	local lens = child(home, "Part", "Lens")
+	local lamp = child(lens, "SurfaceLight", "Wash")
+	local otherLamp = child(home, "SurfaceLight", "Ordinary")
+	local black = Mock.load("return Color3.new(0,0,0)", "black", {})
+	lens.Color, lamp.Brightness, otherLamp.Brightness = black, 0, 1
+	local function bind(item: typeof(lamp), tag: string)
+		item:SetAttribute(a.NightLight, item ~= otherLamp)
+		item:SetAttribute(a.Full, if item == lens then white else 1)
+		item:SetAttribute(a.Scene, scene.Auto)
+		item.scene, item.level = signal(), signal()
+		item.GetAttributeChangedSignal = function(_, attr: string)
+			return if attr == a.Scene then item.scene else item.level
+		end
+		arriving[tag].Fire(item)
+	end
+	bind(lamp, Tag.Light)
+	bind(lens, Tag.Glow)
+	bind(otherLamp, Tag.Light)
+	assert(lamp.Brightness == 0 and lens.Color == black, "daytime stream-in")
+	local function clock(key: string)
+		sun.ClockTime = sky.Keys[key].ClockTime
+		now += shared.Kit.ClientGate.Ambient.ScanInterval
+		scan()
+		assert(sun.ClockTime == sky.Keys[key].ClockTime, "local lights leave the sky untouched")
+	end
+	clock(sky.Night.from)
+	assert(lamp.Brightness == rating and lens.Color.R == white.R * rating, "dusk without a sun direction change")
+	assert(otherLamp.Brightness == shared.Residence93Rules.daylight(direction.Y), "ordinary auto dimmer")
+	clock(sky.Night.to)
+	assert(lamp.Brightness == 0 and lens.Color == black, "dawn")
+	for _, item in { lamp, lens, otherLamp } do
+		item:SetAttribute(a.Scene, scene.Night)
+		item.scene.Fire(item)
+	end
+	assert(lamp.Brightness == rating and otherLamp.Brightness == rating, "explicit night")
+	local state = shared.Residence93Rules.room(N.Room.Gallery)
+	shared.Residence93Rules.control(state, N.Control.Brightness)
+	local manual = assert(state.manual, "manual override")
+	for _, item in { lamp, lens, otherLamp } do
+		item:SetAttribute(a.Level, manual)
+		item.level.Fire(item)
+	end
+	assert(lamp.Brightness == rating * manual and otherLamp.Brightness == manual, "manual levels")
+	assert(lens.Color.G == white.G * lamp.Brightness, "paired insert")
+	leaving[Tag.Light].Fire(lamp)
+	leaving[Tag.Glow].Fire(lens)
+	assert(lamp.Brightness == 0 and lens.Color == black, "stream-out restores authoring")
+	arriving[Tag.Light].Fire(lamp)
+	assert(lamp.Brightness == rating * manual, "stream-in recalls override")
+	print("PASS residence93 night wash and ordinary lights through sky changes, overrides and streaming")
+end
 stop.Fire(run)
 assert(count == 0 and far.MaxActivationDistance == S.Distance, "release listeners and restore controls")
 print("PASS residence93 seat eligibility, isolated owner events, seat changes, death and respawn")

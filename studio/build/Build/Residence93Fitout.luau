@@ -37,6 +37,7 @@ local function build(parent: Instance): Folder
 		group("South", South.build)
 		group("Wellness", Wellness.build)
 		group("East", East.build)
+		require("./Residence93Sheers").build(interior)
 		require("./Residence93Exhibition").fitout(interior)
 		return interior
 	end)

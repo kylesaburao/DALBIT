@@ -7,10 +7,10 @@ local Door = require("./ResidenceDoor")
 local Kit = require("./Kit")
 local Proximity = require("./ProximityGate")
 local Rules = require("./ResidenceMediaRules")
+local Privacy = require("./ResidencePrivacyAudio")
 local A = Names.Attr
 local OPEN = Kit.Sound.Muffle.Open
 local SPILL = OPEN.volume / Kit.Sound.Muffle.Inside.volume
-local BEHIND_WALL = 0.08 -- retain only a distant, filtered bed past an ordinary wall
 
 type Portal = {
 	sensor: BasePart,
@@ -124,7 +124,7 @@ function Acoustics.gain(
 		return leak(doors, room, part.Position, ear, root)
 	end
 	local hit = workspace:Raycast(ear, part.Position - ear, rays)
-	return if hit ~= nil and hit.Instance ~= part then BEHIND_WALL else 1
+	return if hit ~= nil and hit.Instance ~= part then Privacy.closed else 1
 end
 
 return table.freeze(Acoustics)

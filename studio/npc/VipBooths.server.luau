@@ -3,7 +3,7 @@
 -- Kit.VipBooths). A booth with nobody seated in it is held while at least one VIP holder (a Player whose
 -- Kit.VipBooths.VipAttribute is true) is in ECLIPSE (Kit.clubPlate: a plate box, the player's root taken into the
 -- plate through the building frame, Kit.Building). While a booth is held:
---   - automatic seating by touch is suppressed until release, without changing collision or Disabled;
+--   - a server contact plate replaces automatic seating until release. Only VIPs and staff may step onto a held seat;
 --   - its seats are claimed in Claims with one player hold (HostRules.hold), so NPC parties skip the booth (SeatGroups
 --     counts a player hold as taken but not an NPC party's) while SeatPrompts still shows the Sit prompt;
 --   - each of its Seats carries the attribute Kit.VipBooths.HeldAttribute (true), which SeatPrompts checks on a press
@@ -31,6 +31,7 @@ local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 
 local npcShared = ReplicatedStorage.DalbitNpcs
 local VipBooth = require(npcShared.VipBooth)
+local PartyNames = require(npcShared.PartyNames)
 
 local V = Kit.VipBooths
 local STAFF = Kit.Atmosphere.Staff.attribute
@@ -41,6 +42,8 @@ local session = Scope.new()
 local registry: VipSeats.Registry<Instance, Seat, Instance> = VipSeats.new()
 local booths, boothOf = registry.booths, registry.boothOf
 local vipInClub = false
+local contacts: { [Seat]: Scope.Scope? } = {}
+local exited: { [Player]: number } = {}
 
 -- a world point in the plate's terms (plan x, y, z), as the club's plate box is
 local function toPlate(v: Vector3): VipBooth.Point
@@ -61,6 +64,88 @@ local function chunkOf(seat: Instance): Instance?
 	return nil
 end
 
+local function isVip(player: Player): boolean
+	return player:GetAttribute(V.VipAttribute) == true
+end
+
+local function active(booth: Booth, seat: Seat): boolean
+	return VipSeats.contact(registry, booth, seat)
+		and seat:GetAttribute(V.HeldAttribute) == true
+		and not seat.CanTouch
+		and not seat.Disabled
+		and seat.Occupant == nil
+		and seat:IsDescendantOf(workspace)
+end
+
+local function step(seat: Seat, hit: BasePart)
+	local character = hit.Parent
+	if not character or not character:IsA("Model") then
+		return
+	end
+	local player = Players:GetPlayerFromCharacter(character)
+	if not player or not VipBooth.maySit(true, isVip(player), player:GetAttribute(STAFF) == true) then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass(PartyNames.Class.Humanoid) :: Humanoid?
+	if not humanoid or humanoid.Health <= 0 or humanoid.Sit or humanoid.SeatPart or humanoid.Jump then
+		return
+	end
+	local last = exited[player]
+	if last ~= nil and os.clock() - last < 2 * Kit.Seats.Tick then
+		return
+	end
+	local root = humanoid.RootPart
+	local limb = humanoid:GetLimb(hit)
+	if not root or (limb ~= Enum.Limb.LeftLeg and limb ~= Enum.Limb.RightLeg) then
+		return
+	end
+	-- The contacting leg and the player's centre must both be over this
+	-- cushion. A jump out, a hand on the edge or a distant hit cannot sit.
+	local pos = seat.CFrame:PointToObjectSpace(root.Position)
+	local half = seat.Size / 2
+	if
+		math.abs(pos.X) <= half.X
+		and math.abs(pos.Z) <= half.Z
+		and pos.Y >= half.Y
+		and pos.Y <= half.Y + Kit.Plan.AVATAR_H
+		and humanoid:GetState() ~= Enum.HumanoidStateType.Jumping
+		and (humanoid.FloorMaterial ~= Enum.Material.Air or root.AssemblyLinearVelocity.Y <= 0)
+	then
+		seat:Sit(humanoid)
+	end
+end
+
+local function contact(booth: Booth, seat: Seat)
+	local previous = contacts[seat]
+	if not active(booth, seat) then
+		if previous ~= nil then
+			contacts[seat] = nil
+			previous:clean()
+		end
+		return
+	end
+	if previous ~= nil then
+		return
+	end
+	local own = Scope.new()
+	contacts[seat] = own
+	local plate = own:add(Instance.new("Part"))
+	plate.Name = "VipSeatContact"
+	plate.Anchored = true
+	plate.CanCollide = false
+	plate.CanQuery = false
+	plate.Transparency = 1
+	plate.CastShadow = false
+	plate.Size = Vector3.new(seat.Size.X, 2 * Kit.Detail.SEAM_W, seat.Size.Z)
+	plate.CFrame = seat.CFrame * CFrame.new(0, seat.Size.Y / 2, 0)
+	own:add(plate.Touched:Connect(function(hit: BasePart)
+		if plate.Parent == seat and active(booth, seat) then
+			step(seat, hit)
+		end
+	end))
+	plate.Parent = seat
+end
+
 local function apply(booth: Booth, seat: Seat, held: boolean)
 	local touch = VipSeats.apply(booth, seat, held, seat.CanTouch)
 	if touch ~= seat.CanTouch then
@@ -70,6 +155,7 @@ local function apply(booth: Booth, seat: Seat, held: boolean)
 	if seat:GetAttribute(V.HeldAttribute) ~= mark then
 		seat:SetAttribute(V.HeldAttribute, mark)
 	end
+	contact(booth, seat)
 end
 
 local function evaluate(booth: Booth)
@@ -138,7 +224,16 @@ local function register(seat: Seat, prompt: Instance)
 	local booth = VipSeats.register(registry, chunk, seat, prompt, V.HoldKind, function()
 		own:clean()
 	end)
+	local previous = seat.Occupant
 	own:add(seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		local model = previous and previous.Parent
+		if model and model:IsA("Model") and previous ~= seat.Occupant then
+			local player = Players:GetPlayerFromCharacter(model)
+			if player and player.Parent == Players then
+				exited[player] = os.clock()
+			end
+		end
+		previous = seat.Occupant
 		queue(booth)
 	end))
 	own:add(seat:GetPropertyChangedSignal("Disabled"):Connect(function()
@@ -154,10 +249,6 @@ local function seatOfPrompt(prompt: Instance): Seat?
 		return seat
 	end
 	return nil
-end
-
-local function isVip(player: Player): boolean
-	return player:GetAttribute(V.VipAttribute) == true
 end
 
 -- whether some VIP holder stands in ECLIPSE now
@@ -218,7 +309,8 @@ local function watchPlayer(player: Player)
 	rescan()
 end
 session:add(Players.PlayerAdded:Connect(watchPlayer))
-session:add(Players.PlayerRemoving:Connect(function()
+session:add(Players.PlayerRemoving:Connect(function(player)
+	exited[player] = nil
 	task.defer(rescan)
 end))
 for _, player in Players:GetPlayers() do

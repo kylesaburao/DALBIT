@@ -130,4 +130,61 @@ local function apply(
 	backup:SetAttribute(STATE, INSTALLED)
 	return result
 end
-return table.freeze({ apply = apply, restore = restore })
+
+-- An owner can distinguish journals that target the same apartment by
+-- the destinations recorded before any original or replacement moves.
+local function replaces(backup: Folder, home: Instance): boolean
+	for _, move in entries(read(backup, ROOT), backup, NEW) do
+		if move.home == home then
+			return true
+		end
+	end
+	return false
+end
+
+-- A completed rollback keeps its Original.Member records as history.
+-- Recognise only those exact references after validating both legs. An
+-- interrupted transfer, a current journal or an extra link is still live.
+local function history(root: Instance, ref: ObjectValue, known: { [Instance]: boolean }): boolean
+	if known[ref] then
+		return true
+	end
+	local slot = ref.Parent
+	local folder = slot and slot.Parent
+	local backup = folder and folder.Parent
+	if
+		not (
+			ref.Name == ITEM
+			and folder
+			and folder.Name == OLD
+			and backup
+			and backup:IsA("Folder")
+			and backup.Parent == game:GetService("ServerStorage")
+			and backup:GetAttribute(STATE) == RESTORED
+			and backup:GetAttribute(ADDITION) == nil
+			and type(backup:GetAttribute(BASELINE)) == "string"
+			and #backup:GetChildren() == 3
+			and backup:FindFirstChild(OLD) == folder
+		)
+	then
+		return false
+	end
+	local target = read(backup, ROOT)
+	if target ~= root and not target:IsDescendantOf(root) then
+		return false
+	end
+	for _, move in entries(target, backup, NEW) do
+		assert(move.item.Parent == move.slot and #move.slot:GetChildren() == 2, "Residence93: incomplete archive")
+	end
+	for _, move in entries(target, backup, OLD) do
+		local source = move.slot
+		assert(
+			move.item.Parent == move.home and source.Name == move.home.Name and #source:GetChildren() == 1,
+			"Residence93: incomplete restoration"
+		)
+		known[assert(source:FindFirstChild(ITEM), ITEM)] = true
+	end
+	return known[ref] == true
+end
+
+return table.freeze({ apply = apply, restore = restore, replaces = replaces, history = history })

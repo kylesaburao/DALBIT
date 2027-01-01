@@ -10,6 +10,7 @@ type Shop = Detail.Shop
 type Swatch = Detail.Swatch
 export type Hand = { wrist: Weld, roll: Weld, fingers: { Weld } }
 export type Arm = { shoulder: Weld, elbow: Weld, hand: Hand }
+export type Leg = { hip: Vector3, ankle: Vector3 }
 export type Body = {
 	model: Model,
 	waist: Weld,
@@ -20,6 +21,7 @@ export type Body = {
 	legs: { [number]: Weld },
 	boots: { [number]: Weld },
 	slopes: { [number]: Vector3 },
+	pivots: { [number]: Leg },
 	scale: number,
 }
 
@@ -32,7 +34,7 @@ local SIDES = table.freeze({ -1, 1 })
 local HINGE = Vector3.one * M.RootSize
 local SHOULDER_Y = M.Shoulder - M.Waist
 
-local function workshop(model: Model, kit: Kit, group: string): Shop
+function Rig.workshop(model: Model, kit: Kit, group: string): Shop
 	local scale = kit.DataCentre.MetresPerStud
 	local function part(
 		parent: BasePart,
@@ -77,7 +79,7 @@ local function hub(shop: Shop, bone: Part, side: number, width: number, diameter
 end
 
 -- Toe forward on the working side, knees bent over the boots.
-local function leg(shop: Shop, anchor: BasePart, side: number): (Weld, Weld, Vector3)
+local function leg(shop: Shop, anchor: BasePart, side: number): (Weld, Weld, Vector3, Leg)
 	local p, part = shop.p, shop.part
 	local root, pivot = part(anchor, "LiftDrive", CFrame.identity, HINGE, p.Invisible)
 	local boot, lift = part(root, "AnkleSlide", CFrame.identity, HINGE, p.Invisible)
@@ -134,7 +136,7 @@ local function leg(shop: Shop, anchor: BasePart, side: number): (Weld, Weld, Vec
 	part(boot, "Instep", foot * at(0, 0.078, -0.072) * turn(-0.22, 0, 0), size(0.146, 0.079, 0.193), p.Ceramic)
 	part(boot, "Toe", foot * at(0, 0.048, -0.167), size(0.15, 0.068, 0.076), p.Fin, ROUND)
 	Detail.foot(shop, boot, foot, side)
-	return pivot, lift, slope
+	return pivot, lift, slope, { hip = hip.Position, ankle = ankle.Position }
 end
 
 local function shell(shop: Shop, waist: Part)
@@ -267,15 +269,16 @@ end
 function Rig.make(kit: Kit, root: BasePart, shoulderX: number): Body
 	local model = Instance.new("Model")
 	model.Name = "InspectionShell"
-	local shop = workshop(model, kit, root.CollisionGroup)
+	local shop = Rig.workshop(model, kit, root.CollisionGroup)
 	local block, pelvis =
 		shop.part(root, "Pelvis", at(0, -0.089, 0), size(0.155, 0.124, Detail.PelvisDepth), shop.p.Fin)
 	Detail.pelvis(shop, block)
 	local boots: { [number]: Weld } = {}
 	local slopes: { [number]: Vector3 } = {}
 	local legs: { [number]: Weld } = {}
+	local pivots: { [number]: Leg } = {}
 	for _, side in SIDES do
-		legs[side], boots[side], slopes[side] = leg(shop, root, side)
+		legs[side], boots[side], slopes[side], pivots[side] = leg(shop, root, side)
 	end
 	local torso, waist = shop.part(root, "Torso", CFrame.identity, HINGE, shop.p.Hood)
 	shell(shop, torso)
@@ -300,6 +303,7 @@ function Rig.make(kit: Kit, root: BasePart, shoulderX: number): Body
 		pelvis = pelvis,
 		boots = boots,
 		slopes = slopes,
+		pivots = pivots,
 		legs = legs,
 		scale = kit.DataCentre.MetresPerStud,
 		waist = waist,

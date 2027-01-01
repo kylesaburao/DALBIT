@@ -7,6 +7,8 @@ local Shared = require("./Residence93Shared")
 local Motion = require("./Residence93Motion")
 local Circuits = require("./Residence93Circuits")
 local Seats = require("./Residence93Seats")
+local Float = require("./Residence93Float")
+local PrivateDoors = require("./Residence93PrivateDoors")
 local Kit, N, Rules = Shared.Kit, Shared.Names, Shared.Rules
 local A, Tag, S = N.Attr, N.Tag, Kit.Seats
 local K = Rules.Kinds
@@ -73,6 +75,7 @@ local function bind(
 	scope: Shared.Lifetime,
 	root: Instance,
 	circuits: Circuits.Circuits,
+	motors: Motion.Motors,
 	button: BasePart,
 	check: Shared.Measure
 )
@@ -97,7 +100,17 @@ local function bind(
 	if slide ~= nil and target ~= nil and (target:IsA("BasePart") or target:IsA("Model")) then
 		assert(target:IsDescendantOf(root), "Residence93: detached moving fitting")
 		p.ObjectText = SLIDE[slide]
-		run = Motion.bind(scope, slide, button, target :: Model | BasePart, p)
+		local move = Motion.bind(scope, slide, button, target :: Model | BasePart, p, motors)
+		if slide == N.Slide.Blackout then
+			circuits.blackouts[target] = move
+		elseif slide == N.Slide.Sheer and type(key) == "string" then
+			move = Circuits.sheer(circuits.room(key), target, move)
+		end
+		run = move
+	elseif kind == N.RoomSheers and type(key) == "string" then
+		run = Circuits.group(circuits.room(key), p)
+	elseif kind == N.Movie and key == N.Room.Primary and target ~= nil and target:IsA("BasePart") then
+		run = Circuits.movie(circuits, target, p)
 	elseif type(key) == "string" and control ~= nil then
 		run = circuits.switch(circuits.room(key), control, button, p)
 	elseif type(key) == "string" and target ~= nil and target:IsA("BasePart") then
@@ -128,6 +141,9 @@ local function install(root: Instance, scope: Shared.Lifetime)
 				local key = inst:GetAttribute(A.Room)
 				assert(type(key) == "string", "Residence93: missing circuit key")
 				Circuits.register(circuits, inst, key)
+				if tag == Tag.Water and inst:IsA("BasePart") then
+					Float.bind(scope, inst)
+				end
 			end
 		end
 	end
@@ -141,11 +157,13 @@ local function install(root: Instance, scope: Shared.Lifetime)
 	for _, seat in Seats.retained(root) do
 		Seats.bind(scope, seat, N.Pose.Sit, check)
 	end
+	local motors: Motion.Motors = {}
 	for _, button in CollectionService:GetTagged(Tag.Button) do
 		if button:IsA("BasePart") and button:IsDescendantOf(root) then
-			bind(scope, root, circuits, button, check)
+			bind(scope, root, circuits, motors, button, check)
 		end
 	end
+	PrivateDoors.bind(root, scope, check)
 	circuits.start()
 end
 

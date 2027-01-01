@@ -10,7 +10,8 @@ local Doors = require("./ResidenceDoorsPlan")
 local Floor = require("./ResidenceFloorsPlan")
 local Rooms = require("./ResidenceRooms")
 local Upper = require("./Residence93StructurePlan")
-local Views = require("./ResidenceShell").views()
+local Shell = require("./ResidenceShell")
+local Views = Shell.views()
 local K, P, M = N.Kit, N.P, N.MetresPerStud
 type Wall = Plan.Wall
 type Door = Plan.Door
@@ -21,10 +22,23 @@ local both = table.freeze({ -1, 1 })
 local channel = K.Detail.BRASS_LINE * M
 local tolerance = K.Detail.JOINT_TOL * M
 local clear = K.SeoulTowers.Finish.TowerClearGlass
+-- Preserve visibility of transparent water behind the pool enclosure.
+-- Refractive Glass hides it. Carry the facade tint on the clear substrate.
+local inserts: { [Plan.Skin]: N.Finish } = table.freeze({
+	[Plan.panel.wood] = P.Oak,
+	[Plan.panel.walnut] = P.Walnut,
+	[Plan.panel.smoke] = {
+		clear[1],
+		P.EclipseGlass[2],
+		Transparency = P.EclipseGlass.Transparency,
+		Reflectance = clear.Reflectance,
+	},
+})
 local vertical = CFrame.Angles(math.pi / 2, 0, 0)
 local decor = table.freeze({ decor = true })
-local stock: { [string]: N.Finish } = table.freeze({
+local stock: { [Plan.Skin]: N.Finish } = table.freeze({
 	Oak = P.OatmealLinen,
+	[Plan.salon.skin] = P.Oak,
 	Walnut = P.Walnut,
 	Stone = P.Stone,
 	Acoustic = P.CharcoalWool,
@@ -45,6 +59,9 @@ local names = table.freeze({
 	backing = "Backing",
 	skin = "Absorber",
 	seal = "GlazingSeal",
+	screens = "LibraryScreens",
+	foot = "SolePlate",
+	field = "OakField",
 })
 local glass, felt, slatted = "Glass", "Acoustic", "Slatted"
 local sealOptions = table.freeze({ decor = true, CastShadow = true })
@@ -181,17 +198,18 @@ local function member(
 	)
 end
 
--- Inset upholstered panels around a continuous, opaque core. The
+-- Inset panels around a continuous, opaque core. The
 -- rounded returns and the open joints stay within the wall datum.
 local function pads(parent: Instance, w: Wall, lo: number, hi: number, bottom: number, top: number)
-	local linen = w.skin == "Oak"
-	local pitch = if linen then Floor.length * Floor.stave else 0.72
-	local depth = if linen then shadow else trim
+	local oak = w.skin == Plan.salon.skin
+	local panelled = w.skin == "Oak" or oak
+	local pitch = if panelled then Floor.length * Floor.stave else 0.72
+	local depth = if panelled then shadow else trim
 	local count = math.max(1, math.round((hi - lo) / pitch))
 	local step = (hi - lo) / count
-	local joint = if linen then Doors.gap else shadow
+	local joint = if panelled then Doors.gap else shadow
 	local yaw = if w.alongV then 90 else 0
-	member(parent, w, names.backing, lo, hi, bottom, top, 0, w.depth - 2 * depth, P.Fin)
+	member(parent, w, names.backing, lo, hi, bottom, top, 0, w.depth - 2 * depth, if oak then P.Oak else P.Fin)
 	for _, side in both do
 		local face = side * (w.depth - depth) / 2
 		for i = 1, count do
@@ -199,7 +217,7 @@ local function pads(parent: Instance, w: Wall, lo: number, hi: number, bottom: n
 			local cf = N.cf(u, v, (bottom + top) / 2, yaw) * vertical
 			Form.place(
 				parent,
-				if linen then "LinenPanel" else names.skin,
+				if oak then names.field elseif panelled then "LinenPanel" else names.skin,
 				cf,
 				step - joint,
 				top - bottom,
@@ -209,6 +227,10 @@ local function pads(parent: Instance, w: Wall, lo: number, hi: number, bottom: n
 			)
 		end
 	end
+end
+
+local function framed(w: Wall): boolean
+	return w.skin == glass or inserts[w.skin] ~= nil
 end
 
 local function lining(
@@ -224,7 +246,7 @@ local function lining(
 	local function course(name: string, a: number, b: number, finish: N.Finish)
 		member(parent, w, name, lo, hi, a, b, offset, depth, finish)
 	end
-	local continuous = w.skin == glass
+	local continuous = framed(w)
 	local shoe = z0 + (if continuous then trim else base)
 	local head = z1 - channel
 	if continuous then
@@ -238,7 +260,7 @@ local function lining(
 				member(parent, w, "GlazingBar", b - shadow, b, shoe + shadow, head, offset, depth, P.Fin)
 				b -= shadow
 			end
-			member(parent, w, names.glazing, a, b, shoe + shadow, head, offset, depth, clear)
+			member(parent, w, names.glazing, a, b, shoe + shadow, head, offset, depth, inserts[w.skin] or clear)
 		end
 		course("HeadGasket", head, z1 - trim, P.Fin)
 	else
@@ -247,7 +269,7 @@ local function lining(
 		course(names.reveal, shoe, shoe + shadow, P.Brass)
 		local finish = stock[w.skin]
 		local mitre = (w.startSlope ~= 0 and lo == w.lo) or (w.endSlope ~= 0 and hi == w.hi)
-		if (w.skin == felt or w.skin == "Oak") and hi - lo > channel and not mitre then
+		if (w.skin == felt or w.skin == "Oak" or w.skin == Plan.salon.skin) and hi - lo > channel and not mitre then
 			pads(parent, w, lo, hi, shoe + shadow, head)
 		elseif w.skin == slatted then
 			local back = depth - 2 * trim
@@ -296,7 +318,7 @@ local function pocket(parent: Instance, w: Wall, d: Door, edge: number, side: nu
 	local thickness = if d.concealed then trim else cheek
 	local margin = (w.depth - thickness) / 2
 	local z0, z1 = w.base + Floor.top, w.base + d.head - Doors.gap
-	local wood = if w.skin == felt then P.Walnut else stock[w.skin]
+	local finish = if w.skin == felt then P.Walnut else inserts[w.skin] or stock[w.skin]
 	for _, face in both do
 		local y = face * margin
 		if d.concealed then
@@ -322,10 +344,10 @@ local function pocket(parent: Instance, w: Wall, d: Door, edge: number, side: nu
 			local a, b = if side == 1 then lo + trim else lo, if side == 1 then hi else hi - trim
 			local x = if side == 1 then lo else b
 			member(parent, w, "Jamb", x, x + trim, z0, z1, y, thickness, P.Fin)
-			local shoe = z0 + (if w.skin == glass then trim else base)
+			local shoe = z0 + (if framed(w) then trim else base)
 			member(parent, w, "PocketKick", a, b, z0, shoe, y, thickness, P.BlackStone)
 			member(parent, w, names.reveal, a, b, shoe, shoe + shadow, y, thickness, P.Brass)
-			member(parent, w, names.cheek, a, b, shoe + shadow, z1, y, thickness, wood)
+			member(parent, w, names.cheek, a, b, shoe + shadow, z1, y, thickness, finish)
 		end
 		local lip = if side == 1 then lo else hi - shadow
 		member(
@@ -348,7 +370,7 @@ local function portal(parent: Instance, w: Wall, d: Door, lo: number, hi: number
 		return
 	end
 	local z = w.base + d.head
-	local header = if w.skin == glass then clear else stock[w.skin]
+	local header = inserts[w.skin] or stock[w.skin]
 	local cap = if d.concealed then w.top else w.top - trim
 	member(parent, w, names.head, lo, hi, z + channel, cap, 0, w.depth, header)
 	if d.concealed then
@@ -370,7 +392,8 @@ end
 -- At a clear window the wall must reach the inside glass, between
 -- sill and blind pocket. Clip the fin to the clear portion of the bay
 -- so a wall meeting a jamb only fills its exposed half.
-local function glazing(parent: Instance, w: Wall)
+type Seal = { lo: number, hi: number, edge: number, far: number, offset: number }
+local function seal(w: Wall, opening: Shell.Window): Seal?
 	local endAt = if w.alongV then Plan.faceV else Plan.faceU
 	for _, sign in both do
 		local edge = if sign > 0 then w.hi else w.lo
@@ -379,26 +402,35 @@ local function glazing(parent: Instance, w: Wall)
 		end
 		local face = if w.alongV then (if sign > 0 then 5 else 1) else (if sign > 0 then 3 else 7)
 		local centre = (if w.alongV then -sign else sign) * w.at
-		for _, opening in Views do
-			if opening.face ~= face then
-				continue
-			end
-			local a, b = math.max(opening.lo, centre - w.depth / 2), math.min(opening.hi, centre + w.depth / 2)
-			if b - a > tolerance then
-				local far = edge + sign * Rooms.wall
-				member(
-					parent,
-					w,
-					names.seal,
-					math.min(edge, far),
-					math.max(edge, far),
-					opening.sill,
-					opening.head,
-					sign * ((a + b) / 2 - centre),
-					b - a,
-					P.Fin
-				)
-			end
+		local a, b = math.max(opening.lo, centre - w.depth / 2), math.min(opening.hi, centre + w.depth / 2)
+		if opening.face == face and b - a > tolerance then
+			return {
+				lo = a,
+				hi = b,
+				edge = edge,
+				far = edge + sign * Rooms.wall,
+				offset = sign * ((a + b) / 2 - centre),
+			}
+		end
+	end
+	return nil
+end
+local function glazing(parent: Instance, w: Wall)
+	for _, opening in Views do
+		local cut = seal(w, opening)
+		if cut then
+			member(
+				parent,
+				w,
+				names.seal,
+				math.min(cut.edge, cut.far),
+				math.max(cut.edge, cut.far),
+				opening.sill,
+				opening.head,
+				cut.offset,
+				cut.hi - cut.lo,
+				P.Fin
+			)
 		end
 	end
 end
@@ -536,6 +568,76 @@ local function rails(m: Instance)
 	end
 end
 
+-- Freestanding dividers with radiused ends and matched oak faces. The
+-- continuous walnut core carries the joinery, with no tie into the ceiling.
+local function screens(parent: Instance): Model
+	local m, flush = K.chunk(names.screens)
+	local spec = Plan.screens
+	local v, height = spec.v, spec.height
+	local foot = Floor.top + base
+	local function run(lo: number, hi: number)
+		local u, width = (lo + hi) / 2, hi - lo
+		local depth = spec.depth - 2 * shadow
+		local function layer(name: string, d: number, bottom: number, top: number, finish: N.Finish)
+			Form.rounded(m, name, u, v, width, d, bottom, top, 0, trim, finish)
+		end
+		layer(names.kick, depth, Floor.top, foot - shadow, P.Fin)
+		layer(names.reveal, spec.depth, foot - shadow, foot, P.Brass)
+		layer(names.backing, depth, foot, height - trim, P.Walnut)
+		layer("Capping", spec.depth, height - trim, height, P.Walnut)
+		local bays = math.ceil(width / (2 * Floor.length * Floor.stave))
+		local pitch = (width - 2 * trim) / bays
+		local h = height - trim - foot
+		for i = 1, bays do
+			local x = lo + trim + pitch * (i - 0.5)
+			for _, face in both do
+				local y = v + face * (depth + shadow) / 2
+				local cf = N.cf(x, y, foot + h / 2) * vertical
+				Form.place(m, names.field, cf, pitch - 2 * trim, h - 2 * trim, shadow, base, P.Oak, decor)
+			end
+		end
+	end
+	local inner, outer = spec.side - spec.passage / 2, spec.side + spec.passage / 2
+	local axis = N.Plan.AxisWidth / 2
+	run(Plan.rooms.Library.u0, -outer)
+	run(-inner, -axis)
+	run(axis, inner)
+	run(outer, Plan.rooms.Library.u1)
+	return flush(parent)
+end
+
+-- Roof laps have a separate owner. Replacing a closed stack with a
+-- continuous wall leaves its existing full-span lap in place.
+local function partition(parent: Instance, w: Wall, seals: Instance?): Model
+	local panel, flush = K.chunk(w.name)
+	local cursor = w.lo
+	local start = w.lo + math.abs(w.startSlope) * w.depth / 4
+	for _, d in w.doors do
+		local lo, hi = Plan.recess(d)
+		assert(
+			lo >= cursor - tolerance and hi <= w.hi + tolerance,
+			"Residence93Architecture: blocked recess " .. d.name
+		)
+		fixed(panel, w, cursor, lo)
+		portal(panel, w, d, lo, hi)
+		if seals and d.leaves == 0 then
+			wallSeal(seals, w, start, lo)
+			start = hi
+		end
+		cursor = hi
+	end
+	fixed(panel, w, cursor, w.hi)
+	if w.name == Plan.salon.track and w.skin == Plan.salon.skin then
+		local foot = Plan.salon.foot
+		member(panel, w, names.foot, foot.lo, foot.hi, w.base, w.base + Floor.top, 0, w.depth, P.Fin)
+	end
+	if seals then
+		wallSeal(seals, w, start, w.hi - math.abs(w.endSlope) * w.depth / 4)
+	end
+	glazing(panel, w)
+	return K.structural(flush(parent))
+end
+
 local function build(parent: Instance)
 	local retained, close = K.chunk("RetainedTrim")
 	windows(retained)
@@ -545,28 +647,16 @@ local function build(parent: Instance)
 	local seals, finish = K.chunk("RoofJunctions")
 	perimeter(seals)
 	for _, w in Plan.walls do
-		local panel, flush = K.chunk(w.name)
-		local cursor = w.lo
-		local start = w.lo + math.abs(w.startSlope) * w.depth / 4
-		for _, d in w.doors do
-			local lo, hi = Plan.recess(d)
-			assert(
-				lo >= cursor - tolerance and hi <= w.hi + tolerance,
-				"Residence93Architecture: blocked recess " .. d.name
-			)
-			fixed(panel, w, cursor, lo)
-			portal(panel, w, d, lo, hi)
-			if d.leaves == 0 then
-				wallSeal(seals, w, start, lo)
-				start = hi
-			end
-			cursor = hi
-		end
-		fixed(panel, w, cursor, w.hi)
-		wallSeal(seals, w, start, w.hi - math.abs(w.endSlope) * w.depth / 4)
-		glazing(panel, w)
-		K.structural(flush(parent))
+		partition(parent, w, seals)
 	end
 	K.structural(finish(parent))
+	screens(parent)
 end
-return table.freeze({ build = build })
+return table.freeze({
+	build = build,
+	partition = partition,
+	names = names,
+	inserts = inserts,
+	screens = screens,
+	seal = seal,
+})

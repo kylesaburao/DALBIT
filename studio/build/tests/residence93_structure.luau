@@ -164,7 +164,7 @@ for _, course in { parts.Walk, parts.Border, parts.String, parts.Joint } do
 	deck += measure(course, Plan.level - finish, Plan.level)
 end
 local soffit = measure(parts.Soffit, Plan.level - depth, nil)
-local cut, gross = polygon(Rooms.byId.W01.poly), 0
+local cut, gross = polygon(Rooms.byId.W01.poly), area(Plan.study)
 for id, r in Plan.cuts do
 	cut += area(r)
 	gross += area(Plan.decks[id])
@@ -261,17 +261,65 @@ local function rail(u: number, v: number, h: number)
 	assert(occupied(parts.Handrail, u, v, top) or occupied(parts.Grip, u, v, top), "missing guard cap")
 end
 local library = Plan.decks.library
+-- The transparent rakes, including both plumb cuts, stop in front of
+-- the opaque landing returns. None reaches the reading deck.
+local readingDeck = assert(structure:FindFirstChild(Structure.library.name), "missing library gallery")
+local stack = assert(readingDeck:FindFirstChild("StackStair"), "missing library stair")
+local clearRakes = 0
+for _, p in stack:GetChildren() do
+	if p:IsA("BasePart") and p.Transparency > 0 then
+		local _, endV = along(record(p), north)
+		local v = -origin:PointToObjectSpace(p.Position).Z * M
+		assert(v + endV <= library[2] - 2 * Plan.going + tol, "transparent stair corner at deck")
+		clearRakes += 1
+	end
+end
+assert(clearRakes > 0, "missing transparent stair guards")
 for _, x in { bridge[1] + inset, bridge[3] - inset } do
 	rail(x, 0, Plan.level)
 end
 for _, v in { bridge[2] + inset, bridge[4] - inset } do
 	rail((bridge[1] + bridge[3]) / 2, v, Plan.level)
 end
+rail(library[3] - inset, (library[2] + door.v) / 2, Plan.level)
 for _, x in { library[1] + inset, library[3] - inset } do
-	rail(x, (library[2] + door.v) / 2, Plan.level)
-	assert(occupied(parts.ReadingPane, x, (door.v + library[4]) / 2, Plan.level + guard), "reading side glass")
+	assert(occupied(parts.ReadingPane, x, (door.v + library[4]) / 2, Plan.level + guard), "reading side panel")
 end
-rail(0, library[2] + inset, Plan.level)
+local function study()
+	local projected = Plan.study
+	assert(near(projected[4], library[2]) and area(projected) > area(library) / 2, "short study")
+	assert(near(projected[3] + Plan.guard, Plan.flights.library.u - Plan.width / 2), "stair inlay recess")
+	local edge = projected[3] + inset
+	assert(occupied(parts.ReadingCorner, edge, library[2] + inset, Plan.level + guard / 2), "open landing edge")
+	assert(occupied(parts.Newel, edge + Plan.guard, library[2] + inset, Plan.level + guard / 2), "open newel")
+	assert(Plan.inReading(0, projected[2] + width) and Plan.inReading(0, door.v + width), "private rooms")
+	assert(Plan.inReading(-door.half - width, library[2] + width), "private return")
+	assert(not Plan.inReading(Plan.flights.library.u, library[2] + width), "public landing")
+	assert(not Plan.inReading(0, projected[2] - width), "open void")
+	clear({ -half, projected[2], half, projected[4] }, Floors.top, Floors.top + head)
+	clear(
+		{ projected[1] + Plan.guard, projected[4] - width, -door.half - Plan.guard, door.v + door.depth / 2 },
+		Plan.level,
+		Plan.roof
+	)
+	local group = assert(readingDeck:FindFirstChild(Structure.library.projection))
+	local piers = 0
+	for _, p in group:GetChildren() do
+		assert(p:IsA("BasePart") and p.Transparency == 0, "exposed study " .. p.Name)
+		if p.Name == "PierShoe" then
+			local xyz = origin:PointToObjectSpace(p.Position) * M
+			local x, y = xyz.X, -xyz.Z
+			assert(occupied(parts.Bearer, x, y, Plan.level - depth), "pier misses bearer")
+			assert(occupied(parts.Bearing, x, y, Plan.level - depth - Kit.Detail.SHOE_H * M), "unsupported beam")
+			piers += 1
+		end
+	end
+	assert(piers == 2 and #parts.Coffer == 20 and #parts.BeamBead == #parts.Beam, "incomplete soffit")
+	for _, y in { projected[2] + inset, projected[4] + inset } do
+		assert(occupied(parts.ReadingPane, 0, y, Plan.level + guard), "missing study enclosure")
+	end
+end
+study()
 rail((library[3] + Plan.flights.library.u + Plan.width / 2) / 2, library[2] + inset, Plan.level)
 local mid = (arrival[1] + arrival[3]) / 2
 rail(mid, arrival[2] + inset, Plan.level)
@@ -307,9 +355,18 @@ for _, f in Plan.flights do
 end
 assert(#parts.Nosing == treads and #parts.Tread == treads, "tread count")
 assert(#parts.Traction == treads and #parts.Rebate == treads, "step profiles")
-assert(#parts.Column == 21 and #parts.Ferrule == #parts.Column and #parts.Collar == #parts.Column, "column hardware")
+assert(#parts.Column == 23 and #parts.Ferrule == #parts.Column and #parts.Collar == #parts.Column, "column hardware")
 assert(#parts.PaneGasket == 2 * #parts.Stile and #parts.GlassHead == #parts.HeadBead, "reading seals")
 assert(#parts.MosaicJoint == #parts.Drip and #parts.WaterNose == #parts.Drip, "pool courses")
+local mineral, slate = 0, 0
+for _, tile in parts.Waterline do
+	if tile.Parent and tile.Parent.Name == "LapBasin" then
+		assert(tile.Material == N.P.Stone[1] or tile.Material == N.P.BlackStone[1], "mineral waterline")
+		mineral += 1
+		slate += if tile.Material == N.P.BlackStone[1] then 1 else 0
+	end
+end
+assert(mineral == 196 and slate > 0 and slate < mineral / 2, "limestone with inset slate")
 local screens = 0
 for _, op in operations do
 	if op.output.Name == "Grate" then
@@ -318,6 +375,25 @@ for _, op in operations do
 	end
 end
 assert(screens == 4 and #parts.Grate == screens, "drain count")
+local apertures = 0
+for _, op in operations do
+	if op.output.Name == "LiftOutGrate" and op.subtract then
+		local lifts, slots = 0, 0
+		for _, opening in op.others do
+			if opening.Name == "FingerLift" then
+				lifts += 1
+			elseif opening.Name == "Slot" then
+				slots += 1
+			end
+			assert(opening.Size.Y > op.stock.Size.Y, "blind grille cut")
+		end
+		assert(lifts == 2 and slots > 12, "grip and drainage openings")
+		apertures += 1
+	end
+end
+assert(apertures == 1 and #parts.ChannelBed == 4 and #parts.LiftOutGrate == 58, "lap-only removable covers")
+local covers = measure(parts.LiftOutGrate, nil, Floors.top)
+assert(near(covers, measure(parts.ChannelBed, nil, nil)), "grates span channel")
 
 local slab, field, tank = 0, 0, 0
 local gap, edge = math.huge, math.huge
@@ -342,7 +418,7 @@ assert(gap > 0 and edge >= width, "pier clearance")
 assert(near(measure(parts.FloorSlab, nil, -finish) + slab, polygon(L.Plate)), "structural plate")
 assert(near(measure(parts.StoneField, -finish, 0) + field, polygon(L.Plate)), "oak plate")
 assert(
-	near(measure(parts.HonedStone, nil, Floors.top) + measure(parts.CopingEdge, nil, Floors.top) + tank, field),
+	near(measure(parts.HonedStone, nil, Floors.top) + measure(parts.CopingEdge, nil, Floors.top) + covers + tank, field),
 	"flush coping"
 )
 local infill = L.WestInfill

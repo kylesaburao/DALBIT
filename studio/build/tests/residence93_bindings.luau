@@ -137,6 +137,8 @@ local Vector2 = {new = function(x, y) return Vector3.new(x, y, 0) end}
 			Say = require("../../services/ReplicatedStorage/DalbitShared/SayOnce"),
 		},
 		Residence93Motion = {},
+		Residence93Float = {},
+		Residence93PrivateDoors = { bind = function() end },
 		Residence93Seats = {
 			retained = function()
 				return {}

@@ -11,7 +11,9 @@ local Attr = require("./Residence93Names").Attr
 local Fit = require("./Residence93SouthFit")
 local Desk = require("./Residence93SouthDeck")
 local Plan = require("./Residence93Plan")
+local Motion = require("./ResidenceDoorsPlan")
 local P, BOTH, TRIM = N.P, Fit.both, Fit.decor
+local K, M = N.Kit, N.MetresPerStud
 local ROOM = R.Room.Listening
 local TOP = Plan.rooms.Listening.ceiling
 local WEST = Fit.wall("ListeningWest")
@@ -21,8 +23,28 @@ local L, RIM = WEST.at + WEST.depth / 2, EAST.at - EAST.depth / 2
 local FRONT = ENTRY.at - ENTRY.depth / 2
 local REAR = Desk.v - Desk.depth / 2 - 1.875 -- clear performance strip
 local RETURN = -37.5
-local TOWER_Z = Desk.v + 0.15
+local TOWER_V = Desk.v + 0.15
+local SOFA_V = -38.13
+local PAD_V = SOFA_V - K.Detail.SOFA_BACK_T * M / 2
 local SUB = 1.44
+local KEY = table.freeze({
+	tower = "Floorstander",
+	foot = "Granite",
+	coupler = "Coupler",
+	cabinet = "UpperCabinet",
+	dome = "Dome",
+	care = "RecordCare",
+	shelves = "AcousticShelves",
+	cleaner = "RecordCleaner",
+	sofa = "SofaVolume",
+	chaise = "ChaiseVolume",
+	dial = "Dial",
+})
+-- Carry both wall bays and the work surface on the furniture registers.
+local BINS = table.freeze({ u = -1.14, v = FRONT - 0.33, w = 2.22, d = 0.5, count = 4 })
+local CONSOLE = table.freeze({ u = Desk.u, v = -Plan.faceV + 0.73, w = 6.8, d = 0.79, top = 0.86 })
+local BOOKS = table.freeze({ u = Desk.u, v = -40.01, w = 2.11, d = 0.872 })
+local DRUM = table.freeze({ u = 7.36, v = -39.84, r = 0.365 })
 
 -- A continuous profiled shell. Both end radii meet the centre saddle
 -- with horizontal tangents. Piping uses the exact contour stations.
@@ -116,14 +138,14 @@ local function wave(parent: Instance)
 	R.pair(pad(-1), pad(1), R.Pose.Recline)
 end
 
-local function tower(parent: Instance, u: number)
-	local m = N.model(parent, "Floorstander")
-	local v = TOWER_Z
-	Form.rounded(m, "Granite", u, v, 1.04, 1.12, 0, 0.13, 0, 0.217, P.BlackStone)
+local function tower(parent: Instance, u: number): Model
+	local m = N.model(parent, KEY.tower)
+	local v = TOWER_V
+	Form.rounded(m, KEY.foot, u, v, 1.04, 1.12, 0, 0.13, 0, 0.217, P.BlackStone)
 	Form.rim(m, "IsolatorBead", u, v, 1.021, 1.101, 0.13, 0.136, 0, 0.209, 0.016, P.Brass, TRIM)
 	for _, s in BOTH do
 		for _, t in BOTH do
-			N.cylinder(m, "Coupler", u + 0.308 * s, v + 0.348 * t, 0.13, 0.193, 0.055, P.Fin, TRIM)
+			N.cylinder(m, KEY.coupler, u + 0.308 * s, v + 0.348 * t, 0.13, 0.193, 0.055, P.Fin, TRIM)
 		end
 	end
 	Form.rounded(m, "Enclosure", u, v, 0.742, 0.88, 0.193, 1.803, 0, 0.109, P.Lacquer)
@@ -134,7 +156,7 @@ local function tower(parent: Instance, u: number)
 		N.tube(m, "BindingPost", x, v - 0.458, 0.663, x, v - 0.51, 0.663, 0.037, P.Brass, TRIM)
 		N.tube(m, "Socket", x, v - 0.51, 0.663, x, v - 0.514, 0.663, 0.018, P.Fin, TRIM)
 	end
-	N.cylinder(m, "UpperCabinet", u, v, 1.803, 2.164, 0.336, P.Walnut)
+	N.cylinder(m, KEY.cabinet, u, v, 1.803, 2.164, 0.336, P.Walnut)
 	for _, s in BOTH do
 		local x = u + s * 0.34
 		Form.rounded(m, "CurvedFlank", x, v, 0.241, 0.764, 0.193, 1.793, 0, 0.12, P.Walnut, TRIM)
@@ -172,11 +194,45 @@ local function tower(parent: Instance, u: number)
 			local x, h = u + r * 0.953 * math.cos(a), z + r * 0.953 * math.sin(a)
 			N.tube(m, "Bolt", x, v + y + 0.03, h, x, v + y + 0.034, h, 0.027 * r, P.Fin, TRIM)
 		end
-		return Fit.bead(m, "Dome", u, v + y + 0.029, z, r * 0.264, P.Grate)
+		return Fit.bead(m, KEY.dome, u, v + y + 0.029, z, r * 0.264, P.Grate)
 	end
 	cone(0.44, 0.607, 0.303)
 	cone(0.44, 1.284, 0.303)
 	R.speaker(cone(0.285, 1.983, 0.16), ROOM, true)
+	return m
+end
+
+-- Machine the matched pair square on the bench. In Edit these same blanks
+-- describe the complete stock to check before turning either installed unit.
+local function pair(parent: Instance): { Model }
+	local speakers = {}
+	for _, side in BOTH do
+		table.insert(speakers, tower(parent, Desk.u + side * 2.65))
+	end
+	return speakers
+end
+
+-- Toe the isolation platforms and every driver in to the middle cushion.
+-- The round upper barrel stays indexed to its separately fitted crown.
+local function aim(speaker: Model)
+	local foot = speaker:FindFirstChild(KEY.foot)
+	assert(foot and foot:IsA("BasePart"), "Listening: missing speaker platform")
+	local base = foot.CFrame
+	local offset = base:PointToObjectSpace(N.cf(Desk.u, PAD_V, 0).Position)
+	local target = base * CFrame.Angles(0, math.atan2(-offset.X, -offset.Z), 0)
+	for _, piece in speaker:GetChildren() do
+		assert(piece:IsA("BasePart"), piece.Name)
+		if piece.Name ~= KEY.cabinet then
+			piece.CFrame = target * base:ToObjectSpace(piece.CFrame)
+		end
+		if piece.Name == KEY.coupler then
+			local lip = K.Detail.PANELLING_REVEAL * M
+			local radius = piece.Size.Y * M / 2 + lip
+			local centre = target:PointToObjectSpace(piece.Position)
+			local collar = target * CFrame.new(centre.X, foot.Size.Y / 2 + lip / M, centre.Z)
+			Form.rimAt(speaker, "IsolationCollar", collar, 2 * radius, 2 * radius, 2 * lip, radius, lip, P.Brass, TRIM)
+		end
+	end
 end
 
 local function integrated(parent: Instance)
@@ -270,8 +326,209 @@ local function bass(parent: Instance)
 		local x = L + (endU - L - 0.042) * i / 8
 		N.box(m, "Rib", x, REAR - 0.58, 0, x + 0.042, REAR - 0.03, TOP, P.Walnut)
 	end
-	Fit.drawers(m, Desk.u, -Plan.faceV + 0.73, 0, 6.8, 0.79, 0.86, 7, Fit.folios)
-	Fit.lamp(m, ROOM, Desk.u + 2.7, -Plan.faceV + 0.73, 0.86)
+	Fit.drawers(m, CONSOLE.u, CONSOLE.v, 0, CONSOLE.w, CONSOLE.d, CONSOLE.top, 7, Fit.folios)
+	Fit.lamp(m, ROOM, CONSOLE.u + 2.7, CONSOLE.v, CONSOLE.top)
+end
+
+-- Fixed room-side retainers stop at the edge of the sensor. Above them
+-- the header clears the entire transom, including its reader and diffuser.
+-- Recess the pile behind the pocket lip up to the leaf's running clearance.
+local function seal(parent: Instance, wall: Plan.Wall)
+	local door = wall.doors[1]
+	local m = N.model(parent, door.name .. "Seal")
+	local edge = K.Detail.PANELLING_REVEAL * M
+	local cheek = if door.concealed then K.Detail.BRASS_LINE_D * M else edge
+	local half = door.width / 2
+	local face = wall.at - wall.depth / 2
+	local lintel = door.head + K.Detail.BRASS_LINE * M
+	local rail = if door.concealed then P.Walnut else P.Fin
+	local lo, hi = Plan.recess(door)
+	local leaves = Motion.leaves(door.width, door.centre - half - lo, hi - door.centre - half)
+	for _, side in BOTH do
+		local u = door.centre + side * (half + edge)
+		N.box(m, "SealCarrier", u - edge, face - edge, Fit.floor, u + edge, face, lintel, rail, TRIM)
+		N.cylinder(m, "JambBulb", u, face - edge, Fit.floor, lintel, edge * 0.72, P.Grate, TRIM)
+		for _, panel in leaves do
+			if math.sign(panel.travel) == side then
+				local limit = wall.at + panel.offset - panel.depth / 2 - Motion.gap
+				N.box(
+					m,
+					"PocketPile",
+					u,
+					face + cheek,
+					Fit.floor,
+					u + side * edge,
+					limit,
+					door.head - Motion.gap,
+					P.CharcoalWool,
+					TRIM
+				)
+			end
+		end
+	end
+	local a, b = door.centre - half - 2 * edge, door.centre + half + 2 * edge
+	N.box(m, "HeadCarrier", a, face - edge, lintel, b, face, lintel + 2 * edge, rail, TRIM)
+	local v, h = face - edge, lintel + edge
+	N.tube(m, "HeadBulb", a, v, h, b, v, h, edge * 0.72, P.Grate, TRIM)
+end
+
+-- Catalogue jackets share the bins' pitch. Face-out copies sit between
+-- turned brass keeper rails, the others expose their bound spines.
+local function albums(m: Model, u: number, v: number, z: number, width: number, index: number)
+	local size = 0.36
+	if index % 4 == 2 then
+		local mid = z + size / 2
+		Fit.face(m, "Gatefold", N.cf(u, v, mid), size, size, 0.028, 0.012, P.OatmealLinen)
+		N.tube(m, "JacketPrint", u, v - 0.014, mid, u, v - 0.02, mid, 0.134, Fit.ink, TRIM)
+		N.tube(m, "CentreLabel", u, v - 0.02, mid, u, v - 0.024, mid, 0.046, P.Brass, TRIM)
+		local at = v - 0.036
+		N.tube(m, "Keeper", u - width / 2, at, z + 0.038, u + width / 2, at, z + 0.038, 0.009, P.Brass, TRIM)
+		return
+	end
+	local colours = { P.Lacquer, P.CognacLeather, Fit.ink, P.OatmealLinen, P.Fin, Fit.moss }
+	local pitch = 0.036
+	local count = if index % 3 == 0 then 5 else 10
+	for j = 1, count do
+		local x = u - width / 2 + (j - 0.5) * pitch
+		local stock = colours[(j + index) % #colours + 1]
+		Form.rounded(m, "BoundAlbum", x, v + size / 2, pitch - 0.003, size, z, z + size, 0, 0.007, stock, TRIM)
+		if j % 3 == 1 then
+			N.box(m, "FoilTab", x - 0.009, v - 0.003, z + 0.24, x + 0.009, v, z + 0.31, P.Brass, TRIM)
+		end
+	end
+	N.boxAt(m, "Bookend", u - width / 2 + count * pitch, v + 0.12, z + 0.1, 0.003, 0.225, 0.2, 0, P.Brass, TRIM)
+end
+
+-- Shallow walnut wells on a wool bed, above the browsing bins. Stagger
+-- the rib depths within each bay to break up the reflecting surface.
+local function shelves(parent: Instance)
+	local m = N.model(parent, KEY.shelves)
+	local t, depth = A.board, BINS.d
+	local pitch = (BINS.w - t) / BINS.count
+	local bottom, lift = 1.24, 0.48
+	local v = FRONT - depth
+	for row = 0, 2 do
+		local z = bottom + lift * row
+		Form.rounded(m, "WalnutShelf", BINS.u, v + depth / 2, BINS.w, depth, z, z + t, 0, 0.022, P.Walnut, TRIM)
+		if row == 2 then
+			break
+		end
+		local low, high = z + t, z + lift
+		for i = 0, BINS.count do
+			local x = BINS.u + (i - BINS.count / 2) * pitch
+			Form.rounded(m, "ShelfCheek", x, v + depth / 2, t, depth, low, high, 0, t / 2, P.Walnut, TRIM)
+		end
+		for i = 1, BINS.count do
+			local x = BINS.u + (i - (BINS.count + 1) / 2) * pitch
+			local gap = pitch - t
+			local bed = FRONT - t
+			N.box(m, "WoolBed", x - gap / 2, bed, low, x + gap / 2, FRONT, high, P.CharcoalWool, TRIM)
+			for j = -2, 2 do
+				local d = if j % 2 == 0 then 0.036 else 0.018
+				Form.rounded(m, "DiffuserFin", x + j * gap / 5, bed - d / 2, t, d, low, high, 0, 0.008, P.Oak, TRIM)
+			end
+			albums(m, x, v + 0.052, low, gap, i + row * (BINS.count + 1))
+		end
+	end
+end
+
+-- A wet vacuum arm pivots out over the record. Its two velvet strips
+-- bear on the playing band, clear of the sealed centre clamp.
+local function wash(m: Model, u: number, v: number, z: number)
+	Form.rounded(m, "VacuumBase", u, v, 0.63, 0.426, z, z + 0.116, 0, 0.046, P.Fin, TRIM)
+	local deck = z + 0.116
+	local x = u - 0.064
+	N.cylinder(m, "WashPlatter", x, v, deck, deck + 0.022, 0.184, P.Stainless, TRIM)
+	N.cylinder(m, "Cork", x, v, deck + 0.022, deck + 0.03, 0.178, P.CognacLeather, TRIM)
+	local face = deck + 0.036
+	N.cylinder(m, "WetRecord", x, v, deck + 0.03, face, 0.18, P.Black, TRIM)
+	for i = 1, 4 do
+		local d = 0.334 - i * 0.039
+		Form.rim(m, "PlayingBand", x, v, d, d, face, face + 0.002, 0, d / 2, 0.004, P.Lacquer, TRIM)
+	end
+	N.cylinder(m, "LabelSeal", x, v, face, face + 0.018, 0.061, P.Celadon, TRIM)
+	N.cylinder(m, "Clamp", x, v, face + 0.018, face + 0.055, 0.029, P.Brass, TRIM)
+	local pivot, start = u + 0.219, x + 0.069
+	local top = face + 0.047
+	N.cylinder(m, "VacuumSwivel", pivot, v, deck, top + 0.023, 0.05, P.Stainless, TRIM)
+	N.tube(m, "SuctionArm", start, v, top, pivot, v, top, 0.021, P.Brass, TRIM)
+	local span = 0.106
+	Form.rounded(m, "VacuumHead", start + span / 2, v, span, 0.044, face + 0.016, top, 0, 0.012, P.Fin, TRIM)
+	for _, side in BOTH do
+		local at = v + side * 0.013
+		N.boxAt(m, "VelvetLip", start + span / 2, at, face + 0.008, span, 0.011, 0.016, 0, Fit.ink, TRIM)
+	end
+end
+
+-- The rear sideboard carries the tray within its inlay. Drawer fronts
+-- and the illuminated turntable at the mixing desk remain independent.
+local function cleaner(parent: Instance)
+	local m = N.model(parent, KEY.cleaner)
+	local u, v, base = CONSOLE.u, CONSOLE.v, CONSOLE.top
+	local z = base + 0.042
+	Form.rounded(m, "CareTray", u, v, 1.26, 0.48, base, z, 0, 0.048, P.Walnut, TRIM)
+	Form.rim(m, "TrayLine", u, v, 1.248, 0.468, z, z + 0.011, 0, 0.042, 0.008, P.Brass, TRIM)
+	wash(m, u, v, z)
+	local x, y = u - 0.47, v - 0.106
+	N.cylinder(m, "CleaningFluid", x, y, z, z + 0.174, 0.064, P.Celadon, TRIM)
+	N.cylinder(m, "BottleBand", x, y, z + 0.174, z + 0.192, 0.049, P.Brass, TRIM)
+	N.cylinder(m, "Pump", x, y, z + 0.192, z + 0.234, 0.019, P.Stainless, TRIM)
+	Form.rounded(m, "Spout", x, y + 0.024, 0.039, 0.093, z + 0.234, z + 0.252, 0, 0.018, P.Fin, TRIM)
+	for i = 0, 1 do
+		local low = z + i * 0.026
+		Form.rounded(m, "FoldedCloth", x, v + 0.107, 0.24, 0.167, low, low + 0.026, 0, 0.022, P.OatmealLinen, TRIM)
+	end
+	Form.rounded(m, "BrushPile", x, v + 0.107, 0.174, 0.042, z + 0.052, z + 0.076, 0, 0.014, P.CharcoalWool, TRIM)
+	Form.rounded(m, "BrushGrip", x, v + 0.107, 0.184, 0.056, z + 0.076, z + 0.104, 0, 0.024, P.Walnut, TRIM)
+	local rack = u + 0.47
+	Form.rounded(m, "DryingBed", rack, v, 0.24, 0.41, z, z + 0.024, 0, 0.033, P.Fin, TRIM)
+	local bed = z + 0.024
+	for i = -2, 2 do
+		local a = rack + i * 0.048
+		for _, side in BOTH do
+			N.cylinder(m, "DryingPin", a, v + side * 0.12, bed, bed + 0.213, 0.008, P.Brass, TRIM)
+		end
+	end
+	local h = bed + 0.18
+	N.tube(m, "DryRecord", rack + 0.02, v, h, rack + 0.028, v, h, 0.18, P.Black, TRIM)
+	N.tube(m, "PaperLabel", rack + 0.028, v, h, rack + 0.031, v, h, 0.059, P.CognacLeather, TRIM)
+end
+
+-- Independent input dials on the common room circuit. Only the wall
+-- and tabletop dials change the level. Playback stays at the console.
+local function volume(parent: Instance, name: string, u: number, v: number, lift: number)
+	local m = N.model(parent, name)
+	local z = A.low + lift
+	N.cylinder(m, "Felt", u, v, A.low, A.low + 0.007, 0.095, Fit.ink, TRIM)
+	N.cylinder(m, "DialSeat", u, v, A.low + 0.007, z + 0.031, 0.088, P.Walnut, TRIM)
+	Form.rim(m, "Bezel", u, v, 0.176, 0.176, z + 0.031, z + 0.039, 0, 0.088, 0.01, P.Brass, TRIM)
+	local knob = N.cylinder(m, KEY.dial, u, v, z + 0.031, z + 0.089, 0.068, P.Fin, TRIM)
+	N.cylinder(m, "Grip", u, v, z + 0.089, z + 0.095, 0.059, P.Lacquer, TRIM)
+	for i = -2, 2 do
+		local x, y = F.offset(u, v, 32 * i, 0, 0.083)
+		N.cylinder(m, "Notch", x, y, z + 0.039, z + 0.042, 0.003, P.OatmealLinen, TRIM)
+	end
+	R.control(knob, R.Control.Volume, ROOM)
+end
+
+local function detail(parent: Instance, speakers: { Model })
+	for _, speaker in speakers do
+		aim(speaker)
+	end
+	local group = N.model(parent, KEY.care)
+	seal(group, Fit.wall("HiddenEntry"))
+	seal(group, ENTRY)
+	shelves(group)
+	cleaner(group)
+	volume(group, KEY.sofa, BOOKS.u, BOOKS.v + 0.23, 0)
+	-- A taller spindle clears the wave's raised foot in the reclined view.
+	volume(group, KEY.chaise, DRUM.u + 0.18, DRUM.v, 0.08)
+	for _, item in group:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.CanQuery = item.Name == KEY.dial
+			item.CastShadow = false
+		end
+	end
 end
 
 local function build(parent: Instance)
@@ -316,12 +573,12 @@ local function build(parent: Instance)
 		P.Brass
 	)
 	Fit.panel(screen, ROOM, west + 0.385, RETURN + 0.096, 0)
-	Fit.bins(parent, -1.14, FRONT - 0.33, 180, 2.22, 0.5, 4)
-	Fit.sofa(parent, Desk.u, -38.13, 180, 3.82, 1.58, 3, P.CharcoalWool)
+	Fit.bins(parent, BINS.u, BINS.v, 180, BINS.w, BINS.d, BINS.count)
+	Fit.sofa(parent, Desk.u, SOFA_V, 180, 3.82, 1.58, 3, P.CharcoalWool)
 	Fit.sofa(parent, 7, -38.42, 180, 3.33, 1.44, 2, Fit.taupe)
-	A.books(parent, Desk.u, -40.01, 0, 2.11, 0.872)
-	local t = A.drum(parent, 7.36, -39.84, 0.365)
-	D.tumbler(t.model, 7.36, -39.84, A.low)
+	A.books(parent, BOOKS.u, BOOKS.v, 0, BOOKS.w, BOOKS.d)
+	local t = A.drum(parent, DRUM.u, DRUM.v, DRUM.r)
+	D.tumbler(t.model, DRUM.u, DRUM.v, A.low)
 	A.drum(parent, -1.39, -39.06, 0.36)
 	Fit.lamp(parent, ROOM, -1.39, -39.06, A.low)
 	Fit.lamp(parent, ROOM, -1.36, -37.8, 0)
@@ -330,10 +587,8 @@ local function build(parent: Instance)
 	wave(parent)
 	integrated(parent)
 	bass(parent)
-	for _, s in BOTH do
-		tower(parent, Desk.u + s * 2.65)
-	end
+	detail(parent, pair(parent))
 	Desk.build(parent)
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, pair = pair, detail = detail, names = KEY })

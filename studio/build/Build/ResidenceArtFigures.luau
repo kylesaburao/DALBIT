@@ -9,8 +9,8 @@ local LEAF = N.Kit.Detail.SEAM_W * M / 2
 local DECOR = table.freeze({ decor = true, CastShadow = false })
 local BLACK = P.Hood
 local INK = P.BlackStone
-local GARMENT = "Tailoring"
-local SILHOUETTE = "Cutout"
+local GARMENT = Drawing.names.cloth
+local SILHOUETTE = Drawing.names.cutout
 local MEDALLION = "Medallion"
 
 type Profile = Drawing.Profile
@@ -33,7 +33,7 @@ local function cuts(leaf: (string, Vector3, CFrame, N.Finish) -> (), plane: Stoc
 		local depth, gauge = plane(LEAF, layer)
 		local pose = CFrame.new((a + x) / (2 * M), (h + b) / (2 * M), -depth / M)
 			* CFrame.Angles(0, 0, math.atan2(dy, dx))
-		leaf("Fillet", Vector3.new(math.sqrt(dx * dx + dy * dy), width, gauge), pose, finish)
+		leaf(Drawing.names.fillet, Vector3.new(math.sqrt(dx * dx + dy * dy), width, gauge), pose, finish)
 	end
 	local function disc(layer: number, x: number, h: number, radius: number, finish: N.Finish)
 		local depth, gauge = plane(LEAF, layer)
@@ -116,14 +116,18 @@ local function heels(p: Inlay)
 	end
 end
 
-local function suit(p: Inlay)
-	heels(p)
+local function garment(p: Inlay)
 	p.sheet(4, { { 1.12, -0.6, -0.04 }, { 3.63, -0.53, 0.08 }, { 4.48, -0.4, 0.05 } }, BLACK)
 	p.sheet(5, { { 1.12, 0.11, 0.68 }, { 3.65, 0.02, 0.54 }, { 4.48, -0.03, 0.42 } }, INK)
 	p.sheet(7, { { 3.82, -0.62, 0.59 }, { 4.65, -0.39, 0.42 }, { 5.84, -0.74, 0.67 }, { 6, -0.26, 0.2 } }, BLACK)
 	p.sheet(8, { { 4.83, -0.06, 0.02 }, { 6, -0.24, 0.2 } }, P.Paving)
 	p.sheet(9, { { 3.43, -0.94, -0.7 }, { 4.6, -0.94, -0.56 }, { 5.84, -0.74, -0.41 } }, INK)
 	p.sheet(9, { { 4.3, 0.52, 0.98 }, { 5.84, 0.4, 0.67 } }, INK)
+end
+
+local function suit(p: Inlay)
+	heels(p)
+	garment(p)
 	p.sheet(10, { { 2.46, -1.42, -0.55 }, { 3.21, -1.33, -0.61 } }, P.Fin)
 	p.disc(11, -0.91, 3.31, 0.2, BLACK)
 	p.disc(Drawing.mount.handleLayer, -0.91, 3.31, 0.126, P.Brass)
@@ -211,43 +215,44 @@ end
 
 -- The installed diffuser already carries the world transform. Its lower
 -- edge rests on the bed, one leaf behind the first medallion's centre.
-local function survey(figure: Model, frame: CFrame, index: number): { BasePart }
+local function selectCuts(figure: Model, frame: CFrame, index: number, plane: Stock, removed: { BasePart }): Inlay
 	local original = figure:GetChildren()
-	local removed: { BasePart } = {}
 	local tol = N.Kit.Detail.JOINT_TOL
-	savedHead(
-		cuts(function(name, size, pose, finish)
-			local cf = frame * pose
-			local match: BasePart? = nil
-			for _, part in original do
-				if not part:IsA("BasePart") or part.Name ~= name or (part.Position - cf.Position).Magnitude > tol then
-					continue
-				end
-				local shape = if name == SILHOUETTE
-					then part:IsA("WedgePart")
-					else part:IsA("Part") and part.Shape == (if name == MEDALLION
-						then Enum.PartType.Cylinder
-						else Enum.PartType.Block)
-				assert(
-					match == nil
-						and shape
-						and part.Anchored
-						and not part.CanCollide
-						and not part.Locked
-						and part.Material == (finish[1] :: Enum.Material)
-						and part.Color:ToHex() == (finish[2] :: Color3):ToHex()
-						and (part.Size - size / M).Magnitude <= tol
-						and (part.CFrame.RightVector - cf.RightVector).Magnitude <= tol
-						and (part.CFrame.UpVector - cf.UpVector).Magnitude <= tol,
-					Drawing.titles[index] .. " altered " .. name
-				)
-				match = part
+	return cuts(function(name, size, pose, finish)
+		local cf = frame * pose
+		local match: BasePart? = nil
+		for _, part in original do
+			if not part:IsA("BasePart") or part.Name ~= name or (part.Position - cf.Position).Magnitude > tol then
+				continue
 			end
-			assert(match ~= nil and table.find(removed, match) == nil, Drawing.titles[index] .. " missing " .. name)
-			table.insert(removed, match)
-		end, stock),
-		index
-	)
+			local shape = if name == SILHOUETTE
+				then part:IsA("WedgePart")
+				else part:IsA("Part") and part.Shape == (if name == MEDALLION
+					then Enum.PartType.Cylinder
+					else Enum.PartType.Block)
+			assert(
+				match == nil
+					and shape
+					and part.Anchored
+					and not part.CanCollide
+					and not part.Locked
+					and part.Material == (finish[1] :: Enum.Material)
+					and (part.Color == (finish[2] :: Color3) or part.Color:ToHex() == (finish[2] :: Color3):ToHex())
+					and (part.Size - size / M).Magnitude <= tol
+					and (part.CFrame.RightVector - cf.RightVector).Magnitude <= tol
+					and (part.CFrame.UpVector - cf.UpVector).Magnitude <= tol,
+				Drawing.titles[index] .. " altered " .. name
+			)
+			match = part
+		end
+		assert(match ~= nil and table.find(removed, match) == nil, Drawing.titles[index] .. " missing " .. name)
+		table.insert(removed, match)
+	end, plane)
+end
+
+local function survey(figure: Model, frame: CFrame, index: number): { BasePart }
+	local removed: { BasePart } = {}
+	savedHead(selectCuts(figure, frame, index, stock, removed), index)
 	return removed
 end
 
@@ -261,6 +266,23 @@ local function installed(parent: Instance, title: string): (Model, CFrame)
 end
 
 local ARCHIVE = "ResidenceArtFigures: expected empty archive"
+
+-- The installed suit and the silk appliqué use different thicknesses.
+-- Replay only their source strokes. Face, hair, hands, jewellery, background
+-- and footwear are outside both drawing callbacks.
+local function tailoring(parent: Instance): (CFrame, { BasePart })
+	local figure, frame = installed(parent, Drawing.titles[1])
+	local detail = figure:FindFirstChild(Drawing.names.inlay)
+	assert(detail and detail:IsA("Model"), "Commuter inlay")
+	local removed: { BasePart } = {}
+	garment(selectCuts(figure, frame, 1, stock, removed))
+	local p = brush(selectCuts(detail, frame, 1, Drawing.depth, removed), textile)
+	for _, side in { -1, 1 } do
+		Drawing.piping(p, side)
+	end
+	return frame, removed
+end
+
 local function refine(parent: Instance, backup: Instance)
 	assert(#backup:GetChildren() == 0, ARCHIVE)
 	local panels: { { portrait: Model, frame: CFrame, removed: { BasePart } } } = {}
@@ -317,4 +339,5 @@ return table.freeze({
 	titles = Drawing.titles,
 	names = Drawing.names,
 	mount = Drawing.mount,
+	tailoring = tailoring,
 })

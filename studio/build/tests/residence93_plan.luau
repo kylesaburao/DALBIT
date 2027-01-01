@@ -11,6 +11,9 @@ local used: { [string]: Plan.Door } = {}
 local leaves = 0
 local minimum = math.huge
 local function checkDoor(d: Plan.Door, wall: Plan.Wall)
+	if d.name == "FernStudy" then
+		assert(wall.name == "Outer02" and wall.skin == Plan.panel.walnut, "walnut partition to Suite 02")
+	end
 	assert(not used[d.name], "duplicate door " .. d.name)
 	used[d.name] = d
 	counts[d.leaves] += 1
@@ -174,15 +177,16 @@ do
 		assert(gapAlong(w, a[1], a[2]) >= 3 - tol, w.name .. " closes gallery")
 	end
 end
-assert(used.FernStudy.leaves == 1 and used.FernStudy.side == 1 and used.FernStudy.glazed, "fern study glass pocket")
+assert(used.FernStudy.leaves == 1 and used.FernStudy.side == 1 and used.FernStudy.framed, "fern study framed pocket")
 assert(used.Piano.leaves == 0 and used.Lounge == nil and used.Records.side == -1, "bar lobby")
 assert(used.Concealed.concealed and used.Concealed.side == 1 and used.Listening.leaves == 2, "acoustic vestibule")
-assert(used.UpperReading.glazed and used.UpperReading.leaves == 2, "library enclosure")
+assert(used.UpperReading.framed and used.UpperReading.leaves == 2, "library enclosure")
 assert(used.Breakfast == nil, "garden to breakfast remains open")
 for _, w in Plan.walls do
 	assert(gapAlong(w, { 50.15, r.Garden.v1 }, { Plan.faceU, r.Garden.v1 }) > tol, w.name .. " screens breakfast")
 end
-for _, d in { used.Spa, used.Salon, used.Dining, used.Dinner } do
+assert(used.Salon == nil, "closed salon")
+for _, d in { used.Spa, used.Dining, used.Dinner } do
 	assert(d.leaves == 4 and d.side == 0, d.name .. " telescope")
 end
 print("PASS residence93 wall contacts, 6m gallery bands and threshold classes")

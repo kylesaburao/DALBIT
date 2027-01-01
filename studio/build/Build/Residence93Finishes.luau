@@ -167,6 +167,11 @@ local function buildSalon(parent: Instance): Model
 	return floorGroup(parent, name, Ground.make(N.Plan)[name])
 end
 
+local function buildFern(parent: Instance): Model
+	local name = Ground.names.fern
+	return floorGroup(parent, name, Ground.make(N.Plan)[name])
+end
+
 local function buildMatchedFloors(stage: Instance)
 	assert(not stage:IsDescendantOf(game), "Residence93Finishes: detached stage required")
 	local groups = Ground.make(N.Plan)
@@ -312,4 +317,10 @@ local function build(parent: Instance)
 	install(parent)
 end
 
-return table.freeze({ build = build, buildSalon = buildSalon, buildMatchedFloors = buildMatchedFloors, names = NAME })
+return table.freeze({
+	build = build,
+	buildSalon = buildSalon,
+	buildFern = buildFern,
+	buildMatchedFloors = buildMatchedFloors,
+	names = NAME,
+})

@@ -1,6 +1,18 @@
 # Brief 93 • Suite 02 Fern Study and exterior sheers
 
-**Pass for items 81–84 and 93 in the offline build.** No reproducible defect in that scope. Item 97 was assigned separately and is outside this verdict.
+**Pass offline for items 81–84, 93 and 97.** The High finding on room control access is resolved in `562f8175d`, merged via `847c3887e` and independently rechecked at `5398f1d1e`. No open finding in this scope.
+
+## Item 97 recheck
+
+**Resolved High finding.** At `6a4862652` and `81b857f07` the client rejected every room’s OPEN ALL or CLOSE ALL rocker. `studio/build/Build/Residence93.luau:74–77` stamps only `action(button, Names.RoomSheers)` and a room attribute. `studio/services/ReplicatedStorage/DalbitShared/Residence93Rules.luau:133–137,153–159` admits this standalone action on the server. In the same directory, `Residence93Stream.luau:58–64` previously required a target for that action. In the original assembly all 31 individual rockers passed client selection but 0 of 9 room rockers did. This prevented selecting a whole level from the bridge.
+
+`562f8175d` adds `kind == N.RoomSheers` to the local circuit branch and retains the sight check. I reran the client focus fixture in `studio/build/tests/residence93_stream.luau:305–324`, including the real `Residence93Client.client.luau` focus path. A visible bridge room rocker received full activation distance and lost it behind a wall. I then passed all 40 assembled rockers through the real `Stream.available` with mock ray results. Clear lines admitted 31/31 individual and 9/9 room buttons. An intervening wall rejected all 40. With all individual targets absent, 0/31 individual and 9/9 room buttons were eligible. Restoring the targets returned all 31 individual buttons to eligibility.
+
+**Coverage and motion.** I confirmed `e82616445` in the integrated ancestry. The geometry and recovery checks passed again. I measured 727 translucent black folds in 31 independent layers across the same 24 openings. Nine group keys and all 31 individual controls had standing approaches in the geometry fixture. Conservatory spans of 1.16, 9.00 and 1.20 m each split at +2.85 m, with the lower cloth beginning at +0.35 m and the upper reaching +4.05 m. The bridge rockers are at U59.441 and V−4.5, 0, +4.5 m. The separate 0.70 m Studio B and 0.90 m sitting-room sidelights each retained a rocker in their own room. See `Residence93Sheers.luau:144–202` and `studio/build/tests/residence93_sheers.luau:133–242`.
+
+I bound the actual targets with `Residence93Motion.luau:34–86` and `Residence93Circuits.luau:150–191` under `studio/services/ServerScriptService/`. I drove six alternating individual and room commands per group, 54 total, calling the bound actions directly to isolate server behavior. All other rooms and eight blackout targets kept their stroke timestamps, labels followed the requested direction and the maximum immediate change in motion fraction was 0.00000006. The `residence93_movie`, `residence93_remotes` and `residence93_stream` fixtures passed in memory, including shared roller reversals. I repeated the 54 commands, façade coverage check and exchange/recovery checks after the client correction.
+
+## Initial review before room grouping
 
 I compared `254556534` to `92bf889d9` in `r93-four-build`, checked the newer assembled geometry in `6ac2daf15` and the privacy helper at `e22c567be`, and read the merged private door path at `fca64eabb`. The owner’s scope is in `docs/prompts/93-residence-detail.md:283–286,298,314`. Item 106 supersedes automatic opening for Fern.
 

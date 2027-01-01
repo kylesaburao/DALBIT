@@ -9,7 +9,9 @@ local Input = game:GetService("UserInputService")
 local Scope = require("./Scope")
 local N = require("./Residence93Names")
 local Rules = require("./Residence93Rules")
+local Night = require("./Residence93Night")
 local Effects = require("./Residence93Effects")
+local Swim = require("./Residence93Swim")
 local Fabric = require("./Residence93Fabric")
 local Stream = require("./Residence93Stream")
 local Rest = require("./Residence93Rest")
@@ -17,6 +19,8 @@ local Gate = require("./ProximityGate")
 local Kit = require("./Kit")
 
 local A, Tag = N.Attr, N.Tag
+local SKY = Kit.Atmosphere
+local DUSK, DAWN = SKY.Keys[SKY.Night.from].ClockTime, SKY.Keys[SKY.Night.to].ClockTime
 local PLAYER = Players.LocalPlayer
 local SCAN = Kit.ClientGate.Ambient.ScanInterval
 local REACH, RANGE = Kit.Seats.Distance, Kit.Motion.Range
@@ -30,10 +34,12 @@ local nearby: { [ProximityPrompt]: Attachment } = {}
 local focused: ProximityPrompt? = nil
 local lights: { [Instance]: () -> () } = {}
 local daylight = Rules.daylight(Lighting:GetSunDirection().Y)
+local dark = Night.dark(Lighting.ClockTime, DUSK, DAWN)
 
 local function dimmer(scope: Scope.Scope, inst: Instance)
 	local set: (level: number) -> ()
 	local full = inst:GetAttribute(A.Full)
+	local isNightLight = inst:GetAttribute(A.NightLight) == true
 	if inst:IsA("Light") then
 		local bulb, base = inst, if type(full) == "number" then full else inst.Brightness
 		local original = inst.Brightness
@@ -60,7 +66,10 @@ local function dimmer(scope: Scope.Scope, inst: Instance)
 	local function apply()
 		local scene, manual = inst:GetAttribute(A.Scene), inst:GetAttribute(A.Level)
 		if type(scene) == "string" then
-			local nextLevel = Rules.level(scene, if type(manual) == "number" then manual else nil, daylight)
+			local override = if type(manual) == "number" then manual else nil
+			local nextLevel = if isNightLight
+				then Night.level(scene, override, dark)
+				else Rules.level(scene, override, daylight)
 			if current ~= nextLevel then
 				current = nextLevel
 				set(nextLevel)
@@ -157,6 +166,7 @@ Stream.bind(owner, Tag.Glow, dimmer)
 Stream.bind(owner, Tag.Water, function(scope, inst)
 	if inst:IsA("BasePart") then
 		Effects.water(inst, scope, watch)
+		Swim.bind(scope, inst)
 	end
 end)
 Stream.bind(owner, Tag.Device, function(scope, inst)
@@ -198,8 +208,9 @@ owner:add(RunService.Heartbeat:Connect(function()
 		last = now
 		scan(camera)
 		local auto = Rules.daylight(Lighting:GetSunDirection().Y)
-		if auto ~= daylight then
-			daylight = auto
+		local night = Night.dark(Lighting.ClockTime, DUSK, DAWN)
+		if auto ~= daylight or night ~= dark then
+			daylight, dark = auto, night
 			for _, apply in lights do
 				apply()
 			end

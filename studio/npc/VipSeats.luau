@@ -51,6 +51,12 @@ function VipSeats.current<C, S, P>(state: Registry<C, S, P>, booth: Booth<C, S, 
 	return state.booths[booth.chunk] == booth
 end
 
+-- A contact plate may stand in only for native touch that THIS hold
+-- suppressed. A stale event after a swap or a transfer has no authority.
+function VipSeats.contact<C, S, P>(state: Registry<C, S, P>, booth: Booth<C, S, P>, seat: S): boolean
+	return state.boothOf[seat] == booth and booth.seats[seat].restoreTouch and Claims.owner(seat) == booth.owner
+end
+
 function VipSeats.apply<C, S, P>(booth: Booth<C, S, P>, seat: S, held: boolean, canTouch: boolean): boolean
 	local entry = booth.seats[seat]
 	if held then

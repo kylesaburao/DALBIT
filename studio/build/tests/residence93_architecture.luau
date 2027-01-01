@@ -39,7 +39,9 @@ modules.ResidenceShellSkin = Mock.load(skin, "ResidenceShellSkin", modules)
 modules.ResidenceShell = Mock.load(shell, "ResidenceShell", modules)
 local walls = Mock.new("Folder")
 local moving = Mock.new("Folder")
-Mock.load(architecture, "Residence93Architecture", modules).build(walls)
+local Architecture = Mock.load(architecture, "Residence93Architecture", modules)
+modules.Residence93Architecture = Architecture
+Architecture.build(walls)
 Mock.load(doors, "Residence93Doors", modules).build(moving)
 local scale, tol = N.MetresPerStud, K.Detail.JOINT_TOL
 local ceiling = Ceiling.make(N.Plan, K.Detail.BRASS_LINE_D * scale, K.Detail.PANELLING_REVEAL * scale)
@@ -113,8 +115,8 @@ local function checkLeaf(sensor: BasePart, leaf: Model, parts: { Instance }, exp
 		partCount += 1
 	end
 	assert(pulls == (if expected.leading and not d.concealed then 2 else 0) and pulls == bezels, d.name .. " pulls")
-	assert(fields == (if d.concealed or d.glazed then 0 else 4), d.name .. " inset faces")
-	assert(beads == (if d.glazed then 4 else 0), d.name .. " glass stops")
+	assert(fields == (if d.concealed or d.framed then 0 else 4), d.name .. " inset faces")
+	assert(beads == (if d.framed then 4 else 0), d.name .. " bead stops")
 end
 local function check(w: Plan.Wall, d: Plan.Door, parts: { Instance })
 	local portal = moving:FindFirstChild(d.name)
@@ -227,10 +229,44 @@ for _, w in Plan.walls do
 	end
 end
 assert(next(stops) == nil, "missing glazing seal")
+local function salon()
+	assert(not moving:FindFirstChild("Salon"), "salon sensor or moving leaves")
+	local function run(name: string, first: number, last: number, depth: number)
+		local panel = assert(walls:FindFirstChild(name), name)
+		local top, fields = Floors.top, 0
+		for _, course in { "Toe", "Plinth", "Stringing", "Backing", "Cornice", "CrownBead", "Shadow" } do
+			local piece = assert(panel:FindFirstChild(course), course)
+			local q = N.cf(0, 0, 0):PointToObjectSpace(piece.Position) * scale
+			local s = piece.Size * scale / 2
+			assert(math.abs(q.Y - s.Y - top) < tol and math.abs(q.Z - 10.2) < tol, course .. " gap")
+			assert(math.abs(q.X - s.X - first) < tol and math.abs(q.X + s.X - last) < tol, course .. " end")
+			assert(s.Z <= depth / 2 + tol and piece.CanCollide, course .. " depth")
+			top = q.Y + s.Y
+		end
+		assert(math.abs(top - Rooms.galleryCeiling) < tol, "salon head")
+		for _, p in panel:GetChildren() do
+			assert(p.Transparency == 0, p.Name)
+			if p.Name == "OakField" or p.Name == "Backing" then
+				assert(p.Material == N.P.Oak[1] and p.Color == N.P.Oak[2], p.Name)
+				fields += 1
+			end
+		end
+		assert(fields > 2 and not panel:FindFirstChild("Track") and not panel:FindFirstChild("Cheek"), name)
+	end
+	run("SalonTrack", 50.15, 58.5, 0.2)
+	run("SalonView", 58.5, Plan.faceU, 0.08)
+	local foot = walls:FindFirstChild("SalonTrack"):FindFirstChild("SolePlate")
+	local q = N.cf(0, 0, 0):PointToObjectSpace(foot.Position) * scale
+	local s = foot.Size * scale / 2
+	assert(math.abs(q.Y - s.Y) < tol and math.abs(q.Y + s.Y - Floors.top) < tol, "sole at slab")
+	assert(math.abs(q.X - s.X - 52) < tol and math.abs(q.X + s.X - 57) < tol, "sole at floorboard ends")
+	assert(math.abs(q.Z - s.Z - 10.1) < tol and math.abs(q.Z + s.Z - 10.3) < tol, "sole at floorboard edges")
+end
+salon()
 assert(not moving:FindFirstChild("Breakfast"), "garden sensor or moving leaves")
 assert(not walls:FindFirstChild("BreakfastView") and not walls:FindFirstChild("BreakfastTrack"), "garden returns")
 local function checkSeals()
-	local group = assert(walls:FindFirstChild("RoofJunctions"))
+	local group = assert(walls:FindFirstChild("RoofJunctions"), "roof junctions")
 	local count: { [string]: number } = {}
 	local interior = 0
 	for _, p in group:GetChildren() do
@@ -267,7 +303,7 @@ local function checkSeals()
 end
 checkSeals()
 local function retained()
-	local group = assert(walls:FindFirstChild("RetainedTrim"))
+	local group = assert(walls:FindFirstChild("RetainedTrim"), "retained trim")
 	local count: { [string]: number } = {}
 	for _, p in group:GetChildren() do
 		assert(
@@ -291,7 +327,21 @@ local function retained()
 	print(#group:GetChildren(), "retained fittings", count.Pin, "clamp faces", #envelope.views(), "windows")
 end
 retained()
-assert(#moving:GetChildren() == portalCount and #walls:GetChildren() == #Plan.walls + 2, "extra assembly")
+local function readingScreens()
+	local group = assert(walls:FindFirstChild(Architecture.names.screens), "missing library dividers")
+	local cores = 0
+	for _, p in group:GetChildren() do
+		assert(p:IsA("BasePart") and p.Anchored and not p.Locked and p.Transparency == 0, p.Name)
+		if p.Name == Architecture.names.backing then
+			assert(p.CanCollide and p.Color == N.P.Walnut[2], "solid walnut divider")
+			cores += 1
+		end
+	end
+	assert(cores == 4, "two flanking screens per side")
+	total += #group:GetChildren()
+end
+readingScreens()
+assert(#moving:GetChildren() == portalCount and #walls:GetChildren() == #Plan.walls + 3, "extra assembly")
 assert(attenuated == 4, "music room attenuation")
 print(
 	"PASS residence93 architecture",

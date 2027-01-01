@@ -258,16 +258,16 @@ end
 
 -- Put the pivot caps on the arm shells. Each stays on its own side of
 -- the narrow joint shared by the paired recliners.
-local function recliner(m: Instance, h: C.Hosts, chair: Instance)
+local function recliner(m: Instance, cf: (BasePart) -> CFrame, chair: Instance)
 	local shell = C.part(chair, "Shell")
-	local back = shift(h.cf(shell), 0, shell.Size.Y * M / 2, 0.132)
+	local back = shift(cf(shell), 0, shell.Size.Y * M / 2, 0.132)
 	solid(m, "FeltPocket", shift(back, 0, 0.012, 0), 0.668, 0.316, 0.024, 0.078, P.CharcoalWool)
 	solid(m, "PocketFold", shift(back, 0, 0.032, -0.126), 0.628, 0.033, 0.016, 0.0165, P.CognacLeather)
 	local welt = C.part(chair, "Cushion")
 	for _, arm in chair:GetChildren() do
 		if arm.Name == KEY.arm and arm:IsA("BasePart") then
-			local side = math.sign(h.cf(welt):PointToObjectSpace(h.cf(arm).Position).X)
-			local boss = shift(h.cf(arm), side * arm.Size.X * M / 2, 0, arm.Size.Z * M / 4)
+			local side = math.sign(cf(welt):PointToObjectSpace(cf(arm).Position).X)
+			local boss = shift(cf(arm), side * arm.Size.X * M / 2, 0, arm.Size.Z * M / 4)
 				* CFrame.Angles(0, 0, -side * math.pi / 2)
 			disc(m, "HingeCap", shift(boss, 0, 0.0025, 0), 0.176, 0.005, P.Brass)
 			disc(m, "Boss", shift(boss, 0, 0.007, 0), 0.129, 0.004, P.Fin)
@@ -278,7 +278,7 @@ end
 local function cinema(m: Instance, h: C.Hosts, room: Instance)
 	for _, chair in room:GetChildren() do
 		if chair.Name == KEY.recliner then
-			recliner(m, h, chair)
+			recliner(m, h.cf, chair)
 		end
 	end
 	local cap = C.part(C.one(room, Glass), KEY.counter)
@@ -376,4 +376,4 @@ local function build(parent: Instance, hosts: C.Hosts)
 	sleeves(archive, hosts, bins)
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, recliner = recliner })

@@ -5,6 +5,7 @@ local N = require("./ResidenceNative")
 local F = require("./ResidenceFurniture")
 local Form = require("./Residence93Form")
 local Plan = require("./Residence93Plan")
+local Inserts = require("./Residence93Architecture").inserts
 local Ground = require("./Residence93FinishesPlan")
 local Motion = require("./ResidenceDoorsPlan")
 local Door = require("../ResidenceDoor")
@@ -33,6 +34,7 @@ local HEIGHT = 3 * SILL
 local VERTICAL = CFrame.Angles(math.pi / 2, 0, 0)
 local NAME = table.freeze({
 	panel = "Core",
+	sensor = "Sensor",
 	band = "Inlay",
 	grip = "FingerPull",
 	lip = "Escutcheon",
@@ -60,7 +62,7 @@ local function pull(shape: Profile, panel: Leaf, face: number, inset: number)
 	shape(NAME.lip, x, face * (y + 2 * pad), z, PULL, HEIGHT, 2 * pad, PULL / 2, P.Brass)
 end
 
-local function glass(box: Piece, shape: Profile, panel: Leaf, bottom: number, top: number)
+local function frame(box: Piece, shape: Profile, panel: Leaf, bottom: number, top: number)
 	local stile = BEAD
 	local width = panel.width - 2 * stile
 	for _, sign in BOTH do
@@ -169,13 +171,12 @@ local function leaf(
 		return N.boxAt(model, name, a, b, w.base + (lo + hi) / 2, width, depth, hi - lo, yaw, finish, DECOR)
 	end
 	local bottom, top = Motion.bottom, d.head - 2 * GAP
-	local width = if d.glazed then panel.width - 2 * BEAD else panel.width
-	local margin = if d.glazed then BEAD else 0
-	local core = if d.glazed then K.SeoulTowers.Finish.TowerClearGlass else P.Fin
+	local margin = if d.framed then BEAD else 0
+	local width = panel.width - 2 * margin
+	local core = if d.framed then Inserts[w.skin] or K.SeoulTowers.Finish.TowerClearGlass else P.Fin
 	local root = piece(NAME.panel, 0, 0, bottom + margin, width, panel.depth - 2 * GAP, top - margin, core)
-	if d.glazed then
-		-- The two metal skins sit at the glass surface.
-		glass(piece, shape, panel, bottom, top)
+	if d.framed then
+		frame(piece, shape, panel, bottom, top)
 	else
 		local finish = if w.skin == "Acoustic" then P.CharcoalWool elseif w.skin == "Walnut" then P.Walnut else P.Oak
 		timber(piece, shape, d, panel, bottom, top, finish)
@@ -190,7 +191,7 @@ local function portal(parent: Instance, w: Wall, d: Doorway)
 	local u, v, yaw =
 		if w.alongV then w.at else d.centre, if w.alongV then d.centre else w.at, if w.alongV then 90 else 0
 	local sensor =
-		N.boxAt(m, "Sensor", u, v, w.base + d.head / 2, d.width, Door.Depth * M, d.head, yaw, P.Invisible, DECOR)
+		N.boxAt(m, NAME.sensor, u, v, w.base + d.head / 2, d.width, Door.Depth * M, d.head, yaw, P.Invisible, DECOR)
 	sensor.CanQuery = false
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	m.PrimaryPart = sensor
@@ -229,4 +230,4 @@ local function build(parent: Instance)
 		end
 	end
 end
-return table.freeze({ build = build })
+return table.freeze({ build = build, portal = portal, core = NAME.panel, sensor = NAME.sensor })

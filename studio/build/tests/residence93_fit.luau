@@ -7,6 +7,10 @@ local Floor = require("../Build/ResidenceFloorsPlan")
 local Upper = require("../Build/Residence93StructurePlan")
 local Names = require("../Build/Residence93Names")
 local Door = require("../ResidenceDoor")
+local Vacuum = require("../../services/ReplicatedStorage/DalbitShared/ResidenceVacuum")
+local Staff = require("../../services/ReplicatedStorage/DalbitShared/ResidenceStaff")
+local Service = require("../../services/ReplicatedStorage/DalbitShared/ResidenceService")
+local Attendant = require("./residence93_service")
 type Native = typeof(require("../Build/ResidenceNative"))
 
 -- Half extents w,d along (c,s) and its perpendicular. Keep the rotation
@@ -186,11 +190,12 @@ local function nearby(scene: Scene, u0: number, v0: number, u1: number, v1: numb
 	end
 end
 
-local function clear(scene: Scene, label: string, volume: Volume, solidOnly: boolean?)
+local function clear(scene: Scene, label: string, volume: Volume, solidOnly: boolean?, ignore: Instance?)
 	local x, y = span(volume, 1, 0), span(volume, 0, 1)
 	nearby(scene, volume.u - x, volume.v - y, volume.u + x, volume.v + y, function(b)
 		if
 			b.p:IsDescendantOf(scene.doors)
+			or (ignore and b.p:IsDescendantOf(ignore))
 			or (solidOnly and not b.p.CanCollide and not b.moving and not b.p:IsA("Seat"))
 		then
 			return
@@ -244,16 +249,26 @@ local function gap(b: Box, a: { number }, z: { number }): number
 	return best
 end
 
-local function route(scene: Scene, label: string, stations: { { number } }, width: number, closed: boolean)
+local function route(
+	scene: Scene,
+	label: string,
+	stations: { { number } },
+	width: number,
+	closed: boolean,
+	level: number?,
+	cupboard: Instance?
+)
 	local half, minimum = width / 2, math.huge
+	local floor = level or scene.floor
 	local count = if closed then #stations else #stations - 1
 	for i = 1, count do
 		local a, z = stations[i], stations[i % #stations + 1]
 		local function check(b: Box)
-			if not closed and b.p:IsDescendantOf(scene.doors) then
+			if (not closed and b.p:IsDescendantOf(scene.doors)) or (cupboard and b.p:IsDescendantOf(cupboard)) then
 				return
 			end
-			if b.hi <= scene.floor + scene.tol or b.lo >= scene.floor + scene.head then
+			local height = if cupboard then Attendant.height else scene.head
+			if b.hi <= floor + scene.tol or b.lo >= floor + height then
 				return
 			end
 			local separation = gap(b, a, z)
@@ -294,6 +309,90 @@ local function dressing(scene: Scene)
 		{ -22.866, 43.42 },
 		{ wardrobe.u, 43.42 },
 	}, scene.aisle, false)
+end
+
+-- Include every cabinet stroke and the occupied bench in both approaches.
+-- A 90-degree opening, hinged at either edge, fits inside a rectangle one
+-- bezel diameter deep with the full door thickness added on each side.
+local function laundry(scene: Scene)
+	local room = Plan.rooms.DressingEast
+	local suites = assert(scene.fit:FindFirstChild("Suites"))
+	local fitted = assert(suites:FindFirstChild(suites.Name))
+	local primary = assert(fitted:FindFirstChild(Names.Room.Primary))
+	local group = assert(primary:FindFirstChild("Dressing"))
+	local west, east, north = math.huge, -math.huge, -math.huge
+	local wardrobe, towels, front = -math.huge, math.huge, -math.huge
+	for _, model in group:GetChildren() do
+		local top = model:FindFirstChild("Counter")
+		local high = top and top:IsA("BasePart") and measured(scene, top).hi > scene.head
+		for _, p in model:GetDescendants() do
+			if not p:IsA("BasePart") then
+				continue
+			end
+			local b = measured(scene, p)
+			if b.u < room.u0 then
+				continue
+			end
+			local x, y = span(b, 1, 0), span(b, 0, 1)
+			if model.Name == "Bench" then
+				west, east = math.min(west, b.u - x), math.max(east, b.u + x)
+				north = math.max(north, b.v + y)
+			elseif model.Name == "Coats" then
+				wardrobe = math.max(wardrobe, b.u + x)
+			elseif model.Name == "Towels" then
+				assert(top and top:IsA("BasePart"), "missing towel cabinet top")
+				if high then
+					towels = math.min(towels, b.u - x)
+				else
+					front = math.max(front, b.v + y)
+				end
+			end
+		end
+	end
+	local rig = scene.N.Kit.Profile.Display.Rig
+	local shoulders = (rig.UpperTorso.X + 2 * rig.LeftHand.X) * scene.N.MetresPerStud
+	local entry = room.v1 - Plan.typical / 2
+	assert(west - wardrobe >= shoulders and towels - east >= shoulders, "primary dressing side clearances")
+	assert(entry - north >= scene.aisle and front > room.v0, "primary dressing turning space")
+	rect(scene, "coat access", wardrobe, front, west, entry)
+	rect(scene, "dressing entry", wardrobe, north, towels, entry)
+	for _, name in { "Washer", "Dryer" } do
+		local model = assert(group:FindFirstChild(name))
+		local function box(key: string): Box
+			local p = model:FindFirstChild(key)
+			assert(p and p:IsA("BasePart"), key)
+			return measured(scene, p)
+		end
+		local body, rim, drum = box("Housing"), box("Bezel"), box("Drum")
+		local radius = span(rim, 1, 0)
+		local start = body.v + span(body, 0, 1)
+		local face = drum.v + span(drum, 0, 1)
+		local edge = radius + face - start
+		local finish = face + 2 * radius
+		assert(radius > span(drum, 1, 0) and rim.v > start and face > rim.v, name .. " faces aisle")
+		assert(entry - finish >= scene.aisle and finish > front, name .. " loading depth")
+		clear(scene, name .. " opening", {
+			u = rim.u,
+			v = (start + finish) / 2,
+			c = 1,
+			s = 0,
+			w = edge,
+			d = (finish - start) / 2,
+			lo = rim.lo,
+			hi = rim.hi,
+			round = false,
+		}, false, model)
+		rect(scene, name .. " loading and linen access", east, face, towels, entry)
+		print(
+			name,
+			"sweep width/depth, standing width/depth, coat access",
+			2 * edge,
+			finish - start,
+			towels - east,
+			entry - finish,
+			west - wardrobe
+		)
+	end
 end
 
 local function piers(scene: Scene)
@@ -354,6 +453,13 @@ local function entrances(scene: Scene)
 	local v = Plan.rooms.Garden.v1
 	local depth = Door.Depth * scene.N.MetresPerStud / 2
 	rect(scene, "breakfast to garden", 52, v - depth, 57, v + depth)
+	local south = Plan.rooms.Garden.v0
+	route(scene, "garden around salon end", {
+		{ 54.5, south + 1.5 },
+		{ 48, south + 1.5 },
+		{ 48, south - 1.5 },
+		{ 54.5, south - 1.5 },
+	}, scene.aisle, false)
 	local finishes = assert(scene.fit:FindFirstChild("Finishes"))
 	local floors = assert(finishes:FindFirstChild("Floors"))
 	for _, group in { "Daily", "Garden" } do
@@ -375,6 +481,7 @@ local function entrances(scene: Scene)
 	for _, p in sills:GetDescendants() do
 		if p:IsA("BasePart") then
 			assert(gap(measured(scene, p), { 52, v }, { 57, v }) >= Plan.typical / 2, "orphaned breakfast sill")
+			assert(gap(measured(scene, p), { 52, south }, { 57, south }) >= Plan.typical / 2, "orphaned salon sill")
 		end
 	end
 end
@@ -404,7 +511,7 @@ local function stairs(scene: Scene)
 	rect(
 		scene,
 		"library arrival",
-		library[1] + g,
+		-Upper.reading.half,
 		library[2] + g,
 		library[3] - g,
 		Upper.reading.v - Upper.reading.depth / 2,
@@ -587,6 +694,189 @@ local function corners(b: Box): { Point }
 	return { { b.u - x, b.v - y }, { b.u - x, b.v + y }, { b.u + x, b.v - y }, { b.u + x, b.v + y } }
 end
 
+local function reading(scene: Scene)
+	local f, ring, spec = Upper.flights.library, Plan.ring[1][2], Plan.screens
+	local v = f.v - scene.aisle / 2
+	route(scene, "library to stair", { { 0, ring }, { 0, v }, { f.u, v } }, scene.aisle, false)
+	for _, side in { -spec.side, spec.side } do
+		route(scene, "outer reading seats", { { side, ring }, { side, f.v - scene.aisle } }, scene.aisle, false)
+	end
+	local panels = child(child(scene.fit, "Architecture"), "LibraryScreens")
+	for _, p in panels:GetChildren() do
+		assert(p:IsA("BasePart") and p.Anchored and not p.Locked and p.Transparency == 0, p.Name)
+		local b = measured(scene, p)
+		assert(b.lo >= Floor.top - scene.tol and b.hi <= spec.height + scene.tol, p.Name)
+		assert(b.v - span(b, 0, 1) >= ring + Plan.ringWidth / 2 - scene.tol, "partition in ring")
+		local x, y = span(b, 1, 0), span(b, 0, 1)
+		nearby(scene, b.u - x, b.v - y, b.u + x, b.v + y, function(other)
+			if not other.p:IsDescendantOf(panels) and crosses(b, other, scene.tol) then
+				table.insert(scene.failures, "library screen clips " .. describe(other))
+			end
+		end)
+	end
+end
+
+local function fern(scene: Scene)
+	local portal = child(scene.doors, "FernStudy")
+	assert(portal:IsA("Model") and portal.PrimaryPart, "Fern pocket")
+	local entry = measured(scene, portal.PrimaryPart)
+	local approach = { entry.u, entry.v + 1.15 }
+	route(scene, "Fern study to bookcase and sofa", {
+		{ entry.u, entry.v },
+		approach,
+		{ -61.58, approach[2] },
+		{ -61.58, 33.18 },
+	}, scene.aisle, false)
+	route(scene, "Fern writing chair", { approach, { -57.59, 30.6 } }, scene.aisle, false)
+	route(scene, "Fern alcove to archive", {
+		{ -61.58, 33.18 },
+		{ -60.2, 33 },
+		{ -58.2, 35 },
+		{ -57.92, 37.99 },
+		{ -56.11, 39.54 },
+	}, scene.aisle, false)
+end
+
+-- Clip an eye ray against the wall, door and deck members in their fitted axes.
+local function crossesStock(b: Box, a: Point, goal: Point): boolean
+	local enter, leave = 0, 1
+	local function slab(start: number, delta: number, half: number): boolean
+		if delta == 0 then
+			return math.abs(start) <= half
+		end
+		local lo, hi = (-half - start) / delta, (half - start) / delta
+		enter = math.max(enter, math.min(lo, hi))
+		leave = math.min(leave, math.max(lo, hi))
+		return enter < leave
+	end
+	local x, y = a[1] - b.u, a[2] - b.v
+	local dx, dy = goal[1] - a[1], goal[2] - a[2]
+	return slab(x * b.c + y * b.s, dx * b.c + dy * b.s, b.w)
+		and slab(y * b.c - x * b.s, dy * b.c - dx * b.s, b.d)
+		and slab(a[3] - (b.hi + b.lo) / 2, goal[3] - a[3], (b.hi - b.lo) / 2)
+end
+
+-- Trace the view of each reader, seated and standing, from the ground
+-- floor axis and both ends of the stair with the moving panels closed.
+local function libraryView(scene: Scene)
+	local library = child(child(child(scene.fit, "East"), "NorthRooms"), Names.Room.Library)
+	local upper, study = child(library, "UpperReadingRoom"), child(library, "SharedStudy")
+	local structure = child(child(child(scene.fit, "Structure"), "LibraryGallery"), "StudyFloor")
+	local wall = child(child(scene.fit, "Architecture"), "ReadingRoom")
+	local door = child(scene.doors, "UpperReading")
+	local kit, scale = scene.N.Kit, scene.N.MetresPerStud
+	local eye = scene.head - kit.Profile.Display.Rig.Head.Y * scale / 2
+	local deck, opening = Upper.decks.library, Upper.reading
+	local face: { Box } = {}
+	nearby(scene, deck[1], Upper.study[2], deck[3], deck[4], function(b)
+		local p = b.p
+		if
+			(
+				p:IsDescendantOf(structure)
+				or p.Parent == structure.Parent
+				or p:IsDescendantOf(wall)
+				or p:IsDescendantOf(door)
+			)
+			and p.Transparency == 0
+			and b.hi > Upper.level - (scene.N.Plan.Arrival - scene.N.Plan.Ring.bottom)
+			and b.lo < Upper.roof
+		then
+			table.insert(face, b)
+		end
+	end)
+	local stair = Upper.flights.library
+	local origins = {
+		{ stair.u, deck[2] + Upper.guard, Upper.level + eye },
+		{ stair.u, stair.v - scene.aisle / 2, scene.floor + eye },
+		{ 0, Plan.rooms.Library.v0, scene.floor + eye },
+	}
+	local shown = 0
+	local lowEye, highRim = math.huge, -math.huge
+	for _, seat in scene.seats do
+		if seat.p:IsDescendantOf(upper) or seat.p:IsDescendantOf(study) then
+			assert(Upper.inReading(seat.u, seat.v), "reader outside the private zone")
+			local seated = seat.hi + eye - kit.ClubLife.StrideHipHeight * scale
+			if seat.p:IsDescendantOf(study) then
+				lowEye = math.min(lowEye, seated)
+			end
+			for _, height in { seated, Upper.level + eye } do
+				local goal = { seat.u, seat.v, height }
+				for _, start in origins do
+					local blocked = false
+					for _, b in face do
+						if crossesStock(b, start, goal) then
+							blocked = true
+							break
+						end
+					end
+					assert(blocked, "visible reader from " .. tostring(start[2]) .. " " .. describe(seat))
+					shown += 1
+				end
+			end
+		end
+	end
+	assert(shown == 18 * #origins, "missing upper reading seats")
+	print("library entrance and stair to seated and standing readers", shown, "blocked sightlines")
+	for index = 1, 5 do
+		local lamp = child(child(study, "Place" .. index), "Lantern")
+		for _, part in lamp:GetDescendants() do
+			if part:IsA("BasePart") then
+				highRim = math.max(highRim, measured(scene, part).hi)
+			end
+		end
+	end
+	assert(lowEye - highRim >= 0.07 and highRim > Upper.level, "shared desk lamp crosses reader sightline")
+	print("shared desk minimum seated eye, highest lamp and clear margin", lowEye, highRim, lowEye - highRim)
+	local turn = (deck[2] + opening.v) / 2
+	local pass = opening.v + opening.depth / 2 + scene.aisle / 2
+	route(scene, "stair through door and behind occupied study places", {
+		{ Upper.flights.library.u, turn },
+		{ 0, turn },
+		{ 0, pass },
+		{ -3.4, pass },
+		{ -3.4, 30.22 },
+		{ 3.4, 30.22 },
+		{ 3.4, 36.12 },
+		{ -3.4, 36.12 },
+	}, scene.aisle, false, Upper.level)
+end
+
+-- Check the actual combined geometry against retained stair, chairs,
+-- furniture and both layers of overhead finishes.
+local function studyFit(scene: Scene)
+	local structure = child(child(child(scene.fit, "Structure"), "LibraryGallery"), "StudyFloor")
+	local lights = child(child(scene.fit, "Finishes"), "Lights")
+	local trays, gapBelow = 0, math.huge
+	for _, p in structure:GetChildren() do
+		assert(p:IsA("BasePart"))
+		local b = measured(scene, p)
+		local x, y = span(b, 1, 0), span(b, 0, 1)
+		nearby(scene, b.u - x, b.v - y, b.u + x, b.v + y, function(other)
+			if not other.p:IsDescendantOf(structure) and crosses(b, other, scene.tol) then
+				table.insert(scene.failures, "study " .. p.Name .. " clips " .. describe(other))
+			end
+		end)
+	end
+	for _, p in lights:GetChildren() do
+		if p:IsA("BasePart") and p.Name == "Tray" then
+			local tray = measured(scene, p)
+			if
+				math.abs(tray.u) < scene.tol
+				and math.abs(math.abs(tray.v - Upper.desk.v) - Upper.desk.row) < scene.tol
+			then
+				assert(
+					math.abs(tray.hi - Upper.roof + scene.N.Kit.Detail.BRASS_LINE_D * scene.N.MetresPerStud) < scene.tol,
+					"tray off ceiling"
+				)
+				gapBelow = math.min(gapBelow, Upper.study[3] - Upper.guard - span(tray, 1, 0))
+				trays += 1
+			end
+		end
+	end
+	assert(trays == 2 and gapBelow > scene.aisle, "study lighting")
+	print("coves above study rows", trays, "nearest side wall", gapBelow)
+end
+
 -- Unfold the fixture across each vanity's east-facing glass. Extremes
 -- along the mirror occur at corners of the fixture and jamb endpoints.
 -- If the full cone reaches the glass, the return must also screen the
@@ -759,6 +1049,81 @@ local function cabinets(scene: Scene)
 	print(count, "cabinet, wardrobe, drawer and shower door strokes")
 end
 
+-- Test the entire pass and turn envelope, including closed doors and
+-- low trim that clears a walker. The slab stays continuous outside the
+-- measured openings for the three bathing wells.
+local function vacuums(scene: Scene, low: { Box })
+	for _, piece in low do
+		add(scene, piece)
+	end
+	for _, path in Vacuum.Routes do
+		local sweep: Volume = {
+			u = path.u,
+			v = path.v,
+			c = math.cos(path.yaw),
+			s = math.sin(path.yaw),
+			w = path.limit + Vacuum.Pitch / 2 + Vacuum.Reach,
+			d = Vacuum.HalfWidth,
+			lo = Floor.top,
+			hi = Vacuum.Height,
+			round = false,
+		}
+		local x, y = span(sweep, 1, 0), span(sweep, 0, 1)
+		nearby(scene, path.u - x, path.v - y, path.u + x, path.v + y, function(b)
+			if crosses(sweep, b, scene.tol) then
+				table.insert(scene.failures, path.name .. " vacuum hits " .. describe(b))
+			end
+		end)
+		for _, basin in Upper.basins do
+			local rim = Upper.rim(basin)
+			assert(
+				path.u + x < rim[1] or path.v + y < rim[2] or path.u - x > rim[3] or path.v - y > rim[4],
+				path.name .. " vacuum crosses a basin"
+			)
+		end
+		print("Dry vacuum sweep", path.name, sweep.w * 2, "by", sweep.d * 2, "m")
+	end
+end
+
+-- Sweep a full turning circle around the attendant on every leg. Check the
+-- cupboard shell itself independently, including non-colliding joinery.
+local function staff(scene: Scene, root: Folder)
+	local folder = assert(root:FindFirstChild(Service.Root), "service cupboards")
+	for _, round in Staff.rounds do
+		local case = assert(folder:FindFirstChild(round.name), round.name)
+		for _, p in case:GetChildren() do
+			assert(p:IsA("BasePart"), p.Name)
+			clear(scene, round.name .. " " .. p.Name, measured(scene, p), false, case)
+		end
+		-- No turn inside the dock. The straight exit starts at the two
+		-- contacts, with the round end of the sweep tangent to that plane.
+		local home = round.home
+		local c, s = math.cos(home.yaw), math.sin(home.yaw)
+		local width = Attendant.width
+		local offset = width / 2 - Staff.Contact
+		local start = { home.u - s * offset, home.v + c * offset }
+		clear(scene, round.name .. " at berth", {
+			u = start[1],
+			v = start[2],
+			c = c,
+			s = s,
+			w = width / 2,
+			d = width / 2,
+			lo = Floor.top,
+			hi = Floor.top + Attendant.height,
+			round = false,
+		}, false, case)
+		local points = { start }
+		for _, leg in round.route do
+			if leg.a.u ~= leg.b.u or leg.a.v ~= leg.b.v then
+				table.insert(points, { leg.b.u, leg.b.v })
+			end
+		end
+		points[#points] = start
+		route(scene, round.name, points, width, false, Floor.top, case)
+	end
+end
+
 local RETIRED =
 	table.freeze({ Glass = true, Mix = true, Sleeve = true, Mic = true, Wagashi = true } :: { [string]: boolean })
 
@@ -779,6 +1144,7 @@ local function run(root: Folder, N: Native, rugTop: number)
 		origin = N.cf(0, 0, 0),
 		failures = {},
 	}
+	local low: { Box } = {}
 	for _, p in root:GetDescendants() do
 		local kind = p:GetAttribute(Names.Attr.Kind)
 		assert(type(kind) ~= "string" or not RETIRED[kind], "pickup action on " .. p.Name)
@@ -787,6 +1153,8 @@ local function run(root: Folder, N: Native, rugTop: number)
 			local b = measured(scene, p)
 			if b.hi > scene.floor + scene.tol or p.CanCollide then
 				add(scene, b)
+			elseif b.hi > Floor.top + scene.tol then
+				table.insert(low, b)
 			end
 			if p:IsA("Seat") then
 				table.insert(scene.seats, b)
@@ -797,13 +1165,20 @@ local function run(root: Folder, N: Native, rugTop: number)
 	cabinets(scene)
 	occupants(scene)
 	dressing(scene)
+	staff(scene, root)
+	laundry(scene)
 	route(scene, "ring", Plan.ring, Plan.ringWidth, true)
 	piers(scene)
 	galleries(scene)
+	reading(scene)
+	fern(scene)
+	libraryView(scene)
+	studyFit(scene)
 	sitting(scene)
 	entrances(scene)
 	privacy(scene)
 	stairs(scene)
+	vacuums(scene, low)
 	for _, line in scene.failures do
 		print("FIT", line)
 	end

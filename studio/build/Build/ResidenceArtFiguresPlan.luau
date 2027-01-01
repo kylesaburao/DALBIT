@@ -2,7 +2,14 @@
 -- Coordinates are metres from the panel centre and
 -- the floor line. Each numbered leaf is a separate plane toward the glass.
 local TITLES = table.freeze({ "Commuter", "Concert", "November", "Opening" })
-local NAMES = table.freeze({ portrait = "Portrait", opal = "Opal", inlay = "Inlay" })
+local NAMES = table.freeze({
+	portrait = "Portrait",
+	opal = "Opal",
+	inlay = "Inlay",
+	cutout = "Cutout",
+	cloth = "Tailoring",
+	fillet = "Fillet",
+})
 local Faces = require("./ResidenceArtFaces")
 -- R031 draw_plans.py hall() fixes the mirrored endpoints and hall_section() the return.
 local OUTER_U, INNER_U = 22.4, 18.6
@@ -462,6 +469,16 @@ local function hand(p: Brush, x: number, h: number, tilt: number)
 	trace(20, 0.069, 0.042, 0.15, -0.094, 0.063, SKIN)
 end
 
+-- These two lapel edgings and three trouser seams per side are the
+-- only marks in the Tokyo inlay belonging to the fitted suit panels.
+local function piping(p: Brush, sign: number)
+	p.line(15, sign * 0.35, 5.861, sign * 0.073, 4.786, 0.132, WOOL)
+	p.line(16, sign * 0.327, 5.892, sign * 0.046, 4.78, 0.024, BRASS)
+	for n = 0, 2 do
+		p.line(13, sign * (0.204 + n * 0.122), 1.16, sign * (0.114 + n * 0.119), 3.79, 0.02, BRONZE)
+	end
+end
+
 local function commuter(p: Brush)
 	p.sheet(
 		4,
@@ -491,11 +508,7 @@ local function commuter(p: Brush)
 	p.disc(15, 1.48, 5.68, 0.198, BRASS)
 	p.disc(16, 1.48, 5.68, 0.145, PEARL)
 	for _, sign in { -1, 1 } do
-		p.line(15, sign * 0.35, 5.861, sign * 0.073, 4.786, 0.132, WOOL)
-		p.line(16, sign * 0.327, 5.892, sign * 0.046, 4.78, 0.024, BRASS)
-		for n = 0, 2 do
-			p.line(13, sign * (0.204 + n * 0.122), 1.16, sign * (0.114 + n * 0.119), 3.79, 0.02, BRONZE)
-		end
+		piping(p, sign)
 		p.line(14, -0.979 + sign * 0.303, 2.526, -0.979 + sign * 0.285, 3.154, 0.034, BRASS)
 	end
 	p.line(15, -1.36, 3.052, -0.61, 3.052, 0.158, JADE)
@@ -511,6 +524,18 @@ local function commuter(p: Brush)
 	end
 end
 
+-- The mounted Concert has two banks of metalwork beside the hem.
+-- The fitted relief uses this same cut list to lift precisely those strips.
+local function ranks(sign: number, line: (number, number, number, number, number, number, string) -> ())
+	for rank = 0, 4 do
+		local x = sign * (1.415 + rank * 0.192)
+		local top = 1.66 + rank * 0.143
+		line(13, x, 1.375, x, top, 0.152, BLUE)
+		line(14, x - 0.036, 1.375, x - 0.036, top, 0.031, BRASS)
+		line(15, x, top - 0.143, x, top - 0.08, 0.15, PEARL)
+	end
+end
+
 local function concert(p: Brush)
 	p.sheet(
 		4,
@@ -523,13 +548,7 @@ local function concert(p: Brush)
 		BLUE
 	)
 	for _, sign in { -1, 1 } do
-		for rank = 0, 4 do
-			local x = sign * (1.415 + rank * 0.192)
-			local top = 1.66 + rank * 0.143
-			p.line(13, x, 1.375, x, top, 0.152, BLUE)
-			p.line(14, x - 0.036, 1.375, x - 0.036, top, 0.031, BRASS)
-			p.line(15, x, top - 0.143, x, top - 0.08, 0.15, PEARL)
-		end
+		ranks(sign, p.line)
 		for fold = 0, 3 do
 			local x = sign * (0.141 + fold * 0.262)
 			p.line(13, x, 1.736, x * 0.35, 4.372, 0.062, BLUE)
@@ -816,4 +835,12 @@ local function draw(index: number, p: Brush, face: Brush?)
 	end
 end
 
-return table.freeze({ titles = TITLES, names = NAMES, mount = MOUNT, draw = draw, depth = depth })
+return table.freeze({
+	titles = TITLES,
+	names = NAMES,
+	mount = MOUNT,
+	draw = draw,
+	depth = depth,
+	ranks = ranks,
+	piping = piping,
+})

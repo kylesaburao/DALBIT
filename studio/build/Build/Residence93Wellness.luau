@@ -213,7 +213,7 @@ local function washroom(parent: Instance)
 end
 
 local function arrival(parent: Instance)
-	local m = N.model(parent, "SpaArrival")
+	local m = N.model(parent, Deck.arrival)
 	local wall = ROOMS.Gym.u1 + HALF
 	C.case(m, wall + 0.31, -6.60, -90, 3.21, 0.62, 0.88, C.Stock.Towels)
 	for i = 1, 3 do
@@ -221,7 +221,7 @@ local function arrival(parent: Instance)
 	end
 	A.lamp(m, SPA, wall + 0.31, -7.78, 0.88, 0.61)
 	F.planter(m, -45.36, -5.04, 0, 0.42, 1.85)
-	A.bench(m, -44.61, -7.09, 180, 2.26, 0.71, 2, P.OatmealLinen)
+	Deck.seating[Deck.arrival](m)
 	W.controls(m, SPA, wall, -8.95, -90)
 end
 

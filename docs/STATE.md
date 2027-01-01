@@ -36,6 +36,20 @@ retires apartment pickups. The decorations and fixed music controls stay.
 See the builder record for the separate installation checks and recovery
 order.
 
+The [residence follow-up](builders/b1.md#residence-follow-up) covers
+the collection, stair grips, shared library study, library entrance,
+pool glazing and buoyancy, deck seating, sauna screen, door sound
+and lighting, interior ambience, cleaning, robotic staff, lightning,
+the primary suite, bedroom 02's planted study and exterior sheers.
+Private rooms use a deliberate OPEN request on either side. Shared
+entrances remain automatic. The partition between the conservatory
+and salon is solid oak. Elsewhere in the game the same seating change
+applies as in the apartment. Desktop and laptop players walk onto
+seats, while mobile players retain a Sit prompt.
+The Edit baseline below precedes these changes. Keep the [recovery
+order](builders/b1.md#installation-and-recovery-for-the-follow-up) with
+the apartment.
+
 ## GUST data centre, 28 December 2026
 
 [Brief 91](prompts/91-data-centre.md) item 1 landed on main at
@@ -165,11 +179,11 @@ wall. See the [route and fit checks](builders/b1.md).
 
 ## The live numbers
 
-- **Residence** in the item 60 baseline survey of MOONLIGHT Edit holds
-  81,677 anchored parts, 26,316 unions, 25,307 locks, 371 seats and 615
-  enabled lights. The survey matched the installed floor revision at
-  82,292 world rows and checksum 544918339. See [b1](builders/b1.md)
-  for group totals, the recovery journals and TexturePack warnings.
+- **Residence** in the Edit survey before item 64 matched 84,720
+  world snapshot rows with checksum 743554432. The 2,262 parts in
+  Craft include 1,276 in Gallery. All twelve residence journals were
+  present. See [b1](builders/b1.md#residence-follow-up) for the
+  installed groups and the earlier floor revision.
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
   `Workspace.DalbitSeoul.Towers` holds 95,612 parts, all structural,
   locked and anchored, with 380 lights and 269 seats. GUST accounts for

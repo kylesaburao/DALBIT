@@ -2,6 +2,7 @@
 -- Applied joinery and textiles in construction space. Read only fixed faces,
 -- leaving the sleeping surfaces, cabinet travel and screens in their own frames.
 local N = require("./ResidenceNative")
+local Primary = require("./Residence93SuitesPrimary").name
 local C = require("./Residence93CraftKit")
 local Form = require("./Residence93Form")
 local Room = require("./Residence93Names").Room
@@ -28,9 +29,9 @@ end
 
 -- A pair of turned fields meets across a dark centre joint. Keep the
 -- shallow panel on the room side of the back, below its stone or timber cap.
-local function panelling(m: Model, hosts: C.Hosts, board: BasePart)
+local function panelling(m: Model, board: BasePart, frame: CFrame)
 	local a = board.Size * M
-	local back = C.offset(hosts.cf(board), 0, 0, a.Z / 2) * FACE
+	local back = C.offset(frame, 0, 0, a.Z / 2) * FACE
 	local width, rise = a.X - 4 * BOARD, a.Y - 4 * BOARD
 	local lip = BOARD / 2
 	local wood = if board.Color == P.Walnut[2] then P.Oak else P.Walnut
@@ -76,7 +77,8 @@ local function bed(m: Model, hosts: C.Hosts, room: Instance)
 	local front = C.offset(hosts.cf(mattress), 0, 0, -(mattress.Size.Z * M + WELT) / 2) * FACE
 	C.solid(m, "FootWelt", front, mattress.Size.X * M * 0.83, WELT, WELT, WELT / 2, piping)
 	if room.Name == Room.Suite01 or room.Name == Room.Suite02 then
-		panelling(m, hosts, C.part(king, "Backboard"))
+		local board = C.part(king, "Backboard")
+		panelling(m, board, hosts.cf(board))
 	end
 end
 
@@ -228,6 +230,11 @@ local function studios(parent: Instance, hosts: C.Hosts, north: Instance)
 	holder:Destroy()
 end
 
+local function study(m: Model, hosts: C.Hosts, room: Instance)
+	workroom(m, hosts, room)
+	workroom(m, hosts, C.one(room, "ReferenceShelf"))
+end
+
 local function build(parent: Instance, hosts: C.Hosts)
 	local suites = C.one(C.one(hosts.fitout, NAME.suites), NAME.suites)
 	for _, name in { Room.Suite01, Room.Suite02, Room.Suite03, Room.Suite04 } do
@@ -246,9 +253,10 @@ local function build(parent: Instance, hosts: C.Hosts)
 	end
 	local primary = C.one(suites, Room.Primary)
 	local m = N.model(parent, Room.Primary)
-	local chamber = C.one(primary, "Bedchamber")
+	local chamber = C.one(primary, Primary.chamber)
 	bed(m, hosts, chamber)
-	panelling(m, hosts, C.part(C.one(chamber, "LinearHearth"), "Back"))
+	local board = C.part(C.one(chamber, Primary.hearth), Primary.back)
+	panelling(m, board, hosts.cf(board))
 	divan(m, hosts, C.one(primary, "Retreat"))
 	for _, group in { chamber, C.one(primary, "Study"), C.one(primary, "Sitting") } do
 		workroom(m, hosts, group)
@@ -259,7 +267,8 @@ local function build(parent: Instance, hosts: C.Hosts)
 	for _, name in { "MoonJarNiche", "WindowReading", "WestReading", "AtlasTable", "UpperReadingRoom" } do
 		workroom(stacks, hosts, C.one(library, name))
 	end
+	study(stacks, hosts, C.one(library, "SharedStudy"))
 	studios(parent, hosts, north)
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, panelling = panelling, workroom = workroom, study = study })

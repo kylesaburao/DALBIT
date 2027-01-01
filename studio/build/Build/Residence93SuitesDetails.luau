@@ -19,6 +19,7 @@ local TOP = Home.deskHeight
 local S = {}
 export type Scheme = { room: string, wood: N.Finish, cloth: N.Finish, accent: N.Finish, tableInset: number? }
 local NAME = table.freeze({
+	stand = "LampTable",
 	plate = "Plate",
 	light = "Wash",
 	trim = "Edge",
@@ -41,7 +42,7 @@ end
 -- The bedside keys sit on the inner edge of each table, clear of the
 -- shaded lamp. A pull-out tray uses the same runner as the fitted kitchen.
 local function nightstand(parent: Instance, u: number, v: number, yaw: number, side: number, scheme: Scheme, w: number)
-	local m = N.model(parent, "LampTable")
+	local m = N.model(parent, NAME.stand)
 	local t = A.at(m, u, v, yaw)
 	local top = 0.57
 	local d = 0.64
@@ -97,7 +98,7 @@ local function headboard(t: A.Frame, w: number, d: number, scheme: Scheme)
 end
 
 function S.bed(parent: Instance, u: number, v: number, yaw: number, w: number, d: number, scheme: Scheme): Model
-	local m = N.model(parent, "King")
+	local m = N.model(parent, R.Bed)
 	local t = A.at(m, u, v, yaw)
 	local top = Home.bed.top
 	t.panel("Recess", 0, 0, w - 0.23, d - 0.23, Floor, 0.14, P.BlackStone)
@@ -175,7 +176,7 @@ function S.desk(
 	width: number,
 	depth: number,
 	wood: N.Finish
-)
+): Model
 	local m = F.desk(parent, u, v, yaw, width, depth, TOP, wood)
 	local t = A.at(m, u, v, yaw)
 	Fit.pad(t, "Blotter", 0, 0, 1.01, depth * 0.83, TOP, TOP + WELT, 0.054, P.CognacLeather, D)
@@ -193,6 +194,7 @@ function S.desk(
 	Decor.book(m, a, b, yaw, TOP, P.TealVelvet)
 	a, b = t.point(0, depth / 2 + 0.66)
 	A.chair(m, a, b, yaw + 180, 0.85, 0.78, P.CognacLeather)
+	return m
 end
 
 function S.mirror(parent: Instance, room: string, u: number, v: number, yaw: number, width: number)
@@ -265,4 +267,5 @@ function S.shelves(parent: Instance, u: number, v: number, yaw: number, width: n
 	end
 end
 
+S.name = NAME
 return table.freeze(S)

@@ -3,6 +3,8 @@
 -- the two stair newels. Build before placing the residence on its frame.
 -- prepare(root, frame, backup) surveys an installed bridge and returns
 -- the operation to replace its returns with the continuous west guard.
+-- handrail builds a decorative band above the guard in construction
+-- coordinates. Its two heights are plumb distances above the cap in metres.
 local N = require("./ResidenceNative")
 local Kit, P, L = N.Kit, N.P, N.Plan
 local S, R, C, A = L.Stair, L.Ring, L.Core, L.Arrival
@@ -19,7 +21,7 @@ local ENDS = table.freeze({ start = PLUMB, finish = PLUMB })
 local RISE = Kit.Plan.STAIR_RISER * M / 2
 local Steps = {}
 
-type Band = { name: string, lo: number, hi: number, width: number, finish: N.Finish }
+export type Band = { name: string, lo: number, hi: number, width: number, finish: N.Finish }
 type Point = { number }
 
 local GLASS: Band =
@@ -32,6 +34,7 @@ local BANDS: { Band } = table.freeze({
 })
 
 local BALCONY, STEPS = "Balcony", "Steps"
+local WEST, EAST = "WestStair", "EastStair"
 local X, Y = R.halfU - SHOE / 2, R.halfV - SHOE / 2
 local WASH: Band = table.freeze({
 	name = "SoffitWash",
@@ -54,8 +57,8 @@ local function turn(u: number, v: number): Point
 	return { a, b }
 end
 
-local function path(side: number): { Point }
-	local stop = side * S.halfV
+local function path(side: number, endAt: number?): { Point }
+	local stop = side * (endAt or S.halfV)
 	return { turn(-X, stop), turn(-X, side * Y), turn(X, side * Y), turn(X, stop) }
 end
 
@@ -170,11 +173,43 @@ local function span(m: Model, u: number, high: number, u1: number, low: number, 
 	local q = { N.xyz(u1, v, low + delta) }
 	local slope = (high - low) / (u1 - u)
 	local across = (b.hi - b.lo) / math.sqrt(1 + slope * slope)
-	Kit.run(m, b.name, { p, q }, {
+	return Kit.run(m, b.name, { p, q }, {
 		across = across / M,
 		depth = b.width / M,
 		normal = { q[2] - p[2], p[1] - q[1], 0 },
 	}, b.finish, ENDS)
+end
+
+-- Carry each layer through both rake changes on the cap's plumb cuts.
+-- At the newel, the level run turns over the centre of the post and
+-- meets the top flight on its outer face.
+function Steps.handrail(parent: Model, stairName: string, band: Band)
+	local b = table.clone(band)
+	b.lo += GUARD
+	b.hi += GUARD
+	local function trim(parts: { BasePart })
+		for _, part in parts do
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			part.CastShadow = false
+		end
+	end
+	for _, side in { -1, 1 } do
+		if stairName == BALCONY then
+			local points = path(side, RAIL_V)
+			table.insert(points, 1, turn(-R.halfU, side * RAIL_V))
+			table.insert(points, turn(R.halfU, side * RAIL_V))
+			trim(Kit.run(parent, b.name, points, section(b), b.finish, { through = { [#points - 1] = "out" } }))
+		else
+			assert(stairName == WEST or stairName == EAST, "ResidenceSteps: unknown stair")
+			local s = if stairName == WEST then -1 else 1
+			local a, z, v = s * S.landingStartU, s * S.landingEndU, side * RAIL_V
+			trim(span(parent, s * R.halfU, A, a, S.landingH, v, b))
+			trim(span(parent, a, S.landingH, z, S.landingH, v, b))
+			trim(span(parent, z, S.landingH, s * S.footU, 0, v, b))
+		end
+	end
 end
 
 -- Clip the waist at finished G. A triangular stone foot takes the last
@@ -234,7 +269,7 @@ local function landing(m: Model, a: number, b: number, s: number)
 end
 
 local function stair(parent: Instance, s: number)
-	local m, flush = Kit.chunk(if s < 0 then "WestStair" else "EastStair")
+	local m, flush = Kit.chunk(if s < 0 then WEST else EAST)
 	local head, foot = s * R.halfU, s * S.footU
 	local a, b, h = s * S.landingStartU, s * S.landingEndU, S.landingH
 	flight(m, head, A, a, h)

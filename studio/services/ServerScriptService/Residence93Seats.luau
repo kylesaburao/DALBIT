@@ -1,5 +1,6 @@
 --!strict
--- Real Seats keep jump-to-exit, touch seating and the house's sit prompt.
+-- Real Seats keep jump-to-exit and touch seating. SeatClient filters
+-- vacant-seat offers independently of the occupant controls.
 -- Only the occupant can change their posture. Both occupants have to ask
 -- separately for a paired pose and either can end it by sitting up.
 local Players = game:GetService("Players")
@@ -144,12 +145,12 @@ local function bind(scope: Shared.Lifetime, seat: Seat, pose: Shared.Pose, check
 	p.ActionText = if pose == P.Sleep then S.ActionText else WORDS[pose]
 	p.HoldDuration = S.HoldDuration
 	p.RequiresLineOfSight = S.LineOfSight
-	p.Enabled = Shared.Seats.shown(seat)
+	Shared.Offers.publish(p, Shared.Seats.shown(seat))
 	p:AddTag(Tag.Offer)
 	p.Parent = point
 	local sitting = Shared.Scope.new()
 	local function refresh()
-		p.Enabled = Shared.Seats.shown(seat)
+		Shared.Offers.publish(p, Shared.Seats.shown(seat))
 	end
 	local function occupant()
 		sitting:clean()

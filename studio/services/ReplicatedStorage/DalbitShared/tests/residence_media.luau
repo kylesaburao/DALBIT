@@ -1,8 +1,8 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitShared/tests/residence_media.luau kit studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAcoustics.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAudio.luau studio/build/Build/Residence93.luau
+-- python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitShared/tests/residence_media.luau kit studio/services/ReplicatedStorage/DalbitShared/ResidencePrivacyAudio.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAcoustics.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAudio.luau studio/build/Build/Residence93.luau
 -- Exercises the projection, actual room mixer and current library keys
 -- offline. Mock audio nodes hold graph properties only. No audio is loaded.
-local kitSrc, doorsSrc, audioSrc, bindingSrc = ...
+local kitSrc, privacySrc, doorsSrc, audioSrc, bindingSrc = ...
 local Mock = require("../../../../context/tests/seoul_mock")
 local Kit = Mock.kit(kitSrc)
 local Rules = require("../ResidenceMediaRules")
@@ -49,6 +49,15 @@ assert(Rules.opening(2, 0, -4) == 0.5 and Rules.opening(-1, 8, 4) == 1, "signed 
 assert(Rules.spill(1, 1, 20, 10, 0.5) == 0, "no spill beyond the threshold")
 
 local deps = {
+	ResidencePrivacyAudio = Mock.load(privacySrc, "ResidencePrivacyAudio", {
+		Kit = Kit,
+		TowerSound = {
+			residence = function()
+				return nil, nil
+			end,
+		},
+		Residence93StructurePlan = require("../Residence93StructurePlan"),
+	}),
 	Kit = Kit,
 	Scope = Scope,
 	SayOnce = require("../SayOnce"),
@@ -295,8 +304,8 @@ owner:clean()
 assert(node(a, PLAYER) == nil and node(b, PLAYER) == nil, "scope retains source")
 print("PASS residence twin-screen routing, one-door spill and cleanup")
 
--- Passing a window, vent or still water never starts a local bed. Devices
--- beside those fixtures still respond to their own switches and volume.
+-- Only the ambience controller owns automatic beds. The media transport
+-- takes no cues from lamps or water, even when a manual device is nearby.
 local quietOwner = Scope.new()
 local quiet = Audio.new(quietOwner)
 Mock.workspace.Raycast = function()
@@ -327,10 +336,18 @@ for _, kind in { D.Jet, D.Shower, D.Fire, D.Laundry, D.TV, D.Wok } :: { N.Device
 	ready(playing)
 	quiet.update(position(0), 121)
 	assert(playing.IsPlaying and node(playing, FADER).Volume > 0, "muted " .. kind)
+	local sensor = part(R.Spa, 0.5)
+	sensor.Size = cf(4, 8, Door.Depth).Position
+	local gain = node(playing, FADER).Volume
+	deps.ResidencePrivacyAudio.portal(sensor, 0)
+	quiet.update(position(0), 121)
+	local affected = kind == D.Jet or kind == D.Shower or kind == D.Laundry
+	assert((node(playing, FADER).Volume < gain) == affected, "door treatment " .. kind)
+	deps.ResidencePrivacyAudio.portal(sensor, nil)
 	target:SetAttribute(A.Active, false)
 	quiet.update(position(0), 122)
 	assert(node(target, PLAYER) == nil and node(target, EMITTER) == nil, "idle " .. kind)
 	quiet.remove(T.Device, target)
 end
 quietOwner:clean()
-print("PASS residence quiet on arrival, near windows and pools, and after manual devices stop")
+print("PASS residence media ignores scenery and follows only active devices")

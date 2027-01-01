@@ -50,6 +50,7 @@ local NAME = table.freeze({
 	piers = "Piers",
 	dining = "Dining",
 	salon = "Salon",
+	fern = "Fern",
 })
 
 -- Cut.clip keeps the original points in order and creates a new point at
@@ -316,6 +317,12 @@ local function thresholds(state: State)
 		if wall.base ~= 0 then
 			continue
 		end
+		if wall.name == Plan.salon.track then
+			-- Continuous plinth through the floor rebate. Keep both the
+			-- finished edge and the cut order of the adjoining boards.
+			local foot, half = Plan.salon.foot, wall.depth / 2
+			table.insert(state.masks, Cut.mask(box(rect(foot.lo, wall.at - half, foot.hi, wall.at + half))))
+		end
 		for _, door in wall.doors do
 			local a, b = door.centre - door.width / 2, door.centre + door.width / 2
 			local c, d = wall.at - wall.depth / 2, wall.at + wall.depth / 2
@@ -513,8 +520,8 @@ end
 local function bedrooms(state: State)
 	local west = rect(R.Fern.u0, R.Fern.v0, R.Fern.u1, R.Primary.v1)
 	local fern = extend(west)
-	local lay = field(state, "Fern", box(fern))
-	grid(lay, edged(lay, fern), 1.8, 1.2, S.Paver)
+	local lay = field(state, NAME.fern, box(fern))
+	planks(lay, edged(lay, fern), S.Oak, Floors.board, true)
 	for name, r in
 		{
 			Walk01 = R.Walk01,

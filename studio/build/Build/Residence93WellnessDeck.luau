@@ -16,10 +16,97 @@ local P, TRIM, SPA = N.P, W.trim, R.Room.Spa
 local BED = table.freeze({ middle = -50.69, v = -35.16, width = 2.76, depth = 3.80, aisle = 2.16 })
 local GAP = N.Kit.Detail.SEAM_W * N.MetresPerStud
 local TOE = N.Kit.Detail.BASE_INSET * N.MetresPerStud
+local D, S, BOARD = N.Kit.Detail, N.MetresPerStud, A.board
+local COURT, EVENING, ARRIVAL = "TeaCourt", "EveningTea", "SpaArrival"
+local BENCH, SOFA, CHAIR = "Bench", "Sofa", "Chair"
+local TEA_U = -55.84
+local CHANGE = "ChangingBays"
+
+-- Eased oak slats over dark stretchers. The open joints across the
+-- exposed foot of each lounger and the seat fronts drain onto the deck.
+local function slats(t: A.Frame, w: number, d: number, rail: number)
+	local reveal = GAP / 2
+	local count = math.ceil(d / (4 * BOARD))
+	local pitch = (d + reveal) / count
+	for i = 1, count do
+		local y = (i - (count + 1) / 2) * pitch
+		A.edge(t, "DeckSlat", GAP, 0, y, w, pitch - reveal, rail - BOARD, rail, P.Oak)
+	end
+end
+
+local function lounge(
+	parent: Instance,
+	name: string,
+	u: number,
+	v: number,
+	yaw: number,
+	w: number,
+	d: number,
+	n: number
+)
+	local arm = if name == SOFA then F.sofaArm(w, n) else 0
+	local back = if name == BENCH then 0 elseif name == SOFA then D.SOFA_BACK_T * S else D.BACK_T * S
+	local m, rail = F.padded(parent, name, u, v, yaw, w - 2 * arm, d, back, n, P.CognacLeather)
+	A.seating(m, R.Pose.Sit)
+	local t = A.at(m, u, v, yaw)
+	slats(t, w, d, rail)
+	local foot = D.SABOT_H * S
+	local section = 2 * BOARD
+	local rows = if n >= 3 then 3 else 2
+	for i = 1, rows do
+		local x = ((i - 1) / (rows - 1) - 0.5) * (w - 2 * TOE - section)
+		A.edge(t, "Bearer", GAP, x, 0, section, d - 2 * TOE, rail - 2 * BOARD, rail - BOARD, P.Walnut)
+		for _, sign in W.sides do
+			local y = sign * (d / 2 - TOE - section / 2)
+			A.edge(t, "Sabot", GAP, x, y, section, section, W.floor, foot, P.Brass)
+			A.edge(t, "Leg", GAP, x, y, section, section, foot, rail - 2 * BOARD, P.Walnut)
+		end
+	end
+	if back == 0 then
+		return
+	end
+	local high = if name == SOFA then D.LOUNGE_BACK_H * S else W.seatTop + D.STOOL_BACK_H * S
+	local rear = (BOARD - d) / 2
+	for _, sign in W.sides do
+		local x = sign * (w / 2 - math.max(arm, section) / 2)
+		A.edge(t, "Stile", GAP / 2, x, rear, section, BOARD, rail, high, P.Walnut)
+		if arm > 0 then
+			local underside = D.SOFA_ARM_H * S - BOARD
+			local span = d - 2 * back
+			for _, hand in W.sides do
+				A.edge(t, "ArmPost", GAP, x, hand * (span / 2 - TOE), section, section, rail, underside, P.Walnut)
+			end
+			A.edge(t, "ArmRail", TOE, x, 0, arm, span, underside, underside + BOARD, P.Oak)
+		end
+	end
+	local count = if name == SOFA then 5 else 3
+	local start = W.seatTop + GAP
+	local pitch = (high - start + BOARD) / count
+	for i = 1, count do
+		local top = start + pitch * i - BOARD
+		A.face(t, "BackSlat", GAP, 0, rear + BOARD, w, BOARD, top - pitch + BOARD, top, P.Oak)
+	end
+end
+
+local function arrivalSeats(parent: Instance)
+	lounge(parent, BENCH, -44.61, -7.09, 180, 2.26, 0.71, 2)
+end
+
+local function teaSeats(parent: Instance)
+	lounge(parent, SOFA, TEA_U, -21.94, 180, 3.69, 1.29, 3)
+	for _, side in W.sides do
+		lounge(parent, CHAIR, TEA_U + side * 2.32, -24.02, side * 38, 1.24, 1.12, 1)
+	end
+end
+
+local function eveningSeats(parent: Instance)
+	lounge(parent, SOFA, -46.02, -42.81, 0, 4.08, 1.24, 4)
+	lounge(parent, SOFA, -44.65, -40.96, 90, 2.15, 1.25, 2)
+end
 
 local function windowBay(parent: Instance)
-	local m = N.model(parent, "TeaCourt")
-	local u, top = -55.84, 0.88
+	local m = N.model(parent, COURT)
+	local u, top = TEA_U, 0.88
 	local bankV = Plan.rooms.Gym.v0 - 2.49
 	C.case(m, u, bankV, 180, 5.2, 0.72, top, C.Stock.Tea)
 	for i = 1, 4 do
@@ -32,10 +119,7 @@ local function windowBay(parent: Instance)
 		F.planter(m, u + side * 3.16, bankV - 0.32, 0, 0.39, 1.8)
 	end
 	A.rug(m, u, -22.95, 6.5, 4.18)
-	A.sofa(m, u, -21.94, 180, 3.69, 1.29, 3, P.OatmealLinen)
-	for _, side in W.sides do
-		A.chair(m, u + side * 2.32, -24.02, side * 38, 1.24, 1.12, P.TealVelvet)
-	end
+	teaSeats(m)
 	local table = A.table(m, u, -23.61, 0, 2.26, 1.06)
 	A.tea(table, 0.46, 0, A.low)
 	Decor.book(m, u - 0.52, -23.6, 6, A.low, P.OatmealLinen)
@@ -46,19 +130,20 @@ local function daybed(parent: Instance, side: number)
 	local w, d = BED.width, BED.depth
 	local u, v = BED.middle + side * (w + BED.aisle) / 2, BED.v
 	local t = A.at(m, u, v, 0)
-	local upholstered = if side < 0 then P.OatmealLinen else P.TealVelvet
+	local upholstered = P.CognacLeather
 	local h = W.seatTop + 0.11
 	local rail = h - N.Kit.Detail.CUSHION_T * N.MetresPerStud
 	Form.rounded(m, "RecessedToe", u, v, w - 2 * TOE, d - 2 * TOE, W.floor, rail - A.board, 0, 0.16, P.Fin)
-	A.rounded(t, w, d, rail - A.board, rail, 0.18, P.Walnut)
+	slats(t, w, d, rail)
 	local places: { BasePart } = {}
 	for _, hand in W.sides do
 		local x, width = hand * w / 4, w / 2 - 2 * GAP
 		-- Three contiguous pad lengths. A Seat occupies the middle cushion
-		-- only, keeping both the wearable pillow end and the foot throw clear.
+		-- only. The slatted footboard extends beyond the leg cushion.
 		local y, seatLength = -0.49, 0.78
 		local headEnd, footStart = y - seatLength / 2, y + seatLength / 2
 		local limit = d / 2 - 2 * GAP
+		local foot = limit - 10 * BOARD
 		local a = u + x
 		Form.rounded(
 			m,
@@ -77,9 +162,9 @@ local function daybed(parent: Instance, side: number)
 			m,
 			"LegCushion",
 			a,
-			v + (footStart + limit) / 2,
+			v + (footStart + foot) / 2,
 			width,
-			limit - footStart,
+			foot - footStart,
 			rail,
 			h,
 			0,
@@ -93,24 +178,16 @@ local function daybed(parent: Instance, side: number)
 		-- Keep the neck cushion clear of the shoulders. The bolster sits
 		-- behind the pillow, beyond one metre from the paired hip line.
 		local pillow, roll = v - 1.325, v - 1.71
-		Form.rounded(m, "Pillow", a, pillow, 1.09, 0.46, h, h + 0.11, 0, 0.19, P.OatmealLinen, TRIM)
+		Form.rounded(m, "Pillow", a, pillow, 1.09, 0.46, h, h + 0.11, 0, 0.19, upholstered, TRIM)
 		Form.rounded(m, "Piping", a, pillow, 1.12, 0.49, h + 0.11, h + 0.129, 0, 0.205, P.CognacLeather, TRIM)
-		Form.rounded(m, "PillowTop", a, pillow, 1.07, 0.44, h + 0.129, h + 0.16, 0, 0.18, P.Fabric, TRIM)
+		Form.rounded(m, "PillowTop", a, pillow, 1.07, 0.44, h + 0.129, h + 0.16, 0, 0.18, upholstered, TRIM)
 		for _, endSign in W.sides do
 			local cf = N.cf(a + endSign * 0.556, roll, h + 0.13) * CFrame.Angles(0, 0, math.pi / 2)
 			W.ring(m, "BolsterWelt", cf, 0.13, 0.012, 0.028, P.CognacLeather)
 		end
-		N.tube(m, "Bolster", u + x - 0.55, roll, h + 0.13, u + x + 0.55, roll, h + 0.13, 0.13, P.OatmealLinen, TRIM)
+		N.tube(m, "Bolster", u + x - 0.55, roll, h + 0.13, u + x + 0.55, roll, h + 0.13, 0.13, upholstered, TRIM)
 	end
 	R.pair(places[1], places[2], R.Pose.Recline)
-	Form.rounded(m, "Throw", u, v + 1.37, w - 0.12, 0.61, h, h + GAP, 0, 0.05, P.Fabric, TRIM)
-	for i = 1, 20 do
-		local a = u + (i - 10.5) * (w - 0.22) / 20
-		N.tube(m, "Tassel", a, v + 1.675, h + GAP / 2, a, v + 1.79, h + GAP / 2, GAP / 3, P.OatmealLinen, TRIM)
-	end
-	for _, shift in { 1.52, 1.6 } do
-		t.panel("Stripe", 0, shift, w - 0.12, GAP, h + GAP, h + GAP * 1.3, P.CognacLeather, TRIM)
-	end
 	local edge = side * (w / 2 + 0.27)
 	Form.rounded(m, "SidePlinth", u + edge, v, 0.38, 3.1, W.floor, h - A.board, 0, 0.12, P.BlackStone)
 	Form.rounded(m, "Ledge", u + edge, v, 0.54, 3.22, h - A.board, h, 0, 0.16, P.Oak)
@@ -128,11 +205,10 @@ local function daybed(parent: Instance, side: number)
 end
 
 local function evening(parent: Instance)
-	local m = N.model(parent, "EveningTea")
+	local m = N.model(parent, EVENING)
 	local u, v = -46.76, -40.99
 	A.rug(m, -46.04, -41.62, 4.45, 3.82)
-	A.sofa(m, -46.02, -42.81, 0, 4.08, 1.24, 4, P.TealVelvet)
-	A.sofa(m, -44.65, -40.96, 90, 2.15, 1.25, 2, P.TealVelvet)
+	eveningSeats(m)
 	local tray = A.table(m, u, v, 0, 2.08, 1.24)
 	tray.round("TeaTray", 0, 0, A.low, A.low + GAP, 0.56, P.Lacquer)
 	local base = A.low + GAP
@@ -188,13 +264,86 @@ local function fernBed(parent: Instance)
 	end
 end
 
-local function build(parent: Instance)
-	windowBay(parent)
+local function beds(parent: Instance)
 	for _, side in W.sides do
 		daybed(parent, side)
 	end
-	fernBed(parent)
-	evening(parent)
 end
 
-return table.freeze({ build = build })
+-- Flank the changing door on the deck side, leaving both its sensor and
+-- pocket clear. The low shoe rack fits between the two pairs of feet.
+local function changing(parent: Instance): Model
+	local group = N.model(parent, CHANGE)
+	local stool = N.model(group, "Footwear")
+	local seatU, seatV, width, depth = -50.95, -24.24, 1.25, 0.58
+	lounge(stool, BENCH, seatU, seatV, 180, width, depth, 1)
+	local t = A.at(stool, seatU, seatV, 180)
+	local span = width - 2 * TOE - 4 * BOARD
+	for _, sign in W.sides do
+		local v = sign * (depth / 2 - TOE - BOARD)
+		A.edge(t, "RackRail", GAP / 2, 0, v, span, BOARD, GAP, GAP + BOARD / 2, P.Walnut, TRIM)
+	end
+	local pitch = span / 9
+	for i = -4, 4 do
+		A.edge(
+			t,
+			"ShoeSlat",
+			GAP / 2,
+			i * pitch,
+			0,
+			pitch - GAP,
+			depth - 2 * TOE,
+			GAP + BOARD / 2,
+			GAP + BOARD,
+			P.Oak,
+			TRIM
+		)
+	end
+
+	-- A recessed dark lining, open brass rim and a bath sheet resting over
+	-- the front lip distinguish the return from the fresh rolled towels.
+	local bin = N.model(group, "UsedTowels")
+	local u, v, h, w, d = -48.13, -24.30, 0.91, 0.87, 0.62
+	local base = A.at(bin, u, v, 180)
+	A.edge(base, "Foot", TOE, 0, 0, w - 2 * TOE, d - 2 * TOE, W.floor, TOE, P.Fin)
+	Form.bowl(bin, "Liner", u, v, w - 2 * BOARD, d - 2 * BOARD, TOE, h - GAP, 0, TOE, BOARD, P.Grate, {})
+	Form.rim(bin, "Mouth", u, v, w, d, h - GAP, h, 0, TOE, 2 * BOARD, P.Brass, TRIM)
+	for _, sign in W.sides do
+		A.edge(base, "Stave", GAP / 2, sign * (w - BOARD) / 2, 0, BOARD, d - 2 * BOARD, TOE, h - GAP, P.Walnut)
+		for i = -4, 4 do
+			local step = (w - BOARD) / 9
+			A.edge(base, "Stave", GAP / 2, i * step, sign * (d - BOARD) / 2, step - GAP / 2, BOARD, TOE, h - GAP, P.Oak)
+		end
+	end
+	local cloth = 0.29
+	for i = 1, 3 do
+		local top = h - TOE - (3 - i) * 0.12
+		local bottom = if i == 1 then TOE + BOARD else top - 0.12
+		Form.rounded(bin, "Gather", u, v, w - 5 * BOARD, d - 5 * BOARD, bottom, top, i * 2 - 4, TOE, P.Fabric, TRIM)
+	end
+	A.edge(base, "FoldOver", GAP, 0, d / 2 - TOE, cloth, 2 * TOE + 2 * GAP, h, h + GAP, P.OatmealLinen, TRIM)
+	for _, side in W.sides do
+		local at = d / 2 - TOE + side * (TOE + GAP / 2)
+		local low = if side > 0 then h - 0.29 else h - TOE
+		A.face(base, "Drape", GAP, 0, at, cloth, GAP, low, h, P.OatmealLinen, TRIM)
+	end
+	A.face(base, "Selvedge", GAP / 2, 0, d / 2 + GAP * 1.25, cloth, GAP / 2, h - 0.25, h - 0.22, P.TealVelvet, TRIM)
+	return group
+end
+
+local function build(parent: Instance)
+	windowBay(parent)
+	beds(parent)
+	fernBed(parent)
+	evening(parent)
+	changing(parent)
+end
+
+-- Install the same dry furniture into the existing courts in Edit.
+local seating: { [string]: (Instance) -> () } = table.freeze({
+	[SPA] = beds,
+	[COURT] = teaSeats,
+	[ARRIVAL] = arrivalSeats,
+	[EVENING] = eveningSeats,
+})
+return table.freeze({ build = build, arrival = ARRIVAL, seating = seating, changing = changing, bays = CHANGE })

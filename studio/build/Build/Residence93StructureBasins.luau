@@ -25,11 +25,76 @@ local SOCKET = PIPE + FACE
 local GRATE = "Grate"
 local BRANCH = "WasteBranch"
 local WATERLINE = "Waterline"
+local OVERFLOW, COVER, HONED = "Overflow", "LiftOutGrate", "HonedStone"
+local CHANNEL = B.lap.coping - FACE - 2 * INLAY
+local COVER_T = INLAY / 3
+-- Keep a limestone return at the corners so the slate inlays meet
+-- the darker lower band on a straight run.
+local MINERAL = table.freeze({ P.Stone, P.Paving, P.BlackStone, P.BlackStone, P.Paving, P.Stone, P.Paving })
 
 local function course(m: Instance, name: string, r: Rect, cuts: { Rect }, lo: number, hi: number, material: N.Finish)
 	for _, p in Surfaces.minus(r, cuts) do
 		N.box(m, name, p[1], p[2], lo, p[3], p[4], hi, material)
 	end
+end
+
+-- One perforated die. The longer obround at either end is a finger lift.
+-- Each nominal metre of grating is an individual removable piece. Hull
+-- collision on the continuous outer frame leaves a flush walking surface.
+local function grate(parent: Instance): BasePart
+	local scale = 1 / FINISH
+	local blank = Form.place(parent, "Blank", CFrame.new(), scale, CHANNEL * scale, COVER_T * scale, 0, P.Stainless)
+	local cuts: { BasePart } = {}
+	local function pierce(name: string, x: number, w: number, d: number)
+		local at = CFrame.new(x * scale / N.MetresPerStud, 0, 0)
+		local tool = Form.place(parent, name, at, w * scale, d * scale, 2 * COVER_T * scale, w * scale / 2, P.Fin)
+		table.insert(cuts, tool)
+	end
+	for _, sign in { -1, 1 } do
+		pierce("FingerLift", sign * (0.5 - FACE), FACE, CHANNEL - 2 * INLAY)
+	end
+	local n = 24
+	for i = 1, n do
+		pierce("Slot", (i - (n + 1) / 2) * (1 - 2 * FINISH) / n, INLAY, CHANNEL - 2 * COVER_T)
+	end
+	return Form.combine(parent, COVER, { blank }, cuts, P.Stainless)
+end
+
+-- The lap basin alone has a recessed channel in the top finish course.
+-- Continuous bearing stone, waterproofing, brass nose and liner stay below
+-- or beside it. The two long sections carry the corners.
+local function overflow(parent: Instance): Model
+	local group = N.model(parent, OVERFLOW)
+	local b = B.lap
+	local lo = Floors.top - INLAY
+	local outer, inner = Plan.bounds(b, b.coping - INLAY), Plan.bounds(b, FACE + INLAY)
+	course(group, HONED, Plan.rim(b), { outer }, lo, Floors.top, P.Paving)
+	course(group, HONED, inner, { Plan.bounds(b, FACE) }, lo, Floors.top, P.Paving)
+	local stock = Instance.new("Folder")
+	local die = grate(stock)
+	for _, r in Surfaces.minus(outer, { inner }) do
+		N.box(group, "ChannelBed", r[1], r[2], lo, r[3], r[4], lo + COVER_T, P.Grate)
+		local w, d = r[3] - r[1], r[4] - r[2]
+		local length = math.max(w, d)
+		local count = math.round(length)
+		local pitch = length / count
+		for i = 1, count do
+			local centre = (i - 0.5) * pitch
+			local u = if w > d then r[1] + centre else (r[1] + r[3]) / 2
+			local v = if w > d then (r[2] + r[4]) / 2 else r[2] + centre
+			local panel = die:Clone()
+			panel.Name = COVER
+			assert(panel:IsA("UnionOperation"), "Pool edge: missing perforated stock")
+			panel.UsePartColor = true
+			Kit.finish(panel, P.Stainless, { CanCollide = true })
+			panel.Size = Vector3.new(pitch, COVER_T, CHANNEL) / N.MetresPerStud
+			panel.CFrame = N.cf(u, v, Floors.top - COVER_T / 2, if w > d then 0 else 90)
+			panel.Parent = group
+		end
+	end
+	stock:Destroy()
+	Kit.structural(group)
+	return group
 end
 
 local function tank(m: Instance, b: Basin)
@@ -52,7 +117,11 @@ local function tank(m: Instance, b: Basin)
 	course(m, "WaterNose", edge, { clear }, -FACE, top, P.Fin)
 	course(m, "CopingEdge", edge, { clear }, top, Floors.top, P.Brass)
 	course(m, "CopingEdge", rebate, { edge }, top, Floors.top, P.BlackStone)
-	course(m, "HonedStone", rim, { rebate }, top, Floors.top, P.Paving)
+	if b == B.lap then
+		overflow(m)
+	else
+		course(m, HONED, rim, { rebate }, top, Floors.top, P.Paving)
+	end
 end
 
 -- The long sides own all four corners. Size the rectangular tesserae to
@@ -65,7 +134,10 @@ local function mosaic(m: Instance, b: Basin)
 		local pitch = (z - a) / count
 		for i = 1, count do
 			local first, last = a + (i - 1) * pitch, a + i * pitch
-			local finish = if i % 2 == 0 then P.Stone else P.Ceramic
+			local finish = if b == B.lap
+				then MINERAL[(i - 1) % #MINERAL + 1]
+				elseif i % 2 == 0 then P.Stone
+				else P.Ceramic
 			if alongU then
 				N.box(m, WATERLINE, first, fixed, lo, last, outside, hi, finish)
 			else
@@ -170,4 +242,22 @@ local function build(parent: Instance)
 	manifold(parent, { west, east, hot, cold })
 end
 
-return table.freeze({ build = build })
+-- Detached reference courses for the fitted exchange. The old cap is
+-- compared in the same frame as the new work before it is moved.
+local function courses(parent: Instance)
+	local b, h = B.lap, Floors.top
+	local group = N.model(parent, "Courses")
+	course(group, HONED, Plan.rim(b), { Plan.bounds(b, FACE) }, h - INLAY, h, P.Paving)
+	mosaic(group, b)
+	Kit.structural(group)
+	return group
+end
+
+return table.freeze({
+	build = build,
+	overflow = overflow,
+	channel = OVERFLOW,
+	finish = HONED,
+	waterline = WATERLINE,
+	courses = courses,
+})

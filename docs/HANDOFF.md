@@ -17,17 +17,17 @@ place's `Workspace.README`.
 ## Current state
 
 - [Brief 93](prompts/93-residence-detail.md#latest-owner-direction)
-  continues with the [third detail pass](builders/b1.md#third-detail-pass),
-  including the grand hall and two automatic lift corridor doors.
-  [Pickup removal](builders/b1.md#apartment-pickups) was verified in
-  MOONLIGHT Edit at `7078c541b`. Keep the item
-  58–59 optimizations and the installed lighting. The owner reported
-  publication of the [matched floor revision](builders/b1.md#matching-floors-and-client-work)
-  at `2594895b3`. The six house lifts serve
-  **167 Private Residence 1**. Follow the [focused stage and recovery order](builders/b1.md#third-pass-installation-and-recovery).
-  Never repeat the [initial installation](detail-notes/93/install.md).
-  The [builder record](builders/b1.md) covers the first Play and all
-  108 original threshold views. Under item 63 tell the owner when
+  continues with the [residence follow-up](builders/b1.md#residence-follow-up).
+  The Edit survey found the [third detail pass](builders/b1.md#third-detail-pass)
+  in place, including the automatic corridor doors, the grand hall trim
+  and all twelve recovery journals. Keep the matched floors, installed
+  lighting and pickup removal. The six house lifts serve **167 Private
+  Residence 1**. Use the [focused exchanges](builders/b1.md#installation-and-recovery-for-the-follow-up)
+  and retain every journal. Never repeat the [initial installation](detail-notes/93/install.md).
+  The first Play and 108 original threshold views predate these changes.
+  Check the [game-wide walk-on change](DECISIONS.md) on desktop and
+  mobile as well as the apartment's two-sided private door controls.
+  Under item 63 tell the owner when
   installation and Edit verification finish. Leave the camera alone
   while they save. Wait for their explicit confirmation of saving before
   starting Play. Stop Play afterwards. Only the owner saves or publishes.

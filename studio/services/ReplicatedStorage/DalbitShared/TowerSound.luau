@@ -23,25 +23,36 @@ local function within(path: { { number } }, u: number, v: number): boolean
 	return u <= path[3][1] + tolerance and v <= path[5][2] + tolerance and u + v <= path[4][1] + path[4][2] + tolerance
 end
 
-local function at(point: Vector3): Zone
+local function locate(point: Vector3): (Zone, number?, number?)
 	local above = (point.Y - home.GroundY) * scale
 	local machine = (point.Y - data.MachineY) * scale
 	local upstairs = home.Enabled and above >= -plan.PoolDepth - tolerance and above <= plan.Ceiling + tolerance
 	local downstairs = machine >= -tolerance and machine <= plan.DeckheadOffset + tolerance
 	if not upstairs and not downstairs then
-		return OPEN
+		return OPEN, nil, nil
 	end
 	local x, y = Frame.worldVectorToPlate(origin, point.X - origin.siteX, 0, point.Z + origin.siteY)
 	local u, v = math.abs(x * scale), math.abs(y * scale)
 	-- The occupied window recesses extend past the nominal design plate.
 	if downstairs then
-		return if within(Tower.liner, u, v) then DATA else OPEN
-	elseif above > home.ShellTop + tolerance then
-		return if within(plan.Hall, u, v) then HOME else OPEN
-	elseif within(Rooms.innerGlass, u, v) then
-		return HOME
+		return if within(Tower.liner, u, v) then DATA else OPEN, nil, nil
 	end
-	return OPEN
+	local outline = if above > home.ShellTop + tolerance then plan.Hall else Rooms.innerGlass
+	if within(outline, u, v) then
+		return HOME, x * scale, y * scale
+	end
+	return OPEN, nil, nil
 end
 
-return table.freeze({ at = at })
+local function at(point: Vector3): Zone
+	return (locate(point))
+end
+
+-- Signed U,V for local sound only inside the residence, in the same
+-- listener frame as the exterior cutoff.
+local function residence(point: Vector3): (number?, number?)
+	local _, u, v = locate(point)
+	return u, v
+end
+
+return table.freeze({ at = at, residence = residence })

@@ -4,6 +4,7 @@
 local N = require("./ResidenceNative")
 local F = require("./ResidenceFurniture").fitted
 local R = require("./Residence93")
+local Attr = require("./Residence93Names").Attr
 local Plan = require("./Residence93Plan")
 local A = require("./Residence93EastDetails")
 local C = require("./Residence93EastCabinets")
@@ -79,7 +80,170 @@ local function ivory(parent: Instance)
 	westBathroom(m, Room.Suite01Bath, Space.Bath01, 1)
 end
 
--- The chair and lamp stay south of the route to the glass garden door.
+-- Three pressed specimens on linen. A brass fillet sets each mount
+-- into the walnut writing wall. Local +V faces the writer.
+local function herbarium(parent: Instance, v: number)
+	local m = N.model(parent, "Herbarium")
+	local t = A.at(m, Space.Fern.u1 - HALF - A.board, v, 90)
+	local face = A.board
+	t.panel("Wainscot", 0, 0, 3.94, 2 * face, Floor, 2.74, P.Walnut)
+	for i, colour in { P.Foliage, P.Celadon, P.TealVelvet } do
+		local x = (i - 2) * 1.19
+		Fit.face(t, "Fillet", x, face + 0.012, 1.036, 0.024, 0.989, 2.503, 0.059, P.Brass, 0.018)
+		Fit.face(t, "Mount", x, face + 0.008, 1, 0.016, 1.007, 2.485, 0.041, P.OatmealLinen)
+		local front = face + 0.025
+		t.panel("Rachis", x, front, 0.018, 0.018, 1.21, 2.29, P.Walnut, D)
+		for j = 1, 6 do
+			local z = 1.32 + j * 0.139
+			local length = 0.352 - 0.019 * (j - 3) ^ 2
+			for _, side in A.sides do
+				local angle = math.rad(19 + j * 2 + i * 2)
+				local u, y = t.point(x + side * (length * math.cos(angle) / 2 + 0.009), front)
+				local cf = N.cf(u, y, z + length * math.sin(angle) / 2, t.yaw) * CFrame.Angles(0, 0, side * angle)
+				Form.place(m, "Pinna", cf * CFrame.Angles(-math.pi / 2, 0, 0), length, 0.076, 0.016, 0.038, colour, D)
+			end
+		end
+		t.panel("Label", x, front, 0.24, 0.018, 1.083, 1.147, P.Brass, D)
+	end
+end
+
+-- The herbarium drawer slides in its own two oak runners beside the
+-- kneehole. The pressed leaves and labels belong to the moving tray.
+local function specimens(t: A.Frame)
+	local x, y, w, d = -0.96, 0.145, 0.82, 0.63
+	local z, h = 0.484, 0.144
+	local u, v = t.point(x, y)
+	local tray = C.drawer(t.model, u, v, t.yaw, w, d, z, h, C.Stock.Paper)
+	local case = A.at(tray, u, v, t.yaw)
+	for _, side in A.sides do
+		local rail = x + side * (w / 2 + 0.03)
+		t.panel(
+			"Runner",
+			rail,
+			y,
+			0.048,
+			d,
+			z - 0.026,
+			Home.deskHeight - 2 * A.board - N.Kit.Detail.INLAY_W * N.MetresPerStud,
+			P.Oak
+		)
+		t.panel("Guide", rail - side * 0.036, y, 0.024, d, z - 0.026, z - 0.006, P.Brass, D)
+	end
+	local sheet = z + h - A.board
+	for i, colour in { P.Foliage, P.TealVelvet, P.CognacLeather } do
+		local at = (i - 2) * 0.213
+		case.panel("Vein", at, 0.052, 0.008, 0.224, sheet, sheet + 0.007, P.Walnut, D)
+		for j = 1, 3 do
+			for _, side in A.sides do
+				local a, b = case.point(at + side * 0.035, j * 0.06 - 0.066)
+				Form.rounded(
+					tray,
+					"PressedLeaf",
+					a,
+					b,
+					0.082,
+					0.032,
+					sheet,
+					sheet + 0.006,
+					t.yaw + side * 32,
+					0.016,
+					colour,
+					D
+				)
+			end
+		end
+		case.panel("Accession", at, 0.2, 0.089, 0.028, sheet, sheet + 0.006, P.Brass, D)
+	end
+end
+
+local function instruments(t: A.Frame)
+	local top, scale = Home.deskHeight, N.MetresPerStud
+	local x = 0.811
+	A.edge(t, "SpecimenCard", 0.016, x, 0.132, 0.273, 0.372, top, top + 0.009, P.Fabric, D)
+	A.edge(t, "Lanceolate", 0.045, x, 0.132, 0.09, 0.218, top + 0.009, top + 0.016, P.Foliage, D)
+	t.panel("Midrib", x, 0.15, 0.008, 0.217, top + 0.016, top + 0.022, P.Brass, D)
+	t.round("Counterweight", x, -0.23, top, top + 0.033, 0.114, P.Walnut)
+	t.round("Post", x, -0.23, top + 0.033, top + 0.341, 0.016, P.Brass)
+	t.panel("Arm", x, -0.113, 0.023, 0.234, top + 0.259, top + 0.289, P.Fin, D)
+	local u, v = t.point(x, 0.132)
+	Form.rim(t.model, "LensRing", u, v, 0.265, 0.265, top + 0.256, top + 0.292, 0, 0.1325, 0.013, P.Brass)
+	t.round("Magnifier", x, 0.132, top + 0.263, top + 0.285, 0.1195, P.Glass)
+	-- Tilt the reference volume toward the writing chair. All offsets
+	-- from the inclined board follow its normal and bottom edge.
+	local a, b = t.point(-0.824, -0.029)
+	local pitch = math.rad(-27)
+	local plane = N.cf(a, b, top + 0.143, t.yaw) * CFrame.Angles(pitch, 0, 0)
+	A.edge(t, "Plinth", 0.02, -0.824, -0.029, 0.483, 0.385, top, top + 0.026, P.Walnut, D)
+	for _, side in A.sides do
+		t.round("Stay", -0.824 + side * 0.184, -0.156, top + 0.026, top + 0.197, 0.014, P.Brass)
+	end
+	local function place(
+		name: string,
+		dx: number,
+		dy: number,
+		dz: number,
+		w: number,
+		d: number,
+		h: number,
+		finish: N.Finish
+	)
+		local cf = plane * CFrame.new(dx / scale, dz / scale, -dy / scale)
+		Form.place(t.model, name, cf, w, d, h, 0.011, finish, D)
+	end
+	place("BookCradle", 0, 0, 0, 0.551, 0.412, 0.023, P.Walnut)
+	place("Stop", 0, 0.181, 0.039, 0.536, 0.028, 0.055, P.Brass)
+	place("Binding", 0, 0, 0.018, 0.496, 0.334, 0.013, P.TealVelvet)
+	for _, side in A.sides do
+		place("Vellum", side * 0.122, 0, 0.041, 0.235, 0.322, 0.033, P.Fabric)
+		for j = 1, 3 do
+			place("Plate", side * 0.122, 0.066 * (j - 2), 0.061, 0.137, 0.026, 0.007, P.Celadon)
+		end
+	end
+end
+
+local function readingChair(parent: Instance)
+	local m = N.model(parent, "ReadingChair")
+	local t = A.at(m, -55.89, 37.14, 142)
+	local h = N.Kit.Plan.SEAT_Z * N.MetresPerStud + 0.084
+	A.edge(t, "Pedestal", 0.118, 0, -0.07, 1.024, 1.16, Floor, 0.187, P.Walnut, nil)
+	A.edge(t, "Cushion", 0.137, 0, -0.03, 0.878, 0.878, 0.187, h, P.CognacLeather, D)
+	local pad = t.panel("Seat", 0, -0.03, 0.828, 0.831, h - 0.025, h, P.Invisible, Fit.seat)
+	pad:SetAttribute(Attr.LongPad, 0)
+	R.seat(pad, R.Pose.Recline)
+	for _, side in A.sides do
+		A.edge(t, "Arm", 0.085, side * 0.535, -0.113, 0.185, 1.093, 0.187, 0.605, P.Walnut, nil)
+		A.edge(t, "ArmPad", 0.085, side * 0.535, -0.113, 0.185, 1.093, 0.605, 0.683, P.CognacLeather, D)
+	end
+	local u, v = t.point(0, -0.646)
+	local back = N.cf(u, v, 0.807, t.yaw) * CFrame.Angles(math.rad(18), 0, 0)
+	local face = CFrame.Angles(-math.pi / 2, 0, 0)
+	Form.place(m, "Back", back * face, 0.875, 1.075, 0.184, 0.127, P.CognacLeather, D)
+	local roll = back * CFrame.new(0, 0.331 / N.MetresPerStud, -0.132 / N.MetresPerStud)
+	Form.place(m, "HeadRoll", roll * face, 0.713, 0.265, 0.099, 0.113, P.OatmealLinen, D)
+	A.edge(t, "Plinth", 0.091, 0, 0.701, 0.681, 0.352, Floor, 0.212, P.Walnut, nil)
+	A.edge(t, "Footrest", 0.139, 0, 0.701, 0.873, 0.552, 0.212, h - 0.024, P.CognacLeather, nil)
+end
+
+-- The planters divide two rooms within the chamfer. Keep the entry
+-- landing clear across the full width of the automatic opening.
+local function fern(study: Instance)
+	local v = 31.78
+	herbarium(study, v)
+	Decor.rug(study, -55.86, v, 90, 4.14, 2.91, P.CharcoalWool, P.CognacLeather)
+	local desk = S.desk(study, AMBER.room, -55.11, v, 90, 3.64, 0.95, AMBER.wood)
+	local t = A.at(desk, -55.11, v, 90)
+	specimens(t)
+	instruments(t)
+	S.shelves(study, -Plan.faceU + 0.22, 31.86, -90, 3.91, 2.68, AMBER.wood)
+	S.shelves(study, Space.Fern.u1 - HALF - 0.2, 39.27, 90, 3.9, 2.18, AMBER.wood)
+	local yaw = -135
+	Decor.rug(study, -59.85, 35.51, yaw, 3.9, 2.95, P.OatmealLinen, P.TealVelvet)
+	A.sofa(study, -60.52, 36.18, yaw, 2.72, 1.18, 2, P.TealVelvet)
+	A.books(study, -59.91, 35.11, yaw, 1.53, 0.57)
+	readingChair(study)
+end
+
+-- The chair and lamp stay south of the route to the study door.
 -- Its west jamb lands beyond the head of the king and both lamp tables.
 local function amber(parent: Instance)
 	local m = N.model(parent, AMBER.room)
@@ -101,13 +265,10 @@ local function amber(parent: Instance)
 	westClothes(m, room, Space.Walk02, -1)
 	westBathroom(m, Room.Suite02Bath, Space.Bath02, -1)
 	local study = N.model(m, "FernStudy")
-	Decor.rug(study, -56.01, 31.65, 0, 3.42, 4.07, P.OatmealLinen, P.TealVelvet)
-	S.desk(study, room, -56.12, 32.96, 180, 3.23, 0.81, P.Walnut)
+	fern(study)
 	for i, tree in { { -59.34, 31.64, 0.32 }, { -58.32, 33, 0.37 }, { -56.72, 34.49, 0.48 }, { -54.96, 35.69, 0.56 } } do
 		F.planter(study, tree[1], tree[2], i * 20, tree[3], tree[3] * 4.5)
 	end
-	S.shelves(study, -54.3, 37.81, 90, 2.69, 1.25, P.Walnut)
-	A.bench(study, -55.53, 37.88, 90, 1.89, 0.77, 2, P.OatmealLinen)
 end
 
 -- The 03 daybed lies along the window. A single full-length cushion
@@ -336,4 +497,4 @@ local function build(parent: Instance)
 	lounge(parent)
 	snug(parent)
 end
-return table.freeze({ build = build })
+return table.freeze({ build = build, fern = fern })

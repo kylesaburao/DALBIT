@@ -1,6 +1,7 @@
 --!strict
--- A freestanding reflecting tray, shaped pine and three low groups. Guard
--- planting hangs on the garden side of the bridge, outside its clear width.
+-- The garden is composed looking west from the upper bridge. The skyline
+-- ledge faces the opposite way, on the lower floor beyond the crossing.
+-- overlook builds just the additional fittings in construction coordinates.
 local N = require("./ResidenceNative")
 local Form = require("./Residence93Form")
 local F = require("./ResidenceFurniture").fitted
@@ -8,8 +9,27 @@ local R = require("./Residence93")
 local A = require("./Residence93EastDetails")
 local Plan = require("./Residence93Plan")
 local Upper = require("./Residence93StructurePlan")
+local Floor = require("./ResidenceFloorsPlan")
 local P, trim = N.P, A.trim
 local room = R.Room.Garden
+local NAME = table.freeze({
+	tray = "ReflectingTray",
+	water = "StillWater",
+	pine = "CloudPine",
+	knot = "Knot",
+	group = "SkyGarden",
+	ledge = "SkylineLedge",
+	cap = "WalnutRest",
+	canopy = "TrainedBoughs",
+	bank = "RockGarden",
+})
+local TREE = table.freeze({ u = 39.8, v = 5.41, base = 0.414, scale = 1.03, yaw = 12 })
+local BENDS = table.freeze({
+	{ 0.28, -0.095, 1.17 },
+	{ -0.06, 0.17, 2.01 },
+	{ 0.46, 0.09, 2.87 },
+	{ 0.31, 0.24, 3.62 },
+})
 
 local function stone(
 	parent: Instance,
@@ -35,8 +55,13 @@ local function frond(parent: Instance, u: number, v: number, z: number, angle: n
 	Form.place(parent, "Leaf", cf, length, length * 0.244, length * 0.056, length * 0.122, shade, trim)
 end
 
+local function knot(u: number, v: number, z: number, scale: number, yaw: number, bend: { number })
+	local a, b = F.offset(u, v, yaw, bend[1] * scale, bend[2] * scale)
+	return a, b, z + bend[3] * scale
+end
+
 local function pine(parent: Instance, u: number, v: number, z: number, scale: number, yaw: number)
-	local m = N.model(parent, "CloudPine")
+	local m = N.model(parent, NAME.pine)
 	local function point(x: number, y: number)
 		return F.offset(u, v, yaw, x * scale, y * scale)
 	end
@@ -45,12 +70,11 @@ local function pine(parent: Instance, u: number, v: number, z: number, scale: nu
 		N.tube(m, "Root", x, y, z, u, v, z + scale * 0.16, 0.061 * scale, P.Bark, trim)
 	end
 	local x, y, h = u, v, z
-	for i, bend in { { 0.28, -0.095, 1.17 }, { -0.06, 0.17, 2.01 }, { 0.46, 0.09, 2.87 }, { 0.31, 0.24, 3.62 } } do
-		local a, b = point(bend[1], bend[2])
-		local high = z + bend[3] * scale
+	for i, bend in BENDS do
+		local a, b, high = knot(u, v, z, scale, yaw, bend)
 		local radius = (0.154 - 0.023 * i) * scale
 		N.tube(m, "Trunk", x, y, h, a, b, high, radius, P.Bark, trim)
-		stone(m, "Knot", a, b, high, 2 * radius, 2 * radius, 2 * radius, yaw, P.Bark)
+		stone(m, NAME.knot, a, b, high, 2 * radius, 2 * radius, 2 * radius, yaw, P.Bark)
 		for _, sign in A.sides do
 			local branch = sign * (1.59 - 0.185 * i)
 			local c, e = point(bend[1] + branch, bend[2] + sign * 0.38)
@@ -146,7 +170,7 @@ local function wetSection(m: Model)
 	Form.rim(m, "Liner", p.u, p.v, p.width, p.depth, TRAY.base, p.waterline - 0.032, 0, p.corner, p.jamb, P.BlackStone)
 	Form.rim(m, "Watermark", p.u, p.v, p.width, p.depth, p.waterline - 0.032, p.waterline, 0, p.corner, p.jamb, P.Fin)
 	Form.rim(m, "Shore", p.u, p.v, p.width, p.depth, p.waterline, p.coping, 0, p.corner, p.jamb, P.Paving)
-	local surface = Form.rounded(m, "StillWater", p.u, p.v, w, d, p.bed, p.waterline, 0, r, tower.TowerWater, {
+	local surface = Form.rounded(m, NAME.water, p.u, p.v, w, d, p.bed, p.waterline, 0, r, tower.TowerWater, {
 		decor = true,
 		Transparency = tower.TowerGuardGlass.Transparency,
 		Reflectance = P.SmokedBronze.Reflectance,
@@ -201,13 +225,13 @@ local function shingle(m: Model)
 end
 
 local function tray(parent: Instance)
-	local m = N.model(parent, "ReflectingTray")
+	local m = N.model(parent, NAME.tray)
 	retainingBank(m)
 	wetSection(m)
 	shingle(m)
 	for i, spot in
 		{
-			{ 39.8, 5.41, 1.213 },
+			{ TREE.u, TREE.v, 1.213 },
 			{ 39.24, 4.48, 0.56 },
 			{ 40.43, 6.57, 0.58 },
 			{ 41.72, 5.96, 0.41 },
@@ -227,7 +251,7 @@ local function tray(parent: Instance)
 			stone(m, "Moss", a, b, 0.445, 0.95 * r, 0.71 * r, 0.38 * r, 72 * j, P.Foliage)
 		end
 	end
-	pine(m, 39.8, 5.41, 0.414, 1.03, 12)
+	pine(m, TREE.u, TREE.v, TREE.base, TREE.scale, TREE.yaw)
 	for _, u in { 39.22, 40.65 } do
 		N.cylinder(m, "Well", u, 4.47, POOL.bed, 0.514, 0.086, P.Fin, trim)
 		Form.rim(m, "Lip", u, 4.47, 0.19, 0.19, 0.514, 0.565, 0, 0.095, 0.016, P.Brass)
@@ -276,11 +300,112 @@ local function bridge(parent: Instance)
 	end
 end
 
+-- The trunk's main limbs run almost along the bridge sightline. Train a
+-- second, transverse tier from each lower knot, leaving sky between pads.
+local function treeKnot(level: number): (number, number, number)
+	return knot(TREE.u, TREE.v, TREE.base, TREE.scale, TREE.yaw, BENDS[level])
+end
+
+local function crown(parent: Instance)
+	local m = N.model(parent, NAME.canopy)
+	local function fan(level: number, u: number, v: number, z: number, angle: number, spread: number)
+		local x, y, h = treeKnot(level)
+		N.tube(m, "Bough", x, y, h, u, v, z, 0.056, P.Bark, trim)
+		stone(m, "Elbow", u, v, z, 0.132, 0.124, 0.129, angle, P.Bark)
+		for j = -1, 1 do
+			local turn = angle + 41 * j
+			local a, b = F.offset(u, v, turn, spread * (if j == 0 then 1 else 0.72), 0)
+			local high = z + spread * (0.32 + 0.14 * j)
+			N.tube(m, "Fork", u, v, z, a, b, high, 0.027, P.Bark, trim)
+			stone(m, "Cloud", a, b, high, 0.83, 0.46, 0.214, turn, P.Foliage)
+			for k = -2, 2 do
+				frond(m, a, b, high + 0.06, turn + 32 * k, 0.364, if k % 2 == 0 then P.Lawn else P.Greens)
+			end
+		end
+	end
+	fan(1, 40.96, 4.87, 1.68, -34, 0.69)
+	fan(2, 39.93, 6.4, 2.67, 63, 0.53)
+	fan(3, 39.87, 4.51, 3.71, -86, 0.59)
+end
+
+-- The tall rear stone and two low noses frame the crossing. The open
+-- channel on the north is the attendant's skimming run. Each sedge roots
+-- in a moss pocket in the lee of a sloping rock, just above the water.
+local function bank(parent: Instance)
+	local m = N.model(parent, NAME.bank)
+	local function cluster(u: number, v: number, yaw: number, height: number)
+		local t = A.at(m, u, v, yaw)
+		local b, w = POOL.bed, POOL.waterline
+		stone(m, "Outcrop", u, v, b + height / 2, 0.47, 0.32, height, yaw, tower.TowerRock)
+		local a, c = t.point(-0.199, -0.06)
+		stone(m, "Shoulder", a, c, b + 0.32 * height, 0.305, 0.242, 0.64 * height, yaw + 25, P.BlackStone)
+		a, c = t.point(0.208, 0.088)
+		stone(m, "Toe", a, c, (b + w) / 2, 0.33, 0.27, w - b + 0.066, yaw - 26, P.Paving)
+		local x, y = t.point(0.197, 0.104)
+		stone(m, "Pocket", x, y, w + 0.027, 0.241, 0.205, 0.113, yaw, P.Lawn)
+		for i = -3, 3 do
+			local pitch = math.rad(70 - 9 * math.abs(i))
+			local span = height * (0.88 - 0.08 * math.abs(i))
+			local start = N.cf(x, y, w + 0.062, yaw + i * 29) * CFrame.Angles(0, 0, pitch)
+			local cf = start * CFrame.new(span / (2 * N.MetresPerStud), 0, 0)
+			Form.place(m, "Sedge", cf, span, 0.049, 0.012, 0.0245, if i % 2 == 0 then P.Greens else P.Foliage, trim)
+		end
+	end
+	cluster(41.16, 5.32, -33, 0.823)
+	cluster(44.46, 4.71, 53, 0.612)
+	cluster(44.21, 6.01, -37, 0.455)
+end
+
+-- A standing rest east of the bridge and south of the gallery axis. Its
+-- normal points through the clear lower loggia, away from the sheer stack.
+local function skyline(parent: Instance)
+	local m = N.model(parent, NAME.ledge)
+	local t = A.at(m, 61, -4, -58)
+	local d, scale = N.Kit.Detail, N.MetresPerStud
+	local top = Floor.top + N.Kit.Plan.BALUSTRADE_H * scale
+	local base, foot = top - d.LEAN_LEDGE_T * scale, Floor.top + d.LEAN_FOOT_Z * scale
+	local line = d.WELT_D * scale
+	local span = 0.486
+	for _, side in A.sides do
+		local x = side * span
+		A.edge(t, "Shoe", 0.071, x, 0, 0.181, 0.317, Floor.top, Floor.top + 0.055, P.BlackStone)
+		A.edge(t, "Collar", 0.042, x, 0, 0.125, 0.236, Floor.top + 0.055, Floor.top + 0.077, P.Brass, trim)
+		A.edge(t, "Fin", 0.037, x, 0, 0.098, 0.209, Floor.top + 0.077, base - line, P.Walnut)
+		A.edge(t, "Saddle", 0.044, x, 0, 0.168, 0.257, base - line, base, P.Fin, trim)
+		t.panel("HeelBracket", x, -0.131, 0.041, 0.094, foot - line, foot + line, P.Fin, trim)
+	end
+	local a, b = t.point(-span, -0.167)
+	local c, e = t.point(span, -0.167)
+	N.tube(m, "FootRail", a, b, foot, c, e, foot, d.LEDGE_RAIL_R * scale, P.Brass, trim)
+	A.edge(t, "Reveal", 0.149, 0, 0, 1.394, 0.298, base, base + line, P.Brass, trim)
+	A.edge(t, NAME.cap, 0.16, 0, 0, 1.44, 0.32, base + line, top, P.Walnut)
+	-- The gilt disc and tapering reflection run toward the viewer. The
+	-- two ends of the rail are bare for resting forearms.
+	t.round("Moon", 0, 0.055, top, top + line, 0.061, P.Brass)
+	for i, width in { 0.215, 0.162, 0.184, 0.092 } do
+		A.edge(t, "Glint", line / 2, 0, -i * 0.029, width, line, top, top + line, P.Brass, trim)
+	end
+end
+
+local function overlook(parent: Instance): Model
+	local m = N.model(parent, NAME.group)
+	crown(m)
+	bank(m)
+	skyline(m)
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") and not p.CanCollide then
+			p.CanQuery = false
+		end
+	end
+	return m
+end
+
 local function build(parent: Instance)
 	local m = N.model(parent, room)
 	tray(m)
 	planting(m)
 	bridge(m)
+	overlook(m)
 	for _, s in A.sides do
 		A.rug(m, 53.7, 4.25 * s, 6.25, 2.2)
 		A.sofa(
@@ -310,4 +435,11 @@ local function build(parent: Instance)
 	-- The solid prep return faces the garden between the pond and ovens.
 	A.panel(m, Plan.rooms.Prep.u1 + Plan.typical / 2 + 0.014, 8.3, -90, room)
 end
-return table.freeze({ build = build })
+return table.freeze({
+	build = build,
+	overlook = overlook,
+	names = NAME,
+	pool = POOL,
+	treeKnot = treeKnot,
+	knotCount = #BENDS,
+})

@@ -1,100 +1,55 @@
 --!strict
 -- Apartment setting out, upper GUST metres. Wall ends are FINISHED ends,
 -- including corner ownership. Door centres and pockets run along +U unless
--- alongV. Room bounds are study rectangles, not the perimeter of the glass.
+-- alongV. Resolve the shared footprint in Studio and on disk in Luau.
 local Shell = require("./ResidenceRooms")
-local Tower = require("./DataCentreLayout")
 local Upper = require("./Residence93StructurePlan")
+type Api = typeof(require(game.ReplicatedStorage.DalbitShared.Residence93Plan))
+local Footprint = require(
+	if script
+		then require("../KitForward").shared(script.Name)
+		else "../../services/ReplicatedStorage/DalbitShared/Residence93Plan"
+) :: Api
 local Sound = table.freeze({ Cinema = "Screen", Karaoke = "Microphones", Listening = "Decks" })
-local upperU, upperV = Tower.perimeter[3][1], Tower.perimeter[5][2]
 local glass = Shell.innerGlass
-local faceU, faceV = glass[3][1] - Shell.wall, glass[5][2] - Shell.wall
+local faceU, faceV = Footprint.faceU, Footprint.faceV
 local diagonal = glass[4][1] + glass[4][2] - Shell.wall * math.sqrt(2)
-local typical, acoustic, thin = 0.2, 0.3, 0.08 -- partition, insulated twin lining and fixed pool glass
+local typical, acoustic, thin = Footprint.typical, 0.3, 0.08 -- partition, insulated twin lining and fixed pool glass
 local half, seal = typical / 2, acoustic / 2
-local ceiling, quiet, sauna = Shell.galleryCeiling, 3.45, 2.6
-local hoist = Shell.byId.H01
-local ringWidth = 4
-local ring = {
-	{ -35, 24 },
-	{ 35, 24 },
-	{ 47, 19 },
-	{ 48, 9 },
-	{ 48, -9 },
-	{ 47, -19 },
-	{ 35, -24 },
-	{ 21, -24 },
-	{ 11, -21.5 },
-	{ -14, -21.5 },
-	{ -17, -23 },
-	{ -35, -23 },
-}
-for _, point in ring do
-	table.freeze(point)
-end
-local westWalk = ring[1][1] + ringWidth / 2
+local rooms, westWalk = Footprint.rooms, Footprint.westWalk
+local ceiling, sauna = Shell.galleryCeiling, rooms.Sauna.ceiling
 
-export type Room = { u0: number, v0: number, u1: number, v1: number, ceiling: number }
-local function room(u0: number, v0: number, u1: number, v1: number, top: number?): Room
-	return table.freeze({ u0 = u0, v0 = v0, u1 = u1, v1 = v1, ceiling = top or ceiling })
-end
-
-local rooms = table.freeze({
-	Suite01 = room(-upperU, 6, -48, 16),
-	Bath01 = room(-52.8, 6, -48, 11.8),
-	Walk01 = room(-51, 11.8, -48, 16),
-	Suite02 = room(-upperU, 19, -48, 29),
-	Bath02 = room(-52.8, 23.2, -48, 29),
-	Walk02 = room(-51, 19, -48, 23.2),
-	Fern = room(-upperU, 29, -54, 38.4),
-	Suite03 = room(-54, 30.5, -46.6, upperV),
-	Writing = room(-46.6, 40.6, -39, upperV),
-	Bath03 = room(-54, 30.5, -49.6, 35.8),
-	Walk03 = room(-49.6, 30.5, -46.6, 33.1),
-	Reading = room(-36.5, 34, -28.5, upperV),
-	Suite04 = room(-28.3, 34.4, -18.6, upperV),
-	Bath04 = room(-23.2, 34.4, -18.6, 39.4),
-	Walk04 = room(-21.8, 39.4, -18.6, 42.4),
-	StudioA = room(-37, 27, -18.5, 32),
-	Library = room(-18, 27, 18, upperV),
-	StudioB = room(18.5, 27, 30, upperV),
-	Primary = room(30, 27, upperU, upperV),
-	Study = room(30, 27, 37.4, 31.4),
-	DressingWest = room(37.4, 27, 42.5, 31.4),
-	DressingEast = room(42.5, 27, 47.6, 31.4),
-	BathPrimary = room(30, 34, 37.4, upperV),
-	Sitting = room(48, 21.5, upperU, 31.5),
-	-- The west partition sits between the walk and the room finishes.
-	-- Its inside face sets out the vanity, bidet and privacy screen.
-	ArrivalWC = room(westWalk + typical, 4, -27, 10),
-	Coats = room(-27, 4, -24, 10),
-	Laundry = room(-32.8, -13, -24, -4),
-	Larder = room(24, 4, 28, 14),
-	Prep = room(28, 4, 37, 14),
-	DailyWC = room(26, 14, 33, 20),
-	Wine = room(24, -10, 29.8, -4),
-	PantryLink = room(29.8, -21, 32.2, -4),
-	Daily = room(37, 10.2, upperU, 21.5),
-	Garden = room(38, -10.2, upperU, 10.2),
-	Salon = room(37, -25.5, upperU, -10.2),
-	Dining = room(37, -upperV, upperU, -25.5),
-	Plant = room(-59.6, -4, -54, 6),
-	Gym = room(-59.6, -16.6, -47, -4),
-	Change = room(-52, -23.8, -47, -16.6),
-	SpaWC = room(-47, -23.8, -41, -16.6),
-	Sauna = room(-32.3, -42, -28, -37.6, sauna),
-	Bathhouse = room(-upperU, -upperV, -28, -25),
-	Karaoke = room(-28, -33, -18.6, -25.4, quiet),
-	Cinema = room(-28, -upperV, -18.6, -33, quiet),
-	BarWC = room(-16, -31.4, -11.4, -26),
-	Listening = room(-3, -upperV, 9.4, -35.2, quiet),
-	Vestibule = room(4.6, -35.2, 9.4, -32.5),
-	Bar = room(-3, -35.2, 9.4, -24),
-	Hoist = room(hoist.u0, hoist.v0, hoist.u1, hoist.v1, hoist.ceiling),
-	Pantry = room(29, -32, 37, -26.5),
+export type Room = typeof(rooms.Library)
+export type Skin =
+	"Oak"
+	| "Walnut"
+	| "Stone"
+	| "Acoustic"
+	| "Glass"
+	| "Slatted"
+	| "SmokedGlass"
+	| "OakPanel"
+	| "WalnutPanel"
+	| "SolidOak"
+-- Metal frames accept both glazing and opaque timber.
+local panel = table.freeze({ smoke = "SmokedGlass" :: Skin, wood = "OakPanel" :: Skin, walnut = "WalnutPanel" :: Skin })
+-- The solid wall beds directly on the slab across the break in the floorboards.
+local salon = table.freeze({
+	track = "SalonTrack",
+	view = "SalonView",
+	skin = "SolidOak" :: Skin,
+	foot = table.freeze({ lo = 52, hi = 57 }),
 })
-
-export type Skin = "Oak" | "Walnut" | "Stone" | "Acoustic" | "Glass" | "Slatted"
+local walkEdge = Footprint.ring[1][2] + Footprint.ringWidth / 2
+-- Centre the dividers in the bare strip before the first reading rug.
+-- The two outer aisles run between the curved chairs and the sofa/atlas bays.
+local screens = table.freeze({
+	v = walkEdge + (rooms.Library.v0 - walkEdge) / 4,
+	depth = typical,
+	side = 10.75,
+	passage = 2,
+	height = Upper.reading.height,
+})
 export type Door = {
 	name: string,
 	centre: number,
@@ -104,7 +59,7 @@ export type Door = {
 	side: number,
 	head: number,
 	concealed: boolean,
-	glazed: boolean,
+	framed: boolean,
 	sound: string?,
 }
 export type Wall = {
@@ -163,7 +118,7 @@ local function opening(
 	side: number,
 	head: number,
 	concealed: boolean?,
-	glazed: boolean?,
+	framed: boolean?,
 	pocket: number?,
 	sound: string?
 ): Door
@@ -176,7 +131,7 @@ local function opening(
 		head = head,
 		pocket = if leaves == 0 then 0 else pocket or width / leaves + allowance,
 		concealed = concealed == true,
-		glazed = glazed == true,
+		framed = framed == true,
 		sound = sound,
 	})
 end
@@ -189,8 +144,8 @@ end
 local function pair(name: string, at: number): Door
 	return opening(name, at, 2, 2, 0, Shell.doorHead)
 end
-local function stack(name: string, at: number, span: number, pocket: number, glazed: boolean): Door
-	return opening(name, at, span, 4, 0, 4, false, glazed, pocket)
+local function stack(name: string, at: number, span: number, pocket: number, framed: boolean): Door
+	return opening(name, at, span, 4, 0, 4, false, framed, pocket)
 end
 
 local r = rooms
@@ -216,7 +171,7 @@ local function westWing()
 			side,
 			-faceU,
 			if hand == 1 then bedroom.u1 + half else r.Fern.u1,
-			if hand == 1 then "Oak" else "Glass",
+			if hand == 1 then "Oak" else panel.walnut,
 			if hand == 1 then nil else { opening("FernStudy", -58.38, 1.8, 1, 1, Shell.doorHead, false, true) }
 		)
 		wall("East" .. id, true, bedroom.u1, bedroom.v0 + half, bedroom.v1 - half, "Oak")
@@ -375,8 +330,8 @@ end
 
 local function east()
 	local station = r.Garden.v0
-	wall("SalonTrack", false, station, 50.15, 58.5, "Oak", { stack("Salon", 54.5, 5, 1.4, true) })
-	wall("SalonView", false, station, 58.5, faceU, "Glass", nil, thin)
+	wall(salon.track, false, station, 50.15, 58.5, salon.skin)
+	wall(salon.view, false, station, 58.5, faceU, salon.skin, nil, thin)
 	local pantry, dining = r.Pantry, r.Dining
 	wall("Plating", false, dining.v1, dining.u0 - half, faceU, "Oak", { stack("Dining", 48, 5.4, 1.6, false) })
 	wall("DiningWest", true, dining.u0, -faceV, dining.v1 - half, "Oak", {
@@ -396,7 +351,7 @@ local function east()
 		{ single("Replenish", -27.8, 1.4, -1, true) }
 	)
 	local reading = Upper.reading
-	wall("ReadingRoom", false, reading.v, -reading.half, reading.half, "Glass", {
+	wall("ReadingRoom", false, reading.v, -reading.half, reading.half, panel.wood, {
 		opening("UpperReading", 0, reading.clear, 2, 0, reading.height, false, true),
 	}, reading.depth, Upper.roof, nil, nil, Upper.level)
 end
@@ -424,15 +379,15 @@ local function west()
 		{ opening("Gym", -50, 2.2, 2, 0, Shell.doorHead, false, true) }
 	)
 	local glassAt = -37.2
-	wall("PoolEntrance", false, gym.v1, gym.u1, glassAt + thin / 2, "Glass", { stack("Spa", -40.6, 4, 1.15, true) })
+	wall("PoolEntrance", false, gym.v1, gym.u1, glassAt + thin / 2, panel.smoke, { stack("Spa", -40.6, 4, 1.15, true) })
 	local high = Shell.byId.W01
-	wall("PoolView", true, glassAt, high.v1, gym.v1 - half, "Glass", nil, thin)
-	wall("PoolReturn", true, glassAt, r.Bathhouse.v1, high.v1, "Glass", nil, thin, high.ceiling)
+	wall("PoolView", true, glassAt, high.v1, gym.v1 - half, panel.smoke, nil, thin)
+	wall("PoolReturn", true, glassAt, r.Bathhouse.v1, high.v1, panel.smoke, nil, thin, high.ceiling)
 	-- Put the full four-centimetre corner on the wet side. The coping
 	-- shoulder and the ring then both retain their clear widths.
 	local corner = r.Bathhouse.v1 - thin / 4
-	wall("PoolCorner", false, corner, glassAt - thin / 2, high.u1, "Glass", nil, thin / 2, high.ceiling)
-	wall("PoolEnd", false, corner, high.u1, r.Bathhouse.u1, "Glass", nil, thin / 2)
+	wall("PoolCorner", false, corner, glassAt - thin / 2, high.u1, panel.smoke, nil, thin / 2, high.ceiling)
+	wall("PoolEnd", false, corner, high.u1, r.Bathhouse.u1, panel.smoke, nil, thin / 2)
 	wall("TrainingEast", true, gym.u1, gym.v0 + half, gym.v1 - half, "Stone")
 	wall("Shoulder", false, gym.v0 - 2, -faceU, change.u0 - half, "Stone")
 	wall("RinseWest", true, change.u0, change.v0 + half, change.v1 - half, "Stone")
@@ -533,12 +488,15 @@ end
 
 return table.freeze({
 	walls = table.freeze(walls),
+	salon = salon,
 	sound = Sound,
 	rooms = rooms,
-	ring = table.freeze(ring),
-	ringWidth = ringWidth,
+	ring = Footprint.ring,
+	ringWidth = Footprint.ringWidth,
 	recess = recess,
 	faceU = faceU,
 	faceV = faceV,
 	typical = typical,
+	panel = panel,
+	screens = screens,
 })

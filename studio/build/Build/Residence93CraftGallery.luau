@@ -10,6 +10,7 @@ local Cut = require("./Residence93FinishesCut")
 local Survey = require("./Residence93FitoutSurvey")
 local Art = require("./ResidenceArt")
 local Figures = require("./ResidenceArtFiguresPlan")
+local Steps = require("./ResidenceSteps")
 local Prints = require("./ResidenceGalleryPlan")
 local K, P, M = N.Kit, N.P, N.MetresPerStud
 local D, ROOT = K.Detail, Survey.names
@@ -39,6 +40,14 @@ local NAME = table.freeze({
 	balcony = "Balcony",
 	bench = "Bench",
 	stile = "Stile",
+	handrail = "Handrail",
+	seat = "GripSeat",
+	timber = "HandRest",
+	keeper = "KeeperBand",
+	post = "Newel",
+	rose = "Rose",
+	enamel = "Cloisonne",
+	collection = "Collection",
 })
 type Hosts = C.Hosts
 
@@ -242,7 +251,7 @@ end
 
 -- The metal escutcheon belongs to the fixed track, above the clear opening.
 -- Use the sensor centre because a single pocket's beam is asymmetric.
-local function shoulder(m: Model, face: CFrame, height: number, glass: boolean)
+local function shoulder(m: Model, face: CFrame, height: number, framed: boolean)
 	local width = 7 * height
 	local inset = height - 2 * LEAF
 	local cf = C.offset(face, 0, 0, LEAF / 2)
@@ -251,15 +260,15 @@ local function shoulder(m: Model, face: CFrame, height: number, glass: boolean)
 	C.solid(m, "SensorBrow", cap * FACE, width - 2 * height, inset - LEAF, LEAF, (inset - LEAF) / 2, P.Fin)
 	local eye = C.offset(cap, 0, 0, LEAF)
 	local h = inset / 2
-	C.solid(m, "Reader", eye * FACE, 2 * height, h, LEAF, h / 2, if glass then P.Celadon else P.Lacquer)
+	C.solid(m, "Reader", eye * FACE, 2 * height, h, LEAF, h / 2, if framed then P.Celadon else P.Lacquer)
 end
 
-local function thresholds(m: Model, hosts: Hosts, walls: Instance)
+local function thresholds(m: Model, hosts: Hosts, walls: Instance, schedule: { Plan.Wall })
 	local doors = C.one(hosts.fitout, ROOT.doors)
-	for _, w in Plan.walls do
+	for _, w in schedule do
 		for _, d in w.doors do
 			-- Keep blind seams and the plain single-leaf joinery continuous.
-			if d.concealed or (d.leaves < 2 and not d.glazed) then
+			if d.concealed or (d.leaves < 2 and not d.framed) then
 				continue
 			end
 			local sensor = C.one(doors, d.name)
@@ -273,7 +282,7 @@ local function thresholds(m: Model, hosts: Hosts, walls: Instance)
 				end
 				for _, sign in BOTH do
 					local plane = cf * CFrame.new(0, c.Position.Y, sign * p.Size.Z / 2)
-					shoulder(mount, if sign < 0 then plane * BACK else plane, p.Size.Y * M, d.glazed)
+					shoulder(mount, if sign < 0 then plane * BACK else plane, p.Size.Y * M, d.framed)
 				end
 			end
 			assert(#mount:GetChildren() > 0, "Residence93CraftGallery: missing transom " .. d.name)
@@ -531,35 +540,34 @@ local function exhibition(m: Model, hosts: Hosts, detail: Instance)
 	die:Destroy()
 end
 
--- Each span of the brass guard gets a housed timber grip. The curves
--- stop before the original plumb cuts, leaving the bronze elbows exposed.
--- Stair rails have a horizontal normal and a pitched Z axis. Balcony
--- rails are level, with Y up. In both frames X follows the hand.
-local function grip(m: Model, cf: CFrame, size: Vector3, flat: boolean)
-	local w = if flat then size.Z else size.Y
-	local surface = if flat then cf else cf * CFrame.Angles(-math.sign(cf.LookVector.Y) * math.pi / 2, 0, 0)
-	local top = if flat then size.Y / 2 else size.Z / 2
-	local base = C.offset(surface, 0, top, 0)
-	local length, width = size.X - w, w - LINE
-	C.solid(m, "GripSeat", C.offset(base, 0, GAP / 2, 0), length, width, GAP, width / 2, P.Fin)
-	local height = GAP + LINE / 2
+-- Run both layers on the structure's joint planner. The keeper rides the
+-- actual pitched face, leaving the short turns over the posts for the roses.
+local function handrail(parent: Instance, stair: Instance, hosts: Hosts): Model
+	local m = N.model(parent, NAME.handrail)
+	local flat = stair.Name == NAME.balcony
+	local width = D.CAP_RAIL_W * M - LINE
 	local timber = width - GAP
-	C.solid(m, "HandRest", C.offset(base, 0, height, 0), length - GAP, timber, LINE, timber / 2, P.Walnut)
-	for _, side in BOTH do
-		local x = side * (length / 2 - width)
-		local ferrule = C.offset(base, x, GAP + LINE + LEAF / 2, 0)
-		C.solid(m, "KeeperBand", ferrule, LINE, timber - GAP, LEAF, LEAF, P.Brass)
+	Steps.handrail(m, stair.Name, { name = NAME.seat, lo = 0, hi = GAP, width = width, finish = P.Fin })
+	Steps.handrail(m, stair.Name, { name = NAME.timber, lo = GAP, hi = GAP + LINE, width = timber, finish = P.Walnut })
+	for _, p in C.parts(m, NAME.timber) do
+		local s, cf = p.Size * M, p.CFrame
+		if s.X > 2 * width + LINE then
+			local surface = if flat then cf else cf * CFrame.Angles(-math.sign(cf.LookVector.Y) * math.pi / 2, 0, 0)
+			local top = if flat then s.Y else s.Z
+			for _, side in BOTH do
+				local at = C.offset(surface, side * (s.X / 2 - width), (top + LEAF) / 2, 0)
+				C.solid(m, NAME.keeper, at, LINE, timber - GAP, LEAF, LEAF, P.Brass)
+			end
+		end
 	end
-end
-
-local function newel(m: Model, cf: CFrame, s: Vector3)
-	local top = C.offset(cf, 0, s.Y / 2, 0)
-	local w, d = s.X - LEAF, s.Z - LEAF
-	C.solid(m, "Capital", C.offset(top, 0, LINE / 2, 0), w, d, LINE, LINE, P.Brass)
-	C.solid(m, "Saddle", C.offset(top, 0, LINE + GAP, 0), w - GAP, d - GAP, LINE, GAP, P.Walnut)
-	local knot = C.offset(top, 0, 2 * LINE + LEAF / 2, 0)
-	C.rim(m, "Rose", knot, EDGE, EDGE, LEAF, EDGE / 2, GAP, P.Brass)
-	C.solid(m, "Cloisonne", knot, LINE, LINE, LEAF, GAP, P.Celadon)
+	if flat then
+		for _, p in C.parts(stair, NAME.post) do
+			local knot = C.offset(hosts.cf(p), 0, p.Size.Y * M / 2 + GAP + LINE + LEAF / 2, 0)
+			C.rim(m, NAME.rose, knot, EDGE, EDGE, LEAF, EDGE / 2, GAP, P.Brass)
+			C.solid(m, NAME.enamel, knot, LINE, LINE, LEAF, GAP, P.Celadon)
+		end
+	end
+	return m
 end
 
 -- The central pier and the upper landing cheek share the same outer
@@ -587,16 +595,9 @@ end
 local function guards(m: Model, hosts: Hosts)
 	local steps = C.one(hosts.root, ROOT.steps)
 	for _, stair in steps:GetChildren() do
-		local flat = stair.Name == NAME.balcony
 		local rail = N.model(m, stair.Name)
-		for _, p in C.parts(stair, "CapRail") do
-			grip(rail, hosts.cf(p), p.Size * M, flat)
-		end
-		if flat then
-			for _, p in C.parts(stair, "Newel") do
-				newel(rail, hosts.cf(p), p.Size * M)
-			end
-		else
+		handrail(rail, stair, hosts)
+		if stair.Name ~= NAME.balcony then
 			local anchor = C.part(stair, "Pier")
 			pier(rail, hosts.cf(anchor), anchor.Size * M)
 		end
@@ -607,13 +608,13 @@ local function build(parent: Instance, hosts: Hosts)
 	local fixed, install = K.chunk(NAME.solid)
 	local walls = C.one(hosts.fitout, NAME.architecture)
 	reveals(fixed, hosts, walls)
-	thresholds(N.model(fixed, "DoorHeads"), hosts, walls)
+	thresholds(N.model(fixed, "DoorHeads"), hosts, walls, Plan.walls)
 	flights(fixed, hosts)
 	ceremonial(fixed, hosts)
 	guards(fixed, hosts)
 	K.structural(install(parent))
 
-	local decoration, finish = K.chunk("Collection")
+	local decoration, finish = K.chunk(NAME.collection)
 	local art = C.one(hosts.root, ROOT.art)
 	local detail = C.one(hosts.root, ROOT.detail)
 	for _, title in Figures.titles do
@@ -633,4 +634,4 @@ local function build(parent: Instance, hosts: Hosts)
 	finish(parent)
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, handrail = handrail, thresholds = thresholds, names = NAME })

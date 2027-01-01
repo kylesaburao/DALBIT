@@ -137,6 +137,36 @@ local function install(root: Folder, c: Kit, api: Craft, survey: Survey, swap: S
 	retained()
 end
 
+-- Focused stages copy just the outgoing members for the detached diff.
+-- Preserve the identity of each model's primary part within its own copy.
+local function clone(source: Instance): Instance
+	local twins: { [Instance]: Instance } = {}
+	local function copy(item: Instance): Instance
+		local result = Mock.new(item.ClassName)
+		twins[item] = result
+		local mock = (item :: unknown) :: { _p: { [string]: unknown } }
+		for key, value in mock._p do
+			if key ~= "Parent" then
+				result[key] = value
+			end
+		end
+		for key, value in item:GetAttributes() do
+			result:SetAttribute(key, value)
+		end
+		for _, tag in item:GetTags() do
+			result:AddTag(tag)
+		end
+		for _, child in item:GetChildren() do
+			copy(child).Parent = result
+		end
+		if item:IsA("Model") and item.PrimaryPart ~= nil then
+			result.PrimaryPart = twins[item.PrimaryPart]
+		end
+		return result
+	end
+	return copy(source)
+end
+
 local function check(root: Folder, n: Native, modules: { [string]: unknown }, operations: { Operation })
 	local api = modules.Residence93Craft :: Craft
 	local c = modules.Residence93CraftKit :: Kit
@@ -146,6 +176,7 @@ local function check(root: Folder, n: Native, modules: { [string]: unknown }, op
 	local onFrame = modules.OnFrame :: typeof(require("../Build/OnFrame"))
 	local fresh = c.one(root, api.root)
 	additions(root, n, c, fresh)
+	require("./residence93_bedroom").geometry(root, n, c, fresh)
 	assert(not pcall(api.build, root), "duplicate construction")
 	rollback(swap, api.root)
 
@@ -153,6 +184,8 @@ local function check(root: Folder, n: Native, modules: { [string]: unknown }, op
 	-- applies to each part independently of these empty model pivots.
 	local metatable = assert(getmetatable(Mock.new("Model")), "mock instance methods")
 	local previous = rawget(metatable, "GetPivot")
+	local copy = rawget(metatable, "Clone")
+	rawset(metatable, "Clone", clone)
 	local origin = Mock.load("return CFrame.new()", "origin", {})
 	rawset(metatable, "GetPivot", function()
 		return origin
@@ -181,8 +214,24 @@ local function check(root: Folder, n: Native, modules: { [string]: unknown }, op
 		cuts += if operations[index].subtract then 1 else 0
 	end
 	print("Craft cold cuts / unions", cuts, #operations - start - cuts)
+	require("./residence93_laundry").check(root, n, modules, Mock.ServerStorage)
+	require("./residence93_bedroom").check(root, n, modules, fresh)
+	fresh.Parent = root
+	require("./residence93_seat_keys").check(root, n, modules, fresh)
+	require("./residence93_salon").check(root, n, modules)
+	require("./residence93_sheers").check(root, n, modules)
+	require("./residence93_privacy").check(root, n, modules)
+	require("./residence93_pool_seats").check(root, n, modules)
+	require("./residence93_pool_edge").check(root, n, modules)
+	require("./residence93_door_markers").check(root, n, modules, equivalent)
+	require("./residence93_night_lights").check(root, n, modules, equivalent)
+	require("./residence93_service").check(root, n, modules, equivalent)
+	require("./residence93_fern").check(root, fresh, n, modules)
+	require("./residence93_hall").check(root, n, modules, fresh, equivalent, operations)
+	require("./residence93_shoe_bench").check(root, n, modules, equivalent)
 	service:Destroy()
 	home:Destroy()
+	rawset(metatable, "Clone", copy)
 	rawset(metatable, "GetPivot", previous)
 	print("PASS residence93 Craft world placement, forecast, recovery and rejected swaps")
 end

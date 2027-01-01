@@ -1,6 +1,6 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_south.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93SouthFit.luau studio/build/Build/Residence93SouthDeck.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93SouthListening.luau studio/build/Build/Residence93SouthWest.luau studio/build/Build/Residence93SouthBar.luau studio/build/Build/Residence93SouthSalon.luau studio/build/Build/Residence93South.luau
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, reliefSrc, furnitureSrc, plumbingSrc, bindingSrc, fitSrc, bathSrc, decorSrc, southFitSrc, deckSrc, eastSrc, cabinetSrc, listeningSrc, westSrc, barSrc, salonSrc, southSrc =
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_south.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93SouthFit.luau studio/build/Build/Residence93SouthDeck.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93SouthListening.luau studio/build/Build/Residence93SouthWest.luau studio/build/Build/Residence93SouthBar.luau studio/build/Build/Residence93SouthSalon.luau studio/build/Build/Residence93South.luau studio/build/BuildingFrame.luau studio/build/Build/OnFrame.luau studio/build/Build/Residence93FitoutSurvey.luau studio/build/Build/Residence93CraftKit.luau studio/build/Build/Residence93FitoutSwap.luau studio/build/Build/Residence93DetailSwap.luau studio/build/Build/Residence93ListeningSwap.luau
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, reliefSrc, furnitureSrc, plumbingSrc, bindingSrc, fitSrc, bathSrc, decorSrc, southFitSrc, deckSrc, eastSrc, cabinetSrc, listeningSrc, westSrc, barSrc, salonSrc, southSrc, frameSrc, placeSrc, surveySrc, craftSrc, journalSrc, detailSrc, swapSrc =
 	...
 local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
@@ -13,6 +13,7 @@ local deps = {
 	Residence93Names = Names,
 	ResidenceRooms = require("../Build/ResidenceRooms"),
 	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),
+	ResidenceDoorsPlan = require("../Build/ResidenceDoorsPlan"),
 	ResidencePrivatePlan = require("../Build/ResidencePrivatePlan"),
 }
 deps.Residence93Relief = Mock.load(reliefSrc, "Residence93Relief", deps)
@@ -842,4 +843,17 @@ print(
 	"m planter clearance",
 	drawerGap,
 	"m drawer to planter"
+)
+require("./residence93_listening").check(
+	music,
+	N,
+	Form,
+	deps.Residence93SouthListening,
+	frameSrc,
+	placeSrc,
+	surveySrc,
+	craftSrc,
+	journalSrc,
+	detailSrc,
+	swapSrc
 )

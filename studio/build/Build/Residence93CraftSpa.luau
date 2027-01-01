@@ -231,8 +231,7 @@ local function daybeds(parent: Instance, hosts: Hosts, spa: Instance)
 			for _, cushion in parts(bed, "LegCushion") do
 				local d = cushion.Size * M
 				local front = at(hosts.cf(cushion), 0, 0, -d.Z / 2 - EDGE / 2)
-				local welt = if cushion.Color == P.TealVelvet[2] then P.OatmealLinen else P.CognacLeather
-				rim(m, "FootWelt", front * FACE, d.X - 0.242, d.Y - 0.04, EDGE, 0.046, EDGE, welt)
+				rim(m, "FootWelt", front * FACE, d.X - 0.242, d.Y - 0.04, EDGE, 0.046, EDGE, P.CognacLeather)
 			end
 			local plinth = C.part(bed, "RecessedToe")
 			local d = plinth.Size * M
@@ -334,4 +333,4 @@ local function build(parent: Instance, hosts: Hosts)
 	gym(parent, hosts, C.one(wing, Room.Gym))
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, daybeds = daybeds })

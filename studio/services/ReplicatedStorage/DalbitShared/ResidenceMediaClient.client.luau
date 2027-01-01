@@ -7,14 +7,17 @@ local Kit = require("./Kit")
 local N = require("./Residence93Names")
 local Scope = require("./Scope")
 local Audio = require("./ResidenceMediaAudio")
+local Ambience = require("./ResidenceAmbience")
 local Displays = require("./ResidenceMediaDisplays")
 local Mirror = require("./ResidenceMediaMirror")
 
 local Tag = N.Tag
-local TAGS = table.freeze({ Tag.Device, Tag.Mirror, Tag.Door, Tag.Speaker, Tag.Button })
+local TAGS = table.freeze({ Tag.Device, Tag.Mirror, Tag.Door, Tag.Speaker, Tag.Button, Tag.Water })
 local player = Players.LocalPlayer
 local owner = Scope.new()
 local audio = Audio.new(owner)
+local ambience = Ambience.new(owner, TweenInfo.new(Kit.Sound.Rooms.interval, Enum.EasingStyle.Linear))
+local residence: Instance? = nil
 local screens = Displays.new(owner)
 local glass = Mirror.new(owner)
 local timer: thread? = nil
@@ -26,7 +29,10 @@ local function scan()
 	local head = if avatar ~= nil then avatar:FindFirstChild(Kit.Food.Hand.Head) else nil
 	local ear = if head ~= nil and head:IsA("BasePart") then head.Position else nil
 	local root = if avatar ~= nil then avatar.PrimaryPart else nil
-	local meter = audio.update(ear, workspace:GetServerTimeNow(), if root ~= nil then root.Position else nil)
+	local actor = if root ~= nil then root.Position else nil
+	local now = workspace:GetServerTimeNow()
+	ambience.update(residence, ear, actor, now)
+	local meter = audio.update(ear, now, actor)
 	screens.update(ear, meter)
 	glass.update(avatar, workspace.CurrentCamera)
 	if count > 0 then
@@ -37,6 +43,8 @@ end
 local function add(tag: string, part: BasePart)
 	if tag == Tag.Mirror then
 		glass.add(part)
+	elseif tag == Tag.Water then
+		ambience.add(part)
 	elseif tag == Tag.Button then
 		screens.add(part)
 	else
@@ -54,6 +62,8 @@ end
 local function remove(tag: string, part: BasePart)
 	if tag == Tag.Mirror then
 		glass.remove(part)
+	elseif tag == Tag.Water then
+		ambience.remove(part)
 	elseif tag == Tag.Button then
 		screens.remove(part)
 	else
@@ -63,6 +73,9 @@ local function remove(tag: string, part: BasePart)
 		audio.remove(tag, part)
 	end
 	count -= 1
+	if count == 0 then
+		residence = nil
+	end
 end
 
 local function stream(tag: string)
@@ -78,6 +91,7 @@ local function stream(tag: string)
 		local world = workspace:FindFirstChild(Kit.WorldRoots.Dalbit)
 		local home = if world ~= nil then world:FindFirstChild(Kit.Residence.Root) else nil
 		if home ~= nil and inst:IsDescendantOf(home) then
+			residence = home
 			audio.home(home)
 			live[inst] = true
 			add(tag, inst)

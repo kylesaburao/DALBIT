@@ -28,7 +28,7 @@ end
 
 -- The furniture constructor emits pads from the sitter's left to right.
 -- Pair neighbouring pads. End seats of odd groups also work individually.
-local function seating(m: Model, pose: R.Pose)
+function A.seating(m: Model, pose: R.Pose)
 	local spots: { Seat } = {}
 	for _, p in m:GetChildren() do
 		if p:IsA("Seat") then
@@ -91,7 +91,7 @@ function A.sofa(
 	cloth: N.Finish
 ): Model
 	local m = D.sofa(parent, u, v, yaw, w, d, n, cloth)
-	seating(m, R.Pose.Sit)
+	A.seating(m, R.Pose.Sit)
 	local t = A.at(m, u, v, yaw)
 	local h = K.Detail.SOFA_ARM_H * S
 	local arm = F.sofaArm(w, n)
@@ -130,7 +130,7 @@ end
 
 function A.chair(parent: Instance, u: number, v: number, yaw: number, w: number, d: number, cloth: N.Finish): Model
 	local m = F.chair(parent, u, v, yaw, w, d, cloth)
-	seating(m, R.Pose.Sit)
+	A.seating(m, R.Pose.Sit)
 	local t = A.at(m, u, v, yaw)
 	local top = (K.Plan.SEAT_Z + K.Detail.STOOL_BACK_H) * S
 	local post = K.Detail.BACK_T * S
@@ -144,11 +144,11 @@ function A.chair(parent: Instance, u: number, v: number, yaw: number, w: number,
 end
 
 function A.bench(parent: Instance, u: number, v: number, yaw: number, w: number, d: number, n: number, cloth: N.Finish)
-	seating(F.bench(parent, u, v, yaw, w, d, n, cloth), R.Pose.Sit)
+	A.seating(F.bench(parent, u, v, yaw, w, d, n, cloth), R.Pose.Sit)
 end
 
 function A.stool(parent: Instance, u: number, v: number, yaw: number, w: number, d: number)
-	seating(F.stool(parent, u, v, yaw, w, d, K.Plan.BAR_SEAT_Z * S, P.CognacLeather), R.Pose.Sit)
+	A.seating(F.stool(parent, u, v, yaw, w, d, K.Plan.BAR_SEAT_Z * S, P.CognacLeather), R.Pose.Sit)
 end
 
 function A.lamp(parent: Instance, room: string, u: number, v: number, base: number, height: number)

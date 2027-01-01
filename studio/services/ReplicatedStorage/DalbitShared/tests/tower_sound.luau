@@ -17,11 +17,20 @@ local scale = data.MetresPerStud
 local plan = Layout.make(Kit.Plan, scale, home)
 local function at(u: number, v: number, h: number, machine: boolean?)
 	local x, _, z = Frame.plateVectorToWorld(Kit.GroundHall, u / scale, v / scale, 0)
-	return Sound.at({
+	local p = {
 		X = Kit.Building.siteX + x,
 		Y = (if machine then data.MachineY else home.GroundY) + h / scale,
 		Z = -Kit.Building.siteY + z,
-	})
+	}
+	local zone = Sound.at(p)
+	local east, north = Sound.residence(p)
+	if zone.residence then
+		local tolerance = Kit.Detail.JOINT_TOL * scale
+		assert(math.abs(east - u) <= tolerance and math.abs(north - v) <= tolerance, "signed residence coordinates")
+	else
+		assert(east == nil and north == nil, "outside listener acquired room coordinates")
+	end
+	return zone
 end
 local function verify(path: { { number } }, machine: boolean)
 	for i, a in path do

@@ -1,43 +1,35 @@
 --!strict
--- A seated player sees no sit prompt (brief 28, the user: "when seated, sit down prompt for other seats should not
--- appear. It looks cluttered and doesn't make sense"). While the local player's Humanoid has a SeatPart (any Seat or
--- VehicleSeat), every seat's sit prompt (the ProximityPrompts tagged with the name ServerScriptService.DalbitNpcs.
--- SeatPrompts publishes on this folder's attribute NpcNames.Attr.SitPromptName, Kit.Seats.Name) is hidden for this
--- player only: its MaxActivationDistance set to 0 on this client. SeatPrompts sets that distance once, as it makes the
--- prompt, and only ever changes Enabled, so the local value holds; the prompt's own distance is kept and put back as
--- the player stands (jumps out, is unseated, dies or respawns), when the prompts show again under SeatPrompts' rules. A
--- prompt streamed in or made while the player sits is hidden as it arrives. Every other prompt (a table's menu, the grill,
--- the bill, the lifts' calls) is untouched, and the server refuses a seated player's press as well.
+-- SeatOffers disables the two acquisition actions on walk-only devices.
+-- Keep the player's seated reach independent of the device. During a
+-- change to touch input the neighbouring seats stay out of reach until
+-- the player stands. Residence93Stream manages reach inside the apartment.
 -- Lifetimes: the script's connections are in `session`, ended when the script goes; the current character's SeatPart
--- watch in `character`, ended with that character. Names: NpcNames.Attr, PartyNames.Class and Prop.
+-- watch in `character`, ended with that character.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.SeatClient. Mirror of studio/npc/client/SeatClient.client.luau
 -- in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local folder = script.Parent
 local player = Players.LocalPlayer
 
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
-local NpcNames = require("./NpcNames")
+local SeatOffers = require(ReplicatedStorage.DalbitShared.SeatOffers)
+local Kit = require(ReplicatedStorage.DalbitShared.Kit)
+local Residence = require(ReplicatedStorage.DalbitShared.Residence93Names)
 local PartyNames = require("./PartyNames")
 
-local ATTRIBUTE = NpcNames.Attr.SitPromptName
+local TAG = Kit.Seats.Name
 local CLASS, PROP = PartyNames.Class, PartyNames.Prop
 
--- the sit prompts' tag, once SeatPrompts has published it
-local function tagName(): string
-	local value = folder:GetAttribute(ATTRIBUTE)
-	while type(value) ~= "string" do
-		folder:GetAttributeChangedSignal(ATTRIBUTE):Wait()
-		value = folder:GetAttribute(ATTRIBUTE)
-	end
-	return value
-end
-local TAG = tagName()
-
 local session = Scope.new()
+SeatOffers.bind(
+	session,
+	{ TAG, Residence.Tag.Offer },
+	CollectionService,
+	game:GetService("UserInputService"),
+	game:GetService("VRService")
+)
 local seated = false
 -- a hidden prompt -> its own MaxActivationDistance. A strong table: a weak-keyed one loses a prompt whose userdata
 -- proxy is collected, and its distance would never come back. showAll empties it as the player stands.
@@ -80,12 +72,28 @@ session:add(CollectionService:GetInstanceAddedSignal(TAG):Connect(function(promp
 		hide(prompt)
 	end
 end))
+session:add(CollectionService:GetInstanceRemovedSignal(TAG):Connect(function(instance: Instance)
+	if instance:IsA(CLASS.ProximityPrompt) then
+		local prompt = instance :: ProximityPrompt
+		if kept[prompt] ~= nil then
+			prompt.MaxActivationDistance = kept[prompt]
+			kept[prompt] = nil
+		end
+	end
+end))
 
 local character = Scope.new() -- the current character's SeatPart watch
-session:add(character)
+local alive = true
+session:add(function()
+	alive = false
+	character:clean()
+end)
 local function watch(body: Model)
 	character:clean()
 	local humanoid = body:WaitForChild(CLASS.Humanoid) :: Humanoid
+	if not alive or player.Character ~= body then
+		return
+	end
 	character:add(humanoid:GetPropertyChangedSignal(PROP.SeatPart):Connect(function()
 		set(humanoid.SeatPart ~= nil)
 	end))

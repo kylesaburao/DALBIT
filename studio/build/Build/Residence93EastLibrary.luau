@@ -1,6 +1,7 @@
 --!strict
 -- Furnishing 03 sheet 08 and section B. Ground stacks face two reading
--- bays flanking the six-metre opening. The gallery looks into the void.
+-- bays flanking the six-metre opening. The enclosed gallery returns to
+-- the five-place worktable on the central projection.
 local N = require("./ResidenceNative")
 local Form = require("./Residence93Form")
 local F = require("./ResidenceFurniture").fitted
@@ -345,6 +346,17 @@ local function atlas(parent: Instance)
 	end
 end
 
+local function raise(m: Model)
+	-- Seat references are local. Move the complete installation from its
+	-- own finished floor before carrying it through the building frame.
+	local rise = CFrame.new(0, Upper.level / S, 0)
+	for _, part in m:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CFrame = rise * part.CFrame
+		end
+	end
+end
+
 local function reading(parent: Instance)
 	local m = N.model(parent, "UpperReadingRoom")
 	local back = Upper.decks.library[4] - Upper.guard
@@ -358,14 +370,113 @@ local function reading(parent: Instance)
 		A.tea(A.drum(m, 5.396 * s, v, 0.349), 0, 0, A.low)
 		A.lamp(m, library, 7.7 * s, v, 0, 1.314)
 	end
-	-- Build static reading pieces from their own finish plane. Their seat
-	-- references are local, and all geometry moves before the root is placed.
-	local rise = CFrame.new(0, Upper.level / S, 0)
-	for _, part in m:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.CFrame = rise * part.CFrame
+	raise(m)
+end
+
+local STUDY = "SharedStudy"
+local WORKTOP = "Worktop"
+local board = A.board
+local inlay = N.Kit.Detail.INLAY_W * S
+local under = work - 2 * board - inlay
+local depth = 1.74
+
+-- Open to the reader below the apron. The inset brass lip retains the bag
+-- while the deep shelf and its two sides stop short of the leg space.
+local function bag(t: A.Frame)
+	local x, width, reach = 0.413, 0.388, 0.465
+	local low = under - 0.462
+	local front = -reach / 2
+	A.edge(t, "BagShelf", board, x, 0, width, reach, low, low + board, P.Walnut)
+	t.panel("BagLip", x, front + inlay, width - 2 * board, inlay, low + board, low + board + inlay, P.Brass)
+	t.panel("BagBack", x, -front - board / 2, width, board, low + board, under, P.Oak)
+	for _, hand in A.sides do
+		A.face(
+			t,
+			"BagSide",
+			board,
+			x + hand * (width - board) / 2,
+			-board / 2,
+			board,
+			reach - board,
+			low + board,
+			under,
+			P.Walnut
+		)
+	end
+end
+
+-- Remove the full socket mortise from the shared top. The outlet and
+-- contacts sit on the lower brass carrier, below the writing surface.
+local function power(t: A.Frame): BasePart
+	local x, y, w, d = -0.482, 0.284, 0.236, 0.124
+	local base = work - board
+	local cut = t.panel("Mortise", x, y, w, d, base - inlay, work + inlay, P.Fin)
+	local u, v = t.point(x, y)
+	Form.rim(t.model, "PowerRim", u, v, w, d, base, work, t.yaw, 0, inlay, P.Brass)
+	t.panel("Outlet", x, y, w - 2 * inlay, d - 2 * inlay, base, base + inlay, P.Fin, trim)
+	for _, hand in A.sides do
+		local at = x + hand * 0.052
+		t.round("Socket", at, y, base + inlay, base + 0.025, 0.032, P.Hood)
+		for _, pin in A.sides do
+			t.round("Contact", at + pin * 0.013, y, base + 0.025, base + 0.029, 0.005, P.Fin)
 		end
 	end
+	return cut
+end
+
+local function place(parent: Instance, index: number, x: number, side: number): BasePart
+	local v, yaw = Upper.desk.v, if side > 0 then 180 else 0
+	local m = N.model(parent, "Place" .. index)
+	local t = A.at(m, x, v + side * depth / 4, yaw)
+	local cover = if index % 2 == 1 then P.TealVelvet else P.CognacLeather
+	A.chair(m, x, v + side * Upper.desk.row, yaw, 1.03, 0.93, cover)
+	bag(t)
+	local circuit = STUDY .. index
+	local u, z = t.point(-0.52, 0.012)
+	A.lamp(m, circuit, u, z, work, 0.394)
+	A.edge(t, "Controls", 0.04, -0.52, -0.264, 0.248, 0.126, work, work + inlay, P.Fin, trim)
+	local function button(offset: number, stock: N.Finish): BasePart
+		return t.round("Switch", -0.52 + offset, -0.264, work + inlay, work + 2 * inlay, 0.044, stock)
+	end
+	R.control(button(-0.054, P.Brass), R.Control.Scene, circuit)
+	R.control(button(0.054, P.Oak), R.Control.Brightness, circuit)
+	local pad = work + 0.008
+	A.edge(t, "Blotter", 0.036, 0, -0.05, 0.748, 0.646, work, pad, P.CharcoalWool, trim)
+	A.edge(t, "Folio", 0.011, -0.043, -0.034, 0.434, 0.512, pad, pad + 0.006, P.Ceramic, trim)
+	local a, b = t.point(0.287, -0.174)
+	local c, e = t.point(0.287, 0.083)
+	N.tube(m, "Pen", a, b, pad + 0.012, c, e, pad + 0.012, 0.012, P.Lacquer, trim)
+	local f, g = t.point(0.287, 0.15)
+	N.tube(m, "NibCap", c, e, pad + 0.012, f, g, pad + 0.012, 0.012, P.Brass, trim)
+	u, z = t.point(0.557, 0.004)
+	D.book(m, u, z, yaw, work, cover)
+	return power(t)
+end
+
+local function study(parent: Instance): Model
+	local m, flush = N.Kit.chunk(STUDY)
+	local v = Upper.desk.v
+	local deskModel = F.desk(m, 0, v, 0, 4.56, depth, work, P.Walnut)
+	local top = deskModel:FindFirstChild(WORKTOP)
+	assert(top and top:IsA("BasePart"), "missing study worktop")
+	local cuts: { BasePart } = {}
+	for i, x in { -1.46, 0, 1.46, -0.91, 0.91 } do
+		table.insert(cuts, place(m, i, x, if i <= 3 then -1 else 1))
+	end
+	Form.combine(deskModel, top.Name, { top }, cuts, P.Walnut)
+	local reference = N.model(m, "ReferenceShelf")
+	local side = Upper.study[3] - Upper.guard - 0.243
+	Art.books(reference, side, v, 90, 3.26, 0.46, 2.08)
+	local ledge = 1.06
+	Art.books(reference, -side, v, -90, 3.26, 0.46, ledge)
+	Art.jar(reference, -side, v, ledge, 0.192, P.Celadon)
+	for _, hand in A.sides do
+		local at = v + hand * 0.893
+		local h = D.book(reference, -side, at, 90, ledge, P.OatmealLinen)
+		D.book(reference, -side, at, 90 + hand * 7, h, P.Lacquer)
+	end
+	raise(m)
+	return flush(parent)
 end
 
 local function build(parent: Instance)
@@ -376,7 +487,8 @@ local function build(parent: Instance)
 	westBays(m)
 	atlas(m)
 	reading(m)
+	study(m)
 	ink(parent)
 	drawing(parent)
 end
-return table.freeze({ build = build })
+return table.freeze({ build = build, study = study, studyName = STUDY })

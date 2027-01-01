@@ -1,10 +1,14 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitShared/tests/residence_door_client.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceDoorClient.client.luau
+-- python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitShared/tests/residence_door_client.luau kit studio/services/ReplicatedStorage/DalbitShared/ResidencePrivacyAudio.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceDoorAudio.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceDoorClient.client.luau
 -- Run the client against fixed sensors and a manual clock. Count velocity
 -- reads and root-to-sensor distances entirely in the fixture.
-local source = ...
+-- Real Kit graphs, with playback and asset readiness simulated locally.
+local kitSource, privacySource, audioSource, source = ...
 local Mock = require("../../../../context/tests/seoul_mock")
+local Kit = Mock.kit(kitSource)
 local Door = require("../ResidenceDoor")
+local Scope = require("../Scope")
+local SayOnce = require("../SayOnce")
 local axes = Mock.load("return {cf=CFrame.new, v=Vector3.new}", "Axes", {})
 local cf, v = axes.cf, axes.v
 
@@ -29,17 +33,33 @@ local function signal()
 	}
 end
 
-local function portal(y: number, halfWidth: number)
-	local model, sensor, leaf = Mock.new("Model"), Mock.new("Part"), Mock.new("Model")
-	model.PrimaryPart, model.Parent = sensor, Mock.workspace
+local function portal(y: number, halfWidth: number, strokes: { number }?, parent: any?)
+	local model, sensor = Mock.new("Model"), Mock.new("Part")
+	model.PrimaryPart, model.Parent = sensor, if parent ~= nil then parent else Mock.workspace
 	sensor.CFrame, sensor.Size, sensor.Parent = cf(0, y, 0), v(2 * halfWidth, 8, Door.Depth), model
-	leaf.PrimaryPart, leaf.Parent = Mock.new("Part"), model
-	leaf:SetAttribute(Door.Closed, cf())
-	leaf:SetAttribute(Door.Travel, halfWidth)
-	leaf.PivotTo = function(_, frame)
-		leaf.WorldPivot = frame
+	sensor.FindFirstAncestor = function(self, name)
+		local node = self.Parent
+		while node ~= nil and node.Name ~= name do
+			node = node.Parent
+		end
+		return node
 	end
-	return model, leaf
+	local first = nil
+	local travels: { number } = if strokes ~= nil then strokes else { halfWidth }
+	for _, travel in travels do
+		local leaf = Mock.new("Model")
+		leaf.PrimaryPart, leaf.Parent = Mock.new("Part"), model
+		leaf:SetAttribute(Door.Closed, cf())
+		leaf:SetAttribute(Door.Travel, travel)
+		leaf.PivotTo = function(_, frame)
+			leaf.WorldPivot = frame
+		end
+		if first == nil then
+			first = leaf
+		end
+	end
+	assert(first ~= nil, "portal fixture needs a leaf")
+	return model, first
 end
 
 local reads, distances = 0, 0
@@ -71,13 +91,16 @@ players.GetPlayers = function()
 	return roster
 end
 run.RenderStepped, run.Parent, players.Parent = rendered, Mock.game, Mock.game
-Mock.CollectionService.GetTagged = function()
+Mock.CollectionService.GetTagged = function(_, tag)
+	assert(tag == Door.Tag, "only residence pocket doors participate")
 	return { lower }
 end
-Mock.CollectionService.GetInstanceAddedSignal = function()
+Mock.CollectionService.GetInstanceAddedSignal = function(_, tag)
+	assert(tag == Door.Tag, "unexpected added tag")
 	return added
 end
-Mock.CollectionService.GetInstanceRemovedSignal = function()
+Mock.CollectionService.GetInstanceRemovedSignal = function(_, tag)
+	assert(tag == Door.Tag, "unexpected removed tag")
 	return removed
 end
 
@@ -96,7 +119,23 @@ getmetatable(CFrame.new()).__add = function(c, d) return CFrame.new(c.Position +
 ]]
 Mock.load(prelude .. source, "ResidenceDoorClient", {
 	ResidenceDoor = Door,
-	Scope = require("../Scope"),
+	Scope = Scope,
+	SayOnce = SayOnce,
+	ResidenceDoorAudio = Mock.load(audioSource, "ResidenceDoorAudio", {
+		ResidencePrivacyAudio = Mock.load(privacySource, "ResidencePrivacyAudio", {
+			Kit = Kit,
+			TowerSound = {
+				residence = function()
+					return nil, nil
+				end,
+			},
+			Residence93StructurePlan = require("../Residence93StructurePlan"),
+		}),
+		ResidenceDoor = Door,
+		Kit = Kit,
+		Scope = Scope,
+		SayOnce = SayOnce,
+	}),
 	Fixture = {
 		script = { Destroying = dead },
 		os = {
@@ -154,12 +193,187 @@ scan(Door.IdleScan, 0, 2, below, above)
 now += Door.Close
 rendered.fire()
 assert(highLeaf.WorldPivot.Position.X == 0 and rendered.idle(), "did not settle closed")
+assert(#upper.PrimaryPart:GetChildren() == 0, "distant motion created local audio")
 removed.fire(upper)
 scan(Door.IdleScan, 0, 1, player(upperY))
 removed.fire(lower)
 assert(pending == nil, "scan after last stream-out")
+
+-- All four assemblies are in one listener's range. A second avatar
+-- crosses, turns back during closure, then leaves them to settle.
+local lobby = Mock.new("Model")
+lobby.Name, lobby.Parent = Kit.Residence.Lobby, Mock.workspace
+local pair = portal(0, halfWidth, { -halfWidth, halfWidth })
+local stack = portal(0, wider, { -wider, wider, -wider / 2, wider / 2 })
+local heavy = portal(0, wider, { wider, -wider }, lobby)
+local group = { lower, pair, stack, heavy }
+local listener, walker = player(0, Door.Depth), player(0)
+players.LocalPlayer = listener
+for _, model in group do
+	added.fire(model)
+end
+scan(Door.Scan, 1, #group, listener)
+assert(rendered.idle(), "preparing audio started motion")
+
+local function instrument(node: any)
+	assert(not node.AutoPlay and not node.Looping, "no uncontrolled playback")
+	assert(table.find(Kit.Settings.Groups.Effects, node.AssetKey), "outside the Effects slider")
+	node.IsReady, node.IsPlaying, node.Plays, node.TimeLength = true, false, 0, 10
+	node.Play = function()
+		assert(node.IsReady and not node.IsPlaying, "late or duplicate start")
+		node.IsPlaying = true
+		node.Plays += 1
+	end
+	node.Stop = function()
+		node.IsPlaying = false
+	end
+end
+local function channel(model: any)
+	local sensor = model.PrimaryPart
+	local emitter = assert(sensor:FindFirstChild("AudioEmitter"))
+	local filter = assert(emitter:FindFirstChild("AudioFilter"), "missing occlusion filter")
+	local motor = assert(sensor:FindFirstChild("PocketMotor"))
+	local catch = assert(sensor:FindFirstChild("PocketCatch"))
+	assert(#sensor:GetChildren() == 3 and #emitter:GetChildren() == 2, "one spatial motor and catch per portal")
+	assert(emitter.DistanceAttenuationBounds.Max == Kit.Sound.Doors.far, "lost door attenuation")
+	assert(catch.PlaybackRegion.Max > 0, "missing catch transient")
+	local connected = {}
+	local output = assert(emitter:FindFirstChild("Wire"), "missing spatial path")
+	assert(output.SourceInstance == filter and output.TargetInstance == emitter, "unfiltered door")
+	for _, wire in filter:GetChildren() do
+		assert(wire:IsA("Wire") and wire.TargetInstance == filter, "non-spatial output")
+		connected[wire.SourceInstance] = true
+	end
+	for _, node in { motor, catch } do
+		assert(connected[node], "disconnected door effect")
+		for key, asset in Kit.Sound.Assets do
+			if node.Asset == "rbxassetid://" .. asset.id then
+				node.AssetKey = key
+			end
+		end
+		instrument(node)
+	end
+	return { motor = motor, catch = catch, emitter = emitter, filter = filter }
+end
+local light, paired, telescoping, corridor = channel(lower), channel(pair), channel(stack), channel(heavy)
+local outputs = { light, paired, telescoping, corridor }
+scan(Door.Scan, 2, #group, walker, listener)
+now += Door.Open / 4
+rendered.fire()
+local stackPeak = telescoping.motor.Volume
+local pairLevel = paired.motor.Volume
+local openPitch = paired.motor.PlaybackSpeed
+assert(light.motor.PlaybackSpeed > openPitch and corridor.motor.PlaybackSpeed < openPitch, "mechanism pitch")
+assert(light.motor.Volume < pairLevel and corridor.motor.Volume > pairLevel, "mechanism weight")
+assert(corridor.catch.Asset ~= paired.catch.Asset, "heavy end stops")
+now += Door.Open / 4
+rendered.fire()
+assert(telescoping.motor.Volume < stackPeak and paired.motor.Volume == pairLevel, "telescoping roller handoff")
+for _, out in outputs do
+	assert(out.motor.IsPlaying and out.motor.Plays == 1 and out.motor.Volume > 0 and out.catch.Plays == 0, "travel")
+end
+now += Door.Open
+rendered.fire()
+scan(Door.Scan, 1, #group, listener)
+assert(rendered.idle(), "open hold")
+local cushion = paired.catch.Volume
+for _, out in outputs do
+	assert(not out.motor.IsPlaying and out.catch.Plays == 1, "one open stop")
+end
+local world = Kit.folder(Mock.workspace, Kit.WorldRoots.Dalbit)
+local wall = Kit.folder(world, Kit.Residence.Root)
+local probes = 0
+Mock.workspace.Raycast = function()
+	probes += 1
+	return { Instance = wall }
+end
+now += Door.Hold
+scan(Door.Scan, 1, #group, listener)
+local onScan = probes
+now += Door.Close / 3
+rendered.fire()
+assert(onScan > 0 and onScan == probes, "door raycasts on render")
+assert(
+	paired.filter.Frequency == Kit.Sound.Muffle.Open.frequency and paired.motor.Volume < pairLevel,
+	"audible through wall"
+)
+world:Destroy()
+assert(paired.motor.PlaybackSpeed < openPitch and not paired.catch.IsPlaying, "return drive")
+scan(Door.Scan, 2, #group, listener, walker)
+assert(paired.filter.Frequency == Kit.Sound.Muffle.Inside.frequency, "stale wall attenuation")
+assert(paired.motor.PlaybackSpeed == openPitch, "reversed pitch")
+for _, out in outputs do
+	assert(out.motor.IsPlaying and out.motor.Plays == 2 and out.catch.Plays == 1, "reversal restarted or hit a stop")
+end
+now += Door.Open
+rendered.fire()
+now += Door.Hold
+scan(Door.Scan, 1, #group, listener)
+now += Door.Close
+rendered.fire()
+assert(rendered.idle() and paired.catch.Volume > cushion, "meeting stile impact")
+for _, out in outputs do
+	assert(not out.motor.IsPlaying and out.motor.Plays == 3 and out.catch.Plays == 3, "final stop")
+end
+print("PASS distinct light, paired, telescoping and corridor Effects, local travel, reversal and both stops")
+
+-- Missed recordings cannot play on a later scan after the stroke ends.
+light.motor.IsReady, light.catch.IsReady = false, false
+scan(Door.Scan, 2, #group, listener, walker)
+removed.fire(heavy)
+assert(corridor.emitter.Parent == nil and corridor.motor.Parent == nil, "stream-out during travel")
+now += Door.Open
+rendered.fire()
+light.motor.IsReady, light.catch.IsReady = true, true
+scan(Door.Scan, 1, #group - 1, listener)
+assert(light.motor.Plays == 3 and light.catch.Plays == 3, "stale sound after late load")
+scan(Door.Scan, 1, #group - 1, walker)
+for _, model in { lower, pair, stack } do
+	assert(#model.PrimaryPart:GetChildren() == 0, "audible after listener exit")
+	removed.fire(model)
+end
+print("PASS no stale door audio after late load, stream-out or local listener exit")
+
+-- The private aperture ignores even an occupant until the shared prompt
+-- issues a stroke. Delayed replication and a mid-close reversal use the
+-- server phase, including when a portal streams in already open.
+local private, slab = portal(0, halfWidth)
+private.Name = "UpperReading"
+local epoch = 1000
+Mock.workspace.GetServerTimeNow = function()
+	return epoch + now
+end
+added.fire(private)
+scan(Door.Scan, 1, 1, walker)
+scan(Door.Scan, 1, 1, player(0, -Door.Depth, Door.Depth / Door.Open))
+assert(rendered.idle() and slab.WorldPivot.Position.X == 0, "automatic private opening")
+local function command(t: number, expected: number)
+	private:SetAttribute(Door.Command, t)
+	scan(Door.Scan, 1, 1, walker)
+	assert(math.abs(slab.WorldPivot.Position.X - expected * halfWidth) <= Kit.Detail.JOINT_TOL, "private phase")
+end
+command(epoch + now + Door.Scan - Door.Open / 2, 0.5)
+now += Door.Open
+rendered.fire()
+assert(slab.WorldPivot.Position.X == halfWidth and rendered.idle(), "private opening")
+removed.fire(private)
+added.fire(private)
+scan(Door.Scan, 1, 1, walker)
+assert(slab.WorldPivot.Position.X == halfWidth and rendered.idle(), "stream-in lost completed stroke")
+command(-(epoch + now + Door.Scan - Door.Close / 2), 0.5)
+command(epoch + now + Door.Scan - Door.Open / 2, 0.5)
+command(-(epoch + now - Door.Close), 0)
+rendered.fire()
+assert(rendered.idle(), "held private door without server request")
+removed.fire(private)
+print("PASS manual private opening, obstruction reversal, seeking and no approach override")
+
 added.fire(upper)
-scan(Door.Scan, 1, 1, player(0), player(upperY))
+players.LocalPlayer = player(upperY, Door.Depth)
+scan(Door.Scan, 1, 1, player(0), players.LocalPlayer)
+local final = channel(upper)
+scan(Door.Scan, 2, 1, players.LocalPlayer, player(upperY))
 dead.fire()
+assert(final.motor.Parent == nil and final.catch.Parent == nil and final.emitter.Parent == nil, "orphan door sound")
 assert(pending == nil and rendered.idle() and added.idle() and removed.idle(), "client cleanup")
 print("PASS approach, hold and closure with no candidates, stream-out, re-entry and cleanup")

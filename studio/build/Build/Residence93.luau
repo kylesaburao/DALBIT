@@ -11,6 +11,7 @@ export type Device = Names.Device
 export type Deck = Names.Deck
 
 local R = {
+	Bed = Names.Bed,
 	CurtainStack = Names.CurtainStack,
 	Pose = Names.Pose,
 	Slide = Names.Slide,
@@ -68,6 +69,17 @@ end
 function R.control(button: BasePart, kind: Control, room: string)
 	action(button, kind)
 	button:SetAttribute(A.Room, room)
+end
+
+function R.sheers(button: BasePart, room: string)
+	action(button, Names.RoomSheers)
+	button:SetAttribute(A.Room, room)
+end
+
+function R.movie(button: BasePart, panel: BasePart)
+	action(button, Names.Movie)
+	R.link(button, Ref.Target, panel)
+	button:SetAttribute(A.Room, Names.Room.Primary)
 end
 
 -- The target is the output surface, emitter or appliance. A display looks

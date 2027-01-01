@@ -382,6 +382,24 @@ local function collection(fitted: boolean)
 		return bottom
 	end
 
+	-- A custom frame supplies its own back, arms and support. Use the same
+	-- cushion stack and Seat coordinates as the indoor range.
+	function F.padded(
+		parent: Instance,
+		name: string,
+		u: number,
+		v: number,
+		yaw: number,
+		clear: number,
+		depth: number,
+		back: number,
+		places: number,
+		finish: Finish
+	): (Model, number)
+		local model, panel = piece(parent, name, u, v, yaw)
+		return model, pads(panel, clear, depth - back, back / 2, places, SEAT_TOP, finish)
+	end
+
 	local function legs(panel: Panel, width: number, depth: number, top: number, section: number)
 		local x, y = (width - section) / 2 - INSET, (depth - section) / 2 - INSET
 		local foot = D.SABOT_H * S

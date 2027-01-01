@@ -1,0 +1,294 @@
+--!strict
+-- python3 studio/gates/luau_bundle.py studio/npc/tests/residence_robot_rig.luau kit \
+--     studio/npc/client/DataCentreRobotDetail.luau studio/npc/client/DataCentreRobotRig.luau \
+--     studio/npc/client/ResidenceRobotRig.luau studio/npc/client/ResidenceRobotClient.client.luau
+-- Resolve the actual weld chain from the anchored root, with the same
+-- bindings used for an installed, partly streamed residence.
+local kitSource, detail, shell, rigSource, client = ...
+local Mock = require("../../context/tests/seoul_mock")
+local Staff = require("../../services/ReplicatedStorage/DalbitShared/ResidenceStaff")
+local Service = require("../../services/ReplicatedStorage/DalbitShared/ResidenceService")
+local Kit = Mock.kit(kitSource)
+local Motion = require("../client/DataCentreRobotMotion")
+local M = Kit.DataCentre.MetresPerStud
+local modules = {
+	["../DalbitShared/ResidenceStaff"] = Staff,
+	["../DalbitShared/ResidenceService"] = Service,
+	["../DalbitShared/Residence93Names"] = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names"),
+	["../DalbitShared/Scope"] = require("../../services/ReplicatedStorage/DalbitShared/Scope"),
+	["../DalbitShared/Kit"] = Kit,
+	DataCentreRobotMotion = Motion,
+	ResidenceRobotMotion = require("../client/ResidenceRobotMotion"),
+} :: { [string]: unknown }
+local prelude = [[
+CFrame.identity = CFrame.new()
+Vector3.one = Vector3.new(1,1,1)
+local cf, v = getmetatable(CFrame.identity), getmetatable(Vector3.one)
+local get, getv = cf.__index, v.__index
+function v.Cross(a,b)
+ return Vector3.new(a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X)
+end
+function v.Dot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
+v.__index = function(a,k) return rawget(v,k) or getv(a,k) end
+v.__unm = function(a) return a * -1 end
+cf.__index = function(a,k)
+ if k=="Rotation" then return CFrame.new(-a.Position)*a end
+ return get(a,k)
+end
+cf.__add = function(a,b) return CFrame.new(b)*a end
+function cf.PointToWorldSpace(a,p) return a*p end
+function CFrame.fromAxisAngle(axis,angle)
+ local function rotate(p)
+  return p*math.cos(angle)+axis:Cross(p)*math.sin(angle)+axis*axis:Dot(p)*(1-math.cos(angle))
+ end
+ local a,b,c = rotate(Vector3.xAxis),rotate(Vector3.yAxis),rotate(Vector3.zAxis)
+ local frame = CFrame.new()
+ frame.R={a.X,b.X,c.X,a.Y,b.Y,c.Y,a.Z,b.Z,c.Z}
+ return frame
+end
+local create = Instance.new
+Instance.new = function(name)
+ local obj = create(name)
+ if obj:IsA("BasePart") then obj.CFrame = CFrame.identity end
+ return obj
+end
+return {v=Vector3.new,cf=CFrame.new}
+]]
+local axes = Mock.load(prelude, "Axes", {})
+local v, cf = axes.v, axes.cf
+modules.DataCentreRobotDetail = Mock.load(detail, "DataCentreRobotDetail", modules)
+modules.DataCentreRobotRig = Mock.load(shell, "DataCentreRobotRig", modules)
+modules.ResidenceRobotRig = Mock.load(rigSource, "ResidenceRobotRig", modules)
+local run, watch = Mock.new("RunService"), Mock.workspace
+run.Parent = Mock.game
+local players = Mock.new("Players")
+players.Parent = Mock.game
+local roster: { { Character: Model } } = {}
+players.GetPlayers = function()
+	return roster
+end
+local function signal()
+	local handler: (() -> ())? = nil
+	return {
+		Connect = function(_, f)
+			handler = f
+			return {
+				Disconnect = function()
+					handler = nil
+				end,
+			}
+		end,
+		fire = function()
+			assert(handler, "missing listener")()
+		end,
+	}
+end
+local destroy = signal()
+run.Heartbeat = signal()
+local function group(parent: Instance, name: string)
+	local result = Mock.new("Model")
+	result.Name, result.Parent = name, parent
+	return result
+end
+local site = Kit.GroundHall
+local origin = cf(site.siteX, Kit.Residence.GroundY, -site.siteY) * Kit.yaw(site.yaw)
+local function at(u: number, height: number, v0: number)
+	return origin * cf(u / M, height / M, -v0 / M)
+end
+local function part(parent: Instance, name: string, u: number, y: number, z: number, dims: Vector3)
+	local p = Mock.new("Part")
+	p.Name, p.Size, p.CFrame, p.Parent = name, dims / M, at(u, y, z), parent
+	return p
+end
+local home = group(group(watch, Kit.WorldRoots.Dalbit), Kit.Residence.Root)
+local fit = group(home, "Fitout")
+local east = group(fit, "East")
+local tray = group(group(group(east, "Conservatory"), "Garden"), "ReflectingTray")
+part(tray, "StillWater", 42.26, 0.151, 5.51, v(6.246, 0.22, 3.296))
+local tableModel = group(group(group(east, "HallCorners"), "NorthWalk"), "LacquerTable")
+part(tableModel, "Centre", -12.86, 0.4, 21.1, v(2.38, 0.04, 0.77))
+local dry = group(group(group(fit, "Wellness"), "Plant"), "DryPlant")
+part(dry, "Pivot", -57.726, 1.48, 1.89, v(0.028, 0.036, 0.036))
+part(dry, "Hub", -56.165, 0.84, -3.225, v(0.07, 0.075, 0.075))
+local docks = group(home, Service.Root)
+local now, present = 0, true
+watch.GetServerTimeNow = function()
+	return now
+end
+watch.Raycast = function(_, p)
+	return if present then { Position = v(p.X, Kit.Residence.GroundY + 0.006 / M, p.Z) } else nil
+end
+modules.Destroy = destroy
+Mock.load([[
+local RaycastParams = {new = function() return {} end}
+script.Destroying = require("./Destroy")
+]] .. client, "ResidenceRobotClient", modules)
+local function world(p: BasePart): CFrame
+	if p.Anchored then
+		return p.CFrame
+	end
+	local weld = p:FindFirstChild("Weld")
+	assert(weld and weld:IsA("Weld") and weld.Part0, p.Name)
+	return world(weld.Part0) * weld.C0
+end
+local tip = { Skim = "NetRim", Dust = "Tuft", Dial = "Probe" }
+local minimum = math.huge
+local function treadClearance(treads: { BasePart }, axis: Vector3)
+	local left, right = world(treads[1]), world(treads[2])
+	local function projection(p: BasePart, frame: CFrame): number
+		return (math.abs(frame.RightVector:Dot(axis)) * p.Size.X + math.abs(frame.LookVector:Dot(axis)) * p.Size.Z) / 2
+	end
+	local width = projection(treads[1], left) + projection(treads[2], right)
+	local clearance = (math.abs((left.Position - right.Position):Dot(axis)) - width) * M
+	minimum = math.min(minimum, clearance)
+	assert(clearance > 0, `overlapping treads {clearance} m at {now}`)
+end
+for index, round in Staff.rounds do
+	local epoch = (index - 1) * Service.Cycle
+	local name, base = round.name, round.home
+	local dock = group(docks, name)
+	part(dock, "ChargingPlate", base.u, 0.006 + Staff.Terminal, base.v, v(0.1, 0.1, 0.1))
+	watch.CurrentCamera = { CFrame = at(base.u, 2, base.v) }
+	now = epoch
+	run.Heartbeat.fire()
+	local worker = assert(watch:FindFirstChild(name), name)
+	local terminal = assert(worker:FindFirstChild("Terminal"), name)
+	local offset = (at(base.u, 0.006, base.v) * Kit.yaw(math.deg(base.yaw))):PointToObjectSpace(
+		world(terminal).Position
+	) * M
+	assert(math.abs(offset.Y - Staff.Terminal) < 1e-5, "charging height")
+	assert(math.abs(offset.Z + terminal.Size.Z * M / 2 - Staff.Contact) < 1e-5, "terminal face")
+	local parts, treads = 0, {}
+	for _, p in worker:GetChildren() do
+		assert(p:IsA("BasePart") and not p.CanQuery and not p.CanTouch and not p.CanCollide, p.Name)
+		parts += 1
+		if p.Name == "Tread" then
+			assert(
+				math.abs((world(p).Position.Y - Kit.Residence.GroundY - p.Size.Y / 2) * M - 0.006) < 1e-5,
+				"boot above deck"
+			)
+			table.insert(treads, p)
+		end
+	end
+	assert(#treads == 2 and worker:FindFirstChild("Iris"), "NARAE shell")
+	now = epoch + round.starts[1] + round.route[1].time / (2 * round.route[1].count)
+	run.Heartbeat.fire()
+	local heels = {}
+	for _, p in worker:GetChildren() do
+		if p.Name == "Tread" then
+			table.insert(heels, (world(p).Position.Y - Kit.Residence.GroundY - p.Size.Y / 2) * M - 0.006)
+		end
+	end
+	table.sort(heels)
+	assert(math.abs(heels[1]) < 1e-5 and math.abs(heels[2] - Motion.Lift) < 1e-5, "grounded gait")
+	local sampled: { [string]: boolean } = {}
+	for _, leg in round.route do
+		local a, b = leg.a, leg.b
+		local axis = (origin * Kit.yaw(math.deg(a.yaw))).RightVector
+		local shift = at(b.u, 0, b.v).Position - at(a.u, 0, a.v).Position
+		if math.abs(shift:Dot(axis)) * M > 0.01 then
+			for tick = 0, leg.count * 10 do
+				watch.CurrentCamera = { CFrame = at(a.u, 2, a.v) }
+				now = epoch + round.starts[1] + leg.start + leg.time * tick / (leg.count * 10)
+				run.Heartbeat.fire()
+				treadClearance(treads, axis)
+			end
+		end
+		if leg.task and not sampled[leg.task] then
+			sampled[leg.task] = true
+			watch.CurrentCamera = { CFrame = at(leg.a.u, 2, leg.a.v) }
+			now = epoch + round.starts[1] + leg.start + leg.time * (if leg.task == "Skim" then 0.3 else 0.2)
+			if leg.task == "Dust" then
+				now += leg.time * 0.25
+			end
+			run.Heartbeat.fire()
+			local tool = assert(worker:FindFirstChild(tip[round.tool]), name)
+			local contact = world(tool)
+			local measured = origin:PointToObjectSpace(contact.Position) * M
+			local h = if leg.task == "Skim" then 0.252 elseif leg.task == "Dust" then 0.4385 else 1.48
+			if leg.task == "Valve" then
+				h = 0.84 + tool.Size.X * M / 2 * math.cos(0.92)
+			end
+			assert(math.abs(measured.Y - h) < 1e-5, `{name} contact height {measured.Y}`)
+			print(name, parts, "parts, contact height", leg.task, measured.Y)
+		end
+	end
+	present = false
+	now += 1
+	run.Heartbeat.fire()
+	assert(worker.Parent == nil, "shell without streamed floor")
+	present = true
+	now = epoch + Service.Cycle - Service.Quiet
+	run.Heartbeat.fire()
+end
+print("Minimum sidestep tread gap in metres", minimum)
+
+-- Acquire just before the housekeeper reaches a stationary visitor.
+-- Hold across the nominal crossing, then resolve the first actual dust
+-- stroke and the subsequent return to contacts on that same shell.
+local crossing = Service.Cycle * 3 + 48.8485
+local avatar = group(watch, "Visitor")
+local root = part(avatar, "Root", -18, 1, 22.52, v(0.5, 0.5, 0.5))
+avatar.PrimaryPart = root
+roster[1] = { Character = avatar }
+watch.CurrentCamera = { CFrame = at(-18, 2, 22.52) }
+local function tick(time: number)
+	now = time
+	run.Heartbeat.fire()
+	local person = assert(watch:FindFirstChild("Housekeeper"))
+	return person, origin:PointToObjectSpace(person.PrimaryPart.Position) * M
+end
+local worker, start = tick(crossing - 4)
+local previous = start
+local closest = math.huge
+for step = -119, 60 do
+	local current, pos = tick(crossing + step / 30)
+	assert(current == worker, "replaced shell")
+	closest = math.min(closest, math.abs(pos.X + 18))
+	assert(pos.X < -18 - Kit.House.AgentRadius * M - 0.61, "occupied crossing")
+	if step > 0 then
+		assert((pos - previous).Magnitude < 1e-5, "moving while blocked")
+	end
+	previous = pos
+end
+root.CFrame = at(-18, 1, 18)
+local touched = false
+local brush = assert(worker:FindFirstChild("Tuft"))
+for step = 61, 30 * 26 do
+	local current, pos = tick(crossing + step / 30)
+	assert(current == worker and (pos - previous).Magnitude <= 0.055, "snap after yielding")
+	if step == 61 then
+		assert((pos - previous).Magnitude < 0.006, "abrupt restart")
+	end
+	if math.abs((world(brush).Position.Y - Kit.Residence.GroundY) * M - 0.4385) < 1e-5 then
+		touched = true
+	end
+	previous = pos
+end
+assert(touched and previous.X > -18, "missed table after hold")
+print("Visitor clearance in metres", closest)
+local cleaner = Staff.rounds[2]
+local due = Service.Cycle * 3 + cleaner.starts[1] + cleaner.length
+for step = 261, math.ceil((due - crossing + 1) * 10) do
+	watch.CurrentCamera = { CFrame = at(previous.X, 2, -previous.Z) }
+	local current, pos = tick(crossing + step / 10)
+	assert(current == worker and (pos - previous).Magnitude <= 0.16, "skipped return")
+	previous = pos
+end
+assert(math.abs(previous.X - cleaner.home.u) < 1e-5 and math.abs(previous.Z + cleaner.home.v) < 1e-5, "late dock")
+local terminal = world(assert(worker:FindFirstChild("Terminal")))
+local socket = at(cleaner.home.u, Staff.Terminal + 0.006, cleaner.home.v)
+assert(math.abs(terminal.Position.Y - socket.Position.Y) < 1e-5, "missed charging plate")
+-- An observer may first acquire the worker during that crossing.
+present = false
+now += 1
+run.Heartbeat.fire()
+present = true
+root.CFrame = at(-18, 1, 22.52)
+local _, acquired = tick(crossing + Service.Cycle)
+assert(acquired.X < -18 - Kit.House.AgentRadius * M - 0.61, "spawned on visitor")
+destroy.fire()
+for _, round in Staff.rounds do
+	assert(watch:FindFirstChild(round.name) == nil, "orphaned attendant")
+end
+print("PASS three NARAE shells, tool contacts, charging registration and streaming cleanup")

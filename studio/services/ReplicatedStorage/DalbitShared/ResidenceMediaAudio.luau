@@ -9,6 +9,7 @@ local Scope = require("./Scope")
 local SayOnce = require("./SayOnce")
 local Rules = require("./ResidenceMediaRules")
 local Acoustics = require("./ResidenceMediaAcoustics")
+local Privacy = require("./ResidencePrivacyAudio")
 local A, D, T = N.Attr, N.Device, N.Tag
 local S = Kit.Sound
 local Z = S.Zones
@@ -299,6 +300,11 @@ local function mix(
 	local part = source.part
 	local volume = settings(source)
 	local sound = Acoustics.gain(reg.doors, source.room, part, ear, rays, root)
+	local appliance = source.kind == D.Shower or source.kind == D.Jet or source.kind == D.Laundry
+	if appliance then
+		-- Acoustics already checked the solid walls and sealed media rooms.
+		sound *= Privacy.doorway(ear, part.Position, nil)
+	end
 	if volume <= 0 or sound <= 0 then
 		stop(reg, part)
 		return nil
@@ -310,7 +316,8 @@ local function mix(
 	end
 	distribute(channel, source, reg.speakers, ear)
 	channel.level.Volume = source.fx.level * volume * sound
-	channel.filter.Frequency = if sound < 1 then math.min(THROUGH, channel.cut) else channel.cut
+	local cutoff = if appliance then Privacy.frequency(sound) elseif sound < 1 then THROUGH else FULL
+	channel.filter.Frequency = math.min(cutoff, channel.cut)
 	transport(channel, source, now, say)
 	return channel.meter
 end
