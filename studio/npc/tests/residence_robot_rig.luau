@@ -287,6 +287,56 @@ present = true
 root.CFrame = at(-18, 1, 22.52)
 local _, acquired = tick(crossing + Service.Cycle)
 assert(acquired.X < -18 - Kit.House.AgentRadius * M - 0.61, "spawned on visitor")
+
+-- Mid-skim acquisition. The visitor is clear of the waist and right
+-- under the scheduled net. Check both actual rim bars through the hold.
+root.CFrame = at(43.21, 1, 6.72)
+watch.CurrentCamera = { CFrame = at(43.21, 2, 6.72) }
+local cycle = Service.Cycle * 5
+now = cycle + 20.072
+run.Heartbeat.fire()
+local gardener = assert(watch:FindFirstChild("Gardener"))
+local waist = gardener.PrimaryPart
+local function gardenFrame()
+	local before = waist.Position
+	now += 1 / 30
+	run.Heartbeat.fire()
+	assert(gardener.Parent == watch and (waist.Position - before).Magnitude * M < 0.055, "skipped gardener step")
+end
+local rims = {}
+for _, child in gardener:GetChildren() do
+	if child.Name == "NetRim" then
+		table.insert(rims, child)
+	end
+end
+assert(#rims == 2, "skimmer")
+local separation = math.huge
+for _ = 1, 61 do
+	for _, rim in rims do
+		local delta = world(rim).Position - root.Position
+		local d = math.sqrt(delta.X ^ 2 + delta.Z ^ 2) * M
+		separation = math.min(separation, d)
+		assert(d > (Kit.House.AgentRadius + rim.Size.X / 2) * M, `net on visitor at {d} m`)
+	end
+	gardenFrame()
+end
+print("Skimmer rim distance to visitor in metres", separation)
+root.CFrame = at(43.21, 1, 4)
+local garden = Staff.rounds[1]
+local finish = cycle + garden.starts[1] + garden.length
+local resumed = false
+for _ = 1, math.ceil((finish + 1 - now) * 30) do
+	gardenFrame()
+	local h = (world(rims[1]).Position.Y - Kit.Residence.GroundY) * M
+	if now < cycle + 28 and math.abs(h - 0.252) < 1e-5 then
+		resumed = true
+	end
+end
+assert(resumed, "missed water after hold")
+local parked = origin:PointToObjectSpace(waist.Position) * M
+assert(math.abs(parked.X - garden.home.u) < 1e-5 and math.abs(parked.Z + garden.home.v) < 1e-5, "late garden dock")
+local plate = world(assert(gardener:FindFirstChild("Terminal")))
+assert(math.abs((plate.Position.Y - Kit.Residence.GroundY) * M - Staff.Terminal - 0.006) < 1e-5, "charger")
 destroy.fire()
 for _, round in Staff.rounds do
 	assert(watch:FindFirstChild(round.name) == nil, "orphaned attendant")

@@ -69,17 +69,21 @@ function Motion.gait(leg: Leg, t: number): (Pose, Pose, Pose, number, number)
 	return between(leg, at), planted, swing, side, lift
 end
 
--- Metres from the edge of an avatar to the waist axis. Reserve the
--- carried tool and one stride to set the raised boot down. Inside the
--- hard limit an unexpected arrival stops the rig immediately.
-Motion.Clearance = 0.62
+-- Metres from the avatar edge to the waist axis. An extended tool
+-- needs the same room on first sight as during an observed stroke.
+function Motion.clearance(leg: Leg?): number
+	return if leg and leg.task then 1.36 else 0.62
+end
+
+-- Reserve one stride to set the raised boot down. Inside the hard
+-- limit an unexpected arrival stops the rig immediately.
 local BRAKE = 0.42
 local RECOVERY = 1.15
 local MAX_STEP = 0.12
 function Motion.advance(clock: Clock, leg: Leg, t: number, now: number, gap: number)
 	local dt = math.max(0, now - clock.last)
 	clock.last = now
-	local limit = if leg.task then 1.36 else Motion.Clearance
+	local limit = Motion.clearance(leg)
 	if gap <= limit then
 		clock.stop = clock.at
 	elseif gap <= limit + BRAKE and leg.count > 0 then

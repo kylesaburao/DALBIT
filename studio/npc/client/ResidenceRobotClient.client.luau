@@ -15,6 +15,7 @@ local SCALE, GROUND = Kit.DataCentre.MetresPerStud, Kit.Residence.GroundY
 local SITE = Kit.GroundHall
 local ORIGIN = CFrame.new(SITE.siteX, GROUND, -SITE.siteY) * Kit.yaw(SITE.yaw)
 local SCAN = Kit.ClientGate.Ambient.ScanInterval
+local LOOKBACK = 15
 local PROBE = Vector3.yAxis * M.Lift / SCALE
 local support = RaycastParams.new()
 support.FilterType = Enum.RaycastFilterType.Include
@@ -117,11 +118,14 @@ local function scan(home: Instance, camera: Vector3, now: number, round: Staff.R
 	if station == nil then
 		-- Streaming in midway through an occupied crossing must not
 		-- materialise a shell on top of the player. Acquire upstream.
-		while gap(feet) <= Motion.Clearance do
-			if not leg or now - at > 15 then
+		while gap(feet) <= Motion.clearance(leg) do
+			if not leg then
 				return
 			end
 			at -= if leg.count > 0 then leg.time / leg.count else leg.time * t + SCAN
+			if now - at > LOOKBACK then
+				return
+			end
 			leg, t = Staff.sample(round, at)
 			pose = if leg and leg.count > 0 then Motion.gait(leg, t) elseif leg then leg.a else round.home
 			feet = ORIGIN:PointToWorldSpace(Vector3.new(pose.u / SCALE, 0, -pose.v / SCALE))
