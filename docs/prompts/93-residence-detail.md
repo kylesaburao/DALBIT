@@ -249,6 +249,8 @@ These updates govern the earlier interview answers and drawings.
 
 53. “I don't understand what this moving disc is supposed to be” The garden reflecting tray has a visibly detached moving water cylinder. Remove that artifact under item 32. Keep the reflecting surface continuous and check other water surfaces for incorrect motion axes.
 
+54. “It doesn't even look like a pool. It just looks like concrete” Rework the garden basin to read as water, with visible depth, a submerged bed, a distinct shoreline, transparency and restrained reflections. Check the standing view and avoid mechanical bobbing.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
