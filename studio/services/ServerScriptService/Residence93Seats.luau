@@ -1,0 +1,156 @@
+--!strict
+-- Real Seats keep jump-to-exit, touch seating and the house's sit prompt.
+-- Only the occupant can change their posture. Both occupants have to ask
+-- separately for a paired pose and either can end it by sitting up.
+local Players = game:GetService("Players")
+local Shared = require("./Residence93Shared")
+local N, Kit, Rules = Shared.Names, Shared.Kit, Shared.Rules
+local A, Tag, S, P = N.Attr, N.Tag, Kit.Seats, N.Pose
+local WORDS = table.freeze({
+	[P.Sit] = S.ActionText,
+	[P.WC] = S.ActionText,
+	[P.Sleep] = "SLEEP",
+	[P.Soak] = "SOAK",
+	[P.Recline] = "RECLINE",
+	[P.Lie] = "LIE DOWN",
+} :: { [string]: string })
+local PROP = table.freeze({ Occupant = "Occupant", Disabled = "Disabled" })
+local SPACING = Kit.Display.ScreenPrompt + Kit.Display.ScreenPromptGap
+
+local function choice(scope: Shared.Lifetime, point: Attachment, owner: Player, second: boolean): ProximityPrompt
+	local p = scope:add(Instance.new("ProximityPrompt"))
+	p.Name = Tag.Choice
+	p.KeyboardKeyCode = if second then Enum.KeyCode.G else Enum.KeyCode.F
+	p.GamepadKeyCode = if second then Enum.KeyCode.ButtonL1 else Enum.KeyCode.ButtonY
+	p.UIOffset = Vector2.new(0, if second then -SPACING else SPACING)
+	p.MaxActivationDistance = S.Distance
+	p.HoldDuration = S.HoldDuration
+	p.RequiresLineOfSight = false
+	p:SetAttribute(A.Occupant, owner.UserId)
+	p:AddTag(Tag.Choice)
+	p.Parent = point
+	return p
+end
+
+local function partner(seat: Seat): Seat?
+	local ref = seat:FindFirstChild(N.Ref.Partner)
+	local other = if ref ~= nil and ref:IsA("ObjectValue") then ref.Value else nil
+	return if other ~= nil and other:IsA("Seat") then other else nil
+end
+
+local function couple(
+	scope: Shared.Lifetime,
+	seat: Seat,
+	other: Seat,
+	p: ProximityPrompt,
+	toggle: (callback: () -> ()) -> ()
+)
+	local side = seat:GetAttribute(A.Side)
+	assert(type(side) == "number", "Residence93Seats: pair has no side")
+	local function show()
+		local asked = seat:GetAttribute(A.Pair) == true
+		local lean = Rules.lean(side, asked, other:GetAttribute(A.Pair) == true)
+		seat:SetAttribute(A.Lean, lean)
+		p.ActionText = if asked then "LEAN AWAY" else "LEAN CLOSER"
+		p.ObjectText = if asked and lean == 0 then "WAITING" else ""
+		p.Enabled = other.Occupant ~= nil
+	end
+	toggle(function()
+		seat:SetAttribute(A.Pair, seat:GetAttribute(A.Pair) ~= true)
+	end)
+	scope:add(seat:GetAttributeChangedSignal(A.Pair):Connect(show))
+	scope:add(other:GetAttributeChangedSignal(A.Pair):Connect(show))
+	scope:add(other:GetPropertyChangedSignal(PROP.Occupant):Connect(function()
+		seat:SetAttribute(A.Pair, nil)
+		show()
+	end))
+	show()
+end
+
+local function sit(
+	scope: Shared.Lifetime,
+	seat: Seat,
+	pose: Shared.Pose,
+	point: Attachment,
+	owner: Player,
+	check: Shared.Measure
+)
+	local function toggle(p: ProximityPrompt, callback: () -> ())
+		scope:add(p.Triggered:Connect(function(player: Player)
+			if player == owner then
+				local humanoid = check(player, p, point, seat)
+				if humanoid ~= nil and seat.Occupant == humanoid then
+					callback()
+				end
+			end
+		end))
+	end
+	seat:SetAttribute(A.Pose, pose)
+	seat:SetAttribute(A.Occupant, owner.UserId)
+	seat:AddTag(Tag.Rest)
+	scope:add(function()
+		seat:RemoveTag(Tag.Rest)
+		seat:SetAttribute(A.Occupant, nil)
+		seat:SetAttribute(A.Pair, nil)
+		seat:SetAttribute(A.Lean, nil)
+		seat:SetAttribute(A.Pose, nil)
+	end)
+	if Rules.canRest(pose) then
+		local p = choice(scope, point, owner, false)
+		p.ActionText = "SIT UP"
+		toggle(p, function()
+			local upright = seat:GetAttribute(A.Pose) ~= P.Sit
+			seat:SetAttribute(A.Pose, if upright then P.Sit else pose)
+			seat:SetAttribute(A.Pair, nil)
+			p.ActionText = if upright then WORDS[pose] else "SIT UP"
+		end)
+	end
+	local other = partner(seat)
+	if other ~= nil then
+		local p = choice(scope, point, owner, true)
+		couple(scope, seat, other, p, function(callback)
+			toggle(p, callback)
+		end)
+	end
+end
+
+local function bind(scope: Shared.Lifetime, seat: Seat, pose: Shared.Pose, check: Shared.Measure)
+	local point = scope:add(Instance.new("Attachment"))
+	point.Name = S.PointName
+	point.Position = Vector3.yAxis * (seat.Size.Y / 2 + S.PromptHeight)
+	point.Parent = seat
+	local p = Instance.new("ProximityPrompt")
+	p.Name = S.Name
+	p.MaxActivationDistance = S.Distance
+	p.ActionText = WORDS[pose]
+	p.HoldDuration = S.HoldDuration
+	p.RequiresLineOfSight = S.LineOfSight
+	p.Enabled = Shared.Seats.shown(seat)
+	p:AddTag(S.Name)
+	p.Parent = point
+	local sitting = Shared.Scope.new()
+	local function refresh()
+		p.Enabled = Shared.Seats.shown(seat)
+	end
+	local function occupant()
+		sitting:clean()
+		refresh()
+		local humanoid = seat.Occupant
+		local body = if humanoid ~= nil then humanoid.Parent else nil
+		local owner = if body ~= nil and body:IsA("Model") then Players:GetPlayerFromCharacter(body) else nil
+		if owner ~= nil then
+			sit(sitting, seat, pose, point, owner, check)
+		end
+	end
+	scope:add(p.Triggered:Connect(function(player)
+		local humanoid = check(player, p, point, seat)
+		if humanoid ~= nil and humanoid.SeatPart == nil and Shared.Seats.shown(seat) then
+			seat:Sit(humanoid)
+		end
+	end))
+	scope:add(sitting)
+	scope:add(seat:GetPropertyChangedSignal(PROP.Disabled):Connect(refresh))
+	scope:add(seat:GetPropertyChangedSignal(PROP.Occupant):Connect(occupant))
+	occupant()
+end
+return table.freeze({ bind = bind })

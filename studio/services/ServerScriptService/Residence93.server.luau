@@ -1,0 +1,158 @@
+--!strict
+-- One owner per installed residence. Only tagged built controls can dispatch
+-- actions and no client supplies a target, room, pose, position or value.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local Shared = require("./Residence93Shared")
+local Motion = require("./Residence93Motion")
+local Circuits = require("./Residence93Circuits")
+local Seats = require("./Residence93Seats")
+local Kit, N, Rules = Shared.Kit, Shared.Names, Shared.Rules
+local A, Tag, S = N.Attr, N.Tag, Kit.Seats
+local K = Rules.Kinds
+local PROMPT = Tag.Prompt
+local CLASS = table.freeze({ Humanoid = "Humanoid" })
+local SLIDE = table.freeze({
+	[N.Slide.Sheer] = "SHEER",
+	[N.Slide.Blackout] = "BLACKOUT",
+	[N.Slide.Screen] = "SCREEN",
+	[N.Slide.Cabinet] = "CABINET",
+	[N.Slide.Drawer] = "DRAWER",
+	[N.Slide.Wardrobe] = "WARDROBE",
+	[N.Slide.ShowerDoor] = "SHOWER DOOR",
+} :: { [string]: string })
+
+local function guard(root: Instance, scope: Shared.Lifetime): Shared.Measure
+	local limit = Shared.Limiter.new({ [PROMPT] = S.Tick }, Shared.Say.new(warn))
+	scope:add(Players.PlayerRemoving:Connect(limit.forget))
+	return function(player, p, point, target)
+		local body, part = player.Character, point.Parent
+		if
+			body == nil
+			or part == nil
+			or not p.Enabled
+			or not p:IsDescendantOf(root)
+			or not root:IsDescendantOf(workspace)
+			or (target ~= nil and not target:IsDescendantOf(root))
+			or not limit.allow(player, PROMPT, os.clock())
+		then
+			return nil
+		end
+		local h = body:FindFirstChildOfClass(CLASS.Humanoid)
+		local origin = body.PrimaryPart
+		if origin == nil or h == nil or not h:IsA("Humanoid") then
+			return nil
+		end
+		local delta = point.WorldPosition - origin.Position
+		local skip: { Instance } = { body, part }
+		if target ~= nil then
+			table.insert(skip, target)
+		end
+		local ray = RaycastParams.new()
+		ray.RespectCanCollide = true
+		ray.FilterType = Enum.RaycastFilterType.Exclude
+		ray.FilterDescendantsInstances = skip
+		local hit = workspace:Raycast(origin.Position, delta, ray)
+		local clear = hit == nil
+			or (part.Parent ~= nil and part.Parent:IsA("Model") and hit.Instance.Parent == part.Parent)
+		return if Rules.permitted(delta.Magnitude, p.MaxActivationDistance + S.Reach, h.Health > 0, clear)
+			then h
+			else nil
+	end
+end
+
+local function bind(
+	scope: Shared.Lifetime,
+	root: Instance,
+	circuits: Circuits.Circuits,
+	button: BasePart,
+	check: Shared.Measure
+)
+	local kind = button:GetAttribute(A.Kind)
+	assert(type(kind) == "string", "Residence93: button has no action")
+	local key = button:GetAttribute(A.Room)
+	local ref = button:FindFirstChild(N.Ref.Target)
+	local target = if ref ~= nil and ref:IsA("ObjectValue") then ref.Value else nil
+	local p = Instance.new("ProximityPrompt")
+	p.Name = PROMPT
+	p.MaxActivationDistance = S.Distance
+	p.HoldDuration = S.HoldDuration
+	-- The server checks obstructions, including a grip seen through a shower leaf.
+	p.RequiresLineOfSight = false
+	p.UIOffset = Vector2.new(0, -Kit.Display.ScreenPrompt)
+	local run: (Player) -> ()
+	local slide: Shared.Slide? = K.slide[kind]
+	local control: Shared.Control? = K.control[kind]
+	if slide ~= nil and target ~= nil and (target:IsA("BasePart") or target:IsA("Model")) then
+		assert(target:IsDescendantOf(root), "Residence93: detached moving fitting")
+		p.ObjectText = SLIDE[slide]
+		run = Motion.bind(scope, slide, button, target :: Model | BasePart, p)
+	elseif type(key) == "string" and control ~= nil then
+		run = circuits.switch(circuits.room(key), control, button, p)
+	elseif type(key) == "string" and target ~= nil and target:IsA("BasePart") then
+		local action: Shared.Device | Shared.Deck = K.device[kind] or K.deck[kind]
+		assert(action ~= nil, "Residence93: invalid device action")
+		run = circuits.output(circuits.room(key), target, action, p)
+	else
+		error(`Residence93: incomplete {kind} at {button:GetFullName()}`)
+	end
+	local point = scope:add(Instance.new("Attachment"))
+	point.Name = PROMPT
+	point.Parent = button
+	scope:add(p.Triggered:Connect(function(player)
+		if check(player, p, point, target) ~= nil then
+			run(player)
+		end
+	end))
+	p:AddTag(PROMPT)
+	p.Parent = point
+end
+
+local function install(root: Instance, scope: Shared.Lifetime)
+	local check = guard(root, scope)
+	local circuits = Circuits.new(scope)
+	for _, tag in { Tag.Light, Tag.Glow, Tag.Water, Tag.Device } do
+		for _, inst in CollectionService:GetTagged(tag) do
+			if inst:IsDescendantOf(root) then
+				local key = inst:GetAttribute(A.Room)
+				assert(type(key) == "string", "Residence93: missing circuit key")
+				Circuits.register(circuits, inst, key)
+			end
+		end
+	end
+	for _, seat in CollectionService:GetTagged(Tag.Seat) do
+		if seat:IsA("Seat") and seat:IsDescendantOf(root) then
+			local kind = seat:GetAttribute(A.Kind)
+			assert(type(kind) == "string" and K.pose[kind] ~= nil, "Residence93: missing seat action")
+			Seats.bind(scope, seat, K.pose[kind], check)
+		end
+	end
+	for _, button in CollectionService:GetTagged(Tag.Button) do
+		if button:IsA("BasePart") and button:IsDescendantOf(root) then
+			bind(scope, root, circuits, button, check)
+		end
+	end
+	circuits.start()
+end
+
+local session, home = Shared.Scope.new(), Shared.Scope.new()
+local world = workspace:WaitForChild(Kit.WorldRoots.Dalbit)
+local installed: Instance? = nil
+local function refresh()
+	local root = world:FindFirstChild(Kit.Residence.Root)
+	if root == installed then
+		return
+	end
+	home:clean()
+	installed = root
+	if root ~= nil then
+		install(root, home)
+	end
+end
+session:add(home)
+session:add(world.ChildAdded:Connect(refresh))
+session:add(world.ChildRemoved:Connect(refresh))
+session:add(script.Destroying:Connect(function()
+	session:clean()
+end))
+refresh()
