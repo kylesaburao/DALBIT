@@ -9735,6 +9735,10 @@ Plant       Racks clones compute, network and storage cabinets from
             schedule. Keep the individual fibre paths in the grouped
             geometry. DataCentreRackPlant builds the feeds, switch
             banks and cooling equipment.
+            In Play, DataCentreRackClient starts DataCentreRackController.
+            It hides distant FibreIDs and StrainRelief locally and
+            restores them near the camera. DataCentreRackDetail owns
+            both distance limits. Studio Edit keeps full detail.
 Network     Building.DataCentre.Network carries two power busways,
             an open fibre ladder and paired supply and return pipes
             above the racks. DataCentreNetworkLayout defines the five
@@ -9943,7 +9947,7 @@ Doors       Residence93Doors builds single, paired and telescoping
             actual end of travel. Both sounds follow the Effects slider.
             Reach the screened bar from the piano arch
             and the record lounge. Breakfast opens onto the garden.
-Controls    ResidenceDoor opens at a constant rate across approaches.
+Controls    Automatic doors open at a constant rate across approaches.
             Build.Residence93 and Residence93Names bind the fittings.
             ServerScriptService.Residence93 checks each request. Use
             the prompts by touch or keyboard. On desktop and laptop
