@@ -239,6 +239,8 @@ These updates govern the earlier interview answers and drawings.
 
 48. “Bedroom bed positioning is awkward in this non-primary bedroom (assume all of the non-primaries). Shift the bed over to the wall and avoid intruding in the walkway to the washroom behind it” Review and adjust the coordinated bed groups in all four non-primary bedrooms, toward the wall away from the washroom approach. Preserve accessible seating, bedside controls, door travel, wardrobe and study turns. Check finished clearances including projecting nightstands.
 
+49. “Sitting Orientation on gym rack is incorrect.” Orient the bench press user along the pad with head by the bar, feet toward the open end and upright seating facing away from the rack. Check other gym seats against their equipment. Verify the avatar in both poses.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
