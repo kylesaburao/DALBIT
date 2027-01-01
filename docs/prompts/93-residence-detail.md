@@ -313,12 +313,13 @@ The owner said “Take these recommendations.” The accepted additions are:
 105. “Changes to entire game” / “On non-mobile (desktop, laptop), remove the seating user interaction prompts.” Apply across the game. Preserve mobile prompts and unrelated actions.
 106. Item 96 classification approved. “Bedrooms and suite interiors, bathrooms and WCs, changing room, sauna and upstairs library study”. Require intentional interaction from either side at the four bedroom entrances, four ensuite baths, four walk-in wardrobes, Fern Study, primary suite entrance, bedchamber, both primary study doors, both dressing rooms, primary bath, four shared WCs, changing room, sauna and upstairs reading room. No lock, no automatic opening. Preserve safe passage through an open door. Shared entertainment rooms, studios, gym, pool entrance, service routes, lifts and other shared portals remain automatic. Supersedes automatic entry in item 81.
 107. Item 105 desktop and laptop behavior. “Use walk-on seating only, removing prompt actions too”. Remove the seat acquisition prompt and action, including its keyboard binding. Preserve walk-on seating, mobile prompts, post-seating controls and non-seating prompts. Check special seats across the game and report any that cannot be entered on foot.
+108. “Fitout > East > Conservatory & EastRooms dividing partition wall should be a solid wall, no door.” Close the existing salon partition on the conservatory side in matching solid oak, including its short glazed return. Remove the sliding assembly, sensor, markers, pockets and obsolete threshold. Retain access around the free end, exterior windows, sheers and the separate dining doors.
 
 Keep established controls and avoid new screen UI. Apply items 88–94 within the relevant work above. No changes to global Lighting, Palette or Finish.
 
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–107 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–108 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
