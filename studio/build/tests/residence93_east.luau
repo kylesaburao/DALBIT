@@ -278,6 +278,139 @@ for _, p in root:GetDescendants() do
 		end
 	end
 end
+-- The switch plate must bear on the solid east face of the prep return.
+-- Check the stance against the full fittings, including the curved tray.
+local function gardenSwitch()
+	local panel = assert(named[Names.Room.Garden]:FindFirstChild("ScenePanel"))
+	local plate = panel:FindFirstChild("Plate")
+	assert(plate and plate:IsA("BasePart"), "garden switch backing")
+	local pose = frame:ToObjectSpace(plate.CFrame)
+	local u, v = pose.Position.X * M, -pose.Position.Z * M
+	local du, dv = extent(pose, plate.Size)
+	local support = false
+	for _, wall in Plan.walls do
+		if wall.name == "PrepEast" then
+			support = wall.alongV
+				and #wall.doors == 0
+				and math.abs(u - du - (wall.at + wall.depth / 2)) < tol
+				and v - dv > wall.lo
+				and v + dv < wall.hi
+		end
+	end
+	assert(support, "garden switch not mounted to prep return")
+	local radius = Kit.Plan.CLEAR_AISLE * M / 2
+	local x = u - du + radius + 0.01
+	local controls = 0
+	local closest = math.huge
+	for _, p in root:GetDescendants() do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		local q = frame:PointToObjectSpace(p.Position) * M
+		if p.Parent == panel and p:HasTag(Names.Tag.Button) then
+			assert(q.X > u + du and x - q.X < radius and math.abs(-q.Z - v) < dv, "garden switch faces its approach")
+			controls += 1
+		elseif p.CanCollide and q.Y < Kit.Plan.AVATAR_H * M and math.abs(q.X - x) < 5 and math.abs(-q.Z - v) < 5 then
+			local w, d = extent(frame:ToObjectSpace(p.CFrame), p.Size)
+			local round = if p.Name == "Foundation" then 1.44 else 0
+			local dx = math.max(0, math.abs(q.X - x) - w + round)
+			local dy = math.max(0, math.abs(-q.Z - v) - d + round)
+			local gap = math.sqrt(dx * dx + dy * dy) - round
+			assert(gap >= radius - tol, "switch approach " .. p:GetFullName())
+			closest = math.min(closest, gap)
+		end
+	end
+	assert(controls == 2, "two garden lighting controls")
+	print("Garden switch U,V,stand U,nearest fitting", u, v, x, closest)
+end
+gardenSwitch()
+
+local function reflectingTray()
+	local tray = named.ReflectingTray
+	local function solid(name: string): BasePart
+		local p = tray:FindFirstChild(name)
+		assert(p and p:IsA("UnionOperation"), name)
+		return p
+	end
+	local sheet, bed, rim = solid("StillWater"), solid("StreamBed"), solid("Shore")
+	assert(sheet:HasTag(Names.Tag.Water) and not tray:FindFirstChild("Ripple"), "one stationary pool body")
+	assert(
+		sheet.Material == Kit.Palette.Glass[1]
+			and sheet.Transparency >= 0.5
+			and sheet.Transparency < 0.85
+			and not sheet.CastShadow,
+		"bed visible through glass"
+	)
+	assert(sheet.Reflectance > 0 and sheet.Reflectance < Kit.Palette.Water.Reflectance, "restrained reflection")
+	local function span(p: BasePart)
+		local cf = frame:ToObjectSpace(p.CFrame)
+		local _, _, dh = extent(cf, p.Size)
+		return cf.Position.Y * M - dh, cf.Position.Y * M + dh
+	end
+	local low, high = span(sheet)
+	local centreDelta = sheet.CFrame:PointToObjectSpace(bed.Position) * M
+	assert(
+		math.abs(centreDelta.X) + math.abs(centreDelta.Z) < tol
+			and sheet.Size.X == bed.Size.X
+			and sheet.Size.Z == bed.Size.Z,
+		"bed under entire water surface"
+	)
+	local _, bottom = span(bed)
+	local lip, top = span(rim)
+	assert(
+		math.abs(low - bottom) < tol and math.abs(lip - high) < tol and high - low > 0.2 and top > high,
+		"submerged bed and raised coping"
+	)
+	assert(
+		math.abs(sheet.Size.X * M - 6.246) < tol and math.abs(sheet.Size.Z * M - 3.296) < tol,
+		"one full-width sheet"
+	)
+	local bank, kerb = solid("Bank"), solid("Kerb")
+	local cuts = 0
+	for _, op in operations do
+		if op.output == bank or op.output == kerb then
+			assert(op.subtract and #op.others == 1, "pierced bank")
+			local hole = op.others[1]
+			local centre = sheet.CFrame:PointToObjectSpace((op.output.CFrame * hole.CFrame).Position) * M
+			assert(
+				math.abs(centre.X) + math.abs(centre.Z) < tol
+					and hole.Size.X == rim.Size.X
+					and hole.Size.Z == rim.Size.Z,
+				"rim registers in aperture"
+			)
+			cuts += 1
+		end
+	end
+	assert(cuts == 2, "unobstructed bowl")
+	local pebbles, steps = 0, 0
+	local sight = false
+	for _, p in tray:GetChildren() do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		local a, b = span(p)
+		if p.Name == "Pebble" then
+			assert(p.Transparency == 0 and a < bottom and b > bottom and b < high, "submerged pebble")
+			pebbles += 1
+			-- Standing directly north of the eastern shingle fan, the
+			-- eye-to-bed ray must clear the coping before entering water.
+			local q = frame:PointToObjectSpace(p.Position) * M
+			if math.abs(q.X - 44.69) < tol and math.abs(-q.Z - 5.48) < tol then
+				local edge = -frame:PointToObjectSpace(rim.Position).Z * M + rim.Size.Z * M / 2
+				local height = b + (Kit.Plan.AVATAR_H * M - b) * (edge + q.Z) / (8.4 + q.Z)
+				assert(height > top, "standing view masked by coping")
+				print("Garden depth, freeboard, standing sight margin", high - low, top - high, height - top)
+				sight = true
+			end
+		elseif p.Name == "SteppingStone" then
+			assert(a < high and b > top and p.CanCollide, "stone reaches above water")
+			steps += 1
+		end
+	end
+	assert(sight and pebbles >= 50 and steps == 4, "missing underwater shingle or crossing")
+end
+reflectingTray()
+
 -- Exercise every installed copy rather than a representative detached
 -- model. The CSG fixture records cutters but cannot verify triangulation.
 local function coverage()
