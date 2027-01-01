@@ -6,6 +6,8 @@ local N = require("./ResidenceNative")
 local Plan = require("./Residence93Plan")
 local Doors = require("./ResidenceDoorsPlan")
 local Floor = require("./ResidenceFloorsPlan")
+local Rooms = require("./ResidenceRooms")
+local Views = require("./ResidenceShell").views()
 local K, P, M = N.Kit, N.P, N.MetresPerStud
 type Wall = Plan.Wall
 type Door = Plan.Door
@@ -37,6 +39,7 @@ local names = table.freeze({
 	seam = "Reed",
 	backing = "Backing",
 	skin = "Absorber",
+	seal = "GlazingSeal",
 })
 local glass, felt, slatted = "Glass", "Acoustic", "Slatted"
 local function uv(w: Wall, x: number, y: number): (number, number)
@@ -211,6 +214,41 @@ local function portal(parent: Instance, w: Wall, d: Door, lo: number, hi: number
 		pocket(parent, w, d, right, 1)
 	end
 end
+-- At a clear window the wall must reach the inside glass, between
+-- sill and blind pocket. Clip the fin to the clear portion of the bay
+-- so a wall meeting a jamb only fills its exposed half.
+local function glazing(parent: Instance, w: Wall)
+	local endAt = if w.alongV then Plan.faceV else Plan.faceU
+	for _, sign in both do
+		local edge = if sign > 0 then w.hi else w.lo
+		if math.abs(edge - sign * endAt) > tolerance then
+			continue
+		end
+		local face = if w.alongV then (if sign > 0 then 5 else 1) else (if sign > 0 then 3 else 7)
+		local centre = (if w.alongV then -sign else sign) * w.at
+		for _, opening in Views do
+			if opening.face ~= face then
+				continue
+			end
+			local a, b = math.max(opening.lo, centre - w.depth / 2), math.min(opening.hi, centre + w.depth / 2)
+			if b - a > tolerance then
+				local far = edge + sign * Rooms.wall
+				member(
+					parent,
+					w,
+					names.seal,
+					math.min(edge, far),
+					math.max(edge, far),
+					opening.sill,
+					opening.head,
+					sign * ((a + b) / 2 - centre),
+					b - a,
+					P.Fin
+				)
+			end
+		end
+	end
+end
 local function build(parent: Instance)
 	for _, w in Plan.walls do
 		local panel, flush = K.chunk(w.name)
@@ -226,6 +264,7 @@ local function build(parent: Instance)
 			cursor = hi
 		end
 		fixed(panel, w, cursor, w.hi)
+		glazing(panel, w)
 		K.structural(flush(parent))
 	end
 end

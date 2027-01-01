@@ -3,10 +3,11 @@
 --     studio/build/Build/Facade.luau studio/build/Build/Common.luau \
 --     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau \
 --     studio/build/Build/ResidenceFurniture.luau studio/build/Build/Residence93.luau \
+--     studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau \
 --     studio/build/Build/Residence93Architecture.luau studio/build/Build/Residence93Doors.luau
 -- Project each leaf part onto its sensor. The swept box must fit between
 -- the actual cheeks, under the lintel, and disappear beyond the opening.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furniture, binding, architecture, doors = ...
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furniture, binding, skin, shell, architecture, doors = ...
 local Mock = require("../../context/tests/seoul_mock")
 local K, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
 local Plan = require("../Build/Residence93Plan")
@@ -14,16 +15,21 @@ local Door = require("../ResidenceDoor")
 local Names = require("../Build/Residence93Names")
 local Motion = require("../Build/ResidenceDoorsPlan")
 local Floors = require("../Build/ResidenceFloorsPlan")
+local Rooms = require("../Build/ResidenceRooms")
 local modules: { [string]: unknown } = {
 	ResidenceNative = N,
 	Residence93Plan = Plan,
 	Residence93Names = Names,
 	ResidenceDoorsPlan = Motion,
 	ResidenceFloorsPlan = Floors,
+	ResidenceRooms = Rooms,
+	ResidenceShellPlan = require("../Build/ResidenceShellPlan"),
 	["../ResidenceDoor"] = Door,
 }
 modules.ResidenceFurniture = Mock.load(furniture, "ResidenceFurniture", modules)
 modules.Residence93 = Mock.load(binding, "Residence93", modules)
+modules.ResidenceShellSkin = Mock.load(skin, "ResidenceShellSkin", modules)
+modules.ResidenceShell = Mock.load(shell, "ResidenceShell", modules)
 local walls = Mock.new("Folder")
 local moving = Mock.new("Folder")
 Mock.load(architecture, "Residence93Architecture", modules).build(walls)
@@ -112,17 +118,43 @@ local function check(w: Plan.Wall, d: Plan.Door, parts: { Instance })
 	portalCount += 1
 end
 local total = 0
+local k = K.Residence
+local stops: { [string]: { number } } = {
+	DrawingEast = { 30, 0.2, k.NorthSill, k.ViewHead },
+	PrimaryEntry = { 21.5, 0.2, k.EastSill, k.EastHead },
+	BreakfastView = { 10.2, 0.08, k.EastSill, k.EastHead },
+	SalonView = { -10.2, 0.08, k.EastSill, k.EastHead },
+	Hearth = { 31.45, 0.1, k.EastSill, k.ViewHead },
+}
 for _, w in Plan.walls do
 	local panel: Model = assert(walls:FindFirstChild(w.name), w.name)
 	local parts = panel:GetChildren()
 	for _, p in parts do
 		assert(p:IsA("BasePart") and p.Locked and p:GetAttribute(K.STRUCTURAL) == true and p.Anchored, p:GetFullName())
+		if p.Name == "GlazingSeal" then
+			local spec = assert(stops[w.name], w.name)
+			local point = N.cf(0, 0, 0):PointToObjectSpace(p.Position) * scale
+			local along, across = if w.alongV then -point.Z else point.X, if w.alongV then point.X else -point.Z
+			local size = p.Size * scale
+			assert(
+				math.abs(along - size.X / 2 - w.hi) < tol and math.abs(along + size.X / 2 - w.hi - Rooms.wall) < tol,
+				w.name .. " glass"
+			)
+			assert(math.abs(across - spec[1]) < tol and math.abs(size.Z - spec[2]) < tol, w.name .. " jamb")
+			assert(
+				math.abs(point.Y - size.Y / 2 - spec[3]) < tol and math.abs(point.Y + size.Y / 2 - spec[4]) < tol,
+				w.name .. " sill and head"
+			)
+			assert(p.Transparency == 0 and p.CanCollide, w.name .. " opaque glass seal")
+			stops[w.name] = nil
+		end
 	end
 	total += #parts
 	for _, d in w.doors do
 		check(w, d, parts)
 	end
 end
+assert(next(stops) == nil, "missing glazing seal")
 assert(#moving:GetChildren() == portalCount and #walls:GetChildren() == #Plan.walls, "extra assembly")
 assert(attenuated == 4, "music room attenuation")
 print(
