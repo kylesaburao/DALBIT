@@ -219,6 +219,8 @@ These updates govern the earlier interview answers and drawings.
 
 38. “Laying down animation is totally broken” The screenshot shows a submerged torso and head with hands and shoes breaking through the cushion and SIT UP showing. Correct body alignment and transitions for lying, sleeping and reclining across residence seating. Verify actual avatar support, head clearance, orientation, toggles and exit in Play.
 
+39. “Laying down to sit up animation doesn't exist and just immediately jumps” Animate both directions continuously from the currently displayed posture, including mid-transition reversals. Blend back into the seated animation without resetting the joints first.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
