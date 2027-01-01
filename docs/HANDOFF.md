@@ -27,8 +27,10 @@ place's `Workspace.README`.
   **167 Private Residence 1**. Follow the [focused stage and recovery order](builders/b1.md#third-pass-installation-and-recovery).
   Never repeat the [initial installation](detail-notes/93/install.md).
   The [builder record](builders/b1.md) covers the first Play and all
-  108 threshold views. Item 56 authorizes Play after Edit verification.
-  Stop Play afterwards. Leave saving and publication to the owner.
+  108 original threshold views. Under item 63 tell the owner when
+  installation and Edit verification finish. Leave the camera alone
+  while they save. Wait for their explicit confirmation of saving before
+  starting Play. Stop Play afterwards. Only the owner saves or publishes.
 - [Brief 91](prompts/91-data-centre.md) adds the GUST data centre as a
   Building system. The [builder record](builders/b1.md) tracks the candidate
   and verification. The [passenger checklist](detail-notes/91-lifts-play.md)

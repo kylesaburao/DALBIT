@@ -9892,6 +9892,8 @@ Install     A Building rebuild leaves Residence alone. For the initial
             at the apartment root. Use a separate journal for each.
             For recovery follow docs/builders/b1.md newest first. Each
             of these three modules has its own restore entry point.
-            Once installation and Edit checks pass, test in MOONLIGHT
-            Play and stop afterward without saving or publishing.
+            For the third pass, notify the owner after installation and
+            Edit checks. Wait for them to confirm saving before testing
+            in MOONLIGHT Play. Stop afterward. Only the owner saves or
+            publishes.
 ]==]

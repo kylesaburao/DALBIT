@@ -163,10 +163,12 @@ for furniture, including sheet 02 for the screened bar entrances.
   and review. Reviewers derive their own checklist from the brief and
   drawings, challenge completion claims with direct evidence and recheck
   corrections. Use only MOONLIGHT, one released Edit writer and the
-  existing apartment. Item 56 supersedes the save hold in item 27.
-  Proceed autonomously to Play once installation and Edit checks pass,
-  then stop Play. No test places, HTTP changes, assistant saves or
-  publication.
+  existing apartment. Item 56 lifted the first save hold in item 27.
+  No test places, HTTP changes, assistant saves or publication.
+- **Item 63.** For the third pass, notify the owner after installation
+  and Edit verification. Wait for the owner to confirm saving before
+  starting Play. This takes precedence over item 56 for this delivery.
+  Stop Play after testing.
 
 ## Brief 91, GUST construction (28 December 2026)
 
