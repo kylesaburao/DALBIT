@@ -280,10 +280,11 @@ These updates govern the earlier interview answers and drawings.
 78. “Add some sort of subtle illumination to the apartment automatic doors. It’s hard to see where the doors are. The illumination design should follow the design rules.” Mark both approaches with a steady warm recessed line in the existing architectural trim. Use the house diffuser finish, shield the source and leave the room lighting alone. Keep the concealed entrance discreet. Include both heavy corridor portals and preserve the six lift sets.
 79. “Extend the privacy divider in the pool blocking the sauna view, to be 25% taller” Increase the BathScreen height above its finished base by one quarter. Carry the fluting and recessed strip to their corresponding positions, preserving the planter, footprint, lighting settings and access.
 80. “Convert the seating furniture in the pool area to be pool appropriate, such as wooden slat, or leather furinture” Refit poolside chairs, sofas, loungers and applicable benches in slatted wood with restrained leather pads in place of indoor velvet and linen. Retain seats, partner and recline behavior, deck routes and the separate in-water and sauna seating.
+81. “Suite 03 fern study is boring and has a lot of empty space. Substantially improve and redesign it. Replace the floors with appropriate luxury wooden flooring. Change the glass wall from the joining bedroom to something else like some wooden option” Target the unique FernStudy and adjoining partition, built under Suite02 per item 26. Create a furnished walnut study with a working desk and chair, a planted window reading area, fitted bookshelves, detailed objects and distinct connected seating. Fit wide oak boards with a tailored walnut perimeter, and opaque walnut panelling and matching automatic pocket door on the bedroom side. Retain daylight at the exterior, clear routes and bedroom access.
 
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–80 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–81 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
