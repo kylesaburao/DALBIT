@@ -153,6 +153,12 @@ for furniture, including sheet 02 for the screened bar entrances.
   and put-away actions. Do not route them through inventory or grant
   drinks. Residents still operate fixed equipment, including the
   turntable, mixer, decks and karaoke system.
+- **Item 62.** Include the grand hall collection, stair flights,
+  landings and balcony rails in the third pass. Lock fixed trim with
+  the supporting architecture. At both ends of the lift corridor the
+  thick sliding pairs open automatically into their pockets. Keep the
+  moving leaves editable. Preserve the six cab and landing door sets,
+  thresholds, alignment and lift controls.
 - **Items 3, 21–22 and 56.** Use Astra 6.3 Extra High for implementation
   and review. Reviewers derive their own checklist from the brief and
   drawings, challenge completion claims with direct evidence and recheck

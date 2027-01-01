@@ -9768,7 +9768,9 @@ Core        The two banks of three face each other across the arrival
             house plate +x toward -V and +y toward +U. LiftBanks finds
             stop 167, Private Residence 1, at Core.LiftLobby.LandingDoors
             when Kit.Residence.Enabled is true. Keep all six pairs of
-            leaves and their seams together. Both end portals stay open.
+            leaves and their seams together. LiftLobby.SlidingPortals
+            holds the two automatic pairs at the corridor ends. They
+            run independently of the landing doors.
 Steps       A stone balcony with glass guards wraps around the oak core.
             Each stair has two flights with a supported landing between
             them. Both stairs link the Grand Hall and Balcony. The west
@@ -9819,7 +9821,9 @@ Doors       Residence93Doors builds single, paired and telescoping
             range of the streamed sensors and their wake distances. It
             checks both approaches and moves the noncolliding leaves
             along the sensor's local X axis. Keep the hall arches and
-            house lifts independent. The 50 portals have 79 leaves.
+            house lifts independent. The fit-out has 50 portals with
+            79 leaves. The lift corridor adds two pairs at the landing
+            level, each with its own approach sensor.
             Reach the screened bar from the piano arch
             and the record lounge. Breakfast opens onto the garden.
 Controls    ResidenceDoor opens at a constant rate across approaches.
