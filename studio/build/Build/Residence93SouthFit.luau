@@ -83,30 +83,37 @@ function Fit.arc(
 	stock: N.Finish
 )
 	assert(angle > 0 and angle <= 180 and inner > 0 and outer > inner, "annular section")
+	-- Work in the tangent frame, cutting from a blank sized to the
+	-- actual chord. A full round blank would envelop the entire lounge.
 	local operands = Instance.new("Folder")
-	local function blank(r: number, height: number)
+	local half = math.rad(angle / 2)
+	local from = inner * math.cos(half)
+	local function blank(x: number, y: number, z: number, frame: CFrame)
 		local p = Instance.new("Part")
-		p.Shape = Enum.PartType.Cylinder
-		p.Size = Vector3.new(height, 2 * r, 2 * r) / M
-		p.CFrame = cf * CFrame.Angles(0, 0, math.pi / 2)
+		p.Size = Vector3.new(x, y, z) / M
+		p.CFrame = frame
 		Kit.finish(p, stock, DECOR)
 		p.Parent = operands
 		return p
 	end
-	local core = blank(outer, h)
-	local cuts: { BasePart } = { blank(inner, h + 0.04) }
-	for _, s in BOTH do
-		local p = Instance.new("Part")
-		p.Size = Vector3.new(outer * 2, h + 0.06, outer * 2.2) / M
-		p.CFrame = cf * CFrame.Angles(0, s * math.rad(angle / 2), 0) * CFrame.new(s * outer / M, 0, 0)
-		Kit.finish(p, stock, DECOR)
-		p.Parent = operands
-		table.insert(cuts, p)
-		if angle == 180 then
-			break
+	local function drill(r: number)
+		local p = blank(h + 0.12, 2 * r, 2 * r, CFrame.Angles(0, 0, math.pi / 2))
+		p.Shape = Enum.PartType.Cylinder
+		return p
+	end
+	local core = blank(2 * outer * math.sin(half), h, outer - from, CFrame.new(0, 0, (outer + from) / (2 * M)))
+	local side = 2 * outer + 0.08
+	local plate = blank(side, h + 0.04, side, CFrame.new())
+	local outside = Form.combine(operands, "Outside", { plate }, { drill(outer) }, stock, DECOR)
+	local cuts: { BasePart } = { drill(inner), outside }
+	if angle < 180 then
+		for _, s in BOTH do
+			local plane = CFrame.Angles(0, s * half, 0) * CFrame.new(s * outer / M, 0, 0)
+			table.insert(cuts, blank(outer * 2, h + 0.06, outer * 2.2, plane))
 		end
 	end
 	local solid = Form.combine(parent, name, { core }, cuts, stock, DECOR)
+	solid.CFrame = cf * solid.CFrame
 	operands:Destroy()
 	return solid
 end
@@ -254,7 +261,7 @@ function Fit.crescent(parent: Instance, arc: Arc, finish: N.Finish)
 	local seats: { BasePart } = {}
 	local top = SEAT_TOP
 	local function sweep(name: string, ri: number, ro: number, h: number, rise: number, stock: N.Finish)
-		local segments = math.ceil(arc.span / 160)
+		local segments = arc.count
 		local angle = arc.span / segments
 		for section = 1, segments do
 			local yaw = arc.start + 90 + (section - 0.5) * angle
