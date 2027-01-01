@@ -425,17 +425,17 @@ local function workAisle()
 end
 workAisle()
 
--- The opaque lobby panel intercepts rays cast from both entrance
--- edges to every corner of the protected fittings.
+-- The opaque lobby panel intercepts rays from both sides of the piano
+-- arch to every corner of the protected fittings.
 local function privacy()
 	local fit: typeof(require("../Build/Residence93SouthFit")) = deps.Residence93SouthFit
 	local face = fit.wall("ArtWall")
 	local east = fit.wall("LoungeEast")
 	local shield = fit.wall("LobbyScreen")
+	assert(#face.doors == 0 and face.skin == "Walnut", "solid gallery wall")
 	local entries: { { number } } = {}
 	for _, s in { -1, 1 } do
-		table.insert(entries, { face.doors[1].centre + s * face.doors[1].width / 2, face.at })
-		table.insert(entries, { east.at, east.doors[1].centre + s * east.doors[1].width / 2 })
+		table.insert(entries, { east.at - east.depth / 2, east.doors[1].centre + s * east.doors[1].width / 2 })
 	end
 	for _, m in bar:GetChildren() do
 		if m.Name ~= "CounterChair" and m.Name ~= "StoneCounter" and m.Name ~= "Spirits" then

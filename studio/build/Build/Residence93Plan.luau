@@ -507,7 +507,7 @@ local function south()
 		"Walnut",
 		{ opening("Receiving", -5.5, Shell.doorMin, 2, 0, Shell.doorHead, true) }
 	)
-	wall("ArtWall", false, bar.v1, bar.u0 + half, bar.u1 + half, "Walnut", { pair("Lounge", 6.9) })
+	wall("ArtWall", false, bar.v1, bar.u0 + half, bar.u1 + half, "Walnut")
 	wall("LoungeWest", true, bar.u0, music.v1 + seal, bar.v1 + half, "Walnut", { single("Records", -29.32, 1.8, -1) })
 	wall("LoungeEast", true, bar.u1, music.v1 + seal, bar.v1 - half, "Walnut", { arch("Piano", -25.55, 2) })
 	wall("LobbyScreen", false, -27, 1, bar.u1 - half, "Walnut")

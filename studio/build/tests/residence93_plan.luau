@@ -175,7 +175,7 @@ do
 	end
 end
 assert(used.FernStudy.leaves == 1 and used.FernStudy.side == 1 and used.FernStudy.glazed, "fern study glass pocket")
-assert(used.Piano.leaves == 0 and used.Lounge.leaves == 2 and used.Records.side == -1, "bar lobby")
+assert(used.Piano.leaves == 0 and used.Lounge == nil and used.Records.side == -1, "bar lobby")
 assert(used.Concealed.concealed and used.Concealed.side == 1 and used.Listening.leaves == 2, "acoustic vestibule")
 assert(used.UpperReading.glazed and used.UpperReading.leaves == 2, "library enclosure")
 for _, d in { used.Spa, used.Breakfast, used.Salon, used.Dining, used.Dinner } do

@@ -638,10 +638,21 @@ local function privacy(scene: Scene)
 	wc(child(south, room.WC3), room.WC3, "PowderReturn")
 	wc(child(child(child(scene.fit, "Wellness"), room.WC4), "SpaWashroom"), room.WC4, "SpaReturn")
 	local screen = partition(scene, "LobbyScreen")
-	local entries = jambs(scene, "Lounge", screen)
-	for _, q in jambs(scene, "Piano", screen) do
-		table.insert(entries, q)
-	end
+	local entries = jambs(scene, "Piano", screen)
+	local archV = (entries[1][2] + entries[2][2]) / 2
+	-- Follow the open arch, turn between the sofa and screen, then
+	-- reach the record lounge door at the west end of the bar.
+	local records = jambs(scene, "Records", screen)
+	local recordsV = (records[1][2] + records[2][2]) / 2
+	route(scene, "piano to records", {
+		{ entries[1][1] + scene.aisle, archV },
+		{ 1.3, archV },
+		{ 0.95, -25.73 },
+		{ -0.27, -26.79 },
+		{ -0.6, -27.58 },
+		{ -0.6, recordsV },
+		{ records[1][1], recordsV },
+	}, scene.aisle, false)
 	local bar = child(south, room.Bar)
 	verifyView(scene, entries, screen, child(bar, "StoneCounter"), {})
 	verifyView(scene, entries, screen, child(bar, "Spirits"), {})
@@ -653,7 +664,7 @@ local function privacy(scene: Scene)
 		end
 	end
 	assert(stools > 0, "missing bar seats")
-	print("privacy: four shared washrooms, mirrors and both open bar entrances")
+	print("privacy: four shared washrooms, mirrors and the piano arch")
 end
 
 -- Convert the rigid strokes back from button space, as the server does.
