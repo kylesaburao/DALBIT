@@ -350,6 +350,7 @@ local function forecast(root: Instance, stage: Instance, old: Survey): (string, 
 end
 
 return table.freeze({
+	one = one,
 	forecast = forecast,
 	target = target,
 	signature = signature,

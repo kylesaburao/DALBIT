@@ -1,0 +1,75 @@
+--!strict
+-- Edit-only fittings on retained hosts. Read positions through hosts.cf so
+-- fresh and installed parts both supply construction coordinates. Dimensions
+-- and local X/Y/Z offsets are metres. Stock uses Form's width/depth/height
+-- order and cannot intercept the player's movement, actions or light.
+local N = require("./ResidenceNative")
+local Form = require("./Residence93Form")
+local Survey = require("./Residence93FitoutSurvey")
+local M = N.MetresPerStud
+local DECOR: N.Options = table.freeze({ decor = true, CastShadow = false })
+
+export type Hosts = {
+	root: Instance,
+	fitout: Instance,
+	cf: (BasePart) -> CFrame,
+}
+
+local function hosts(root: Instance, frame: CFrame?): Hosts
+	local function cf(part: BasePart): CFrame
+		assert(part:IsDescendantOf(root), "Residence93Craft: foreign host " .. part.Name)
+		return if frame ~= nil then frame:ToObjectSpace(part.CFrame) else part.CFrame
+	end
+	return table.freeze({ root = root, fitout = Survey.one(root, Survey.names.group), cf = cf })
+end
+
+local function part(parent: Instance, name: string): BasePart
+	local host = Survey.one(parent, name)
+	assert(host:IsA("BasePart"), "Residence93Craft: expected part " .. name)
+	return host
+end
+
+local function offset(cf: CFrame, x: number, y: number, z: number): CFrame
+	return cf * CFrame.new(x / M, y / M, z / M)
+end
+
+local function solid(
+	parent: Instance,
+	name: string,
+	cf: CFrame,
+	width: number,
+	depth: number,
+	height: number,
+	radius: number,
+	finish: N.Finish
+): BasePart
+	local stock = Form.place(parent, name, cf, width, depth, height, radius, finish, DECOR)
+	stock.CanQuery = false
+	return stock
+end
+
+local function rim(
+	parent: Instance,
+	name: string,
+	cf: CFrame,
+	width: number,
+	depth: number,
+	height: number,
+	radius: number,
+	wall: number,
+	finish: N.Finish
+): BasePart
+	local stock = Form.rimAt(parent, name, cf, width, depth, height, radius, wall, finish, DECOR)
+	stock.CanQuery = false
+	return stock
+end
+
+return table.freeze({
+	DECOR = DECOR,
+	hosts = hosts,
+	one = Survey.one,
+	part = part,
+	offset = offset,
+	solid = solid,
+	rim = rim,
+})
