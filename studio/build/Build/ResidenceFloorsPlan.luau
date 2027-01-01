@@ -73,6 +73,27 @@ end
 -- Along successive diagonals (i - j) mod 2L, L cells belong to horizontal
 -- staves followed by L to vertical ones. Each end butts a neighbour's side.
 -- Start a course outside the margin so both cut ends reach the string.
+local function weave(out: Field, field: Rect, stock: string, width: number)
+	local u, v = field.u0, field.v0
+	local cols, rows = math.round((field.u1 - u) / width), math.round((field.v1 - v) / width)
+	local function hand(alongV: boolean, run: number, across: number, phase: number)
+		local pitch = 2 * LENGTH
+		for row = 0, across - 1 do
+			for start = (row + phase) % pitch - pitch, run - 1, pitch do
+				local stop = math.min(start + LENGTH, run)
+				if stop > 0 then
+					local a, b = math.max(start, 0) * width, stop * width
+					local c, d = row * width, (row + 1) * width
+					local cell = if alongV then rect(u + c, v + a, u + d, v + b) else rect(u + a, v + c, u + b, v + d)
+					put(out, stock, inside(cell, JOINT / 2), alongV)
+				end
+			end
+		end
+	end
+	hand(false, cols, rows, 0)
+	hand(true, rows, cols, 1)
+end
+
 local function parquet(out: Field, r: Rect)
 	local function count(span: number): number
 		return math.floor((span - 2 * MARGIN) / STAVE)
@@ -83,22 +104,7 @@ local function parquet(out: Field, r: Rect)
 	local edge = inside(field, -JOINT * 4)
 	border(out, r, edge, STOCK.Border)
 	border(out, edge, field, STOCK.String)
-	local function hand(alongV: boolean, run: number, across: number, phase: number)
-		local pitch = 2 * LENGTH
-		for row = 0, across - 1 do
-			for start = (row + phase) % pitch - pitch, run - 1, pitch do
-				local stop = math.min(start + LENGTH, run)
-				if stop > 0 then
-					local a, b = math.max(start, 0) * STAVE, stop * STAVE
-					local c, d = row * STAVE, (row + 1) * STAVE
-					local cell = if alongV then rect(u + c, v + a, u + d, v + b) else rect(u + a, v + c, u + b, v + d)
-					put(out, STOCK.Parquet, inside(cell, JOINT / 2), alongV)
-				end
-			end
-		end
-	end
-	hand(false, cols, rows, 0)
-	hand(true, rows, cols, 1)
+	weave(out, field, STOCK.Parquet, STAVE)
 end
 
 local function tile(out: Field, r: Rect, stock: string, width: number, depth: number)
@@ -427,4 +433,10 @@ return table.freeze({
 	stave = STAVE,
 	length = LENGTH,
 	joint = JOINT,
+	rect = rect,
+	inside = inside,
+	weave = weave,
+	border = border,
+	board = BOARD,
+	splice = SPLICE,
 })

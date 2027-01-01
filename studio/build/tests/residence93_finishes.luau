@@ -1,0 +1,128 @@
+--!strict
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_finishes.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93Finishes.luau
+-- Instantiate the installed courses offline; verify the actual bindings and
+-- the local ceilings against all three cuts, the survey and door walls.
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furnitureSrc, actionSrc, buildSrc = ...
+local Mock = require("../../context/tests/seoul_mock")
+local Names = require("../Build/Residence93Names")
+local Plan = require("../Build/Residence93Plan")
+local Structure = require("../Build/Residence93StructurePlan")
+local Floors = require("../Build/ResidenceFloorsPlan")
+local Ground = require("../Build/Residence93FinishesPlan")
+local Cut = require("../Build/Residence93FinishesCut")
+local Ceiling = require("../Build/Residence93FinishesCeiling")
+local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local package: typeof(require("../Build/Residence93Finishes")) = Mock.load(buildSrc, "Residence93Finishes", {
+	ResidenceNative = N,
+	ResidenceFurniture = Mock.load(furnitureSrc, "ResidenceFurniture", { ResidenceNative = N }),
+	ResidenceFloorsPlan = Floors,
+	Residence93FinishesCut = Cut,
+	Residence93FinishesPlan = Ground,
+	Residence93FinishesCeiling = Ceiling,
+	ResidenceLightPlan = require("../Build/ResidenceLightPlan"),
+	Residence93 = Mock.load(actionSrc, "Residence93", { Residence93Names = Names }),
+})
+local line = Kit.Detail.BRASS_LINE_D * N.MetresPerStud
+local edge = Kit.Detail.BRASS_LINE * N.MetresPerStud
+local gap = Kit.Detail.PANELLING_REVEAL * N.MetresPerStud
+local schedule = Ceiling.make(N.Plan, line, gap)
+local function collision(s: Ceiling.Light, why: string)
+	error(`{s.room} fixture {s.u},{s.v} clashes with {why}`)
+end
+local fixtures: { Cut.Mask } = {}
+local function geometry(s: Ceiling.Light)
+	local width = if s.width > 0 then s.width / 2 else Ceiling.radius
+	local depth = if s.width > 0 then 2 * edge else Ceiling.radius
+	local rect = Floors.rect(s.u - width, s.v - depth, s.u + width, s.v + depth)
+	local path = Cut.turn(Cut.rect(rect), s.yaw, s.u, s.v)
+	for _, p in path do
+		assert(Ceiling.height(p[1], p[2], line) == s.top, `{s.room} fixture {s.u},{s.v} straddles different heights`)
+	end
+	local bounds = Cut.bounds(path)
+	for _, other in fixtures do
+		if Cut.meet(bounds, other.bounds) and #Cut.clip(path, other.path) > 0 then
+			collision(s, "adjacent fixture")
+		end
+	end
+	table.insert(fixtures, Cut.mask(path))
+	local inner = Cut.clip(path, Ground.outline)
+	if #inner ~= #path then
+		collision(s, "glazing")
+	end
+	for i, p in inner do
+		if math.abs(p[1] - path[i][1]) > gap or math.abs(p[2] - path[i][2]) > gap then
+			collision(s, "glazing")
+		end
+	end
+	if #Cut.clip(path, N.Plan.Hall) > 0 then
+		collision(s, "hall")
+	end
+	for _, pier in N.Plan.Piers do
+		if #Cut.clip(path, Ground.socket(pier, pier.r)) > 0 then
+			collision(s, pier.name)
+		end
+	end
+	for _, w in Plan.walls do
+		local a, b = w.at - w.depth / 2, w.at + w.depth / 2
+		local wall = if w.alongV then Floors.rect(a, w.lo, b, w.hi) else Floors.rect(w.lo, a, w.hi, b)
+		if s.top < w.top and #Cut.clip(path, Cut.rect(wall)) > 0 then
+			collision(s, w.name)
+		end
+	end
+end
+for _, s in schedule.lights do
+	geometry(s)
+end
+for _, cut in Structure.cuts do
+	local u, v = (cut[1] + cut[3]) / 2, (cut[2] + cut[4]) / 2
+	assert(Ceiling.height(u, v, line) + line == Structure.roof, "ceiling over upper room")
+end
+local root = Mock.new("Folder")
+package.build(root)
+local parts, lights, locked, coves = 0, 0, 0, 0
+local circuits: { [string]: boolean } = {}
+local floor = assert(root:FindFirstChild(package.names.floor), "missing floor")
+for _, child in root:GetDescendants() do
+	if child:IsA("BasePart") then
+		parts += 1
+		assert(
+			child.Anchored and not child.CanCollide and math.min(child.Size.X, child.Size.Y, child.Size.Z) > 0,
+			child:GetFullName()
+		)
+		if child:IsDescendantOf(floor) then
+			assert(child.Locked and child:GetAttribute(Kit.STRUCTURAL), child:GetFullName())
+			local thickness = if child:IsA("WedgePart") then child.Size.X else child.Size.Y
+			local y = N.cf(0, 0, 0):PointToObjectSpace(child.Position).Y
+			assert(math.abs((y + thickness / 2) * N.MetresPerStud - Floors.top) < Floors.joint, child:GetFullName())
+			locked += 1
+		end
+	elseif child:IsA("Light") then
+		local room = child:GetAttribute(Names.Attr.Room)
+		assert(child:HasTag(Names.Tag.Light) and type(room) == "string", child:GetFullName())
+		local lens = child.Parent
+		assert(lens and lens:HasTag(Names.Tag.Glow) and lens:GetAttribute(Names.Attr.Room) == room, child:GetFullName())
+		assert(child.Shadows and child.Brightness > 0, child:GetFullName())
+		circuits[room] = true
+		lights += 1
+		if child:IsA("SurfaceLight") and child.Face == Kit.Light.RaftDown.Face then
+			coves += 1
+		end
+	end
+end
+for _, s in schedule.lights do
+	assert(circuits[s.room], s.room)
+end
+assert(lights == #schedule.lights and coves > 0, "missing luminaires")
+print(
+	"PASS residence93_finishes",
+	parts,
+	"parts",
+	locked,
+	"floor",
+	#schedule.panels,
+	"ceiling",
+	lights,
+	"lights",
+	coves,
+	"coves"
+)
