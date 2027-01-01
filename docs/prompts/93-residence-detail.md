@@ -251,6 +251,8 @@ These updates govern the earlier interview answers and drawings.
 
 54. “It doesn't even look like a pool. It just looks like concrete” Rework the garden basin to read as water, with visible depth, a submerged bed, a distinct shoreline, transparency and restrained reflections. Check the standing view and avoid mechanical bobbing.
 
+55. “Suppress thundersound while inside apartment and data centre. I don't want to hear it there” Mute thunder for each listener inside either space, including active tails and delayed strikes. Preserve weather elsewhere.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
