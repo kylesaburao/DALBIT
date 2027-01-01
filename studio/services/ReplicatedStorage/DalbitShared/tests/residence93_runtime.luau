@@ -64,7 +64,7 @@ R.press(left, D.Deck, 25, nil)
 R.press(left, B.Sync, 26, nil)
 assert(not left.active and not left.synced, "no partner cannot autostart deck")
 for _, action: N.Device in
-	{ D.TV, D.Cinema, D.Karaoke, D.Vinyl, D.Shower, D.Jet, D.Wok, D.Laundry, D.Mic, D.Piano } :: { N.Device }
+	{ D.TV, D.Cinema, D.Karaoke, D.Vinyl, D.Shower, D.Jet, D.Wok, D.Laundry, D.Piano } :: { N.Device }
 do
 	local mine, theirs = R.device(), R.device()
 	R.press(mine, action, 5, nil)
@@ -79,11 +79,9 @@ R.press(hearth, D.Fire, 2, nil)
 assert(low > 0 and hearth.level > low, "increase hearth brightness")
 R.press(hearth, D.Fire, 3, nil)
 assert(not hearth.active and hearth.level == 0, "extinguish")
-assert(R.inHand(D.Sleeve) and R.loan(D.Sleeve) and R.loan(D.Mic) and not R.loan(D.Glass), "exclusive items")
-assert(R.take(nil, D.Sleeve) == D.Sleeve and R.take(D.Sleeve, D.Sleeve) == nil, "borrow and return")
-assert(R.inHand(D.Mic) and not R.inHand(D.Laundry), "appliance must stay in place")
-assert(R.take(nil, D.Glass) == D.Glass and R.take(D.Glass, D.Mix) == nil, "handover at the mixer")
-assert(R.take(nil, D.Wagashi) == D.Wagashi and R.take(D.Wagashi, D.Wagashi) == nil, "sweets")
+for _, kind in { "Glass", "Mix", "Sleeve", "Wagashi", "Mic" } do
+	assert(not R.button(kind) and R.Kinds.device[kind] == nil, "decorative only: " .. kind)
+end
 
 assert(R.permitted(4, 4, true, true) and not R.permitted(5, 4, true, true), "reach")
 assert(not R.permitted(1, 4, false, true) and not R.permitted(1, 4, true, false), "life and sight")

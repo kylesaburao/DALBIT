@@ -66,14 +66,11 @@ end
 local function goblet(t: A.Frame, x: number, y: number, h: number, served: boolean): BasePart
 	-- The glass served on an open counter remains clear.
 	local stock = if served then P.Crystal else finishes.BarIce
-	local foot = t.round("Foot", x, y, h, h + 0.012, 0.049, if served then P.Glass else stock)
-	local stem = t.round("Stem", x, y, h + 0.012, h + 0.098, 0.009, stock)
+	t.round("Foot", x, y, h, h + 0.012, 0.049, if served then P.Glass else stock)
+	t.round("Stem", x, y, h + 0.012, h + 0.098, 0.009, stock)
 	local a, b = t.point(x, y)
 	local body = Form.bowl(t.model, "Goblet", a, b, 0.116, 0.116, h + 0.098, h + 0.206, t.yaw, 0.058, 0.005, stock)
-	local ring = Form.rim(t.model, "Lip", a, b, 0.116, 0.116, h + 0.206, h + 0.211, t.yaw, 0.058, 0.005, stock)
-	if served then
-		R.prop(body, { foot, stem, ring })
-	end
+	Form.rim(t.model, "Lip", a, b, 0.116, 0.116, h + 0.206, h + 0.211, t.yaw, 0.058, 0.005, stock)
 	return body
 end
 

@@ -255,23 +255,21 @@ local function microphone(m: Instance, x: number, y: number, h: number)
 	local function section(name: string, start: number, finish: number, radius: number, material: N.Finish)
 		local a, b = F.offset(x, y, yaw, 0, start)
 		local c, d = F.offset(x, y, yaw, 0, finish)
-		return N.tube(m, name, a, b, h, c, d, h, radius, material, TRIM)
+		N.tube(m, name, a, b, h, c, d, h, radius, material, TRIM)
 	end
-	local body = section("Microphone", -0.168, 0.128, 0.034, P.Grate)
-	local collar = section("Collar", 0.128, 0.156, 0.041, P.Brass)
-	local head = section("Mesh", 0.156, 0.246, 0.058, P.Fin)
-	local ring = section("Ferrule", 0.191, 0.203, 0.061, P.Stainless)
+	section("Microphone", -0.168, 0.128, 0.034, P.Grate)
+	section("Collar", 0.128, 0.156, 0.041, P.Brass)
+	section("Mesh", 0.156, 0.246, 0.058, P.Fin)
+	section("Ferrule", 0.191, 0.203, 0.061, P.Stainless)
 	local a, b = F.offset(x, y, yaw, 0, 0.246)
-	local cap = Fit.bead(m, "Cap", a, b, h, 0.052, P.Fin)
-	local battery = section("Cell", -0.181, -0.168, 0.033, P.Brass)
+	Fit.bead(m, "Cap", a, b, h, 0.052, P.Fin)
+	section("Cell", -0.181, -0.168, 0.033, P.Brass)
 	a, b = F.offset(x, y, yaw, 0, -0.064)
 	Form.rounded(m, "Rest", a, b, 0.134, 0.213, h - 0.064, h - 0.034, yaw, 0.046, P.Walnut, TRIM)
 	for _, s in BOTH do
 		local dx, dy = F.offset(a, b, yaw, s * 0.044, 0)
 		Form.rounded(m, "Cradle", dx, dy, 0.022, 0.117, h - 0.034, h - 0.003, yaw, 0.011, P.Brass, TRIM)
 	end
-	R.device(head, body, R.Device.Mic, KARA)
-	R.prop(body, { collar, head, ring, cap, battery })
 end
 
 -- A single west-wall television leaves the entrance and the walk from
@@ -380,18 +378,18 @@ local function records(parent: Instance)
 	A.tea(t, 0, 0, A.low)
 	Fit.lamp(parent, REC, -8, -37.93, 0)
 	Fit.lamp(parent, REC, -11.156, -41.613, 0)
-	Fit.bins(parent, REC, -7.575, -34.903, 0, 3.5, 1.119, 5)
+	Fit.bins(parent, -7.575, -34.903, 0, 3.5, 1.119, 5)
 	-- Stop short of the perpendicular bank's fully extended first drawer.
 	Fit.drawers(parent, -11.23, -43.937, 0, 13.09, 0.704, 0.774, 12, Fit.folios)
 	Fit.drawers(parent, -3.55, -39.702, 90, 8.9, 0.71, 0.774, 8, Fit.folios)
 	for i = 0, 3 do
 		local x = -16.79 + i * 3.647
-		Fit.sleeve(parent, REC, x, -44.014, 0, 0.774, if i % 2 == 0 then Fit.ink else P.Celadon)
+		Fit.sleeve(parent, x, -44.014, 0, 0.774, if i % 2 == 0 then Fit.ink else P.Celadon)
 		Fit.lamp(parent, REC, x + 0.67, -43.951, 0.774)
 	end
 	for i = 0, 2 do
 		local y = -42.76 + i * 2.98
-		Fit.sleeve(parent, REC, -3.56, y, 90, 0.774, P.Brass)
+		Fit.sleeve(parent, -3.56, y, 90, 0.774, P.Brass)
 		Fit.lamp(parent, REC, -3.55, y + 0.731, 0.774)
 	end
 	F.planter(parent, -17.601, -42.405, 0, 0.419, 1.69)

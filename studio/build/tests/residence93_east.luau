@@ -750,7 +750,10 @@ drawerSweeps(named[Names.Room.StudioA], 4)
 local device = Names.Device
 assert(actions[device.Laundry] == 4 and actions[device.Wok] == 2, "appliance counts")
 assert(wcSeats == 2, "WC1 and WC2 seats")
-assert(actions[device.Glass] == 3 and actions[Names.Control.Central] == 2 and water == 1, "glass, controls and water")
+assert(
+	actions.Glass == nil and actions[Names.Control.Central] == 2 and water == 1,
+	"decorative glass, controls and water"
+)
 for room in lit do
 	assert(scenes[room] and brightness[room], "missing circuit control " .. room)
 end

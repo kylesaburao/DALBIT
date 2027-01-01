@@ -195,17 +195,15 @@ function A.books(parent: Instance, u: number, v: number, yaw: number, w: number,
 	D.tumbler(t.model, a, b, TOP)
 end
 
--- The cup is also the grip for served coffee. Keep the foot, rolled lip
--- and pierced handle as siblings for the handheld copy.
 function A.cup(t: Frame, x: number, y: number, z: number, r: number, h: number, finish: N.Finish): BasePart
 	local a, b = t.point(x, y)
 	local wall = math.min(0.006, r * 0.12, h * 0.1)
-	local foot = Form.rim(t.model, "Foot", a, b, r * 1.38, r * 1.38, z, z + wall, 0, r * 0.69, wall, finish)
+	Form.rim(t.model, "Foot", a, b, r * 1.38, r * 1.38, z, z + wall, 0, r * 0.69, wall, finish)
 	local cup = Form.bowl(t.model, "Cup", a, b, r * 2, r * 2, z + wall, z + h - wall, 0, r, wall, finish)
-	local lip = Form.rim(t.model, "Lip", a, b, r * 2, r * 2, z + h - wall, z + h, 0, r, wall, P.Brass)
+	Form.rim(t.model, "Lip", a, b, r * 2, r * 2, z + h - wall, z + h, 0, r, wall, P.Brass)
 	local c, e = t.point(x + 1.29 * r, y)
 	local profile = N.cf(c, e, z + 0.52 * h, t.yaw) * CFrame.Angles(math.pi / 2, 0, 0)
-	local handle = Form.rimAt(
+	Form.rimAt(
 		t.model,
 		"Handle",
 		profile,
@@ -216,7 +214,6 @@ function A.cup(t: Frame, x: number, y: number, z: number, r: number, h: number, 
 		wall * 1.4,
 		finish
 	)
-	R.prop(cup, { foot, lip, handle })
 	return cup
 end
 

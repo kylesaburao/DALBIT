@@ -102,9 +102,8 @@ local function bottles(parent: Instance)
 	end
 	Form.rounded(m, "Cap", centre, v, w, 0.64, 2.717, 2.791, 0, 0.138, P.Walnut)
 	Form.rim(m, "CapInlay", centre, v, w + 0.005, 0.651, 2.748, 2.765, 0, 0.141, 0.011, P.Brass, TRIM)
-	local glass = C.glass(t, -1.1, 0.241, 0.897)
-	local take = t.panel("Take", -1.1, 0.347, 0.14, 0.079, 0.897, 0.923, P.Brass, TRIM)
-	R.device(take, glass, R.Device.Glass, ROOM)
+	C.glass(t, -1.1, 0.241, 0.897)
+	t.panel("Take", -1.1, 0.347, 0.14, 0.079, 0.897, 0.923, P.Brass, TRIM)
 end
 
 local function supplies(drawer: Model, u: number, v: number, h: number, index: number)
@@ -148,8 +147,7 @@ local function dimmers(t: A.Frame)
 end
 
 local function mixing(m: Model, t: A.Frame)
-	local board =
-		Form.rounded(m, "IceBoard", -1.37, V - 0.054, 1.211, 0.535, HIGH, HIGH + 0.031, 0, 0.058, P.Walnut, TRIM)
+	Form.rounded(m, "IceBoard", -1.37, V - 0.054, 1.211, 0.535, HIGH, HIGH + 0.031, 0, 0.058, P.Walnut, TRIM)
 	local ice = HIGH + 0.031
 	Form.bowl(m, "Bucket", -1.731, V - 0.07, 0.351, 0.335, ice, ice + 0.095, 0, 0.055, 0.011, P.Stainless, TRIM)
 	for i = -1, 1 do
@@ -188,7 +186,7 @@ local function mixing(m: Model, t: A.Frame)
 		end
 	end
 	local x, y = -0.514, -0.087
-	local shaker = t.round("Shaker", x, y, HIGH, HIGH + 0.203, 0.079, P.Stainless)
+	t.round("Shaker", x, y, HIGH, HIGH + 0.203, 0.079, P.Stainless)
 	t.round("Seal", x, y, HIGH + 0.203, HIGH + 0.222, 0.082, P.Brass)
 	t.round("Shoulder", x, y, HIGH + 0.222, HIGH + 0.243, 0.069, P.Stainless)
 	t.round("Strainer", x, y, HIGH + 0.243, HIGH + 0.276, 0.051, P.Fin)
@@ -205,7 +203,6 @@ local function mixing(m: Model, t: A.Frame)
 		)
 	end
 	t.round("Cap", x, y, HIGH + 0.276, HIGH + 0.3, 0.026, P.Brass)
-	R.device(shaker, board, R.Device.Mix, ROOM)
 end
 
 local function counter(parent: Instance)

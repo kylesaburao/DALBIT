@@ -69,10 +69,7 @@ local function living(parent: Instance)
 		N.tube(m, "Grip", a, b, 1.394, c, e, 1.394, 0.018, P.Walnut, trim)
 		A.face(t, "Pressure", 0.045, 0.41 * i, 0.016, 0.09, 0.021, 1.183, 1.273, P.SmokedBronze, trim)
 		A.plate(t, 0.41 * i, 0.161, 0.92, 0.133, 0.016, P.Stainless)
-		local cup = A.cup(t, 0.41 * i, 0.161, 0.928, 0.093, 0.131, P.Ceramic)
-		if i == 0 then
-			R.device(cup, cup, R.Device.Glass, Room.Everyday)
-		end
+		A.cup(t, 0.41 * i, 0.161, 0.928, 0.093, 0.131, P.Ceramic)
 	end
 	A.panel(m, 48.71, Plan.rooms.Sitting.v0 - Plan.typical / 2 - 0.014, 180, Room.Everyday)
 	A.lamp(m, Room.Everyday, 52.19, 20.85, 0.92, 0.55)

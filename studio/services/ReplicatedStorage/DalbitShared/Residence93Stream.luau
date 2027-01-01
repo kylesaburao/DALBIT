@@ -1,6 +1,6 @@
 --!strict
 -- Client membership and prompt eligibility. Only the installed home can
--- publish fittings. A personal prop travels with its holder in Workspace.
+-- publish fittings. Only the current seat offers posture choices.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local Scope = require("./Scope")
@@ -18,21 +18,10 @@ local function active(inst: Instance): boolean
 	return home ~= nil and inst:IsDescendantOf(home)
 end
 
--- The only interaction that leaves the residence is the owner's held prop.
--- It is visible to all players, so every viewer has to filter its prompt.
-local function held(inst: Instance): boolean
-	local part = inst.Parent
-	return inst:IsA("ProximityPrompt")
-		and part ~= nil
-		and part:IsA("BasePart")
-		and part.Name == N.Ref.Grip
-		and part:IsDescendantOf(workspace)
-end
-
 local function stream(owner: Scope.Scope, tag: string, bind: Bind)
 	local live: { [Instance]: () -> () } = {}
 	local function add(inst: Instance)
-		if live[inst] == nil and (active(inst) or (tag == Tag.Choice and held(inst))) then
+		if live[inst] == nil and active(inst) then
 			local scope = Scope.new()
 			live[inst] = function()
 				scope:clean()
@@ -88,14 +77,6 @@ local function watchOwner(scope: Scope.Scope, prompt: ProximityPrompt, update: (
 	end
 	scope:add(prompt:GetAttributeChangedSignal(A.Occupant):Connect(refresh))
 	refresh()
-end
-
-local function choice(scope: Scope.Scope, inst: Instance)
-	if inst:IsA("ProximityPrompt") then
-		watchOwner(scope, inst, function(mine)
-			setReach(inst, mine)
-		end)
-	end
 end
 
 local function watchAvatar(owner: Scope.Scope, update: (Humanoid?) -> ())
@@ -194,10 +175,8 @@ local function seating(owner: Scope.Scope)
 				end
 				setReach(inst, mine and seated == seat)
 			end)
-		else
-			choice(scope, inst)
 		end
 	end)
 end
 
-return table.freeze({ bind = stream, available = available, choice = choice, seating = seating })
+return table.freeze({ bind = stream, available = available, seating = seating })

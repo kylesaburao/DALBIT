@@ -759,6 +759,9 @@ local function cabinets(scene: Scene)
 	print(count, "cabinet, wardrobe, drawer and shower door strokes")
 end
 
+local RETIRED =
+	table.freeze({ Glass = true, Mix = true, Sleeve = true, Mic = true, Wagashi = true } :: { [string]: boolean })
+
 local function run(root: Folder, N: Native, rugTop: number)
 	local fit = assert(root:FindFirstChild("Fitout"))
 	local frame = assert(root:FindFirstChild("Frame"))
@@ -777,6 +780,9 @@ local function run(root: Folder, N: Native, rugTop: number)
 		failures = {},
 	}
 	for _, p in root:GetDescendants() do
+		local kind = p:GetAttribute(Names.Attr.Kind)
+		assert(type(kind) ~= "string" or not RETIRED[kind], "pickup action on " .. p.Name)
+		assert(p.Name ~= "ResidencePropPart", "portable decoration link")
 		if p:IsA("BasePart") and (p.CanCollide or p.Transparency < 1) then
 			local b = measured(scene, p)
 			if b.hi > scene.floor + scene.tol or p.CanCollide then

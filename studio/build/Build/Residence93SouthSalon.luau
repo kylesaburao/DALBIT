@@ -218,15 +218,12 @@ local function sweet(parent: Instance, x: number, y: number, h: number, finish: 
 	local t = A.at(parent, x, y, 0)
 	A.plate(t, 0, 0, h, 0.11, 0.023, P.Ceramic)
 	t.round("Washi", 0, 0, h + 0.012, h + 0.018, 0.081, P.OatmealLinen)
-	local mochi = Fit.bead(parent, "Nerikiri", x, y, h + 0.065, 0.047, finish)
-	local petals: { BasePart } = {}
+	Fit.bead(parent, "Nerikiri", x, y, h + 0.065, 0.047, finish)
 	for i = 1, 5 do
 		local a, b = F.offset(x, y, i * 72, 0.034, 0)
-		table.insert(petals, Fit.bead(parent, "Petal", a, b, h + 0.063, 0.031, finish))
+		Fit.bead(parent, "Petal", a, b, h + 0.063, 0.031, finish)
 	end
-	table.insert(petals, Fit.bead(parent, "Pollen", x, y, h + 0.109, 0.01, P.Ceramic))
-	R.prop(mochi, petals)
-	return mochi
+	Fit.bead(parent, "Pollen", x, y, h + 0.109, 0.01, P.Ceramic)
 end
 
 local function swivel(parent: Instance, u: number, v: number, yaw: number)
@@ -257,13 +254,9 @@ local function sweets(parent: Instance)
 	local flavours = table.freeze({ P.Oak, P.Celadon, P.Lager, P.Walnut, P.Ceramic })
 	D.rug(m, u, v + 0.471, 0, 7.21, 6.678, P.OatmealLinen, P.CognacLeather)
 	Fit.drawers(m, u, front, 180, 5.414, 0.643, 0.921, 6, function(drawer, x, y, z, index)
-		local cool =
-			Form.bowl(drawer, "ChillTray", x, y, 0.688, 0.402, z, z + 0.056, 0, 0.042, 0.009, P.Stainless, TRIM)
+		Form.bowl(drawer, "ChillTray", x, y, 0.688, 0.402, z, z + 0.056, 0, 0.042, 0.009, P.Stainless, TRIM)
 		for j = -1, 1 do
-			local food = sweet(drawer, x + j * 0.222, y, z + 0.009, flavours[(index + j) % #flavours + 1])
-			if j == 0 then
-				R.device(cool, food, R.Device.Wagashi, SWEETS)
-			end
+			sweet(drawer, x + j * 0.222, y, z + 0.009, flavours[(index + j) % #flavours + 1])
 		end
 	end)
 	for _, s in BOTH do
@@ -279,9 +272,8 @@ local function sweets(parent: Instance)
 	A.rounded(t, 3.023, 1.178, h - 0.052, h, 0.54, P.Lacquer)
 	for i = 1, 5 do
 		local x = u + (i - 3) * 0.475
-		local food = sweet(m, x, v - 0.108, h, flavours[i])
-		local button = N.cylinder(m, "Pick", x, v + 0.188, h, h + 0.027, 0.068, P.Brass, TRIM)
-		R.device(button, food, R.Device.Wagashi, SWEETS)
+		sweet(m, x, v - 0.108, h, flavours[i])
+		N.cylinder(m, "Pick", x, v + 0.188, h, h + 0.027, 0.068, P.Brass, TRIM)
 	end
 	Form.bowl(m, "TeaCaddy", u, v + 0.371, 0.172, 0.172, h, h + 0.118, 0, 0.086, 0.012, P.Celadon, TRIM)
 	t.round("Knop", 0, 0.371, h + 0.144, h + 0.169, 0.029, P.Brass)

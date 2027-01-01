@@ -101,23 +101,6 @@ function Rules.press(state: Device, action: N.Device | N.Deck, now: number, part
 	end
 end
 
-local HELD = table.freeze(
-	{ [D.Glass] = true, [D.Wagashi] = true, [D.Mix] = true, [D.Mic] = true, [D.Sleeve] = true } :: { [string]: boolean }
-)
-function Rules.inHand(kind: string): boolean
-	return HELD[kind] == true
-end
-
--- Only one visitor can borrow a particular sleeve or microphone.
-function Rules.loan(kind: string): boolean
-	return kind == D.Sleeve or kind == D.Mic
-end
-
--- A second visit puts a prop back. Mixing hands the actual drink to Eat.
-function Rules.take(held: string?, action: N.Device): string?
-	return if held == action or action == D.Mix then nil else action
-end
-
 -- Pose selection never forces a neighbour into a coupled pose.
 function Rules.lean(side: number, wants: boolean, otherWants: boolean): number
 	return if wants and otherWants then -side else 0

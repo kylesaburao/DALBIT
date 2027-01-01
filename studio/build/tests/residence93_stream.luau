@@ -63,7 +63,7 @@ local world = child(Mock.workspace, "Folder", shared.Kit.WorldRoots.Dalbit)
 local home = child(world, "Model", shared.Kit.Residence.Root)
 local staged = child(world, "Model", "Trial")
 local function grip(parent: Instance, id: number)
-	local item = child(parent, "Part", N.Ref.Grip)
+	local item = child(parent, "Part", "ResidenceGrip")
 	local p = child(item, "ProximityPrompt", N.Tag.Choice)
 	p:SetAttribute(N.Attr.Occupant, id)
 	return p
@@ -80,10 +80,9 @@ Mock.CollectionService.GetTagged = function(_, tag)
 end
 local stream = Mock.load(streamSrc, "Residence93Stream", shared)
 local session = Scope.new()
-stream.bind(session, N.Tag.Choice, stream.choice)
-assert(mine.MaxActivationDistance == shared.Kit.Seats.Distance, "holder can put the item away")
-assert(other.MaxActivationDistance == 0, "no bystander action on another character's grip")
-assert(archived.MaxActivationDistance == nil, "ignore rollback copies")
+stream.bind(session, N.Tag.Choice, function()
+	error("a choice outside the home cannot bind")
+end)
 local bound = 0
 stream.bind(session, N.Tag.Glow, function(_, item: Instance)
 	assert(item == installed, "exclude the trial")
@@ -186,7 +185,7 @@ assert(#retained == 12, "retained promenade seating")
 retained[1]:AddTag(N.Tag.Seat)
 child(retained[2], "Attachment", "Point")
 assert(#seats.retained(home) == #retained - 2, "do not bind an existing seat twice")
-print("PASS residence93 streamed prompts, held item ownership, retained seats and occupied seat teardown")
+print("PASS residence93 installed prompts, retained seats and occupied seat teardown")
 
 -- Count even assignments of the value a prompt already holds. A changed
 -- signal alone would miss those. Keep the mock's normal instance behavior.

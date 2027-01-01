@@ -202,7 +202,7 @@ local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 		weight = initial + ((if request ~= nil then 1 else 0) - initial) * alpha
 		local target = if request == nil then live else Support.target(links, relative, top, request, live, goal, plane)
 		Support.blend(links, relative, top, from, target, alpha, weight, pad, displayed)
-		local held = body:FindFirstChildOfClass(CLASS.Tool) ~= nil or body:FindFirstChild(N.Ref.Grip) ~= nil
+		local held = body:FindFirstChildOfClass(CLASS.Tool) ~= nil
 		if held then
 			for name, bone in bones do
 				if bone.hand then

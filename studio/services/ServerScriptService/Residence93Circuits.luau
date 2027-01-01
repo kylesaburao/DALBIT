@@ -2,7 +2,6 @@
 -- Session-local circuits. Server actions write to the real appliances, not
 -- to a player selection. The displays in one karaoke room share transport.
 local Shared = require("./Residence93Shared")
-local Hands = require("./Residence93Hands")
 local N, Rules = Shared.Names, Shared.Rules
 local A, C, D, B = N.Attr, N.Control, N.Device, N.Deck
 local MEDIA = table.freeze({ [D.Deck] = true, [D.Vinyl] = true } :: { [string]: boolean })
@@ -18,11 +17,6 @@ local TEXT = table.freeze({
 	[D.Karaoke] = "KARAOKE",
 	[D.Deck] = "DECK",
 	[D.Vinyl] = "VINYL",
-	[D.Mic] = "MICROPHONE",
-	[D.Sleeve] = "BORROW RECORD",
-	[D.Mix] = "MIX HIGHBALL",
-	[D.Glass] = "GLASS",
-	[D.Wagashi] = "WAGASHI",
 	[B.Fader] = "FADER",
 	[B.Cue] = "CUE",
 	[B.Sync] = "SYNC",
@@ -72,7 +66,7 @@ local function label(kind: Switch, s: Shared.DeviceState): string
 		return if s.synced then "UNSYNC" else word
 	elseif kind == B.Loop then
 		return if s.loop then "END LOOP" else word
-	elseif kind == B.Cue or Rules.inHand(kind) then
+	elseif kind == B.Cue then
 		return word
 	elseif kind == D.Fire then
 		return `{word} {math.round(s.level * 100)}%`
@@ -92,9 +86,6 @@ local function publish(target: BasePart, device: Output)
 	target:SetAttribute(A.Active, s.active)
 	for prompt, kind: Switch in device.controls do
 		prompt.ActionText = label(kind, s)
-		if Rules.loan(kind) then
-			prompt.Enabled = not s.active
-		end
 	end
 end
 
@@ -145,7 +136,6 @@ end
 local function new(scope: Shared.Lifetime): Circuits
 	local rooms: { [string]: Room } = {}
 	local master = make(N.Room.Gallery)
-	local hold = Hands.new(scope)
 	local function room(key: string): Room
 		local found = rooms[key]
 		if found == nil then
@@ -174,20 +164,9 @@ local function new(scope: Shared.Lifetime): Circuits
 	local function output(zone: Room, target: BasePart, action: Switch, p: ProximityPrompt): (Player) -> ()
 		local device = assert(zone.outputs[target], "Residence93Circuits: missing device output")
 		device.controls[p] = action
-		local function press()
+		return function()
 			Rules.press(device.state, action, workspace:GetServerTimeNow(), partner(zone, device))
 			send(zone, target, device)
-		end
-		return function(player)
-			if Rules.inHand(device.kind) then
-				hold(player, device.kind, target, function(active)
-					if active ~= device.state.active then
-						press()
-					end
-				end)
-			else
-				press()
-			end
 		end
 	end
 	local function start()

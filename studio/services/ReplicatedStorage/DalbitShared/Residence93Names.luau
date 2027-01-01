@@ -15,11 +15,6 @@ export type Device =
 	| "Deck"
 	| "Vinyl"
 	| "Piano"
-	| "Mic"
-	| "Sleeve"
-	| "Glass"
-	| "Mix"
-	| "Wagashi"
 	| "Wok"
 	| "Laundry"
 export type Deck = "Cue" | "Sync" | "Loop" | "Fader"
@@ -73,8 +68,6 @@ local Names = {
 		Lean = "ResidenceLean",
 	}),
 	Ref = table.freeze({
-		Grip = "ResidenceGrip",
-		Detail = "ResidencePropPart",
 		Partner = "SeatPartner",
 		Target = "ResidenceTarget",
 	}),
@@ -161,11 +154,6 @@ local Names = {
 		Deck = "Deck" :: "Deck",
 		Vinyl = "Vinyl" :: "Vinyl",
 		Piano = "Piano" :: "Piano",
-		Mic = "Mic" :: "Mic",
-		Sleeve = "Sleeve" :: "Sleeve",
-		Glass = "Glass" :: "Glass",
-		Mix = "Mix" :: "Mix",
-		Wagashi = "Wagashi" :: "Wagashi",
 		Wok = "Wok" :: "Wok",
 		Laundry = "Laundry" :: "Laundry",
 	}),

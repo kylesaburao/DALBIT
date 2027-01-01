@@ -216,8 +216,7 @@ local function bottleRoom(parent: Instance)
 	local tableTop = A.table(t, 24.5, -16.8, 0, 2.1, 3.67)
 	C.bottle(tableTop, 0, 0, A.low, P.BrownGlass)
 	for _, sign in A.sides do
-		local glass = C.glass(tableTop, sign * 0.63, 0, A.low)
-		R.device(glass, glass, R.Device.Glass, Room.Tasting)
+		C.glass(tableTop, sign * 0.63, 0, A.low)
 	end
 	A.lamp(t, Room.Tasting, 24.5, -15.77, A.low, 0.45)
 	A.panel(t, rooms.PantryLink.u0 - half - 0.014, -12.2, 90, Room.Tasting)

@@ -377,63 +377,70 @@ local function glassCases()
 		opaque(glasses)
 	end
 	opaque(find(spirits, c.Stock.Chilled))
-	assert(part(tagged(bar, T.Device, Names.Device.Glass)[1]).Transparency > 0, "clear served goblet")
+	assert(named(spirits, "Goblet").Transparency > 0, "clear served goblet")
 	print("Wine case", n, "opaque bottles")
 end
 glassCases()
-devices(bar, Names.Device.Glass, 1)
-devices(bar, Names.Device.Mix, 1)
+assert(count(bar, "Shaker") == 1 and count(bar, "IceBoard") == 1, "mixing set")
 devices(piano, Names.Device.Piano, 1)
 assert(#tagged(powder, T.Seat, Names.Pose.WC) == 1 and #tagged(powder, T.Device, nil) == 0, "WC3 seat")
-local function portable(room: Instance, kind: string, n: number, trim: string, button: string)
-	local seen: { [Instance]: boolean } = {}
-	for _, p in devices(room, kind, n) do
-		local body = part(p)
-		assert(not body.CanCollide and body:GetAttribute(A.Room) == room.Name, body:GetFullName())
-		local parts: { [string]: BasePart? } = {}
-		for _, ref in body:GetChildren() do
-			if ref.Name ~= Names.Ref.Detail then
-				continue
+-- Without links each detail must still sit with its own body. Use the
+-- nearest sibling of the requested name, including on a shared tabletop.
+local function nearestTrim(body: BasePart, name: string): BasePart
+	local best, distance = nil :: BasePart?, math.huge
+	for _, item in assert(body.Parent, "missing body"):GetChildren() do
+		if item:IsA("BasePart") and item.Name == name then
+			local d = (item.Position - body.Position).Magnitude
+			if d < distance then
+				best, distance = item, d
 			end
-			assert(ref:IsA("ObjectValue") and ref.Value ~= nil, "portable detail")
-			local detail = part(ref.Value)
-			assert(
-				detail.Parent == body.Parent and not detail.CanCollide and not seen[detail],
-				"shared or colliding prop"
-			)
-			local mic = kind == Names.Device.Mic
-				and (detail.Name == "Cap" or detail.Name == "Ferrule" or detail.Name == "Cell")
-			assert(parts[detail.Name] == nil and (detail.Name == trim or detail.Name == button or mic), detail.Name)
-			seen[detail] = true
-			parts[detail.Name] = detail
 		end
-		local grip, detail = parts[button], parts[trim]
-		assert(grip ~= nil and detail ~= nil, "complete removable fitting")
-		assert(grip:HasTag(T.Button) and target(grip) == body, "take button on item")
-		if kind == Names.Device.Sleeve then
-			local centre = body.CFrame:PointToObjectSpace(grip.Position)
+	end
+	return assert(best, body:GetFullName() .. " missing " .. name)
+end
+
+local function decorative(room: Instance, name: string, n: number, details: { string })
+	assert(count(room, name) == n, name .. " total")
+	local seen: { [BasePart]: boolean } = {}
+	for _, body in room:GetDescendants() do
+		if body.Name ~= name or not body:IsA("BasePart") then
+			continue
+		end
+		local parts: { [string]: BasePart } = {}
+		for _, key in details do
+			local detail = nearestTrim(body, key)
+			assert(not seen[detail], "shared trim " .. key)
+			seen[detail] = true
+			parts[key] = detail
+		end
+		parts[name] = body
+		for _, item in parts do
+			assert(not item.CanCollide and not item:HasTag(T.Button) and not item:HasTag(T.Device), item:GetFullName())
+		end
+		if name == "Sleeve" then
+			local centre = body.CFrame:PointToObjectSpace(parts.Label.Position)
 			same(centre.X * M, 0, "centred print")
 			assert(-centre.Z > body.Size.Z / 2, "jacket label faces out")
 		else
-			assert(parts.Cap and parts.Ferrule and parts.Cell, "fitted grille and battery travel with mic")
-			-- The fixture mock records tube centres, without lookAt rotation.
-			same((body.Position - detail.Position).Magnitude * M, (body.Size.X + detail.Size.X) * M / 2, "mic collar")
+			local collar, head = parts.Collar, parts.Mesh
+			same((body.Position - collar.Position).Magnitude * M, (body.Size.X + collar.Size.X) * M / 2, "mic collar")
 			same(
-				(grip.Position - body.Position).Magnitude * M,
-				((body.Size.X + grip.Size.X) / 2 + detail.Size.X) * M,
+				(head.Position - body.Position).Magnitude * M,
+				((body.Size.X + head.Size.X) / 2 + collar.Size.X) * M,
 				"mic head"
 			)
 		end
 	end
 end
-portable(booth, Names.Device.Mic, 2, "Collar", "Mesh")
-portable(records, Names.Device.Sleeve, 12, "DiscPrint", "Label")
-portable(music, Names.Device.Sleeve, 4, "DiscPrint", "Label")
+decorative(booth, "Microphone", 2, { "Collar", "Mesh", "Cap", "Ferrule", "Cell" })
+local artwork = { "DiscPrint", "Label" }
+decorative(records, "Sleeve", 12, artwork)
+decorative(music, "Sleeve", 4, artwork)
 for _, room in { records, music } do
 	local island = find(room, "RecordIsland")
 	for _, bin in island:GetChildren() do
 		if bin.Name == "RecordBin" then
-			local face = part(devices(bin, Names.Device.Sleeve, 1)[1])
+			local face = named(bin, "Sleeve")
 			local aim = frame:VectorToObjectSpace(face.CFrame.LookVector)
 			same(aim.Z, if room == records then -1 else 1, "front sleeve toward browsing aisle")
 		end
@@ -462,7 +469,8 @@ circuit(rooms.ApronLight, 1)
 assert(#tagged(powder, T.Mirror, nil) == 1 and #tagged(powder, T.Light, nil) > 0, "lit vanity")
 assert(count(piano, "Ivory") == 52 and count(piano, "Ebony") == 36 and count(piano, "Pedal") == 3, "grand piano")
 assert(count(tasting, "Swivel") == 2, "tasting pair")
-assert(count(tasting, "ChillTray") == 6 and #tagged(tasting, T.Device, Names.Device.Wagashi) > 0, "self-serve drawers")
+assert(count(tasting, "ChillTray") == 6 and count(tasting, "Nerikiri") == 23, "stocked sweets")
+assert(#tagged(tasting, T.Button, Names.Slide.Drawer) == count(tasting, "ChillTray"), "operable sweet drawers")
 assert(count(quiet, "BotanicalField") > 1 and count(quiet, "Coffer") == 1, "botanical canopy and inset")
 assert(count(records, "RecordBin") == 5, "five bins")
 assert(count(booth, "Place") == 10, "karaoke crescent")

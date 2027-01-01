@@ -37,7 +37,7 @@ local function approved(kind: string, track: number?): string
 	return key
 end
 assert(approved(D.Deck, 1) ~= approved(D.Deck, 2), "independent decks")
-assert(Rules.record(lib, D.Deck, nil) == nil and Rules.record(lib, D.Mic, nil) == nil, "no guessed recording")
+assert(Rules.record(lib, D.Deck, nil) == nil and Rules.record(lib, "Mic", nil) == nil, "no guessed recording")
 assert(string.find(Kit.Sound.Assets[approved(D.Piano, nil)].name, "Piano") ~= nil, "piano programme")
 for _, kind in { D.Cinema, D.Vinyl, D.Karaoke } :: { string } do
 	approved(kind, nil)

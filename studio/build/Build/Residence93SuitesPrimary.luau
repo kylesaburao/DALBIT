@@ -219,14 +219,12 @@ local function bar(parent: Model)
 		C.bottle(t, -1.218 + i * 0.163, -0.163, top, if i % 2 == 0 then P.BrownGlass else P.SojuGlass)
 	end
 	for i = 1, 2 do
-		local glass = C.glass(t, -0.859 + i * 0.197, 0.128, top)
-		R.device(glass, glass, R.Device.Glass, ROOM)
+		C.glass(t, -0.859 + i * 0.197, 0.128, top)
 		A.stool(m, u + i - 2, 23.108, 180, 0.677, 0.66)
 	end
 	Fit.pad(t, "Mat", 0.324, 0, 0.423, 0.522, top, top + 0.021, 0.042, P.Grate, D)
 	t.round("Shaker", 0.324, 0, top + 0.021, top + 0.244, 0.071, P.Stainless)
-	local lid = t.round("Mix", 0.324, 0, top + 0.244, top + 0.308, 0.053, P.Brass)
-	R.device(lid, lid, R.Device.Mix, ROOM)
+	t.round("Mix", 0.324, 0, top + 0.244, top + 0.308, 0.053, P.Brass)
 	local basinU, basinV = t.point(1.007, 0.022)
 	Wet.basin(m, basinU, basinV, top, 0)
 	C.case(m, 59.378, 23.416, 90, 1.837, 0.631, top, C.Stock.Glass)

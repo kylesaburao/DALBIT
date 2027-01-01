@@ -20,11 +20,12 @@ local R = {
 	Deck = Names.Deck,
 }
 
-local function link(owner: Instance, name: string, target: Instance)
+function R.link(owner: Instance, name: string, target: Instance): ObjectValue
 	local ref = Instance.new("ObjectValue")
 	ref.Name = name
 	ref.Value = target
 	ref.Parent = owner
+	return ref
 end
 
 local function stamp(part: Instance, tag: string, room: string)
@@ -52,8 +53,8 @@ function R.pair(left: BasePart, right: BasePart, pose: Pose)
 	R.seat(right, pose)
 	left:SetAttribute(A.Side, -1)
 	right:SetAttribute(A.Side, 1)
-	link(left, Ref.Partner, right)
-	link(right, Ref.Partner, left)
+	R.link(left, Ref.Partner, right)
+	R.link(right, Ref.Partner, left)
 end
 
 -- A single rigid leaf. Travel is a vector in construction studs. Keep it in
@@ -61,7 +62,7 @@ end
 function R.slide(button: BasePart, target: Model | BasePart, kind: Slide, travel: Vector3)
 	action(button, kind)
 	button:SetAttribute(A.Travel, button.CFrame:VectorToObjectSpace(travel))
-	link(button, Ref.Target, target)
+	R.link(button, Ref.Target, target)
 end
 
 function R.control(button: BasePart, kind: Control, room: string)
@@ -73,19 +74,10 @@ end
 -- out along its front normal. A shower emits down and a jet emits up.
 function R.device(button: BasePart, target: BasePart, kind: Device, room: string)
 	action(button, kind)
-	link(button, Ref.Target, target)
+	R.link(button, Ref.Target, target)
 	button:SetAttribute(A.Room, room)
 	target:SetAttribute(A.Kind, kind)
 	stamp(target, Tag.Device, room)
-end
-
--- A portable item may own distinct decorative parts. Only these travel
--- with its body, never the shelf, support or rest beside it.
-function R.prop(body: BasePart, details: { BasePart })
-	for _, detail in details do
-		assert(detail ~= body, "Residence93: a portable detail cannot be the grip")
-		link(body, Ref.Detail, detail)
-	end
 end
 
 function R.water(surface: BasePart, room: string, steam: boolean)
@@ -127,7 +119,7 @@ end
 -- Auxiliary transport controls address the same output as the play button.
 function R.deck(button: BasePart, target: BasePart, kind: Deck, room: string)
 	action(button, kind)
-	link(button, Ref.Target, target)
+	R.link(button, Ref.Target, target)
 	button:SetAttribute(A.Room, room)
 end
 

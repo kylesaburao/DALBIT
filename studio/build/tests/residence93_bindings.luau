@@ -1,10 +1,10 @@
 --!strict
 -- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_bindings.luau \
 --     studio/build/Build/Residence93.luau studio/services/ServerScriptService/Residence93Circuits.luau \
---     studio/services/ServerScriptService/Residence93Props.luau
+--     studio/services/ServerScriptService/Residence93.server.luau kit
 -- Exercise authored references and the actual circuit owner. The mock
 -- provides only the framework, player reference and server clock.
-local buildSrc, circuitsSrc, propsSrc = ...
+local buildSrc, circuitsSrc, serverSrc, kitSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local N = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names")
 local Rules = require("../../services/ReplicatedStorage/DalbitShared/Residence93Rules")
@@ -37,8 +37,8 @@ button.CFrame = engine.turn(0, math.pi / 2, 0)
 local travel = engine.vector(2, 0, 3)
 R.slide(button, shelf, R.Slide.Cabinet, travel)
 assert(button:FindFirstChild(Ref.Target).Value == shelf and button:HasTag(Tag.Button), "moving fitting")
-local world = button.CFrame:VectorToWorldSpace(button:GetAttribute(A.Travel))
-assert(math.abs(world.X - travel.X) < 1e-5 and math.abs(world.Z - travel.Z) < 1e-5, "rotated slide")
+local travelWorld = button.CFrame:VectorToWorldSpace(button:GetAttribute(A.Travel))
+assert(math.abs(travelWorld.X - travel.X) < 1e-5 and math.abs(travelWorld.Z - travel.Z) < 1e-5, "rotated slide")
 assert(not pcall(R.control, button, R.Control.Scene, room), "duplicate button")
 
 local lens, bulb, water, mirror, sensor, speaker = part(), Mock.new("PointLight"), part(), part(), part(), part()
@@ -54,10 +54,12 @@ assert(lens:GetAttribute(A.Full) == white and lens.Color.R == dimmed, "one appli
 assert(bulb:GetAttribute(A.Full) == full and bulb.Brightness == full * dimmed, "keep full bulb rating")
 R.water(water, room, true)
 R.mirror(mirror, engine.front)
-R.door(sensor, room, travel, world)
+R.door(sensor, room, travel, travelWorld)
 R.speaker(speaker, room)
 assert(
-	sensor:HasTag(Tag.Door) and sensor:GetAttribute(A.Corner0) == travel and sensor:GetAttribute(A.Corner1) == world,
+	sensor:HasTag(Tag.Door)
+		and sensor:GetAttribute(A.Corner0) == travel
+		and sensor:GetAttribute(A.Corner1) == travelWorld,
 	"acoustic boundaries"
 )
 assert(speaker:HasTag(Tag.Speaker) and speaker:GetAttribute(A.Room) == room, "room source")
@@ -65,73 +67,92 @@ assert(mirror:HasTag(Tag.Mirror) and mirror:GetAttribute(A.Face) == engine.front
 assert(water:HasTag(Tag.Water) and water:GetAttribute(A.Steam) and not water.CanCollide, "immersion")
 assert(lens:HasTag(Tag.Glow) and bulb:HasTag(Tag.Light), "lamp pair")
 
-local props = Mock.load(propsSrc, "Residence93Props", { Residence93Shared = { Names = N, Rules = Rules } })
-local shelfModel = Mock.new("Model")
-local body, hand = Mock.new("Model"), part()
-local frame = Mock.load("return CFrame.new", "Location", {})
-hand.CFrame = frame(2, 1, 0)
-local function portable(height: number, class: string?)
-	local original = Mock.new(class or "Part")
-	original.Parent = shelfModel
-	original.CFrame = frame(0, height, 0)
-	original.Clone = function()
-		local piece = Mock.new(class or "Part")
-		piece.ClearAllChildren = function() end
-		piece:AddTag(Tag.Device)
-		piece:SetAttribute(A.Kind, N.Device.Mic)
-		return piece
-	end
-	return original
-end
-for _, kind: N.Device in { N.Device.Mic, N.Device.Sleeve } :: { N.Device } do
-	local grip, collar, head = portable(0), portable(1), portable(2)
-	head.Transparency = 0.3
-	R.prop(grip, { collar, head })
-	local loan = Scope.new()
-	local welds = 0
-	local copy = props.attach(loan, body, hand, grip, kind, false, frame(0, 0, 0), function()
-		welds += 1
-	end)
-	assert(copy.Parent == body and #copy:GetChildren() == 2 and welds == 3, "complete portable assembly")
-	assert(copy:GetAttribute(A.Kind) == nil and not copy:HasTag(Tag.Device), "no duplicate controls")
-	assert(grip.Transparency == 1 and collar.Transparency == 1 and head.Transparency == 1, "empty rest while borrowed")
-	loan:clean()
-	assert(
-		copy.Parent == nil and grip.Transparency == 0 and collar.Transparency == 0 and head.Transparency == 0.3,
-		"return complete prop"
-	)
-end
-
-for _, angle in { 0, math.pi / 2, -math.pi / 2 } do
-	local cup, foot, trim = portable(0, "UnionOperation"), portable(-0.5), portable(0.5)
-	cup.CFrame = engine.turn(0, 0, angle)
-	R.prop(cup, { foot, trim })
-	local held = Scope.new()
-	local copy = props.attach(held, body, hand, cup, N.Device.Glass, false, frame(0, 0, 0), function() end)
-	assert(copy:IsA("UnionOperation") and #copy:GetChildren() == 2, "portable CSG setting")
-	local top = copy:GetChildren()[2]
-	assert(
-		math.abs(top.Position.Y - copy.Position.Y - 0.5) < 1e-5,
-		"keep trim above the bowl regardless of local up axis"
-	)
-	assert(cup.Transparency == 0 and foot.Transparency == 0 and trim.Transparency == 0, "glassware remains stocked")
-	held:clean()
-end
-
 local clock = 123
 Mock.workspace.GetServerTimeNow = function()
 	return clock
 end
 local circuits = Mock.load(circuitsSrc, "Residence93Circuits", {
 	Residence93Shared = { Rules = Rules, Names = N, Scope = Scope },
-	Residence93Hands = {
-		new = function()
-			return function()
-				error("unexpected hand call")
-			end
-		end,
-	},
 })
+-- Start the real server binding loop over saved pickup stamps beside a
+-- working turntable. No food, tool or prop provider exists in this fixture.
+local function startup()
+	local kit = Mock.kit(kitSrc)
+	local world = Mock.new("Folder")
+	world.Name, world.Parent = kit.WorldRoots.Dalbit, Mock.workspace
+	local root = Mock.new("Folder")
+	root.Name, root.Parent = kit.Residence.Root, world
+	local function fixture()
+		local p = part()
+		p.Parent = root
+		return p
+	end
+	local play, hub = fixture(), fixture()
+	R.device(play, hub, R.Device.Vinyl, N.Room.Listening)
+	local old = {}
+	for _, action in { "Glass", "Mix", "Mic", "Wagashi", "Sleeve" } do
+		local p = fixture()
+		local output = if action == "Glass" then p else fixture()
+		R.device(p, output, action, N.Room.Listening)
+		table.insert(old, output)
+	end
+	local signal = {
+		Connect = function()
+			return { Disconnect = function() end }
+		end,
+	}
+	world.ChildAdded, world.ChildRemoved = signal, signal
+	Mock.workspace.WaitForChild = Mock.workspace.FindFirstChild
+	local players = Mock.new("Players")
+	players.Parent, players.PlayerRemoving = Mock.game, signal
+	Mock.CollectionService.GetTagged = function(_, tag: string)
+		local results = {}
+		for _, item in root:GetDescendants() do
+			if item:HasTag(tag) then
+				table.insert(results, item)
+			end
+		end
+		return results
+	end
+	local setup = [[
+local hooks = require("./Hooks")
+script.Destroying = hooks
+local create = Instance.new
+local Instance = { new = function(class)
+	local p = create(class)
+	if p:IsA("ProximityPrompt") then p.Triggered = hooks end
+	return p
+end }
+local Vector2 = {new = function(x, y) return Vector3.new(x, y, 0) end}
+]]
+	Mock.load(setup .. serverSrc, "Residence93", {
+		Hooks = signal,
+		Residence93Circuits = circuits,
+		Residence93Shared = {
+			Kit = kit,
+			Rules = Rules,
+			Names = N,
+			Scope = Scope,
+			Limiter = require("../../services/ReplicatedStorage/DalbitShared/Limiter"),
+			Say = require("../../services/ReplicatedStorage/DalbitShared/SayOnce"),
+		},
+		Residence93Motion = {},
+		Residence93Seats = {
+			retained = function()
+				return {}
+			end,
+		},
+	})
+	local prompts = Mock.CollectionService:GetTagged(Tag.Prompt)
+	assert(
+		#prompts == 1 and prompts[1]:IsDescendantOf(play) and hub:GetAttribute(A.Active) == false,
+		"only the fixed turntable binds"
+	)
+	for _, p in old do
+		assert(p:GetAttribute(A.Active) == nil and p:GetAttribute(A.Volume) == nil, "decorations have no output state")
+	end
+end
+startup()
 local scope = Scope.new()
 local home = circuits.new(scope)
 local studio = N.Room.Listening
@@ -149,6 +170,8 @@ end
 local sing = output(screenA, N.Device.Karaoke, room)
 local stop = output(screenB, N.Device.Karaoke, room)
 local play = output(spindle, N.Device.Deck, studio)
+local platter = part()
+local vinyl = output(platter, N.Device.Vinyl, studio)
 local fader = part()
 R.track(spindle, 2)
 R.deck(fader, spindle, R.Deck.Fader, studio)
@@ -191,6 +214,10 @@ assert(screenA:GetAttribute(A.Start) == clock and screenB:GetAttribute(A.Start) 
 assert(screenB:GetAttribute(A.Active) and not spindle:GetAttribute(A.Active), "independent rooms")
 clock += 1
 play()
+vinyl()
+assert(platter:GetAttribute(A.Active) and spindle:GetAttribute(A.Active), "vinyl works independently")
+vinyl()
+assert(not platter:GetAttribute(A.Active) and spindle:GetAttribute(A.Active), "vinyl stops independently")
 local deckVolume = spindle:GetAttribute(A.Volume)
 volume()
 assert(master:GetAttribute(A.Volume) == screenA:GetAttribute(A.Volume), "ambient volume on wall key")

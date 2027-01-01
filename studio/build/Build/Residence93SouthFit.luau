@@ -379,7 +379,7 @@ function Fit.vent(parent: Instance, u: number, v: number, h: number)
 	end
 end
 
-function Fit.bins(parent: Instance, room: string, u: number, v: number, yaw: number, w: number, d: number, n: number)
+function Fit.bins(parent: Instance, u: number, v: number, yaw: number, w: number, d: number, n: number)
 	local m = N.model(parent, "RecordIsland")
 	local t = East.at(m, u, v, yaw)
 	t.panel("Inset", 0, 0, w - 0.14, d - 0.14, 0, 0.13, P.Fin)
@@ -396,7 +396,7 @@ function Fit.bins(parent: Instance, room: string, u: number, v: number, yaw: num
 		local tray = N.model(m, "RecordBin")
 		local slot = East.at(tray, x, y, yaw)
 		slot.panel("Lip", 0, (BOARD - d) / 2, bay - BOARD, BOARD, 0.66, 0.876, P.Fin)
-		-- Leave one pitch between the stack and the removable front sleeve.
+		-- Leave one pitch between the stack and the front sleeve.
 		local pitch = 0.036
 		local count = math.floor((d - 2 * BOARD) / pitch) - 1
 		for j = 1, count do
@@ -406,19 +406,17 @@ function Fit.bins(parent: Instance, room: string, u: number, v: number, yaw: num
 		local a, b = slot.point(0, d / 2 - 0.031)
 		local lipA, lipB = slot.point(0, d / 2 - 0.006)
 		N.tube(tray, "Keeper", lipA - 0.198, lipB, 0.68, lipA + 0.198, lipB, 0.68, 0.008, P.Brass, DECOR)
-		Fit.sleeve(tray, room, a, b, yaw, 0.66, if i % 2 == 0 then Fit.ink else P.CognacLeather)
+		Fit.sleeve(tray, a, b, yaw, 0.66, if i % 2 == 0 then Fit.ink else P.CognacLeather)
 	end
 end
 
-function Fit.sleeve(parent: Instance, room: string, u: number, v: number, yaw: number, base: number, colour: N.Finish)
+function Fit.sleeve(parent: Instance, u: number, v: number, yaw: number, base: number, colour: N.Finish)
 	local x, y = F.offset(u, v, yaw, 0, 0.016)
-	local jacket = N.boxAt(parent, "Sleeve", u, v, base + 0.18, 0.36, 0.032, 0.36, yaw, colour, DECOR)
+	N.boxAt(parent, "Sleeve", u, v, base + 0.18, 0.36, 0.032, 0.36, yaw, colour, DECOR)
 	local a, b = F.offset(u, v, yaw, 0, 0.026)
-	local disc = N.tube(parent, "DiscPrint", x, y, base + 0.18, a, b, base + 0.18, 0.138, P.Lacquer, DECOR)
+	N.tube(parent, "DiscPrint", x, y, base + 0.18, a, b, base + 0.18, 0.138, P.Lacquer, DECOR)
 	x, y = F.offset(u, v, yaw, 0, 0.031)
-	local label = N.tube(parent, "Label", a, b, base + 0.18, x, y, base + 0.18, 0.057, P.Oak, DECOR)
-	R.device(label, jacket, R.Device.Sleeve, room)
-	R.prop(jacket, { disc, label })
+	N.tube(parent, "Label", a, b, base + 0.18, x, y, base + 0.18, 0.057, P.Oak, DECOR)
 end
 
 -- A bank of separate pull-outs with usable interiors. The drawer and its
