@@ -1,8 +1,8 @@
 --!strict
 -- Atomic residence doors have anchored leaves. One client scan
 -- considers every streamed player, including the local avatar immediately.
--- Only moving portals render. Private doors receive the signed time of
--- an intentional stroke. Shared openings respond directly to approach.
+-- Only moving portals render. Private doors receive each intentional
+-- stroke by signal. Shared openings respond directly to approach.
 -- The local listener's wake range also prepares that portal's 3D effects.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -15,7 +15,7 @@ local Scope = require("./Scope")
 type Leaf = { model: Model, closed: CFrame, shift: Vector3 }
 type Portal = {
 	manual: Model?,
-	command: number?,
+	connection: RBXScriptConnection?,
 	sensor: BasePart,
 	frame: CFrame,
 	halfWidth: number,
@@ -192,13 +192,7 @@ local function scan()
 		elseif p.audio == nil then
 			p.audio = Audio.new(p.sensor, #p.leaves, p.tracks, now, say)
 		end
-		if p.manual ~= nil then
-			local command = p.manual:GetAttribute(Door.Command)
-			if type(command) == "number" and p.command ~= command then
-				p.command = command
-				Door.follow(p.state, command, workspace:GetServerTimeNow(), now)
-			end
-		else
+		if p.manual == nil then
 			Door.step(p.state, now, eta)
 		end
 		update(p, now, if listener then positions[listener] else nil)
@@ -219,6 +213,25 @@ local function stopScan()
 	end
 end
 
+local function wake()
+	stopScan()
+	timer = task.defer(scan)
+end
+
+local function follow(p: Portal, model: Model)
+	local function receive()
+		local command = model:GetAttribute(Door.Command)
+		if type(command) == "string" then
+			Door.follow(p.state, command, workspace:GetServerTimeNow(), os.clock(), p.last)
+		end
+	end
+	receive()
+	p.connection = model:GetAttributeChangedSignal(Door.Command):Connect(function()
+		receive()
+		wake()
+	end)
+end
+
 local function add(inst: Instance)
 	if not inst:IsA("Model") or not inst:IsDescendantOf(workspace) or portals[inst] ~= nil then
 		return
@@ -230,13 +243,18 @@ local function add(inst: Instance)
 	end
 	portals[inst] = p
 	boundsDirty = true
-	stopScan()
-	timer = task.defer(scan)
+	if p.manual ~= nil then
+		follow(p, inst)
+	end
+	wake()
 end
 
 local function remove(inst: Instance)
 	local p = portals[inst]
 	if p ~= nil then
+		if p.connection ~= nil then
+			p.connection:Disconnect()
+		end
 		portals[inst] = nil
 		boundsDirty = true
 		moving[p] = nil

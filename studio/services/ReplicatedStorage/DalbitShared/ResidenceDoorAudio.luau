@@ -8,14 +8,24 @@ local Privacy = require("./ResidencePrivacyAudio")
 local Scope = require("./Scope")
 local SayOnce = require("./SayOnce")
 local SOUND, AUDIO = Kit.Sound, Kit.Audio
-local ROLL = SOUND.Doors
+local DOORS = SOUND.Doors
+-- Keep the approach and a following camera in the direct field. Fade
+-- linearly from there to the same outer limit as the other house doors.
+local ROLL = table.freeze({
+	mode = Enum.DistanceAttenuationMode.Linear,
+	near = 16, -- studs to a third-person listener behind the approaching player
+	far = DOORS.far,
+})
 
 -- Pitch and level relative to the recordings. Keep the latch short on
 -- domestic pockets. The thick corridor pair seats with a deeper thud.
-local LIGHT = table.freeze({ pitch = 1.8, gain = 0.35, catch = ROLL.Flush.open })
-local PAIR = table.freeze({ pitch = 1.25, gain = 0.55, catch = ROLL.Flush.open })
-local STACK = table.freeze({ pitch = 1.5, gain = 0.65, catch = ROLL.Flush.open })
-local HEAVY = table.freeze({ pitch = 0.8, gain = 0.8, catch = ROLL.Flush.close })
+local LIGHT = table.freeze({ pitch = 1.8, gain = 0.35, catch = DOORS.Flush.open })
+local PAIR = table.freeze({ pitch = 1.25, gain = 0.55, catch = DOORS.Flush.open })
+local STACK = table.freeze({ pitch = 1.5, gain = 0.65, catch = DOORS.Flush.open })
+local HEAVY = table.freeze({ pitch = 0.8, gain = 0.8, catch = DOORS.Flush.close })
+-- Foreground gain only for the direct path. The short latch needs
+-- more attack than the sustained motor over the room tone.
+local MOTOR_GAIN, CATCH_GAIN = 4, 6
 local CATCH = NumberRange.new(0, 0.3) -- just the attack, in recording seconds
 local OPEN_CATCH, SHUT_CATCH = 0.18, 0.32 -- pocket cushion versus meeting stiles
 local RETURN_PITCH = math.sqrt(Door.Open / Door.Close) -- slower return under load
@@ -67,11 +77,14 @@ function Audio.new(sensor: BasePart, count: number, tracks: number, now: number,
 	AUDIO.wire(filter, catch, filter)
 	AUDIO.wire(emitter, filter, emitter)
 	local readyBy = now + SOUND.Sync.loadTimeout
-	local transmission = 1
+	local drive, stop = level, impact
 	local function sample(listener: Vector3, fraction: number, active: boolean)
 		Privacy.portal(sensor, fraction)
 		if active then
-			transmission = Privacy.gain(listener, sensor.Position, sensor)
+			local transmission = Privacy.gain(listener, sensor.Position, sensor)
+			local open = Privacy.openness(transmission)
+			drive = level * transmission * (1 + open * (MOTOR_GAIN - 1))
+			stop = impact * transmission * (1 + open * (CATCH_GAIN - 1))
 			filter.Frequency = Privacy.frequency(transmission)
 		end
 	end
@@ -83,7 +96,7 @@ function Audio.new(sensor: BasePart, count: number, tracks: number, now: number,
 				moving = false
 				motor:Stop()
 				if ready(catch, clock >= readyBy, say) then
-					catch.Volume = transmission * impact * (if target == 1 then OPEN_CATCH else SHUT_CATCH)
+					catch.Volume = stop * (if target == 1 then OPEN_CATCH else SHUT_CATCH)
 					catch.TimePosition = 0
 					catch:Play()
 				end
@@ -98,7 +111,7 @@ function Audio.new(sensor: BasePart, count: number, tracks: number, now: number,
 		-- the displayed extension, including a partially reopened stack.
 		local ramp = math.min(1, fraction / RAMP, (1 - fraction) / RAMP)
 		local ripple = if tracks > 1 then ROLLER_DIP * math.cos(math.pi * tracks * fraction) ^ 2 else 0
-		motor.Volume = transmission * level * ramp * (1 - ripple)
+		motor.Volume = drive * ramp * (1 - ripple)
 		motor.PlaybackSpeed = profile.pitch * (if target == 1 then 1 else RETURN_PITCH)
 		if not motor.IsPlaying and ready(motor, clock >= readyBy, say) then
 			motor.TimePosition = motor.TimeLength / 2

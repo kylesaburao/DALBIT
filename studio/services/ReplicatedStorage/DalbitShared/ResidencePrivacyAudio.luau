@@ -7,6 +7,7 @@ local Kit = require("./Kit")
 local Tower = require("./TowerSound")
 local Upper = require("./Residence93StructurePlan")
 local Muffle = Kit.Sound.Muffle
+local READING_Y = Kit.Residence.GroundY + Upper.level / Kit.DataCentre.MetresPerStud
 local FULL, THROUGH = Muffle.Inside.frequency, Muffle.Open.frequency
 local CLOSED = 0.08 -- fraction of the unobstructed level behind a partition
 local STUDY = 0.04 -- library upper room retains only a trace of service sound
@@ -36,10 +37,18 @@ end
 
 local function doorway(listener: Vector3, source: Vector3, own: BasePart?): number
 	local gain = 1
-	if (listener.Y - Kit.Residence.GroundY) * Kit.DataCentre.MetresPerStud >= Upper.level then
+	if listener.Y >= READING_Y then
 		local u, v = Tower.residence(listener)
 		if u ~= nil and v ~= nil and Upper.inReading(u, v) then
 			gain = STUDY
+			-- Keep the nearby study door audible from its inside prompt.
+			-- Return to the quiet room mix beyond the approach.
+			if own ~= nil and portals[own] ~= nil and source.Y >= READING_Y then
+				local distance = (source - listener).Magnitude
+				-- The private OPEN prompt uses this reach from either side.
+				local near = math.clamp(2 - distance / Kit.Seats.Distance, 0, 1)
+				gain += (1 - STUDY) * near
+			end
 		end
 	end
 	for sensor, fraction in portals do
@@ -48,6 +57,18 @@ local function doorway(listener: Vector3, source: Vector3, own: BasePart?): numb
 		end
 	end
 	return gain
+end
+
+-- A private core becomes solid as it seats. Only the sounding portal's
+-- own leaf cores are exempt, including neither jambs nor adjacent doors.
+local function selfHit(own: BasePart?, hit: Instance): boolean
+	local leaf = hit.Parent
+	return own ~= nil
+		and portals[own] ~= nil
+		and leaf ~= nil
+		and leaf.Parent == own.Parent
+		and leaf:IsA("Model")
+		and leaf.PrimaryPart == hit
 end
 
 local function gain(listener: Vector3, source: Vector3, own: BasePart?): number
@@ -60,16 +81,19 @@ local function gain(listener: Vector3, source: Vector3, own: BasePart?): number
 	local fraction = doorway(listener, source, own)
 	if root then
 		local hit = workspace:Raycast(listener, source - listener, rays)
-		if hit and hit.Instance ~= own then
+		if hit and hit.Instance ~= own and not selfHit(own, hit.Instance) then
 			return math.min(fraction, CLOSED)
 		end
 	end
 	return fraction
 end
 
+local function openness(transmission: number): number
+	return math.clamp((transmission - CLOSED) / (1 - CLOSED), 0, 1)
+end
+
 local function frequency(transmission: number): number
-	local amount = math.clamp((transmission - CLOSED) / (1 - CLOSED), 0, 1)
-	return THROUGH * (FULL / THROUGH) ^ amount
+	return THROUGH * (FULL / THROUGH) ^ openness(transmission)
 end
 
 local function filter(parent: Instance): AudioFilter
@@ -84,6 +108,7 @@ return table.freeze({
 	portal = portal,
 	doorway = doorway,
 	gain = gain,
+	openness = openness,
 	frequency = frequency,
 	filter = filter,
 	closed = CLOSED,

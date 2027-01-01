@@ -103,3 +103,68 @@ local clear = reverse + Door.Open + Door.Hold
 Door.step(s, clear, nil)
 settled(s, clear + Door.Close, 0)
 print("PASS residence door occupied arrival, overlapping holds, independent doors, reversal and full return")
+
+local function manualStroke(state: Door.State, normal: number)
+	local start, finish = state.start, state.finish
+	local slice = state.ramp / 3
+	assert(slice > 0 and finish > start + normal, "missing soft ends")
+	local function distance(a: number, b: number): number
+		return math.abs(Door.pose(state, b) - Door.pose(state, a))
+	end
+	local first = distance(start, start + slice)
+	local secondStep = distance(start + slice, start + 2 * slice)
+	local cruise = distance((start + finish - slice) / 2, (start + finish + slice) / 2)
+	local penultimate = distance(finish - 2 * slice, finish - slice)
+	local last = distance(finish - slice, finish)
+	assert(first > 0 and first < secondStep and secondStep < cruise, "manual start at speed")
+	assert(last > 0 and last < penultimate and penultimate < cruise, "manual hard stop")
+	assert(math.abs(cruise - slice / normal) < 1e-8, "changed cruise speed")
+	settled(state, finish, state.target)
+end
+
+local manual = Door.new()
+local epoch = 1000
+Door.manual(manual, epoch, true)
+manualStroke(manual, Door.Open)
+local shutting = epoch + Door.Hold
+Door.manual(manual, shutting, false)
+manualStroke(manual, Door.Close)
+local delayed = Door.new()
+-- Simulated packet delays include a congested connection and a fully
+-- expired command. Sample one rendered step at each end of a live close.
+for _, lag in { Door.Scan / 2, 0.2, 0.15, Door.Close / 2, Door.Hold } do
+	Door.follow(delayed, Door.command(manual), shutting + lag, 0, 1)
+	assert(delayed.finish <= manual.finish - shutting - lag + 1e-8, "visual close behind solid cores")
+	settled(delayed, manual.finish - shutting - lag + 1e-8, 0)
+	if delayed.finish > 0 then
+		local first = Door.pose(delayed, 0)
+		assert(first == 1, `close delayed {lag}s jumped to {first}`)
+		local frame = 1 / 60
+		local nextStep = Door.pose(delayed, frame)
+		local lastStep = Door.pose(delayed, delayed.finish - frame)
+		assert(first - nextStep < nextStep - Door.pose(delayed, 2 * frame), "delayed close hard start")
+		assert(lastStep < Door.pose(delayed, delayed.finish - 2 * frame) - lastStep, "delayed close hard stop")
+	end
+end
+print("PASS private acceleration, constant cruise, soft stops and closing deadline")
+
+for _, elapsed in { Door.Scan / 2, Door.Close / 2, manual.finish - shutting - Door.Scan / 2 } do
+	local state = table.clone(manual)
+	local time = shutting + elapsed
+	local closedTo = Door.pose(state, time)
+	Door.manual(state, time, true)
+	assert(Door.pose(state, time) == closedTo, "obstruction reversal jumped")
+	local arriving = Door.new()
+	for _, part in { 0, 0.25, 0.5, 0.75, 1 } do
+		local when = time + part * (state.finish - time)
+		local fraction = Door.pose(state, when)
+		Door.follow(arriving, Door.command(state), when, 0)
+		assert(math.abs(fraction - Door.pose(arriving, 0)) < 1e-8, "late observer missed reversal")
+		assert(fraction >= closedTo and fraction <= 1, "continued closing across a player")
+	end
+	local lag = math.min(state.finish - time, Door.Scan) / 2
+	Door.follow(delayed, Door.command(state), time + lag, time, closedTo)
+	assert(Door.pose(delayed, time) == closedTo, "live reversal skipped the displayed pose")
+	settled(delayed, time + Door.Hold, 1)
+end
+print("PASS early, mid and late private reversals, delayed observer and no overshoot")

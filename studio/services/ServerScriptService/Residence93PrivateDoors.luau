@@ -35,10 +35,10 @@ local function solid(p: Passage, closed: boolean)
 	end
 end
 
-local function advance(p: Passage, now: number, contact: number?)
+local function advance(p: Passage, now: number, requested: boolean)
 	local state = p.state
 	local previous = state.target
-	Door.step(state, now, contact)
+	Door.manual(state, now, requested)
 	if previous ~= state.target then
 		p.model:SetAttribute(Door.Command, Door.command(state))
 		p.prompt.Enabled = state.target == 0
@@ -79,7 +79,7 @@ local function bind(root: Instance, scope: Shared.Lifetime, check: Shared.Measur
 		timer = nil
 		local now, players = workspace:GetServerTimeNow(), Players:GetPlayers()
 		for p in active do
-			advance(p, now, if occupied(p.sensor, players) then 0 else nil)
+			advance(p, now, occupied(p.sensor, players))
 			if p.state.target == 0 and now >= p.state.finish then
 				solid(p, true)
 				active[p] = nil
@@ -106,7 +106,7 @@ local function bind(root: Instance, scope: Shared.Lifetime, check: Shared.Measur
 				return
 			end
 			solid(p, false)
-			advance(p, workspace:GetServerTimeNow(), Door.Open + Door.Hold)
+			advance(p, workspace:GetServerTimeNow(), true)
 			active[p] = true
 			if timer == nil then
 				timer = task.delay(Door.Scan, scan)

@@ -44,6 +44,7 @@ Door.Private = table.freeze(private)
 
 local BODY = 1.5 -- root to leading edge in studs
 local LEAD = Door.Open + 2 * Door.Scan -- allow a whole scan and scheduling jitter
+local RAMP = 1 / 4 -- seconds at each end per second of full-speed travel
 
 -- Used only while completing a requested passage, never to initiate one.
 function Door.occupied(width: number, height: number, x: number, y: number, z: number): boolean
@@ -54,12 +55,13 @@ export type State = {
 	from: number,
 	start: number,
 	finish: number,
+	ramp: number,
 	target: number,
 	holdUntil: number,
 }
 
 function Door.new(): State
-	return { from = 0, start = 0, finish = 0, target = 0, holdUntil = 0 }
+	return { from = 0, start = 0, finish = 0, ramp = 0, target = 0, holdUntil = 0 }
 end
 
 -- Seconds available to clear the entire opening. A stopped or departing
@@ -95,44 +97,92 @@ end
 local function phase(state: State, now: number): number
 	if now >= state.finish then
 		return state.target
+	elseif now <= state.start then
+		return state.from
 	end
-	return state.from + (state.target - state.from) * ((now - state.start) / (state.finish - state.start))
+	local elapsed, left = now - state.start, state.finish - now
+	local ramp = state.ramp
+	-- Integrate a linear speed ramp at each end. A zero ramp is the
+	-- automatic approach stroke, at constant speed all the way through.
+	local speed = (state.target - state.from) / (state.finish - state.start - ramp)
+	if elapsed < ramp then
+		return state.from + speed * elapsed * elapsed / (2 * ramp)
+	elseif left < ramp then
+		return state.target - speed * left * left / (2 * ramp)
+	end
+	return state.from + speed * (elapsed - ramp / 2)
 end
 
--- Contact starts or holds the stroke. A reversal covers just the remaining
--- travel at the same rate, even for a player already inside the opening.
-function Door.step(state: State, now: number, contact: number?)
-	if contact ~= nil then
+local function stroke(state: State, start: number, from: number, target: number, soft: number)
+	local normal = if target == 1 then Door.Open else Door.Close
+	local travel, ramp = normal * math.abs(target - from), normal * soft
+	-- A short reopening has no cruise. Reduce peak speed so acceleration
+	-- stays the same even if the leaf only just started closing.
+	if travel < ramp then
+		ramp = math.sqrt(ramp * travel)
+		travel = ramp
+	end
+	state.from = from
+	state.start = start
+	state.finish = start + (travel + ramp)
+	state.ramp = ramp
+	state.target = target
+end
+
+local function advance(state: State, now: number, contact: boolean, soft: number)
+	if contact then
 		state.holdUntil = now + Door.Hold
 	end
 	local target = if now < state.holdUntil then 1 else 0
-	if target == state.target then
-		return
+	if target ~= state.target then
+		stroke(state, now, phase(state, now), target, soft)
 	end
-	local from = phase(state, now)
-	local duration = if target == 1 then (1 - from) * Door.Open else from * Door.Close
-	state.from = from
-	state.start = now
-	state.finish = now + duration
-	state.target = target
+end
+
+function Door.step(state: State, now: number, contact: number?)
+	advance(state, now, contact ~= nil, 0)
+end
+
+-- A validated request starts a private cycle. Only an occupied threshold
+-- or another request can renew it or reopen a closing leaf.
+function Door.manual(state: State, now: number, requested: boolean)
+	advance(state, now, requested, RAMP)
 end
 
 function Door.pose(state: State, now: number): (number, boolean)
 	return phase(state, now), now < state.finish
 end
 
--- A signed start time describes the entire straight stroke, even after
--- reversing partway. A late subscriber seeks it on the local render clock.
-function Door.command(state: State): number
-	return if state.target == 1 then state.finish - Door.Open else Door.Close - state.finish
+-- Send the signed start time and actual origin together. A late observer
+-- can seek even a shortened reversal without having seen its predecessor.
+function Door.command(state: State): string
+	local signed = if state.target == 1 then state.start else -state.start
+	return `{signed} {state.from}`
 end
 
-function Door.follow(state: State, command: number, server: number, now: number)
-	local opening = command > 0
-	state.target = if opening then 1 else 0
-	state.from = 1 - state.target
-	state.start = now - math.max(0, server - math.abs(command))
-	state.finish = state.start + (if opening then Door.Open else Door.Close)
+function Door.follow(state: State, command: string, server: number, now: number, displayed: number?)
+	local time, origin = string.match(command, "^(%S+) (%S+)$")
+	local signed, from = assert(tonumber(time)), assert(tonumber(origin))
+	local target = if signed > 0 then 1 else 0
+	local age = math.max(0, server - math.abs(signed))
+	stroke(state, now - age, from, target, RAMP)
+	if displayed ~= nil and now < state.finish then
+		-- A live command starts at the pose on screen, including on a
+		-- safety reversal. Absorb network delay in the ramps, keeping
+		-- cruise speed and at least half the normal soft start.
+		local deadline = state.finish
+		stroke(state, now, displayed, target, RAMP)
+		local shorten = math.clamp(state.finish - deadline, 0, state.ramp / 2)
+		state.ramp -= shorten
+		state.finish -= shorten
+		-- The core becomes solid at the server deadline. When even the
+		-- shorter ramps cannot fit at cruise speed, compress the entire
+		-- live close into the remaining time without skipping either ramp.
+		if target == 0 and state.finish > deadline then
+			state.ramp *= (deadline - now) / (state.finish - now)
+			state.finish = deadline
+		end
+	end
 end
 
 return table.freeze(Door)

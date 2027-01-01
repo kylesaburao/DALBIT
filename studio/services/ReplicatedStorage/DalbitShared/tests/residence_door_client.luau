@@ -7,10 +7,22 @@ local kitSource, privacySource, audioSource, source = ...
 local Mock = require("../../../../context/tests/seoul_mock")
 local Kit = Mock.kit(kitSource)
 local Door = require("../ResidenceDoor")
+local Upper = require("../Residence93StructurePlan")
 local Scope = require("../Scope")
 local SayOnce = require("../SayOnce")
 local axes = Mock.load("return {cf=CFrame.new, v=Vector3.new}", "Axes", {})
 local cf, v = axes.cf, axes.v
+local scale = Kit.DataCentre.MetresPerStud
+local privacy = Mock.load(privacySource, "ResidencePrivacyAudio", {
+	Kit = Kit,
+	TowerSound = {
+		-- The upper fixture is centred on the reading entrance.
+		residence = function(point: Vector3)
+			return point.X * scale, Upper.reading.v + point.Z * scale
+		end,
+	},
+	Residence93StructurePlan = Upper,
+})
 
 local function signal()
 	local listener: ((...unknown) -> ())? = nil
@@ -122,15 +134,7 @@ Mock.load(prelude .. source, "ResidenceDoorClient", {
 	Scope = Scope,
 	SayOnce = SayOnce,
 	ResidenceDoorAudio = Mock.load(audioSource, "ResidenceDoorAudio", {
-		ResidencePrivacyAudio = Mock.load(privacySource, "ResidencePrivacyAudio", {
-			Kit = Kit,
-			TowerSound = {
-				residence = function()
-					return nil, nil
-				end,
-			},
-			Residence93StructurePlan = require("../Residence93StructurePlan"),
-		}),
+		ResidencePrivacyAudio = privacy,
 		ResidenceDoor = Door,
 		Kit = Kit,
 		Scope = Scope,
@@ -236,6 +240,7 @@ local function channel(model: any)
 	local catch = assert(sensor:FindFirstChild("PocketCatch"))
 	assert(#sensor:GetChildren() == 3 and #emitter:GetChildren() == 2, "one spatial motor and catch per portal")
 	assert(emitter.DistanceAttenuationBounds.Max == Kit.Sound.Doors.far, "lost door attenuation")
+	assert(emitter.DistanceAttenuationBounds.Min > Kit.Seats.Distance, "no camera clearance at the prompt")
 	assert(catch.PlaybackRegion.Max > 0, "missing catch transient")
 	local connected = {}
 	local output = assert(emitter:FindFirstChild("Wire"), "missing spatial path")
@@ -245,6 +250,7 @@ local function channel(model: any)
 		connected[wire.SourceInstance] = true
 	end
 	for _, node in { motor, catch } do
+		node.nominal = node.Volume
 		assert(connected[node], "disconnected door effect")
 		for key, asset in Kit.Sound.Assets do
 			if node.Asset == "rbxassetid://" .. asset.id then
@@ -263,6 +269,9 @@ rendered.fire()
 local stackPeak = telescoping.motor.Volume
 local pairLevel = paired.motor.Volume
 local openPitch = paired.motor.PlaybackSpeed
+for _, out in outputs do
+	assert(out.motor.Volume > out.motor.nominal, "foreground motor below the bare cabin recording")
+end
 assert(light.motor.PlaybackSpeed > openPitch and corridor.motor.PlaybackSpeed < openPitch, "mechanism pitch")
 assert(light.motor.Volume < pairLevel and corridor.motor.Volume > pairLevel, "mechanism weight")
 assert(corridor.catch.Asset ~= paired.catch.Asset, "heavy end stops")
@@ -277,6 +286,7 @@ rendered.fire()
 scan(Door.Scan, 1, #group, listener)
 assert(rendered.idle(), "open hold")
 local cushion = paired.catch.Volume
+assert(light.catch.Volume < cushion and corridor.catch.Volume > cushion, "catch weight")
 for _, out in outputs do
 	assert(not out.motor.IsPlaying and out.catch.Plays == 1, "one open stop")
 end
@@ -294,7 +304,7 @@ now += Door.Close / 3
 rendered.fire()
 assert(onScan > 0 and onScan == probes, "door raycasts on render")
 assert(
-	paired.filter.Frequency == Kit.Sound.Muffle.Open.frequency and paired.motor.Volume < pairLevel,
+	paired.filter.Frequency == Kit.Sound.Muffle.Open.frequency and paired.motor.Volume < pairLevel * privacy.closed,
 	"audible through wall"
 )
 world:Destroy()
@@ -334,11 +344,15 @@ for _, model in { lower, pair, stack } do
 end
 print("PASS no stale door audio after late load, stream-out or local listener exit")
 
--- The private aperture ignores even an occupant until the shared prompt
--- issues a stroke. Delayed replication and a mid-close reversal use the
--- server phase, including when a portal streams in already open.
+-- A private portal ignores even an occupant until the server command.
+-- Live changes wake without a scan's delay. Streamed poses seek the clock.
 local private, slab = portal(0, halfWidth)
 private.Name = "UpperReading"
+local changed = signal()
+private.GetAttributeChangedSignal = function(_, key)
+	assert(key == Door.Command, "wrong door signal")
+	return changed
+end
 local epoch = 1000
 Mock.workspace.GetServerTimeNow = function()
 	return epoch + now
@@ -347,26 +361,78 @@ added.fire(private)
 scan(Door.Scan, 1, 1, walker)
 scan(Door.Scan, 1, 1, player(0, -Door.Depth, Door.Depth / Door.Open))
 assert(rendered.idle() and slab.WorldPivot.Position.X == 0, "automatic private opening")
-local function command(t: number, expected: number)
-	private:SetAttribute(Door.Command, t)
+local server = Door.new()
+local function command(requested: boolean, lag: number)
+	Door.manual(server, epoch + now - lag, requested)
+	private:SetAttribute(Door.Command, Door.command(server))
+	changed.fire()
+	assert(delayTime == 0, "waited for proximity to receive a private command")
 	scan(Door.Scan, 1, 1, walker)
-	assert(math.abs(slab.WorldPivot.Position.X - expected * halfWidth) <= Kit.Detail.JOINT_TOL, "private phase")
 end
-command(epoch + now + Door.Scan - Door.Open / 2, 0.5)
-now += Door.Open
+command(true, Door.Scan / 2)
+assert(slab.WorldPivot.Position.X == 0, "late packet jumped the first frame")
+now += Door.Scan / 2
+rendered.fire()
+assert(slab.WorldPivot.Position.X > 0 and slab.WorldPivot.Position.X < halfWidth * Door.Scan / (2 * Door.Open), "start")
+now += Door.Hold
 rendered.fire()
 assert(slab.WorldPivot.Position.X == halfWidth and rendered.idle(), "private opening")
 removed.fire(private)
+assert(changed.idle(), "orphan command subscription")
 added.fire(private)
 scan(Door.Scan, 1, 1, walker)
 assert(slab.WorldPivot.Position.X == halfWidth and rendered.idle(), "stream-in lost completed stroke")
-command(-(epoch + now + Door.Scan - Door.Close / 2), 0.5)
-command(epoch + now + Door.Scan - Door.Open / 2, 0.5)
-command(-(epoch + now - Door.Close), 0)
+command(false, 0)
+removed.fire(private)
+now += (server.finish - server.start) / 2
+added.fire(private)
+scan(Door.Scan, 1, 1, walker)
+local midway = slab.WorldPivot.Position.X
+assert(math.abs(midway - halfWidth / 2) <= Kit.Detail.JOINT_TOL, "late private closure")
+command(true, 0)
+assert(slab.WorldPivot.Position.X == midway, "jump at live reversal")
+now += Door.Hold + Door.Scan
 rendered.fire()
-assert(rendered.idle(), "held private door without server request")
+assert(slab.WorldPivot.Position.X == halfWidth and rendered.idle(), "reversal did not reopen")
+command(false, 0)
+now += Door.Hold
+rendered.fire()
+assert(slab.WorldPivot.Position.X == 0 and rendered.idle(), "held private door without server request")
 removed.fire(private)
 print("PASS manual private opening, obstruction reversal, seeking and no approach override")
+
+-- A closed private leaf may be the first ray hit at the latch. Its own
+-- sensor must remain audible on both sides, even in the upper study.
+local floor = Kit.Residence.GroundY + Upper.level / scale
+local y = floor + Upper.reading.height / (2 * scale)
+local apartment = Kit.folder(Kit.folder(Mock.workspace, Kit.WorldRoots.Dalbit), Kit.Residence.Root)
+local reading, leaf = portal(y, halfWidth, nil, apartment)
+local sensor = reading.PrimaryPart
+local core = leaf.PrimaryPart
+core.Parent = leaf
+local obstruction = core
+Mock.workspace.Raycast = function()
+	return { Instance = obstruction }
+end
+privacy.portal(sensor, 0)
+local reach = Kit.Seats.Distance
+local function hear(distance: number)
+	return privacy.gain(v(0, y, distance), sensor.Position, sensor)
+end
+assert(hear(reach) == 1 and hear(-reach) == 1, "door muffled by own core or reading room")
+local wallDistance = (Upper.decks.library[4] - Upper.reading.v) / scale
+local atEdge = hear((reach + wallDistance) / 2)
+assert(privacy.closed < atEdge and atEdge < 1, "abrupt gain drop after leaving prompt range")
+local inside = v(0, y, reach)
+assert(privacy.gain(inside, sensor.Position, nil) < privacy.closed, "study now hears other service sounds")
+obstruction = apartment
+assert(hear(reach) == privacy.closed and hear(-reach) == privacy.closed, "ignored separate partition")
+obstruction = Mock.new("Part")
+obstruction.Parent = reading
+assert(hear(reach) == privacy.closed, "ignored fixed wall beside the door")
+privacy.portal(sensor, nil)
+apartment.Parent:Destroy()
+print("PASS both approaches at the upper study, solid catch, study hush and separate wall isolation")
 
 added.fire(upper)
 players.LocalPlayer = player(upperY, Door.Depth)
