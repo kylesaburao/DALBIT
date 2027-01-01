@@ -112,3 +112,55 @@ for i, a in Plan.ring do
 end
 assert(math.round(length * 10) == 2518, "wrong circulation length")
 print("PASS residence93 ring", length, "m", clearance * 2, "m minimum")
+
+type Bounds = { u: number, v: number, x: number, y: number, name: string }
+local boxes: { Bounds } = {}
+for _, w in Plan.walls do
+	if w.base > 0 then
+		continue
+	end
+	local a, b = w.at - w.depth / 2, w.at + w.depth / 2
+	local box = if w.alongV
+		then { u = a, v = w.lo, x = b, y = w.hi, name = w.name }
+		else { u = w.lo, v = a, x = w.hi, y = b, name = w.name }
+	table.insert(boxes, box)
+end
+table.sort(boxes, function(a, b)
+	return a.u < b.u
+end)
+for i, box in boxes do
+	for j = i + 1, #boxes do
+		local other = boxes[j]
+		if other.u >= box.x - tol then
+			break
+		end
+		assert(math.min(other.y, box.y) - math.max(other.v, box.v) <= tol, box.name .. " overlaps " .. other.name)
+	end
+end
+
+-- The gallery axes continue from the four retained hall portals to their
+-- destinations. The west end frames the plant doors, the south end the art.
+local r = Plan.rooms
+for _, a in
+	{
+		{ { -24, 0 }, { r.Plant.u1 + Plan.typical / 2 + 3, 0 } },
+		{ { 24, 0 }, { Plan.faceU, 0 } },
+		{ { 0, 18 }, { 0, r.Library.v1 } },
+		{ { 0, -18 }, { 0, r.Bar.v1 + Plan.typical / 2 + 3 } },
+	}
+do
+	for _, w in Plan.walls do
+		if w.base > 0 then
+			continue
+		end
+		assert(gapAlong(w, a[1], a[2]) >= 3 - tol, w.name .. " closes gallery")
+	end
+end
+assert(used.FernStudy.leaves == 1 and used.FernStudy.side == 1 and used.FernStudy.glazed, "fern study glass pocket")
+assert(used.Piano.leaves == 0 and used.Lounge.leaves == 2 and used.Records.side == -1, "bar lobby")
+assert(used.Concealed.concealed and used.Concealed.side == 1 and used.Listening.leaves == 2, "acoustic vestibule")
+assert(used.UpperReading.glazed and used.UpperReading.leaves == 2, "library enclosure")
+for _, d in { used.Spa, used.Breakfast, used.Salon, used.Dining, used.Dinner } do
+	assert(d.leaves == 4 and d.side == 0, d.name .. " telescope")
+end
+print("PASS residence93 wall contacts, 6m gallery bands and threshold classes")

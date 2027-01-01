@@ -1,0 +1,232 @@
+--!strict
+-- Fixed partitions. The centre of each opening, including both runs of a
+-- telescoping stack, stays empty behind the two pocket cheeks. All lining,
+-- channel and joint dimensions are contained within the scheduled depth.
+local N = require("./ResidenceNative")
+local Plan = require("./Residence93Plan")
+local Doors = require("./ResidenceDoorsPlan")
+local Floor = require("./ResidenceFloorsPlan")
+local K, P, M = N.Kit, N.P, N.MetresPerStud
+type Wall = Plan.Wall
+type Door = Plan.Door
+local trim = K.Detail.BRASS_LINE_D * M
+local shadow = K.Detail.PANELLING_REVEAL * M
+local base = K.Detail.SKIRTING_H * M
+local both = table.freeze({ -1, 1 })
+local channel = K.Detail.BRASS_LINE * M
+local tolerance = K.Detail.JOINT_TOL * M
+local clear = K.SeoulTowers.Finish.TowerClearGlass
+local stock: { [string]: N.Finish } = table.freeze({
+	Oak = P.OatmealLinen,
+	Walnut = P.Walnut,
+	Stone = P.Stone,
+	Acoustic = P.CharcoalWool,
+	Glass = clear,
+	Slatted = P.Fin,
+})
+local names = table.freeze({
+	kick = "Plinth",
+	shadow = "Shadow",
+	reveal = "Stringing",
+	lining = "Lining",
+	head = "Header",
+	beam = "Transom",
+	glazing = "LowIron",
+	cheek = "Cheek",
+	track = "Track",
+	seam = "Reed",
+	backing = "Backing",
+	skin = "Absorber",
+})
+local glass, felt, slatted = "Glass", "Acoustic", "Slatted"
+local function uv(w: Wall, x: number, y: number): (number, number)
+	return if w.alongV then w.at - y else x, if w.alongV then x else w.at + y
+end
+
+-- An abutment vector follows the adjacent face at the chamfer. Shorten
+-- each course by the same slope so that every exposed end is mitred.
+local function abut(w: Wall, slope: number): { abut: number, across: { number } }?
+	if slope == 0 then
+		return nil
+	end
+	local a, b = N.xyz(0, 0, 0)
+	local c, d = N.xyz(if w.alongV then 1 else slope, if w.alongV then slope else 1, 0)
+	return { abut = 0, across = { c - a, d - b, 0 } }
+end
+local function member(
+	parent: Instance,
+	w: Wall,
+	name: string,
+	lo: number,
+	hi: number,
+	z0: number,
+	z1: number,
+	offset: number,
+	depth: number,
+	finish: N.Finish
+)
+	local start = if lo == w.lo then w.startSlope else 0
+	local stop = if hi == w.hi then w.endSlope else 0
+	if start == 0 and stop == 0 then
+		local u, v = uv(w, (lo + hi) / 2, offset)
+		N.boxAt(parent, name, u, v, (z0 + z1) / 2, hi - lo, depth, z1 - z0, if w.alongV then 90 else 0, finish)
+		return
+	end
+	local y = if w.alongV then -offset else offset
+	local u0, v0 = uv(w, lo + start * y, offset)
+	local u1, v1 = uv(w, hi + stop * y, offset)
+	local x0, y0, h0 = N.xyz(u0, v0, z0)
+	local x1, y1, h1 = N.xyz(u1, v1, z1)
+	K.run(
+		parent,
+		name,
+		{ { x0, y0 }, { x1, y1 } },
+		{ across = depth / M, z0 = h0, z1 = h1 },
+		finish,
+		{ start = abut(w, start), finish = abut(w, stop) }
+	)
+end
+
+local function lining(
+	parent: Instance,
+	w: Wall,
+	lo: number,
+	hi: number,
+	z0: number,
+	z1: number,
+	offset: number,
+	depth: number
+)
+	local function course(name: string, a: number, b: number, finish: N.Finish)
+		member(parent, w, name, lo, hi, a, b, offset, depth, finish)
+	end
+	local continuous = w.skin == glass
+	local shoe = z0 + (if continuous then shadow else base)
+	course(names.kick, z0, shoe, if continuous then P.Fin else P.BlackStone)
+	local head = z1 - trim
+	if continuous then
+		course(names.glazing, shoe, head, clear)
+	else
+		course(names.reveal, shoe, shoe + shadow, P.Brass)
+		local finish = stock[w.skin]
+		if w.skin == felt or w.skin == slatted then
+			local back = depth - 2 * trim
+			member(parent, w, names.backing, lo, hi, shoe + shadow, head, offset, back, P.Fin)
+			for _, side in both do
+				local face = offset + side * (depth - trim) / 2
+				local pitch = if w.skin == felt then 0.72 else 0.075
+				local count = math.max(1, math.floor((hi - lo) / pitch))
+				local step = (hi - lo) / count
+				for i = 0, count - 1 do
+					member(
+						parent,
+						w,
+						names.skin,
+						lo + i * step + shadow / 2,
+						lo + (i + 1) * step - shadow / 2,
+						shoe + shadow,
+						head,
+						face,
+						trim,
+						if w.skin == felt then finish else P.Walnut
+					)
+				end
+			end
+		else
+			course(names.lining, shoe + shadow, head, finish)
+		end
+	end
+	course(names.shadow, head, z1, P.Fin)
+end
+
+local function fixed(parent: Instance, w: Wall, lo: number, hi: number)
+	if hi - lo <= tolerance then
+		return
+	end
+	lining(parent, w, lo, hi, w.base + Floor.top, w.top, 0, w.depth)
+end
+
+local function pocket(parent: Instance, w: Wall, d: Door, edge: number, side: number)
+	local endAt = edge + side * d.pocket
+	local lo, hi = math.min(edge, endAt), math.max(edge, endAt)
+	local cheek = shadow
+	local thickness = if d.concealed then trim else cheek
+	local margin = (w.depth - thickness) / 2
+	local z0, z1 = w.base + Floor.top, w.base + d.head - Doors.gap
+	local wood = if w.skin == felt then P.Walnut else stock[w.skin]
+	for _, face in both do
+		local y = face * margin
+		if d.concealed then
+			local gap = Doors.gap
+			member(parent, w, names.cheek, lo, hi, z0, z1, y - face * gap / 2, thickness - gap, P.Fin)
+			local count = math.max(1, math.round((hi - lo) / base))
+			local pitch = (hi - lo) / count
+			for i = 0, count - 1 do
+				member(
+					parent,
+					w,
+					names.seam,
+					lo + i * pitch + gap / 2,
+					lo + (i + 1) * pitch - gap / 2,
+					z0,
+					z1,
+					face * (w.depth - gap) / 2,
+					gap,
+					P.Walnut
+				)
+			end
+		else
+			member(parent, w, names.cheek, lo, hi, z0, z1, y, thickness, wood)
+		end
+		local lip = if side == 1 then lo else hi - shadow
+		member(
+			parent,
+			w,
+			names.reveal,
+			lip,
+			lip + shadow,
+			z0,
+			z1,
+			face * (margin - thickness / 2 - Doors.gap / 2),
+			Doors.gap,
+			P.Fin
+		)
+	end
+end
+
+local function portal(parent: Instance, w: Wall, d: Door, lo: number, hi: number)
+	if d.leaves == 0 then
+		return
+	end
+	local z = w.base + d.head
+	local header = if w.skin == glass then clear else stock[w.skin]
+	member(parent, w, names.head, lo, hi, z + channel, w.top, 0, w.depth, header)
+	member(parent, w, names.beam, lo, hi, z, z + channel, 0, w.depth, if d.concealed then header else P.Fin)
+	member(parent, w, names.track, lo, hi, z - Doors.gap, z, 0, w.depth - 2 * shadow, P.BlackStone)
+	local left, right = d.centre - d.width / 2, d.centre + d.width / 2
+	if d.side <= 0 then
+		pocket(parent, w, d, left, -1)
+	end
+	if d.side >= 0 then
+		pocket(parent, w, d, right, 1)
+	end
+end
+local function build(parent: Instance)
+	for _, w in Plan.walls do
+		local panel, flush = K.chunk(w.name)
+		local cursor = w.lo
+		for _, d in w.doors do
+			local lo, hi = Plan.recess(d)
+			assert(
+				lo >= cursor - tolerance and hi <= w.hi + tolerance,
+				"Residence93Architecture: blocked recess " .. d.name
+			)
+			fixed(panel, w, cursor, lo)
+			portal(panel, w, d, lo, hi)
+			cursor = hi
+		end
+		fixed(panel, w, cursor, w.hi)
+		K.structural(flush(parent))
+	end
+end
+return table.freeze({ build = build })

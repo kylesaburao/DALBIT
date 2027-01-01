@@ -5,7 +5,7 @@
 local Shell = require("./ResidenceRooms")
 local Tower = require("./DataCentreLayout")
 local Upper = require("./Residence93StructurePlan")
-local Sound = table.freeze({ Cinema = "Cinema", Karaoke = "Karaoke", Listening = "Listening" })
+local Sound = table.freeze({ Cinema = "Screen", Karaoke = "Microphones", Listening = "Decks" })
 local upperU, upperV = Tower.perimeter[3][1], Tower.perimeter[5][2]
 local glass = Shell.innerGlass
 local faceU, faceV = glass[3][1] - Shell.wall, glass[5][2] - Shell.wall
@@ -292,13 +292,13 @@ end
 
 local function north()
 	local a, b = r.StudioA, r.StudioB
-	wall("Drawing", false, a.v0, a.u0 - half, a.u1 + half, "Oak", { pair("StudioA", -24) })
-	wall("DrawingRear", false, a.v1, a.u0 - half, a.u1 + half, "Oak")
-	wall("DrawingWest", true, a.u0, a.v0 + half, a.v1 - half, "Oak")
-	wall("DrawingEast", true, a.u1, a.v0 + half, a.v1 - half, "Oak")
-	wall("Ink", false, b.v0, b.u0 - half, b.u1 - half, "Oak", { pair("StudioB", 23) })
-	wall("InkWest", true, b.u0, b.v0 + half, faceV, "Oak")
-	wall("InkEast", true, b.u1, b.v0 - half, faceV, "Oak")
+	wall("Ink", false, a.v0, a.u0 - half, a.u1 + half, "Oak", { pair("StudioA", -24) })
+	wall("InkRear", false, a.v1, a.u0 - half, a.u1 + half, "Oak")
+	wall("InkWest", true, a.u0, a.v0 + half, a.v1 - half, "Oak")
+	wall("InkEast", true, a.u1, a.v0 + half, a.v1 - half, "Oak")
+	wall("Drawing", false, b.v0, b.u0 - half, b.u1 - half, "Oak", { pair("StudioB", 23) })
+	wall("DrawingWest", true, b.u0, b.v0 + half, faceV, "Oak")
+	wall("DrawingEast", true, b.u1, b.v0 - half, faceV, "Oak")
 	local bath, study, west, east, sitting = r.BathPrimary, r.Study, r.DressingWest, r.DressingEast, r.Sitting
 	wall(
 		"StudyFront",
@@ -534,6 +534,7 @@ end
 
 return table.freeze({
 	walls = table.freeze(walls),
+	sound = Sound,
 	rooms = rooms,
 	ring = table.freeze(ring),
 	ringWidth = 4,
