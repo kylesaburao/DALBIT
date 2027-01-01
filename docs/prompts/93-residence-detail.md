@@ -288,9 +288,21 @@ These updates govern the earlier interview answers and drawings.
 86. “Add a small amount of robotic staff to tend to appropriate areas, such as cleaning and treating garden ponds, walking the entire circulation perimetre and dusting items, in boiler rooms monitoring,” Add three understated mechanical attendants distinct from floor vacuums. One skims and tends the garden pond, one walks the entire circulation loop and stops to dust actual furnishings, one inspects equipment and gauges in the plant room. Give each visible task-specific articulated motion, grounded travel and plausible tool contact. Keep players and circulation clear, no prompts or pickups. Use the existing material language and project rules for character appearance where applicable.
 87. “Take the robotic staff design which already exist” Use the existing data centre robot design, rig, proportions and finishes for all three attendants. Share the existing implementation where appropriate. Change assignments, routes, gestures and task tools for the apartment. Leave the data centre workforce and behavior intact.
 
+The owner said “Take these recommendations.” The accepted additions are:
+
+88. **Five study places.** Give each an individual reading light, recessed power, writing space and bag storage. Provide a shared reference shelf and space to pass behind occupied seats. Use existing fixture finishes and light profiles.
+89. **Service cupboard and docking.** Provide discreet service storage with charging contacts, tools and used duster slots. Return attendants between rounds and park idle vacuums on fitted charging docks. Stagger work and rest so the apartment has quiet periods. Preserve access and credible paths.
+90. **Pool edge.** Fit a narrow overflow channel, removable slatted drain covers, used towel return and a seat for changing footwear. Wet footprints fade on the immediate deck after swimming. Leave hot tubs alone.
+91. **Bedroom cinema setting.** One control deploys the OLED, closes bedroom blackout curtains and dims existing bedside circuits. Turning it off restores each previous setting. Keep individual controls functional and leave other rooms alone.
+92. **Acoustic privacy.** Muffle nearby water, cleaning machines and door drives through closed partitions. Open the sound progressively with the door. Keep the upstairs study especially quiet.
+93. **Botanical workbench.** Fit the Suite 02 Fern Study with a shallow specimen drawer, magnifier, pressed leaves, book cradle, deep reading chair and footrest.
+94. **Grand hall landscape.** Carry one landscape across a series of panels, with overlapping carved foregrounds, softer distant ridges and small scenes revealed from the stair landing. Use the existing collection and leave the floor clear.
+
+Keep established controls and avoid new screen UI. Apply items 88–94 within the relevant work above. No changes to global Lighting, Palette or Finish.
+
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–87 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–94 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
