@@ -1,7 +1,7 @@
 --!strict
 -- One local cleaner per dry reach. The household clock sets the departure
--- and recall windows. Only unobstructed travel advances the machine, even
--- on the final approach. See tests/residence_vacuum_round.luau.
+-- and recall windows. The motor runs from departure through docking.
+-- See tests/residence_vacuum_round.luau.
 local Drive = require("./ResidenceVacuum")
 local Service = require("./ResidenceService")
 local WORK = Service.Cycle - Service.Quiet
@@ -32,7 +32,6 @@ local Phase = table.freeze({
 	TurnIn = "TurnIn" :: Phase,
 	Dock = "Dock" :: Phase,
 })
-type Obstacles = { Drive.Obstacle }
 export type State = {
 	drive: Drive.State,
 	phase: Phase,
@@ -57,22 +56,7 @@ local function new(index: number): State
 	}
 end
 
--- Keep the real bumper and brush footprints on the fixed-angle run
--- to the contacts. Only pivots and lane changes need the full radius.
-local function safe(s: Drive.State, x: number, y: number, obstacles: Obstacles): boolean
-	local c, t = math.cos(s.yaw), math.sin(s.yaw)
-	local a = Drive.BrushForward * c - Drive.BrushLeft * t
-	local b = Drive.BrushForward * t + Drive.BrushLeft * c
-	return Drive.clear(obstacles, s.x, s.y, x, y, Drive.Body)
-		and Drive.clear(obstacles, s.x + a, s.y + b, x + a, y + b, Drive.Brush)
-end
-
-local function available(state: State, obstacles: Obstacles): boolean
-	local s = state.drive
-	return safe(s, s.x, s.y, obstacles)
-end
-
-local function straight(state: State, dt: number, obstacles: Obstacles, x: number, y: number, after: Phase): boolean
+local function straight(state: State, dt: number, x: number, y: number, after: Phase)
 	local s = state.drive
 	local dx, dy = x - s.x, y - s.y
 	local distance = math.sqrt(dx * dx + dy * dy)
@@ -80,31 +64,23 @@ local function straight(state: State, dt: number, obstacles: Obstacles, x: numbe
 	if distance > step then
 		x, y = s.x + dx * step / distance, s.y + dy * step / distance
 	end
-	if not safe(s, x, y, obstacles) then
-		return false
-	end
 	s.x, s.y = x, y
 	if distance <= step then
 		state.phase = after
 	end
-	return true
 end
 
-local function face(state: State, dt: number, obstacles: Obstacles, target: number, after: Phase): boolean
+local function face(state: State, dt: number, target: number, after: Phase)
 	local s = state.drive
-	if not Drive.available(s, obstacles) then
-		return false
-	end
 	local arc = (target - s.yaw + math.pi) % (2 * math.pi) - math.pi
 	if math.abs(arc) <= PIVOT * dt then
 		s.yaw, state.phase = target, after
 	else
 		s.yaw += math.sign(arc) * PIVOT * dt
 	end
-	return true
 end
 
-local function step(state: State, now: number, dt: number, obstacles: Obstacles): boolean
+local function step(state: State, now: number, dt: number): boolean
 	local elapsed, quiet = Service.clock(now)
 	local round = math.floor(now / Service.Cycle)
 	if quiet then
@@ -125,36 +101,39 @@ local function step(state: State, now: number, dt: number, obstacles: Obstacles)
 	local y = s.lane * Drive.Pitch
 	local x = dock.entry
 	if state.phase == Phase.Exit then
-		return straight(state, dt, obstacles, x, dock.y, Phase.TurnOut)
+		straight(state, dt, x, dock.y, Phase.TurnOut)
 	elseif state.phase == Phase.TurnOut then
-		return face(state, dt, obstacles, JOIN, Phase.Depart)
+		face(state, dt, JOIN, Phase.Depart)
 	elseif state.phase == Phase.Depart then
-		return straight(state, dt, obstacles, x, y, Phase.Face)
+		straight(state, dt, x, y, Phase.Face)
 	elseif state.phase == Phase.Face then
-		return face(state, dt, obstacles, 0, Phase.Sweep)
+		face(state, dt, 0, Phase.Sweep)
 	elseif state.phase == Phase.Sweep then
 		local due = elapsed + math.abs(x - s.x) / Drive.Speed >= state.recall or state.round ~= round
-		if not due or s.turnAt ~= nil then
-			return Drive.step(s, dt, obstacles)
+		if due and s.arc == nil then
+			face(state, dt, if x < s.x then math.pi else 0, Phase.Return)
+		else
+			Drive.step(s, dt)
 		end
-		return face(state, dt, obstacles, if x < s.x then math.pi else 0, Phase.Return)
 	elseif state.phase == Phase.Return then
-		return straight(state, dt, obstacles, x, y, Phase.Align)
+		straight(state, dt, x, y, Phase.Align)
 	elseif state.phase == Phase.Align then
-		return face(state, dt, obstacles, JOIN, if x == dock.x then Phase.Dock else Phase.Back)
+		face(state, dt, JOIN, if x == dock.x then Phase.Dock else Phase.Back)
 	elseif state.phase == Phase.Back then
-		return straight(state, dt, obstacles, x, dock.y, Phase.TurnIn)
+		straight(state, dt, x, dock.y, Phase.TurnIn)
 	elseif state.phase == Phase.TurnIn then
-		return face(state, dt, obstacles, dock.yaw, Phase.Dock)
+		face(state, dt, dock.yaw, Phase.Dock)
+	else
+		straight(state, dt, dock.x, dock.y, Phase.Parked)
 	end
-	return straight(state, dt, obstacles, dock.x, dock.y, Phase.Parked)
+	return true
 end
 
 -- When a whole round has expired out of view, re-enter at the dock.
--- Never snap a machine that's on screen or skip a blocked step.
+-- Never snap a machine that's on screen.
 local function expired(state: State, now: number): boolean
 	local age = state.round
 	return state.phase ~= Phase.Parked and age ~= nil and now - age * Service.Cycle >= WORK
 end
 
-return table.freeze({ new = new, step = step, available = available, expired = expired, Phase = Phase })
+return table.freeze({ new = new, step = step, expired = expired, Phase = Phase })

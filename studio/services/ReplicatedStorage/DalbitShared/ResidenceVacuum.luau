@@ -2,7 +2,7 @@
 -- Parallel passes over the straight, dry parts of the residence ring.
 -- Each sweep has its own state. X is forward along the plan segment, Y
 -- points to its left, distances are metres and angles are radians.
--- tests/residence_vacuum.luau covers the drive and obstacle response.
+-- tests/residence_vacuum.luau covers the drive and lane changes.
 local Plan = require("./Residence93Plan")
 local BODY = 0.19
 local HEIGHT = 0.13
@@ -35,10 +35,8 @@ export type State = {
 	direction: number,
 	side: number,
 	lane: number,
-	turnAt: number?,
-	arc: number,
+	arc: number?,
 }
-export type Obstacle = { x: number, y: number, w: number, d: number }
 
 -- Leave the crossings free. The half-width setbacks at each end also
 -- separate neighbouring machines throughout their complete turning arcs.
@@ -80,12 +78,13 @@ local Vacuum = {
 	Reach = REACH,
 	Height = HEIGHT,
 	Skirt = HEIGHT * 0.2,
+	Frame = "Frame",
+	Floor = "Floor",
 	Docks = "VacuumDocks",
 	Tag = "ResidenceVacuum",
 	Running = "VacuumRunning",
 	Speed = SPEED,
 	Pitch = PITCH,
-	LookAhead = PITCH * 2, -- allow room for a complete change of lane
 	HalfWidth = LANES * PITCH + REACH,
 	RightExtent = RIGHT * PITCH + REACH,
 	Routes = table.freeze({
@@ -106,73 +105,39 @@ function Vacuum.new(path: Route, round: number?): State
 		direction = 1,
 		side = 1,
 		lane = lane,
-		turnAt = nil,
-		arc = 0,
+		arc = nil,
 	}
 end
 
--- Check the whole swept rectangle, including the rotating brush. This
--- also handles a player arriving partway through a turn.
-local function clear(obstacles: { Obstacle }, x: number, y: number, x1: number, y1: number, radius: number?): boolean
-	for _, b in obstacles do
-		local dx = math.max(0, math.min(x, x1) - b.x, b.x - math.max(x, x1)) - b.w
-		local dy = math.max(0, math.min(y, y1) - b.y, b.y - math.max(y, y1)) - b.d
-		if math.max(dx, 0) ^ 2 + math.max(dy, 0) ^ 2 <= (radius or REACH) ^ 2 then
-			return false
-		end
-	end
-	return true
-end
-Vacuum.clear = clear
-
-function Vacuum.available(s: State, obstacles: { Obstacle }): boolean
-	return clear(obstacles, s.x, s.y, s.x, s.y)
-end
-
--- A full semicircle joins adjacent passes with matching tangents. Turn
--- early if the next stretch is occupied, yielding if both sides are busy.
-local function startTurn(s: State, obstacles: { Obstacle }): boolean
-	for _ = 1, 2 do
-		if onDeck(s.lane + s.side) and clear(obstacles, s.x, s.y, s.x + s.direction * TURN, s.y + s.side * PITCH) then
-			s.turnAt = s.x
-			s.arc = 0
-			return true
-		end
-		s.side = -s.side
-	end
-	return false
-end
-
--- Returns whether to drive the wheels and brush. Never integrate through
--- a blocked span or catch up for time spent waiting or streamed out.
-function Vacuum.step(s: State, dt: number, obstacles: { Obstacle }): boolean
+-- Each pass ends at the authored limit. A semicircle joins the next
+-- lane, reversing the order of passes at either edge of the strip.
+function Vacuum.step(s: State, dt: number)
 	local travel = SPEED * dt
 	local dir = s.direction
-	if s.turnAt == nil then
+	local endpoint = dir * s.route.limit
+	local angle = travel / TURN
+	if s.arc ~= nil then
+		angle += s.arc
+	else
 		local remaining = s.route.limit - dir * s.x
-		if remaining > 0 and clear(obstacles, s.x, s.y, s.x + dir * math.min(remaining, Vacuum.LookAhead), s.y) then
-			s.x = if travel >= remaining then dir * s.route.limit else s.x + dir * travel
-			return true
+		if remaining > 0 then
+			s.x = if travel >= remaining then endpoint else s.x + dir * travel
+			return
 		end
-		if not startTurn(s, obstacles) then
-			return false
+		if not onDeck(s.lane + s.side) then
+			s.side = -s.side
 		end
 	end
-	local start = assert(s.turnAt, "ResidenceVacuum: missing turn origin")
-	local angle = math.min(math.pi, s.arc + travel / TURN)
-	local x = start + dir * TURN * math.sin(angle)
-	local y = s.lane * PITCH + s.side * TURN * (1 - math.cos(angle))
-	if not clear(obstacles, s.x, s.y, x, y) then
-		return false
-	end
-	s.arc, s.x, s.y = angle, x, y
+	angle = math.min(math.pi, angle)
+	s.arc = angle
+	s.x = endpoint + dir * TURN * math.sin(angle)
+	s.y = s.lane * PITCH + s.side * TURN * (1 - math.cos(angle))
 	s.yaw = (if dir > 0 then 0 else math.pi) + s.side * dir * angle
 	if angle == math.pi then
 		s.lane += s.side
-		s.x, s.y = start, s.lane * PITCH
-		s.direction, s.turnAt = -dir, nil
+		s.x, s.y = endpoint, s.lane * PITCH
+		s.direction, s.arc = -dir, nil
 	end
-	return true
 end
 
 return table.freeze(Vacuum)

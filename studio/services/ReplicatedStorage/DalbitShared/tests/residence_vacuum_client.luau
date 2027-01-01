@@ -41,6 +41,8 @@ end
 
 local world = child(Mock.workspace, "Folder", Kit.WorldRoots.Dalbit)
 local home = child(world, "Folder", Kit.Residence.Root)
+local structure = child(home, "Folder", Drive.Frame)
+local floor = child(structure, "Model", Drive.Floor)
 local service = child(home, "Folder", Service.Root)
 local docks = child(service, "Model", Drive.Docks)
 local run = child(Mock.game, "RunService", "RunService")
@@ -49,22 +51,26 @@ local players = child(Mock.game, "Players", "Players")
 local body = child(Mock.workspace, "Model", "Avatar")
 local root = child(body, "Part", "Root")
 body.PrimaryPart = root
+local scans = 0
 players.GetPlayers = function()
+	scans += 1
 	return { { Character = body } }
 end
 
 local M, FLOOR, SCAN = Kit.DataCentre.MetresPerStud, Kit.Residence.GroundY, Kit.ClientGate.Ambient.ScanInterval
 local supported, probes = true, 0
-local loose: { BasePart } = {}
+local object = child(home, "Part", "Baggage")
+object.Size = v(1, 1, 1)
 Mock.workspace.Raycast = function(_, origin, direction, params)
 	probes += 1
-	assert(params.FilterDescendantsInstances[1] == home and params.RespectCanCollide, "installed support only")
+	local include = params.FilterDescendantsInstances
+	assert(#include == 1 and include[1] == floor and params.RespectCanCollide, "probe only the installed floor")
 	assert(origin.Y > FLOOR and origin.Y + direction.Y < FLOOR, "support ray crosses the floor")
 	return if supported then { Position = v(origin.X, FLOOR, origin.Z) } else nil
 end
-Mock.workspace.GetPartBoundsInBox = function(_, frame: CFrame, size: Vector3)
-	assert(frame.Position.Y - size.Y / 2 > FLOOR, "floor mistaken for obstruction")
-	return loose
+Mock.workspace.GetPartBoundsInBox = function()
+	scans += 1
+	return { object }
 end
 
 local path = Drive.Routes[1]
@@ -76,7 +82,7 @@ end
 local start = at(path.u + path.dock.x, path.v + path.dock.y)
 local camera = { CFrame = cf() }
 Mock.workspace.CurrentCamera = camera
-root.CFrame = start
+root.CFrame, object.CFrame = start, start
 
 local model = Mock.load(modelSource, "ResidenceVacuumModel", { Kit = Kit, ResidenceVacuum = Drive })
 local prelude = [[
@@ -107,10 +113,8 @@ tick(SCAN)
 assert(probes == 0 and cleaner() == nil, "parked without a fitted charger")
 child(docks, "Model", path.name)
 tick(SCAN)
-assert(probes > 0 and cleaner() == nil, "no appearance under player")
-root.CFrame = cf()
-tick(SCAN)
-local robot = assert(cleaner(), "streamed vacuum")
+assert(probes > 0, "fitted charger over streamed floor")
+local robot = assert(cleaner(), "occupied dock still shows the vacuum")
 assert(robot:HasTag(Drive.Tag) and robot:GetAttribute(Drive.Running) == false, "quiet dock")
 local brush = robot:FindFirstChild("EdgeBrush")
 assert(brush and brush:IsA("Model"), "side brush")
@@ -131,29 +135,22 @@ local expected = at(path.u + path.dock.x, path.v + path.dock.y - Drive.Speed * S
 assert((robot.WorldPivot.Position - expected.Position).Magnitude <= Kit.Detail.JOINT_TOL, "grounded departure")
 assert(robot:GetAttribute(Drive.Running) == true, "drive state while running")
 assert(robot.WorldPivot.Position ~= first.Position and brush.WorldPivot.RightVector ~= rotor.RightVector, "sweeping")
-root.CFrame = robot.WorldPivot
-local waitHere = robot.WorldPivot
+-- Keep the player and a solid directly over the moving cleaner.
+root.CFrame, object.CFrame = robot.WorldPivot, robot.WorldPivot
+now += SCAN
 tick(SCAN)
-assert(robot.WorldPivot == waitHere, "stops for the returning player")
-assert(robot:GetAttribute(Drive.Running) == false, "silent while yielding")
-root.CFrame = cf()
-tick(SCAN / 2)
-assert(robot.WorldPivot.Position ~= waitHere.Position, "root moved before the next scan")
+local nextPoint = at(path.u + path.dock.x, path.v + path.dock.y - 2 * Drive.Speed * SCAN)
+assert((robot.WorldPivot.Position - nextPoint.Position).Magnitude <= Kit.Detail.JOINT_TOL, "uninterrupted departure")
+assert(robot:GetAttribute(Drive.Running) == true, "motor while passing through")
 
-local object = child(Mock.workspace, "Part", "Baggage")
-object.Size = v(1, 1, 1)
-object.CFrame = robot.WorldPivot
-table.insert(loose, object)
-local parked = robot.WorldPivot
-tick(SCAN)
-assert(robot.WorldPivot == parked, "solid obstruction")
-table.clear(loose)
-tick(SCAN)
-assert(robot.WorldPivot ~= parked, "released obstruction")
 supported = false
 tick(SCAN)
-assert(cleaner() == nil, "floor streamed out")
+assert(cleaner() == nil, "floor beneath the machine streamed out")
+floor.Parent = nil
 supported = true
+tick(SCAN)
+assert(cleaner() == nil, "floor model streamed out")
+floor.Parent = structure
 tick(SCAN)
 assert(cleaner() ~= nil, "floor returned")
 camera.CFrame = cf()
@@ -165,6 +162,23 @@ tick(SCAN)
 local idle = assert(cleaner(), "wake when near")
 assert((idle.WorldPivot.Position - start.Position).Magnitude < Kit.Detail.JOINT_TOL, "offscreen rest")
 assert(idle:GetAttribute(Drive.Running) == false, "no stale motor")
+-- Follow one full round through lane changes and docking with both
+-- occupants present. The clock and route alone determine each pose.
+local scheduled = Round.new(1)
+local cycle = Service.Cycle * 2
+for i = 0, math.floor((Service.Cycle - Service.Quiet) / SCAN) do
+	now = cycle + i * SCAN
+	local previous = idle.WorldPivot
+	camera.CFrame, root.CFrame, object.CFrame = previous, previous, previous
+	local moving = Round.step(scheduled, now, SCAN)
+	tick(SCAN)
+	local s = scheduled.drive
+	local target = at(path.u + s.x, path.v + s.y)
+	assert(cleaner() == idle, "lost occupied cleaner during " .. scheduled.phase)
+	assert(idle:GetAttribute(Drive.Running) == moving, "motor during " .. scheduled.phase)
+	assert((idle.WorldPivot.Position - target.Position).Magnitude <= Kit.Detail.JOINT_TOL, scheduled.phase)
+end
+assert(scans == 0, "vacuum queried players or obstructions")
 assert(destroying.listener, "missing unload hook")(0)
 assert(heartbeat.listener == nil and cleaner() == nil, "unload releases models and connection")
-print("PASS residence vacuum client gates, ground, brush, obstacles and cleanup", count, "parts per machine")
+print("PASS residence vacuum client gates, ground, brush, pass-through and cleanup", count, "parts per machine")

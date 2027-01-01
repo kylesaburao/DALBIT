@@ -7,6 +7,7 @@ local Round = require("../../services/ReplicatedStorage/DalbitShared/ResidenceVa
 local Service = require("../../services/ReplicatedStorage/DalbitShared/ResidenceService")
 local Floor = require("../Build/ResidenceFloorsPlan")
 type Native = typeof(require("../Build/ResidenceNative"))
+type Box = { x: number, y: number, w: number, d: number }
 local WALLS: { [string]: string } = table.freeze({
 	LibraryWalk = "Ink",
 	GardenWalk = "SalonTrack",
@@ -39,7 +40,7 @@ local function backing(root: Instance, n: Native, slot: Instance)
 	error(slot.Name .. " missing full-width backing")
 end
 
-local function project(frame: CFrame, scale: number, p: BasePart): (Drive.Obstacle, number, number)
+local function project(frame: CFrame, scale: number, p: BasePart): (Box, number, number)
 	local cf = frame:ToObjectSpace(p.CFrame)
 	local pos, x, y, z = cf.Position * scale, cf.RightVector, cf.UpVector, cf.LookVector
 	local half = p.Size * (scale / 2)
@@ -50,16 +51,27 @@ local function project(frame: CFrame, scale: number, p: BasePart): (Drive.Obstac
 	return { x = pos.X, y = -pos.Z, w = span(x.X, y.X, z.X), d = span(x.Z, y.Z, z.Z) }, pos.Y - h, pos.Y + h
 end
 
-local function obstacles(root: Instance, n: Native, route: Drive.Route): { Drive.Obstacle }
+local function survey(root: Instance, n: Native, route: Drive.Route): ({ Box }, { Box })
 	local scale = n.MetresPerStud
 	local tol = n.Kit.Detail.JOINT_TOL * scale
 	local frame = n.cf(route.u, route.v, 0, math.deg(route.yaw))
+	local structure = assert(root:FindFirstChild(Drive.Frame))
+	local floor = assert(structure:FindFirstChild(Drive.Floor))
+	local support: { Box } = {}
+	for _, p in floor:GetChildren() do
+		if p:IsA("Part") and p.CanCollide then
+			local b, _, top = project(frame, scale, p)
+			if math.abs(top) <= tol then
+				table.insert(support, b)
+			end
+		end
+	end
 	local dock = route.dock
 	local service = assert(root:FindFirstChild(Service.Root))
 	local pads = assert(service:FindFirstChild(Drive.Docks))
 	local slot = assert(pads:FindFirstChild(route.name))
 	backing(root, n, slot)
-	local stock: { Drive.Obstacle } = {}
+	local stock: { Box } = {}
 	for _, part in slot:GetChildren() do
 		assert(part:IsA("BasePart"))
 		local box, lo, hi = project(frame, scale, part)
@@ -68,7 +80,7 @@ local function obstacles(root: Instance, n: Native, route: Drive.Route): { Drive
 	end
 	local left = math.min(dock.x, dock.entry) - Drive.Reach
 	local right = math.max(dock.x, dock.entry) + Drive.Reach
-	local nearby: { Drive.Obstacle } = {}
+	local nearby: { Box } = {}
 	for _, p in root:GetDescendants() do
 		if not p:IsA("BasePart") or (not p.CanCollide and p.Transparency == 1) or p:IsDescendantOf(slot) then
 			continue
@@ -86,28 +98,71 @@ local function obstacles(root: Instance, n: Native, route: Drive.Route): { Drive
 			table.insert(nearby, b)
 		end
 	end
-	return nearby
+	return nearby, support
+end
+
+-- The routes and the rectangular floor fields share their grid axes.
+local function supported(fields: { Box }, s: Drive.State)
+	for _, b in fields do
+		if math.abs(s.x - b.x) <= b.w and math.abs(s.y - b.y) <= b.d then
+			return
+		end
+	end
+	error(`{s.route.name} missing floor at {s.x}, {s.y}`)
+end
+
+-- Measure the swept bumper and rotating brush against the furnished
+-- approach. During a pivot the full radius must clear the furniture.
+local function clearance(blocks: { Box }, s: Drive.State, x: number, y: number, yaw: number)
+	local function clear(a: number, b: number, radius: number)
+		for _, box in blocks do
+			local dx = math.max(0, math.min(x, s.x) + a - box.x - box.w, box.x - box.w - math.max(x, s.x) - a)
+			local dy = math.max(0, math.min(y, s.y) + b - box.y - box.d, box.y - box.d - math.max(y, s.y) - b)
+			assert(dx * dx + dy * dy > radius * radius, s.route.name .. " approach clearance")
+		end
+	end
+	if s.yaw ~= yaw then
+		clear(0, 0, Drive.Reach)
+	else
+		local c, t = math.cos(yaw), math.sin(yaw)
+		clear(0, 0, Drive.Body)
+		clear(Drive.BrushForward * c - Drive.BrushLeft * t, Drive.BrushForward * t + Drive.BrushLeft * c, Drive.Brush)
+	end
 end
 
 local function check(root: Instance, n: Native)
 	local lanes = math.round((Drive.RightExtent + Drive.HalfWidth - 2 * Drive.Reach) / Drive.Pitch) + 1
 	local dt = Drive.Pitch / Drive.Speed / 8
 	for i, route in Drive.Routes do
-		local blocks = obstacles(root, n, route)
+		local blocks, fields = survey(root, n, route)
+		local function advance(state: Round.State, now: number)
+			local s = state.drive
+			local x, y, yaw = s.x, s.y, s.yaw
+			assert(Round.step(state, now, dt), route.name .. " " .. state.phase)
+			supported(fields, state.drive)
+			clearance(blocks, state.drive, x, y, yaw)
+		end
 		for index = 0, lanes - 1 do
 			local state = Round.new(i)
 			local base = Service.Cycle * index
-			assert(Round.available(state, blocks), route.name .. " dock")
+			supported(fields, state.drive)
 			for tick = 0, math.floor(Service.Quiet / dt) do
-				assert(Round.step(state, base + state.start + dt * tick, dt, blocks), route.name .. " departure")
+				advance(state, base + state.start + dt * tick)
 				if state.phase == Round.Phase.Sweep then
 					break
 				end
 			end
 			assert(state.phase == Round.Phase.Sweep, "missed pass")
+			local pass = table.clone(state.drive)
+			pass.x = -route.limit
+			local length = 2 * route.limit + math.pi * Drive.Pitch / 2
+			for _ = 1, 2 * (math.ceil(length / (Drive.Speed * dt)) + 1) do
+				supported(fields, pass)
+				Drive.step(pass, dt)
+			end
 			local budget = Service.Cycle - Service.Quiet - state.recall
 			for tick = 0, math.floor(budget / dt) do
-				assert(Round.step(state, base + state.recall + dt * tick, dt, blocks), route.name .. " recall")
+				advance(state, base + state.recall + dt * tick)
 				if state.phase == Round.Phase.Parked then
 					break
 				end
@@ -115,7 +170,7 @@ local function check(root: Instance, n: Native)
 			assert(state.phase == Round.Phase.Parked, "missed return")
 		end
 	end
-	print("PASS vacuum charger access and return from every lane", lanes * #Drive.Routes)
+	print("PASS vacuum floor, charger access and return from every lane", lanes * #Drive.Routes)
 end
 
 return table.freeze({ check = check })

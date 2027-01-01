@@ -106,7 +106,7 @@ for i = 0, Service.Cycle * 10 * lanes - 1 do
 	local a, b = positions[1], positions[2]
 	closest = math.min(closest, math.sqrt((a.u - b.u) ^ 2 + (a.v - b.v) ^ 2))
 	for _, machine in machines do
-		Round.step(machine, now, 0.1, {})
+		Round.step(machine, now, 0.1)
 		local drive = machine.drive
 		local route = drive.route
 		local c, s = math.cos(route.yaw), math.sin(route.yaw)
