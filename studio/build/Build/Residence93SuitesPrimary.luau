@@ -173,10 +173,10 @@ local function dressing(parent: Instance)
 	for _, room in { west, east } do
 		local u = (room.u0 + room.u1) / 2
 		Decor.rug(m, u, 29.622, 0, 2.38, 3.038, P.OatmealLinen, P.CognacLeather)
-		C.case(m, room.u0 + HALF + d / 2, 29.2, -90, 3.935, d, h, C.Stock.Coats)
+		C.wardrobe(m, ROOM, room.u0 + HALF + d / 2, 29.2, -90, 3.935, d, h)
 		S.mirror(m, ROOM, u, room.v0 + HALF + 0.019, 0, 1.677)
 	end
-	C.case(m, west.u1 - HALF - d / 2, 29.2, 90, 3.935, d, h, C.Stock.Coats)
+	C.wardrobe(m, ROOM, west.u1 - HALF - d / 2, 29.2, 90, 3.935, d, h)
 	A.bench(m, 39.93, 28.452, 180, 1.606, 0.81, 2, P.CharcoalWool)
 	C.case(m, east.u1 - HALF - d / 2, 29.782, 90, 2.851, d, h, C.Stock.Towels)
 	local stack = east.u1 - HALF - C.machine.d / 2

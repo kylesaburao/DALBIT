@@ -21,7 +21,29 @@ local Stock = table.freeze({
 	Chilled = "Chilled",
 })
 export type Stock = string
-local C = { Stock = Stock }
+-- The fronts move outside the fixed panes. The short return between the
+-- pane backs and the divider ends carries a continuous folded brass hood.
+-- Every bay sees the underside without introducing more sliding geometry.
+local SCALE = N.MetresPerStud
+local FRONT = 0.09
+local PANE_CENTRE, PANE_DEPTH = 0.058, 0.03
+local CLEAR = N.Kit.Detail.JOINT_TOL * SCALE
+local REVEAL = FRONT - PANE_CENTRE - PANE_DEPTH / 2 - 2 * CLEAR
+local LIP = 0.004
+local LENS = 0.006
+local FIXTURE: N.Options = table.freeze({ decor = true, CastShadow = false })
+local COAT = table.freeze({
+	root = "WardrobeLights",
+	housing = "Channel",
+	hood = "Shield",
+	lens = "Diffuser",
+	preset = "CaseGlow",
+	top = "Counter",
+	pane = "FixedLight",
+	cuff = "Cuff",
+	jacket = "Jacket",
+})
+local C = { Stock = Stock, coat = COAT }
 
 -- Glass panes suppress translucent parts behind them. Use the same
 -- opaque casts as the glass-sided bar, retaining each bottle's tint.
@@ -68,8 +90,8 @@ local function jackets(t: A.Frame, x: number, w: number, d: number, h: number)
 		local shade = if i % 3 == 0 then P.CharcoalWool elseif i % 2 == 0 then P.OatmealLinen else P.TealVelvet
 		t.round("Hanger", dx, y, h - 0.11, h, 0.013, P.Brass)
 		A.edge(t, "Shoulders", 0.05, dx, y, 0.106, d * 0.6, h - 0.18, h - 0.11, shade, TRIM)
-		A.edge(t, "Jacket", 0.055, dx, y, 0.125, d * 0.58, h - 1 - i % 3 * 0.12, h - 0.18, shade, TRIM)
-		A.face(t, "Cuff", 0.033, dx, y + d * 0.29, 0.072, 0.015, h - 0.86, h - 0.27, shade, TRIM)
+		A.edge(t, COAT.jacket, 0.055, dx, y, 0.125, d * 0.58, h - 1 - i % 3 * 0.12, h - 0.18, shade, TRIM)
+		A.face(t, COAT.cuff, 0.033, dx, y + d * 0.29, 0.072, 0.015, h - 0.86, h - 0.27, shade, TRIM)
 	end
 end
 
@@ -153,7 +175,7 @@ local function stockRow(t: A.Frame, x: number, w: number, d: number, z: number, 
 end
 
 local function fixedLight(t: A.Frame, name: string, x: number, w: number, d: number, h: number): BasePart
-	return A.face(t, name, 0.019, x, d / 2 - 0.058, w / 2 - 0.01, 0.03, B, h - B, P.SmokedBronze, TRIM)
+	return A.face(t, name, 0.019, x, d / 2 - PANE_CENTRE, w / 2 - 0.01, PANE_DEPTH, B, h - B, P.SmokedBronze, TRIM)
 end
 
 -- Close the first half-bay against the blind return with a second fixed light.
@@ -165,7 +187,7 @@ function C.cornerPane(t: A.Frame, width: number, d: number, h: number): BasePart
 end
 
 local function doors(t: A.Frame, x: number, w: number, d: number, h: number, kind: Stock, fixed: boolean?)
-	fixedLight(t, "FixedLight", x + w / 4, w, d, h)
+	fixedLight(t, COAT.pane, x + w / 4, w, d, h)
 	if fixed then
 		return
 	end
@@ -209,10 +231,10 @@ function C.case(
 	if stock == Stock.Coats then
 		rows = 1
 	end
-	local front = d / 2 - 0.09
+	local front = d / 2 - FRONT
 	local back = B - d / 2
 	A.edge(t, "Back", 0.012, 0, (B - d) / 2, w, B, 0, h - B, P.Walnut)
-	A.edge(t, "Counter", 0.041, 0, 0, w, d, h - B, h, if h <= 1 then P.Stone else P.Walnut)
+	A.edge(t, COAT.top, 0.041, 0, 0, w, d, h - B, h, if h <= 1 then P.Stone else P.Walnut)
 	for i = 0, bays do
 		A.edge(t, "Stile", 0.018, (i - bays / 2) * bay, (front + back) / 2, B, front - back, 0, h - B, P.Walnut)
 	end
@@ -233,6 +255,76 @@ function C.case(
 	if fixedFirst then
 		C.cornerPane(t, w, d, h)
 	end
+	return m
+end
+
+-- The cuff starts closest to the lamp. Size the wash for its upper edge
+-- plus one reveal of light beyond the cloth, including the deeper hall bay.
+local function coatWash(m: Model, source: Model, cap: BasePart, room: string)
+	local span = cap.Size.X * SCALE - 2 * B - REVEAL
+	local front = cap.CFrame * CFrame.new(0, -cap.Size.Y / 2, -cap.Size.Z / 2)
+	local back = FRONT - CLEAR
+	local function mount(
+		label: string,
+		inset: number,
+		drop: number,
+		depth: number,
+		height: number,
+		radius: number,
+		stock: N.Finish
+	)
+		local cf = front * CFrame.new(0, -(drop + height / 2) / SCALE, (inset + depth / 2) / SCALE)
+		local p = Form.place(m, label, cf, span + 2 * radius, depth, height, radius, stock, FIXTURE)
+		p.CanQuery = false
+		return p
+	end
+	-- The folded front masks the luminous line from a standing eye.
+	mount(COAT.housing, back - REVEAL, 0, REVEAL, REVEAL, REVEAL / 2, P.Fin)
+	mount(COAT.hood, back - REVEAL, REVEAL, LIP, B - REVEAL, 0, P.Brass)
+	local lens = mount(COAT.lens, back - REVEAL + LIP, REVEAL, REVEAL - LIP, LENS, 0, P.Glow)
+	local cuff = source:FindFirstChild(COAT.cuff)
+	assert(cuff and cuff:IsA("BasePart"), "Wardrobe: missing sleeve")
+	local offset = lens.CFrame:PointToObjectSpace(cuff.Position)
+	local depth = (offset.Z - cuff.Size.Y / 2) * SCALE
+	local fall = (-offset.Y - (cuff.Size.Z + lens.Size.Y) / 2) * SCALE
+	assert(depth > 0 and fall > 0, "Wardrobe: check sleeve clearance")
+	local wash = N.Kit.light(lens, COAT.preset)
+	-- Keep the short case preset. The solid sides contain spill beside
+	-- the beds, even at full output with the fronts stacked to one side.
+	wash.Shadows = true
+	wash.Angle = 2 * math.deg(math.atan2(depth + REVEAL, fall))
+	R.light(wash, room)
+	R.glow(lens, room)
+end
+
+-- Read only the fixed components of one Coats model. Its cap supplies
+-- the complete construction or installed world frame. Mount the returned
+-- model directly under this case, with no second frame transform.
+function C.coatLights(parent: Instance, source: Model, room: string): Model
+	assert(parent ~= game and not parent:IsDescendantOf(game), "Wardrobe: detached parent required")
+	assert(source.Name == Stock.Coats and room ~= "", "Wardrobe: expected coat case and circuit")
+	assert(source:FindFirstChild(COAT.root) == nil and parent:FindFirstChild(COAT.root) == nil, "Wardrobe: already lit")
+	local cap = source:FindFirstChild(COAT.top)
+	assert(cap and cap:IsA("BasePart"), "Wardrobe: missing cap")
+	local m = Instance.new("Model")
+	m.Name = COAT.root
+	coatWash(m, source, cap, room)
+	m.Parent = parent
+	return m
+end
+
+function C.wardrobe(
+	parent: Instance,
+	room: string,
+	u: number,
+	v: number,
+	yaw: number,
+	w: number,
+	d: number,
+	h: number
+): Model
+	local m = C.case(parent, u, v, yaw, w, d, h, Stock.Coats)
+	C.coatLights(m, m, room)
 	return m
 end
 

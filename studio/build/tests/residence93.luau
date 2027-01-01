@@ -199,6 +199,11 @@ local preview = receiving.build(detached)
 assert(insert:IsA("Model") and insert.Parent == root and preview.Parent == detached, "independent trim")
 assert(before == require("../Snapshot").take(preview), "receiving detached equivalence")
 assert(#root:GetChildren() == 10 and #fitout:GetChildren() == 8, "apartment owners")
+require("./residence93_coats").check(
+	fitout,
+	N,
+	modules.Residence93EastCabinets :: typeof(require("../Build/Residence93EastCabinets"))
+)
 print("PASS residence93 complete assembly")
 require("./residence93_relief").check(
 	root,

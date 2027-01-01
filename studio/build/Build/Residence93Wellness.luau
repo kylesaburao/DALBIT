@@ -185,7 +185,7 @@ local function changing(parent: Instance)
 		W.stone(m, "RobeStop", a, hookV - 0.092, 1.61, 0.041, P.Fin)
 	end
 	C.case(m, -48.4, r.v1 - HALF - 0.33, 180, 2.40, 0.66, 2.15, C.Stock.Towels)
-	C.case(m, r.u1 - HALF - 0.32, -20.0, 90, 3.78, 0.64, 2.15, C.Stock.Coats)
+	C.wardrobe(m, CHANGE, r.u1 - HALF - 0.32, -20.0, 90, 3.78, 0.64, 2.15)
 	A.bench(m, -51.39, -22.1, -90, 1.98, 0.73, 2, P.OatmealLinen)
 	W.controls(m, CHANGE, r.u0 + HALF, -20.68, -90)
 end

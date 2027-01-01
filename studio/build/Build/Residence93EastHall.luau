@@ -32,7 +32,7 @@ end
 
 local function west(parent: Instance)
 	local m = N.model(parent, "ArrivalReading")
-	C.case(m, -25.45, 6.46, 180, 2.78, 0.88, 2.84, S.Coats)
+	C.wardrobe(m, Room.Arrival, -25.45, 6.46, 180, 2.78, 0.88, 2.84)
 	C.case(m, -25.45, 7.54, 0, 2.78, 0.88, 2.84, S.Towels)
 	C.case(m, -29.85, 10.5, 0, 5.54, 0.79, 2.57, S.Towels)
 	C.case(m, -31.52, 3.55, 180, 2.22, 0.65, 0.91, S.Supply)

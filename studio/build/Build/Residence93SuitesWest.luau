@@ -19,7 +19,7 @@ local P, Room, D = N.P, R.Room, A.trim
 local HALF = Plan.typical / 2
 local Space = Plan.rooms
 local KING, DEPTH = 2.38, 2.3
-local LINEN, COATS = C.Stock.Towels, C.Stock.Coats
+local LINEN = C.Stock.Towels
 local WARDROBE_DEPTH, WARDROBE_HEIGHT = 0.65, 2.33
 local IVORY: S.Scheme =
 	table.freeze({ room = Room.Suite01, wood = P.Oak, cloth = N.Kit.Finish.Upholstery, accent = P.OatmealLinen })
@@ -51,7 +51,7 @@ end
 
 local function westClothes(parent: Model, room: string, walk: Plan.Room, hand: number)
 	local centre = (walk.v0 + walk.v1) / 2
-	C.case(parent, walk.u1 - HALF - WARDROBE_DEPTH / 2, centre, 90, 3.81, WARDROBE_DEPTH, WARDROBE_HEIGHT, COATS)
+	C.wardrobe(parent, room, walk.u1 - HALF - WARDROBE_DEPTH / 2, centre, 90, 3.81, WARDROBE_DEPTH, WARDROBE_HEIGHT)
 	local y = if hand > 0 then walk.v0 else walk.v1
 	S.mirror(parent, room, -49.92, y + hand * (HALF + 0.019), if hand > 0 then 0 else 180, 1.23)
 end
@@ -153,7 +153,7 @@ local function sage(parent: Instance)
 	F.planter(bay, -48.03, 43.23, 0, 0.45, 1.973)
 	S.desk(bay, room, -39.7, 42.52, 90, 3.04, 0.81, P.Oak)
 	Drapes.north(m, -42)
-	C.case(m, -48.1, 30.938, 0, 2.62, WARDROBE_DEPTH, WARDROBE_HEIGHT, COATS)
+	C.wardrobe(m, room, -48.1, 30.938, 0, 2.62, WARDROBE_DEPTH, WARDROBE_HEIGHT)
 	S.mirror(m, room, -46.719, 32.24, 90, 1.08)
 	local bath = N.model(m, Room.Suite03Bath)
 	Bath.vanity(bath, bath.Name, -53.57, 35.03, -90, 1.32, 1.027)
@@ -178,7 +178,7 @@ local function bronze(parent: Instance)
 	A.lamp(m, room, -26.1, 43.41, A.low, 0.748)
 	F.planter(m, -27.51, 43.57, 0, 0.375, 1.68)
 	Drapes.north(m, -23)
-	C.case(m, -19.053, 40.9, 90, 2.63, WARDROBE_DEPTH, WARDROBE_HEIGHT, COATS)
+	C.wardrobe(m, room, -19.053, 40.9, 90, 2.63, WARDROBE_DEPTH, WARDROBE_HEIGHT)
 	S.mirror(m, room, -20.65, 39.519, 0, 1.18)
 	A.panel(m, -23.314, 35.49, 90, room)
 	local bath = N.model(m, Room.Suite04Bath)
