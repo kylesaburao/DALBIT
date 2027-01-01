@@ -20,6 +20,9 @@ local WASHER = Z.Lobby.sounds[1]
 local FIRE = Z.Fire.sounds[1]
 local STREAM = Z.Water.sounds[1]
 
+type Roll = { mode: Enum.DistanceAttenuationMode, near: number, far: number }
+type Effect = { key: string, roll: Roll, level: number }
+
 -- Device faders are relative to Kit's existing asset levels. Several
 -- simultaneous jet seats share one pool, so each is a small layer.
 local EFFECT = table.freeze({
@@ -29,9 +32,8 @@ local EFFECT = table.freeze({
 	[D.Fire] = { key = FIRE, roll = Z.Fire, level = 1 },
 	[D.Laundry] = { key = WASHER, roll = Z.Fire, level = 1 },
 	[D.Wok] = { key = S.Sizzle.loops[1], roll = Z.Fire, level = 1 },
-})
-type Roll = { mode: Enum.DistanceAttenuationMode, near: number, far: number }
-type Effect = { key: string, roll: Roll, level: number }
+} :: { [string]: Effect })
+
 type Source = { kind: string, room: string, part: BasePart, fx: Effect }
 export type Meter = { player: AudioPlayer, analyzer: AudioAnalyzer }
 type Output = { emitter: AudioEmitter, fader: AudioFader, main: boolean, weight: number }
@@ -61,8 +63,7 @@ local function deck(kind: string): boolean
 end
 
 local function effect(kind: string, part: BasePart): Effect?
-	local effects: { [string]: Effect } = EFFECT
-	local fx = effects[kind]
+	local fx = EFFECT[kind]
 	if fx ~= nil then
 		return fx
 	end
