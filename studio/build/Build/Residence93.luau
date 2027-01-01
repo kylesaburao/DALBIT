@@ -109,4 +109,8 @@ function R.deck(button: BasePart, target: BasePart, kind: Deck, room: string)
 	button:SetAttribute(A.Room, room)
 end
 
+function R.speaker(part: BasePart, room: string)
+	stamp(part, Tag.Speaker, room)
+end
+
 return table.freeze(R)

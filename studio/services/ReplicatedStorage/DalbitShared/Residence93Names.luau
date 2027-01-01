@@ -28,6 +28,7 @@ local Names = {
 	CurtainStack = 0.12, -- folded share of full horizontal travel, authored open
 	Tag = table.freeze({
 		Button = "ResidenceButton",
+		Prompt = "ResidenceControl",
 		Device = "ResidenceDevice",
 		Seat = "ResidenceSeat",
 		Choice = "ResidenceSeatChoice",
@@ -36,6 +37,7 @@ local Names = {
 		Glow = "ResidenceGlow",
 		Mirror = "ResidenceMirror",
 		Door = "ResidenceSoundDoor",
+		Speaker = "ResidenceSpeaker",
 		Water = "ResidenceWater",
 	}),
 	Attr = table.freeze({
@@ -58,7 +60,7 @@ local Names = {
 		Occupant = "ResidenceUser",
 		Lean = "ResidenceLean",
 	}),
-	Ref = table.freeze({ Partner = "SeatPartner", Target = "ResidenceTarget" }),
+	Ref = table.freeze({ Grip = "ResidenceGrip", Partner = "SeatPartner", Target = "ResidenceTarget" }),
 	Room = table.freeze({
 		Cinema = "Cinema",
 		Karaoke = "Karaoke",
