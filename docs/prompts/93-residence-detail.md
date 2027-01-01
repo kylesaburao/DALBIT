@@ -323,7 +323,14 @@ The owner said “Take these recommendations.” The accepted additions are:
 114. “I’m expecting the items like the table/console and plant in suite 01 to be up against the window (but of course clear of the window curtain)” Place the console and planters immediately inside the moving curtain envelope. Keep the table and lamp with their supporting furniture.
 115. “The idea is some laying down on their stomach on the carpet can be right up against the window” Bring the lounge rug edge to the window, clear of the curtains, with open space for a person to lie there.
 116. “I meant that I’m laying down on the carpet and I can put my face up against the window. Not that I’m laying down on the raw wooden floor” Keep a body-length clear space on the rug running perpendicular to the glass, head at the curtain edge.
-117. **Pending for the next session.** “Add black out curtains for EVERY window, not just bedrooms” Fit independently operable blackout curtains **behind the black sheers**, between the sheers and the glass, at every exterior apartment window defined in items 83–84. Include all rooms, narrow sidelights, corners and upper openings. Preserve existing blackout controls and keep the Suite 01 rug and furniture clear of both curtain layers.
+117. “Add black out curtains for EVERY window, not just bedrooms” Fit independently operable blackout curtains **behind the black sheers**, between the sheers and the glass, at every exterior apartment window defined in items 83–84. Include all rooms, narrow sidelights, corners and upper openings. Preserve existing blackout controls and keep the Suite 01 rug and furniture clear of both curtain layers.
+118. “Increase door sound effects substantially. Currently I need maximum OS volume to hear them.” Keep room isolation and check the motor and catch from a normal approach.
+119. “Smooth manual door opening and closing with natural acceleration and deceleration.” Keep threshold safety and automatic entrances.
+120. “Investigate and fix mirrors. They currently appear to reflect nothing.” Check the rendered player and room from the vanity, dressing area and lift recess.
+121. “Allow robotic staff to walk through players without stopping or avoiding them.” Apply to the three attendants in items 86–87. Leave the floor vacuums under item 68.
+122. “Set piano playback ON by default.” / “Set listening room vinyl playback ON by default.” Preserve independent off controls.
+
+The owner confirmed publication through item 116. Keep the level theatre rows, wall-mounted robot stations and Suite 01 window-facing carpet placement. Run the [deferred player checks](../builders/b1.md#player-checks-for-the-follow-up) in MOONLIGHT. Never change HttpEnabled or load code over HTTP.
 
 Keep established controls and avoid new screen UI. Apply items 88–94 within the relevant work above. No changes to global Lighting, Palette or Finish.
 
