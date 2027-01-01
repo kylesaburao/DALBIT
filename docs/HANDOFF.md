@@ -17,11 +17,11 @@ place's `Workspace.README`.
 ## Current state
 
 - [Brief 93](prompts/93-residence-detail.md#latest-owner-direction)
-  items 58–59 cover residence prompts, pocket door scans, mirror
-  scenery, reusable shapes and the matching floor pieces. The installed
-  revision is `2594895b3`. The [two floor models](builders/b1.md#matching-floors-and-client-work)
-  passed Play. The owner reported publication. Restore the matched floors journal first if reverting.
-  The six house lifts serve
+  continues with the [third detail pass](builders/b1.md#third-detail-pass)
+  and [pickup removal](builders/b1.md#apartment-pickups). Keep the item
+  58–59 optimizations and the installed lighting. The owner reported
+  publication of the [matched floor revision](builders/b1.md#matching-floors-and-client-work)
+  at `2594895b3`. The six house lifts serve
   **167 Private Residence 1**. Keep all [recovery journals](builders/b1.md)
   in order. Never repeat the [initial installation](detail-notes/93/install.md).
   The [builder record](builders/b1.md) covers the first Play and all

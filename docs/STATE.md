@@ -157,9 +157,10 @@ wall. See the [route and fit checks](builders/b1.md).
 
 ## The live numbers
 
-- **Residence** in MOONLIGHT Edit at `3f35bfe7e` holds 86,183 anchored
-  parts, 29,813 locks, 371 seats and 615 lights. Two reads matched
-  86,798 world rows and checksum 468372688. See [b1](builders/b1.md)
+- **Residence** in the item 60 baseline survey of MOONLIGHT Edit holds
+  81,677 anchored parts, 26,316 unions, 25,307 locks, 371 seats and 615
+  enabled lights. The survey matched the installed floor revision at
+  82,292 world rows and checksum 544918339. See [b1](builders/b1.md)
   for group totals, the recovery journals and TexturePack warnings.
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
   `Workspace.DalbitSeoul.Towers` holds 95,612 parts, all structural,
@@ -185,10 +186,11 @@ wall. See the [route and fit checks](builders/b1.md).
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place** after the Brief 93 installation projects to 581,715
-  active parts. Adding 98,617 archived parts matches the observed
-  `Stats.PrimitivesCount` of 680,332. Only the apartment had an exact
-  BasePart census in this turn.
+- **Whole place** in the item 60 baseline survey had 569,378 active
+  parts across Dalbit (218,754), DalbitContext (22,356), DalbitDistrict
+  (107,248) and DalbitSeoul (221,020). The nine residence recovery
+  journals hold another 106,289 parts. `Stats.PrimitivesCount` reported
+  683,498 including other stored models and engine primitives.
   MOONLIGHT Edit after the Brief 91 Building graft measured 487,408
   Workspace parts excluding Terrain. This matches the
   TestPlace2 projection when counted on the same basis.

@@ -9837,7 +9837,9 @@ Controls    ResidenceDoor opens at a constant rate across approaches.
             Residence93Motion guides rigid fittings on temporary server
             rails. Residence93Fabric moves curtains and roller screens
             locally on the shared clock. Residence93Circuits controls
-            scenes and devices. Residence93Hands handles props.
+            scenes and devices. Record sleeves, drinks, sweets and
+            microphones are decorative. The fixed turntable, mixer,
+            decks and karaoke controls work independently.
             Residence93Client renders lighting and nearby water and fire
             effects. ResidenceMediaClient handles displays, door-dependent
             audio and a simulated mirror showing the local avatar and

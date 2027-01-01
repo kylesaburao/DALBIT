@@ -140,6 +140,19 @@ for furniture, including sheet 02 for the screened bar entrances.
   Exclude players beyond the vertical reach of all streamed residence
   doors from approach checks. Reuse identical cuts within each crescent.
   Construction savings alone do not require replacing installed furniture.
+- **Item 60.** Continue items 31–32 throughout the residence. Fit the
+  third pass to the surfaces of the retained objects. Preserve the
+  approved floor patterns, circulation, wardrobe, lighting, controls,
+  shared moulds and recovery journals. Keep the artwork rule in force.
+  Structural locks follow the host architecture for stair inlays, arch
+  mouldings and fixed transoms. Furniture, water surface details,
+  artwork mounts and accessories stay editable. Stage the additions
+  separately for inspection.
+- **Item 61.** Leave records, glasses, drinks equipment, sweets and
+  microphones in the apartment as scenery. Remove all pickup, carrying
+  and put-away actions. Do not route them through inventory or grant
+  drinks. Residents still operate fixed equipment, including the
+  turntable, mixer, decks and karaoke system.
 - **Items 3, 21–22 and 56.** Use Astra 6.3 Extra High for implementation
   and review. Reviewers derive their own checklist from the brief and
   drawings, challenge completion claims with direct evidence and recheck
