@@ -36,9 +36,11 @@ local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc,
 local modules: { [string]: unknown } = {
 	["../Kit"] = Kit,
 	["../ResidenceDoor"] = Door,
+	["../Snapshot"] = require("../Snapshot"),
 	Kit = Kit,
 	BuildNames = require("../BuildNames"),
 	ResidenceRooms = require("../Build/ResidenceRooms"),
+	Residence93StructurePlan = require("../Build/Residence93StructurePlan"),
 	ResidenceArtFiguresPlan = Drawing,
 	ResidenceArtCitiesPlan = Cities,
 	ResidenceGalleryEdition = require("../Build/ResidenceGalleryEdition"),
@@ -134,6 +136,8 @@ do
 	owner.build(Kit.folder(parent, if name == "Core" then Kit.Residence.Core else name))
 end
 local inspected = Survey.inspect(root, N.cf(0, 0, 0))
+assert(not pcall(Survey.signature, root), "construction-space fixture passed world-space checks")
+assert(not pcall(Survey.target, root), "detached target accepted")
 assert(#inspected.removed > 0 and inspected.floor.Parent == root:FindFirstChild("Frame"), "structural survey")
 assert(root.Name == Kit.Residence.Root and root:IsA("Folder") and root.Parent == stage, "isolated residence")
 assert(#stage:GetChildren() == 1, "unexpected output beside residence")
@@ -350,14 +354,25 @@ print("PASS continuous hall, stairs, balcony and arrival aisle")
 -- Exercise an actual archived floor and envelope, including a rejected
 -- postcheck and restoration through references alone. No cloned apartment.
 local Swap = modules.Residence93FitoutSwap :: typeof(require("../Build/Residence93FitoutSwap"))
-local replacement = Mock.new("Folder")
-local floor = Mock.new("Part")
-local ceiling = Mock.new("Model")
-local added = {
+local stage93 = Mock.new("Folder")
+local replacement = Kit.folder(stage93, Survey.names.group)
+local Frame = modules.ResidenceFrame :: typeof(require("../Build/ResidenceFrame"))
+local Skin = modules.ResidenceShellSkin :: typeof(require("../Build/ResidenceShellSkin"))
+local floor = Frame.floor(stage93)
+local ceiling = Skin.ceiling(stage93)
+local added: { { item: Instance, home: Instance } } = {
 	{ item = replacement, home = root },
-	{ item = floor, home = inspected.floor },
 	{ item = ceiling, home = inspected.envelope },
 }
+local keep = Survey.west(floor, origin)
+for _, part in floor:GetChildren() do
+	if keep[part.Name] ~= part then
+		table.insert(added, { item = part, home = inspected.floor })
+	else
+		part:Destroy()
+	end
+end
+local after, retained = Survey.forecast(root, stage93, inspected)
 local saved: { [Instance]: Instance } = {}
 for _, item in root:GetDescendants() do
 	saved[item] = assert(item.Parent, item.Name)
@@ -369,6 +384,13 @@ local function unchanged()
 	Survey.inspect(root, origin)
 end
 local function swapped(): string
+	for node, parent in retained do
+		assert(node.Parent == parent, node.Name)
+	end
+	local rows = require("../Snapshot").rows(root, false)
+	assert(rows:match("(%(total%) count %d+ checksum %d+)\n$") == after, "forecast differs from staged result")
+	local count, locked, seats, lights = Survey.inventory(root)
+	assert(count == 8535 and locked == 1795 and seats == 12 and lights == 63, "retained owner counts")
 	for _, node in inspected.removed do
 		assert(not node:IsDescendantOf(root), node.Name)
 	end

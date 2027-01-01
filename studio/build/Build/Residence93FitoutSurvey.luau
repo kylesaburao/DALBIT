@@ -11,6 +11,7 @@ local Gallery = require("./ResidenceGallery")
 local Print = require("./ResidenceGalleryPlan")
 local Rooms = require("./ResidenceRooms")
 local Door = require("../ResidenceDoor")
+local Snapshot = require("../Snapshot")
 local K = N.Kit
 local NAME = table.freeze({
 	frame = "Frame",
@@ -54,6 +55,41 @@ local BASELINE: { [string]: { number } } = table.freeze({
 })
 local JOINERY: { [string]: number } =
 	table.freeze({ Promenade = 2358, Perimeter = 1801, Suites = 1705, Entertaining = 2225, Amenities = 862 })
+
+-- Non-overlapping world-space Snapshot rows measured in MOONLIGHT Edit.
+-- Counts here include lights. Require exact geometry before staging.
+local SAVED: { [string]: { number } } = table.freeze({
+	[NAME.frame] = { 310, 973394653 },
+	[NAME.core] = { 454, 726575950 },
+	[NAME.steps] = { 368, 786931074 },
+	[NAME.shell] = { 1396, 396810159 },
+	[NAME.private] = { 3173, 189899333 },
+	[NAME.social] = { 2745, 952868578 },
+	[NAME.services] = { 1138, 62948932 },
+	[NAME.doors] = { 2143, 58062174 },
+	[NAME.facade] = { 240, 543645097 },
+	["Art/Opening"] = { 1303, 263574862 },
+	["Art/November"] = { 1011, 80390447 },
+	["Art/Concert"] = { 943, 397387211 },
+	["Art/MountainHemlock"] = { 279, 387604756 },
+	["Art/SitkaSpruce"] = { 348, 730753345 },
+	["Art/WesternRedcedar"] = { 309, 122350150 },
+	["Art/DouglasFir"] = { 298, 369941053 },
+	["Art/Commuter"] = { 848, 894371616 },
+	["Art/Promenade"] = { 653, 724647193 },
+	["Detail/Floors"] = { 2659, 624761792 },
+	["Detail/Walls"] = { 3306, 893188736 },
+	["Detail/Ceilings"] = { 1509, 510395648 },
+	["Detail/Gallery"] = { 2391, 945120041 },
+	["Detail/Courts"] = { 580, 49863483 },
+	["Detail/Services"] = { 496, 147601296 },
+	["Detail/Lighting"] = { 1072, 333662103 },
+	["Joinery/Promenade"] = { 2375, 480284934 },
+	["Joinery/Perimeter"] = { 1801, 58194126 },
+	["Joinery/Suites"] = { 1705, 738933929 },
+	["Joinery/Entertaining"] = { 2225, 763888896 },
+	["Joinery/Amenities"] = { 862, 632037832 },
+})
 local PRINTS: { [string]: boolean } =
 	table.freeze({ Dawn = true, Nightfall = true, Equinox = true, Balance = true, Spindle = true, Spool = true })
 local EXTERIOR: { [string]: boolean } = table.freeze({ RevealFloor = true, RoofPlate = true })
@@ -98,6 +134,23 @@ local function inventory(root: Instance)
 		end
 	end
 	return parts, locks, seats, lights
+end
+
+local function signature(residence: Instance)
+	for path, expected in SAVED do
+		local node = residence
+		for _, key in string.split(path, "/") do
+			node = one(node, key)
+		end
+		local last = Snapshot.take(node):match("(count %d+ checksum %d+)\n$")
+		assert(last == `count {expected[1]} checksum {expected[2]}`, `Residence93: changed {path} ({last})`)
+		task.wait()
+	end
+end
+
+local function target(residence: Instance)
+	local home = one(workspace, K.WorldRoots.Dalbit)
+	assert(one(home, K.Residence.Root) == residence, "Residence93: wrong apartment")
 end
 local function checkBaseline(residence: Instance)
 	assert(residence.Name == K.Residence.Root and residence:IsA("Folder"), "Residence93: wrong target")
@@ -263,7 +316,45 @@ local function inspect(residence: Instance, origin: CFrame): Survey
 			remove(inlay)
 		end
 	end
+	assert(#removed == 381, "Residence93: unexpected number of changed members")
 	return { floor = floor, envelope = envelope, removed = removed }
 end
 
-return table.freeze({ inspect = inspect, west = west, names = NAME, inventory = inventory, prints = PRINTS })
+-- Project the final total without creating a second apartment. Include
+-- individual parts that sit directly under retained frame models.
+local function forecast(root: Instance, stage: Instance, old: Survey): (string, { [Instance]: Instance })
+	local omitted: { [Instance]: boolean } = {}
+	for _, node in old.removed do
+		omitted[node] = true
+	end
+	local kept: { [Instance]: Instance } = {}
+	local lines = Snapshot.lines(stage)
+	local function visit(parent: Instance)
+		for _, item in parent:GetChildren() do
+			if omitted[item] then
+				continue
+			end
+			kept[item] = parent
+			local line = Snapshot.line(item)
+			if line then
+				table.insert(lines, line)
+			end
+			visit(item)
+		end
+	end
+	visit(root)
+	table.sort(lines)
+	local sum = Snapshot.sum(table.concat(lines, "\n") .. "\n")
+	return `(total) count {#lines} checksum {sum}`, kept
+end
+
+return table.freeze({
+	forecast = forecast,
+	target = target,
+	signature = signature,
+	inspect = inspect,
+	west = west,
+	names = NAME,
+	inventory = inventory,
+	prints = PRINTS,
+})

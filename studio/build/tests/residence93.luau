@@ -30,7 +30,8 @@
 --     studio/build/Build/Residence93EastCollection.luau studio/build/Build/Residence93EastHall.luau \
 --     studio/build/Build/Residence93EastKitchen.luau studio/build/Build/Residence93EastSocial.luau \
 --     studio/build/Build/Residence93EastGarden.luau studio/build/Build/Residence93EastLibrary.luau \
---     studio/build/Build/Residence93East.luau studio/build/Build/Residence93Fitout.luau \
+--     studio/build/Build/Residence93East.luau studio/build/Build/Residence93FitoutSwap.luau \
+--     studio/build/Build/Residence93Fitout.luau \
 --     studio/build/Build/Residence.luau
 
 -- Build every owner together in construction coordinates.
@@ -39,6 +40,7 @@ local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
 local modules: { [string]: unknown } = {
 	["../Kit"] = Kit,
+	["../Snapshot"] = require("../Snapshot"),
 	Kit = Kit,
 	BuildNames = require("../BuildNames"),
 	ResidenceNative = N,
@@ -125,6 +127,7 @@ for index, name in
 		"Residence93EastGarden",
 		"Residence93EastLibrary",
 		"Residence93East",
+		"Residence93FitoutSwap",
 		"Residence93Fitout",
 		"Residence",
 	}
