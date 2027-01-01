@@ -226,7 +226,20 @@ print("Minimum sidestep tread gap in metres", minimum)
 -- Acquire just before the housekeeper reaches a stationary visitor.
 -- Hold across the nominal crossing, then resolve the first actual dust
 -- stroke and the subsequent return to contacts on that same shell.
-local crossing = Service.Cycle * 3 + 48.8485
+local function encounter(round: Staff.Round, inspect: (Staff.Segment) -> number?): number
+	for _, leg in round.route do
+		local t = inspect(leg)
+		if t then
+			return round.starts[1] + leg.start + leg.time * t
+		end
+	end
+	error(round.name .. " missed fixture")
+end
+local cleaner = Staff.rounds[2]
+local crossing = Service.Cycle * 3
+	+ encounter(cleaner, function(leg)
+		return if leg.a.u < -18 and leg.b.u > -18 and leg.a.v > 0 then (-18 - leg.a.u) / (leg.b.u - leg.a.u) else nil
+	end)
 local avatar = group(watch, "Visitor")
 local root = part(avatar, "Root", -18, 1, 22.52, v(0.5, 0.5, 0.5))
 avatar.PrimaryPart = root
@@ -267,7 +280,6 @@ for step = 61, 30 * 26 do
 end
 assert(touched and previous.X > -18, "missed table after hold")
 print("Visitor clearance in metres", closest)
-local cleaner = Staff.rounds[2]
 local due = Service.Cycle * 3 + cleaner.starts[1] + cleaner.length
 for step = 261, math.ceil((due - crossing + 1) * 10) do
 	watch.CurrentCamera = { CFrame = at(previous.X, 2, -previous.Z) }
@@ -293,7 +305,11 @@ assert(acquired.X < -18 - Kit.House.AgentRadius * M - 0.61, "spawned on visitor"
 root.CFrame = at(43.21, 1, 6.72)
 watch.CurrentCamera = { CFrame = at(43.21, 2, 6.72) }
 local cycle = Service.Cycle * 5
-now = cycle + 20.072
+local garden = Staff.rounds[1]
+local skim = cycle + encounter(garden, function(leg)
+	return if leg.task == "Skim" then 0.3 else nil
+end)
+now = skim
 run.Heartbeat.fire()
 local gardener = assert(watch:FindFirstChild("Gardener"))
 local waist = gardener.PrimaryPart
@@ -322,13 +338,12 @@ for _ = 1, 61 do
 end
 print("Skimmer rim distance to visitor in metres", separation)
 root.CFrame = at(43.21, 1, 4)
-local garden = Staff.rounds[1]
 local finish = cycle + garden.starts[1] + garden.length
 local resumed = false
 for _ = 1, math.ceil((finish + 1 - now) * 30) do
 	gardenFrame()
 	local h = (world(rims[1]).Position.Y - Kit.Residence.GroundY) * M
-	if now < cycle + 28 and math.abs(h - 0.252) < 1e-5 then
+	if now < skim + 8 and math.abs(h - 0.252) < 1e-5 then
 		resumed = true
 	end
 end

@@ -305,6 +305,9 @@ for furniture, including sheet 02 for the screened bar entrances.
   with the original screen size and drop. Preserve the armrest
   controls and access between the rows. This supersedes the rear
   platform used in the item 104 sightline checks.
+- **Item 112.** Set the backs of all three service cupboards and four
+  vacuum charging bases against permanent walls. Keep their contacts
+  aligned and their approaches clear of the walking routes.
 - **Locks for the follow-up.** Lock the fixed study deck, guard,
   supports and architectural trim, wall panels, wet-edge courses
   and recessed housings. The free library screens, furniture, art,

@@ -42,6 +42,17 @@ for _, route in Drive.Routes do
 	local line = N.cf(route.u, route.v, 0, math.deg(route.yaw))
 	local c, s = math.cos(route.yaw), math.sin(route.yaw)
 	local pose = N.cf(route.u + d.x * c - d.y * s, route.v + d.x * s + d.y * c, 0, math.deg(route.yaw + d.yaw))
+	-- The full rotating disc bounds every tuft, including a stop at
+	-- any brush angle. Its centre stays fixed relative to the shell.
+	local bx, bz = Drive.BrushForward, Drive.BrushLeft
+	assert(math.abs(math.sqrt(bx * bx + bz * bz) - Drive.BrushOffset) < 1e-10, "brush moved off sweep radius")
+	local tread = (wheel.Position.X + wheel.Size.X / 2) * scale
+	local tireGap = bx - Drive.Brush - tread
+	local rotor = d.y + bx * math.sin(d.yaw) + bz * math.cos(d.yaw)
+	local walkGap = math.min(d.y - Drive.Body, rotor - Drive.Brush) - Plan.ringWidth / 2
+	local wallGap = Drive.DockBack - Drive.Body
+	assert(math.min(tireGap, walkGap, wallGap) > Kit.Detail.JOINT_TOL * scale, "parked clearance")
+	print(route.name, "wall / rotor to walk / tire (m)", wallGap, walkGap, tireGap)
 	local contacts = 0
 	for _, p in slot:GetChildren() do
 		assert(p:IsA("BasePart") and p.Anchored and not p.CanCollide and not p.CanTouch and not p.CanQuery, p.Name)
@@ -49,6 +60,7 @@ for _, route in Drive.Routes do
 		local depth = (math.abs(rel.RightVector.Z) * p.Size.X + math.abs(rel.LookVector.Z) * p.Size.Z) / 2
 		assert((-rel.Position.Z - depth) * scale > Plan.ringWidth / 2, route.name .. " intrudes on walk")
 		local pos = pose:PointToObjectSpace(p.Position)
+		assert((pos.X + p.Size.X / 2) * scale < bx - Drive.Brush, "guide clips rotating brush")
 		local h = pos.Y + p.Size.Y / 2
 		local treadFront = wheel.Position.X - wheel.Size.X / 2
 		if pos.X + p.Size.X / 2 > treadFront then

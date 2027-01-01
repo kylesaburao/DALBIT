@@ -22,10 +22,16 @@ for i, path in Drive.Routes do
 		local s = state.drive
 		assert(state.phase == Round.Phase.Parked, path.name .. " missed return")
 		assert(s.x == dock.x and s.y == dock.y and s.yaw == dock.yaw, "missed charging contacts")
-		local reach = Drive.BrushOffset * math.sin(s.yaw + math.pi / 4) - Drive.Brush
-		assert(math.min(s.y - Drive.Body, s.y + reach) >= Plan.ringWidth / 2, "parked in walking lane")
+		local arm = Drive.BrushForward * math.sin(s.yaw) + Drive.BrushLeft * math.cos(s.yaw)
+		assert(math.min(s.y - Drive.Body, s.y + arm - Drive.Brush) > Plan.ringWidth / 2, "parked in walking lane")
 	end
-	local wall = { x = dock.x, y = dock.y + Drive.Body + Drive.Brush / 10, w = Drive.Pitch, d = 0 }
+	local c, t = math.cos(dock.yaw), math.sin(dock.yaw)
+	local wall = {
+		x = dock.x - Drive.DockBack * c,
+		y = dock.y - Drive.DockBack * t,
+		w = Drive.Pitch * math.abs(t),
+		d = Drive.Pitch * math.abs(c),
+	}
 	local stops = { wall }
 	local covered = 0
 	for round = 0, lanes - 1 do
@@ -58,6 +64,10 @@ for i, path in Drive.Routes do
 				end
 			end
 			assert((x - s.x) ^ 2 + (y - s.y) ^ 2 <= (Drive.Speed * dt) ^ 2 + 1e-12, "teleported")
+			if state.phase ~= Round.Phase.Sweep and s.turnAt == nil then
+				local drift = (s.x - x) * math.sin(s.yaw) - (s.y - y) * math.cos(s.yaw)
+				assert(math.abs(drift) < 1e-10, "sliding sideways into charger")
+			end
 			assert(s.y - Drive.Reach >= -Drive.RightExtent, "crossed into attendant lane")
 			if state.phase == Round.Phase.Sweep then
 				cleaned = true

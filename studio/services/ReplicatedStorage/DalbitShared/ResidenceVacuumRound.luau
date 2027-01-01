@@ -6,15 +6,30 @@ local Drive = require("./ResidenceVacuum")
 local Service = require("./ResidenceService")
 local WORK = Service.Cycle - Service.Quiet
 local PIVOT = Drive.Speed / Drive.Body
-local ARM = Drive.BrushOffset / math.sqrt(2)
-type Phase = "Parked" | "Depart" | "Face" | "Sweep" | "Return" | "Align" | "Dock"
+local JOIN = Drive.JoinYaw
+type Phase =
+	"Parked"
+	| "Exit"
+	| "TurnOut"
+	| "Depart"
+	| "Face"
+	| "Sweep"
+	| "Return"
+	| "Align"
+	| "Back"
+	| "TurnIn"
+	| "Dock"
 local Phase = table.freeze({
 	Parked = "Parked" :: Phase,
+	Exit = "Exit" :: Phase,
+	TurnOut = "TurnOut" :: Phase,
 	Depart = "Depart" :: Phase,
 	Face = "Face" :: Phase,
 	Sweep = "Sweep" :: Phase,
 	Return = "Return" :: Phase,
 	Align = "Align" :: Phase,
+	Back = "Back" :: Phase,
+	TurnIn = "TurnIn" :: Phase,
 	Dock = "Dock" :: Phase,
 })
 type Obstacles = { Drive.Obstacle }
@@ -31,7 +46,7 @@ local function new(index: number): State
 	local dock = s.route.dock
 	s.x, s.y, s.yaw = dock.x, dock.y, dock.yaw
 	-- Launch through the first half of the working window. Reserve
-	-- time to finish a U-turn, pivot twice and reverse onto the pads.
+	-- time to finish a U-turn, pivot and reverse down the approach.
 	local fraction = (index - 1) / #Drive.Routes
 	return {
 		drive = s,
@@ -43,10 +58,11 @@ local function new(index: number): State
 end
 
 -- Keep the real bumper and brush footprints on the fixed-angle run
--- to the contacts. The extra space for spinning is needed only in a lane.
+-- to the contacts. Only pivots and lane changes need the full radius.
 local function safe(s: Drive.State, x: number, y: number, obstacles: Obstacles): boolean
 	local c, t = math.cos(s.yaw), math.sin(s.yaw)
-	local a, b = ARM * (c - t), ARM * (c + t)
+	local a = Drive.BrushForward * c - Drive.BrushLeft * t
+	local b = Drive.BrushForward * t + Drive.BrushLeft * c
 	return Drive.clear(obstacles, s.x, s.y, x, y, Drive.Body)
 		and Drive.clear(obstacles, s.x + a, s.y + b, x + a, y + b, Drive.Brush)
 end
@@ -101,13 +117,18 @@ local function step(state: State, now: number, dt: number, obstacles: Obstacles)
 		local s = state.drive
 		local fresh = Drive.new(s.route, round)
 		fresh.x, fresh.y, fresh.yaw = s.x, s.y, s.yaw
-		state.drive, state.phase, state.round = fresh, Phase.Depart, round
+		state.drive, state.round = fresh, round
+		state.phase = if s.route.dock.entry ~= s.x then Phase.Exit else Phase.Depart
 	end
 	local s = state.drive
 	local dock = s.route.dock
 	local y = s.lane * Drive.Pitch
-	local x = dock.x + (y - dock.y) * math.cos(dock.yaw) / math.sin(dock.yaw)
-	if state.phase == Phase.Depart then
+	local x = dock.entry
+	if state.phase == Phase.Exit then
+		return straight(state, dt, obstacles, x, dock.y, Phase.TurnOut)
+	elseif state.phase == Phase.TurnOut then
+		return face(state, dt, obstacles, JOIN, Phase.Depart)
+	elseif state.phase == Phase.Depart then
 		return straight(state, dt, obstacles, x, y, Phase.Face)
 	elseif state.phase == Phase.Face then
 		return face(state, dt, obstacles, 0, Phase.Sweep)
@@ -120,6 +141,10 @@ local function step(state: State, now: number, dt: number, obstacles: Obstacles)
 	elseif state.phase == Phase.Return then
 		return straight(state, dt, obstacles, x, y, Phase.Align)
 	elseif state.phase == Phase.Align then
+		return face(state, dt, obstacles, JOIN, if x == dock.x then Phase.Dock else Phase.Back)
+	elseif state.phase == Phase.Back then
+		return straight(state, dt, obstacles, x, dock.y, Phase.TurnIn)
+	elseif state.phase == Phase.TurnIn then
 		return face(state, dt, obstacles, dock.yaw, Phase.Dock)
 	end
 	return straight(state, dt, obstacles, dock.x, dock.y, Phase.Parked)

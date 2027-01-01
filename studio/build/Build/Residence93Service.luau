@@ -11,13 +11,15 @@ local N = require("./ResidenceNative")
 local A = require("./Residence93EastDetails")
 local Form = require("./Residence93Form")
 local Swap = require("./Residence93DetailSwap")
+local Survey = require("./Residence93FitoutSurvey")
+local Parts = require("./Residence93CraftKit")
 local Docks = require("./Residence93VacuumDocks")
 local OnFrame = require("./OnFrame")
 local Floor = require("./ResidenceFloorsPlan").top
 local K, P = N.Kit, N.P
 local DECOR = table.freeze({ decor = true, CastShadow = false })
 local STOCK = 0.038
-local BACK, FRONT = -0.175, 0.58
+local BACK, FRONT = STOCK - Staff.Back, 0.58
 local CENTRE, DEPTH = (FRONT + BACK) / 2, FRONT - BACK
 local TOP = 2.12
 local AXIS = 0.074
@@ -74,20 +76,13 @@ local function cupboard(parent: Instance, round: Round)
 	end
 	A.edge(t, "Cap", 0.019, AXIS, CENTRE, width - 2 * STOCK, DEPTH, TOP - STOCK, TOP, P.Fin, DECOR)
 	A.edge(t, "Divider", 0.012, DIVIDER, CENTRE, STOCK, DEPTH, Floor, TOP - STOCK, P.Oak, DECOR)
-	for i = -5, 5 do
-		A.face(
-			t,
-			"Reed",
-			0.024,
-			AXIS + i * 0.109,
-			b - STOCK / 2 - 0.008,
-			0.091,
-			0.016,
-			0.083,
-			TOP - 0.083,
-			P.Oak,
-			DECOR
-		)
+	-- Keep the wall side flat. Two banks of reeds line the inside
+	-- face, with a break in the centre for the charging plate.
+	for _, side in SIDES do
+		for i = 0, if side < 0 then 5 else 4 do
+			local x = side * (0.152 + i * 0.065)
+			A.face(t, "Reed", 0.018, x, BACK + 0.003, 0.052, 0.006, 0.083, TOP - 0.083, P.Oak, DECOR)
+		end
 	end
 	local h = Floor + Staff.Terminal
 	local seat = BACK + 0.018
@@ -118,27 +113,36 @@ local function build(root: Instance): Folder
 	return folder
 end
 
-local function addition(root: Instance): Swap.Plan
-	assert(root:FindFirstChild(Service.Root) == nil, "Residence93Service: already installed")
+local function detached(): Folder
 	local stage = Instance.new("Folder")
 	local folder = build(stage)
 	OnFrame.set(stage, K.Building, K.Y0)
 	folder.Parent = nil
 	stage:Destroy()
+	return folder
+end
+
+local function validate(item: Instance)
+	for _, p in item:GetDescendants() do
+		assert(#p:GetTags() == 0, p.Name)
+		if p:IsA("BasePart") then
+			assert(not p.CanTouch and not p.CanCollide and not p.CanQuery and not p.Locked, p.Name)
+		else
+			assert(p:IsA("Model") or p:IsA("Folder"), p.Name)
+		end
+	end
+end
+
+local function addition(root: Instance): Swap.Plan
+	assert(root:FindFirstChild(Service.Root) == nil, "Residence93Service: already installed")
+	local folder = detached()
 	return {
 		target = root,
 		addition = Service.Root,
 		removed = {},
 		added = { { home = root, item = folder } },
 		validate = function()
-			for _, p in folder:GetDescendants() do
-				assert(#p:GetTags() == 0, p.Name)
-				if p:IsA("BasePart") then
-					assert(not p.CanTouch and not p.CanCollide and not p.CanQuery, p.Name)
-				else
-					assert(p:IsA("Model") or p:IsA("Folder"), p.Name)
-				end
-			end
+			validate(folder)
 		end,
 	}
 end
@@ -151,4 +155,55 @@ local function restore(root: Instance, backup: Folder): string
 	return Swap.restore(root, backup, root, Service.Root)
 end
 
-return table.freeze({ root = Service.Root, build = build, prepare = prepare, restore = restore })
+-- The additive journal owns the folder. Keep that exact object and swap
+-- only the three cupboards and the one group containing all four shoes.
+local function relocation(root: Instance): Swap.Plan
+	local folder = Survey.one(root, Service.Root)
+	assert(folder:IsA("Folder") and #folder:GetChildren() == #Staff.rounds + 1, "unexpected service members")
+	local fresh = detached()
+	local removed: { Instance } = {}
+	local added: { { item: Instance, home: Instance } } = {}
+	for _, model in fresh:GetChildren() do
+		local old = Survey.one(folder, model.Name)
+		assert(old:IsA("Model") and Survey.inventory(old) == Survey.inventory(model), model.Name)
+		table.insert(removed, old)
+		table.insert(added, { item = model, home = folder :: Instance })
+		model.Parent = nil
+	end
+	fresh:Destroy()
+	local function check()
+		assert(Survey.one(root, Service.Root) == folder and Survey.inventory(folder) == 188, "changed service")
+		validate(folder)
+		for _, round in Staff.rounds do
+			local case = Survey.one(folder, round.name)
+			local back = Parts.part(case, "WalnutBack")
+			local reeds = Parts.parts(case, "Reed")
+			assert(#reeds == 11, round.name)
+			for _, reed in reeds do
+				-- The released free-standing stock has its fluting on the outside.
+				assert(back.CFrame:PointToObjectSpace(reed.Position).Z > 0, "service already relocated")
+			end
+		end
+		for _, change in added do
+			validate(change.item)
+		end
+	end
+	return { target = folder, removed = removed, added = added, validate = check }
+end
+
+local function prepareRelocation(root: Instance, before: string): Swap.Prepared
+	return Swap.prepare(root, before, relocation)
+end
+
+local function restoreRelocation(root: Instance, backup: Folder): string
+	return Swap.restore(root, backup, Survey.one(root, Service.Root))
+end
+
+return table.freeze({
+	root = Service.Root,
+	build = build,
+	prepare = prepare,
+	restore = restore,
+	prepareRelocation = prepareRelocation,
+	restoreRelocation = restoreRelocation,
+})

@@ -13,6 +13,8 @@ local P = N.P
 local CONTACT = "ChargingContact"
 local BASE = Floor + (Drive.Skirt - Floor) / 2
 local GUIDE = Drive.Body + 0.018
+local RAIL = 0.018
+local JOINT = -0.118 -- ends of both side guides and centre tongue
 
 local function build(parent: Instance)
 	local docks = N.model(parent, Drive.Docks)
@@ -29,19 +31,22 @@ local function build(parent: Instance)
 			d: number,
 			lo: number,
 			hi: number,
-			finish: N.Finish
+			finish: N.Finish,
+			corner: number?
 		)
 			local a, b = offset(u, v, yaw, x, y)
-			local radius = math.min(w, d) / 3
+			local radius = corner or math.min(w, d) / 3
 			local p = Form.rounded(m, name, a, b, w, d, lo, hi, yaw, radius, finish, OPTIONS)
 			p.CanQuery = false
 		end
-		pad("Tongue", -0.076, 0, 0.084, 0.124, Floor, BASE, P.Lacquer)
-		pad("Bridge", -0.128, 0, 0.02, 2 * GUIDE, Floor, BASE, P.Fin)
+		local nose = -0.034
+		pad("Tongue", (JOINT + nose) / 2, 0, nose - JOINT, 0.124, Floor, BASE, P.Lacquer)
+		pad("Bridge", (JOINT - Drive.DockBack) / 2, 0, JOINT + Drive.DockBack, 2 * GUIDE + RAIL, Floor, BASE, P.Fin, 0)
 		for _, sign in { -1, 1 } do
 			pad(CONTACT, -0.09, sign * 0.032, 0.031, 0.016, BASE, Drive.Skirt, P.Brass)
-			pad("Guide", -0.058, sign * GUIDE, 0.12, 0.018, Floor, Drive.Height / 2, P.Lacquer)
-			pad("Inlay", -0.058, sign * GUIDE, 0.089, 0.008, Drive.Height / 2, Drive.Height / 2 + 0.004, P.Brass)
+			local centre = JOINT + 0.06
+			pad("Guide", centre, sign * GUIDE, 2 * (centre - JOINT), RAIL, Floor, Drive.Height / 2, P.Lacquer)
+			pad("Inlay", centre, sign * GUIDE, 0.089, 0.008, Drive.Height / 2, Drive.Height / 2 + 0.004, P.Brass)
 		end
 	end
 end

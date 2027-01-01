@@ -17,6 +17,7 @@ local Staff = {
 	Contact = 0.139, -- from the waist axis to the back of the power terminal
 	Terminal = 1.244,
 	Width = 1.32,
+	Back = 0.213, -- terminal axis to the outer plane of the walnut panel
 }
 local HALF = math.pi / 2
 local STRIDE, BEAT = 0.3, 0.36
@@ -64,8 +65,18 @@ local function draw(name: string, tool: Task, home: Pose, starts: { number })
 end
 
 local function garden(): Round
-	local walk, turn, work, dock = draw("Gardener", "Skim", pose(45.6, 8.12, HALF), { 12, 181, 350 })
-	walk(44.28, 8.12)
+	-- The blank bay between the ceramic cabinet and the prep portal.
+	-- Pass the pond along its short east bank, inside the vacuum lane.
+	local wall = Plan.rooms.Prep.v0 - Plan.typical / 2
+	local home = pose(29.44, wall - Staff.Back, math.pi)
+	local walk, turn, work, dock = draw("Gardener", "Skim", home, { 10, 186, 335 })
+	local cross, bank = 2.18, 46.28
+	walk(home.u, cross)
+	turn(-HALF)
+	walk(bank, cross)
+	turn(0)
+	walk(bank, 7.96)
+	turn(HALF)
 	walk(43.36, 7.96)
 	turn(math.pi)
 	for _, u in { 43.21, 42.61, 42.01, 41.41 } do
@@ -73,13 +84,25 @@ local function garden(): Round
 		work("Skim", 10)
 	end
 	turn(-HALF)
-	walk(44.28, 8.12)
+	walk(bank, 7.96)
+	turn(math.pi)
+	walk(bank, cross)
+	turn(HALF)
+	walk(home.u, cross)
 	return dock()
 end
 
 local function plant(): Round
-	local walk, turn, work, dock = draw("Technician", "Dial", pose(-54.38, 2.12, HALF), { 90, 259, 408 })
+	-- Use the equipment wall inside the dry return. Approach the open
+	-- maintenance arch squarely and leave the filter bank on the left.
+	local wall = Plan.rooms.Plant.u1 - Plan.typical / 2
+	local home = pose(wall - Staff.Back, 3.71, HALF)
+	local walk, turn, work, dock = draw("Technician", "Dial", home, { 90, 259, 408 })
 	local aisle = -56.95
+	walk(Structure.riser.u, home.v)
+	turn(math.pi)
+	walk(Structure.riser.u, 2.12)
+	turn(HALF)
 	walk(aisle, 2.12)
 	for _, v in { 1.89, -0.19, -2.27 } do
 		walk(aisle, v + Staff.ShoulderX)
@@ -93,7 +116,7 @@ local function plant(): Round
 		work("Valve", 5)
 	end
 	turn(0)
-	walk(Structure.riser.u, 2.12)
+	walk(Structure.riser.u, home.v)
 	return dock()
 end
 
@@ -118,8 +141,9 @@ local function corners(): { Pose }
 end
 
 local function gallery(): Round
-	local home = pose(-24, 21.28, 0)
-	local walk, turn, work, dock = draw("Housekeeper", "Dust", home, { 38 })
+	local wall = Plan.rooms.StudioA.v0 - Plan.typical / 2
+	local home = pose(-33.9, wall - Staff.Back, math.pi)
+	local walk, turn, work, dock = draw("Housekeeper", "Dust", home, { 23 })
 	local route = corners()
 	local north = route[1]
 	walk(home.u, north.v)
@@ -133,12 +157,14 @@ local function gallery(): Round
 		walk(u, north.v)
 		turn(north.yaw)
 	end
-	for i = 2, #route + 1 do
-		local corner = route[(i - 1) % #route + 1]
+	for i = 2, #route do
+		local corner = route[i]
 		walk(corner.u, corner.v)
 		turn(corner.yaw)
 	end
+	walk(north.u, north.v)
 	walk(home.u, north.v)
+	walk(home.u, 24.9)
 	return dock()
 end
 

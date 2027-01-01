@@ -4,6 +4,7 @@ local Staff = require("../../services/ReplicatedStorage/DalbitShared/ResidenceSt
 local Service = require("../../services/ReplicatedStorage/DalbitShared/ResidenceService")
 local Plan = require("../../services/ReplicatedStorage/DalbitShared/Residence93Plan")
 local Vacuum = require("../../services/ReplicatedStorage/DalbitShared/ResidenceVacuum")
+local Round = require("../../services/ReplicatedStorage/DalbitShared/ResidenceVacuumRound")
 local Racks = require("../../build/Build/DataCentreKitRacks")
 local M = require("../client/DataCentreRobotMotion")
 local Motion = require("../client/ResidenceRobotMotion")
@@ -64,6 +65,39 @@ for _, round in Staff.rounds do
 end
 assert(latest <= Service.Cycle - Service.Quiet, "all docked")
 assert(jobs.Skim == 4 and jobs.Dust == 4 and jobs.Dial == 3 and jobs.Valve == 2, "physical tasks")
+-- The gardener's approach and the dusting round share a short piece
+-- of the walk near the east bank. They must not meet on a normal round.
+local function position(round: Staff.Round, now: number): Staff.Pose
+	local leg, t = Staff.sample(round, now)
+	return if not leg then round.home elseif leg.count == 0 then leg.a else Motion.gait(leg, t)
+end
+local lanes = math.round((Vacuum.RightExtent + Vacuum.HalfWidth - 2 * Vacuum.Reach) / Vacuum.Pitch) + 1
+local machines = {}
+for i in Vacuum.Routes do
+	table.insert(machines, Round.new(i))
+end
+local closest, shoe = math.huge, math.huge
+local positions: { Staff.Pose } = {}
+for i = 0, Service.Cycle * 10 * lanes - 1 do
+	local now = i / 10
+	for j, round in Staff.rounds do
+		positions[j] = position(round, now)
+	end
+	local a, b = positions[1], positions[2]
+	closest = math.min(closest, math.sqrt((a.u - b.u) ^ 2 + (a.v - b.v) ^ 2))
+	for _, machine in machines do
+		Round.step(machine, now, 0.1, {})
+		local drive = machine.drive
+		local route = drive.route
+		local c, s = math.cos(route.yaw), math.sin(route.yaw)
+		local u, v = route.u + c * drive.x - s * drive.y, route.v + s * drive.x + c * drive.y
+		for _, p in positions do
+			shoe = math.min(shoe, math.sqrt((u - p.u) ^ 2 + (v - p.v) ^ 2) - Vacuum.Reach)
+		end
+	end
+end
+print("Closest east passing distance and clearance to vacuum brush", closest, shoe)
+assert(closest > Staff.Width and shoe > Staff.Width / 2, "overlapping rounds")
 -- Reconstruct the physical tip from the two weld angles and wrist.
 local fixtures: { { job: Motion.Task, depth: number, height: number } } = {
 	{ job = "Skim", depth = 0.802, height = 0.255 },

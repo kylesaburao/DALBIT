@@ -7,8 +7,7 @@ local P = Kit.Palette
 local M = Kit.DataCentre.MetresPerStud
 local DECOR = table.freeze({ decor = true, CastShadow = false })
 local R, H = Drive.Body, Drive.Height
-local ARM = Drive.BrushOffset / math.sqrt(2)
-local SPINDLE = CFrame.new(ARM / M, 0, -ARM / M)
+local SPINDLE = CFrame.new(Drive.BrushForward / M, 0, -Drive.BrushLeft / M)
 local RPM = 90 -- visible, slow three-arm sweep
 local SPOKES = 3
 local TUFT_WIDTH = Drive.Brush / 6

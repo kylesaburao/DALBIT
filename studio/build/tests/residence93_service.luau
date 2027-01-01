@@ -10,6 +10,63 @@ type Native = typeof(require("../Build/ResidenceNative"))
 type Kit = typeof(require("../Build/Residence93CraftKit"))
 type Equivalent = (Instance, Instance, number) -> ()
 local WIDTH, HEIGHT = 0.85, 1.85 -- reserve shoulder turns and head clearance in metres
+local walls: { [string]: string } = { Gardener = "PrepSouth", Housekeeper = "Ink", Technician = "Equipment" }
+local axis = Mock.load("return CFrame.new", "axis", {})
+
+-- Measure outer walnut, not the charging plate. Each cheek and the
+-- centre must land on permanent finished wall, clear of door pockets.
+local function bearing(root: Folder, folder: Instance, n: Native, c: Kit)
+	local architecture = c.one(c.one(root, "Fitout"), "Architecture")
+	local scale = n.MetresPerStud
+	for name, wall in walls do
+		local case = c.one(folder, name)
+		local back = c.part(case, "WalnutBack")
+		local surface = c.one(architecture, wall)
+		local largest = 0
+		for _, x in { -0.48, 0, 0.48 } do
+			local point = (back.CFrame * axis(back.Size.X * x, 0, back.Size.Z / 2)).Position
+			local nearest = math.huge
+			for _, p in surface:GetChildren() do
+				if p:IsA("BasePart") and (p.Name == "LinenPanel" or p.Name == "Lining") then
+					local a = p.CFrame:PointToObjectSpace(point)
+					local u = math.max(0, math.abs(a.X) - p.Size.X / 2)
+					local v = math.max(0, math.abs(a.Z) - p.Size.Z / 2)
+					nearest = math.min(nearest, math.sqrt(u * u + v * v))
+				end
+			end
+			largest = math.max(largest, nearest)
+		end
+		assert(largest < n.Kit.Detail.JOINT_TOL, "unsupported back " .. wall)
+		local plate = c.part(case, "ChargingPlate")
+		local x = back.CFrame:PointToObjectSpace(plate.Position).X
+		for _, reed in c.parts(case, "Reed") do
+			local p = back.CFrame:PointToObjectSpace(reed.Position)
+			assert(p.Z < 0 and math.abs(p.X - x) > (reed.Size.X + plate.Size.X) / 2, "reed behind wall or charger")
+		end
+		print(name, wall, "maximum rear gap in metres", largest * scale)
+	end
+end
+
+-- The additive journal still points at this folder. Model the released
+-- positions and outward reeds on its three cabinets before the migration.
+local function released(folder: Instance, n: Native, c: Kit, world: CFrame)
+	local sites = { { 45.6, 8.12, 90 }, { -24, 21.28, 0 }, { -54.38, 2.12, 90 } }
+	for i, round in Staff.rounds do
+		local case = c.one(folder, round.name)
+		local site, home = sites[i], round.home
+		local old = world * n.cf(site[1], site[2], Floor, site[3])
+		local new = world * n.cf(home.u, home.v, Floor, math.deg(home.yaw))
+		for _, p in case:GetChildren() do
+			assert(p:IsA("BasePart"), p.Name)
+			p.CFrame = old * new:ToObjectSpace(p.CFrame)
+		end
+		local back = c.part(case, "WalnutBack")
+		for _, p in c.parts(case, "Reed") do
+			local q = back.CFrame:PointToObjectSpace(p.Position)
+			p.CFrame = back.CFrame * axis(0, 0, -2 * q.Z) * back.CFrame:ToObjectSpace(p.CFrame)
+		end
+	end
+end
 
 local function fitted(folder: Instance, n: Native, c: Kit, world: CFrame)
 	local scale = n.MetresPerStud
@@ -63,7 +120,9 @@ local function check(root: Folder, n: Native, modules: { [string]: unknown }, eq
 	local c = modules.Residence93CraftKit :: Kit
 	local frame = modules["../BuildingFrame"] :: typeof(require("../BuildingFrame"))
 	local fresh = c.one(root, api.root)
-	fitted(fresh, n, c, frame.cframe(n.Kit.Building, n.Kit.Y0))
+	local world = frame.cframe(n.Kit.Building, n.Kit.Y0)
+	fitted(fresh, n, c, world)
+	bearing(root, fresh, n, c)
 	fresh.Parent = nil
 	local before = Snapshot.rows(root, false)
 	local p = api.prepare(root, survey.total(before))
@@ -79,6 +138,27 @@ local function check(root: Folder, n: Native, modules: { [string]: unknown }, eq
 	local installed = p.install(backup)
 	assert(survey.total(installed) == p.after and c.one(root, api.root) == folder, "single added service owner")
 	assert(not pcall(api.prepare, root, p.after), "duplicate service addition")
+	released(folder, n, c, world)
+	local baseline = Snapshot.rows(root, false)
+	local journals = {}
+	for _ = 1, 2 do
+		local journal = Mock.new("Folder")
+		journal.Parent = Mock.ServerStorage
+		table.insert(journals, journal)
+		local move = api.prepareRelocation(root, survey.total(baseline))
+		local preview = c.one(move.stage, folder:GetFullName())
+		assert(#move.pages > 0 and survey.inventory(preview) == 188, "relocation scope")
+		equivalent(fresh, preview, n.Kit.Detail.JOINT_TOL)
+		local result = move.install(journal)
+		assert(c.one(root, api.root) == folder and result == installed, "service identity and fresh snapshot")
+		assert(not pcall(api.prepareRelocation, root, move.after), "repeat relocation accepted")
+		assert(not pcall(api.restoreRelocation, root, backup), "accepted additive journal")
+		assert(api.restoreRelocation(root, journal) == baseline, "historic service recovery")
+		assert(backup:GetAttribute("State") == "Installed", "additive journal changed")
+	end
+	for _, journal in journals do
+		journal:Destroy()
+	end
 	assert(api.restore(root, backup) == before and folder:IsDescendantOf(backup), "restore exact residence")
 	assert(not pcall(api.restore, root, backup), "journal single use")
 	fresh.Parent = root

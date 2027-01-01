@@ -9910,7 +9910,10 @@ Cleaning    ResidenceVacuumClient runs one local machine on each of
             with the three attendants. The pond, plant and dusting
             rounds use the data centre's robot design. Each local
             attendant yields to nearby players before resuming its
-            path. Keep the service contacts clear for its return.
+            path. Keep all three cupboard backs and four vacuum
+            charging bases flush with the permanent walls. Leave
+            the approach to each contact clear. The garden vacuum
+            passes the foot of the stair before joining its lane.
 Doors       Residence93Doors builds single, paired and telescoping
             leaves in Doors. Each tagged portal streams with its Sensor.
             ResidenceDoorClient skips players outside the combined height
