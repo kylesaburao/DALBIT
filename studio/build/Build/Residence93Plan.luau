@@ -14,6 +14,7 @@ local typical, acoustic, thin = 0.2, 0.3, 0.08 -- partition, insulated twin lini
 local half, seal = typical / 2, acoustic / 2
 local ceiling, quiet, sauna = Shell.galleryCeiling, 3.45, 2.6
 local hoist = Shell.byId.H01
+local ringWidth = 4
 local ring = {
 	{ -35, 24 },
 	{ 35, 24 },
@@ -31,6 +32,7 @@ local ring = {
 for _, point in ring do
 	table.freeze(point)
 end
+local westWalk = ring[1][1] + ringWidth / 2
 
 export type Room = { u0: number, v0: number, u1: number, v1: number, ceiling: number }
 local function room(u0: number, v0: number, u1: number, v1: number, top: number?): Room
@@ -62,7 +64,9 @@ local rooms = table.freeze({
 	DressingEast = room(42.5, 27, 47.6, 31.4),
 	BathPrimary = room(30, 34, 37.4, upperV),
 	Sitting = room(48, 21.5, upperU, 31.5),
-	ArrivalWC = room(-32.8, 4, -27, 10),
+	-- The west partition sits between the walk and the room finishes.
+	-- Its inside face sets out the vanity, bidet and privacy screen.
+	ArrivalWC = room(westWalk + typical, 4, -27, 10),
 	Coats = room(-27, 4, -24, 10),
 	Laundry = room(-32.8, -13, -24, -4),
 	Larder = room(24, 4, 28, 14),
@@ -327,19 +331,11 @@ end
 
 local function hall()
 	local arrival, laundry, coats = r.ArrivalWC, r.Laundry, r.Coats
-	wall(
-		"WestArrival",
-		false,
-		arrival.v0,
-		arrival.u0 - half,
-		arrival.u1 + half,
-		"Oak",
-		{ single("WC1", -29.6, 1.2, 1) }
-	)
-	wall("WestLinen", false, arrival.v1, arrival.u0 - half, arrival.u1 + half, "Oak")
-	wall("ArrivalWest", true, arrival.u0, arrival.v0 + half, arrival.v1 - half, "Oak")
+	wall("WestArrival", false, arrival.v0, westWalk, arrival.u1 + half, "Oak", { single("WC1", -29.6, 1.2, 1) })
+	wall("WestLinen", false, arrival.v1, westWalk, arrival.u1 + half, "Oak")
+	wall("ArrivalWest", true, westWalk + half, arrival.v0 + half, arrival.v1 - half, "Oak")
 	wall("ArrivalEast", true, arrival.u1, arrival.v0 + half, arrival.v1 - half, "Oak")
-	wall("ArrivalReturn", false, 7.6, arrival.u0 + half, -29.15, "Stone")
+	wall("ArrivalReturn", false, 7.6, arrival.u0, -29.15, "Stone")
 	wall("CoatBack", false, (coats.v0 + coats.v1) / 2, coats.u0 + half, coats.u1, "Walnut")
 	wall(
 		"LaundryEnd",
@@ -544,7 +540,7 @@ return table.freeze({
 	sound = Sound,
 	rooms = rooms,
 	ring = table.freeze(ring),
-	ringWidth = 4,
+	ringWidth = ringWidth,
 	recess = recess,
 	faceU = faceU,
 	faceV = faceV,

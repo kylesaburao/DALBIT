@@ -115,6 +115,7 @@ print("PASS residence93 ring", length, "m", clearance * 2, "m minimum")
 
 type Bounds = { u: number, v: number, x: number, y: number, name: string }
 local boxes: { Bounds } = {}
+local byName: { [string]: Bounds } = {}
 for _, w in Plan.walls do
 	if w.base > 0 then
 		continue
@@ -124,7 +125,18 @@ for _, w in Plan.walls do
 		then { u = a, v = w.lo, x = b, y = w.hi, name = w.name }
 		else { u = w.lo, v = a, x = w.hi, y = b, name = w.name }
 	table.insert(boxes, box)
+	byName[w.name] = box
 end
+-- The arrival washroom abuts the west walk along the full run, including
+-- both corners. The privacy screen meets the room side of the partition.
+local westEdge = Plan.ring[#Plan.ring][1] + Plan.ringWidth / 2
+local front, side, back = byName.WestArrival, byName.ArrivalWest, byName.WestLinen
+for _, panel in { front, side, back } do
+	assert(math.abs(panel.u - westEdge) <= tol, panel.name .. " misses the ring edge")
+end
+assert(math.abs(front.y - side.v) <= tol and math.abs(side.y - back.v) <= tol, "open washroom corner")
+assert(math.abs(side.x - Plan.rooms.ArrivalWC.u0) <= tol, "washroom finish misses wall")
+assert(math.abs(side.x - byName.ArrivalReturn.u) <= tol, "gap behind privacy screen")
 table.sort(boxes, function(a, b)
 	return a.u < b.u
 end)

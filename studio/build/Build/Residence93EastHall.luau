@@ -17,8 +17,8 @@ local D = A.trim
 local function powder(parent: Instance)
 	local entry, daily = rooms.ArrivalWC, rooms.DailyWC
 	local west = N.model(parent, Room.WC1)
-	Bath.vanity(west, Room.WC1, entry.u0 + half + 0.33, 5.93, -90, 2.9)
-	Bath.wc(west, Room.WC1, entry.u0 + half + 0.47, 8.61, -90)
+	Bath.vanity(west, Room.WC1, entry.u0 + 0.33, 5.93, -90, 2.9)
+	Bath.wc(west, Room.WC1, entry.u0 + 0.47, 8.61, -90)
 	A.panel(west, -30.68, entry.v0 + half + 0.014, 0, Room.WC1)
 	local east = N.model(parent, Room.WC2)
 	Bath.vanity(east, Room.WC2, daily.u0 + half + 0.33, 16.5, -90, 2.42)
