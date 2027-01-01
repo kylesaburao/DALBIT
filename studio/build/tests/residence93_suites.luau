@@ -303,6 +303,103 @@ print(
 	"primary stair support"
 )
 
+local FIXTURE = table.freeze({
+	shower = "RainEnclosure",
+	wc = "ElectronicBidet",
+	tub = "Jacuzzi",
+	entry = "PrimaryWet",
+	screen = "PrimaryReturn",
+})
+
+-- Project the full travel of every moving fitting, including its grip.
+-- Leave room at each occupied seat for the torso, head and seated thighs.
+local function occupied(bath: Instance): { Bounds }
+	local rig = Kit.Profile.Display.Rig
+	local reach = math.max(rig.UpperTorso.X / 2, rig.Head.X / 2, rig.LeftUpperLeg.Y) * scale
+	local moves: { [Instance]: Vector3? } = {}
+	local parts = bath:GetDescendants()
+	for _, p in parts do
+		local travel = p:GetAttribute(A.Travel) :: Vector3?
+		if p:IsA("BasePart") and travel ~= nil then
+			local ref = assert(p:FindFirstChild(Names.Ref.Target))
+			assert(ref:IsA("ObjectValue") and ref.Value and ref.Value:IsDescendantOf(bath), p:GetFullName())
+			local stroke = ground:VectorToObjectSpace(p.CFrame:VectorToWorldSpace(travel)) * scale
+			for _, member in ref.Value:GetDescendants() do
+				moves[member] = stroke
+			end
+		end
+	end
+	local solids: { Bounds } = {}
+	for _, p in parts do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		local b = box(p)
+		if b.hi <= Decor.rugTop + tol or b.lo >= Kit.Plan.AVATAR_H * scale then
+			continue
+		end
+		local delta = moves[p]
+		if delta ~= nil then
+			b.u0 += math.min(0, delta.X)
+			b.u1 += math.max(0, delta.X)
+			b.v0 += math.min(0, -delta.Z)
+			b.v1 += math.max(0, -delta.Z)
+		elseif p:IsA("Seat") then
+			local u, v = (b.u0 + b.u1) / 2, (b.v0 + b.v1) / 2
+			b.u0, b.u1 = math.min(b.u0, u - reach), math.max(b.u1, u + reach)
+			b.v0, b.v1 = math.min(b.v0, v - reach), math.max(b.v1, v + reach)
+		end
+		table.insert(solids, b)
+	end
+	return solids
+end
+
+local function towelRoute(bath: Instance)
+	local entry, screen, side = wall(FIXTURE.entry), wall(FIXTURE.screen), wall("PrimaryEast")
+	local opening = entry.doors[1]
+	local east = side.at - side.depth / 2
+	local shower = assert(bath:FindFirstChild(FIXTURE.shower))
+	local wc = assert(bath:FindFirstChild(FIXTURE.wc))
+	local tub = box(fittedPart(assert(bath:FindFirstChild(FIXTURE.tub)), "Liner"))
+	local vanity = assert(bath:FindFirstChild("LitVanity"))
+	local cabinets = modules.Residence93EastCabinets :: typeof(require("../Build/Residence93EastCabinets"))
+	local bank = assert(bath:FindFirstChild(cabinets.Stock.Towels))
+	assert(count(bank, Tag.Button, Names.Slide.Cabinet) > 0, "operable towel bank")
+	local solids = occupied(bath)
+	local dry, bend, westEdge, front = math.huge, -math.huge, -math.huge, -math.huge
+	for _, b in solids do
+		if b.p:IsDescendantOf(vanity) then
+			dry = math.min(dry, b.v0)
+		elseif b.p:IsDescendantOf(wc) then
+			bend = math.max(bend, b.v1)
+		elseif b.p:IsDescendantOf(shower) then
+			westEdge = math.max(westEdge, b.u1)
+		elseif b.p:IsDescendantOf(bank) and b.p:GetAttribute(A.Kind) == Names.Slide.Cabinet then
+			front = math.max(front, b.v0)
+		end
+	end
+	local function aisle(u0: number, v0: number, u1: number, v1: number)
+		assert(u1 - u0 >= width - tol and v1 - v0 >= width - tol, `narrow towel route U{u0}…{u1} V{v0}…{v1}`)
+		for _, b in solids do
+			assert(not intersects(b, u0, v0, u1, v1), "primary towel route blocked by " .. b.p:GetFullName())
+		end
+	end
+	-- Overlap each turn by the entire aisle width, from the door to every bay.
+	local jamb = opening.centre - opening.width / 2
+	assert(dry < screen.at and bend > screen.at + screen.depth / 2, "turns must clear the opaque return")
+	aisle(jamb, entry.at + entry.depth / 2, jamb + opening.width, dry)
+	aisle(jamb, dry - width, east, dry)
+	aisle(screen.hi, dry - width, east, bend + width)
+	aisle(westEdge, bend, east, bend + width)
+	aisle(westEdge, bend, tub.u0, front)
+	local northEdge = math.max(box(fittedPart(shower, "Tray")).v1, tub.v1)
+	aisle(screen.lo, northEdge, east, front)
+	local sight = jamb + opening.width + (tub.u1 - jamb - opening.width) * (screen.at - entry.at) / (tub.v0 - entry.at)
+	assert(sight <= screen.hi, "jacuzzi corner exposed at return")
+	print("PASS primary towel aisle", tub.u0 - westEdge, "cross-aisle", front - northEdge, "tub ray U", sight)
+end
+towelRoute(assert(primary:FindFirstChild(Room.PrimaryBath)))
+
 -- Each return separates the dry and wet sides. Project the full opening
 -- against every footprint corner, then unfold each reflected view across
 -- the actual mirror plane. Opposite jambs bound the direct sight cone.
@@ -346,9 +443,7 @@ local function privacy(room: string, wet: string, entry: string, screen: string)
 		end
 	end
 	for _, m in bath:GetChildren() do
-		if
-			not (m.Name == "RainEnclosure" or m.Name == "ElectronicBidet" or m.Name == "Bath" or m.Name == "Jacuzzi")
-		then
+		if not (m.Name == FIXTURE.shower or m.Name == FIXTURE.wc or m.Name == "Bath" or m.Name == FIXTURE.tub) then
 			continue
 		end
 		for _, p in m:GetDescendants() do
@@ -375,5 +470,5 @@ privacy(Room.Suite01, Room.Suite01Bath, "Basin01", "Return01")
 privacy(Room.Suite02, Room.Suite02Bath, "Basin02", "Return02")
 privacy(Room.Suite03, Room.Suite03Bath, "Basin03", "Return03")
 privacy(Room.Suite04, Room.Suite04Bath, "Basin04", "Return04")
-privacy(Room.Primary, Room.PrimaryBath, "PrimaryWet", "PrimaryReturn")
+privacy(Room.Primary, Room.PrimaryBath, FIXTURE.entry, FIXTURE.screen)
 print("PASS five opaque returns, direct jambs and reflected corner sightlines")
