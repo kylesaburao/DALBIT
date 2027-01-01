@@ -9821,13 +9821,18 @@ Retained    Keep the hall, columns, Core, Steps, west infill, roof,
 Fitout      Residence93Fitout.build gives each constructor its own folder
             under Residence.Fitout. Residence93Plan sets out rooms, walls,
             door pockets and the ring linking all four galleries.
-            Architecture builds fixed partitions. Finishes lays patterned
-            floors and adds ceiling panels and general lighting.
+            Architecture builds fixed partitions. Its RetainedTrim adds
+            hall casings, glass clamps and window fittings. RoofJunctions
+            overlaps the wall heads and slabs inside their solid courses.
+            Both groups leave the saved structure intact. Finishes lays
+            patterned floors and adds ceiling panels and general lighting.
 Structure   Residence93StructurePlan coordinates the openings in
             Frame.Floor and Shell.Envelope.GalleryCeiling with Structure.
             The spa deck has recesses for the lap pool, hot tub and plunge.
             Stairs lead to the east garden walkway, north library gallery
             and private retreat beneath the continuous roof.
+            The reading gallery sill continues the guard channels.
+            Each of the four slotted grates sits over its own trap.
 Suites      Four northwest suites share a lounge. Bedroom 02 opens
             directly into its planted FernStudy. The northeast primary
             suite has two dressing rooms, a study and a sitting room
@@ -9846,7 +9851,9 @@ Doors       Residence93Doors builds single, paired and telescoping
             leaves in Doors. Each tagged portal streams with its Sensor.
             ResidenceDoorClient checks both approaches and moves the
             noncolliding leaves along the sensor's local X axis. Keep
-            the hall arches and house lifts independent.
+            the hall arches and house lifts independent. The 50 portals
+            have 79 leaves. Reach the screened bar from the piano arch
+            and the record lounge. Breakfast opens onto the garden.
 Controls    ResidenceDoor opens at a constant rate across approaches.
             Build.Residence93 and Residence93Names bind the fittings.
             ServerScriptService.Residence93 checks each request. Use
@@ -9874,8 +9881,11 @@ Controls    ResidenceDoor opens at a constant rate across approaches.
             ThunderSound cancels pending strikes and stops active rolls
             inside that boundary and inside the data centre liner.
             Other data centre sounds and weather elsewhere continue.
-Install     A Building rebuild leaves Residence alone. For direct Edit
-            follow docs/detail-notes/93/install.md. Residence93Fitout
+Install     A Building rebuild leaves Residence alone. For the initial
+            installation follow docs/detail-notes/93/install.md.
+            For later changes survey the current Fitout and compare
+            the detached preview against the released changes before
+            swapping any groups. On initial installation Residence93Fitout
             checks the saved world rows in preflight. Its prepare step
             stages only the floor changes, gallery ceiling and Fitout.
             Compare the prepared rows and predicted total before release.

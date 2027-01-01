@@ -4,7 +4,7 @@ Proposed furnished study for [Brief 93](../../prompts/93-residence-detail.md), e
 
 ## Walking out of the hall
 
-The six-metre gallery ends at illuminated artwork. The ring passes outside the opaque wall at V−24. Enter at U6.9 through paired automatic leaves with 2 m clear and 1.15 m pockets each side. From the piano, a permanent opening at U9.4, V−26.55…−24.55 leads to the same lobby. Turn west around a full-height opaque screen at V−27, U1…9.4. Keep the return solid and free of mirrors. On plan it blocks direct views of the bottles, stools and counter from the ring even with the doors open. Check camera angles, reflections and automatic triggers in game.
+The six-metre gallery ends at illuminated artwork on a continuous walnut wall at V−24. Brief 93 item 45 governs this wall on sheet 02. Follow the ring east toward the piano, then enter through the permanent opening at U9.4, V−26.55…−24.55. Turn west around the full-height opaque screen at V−27, U1…9.4. Keep the return solid and free of mirrors. It blocks direct views of the bottles, stools and counter through the arch. Check camera angles and reflections in game.
 
 The bar occupies U−3…9.4, V−35.2…−24 including the lobby and listening vestibule. Four stools at U−1.18, −0.09, 1 and 2.09 on V−30.88 leave room at the west exit. Keep the 5.25 m counter and approximately 1.81 m working strip. Cut ice and prepare drinks under shielded light. Keep the sink, fridge, stocked drawers and glass racks under the counter or within the display. Ribbed oak, precisely joined timber trays, brass in dark parquet and a warm pool of light on the bottles distinguish the bar from the oak ring.
 
@@ -13,6 +13,8 @@ A 2.77 m grand piano stands east of the lobby. Centre the duet bench at (14.17,�
 ## Rooms, walls and pockets
 
 Gross areas to study lines include piers and trim. Set aside 0.20 m for typical walls and 0.30 m for double sound partitions, centred on these lines except at U −28. Place the entire 0.30 m common assembly east of that boundary, leaving the spa deck clear. Door coordinates are centres. Pocket lengths include end allowance. Keep the marked runs clear on both faces. Confirm tracks, wall returns, overlap and automatic approach volumes against the actual assemblies.
+
+For the cinema and listening room the study stops at V−44.4. The fitted floors, ceiling backing and sound volumes continue to the glazing reveal at V−47.67. Both rooms and the noraebang carry audio up to the solid backing at H3.48. The listening vestibule retains a separate sound volume.
 
 | Space | U range | V range | Gross m² | Opening and protected travel |
 |---|---|---|---:|---|

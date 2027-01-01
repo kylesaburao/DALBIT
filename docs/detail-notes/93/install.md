@@ -7,6 +7,20 @@ separate. No Play, second apartment, test place, HTTP change, save or publicatio
 Stop on a mismatch. Report the affected owner, actual and expected values to
 the director and retain the evidence.
 
+## Which counts apply
+
+The procedure and checks below describe the initial installation on an
+unfitted residence. For a subsequent revision, keep the existing fit-out
+in place during the survey and use the director's released change list.
+Compare the detached preview with the current world rows before a swap.
+
+Item 45 closes the walnut wall beside the piano, leaving 51 tagged portals
+and 83 leaves. Item 52 opens the breakfast crossing, leaving **50 portals
+and 79 leaves**. Both revisions keep four sound sensors. Check the route
+from the piano arch around the bar screen and the flush transition from
+breakfast parquet to garden stone. The saved shell, hall and stairs stay
+in place. `Fitout.Architecture` carries the trim and roof junctions.
+
 ## Read the saved apartment first
 
 Target `Workspace.Dalbit.Residence` only. Confirm one target, no `Fitout`, no
@@ -129,8 +143,9 @@ anything. The journal's `Original` and `Replacement` entries identify each
 destination parent and each member. A failed move or postcheck triggers
 restoration. A successful swap returns `Installed` and a complete set of
 rows in `t.result`. Compare these rows with a fresh world read and the
-approved predictions. Verify the count and structural lock report, zero
-unanchored parts, 52 tagged portals with 85 leaves and four sound sensors,
+approved predictions. For this initial installation verify the count and
+structural lock report, zero unanchored parts, 52 tagged portals with
+85 leaves and four sound sensors,
 the retained survey groups, the three wet openings, three upper openings,
 the circulation paths and the hall and service interfaces. Check Studio
 output and report unexpected changes immediately. Preserve the journal for
