@@ -9892,5 +9892,9 @@ Install     A Building rebuild leaves Residence alone. For the initial
             Call the prepared install once with a fresh ServerStorage
             journal. Verify the installed rows and keep the journal for
             restore. Never clone or reframe the installed apartment.
-            Defer Play until the owner confirms the finished game is saved.
+            Build the H01 trim on a detached folder with
+            Residence93Receiving.build and mount it separately as
+            Residence.ReceivingDetail without moving the original fixtures.
+            Once installation and Edit checks pass, test in MOONLIGHT
+            Play and stop afterward without saving or publishing.
 ]==]
