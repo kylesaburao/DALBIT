@@ -101,12 +101,14 @@ local function planks(lay: Lay, r: Rect, stock: string, width: number, alongV: b
 	end
 end
 
+-- Carry the grain through each return and bisect the corners. The four
+-- mitres share the exact same inner rectangle as the adjacent field.
 local function frame(lay: Lay, r: Rect, width: number, stock: string): Rect
 	local core = inside(r, width)
-	local pieces: { Floors.Piece } = {}
-	Floors.border(pieces, r, core, stock)
-	for _, p in pieces do
-		lay(stock, box(p), if p.alongV then 90 else 0)
+	local outer, inner = box(r), box(core)
+	for i, point in outer do
+		local j = i % #outer + 1
+		lay(stock, { point, outer[j], inner[j], inner[i] }, if i % 2 == 0 then 90 else 0)
 	end
 	return core
 end
@@ -135,9 +137,15 @@ end
 local function grid(lay: Lay, r: Rect, w: number, d: number, stock: string)
 	local cols, rows = math.ceil((r.u1 - r.u0) / w), math.ceil((r.v1 - r.v0) / d)
 	local du, dv = (r.u1 - r.u0) / cols, (r.v1 - r.v0) / rows
-	for i = 1, cols do
-		for j = 1, rows do
-			local tile = rect(r.u0 + du * (i - 1), r.v0 + dv * (j - 1), r.u0 + du * i, r.v0 + dv * j)
+	-- Break the long joints of limestone and wet deck courses. The short
+	-- starter and closer are a matched half slab, never a narrow infill.
+	for j = 1, rows do
+		local stagger = (stock == STOCK.spa or stock == STOCK.stone) and j % 2 == 0
+		local offset = if stagger then du / 2 else 0
+		for i = 1, cols + (if stagger then 1 else 0) do
+			local a = math.max(r.u0, r.u0 + du * (i - 1) - offset)
+			local b = math.min(r.u1, r.u0 + du * i - offset)
+			local tile = rect(a, r.v0 + dv * (j - 1), b, r.v0 + dv * j)
 			lay(stock, box(inside(tile, JOINT / 2)))
 		end
 	end
@@ -281,14 +289,27 @@ local function thresholds(state: State)
 		for _, door in wall.doors do
 			local a, b = door.centre - door.width / 2, door.centre + door.width / 2
 			local c, d = wall.at - wall.depth / 2, wall.at + wall.depth / 2
-			local function strip(lo: number, hi: number): Path
-				return box(if wall.alongV then rect(lo, a, hi, b) else rect(a, lo, b, hi))
+			local function strip(lo: number, hi: number, start: number, stop: number): Path
+				return box(if wall.alongV then rect(lo, start, hi, stop) else rect(start, lo, stop, hi))
 			end
-			local lay = field(state, NAME.threshold, strip(c, d))
+			local lay = field(state, NAME.threshold, strip(c, d, a, b))
 			local edge = math.min(STRING, wall.depth / 4)
-			lay(S.String, strip(c, c + edge))
-			lay(S.Sill, strip(c + edge, d - edge))
-			lay(S.String, strip(d - edge, d))
+			local channel = edge / 2
+			local function shoe(start: number, stop: number)
+				lay(S.String, strip(c, d, start, stop))
+			end
+			local function run(start: number, stop: number, stock: string)
+				lay(stock, strip(start, stop, a + edge, b - edge), if wall.alongV then 90 else 0)
+			end
+			-- Solid end shoes close the twin recessed grip lines. Everything
+			-- is flush, including the two rail ends beneath each door pocket.
+			shoe(a, a + edge)
+			shoe(b - edge, b)
+			run(c, c + edge, S.String)
+			run(c + edge, c + edge + channel, S.Slate)
+			run(c + edge + channel, d - edge - channel, S.Sill)
+			run(d - edge - channel, d - edge, S.Slate)
+			run(d - edge, d, S.String)
 		end
 	end
 end
@@ -389,7 +410,9 @@ local function entertainment(state: State)
 		local cinema = room == R.Cinema
 		local r = extend(room)
 		local lay = field(state, if cinema then "Cinema" else "Karaoke", box(r))
-		lay(if cinema then STOCK.cinema else STOCK.karaoke, box(r))
+		local cloth = if cinema then STOCK.cinema else STOCK.karaoke
+		local hem = frame(lay, r, Plan.typical, STOCK.carpet)
+		lay(cloth, box(frame(lay, hem, STRING, STOCK.binding)))
 	end
 	-- Bound pile under each of the two listening groups; timber continues
 	-- through the acoustic return and to the glazing on the south.

@@ -3,6 +3,7 @@
 -- Floors and backing rafts are fixed architecture. Fittings remain editable.
 local N = require("./ResidenceNative")
 local F = require("./ResidenceFurniture")
+local Form = require("./Residence93Form")
 local R = require("./Residence93")
 local Floors = require("./ResidenceFloorsPlan")
 local Ground = require("./Residence93FinishesPlan")
@@ -29,6 +30,10 @@ local NAME = table.freeze({
 	socket = "Housing",
 	slot = "AirReturn",
 	vane = "DiffuserFin",
+	baffle = "Baffle",
+	sleeve = "Lampholder",
+	cap = "CoveCap",
+	gasket = "Gasket",
 })
 local FINISH: { [string]: N.Finish } = table.freeze({
 	[S.Oak] = P.Oak,
@@ -63,6 +68,8 @@ local FINISH: { [string]: N.Finish } = table.freeze({
 	[H.smoke] = P.Walnut,
 	[H.wet] = P.Stone,
 	[H.back] = P.Charcoal,
+	[H.channel] = P.Fin,
+	[H.casing] = P.Oak,
 })
 
 -- Local +Z of a WedgePart points to the square end. Roll the grain frame
@@ -112,14 +119,34 @@ local function expose(part: BasePart, s: Overhead.Light, preset: string, face: E
 	R.glow(part, s.room)
 end
 
--- Warm metal bezel around an opal lens, with the rim set back from the
--- light-emitting plane. Cylinder local X faces up in the residence frame.
+-- The two open rings expose the recessed opal from below. Cylinder
+-- local X faces up in the residence frame.
 local function button(parent: Instance, s: Overhead.Light)
 	local top, r = s.top, Overhead.radius
 	local base = top - TRIM
-	N.cylinder(parent, NAME.socket, s.u, s.v, base + LINE, top, r - LINE, P.Fin, HARDWARE)
-	N.cylinder(parent, NAME.bezel, s.u, s.v, base, base + LINE, r, P.Brass, HARDWARE)
-	local lens = N.cylinder(parent, NAME.lens, s.u, s.v, base - LINE, base, r - LINE, P.Glow, HARDWARE)
+	local aperture = r - LINE
+	local function collar(name: string, bottom: number, high: number, radius: number, finish: N.Finish)
+		Form.rim(
+			parent,
+			name,
+			s.u,
+			s.v,
+			2 * radius,
+			2 * radius,
+			bottom,
+			high,
+			0,
+			radius,
+			radius - aperture,
+			finish,
+			HARDWARE
+		)
+	end
+	N.cylinder(parent, NAME.socket, s.u, s.v, top - LINE, top, r - GAP, P.Fin, HARDWARE)
+	collar(NAME.baffle, base + GAP, top - LINE, r - GAP, P.Hood)
+	collar(NAME.bezel, base, base + GAP, r, P.Brass)
+	N.cylinder(parent, NAME.sleeve, s.u, s.v, base + LINE, top - LINE, aperture, P.Fin, HARDWARE)
+	local lens = N.cylinder(parent, NAME.lens, s.u, s.v, base + GAP, base + LINE, aperture, P.Glow, HARDWARE)
 	expose(lens, s, "Soffit", Enum.NormalId.Left)
 end
 
@@ -161,7 +188,8 @@ local function cove(parent: Instance, s: Overhead.Light)
 		-- Recessed dark ventilation slot with a projecting bronze fin.
 		local vent = side * (LINE + TRIM) / 2
 		rail(NAME.slot, vent, w - 2 * LINE, TRIM - LINE, LINE, LINE + GAP, P.Hood)
-		rail(NAME.vane, vent, w - 2 * LINE, GAP, LINE + GAP, 2 * LINE, P.Fin)
+		rail(NAME.vane, vent, w - 2 * LINE, GAP, LINE + GAP, TRIM, P.Fin)
+		rail(NAME.gasket, side * (LINE + GAP / 2), w - 2 * LINE, GAP, LINE + GAP, TRIM, P.Hood)
 		local u, v = F.offset(s.u, s.v, s.yaw, side * (w - LINE) / 2, 0)
 		N.boxAt(
 			parent,
@@ -174,6 +202,19 @@ local function cove(parent: Instance, s: Overhead.Light)
 			TRIM - LINE,
 			s.yaw,
 			P.Fin,
+			HARDWARE
+		)
+		N.boxAt(
+			parent,
+			NAME.cap,
+			u,
+			v,
+			s.top - TRIM - GAP / 2,
+			LINE,
+			2 * half - 4 * LINE,
+			GAP,
+			s.yaw,
+			P.Brass,
 			HARDWARE
 		)
 	end

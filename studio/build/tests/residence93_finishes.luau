@@ -28,6 +28,17 @@ local line = Kit.Detail.BRASS_LINE_D * N.MetresPerStud
 local edge = Kit.Detail.BRASS_LINE * N.MetresPerStud
 local gap = Kit.Detail.PANELLING_REVEAL * N.MetresPerStud
 local schedule = Ceiling.make(N.Plan, line, gap)
+local layers: { [string]: number } = {}
+for _, panel in schedule.panels do
+	local stock = panel.stock
+	if stock ~= Ceiling.stock.back then
+		assert(math.abs(panel.top - panel.bottom - line / 2) < Floors.joint, "ceiling leaf depth")
+	end
+	layers[stock] = (layers[stock] or 0) + 1
+end
+for _, stock in Ceiling.stock do
+	assert(layers[stock] ~= nil, "missing ceiling material " .. stock)
+end
 local function collision(s: Ceiling.Light, why: string)
 	error(`{s.room} fixture {s.u},{s.v} clashes with {why}`)
 end
@@ -82,6 +93,7 @@ end
 local root = Mock.new("Folder")
 package.build(root)
 local parts, lights, locked, coves = 0, 0, 0, 0
+local bezels, baffles, endcaps = 0, 0, 0
 local circuits: { [string]: boolean } = {}
 local floor = assert(root:FindFirstChild(package.names.floor), "missing floor")
 local stage = Mock.new("Folder")
@@ -100,6 +112,16 @@ end
 for _, child in root:GetDescendants() do
 	if child:IsA("BasePart") then
 		parts += 1
+		if child.Name == package.names.bezel or child.Name == package.names.baffle then
+			assert(child:IsA("UnionOperation") and not child.CanCollide, "downlight needs an open annulus")
+			if child.Name == package.names.bezel then
+				bezels += 1
+			else
+				baffles += 1
+			end
+		elseif child.Name == package.names.cap then
+			endcaps += 1
+		end
 		assert(
 			child.Anchored and not child.CanCollide and math.min(child.Size.X, child.Size.Y, child.Size.Z) > 0,
 			child:GetFullName()
@@ -128,6 +150,7 @@ for _, s in schedule.lights do
 	assert(circuits[s.room], s.room)
 end
 assert(lights == #schedule.lights and coves > 0, "missing luminaires")
+assert(bezels == lights - coves and baffles == bezels and endcaps == 2 * coves, "missing fixture hardware")
 print(
 	"PASS residence93_finishes",
 	parts,

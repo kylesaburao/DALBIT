@@ -118,6 +118,9 @@ for _, wall in Plan.walls do
 		for _, door in wall.doors do
 			local u, v = if wall.alongV then wall.at else door.centre, if wall.alongV then door.centre else wall.at
 			at(Ground.names.threshold, S.Sill, u, v)
+			local endU = if wall.alongV then u else u + door.width / 2 - JOINT
+			local endV = if wall.alongV then v + door.width / 2 - JOINT else v
+			at(Ground.names.threshold, S.String, endU, endV)
 		end
 	end
 end

@@ -44,4 +44,16 @@ near(area({ { 0, 0 }, { 2, 1 }, { 0, 2 }, { -2, 1 } }, 90), 4)
 near(area(Cut.clip(sheet, notch), 0), 4)
 assert(#Cut.minus(sheet, { Cut.mask(sheet) }) == 0, "remove entire board")
 assert(#Cut.minus(sheet, { Cut.mask(Cut.rect(Floors.rect(4, -3, 8, 3))) }) == 1, "keep adjacent board")
+-- A straight course through the two parallel faces of an octagonal
+-- collar stays in two unbroken boards. A facet outside the course must
+-- not turn the exposed oak into a diagonal fan.
+local socket = Cut.mask({ { -1, -2 }, { 1, -2 }, { 2, -1 }, { 2, 1 }, { 1, 2 }, { -1, 2 }, { -2, 1 }, { -2, -1 } })
+local strip = Cut.rect(Floors.rect(-8, -0.25, 8, 0.25))
+local ends = Cut.minus(strip, { socket })
+assert(#ends == 2, "extra socket joints")
+for _, endBoard in ends do
+	local board = Cut.parts(endBoard, 0)
+	assert(#board == 1 and board[1].hand == 0, "grain interrupted")
+	near(area(endBoard, 0), (8 - 2) * 0.5)
+end
 print("PASS residence93_finishes_cut")

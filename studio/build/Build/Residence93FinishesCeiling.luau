@@ -21,6 +21,8 @@ local STOCK = table.freeze({
 	wet = "StonePanel",
 	smoke = "SmokedOak",
 	back = "Backing",
+	channel = "ShadowChannel",
+	casing = "OakCasing",
 })
 local UPPER = Structure.cuts
 local POOL = Rooms.byId.W01
@@ -358,14 +360,40 @@ local function panels(l: Layout.Layout, lining: number, gap: number): { Panel }
 		local r = Cut.bounds(region)
 		local cols, rows = math.ceil((r.u1 - r.u0) / PITCH), math.ceil((r.v1 - r.v0) / PITCH)
 		local w, d = (r.u1 - r.u0) / cols, (r.v1 - r.v0) / rows
+		local joint = (bottom + top) / 2
+		local function lay(tile: Rect, finish: string, low: number, high: number)
+			local yaw = if tile.u1 - tile.u0 > tile.v1 - tile.v0 then 0 else 90
+			for _, path in trim(box(tile)) do
+				for _, part in Cut.parts(path, yaw) do
+					table.insert(out, { part = part, stock = finish, bottom = low, top = high })
+				end
+			end
+		end
+		-- The upper leaf bridges recessed joints. The removable faces stop
+		-- at the original finished soffit, even inside the three roof cuts.
+		local function cassette(tile: Rect)
+			local silk = stock == STOCK.cream
+			local reveal = if silk then STOCK.casing else STOCK.channel
+			lay(tile, reveal, joint, top)
+			local edge = if silk then lining else gap
+			local inner = Floors.inside(tile, edge)
+			if silk or stock == STOCK.wet then
+				lay(inner, stock, bottom, joint)
+				return
+			end
+			-- Paired bookmatched leaves over timber bays, deeper fins in the
+			-- soundproof rooms. The shadow channel continues behind each slot.
+			local n = if stock == STOCK.dark then 4 else 2
+			local pitch = (inner.u1 - inner.u0 + gap) / n
+			for i = 1, n do
+				local start = inner.u0 + (i - 1) * pitch
+				lay(rect(start, inner.v0, start + pitch - gap, inner.v1), stock, bottom, joint)
+			end
+		end
 		for u = 1, cols do
 			for v = 1, rows do
 				local size = rect(r.u0 + (u - 1) * w, r.v0 + (v - 1) * d, r.u0 + u * w, r.v0 + v * d)
-				for _, path in trim(box(Floors.inside(size, gap / 2))) do
-					for _, part in Cut.parts(path, if w > d then 0 else 90) do
-						table.insert(out, { part = part, stock = stock, bottom = bottom, top = top })
-					end
-				end
+				cassette(Floors.inside(size, gap / 2))
 			end
 		end
 	end

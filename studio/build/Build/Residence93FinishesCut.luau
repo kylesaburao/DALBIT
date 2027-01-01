@@ -112,7 +112,18 @@ function Cut.minus(path: Path, masks: { Mask }): { Path }
 			local nextPieces: { Path } = {}
 			for _, p in pieces do
 				if #pieces == 1 or Cut.meet(Cut.bounds(p), mask.bounds) then
-					Cut.clip(p, mask.path, nextPieces)
+					-- A pier has many short tangents. Only the facets within
+					-- this stave can cut it. Extending the others through
+					-- the grain would fan a long board into tiny wedges.
+					local edge = mask.path
+					if #edge > 4 then
+						edge = Cut.clip(edge, Cut.rect(Cut.bounds(p)))
+					end
+					if #edge == 0 then
+						table.insert(nextPieces, p)
+					else
+						Cut.clip(p, edge, nextPieces)
+					end
 				else
 					table.insert(nextPieces, p)
 				end
