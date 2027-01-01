@@ -281,10 +281,11 @@ These updates govern the earlier interview answers and drawings.
 79. “Extend the privacy divider in the pool blocking the sauna view, to be 25% taller” Increase the BathScreen height above its finished base by one quarter. Carry the fluting and recessed strip to their corresponding positions, preserving the planter, footprint, lighting settings and access.
 80. “Convert the seating furniture in the pool area to be pool appropriate, such as wooden slat, or leather furinture” Refit poolside chairs, sofas, loungers and applicable benches in slatted wood with restrained leather pads in place of indoor velvet and linen. Retain seats, partner and recline behavior, deck routes and the separate in-water and sauna seating.
 81. “Suite 03 fern study is boring and has a lot of empty space. Substantially improve and redesign it. Replace the floors with appropriate luxury wooden flooring. Change the glass wall from the joining bedroom to something else like some wooden option” Target the unique FernStudy and adjoining partition, built under Suite02 per item 26. Create a furnished walnut study with a working desk and chair, a planted window reading area, fitted bookshelves, detailed objects and distinct connected seating. Fit wide oak boards with a tailored walnut perimeter, and opaque walnut panelling and matching automatic pocket door on the bedroom side. Retain daylight at the exterior, clear routes and bedroom access.
+82. “Yes, I meant Suite 02” This confirms the bedroom adjoining the Fern Study in item 81. Keep Suite 03 unchanged.
 
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–81 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–82 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
