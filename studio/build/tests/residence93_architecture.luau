@@ -190,6 +190,19 @@ for _, w in Plan.walls do
 	local parts = panel:GetChildren()
 	for _, p in parts do
 		assert(p:IsA("BasePart") and p.Locked and p:GetAttribute(K.STRUCTURAL) == true and p.Anchored, p:GetFullName())
+		-- The shadow occupies only the last reveal. Casings and glass
+		-- seals must finish below it, including the mitred wall ends.
+		local course = string.gsub(p.Name, "Corner$", "")
+		if course == "Shadow" or course == "Cornice" or course == "CrownBead" or course == "HeadGasket" then
+			local z = N.cf(0, 0, 0):PointToObjectSpace(p.Position).Y * scale
+			local lip = w.top - K.Detail.BRASS_LINE_D * scale
+			local half = (if p:IsA("WedgePart") then p.Size.X else p.Size.Y) * scale / 2
+			if course == "Shadow" then
+				assert(math.abs(z - half - lip) <= tol and math.abs(z + half - w.top) <= tol, p:GetFullName())
+			else
+				assert(z + half <= lip + tol, p:GetFullName() .. " overlaps the shadow")
+			end
+		end
 		if p.Name == "GlazingSeal" then
 			local spec = assert(stops[w.name], w.name)
 			local point = N.cf(0, 0, 0):PointToObjectSpace(p.Position) * scale

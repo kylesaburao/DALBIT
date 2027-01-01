@@ -279,7 +279,7 @@ local function lining(
 		course("Cornice", head, z1 - trim - shadow, if w.skin == "Stone" then P.BlackStone else P.Walnut)
 		course("CrownBead", z1 - trim - shadow, z1 - trim, P.Brass)
 	end
-	course(names.shadow, head, z1, P.Fin)
+	course(names.shadow, z1 - trim, z1, P.Fin)
 end
 
 local function fixed(parent: Instance, w: Wall, lo: number, hi: number)
