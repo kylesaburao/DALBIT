@@ -177,3 +177,4 @@
 {"id":"b1:335","writer":"b1","seq":335,"t":"2027-01-01T21:39:52.789Z","task":"turn:b1brief93rooms","kind":"step","stage":"Gym verified 88200/651712181","n":1,"total":4}
 {"id":"b1:336","writer":"b1","seq":336,"t":"2027-01-01T21:40:42.556Z","task":"turn:b1brief93rooms","kind":"step","stage":"Hearth verified 88200/659035143","n":2,"total":4}
 {"id":"b1:337","writer":"b1","seq":337,"t":"2027-01-01T21:41:26.095Z","task":"turn:b1brief93rooms","kind":"step","stage":"Theatre transfer verified 88179/286362845","n":3,"total":4}
+{"id":"b1:338","writer":"b1","seq":338,"t":"2027-01-01T21:44:34.526Z","task":"turn:b1brief93service","kind":"start","owner":"b1","title":"Verify station fits in Edit","expect_s":480,"cwd":"/private/tmp/dalbit93-four-build","branch":"r93-service-release","host_pid":83857}
