@@ -4516,10 +4516,11 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   Kit.DataCentre.Enabled adds Build.DataCentre's system
                   to Build.SYSTEMS and enables the house stop and local
                   shuttle. Regenerate GUST's façade with the same switch.
-       Residence  Edit-only constructor for Private Residence 1,
-                  separate from Build.SYSTEMS (brief 92, section 37).
-                  For additions, build directly in the new group and
-                  call Build.onFrame once on that group alone.
+       Residence  Residence.build assembles Private Residence 1 in
+                  construction coordinates outside Build.SYSTEMS
+                  (briefs 92 and 93, section 37). For the saved apartment
+                  use Residence93Fitout in Edit. It places only the
+                  detached changes on the building frame.
        Stair      stair (flights, landing, sloped waist, glass guards, void
                   balustrade, light shaft); guardRuns and voidRailPoints
                   (the guards' and the void balustrade's runs, pure)
@@ -9790,14 +9791,14 @@ Lights      Use DataCentreLight to aim local spotlights
             shared presets, global Lighting and the sky cycle unchanged.
 
 
-37. PRIVATE RESIDENCE 1 (brief 92)
-----------------------------------
+37. PRIVATE RESIDENCE 1 (briefs 92 and 93)
+------------------------------------------
 Location    Workspace.Dalbit.Residence stands inside the third tier of
             upper GUST. The construction root is separate from Building.
 Frame       ResidenceLayout uses the R031 working plate and the existing
             GUST column grid. ResidenceNative translates metres above
-            the residential floor through DataCentreNative before
-            Build.onFrame places the assembly. Sixteen transfer piers
+            the residential floor through DataCentreNative. In upper
+            GUST, +U is east and +V is north. Sixteen transfer piers
             bear on the NARAE deckhead. The octagonal three-storey hall
             has four axial openings.
 Core        The two banks of three face each other across the arrival
@@ -9811,48 +9812,58 @@ Steps       A stone balcony with glass guards wraps around the oak core.
             them. Both stairs link the Grand Hall and Balcony. The west
             guard runs continuously. Frame carries the flush oak floor
             at Kit.Residence.WestInfill beneath that side of the balcony.
-Shell       ResidenceRooms defines the room polygons and openings.
-            ResidenceShellPlan resolves shared walls. ResidenceShell
-            frames eleven original views and thirteen gallery windows.
-            GUST supplies the glass and the exterior fins. Keep the west
-            centre solid behind the artwork.
-Facade      Steel and titanium trim surround the 24 clear views. Dark
-            infill covers the slab edges and opaque walls behind the
-            existing GUST glass. Retain the tower's continuous posts.
-Art         Detail.Gallery.Edition adds the relief work across the 19 gallery bays.
-Doors       ResidenceDoorsPlan fits the straight and diagonal openings
-            with single, paired or telescoping leaves. Keep each tagged
-            portal together with its Sensor. ResidenceDoorClient uses
-            its local X axis for travel, checks both approaches and
-            holds the opening for nearby occupants. The leaves have
-            no collision. The hall arches and lifts remain independent.
-Private     The owner's rooms include the bedroom, kitchen, dressing
-            and bathing rooms, library, studios and utility space.
-            Private.Ensuite occupies the wedge beside P05. Its doorway
-            crosses the diagonal wall of Shell.SleepingChamber.
-Social      Guest rooms, loggia, salon, dining room, bar, cinema and
-            catering spaces share the furniture and plumbing modules.
-Services    The recessed pool has a lined basin and a decorative water
-            surface. The gym, changing rooms and sauna adjoin it.
-            Service rooms include plant, laundry and stores. Preserve
-            the escape and hoist reserves in H09, H10 and H01.
-Detail      ResidenceDetail adds the finished floors, wall linings,
-            ceiling panels and lights. The living room and salon have
-            herringbone oak. The oak walking surface runs across the
-            courts and connecting galleries to the windows. Preserve
-            the walnut and brass borders and the loose carpets.
-            Keep the perimeter passage clear between framed works and
-            windows. The wider courts take the tea and baduk settings,
-            guest seating, drinks cabinet and two viewing benches.
-            Detail.Services holds the wellness and utility accessories.
-            Detail.Lighting supplies soft local fill. Keep the picture
-            lamps, task lighting and pendants with their fittings.
-            Room-specific pieces stay under Private and Social.
-Joinery     Perimeter and Promenade furnish the outer galleries and
-            interior walks. Suites, Entertaining and Amenities add
-            fittings to the room furniture. Keep the original pieces
-            and seat origins aligned with these additions.
-Rebuild     A Building rebuild leaves this sibling in place. Follow
-            docs/builders/b1.md for direct additions. Residence remains
-            outside the weather stamp traversal.
+Retained    Keep the hall, columns, Core, Steps, west infill, roof,
+            reveal floors, view frames and Facade in place. GUST supplies
+            the glass and exterior fins. Preserve H01 under Services and
+            Detail.Services, the hall coffers and lighting, seasonal
+            niches, benches, portraits and trees. Residence93FitoutSurvey
+            pairs the retained gallery frames with their relief editions.
+Fitout      Residence93Fitout.build gives each constructor its own folder
+            under Residence.Fitout. Residence93Plan sets out rooms, walls,
+            door pockets and the ring linking all four galleries.
+            Architecture builds fixed partitions. Finishes lays patterned
+            floors and adds ceiling panels and general lighting.
+Structure   Residence93StructurePlan coordinates the openings in
+            Frame.Floor and Shell.Envelope.GalleryCeiling with Structure.
+            The spa deck has recesses for the lap pool, hot tub and plunge.
+            Stairs lead to the east garden walkway, north library gallery
+            and private retreat beneath the continuous roof.
+Suites      Four northwest suites share a lounge. Bedroom 02 opens
+            directly into its planted FernStudy. The northeast primary
+            suite has two dressing rooms, a study and a sitting room
+            below the retreat. Each suite has a bath and enclosed shower.
+East        Hall storage, laundry and prep rooms serve the household.
+            The conservatory joins everyday living to the formal salon
+            and dining room. East also fits the library and both studios.
+South       The ring bypasses the screened bar and quiet alcove. A
+            concealed door leads through an acoustic vestibule to the
+            listening room and DJ decks. Cinema, karaoke, record lounge,
+            piano and wagashi settings are separate. All are self-service.
+Wellness    The west gallery looks through glass toward the bathing
+            court. Wellness fits the gym, changing area, showers, sauna,
+            pool deck and plant room. Structure owns the basin linings.
+Doors       Residence93Doors builds single, paired and telescoping
+            leaves in Doors. Each tagged portal streams with its Sensor.
+            ResidenceDoorClient checks both approaches and moves the
+            noncolliding leaves along the sensor's local X axis. Keep
+            the hall arches and house lifts independent.
+Controls    Build.Residence93 binds seats, buttons and targets using
+            Residence93Names. ServerScriptService.Residence93 checks
+            requests. Residence93Seats manages postures. Paired poses
+            require both occupants to opt in. Residence93Motion moves
+            cabinets, curtains and shower doors. Residence93Circuits
+            controls scenes and devices. Residence93Hands handles props.
+            Residence93Client renders poses, lighting and nearby water
+            and fire effects. ResidenceMediaClient handles displays,
+            door-dependent audio and a simulated mirror showing the
+            local avatar and nearby fittings in a ViewportFrame.
+Install     A Building rebuild leaves Residence alone. For direct Edit
+            follow docs/detail-notes/93/install.md. Residence93Fitout
+            checks the saved world rows in preflight. Its prepare step
+            stages only the floor changes, gallery ceiling and Fitout.
+            Compare the prepared rows and predicted total before release.
+            Call the prepared install once with a fresh ServerStorage
+            journal. Verify the installed rows and keep the journal for
+            restore. Never clone or reframe the installed apartment.
+            Defer Play until the owner confirms the finished game is saved.
 ]==]
