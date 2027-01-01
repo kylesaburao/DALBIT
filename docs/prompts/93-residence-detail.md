@@ -273,10 +273,11 @@ These updates govern the earlier interview answers and drawings.
 71. “Make the glass wall for the pool darker tint.” Darken the pool enclosure only. Keep it translucent.
 72. “Add water object raising physics to the pool water. Not hottubs.” / “Players and loose objects should float” / “If possible, reuse native swimming controls” / “and native water/swimming physics”. Prefer native swimming and buoyancy in the lap pool if the fitted basin can contain it. Check edges, entry and exit. Preserve other basins and unrelated terrain.
 73. “Add non-structural partition walls to divide between library and circulation walkway” Place opaque freestanding partition walls on the library side of the walking band. Preserve a clear open entrance under Q56 and clear routes to the stairs and seats. Supersede the fully open frontage.
+74. “Master bedroom TV should be removed the fireplace wall, and converted into an unravelling OLED panel which rolls down from the roof. It should not use a projected - this is flexible OLED technology. Design it as a cinema scale system which can neatly tuck away.” Clear the wall of the fixed television and frame. Face the bed with a large self-emitting display that feeds from a concealed ceiling roller and retracts flush when switched off. Keep picture proportions, controls, hearth, views and routes usable. No projection equipment.
 
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–73 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–74 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
