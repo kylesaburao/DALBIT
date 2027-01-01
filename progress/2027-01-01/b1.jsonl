@@ -233,3 +233,7 @@
 {"id":"b1:391","writer":"b1","seq":391,"t":"2027-01-01T23:09:53.808Z","task":"b1:brief93-reflection","kind":"step","stage":"Verify","n":2,"total":2}
 {"id":"b1:392","writer":"b1","seq":392,"t":"2027-01-01T23:10:34.656Z","task":"b1:brief93-reflection","kind":"done","result":"pass","sha":"b46102c3e4ba8ab0c25327db69e333698443efc4"}
 {"id":"b1:393","writer":"b1","seq":393,"t":"2027-01-01T23:10:45.039Z","task":"b1:brief93-avatar","kind":"done","result":"pass","sha":"a67b03dad"}
+{"id":"b1:394","writer":"b1","seq":394,"t":"2027-01-01T23:14:31.425Z","task":"b1:brief93-west","kind":"start","owner":"b1","title":"Studio A released exchange, verify and return Edit","expect_s":600,"cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":40062}
+{"id":"b1:395","writer":"b1","seq":395,"t":"2027-01-01T23:19:24.090Z","task":"b1:brief93-west","kind":"done","result":"pass","sha":"b6eb1b7ea"}
+{"id":"b1:396","writer":"b1","seq":396,"t":"2027-01-01T23:27:12.533Z","task":"b1:brief93-rbx","kind":"start","owner":"b1","title":"Skip protected engine attributes in mirror copies","cwd":"/private/tmp/ml-next93-walk","branch":"next93-walk","host_pid":24924}
+{"id":"b1:397","writer":"b1","seq":397,"t":"2027-01-01T23:28:00.706Z","task":"b1:brief93-rbx","kind":"done","result":"pass","sha":"ccddeb3d4365a7b8fec8cd2a94796308908668a7"}
