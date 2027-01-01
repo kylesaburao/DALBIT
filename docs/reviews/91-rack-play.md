@@ -1,6 +1,6 @@
 # Brief 91 item 43 · NARAE in MOONLIGHT Play
 
-1 January 2027. The playtester compared the client controller at `ac750af48` with no automatic entry. I extracted the table from the raw Play records. The same 3,388 fitting unions were resident in every trial. Rain was off at 19.25, viewport 1020 × 591, vertical field of view 70°. Positions are in metres in the data centre frame.
+1 January 2027. The playtester compared the client controller at `476e5f928` with no automatic entry. I extracted the table from the raw Play records. The same 3,388 fitting unions were resident in every trial. Rain was off at 19.25, viewport 1020 × 591, vertical field of view 70°. Positions are in metres in the data centre frame.
 
 | View | Eye (U, V, height) | Aim |
 |---|---|---|
@@ -40,6 +40,6 @@ The moving trials saved 13.32 ms against the faster adjacent baseline in the fir
 
 ## Decision and visual checks
 
-Enable the existing client entry from `d54df3344`. The moving route improved in both orders, the first fixed comparisons each beat both baselines and the lounge GPU increase did not consistently recur. Limit the change to FibreIDs and StrainRelief. Keep the [geometry study](91-rack-rendering.md) separate.
+Enable the existing client entry from `6a6bc77ed`. The moving route improved in both orders, the first fixed comparisons each beat both baselines and the lounge GPU increase did not consistently recur. Limit the change to FibreIDs and StrainRelief. Keep the [geometry study](91-rack-rendering.md) separate.
 
 The playtester followed one pair along a row. Approaching from 21.60 m, the fibre IDs remained hidden at 17.61 m and returned by 13.62 m. Leaving, they stayed visible at 17.61 m and disappeared by 21.60 m. Strain relief followed the same transitions. I checked the matching far captures for signs, rack outlines and overhead routing and measured whole-image SSIM on the near, middle and far pairs (0.996, 0.988 and 0.993). The tester checked the near cable numbers and labels. The comparisons use stills. They cannot rule out a single-frame pop or establish visibility in all lighting.

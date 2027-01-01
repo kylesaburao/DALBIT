@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Brief 93, Private Residence 1
-[Items 64–116](prompts/93-residence-detail.md) were saved and published by the owner. Items 117–125 cover the exterior blackouts, private doors, mirrors, media defaults, cleaning routes and the Studio A wall.
+[Items 64–116](prompts/93-residence-detail.md) were saved and published by the owner. The owner also published items 117–126 with the mirror issue open. These cover the exterior blackouts, private doors, mirrors, media defaults, cleaning routes and the Studio A wall.
 The [director handoff](DIRECTOR-HANDOFF.md) tracks installation and review.
 The new work includes the upper library, pool, hall, bedrooms, curtains,
 sound, service robots and game-wide desktop walk-on seating.

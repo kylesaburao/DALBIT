@@ -4,16 +4,18 @@
 
 ### Apartment controls and service routes
 
-[Brief 93 items 117–125](prompts/93-residence-detail.md) follow the owner-confirmed publication through item 116. The window order is room → black sheer → independent blackout → glass. Keep the level cinema rows, seven wall stations and Suite 01 carpet. Both attendants and vacuums pass through players. Vacuums follow the scheduled route without reacting to obstacles.
+[Brief 93 items 117–126](prompts/93-residence-detail.md) were published by the owner. The window order is room → black sheer → independent blackout → glass. Keep the level cinema rows, seven wall stations and Suite 01 carpet. Both attendants and vacuums pass through players. Vacuums follow the scheduled route without reacting to obstacles.
 
-Use the [player checklist](builders/b1.md#player-checks-for-the-follow-up) for Play evidence. Judge the visible avatar and room in the mirror. Check the door motor and catch, manual easing, privacy, piano and vinyl startup and both off switches.
+See [Play results and remaining limits](reviews/93-apartment-play.md). Keep the existing journal names even where their suffixes differ from current commit IDs. The owner confirmed publication through item 126. The blank dressing mirror remains open.
 
-The blackout installation at `b2cf1a26e` reached 88,754 rows with checksum 614481774. Preserve `Residence93_PreBlackouts_b2cf1a26e` and its 35 predecessors. The writer confirmed all 689 local references, 379 seats and 657 lights. See the [window review](reviews/93-blackout-review.md), [controls review](reviews/93-controls-review.md) and [wall review](reviews/93-wall-review.md).
+The blackout installation at `70cc5f637` reached 88,754 rows with checksum 614481774. Preserve `Residence93_PreBlackouts_b2cf1a26e` and its 35 predecessors. The writer confirmed all 689 local references, 379 seats and 657 lights. See the [window review](reviews/93-blackout-review.md), [controls review](reviews/93-controls-review.md) and [wall review](reviews/93-wall-review.md).
+
+Studio A and the snug now share the U −36.60 m finish. The installed total is 88,756 rows with checksum 237093967. Retain all 37 journals. For recovery, restore `Residence93_PreStudioA_6327a84ac` before the blackout journal. The [Play report](reviews/93-apartment-play.md) records coverage.
 
 ### Apartment installation and rack comparison
 
 [Brief 93 items 64–108](prompts/93-residence-detail.md) landed at
-`3910f2cb8` with 173 selected suites passing. The [attendant](reviews/93-apartment-robots.md)
+`1a97bff5e` with 173 selected suites passing. The [attendant](reviews/93-apartment-robots.md)
 correction `73b6248de` and the NARAE comparison landed through
 `4a6f68826` with 87 suites passing. Both quality gates passed.
 The owner confirmed saving and publishing, then closed Roblox.

@@ -6,7 +6,9 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## Private Residence 1, 1 January 2027
 
-[Items 117–123](prompts/93-residence-detail.md) reached MOONLIGHT Edit at `b2cf1a26e`. The [curtain exchange](reviews/93-blackout-review.md) added 611 parts. The writer confirmed that 31 independent pairs cover 24 openings, including six narrow sections and both conservatory levels. The 31 sheer switches and nine group keys remain. The 31 blackout controls operate the layer between the sheer and the glass. Bedroom cinema leaves the adjacent sitting area alone.
+[Items 117–123](prompts/93-residence-detail.md) reached MOONLIGHT Edit at `70cc5f637`. The [curtain exchange](reviews/93-blackout-review.md) added 611 parts. The writer confirmed that 31 independent pairs cover 24 openings, including six narrow sections and both conservatory levels. The 31 sheer switches and nine group keys remain. The 31 blackout controls operate the layer between the sheer and the glass. Bedroom cinema leaves the adjacent sitting area alone.
+
+Items 124–126 reached Edit at `b6eb1b7ea`. The server computes Roblox routes once for the attendants. The client rounds turns while travelling and falls back to the authored route for unsuitable legs. Vacuums ignore obstacles. Studio A moved half a metre at the west face, reducing floor area by 2.4 m². The 400 mm case retains all four linked fronts. The writer exchanged 260 parts for 262. The live total reached 88,756 rows, 88,099 anchored parts, 26,669 locks, 379 seats and 657 lights. All 689 live references resolved.
 
 On a fresh server the piano and vinyl start on. Each retains its switch. Manual doors ease in both directions. The motor and catch gain increase on a clear approach and fall through closed partitions. Mirrors simulate the local avatar and nearby room details. See the [controls review](reviews/93-controls-review.md) for the limits of the offline checks.
 

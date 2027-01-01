@@ -382,8 +382,9 @@ Apply this to direct work, delegated work and review in both hosts.
 - Batch related changes for one candidate gate. During implementation skip incidental folder matches
   and reserve broad checks for delivery. Keep the required landing checks, per-file checks and tests for
   changed behaviour. Never alter the gate, its inputs, cache or thresholds to save time.
-- Use one focused detached Studio trial for the actual swap. Inspect and install the same staged result
-  on an exact match. Stop on an unexpected diff. No separate rehearsal copy unless it resolves a
+- Use one focused detached Studio trial for the actual swap. When the expected changes are machine-readable,
+  compare every line in one call and return totals and exceptions. On an exact match install the same
+  staged result without repeating the comparison manually. Stop on an unexpected diff. No separate rehearsal copy unless it resolves a
   specific risk the required trial cannot answer. Runtime-only changes need no construction trial.
   Preserve backups, one writer, post-install checks and player verification.
 
