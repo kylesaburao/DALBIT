@@ -87,7 +87,12 @@ local ground = N.cf(0, 0, 0)
 local Room, A, Tag = Names.Room, Names.Attr, Names.Tag
 local function box(p: BasePart): Bounds
 	if tubes[p] ~= nil then
-		return tubes[p]
+		-- A finished tree can move as one piece after its branches are cut.
+		local b = table.clone(tubes[p])
+		local u = ground:PointToObjectSpace(p.Position).X * scale
+		local delta = u - (b.u0 + b.u1) / 2
+		b.u0, b.u1 = b.u0 + delta, b.u1 + delta
+		return b
 	end
 	local cf = ground:ToObjectSpace(p.CFrame)
 	local r, l, h = cf.RightVector, cf.LookVector, cf.UpVector
@@ -403,6 +408,50 @@ local function occupied(bath: Instance): { Bounds }
 	end
 	return solids
 end
+
+-- Reserve a two-metre body length perpendicular to the glazing, starting
+-- at the straight binding between the two rounded carpet corners.
+local function windowRug()
+	local room = assert(suites:FindFirstChild(Room.Suite01))
+	local front, edge, endV = -math.huge, math.huge, 0
+	local console, pots = math.huge, {}
+	for _, group in room:GetChildren() do
+		local left = math.huge
+		for _, p in group:GetDescendants() do
+			if not p:IsA("BasePart") then
+				continue
+			end
+			local b = box(p)
+			-- Measure the pot lip. The mock omits the lookAt rotation
+			-- of the stems used to lay out the decorative sprays.
+			if group.Name ~= "Planter" or p.Name == "Lip" then
+				left = math.min(left, b.u0)
+			end
+			if p.Name == "Pleat" then
+				front = math.max(front, b.u1)
+			elseif p.Name == "BoundEdge" and b.u0 < edge then
+				edge, endV = b.u0, b.v1
+			end
+		end
+		if group.Name == "Tea" then
+			console = left
+		elseif group.Name == "Planter" then
+			table.insert(pots, left)
+		end
+	end
+	assert(#pots == 2 and edge > front and edge - front < 0.1, "curtain and binding")
+	for _, u in { console, pots[1], pots[2] } do
+		print("Window face, loose edge", front, u)
+		assert(u > front and u - front < 0.15, "window grouping")
+	end
+	local v, radius, length = 13.35, 0.36, 2
+	assert(v + radius <= endV - 0.38, "straight edge before the rounded corner")
+	for _, b in occupied(room) do
+		assert(not intersects(b, edge, v - radius, edge + length, v + radius), b.p:GetFullName())
+	end
+	print("PASS Suite01 rug edge, curtain gap, perpendicular length and width", edge, edge - front, length, 2 * radius)
+end
+windowRug()
 
 -- Project the occupied bed and both nightstands through full drawer
 -- travel. The complete footprint stays on the wall side of the jamb.

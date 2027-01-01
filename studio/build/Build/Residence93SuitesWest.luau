@@ -20,6 +20,9 @@ local P, Room, D = N.P, R.Room, A.trim
 local HALF = Plan.typical / 2
 local Space = Plan.rooms
 local KING, DEPTH = 2.38, 2.3
+-- Move the lounge towards the glazing as one group. The carpet binding
+-- sits just inside the full stroke of the two curtain courses.
+local WINDOW = -3.4
 local LINEN = C.Stock.Towels
 local WARDROBE_DEPTH, WARDROBE_HEIGHT = 0.65, 2.33
 local IVORY: S.Scheme =
@@ -64,15 +67,24 @@ local function ivory(parent: Instance)
 	Decor.rug(m, u + 0.33, v, 0, 4.62, 3.74, P.OatmealLinen, P.CognacLeather)
 	S.bed(m, u, v, -90, KING, DEPTH, IVORY)
 	S.television(m, room, -53.07, v, 90, 2.78, IVORY.wood)
-	Decor.rug(m, -57.48, 12.26, 0, 4.44, 3.71, P.Fabric, P.OatmealLinen)
-	A.sofa(m, -56.24, 12.25, 90, 2.78, 1.28, 2, IVORY.cloth)
-	A.bench(m, -58, 12.22, -90, 0.87, 0.73, 1, IVORY.accent)
-	A.books(m, -58.14, 11.2, 0, 1.53, 0.745)
-	S.desk(m, room, -57.72, 15.38, 180, 3.54, 0.78, P.Oak)
-	C.case(m, -59.36, 9.55, -90, 1.95, 0.67, 0.705, C.Stock.Tea)
-	A.lamp(m, room, -59.36, 9.96, 0.705, 0.708)
-	F.planter(m, -59.18, 7.13, 0, 0.46, 2.17)
-	F.planter(m, -59.41, 14.48, 0, 0.272, 1.12)
+	Decor.rug(m, WINDOW - 57.48, 12.26, 0, 4.44, 3.71, P.Fabric, P.OatmealLinen)
+	A.sofa(m, WINDOW - 56.24, 12.25, 90, 2.78, 1.28, 2, IVORY.cloth)
+	A.bench(m, WINDOW - 58, 12.22, -90, 0.87, 0.73, 1, IVORY.accent)
+	A.books(m, WINDOW - 58.14, 11.2, 0, 1.53, 0.745)
+	S.desk(m, room, WINDOW - 57.72, 15.38, 180, 3.54, 0.78, P.Oak)
+	local console = WINDOW - 59.36
+	C.case(m, console, 9.55, -90, 1.95, 0.67, 0.705, C.Stock.Tea)
+	A.lamp(m, room, console, 9.96, 0.705, 0.708)
+	-- The tree form is seeded by the point of construction. Translate
+	-- each finished plant so the foliage follows the pot unchanged.
+	local shift = CFrame.new(N.cf(0, 0, 0).RightVector * (WINDOW / N.MetresPerStud))
+	for _, plant in { F.planter(m, -59.18, 7.13, 0, 0.46, 2.17), F.planter(m, -59.41, 14.48, 0, 0.272, 1.12) } do
+		for _, part in plant:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CFrame = shift * part.CFrame
+			end
+		end
+	end
 	S.moon(m, room, -56.26, Space.Suite01.v0 + HALF + 0.028, 0, 2.72, P.Oak, 1)
 	A.panel(m, -51.58, Space.Suite01.v1 - HALF - 0.014, 180, room)
 	Drapes.west(m, 6.5, 15)
