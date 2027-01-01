@@ -223,3 +223,7 @@
 {"id":"b1:381","writer":"b1","seq":381,"t":"2027-01-01T22:52:15.342Z","task":"b1:brief93-walk","kind":"start","owner":"b1","title":"Brief 93 walking routes, vacuum turns and Studio A junction","expect_s":1800,"cwd":"/private/tmp/ml-next93-integrate","branch":"next93-integrate","host_pid":40062}
 {"id":"b1:382","writer":"b1","seq":382,"t":"2027-01-01T22:53:08.892Z","task":"b1:brief93-walk","kind":"step","stage":"Active route and Studio A alignment, confirmed 0.50 m step","n":1,"total":4}
 {"id":"b1:383","writer":"b1","seq":383,"t":"2027-01-01T22:54:01.506Z","task":"b1:brief93-next-vacuums","kind":"done","result":"pass","sha":"850f2649e"}
+{"id":"b1:384","writer":"b1","seq":384,"t":"2027-01-01T22:55:32.103Z","task":"b1:brief93-walk","kind":"step","stage":"Blackout writer released, native provider and gait under test, west wall proposal approved","n":2,"total":4}
+{"id":"b1:385","writer":"b1","seq":385,"t":"2027-01-01T23:00:31.472Z","task":"b1:brief93-walk","kind":"step","stage":"Blackouts installed and verified, folding route and wall changes","n":3,"total":4}
+{"id":"b1:386","writer":"b1","seq":386,"t":"2027-01-01T23:02:54.110Z","task":"b1:brief93-walk","kind":"done","result":"pass","sha":"5737bb4f7"}
+{"id":"b1:387","writer":"b1","seq":387,"t":"2027-01-01T23:05:34.790Z","task":"b1:brief93-avatar","kind":"start","owner":"b1","title":"Brief 93 reflected avatar proportions and clothing","expect_s":900,"cwd":"/private/tmp/ml-next93-walk","branch":"next93-walk","host_pid":40062}
