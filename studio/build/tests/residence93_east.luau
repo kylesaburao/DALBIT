@@ -278,8 +278,82 @@ for _, p in root:GetDescendants() do
 		end
 	end
 end
--- The southwest hall face follows the octagon. Extremes of an oriented
--- box projected on its normal vary linearly over the whole slide stroke.
+-- Exercise every installed copy rather than a representative detached
+-- model. The CSG fixture records cutters but cannot verify triangulation.
+local function coverage()
+	local fittings: { [string]: { string } } = {
+		Chair = { "Crown", "BackPad" },
+		Bench = { "Crown", "Cap" },
+		Stool = { "Crown", "Pan" },
+		Sofa = { "Bolster", "Arm", "OakDeck" },
+		Monograph = { "ClothCover", "Ribbon" },
+		Planter = { "Leaf", "Glaze" },
+		CloudPine = { "Leaf" },
+		Lantern = { "Shade", "BrassBezel" },
+		LacquerTable = { "Centre", "Plinth", "Ribbon" },
+		SlidingFront = { "Panel", "RecessedPull" },
+		MoonJar = { "Porcelain", "Mouth" },
+		Shelving = { "Volume", "Shelf" },
+		PullOut = { "Front", "Pull" },
+		BreakfastSetting = { "Cup", "Handle", "Dish", "PlateFoot", "GiltEdge", "WovenMat" },
+		Cover = { "Dish", "PlateFoot", "GiltEdge", "Placemat" },
+		Washer = { "Seal", "Bezel" },
+		Dryer = { "Seal", "Bezel" },
+	}
+	local counts: { [string]: number } = {}
+	local function cast(model: Instance, label: string): BasePart
+		local p = model:FindFirstChild(label)
+		assert(p and p:IsA("UnionOperation"), model:GetFullName() .. " missing shaped " .. label)
+		return p
+	end
+	for _, model in root:GetDescendants() do
+		local family = model.Name
+		if model:IsA("Model") and fittings[family] then
+			counts[family] = (counts[family] or 0) + 1
+			for _, name in fittings[family] do
+				cast(model, name)
+			end
+			if family == "BreakfastSetting" or family == "Cover" then
+				local pair = 0
+				for _, p in model:GetChildren() do
+					if p.Name == "Chopstick" then
+						pair += 1
+					end
+				end
+				assert(pair == 2, "missing chopstick pair")
+			end
+		elseif
+			family == "ArcCrown"
+			or family == "ArcInlay"
+			or family == "Dish"
+			or family == "Cup"
+			or family == "Goblet"
+			or family == "Wok"
+		then
+			assert(model:IsA("UnionOperation"), model:GetFullName())
+			counts[family] = (counts[family] or 0) + 1
+		end
+	end
+	for family in fittings do
+		assert(counts[family], family)
+	end
+	local expected: { [string]: number } =
+		{ BreakfastSetting = 4, Cover = 12, ArcInlay = 5, ArcCrown = 5, Wok = 2, PullOut = 17 }
+	for family, n in expected do
+		assert(counts[family] == n, family .. " count")
+	end
+	local island = assert(named[Names.Room.Kitchen]:FindFirstChild("Island"))
+	local slab = cast(island, "Centre")
+	assert(math.abs(slab.Size.X * M - 7.64) < tol and math.abs(slab.Size.Z * M - 1.17) < tol, "island profile")
+	assert(not island:FindFirstChild("Return"), "stepped island")
+	local labels = {}
+	for k, v in counts do
+		table.insert(labels, k .. "=" .. v)
+	end
+	table.sort(labels)
+	print("East shaped families", table.concat(labels, ", "))
+end
+coverage()
 -- QuieterEdge's visible seam is a single true diagonal. Inspect the cut
 -- stock, the clipping planes and the die used to hollow out its binding.
 local function quietCorner()
@@ -334,6 +408,8 @@ local function quietCorner()
 	near(surface.Size.Z * M, 0.7)
 end
 quietCorner()
+-- The southwest hall face follows the octagon. Extremes of an oriented
+-- box projected on its normal vary linearly over the whole slide stroke.
 local function laundryCorner()
 	local hall = N.Plan.Hall
 	local a, b = hall[#hall], hall[1]
