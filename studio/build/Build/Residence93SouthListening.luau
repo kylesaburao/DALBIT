@@ -43,13 +43,10 @@ local function wave(parent: Instance)
 		local start = points[#points]
 		for i = 1, count do
 			local f = i / count
-			table.insert(
-				points,
-				{
-					at = start.at + (dest - start.at) * f,
-					rise = start.rise + (z - underside - start.rise) * (1 - math.cos(math.pi * f)) / 2,
-				}
-			)
+			table.insert(points, {
+				at = start.at + (dest - start.at) * f,
+				rise = start.rise + (z - underside - start.rise) * (1 - math.cos(math.pi * f)) / 2,
+			})
 		end
 	end
 	curve(0.45, 1.02, 8)
