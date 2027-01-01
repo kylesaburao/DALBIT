@@ -7,8 +7,19 @@ local Structure = require("./Residence93StructurePlan")
 local Service = require("./ResidenceService")
 
 export type Pose = { u: number, v: number, yaw: number }
+export type Point = { u: number, v: number }
+export type Provider = (Pose, Pose) -> { Point }?
+type Station = { u: number, v: number, t: number, bend: number }
 export type Task = "Skim" | "Dust" | "Dial" | "Valve"
-export type Segment = { a: Pose, b: Pose, start: number, time: number, count: number, task: Task? }
+export type Segment = {
+	a: Pose,
+	b: Pose,
+	start: number,
+	time: number,
+	count: number,
+	task: Task?,
+	path: { Station }?,
+}
 export type Round = { name: string, tool: Task, home: Pose, route: { Segment }, length: number, starts: { number } }
 
 local Staff = {
@@ -17,12 +28,18 @@ local Staff = {
 	Contact = 0.139, -- from the waist axis to the back of the power terminal
 	Terminal = 1.244,
 	Width = 1.32,
+	HalfWidth = 0.85 / 2, -- swept shoulder envelope, including the stowed tool
+	Stride = 0.3, -- metres per step
 	Back = 0.213, -- terminal axis to the outer plane of the walnut panel
 }
 local HALF = math.pi / 2
-local STRIDE, BEAT = 0.3, 0.36
+local BEAT = 0.36
 local function pose(u: number, v: number, yaw: number): Pose
 	return { u = u, v = v, yaw = yaw }
+end
+
+local function distance(a: Point, b: Point): number
+	return math.sqrt((b.u - a.u) ^ 2 + (b.v - a.v) ^ 2)
 end
 
 local function draw(name: string, tool: Task, home: Pose, starts: { number })
@@ -44,7 +61,7 @@ local function draw(name: string, tool: Task, home: Pose, starts: { number })
 	end
 	local function walk(u: number, v: number)
 		local length = math.sqrt((u - last.u) ^ 2 + (v - last.v) ^ 2)
-		local steps = 2 * math.ceil(length / (2 * STRIDE))
+		local steps = 2 * math.ceil(length / (2 * Staff.Stride))
 		if steps > 0 then
 			add(pose(u, v, last.yaw), steps, steps * BEAT)
 		end
@@ -170,6 +187,51 @@ local function gallery(): Round
 end
 
 Staff.rounds = table.freeze({ garden(), gallery(), plant() })
+
+-- The provider supplies qualified intermediate floor points only. Preserve
+-- the agreed endpoints and distribute each walk's time by travelled distance.
+-- A bend is the signed departure of an edge from the drawn heading.
+local function path(a: Pose, b: Pose, points: { Point }): { Station }
+	local stations = { { u = a.u, v = a.v, t = 0, bend = 0 } }
+	local axis = math.atan2(b.v - a.v, b.u - a.u)
+	local total = 0
+	for i = 1, #points + 1 do
+		local p = if i <= #points then points[i] else b
+		local prev = stations[i]
+		total += distance(prev, p)
+		local angle = math.atan2(p.v - prev.v, p.u - prev.u) - axis
+		prev.bend = math.atan2(math.sin(angle), math.cos(angle))
+		stations[i + 1] = { u = p.u, v = p.v, t = total, bend = 0 }
+	end
+	for _, p in stations do
+		p.t /= total
+	end
+	return stations
+end
+
+-- The server visits the same eligible legs to prepare the routes that the
+-- client reads. Leave the two straight docking legs and small steps alone.
+function Staff.prepare(provider: Provider): { Round }
+	local rounds: { Round } = {}
+	for i, round in Staff.rounds do
+		local copy = table.clone(round)
+		copy.route = table.clone(round.route)
+		rounds[i] = copy
+		for j = 2, #round.route - 1 do
+			local leg = round.route[j]
+			if leg.task ~= nil or distance(leg.a, leg.b) < 2 * Staff.Stride then
+				continue
+			end
+			local points = provider(leg.a, leg.b)
+			if points ~= nil and #points > 0 then
+				local walk = table.clone(leg)
+				walk.path = path(leg.a, leg.b, points)
+				copy.route[j] = walk
+			end
+		end
+	end
+	return rounds
+end
 
 -- Resolve from server time even after streaming out. At rest the foot and
 -- contact positions are identical to the endpoints of the two dock legs.

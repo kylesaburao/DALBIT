@@ -45,7 +45,10 @@ for _, round in Staff.rounds do
 	end
 	assert(same(last, round.home), "return to contacts")
 	if round.tool == "Dust" then
-		assert(Staff.Lane > Vacuum.RightExtent + 0.425 and Staff.Lane + 0.425 < Plan.ringWidth / 2, "separate lanes")
+		assert(
+			Staff.Lane > Vacuum.RightExtent + Staff.HalfWidth and Staff.Lane + Staff.HalfWidth < Plan.ringWidth / 2,
+			"separate lanes"
+		)
 		for _, p in Plan.ring do
 			local best = math.huge
 			for _, leg in round.route do
@@ -65,6 +68,40 @@ for _, round in Staff.rounds do
 end
 assert(latest <= Service.Cycle - Service.Quiet, "all docked")
 assert(jobs.Skim == 4 and jobs.Dust == 4 and jobs.Dial == 3 and jobs.Valve == 2, "physical tasks")
+
+-- Replicated routes can arrive after authored walks have begun. Preparation
+-- must leave the active schedule untouched, even with missing native paths.
+local visits: { [Staff.Pose]: Staff.Pose } = {}
+local prepared = Staff.prepare(function(a, b)
+	visits[a] = b
+	if b.u > a.u and b.v == a.v then
+		return { { u = (a.u + b.u) / 2, v = a.v + M.Lift } }
+	end
+	return nil
+end)
+local detours = 0
+for i, round in Staff.rounds do
+	local copy = prepared[i]
+	assert(copy.length == round.length and #copy.route == #round.route, "altered work schedule")
+	for j, leg in round.route do
+		local nextLeg = copy.route[j]
+		local length = math.sqrt((leg.b.u - leg.a.u) ^ 2 + (leg.b.v - leg.a.v) ^ 2)
+		local eligible = j > 1 and j < #round.route and length >= 2 * Staff.Stride
+		assert((visits[leg.a] == leg.b) == eligible, "wrong native query")
+		assert(leg.path == nil and nextLeg.a == leg.a and nextLeg.b == leg.b, "mutated drawn leg")
+		local path = nextLeg.path
+		if path ~= nil then
+			detours += 1
+			assert(#path == 3 and path[1].t == 0 and path[3].t == 1, "native endpoints")
+			assert(equal(path[2].t, 0.5) and equal(path[2].v, leg.a.v + M.Lift), "native midpoint")
+			assert(path[1].bend > 0 and path[2].bend < 0, "turn direction")
+		else
+			assert(nextLeg == leg, "unavailable path")
+		end
+	end
+end
+assert(detours > 0, "no prepared paths")
+
 -- Keep the paths physically separate regardless of scheduling. Bound each
 -- segment by its plan rectangle and test every combination, including turns.
 local function distance(a: number, b: number, c: number, d: number): number
