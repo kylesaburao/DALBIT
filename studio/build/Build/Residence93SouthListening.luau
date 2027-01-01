@@ -104,10 +104,10 @@ local function wave(parent: Instance)
 			"Recline",
 			u + s * w / 4,
 			v,
-			centre + 0.027,
+			centre - 0.014,
 			w / 2 - 0.06,
-			0.43,
-			0.051,
+			0.26,
+			0.03,
 			0,
 			P.Invisible,
 			Fit.seat
@@ -181,9 +181,22 @@ end
 
 local function integrated(parent: Instance)
 	local m = N.model(parent, "TimberDiffusers")
-	for _, p in { { -1.4, -37.5 }, { 3.4, -37.5 }, { -1.4, -40.5 }, { 3.4, -40.5 }, { 7.5, -40 } } do
+	-- The last line serves the concealed rear walk behind the bass
+	-- cabinets. All outputs share the Listening room transport.
+	for _, p in
+		{
+			{ -1.4, -37.5 },
+			{ 3.4, -37.5 },
+			{ -1.4, -40.5 },
+			{ 3.4, -40.5 },
+			{ 7.5, -40 },
+			{ -0.5, -45.72 },
+			{ 3.7, -45.72 },
+			{ 7.36, -45.72 },
+		}
+	do
 		local u, v = p[1], p[2]
-		N.cylinder(m, "Coaxial", u, v, TOP - 0.025, TOP, 0.234, P.Brass, TRIM)
+		R.speaker(N.cylinder(m, "Coaxial", u, v, TOP - 0.025, TOP, 0.234, P.Brass, TRIM), ROOM)
 		N.cylinder(m, "Mesh", u, v, TOP - 0.032, TOP - 0.025, 0.217, P.Grate, TRIM)
 		N.cylinder(m, "Diaphragm", u, v, TOP - 0.038, TOP - 0.032, 0.114, P.Fin, TRIM)
 		Form.rim(m, "Suspension", u, v, 0.36, 0.36, TOP - 0.04, TOP - 0.032, 0, 0.18, 0.018, P.Fin, TRIM)
@@ -201,7 +214,7 @@ local function integrated(parent: Instance)
 		end
 		for _, z in { 1.12, 2.1 } do
 			N.tube(m, "Recess", x - s * 0.055, y, z, x - s * 0.076, y, z, 0.245, P.Fin, TRIM)
-			N.tube(m, "WallSpeaker", x - s * 0.076, y, z, x - s * 0.095, y, z, 0.207, P.Grate, TRIM)
+			R.speaker(N.tube(m, "WallSpeaker", x - s * 0.076, y, z, x - s * 0.095, y, z, 0.207, P.Grate, TRIM), ROOM)
 			Fit.bezel(m, "SpeakerTrim", N.cf(x - s * 0.087, y, z, 90), 0.446, 0.446, 0.031, 0.223, 0.014, P.Brass)
 			Fit.bezel(m, "InnerRoll", N.cf(x - s * 0.101, y, z, 90), 0.337, 0.337, 0.014, 0.1685, 0.025, P.Fin)
 			N.tube(m, "DustCover", x - s * 0.095, y, z, x - s * 0.108, y, z, 0.069, P.Fin, TRIM)

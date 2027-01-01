@@ -114,6 +114,7 @@ function Fit.arc(
 	end
 	local solid = Form.combine(parent, name, { core }, cuts, stock, DECOR)
 	solid.CFrame = cf * solid.CFrame
+	solid.CanQuery = false
 	operands:Destroy()
 	return solid
 end
@@ -249,7 +250,16 @@ end
 
 -- Wrapped upholstery. The outermost arc is held to the drawing radius.
 -- Each cushion faces the centre, with a continuous back on the outer arc.
-export type Arc = { u: number, v: number, r: number, depth: number, start: number, span: number, count: number }
+export type Arc = {
+	u: number,
+	v: number,
+	r: number,
+	depth: number,
+	start: number,
+	span: number,
+	count: number,
+	screenU: number?,
+}
 function Fit.crescent(parent: Instance, arc: Arc, finish: N.Finish)
 	local model = N.model(parent, "Crescent")
 	local back = Kit.Detail.SOFA_BACK_T * M
@@ -285,7 +295,16 @@ function Fit.crescent(parent: Instance, arc: Arc, finish: N.Finish)
 		local x, y = F.offset(arc.u, arc.v, yaw, 0, -mid)
 		local depth = 2 * math.min(mid - inner, (outer - back) * math.cos(half) - mid)
 		N.boxAt(model, "Support", x, y, top / 2 - 0.025, width, depth, top - 0.05, yaw, P.Invisible)
-		table.insert(seats, N.boxAt(model, "Place", x, y, top - 0.019, width, depth, 0.04, yaw, P.Invisible, SEAT))
+		-- At the karaoke wings the line of sight is off the radius.
+		-- Turn the occupant to the display within the pad's footprint.
+		local view = arc.screenU
+		local aim = if view then 90 + math.deg(math.atan2(y - arc.v, x - view)) else yaw
+		local seatWidth = if view then math.min(width, depth) * 0.81 else width
+		local seatDepth = if view then seatWidth else depth
+		table.insert(
+			seats,
+			N.boxAt(model, "Place", x, y, top - 0.019, seatWidth, seatDepth, 0.04, aim, P.Invisible, SEAT)
+		)
 		local post = outer - back - 0.11
 		local u, v = F.offset(arc.u, arc.v, yaw, 0, -post)
 		N.tube(

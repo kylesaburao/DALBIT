@@ -2,6 +2,8 @@
 -- West of the bar, furnishing sheet 03. Both sound rooms face the west
 -- gallery independently. Keep the entire approach west of B1 clear.
 local N = require("./ResidenceNative")
+local Form = require("./Residence93Form")
+local M = N.MetresPerStud
 local F = require("./ResidenceFurniture").fitted
 local A = require("./Residence93EastDetails")
 local Bath = require("./Residence93Bath")
@@ -25,19 +27,32 @@ local function lining(m: Instance, v0: number, v1: number)
 	N.box(p, "Absorber", WEST, v0, 0, WEST + 0.055, v1, TOP, P.Hood, TRIM)
 	for i = 1, n do
 		local v = v0 + (i - 0.5) * pitch
-		N.boxAt(p, "TimberRail", WEST + 0.083, v - pitch / 2 + 0.018, TOP / 2, 0.056, 0.036, TOP, 0, P.Walnut, TRIM)
-		N.boxAt(
+		Form.rounded(
 			p,
-			"AcousticTextile",
-			WEST + 0.082,
-			v + 0.018,
-			TOP / 2,
-			0.054,
-			pitch - 0.036,
-			TOP - 0.11,
+			"TimberRail",
+			WEST + 0.083,
+			v - pitch / 2 + 0.018,
+			0.056,
+			0.036,
 			0,
-			P.CharcoalWool,
+			TOP,
+			0,
+			0.017,
+			P.Walnut,
 			TRIM
+		)
+		local outer = N.cf(WEST + 0.082, v + 0.018, TOP / 2, -90)
+		Fit.face(p, "AcousticTextile", outer, pitch - 0.036, TOP - 0.11, 0.054, 0.108, P.CharcoalWool)
+		Fit.bezel(
+			p,
+			"FeltPiping",
+			outer * CFrame.new(0, 0, -0.027 / M),
+			pitch - 0.088,
+			TOP - 0.162,
+			0.009,
+			0.082,
+			0.009,
+			Fit.taupe
 		)
 	end
 	local y = if v0 > DIVIDE.at then v0 else v1
@@ -45,18 +60,18 @@ local function lining(m: Instance, v0: number, v1: number)
 	N.boxAt(p, "InnerSkin", (WEST + EAST) / 2, y + side * 0.029, TOP / 2, EAST - WEST, 0.058, TOP, 0, P.Walnut, TRIM)
 	for i = 1, 10 do
 		local w = (EAST - WEST) / 10
-		N.boxAt(
+		local outer = N.cf(WEST + (i - 0.5) * w, y + side * 0.078, TOP / 2, if side > 0 then 0 else 180)
+		Fit.face(p, "Baffle", outer, w - 0.028, TOP - 0.16, 0.04, 0.133, P.CharcoalWool)
+		Fit.bezel(
 			p,
-			"Baffle",
-			WEST + (i - 0.5) * w,
-			y + side * 0.078,
-			TOP / 2,
-			w - 0.028,
-			0.04,
-			TOP - 0.16,
-			0,
-			P.CharcoalWool,
-			TRIM
+			"Binding",
+			outer * CFrame.new(0, 0, -0.02 / M),
+			w - 0.108,
+			TOP - 0.24,
+			0.011,
+			0.093,
+			0.014,
+			Fit.taupe
 		)
 	end
 	-- Exit guide has its own constant source, independent of the room dimmer.
@@ -69,39 +84,65 @@ end
 local function recliner(parent: Instance, u: number, v: number, side: number)
 	local m = N.model(parent, "Recliner")
 	local t = A.at(m, u, v, 180)
-	local p = t.panel
 	local h = Fit.seatTop + 0.092
 	local w = 1.278
-	p("Inset", 0, -0.13, w - 0.24, 1.41, 0, 0.113, P.BlackStone)
-	p("ReclineMechanism", 0, -0.13, w - 0.13, 1.51, 0.113, h - 0.206, P.Fin)
-	p("Cushion", 0, -0.058, 0.926, 0.827, h - 0.206, h - 0.037, Fit.taupe, TRIM)
-	p("Piping", 0, -0.058, 0.935, 0.836, h - 0.037, h - 0.024, P.CognacLeather, TRIM)
-	local seat = p("Seat", 0, -0.058, 0.926, 0.827, h - 0.024, h, Fit.taupe, Fit.seat)
-	local function slope(
+	local function base(
 		name: string,
 		y: number,
-		z: number,
 		width: number,
-		d: number,
-		rise: number,
-		angle: number,
-		finish: N.Finish
+		depth: number,
+		low: number,
+		high: number,
+		material: N.Finish
 	)
 		local a, b = t.point(0, y)
-		local part = N.boxAt(m, name, a, b, z, width, d, rise, 180, finish, TRIM)
-		part.CFrame *= CFrame.Angles(math.rad(angle), 0, 0)
+		Form.rounded(m, name, a, b, width, depth, low, high, 180, 0.119, material)
 	end
-	slope("Back", -0.682, 0.738, 1, 0.278, 1.05, 14, Fit.taupe)
-	slope("HeadRoll", -0.621, 1.119, 0.76, 0.162, 0.246, 14, P.OatmealLinen)
-	p("Footrest", 0, 0.656, 0.927, 0.588, 0.219, 0.423, Fit.taupe)
+	base("Inset", -0.13, w - 0.24, 1.41, 0, 0.113, P.BlackStone)
+	base("ReclineMechanism", -0.13, w - 0.13, 1.51, 0.113, h - 0.206, P.Fin)
+	local x, y = t.point(0, -0.058)
+	Form.rounded(m, "Cushion", x, y, 0.926, 0.827, h - 0.206, h, 180, 0.128, Fit.taupe, TRIM)
+	Form.rim(m, "Piping", x, y, 0.935, 0.836, h - 0.037, h - 0.024, 180, 0.1325, 0.009, P.CognacLeather, TRIM)
+	local seat = t.panel("Seat", 0, -0.058, 0.926, 0.827, h - 0.024, h + 0.001, P.Invisible, Fit.seat)
+	-- The tilted rear shell and the legrest both stay in the 1.90 m
+	-- deployed envelope. Head roll and lumbar welt face the user.
+	x, y = t.point(0, -0.68)
+	local cf = N.cf(x, y, 0.821, 180) * CFrame.Angles(math.rad(18), 0, 0)
+	Fit.face(m, "Back", cf, 0.919, 1.05, 0.189, 0.141, Fit.taupe)
+	Fit.face(m, "Shell", cf * CFrame.new(0, 0, 0.106 / M), 0.922, 1.043, 0.024, 0.137, P.Walnut)
+	Fit.bezel(m, "ShellEdge", cf * CFrame.new(0, 0, 0.118 / M), 0.851, 0.968, 0.008, 0.101, 0.011, P.Brass)
 	for _, s in BOTH do
-		p("Arm", s * 0.552, -0.227, 0.174, 1.288, 0.246, 0.664, Fit.taupe)
-		p("Leather", s * 0.552, -0.227, 0.174, 1.288, 0.664, 0.709, P.CognacLeather, TRIM)
-		p("Stitch", s * 0.419, 0.656, 0.008, 0.545, 0.423, 0.428, P.OatmealLinen, TRIM)
-		p("Seam", 0, 0.656 + s * 0.268, 0.818, 0.008, 0.423, 0.428, P.OatmealLinen, TRIM)
+		local a, b = t.point(s * 0.482, -0.637)
+		N.tube(m, "Hinge", a, b, h, a - s * 0.024, b, h, 0.097, P.Fin, TRIM)
 	end
-	t.round("CupRing", side * 0.552, 0.208, 0.709, 0.726, 0.078, P.Brass)
-	t.round("DrinksWell", side * 0.552, 0.208, 0.726, 0.729, 0.065, P.Hood)
+	local roll = cf * CFrame.new(0, 0.331 / M, -0.136 / M)
+	Fit.face(m, "HeadRoll", roll, 0.76, 0.277, 0.102, 0.103, P.OatmealLinen)
+	Fit.bezel(m, "HeadSeam", roll, 0.767, 0.284, 0.016, 0.107, 0.011, P.CognacLeather)
+	Fit.face(m, "LowerRoll", cf * CFrame.new(0, -0.222 / M, -0.135 / M), 0.827, 0.21, 0.105, 0.089, Fit.taupe)
+	base("Footrest", 0.656, 0.927, 0.588, 0.219, 0.423, Fit.taupe)
+	x, y = t.point(0, 0.656)
+	Form.rim(m, "Stitch", x, y, 0.851, 0.512, 0.422, 0.428, 180, 0.081, 0.008, P.OatmealLinen, TRIM)
+	for _, s in BOTH do
+		local a, b = t.point(s * 0.552, -0.227)
+		Form.rounded(m, "Arm", a, b, 0.174, 1.288, 0.246, 0.596, 180, 0.083, Fit.taupe)
+		local function top(name: string, lo: number, hi: number, finish: N.Finish)
+			if side ~= s then
+				Form.rounded(m, name, a, b, 0.174, 1.288, lo, hi, 180, 0.083, finish, TRIM)
+				return
+			end
+			local stock = Instance.new("Folder")
+			local shell = Form.rounded(stock, name, a, b, 0.174, 1.288, lo, hi, 180, 0.083, finish, TRIM)
+			local dx, dy = t.point(side * 0.552, 0.208)
+			local drill = N.cylinder(stock, "Bore", dx, dy, lo - 0.04, hi + 0.04, 0.071, finish, TRIM)
+			Form.combine(m, name, { shell }, { drill }, finish, TRIM)
+			stock:Destroy()
+		end
+		top("ArmPad", 0.596, 0.664, Fit.taupe)
+		top("Leather", 0.664, 0.709, P.CognacLeather)
+	end
+	x, y = t.point(side * 0.552, 0.208)
+	Form.bowl(m, "DrinksWell", x, y, 0.142, 0.142, 0.596, 0.709, 180, 0.071, 0.008, P.Hood, TRIM)
+	Form.rim(m, "CupRing", x, y, 0.156, 0.156, 0.709, 0.724, 180, 0.078, 0.015, P.Brass, TRIM)
 	return seat
 end
 
@@ -109,9 +150,12 @@ local function screens(parent: Instance)
 	local m = N.model(parent, "Projection")
 	-- Each roller keeps its head fixed and compresses the sheet vertically.
 	local t = A.at(m, EAST - 0.027, -38.84, 90)
-	t.panel("Remote", 0, 0, 0.56, 0.054, 1, 1.28, P.Lacquer, TRIM)
+	Fit.face(m, "Remote", N.cf(EAST - 0.027, -38.84, 1.14, 90), 0.56, 0.28, 0.054, 0.044, P.Lacquer)
 	local function key(name: string, i: number)
-		return t.panel(name, i * 0.176, 0.04, 0.134, 0.026, 1.074, 1.206, P.Brass, TRIM)
+		local u, v = t.point(i * 0.176, 0.04)
+		local cf = N.cf(u, v, 1.14, 90)
+		Fit.bezel(m, "SwitchBead", cf, 0.149, 0.147, 0.021, 0.037, 0.009, P.Fin)
+		return Fit.face(m, name, cf, 0.134, 0.132, 0.026, 0.031, P.Brass)
 	end
 	local function roller(
 		name: string,
@@ -123,7 +167,14 @@ local function screens(parent: Instance)
 		stock: N.Finish
 	)
 		local head = N.Kit.Residence.ViewHead
-		N.boxAt(m, "Roller", AXIS, v, (TOP + head) / 2, w + 0.075, 0.146, TOP - head, 0, P.Fin, TRIM)
+		local r = math.min(0.068, (TOP - head) / 2)
+		local mid = head + r
+		N.tube(m, "Roller", AXIS - w / 2, v, mid, AXIS + w / 2, v, mid, r, P.Fin, TRIM)
+		Form.rounded(m, "Pelmet", AXIS, v, w + 0.075, r * 2, mid, TOP, 0, r, P.Walnut, TRIM)
+		for _, s in BOTH do
+			local a = AXIS + s * w / 2
+			N.tube(m, "Cap", a, v, mid, a + s * 0.03, v, mid, r, P.Brass, TRIM)
+		end
 		local panel = N.boxAt(m, name, AXIS, v, (head + z) / 2, w, 0.041, head - z, 0, stock, TRIM)
 		R.slide(button, panel, kind, Vector3.new(0, panel.Size.Y, 0))
 		return panel
@@ -134,11 +185,19 @@ local function screens(parent: Instance)
 	R.device(key("Show", 0), screen, R.Device.Cinema, CIN)
 	for _, s in BOTH do
 		local x = AXIS + s * 3.73
-		N.boxAt(m, "Isolation", x, v, 0.053, 0.749, 0.74, 0.106, 0, P.Fin)
-		N.boxAt(m, "Speaker", x, v, 0.883, 0.668, 0.636, 1.554, 0, P.Lacquer)
+		Form.rounded(m, "Isolation", x, v, 0.749, 0.74, 0, 0.106, 0, 0.107, P.Fin)
+		Form.rounded(m, "Speaker", x, v, 0.668, 0.636, 0.106, 1.66, 0, 0.084, P.Lacquer)
+		Form.rim(m, "Shoe", x, v, 0.681, 0.649, 0.101, 0.123, 0, 0.09, 0.019, P.Brass, TRIM)
+		Fit.bezel(m, "Rear", N.cf(x, v - 0.32, 0.883), 0.483, 1.339, 0.01, 0.081, 0.015, P.Walnut)
+		for _, screw in BOTH do
+			local a = x + screw * 0.117
+			N.tube(m, "Post", a, v - 0.318, 0.41, a, v - 0.358, 0.41, 0.028, P.Brass, TRIM)
+		end
 		for _, h in { 0.462, 1.082, 1.47 } do
 			local r = if h > 1.4 then 0.082 else 0.24
-			N.tube(m, "Cone", x, v + 0.318, h, x, v + 0.355, h, r, P.Grate, TRIM)
+			Fit.bezel(m, "Welt", N.cf(x, v + 0.338, h), 2 * r, 2 * r, 0.045, r, r * 0.137, P.Fin)
+			Fit.bezel(m, "Gasket", N.cf(x, v + 0.361, h), 2 * r, 2 * r, 0.005, r, r * 0.035, P.Brass)
+			N.tube(m, "Cone", x, v + 0.318, h, x, v + 0.355, h, r * 0.865, P.Grate, TRIM)
 			N.tube(m, "DustCap", x, v + 0.355, h, x, v + 0.385, h, r * 0.41, P.Fin, TRIM)
 		end
 	end
@@ -155,10 +214,26 @@ local function cinema(parent: Instance)
 	end
 	for i = -1, 1 do
 		C.bottle(A.at(parent, u, v, 0), 1.41 + i * 0.198, 0, 0.944, P.BrownGlass)
-		N.cylinder(parent, "SnackBowl", u - 0.43 + i * 0.358, v, 0.944, 1.057, 0.158, P.Ceramic, TRIM)
+		local x = u - 0.43 + i * 0.358
+		Form.rim(parent, "Foot", x, v, 0.177, 0.177, 0.944, 0.956, 0, 0.0885, 0.015, P.Ceramic, TRIM)
+		Form.bowl(parent, "SnackBowl", x, v, 0.316, 0.316, 0.956, 1.057, 0, 0.158, 0.011, P.Ceramic, TRIM)
+		Form.rim(parent, "Rim", x, v, 0.318, 0.318, 1.057, 1.062, 0, 0.159, 0.012, P.Brass, TRIM)
 		for j = 1, 5 do
-			local a, b = F.offset(u - 0.43 + i * 0.358, v, j * 72, 0.08, 0)
-			N.cylinder(parent, "RiceCracker", a, b, 1.057, 1.082, 0.043, P.Oak, TRIM)
+			local a, b = F.offset(x, v, j * 72, 0.082, 0)
+			for n = 0, 3 + (i + j) % 2 do
+				local lo = 0.967 + n * 0.024
+				N.cylinder(
+					parent,
+					"RiceCracker",
+					a,
+					b,
+					lo,
+					lo + 0.024,
+					0.043,
+					if n % 2 == 1 then P.Oak else P.CognacLeather,
+					TRIM
+				)
+			end
 		end
 	end
 	for _, row in { -36.74, -36.74 - 3.8 } do
@@ -183,9 +258,52 @@ local function microphone(m: Instance, x: number, y: number, h: number)
 	local body = section("Microphone", -0.168, 0.128, 0.034, P.Grate)
 	local collar = section("Collar", 0.128, 0.156, 0.041, P.Brass)
 	local head = section("Mesh", 0.156, 0.246, 0.058, P.Fin)
-	N.boxAt(m, "Rest", x - 0.06, y - 0.09, h - 0.049, 0.119, 0.079, 0.029, yaw, P.Walnut, TRIM)
+	local ring = section("Ferrule", 0.191, 0.203, 0.061, P.Stainless)
+	local a, b = F.offset(x, y, yaw, 0, 0.246)
+	local cap = Fit.bead(m, "Cap", a, b, h, 0.052, P.Fin)
+	local battery = section("Cell", -0.181, -0.168, 0.033, P.Brass)
+	a, b = F.offset(x, y, yaw, 0, -0.064)
+	Form.rounded(m, "Rest", a, b, 0.134, 0.213, h - 0.064, h - 0.034, yaw, 0.046, P.Walnut, TRIM)
+	for _, s in BOTH do
+		local dx, dy = F.offset(a, b, yaw, s * 0.044, 0)
+		Form.rounded(m, "Cradle", dx, dy, 0.022, 0.117, h - 0.034, h - 0.003, yaw, 0.011, P.Brass, TRIM)
+	end
 	R.device(head, body, R.Device.Mic, KARA)
-	R.prop(body, { collar, head })
+	R.prop(body, { collar, head, ring, cap, battery })
+end
+
+-- A single west-wall television leaves the entrance and the walk from
+-- the table open. The lower cabinet remains usable under the sound bar.
+local function television(parent: Instance, v: number, button: BasePart): number
+	local m = N.model(parent, "KaraokeDisplay")
+	local u = WEST + 0.245
+	local w = 4.016
+	local h = w * 9 / 16
+	local yaw = -90
+	local z = 1.98
+	local t = A.at(m, u, v, yaw)
+	local function frame(offset: number)
+		local x, y = t.point(0, offset)
+		return N.cf(x, y, z, yaw)
+	end
+	Fit.face(m, "WallPlate", frame(-0.117), 2.41, 1.58, 0.036, 0.106, P.Fin)
+	for _, s in BOTH do
+		t.panel("Vesa", s * 0.848, -0.082, 0.114, 0.04, z - 0.53, z + 0.53, P.Brass, TRIM)
+	end
+	Fit.face(m, "Bezel", frame(0), w + 0.087, h + 0.087, 0.126, 0.04, P.Lacquer)
+	local display = t.panel("Screen", 0, 0.072, w, 0.018, z - h / 2, z + h / 2, P.Black, TRIM)
+	Fit.bezel(m, "Edge", frame(0.071), w + 0.088, h + 0.088, 0.018, 0.039, 0.027, P.Fin)
+	R.device(button, display, R.Device.Karaoke, KARA)
+	local a, b = t.point(0, 0.025)
+	Fit.face(m, "Soundbar", N.cf(a, b, 0.716, yaw), 2.59, 0.139, 0.152, 0.059, P.Hood)
+	a, b = t.point(0, 0.105)
+	Fit.face(m, "Grille", N.cf(a, b, 0.716, yaw), 2.561, 0.121, 0.009, 0.053, P.Grate)
+	for _, s in BOTH do
+		a, b = t.point(s * 1.136, 0.111)
+		Fit.bezel(m, "Tweeter", N.cf(a, b, 0.716, yaw), 0.098, 0.098, 0.008, 0.049, 0.006, P.Brass)
+	end
+	C.case(parent, WEST + 0.487, v, yaw, 2.993, 0.64, 0.597, C.Stock.Glass)
+	return u + 0.081
 end
 
 local function karaoke(parent: Instance)
@@ -193,34 +311,41 @@ local function karaoke(parent: Instance)
 	lining(parent, edge, Plan.rooms.Karaoke.v1 - WALL.depth / 2)
 	Fit.vent(parent, -27.4, -31.6, TOP)
 	local u, v = -23.765, -29.14
-	local radius = 6.34 / 2
-	N.cylinder(parent, "Rug", u, v, Fit.floor, Fit.floor + 0.012, radius + 0.214, Fit.taupe, TRIM)
-	N.cylinder(parent, "Binding", u, v, Fit.floor + 0.012, Fit.floor + 0.021, radius + 0.132, P.OatmealLinen, TRIM)
-	N.cylinder(parent, "DeepPile", u, v, Fit.floor + 0.021, Fit.floor + 0.028, radius + 0.098, Fit.moss, TRIM)
-	Fit.crescent(parent, { u = u, v = v, r = radius, depth = 1.113, start = 60, span = 248, count = 10 }, Fit.moss)
+	local r = 3.363
+	Form.rim(parent, "Rug", u, v, r * 2, r * 2, Fit.floor, Fit.floor + 0.025, 0, r, 0.095, Fit.taupe, TRIM)
+	r -= 0.095
+	Form.rim(parent, "Binding", u, v, r * 2, r * 2, Fit.floor, Fit.floor + 0.026, 0, r, 0.034, P.OatmealLinen, TRIM)
+	N.cylinder(parent, "DeepPile", u, v, Fit.floor, Fit.floor + 0.028, r - 0.034, Fit.moss, TRIM)
 	for _, s in BOTH do
 		Fit.lamp(parent, KARA, -27.07, v + s * 2.86, 0)
 		F.planter(parent, -26.24, v + s * 2.86, 0, 0.266, 1.1)
 	end
 	local tableTop = A.table(parent, u, v, 0, 2.31, 1.37)
+	local m = tableTop.model
 	local h = A.low
-	A.rounded(tableTop, 2.21, 1.27, h, h + 0.037, 0.4, P.Glow)
+	local luminous = A.rounded(tableTop, 2.21, 1.27, h, h + 0.037, 0.4, P.Glow)
+	R.glow(luminous, KARA)
+	Form.rim(m, "DiffuserTrim", u, v, 2.235, 1.295, h, h + 0.037, 0, 0.4125, 0.0125, P.Brass, TRIM)
 	h += 0.037
-	local base = tableTop.panel("Controller", 0, 0, 0.452, 0.356, h, h + 0.038, P.Lacquer, TRIM)
+	local base = Form.rounded(m, "Controller", u, v, 0.452, 0.356, h, h + 0.038, 0, 0.084, P.Lacquer, TRIM)
 	R.light(N.Kit.light(base, "Lamp"), KARA)
-	for i, p in { { -19.97, -26.18, 165, 1.59 }, { -20.27, -31.3, 72, 2.19 } } do
-		local x, y, yaw, w = p[1], p[2], p[3], p[4]
-		local t = A.at(N.model(parent, "KaraokeDisplay"), x, y, yaw)
-		t.panel("Foot", 0, 0, w * 0.62, 0.413, 0, 0.066, P.Fin)
-		t.panel("Spine", 0, 0, 0.134, 0.099, 0.066, 0.969, P.Fin)
-		t.panel("Bezel", 0, 0, w, 0.133, 0.969, 2.18, P.Lacquer)
-		local display = t.panel("Screen", 0, 0.078, w - 0.064, 0.023, 1, 2.15, P.Black, TRIM)
-		local side = if i == 1 then -1 else 1
-		local key = tableTop.panel("Queue", side * 0.096, 0, 0.14, 0.205, h + 0.038, h + 0.048, P.Brass, TRIM)
-		R.device(key, display, R.Device.Karaoke, KARA)
-		microphone(parent, u + side * 0.57, v, h + 0.064)
+	local key = Form.rounded(m, "Queue", u, v, 0.32, 0.222, h + 0.038, h + 0.048, 0, 0.056, P.Brass, TRIM)
+	local view = television(parent, v, key)
+	for _, s in BOTH do
+		microphone(m, u + s * 0.57, v, h + 0.064)
+		-- Split the rotated crescent on its east centreline so the
+		-- approach reaches the table directly between the two wings.
+		Fit.crescent(parent, {
+			u = u,
+			v = v,
+			r = 3.345,
+			depth = 1.056,
+			start = if s > 0 then 30 else -120,
+			span = 90,
+			count = 5,
+			screenU = view,
+		}, Fit.moss)
 	end
-	C.case(parent, -19.326, -31.557, 90, 1.798, 0.64, 0.76, C.Stock.Glass)
 	Fit.panel(parent, KARA, EAST - 0.014, -30.47, 90)
 end
 
@@ -236,8 +361,10 @@ end
 
 local function records(parent: Instance)
 	local u, v = -8, -40.18
-	N.cylinder(parent, "WoolBorder", u, v, Fit.floor, Fit.floor + 0.012, 2.942, P.OatmealLinen, TRIM)
-	N.cylinder(parent, "SagePile", u, v, Fit.floor + 0.012, Fit.floor + 0.024, 2.855, Fit.moss, TRIM)
+	-- The binding wraps a full-width backing. The shorter sage pile
+	-- stands just 3 mm proud of the oatmeal lip.
+	N.cylinder(parent, "WoolBorder", u, v, Fit.floor, Fit.floor + 0.021, 2.942, P.OatmealLinen, TRIM)
+	N.cylinder(parent, "SagePile", u, v, Fit.floor + 0.021, Fit.floor + 0.024, 2.855, Fit.moss, TRIM)
 	Fit.crescent(parent, { u = u, v = v, r = 2.952, depth = 1.082, start = 102, span = 107, count = 5 }, P.TealVelvet)
 	A.chair(parent, -6.754, -40.76, 65, 1.34, 1.32, P.CognacLeather)
 	local t = A.drum(parent, -8.468, -39.94, 0.64)

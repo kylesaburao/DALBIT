@@ -197,7 +197,9 @@ local function portable(room: Instance, kind: string, n: number, trim: string, b
 				detail.Parent == body.Parent and not detail.CanCollide and not seen[detail],
 				"shared or colliding prop"
 			)
-			assert(parts[detail.Name] == nil and (detail.Name == trim or detail.Name == button), detail.Name)
+			local mic = kind == Names.Device.Mic
+				and (detail.Name == "Cap" or detail.Name == "Ferrule" or detail.Name == "Cell")
+			assert(parts[detail.Name] == nil and (detail.Name == trim or detail.Name == button or mic), detail.Name)
 			seen[detail] = true
 			parts[detail.Name] = detail
 		end
@@ -209,6 +211,7 @@ local function portable(room: Instance, kind: string, n: number, trim: string, b
 			same(centre.X * M, 0, "centred print")
 			assert(-centre.Z > body.Size.Z / 2, "jacket label faces out")
 		else
+			assert(parts.Cap and parts.Ferrule and parts.Cell, "fitted grille and battery travel with mic")
 			-- The fixture mock records tube centres, without lookAt rotation.
 			same((body.Position - detail.Position).Magnitude * M, (body.Size.X + detail.Size.X) * M / 2, "mic collar")
 			same(
@@ -265,7 +268,25 @@ assert(
 	count(music, "Floorstander") == 2 and count(music, "WallSpeaker") > 0 and count(music, "Coaxial") > 0,
 	"stereo and recessed"
 )
-assert(#tagged(music, T.Speaker, nil) == 2, "stereo pair")
+local speakers = tagged(music, T.Speaker, nil)
+local towers, walls, ceiling, rear = 0, 0, 0, 0
+for _, speaker in speakers do
+	assert(speaker:GetAttribute(A.Room) == rooms.Listening, "shared audio zone")
+	local _, at = coords(part(speaker))
+	if speaker.Name == "Dome" then
+		towers += 1
+	elseif speaker.Name == "WallSpeaker" then
+		walls += 1
+	elseif speaker.Name == "Coaxial" then
+		ceiling += 1
+		if at < -45 then
+			rear += 1
+		end
+	else
+		error(speaker:GetFullName())
+	end
+end
+assert(towers == 2 and walls == 4 and ceiling == 8 and rear == 3, "stereo pair, integrated and rear pocket coverage")
 assert(count(music, "Subwoofer") == 2, "concealed subs")
 local u, v = coords(named(desk, "Walnut"))
 same(u, 1, "desk axis")
@@ -299,12 +320,65 @@ for _, kind in rollers do
 		assert(shade == screen, "independent projection roller")
 	end
 end
-for _, p in devices(booth, Names.Device.Karaoke, 2) do
-	local display = part(p)
-	local _, y = coords(display)
-	local front = axis(display)
-	assert(front.X < 0 and (y + 29.14) * front.Z > 0, "angled inward")
+local tv = part(devices(booth, Names.Device.Karaoke, 1)[1])
+local tvU, tvV = coords(tv)
+same(axis(tv).X, 1, "west-wall TV faces east")
+same(tv.Size.X / tv.Size.Y, 16 / 9, "karaoke screen")
+assert(tvU < plan.rooms.Karaoke.u0 + 0.69 and count(booth, "Vesa") == 2, "wall mount opposite entrance")
+local function sightlines()
+	local fit: typeof(require("../Build/Residence93SouthFit")) = deps.Residence93SouthFit
+	local entrance = fit.wall("SoundLobby")
+	local east = entrance.at - entrance.depth / 2
+	local tableU, tableV = coords(named(find(booth, "LacquerTable"), "Queue"))
+	same(tableU, -23.765, "retain table U")
+	same(tableV, -29.14, "retain table V")
+	same(tvV, tableV, "TV aligned to table")
+	local back, half, minimum = -math.huge, math.huge, math.huge
+	local wings = 0
+	for _, wing in booth:GetChildren() do
+		if wing.Name ~= "Crescent" then
+			continue
+		end
+		wings += 1
+		local seats = tagged(wing, T.Seat, Names.Pose.Sit)
+		assert(#seats == 5, "five places per wing")
+		for _, p in wing:GetDescendants() do
+			if p:IsA("BasePart") then
+				local x, y = coords(p)
+				local w, d = span(p)
+				back = math.max(back, x + w)
+				half = math.min(half, math.abs(y - tableV) - d)
+			end
+		end
+		for _, s in seats do
+			local seat = part(s)
+			local x, y = coords(seat)
+			local look = axis(seat)
+			local length = math.sqrt((x - tvU) ^ 2 + (y - tvV) ^ 2)
+			same((look.X * (tvU - x) - look.Z * (tvV - y)) / length, 1, "seated aim")
+			for _, other in seats do
+				if other == s then
+					continue
+				end
+				local a, b = coords(part(other))
+				local ahead = (a - x) * look.X - (b - y) * look.Z
+				if ahead > 0 then
+					local distance = math.abs((a - x) * look.Z + (b - y) * look.X)
+					minimum = math.min(minimum, distance)
+				end
+			end
+		end
+	end
+	assert(wings == 2, "split U")
+	local width = Kit.Plan.CLEAR_COLUMN * M
+	assert(
+		2 * half >= width and east - back >= width and entrance.doors[2].width >= width,
+		"continuous karaoke walk from east"
+	)
+	assert(minimum > Kit.Profile.Display.Rig.Head.X * M / 2, "karaoke sightlines past seated heads")
+	print("TV", tvU, tvV, "east approach", east - back, "central aisle", 2 * half, "nearest head axis", minimum)
 end
+sightlines()
 local rows: { number } = {}
 for _, p in tagged(cinema, T.Seat, Names.Pose.Recline) do
 	local seat = part(p)

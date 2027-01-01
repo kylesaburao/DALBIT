@@ -390,18 +390,47 @@ end
 local function amplifier(parent: Model, centre: number)
 	local m = N.model(parent, "Amplifier")
 	local y = V + D / 2 - 0.045
-	N.boxAt(m, "VentBay", centre, y - 0.22, 0.4655, 0.8, 0.44, 0.539, 0, P.Hood, DECOR)
+	Form.rounded(m, "VentBay", centre, y - 0.22, 0.8, 0.44, 0.196, 0.735, 0, 0.038, P.Hood, DECOR)
+	local stock = Instance.new("Folder")
+	local plate = N.boxAt(stock, "Plate", centre, y + 0.008, 0.689, 0.723, 0.016, 0.074, 0, P.Fin, DECOR)
+	local vents: { BasePart } = {}
 	for i = -6, 6 do
-		N.boxAt(m, "Vent", centre + i * 0.05, y + 0.005, 0.69, 0.023, 0.01, 0.046, 0, P.Grate, DECOR)
+		local x = centre + i * 0.05
+		local cut = Fit.face(stock, "Vent", N.cf(x, y + 0.008, 0.689), 0.023, 0.049, 0.04, 0.011, P.Fin)
+		table.insert(vents, cut)
+	end
+	Form.combine(m, "PerforatedGrille", { plate }, vents, P.Fin, DECOR)
+	stock:Destroy()
+	Fit.bezel(m, "Escutcheon", N.cf(centre, y + 0.007, 0.469), 0.739, 0.363, 0.014, 0.047, 0.009, P.Brass)
+	for _, s in BOTH do
+		local x = centre + s * 0.335
+		for _, z in { 0.321, 0.619 } do
+			N.tube(m, "Screw", x, y, z, x, y + 0.008, z, 0.009, P.Stainless, DECOR)
+		end
 	end
 	for _, s in BOTH do
 		local x = centre + s * 0.177
 		local face = N.boxAt(m, "Meter", x, y + 0.007, 0.536, 0.251, 0.014, 0.151, 0, AMBER, DECOR)
+		Fit.bezel(m, "GaugeBead", N.cf(x, y + 0.012, 0.536), 0.283, 0.177, 0.023, 0.028, 0.018, P.Brass)
+		N.tube(m, "Pivot", x, y + 0.014, 0.48, x, y + 0.026, 0.48, 0.013, P.Hood, DECOR)
 		N.Kit.light(face, "Panel", Enum.NormalId.Front).Range = 0.42 / N.MetresPerStud
 		N.tube(m, "Needle", x, y + 0.02, 0.468, x + s * 0.051, y + 0.02, 0.59, 0.006, P.Hood, DECOR)
 		for i = -3, 3 do
 			local u = x + i * 0.029
-			N.boxAt(m, "Gauge", u, y + 0.017, 0.593, 0.005, 0.006, 0.022, 0, P.Fin, DECOR)
+			local tick = N.boxAt(
+				m,
+				"Gauge",
+				u,
+				y + 0.017,
+				0.595 - i * i * 0.002,
+				0.005,
+				0.006,
+				if i % 2 == 0 then 0.022 else 0.014,
+				0,
+				P.Fin,
+				DECOR
+			)
+			tick.CFrame *= CFrame.Angles(0, 0, -i * 0.148)
 		end
 		N.tube(m, "Gain", centre + s * 0.288, y, 0.322, centre + s * 0.288, y + 0.047, 0.322, 0.043, P.Fin, DECOR)
 	end
@@ -409,16 +438,30 @@ end
 
 local function build(parent: Instance)
 	local m = N.model(parent, "ListeningDesk")
-	N.boxAt(m, "Isolation", U, V, 0.056, W - 0.32, D - 0.18, 0.112, 0, P.Fin)
-	N.boxAt(m, "Case", U, V - 0.218, 0.485, W - 0.1, 0.604, 0.746, 0, P.Walnut)
-	N.boxAt(m, "Shelf", U, V + 0.323, 0.154, W - 0.1, 0.478, 0.084, 0, P.Walnut)
-	N.boxAt(m, "Walnut", U, V, (H + 0.858) / 2, W, D, H - 0.858, 0, P.Walnut)
+	Form.rounded(m, "Isolation", U, V, W - 0.32, D - 0.18, 0, 0.112, 0, 0.107, P.Fin)
+	Form.rounded(m, "Case", U, V - 0.218, W - 0.1, 0.604, 0.112, 0.858, 0, 0.067, P.Walnut)
+	Form.rounded(m, "Shelf", U, V + 0.323, W - 0.1, 0.478, 0.112, 0.196, 0, 0.071, P.Walnut)
+	Form.rounded(m, "Walnut", U, V, W, D, 0.858, H, 0, 0.108, P.Walnut)
+	Form.rim(m, "Line", U, V, W + 0.004, D + 0.004, 0.873, 0.882, 0, 0.11, 0.014, P.Brass, DECOR)
 	for _, s in BOTH do
+		local rear = U + s * 0.855
+		Fit.face(m, "ServiceDoor", N.cf(rear, V - 0.529, 0.495), 1.592, 0.602, 0.018, 0.078, P.Bark)
+		Fit.bezel(m, "Rebate", N.cf(rear, V - 0.54, 0.495), 1.529, 0.54, 0.008, 0.047, 0.011, P.Oak)
+		for _, side in BOTH do
+			local a = rear + side * 0.656
+			N.tube(m, "Socket", a, V - 0.538, 0.633, a, V - 0.547, 0.633, 0.034, P.Brass, DECOR)
+			N.tube(m, "Jack", a, V - 0.547, 0.633, a, V - 0.551, 0.633, 0.021, P.Hood, DECOR)
+		end
 		for _, x in { 0.84, 1.722 } do
 			part(m, "Jamb", s * x, 0.348, 0.048, 0.43, 0.196, 0.858, P.Bark)
 		end
 		for i = 1, 23 do
 			local x = s * (0.873 + i * 0.034)
+			if i % 3 == 1 or i % 4 == 0 then
+				for _, z in { 0.248, 0.735 } do
+					part(m, "Foil", x, 0.559, 0.031, 0.004, z, z + 0.008, P.Brass)
+				end
+			end
 			part(
 				m,
 				"Spine",
