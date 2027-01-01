@@ -101,17 +101,16 @@ rest.bind(occupied, seat)
 assert(count > 1, "occupant rig installed")
 occupied:clean()
 assert(count == 0, "vacating releases every character, joint and PreSimulation listener")
-local seats = Mock.load(
-	seatsSrc,
-	"Residence93Seats",
-	{
-		Residence93Shared = {
-			Names = N,
-			Rules = shared.Residence93Rules,
-			Kit = { Display = { ScreenPrompt = 10, ScreenPromptGap = 1 }, Seats = { PointName = "Point", ActionText = "SIT" } },
+local seats = Mock.load(seatsSrc, "Residence93Seats", {
+	Residence93Shared = {
+		Names = N,
+		Rules = shared.Residence93Rules,
+		Kit = {
+			Display = { ScreenPrompt = 10, ScreenPromptGap = 1 },
+			Seats = { PointName = "Point", ActionText = "SIT" },
 		},
-	}
-)
+	},
+})
 local art = child(home, "Folder", "Art")
 local walk = child(art, "Folder", "Promenade")
 for _ = 1, 4 do
