@@ -253,7 +253,32 @@ local function checkSeals()
 	print(interior, "interior head laps", #group:GetChildren() - interior, "perimeter parts")
 end
 checkSeals()
-assert(#moving:GetChildren() == portalCount and #walls:GetChildren() == #Plan.walls + 1, "extra assembly")
+local function retained()
+	local group = assert(walls:FindFirstChild("RetainedTrim"))
+	local count: { [string]: number } = {}
+	for _, p in group:GetChildren() do
+		assert(
+			p:IsA("BasePart") and p.Locked and p:GetAttribute(K.STRUCTURAL) and p.Anchored and not p.CanCollide,
+			p.Name
+		)
+		count[p.Name] = (count[p.Name] or 0) + 1
+		if p.Name == "JambPlate" or p.Name == "CasingFoot" or p.Name == "Casing" then
+			local frame = N.cf(0, 0, 0):ToObjectSpace(p.CFrame)
+			local x = frame.Position.X * frame.RightVector.X + frame.Position.Z * frame.RightVector.Z
+			assert((math.abs(x) - p.Size.X / 2) * scale >= N.Plan.AxisWidth / 2 - tol, p.Name .. " clips arch")
+		end
+	end
+	assert(count.Casing == 8 and count.ArchKey == 4 and count.CasingHead == 4, "four hall openings")
+	assert(count.Pin == count.Rose and count.Rose == count.Saddle and count.Pin > 0, "balustrade fittings")
+	local envelope = modules.ResidenceShell :: typeof(require("../Build/ResidenceShell"))
+	for _, name in { "RevealBead", "BlindBracket", "SillReturn" } do
+		assert(count[name] == 2 * #envelope.views(), name .. " at all window ends")
+	end
+	total += #group:GetChildren()
+	print(#group:GetChildren(), "retained fittings", count.Pin, "clamp faces", #envelope.views(), "windows")
+end
+retained()
+assert(#moving:GetChildren() == portalCount and #walls:GetChildren() == #Plan.walls + 2, "extra assembly")
 assert(attenuated == 4, "music room attenuation")
 print(
 	"PASS residence93 architecture",

@@ -3,6 +3,8 @@
 -- telescoping stack, stays empty behind the two pocket cheeks. All lining,
 -- channel and joint dimensions are contained within the scheduled depth.
 local N = require("./ResidenceNative")
+local Form = require("./Residence93Form")
+local F = require("./ResidenceFurniture")
 local Plan = require("./Residence93Plan")
 local Doors = require("./ResidenceDoorsPlan")
 local Floor = require("./ResidenceFloorsPlan")
@@ -19,6 +21,8 @@ local both = table.freeze({ -1, 1 })
 local channel = K.Detail.BRASS_LINE * M
 local tolerance = K.Detail.JOINT_TOL * M
 local clear = K.SeoulTowers.Finish.TowerClearGlass
+local vertical = CFrame.Angles(math.pi / 2, 0, 0)
+local decor = table.freeze({ decor = true })
 local stock: { [string]: N.Finish } = table.freeze({
 	Oak = P.OatmealLinen,
 	Walnut = P.Walnut,
@@ -177,6 +181,36 @@ local function member(
 	)
 end
 
+-- Inset upholstered panels around a continuous, opaque core. The
+-- rounded returns and the open joints stay within the wall datum.
+local function pads(parent: Instance, w: Wall, lo: number, hi: number, bottom: number, top: number)
+	local linen = w.skin == "Oak"
+	local pitch = if linen then Floor.length * Floor.stave else 0.72
+	local depth = if linen then shadow else trim
+	local count = math.max(1, math.round((hi - lo) / pitch))
+	local step = (hi - lo) / count
+	local joint = if linen then Doors.gap else shadow
+	local yaw = if w.alongV then 90 else 0
+	member(parent, w, names.backing, lo, hi, bottom, top, 0, w.depth - 2 * depth, P.Fin)
+	for _, side in both do
+		local face = side * (w.depth - depth) / 2
+		for i = 1, count do
+			local u, v = uv(w, lo + (i - 0.5) * step, face)
+			local cf = N.cf(u, v, (bottom + top) / 2, yaw) * vertical
+			Form.place(
+				parent,
+				if linen then "LinenPanel" else names.skin,
+				cf,
+				step - joint,
+				top - bottom,
+				depth,
+				depth,
+				stock[w.skin]
+			)
+		end
+	end
+end
+
 local function lining(
 	parent: Instance,
 	w: Wall,
@@ -191,20 +225,36 @@ local function lining(
 		member(parent, w, name, lo, hi, a, b, offset, depth, finish)
 	end
 	local continuous = w.skin == glass
-	local shoe = z0 + (if continuous then shadow else base)
-	course(names.kick, z0, shoe, if continuous then P.Fin else P.BlackStone)
-	local head = z1 - trim
+	local shoe = z0 + (if continuous then trim else base)
+	local head = z1 - channel
 	if continuous then
-		course(names.glazing, shoe, head, clear)
+		course(names.kick, z0, shoe, P.Fin)
+		course("SillGasket", shoe, shoe + shadow, P.Brass)
+		local steps = math.max(1, math.ceil((hi - lo) / (2 * Floor.length * Floor.stave)))
+		local pitch = (hi - lo) / steps
+		for i = 1, steps do
+			local a, b = lo + (i - 1) * pitch, lo + i * pitch
+			if i < steps then
+				member(parent, w, "GlazingBar", b - shadow, b, shoe + shadow, head, offset, depth, P.Fin)
+				b -= shadow
+			end
+			member(parent, w, names.glazing, a, b, shoe + shadow, head, offset, depth, clear)
+		end
+		course("HeadGasket", head, z1 - trim, P.Fin)
 	else
+		course("Toe", z0, z0 + trim, P.Fin)
+		course(names.kick, z0 + trim, shoe, P.BlackStone)
 		course(names.reveal, shoe, shoe + shadow, P.Brass)
 		local finish = stock[w.skin]
-		if w.skin == felt or w.skin == slatted then
+		local mitre = (w.startSlope ~= 0 and lo == w.lo) or (w.endSlope ~= 0 and hi == w.hi)
+		if (w.skin == felt or w.skin == "Oak") and hi - lo > channel and not mitre then
+			pads(parent, w, lo, hi, shoe + shadow, head)
+		elseif w.skin == slatted then
 			local back = depth - 2 * trim
 			member(parent, w, names.backing, lo, hi, shoe + shadow, head, offset, back, P.Fin)
 			for _, side in both do
 				local face = offset + side * (depth - trim) / 2
-				local pitch = if w.skin == felt then 0.72 else 0.075
+				local pitch = base / 2
 				local count = math.max(1, math.floor((hi - lo) / pitch))
 				local step = (hi - lo) / count
 				for i = 0, count - 1 do
@@ -218,13 +268,16 @@ local function lining(
 						head,
 						face,
 						trim,
-						if w.skin == felt then finish else P.Walnut
+						P.Walnut
 					)
 				end
 			end
 		else
-			course(names.lining, shoe + shadow, head, finish)
+			course("BaseCap", shoe + shadow, shoe + trim, P.Fin)
+			course(names.lining, shoe + trim, head, finish)
 		end
+		course("Cornice", head, z1 - trim - shadow, if w.skin == "Stone" then P.BlackStone else P.Walnut)
+		course("CrownBead", z1 - trim - shadow, z1 - trim, P.Brass)
 	end
 	course(names.shadow, head, z1, P.Fin)
 end
@@ -266,7 +319,13 @@ local function pocket(parent: Instance, w: Wall, d: Door, edge: number, side: nu
 				)
 			end
 		else
-			member(parent, w, names.cheek, lo, hi, z0, z1, y, thickness, wood)
+			local a, b = if side == 1 then lo + trim else lo, if side == 1 then hi else hi - trim
+			local x = if side == 1 then lo else b
+			member(parent, w, "Jamb", x, x + trim, z0, z1, y, thickness, P.Fin)
+			local shoe = z0 + (if w.skin == glass then trim else base)
+			member(parent, w, "PocketKick", a, b, z0, shoe, y, thickness, P.BlackStone)
+			member(parent, w, names.reveal, a, b, shoe, shoe + shadow, y, thickness, P.Brass)
+			member(parent, w, names.cheek, a, b, shoe + shadow, z1, y, thickness, wood)
 		end
 		local lip = if side == 1 then lo else hi - shadow
 		member(
@@ -290,8 +349,15 @@ local function portal(parent: Instance, w: Wall, d: Door, lo: number, hi: number
 	end
 	local z = w.base + d.head
 	local header = if w.skin == glass then clear else stock[w.skin]
-	member(parent, w, names.head, lo, hi, z + channel, w.top, 0, w.depth, header)
-	member(parent, w, names.beam, lo, hi, z, z + channel, 0, w.depth, if d.concealed then header else P.Fin)
+	local cap = if d.concealed then w.top else w.top - trim
+	member(parent, w, names.head, lo, hi, z + channel, cap, 0, w.depth, header)
+	if d.concealed then
+		member(parent, w, names.beam, lo, hi, z, z + channel, 0, w.depth, header)
+	else
+		member(parent, w, names.shadow, lo, hi, cap, w.top, 0, w.depth, P.Fin)
+		member(parent, w, names.beam, lo, hi, z, z + channel - shadow, 0, w.depth, P.Fin)
+		member(parent, w, "HeadBead", lo, hi, z + channel - shadow, z + channel, 0, w.depth, P.Brass)
+	end
 	member(parent, w, names.track, lo, hi, z - Doors.gap, z, 0, w.depth - 2 * shadow, P.BlackStone)
 	local left, right = d.centre - d.width / 2, d.centre + d.width / 2
 	if d.side <= 0 then
@@ -336,7 +402,146 @@ local function glazing(parent: Instance, w: Wall)
 		end
 	end
 end
+-- Fit the room side of the retained openings without cutting their
+-- existing frames. The face station is measured on the glazing polygon.
+local function windows(m: Instance)
+	local ring = Rooms.innerGlass
+	for _, w in Views do
+		local p, q = ring[w.face], ring[w.face % #ring + 1]
+		local u, v = (p[1] + q[1]) / 2, (p[2] + q[2]) / 2
+		local yaw = math.deg(math.atan2(q[2] - p[2], q[1] - p[1]))
+		local function rail(name: string, x: number, z: number, width: number, height: number, finish: N.Finish)
+			local a, b = F.offset(u, v, yaw, x, Rooms.wall + Doors.gap / 2)
+			local cf = N.cf(a, b, z, yaw) * vertical
+			Form.place(m, name, cf, width, height, Doors.gap, shadow / 2, finish, decor)
+		end
+		-- Blind end fittings and the stop bars stay outside the light.
+		for _, side in both do
+			local x = if side < 0 then w.lo - shadow else w.hi + shadow
+			rail("RevealBead", x, (w.sill + w.head) / 2, shadow, w.head - w.sill, P.Brass)
+			rail("BlindBracket", x, w.head + channel / 2, channel, channel, P.BlackStone)
+			rail("SillReturn", x - side * channel, w.sill - shadow, channel, shadow, P.Brass)
+		end
+	end
+end
+
+-- The architrave takes a raised walnut key over each axis. Leave
+-- the original reveal and the full six metres between returns clear.
+local function arches(m: Instance)
+	local l = N.Plan
+	local width, h = l.AxisWidth, l.AxisHead
+	local post = 2 * channel
+	for _, hand in both do
+		for _, yaw in { 0, 90 } do
+			local wall = (if yaw == 0 then l.Hall[5][2] else l.Hall[3][1]) - l.HallWall
+			local sign = if yaw == 0 then hand else -hand
+			local function face(x: number, y: number, z: number): CFrame
+				local u, v = F.offset(0, 0, yaw, x, sign * (wall - y))
+				return N.cf(u, v, z, yaw) * vertical
+			end
+			for _, side in both do
+				local x = side * (width + post) / 2
+				Form.place(m, "CasingFoot", face(x, trim, base / 2), post, base, 2 * trim, shadow, P.BlackStone, decor)
+				local z = (h + base) / 2
+				Form.place(m, "JambPlate", face(x, shadow, z), post, h - base, trim, trim, P.Walnut, decor)
+				Form.rimAt(
+					m,
+					"Casing",
+					face(x, trim + shadow / 2, z),
+					post - 2 * shadow,
+					h - base - 2 * trim,
+					shadow,
+					trim,
+					shadow,
+					P.Brass
+				)
+			end
+			local z = h + post / 2
+			Form.place(m, "CasingHead", face(0, shadow, z), width + 2 * post, post, trim, trim, P.Walnut, decor)
+			Form.place(
+				m,
+				"CasingInlay",
+				face(0, trim + shadow / 2, z),
+				width,
+				shadow,
+				shadow,
+				shadow / 2,
+				P.Brass,
+				decor
+			)
+			Form.place(m, "ArchKey", face(0, 2 * trim, z), 2 * post, post, trim, trim, P.Fin, decor)
+			Form.rimAt(
+				m,
+				"KeyBezel",
+				face(0, 2 * trim + shadow + shadow / 2, z),
+				post,
+				post - 2 * shadow,
+				shadow,
+				trim,
+				shadow,
+				P.Brass
+			)
+		end
+	end
+end
+
+-- Two-piece glass clamps seated above the retained bronze channels.
+-- The first two goings beside each stair newel are solid returns.
+local function rails(m: Instance)
+	local l, d = N.Plan, K.Detail
+	local s, r = l.Stair, l.Ring
+	local shoe = d.SHOE_D * M
+	local panel = d.GLASS_T * M
+	local crown = d.SHOE_H * M + base / 2 + 2 * trim
+	local function clamp(u: number, v: number, z: number, yaw: number)
+		for _, side in both do
+			local function face(depth: number): CFrame
+				local x, y = F.offset(u, v, yaw, 0, side * (panel / 2 + depth))
+				return N.cf(x, y, z + crown, yaw) * vertical
+			end
+			Form.place(m, "Saddle", face(shadow / 2), channel, base, shadow, trim, P.Fin, decor)
+			Form.place(m, "Rose", face(shadow * 1.5), 2 * trim, 2 * trim, shadow, trim, P.Brass, decor)
+			Form.place(m, "Pin", face(2 * shadow + Doors.gap / 2), trim, trim, Doors.gap, shadow, P.BlackStone, decor)
+		end
+	end
+	local function stations(a: number, b: number, place: (number) -> ())
+		local count = math.ceil((b - a) / (Floor.length * Floor.stave))
+		for i = 1, count do
+			place(a + (b - a) * (i - 0.5) / count)
+		end
+	end
+	for _, side in both do
+		stations(-r.halfU + shoe, r.halfU - shoe, function(x)
+			clamp(x, side * (r.halfV - shoe / 2), l.Arrival, 0)
+		end)
+		for _, hand in both do
+			stations(s.halfV, r.halfV - shoe, function(y)
+				clamp(hand * (r.halfU - shoe / 2), side * y, l.Arrival, 90)
+			end)
+			local function flight(a: number, b: number, high: number, low: number)
+				stations(a, b, function(x)
+					clamp(hand * x, side * (s.clearHalfV + shoe / 2), high + (low - high) * (x - a) / (b - a), 0)
+				end)
+			end
+			local skip = 2 / math.ceil((l.Arrival - s.landingH) / (K.Plan.STAIR_RISER * M / 2))
+			flight(
+				r.halfU + (s.landingStartU - r.halfU) * skip,
+				s.landingStartU,
+				l.Arrival + (s.landingH - l.Arrival) * skip,
+				s.landingH
+			)
+			flight(s.landingStartU, s.landingEndU, s.landingH, s.landingH)
+			flight(s.landingEndU, s.footU, s.landingH, 0)
+		end
+	end
+end
+
 local function build(parent: Instance)
+	local retained, close = K.chunk("RetainedTrim")
+	windows(retained)
+	arches(retained)
+	rails(retained)
+	K.structural(close(parent))
 	local seals, finish = K.chunk("RoofJunctions")
 	perimeter(seals)
 	for _, w in Plan.walls do
