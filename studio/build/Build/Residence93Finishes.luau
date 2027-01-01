@@ -232,9 +232,9 @@ local function build(parent: Instance)
 	local schedule = Overhead.make(N.Plan, LINE, GAP)
 	local m, flush = K.chunk(NAME.ceiling)
 	for _, p in schedule.panels do
-		local roof = p.stock == H.roof
+		local roof = p.stock == H.roof or p.stock == H.back
 		local panel = sheet(m, p.part, p.stock, p.bottom, p.top, if roof then ROOF else HARDWARE)
-		if roof or p.stock == H.back then
+		if roof then
 			K.structural(panel)
 		end
 	end

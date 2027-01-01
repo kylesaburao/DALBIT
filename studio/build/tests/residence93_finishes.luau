@@ -123,6 +123,38 @@ for _, u in { sauna.u0, (sauna.u0 + sauna.u1) / 2, sauna.u1, -30.7 } do
 	end
 	assert(not supports(u, sauna.v1 + half + Floors.joint), "roof overhangs landing")
 end
+-- No unsupported strip between the metal backing and the southern reveal.
+-- Check both media rooms at their shared wall and the receiving enclosure.
+local count = 0
+for _, p in ceiling:GetChildren() do
+	if p.Name == Ceiling.stock.back then
+		assert(p:IsA("Part") and p.Locked and p.CanCollide and p:GetAttribute(Kit.STRUCTURAL))
+		count += 1
+	end
+end
+assert(count == 4, "four lower roofs plus sauna")
+local rooms = Plan.rooms
+for _, r in { rooms.Cinema, rooms.Karaoke, rooms.Listening, rooms.Hoist } do
+	local far = if r == rooms.Cinema or r == rooms.Listening then -Plan.faceV else r.v0
+	local middle = N.cf((r.u0 + r.u1) / 2, (far + r.v1) / 2, r.ceiling)
+	local found = false
+	for _, p in ceiling:GetChildren() do
+		if p:IsA("Part") and p.Name == Ceiling.stock.back then
+			local centre = middle:PointToObjectSpace(p.Position) * N.MetresPerStud
+			if math.abs(centre.X) + math.abs(centre.Z) > Floors.joint then
+				continue
+			end
+			local size = p.Size * N.MetresPerStud
+			assert(math.abs(size.X - (r.u1 - r.u0)) < Floors.joint, "roof across both side walls")
+			assert(math.abs(size.Z - (r.v1 - far)) < Floors.joint, "roof to rear reveal")
+			assert(math.abs(centre.Y - size.Y / 2 - line) < Floors.joint, "collision from back of lining")
+			assert(math.abs(centre.Y + size.Y / 2 - Rooms.wall) < Floors.joint, "top of backing")
+			found = true
+		end
+	end
+	assert(found, "missing solid lower roof")
+end
+assert(Ceiling.height(7, -33.8, line) == rooms.Vestibule.ceiling - line, "dropped vestibule ceiling")
 local stage = Mock.new("Folder")
 local replacement = package.buildSalon(stage)
 local salon = assert(floor:FindFirstChild(Ground.names.salon), "missing salon floor")
@@ -151,7 +183,7 @@ for _, child in root:GetDescendants() do
 		end
 		assert(
 			child.Anchored
-				and child.CanCollide == (child == roof)
+				and child.CanCollide == (child == roof or child.Name == Ceiling.stock.back)
 				and math.min(child.Size.X, child.Size.Y, child.Size.Z) >= 0.001,
 			child:GetFullName()
 		)
