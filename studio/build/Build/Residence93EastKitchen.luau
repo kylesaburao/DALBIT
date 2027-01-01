@@ -153,10 +153,26 @@ local function island(parent: Instance)
 	local t = A.at(N.model(m, "Island"), u, v, yaw)
 	local width = 7.64
 	t.panel("Toe", 0, 0, width - 0.86, 0.62, 0, 0.11, P.Fin)
-	t.panel("Back", 0, 0, width - 0.66, 0.76, 0.11, bench - 0.1, P.Walnut)
+	local run, pitch = width - 0.66, 0.748
+	local cheek = (run - 9 * pitch) / 2
+	local low, high = 0.37, 0.65
+	-- Shallow kitchen linen trays keep the brass pulls clear of D3 at full extension.
+	local depth = 0.21
+	local drawerLine = depth / 2 - 0.415
+	local halfDepth, stop = 0.38, drawerLine + depth / 2 + 0.01
+	local centre, reach = (stop - halfDepth) / 2, halfDepth + stop
+	t.panel("Back", 0, (stop + halfDepth) / 2, run, halfDepth - stop, 0.11, bench - 0.1, P.Walnut)
+	t.panel("Lower", 0, centre, run, reach, 0.11, low, P.Walnut)
+	t.panel("Apron", 0, centre, run, reach, high, bench - 0.1, P.Walnut)
+	for _, s in A.sides do
+		t.panel("End", s * (run - cheek) / 2, centre, cheek, reach, low, high, P.Walnut)
+	end
 	for i = -4, 4 do
-		local a, b = t.point(i * 0.748, -0.17)
-		C.drawer(m, a, b, yaw + 180, 0.736, 0.49, 0.37, 0.28, Stock.Towels)
+		local a, b = t.point(i * pitch, drawerLine)
+		C.drawer(t.model, a, b, yaw + 180, pitch - 0.012, depth, low, high - low - 0.004, Stock.Towels)
+		if i < 4 then
+			t.panel("Divider", (i + 0.5) * pitch, centre, 0.008, reach, low, high, P.Oak)
+		end
 	end
 	A.rounded(t, width, 1.17, bench - 0.1, bench, 0.44, P.Stone)
 	local a, b = t.point(-2.33, 0)

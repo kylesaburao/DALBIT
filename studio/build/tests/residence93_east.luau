@@ -326,6 +326,57 @@ local function teaClearance()
 	assert(checked > 0, "missing salon seating")
 end
 teaClearance()
+-- The three pull-out banks move in straight lines. Project their complete
+-- sweeps into each handle frame and test neighbours in the same frame.
+local function drawerSweeps(room: Instance, expected: number)
+	local parts = room:GetDescendants()
+	local drawers = 0
+	for _, pull in parts do
+		if not pull:IsA("BasePart") or pull:GetAttribute(Names.Attr.Kind) ~= Names.Slide.Drawer then
+			continue
+		end
+		local moving = target(pull)
+		local stroke = pull:GetAttribute(Names.Attr.Travel) :: Vector3
+		assert(stroke.Z < 0 and math.abs(stroke.X) + math.abs(stroke.Y) < tol, "drawer travels out")
+		local function bounds(p: BasePart)
+			local pose = pull.CFrame:ToObjectSpace(p.CFrame)
+			local w, d, h = extent(pose, p.Size)
+			local q = pose.Position * M
+			return q.X - w, q.X + w, q.Y - h, q.Y + h, q.Z - d, q.Z + d
+		end
+		local x0, x1, y0, y1, z0, z1 = bounds(pull)
+		for _, p in moving:GetDescendants() do
+			if p:IsA("BasePart") then
+				local l, r, b, t, f, k = bounds(p)
+				for _, pier in N.Plan.Piers do
+					local q = pull.CFrame:PointToObjectSpace(N.cf(pier.u, pier.v, 0).Position) * M
+					local dx = math.max(l - q.X, q.X - r, 0)
+					local dz = math.max(f + stroke.Z * M - q.Z, q.Z - k, 0)
+					local clearance = math.sqrt(dx ^ 2 + dz ^ 2) - pier.r
+					assert(clearance >= Kit.Plan.CLEAR_COLUMN * M - tol, "drawer stroke approaches " .. pier.name)
+				end
+				x0, x1 = math.min(x0, l), math.max(x1, r)
+				y0, y1 = math.min(y0, b), math.max(y1, t)
+				z0, z1 = math.min(z0, f), math.max(z1, k)
+			end
+		end
+		z0 += stroke.Z * M
+		for _, p in parts do
+			if p:IsA("BasePart") and not p:IsDescendantOf(moving) then
+				local l, r, b, t, f, k = bounds(p)
+				assert(
+					l >= x1 - tol or r <= x0 + tol or b >= y1 - tol or t <= y0 + tol or f >= z1 - tol or k <= z0 + tol,
+					"drawer obstructed by " .. p:GetFullName()
+				)
+			end
+		end
+		drawers += 1
+	end
+	assert(drawers == expected, "drawer count " .. room.Name)
+end
+drawerSweeps(named.NorthWalk, 4)
+drawerSweeps(named[Names.Room.Kitchen], 9)
+drawerSweeps(named[Names.Room.StudioA], 4)
 local device = Names.Device
 assert(actions[device.Laundry] == 4 and actions[device.Wok] == 2 and actions[device.Bidet] == 2, "appliance counts")
 assert(actions[device.Glass] == 3 and actions[Names.Control.Central] == 2 and water == 1, "glass, controls and water")

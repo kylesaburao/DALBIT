@@ -98,6 +98,55 @@ local function laundry(parent: Instance)
 	C.case(m, -28.49, -3.55, 0, 8.5, 0.62, 0.93, S.China)
 end
 
+local function readingBench(parent: Instance, u: number)
+	local v, w, d = 19.6, 3.89, 1.27
+	local scale, detail = N.MetresPerStud, N.Kit.Detail
+	local back = detail.SOFA_BACK_T * scale
+	local t = A.at(N.model(parent, "ReadingBench"), u, v, 0)
+	A.bench(t.model, u, v + back / 2, 0, w, d - back, 3, P.TealVelvet)
+	local top = detail.LOUNGE_BACK_H * scale
+	local bottom = (N.Kit.Plan.SEAT_Z - detail.CUSHION_T - detail.BOARD_T) * scale
+	local board = A.board
+	t.panel("Spine", 0, (board - d) / 2, w, board, 0, top, P.Walnut)
+	t.panel("HeadRail", 0, (board + back - d) / 2, w, back - board, top - board, top, P.Oak)
+	for i = -1, 1 do
+		t.panel(
+			"Bolster",
+			i * w / 3,
+			(board + back - d) / 2,
+			w / 3 - detail.SEAM_W * scale,
+			back - board,
+			0,
+			top - board,
+			P.TealVelvet
+		)
+		t.panel(
+			"Welt",
+			i * w / 3,
+			back - d / 2 + 0.005,
+			w / 3 - detail.SEAM_W * scale,
+			0.01,
+			top - 0.12,
+			top - 0.107,
+			P.OatmealLinen,
+			D
+		)
+	end
+	-- Span between the two existing stone feet, stopping each box at
+	-- the rear cross member. The cap bears on the middle stile as well.
+	local span = w - 3 * N.Kit.LiftHall.BENCH_PLINTH_W * scale
+	local drawerDepth = 0.56
+	local rear = d / 2 - drawerDepth
+	t.panel("CrossMember", 0, rear - board / 2, span, board, 0, bottom, P.Walnut)
+	t.panel("Divider", 0, (d - drawerDepth) / 2, board, drawerDepth, 0, bottom, P.Walnut)
+	local bay = (span - board) / 2
+	for _, s in A.sides do
+		local x = s * (bay + board) / 2
+		t.panel("Runner", x, (d - drawerDepth) / 2, bay, drawerDepth, 0, 0.026, P.Oak)
+		C.drawer(t.model, u + x, v + (d - drawerDepth) / 2, 0, bay - 0.018, drawerDepth, 0.026, 0.123, S.Towels)
+	end
+end
+
 local function north(parent: Instance)
 	local m = N.model(parent, "NorthWalk")
 	for _, sign in A.sides do
@@ -109,11 +158,8 @@ local function north(parent: Instance)
 	A.panel(m, 3.77, 18.014, 0, Room.Gallery, true)
 	for _, x in { -12.86, -7.22 } do
 		A.rug(m, x, 20.26, 5.2, 2.94)
-		A.sofa(m, x, 19.6, 0, 3.89, 1.27, 3, P.TealVelvet)
+		readingBench(m, x)
 		A.books(m, x, 21.1, 0, 2.38, 0.77)
-		for _, s in A.sides do
-			C.drawer(m, x + s * 0.81, 19.96, 0, 1.56, 0.56, 0.026, 0.123, S.Towels)
-		end
 		F.planter(m, x + 2.29, 19.65, 0, 0.24, 0.9)
 	end
 	for _, x in { 6.05, 8.62, 11.42, 13.99 } do

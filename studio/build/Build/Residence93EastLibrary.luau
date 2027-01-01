@@ -71,10 +71,28 @@ local function ink(parent: Instance)
 	A.chair(m, shift - 10.28, floorShift + 17.7, 0, 1.09, 0.97, P.OatmealLinen)
 	C.case(m, shift - 17.96, floorShift + 17.54, -90, 4.25, 0.72, 1.38, C.Stock.Paper)
 	C.case(m, shift - 16.23, floorShift + 19.45, 180, 2.36, 0.78, 0.88, C.Stock.Paper)
-	local t = A.at(m, shift - 8.39, floorShift + 19.54, 180)
-	t.panel("Archive", 0, 0, 1.94, 0.46, 0, 0.908, P.Oak)
+	local t = A.at(N.model(m, "Archive"), shift - 8.39, floorShift + 19.54, 180)
+	local board = A.board
+	t.panel("Back", 0, -0.305 - board / 2, 1.94, board, 0, 0.908, P.Walnut)
+	t.panel("Base", 0, -0.005, 1.94, 0.6, 0, 0.04, P.Oak)
+	t.panel("Cap", 0, -0.005, 1.94, 0.6, 0.873, 0.908, P.Oak)
+	for _, s in A.sides do
+		t.panel("Side", s * (1.94 - board) / 2, -0.005, board, 0.6, 0.04, 0.873, P.Walnut)
+	end
 	for i = 0, 3 do
-		C.drawer(m, shift - 8.39, floorShift + 19.54, 180, 1.9, 0.59, 0.047 + i * 0.211, 0.186, C.Stock.Paper)
+		local bottom = 0.047 + i * 0.211
+		t.panel("Shelf", 0, -0.005, 1.94 - 2 * board, 0.6, bottom - 0.007, bottom, P.Oak)
+		C.drawer(
+			t.model,
+			shift - 8.39,
+			floorShift + 19.54,
+			180,
+			1.94 - 2 * board - 0.01,
+			0.59,
+			bottom,
+			0.186,
+			C.Stock.Paper
+		)
 	end
 	C.case(m, shift - 16.08, floorShift + 15.43, 0, 2.68, 0.52, 0.94, C.Stock.Tea)
 	A.rug(m, shift - 1.89, floorShift + 18.03, 3.36, 3.43)
