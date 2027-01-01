@@ -25,7 +25,7 @@ likeness. Audio measurements cover signal routing only.
 Items 58–59 reduce repeat work on distant controls, seat choices, door
 approaches and stationary mirror scenery. The constructors reuse planter
 sprays and curved upholstery cuts. The [floor comparison](builders/b1.md#matching-floors-and-client-work)
-projects 4,506 fewer parts in Dining and Piers combined. Lighting stays
+confirmed 4,506 fewer active parts in Dining and Piers combined. Lighting stays
 unchanged. The offline checks do not measure runtime performance.
 
 ## GUST data centre, 28 December 2026

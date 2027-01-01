@@ -19,7 +19,8 @@ place's `Workspace.README`.
 - [Brief 93](prompts/93-residence-detail.md#latest-owner-direction)
   items 58–59 cover residence prompts, pocket door scans, mirror
   scenery, reusable shapes and the matching floor pieces. The installed
-  baseline is `3f35bfe7e`. Stage only the [two floor models](builders/b1.md#matching-floors-and-client-work).
+  revision is `2594895b3`. The [two floor models](builders/b1.md#matching-floors-and-client-work)
+  passed Play. The owner reported publication. Restore the matched floors journal first if reverting.
   The six house lifts serve
   **167 Private Residence 1**. Keep all [recovery journals](builders/b1.md)
   in order. Never repeat the [initial installation](detail-notes/93/install.md).

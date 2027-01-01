@@ -17,8 +17,10 @@ The [interior review](reviews/93-interior.md) covers the second pass,
 including room approaches, carved furniture, floor borders, artwork,
 and roof collision. Item 56 authorizes Play after installation.
 
-[Items 58–59](prompts/93-residence-detail.md) cover matching floor pieces,
-planter construction and interaction costs. Keep lighting unchanged.
+[Items 58–59](prompts/93-residence-detail.md) passed Play. The owner reported publication.
+Matching floor pieces removed 4,506 active parts. The [independent review](reviews/93-optimizations.md)
+covers prompt, door and mirror updates, planter and curved seat construction
+and the unchanged lighting.
 
 ## NARAE follow-up, 29 December 2026
 

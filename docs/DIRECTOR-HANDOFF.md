@@ -6,7 +6,7 @@
 The second pass at `559339382` matched 86,472 snapshot rows and checksum
 35864597 before the separate receiving-room insert. Preserve every
 recovery journal from `ServerStorage.Residence93_PreFitout_518244c78`
-through `Residence93_PreCanopy_2ec4cbee0`. At `ada4fe330` the receiving insert
+through `Residence93_PreMatchedFloors_a3e4f507c`. At `ada4fe330` the receiving insert
 added 290 parts. Two successive reads returned 86,762 rows and checksum
 352047745. At `3f35bfe7e` the final foliage, wardrobe lights and spa
 surfaces measured 86,798 rows and checksum 468372688 with 86,183 anchored
@@ -18,8 +18,8 @@ and casework as installed. The pool tint remains uneven from some angles.
 
 The director owns the only Studio connection. Rojo 7.8.1 on 34872, command
 session 82511. Confirm status before reuse. No test places. Keep HTTP off.
-Do not call the monument recovery module. The owner reported publication
-after the final Play run stopped. No published server was tested.
+Do not call the monument recovery module. The owner reported publication of items 58–59
+after its Play run stopped. No published server was tested.
 Use GPT-6.3 Astra Extra High for all Brief 93 implementation and review agents.
 
 Item 56 supersedes the save wait in item 27. The owner authorized
@@ -27,10 +27,11 @@ autonomous MOONLIGHT Play after installation. Use a fresh player for each run. K
 [interaction review](reviews/93-runtime.md), [lift review](reviews/93-lifts.md)
 and [interior review](reviews/93-interior.md) separate from live evidence.
 
-Brief 93 items 58–59 are with b1 for implementation. The director holds
-MOONLIGHT. Replace only the matching floors after a detached comparison.
-Keep lighting unchanged. Reuse construction shapes on fresh builds without
-replacing installed planters or furnishings.
+Items 58–59 landed at `2594895b3`. The writer verified the two installed
+floor models at 82,292 residence rows and checksum 544918339. Restore
+the matched floors journal before Canopy. See the [floor record](builders/b1.md#matching-floors-and-client-work)
+and [independent offline review](reviews/93-optimizations.md). The installed
+planters, furniture and lighting are unchanged.
 
 The [efficiency review](reviews/93-efficiency.md) separates counts and proposals.
 See the [Play record](reviews/93-play.md) for observed results and remaining checks.

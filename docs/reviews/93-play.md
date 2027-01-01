@@ -137,3 +137,24 @@ changes with no failures. The director independently confirmed Edit mode.
 
 The owner reported publication after the return to Edit. No published
 server was tested.
+
+## Items 58–59, 1 January 2027
+
+The fresh MOONLIGHT playtester checked the installation at `2594895b3`.
+Startup, arrival and final checks found no game-script errors. Studio
+reported 55 texture-packing failures, so some finishes may have been
+missing. The tester confirmed Noon and rain off.
+
+- The player walked 19 studs over continuous dining chevrons past D1
+  with the bands intact. Bedroom 02 opened and closed as the player
+  crossed. Leaf spacing went from 3.33 to 10.06 and back to 3.33 studs.
+- The vanity drawer opened. Its prompt disappeared at 8.15 studs and
+  returned as “Close Drawer” at 3.13 studs.
+- The bed offered Sit, Sleep and Sit Up. Jumping clear emptied the seat
+  and the Sit prompt returned on approach.
+- The bath mirror followed the player. Relative player X moved from
+  −0.01 to 0.64 and reflected head X from 0.01 to 0.66.
+
+Play stopped and Studio returned to Edit. The owner reported “Published”.
+No published server was tested. The [offline comparison](93-optimizations.md)
+measures work in fixtures. No frame rate or memory gain was measured.

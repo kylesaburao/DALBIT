@@ -274,7 +274,7 @@ status before relying on any saved session ID.
   7.7.1. Move to a release whose changelog names the fix. No project setting prevents it.
 - **After a crash** the director restarts the same port and reconnects. The plugin does not retry.
 
-- **An edit to a symlink's target doesn't sync under a running serve either** (MOONLIGHT, 2026-11-16, npc-clock E: `studio/npc/client/NpcAnimNames.luau` links to `../NpcAnimNames.luau`; the target synced, the link kept its old Source). Every landing that edits a symlinked file's target needs the probe-file remedy in the link's folder on each served checkout, and the Source-size check finds any it missed. `find studio -type l` lists the links.
+- **Symlink targets can sync without their links** (npc-clock E, 2026-11-16). Check mapped Source sizes after a target edit. Use the probe-file remedy in the link folder only on a mismatch. On 2027-01-01 the running MOONLIGHT serve synced the README link at `2594895b3` without a probe. `find studio -type l` lists links.
 - **A new symlink doesn't sync under a running serve** (b6's TestPlace3 Play run, 2026-11-01): a symlink added under a mapped path after `rojo serve` started never reached the place (the regular file beside it did). Don't add symlinks under mapped paths; use a regular file. A new symlink that is already on a served checkout reaches the place with the probe-file remedy above, no restart (brief 66 step 1's `DalbitShared/BuildingFrame`, MOONLIGHT 2026-11-12); the Source-size check before the next write finds it.
 
 ## No more disconnects (the user, 2026-10-31)
