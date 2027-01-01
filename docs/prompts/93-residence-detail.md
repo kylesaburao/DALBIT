@@ -150,7 +150,10 @@ These updates govern the earlier interview answers and drawings.
     hot tub and plunge are included. Resolve the structural conditions below
     and verify fit before releasing local ceiling or slab changes. Report any
     conflict. Preserve the tower envelope, roof and piers.
-24. “Just do it. The residence is placed high enough that it wouldnx27t hit anything existing.” Proceed with the local structural work in item 23, superseding the study holds. Verify clearances during implementation.
+24. “Just do it. The residence is placed high enough that it wouldn't hit anything existing.” Proceed with the local structural work in item 23, superseding the study holds. Verify clearances during implementation.
+25. “Furthermore, renumber the residence floor number to something that makes sense for its elevation rather than just being the next floor number. Continue on the brief implementation handoff.”
+    Count building floor intervals from MOONLIGHT to the residence landing,
+    rounded to the nearest floor. This gives 167. Keep all landings in place.
 
 - “I don't want the bar exposed to the circulation”. The ring bypasses the
   lounge. Keep the counter, bottles and stools out of view even with doors
