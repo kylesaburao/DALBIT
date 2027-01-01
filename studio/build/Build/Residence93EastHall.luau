@@ -69,7 +69,8 @@ local function laundry(parent: Instance)
 	end
 	C.case(m, -25.88, -4.57, 180, 1.36, 0.8, C.machine.h, S.Supply)
 	C.case(m, -24.56, -7.18, 90, 5.48, 0.98, 2.44, S.Towels)
-	C.case(m, -22.66, -11.91, 45, 1.12, 0.5, 1.28, S.Supply)
+	-- Back parallel to the southwest chamfer, with its pull facing the bench.
+	C.case(m, -22.91, -11.47, 135, 1.12, 0.5, 1.28, S.Supply)
 	A.panel(m, l.u0 + half + 0.014, -7.74, -90, Room.Laundry)
 	A.bench(m, -28.15, -12.43, 0, 8.65, 0.9, 8, P.OatmealLinen)
 	local u, v = -28.22, -8.6

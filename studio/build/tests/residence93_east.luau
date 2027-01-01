@@ -259,6 +259,73 @@ for _, p in root:GetDescendants() do
 		end
 	end
 end
+-- The southwest hall face follows the octagon. Extremes of an oriented
+-- box projected on its normal vary linearly over the whole slide stroke.
+local function laundryCorner()
+	local hall = N.Plan.Hall
+	local a, b = hall[#hall], hall[1]
+	local bearing = math.deg(math.atan2(a[2] - b[2], a[1] - b[1]))
+	local wall = N.cf(a[1], a[2], 0, bearing)
+	local fronts = 0
+	for _, button in named[Names.Room.Laundry]:GetDescendants() do
+		if not button:IsA("BasePart") or button:GetAttribute(Names.Attr.Kind) ~= Names.Slide.Cabinet then
+			continue
+		end
+		if frame:PointToObjectSpace(button.Position).X * M <= Plan.rooms.Laundry.u1 then
+			continue
+		end
+		local front = target(button)
+		local bay = assert(front.Parent, "missing laundry bay")
+		local slide = button.CFrame:VectorToWorldSpace(button:GetAttribute(Names.Attr.Travel) :: Vector3)
+		local motion = wall:VectorToObjectSpace(slide) * M
+		local fixed, moving = math.huge, math.huge
+		for _, part in bay:GetDescendants() do
+			if not part:IsA("BasePart") then
+				continue
+			end
+			local pose = wall:ToObjectSpace(part.CFrame)
+			local _, depth = extent(pose, part.Size)
+			local closed = -pose.Position.Z * M - depth
+			if part:IsDescendantOf(front) then
+				moving = math.min(moving, closed, closed - motion.Z)
+			else
+				fixed = math.min(fixed, closed)
+			end
+		end
+		assert(
+			fixed >= 0 and fixed < math.huge and moving >= 0 and moving < math.huge,
+			"laundry case crosses hall chamfer"
+		)
+		assert(motion.X > 0 and math.abs(motion.Z) < tol, "laundry slide must follow chamfer")
+		fronts += 1
+	end
+	assert(fronts == 1, "missing laundry corner front")
+end
+laundryCorner()
+-- Reserve the full drum footprint at cushion height. Evaluate oriented
+-- pads, rails, sofa arms and the neighbouring lacquer table in their own frames.
+local function teaClearance()
+	local room = named[Names.Room.Salon]
+	local drum = assert(room:FindFirstChild("Drum"), "Salon tea table")
+	local top = drum:FindFirstChild("Top")
+	assert(top and top:IsA("BasePart"), "missing tea surface")
+	local radius = top.Size.Y * M / 2
+	local checked = 0
+	for _, p in room:GetDescendants() do
+		if not p:IsA("BasePart") or not p.CanCollide or p:IsDescendantOf(drum) then
+			continue
+		end
+		local relative = p.CFrame:PointToObjectSpace(top.Position)
+		local dx = math.max(0, math.abs(relative.X) - p.Size.X / 2)
+		local dz = math.max(0, math.abs(relative.Z) - p.Size.Z / 2)
+		assert(math.sqrt(dx ^ 2 + dz ^ 2) * M >= radius, "tea table overlaps " .. p:GetFullName())
+		if p:IsA("Seat") then
+			checked += 1
+		end
+	end
+	assert(checked > 0, "missing salon seating")
+end
+teaClearance()
 local device = Names.Device
 assert(actions[device.Laundry] == 4 and actions[device.Wok] == 2 and actions[device.Bidet] == 2, "appliance counts")
 assert(actions[device.Glass] == 3 and actions[Names.Control.Central] == 2 and water == 1, "glass, controls and water")
