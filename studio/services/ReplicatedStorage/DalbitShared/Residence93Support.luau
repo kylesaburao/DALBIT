@@ -6,6 +6,7 @@ local Pose = require("./Residence93Pose")
 export type Link = { base: CFrame, tip: CFrame, size: Vector3 }
 export type Links = { [string]: Link }
 export type Frames = { [string]: CFrame }
+export type Plane = { axis: Vector3, half: number, basis: CFrame }
 local Support = {}
 local ROOT = "Root"
 local SIDES = table.freeze({ "Left", "Right" })
@@ -56,10 +57,51 @@ function Support.bounds(links: Links, frames: Frames, relative: CFrame, flat: bo
 	return low, rear, front
 end
 
-local function shift(links: Links, frames: Frames, relative: CFrame, y: number, z: number)
+local function shift(links: Links, frames: Frames, relative: CFrame, y: number, z: number, x: number?)
 	local root = links.Root
 	local frame = child(relative, root, frames.Root)
-	frames.Root = motor(root, relative, CFrame.new(0, y, z) * frame)
+	frames.Root = motor(root, relative, CFrame.new(x or 0, y, z) * frame)
+end
+
+-- Both occupants see the same dividing plane, including on a curved bench.
+-- Project onto its normal as local +Z so the normal seat bounds apply.
+function Support.plane(offset: Vector3): Plane
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	return { axis = flat.Unit, half = flat.Magnitude / 2, basis = CFrame.Angles(0, -math.atan2(flat.X, flat.Z), 0) }
+end
+
+function Support.overlap(links: Links, relative: CFrame, frames: Frames, plane: Plane): number
+	local _, edge = Support.bounds(links, frames, plane.basis * relative, true)
+	return math.max(0, edge - plane.half)
+end
+
+-- Correct only the excess left after limiting the gesture at the shoulder.
+-- Include the head, hands and feet during the turn as well as at rest.
+function Support.separate(links: Links, relative: CFrame, frames: Frames, plane: Plane, allowance: number?)
+	local extra = Support.overlap(links, relative, frames, plane) - (allowance or 0)
+	if extra > 0 then
+		shift(links, frames, relative, 0, -plane.axis.Z * extra, -plane.axis.X * extra)
+	end
+end
+
+-- Reserve the inner shoulder first. On a close pair the head can still
+-- turn and tip toward the other person without pushing both bodies apart.
+local function gesture(links: Links, t: Pose.Targets, plane: Plane?): (number, number)
+	if plane == nil or t.inside == 0 then
+		return 1, t.reach
+	end
+	local side = if t.inside < 0 then SIDES[1] else SIDES[2]
+	local upper = links[side .. "Shoulder"]
+	if upper == nil then
+		return 1, 0
+	end
+	local lower, hand = links[side .. "Elbow"], links[side .. "Wrist"]
+	local length = upper.size.Y + (if lower ~= nil then lower.size.Y else 0) + (if hand ~= nil then hand.size.Y else 0)
+	local chest = links.Waist or links.Root
+	local room = math.max(0, plane.half - chest.size.X / 2 - upper.size.X)
+	local lean = math.abs(t.offset) + chest.size.Y * math.sin(math.rad(math.abs(t.tilt)))
+	local reach = math.deg(math.asin(math.clamp((room - lean) / length, 0, 1)))
+	return math.min(1, room / lean), math.min(t.reach, reach)
 end
 
 function Support.target(
@@ -68,7 +110,8 @@ function Support.target(
 	top: number,
 	t: Pose.Targets,
 	live: Frames?,
-	output: Frames?
+	output: Frames?,
+	plane: Plane?
 ): Frames
 	local frames: Frames = output or {}
 	table.clear(frames)
@@ -80,9 +123,11 @@ function Support.target(
 		end
 	end
 	local root = links.Root
+	local lean, reach = gesture(links, t, plane)
 	local rest = (root.base * root.tip:Inverse()).Rotation
 	local orientation = rotation(t.pitch, 0, 0) * rest
 	local counter: CFrame? = nil
+	local tilt = if links.Waist == nil then 0 else t.tilt * lean
 	if t.animated and live ~= nil then
 		-- Let the Animator carry the upper body. Cancel its pelvis rotation
 		-- at the hips so neither knee follows the torso through the cushion.
@@ -91,10 +136,10 @@ function Support.target(
 		frames.Waist = live.Waist
 		frames.Neck = live.Neck
 	else
-		turn("Waist", -t.bend, -t.turn / 3, -t.tilt)
-		turn("Neck", -t.head, -t.turn, t.tilt / 2)
+		turn("Waist", -t.bend, -t.turn * lean / 3, -tilt)
+		turn("Neck", -t.head, -t.turn, tilt - t.tilt / 2)
 	end
-	local pelvis = CFrame.new(t.offset, top, -t.forward) * orientation
+	local pelvis = CFrame.new(t.offset * lean, top, -t.forward) * orientation
 	frames.Root = motor(root, relative, pelvis)
 	for index, name in SIDES do
 		local side = if index == 1 then -1 else 1
@@ -103,7 +148,11 @@ function Support.target(
 		turn(name .. "Ankle", 0, 0, 0)
 		-- A one-piece arm has to clear the arms of the chair at its shoulder.
 		local arm = if links[name .. "Elbow"] == nil then t.rigidArm else t.arm
-		turn(name .. "Shoulder", arm, 0, if t.inside == side then side * t.reach else 0)
+		-- The inside shoulder drops as an upright torso tips sideways.
+		if t.inside == side then
+			arm += math.abs(tilt) * math.cos(math.rad(t.pitch))
+		end
+		turn(name .. "Shoulder", arm, 0, if t.inside == side then side * reach else 0)
 		turn(name .. "Elbow", t.elbow, 0, 0)
 		turn(name .. "Wrist", 0, 0, 0)
 	end

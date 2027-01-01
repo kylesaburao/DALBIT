@@ -20,11 +20,17 @@ local shared = {
 local N, Scope = shared.Residence93Names, shared.Scope
 local count = 0
 local function signal()
+	local listener: ((Instance) -> ())? = nil
 	return {
-		Connect = function()
+		Fire = function(item: Instance)
+			assert(listener, "stream listener")(item)
+		end,
+		Connect = function(_, callback: (Instance) -> ())
+			listener = callback
 			count += 1
 			return {
 				Disconnect = function()
+					listener = nil
 					count -= 1
 				end,
 			}
@@ -129,10 +135,31 @@ local seat = child(home, "Seat", "Bed")
 seat.CFrame = Mock.load("return CFrame.new(0,0,0)", "Frame", {})
 seat:SetAttribute(N.Attr.Pose, N.Pose.Lie)
 seat:SetAttribute(N.Attr.Occupant, player.UserId)
+seat:SetAttribute(N.Attr.Side, -1)
+local added, removed = signal(), signal()
+seat.ChildAdded, seat.ChildRemoved = added, removed
 local rest = Mock.load(restSrc, "Residence93Rest", shared)
 local occupied = Scope.new()
 rest.bind(occupied, seat)
 assert(count > 1, "occupant rig installed")
+local alone = count
+local partner = child(home, "Seat", "Partner")
+partner.CFrame = Mock.load("return CFrame.new(4,0,0)", "PairFrame", {})
+for _ = 1, 2 do
+	local link = child(seat, "ObjectValue", N.Ref.Partner)
+	local value = signal()
+	link.GetPropertyChangedSignal = function()
+		return value
+	end
+	added.Fire(link)
+	assert(count == alone + 1, "watch the late partner link")
+	link.Value = partner
+	value.Fire(link)
+	assert(count == alone + 2, "watch the streamed partner occupant")
+	link:Destroy()
+	removed.Fire(link)
+	assert(count == alone, "drop both listeners when the link leaves")
+end
 occupied:clean()
 assert(count == 0, "vacating releases every character, joint and PreSimulation listener")
 local seats = Mock.load(seatsSrc, "Residence93Seats", {

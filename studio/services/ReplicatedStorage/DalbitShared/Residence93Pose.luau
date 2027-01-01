@@ -67,7 +67,7 @@ function Pose.targets(kind: string, lean: number, thickness: number, pad: number
 	local animated = kind == P.Sit and lean == 0
 	-- A bed or bench permits arms down beside the thighs. The raised
 	-- armrests of a recliner need the forearms level even while upright.
-	local relaxed = animated and (seatKind == P.Sleep or seatKind == P.Lie)
+	local relaxed = kind == P.Sit and (seatKind == P.Sleep or seatKind == P.Lie)
 	local arm = if relaxed then 10 elseif propped then (if animated then 37 else 42) else pose.arm
 	local fraction = math.sin(math.rad(pose.pitch))
 	return {

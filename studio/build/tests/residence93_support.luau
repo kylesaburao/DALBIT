@@ -200,6 +200,61 @@ local function sweep(scale: number, segmented: boolean, kind: string, incline: n
 	assert(settled.Neck == live.Neck and settled.Root ~= sit.Root, "follows seated Animator")
 	near(Support.bounds(links, settled, relative, true), TOP)
 end
+
+-- Each occupant owns their half independently of the other's size and
+-- posture. Test both directions on the measured pairs, including late joins.
+local function paired(scale: number, segmented: boolean, seatKind: string, spacing: number, incline: number?)
+	local links = rig(scale, segmented)
+	local live = animator(links)
+	local relative = cf(0, TOP + 1.5 * scale, 0)
+	local pad = Pose.pad(seatKind, incline)
+	for _, side in { -1, 1 } do
+		local plane = Support.plane(size(side * spacing / scaleM, 0, 0))
+		for _, kind in { P.Sit, seatKind } :: { string } do
+			local function pose(lean: number)
+				local t = Pose.targets(kind, lean, scale, pad, seatKind)
+				return if t == nil then live else Support.target(links, relative, TOP, t, live, nil, plane)
+			end
+			local neutral, active = pose(0), pose(side)
+			local initial = neutral.Root
+			local extra = Support.overlap(links, relative, neutral, plane)
+			Support.separate(links, relative, neutral, plane, extra)
+			assert(neutral.Root == initial, "late partner starts from displayed frame")
+			Support.separate(links, relative, neutral, plane)
+			Support.separate(links, relative, active, plane)
+			local function child(parent: any, frames: any, key: string)
+				local link = links[key]
+				return if link == nil then parent else parent * link.base * frames[key] * link.tip:Inverse()
+			end
+			local function head(frames: any)
+				local pelvis = child(relative, frames, "Root")
+				local chest = child(pelvis, frames, "Waist")
+				return child(chest, frames, "Neck").Position.X * side
+			end
+			assert(head(active) > head(neutral), `{seatKind} {kind} leans toward partner`)
+			local pelvis = child(relative, active, "Root")
+			local chest = child(pelvis, active, "Waist")
+			local function check(parent: any, key: string)
+				local link = links[key]
+				if link == nil then
+					return parent
+				end
+				local part = child(parent, active, key)
+				local half = link.size / 2
+				local extent = math.abs(part.RightVector.X) * half.X
+					+ math.abs(part.UpVector.X) * half.Y
+					+ math.abs(part.LookVector.X) * half.Z
+				assert(side * part.Position.X + extent <= plane.half + EPS, `{key} crossing {seatKind} midpoint`)
+				return part
+			end
+			check(chest, "Neck")
+			local inside = if side < 0 then "Left" else "Right"
+			local arm = check(chest, inside .. "Shoulder")
+			check(check(arm, inside .. "Elbow"), inside .. "Wrist")
+			assert(math.abs(pelvis.Position.X) < plane.half, "pelvis centred over its own support")
+		end
+	end
+end
 assert(Pose.pad(P.Recline, nil) == nil and Pose.pad(P.Sit, 0) == nil, "short seats unaffected")
 assert(Pose.pad(P.Recline, 0) == 0, "level leg rest")
 for _, segmented in { false, true } do
@@ -213,6 +268,12 @@ for _, segmented in { false, true } do
 		sweep(scale, segmented, P.Sleep, 0)
 		sweep(scale, segmented, P.Recline, 0)
 		sweep(scale, segmented, P.Recline, 20) -- exercise a rising leg support
+		paired(scale, segmented, P.Sleep, 1.19)
+		paired(scale, segmented, P.Sleep, 1.56)
+		paired(scale, segmented, P.Lie, 1.546)
+		paired(scale, segmented, P.Recline, 1.304, 0)
+		paired(scale, segmented, P.Recline, 0.84, 20)
+		paired(scale, segmented, P.Recline, 0.91)
 	end
 end
 print("PASS residence93 R6 and R15 full-limb contact, seat direction, Animator return and 101-sample reversals")

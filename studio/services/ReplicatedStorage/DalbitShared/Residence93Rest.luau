@@ -61,6 +61,41 @@ local function write(joint: Joint, frame: CFrame)
 	end
 end
 
+-- A streamed seat can arrive before either its partner link or the
+-- referenced seat. Rebind just the link and its current occupant signal.
+local function watchPartner(scope: Scope.Scope, seat: Seat, update: (Support.Plane?) -> ())
+	local pair = Scope.new()
+	local function bindPartner()
+		pair:clean()
+		local ref = seat:FindFirstChild(N.Ref.Partner)
+		if ref ~= nil and ref:IsA("ObjectValue") then
+			pair:add(ref:GetPropertyChangedSignal("Value"):Connect(bindPartner))
+			local other = ref.Value
+			if other ~= nil and other:IsA("Seat") then
+				local function occupant()
+					local offset = seat.CFrame:PointToObjectSpace(other.Position)
+					update(if other:GetAttribute(A.Occupant) ~= nil then Support.plane(offset) else nil)
+				end
+				pair:add(other:GetAttributeChangedSignal(A.Occupant):Connect(occupant))
+				occupant()
+				return
+			end
+		end
+		update(nil)
+	end
+	local function link(child: Instance)
+		if child.Name == N.Ref.Partner then
+			bindPartner()
+		end
+	end
+	scope:add(function()
+		pair:clean()
+	end)
+	scope:add(seat.ChildAdded:Connect(link))
+	scope:add(seat.ChildRemoved:Connect(link))
+	bindPartner()
+end
+
 local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 	local animation = Scope.new()
 	local seatKind = seat:GetAttribute(A.Kind)
@@ -72,6 +107,8 @@ local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 	local from: Support.Frames = {}
 	local goal: Support.Frames = {}
 	local posture: Pose.Targets? = nil
+	local plane: Support.Plane? = nil
+	local overlap = 0
 	local weight, initial = 0, 0
 	local started, duration = 0, 0
 	local dirty, changed = true, true
@@ -134,7 +171,7 @@ local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 		local now = os.clock()
 		if changed then
 			changed = false
-			local lean = seat:GetAttribute(A.Lean)
+			local lean = if plane ~= nil then seat:GetAttribute(A.Lean) else nil
 			local thickness = links.Root.size.Z
 			posture = Pose.targets(kind, if type(lean) == "number" then lean else 0, thickness, pad, seatKind)
 			started = now
@@ -154,17 +191,30 @@ local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 					from[name] = frame
 				end
 			end
+			-- A second occupant may arrive halfway through this turn. Ease
+			-- from the visible spacing instead of snapping the first avatar.
+			overlap = if plane ~= nil and next(displayed) ~= nil
+				then Support.overlap(links, relative, from, plane)
+				else 0
 		end
 		local alpha = Pose.blend(now - started, duration)
 		local request = posture
 		weight = initial + ((if request ~= nil then 1 else 0) - initial) * alpha
-		local target = if request == nil then live else Support.target(links, relative, top, request, live, goal)
+		local target = if request == nil then live else Support.target(links, relative, top, request, live, goal, plane)
 		Support.blend(links, relative, top, from, target, alpha, weight, pad, displayed)
 		local held = body:FindFirstChildOfClass(CLASS.Tool) ~= nil or body:FindFirstChild(N.Ref.Grip) ~= nil
+		if held then
+			for name, bone in bones do
+				if bone.hand then
+					displayed[name] = live[name]
+				end
+			end
+		end
+		if plane ~= nil and request ~= nil then
+			Support.separate(links, relative, displayed, plane, overlap * (1 - alpha))
+		end
 		for name, bone in bones do
-			if bone.hand and held then
-				displayed[name] = live[name]
-			elseif displayed[name] then
+			if not (bone.hand and held) and displayed[name] then
 				write(bone.joint, displayed[name])
 			end
 		end
@@ -203,7 +253,14 @@ local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 	scope:add(body.DescendantRemoving:Connect(invalidate))
 	scope:add(seat:GetAttributeChangedSignal(A.Pose):Connect(request))
 	scope:add(seat:GetAttributeChangedSignal(A.Lean):Connect(request))
-	request()
+	if seat:GetAttribute(A.Side) ~= nil then
+		watchPartner(scope, seat, function(limit)
+			plane = limit
+			request()
+		end)
+	else
+		request()
+	end
 end
 
 local function bind(scope: Scope.Scope, seat: Seat)
