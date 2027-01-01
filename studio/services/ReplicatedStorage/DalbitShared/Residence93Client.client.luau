@@ -10,6 +10,7 @@ local Scope = require("./Scope")
 local N = require("./Residence93Names")
 local Rules = require("./Residence93Rules")
 local Effects = require("./Residence93Effects")
+local Fabric = require("./Residence93Fabric")
 local Stream = require("./Residence93Stream")
 local Rest = require("./Residence93Rest")
 local Gate = require("./ProximityGate")
@@ -137,6 +138,7 @@ local function focus(camera: Camera)
 	end
 end
 
+Stream.bind(owner, Tag.Fabric, Fabric.bind)
 Stream.bind(owner, Tag.Light, dimmer)
 Stream.bind(owner, Tag.Glow, dimmer)
 Stream.bind(owner, Tag.Water, function(scope, inst)

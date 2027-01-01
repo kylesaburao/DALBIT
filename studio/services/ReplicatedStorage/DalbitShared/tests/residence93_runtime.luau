@@ -99,6 +99,15 @@ for _, kind in { P.Recline, P.Sleep, P.Lie, P.Soak } :: { N.Pose } do
 end
 local lying = assert(Pose.targets(P.Lie, 0, 2, 1))
 assert(lying.pitch == 90 and lying.hip == 0 and lying.knee == 0 and 2 - lying.drop == 0.5, "flat on pad")
+local epoch = 1739000000
+local stroke = R.reverse(0, epoch)
+local half, travelling = R.cloth(stroke, epoch + 0.8)
+assert(travelling and math.abs(half - 0.5) < 1e-6, "late viewer shares the active curtain phase")
+local back = R.reverse(stroke, epoch + 0.8)
+assert(math.abs(R.cloth(back, epoch + 0.8) - half) < 1e-6, "no jump reversing cloth")
+local returned, moving = R.cloth(back, epoch + 2)
+assert(returned == 0 and not moving, "parked after reverse")
+assert(R.cloth(R.reverse(back, epoch + 2), epoch + 8) == 1, "restart from parked")
 local parked = N.CurtainStack * 8
 local shift, width = R.fabric(parked / 2, parked, 1)
 assert(math.abs(width - 8) < 1e-5 and math.abs(width - parked - 2 * shift) < 1e-5, "fixed curtain edge")

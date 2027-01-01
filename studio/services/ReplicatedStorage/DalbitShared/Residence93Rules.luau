@@ -165,6 +165,22 @@ Rules.Kinds = table.freeze({
 	slide = table.freeze(slideKeys),
 })
 
+-- One signed start time represents both direction and current travel.
+-- Epochs are server seconds. Zero means the authored, stationary pose.
+local CLOTH_TIME = 1.6
+function Rules.cloth(stamp: number, now: number): (number, boolean)
+	if stamp == 0 then
+		return 0, false
+	end
+	local phase = math.clamp((now - math.abs(stamp)) / CLOTH_TIME, 0, 1)
+	return if stamp > 0 then phase else 1 - phase, phase < 1
+end
+
+function Rules.reverse(stamp: number, now: number): number
+	local phase = Rules.cloth(stamp, now)
+	return if stamp > 0 then -(now - (1 - phase) * CLOTH_TIME) else now - phase * CLOTH_TIME
+end
+
 -- Fold the moving fabric towards the fixed end of its track. Distances
 -- and width are measured on the authored (parked) fabric in studs.
 function Rules.fabric(distance: number, width: number, fraction: number): (number, number)

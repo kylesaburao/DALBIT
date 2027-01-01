@@ -40,6 +40,7 @@ local Names = {
 		Door = "ResidenceSoundDoor",
 		Speaker = "ResidenceSpeaker",
 		Water = "ResidenceWater",
+		Fabric = "ResidenceFabric",
 	}),
 	Attr = table.freeze({
 		Kind = "ResidenceAction",
@@ -47,6 +48,8 @@ local Names = {
 		Face = "MirrorFace",
 		Steam = "HotWater",
 		Travel = "ResidenceSlide",
+		Stroke = "FabricStroke",
+		Fixed = "FabricStackEdge",
 		Side = "SeatSide",
 		Active = "ResidenceActive",
 		Level = "ResidenceLevel",
