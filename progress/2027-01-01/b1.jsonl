@@ -55,3 +55,16 @@
 {"id":"b1:213","writer":"b1","seq":213,"t":"2027-01-01T06:55:08.940Z","task":"b1:brief93-input","kind":"done","result":"pass","sha":"94f236bfb"}
 {"id":"b1:214","writer":"b1","seq":214,"t":"2027-01-01T07:03:46.841Z","task":"b1:brief93-views","kind":"step","stage":"west","n":1,"total":7}
 {"id":"b1:215","writer":"b1","seq":215,"t":"2027-01-01T07:03:46.848Z","task":"b1:brief93-seat","kind":"start","owner":"b1","title":"Check dining occupancy race against native seating","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":40491}
+{"id":"b1:216","writer":"b1","seq":216,"t":"2027-01-01T07:05:38.179Z","task":"b1:brief93-seat","kind":"note","text":"No scripted seating on 100 passive contacts or stale E with established Occupant. Engine warning unassigned, no change."}
+{"id":"b1:217","writer":"b1","seq":217,"t":"2027-01-01T07:05:38.190Z","task":"b1:brief93-seat","kind":"done","result":"pass","sha":"ff52596a7"}
+{"id":"b1:218","writer":"b1","seq":218,"t":"2027-01-01T07:06:59.734Z","task":"b1:brief93-foliage","kind":"start","owner":"b1","title":"Refine fitted planting and inspect wardrobe visibility","cwd":"/private/tmp/dalbit93-leaf","branch":"r93-leaf","host_pid":33359}
+{"id":"b1:219","writer":"b1","seq":219,"t":"2027-01-01T07:09:29.290Z","task":"b1:brief93-views","kind":"step","stage":"north","n":2,"total":7}
+{"id":"b1:220","writer":"b1","seq":220,"t":"2027-01-01T07:09:29.299Z","task":"b1:brief93-foliage","kind":"step","stage":"scope","n":1,"total":4}
+{"id":"b1:221","writer":"b1","seq":221,"t":"2027-01-01T07:11:22.725Z","task":"b1:brief93-views","kind":"step","stage":"household","n":3,"total":7}
+{"id":"b1:222","writer":"b1","seq":222,"t":"2027-01-01T07:13:33.881Z","task":"b1:brief93-views","kind":"step","stage":"east","n":4,"total":7}
+{"id":"b1:223","writer":"b1","seq":223,"t":"2027-01-01T07:13:33.890Z","task":"b1:brief93-foliage","kind":"step","stage":"cluster","n":2,"total":4}
+{"id":"b1:224","writer":"b1","seq":224,"t":"2027-01-01T07:15:20.035Z","task":"b1:brief93-views","kind":"step","stage":"wellness","n":5,"total":7}
+{"id":"b1:225","writer":"b1","seq":225,"t":"2027-01-01T07:16:20.579Z","task":"b1:brief93-foliage","kind":"step","stage":"assembly","n":3,"total":4}
+{"id":"b1:226","writer":"b1","seq":226,"t":"2027-01-01T07:16:56.542Z","task":"b1:brief93-views","kind":"step","stage":"entertainment","n":6,"total":7}
+{"id":"b1:227","writer":"b1","seq":227,"t":"2027-01-01T07:17:34.269Z","task":"b1:brief93-foliage","kind":"step","stage":"checked","n":4,"total":4}
+{"id":"b1:228","writer":"b1","seq":228,"t":"2027-01-01T07:17:34.285Z","task":"b1:brief93-foliage","kind":"done","result":"pass","sha":"2ec4cbee0"}
