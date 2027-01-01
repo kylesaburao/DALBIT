@@ -38,3 +38,4 @@
 {"id":"b1:196","writer":"b1","seq":196,"t":"2027-01-01T06:14:20.480Z","task":"b1:brief93-sound","kind":"step","stage":"Test local and streamed routes, transitions and cancelled thunder","n":2,"total":3}
 {"id":"b1:197","writer":"b1","seq":197,"t":"2027-01-01T06:17:36.769Z","task":"b1:brief93-sound","kind":"step","stage":"Validate mapped client and canonical source","n":3,"total":3}
 {"id":"b1:198","writer":"b1","seq":198,"t":"2027-01-01T06:18:20.428Z","task":"b1:brief93-sound","kind":"done","result":"pass","sha":"f35f6efd5"}
+{"id":"b1:199","writer":"b1","seq":199,"t":"2027-01-01T06:26:40.719Z","task":"b1:brief93-prompt","kind":"start","owner":"b1","title":"Assess occluded residence seat prompts","expect_s":600,"cwd":"/private/tmp/dalbit93-motion","branch":"r93-prompt","host_pid":87625}
