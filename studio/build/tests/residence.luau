@@ -373,6 +373,7 @@ for _, part in floor:GetChildren() do
 	end
 end
 local after, retained = Survey.forecast(root, stage93, inspected)
+print("Structural additions", #floor:GetChildren(), "floor pieces", #ceiling:GetChildren(), "ceiling pieces")
 local saved: { [Instance]: Instance } = {}
 for _, item in root:GetDescendants() do
 	saved[item] = assert(item.Parent, item.Name)
