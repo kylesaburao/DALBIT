@@ -331,6 +331,7 @@ The owner said “Take these recommendations.” The accepted additions are:
 122. “Set piano playback ON by default.” / “Set listening room vinyl playback ON by default.” Preserve independent off controls.
 123. “vacuums drop obstacle behaviour. no obstacle behaviour.” Remove player and obstacle reactions from floor vacuums. Preserve their planned paths and scheduled cleaning and docking.
 124. “Make the path finding and walking of all the robots more efficient. They should not be walking to waypoints, stopping, rotating in place, then resuming.” Keep moving and turn through intermediate waypoints. Preserve real task stops, contact positions and docking. Include the vacuums and the [NARAE robots](91-data-centre.md).
+    “Use more natural roblox pathfinding if not already.” Evaluate and use native Roblox pathfinding for walks while maintaining the required routes and uninterrupted movement.
 
 The owner confirmed publication through item 116. Keep the level theatre rows, wall-mounted robot stations and Suite 01 window-facing carpet placement. Run the [deferred player checks](../builders/b1.md#player-checks-for-the-follow-up) in MOONLIGHT. Never change HttpEnabled or load code over HTTP.
 
