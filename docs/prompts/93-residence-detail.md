@@ -258,6 +258,7 @@ These updates govern the earlier interview answers and drawings.
 57. “don't overdo the wardrobe - it's fine” Accept the installed wardrobe lighting and stop further adjustments. The owner requested an efficiency review, including additional unions and lighting costs, and asked to close the session. Keep optimization proposals separate from this installation.
 58. “Optimize prompts, reuse planter shapes and consolidate matching floor pieces. Keep lighting unchanged.” See the [efficiency review](../reviews/93-efficiency.md), findings 2 (matching floor pieces only), 4 and 5. Never change `HttpEnabled` or load code over HTTP.
 59. “Continue locating other optimizations, and autonomously applying them if judged to be worth it.” Keep item 58’s lighting decision in force.
+60. “Start third high detail pass with extra high Astra 6.3 agents.” Continue the residence-wide scope of items 31–32 from the published items 58–59. Preserve approved layouts, lighting, wardrobe, working systems, floor consolidation and recovery journals. Use GPT-6.3 Astra with explicit Extra High for design, implementation and review. Never change `HttpEnabled` or load code over HTTP.
 
 ## Owner decisions
 
