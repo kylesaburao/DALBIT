@@ -3,7 +3,7 @@
 local Kit = require("./kit_arg").load(...)
 local Matrix = require("./screen_matrix")
 local Edge = require("../client/EdgeSlot")
-local Rail = require("../client/SettingsView")
+local Rail = require("../client/HudRailLayout")
 local Scale = require("../../services/ReplicatedStorage/DalbitShared/HudLayout")
 local Layout = require("../client/HudLayout")
 local Sheet = require("../client/MoonSheet")
@@ -58,8 +58,8 @@ for _, device in Matrix.Screens do
 		Jump = { x = jump.x, y = jump.y, w = jump.size, h = jump.size },
 		Stick = { x = safe.left, y = h - stick, w = w * D.ThumbstickWidthShare - safe.left, h = stick },
 	}
-	local screen = { w = w, h = h, safe = safe, movement = movement, scale = Scale.scale(h, D) }
-	local _, right = Rail.rail(screen, D.EdgeButtons, V.EdgeSelf, Edge.alone(D.EdgeButtons, V.EdgeSelf), V)
+	local screen = { w = w, h = h, phone = true, safe = safe, movement = movement, scale = Scale.scale(h, D) }
+	local right = Rail.panelRight(screen, D.EdgeButtons, V.EdgeSelf, Edge.alone(D.EdgeButtons, V.EdgeSelf), V)
 	for _, canBuy in { true, false } do
 		local home = Directory.home({
 			registered = {

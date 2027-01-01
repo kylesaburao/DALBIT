@@ -55,10 +55,15 @@ export type Look = { ring: Ring, icon: HudNames.State, motion: HudNames.Motion, 
 
 local EdgeDiscRules = {}
 
+-- Both the rail and the drawing use the same whole-pixel outer diameter.
+function EdgeDiscRules.diameter(pixels: number, diameter: number): number
+	return math.min(math.floor(pixels), diameter)
+end
+
 -- The drawing's UIScale cancels the ancestor scale (physical hit box
 -- divided by its local size). Cap it by the same whole pixel slot in all GUIs.
 function EdgeDiscRules.artScale(localSize: number, pixels: number, design: number, diameter: number): number
-	return math.min(math.floor(pixels), diameter) * localSize / (design * pixels)
+	return EdgeDiscRules.diameter(pixels, diameter) * localSize / (design * pixels)
 end
 
 -- A face-relative fraction moves a pill the measured physical distance to

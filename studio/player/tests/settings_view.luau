@@ -111,6 +111,7 @@ for _, device in Matrix.Screens do
 	local screen = {
 		w = w,
 		h = h,
+		phone = phone,
 		safe = Matrix.insets(device, D, Kit.MoonPanel.TopbarReference),
 		movement = movement,
 		scale = Scale.scale(h, D),
@@ -119,7 +120,8 @@ for _, device in Matrix.Screens do
 	local disc, right = SettingsView.rail(screen, D.EdgeButtons, C.EdgeSelf, shown, D)
 	assert(disc ~= nil, device.name)
 	local railRight = w - screen.safe.right - math.floor(math.max(0, D.ScreenMargin * screen.scale - screen.safe.right))
-	assert(math.round(disc.x + disc.w) == math.round(railRight), device.name .. " right inset counted once")
+	local center = railRight - math.floor(D.ButtonSize * screen.scale) / 2
+	assert(disc.x == math.ceil(center - disc.w / 2), device.name .. " right inset counted once")
 	local anchor = HudLayout.anchor()
 	local safe = screen.safe
 	local spans: { EdgeSlot.Span } = {}

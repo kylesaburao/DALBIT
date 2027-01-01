@@ -1,54 +1,99 @@
 --!strict
 -- One physical grid per HudHost batch. Owners request participation, never a
 -- position. See studio/player/tests/hud_rail_layout.luau.
+local Disc = require("./EdgeDiscRules")
 local EdgeSlot = require("./EdgeSlot")
 local HudLayout = require("./HudLayout")
 local HudRegions = require("./HudRegions")
 local Layout = {}
 
--- EdgeSlot measures from the safe GUI. Translate back to HudRegions' full screen
--- once, reserving the full rail even when a second column is present.
-function Layout.rail(
-	screen: HudLayout.PanelScreen & { scale: number },
-	order: string,
-	name: string,
-	shown: { [string]: boolean },
-	spacing: EdgeSlot.Spacing
-): (HudRegions.Rect?, number)
+type View = HudLayout.PanelScreen & { scale: number, phone: boolean? }
+type Display = EdgeSlot.Spacing & { ScreenDisc: number, ScreenCompactDisc: number, ScreenGap: number }
+
+-- EdgeSlot wraps the list above Jump. Pass device pixels so each step is
+-- one rendered disc plus the same margin even when the column fills.
+local function pixels(screen: View, display: Display): (EdgeSlot.Spacing, number)
+	local diameter = if screen.phone == true then display.ScreenCompactDisc else display.ScreenDisc
+	local scaled = display.ButtonSize * screen.scale
+	local size = Disc.diameter(scaled, diameter)
+	return {
+		ScreenMargin = display.ScreenMargin * screen.scale,
+		ButtonSize = size,
+		ButtonGap = display.ScreenGap,
+		RowGap = display.ScreenGap,
+		TargetSpacing = display.TargetSpacing,
+	},
+		math.floor((scaled - size) / 2)
+end
+
+local function bounds(screen: View): (number, number, number?)
 	local safe = screen.safe
 	local h = screen.h - safe.top - safe.bottom
 	local right = screen.w - safe.right
 	local jump = screen.movement.Jump
-	local jumpTop = if jump ~= nil then jump.y - safe.top else nil
-	local s = screen.scale
-	local slot = EdgeSlot.place(order, name, shown, h, s, spacing, jumpTop, safe.right)
-	if slot == nil then
-		return nil, 0
+	return h, right, if jump ~= nil then jump.y - safe.top else nil
+end
+
+-- Panels reserve the full scaled rail, independently of the visible hit boxes.
+function Layout.panelRight(
+	screen: View,
+	order: string,
+	name: string,
+	shown: { [string]: boolean },
+	spacing: EdgeSlot.Spacing
+): number
+	local index, count = EdgeSlot.index(order, name, shown)
+	if index == nil then
+		return 0
 	end
-	local _, count = EdgeSlot.index(order, name, shown)
-	local x, y, size = EdgeSlot.hit(slot, right, h)
-	local extent = EdgeSlot.extent(count, h, s, spacing, jumpTop, safe.right)
+	local h, right, jumpTop = bounds(screen)
+	local extent = EdgeSlot.extent(count, h, screen.scale, spacing, jumpTop, screen.safe.right)
+	return right - extent - spacing.ButtonGap * screen.scale
+end
+
+-- Keep the outer column on its centreline. Preserve fractional rises so
+-- odd pitches stay equal when translating from safe GUI to screen pixels.
+local function box(
+	screen: View,
+	order: string,
+	name: string,
+	shown: { [string]: boolean },
+	grid: EdgeSlot.Spacing,
+	padding: number
+): HudRegions.Rect?
+	local h, right, jumpTop = bounds(screen)
+	local slot = EdgeSlot.place(order, name, shown, h, 1, grid, jumpTop, screen.safe.right)
+	if slot == nil then
+		return nil
+	end
+	local size = slot.size
 	return {
-		x = x - size / 2,
-		y = safe.top + y - size / 2,
+		x = right - math.floor(slot.inset) - padding - size,
+		y = screen.safe.top + (h - size) / 2 - slot.rise,
 		w = size,
 		h = size,
-	},
-		right - extent - spacing.ButtonGap * s
+	}
+end
+
+function Layout.rail(
+	screen: View,
+	order: string,
+	name: string,
+	shown: { [string]: boolean },
+	spacing: Display
+): (HudRegions.Rect?, number)
+	return box(screen, order, name, shown, pixels(screen, spacing)),
+		Layout.panelRight(screen, order, name, shown, spacing)
 end
 
 -- A resize precedes the mounted discs' new absolute bounds. Use their fresh
 -- slots on this one solve, before the opening anchor records the new top.
-function Layout.midpoint(
-	screen: HudLayout.PanelScreen & { scale: number },
-	order: string,
-	shown: { [string]: boolean },
-	spacing: EdgeSlot.Spacing
-): number?
+function Layout.midpoint(screen: View, order: string, shown: { [string]: boolean }, spacing: Display): number?
 	local spans: { EdgeSlot.Span } = {}
+	local grid, padding = pixels(screen, spacing)
 	for _, name in string.split(order, ",") do
 		if shown[name] ~= false then
-			local slot = Layout.rail(screen, order, name, shown, spacing)
+			local slot = box(screen, order, name, shown, grid, padding)
 			if slot ~= nil then
 				table.insert(spans, { y = slot.y, h = slot.h })
 			end
@@ -69,7 +114,7 @@ end
 -- Snapshot membership independently of prior output. A hidden claim must be
 -- eligible again on the next solve, even if nothing else moved on screen.
 type Screen = HudRegions.Screen & HudLayout.PanelScreen
-type Spacing = EdgeSlot.Spacing & { EdgeButtons: string }
+type Spacing = Display & { EdgeButtons: string }
 function Layout.solve(
 	screen: Screen,
 	requests: { [string]: HudRegions.Claim },
@@ -78,6 +123,7 @@ function Layout.solve(
 	cover: unknown
 ): { [string]: HudRegions.Rect }
 	local claims = table.clone(requests)
+	local grid, padding = pixels(screen, spacing)
 	local order = spacing.EdgeButtons
 	local names = string.split(order, ",")
 	local shown: { [string]: boolean } = {}
@@ -97,13 +143,13 @@ function Layout.solve(
 	repeat
 		for _, name in names do
 			if shown[name] then
-				local box = assert(Layout.rail(screen, order, name, shown, spacing))
+				local rect = assert(box(screen, order, name, shown, grid, padding))
 				claims[name] = {
 					region = HudRegions.Region.Rail,
 					priority = claims[name].priority,
 					visible = true,
-					size = box,
-					at = box,
+					size = rect,
+					at = rect,
 				}
 			end
 		end

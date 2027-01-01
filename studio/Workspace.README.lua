@@ -3853,6 +3853,8 @@ describe the gameplay rules, server state and world displays.
 
 HudHost collects measured claims against one HudViewport snapshot.
 HudRegions places them around safe insets, chat and movement controls.
+HudRailLayout packs the visible right-edge discs with one fixed
+Kit.Display.ScreenGap between neighbours (section 29).
 EdgeSlot owns the open edge panel. A window starts near the middle of the
 rail and keeps its top as content changes. Scroll the body when it reaches
 the lower safe limit. Header navigation returns to the parent page.
@@ -6500,71 +6502,32 @@ Panel         The gear disc (an EdgeDisc: HudIcons' gear, its hover label
               settings arrive, then at rest) on the
               right edge at its place among the edge discs the player has
               (Kit.Display.EdgeButtons: first, so lowest in the column),
-              in the edge discs' form and the HUD scale, placed by
-              EdgeSlot (below). The panel (the HUD spec's panel 03, the
+              placed by HudRailLayout (below).
+              The panel (the HUD spec's panel 03, the
               shared HUD components) opens to its left: SETTINGS, three
               sliders (HudInputs.slider: drag or tap, snapping to the step,
               the readout as "80%"), a rule, then a switch row each for
               REDUCE MOTION and LEFT-HANDED (the label at the left,
               HudInputs.switch at the right); it scrolls when the screen is
               shorter than it.
-Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
-              first: Settings, Staff, DjLine, Dance, Emote, Moon, Photo,
-              Decks, Away) are all
-              placed by one module, ReplicatedStorage.DalbitPlayer.EdgeSlot,
-              which owns which discs are present too: Kit.Display.
-              EdgePresence names the ones that come and go and the
-              LocalPlayer attribute that shows each (STAFF by SkyStaff, for
-              staff; DECKS by the hall DJ panel while the player owns a
-              deck and the panel draws no DECKS button of its own; DJ LINE
-              by the server's Kit.DjLine.MusicAreaAttribute, in a music
-              area with a DJ line and off its decks, so DJ LINE and DECKS
-              never show together and at most eight discs stand); every
-              other disc, DANCE among them, is always
-              present. Each disc's client calls EdgeSlot.watch once
-              (re-placing when a presence attribute or the jump button's
-              box changes) and EdgeSlot.place with EdgeSlot.shown on every
-              rescale, every client passing the same inputs (its GUI's
-              height in screen px, the real HUD scale and, on touch, the
-              jump button's top), so all discs agree on one layout. The
-              present discs stand in rows ButtonSize + ButtonGap apart, in
-              order upward, the column centred on the edge's vertical
-              middle, so the rest close up and recentre when one goes. The
-              edge column's right edge stands flush to the device's safe
-              inset at the right where that is wider than ScreenMargin at
-              the HUD scale, else ScreenMargin in from the screen's edge
-              (EdgeSlot.margin, the rule the compact MOON panel's other
-              sides follow too; on a notch phone the discs stand flush to
-              the notch's inset, as the phone boards draw them). Every
-              disc's client passes its GUI's safe inset at the right
-              (HudViewport.safeRight). A
-              column holds the rows that stay ScreenMargin inside the
-              screen's top and its floor: ScreenMargin over the bottom,
-              and on a touch screen ScreenMargin over the top of Roblox's
-              jump button, the edge column lifted from the middle just
-              enough to stand on that floor where centred it would cross
-              it (on a landscape phone it stands on the floor).
-              The jump button's box is the LocalPlayer attribute EdgeJump
-              (Kit.Display.EdgeJumpAttribute, a Rect set locally by the
-              Sprint client from the measured JumpButton, else Roblox's
-              small-screen rule from Kit.Player's SprintJump values; nil
-              off touch). Any two discs keep Kit.Display.TargetSpacing
-              (8 device px, after the HUD scale; ui-loop metric 6) apart:
-              when the present discs don't fit one column at ButtonGap the
-              gap tightens to RowGap only where RowGap at the HUD scale
-              keeps TargetSpacing (a scale of 1 or more), and otherwise,
-              or when they don't fit at RowGap either, the edge column
-              fills and the rest continue one column further in, from its
-              top down (then up the next), each column centred on the edge
-              column's middle. With eight discs up (measured in
-              edge.luau over the ui-loop matrix): 1366 x 768, 1024 x 768,
-              1510 x 855 and 1920 x 1080 hold them in one column at
-              ButtonGap; 1280 x 600 and 1000 x 585 in two columns at
-              ButtonGap, seven on the edge and one a pitch in; a touch
-              phone (844 x 390, and 667 x 375) in three columns at
-              ButtonGap (3, 3, 2) over the jump button, the lowest disc
-              ScreenMargin over its top. With fewer discs up the gap
-              widens back to ButtonGap where they fit.
+Edge discs    HudRail mounts each control. HudHost gathers the requests,
+              checks Kit.Display.EdgePresence and the open panel's cover,
+              and gives HudRailLayout one snapshot. Only visible controls
+              take a slot, in Kit.Display.EdgeButtons order from the
+              bottom up. STAFF needs SkyStaff. DJ LINE appears in a music
+              area off the decks. DECKS appears when the player owns a
+              deck and the hall panel has no DECKS button of its own.
+              The away timer joins the list while active.
+
+              EdgeDiscRules.diameter caps ScreenDisc or ScreenCompactDisc
+              at the scaled ButtonSize. Each hit box matches that diameter.
+              HudRailLayout passes EdgeSlot the diameter and ScreenGap in
+              device pixels. The gap stays fixed when controls come and go
+              or the display changes. The column stays centred in the safe
+              area and rises as a group to clear the touch jump button.
+              Overflow continues down the next column to the left, then up
+              the next, with the same gap between columns. HudHost publishes
+              the jump box on the local player's EdgeJump attribute.
               One disc's panel is open at a time (photo mode counts as
               one): each client holds an EdgeSlot.panel, and the
               LocalPlayer attribute EdgeOpen (Kit.Display.
@@ -6600,8 +6563,8 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               (TopStackRules.hidden). Its ring pulses while the line has
               news the player hasn't seen, until the panel opens. MOON
               (section 30) and PHOTO are always present, PHOTO at the top.
-              Offline tests: studio/player/tests/edge.luau and
-              dj_panel_clear.luau.
+              Offline tests include studio/player/tests/hud_rail_layout.luau,
+              edge.luau and dj_panel_clear.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
               AudioFader, one per source) between them, the Wire re-pointed
@@ -6656,15 +6619,14 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               stays as it is (brief 36 answer 11). The disc hides while a
               panel covers the rail (EdgeCover) and while the hall DJ panel
               is open (EdgeSlot.clear; brief 61 items 155.2 and 158). On
-              touch the Sprint client publishes the jump button's box
+              touch HudHost publishes the jump button's box
               (EdgeJump, above) for the edge discs that stand over it. While
               a panel covers the rail on a phone (the DJ panel or the DJ LINE
               panel) the Humanoid's Jumping state is also off, which hides
               the jump button; the thumbstick stays.
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
               icon disc for any client: glass, a ring, a drawn icon, the
-              ring inside the disc (its outer edge ButtonSize across, as
-              the spec's 64 px disc includes its ring); lit while its panel
+              ring inside the disc's outer diameter. It lights while its panel
               is open (an accent colour for DANCE); on mouse hover at rest
               its label as a small pill RowGap left of it and a brighter
               ring (no label while lit, so it never covers the open

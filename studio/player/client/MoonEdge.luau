@@ -8,7 +8,7 @@ local Viewport = require("./HudViewport")
 local Focus = require("./HudFocus")
 local Modal = require("./HudModal")
 local Look = require("./HudLook")
-local Slots = require("./SettingsView")
+local Slots = require("./HudRailLayout")
 local EdgeSlot = require("./EdgeSlot")
 local Sheet = require("./MoonSheet")
 local View = require("./MoonSheetView")
@@ -53,9 +53,13 @@ function Edge.mount(scope: Props.Scope, options: Options): (EdgeSlot.Panel, Fram
 			options.measure(screen)
 		end
 		local shown = EdgeSlot.shown(player, presence)
-		local _, right =
-			Slots.rail(screen, order, name, if phone then EdgeSlot.alone(order, name) else shown, options.spacing)
-		return right
+		return Slots.panelRight(
+			screen,
+			order,
+			name,
+			if phone then EdgeSlot.alone(order, name) else shown,
+			options.spacing
+		)
 	end
 	local panel: Frame
 	panel, edge = View.mount(scope, {

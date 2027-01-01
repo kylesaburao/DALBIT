@@ -53,13 +53,22 @@ test("native, scaled and Settings discs share hit centres, outer diameter and fa
 	for _, device in { { 1251, 619 }, { 844, 390 }, { 1920, 1080 } } do
 		local w, h = device[1], device[2]
 		local s = Scale.scale(h, D)
-		local diameter = if EdgeSlot.phone(w, h, D.PhoneShortSide) then D.ScreenCompactDisc else D.ScreenDisc
-		local screen = { w = w, h = h, safe = { left = 0, right = 0, top = 0, bottom = 0 }, movement = {}, scale = s }
+		local phone = EdgeSlot.phone(w, h, D.PhoneShortSide)
+		local diameter = if phone then D.ScreenCompactDisc else D.ScreenDisc
+		local screen = {
+			w = w,
+			h = h,
+			phone = phone,
+			safe = { left = 0, right = 0, top = 0, bottom = 0 },
+			movement = {},
+			scale = s,
+		}
 		local shown = EdgeSlot.shown({
 			GetAttribute = function()
 				return true
 			end,
 		}, D.EdgePresence)
+		local previous: number? = nil
 		for _, name in string.split(D.EdgeButtons, ",") do
 			local slot = assert(EdgeSlot.place(D.EdgeButtons, name, shown, h, s, D, nil, nil), "disc is in the rail")
 			local native = math.floor(s * D.ButtonSize)
@@ -69,8 +78,15 @@ test("native, scaled and Settings discs share hit centres, outer diameter and fa
 			local settings = assert(SettingsView.rail(screen, D.EdgeButtons, name, shown, D), "settings geometry")
 			eq(math.round(x * w * 2), center * 2, name .. " scaled X in half pixels")
 			eq(math.round(y * h * 2), h - 2 * rise, name .. " scaled Y in half pixels")
-			eq(settings.x + settings.w / 2, center, name .. " full screen X")
-			eq(settings.y + settings.h / 2, h / 2 - rise, name .. " full screen Y")
+			local outer = math.min(native, diameter)
+			eq(settings.h, outer, name .. " hit covers the drawing")
+			if slot.column == 1 then
+				eq(settings.x, math.ceil(center - outer / 2), name .. " full screen X")
+				if previous ~= nil then
+					eq(previous - settings.y, outer + D.ScreenGap, name .. " full screen Y step")
+				end
+				previous = settings.y
+			end
 			for _, parent in { 1, s } do
 				local hit = if parent == 1 then native else EdgeSlot.inUnits(slot, s).size
 				local scale = EdgeDiscRules.artScale(hit, hit * parent, D.ScreenDisc, diameter) * parent
