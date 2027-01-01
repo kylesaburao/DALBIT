@@ -321,12 +321,13 @@ The owner said “Take these recommendations.” The accepted additions are:
 113. “Simple fix: Suite 01 push up the couch and non bed furniture up closer to the exterior window. This is a simple change - I don’t expect it to take over 5 minutes” Move the loose lounge grouping toward the exterior window. Leave the bed, bedside group and fixed elements intact.
 114. “I’m expecting the items like the table/console and plant in suite 01 to be up against the window (but of course clear of the window curtain)” Place the console and planters immediately inside the moving curtain envelope. Keep the table and lamp with their supporting furniture.
 115. “The idea is some laying down on their stomach on the carpet can be right up against the window” Bring the lounge rug edge to the window, clear of the curtains, with open space for a person to lie there.
+116. “I meant that I’m laying down on the carpet and I can put my face up against the window. Not that I’m laying down on the raw wooden floor” Keep a body-length clear space on the rug running perpendicular to the glass, head at the curtain edge.
 
 Keep established controls and avoid new screen UI. Apply items 88–94 within the relevant work above. No changes to global Lighting, Palette or Finish.
 
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–115 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–116 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
