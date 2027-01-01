@@ -1,9 +1,64 @@
 # Director handoff
 
 ## Private Residence 1, 1 January 2027
-The director holds MOONLIGHT with no test places. b1 coordinates [items 64–108](prompts/93-residence-detail.md) covering hall art and rails, privacy, sound, lightning, cleaning and the pool. Verify installed groups before release.
 
+### Director compaction, 13:54 local
 
+The active work is [Brief 93 items 64–108](prompts/93-residence-detail.md).
+All decisions are recorded. No open owner questions. The owner approved
+GitHub pushes. The director holds MOONLIGHT, the only Studio. No test
+places. The reader confirmed Edit at the installed third pass
+`254556534`, 84,720 world rows, checksum 743554432 and twelve journals.
+No new apartment installation, Play, Roblox save or publication this pass.
+Rojo 7.8.1 on 34872, Codex command 16825, auto-pull up. Verified connection
+and 2,364 mapped scripts before implementation. Only DalbitSkyMask was
+place-only. Keep the services through compaction. Recheck before use.
+
+Resume the existing team. Check active agents and native Codex threads
+first. Send DIRECTOR RESUMED to b1 and “Apartment detailing · seated views
+and independent checks” for queued reports since 13:54. Relay across
+threads using native Codex messages. No CLI or Computer Use. All implementers
+requested GPT-6.3 Astra xhigh. No dashboard agent.
+
+- b1 coordinates eight implementers in /private/tmp/dalbit93-four-*.
+  Inspect the latest `r93-four-build` (at least `e58c708a7`) and
+  [builder notes](builders/b1.md) there. Local work continues during compaction.
+  The director uses /private/tmp/dalbit93-four-director for docs.
+  GitHub holds briefs and reports only. Leave unrelated untracked work alone.
+- Integrated locally are hall reliefs, continuous rails, Tokyo clothing,
+  door sounds, markers and private doors, local ambience, lightning suppression,
+  vacuums and service fittings, enlarged five-place study, pool, primary suite,
+  Suite 02 and black sheers. Check later commits for subsequent fixes.
+  The lap pool uses Roblox Swimming and contained forces because terrain
+  cells cross the liner. Hot tubs excluded. Keep all existing journal identities.
+- Check remaining integration by owner. Doors and OLED cover robotic
+  attendants, controls and shared motion. Ambience covers grouped sheers.
+  Hall handles lift arrival and seasonal visibility. Privacy handles the
+  solid salon wall and lamp clearance. Cleaning covers pool edge effects.
+  Weather covers seated controls and rear cinema sightlines. Pool handles
+  game-wide desktop walk-on seating, including VIP holds. Preserve mobile.
+  The baseline reader has Edit-only seating and host surveys to relay.
+- The additional apartment thread owns 99–102 in shoes, night, garden and
+  listening worktrees, plus independent item 104 and art and curtain reviews.
+  Relay night host measurements from baseline. Collect hashes for b1,
+  integrate adjustments for seats and controls and check /private/tmp/r93-view-*.md.
+  The separate “NARAE data centre · distance LOD and performance investigation”
+  thread is read-only research. Collect findings independently of apartment delivery.
+- [Runtime review](reviews/93-apartment-runtime.md) and [installation
+  review](reviews/93-apartment-install.md) reproduced and cleared the Fern
+  ambience and journal retry issues offline. They do not certify later work.
+  Check remaining runtime, staged swaps, live evidence and any reported defects.
+- b1 prepares the combined candidate from current main. Director owns
+  landing via tools/land.sh after the folder and project checks, Rojo
+  size verification and release to b1 for one focused writer. No full
+  apartment rebuild. Compare all staged changes since `254556534` and
+  verify each journal and forecast. Notify the owner when Edit checks
+  finish, leave camera alone and await explicit save confirmation before
+  fresh Play under item 63. Stop Play and verify Edit. Only the owner
+  saves or publishes. Preserve README update per session close at the
+  actual end of development (memorial `254556534`).
+
+### Installed work before this pass
 Items 60–61 start from the published floor revision below. The director
 holds MOONLIGHT. The residence builder coordinates the third detail pass
 and pickup removal. Keep fixed equipment controls, the wardrobe and all
@@ -23,8 +78,6 @@ Do not reapply the installation or move the residence as a whole.
 The owner accepted the wardrobe appearance under item 57. Leave the lights
 and casework as installed. The pool tint remains uneven from some angles.
 
-The director owns the only Studio connection. Rojo 7.8.1 on 34872, command
-session 82511. Confirm status before reuse. No test places. Keep HTTP off.
 Do not call the monument recovery module. The owner reported publication of items 58–59
 after its Play run stopped. No published server was tested.
 Use GPT-6.3 Astra Extra High for all Brief 93 implementation and review agents.

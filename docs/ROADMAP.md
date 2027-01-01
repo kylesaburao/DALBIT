@@ -1,8 +1,10 @@
 # Roadmap
 
 ## Brief 93, Private Residence 1
-The director holds MOONLIGHT with no test places. b1 coordinates [items 64–108](prompts/93-residence-detail.md) covering hall art and rails, privacy, sound, lightning, cleaning and the pool. Verify installed groups before release.
-
+[Items 64–108](prompts/93-residence-detail.md) are in offline development.
+The [director handoff](DIRECTOR-HANDOFF.md) tracks installation and review.
+The new work includes the upper library, pool, hall, bedrooms, curtains,
+sound, service robots and game-wide desktop walk-on seating.
 
 Items 60–61 cover the third residence detail pass and removal of apartment
 pickups. [Brief 88 item 15](prompts/88-hud.md) keeps a fixed margin between
