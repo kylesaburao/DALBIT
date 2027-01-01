@@ -21,6 +21,7 @@ local MAX_SCALE = 3 -- bound each render axis to a pane and one pane of overscan
 local HEAD = Kit.Food.Hand.Head
 local NAME = table.freeze({ GUI = "Reflection", Body = "Dressing", Room = "Room" })
 local LEFT, RIGHT = "Left", "Right"
+local ENGINE_PREFIX = "RBX"
 local PROP = table.freeze({ Transparency = "Transparency", Enabled = "Enabled" })
 local Mirror = {}
 
@@ -91,6 +92,19 @@ local function candidate(g: Glass, head: Vector3, camera: Camera): number?
 		else nil
 end
 
+-- Engine attributes such as avatar refinement data are readable on a clone
+-- but only CoreScripts may change them. Remove gameplay state before parenting.
+local function strip(item: Instance)
+	for _, tag in item:GetTags() do
+		item:RemoveTag(tag)
+	end
+	for key in item:GetAttributes() do
+		if string.sub(key, 1, #ENGINE_PREFIX) ~= ENGINE_PREFIX then
+			item:SetAttribute(key, nil)
+		end
+	end
+end
+
 -- Keep the actual CSG surface. Strip interaction state while still
 -- unparented so a reflected fitting cannot register as a live control.
 local function fitting(part: BasePart): BasePart?
@@ -104,12 +118,7 @@ local function fitting(part: BasePart): BasePart?
 	elseif part:IsA("UnionOperation") and part.Archivable then
 		local proxy = part:Clone()
 		proxy:ClearAllChildren()
-		for _, tag in proxy:GetTags() do
-			proxy:RemoveTag(tag)
-		end
-		for key in proxy:GetAttributes() do
-			proxy:SetAttribute(key, nil)
-		end
+		strip(proxy)
 		return proxy
 	end
 	return nil
@@ -243,15 +252,6 @@ local function visual(body: Model, item: Instance): boolean
 		or item:IsA("Vector3Value")
 		or item:IsA("Accessory")
 		or item:IsA("Folder")
-end
-
-local function strip(item: Instance)
-	for _, tag in item:GetTags() do
-		item:RemoveTag(tag)
-	end
-	for key in item:GetAttributes() do
-		item:SetAttribute(key, nil)
-	end
 end
 
 local function prepare(body: Model, root: BasePart)

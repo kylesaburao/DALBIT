@@ -104,6 +104,22 @@ glass.FindFirstAncestor = function()
 	return root
 end
 glass:SetAttribute(N.Attr.Face, axes.front)
+-- Model the client permission boundary on copied rig and scenery instances.
+local REFINEMENT, OTHER = "RBXRefinementScale", "RBXOtherEngineData"
+local function protectedCopy(copy: any)
+	copy:SetAttribute(REFINEMENT, 1)
+	copy:SetAttribute(OTHER, true)
+	copy:SetAttribute(N.Attr.Active, true)
+	local set = copy.SetAttribute
+	rawset(copy, "SetAttribute", function(self, key, value)
+		assert(key ~= REFINEMENT and key ~= OTHER, "CoreScript permission required")
+		set(self, key, value)
+	end)
+end
+local function checkCopy(copy: any)
+	assert(copy:GetAttribute(REFINEMENT) == 1 and copy:GetAttribute(OTHER) == true, "engine data retained")
+	assert(copy:GetAttribute(N.Attr.Active) == nil and #copy:GetTags() == 0, "gameplay state removed")
+end
 local avatar = Mock.new("Model")
 avatar.ChildAdded, avatar.ChildRemoved = signal(), signal()
 avatar.Archivable = false
@@ -115,6 +131,7 @@ avatar.Clone = function()
 		map[item] = Mock.new(item.ClassName)
 	end
 	for item, copy in map do
+		protectedCopy(copy)
 		copy.Name, copy.Parent = item.Name, map[item.Parent]
 		for _, key in { "Size", "CFrame", "LocalTransparencyModifier", "Transparency", "Value", "Enabled", "Transform" } do
 			if item[key] ~= nil then
@@ -159,7 +176,7 @@ local function cushion(x: number, z: number)
 			assign(self, key, value)
 		end
 		setmetatable(copy, meta)
-		copy:SetAttribute(N.Attr.Active, true)
+		protectedCopy(copy)
 		copy:AddTag(N.Tag.Device)
 		Mock.new("Attachment").Parent = copy
 		copy.ClearAllChildren = function(self)
@@ -191,10 +208,8 @@ local function solids()
 	local seen = {}
 	for _, part in world:GetChildren() do
 		if part:IsA("UnionOperation") then
-			assert(
-				#part:GetChildren() == 0 and #part:GetTags() == 0 and next(part:GetAttributes()) == nil,
-				"clean proxy"
-			)
+			checkCopy(part)
+			assert(#part:GetChildren() == 0, "clean proxy")
 			assert(part.Anchored and part.Position.Z > 0, "reflected into glass")
 			table.insert(seen, part)
 		end
@@ -343,6 +358,8 @@ local function checkPane(w: number, h: number, yaw: number)
 	assert(#room == 1, "on-axis fitting sampled once")
 	local body = world:FindFirstChild("Dressing")
 	local image = body:FindFirstChild(head.Name)
+	checkCopy(body)
+	checkCopy(image)
 	local decal = image:FindFirstChild("Decal")
 	assert(image.LocalTransparencyModifier == 0 and decal.LocalTransparencyModifier == 0, "first-person face")
 	assert(not avatar.Archivable and head.LocalTransparencyModifier == 1, "local avatar unchanged")
