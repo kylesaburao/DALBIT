@@ -13,6 +13,20 @@ local function settled(s: Door.State, now: number, target: number)
 	assert(not moving and fraction == target, `expected settled {target} at {now}, got {fraction}`)
 end
 
+local function stroke(s: Door.State, start: number, from: number)
+	local duration = Door.Open * (1 - from)
+	for _, part in { 0, 0.25, 0.5, 0.75 } do
+		local now = start + part * duration
+		Door.step(s, now, 0)
+		local fraction, moving = Door.pose(s, now)
+		assert(
+			moving and math.abs(fraction - (from + part * (1 - from))) < 1e-8,
+			"linear opening through immediate contact"
+		)
+	end
+	settled(s, start + duration, 1)
+end
+
 local function crossing(side: number, pace: number, slope: number, offset: number)
 	local s = Door.new()
 	local normal = pace / math.sqrt(1 + slope ^ 2)
@@ -37,6 +51,22 @@ for _, side in { -1, 1 } do
 	local walking = crossing(side, walk, 0, 0)
 	assert(crossing(side, run, 0, halfWidth - body) > walking, "sprint needs more lead")
 	crossing(side, run, side / 2, 0)
+	for _, slope in { -2, -0.5, 0, 0.5, 2 } do
+		local normal = run / math.sqrt(1 + slope ^ 2)
+		local door = Door.new()
+		local angle = Door.approach(
+			halfWidth,
+			halfHeight,
+			-slope * Door.Depth / 2,
+			0,
+			side * Door.Depth / 2,
+			slope * normal,
+			-side * normal
+		)
+		assert(angle ~= nil and angle < Door.Open, "short diagonal approach")
+		Door.step(door, 0, angle)
+		stroke(door, 0, 0)
+	end
 	local fixture = side * (Door.Depth / 2 + 1)
 	assert(Door.approach(halfWidth, halfHeight, 0, 0, fixture, 0, 0) == nil, "stationary fixture")
 	assert(Door.approach(halfWidth, halfHeight, 0, 0, fixture, run, 0) == nil, "along the corridor")
@@ -50,7 +80,7 @@ local s, other = Door.new(), Door.new()
 local throat = Door.approach(halfWidth, halfHeight, 0, 0, 0, 0, 0)
 assert(throat == 0, "door streaming in on an occupant")
 Door.step(s, 0, throat)
-settled(s, 0, 1)
+stroke(s, 0, 0)
 settled(other, 0, 0)
 
 -- A second occupant remains after the first has cleared. A pause just
@@ -61,15 +91,15 @@ local closing = second + Door.Hold
 Door.step(s, closing - Door.Scan, nil)
 settled(s, closing - Door.Scan, 1)
 Door.step(s, closing, nil)
-local reverse = closing + Door.Close / 2
+local reverse = closing + Door.Close / 4
 local before, moving = Door.pose(s, reverse)
-assert(moving and before > 0 and before < 1, "door did not close after the last occupant left")
+assert(moving and math.abs(before - 0.75) < 1e-8, "door did not close after the last occupant left")
 local turn = Door.approach(halfWidth, halfHeight, 0, 0, Door.Depth / 2, 0, -run)
 assert(turn ~= nil and turn > 0, "near sprint")
 Door.step(s, reverse, turn)
 assert(Door.pose(s, reverse) == before, "jump on reversal")
-settled(s, reverse + (Door.Depth / 2 - body) / run, 1)
-local clear = reverse + Door.Hold
+stroke(s, reverse, before)
+local clear = reverse + Door.Open + Door.Hold
 Door.step(s, clear, nil)
 settled(s, clear + Door.Close, 0)
 print("PASS residence door occupied arrival, overlapping holds, independent doors, reversal and full return")

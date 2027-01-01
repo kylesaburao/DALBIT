@@ -67,27 +67,26 @@ local function phase(state: State, now: number): number
 	return state.from + (state.target - state.from) * ((now - state.start) / (state.finish - state.start))
 end
 
--- A reversal continues at the current phase. Shorten an opening only
--- when a turn, acceleration or late stream would put the body there first.
+-- Contact starts or holds the stroke. A reversal covers just the remaining
+-- travel at the same rate, even for a player already inside the opening.
 function Door.step(state: State, now: number, contact: number?)
 	if contact ~= nil then
 		state.holdUntil = now + Door.Hold
 	end
 	local target = if now < state.holdUntil then 1 else 0
-	if target == state.target and (contact == nil or now + contact >= state.finish) then
+	if target == state.target then
 		return
 	end
 	local from = phase(state, now)
 	local duration = if target == 1 then (1 - from) * Door.Open else from * Door.Close
 	state.from = from
 	state.start = now
-	state.finish = now + (if contact == nil then duration else math.min(duration, contact))
+	state.finish = now + duration
 	state.target = target
 end
 
 function Door.pose(state: State, now: number): (number, boolean)
-	local f = phase(state, now)
-	return f * f * (3 - 2 * f), now < state.finish
+	return phase(state, now), now < state.finish
 end
 
 return table.freeze(Door)
