@@ -100,6 +100,32 @@ local function tagged(parent: Instance, key: string, action: string?): number
 	return n
 end
 
+local function checkChiller(m: Instance)
+	local door = unique(m, "ChillerDoor")
+	local key, leaf, fixed = part(door, "Pull"), part(door, "Leaf"), part(m, "Glass")
+	local link = assert(key:FindFirstChild(ref.Target), "chiller pull target")
+	assert(link:IsA("ObjectValue") and link.Value == door, "pull travels with the leaf")
+	local stroke = key.CFrame:VectorToWorldSpace(key:GetAttribute(attr.Travel) :: Vector3)
+	local travel = leaf.CFrame:VectorToObjectSpace(stroke)
+	near(travel.Y, 0)
+	near(travel.Z, 0)
+	local function localCentre(p: BasePart): Vector3
+		return leaf.CFrame:PointToObjectSpace(p.Position)
+	end
+	local pane = localCentre(fixed)
+	near(travel.X, pane.X)
+	assert(pane.Z > (fixed.Size.Z + leaf.Size.Z) / 2, "fixed pane clears sliding leaf")
+	assert(localCentre(key).Z + key.Size.Z / 2 <= -leaf.Size.Z / 2 + Kit.Detail.JOINT_TOL, "pull on outside")
+	local checked = false
+	for _, p in m:GetChildren() do
+		if p:IsA("BasePart") and p.Name == "Tray" and math.abs(localCentre(p).Y) < leaf.Size.Y / 2 then
+			assert(localCentre(p).Z - p.Size.Z / 2 > pane.Z + fixed.Size.Z / 2, "shelf behind both tracks")
+			checked = true
+		end
+	end
+	assert(checked, "chiller middle shelf")
+end
+
 local function checkGym()
 	local gym = unique(root, room.Gym)
 	local weights = unique(gym, "FreeWeights")
@@ -125,7 +151,8 @@ local function checkGym()
 	end
 	assert(part(weights, "PressPad"):GetAttribute(attr.Kind) == Names.Pose.Lie, "press along pad axis")
 	assert(count(gym, "Mat") == 2, "parallel stretching space")
-	for _, key in { "Treadmill", "Rower", "Cycle", "CableCrossover", "Pilates", "TowelChiller" } do
+	checkChiller(unique(gym, "TowelChiller"))
+	for _, key in { "Treadmill", "Rower", "Cycle", "CableCrossover", "Pilates" } do
 		unique(gym, key)
 	end
 end

@@ -203,13 +203,16 @@ local function chiller(parent: Instance, u: number, v: number, h: number)
 	local m = N.model(parent, "TowelChiller")
 	local t = Fit.at(m, u, v, 90)
 	local p = t.panel
-	p("Back", 0, -0.26, 0.98, 0.02, h, h + 0.56, P.Stainless)
+	local back, front, fixed, thickness = -0.25, 0.27, 0.227, 0.02
+	p("Back", 0, back - thickness / 2, 0.98, thickness, h, h + 0.56, P.Stainless)
 	for _, side in W.sides do
-		p("Cheek", side * 0.48, 0.01, 0.02, 0.52, h, h + 0.56, P.Stainless)
+		p("Cheek", side * 0.48, (back + front) / 2, thickness, front - back, h, h + 0.56, P.Stainless)
 	end
 	for i = 0, 2 do
 		local z = h + i * 0.265
-		p("Tray", 0, 0.01, 0.94, 0.52, z, z + 0.03, P.Stainless)
+		-- The end caps carry the tracks. Keep the shelf behind both panes.
+		local edge = if i == 1 then fixed - thickness else front
+		p("Tray", 0, (back + edge) / 2, 0.94, edge - back, z, z + 0.03, P.Stainless)
 		if i < 2 then
 			for _, side in W.sides do
 				local a, b = t.point(0.228 * side, 0)
@@ -217,10 +220,10 @@ local function chiller(parent: Instance, u: number, v: number, h: number)
 			end
 		end
 	end
-	p("Glass", 0.235, 0.227, 0.46, 0.02, h + 0.03, h + 0.53, P.Glass, TRIM)
+	p("Glass", 0.235, fixed, 0.46, thickness, h + 0.03, h + 0.53, P.Glass, TRIM)
 	local door = N.model(m, "ChillerDoor")
 	local sliding = Fit.at(door, u, v, 90)
-	sliding.panel("Leaf", -0.235, 0.26, 0.46, 0.02, h + 0.03, h + 0.53, P.EclipseGlass, TRIM)
+	sliding.panel("Leaf", -0.235, front - thickness / 2, 0.46, thickness, h + 0.03, h + 0.53, P.EclipseGlass, TRIM)
 	local key = sliding.panel("Pull", -0.42, 0.296, 0.053, 0.052, h + 0.18, h + 0.36, P.Brass, TRIM)
 	R.slide(key, door, R.Slide.Cabinet, t.move(0.47, 0))
 	p("Indicator", 0.34, 0.278, 0.12, 0.016, h + 0.539, h + 0.551, P.Glow, TRIM)
