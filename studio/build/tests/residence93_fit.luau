@@ -195,7 +195,7 @@ local function clear(scene: Scene, label: string, volume: Volume, solidOnly: boo
 	nearby(scene, volume.u - x, volume.v - y, volume.u + x, volume.v + y, function(b)
 		if
 			b.p:IsDescendantOf(scene.doors)
-			or (ignore and b.p:IsDescendantOf(ignore))
+			or (ignore and (b.p == ignore or b.p:IsDescendantOf(ignore)))
 			or (solidOnly and not b.p.CanCollide and not b.moving and not b.p:IsA("Seat"))
 		then
 			return
@@ -1231,6 +1231,12 @@ local function run(root: Folder, N: Native, rugTop: number)
 	end
 	assert(#scene.seats > 0, "no physical seats")
 	cabinets(scene)
+	require("./residence93_sheers").contacts(fit, N, function(item, sweep)
+		if item:IsA("BasePart") then
+			sweep = measured(scene, item)
+		end
+		clear(scene, item:GetFullName(), assert(sweep, "missing curtain envelope"), false, item)
+	end)
 	occupants(scene)
 	dressing(scene)
 	lounge(scene)
