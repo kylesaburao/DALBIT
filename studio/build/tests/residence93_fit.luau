@@ -22,7 +22,7 @@ type Volume = {
 	hi: number,
 	round: boolean,
 }
-type Box = Volume & { p: BasePart }
+type Box = Volume & { p: BasePart, moving: boolean? }
 type Row = { [number]: { Box } }
 type Scene = {
 	N: Native,
@@ -188,7 +188,10 @@ end
 local function clear(scene: Scene, label: string, volume: Volume, solidOnly: boolean?)
 	local x, y = span(volume, 1, 0), span(volume, 0, 1)
 	nearby(scene, volume.u - x, volume.v - y, volume.u + x, volume.v + y, function(b)
-		if b.p:IsDescendantOf(scene.doors) or (solidOnly and not b.p.CanCollide) then
+		if
+			b.p:IsDescendantOf(scene.doors)
+			or (solidOnly and not b.p.CanCollide and not b.moving and not b.p:IsA("Seat"))
+		then
 			return
 		end
 		if crosses(volume, b, scene.tol) then
@@ -423,20 +426,35 @@ local function occupants(scene: Scene)
 	local kit, scale = scene.N.Kit, scene.N.MetresPerStud
 	local rig = kit.Profile.Display.Rig
 	local torso, head = rig.UpperTorso * scale, rig.Head * scale
+	local thigh = rig.LeftUpperLeg * scale
 	local high = (kit.Plan.AVATAR_H - kit.ClubLife.StrideHipHeight) * scale
 	for _, seat in scene.seats do
 		local label = describe(seat)
-		local function body(lo: number, hi: number, size: Vector3)
+		local function body(lo: number, hi: number, size: Vector3): Box
 			local volume = table.clone(seat)
 			volume.lo, volume.hi = seat.hi + lo, seat.hi + hi
 			volume.w, volume.d = size.X / 2, size.Z / 2
 			clear(scene, label, volume, true)
-			add(scene, volume)
+			return volume
 		end
-		body(0, high - head.Y, torso)
-		body(high - head.Y, high, head)
+		local trunk = body(0, high - head.Y, torso)
+		local skull = body(high - head.Y, high, head)
+		-- Flat seats project both upper legs forward. Lounging and sleeping
+		-- pads use the bent or extended poses in Residence93Pose.
+		local pose = seat.p:GetAttribute(Names.Attr.Kind)
+		if pose == Names.Pose.Sit or pose == Names.Pose.WC or pose == nil then
+			local legs = table.clone(seat)
+			legs.w, legs.d = thigh.X, thigh.Y / 2
+			legs.lo, legs.hi = seat.hi, seat.hi + thigh.Z
+			legs.u -= seat.s * legs.d
+			legs.v += seat.c * legs.d
+			clear(scene, label, legs, true)
+			add(scene, legs)
+		end
+		add(scene, trunk)
+		add(scene, skull)
 	end
-	print(#scene.seats, "occupied seats against simultaneous torsos, heads and solid fittings")
+	print(#scene.seats, "occupied seats with simultaneous torsos, heads and seated thigh clearance")
 end
 
 -- Read the dry face of the fitted screen and the room-side ends of each
@@ -612,6 +630,71 @@ local function privacy(scene: Scene)
 	print("privacy: four shared washrooms, mirrors and both open bar entrances")
 end
 
+-- Convert the rigid strokes back from button space, as the server does.
+-- Include the closed face. Retain each stroke in the index for the next
+-- moving drawer and for the route, seat and pier checks.
+local function travel(scene: Scene, button: BasePart)
+	local ref = child(button, Names.Ref.Target)
+	assert(ref:IsA("ObjectValue") and ref.Value, button:GetFullName())
+	local target = ref.Value
+	local delta = button:GetAttribute(Names.Attr.Travel) :: Vector3
+	local move = scene.origin:VectorToObjectSpace(button.CFrame:VectorToWorldSpace(delta)) * scene.N.MetresPerStud
+	local du, dv = move.X, -move.Z
+	local distance = math.sqrt(du ^ 2 + dv ^ 2)
+	assert(distance > 0 and math.abs(move.Y) < scene.tol, button:GetFullName())
+	local c, s = du / distance, dv / distance
+	local pieces = target:GetDescendants()
+	if target:IsA("BasePart") then
+		table.insert(pieces, target)
+	end
+	for _, p in pieces do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		local b = measured(scene, p)
+		local sweep: Box = {
+			p = p,
+			u = b.u + du / 2,
+			v = b.v + dv / 2,
+			c = c,
+			s = s,
+			w = span(b, c, s) + distance / 2,
+			d = span(b, -s, c),
+			lo = b.lo,
+			hi = b.hi,
+			round = false,
+			moving = true,
+		}
+		local x, y = span(sweep, 1, 0), span(sweep, 0, 1)
+		nearby(scene, sweep.u - x, sweep.v - y, sweep.u + x, sweep.v + y, function(other)
+			if other.p == target or other.p:IsDescendantOf(target) then
+				return
+			end
+			if crosses(sweep, other, scene.tol) then
+				table.insert(scene.failures, "sweep " .. describe(sweep) .. " enters " .. describe(other))
+			end
+		end)
+		add(scene, sweep)
+	end
+end
+
+local function cabinets(scene: Scene)
+	local count = 0
+	local slide = Names.Slide
+	for _, p in scene.fit:GetDescendants() do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		local kind = p:GetAttribute(Names.Attr.Kind)
+		if kind == slide.Drawer or kind == slide.Cabinet or kind == slide.Wardrobe or kind == slide.ShowerDoor then
+			travel(scene, p)
+			count += 1
+		end
+	end
+	assert(count > 0, "no cabinet controls")
+	print(count, "cabinet, wardrobe, drawer and shower door strokes")
+end
+
 local function run(root: Folder, N: Native, rugTop: number)
 	local fit = assert(root:FindFirstChild("Fitout"))
 	local frame = assert(root:FindFirstChild("Frame"))
@@ -641,6 +724,7 @@ local function run(root: Folder, N: Native, rugTop: number)
 		end
 	end
 	assert(#scene.seats > 0, "no physical seats")
+	cabinets(scene)
 	occupants(scene)
 	ring(scene)
 	piers(scene)
