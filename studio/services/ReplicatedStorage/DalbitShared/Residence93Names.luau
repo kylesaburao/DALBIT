@@ -76,6 +76,8 @@ local Names = {
 		Karaoke = "Karaoke",
 		Listening = "Listening",
 		Bar = "Bar",
+		BottleWash = "BottleWash",
+		ApronLight = "ApronLight",
 		Piano = "Piano",
 		Wagashi = "Wagashi",
 		Records = "Records",
@@ -179,6 +181,8 @@ local function initial(room: string): string
 			room == Names.Room.Listening
 			or room == Names.Room.Cinema
 			or room == Names.Room.Bar
+			or room == Names.Room.BottleWash
+			or room == Names.Room.ApronLight
 			or room == Names.Room.Spa
 			or room == Names.Room.Primary
 		then SCENE.Evening
