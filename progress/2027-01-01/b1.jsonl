@@ -157,3 +157,4 @@
 {"id":"b1:315","writer":"b1","seq":315,"t":"2027-01-01T20:41:48.937Z","task":"b1:brief93four","kind":"step","stage":"Integrating furniture, study, pool, staff and user additions 88–95","n":4,"total":5}
 {"id":"b1:316","writer":"b1","seq":316,"t":"2027-01-01T21:09:07.260Z","task":"b1:brief93four","kind":"step","stage":"Checking final sightlines, activity and install recovery for the release","n":5,"total":5}
 {"id":"b1:317","writer":"b1","seq":317,"t":"2027-01-01T21:10:05.919Z","task":"b1:brief93four","kind":"done","result":"pass","sha":"3910f2cb8"}
+{"id":"b1:318","writer":"b1","seq":318,"t":"2027-01-01T21:10:40.524Z","task":"b1:robotclearance","kind":"start","owner":"b1","title":"Stop a streamed tool before contact","expect_s":480,"cwd":"/private/tmp/dalbit93-four-build","branch":"r93-four-build","host_pid":40062}
