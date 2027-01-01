@@ -9875,6 +9875,9 @@ East        Hall storage, laundry and prep rooms serve the household.
             The oak wall separates the conservatory from the salon.
             Use the free end to pass between them. Keep the dining
             doors separate. East also fits the library and both studios.
+            The west walls of Studio A and the suite snug share one
+            finished plane. Keep the 1.8 m cross-passage clear and the
+            paper cabinet inside Studio A against the west wall.
             SkyGarden frames the pond from above. The skyline viewing
             ledge stays clear of the upper bridge.
             Freestanding timber screens separate the library from the
@@ -9912,10 +9915,15 @@ Wellness    The gym and bathing court share the same translucent tint
 Cleaning    ResidenceVacuumClient runs one local machine on each of
             four stretches of the ring. The vacuums follow their routes
             without stopping or steering around players or obstacles.
-            They have no collision.
+            They have no collision. They turn into each lane while
+            moving and reverse along the approach to dock.
             ResidenceService shares the work cycle and quiet interval
             with the three attendants. The pond, plant and dusting
-            rounds use the data centre's robot design. Attendants
+            rounds use the data centre's robot design. On the server
+            ResidenceRobotRoutes requests paths from PathfindingService
+            and shares the checked routes through ResidenceRobotPaths.
+            ResidenceRobotClient carries each walk through intermediate
+            points, stopping for actual tasks and docking. Attendants
             pass through players without pausing or changing course.
             Keep all three cupboard backs and four vacuum
             charging bases flush with the permanent walls. Leave

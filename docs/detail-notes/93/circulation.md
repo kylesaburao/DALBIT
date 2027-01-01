@@ -53,7 +53,8 @@ and from each crossing.
 - **North.** Library stair and upper stacks if feasible. Keep the open hall
   and low stacks at ground level regardless. A tea setting west of the axis
   at U −10…−5, V 26.5…29.2 gives the library a threshold. Studio A uses
-  U −37…−18.5, V 27…32. Stay out of the passage behind it. Studio B uses
+  U −36.5…−18.5, V 27…32. Its west wall aligns with the suite snug
+  across the 1.8 m clear passage. Studio B uses
   U 18.5…30, V 27…44.4. The straight wall clears C4 by 1.955 m after lining.
   The primary study has its own entrance at (33,27).
   The paired 2 m studio doors face the ring at U −24 and 23, V 27. Both
