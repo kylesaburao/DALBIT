@@ -55,7 +55,7 @@ function Rules.label(state: Room, action: N.Control): string
 	if action == C.Brightness then
 		return if state.manual == nil then "BRIGHTNESS" else `BRIGHTNESS {math.round(state.manual * 100)}%`
 	end
-	return (if action == C.Central then "ALL " else "SCENE ") .. state.scene
+	return if action == C.Central then "ALL " .. state.scene else state.scene
 end
 
 -- Sun elevation is a normalised sine. Reduce the fill in daylight in

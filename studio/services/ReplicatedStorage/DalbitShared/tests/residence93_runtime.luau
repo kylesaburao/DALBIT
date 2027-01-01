@@ -28,6 +28,9 @@ local seen: { [string]: boolean } = {}
 for _ = 1, 4 do
 	R.control(suite, C.Scene)
 	assert(suite.manual == nil and not seen[suite.scene], "scene cycle")
+	assert(R.label(suite, C.Scene) == suite.scene, "show local preset only")
+	assert(R.label(suite, C.Central) == "ALL " .. suite.scene, "preserve whole-home label")
+	assert(R.label(suite, C.Brightness) == "BRIGHTNESS", "brightness remains independent")
 	seen[suite.scene] = true
 end
 assert(first == suite.scene and level(suite, 1) < level(suite, -1), "return to automatic light")
