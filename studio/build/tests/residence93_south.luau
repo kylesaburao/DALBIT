@@ -4,7 +4,7 @@ local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, reliefSrc, fur
 	...
 local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
-local Form = require("./residence_form_fixture").load(formSrc, N)
+local Form, operations = require("./residence_form_fixture").load(formSrc, N)
 local Names = require("../Build/Residence93Names")
 local deps = {
 	ResidenceNative = N,
@@ -39,12 +39,15 @@ deps.Residence93South.build(root)
 -- Count actual instances after constructing every owner from scratch.
 for _, room in root:GetChildren() do
 	local groups: { [string]: number } = {}
-	local parts, lights, seats, actions = 0, 0, 0, 0
+	local parts, lights, seats, actions, solids = 0, 0, 0, 0, 0
 	for _, item in room:GetDescendants() do
 		if item:IsA("Model") then
 			groups[item.Name] = (groups[item.Name] or 0) + 1
 		elseif item:IsA("BasePart") then
 			parts += 1
+			if item:IsA("UnionOperation") then
+				solids += 1
+			end
 			if item:IsA("Seat") then
 				seats += 1
 			end
@@ -60,7 +63,7 @@ for _, room in root:GetChildren() do
 		table.insert(list, family .. "=" .. n)
 	end
 	table.sort(list)
-	print(room.Name, parts, lights, seats, actions, table.concat(list, " "))
+	print(room.Name, parts, lights, seats, actions, solids, "CSG", table.concat(list, " "))
 end
 local T, A = Names.Tag, Names.Attr
 local function count(model: Instance, name: string): number
@@ -166,6 +169,97 @@ local piano = seating(rooms.Piano, 5)
 local tasting = seating(rooms.Wagashi, 6)
 local quiet = seating(rooms.Alcove, 12)
 local powder = seating(rooms.WC3, 1)
+-- Cover the actual fitted pieces, not a sample built in isolation.
+-- The operation log checks the custom cuts that ordinary OBB tests
+-- cannot distinguish from the original stock.
+local function profiles()
+	local deck = { "JogWheel", "ScopeBezel", "Faceplate", "Slider", "TrackGuide" }
+	local required: { [string]: { string } } = {
+		ConcertGrand = { "BentRim", "Lid", "Soundboard", "Underside" },
+		Canopy = { "Coffer", "CurvedLining", "BowedEdge", "Silk" },
+		CounterChair = { "Back", "Piped", "SeatWelt" },
+		StoneCounter = { "Centre", "StoneInlay", "Return", "Bucket" },
+		Spirits = { "Decanter", "BronzeBack", "SmokedPanel" },
+		WashBasin = { "Porcelain", "RolledRim" },
+		Sofa = { "SilkCushion", "Crown", "Bolster" },
+		Chair = { "Cushion", "Crown" },
+		Bench = { "Crown" },
+		Planter = { "Glaze" },
+		Lantern = { "Shade", "BrassBezel" },
+		Drum = { "Ring" },
+		LacquerTable = { "Centre", "Foot" },
+		Sideboard = { "Counter", "BackBead" },
+		Pullout = { "Face", "Grip", "RaisedBead" },
+		SlidingFront = { "RecessedPull", "Panel" },
+		Recliner = { "DrinksWell", "ArmPad", "Shell", "Leather", "Footrest", "HeadRoll" },
+		Projection = { "Pelmet", "SwitchBead", "Speaker" },
+		KaraokeDisplay = { "Bezel", "Soundbar", "Edge" },
+		AcousticLining = { "Baffle", "AcousticTextile" },
+		Crescent = { "Crown", "Pad", "Spine", "Lumbar" },
+		RecordIsland = { "Carcass", "BackInlay" },
+		Swivel = { "Channel", "Welt", "Lumbar" },
+		WaveChaise = { "Upholstery", "FloatingFoot" },
+		Floorstander = { "CurvedFlank", "Rim", "Band", "Enclosure" },
+		TimberDiffusers = { "SpeakerTrim", "Suspension" },
+		OffsetReturn = { "Duct", "Rebate" },
+		DeckA = deck,
+		DeckB = deck,
+		Mixer = { "Faceplate", "ProtectiveEdge" },
+		Amplifier = { "VentBay", "PerforatedGrille", "GaugeBead" },
+		Turntable = { "Groove", "ToneBearing", "SuspendedBase" },
+		Headphones = { "Band", "Yoke", "HeadPad" },
+		ListeningDesk = { "Walnut", "ServiceDoor" },
+	}
+	local seen: { [string]: number } = {}
+	for _, item in root:GetDescendants() do
+		if item:IsA("Model") and required[item.Name] then
+			seen[item.Name] = (seen[item.Name] or 0) + 1
+			for _, label in required[item.Name] do
+				local shape = named(item, label)
+				assert(shape:IsA("UnionOperation"), shape:GetFullName())
+			end
+		end
+	end
+	for family in required do
+		assert(seen[family], family)
+	end
+	assert(
+		seen.Recliner == 8
+			and seen.Pullout == 47
+			and seen.Sideboard == 7
+			and seen.Crescent == 3
+			and seen.CounterChair == 4,
+		"installed groups"
+	)
+	local slots, lines = 0, 0
+	for _, op in operations do
+		local solid = op.output
+		if not solid:IsDescendantOf(root) then
+			continue
+		end
+		if solid.Name == "PerforatedGrille" then
+			assert(op.subtract and #op.others == 13, "amplifier slots")
+			slots += 1
+		elseif solid.Name == "Lid" or solid.Name == "Upholstery" and solid.Parent == find(music, "WaveChaise") then
+			local wedges = 0
+			for _, shape in op.others do
+				if shape:IsA("WedgePart") then
+					wedges += 1
+				end
+			end
+			assert(wedges == (if solid.Name == "Lid" then 26 else 41), solid:GetFullName())
+			lines += 1
+		end
+	end
+	assert(lines == 2 and slots == 2, "profile and vent operations")
+	assert(
+		count(cinema, "SnackBowl") == 3
+			and count(tasting, "Dish") >= 23
+			and count(tasting, "PlateFoot") == count(tasting, "Dish"),
+		"recessed dishes"
+	)
+end
+profiles()
 local function devices(m: Instance, key: string, n: number, inputsPerOutput: number?)
 	local out = tagged(m, T.Device, key)
 	assert(#out == n, m.Name .. " device " .. key)
@@ -308,6 +402,12 @@ assert(count(quiet, "BotanicalField") > 1 and count(quiet, "Coffer") == 1, "bota
 assert(count(records, "RecordBin") == 5, "five bins")
 assert(count(booth, "Place") == 10, "karaoke crescent")
 local wave = find(music, "WaveChaise")
+for _, p in tagged(wave, T.Seat, Names.Pose.Recline) do
+	local seat = part(p)
+	local _, _, z = coords(seat)
+	same(z + seat.Size.Y * M / 2, 0.429, "wave saddle contact")
+	same(frame:VectorToObjectSpace(seat.CFrame.LookVector).Z, -1, "feet toward north")
+end
 assert(#tagged(wave, T.Seat, Names.Pose.Recline) == 2 and count(wave, "Piping") > 0, "paired wave")
 assert(
 	count(music, "Floorstander") == 2 and count(music, "WallSpeaker") > 0 and count(music, "Coaxial") > 0,
@@ -446,7 +546,10 @@ sightlines()
 local rows: { number } = {}
 for _, p in tagged(cinema, T.Seat, Names.Pose.Recline) do
 	local seat = part(p)
-	local _, y = coords(seat)
+	local _, y, z = coords(seat)
+	local pad = named(assert(seat.Parent, "recliner"), "Cushion")
+	local _, _, top = coords(pad)
+	same(z + seat.Size.Y * M / 2, top + pad.Size.Y * M / 2 + 0.001, "recliner contact")
 	table.insert(rows, y)
 	same(axis(seat).Z, 1, "recliner faces screen")
 end
