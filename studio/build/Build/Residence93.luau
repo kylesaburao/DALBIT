@@ -1,0 +1,92 @@
+--!strict
+-- Edit-time bindings. Apply to actual fittings before Build.onFrame.
+-- One action per physical button. Room keys group lights and audio across
+-- construction chunks. Only dimmable fixtures participate in scenes.
+local Names = require("./Residence93Names")
+local Tag, A, Ref = Names.Tag, Names.Attr, Names.Ref
+export type Pose = Names.Pose
+export type Slide = Names.Slide
+export type Control = Names.Control
+export type Device = Names.Device
+
+local R = { Pose = Names.Pose, Slide = Names.Slide, Control = Names.Control, Device = Names.Device, Room = Names.Room }
+
+local function link(owner: Instance, name: string, target: Instance)
+	local ref = Instance.new("ObjectValue")
+	ref.Name = name
+	ref.Value = target
+	ref.Parent = owner
+end
+
+local function stamp(part: Instance, tag: string, room: string)
+	assert(room ~= "", "Residence93: empty room")
+	part:SetAttribute(A.Room, room)
+	part:AddTag(tag)
+end
+
+local function action(button: BasePart, kind: Names.Action)
+	assert(button:GetAttribute(A.Kind) == nil, "Residence93: button already in use")
+	button:SetAttribute(A.Kind, kind)
+	button:AddTag(Tag.Button)
+end
+
+function R.seat(seat: BasePart, pose: Pose)
+	assert(seat:IsA("Seat"), "Residence93: expected a Seat")
+	seat:SetAttribute(A.Kind, pose)
+	seat:AddTag(Tag.Seat)
+end
+
+-- Order from the occupants' perspective. Each spot works on its own.
+function R.pair(left: BasePart, right: BasePart, pose: Pose)
+	assert(left ~= right, "Residence93: paired places must be distinct")
+	R.seat(left, pose)
+	R.seat(right, pose)
+	left:SetAttribute(A.Side, -1)
+	right:SetAttribute(A.Side, 1)
+	link(left, Ref.Partner, right)
+	link(right, Ref.Partner, left)
+end
+
+-- A single rigid leaf. Travel is a vector in construction studs. Keep it in
+-- button space so the final placement rotation also turns the stroke.
+function R.slide(button: BasePart, target: Model | BasePart, kind: Slide, travel: Vector3)
+	action(button, kind)
+	button:SetAttribute(A.Travel, button.CFrame:VectorToObjectSpace(travel))
+	link(button, Ref.Target, target)
+end
+
+function R.control(button: BasePart, kind: Control, room: string)
+	action(button, kind)
+	button:SetAttribute(A.Room, room)
+end
+
+-- The target is the output surface, emitter or appliance. A display looks
+-- out along its front normal. A shower emits down and a jet emits up.
+function R.device(button: BasePart, target: BasePart, kind: Device, room: string)
+	action(button, kind)
+	link(button, Ref.Target, target)
+	button:SetAttribute(A.Room, room)
+	target:SetAttribute(A.Kind, kind)
+	stamp(target, Tag.Device, room)
+end
+
+function R.water(surface: BasePart, room: string, steam: boolean)
+	surface.CanCollide = false
+	surface:SetAttribute(A.Steam, steam)
+	stamp(surface, Tag.Water, room)
+end
+
+function R.light(light: Light, room: string)
+	stamp(light, Tag.Light, room)
+end
+
+function R.mirror(glass: BasePart, face: Enum.NormalId)
+	glass:SetAttribute(A.Face, face.Name)
+	glass:AddTag(Tag.Mirror)
+end
+
+function R.door(sensor: BasePart, room: string)
+	stamp(sensor, Tag.Door, room)
+end
+
+return table.freeze(R)
