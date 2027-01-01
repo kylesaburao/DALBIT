@@ -22,7 +22,7 @@ for _, path in Drive.Routes do
 		local arc = s.arc
 		Drive.step(s, step)
 		if arc == nil and s.arc ~= nil then
-			assert(x == direction * path.limit, path.name .. " turned before the end of the lane")
+			assert(direction * x + step * Drive.Speed >= path.limit, path.name .. " turned before the end of the lane")
 		end
 		assert(math.abs(s.x) <= path.limit + Drive.Pitch / 2, "turn crosses end reserve")
 		assert(math.abs(s.y) + Drive.Reach <= Plan.ringWidth / 2, "brush leaves ring")
@@ -30,7 +30,7 @@ for _, path in Drive.Routes do
 		local dx, dy = s.x - x, s.y - y
 		assert(dx * math.cos(s.yaw) + dy * math.sin(s.yaw) > 0, "backwards or skipped motion")
 		if s.direction ~= direction then
-			assert(s.x == direction * path.limit and s.arc == nil, "incomplete turn")
+			assert(path.limit - direction * s.x <= step * Drive.Speed and s.arc == nil, "incomplete turn")
 			turns += 1
 			passes[s.lane] = true
 		end

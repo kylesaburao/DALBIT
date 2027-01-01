@@ -78,8 +78,8 @@ local function survey(root: Instance, n: Native, route: Drive.Route): ({ Box }, 
 		assert(lo >= Floor.top - tol and hi <= Drive.Height, "charger height")
 		table.insert(stock, box)
 	end
-	local left = math.min(dock.x, dock.entry) - Drive.Reach
-	local right = math.max(dock.x, dock.entry) + Drive.Reach
+	local left = math.min(dock.x, dock.entry - Drive.TurnRadius) - Drive.Reach
+	local right = math.max(dock.x, dock.entry + Drive.TurnRadius) + Drive.Reach
 	local nearby: { Box } = {}
 	for _, p in root:GetDescendants() do
 		if not p:IsA("BasePart") or (not p.CanCollide and p.Transparency == 1) or p:IsDescendantOf(slot) then
@@ -112,7 +112,7 @@ local function supported(fields: { Box }, s: Drive.State)
 end
 
 -- Measure the swept bumper and rotating brush against the furnished
--- approach. During a pivot the full radius must clear the furniture.
+-- approach. Throughout a turn the full radius must clear the furniture.
 local function clearance(blocks: { Box }, s: Drive.State, x: number, y: number, yaw: number)
 	local function clear(a: number, b: number, radius: number)
 		for _, box in blocks do
@@ -154,7 +154,7 @@ local function check(root: Instance, n: Native)
 			end
 			assert(state.phase == Round.Phase.Sweep, "missed pass")
 			local pass = table.clone(state.drive)
-			pass.x = -route.limit
+			pass.x = -pass.direction * route.limit
 			local length = 2 * route.limit + math.pi * Drive.Pitch / 2
 			for _ = 1, 2 * (math.ceil(length / (Drive.Speed * dt)) + 1) do
 				supported(fields, pass)

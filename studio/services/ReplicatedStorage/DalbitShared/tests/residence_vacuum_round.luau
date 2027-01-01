@@ -9,6 +9,29 @@ local Plan = require("../Residence93Plan")
 local dt = Drive.Pitch / Drive.Speed / 8
 local work = Service.Cycle - Service.Quiet
 local lanes = math.round((Drive.RightExtent + Drive.HalfWidth - 2 * Drive.Reach) / Drive.Pitch) + 1
+local travel = Drive.Speed * dt
+local maxYaw = travel / Drive.TurnRadius
+local chord = 2 * Drive.TurnRadius * math.sin(maxYaw / 2)
+
+-- A straight uses the full step. A circular turn at the minimum radius
+-- gives the shortest possible chord. Only the final contact trims travel.
+local function rolling(state: Round.State, x: number, y: number, yaw: number)
+	local s = state.drive
+	local turn = math.abs((s.yaw - yaw + math.pi) % (2 * math.pi) - math.pi)
+	local dx, dy = s.x - x, s.y - y
+	local distance = dx * dx + dy * dy
+	assert(turn <= maxYaw + 1e-10, "yaw jumped")
+	assert(distance <= travel ^ 2 + 1e-12, "teleported")
+	if state.phase ~= Round.Phase.Parked then
+		assert(distance >= chord ^ 2 - 1e-12, "stopped or slowed at a waypoint")
+	end
+	local forward = dx * math.cos(s.yaw) + dy * math.sin(s.yaw)
+	local reversing = state.phase == Round.Phase.Dock or state.phase == Round.Phase.Parked
+	assert(if reversing then forward < 0 else forward > 0, "travel reversed outside docking")
+	local drift = dx * math.sin(s.yaw) - dy * math.cos(s.yaw)
+	assert(math.abs(drift) <= travel * math.sin(turn) + 1e-10, "sliding sideways")
+end
+
 local function reentry(state: Round.State, now: number, round: number)
 	local hidden = table.clone(state)
 	hidden.drive = table.clone(state.drive)
@@ -46,7 +69,7 @@ for i, path in Drive.Routes do
 			local elapsed = dt * tick
 			local now = Service.Cycle * round + elapsed
 			local s = state.drive
-			local x, y = s.x, s.y
+			local x, y, yaw = s.x, s.y, s.yaw
 			local phase = state.phase
 			local moved = Round.step(state, now, dt)
 			if phase ~= Round.Phase.Parked then
@@ -61,6 +84,7 @@ for i, path in Drive.Routes do
 				parked()
 			end
 			if moved then
+				rolling(state, x, y, yaw)
 				latest = math.max(latest, elapsed)
 				if not departed then
 					departed = true
@@ -68,11 +92,6 @@ for i, path in Drive.Routes do
 					seen[s.lane] = true
 					covered += 1
 				end
-			end
-			assert((x - s.x) ^ 2 + (y - s.y) ^ 2 <= (Drive.Speed * dt) ^ 2 + 1e-12, "teleported")
-			if state.phase ~= Round.Phase.Sweep then
-				local drift = (s.x - x) * math.sin(s.yaw) - (s.y - y) * math.cos(s.yaw)
-				assert(math.abs(drift) < 1e-10, "sliding sideways into charger")
 			end
 			assert(s.y - Drive.Reach >= -Drive.RightExtent, "crossed into attendant lane")
 			if not cleaned and state.phase == Round.Phase.Sweep then
@@ -89,4 +108,4 @@ assert(not Round.step(late, late.recall, dt), "departed too late")
 assert(Round.step(late, Service.Cycle, dt), "missed next round")
 Round.resume(late, Service.Cycle * 2)
 assert(late.phase == Round.Phase.Parked and Round.step(late, Service.Cycle * 2, dt), "streamed over a cycle")
-print("PASS staggered vacuum rounds, full lane coverage, charging contacts and shared rest", Service.Cycle - latest)
+print("PASS rolling vacuum turns, staggered rounds, charging contacts and shared rest", Service.Cycle - latest)

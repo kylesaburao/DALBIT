@@ -85,6 +85,7 @@ local Vacuum = {
 	Running = "VacuumRunning",
 	Speed = SPEED,
 	Pitch = PITCH,
+	TurnRadius = TURN,
 	HalfWidth = LANES * PITCH + REACH,
 	RightExtent = RIGHT * PITCH + REACH,
 	Routes = table.freeze({
@@ -115,29 +116,33 @@ function Vacuum.step(s: State, dt: number)
 	local travel = SPEED * dt
 	local dir = s.direction
 	local endpoint = dir * s.route.limit
-	local angle = travel / TURN
-	if s.arc ~= nil then
-		angle += s.arc
-	else
+	if s.arc == nil then
 		local remaining = s.route.limit - dir * s.x
-		if remaining > 0 then
-			s.x = if travel >= remaining then endpoint else s.x + dir * travel
+		if travel < remaining then
+			s.x += dir * travel
 			return
 		end
+		travel -= remaining
 		if not onDeck(s.lane + s.side) then
 			s.side = -s.side
 		end
+	else
+		travel += s.arc * TURN
 	end
-	angle = math.min(math.pi, angle)
+	-- Carry every remainder over the tangent, including a frame that
+	-- finishes the turn partway through its step.
+	if travel >= math.pi * TURN then
+		s.lane += s.side
+		s.x, s.y = endpoint - dir * (travel - math.pi * TURN), s.lane * PITCH
+		s.direction, s.arc = -dir, nil
+		s.yaw = if dir > 0 then math.pi else 0
+		return
+	end
+	local angle = travel / TURN
 	s.arc = angle
 	s.x = endpoint + dir * TURN * math.sin(angle)
 	s.y = s.lane * PITCH + s.side * TURN * (1 - math.cos(angle))
 	s.yaw = (if dir > 0 then 0 else math.pi) + s.side * dir * angle
-	if angle == math.pi then
-		s.lane += s.side
-		s.x, s.y = endpoint, s.lane * PITCH
-		s.direction, s.arc = -dir, nil
-	end
 end
 
 return table.freeze(Vacuum)
