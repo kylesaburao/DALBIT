@@ -72,4 +72,5 @@ The reference shows empty space after Dance and after Staff. Pack only currently
 “Don't bother with display size change, just drop the incorrect spacing.”
 Keep current button sizes and display scaling. Pack visible controls with the same gap. Never change HttpEnabled or load code over HTTP.
 “They should operate like a margin-based spacing, not some overkill flexbox that autosizes and centres items in the flexbox list.”
+“I'm not saying fix the position with absolute coordinates, but rather it's a list seperated by a fixed margin”
 ```
