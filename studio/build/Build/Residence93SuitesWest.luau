@@ -2,7 +2,7 @@
 -- Furnishing 07, upper GUST metres. West rooms share a mirrored service
 -- layout. Their study, seat groups, outlooks and materials are individual.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
+local F = require("./ResidenceFurniture").fitted
 local R = require("./Residence93")
 local Plan = require("./Residence93Plan")
 local A = require("./Residence93EastDetails")
@@ -10,7 +10,7 @@ local C = require("./Residence93EastCabinets")
 local S = require("./Residence93SuitesDetails")
 local Bath = require("./Residence93Bath")
 local Drapes = require("./Residence93SuitesDrapery")
-local Decor = require("./ResidenceSocialDecor")
+local Decor = require("./ResidenceSocialDecor").fitted
 local Home = require("./ResidencePrivatePlan")
 local Fit = require("./Residence93SuitesFit")
 local Floor = require("./ResidenceFloorsPlan").top

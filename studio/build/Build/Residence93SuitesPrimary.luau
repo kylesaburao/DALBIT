@@ -2,7 +2,7 @@
 -- Furnishing 06. The diagonal bed and north window library share the hearth,
 -- the bar stays downstairs. The retreat looks east over the sitting room.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
+local F = require("./ResidenceFurniture").fitted
 local R = require("./Residence93")
 local Plan = require("./Residence93Plan")
 local Floor = require("./ResidenceFloorsPlan").top
@@ -11,8 +11,9 @@ local A = require("./Residence93EastDetails")
 local C = require("./Residence93EastCabinets")
 local S = require("./Residence93SuitesDetails")
 local Bath = require("./Residence93Bath")
+local Wet = require("./ResidencePlumbing").fitted
 local Drapes = require("./Residence93SuitesDrapery")
-local Decor = require("./ResidenceSocialDecor")
+local Decor = require("./ResidenceSocialDecor").fitted
 local Home = require("./ResidencePrivatePlan")
 local Fit = require("./Residence93SuitesFit")
 local P, ROOM, WET = N.P, R.Room.Primary, R.Room.PrimaryBath
@@ -35,7 +36,7 @@ local function hearth(parent: Instance)
 	local p = t.panel
 	local w, d = 3.6, 0.596
 	p("Recess", 0, 0, w - 0.12, d - 0.12, Floor, 0.089, P.BlackStone)
-	p("Stone", 0, 0, w, d, 0.089, 0.309, P.Stone)
+	Fit.pad(t, "Stone", 0, 0, w, d, 0.089, 0.309, 0.053, P.Stone)
 	p("Firebox", 0, 0, w - 0.08, d - 0.036, 0.309, 0.394, P.Grate)
 	p("Back", 0, -0.23, w, 0.136, 0.309, 2.62, P.Walnut)
 	for _, side in SIDES do
@@ -44,15 +45,20 @@ local function hearth(parent: Instance)
 	local ember = p("Coals", 0, 0.022, 2.916, 0.296, 0.394, 0.422, P.Ember, D)
 	for i = 1, 25 do
 		local dx = (i - 13) * 0.113
-		t.round("Pebble", dx, 0.023 + (i % 2 - 0.5) * 0.119, 0.422, 0.458 + (i % 3) * 0.014, 0.068, P.BlackStone)
+		local size = 0.083 + (i % 3) * 0.013
+		local pebble = p("Pebble", dx, 0.023 + (i % 2 - 0.5) * 0.119, size, size, 0.416, 0.416 + size, P.BlackStone, D)
+		assert(pebble:IsA("Part"))
+		pebble.Shape = Enum.PartType.Ball
 	end
 	p("Screen", 0, 0.253, w - 0.408, 0.017, 0.394, 1.054, P.Glass)
+	Fit.face(t, "FireSurround", 0, 0.271, w - 0.372, 0.019, 0.376, 1.072, 0.071, P.Brass, 0.028)
 	p("Lintel", 0, 0.054, w, d - 0.164, 1.054, 1.194, P.BlackStone)
 	p("Mantel", 0, 0.054, w, d - 0.164, 1.194, 2.62, P.Walnut)
-	p(NAME.top, 0, 0, w, d, 2.62, 2.665, P.Stone)
-	local key = p("Ignition", 1.696, 0.277, 0.127, 0.014, 0.882, 0.969, P.Brass, D)
+	Fit.pad(t, NAME.top, 0, 0, w, d, 2.62, 2.665, 0.046, P.Stone)
+	local key = Fit.face(t, "Ignition", 1.696, 0.277, 0.127, 0.014, 0.882, 0.969, 0.032, P.Brass)
 	R.device(key, ember, R.Device.Fire, ROOM)
 	local tv = p("GalleryDisplay", 0, 0.291, 2.164, 0.042, 1.292, 2.509, P.Lacquer, D)
+	Fit.face(t, "MediaFrame", 0, 0.291, 2.226, 0.042, 1.261, 2.54, 0.043, P.Fin, 0.027)
 	local on = p("Power", 1.294, 0.284, 0.084, 0.028, 1.368, 1.443, P.Brass, D)
 	R.device(on, tv, R.Device.TV, ROOM)
 end
@@ -75,7 +81,9 @@ local function windowLibrary(m: Model)
 		end
 	end
 	for _, side in SIDES do
-		t.panel("Bolster", side * 1.628, -0.19, 0.412, 0.32, seat, seat + 0.186, P.CognacLeather, D)
+		local a, b = t.point(side * 1.628, -0.392)
+		local c, e = t.point(side * 1.628, 0.012)
+		N.tube(divan, "Bolster", a, b, seat + 0.12, c, e, seat + 0.12, 0.12, P.CognacLeather, D)
 	end
 	for i = 1, 13 do
 		t.panel("Quilt", 0.282 * (i - 7), 0.419, 0.012, 0.14, seat, seat + 0.007, P.CognacLeather, D)
@@ -102,11 +110,11 @@ end
 local function bench(parent: Model)
 	local t = A.at(N.model(parent, "WarmBench"), 30.75, 39.7, -90)
 	local p = t.panel
-	p("Plinth", 0, 0, 2, 0.718, Floor, 0.297, P.Fin)
+	Fit.pad(t, "Plinth", 0, 0, 2, 0.718, Floor, 0.297, 0.109, P.Fin)
 	p("HeatExchanger", 0, 0, 2.12, 0.789, 0.297, 0.372, P.Glow, D)
 	local slats = 15
 	for i = 1, slats do
-		p(NAME.slat, 2.2 * ((i - 0.5) / slats - 0.5), 0, 2.2 / slats - 0.011, 0.9, 0.372, 0.424, P.Oak)
+		Fit.pad(t, NAME.slat, 2.2 * ((i - 0.5) / slats - 0.5), 0, 2.2 / slats - 0.011, 0.9, 0.372, 0.424, 0.051, P.Oak)
 	end
 	local seats: { BasePart } = {}
 	for _, side in SIDES do
@@ -177,7 +185,8 @@ local function dressing(parent: Instance)
 	C.case(m, 45.02, 27.584, 0, 2.995, 0.646, folding, C.Stock.Towels)
 	local t = A.at(m, 45.02, 27.584, 0)
 	for i = 1, 3 do
-		t.panel(
+		Fit.pad(
+			t,
 			"PressedShirt",
 			-0.723,
 			0,
@@ -185,9 +194,29 @@ local function dressing(parent: Instance)
 			0.427,
 			folding + (i - 1) * 0.047,
 			folding + i * 0.047,
+			0.044,
 			if i == 2 then P.CharcoalWool else P.Fabric,
 			D
 		)
+	end
+	local top = folding + 3 * 0.047
+	local collarU, collarV = t.point(-0.723, -0.116)
+	require("./Residence93Form").rim(
+		m,
+		"Collar",
+		collarU,
+		collarV,
+		0.184,
+		0.147,
+		top,
+		top + 0.034,
+		0,
+		0.071,
+		0.017,
+		P.Fabric
+	)
+	for i = 1, 3 do
+		t.round("Button", -0.723, 0.057 * i, top, top + 0.008, 0.009, P.Stone)
 	end
 	A.bench(m, 45.073, 28.545, 180, 0.831, 0.724, 1, P.OatmealLinen)
 end
@@ -206,14 +235,12 @@ local function bar(parent: Model)
 		R.device(glass, glass, R.Device.Glass, ROOM)
 		A.stool(m, u + i - 2, 23.108, 180, 0.677, 0.66)
 	end
-	t.panel("Mat", 0.324, 0, 0.423, 0.522, top, top + 0.021, P.Grate, D)
+	Fit.pad(t, "Mat", 0.324, 0, 0.423, 0.522, top, top + 0.021, 0.042, P.Grate, D)
 	t.round("Shaker", 0.324, 0, top + 0.021, top + 0.244, 0.071, P.Stainless)
 	local lid = t.round("Mix", 0.324, 0, top + 0.244, top + 0.308, 0.053, P.Brass)
 	R.device(lid, lid, R.Device.Mix, ROOM)
-	t.panel("Sink", 1.007, 0, 0.58, 0.399, top, top + 0.018, P.Stainless, D)
-	t.panel("Basin", 1.007, 0, 0.511, 0.333, top + 0.018, top + 0.027, P.Fin, D)
-	t.round("Mixer", 1.007, -0.263, top, top + 0.24, 0.022, P.Brass)
-	t.panel("Tap", 1.007, -0.146, 0.044, 0.278, top + 0.24, top + 0.273, P.Brass, D)
+	local basinU, basinV = t.point(1.007, 0.022)
+	Wet.basin(m, basinU, basinV, top, 0)
 	C.case(m, 59.378, 23.416, 90, 1.837, 0.631, top, C.Stock.Glass)
 	A.tea(A.at(m, 59.378, 23.416, 90), 0, 0, top)
 end
@@ -234,7 +261,7 @@ local function sitting(parent: Instance)
 	local t = A.at(sofa, u, 27.94, -90)
 	local arm = N.Kit.Detail.SOFA_ARM_H * N.MetresPerStud
 	for _, s in SIDES do
-		t.panel("Wing", s * (w / 2 - 0.082), -0.242, 0.164, 0.559, arm, 1.13, P.CognacLeather, D)
+		Fit.pad(t, "Wing", s * (w / 2 - 0.082), -0.242, 0.164, 0.559, arm, 1.13, 0.077, P.CognacLeather, D)
 	end
 	A.bench(m, u + d / 2 + 0.375, 26.973, -90, 1.046, 0.628, 1, P.CognacLeather)
 	A.books(m, 56.869, 28.095, 0, 0.893, 1.551)
@@ -256,27 +283,29 @@ local function retreat(parent: Instance)
 	local t = A.at(m, u, v, -90)
 	local p = t.panel
 	local w, d = 3.407, 1.452
-	p("Reveal", 0, 0, w - 0.164, d - 0.189, h, h + 0.143, P.Fin)
+	Fit.pad(t, "Reveal", 0, 0, w - 0.164, d - 0.189, h, h + 0.143, 0.144, P.Fin)
 	A.rounded(t, w, d, h + 0.143, h + 0.226, 0.163, P.Oak)
 	p("Spine", 0, -d / 2 + 0.059, w, 0.118, h + 0.226, h + 0.957, P.Walnut)
 	local seats: { BasePart } = {}
 	for _, side in SIDES do
 		local x = side * 0.773
-		p("QuiltedPad", x, 0.062, 1.53, d - 0.135, h + 0.226, h + 0.398, P.OatmealLinen)
+		Fit.pad(t, "QuiltedPad", x, 0.062, 1.53, d - 0.135, h + 0.226, h + 0.398, 0.087, P.OatmealLinen)
 		local spot = p("Divan", x, 0.071, 1.528, d - 0.175, h + 0.398, h + 0.421, P.OatmealLinen, Fit.seat)
 		table.insert(seats, spot)
-		p("Roll", x, 0.22 - d / 2, 1.515, 0.189, h + 0.421, h + 0.917, P.CognacLeather, D)
-		p("Arm", side * 1.627, 0.063, 0.131, d - 0.126, h + 0.226, h + 0.615, P.Oak)
+		Fit.face(t, "Roll", x, 0.22 - d / 2, 1.515, 0.189, h + 0.421, h + 0.917, 0.119, P.CognacLeather)
+		Fit.pad(t, "Arm", side * 1.627, 0.063, 0.131, d - 0.126, h + 0.226, h + 0.615, 0.06, P.Oak)
 	end
 	R.pair(seats[1], seats[2], R.Pose.Lie)
 	local tableU = 55.88
-	N.cylinder(m, "Stand", tableU, v, h, h + 0.321, 0.233, P.Walnut)
+	N.cylinder(m, "Foot", tableU, v, h, h + 0.032, 0.353, P.BlackStone)
+	N.cylinder(m, "Stand", tableU, v, h + 0.032, h + 0.301, 0.233, P.Walnut)
+	N.cylinder(m, "Neck", tableU, v, h + 0.301, h + 0.321, 0.29, P.Brass)
 	N.cylinder(m, "RoundTop", tableU, v, h + 0.321, h + 0.369, 0.554, P.Oak)
 	A.tea(A.at(m, tableU, v, 0), 0, 0, h + 0.369)
 	A.lamp(m, ROOM, u, 28.992, h, 1.347)
 	local shelves = A.at(m, 50.487, 29.14, 180)
 	shelves.panel("Case", 0, 0, 3.354, 0.324, h, h + 0.406, P.Walnut)
-	shelves.panel("Ledge", 0, 0, 3.47, 0.374, h + 0.406, h + 0.451, P.Oak)
+	Fit.pad(shelves, "Ledge", 0, 0, 3.47, 0.374, h + 0.406, h + 0.451, 0.071, P.Oak)
 	for i = 1, 8 do
 		local a, b = shelves.point(-1.52 + i * 0.317, 0)
 		Decor.book(m, a, b, 180, h + 0.451, if i % 2 == 0 then P.OatmealLinen else P.CognacLeather)
