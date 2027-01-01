@@ -387,9 +387,41 @@ function Relief.study(paper: BasePart, room: string): Model
 	p.sheet(NAME.ink, 1, P.Fin, { bend, at(0.524, 0.527), at(0.734, 0.866) })
 	p.sheet(NAME.ink, 1, P.Fin, { elbow, at(0.344, 0.481), at(0.261, 0.763) })
 	p.sheet(NAME.ink, 1, P.Fin, { bend, at(0.55, 0.568), at(0.856, 0.459) })
-	for i, point in { at(0.261, 0.763), at(0.856, 0.459), at(0.734, 0.866), at(0.628, 0.69) } do
-		p.disc(NAME.bud, 2, if i == 2 then P.Brass else JADE, point[1], point[2], 0.053 - 0.006 * i)
+	local leaf = "PlumLeaf"
+	local function sprig(a: number, b: number, x: number, y: number, colour: N.Finish)
+		local start, tip = at(a, b), at(x, y)
+		local c, d = a + (x - a) * 0.43, b + (y - b) * 0.43
+		local dx, dy = (b - y) * 0.15, (x - a) * 0.32
+		p.sheet(leaf, 1, colour, { start, at(c + dx, d + dy), tip })
+		p.sheet(leaf, 1, JADE, { start, at(c - dx, d - dy), tip })
 	end
+	sprig(0.273, 0.37, 0.113, 0.421, RIVER)
+	sprig(0.302, 0.6, 0.396, 0.78, SHALE)
+	sprig(0.539, 0.544, 0.471, 0.755, RIVER)
+	sprig(0.668, 0.513, 0.777, 0.364, SHALE)
+	sprig(0.667, 0.75, 0.82, 0.673, RIVER)
+	local aspect = paper.Size.Z / paper.Size.X
+	local function bloom(point: { number }, radius: number, colour: N.Finish)
+		local x, y = point[1], point[2]
+		for i = 1, 5 do
+			local angle = i * math.pi * 2 / 5 + x
+			p.disc(
+				NAME.bud,
+				2,
+				colour,
+				x + math.cos(angle) * radius * aspect,
+				y + math.sin(angle) * radius,
+				radius * 0.57
+			)
+		end
+		p.disc("Pollen", 3, P.Brass, x, y, radius * 0.5)
+	end
+	bloom(at(0.261, 0.763), 0.064, SHALE)
+	bloom(at(0.856, 0.459), 0.052, P.Fin)
+	bloom(at(0.734, 0.866), 0.043, JADE)
+	bloom(at(0.628, 0.69), 0.038, P.OatmealLinen)
+	bloom(at(0.391, 0.485), 0.061, JADE)
+
 	return p.model
 end
 
