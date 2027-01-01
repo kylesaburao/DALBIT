@@ -173,9 +173,18 @@ local function north(parent: Instance)
 	F.planter(m, 15.15, 19.86, 0, 0.36, 1.86)
 end
 
+local wineWest = table.freeze({ u = 24.49, v = -7.02, yaw = -90, width = 5.65, depth = 0.86, height = 2.47 })
+
+-- The corner behind the perpendicular wine bank uses a fixed pane beside its fixed light.
+local function winePane(parent: Instance): BasePart
+	local w = wineWest
+	return C.cornerPane(A.at(parent, w.u, w.v, w.yaw), w.width, w.depth, w.height)
+end
+
 local function bottleRoom(parent: Instance)
 	local m = N.model(parent, Room.Wine)
-	C.case(m, 24.49, -7.02, -90, 5.65, 0.86, 2.47, S.Wine)
+	local w = wineWest
+	C.case(m, w.u, w.v, w.yaw, w.width, w.depth, w.height, S.Wine, true)
 	C.case(m, 27.28, -4.49, 180, 4.63, 0.71, 2.47, S.Wine)
 	C.case(m, 29.22, -7.58, 90, 4.43, 0.78, 2.47, S.Glass)
 	local light = N.box(m, "Display", 24.06, -9.83, 2.47, 24.92, -4.2, 2.49, P.Glow, D)
@@ -206,6 +215,16 @@ local function bottleRoom(parent: Instance)
 	A.panel(t, rooms.PantryLink.u0 - half - 0.014, -12.2, 90, Room.Tasting)
 end
 
+-- A continuous dado backs the sofa, planting and the accessible china display.
+local function ledge(parent: Instance): Model
+	local m = N.model(parent, "CeramicLedge")
+	local t = A.at(m, 32.72, -12.51, -90)
+	local width, depth, top = 16.21, 0.75, 0.79
+	t.panel("Dado", 0, 0, width, depth, 0, top - A.board, P.Walnut)
+	t.panel("Counter", 0, 0, width, depth, top - A.board, top, P.Stone)
+	return m
+end
+
 local function east(parent: Instance)
 	local m = N.model(parent, Room.MorningBooth)
 	A.rug(m, 23.04, 17.29, 5.55, 5.89)
@@ -234,7 +253,7 @@ local function east(parent: Instance)
 	for i = 0, 5 do
 		Art.jar(link, 33.78, -19.66 + 0.65 * i, 0.96, 0.15 + i % 3 * 0.041, if i % 2 == 0 then P.Celadon else P.Ceramic)
 	end
-	C.case(link, 32.72, -12.51, -90, 16.21, 0.75, 0.79, S.China)
+	ledge(link)
 	for _, x in { -18.51, 18.51 } do
 		for _, v in { -17.61, 17.61 } do
 			F.planter(link, x, v, 0, 0.47, 2.32)
@@ -250,4 +269,4 @@ local function build(parent: Instance)
 	bottleRoom(parent)
 	east(parent)
 end
-return table.freeze({ build = build })
+return table.freeze({ build = build, ledge = ledge, winePane = winePane })

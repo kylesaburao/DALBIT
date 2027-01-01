@@ -106,13 +106,28 @@ local function stockRow(t: A.Frame, x: number, w: number, d: number, z: number, 
 	end
 end
 
-local function doors(t: A.Frame, x: number, w: number, d: number, h: number, kind: Stock)
+local function fixedLight(t: A.Frame, name: string, x: number, w: number, d: number, h: number): BasePart
+	return t.panel(name, x, d / 2 - 0.058, w / 2 - 0.01, 0.03, B, h - B, P.SmokedBronze, TRIM)
+end
+
+-- Close the first half-bay against the blind return with a second fixed light.
+function C.cornerPane(t: A.Frame, width: number, d: number, h: number): BasePart
+	local bays, _, bay = F.shelfLayout(width, h)
+	local clear = bay - B
+	local first = (1 - bays) * bay / 2
+	return fixedLight(t, "CornerGlass", first - clear / 4, clear, d, h)
+end
+
+local function doors(t: A.Frame, x: number, w: number, d: number, h: number, kind: Stock, fixed: boolean?)
+	fixedLight(t, "FixedLight", x + w / 4, w, d, h)
+	if fixed then
+		return
+	end
 	local isCoats = kind == Stock.Coats
 	local glass = kind == Stock.Wine or kind == Stock.Glass or kind == Stock.Chilled or kind == Stock.China
 	local leaf = w / 2 - 0.01
 	local front = d / 2
 	local grip = math.min(h * 0.65, 1.18)
-	t.panel("FixedLight", x + w / 4, front - 0.058, leaf, 0.03, B, h - B, P.SmokedBronze, TRIM)
 	local m = N.model(t.model, "SlidingFront")
 	local a, b = t.point(x - w / 4, front)
 	local face = A.at(m, a, b, t.yaw)
@@ -137,7 +152,8 @@ function C.case(
 	w: number,
 	d: number,
 	h: number,
-	stock: Stock
+	stock: Stock,
+	fixedFirst: boolean?
 ): Model
 	local m = N.model(parent, stock)
 	local t = A.at(m, u, v, yaw)
@@ -164,7 +180,10 @@ function C.case(
 				stockRow(t, x, clear, d, y + B, stock, i + j)
 			end
 		end
-		doors(t, x, clear, d, h, stock)
+		doors(t, x, clear, d, h, stock, fixedFirst and i == 1)
+	end
+	if fixedFirst then
+		C.cornerPane(t, w, d, h)
 	end
 	return m
 end
