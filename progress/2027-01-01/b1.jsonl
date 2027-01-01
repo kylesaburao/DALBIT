@@ -123,3 +123,31 @@
 {"id":"b1:281","writer":"b1","seq":281,"t":"2027-01-01T15:20:08.792Z","task":"b1:brief93d-suites","kind":"done","result":"pass","sha":"120b5f151"}
 {"id":"b1:282","writer":"b1","seq":282,"t":"2027-01-01T15:20:41.542Z","task":"b1:brief93-r93d-east","kind":"step","stage":"checks","n":4,"total":4}
 {"id":"b1:283","writer":"b1","seq":283,"t":"2027-01-01T15:20:43.931Z","task":"b1:brief93d-spa","kind":"block","reason":"Waiting for b1 to release code_quality slot"}
+{"id":"b1:284","writer":"b1","seq":284,"t":"2027-01-01T15:21:09.827Z","task":"b1:brief93d-south","kind":"step","stage":"Final source and suite gates","n":4,"total":4}
+{"id":"b1:285","writer":"b1","seq":285,"t":"2027-01-01T15:21:43.087Z","task":"b1:brief93-r93d-east","kind":"block","reason":"b1 gate slot"}
+{"id":"b1:286","writer":"b1","seq":286,"t":"2027-01-01T15:22:27.522Z","task":"b1:brief93d-south","kind":"done","result":"pass","sha":"7a936b9bf"}
+{"id":"b1:287","writer":"b1","seq":287,"t":"2027-01-01T15:22:54.112Z","task":"b1:brief93third","kind":"step","stage":"integration","n":3,"total":4}
+{"id":"b1:288","writer":"b1","seq":288,"t":"2027-01-01T15:23:03.266Z","task":"b1:brief93d-views","kind":"start","owner":"b1","title":"Offline residence camera reference","cwd":"/private/tmp/r93d-suites","branch":"r93d-suites","host_pid":68075}
+{"id":"b1:289","writer":"b1","seq":289,"t":"2027-01-01T15:23:26.045Z","task":"b1:brief93d-gallery","kind":"step","stage":"test","n":3,"total":4}
+{"id":"b1:290","writer":"b1","seq":290,"t":"2027-01-01T15:24:08.013Z","task":"b1:brief93d-spa","kind":"step","stage":"check-new","n":5,"total":5}
+{"id":"b1:291","writer":"b1","seq":291,"t":"2027-01-01T15:24:11.848Z","task":"b1:brief93-r93d-east","kind":"step","stage":"gate","n":4,"total":4}
+{"id":"b1:292","writer":"b1","seq":292,"t":"2027-01-01T15:24:52.289Z","task":"b1:brief93d-spa","kind":"done","result":"pass","sha":"dd7cb2f4e"}
+{"id":"b1:293","writer":"b1","seq":293,"t":"2027-01-01T15:25:01.693Z","task":"b1:brief93-r93d-east","kind":"done","result":"pass","sha":"78a32c28c"}
+{"id":"b1:294","writer":"b1","seq":294,"t":"2027-01-01T15:25:20.930Z","task":"b1:brief93d-gallery","kind":"step","stage":"gate","n":4,"total":4}
+{"id":"b1:295","writer":"b1","seq":295,"t":"2027-01-01T15:25:35.931Z","task":"b1:brief93d-core","kind":"step","stage":"Integrated all areas, portal and gate","n":4,"total":4}
+{"id":"b1:296","writer":"b1","seq":296,"t":"2027-01-01T15:26:20.565Z","task":"b1:brief93d-gallery","kind":"done","result":"pass","sha":"64e2fd1aa"}
+{"id":"b1:297","writer":"b1","seq":297,"t":"2027-01-01T15:27:10.959Z","task":"b1:brief93d-core","kind":"done","result":"pass","sha":"a79db42bec4836779ebb47a1d1b4b6b39cf29d09"}
+{"id":"b1:298","writer":"b1","seq":298,"t":"2027-01-01T15:27:17.681Z","task":"b1:brief93third","kind":"step","stage":"delivery","n":4,"total":4}
+{"id":"b1:299","writer":"b1","seq":299,"t":"2027-01-01T15:27:17.693Z","task":"b1:brief93third","kind":"done","result":"pass","sha":"ce656d3a5"}
+{"id":"b1:300","writer":"b1","seq":300,"t":"2027-01-01T15:27:31.823Z","task":"b1:brief93d-gallery2","kind":"start","owner":"b1","title":"Retained stair and bench details","cwd":"/private/tmp/r93d-gallery","branch":"r93d-gallery","host_pid":6687}
+{"id":"b1:301","writer":"b1","seq":301,"t":"2027-01-01T15:28:06.838Z","task":"b1:brief93hall","kind":"start","owner":"b1","title":"Fit the retained hall flight edges and bench fronts","cwd":"/private/tmp/dalbit93-third","branch":"residence93-third","host_pid":10352}
+{"id":"b1:302","writer":"b1","seq":302,"t":"2027-01-01T15:28:06.851Z","task":"b1:brief93hall","kind":"step","stage":"implementation","n":1,"total":3}
+{"id":"b1:303","writer":"b1","seq":303,"t":"2027-01-01T15:28:42.944Z","task":"b1:brief93d-views","kind":"done","result":"pass"}
+{"id":"b1:304","writer":"b1","seq":304,"t":"2027-01-01T15:29:22.289Z","task":"b1:brief93d-upholstery","kind":"start","owner":"b1","title":"Fitted suite and library seating","cwd":"/private/tmp/r93d-suites","branch":"r93d-suites","host_pid":17430}
+{"id":"b1:305","writer":"b1","seq":305,"t":"2027-01-01T15:29:29.087Z","task":"b1:brief93d-spatea","kind":"start","owner":"b1","title":"R93 spa tea court and evening tea follow-up","expect_s":720,"cwd":"/private/tmp/r93d-spa","branch":"r93d-spa","host_pid":18216}
+{"id":"b1:306","writer":"b1","seq":306,"t":"2027-01-01T15:30:22.774Z","task":"b1:brief93d-core-retest","kind":"start","owner":"b1","title":"Check combined supplemental residence detailing","cwd":"/private/tmp/r93d-core","branch":"r93d-core","host_pid":23165}
+{"id":"b1:307","writer":"b1","seq":307,"t":"2027-01-01T15:30:22.790Z","task":"b1:brief93d-core-retest","kind":"block","reason":"Waiting on combined SHA for the focused test"}
+{"id":"b1:308","writer":"b1","seq":308,"t":"2027-01-01T15:30:40.196Z","task":"b1:brief93d-gallery2","kind":"done","result":"pass","sha":"ded4dd1fc"}
+{"id":"b1:309","writer":"b1","seq":309,"t":"2027-01-01T15:31:51.834Z","task":"b1:brief93d-spatea","kind":"step","stage":"fit","n":2,"total":2}
+{"id":"b1:310","writer":"b1","seq":310,"t":"2027-01-01T15:32:05.137Z","task":"b1:brief93hall","kind":"step","stage":"delivery","n":3,"total":3}
+{"id":"b1:311","writer":"b1","seq":311,"t":"2027-01-01T15:32:05.146Z","task":"b1:brief93hall","kind":"done","result":"pass","sha":"fea4cc3fe"}
