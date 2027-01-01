@@ -1,0 +1,5 @@
+{"id":"entry:1","writer":"entry","seq":1,"t":"2027-01-01T20:48:30.130Z","task":"entry:brief93-four","kind":"start","owner":"entry","title":"Brief 93 reversible shoe removal and local night lighting","cwd":"/private/tmp/dalbit93-four-view","branch":"r93-four-view","host_pid":40062}
+{"id":"entry:2","writer":"entry","seq":2,"t":"2027-01-01T20:49:30.073Z","task":"entry:brief93-four","kind":"step","stage":"implement","n":1,"total":3}
+{"id":"entry:3","writer":"entry","seq":3,"t":"2027-01-01T20:56:24.432Z","task":"entry:brief93-four","kind":"step","stage":"shoes","n":2,"total":3}
+{"id":"entry:4","writer":"entry","seq":4,"t":"2027-01-01T20:58:25.069Z","task":"entry:brief93-four","kind":"step","stage":"night","n":3,"total":3}
+{"id":"entry:5","writer":"entry","seq":5,"t":"2027-01-01T20:58:46.611Z","task":"entry:brief93-four","kind":"done","result":"pass","sha":"f3567109f"}

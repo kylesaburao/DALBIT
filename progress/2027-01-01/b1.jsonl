@@ -151,3 +151,9 @@
 {"id":"b1:309","writer":"b1","seq":309,"t":"2027-01-01T15:31:51.834Z","task":"b1:brief93d-spatea","kind":"step","stage":"fit","n":2,"total":2}
 {"id":"b1:310","writer":"b1","seq":310,"t":"2027-01-01T15:32:05.137Z","task":"b1:brief93hall","kind":"step","stage":"delivery","n":3,"total":3}
 {"id":"b1:311","writer":"b1","seq":311,"t":"2027-01-01T15:32:05.146Z","task":"b1:brief93hall","kind":"done","result":"pass","sha":"fea4cc3fe"}
+{"id":"b1:312","writer":"b1","seq":312,"t":"2027-01-01T20:13:25.656Z","task":"b1:brief93four","kind":"start","owner":"b1","title":"Brief 93 items 64-72 residence","cwd":"/Users/kyle/Documents/MOONLIGHT/DALBIT","branch":"main","host_pid":42032}
+{"id":"b1:313","writer":"b1","seq":313,"t":"2027-01-01T20:16:26.349Z","task":"b1:brief93four","kind":"step","stage":"Seven slices in parallel","n":2,"total":5}
+{"id":"b1:314","writer":"b1","seq":314,"t":"2027-01-01T20:24:49.102Z","task":"b1:brief93four","kind":"step","stage":"Combine stage previews and targeted checks","n":3,"total":5}
+{"id":"b1:315","writer":"b1","seq":315,"t":"2027-01-01T20:41:48.937Z","task":"b1:brief93four","kind":"step","stage":"Integrating furniture, study, pool, staff and user additions 88–95","n":4,"total":5}
+{"id":"b1:316","writer":"b1","seq":316,"t":"2027-01-01T21:09:07.260Z","task":"b1:brief93four","kind":"step","stage":"Checking final sightlines, activity and install recovery for the release","n":5,"total":5}
+{"id":"b1:317","writer":"b1","seq":317,"t":"2027-01-01T21:10:05.919Z","task":"b1:brief93four","kind":"done","result":"pass","sha":"3910f2cb8"}

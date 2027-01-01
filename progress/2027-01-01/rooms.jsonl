@@ -1,0 +1,4 @@
+{"id":"rooms:1","writer":"rooms","seq":1,"t":"2027-01-01T20:47:57.154Z","task":"rooms:brief93-101-102","kind":"start","owner":"rooms","title":"Conservatory and listening detail","cwd":"/private/tmp/dalbit93-four-view","branch":"r93-four-view","host_pid":40062}
+{"id":"rooms:2","writer":"rooms","seq":2,"t":"2027-01-01T20:49:29.036Z","task":"rooms:brief93-101-102","kind":"step","stage":"implementation","n":2,"total":3}
+{"id":"rooms:3","writer":"rooms","seq":3,"t":"2027-01-01T21:01:35.880Z","task":"rooms:brief93-101-102","kind":"step","stage":"handoff","n":3,"total":3}
+{"id":"rooms:4","writer":"rooms","seq":4,"t":"2027-01-01T21:02:57.617Z","task":"rooms:brief93-101-102","kind":"done","result":"pass","sha":"67b2579b0"}
