@@ -21,8 +21,14 @@ local SLIDE = table.freeze({
 	[N.Slide.ShowerDoor] = "SHOWER DOOR",
 } :: { [string]: string })
 
+-- Pairing, posture and a reversing pull have independent short debounces.
+-- Sitting or adjusting a light must never consume a subsequent wake press.
+local TAP = 0.08
 local function guard(root: Instance, scope: Shared.Lifetime): Shared.Measure
-	local limit = Shared.Limiter.new({ [PROMPT] = S.Tick }, Shared.Say.new(warn))
+	local limit = Shared.Limiter.new(
+		{ [PROMPT] = S.Tick, [Tag.Offer] = S.Tick, [Tag.Choice] = TAP, [A.Pair] = TAP, [A.Travel] = TAP },
+		Shared.Say.new(warn)
+	)
 	scope:add(Players.PlayerRemoving:Connect(limit.forget))
 	return function(player, p, point, target)
 		local body, part = player.Character, point.Parent
@@ -33,7 +39,6 @@ local function guard(root: Instance, scope: Shared.Lifetime): Shared.Measure
 			or not p:IsDescendantOf(root)
 			or not root:IsDescendantOf(workspace)
 			or (target ~= nil and not target:IsDescendantOf(root))
-			or not limit.allow(player, PROMPT, os.clock())
 		then
 			return nil
 		end
@@ -43,7 +48,21 @@ local function guard(root: Instance, scope: Shared.Lifetime): Shared.Measure
 			return nil
 		end
 		local delta = point.WorldPosition - origin.Position
-		local clear = Shared.Sight.clear(body, origin.Position, delta, part, target)
+		local choice = p:HasTag(Tag.Choice)
+		if choice and (not part:IsA("Seat") or part.Occupant ~= h or p:GetAttribute(A.Occupant) ~= player.UserId) then
+			return nil
+		end
+		local key = if choice
+			then (if p.KeyboardKeyCode == Enum.KeyCode.G then A.Pair else Tag.Choice)
+			elseif p:HasTag(Tag.Offer) then Tag.Offer
+			elseif part:GetAttribute(A.Travel) ~= nil then A.Travel
+			else PROMPT
+		if not limit.allow(player, key, os.clock()) then
+			return nil
+		end
+		-- The engine weld and current seat occupant verify a seated choice. A
+		-- neighbouring pillow or armrest must not block the occupant's input.
+		local clear = choice or Shared.Sight.clear(body, origin.Position, delta, part, target)
 		return if Rules.permitted(delta.Magnitude, p.MaxActivationDistance + S.Reach, h.Health > 0, clear)
 			then h
 			else nil

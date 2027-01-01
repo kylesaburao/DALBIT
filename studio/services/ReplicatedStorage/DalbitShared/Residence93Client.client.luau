@@ -156,7 +156,7 @@ Stream.bind(owner, Tag.Rest, function(scope, inst)
 		Rest.bind(scope, inst)
 	end
 end)
-Stream.bind(owner, Tag.Choice, Stream.choice)
+Stream.seating(owner)
 Stream.bind(owner, Tag.Prompt, function(scope, inst)
 	local point = inst.Parent
 	if inst:IsA("ProximityPrompt") and point ~= nil and point:IsA("Attachment") then

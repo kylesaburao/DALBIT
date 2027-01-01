@@ -32,6 +32,7 @@ local Names = {
 		Prompt = "ResidenceControl",
 		Device = "ResidenceDevice",
 		Seat = "ResidenceSeat",
+		Offer = "ResidenceSeatOffer",
 		Choice = "ResidenceSeatChoice",
 		Rest = "ResidenceRest",
 		Light = "ResidenceLight",

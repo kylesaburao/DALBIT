@@ -85,4 +85,91 @@ local function choice(scope: Scope.Scope, inst: Instance)
 	end
 end
 
-return table.freeze({ bind = stream, available = available, choice = choice })
+-- Use one local seat state for both vacant-seat offers and occupied
+-- choices. Never show an adjacent seat during a rest or touch-seat entry.
+local function seating(owner: Scope.Scope)
+	local offers: { [ProximityPrompt]: boolean } = {}
+	local choices: { [ProximityPrompt]: Seat } = {}
+	local avatar = Scope.new()
+	local current: Humanoid? = nil
+	local function refresh()
+		local human = current
+		local seated = if human ~= nil then human.SeatPart else nil
+		local standing = human ~= nil and human.Health > 0 and not human.Sit and seated == nil
+		for p in offers do
+			p.MaxActivationDistance = if standing then REACH else 0
+		end
+		for p, seat in choices do
+			p.MaxActivationDistance = if seated == seat and p:GetAttribute(A.Occupant) == PLAYER.UserId
+				then REACH
+				else 0
+		end
+	end
+	local function clear()
+		avatar:clean()
+		current = nil
+		refresh()
+	end
+	local function attach(body: Model)
+		clear()
+		local function add(child: Instance)
+			if child:IsA("Humanoid") and current ~= child then
+				current = child
+				avatar:add(child:GetPropertyChangedSignal("SeatPart"):Connect(refresh))
+				avatar:add(child:GetPropertyChangedSignal("Sit"):Connect(refresh))
+				avatar:add(child.Died:Connect(refresh))
+				refresh()
+			end
+		end
+		avatar:add(body.ChildAdded:Connect(add))
+		avatar:add(body.ChildRemoved:Connect(function(child)
+			if current == child then
+				current = nil
+				refresh()
+			end
+		end))
+		for _, child in body:GetChildren() do
+			add(child)
+		end
+	end
+	owner:add(clear)
+	owner:add(PLAYER.CharacterAdded:Connect(attach))
+	owner:add(PLAYER.CharacterRemoving:Connect(clear))
+	if PLAYER.Character ~= nil then
+		attach(PLAYER.Character)
+	end
+	stream(owner, Tag.Offer, function(scope, inst)
+		if inst:IsA("ProximityPrompt") then
+			offers[inst] = true
+			scope:add(function()
+				offers[inst] = nil
+			end)
+			local h = current
+			inst.MaxActivationDistance = if h ~= nil
+					and h.Health > 0
+					and h.SeatPart == nil
+					and not h.Sit
+				then REACH
+				else 0
+		end
+	end)
+	stream(owner, Tag.Choice, function(scope, inst)
+		if not inst:IsA("ProximityPrompt") then
+			return
+		end
+		local point = inst.Parent
+		local seat = if point ~= nil and point:IsA("Attachment") then point.Parent else nil
+		if seat ~= nil and seat:IsA("Seat") then
+			choices[inst] = seat
+			scope:add(function()
+				choices[inst] = nil
+			end)
+			scope:add(inst:GetAttributeChangedSignal(A.Occupant):Connect(refresh))
+			refresh()
+		else
+			choice(scope, inst)
+		end
+	end)
+end
+
+return table.freeze({ bind = stream, available = available, choice = choice, seating = seating })

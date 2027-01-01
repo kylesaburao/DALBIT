@@ -22,7 +22,7 @@ local function choice(scope: Shared.Lifetime, point: Attachment, owner: Player, 
 	p.Name = Tag.Choice
 	p.KeyboardKeyCode = if second then Enum.KeyCode.G else Enum.KeyCode.F
 	p.GamepadKeyCode = if second then Enum.KeyCode.ButtonL1 else Enum.KeyCode.ButtonY
-	p.UIOffset = Vector2.new(0, if second then -SPACING else SPACING)
+	p.UIOffset = Vector2.new(0, if second then SPACING * 2 else SPACING)
 	p.MaxActivationDistance = S.Distance
 	p.HoldDuration = S.HoldDuration
 	p.RequiresLineOfSight = false
@@ -85,7 +85,7 @@ local function sit(
 			end
 		end))
 	end
-	seat:SetAttribute(A.Pose, pose)
+	seat:SetAttribute(A.Pose, if pose == P.Sleep then P.Sit else pose)
 	seat:SetAttribute(A.Occupant, owner.UserId)
 	seat:AddTag(Tag.Rest)
 	scope:add(function()
@@ -97,12 +97,18 @@ local function sit(
 	end)
 	if Rules.canRest(pose) then
 		local p = choice(scope, point, owner, false)
-		p.ActionText = "SIT UP"
-		toggle(p, function()
-			local upright = seat:GetAttribute(A.Pose) ~= P.Sit
-			seat:SetAttribute(A.Pose, if upright then P.Sit else pose)
-			seat:SetAttribute(A.Pair, nil)
+		local function describe()
+			local upright = seat:GetAttribute(A.Pose) == P.Sit
 			p.ActionText = if upright then WORDS[pose] else "SIT UP"
+			if pose == P.Sleep then
+				p.ObjectText = if upright then "SEATED" else "SLEEPING"
+			end
+		end
+		describe()
+		toggle(p, function()
+			seat:SetAttribute(A.Pair, nil)
+			seat:SetAttribute(A.Pose, if seat:GetAttribute(A.Pose) == P.Sit then pose else P.Sit)
+			describe()
 		end)
 	end
 	local other = partner(seat)
@@ -122,11 +128,11 @@ local function bind(scope: Shared.Lifetime, seat: Seat, pose: Shared.Pose, check
 	local p = Instance.new("ProximityPrompt")
 	p.Name = S.Name
 	p.MaxActivationDistance = S.Distance
-	p.ActionText = WORDS[pose]
+	p.ActionText = if pose == P.Sleep then S.ActionText else WORDS[pose]
 	p.HoldDuration = S.HoldDuration
 	p.RequiresLineOfSight = S.LineOfSight
 	p.Enabled = Shared.Seats.shown(seat)
-	p:AddTag(S.Name)
+	p:AddTag(Tag.Offer)
 	p.Parent = point
 	local sitting = Shared.Scope.new()
 	local function refresh()

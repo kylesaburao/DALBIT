@@ -65,7 +65,6 @@ local function releaseButton(scope: Shared.Lifetime, part: BasePart, owner: Play
 	p.RequiresLineOfSight = false
 	p.KeyboardKeyCode = Enum.KeyCode.H
 	p.GamepadKeyCode = Enum.KeyCode.ButtonR1
-	p.UIOffset = Vector2.new(0, Kit.Display.ScreenPrompt + Kit.Display.ScreenPromptGap)
 	p:SetAttribute(A.Occupant, owner.UserId)
 	p:AddTag(N.Tag.Choice)
 	scope:add(p.Triggered:Connect(function(player)
