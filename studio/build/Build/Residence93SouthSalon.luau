@@ -87,7 +87,7 @@ local function soundboard(m: Instance, t: A.Frame)
 		local cf = axis * CFrame.new(0, y / N.MetresPerStud, 0) * CFrame.Angles(0, 0, tilt - math.pi / 2)
 		return Fit.profile(m, name, cf, thickness, nodes, stock, opts)
 	end
-	plate("Soundboard", 0.679, 0, 0.114, P.Walnut, nil)
+	plate("Soundboard", 0.679, 0, 0.114, P.Walnut, { CanCollide = true })
 	plate("Underside", 0.612, 0, 0.02, P.Lacquer, TRIM)
 	plate("Lid", 0.994, angle, 0.05, P.Lacquer, TRIM)
 	-- The rim is formed by overlapping bent staves joined as one casting.
