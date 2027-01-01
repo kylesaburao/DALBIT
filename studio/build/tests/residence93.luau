@@ -32,7 +32,7 @@
 --     studio/build/Build/Residence93EastGarden.luau studio/build/Build/Residence93EastLibrary.luau \
 --     studio/build/Build/Residence93East.luau studio/build/Build/Residence93FitoutSwap.luau \
 --     studio/build/Build/Residence93Exhibition.luau studio/build/Build/Residence93Fitout.luau \
---     studio/build/Build/Residence.luau
+--     studio/build/Build/Residence93Receiving.luau studio/build/Build/Residence.luau
 
 -- Build every owner together in construction coordinates.
 local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc = ...
@@ -133,6 +133,7 @@ for index, name in
 		"Residence93FitoutSwap",
 		"Residence93Exhibition",
 		"Residence93Fitout",
+		"Residence93Receiving",
 		"Residence",
 	}
 do
@@ -190,7 +191,14 @@ for _, item in root:GetDescendants() do
 		assert(item.Value and item.Value:IsDescendantOf(root), item:GetFullName())
 	end
 end
-assert(#root:GetChildren() == 9 and #fitout:GetChildren() == 8, "apartment owners")
+local receiving = modules.Residence93Receiving :: typeof(require("../Build/Residence93Receiving"))
+local insert = assert(root:FindFirstChild(receiving.names.root), "receiving owner")
+local detached = Mock.new("Folder")
+local before = require("../Snapshot").take(insert)
+local preview = receiving.build(detached)
+assert(insert:IsA("Model") and insert.Parent == root and preview.Parent == detached, "independent trim")
+assert(before == require("../Snapshot").take(preview), "receiving detached equivalence")
+assert(#root:GetChildren() == 10 and #fitout:GetChildren() == 8, "apartment owners")
 print("PASS residence93 complete assembly")
 require("./residence93_relief").check(
 	root,

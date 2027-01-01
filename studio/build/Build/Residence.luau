@@ -43,6 +43,7 @@ local function build(parent: Instance): Folder
 	Facade.build(Kit.folder(residence, NAME.facade))
 	Fitout.build(residence)
 	require("./Residence93Exhibition").build(residence)
+	require("./Residence93Receiving").build(residence)
 	residence.Parent = parent
 	return residence
 end
