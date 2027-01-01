@@ -8,8 +8,16 @@ export type Pose = Names.Pose
 export type Slide = Names.Slide
 export type Control = Names.Control
 export type Device = Names.Device
+export type Deck = Names.Deck
 
-local R = { Pose = Names.Pose, Slide = Names.Slide, Control = Names.Control, Device = Names.Device, Room = Names.Room }
+local R = {
+	Pose = Names.Pose,
+	Slide = Names.Slide,
+	Control = Names.Control,
+	Device = Names.Device,
+	Room = Names.Room,
+	Deck = Names.Deck,
+}
 
 local function link(owner: Instance, name: string, target: Instance)
 	local ref = Instance.new("ObjectValue")
@@ -87,6 +95,17 @@ end
 
 function R.door(sensor: BasePart, room: string)
 	stamp(sensor, Tag.Door, room)
+end
+
+function R.glow(part: BasePart, room: string)
+	stamp(part, Tag.Glow, room)
+end
+
+-- Auxiliary transport controls address the same output as the play button.
+function R.deck(button: BasePart, target: BasePart, kind: Deck, room: string)
+	action(button, kind)
+	link(button, Ref.Target, target)
+	button:SetAttribute(A.Room, room)
 end
 
 return table.freeze(R)
