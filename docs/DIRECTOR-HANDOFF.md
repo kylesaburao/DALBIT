@@ -4,7 +4,7 @@
 
 ### Apartment blackout curtains
 
-**Pending — [Brief 93, item 117](prompts/93-residence-detail.md).** Extend blackout coverage to every exterior apartment window. Check each opening against the sheer inventory, including narrow sidelights and both conservatory levels. Verify that the two layers operate independently.
+**Pending — [Brief 93, item 117](prompts/93-residence-detail.md).** Extend blackout coverage to every exterior apartment window. From inside the room, verify the black sheer is closest to the room and the blackout curtain sits **behind it**, between the sheer and the glass. Check each opening against the sheer inventory, including narrow sidelights and both conservatory levels. Verify that the two layers operate independently.
 
 ### Apartment playback defaults
 

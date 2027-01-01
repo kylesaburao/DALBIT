@@ -17,7 +17,7 @@ place's `Workspace.README`.
 ## Current state
 
 - **Pending — [apartment blackout curtains](DIRECTOR-HANDOFF.md#apartment-blackout-curtains).**
-  Add a separate blackout layer at every exterior apartment window.
+  Place the blackout curtain **behind the black sheer**, between the sheer and the glass, at every exterior apartment window.
 
 - **Pending — [apartment playback defaults](DIRECTOR-HANDOFF.md#apartment-playback-defaults).**
   The piano and listening room vinyl player should both start on.
