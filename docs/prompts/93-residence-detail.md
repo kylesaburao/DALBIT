@@ -237,6 +237,8 @@ These updates govern the earlier interview answers and drawings.
 
 47. “Also, the roof of the listening room is also incorrectly no-collide. Player head can go above it and the music cuts out.” Restore continuous solid overhead collision in the listening room and check the other lowered roofs for the same defect. Test head and camera height, jumping, and uninterrupted in-room sound while preserving room isolation.
 
+48. “Bedroom bed positioning is awkward in this non-primary bedroom (assume all of the non-primaries). Shift the bed over to the wall and avoid intruding in the walkway to the washroom behind it” Review and adjust the coordinated bed groups in all four non-primary bedrooms, toward the wall away from the washroom approach. Preserve accessible seating, bedside controls, door travel, wardrobe and study turns. Check finished clearances including projecting nightstands.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
