@@ -411,7 +411,15 @@ local function standard(room: string, id: string)
 	local edge = if id == "01" then door.centre - door.width / 2 else door.centre + door.width / 2
 	local front = -math.huge
 	local clear = math.huge
+	local garden = math.huge
 	for _, b in occupied(bed) do
+		if id == "02" then
+			-- The route swings past the end of the glass wall. A clear
+			-- sensor alone does not clear the turn around the headboard.
+			local du = math.max(0, b.u0 - (fern.centre - fern.width / 2))
+			local dv = math.max(0, annex.at - annex.depth / 2 - b.v1)
+			garden = math.min(garden, math.sqrt(du * du + dv * dv))
+		end
 		if id == "03" then
 			clear = math.min(clear, basin.at + basin.depth / 2 - b.u1)
 			front = math.max(front, b.v1)
@@ -421,6 +429,10 @@ local function standard(room: string, id: string)
 		end
 	end
 	assert(clear > tol, room .. " lamp tables project into washroom approach")
+	if id == "02" then
+		assert(garden >= width - tol, "02 turn into planted study " .. garden)
+		print("PASS 02 clear diagonal at study jamb", garden)
+	end
 	assert(count(bed, Tag.Button, Names.Slide.Drawer) == 2, room .. " bedside drawers")
 	assert(count(bed, Tag.Button, Names.Control.Scene) == 2, room .. " bedside scenes")
 	assert(count(bed, Tag.Button, Names.Control.Brightness) == 2, room .. " bedside dimmers")

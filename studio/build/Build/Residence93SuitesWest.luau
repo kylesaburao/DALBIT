@@ -84,7 +84,7 @@ end
 local function amber(parent: Instance)
 	local m = N.model(parent, AMBER.room)
 	local room = AMBER.room
-	local u, v = -56.45, 26.945
+	local u, v = -56.27, 26.945
 	Decor.rug(m, u + 0.34, v, 0, 4.67, 3.74, P.CognacLeather, P.OatmealLinen)
 	S.bed(m, u, v, -90, KING, DEPTH, AMBER)
 	S.television(m, room, -53.07, v, 90, 2.78, P.Walnut)
