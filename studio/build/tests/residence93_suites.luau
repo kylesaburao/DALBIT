@@ -162,9 +162,9 @@ local retreat = assert(primary:FindFirstChild("Retreat"))
 assert(count(retreat, Tag.Seat, Names.Pose.Lie) == 2, "upper divan")
 -- At rest the visible cushion must carry the body on the same plane as
 -- the seat. Match each occupant to its own pad along the local X axis.
-local support = { Divan = "QuiltedPad", Rest = "Duvet", DayCushion = "DayPad" }
+local support: { [string]: string } = { Divan = "QuiltedPad", Rest = "Duvet", DayCushion = "DayPad" }
 local function cushion(seat: BasePart, name: string): BasePart
-	for _, p in assert(seat.Parent):GetChildren() do
+	for _, p in assert(seat.Parent, "rest support"):GetChildren() do
 		if p.Name == name and p:IsA("BasePart") and math.abs(seat.CFrame:PointToObjectSpace(p.Position).X) < tol then
 			assert(p:IsA("UnionOperation"), name .. " shaped surface")
 			return p
@@ -193,14 +193,14 @@ for _, seat in suites:GetDescendants() do
 	end
 end
 assert(headroom < math.huge and math.min(headroom, footroom) >= halfHeight, "clear lying surface")
-local aisle = math.huge
+local eastClear = math.huge
 for _, piece in retreat:GetDescendants() do
 	if piece:IsA("BasePart") then
-		aisle = math.min(aisle, Upper.decks.retreat[3] - Upper.guard - box(piece).u1)
+		eastClear = math.min(eastClear, Upper.decks.retreat[3] - Upper.guard - box(piece).u1)
 	end
 end
-assert(aisle >= Rooms.doorMin - tol, "east approach")
-print("PASS divan", headroom, "head", footroom, "foot", aisle, "east")
+assert(eastClear >= Rooms.doorMin - tol, "east approach")
+print("PASS divan", headroom, "head", footroom, "foot", eastClear, "east")
 -- Include the actual column and its shoe beyond the landing, even if a
 -- new support changes the projection. Reserve that width for the whole run.
 local rearU, rearV = -math.huge, -math.huge
