@@ -187,9 +187,14 @@ local function cutter(group: Model, frame: CFrame): Plate
 end
 
 local HEM = 2.84
-local WOOL = P.CharcoalWool
-local PLEAT: N.Finish = { WOOL[1], P.BlackStone[2] }
-local FACING: N.Finish = { WOOL[1], P.Charcoal[2] }
+local INKS: { [string]: N.Finish } = table.freeze({
+	Skirt = P.Hood,
+	Blazer = P.Hood,
+	LeftSleeve = P.Hood,
+	RightSleeve = P.Hood,
+	Welt = P.Black,
+	[NAME.turn] = P.Black,
+})
 local TONE: N.Finish = { P.Ceramic[1], P.Stone[2] }
 local WHITE = K.Profile.Finish.SilkIvory
 
@@ -225,7 +230,7 @@ local function lower(cut: Plate)
 			{ 1.181, x - 0.102, x - 0.065 },
 		})
 	end
-	cut("Skirt", 5, WOOL, {
+	cut("Skirt", 5, INKS.Skirt, {
 		{ HEM, -0.516, 0.542 },
 		{ 3.348, -0.526, 0.552 },
 		{ 3.748, -0.532, 0.556 },
@@ -234,7 +239,7 @@ local function lower(cut: Plate)
 end
 
 local function upper(cut: Plate)
-	cut("Blazer", 7, WOOL, {
+	cut("Blazer", 7, INKS.Blazer, {
 		{ 3.582, -0.534, 0.53 },
 		{ 3.618, -0.574, 0.571 },
 		{ 3.799, -0.564, 0.567 },
@@ -252,7 +257,7 @@ local function upper(cut: Plate)
 		{ 5.32, -0.196, 0.179 },
 		{ 5.825, -0.242, 0.228 },
 	})
-	cut("LeftSleeve", 8, WOOL, {
+	cut("LeftSleeve", 8, INKS.LeftSleeve, {
 		{ 3.523, -0.956, -0.704 },
 		{ 4.328, -0.929, -0.586 },
 		{ 4.619, -0.909, -0.544 },
@@ -260,7 +265,7 @@ local function upper(cut: Plate)
 		{ 5.757, -0.754, -0.403 },
 		{ 5.84, -0.671, -0.398 },
 	})
-	cut("RightSleeve", 8, WOOL, {
+	cut("RightSleeve", 8, INKS.RightSleeve, {
 		{ 4.326, 0.568, 0.958 },
 		{ 4.58, 0.487, 0.937 },
 		{ 5.598, 0.427, 0.736 },
@@ -278,7 +283,7 @@ local function edges(cut: Plate, side: number)
 		end
 		cut(key, layer, finish, rows)
 	end
-	pair(NAME.turn, 9, FACING, {
+	pair(NAME.turn, 9, INKS[NAME.turn], {
 		{ 4.599, 0.008, 0.014 },
 		{ 4.908, 0.051, 0.14 },
 		{ 5.311, 0.123, 0.324 },
@@ -293,7 +298,7 @@ local function edges(cut: Plate, side: number)
 		{ 5.748, 0.015, 0.209 },
 		{ 5.815, 0.159, 0.188 },
 	})
-	pair("Welt", 8, PLEAT, {
+	pair("Welt", 8, INKS.Welt, {
 		{ 3.906, 0.421, 0.472 },
 		{ 3.962, 0.148, 0.462 },
 		{ 4.022, 0.147, 0.183 },
@@ -594,4 +599,4 @@ local function fit(root: Instance)
 	relief.Parent = C.one(root, Survey.names.art)
 end
 
-return table.freeze({ fit = fit, preview = preview, insert = insert, name = NAME.root })
+return table.freeze({ fit = fit, preview = preview, insert = insert, name = NAME.root, inks = INKS })

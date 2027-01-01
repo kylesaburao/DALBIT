@@ -431,14 +431,15 @@ local function layers(n: Native, c: Kit, art: Instance, relief: Instance, operat
 		check(x + 0.2, 0.969, "Court", n.P.Hood[2] :: Color3)
 		check(x - 0.068, 0.951, "Heel", n.P.Hood[2] :: Color3)
 		for _, y in { 2.856, 3.12, 3.565 } do
-			check(x, y, "Skirt", n.P.CharcoalWool[2] :: Color3)
+			check(x, y, "Skirt", n.P.Hood[2] :: Color3)
 		end
-		check(x, 3.68, "Blazer", n.P.CharcoalWool[2] :: Color3)
+		check(x, 3.68, "Blazer", n.P.Hood[2] :: Color3)
 	end
 	for _, side in { -1, 1 } do
-		check(side * 0.19, 5.195, "Lapel")
+		check(side * 0.19, 5.195, "Lapel", n.P.Black[2] :: Color3)
+		check(side * 0.239, 3.967, "Welt", n.P.Black[2] :: Color3)
 		check(side * 0.175, 5.6, "Collar")
-		check(side * 0.65, 4.63, if side == -1 then "LeftSleeve" else "RightSleeve")
+		check(side * 0.65, 4.63, if side == -1 then "LeftSleeve" else "RightSleeve", n.P.Hood[2] :: Color3)
 	end
 	check(0.068, 5.237, "Blouse", n.Kit.Profile.Finish.SilkIvory[2])
 	local plate = c.part(c.one(art, title), Figures.names.opal)
@@ -462,7 +463,104 @@ local function layers(n: Native, c: Kit, art: Instance, relief: Instance, operat
 			end
 		end
 	end
+	local ink: { [string]: Color3? } = {}
+	for _, key in { "Blazer", "LeftSleeve", "RightSleeve", "Skirt", "Welt", "Lapel" } do
+		local tone = if key == "Lapel" or key == "Welt" then n.P.Black else n.P.Hood
+		ink[key] = tone[2] :: Color3
+	end
+	local seen: { [BasePart]: boolean } = {}
+	local samples, members = 0, 0
+	for row = 0, 160 do
+		for col = -50, 50 do
+			local hit = at(col / 50, 2.8 + row / 50)
+			if hit ~= nil and hit.Parent == group and ink[hit.Name] ~= nil then
+				assert(hit:IsA("UnionOperation") and hit.UsePartColor and not hit.CanQuery, "colour override")
+				assert(hit.Color == ink[hit.Name] and hit.Material == (n.P.Hood[1] :: Enum.Material), "surface ink")
+				assert(hit.Reflectance == 0 and hit.Transparency == 0, "surface finish")
+				if not seen[hit] then
+					members += 1
+					seen[hit] = true
+				end
+				samples += 1
+			end
+		end
+	end
+	assert(members == 8, "hidden plate")
+	print("Surface samples", samples, members)
 	print("Panel samples", count)
+end
+
+local function tone(root: Folder, n: Native, modules: { [string]: unknown }, group: Instance)
+	local api = modules.Residence93HallSwap :: Hall
+	local survey = modules.Residence93FitoutSurvey :: Survey
+	local c = modules.Residence93CraftKit :: Kit
+	local fresh = Snapshot.rows(root, false)
+	local wool = n.P.CharcoalWool
+	local stock = {
+		Blazer = wool,
+		Skirt = wool,
+		LeftSleeve = wool,
+		RightSleeve = wool,
+		Lapel = n.P.Charcoal,
+		Welt = n.P.BlackStone,
+	}
+	local originalInk: { [BasePart]: { Enum.Material | Color3 } } = {}
+	local fixed: { [BasePart]: string } = {}
+	for _, p in group:GetChildren() do
+		assert(p:IsA("BasePart"), p.Name)
+		local base = stock[p.Name]
+		if base ~= nil then
+			originalInk[p] = { p.Material, p.Color }
+			p.Material, p.Color = wool[1] :: Enum.Material, base[2] :: Color3
+		else
+			fixed[p] = assert(Snapshot.line(p), p.Name)
+		end
+	end
+	local source = c.part(group, "Blazer")
+	assert(source:IsA("UnionOperation"), "solid")
+	local backup, ref = Mock.new("Folder"), Mock.new("ObjectValue")
+	backup.Parent, ref.Parent = Mock.ServerStorage, Mock.ServerStorage
+	local before = Snapshot.rows(root, false)
+	source.UsePartColor = false
+	assert(not pcall(api.prepareTone, root, survey.total(Snapshot.rows(root, false))), "unexpected colour mode")
+	source.UsePartColor = true
+	local plan = api.prepareTone(root, survey.total(before))
+	local delta = string.split(plan.pages[1], "\n")[3]
+	assert(delta == "rows changed 1 removed 8 added 8", delta)
+	ref.Value = source
+	assert(not pcall(plan.install, backup), "referenced insert")
+	ref.Value = group
+	local rows = plan.install(backup)
+	assert(rows == fresh and survey.total(rows) == plan.after and ref.Value == group, "panel mismatch")
+	for p, line in fixed do
+		assert(p.Parent == group and line == Snapshot.line(p), "retained insert")
+	end
+	for p, finish in originalInk do
+		assert(p:IsDescendantOf(backup), "archive")
+		local matches = 0
+		for _, copy in c.parts(group, p.Name) do
+			if p.CFrame == copy.CFrame and p.Size == copy.Size then
+				assert(copy:IsA("UnionOperation") and copy.UsePartColor, "ink")
+				assert(copy.Material == (finish[1] :: Enum.Material) and copy.Color == (finish[2] :: Color3), "finish")
+				matches += 1
+			end
+		end
+		assert(matches == 1, "different profile")
+	end
+	assert(not pcall(api.prepareTone, root, plan.after) and not pcall(api.restorePanel, root, backup), "journal")
+	backup:SetAttribute("State", "Restoring")
+	local slot = c.one(backup, "Replacement"):GetChildren()[1]
+	local member = c.one(slot, "Member")
+	assert(member:IsA("ObjectValue") and member.Value ~= nil, "missing member")
+	member.Value.Parent = slot
+	assert(api.restoreTone(root, backup) == before and not pcall(api.restoreTone, root, backup), "resume")
+	for p, finish in originalInk do
+		assert(p.Parent == group, "identity")
+		p.Material, p.Color = finish[1] :: Enum.Material, finish[2] :: Color3
+	end
+	backup:Destroy()
+	ref:Destroy()
+	print("PASS surface", delta)
 end
 
 local function exchange(
@@ -543,6 +641,7 @@ local function exchange(
 	local replacement = c.one(work, title)
 	compare(expected, replacement, n.Kit.Detail.JOINT_TOL)
 	layers(n, c, c.one(root, survey.names.art), work, operations)
+	tone(root, n, modules, replacement)
 	assert(not pcall(api.preparePanel, root, plan.after), "duplicate")
 	assert(not pcall(api.restore, root, backup), "foreign journal")
 	backup:SetAttribute("State", "Restoring")

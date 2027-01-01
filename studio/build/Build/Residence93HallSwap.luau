@@ -13,6 +13,7 @@ local Gallery = require("./Residence93CraftGallery")
 local Art = require("./Residence93HallArt")
 local C = require("./Residence93CraftKit")
 local Figures = require("./ResidenceArtFiguresPlan")
+local N = require("./ResidenceNative")
 local NAME = Gallery.names
 
 local function architecture(root: Instance): Instance
@@ -243,4 +244,100 @@ local function restorePanel(root: Instance, backup: Folder): string
 	return Detail.restore(root, backup, art)
 end
 
-return table.freeze({ prepare = prepare, restore = restore, preparePanel = preparePanel, restorePanel = restorePanel })
+local GROUP = table.freeze({
+	Figure = 2,
+	Heel = 2,
+	Court = 2,
+	Skirt = 1,
+	Blazer = 1,
+	Blouse = 1,
+	LeftSleeve = 1,
+	RightSleeve = 1,
+	Lapel = 2,
+	Collar = 2,
+	Welt = 2,
+	Cuff = 2,
+	Placket = 1,
+	Button = 4,
+})
+local P = N.P
+local BASE: { [string]: N.Finish } = table.freeze({
+	Skirt = P.CharcoalWool,
+	Blazer = P.CharcoalWool,
+	LeftSleeve = P.CharcoalWool,
+	RightSleeve = P.CharcoalWool,
+	Lapel = { P.CharcoalWool[1], P.Charcoal[2] },
+	Welt = { P.CharcoalWool[1], P.BlackStone[2] },
+})
+
+local function surface(p: BasePart, finish: N.Finish)
+	independent(p, false)
+	assert(p:IsA("UnionOperation") and p.UsePartColor and not p.CanQuery, "Residence93HallSwap: unexpected union")
+	assert(
+		p.Reflectance == 0 and p.Transparency == 0 and (p.MaterialVariant or "") == "",
+		"Residence93HallSwap: coating"
+	)
+	assert(
+		p.Material == (finish[1] :: Enum.Material) and p.Color == (finish[2] :: Color3),
+		"Residence93HallSwap: unexpected finish " .. p.Name
+	)
+end
+
+local function mount(root: Instance): Instance
+	return C.one(C.one(C.one(root, Survey.names.art), Art.name), Figures.titles[1])
+end
+
+local function tone(root: Instance): Detail.Plan
+	local group = mount(root)
+	checkGroup(group, GROUP)
+	local removed: { Instance } = {}
+	local added: { Swap.Addition } = {}
+	local pairsToCheck: { { UnionOperation } } = {}
+	for _, p in group:GetChildren() do
+		local original = BASE[p.Name]
+		if original ~= nil then
+			assert(p:IsA("UnionOperation"), "Residence93HallSwap: expected solid")
+			surface(p, original)
+			local copy = assert(p:Clone(), p.Name)
+			local ink = Art.inks[p.Name]
+			copy.Material = ink[1] :: Enum.Material
+			copy.Color = ink[2] :: Color3
+			table.insert(removed, p)
+			table.insert(added, { item = copy :: Instance, home = group })
+			table.insert(pairsToCheck, { p, copy })
+		end
+	end
+	local unchanged = portrait(C.one(root, Survey.names.art), removed, 0, 0)
+	local function validate()
+		unchanged()
+		assert(mount(root) == group, "Residence93HallSwap: moved mount")
+		checkGroup(group, GROUP)
+		for _, pair in pairsToCheck do
+			local a, b = pair[1], pair[2]
+			assert(a.Name == b.Name and a.CFrame == b.CFrame and a.Size == b.Size, "Residence93HallSwap: changed cut")
+			surface(a, BASE[a.Name])
+			surface(b, Art.inks[b.Name])
+		end
+	end
+	return { target = group, removed = removed, added = added, validate = validate }
+end
+
+local function prepareTone(root: Instance, before: string): Detail.Prepared
+	return Detail.prepare(root, before, tone)
+end
+
+local function restoreTone(root: Instance, backup: Folder): string
+	Survey.storage(root, backup)
+	local group = mount(root)
+	assert(Swap.replaces(backup, group), "Residence93HallSwap: wrong journal")
+	return Detail.restore(root, backup, group)
+end
+
+return table.freeze({
+	prepare = prepare,
+	restore = restore,
+	preparePanel = preparePanel,
+	restorePanel = restorePanel,
+	prepareTone = prepareTone,
+	restoreTone = restoreTone,
+})
