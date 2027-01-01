@@ -27,8 +27,8 @@ Do not call the monument recovery module. The owner reported publication of item
 after its Play run stopped. No published server was tested.
 Use GPT-6.3 Astra Extra High for all Brief 93 implementation and review agents.
 
-Item 56 supersedes the save wait in item 27. The owner authorized
-autonomous MOONLIGHT Play after installation. Use a fresh player for each run. Keep the
+Item 63 requires owner confirmation of saving before this delivery’s Play. Item 56 authorized
+autonomous MOONLIGHT Play for the earlier installation. Use a fresh player for each run. Keep the
 [interaction review](reviews/93-runtime.md), [lift review](reviews/93-lifts.md)
 and [interior review](reviews/93-interior.md) separate from live evidence.
 
