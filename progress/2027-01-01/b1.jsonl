@@ -183,3 +183,42 @@
 {"id":"b1:341","writer":"b1","seq":341,"t":"2027-01-01T21:54:48.638Z","task":"turn:b1brief93rooms","kind":"done","result":"pass","sha":"5db513030"}
 {"id":"b1:342","writer":"b1","seq":342,"t":"2027-01-01T22:00:56.326Z","task":"turn:b1brief93suite","kind":"start","owner":"b1","title":"Verify window furniture alignment","expect_s":240,"cwd":"/private/tmp/dalbit93-extra-record","branch":"r93-suite-release","host_pid":40062}
 {"id":"b1:343","writer":"b1","seq":343,"t":"2027-01-01T22:01:37.009Z","task":"turn:b1brief93suite","kind":"done","result":"pass","sha":"d93b32ab9"}
+{"id":"b1:344","writer":"b1","seq":344,"t":"2027-01-01T22:33:37.314Z","task":"b1:brief93-next","kind":"start","owner":"b1","title":"Residence follow-ups integration","cwd":"/private/tmp/ml-next93-integrate","branch":"next93-integrate","host_pid":23595}
+{"id":"b1:345","writer":"b1","seq":345,"t":"2027-01-01T22:34:50.540Z","task":"b1:brief93-door","kind":"start","owner":"b1","title":"Manual door motion and apartment door audio","cwd":"/private/tmp/ml-next93-door","branch":"next93-door","host_pid":31924}
+{"id":"b1:346","writer":"b1","seq":346,"t":"2027-01-01T22:34:52.181Z","task":"b1:brief93-next","kind":"step","stage":"Four implementers active","n":1,"total":4}
+{"id":"b1:347","writer":"b1","seq":347,"t":"2027-01-01T22:35:02.765Z","task":"b1:brief93-mirror","kind":"start","owner":"b1","title":"Activate close and oblique apartment mirror views","cwd":"/private/tmp/ml-next93-mirror","branch":"next93-mirror","host_pid":34309}
+{"id":"b1:348","writer":"b1","seq":348,"t":"2027-01-01T22:35:02.775Z","task":"b1:brief93-mirror","kind":"step","stage":"Investigate","n":1,"total":4}
+{"id":"b1:349","writer":"b1","seq":349,"t":"2027-01-01T22:36:19.884Z","task":"b1:brief93-door","kind":"step","stage":"diagnose","n":1,"total":4}
+{"id":"b1:350","writer":"b1","seq":350,"t":"2027-01-01T22:37:30.740Z","task":"b1:brief93-mirror","kind":"step","stage":"Implement","n":2,"total":4}
+{"id":"b1:351","writer":"b1","seq":351,"t":"2027-01-01T22:38:09.322Z","task":"b1:brief93-door","kind":"step","stage":"implement","n":2,"total":4}
+{"id":"b1:352","writer":"b1","seq":352,"t":"2027-01-01T22:38:45.408Z","task":"b1:brief93-next-vacuums","kind":"start","owner":"b1","title":"Brief 93 item 123 remove apartment vacuum obstacle reactions","cwd":"/private/tmp/ml-next93-vacuums","branch":"next93-vacuums","host_pid":51708}
+{"id":"b1:353","writer":"b1","seq":353,"t":"2027-01-01T22:38:59.837Z","task":"b1:brief93-blackout","kind":"start","owner":"b1","title":"Fit blackout courses behind the exterior sheers","cwd":"/private/tmp/ml-next93-blackout","branch":"next93-blackout","host_pid":52320}
+{"id":"b1:354","writer":"b1","seq":354,"t":"2027-01-01T22:38:59.850Z","task":"b1:brief93-blackout","kind":"step","stage":"geometry","n":1,"total":3}
+{"id":"b1:355","writer":"b1","seq":355,"t":"2027-01-01T22:39:14.658Z","task":"b1:brief93-next-vacuums","kind":"step","stage":"implementation","n":1,"total":4}
+{"id":"b1:356","writer":"b1","seq":356,"t":"2027-01-01T22:41:21.762Z","task":"b1:brief93-mirror","kind":"step","stage":"Verify","n":3,"total":4}
+{"id":"b1:357","writer":"b1","seq":357,"t":"2027-01-01T22:42:12.323Z","task":"b1:brief93-next-vacuums","kind":"step","stage":"focused-checks","n":2,"total":4}
+{"id":"b1:358","writer":"b1","seq":358,"t":"2027-01-01T22:42:43.110Z","task":"b1:brief93-door","kind":"step","stage":"focused","n":3,"total":4}
+{"id":"b1:359","writer":"b1","seq":359,"t":"2027-01-01T22:43:20.373Z","task":"b1:brief93-mirror","kind":"block","reason":"Waiting for b1 release of selected suites and quality gate"}
+{"id":"b1:360","writer":"b1","seq":360,"t":"2027-01-01T22:43:40.243Z","task":"b1:brief93-mirror","kind":"step","stage":"Gate","n":4,"total":4}
+{"id":"b1:361","writer":"b1","seq":361,"t":"2027-01-01T22:43:53.346Z","task":"b1:brief93-blackout","kind":"step","stage":"contacts","n":2,"total":3}
+{"id":"b1:362","writer":"b1","seq":362,"t":"2027-01-01T22:44:02.822Z","task":"b1:brief93-next-vacuums","kind":"step","stage":"suites","n":3,"total":4}
+{"id":"b1:363","writer":"b1","seq":363,"t":"2027-01-01T22:44:09.371Z","task":"b1:brief93-next","kind":"step","stage":"Folding checked worktrees","n":2,"total":4}
+{"id":"b1:364","writer":"b1","seq":364,"t":"2027-01-01T22:45:00.297Z","task":"b1:brief93-mirror","kind":"done","result":"pass","sha":"a2314dc9670d172b7c503a1c78f044aa46823c54"}
+{"id":"b1:365","writer":"b1","seq":365,"t":"2027-01-01T22:45:12.428Z","task":"b1:brief93-next-vacuums","kind":"step","stage":"gate","n":4,"total":4}
+{"id":"b1:366","writer":"b1","seq":366,"t":"2027-01-01T22:46:14.253Z","task":"b1:brief93-door","kind":"step","stage":"verify","n":4,"total":4}
+{"id":"b1:367","writer":"b1","seq":367,"t":"2027-01-01T22:46:47.690Z","task":"b1:brief93-door","kind":"done","result":"pass","sha":"273f415067bfe18a441da45af7c8305908c74270"}
+{"id":"b1:368","writer":"b1","seq":368,"t":"2027-01-01T22:46:47.738Z","task":"b1:brief93-cinema","kind":"start","owner":"b1","title":"Constrain bedroom cinema to Primary blackouts","cwd":"/private/tmp/ml-next93-cinema","branch":"next93-cinema","host_pid":11797}
+{"id":"b1:369","writer":"b1","seq":369,"t":"2027-01-01T22:47:35.290Z","task":"b1:brief93-cinema","kind":"step","stage":"regression","n":1,"total":4}
+{"id":"b1:370","writer":"b1","seq":370,"t":"2027-01-01T22:48:33.459Z","task":"b1:brief93-next-vacuums","kind":"step","stage":"rolling-turns","n":3,"total":4}
+{"id":"b1:371","writer":"b1","seq":371,"t":"2027-01-01T22:48:57.932Z","task":"b1:brief93-cinema","kind":"step","stage":"implement","n":2,"total":4}
+{"id":"b1:372","writer":"b1","seq":372,"t":"2027-01-01T22:49:07.413Z","task":"b1:brief93-cinema","kind":"step","stage":"verification","n":3,"total":4}
+{"id":"b1:373","writer":"b1","seq":373,"t":"2027-01-01T22:49:18.358Z","task":"b1:brief93-blackout","kind":"step","stage":"checks","n":3,"total":3}
+{"id":"b1:374","writer":"b1","seq":374,"t":"2027-01-01T22:49:44.003Z","task":"b1:brief93-cinema","kind":"block","reason":"Waiting on b1 gate slot"}
+{"id":"b1:375","writer":"b1","seq":375,"t":"2027-01-01T22:51:08.201Z","task":"b1:brief93-cinema","kind":"step","stage":"gate","n":4,"total":4}
+{"id":"b1:376","writer":"b1","seq":376,"t":"2027-01-01T22:51:40.445Z","task":"b1:brief93-next","kind":"step","stage":"Confirm first candidate gate, reversible installation and player checks","n":3,"total":4}
+{"id":"b1:377","writer":"b1","seq":377,"t":"2027-01-01T22:51:48.035Z","task":"b1:brief93-blackout","kind":"done","result":"pass","sha":"d241e21b76fe9e78a80d1413c5d81d40f79549ab"}
+{"id":"b1:378","writer":"b1","seq":378,"t":"2027-01-01T22:51:56.745Z","task":"b1:brief93-cinema","kind":"done","result":"pass","sha":"32695124bc3597b0efe88a6944f535ad50b0d907"}
+{"id":"b1:379","writer":"b1","seq":379,"t":"2027-01-01T22:52:12.760Z","task":"b1:brief93-next-vacuums","kind":"step","stage":"rolling-gate","n":4,"total":4}
+{"id":"b1:380","writer":"b1","seq":380,"t":"2027-01-01T22:52:15.332Z","task":"b1:brief93-next","kind":"done","result":"pass","sha":"b2cf1a26e"}
+{"id":"b1:381","writer":"b1","seq":381,"t":"2027-01-01T22:52:15.342Z","task":"b1:brief93-walk","kind":"start","owner":"b1","title":"Brief 93 walking routes, vacuum turns and Studio A junction","expect_s":1800,"cwd":"/private/tmp/ml-next93-integrate","branch":"next93-integrate","host_pid":40062}
+{"id":"b1:382","writer":"b1","seq":382,"t":"2027-01-01T22:53:08.892Z","task":"b1:brief93-walk","kind":"step","stage":"Active route and Studio A alignment, confirmed 0.50 m step","n":1,"total":4}
