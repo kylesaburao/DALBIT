@@ -9847,16 +9847,22 @@ Doors       Residence93Doors builds single, paired and telescoping
             ResidenceDoorClient checks both approaches and moves the
             noncolliding leaves along the sensor's local X axis. Keep
             the hall arches and house lifts independent.
-Controls    Build.Residence93 binds seats, buttons and targets using
-            Residence93Names. ServerScriptService.Residence93 checks
-            requests. Residence93Seats manages postures. Paired poses
-            require both occupants to opt in. Residence93Motion moves
-            cabinets, curtains and shower doors. Residence93Circuits
-            controls scenes and devices. Residence93Hands handles props.
-            Residence93Client renders poses, lighting and nearby water
-            and fire effects. ResidenceMediaClient handles displays,
-            door-dependent audio and a simulated mirror showing the
-            local avatar and nearby fittings in a ViewportFrame.
+Controls    ResidenceDoor opens at a constant rate across approaches.
+            Build.Residence93 and Residence93Names bind the fittings.
+            ServerScriptService.Residence93 checks each request. Use
+            the prompts by touch or keyboard. E sits on a bed, F
+            switches between SLEEP and SIT UP and jump leaves the seat.
+            Residence93Seats requires both occupants to choose G to
+            lean closer. WC seats support ordinary sitting only.
+            Residence93Rest blends both ways from the displayed pose.
+            Residence93Motion guides rigid fittings on temporary server
+            rails. Residence93Fabric moves curtains and roller screens
+            locally on the shared clock. Residence93Circuits controls
+            scenes and devices. Residence93Hands handles props.
+            Residence93Client renders lighting and nearby water and fire
+            effects. ResidenceMediaClient handles displays, door-dependent
+            audio and a simulated mirror showing the local avatar and
+            nearby fittings in a ViewportFrame.
 Install     A Building rebuild leaves Residence alone. For direct Edit
             follow docs/detail-notes/93/install.md. Residence93Fitout
             checks the saved world rows in preflight. Its prepare step

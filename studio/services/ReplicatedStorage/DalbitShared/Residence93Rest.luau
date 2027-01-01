@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local Scope = require("./Scope")
 local N = require("./Residence93Names")
 local Pose = require("./Residence93Pose")
+local Support = require("./Residence93Support")
 local Kit = require("./Kit")
 local A = N.Attr
 local CLASS = table.freeze({ Tool = "Tool" })
@@ -19,28 +20,37 @@ local R6 = table.freeze({
 })
 local ROOT = R6.RootJoint
 type Joint = Motor6D | AnimationConstraint
-type Target = { joint: Joint, original: CFrame, goal: CFrame, hand: boolean }
-type Limb = { frame: CFrame, hand: boolean }
-local function limb(x: number, y: number, z: number, hand: boolean?): Limb
-	return { frame = CFrame.Angles(math.rad(x), math.rad(y), math.rad(z)), hand = hand == true }
+type Bone = { joint: Joint, base: BasePart, hand: boolean }
+type Bones = { [string]: Bone }
+local PARTS: { [string]: boolean } = { Root = false, Waist = false, Neck = false }
+for _, side in { "Left", "Right" } do
+	for _, name in { "Hip", "Knee", "Ankle" } do
+		PARTS[side .. name] = false
+	end
+	for _, name in { "Shoulder", "Elbow", "Wrist" } do
+		PARTS[side .. name] = true
+	end
 end
 
-local function targets(t: Pose.Targets): { [string]: Limb }
-	local goals: { [string]: Limb } = {}
-	local center = limb(t.pitch, 0, 0)
-	center.frame = CFrame.new(t.offset, -t.drop, 0) * center.frame
-	goals[ROOT] = center
-	goals.Waist = limb(-t.bend, -t.turn / 3, -t.tilt)
-	goals.Neck = limb(-t.head, -t.turn, t.tilt / 2)
-	for index, name in { "Left", "Right" } do
-		local side = if index == 1 then -1 else 1
-		goals[name .. "Hip"] = limb(t.hip, 0, 0)
-		goals[name .. "Knee"] = limb(-t.knee, 0, 0)
-		local spread = if t.inside == side then side * t.reach else 0
-		goals[name .. "Shoulder"] = limb(t.arm, 0, spread, true)
-		goals[name .. "Elbow"] = limb(t.elbow, 0, 0, true)
+-- Use both local mounts, including their translations. A root attachment
+-- typically lies below the HumanoidRootPart centre on a scaled R15 avatar.
+local function read(joint: Joint): (BasePart?, Support.Link?)
+	if joint:IsA("Motor6D") then
+		local tip = joint.Part1
+		if tip ~= nil then
+			return joint.Part0, { base = joint.C0, tip = joint.C1, size = tip.Size }
+		end
+	else
+		local constraint = joint :: AnimationConstraint
+		local a, b = constraint.Attachment0, constraint.Attachment1
+		if a ~= nil and b ~= nil then
+			local base, tip = a.Parent, b.Parent
+			if base ~= nil and base:IsA("BasePart") and tip ~= nil and tip:IsA("BasePart") then
+				return base, { base = a.CFrame, tip = b.CFrame, size = tip.Size }
+			end
+		end
 	end
-	return goals
+	return nil, nil
 end
 
 local function write(joint: Joint, frame: CFrame)
@@ -52,68 +62,134 @@ local function write(joint: Joint, frame: CFrame)
 end
 
 local function rig(scope: Scope.Scope, seat: Seat, body: Model)
-	local pose = Scope.new()
-	scope:add(function()
-		pose:clean()
-	end)
-	local function rest()
-		pose:clean()
-		local root, kind = body.PrimaryPart, seat:GetAttribute(A.Pose)
+	local animation = Scope.new()
+	local bones: Bones = {}
+	local links: Support.Links = {}
+	local displayed: Support.Frames = {}
+	local live: Support.Frames = {}
+	local from: Support.Frames = {}
+	local weight, initial = 0, 0
+	local started, duration = 0, 0
+	local dirty, changed = true, true
+	local previous: CFrame? = nil
+
+	local function index()
+		table.clear(bones)
+		table.clear(links)
+		dirty = false
+		for _, inst in body:GetDescendants() do
+			if inst:IsA("Motor6D") or inst:IsA("AnimationConstraint") then
+				local key = R6[inst.Name] or inst.Name
+				if PARTS[key] ~= nil then
+					local joint = inst :: Joint
+					local base, link = read(joint)
+					if base ~= nil and link ~= nil then
+						links[key] = link
+						bones[key] = { joint = joint, base = base, hand = PARTS[key] }
+					else
+						dirty = true
+					end
+				end
+			end
+		end
+	end
+
+	-- Before Animator samples, give it its own last inputs. The displayed
+	-- transforms stay cached separately throughout a reversal. Rendering only
+	-- sees the final PreSimulation output, including on the way back to sitting.
+	local function restore()
+		for name, frame in live do
+			local bone = bones[name]
+			if bone ~= nil and bone.joint.Parent ~= nil then
+				write(bone.joint, frame)
+			end
+		end
+	end
+
+	local function step()
+		if dirty then
+			index()
+		end
+		local root = bones[ROOT]
+		local kind = seat:GetAttribute(A.Pose)
 		if root == nil or type(kind) ~= "string" then
 			return
 		end
-		local lean = seat:GetAttribute(A.Lean)
-		local height = seat.CFrame:PointToObjectSpace(root.Position).Y - seat.Size.Y / 2
-		local t = Pose.targets(kind, if type(lean) == "number" then lean else 0, height, root.Size.Z)
-		if t == nil then
+		local relative = seat.CFrame:ToObjectSpace(root.base.CFrame)
+		local last = previous
+		previous = relative
+		-- Wait for a stable seat weld before starting the first turn. Continue
+		-- to measure every sample in case avatar scaling adjusts the root.
+		if last == nil or (started == 0 and (relative.Position - last.Position).Magnitude > Kit.Detail.JOINT_TOL) then
 			return
 		end
-		local goals = targets(t)
-		local joints: { Target } = {}
-		for _, part in body:GetDescendants() do
-			if part:IsA("Motor6D") or part:IsA("AnimationConstraint") then
-				local joint = part :: Joint
-				local goal = goals[R6[part.Name] or part.Name]
-				if goal ~= nil then
-					local basis = if part:IsA("Motor6D") then part.C0.Rotation else CFrame.identity
-					table.insert(joints, {
-						joint = joint,
-						original = joint.Transform,
-						hand = goal.hand,
-						goal = basis:Inverse() * goal.frame * basis,
-					})
+		local lean = seat:GetAttribute(A.Lean)
+		local request = Pose.targets(kind, if type(lean) == "number" then lean else 0, links.Root.size.Z)
+		for name, bone in bones do
+			live[name] = bone.joint.Transform
+		end
+		local now = os.clock()
+		if changed then
+			changed = false
+			started = now
+			initial = weight
+			duration = Kit.Emotes.FadeTime * (if request ~= nil and not request.flat and weight == 1 then 1 else 3)
+			from = table.clone(displayed)
+			for name, frame in live do
+				if not from[name] then
+					from[name] = frame
 				end
 			end
 		end
-		local start = os.clock()
-		pose:add(function()
-			for _, info in joints do
-				if info.joint.Parent ~= nil then
-					write(info.joint, info.original)
-				end
+		local alpha = Pose.blend(now - started, duration)
+		weight = initial + ((if request ~= nil then 1 else 0) - initial) * alpha
+		local top = seat.Size.Y / 2
+		local goal = if request == nil then live else Support.target(links, relative, top, request)
+		displayed = Support.blend(links, relative, top, from, goal, alpha, weight)
+		local held = body:FindFirstChildOfClass(CLASS.Tool) ~= nil or body:FindFirstChild(N.Ref.Grip) ~= nil
+		for name, bone in bones do
+			if bone.hand and held then
+				displayed[name] = live[name]
+			elseif displayed[name] then
+				write(bone.joint, displayed[name])
 			end
-		end)
-		pose:add(RunService.PreSimulation:Connect(function()
-			local fraction = math.min(1, (os.clock() - start) / Kit.Emotes.FadeTime)
-			local held = body:FindFirstChildOfClass(CLASS.Tool) ~= nil or body:FindFirstChild(N.Ref.Grip) ~= nil
-			for _, info in joints do
-				if not info.hand or not held then
-					write(info.joint, if fraction < 1 then info.original:Lerp(info.goal, fraction) else info.goal)
-				end
-			end
-		end))
-	end
-	local function changed(part: Instance)
-		if part:IsA("Motor6D") or part:IsA("AnimationConstraint") then
-			rest()
+		end
+		if alpha >= 1 and request == nil then
+			animation:clean()
+			table.clear(displayed)
+			table.clear(live)
+			started = 0
+			previous = nil
 		end
 	end
-	scope:add(body:GetPropertyChangedSignal("PrimaryPart"):Connect(rest))
-	scope:add(body.DescendantAdded:Connect(changed))
-	scope:add(body.DescendantRemoving:Connect(changed))
-	scope:add(seat:GetAttributeChangedSignal(A.Pose):Connect(rest))
-	scope:add(seat:GetAttributeChangedSignal(A.Lean):Connect(rest))
-	rest()
+
+	local function request()
+		changed = true
+		if animation:size() == 0 then
+			local lean = seat:GetAttribute(A.Lean)
+			local kind = seat:GetAttribute(A.Pose)
+			if kind == N.Pose.WC or (kind == N.Pose.Sit and (lean == nil or lean == 0)) then
+				return
+			end
+			dirty = true
+			animation:add(RunService.PreAnimation:Connect(restore))
+			animation:add(RunService.PreSimulation:Connect(step))
+		end
+	end
+	local function invalidate(inst: Instance)
+		if inst:IsA("Motor6D") or inst:IsA("AnimationConstraint") or inst:IsA("Attachment") then
+			dirty = true
+		end
+	end
+	scope:add(function()
+		animation:clean()
+		restore()
+	end)
+	scope:add(body.DescendantAdded:Connect(invalidate))
+	scope:add(body.DescendantRemoving:Connect(invalidate))
+	scope:add(seat:GetAttributeChangedSignal(A.Pose):Connect(request))
+	scope:add(seat:GetAttributeChangedSignal(A.Lean):Connect(request))
+	request()
 end
 
 local function bind(scope: Scope.Scope, seat: Seat)

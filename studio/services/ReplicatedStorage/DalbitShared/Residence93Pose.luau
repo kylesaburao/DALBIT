@@ -7,7 +7,8 @@ local Pose = {}
 
 export type Targets = {
 	pitch: number,
-	drop: number,
+	flat: boolean,
+	forward: number,
 	turn: number,
 	bend: number,
 	head: number,
@@ -23,15 +24,19 @@ export type Targets = {
 
 local POSTURE = table.freeze({
 	[P.Lie] = table.freeze({ pitch = 90, hip = 0, knee = 0, arm = 8, elbow = 10, bend = 0, head = 4 }),
-	[P.Sleep] = table.freeze({ pitch = 86, hip = 6, knee = 10, arm = 16, elbow = 50, bend = 0, head = 8 }),
+	[P.Sleep] = table.freeze({ pitch = 80, hip = 19, knee = 14, arm = 16, elbow = 50, bend = 0, head = 8 }),
 	[P.Soak] = table.freeze({ pitch = 16, hip = 77, knee = 72, arm = 32, elbow = 25, bend = 0, head = 12 }),
-	[P.Recline] = table.freeze({ pitch = 37, hip = 64, knee = 29, arm = 24, elbow = 31, bend = 5, head = 17 }),
+	[P.Recline] = table.freeze({ pitch = 27, hip = 69, knee = 29, arm = 24, elbow = 31, bend = 5, head = 17 }),
 	[P.Sit] = table.freeze({ pitch = 0, hip = 90, knee = 90, arm = 24, elbow = 30, bend = 0, head = 0 }),
 } :: { [string]: { [string]: number } })
 
--- Height and thickness in studs are measured from the seated body, so a
--- recline lowers the pelvis as it rolls, including on a scaled rig.
-function Pose.targets(kind: string, lean: number, height: number, thickness: number): Targets?
+-- Blend the displayed pose, including a partially completed reversal.
+function Pose.blend(elapsed: number, duration: number): number
+	local t = math.clamp(elapsed / duration, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+function Pose.targets(kind: string, lean: number, thickness: number): Targets?
 	local pose = POSTURE[kind]
 	if pose == nil or (kind == P.Sit and lean == 0) then
 		return nil
@@ -39,7 +44,8 @@ function Pose.targets(kind: string, lean: number, height: number, thickness: num
 	local fraction = math.sin(math.rad(pose.pitch))
 	return {
 		pitch = pose.pitch,
-		drop = fraction * (height - thickness / 2),
+		flat = kind == P.Lie or kind == P.Sleep,
+		forward = if kind == P.Recline then thickness * 0.23 else 0,
 		hip = pose.hip,
 		knee = pose.knee,
 		arm = pose.arm,

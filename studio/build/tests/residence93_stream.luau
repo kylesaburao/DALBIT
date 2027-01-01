@@ -11,6 +11,7 @@ local Mock = require("../../context/tests/seoul_mock")
 local shared = {
 	Residence93Sight = Mock.load(sightSrc, "Residence93Sight", {}),
 	Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope"),
+	Residence93Support = require("../../services/ReplicatedStorage/DalbitShared/Residence93Support"),
 	Residence93Pose = require("../../services/ReplicatedStorage/DalbitShared/Residence93Pose"),
 	Residence93Names = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names"),
 	Residence93Rules = require("../../services/ReplicatedStorage/DalbitShared/Residence93Rules"),
@@ -42,6 +43,7 @@ end
 local players = child(Mock.game, "Players", "Players")
 local run = child(Mock.game, "RunService", "RunService")
 run.PreSimulation = signal()
+run.PreAnimation = signal()
 local body = child(Mock.workspace, "Model", "Character")
 body.DescendantAdded, body.DescendantRemoving = signal(), signal()
 body.PrimaryPart = child(body, "Part", "Root")
