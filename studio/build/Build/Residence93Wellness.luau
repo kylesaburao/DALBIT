@@ -3,11 +3,12 @@
 -- before Build.onFrame. Architecture owns room faces and automatic leaves.
 -- Structure owns basin liners, drains, coping and the branch into plant.
 local N = require("./ResidenceNative")
+local Form = require("./Residence93Form")
 local Plan = require("./Residence93Plan")
 local Structure = require("./Residence93StructurePlan")
 local Gallery = require("./ResidenceGallery")
 local GalleryPlan = require("./ResidenceGalleryPlan")
-local F = require("./ResidenceFurniture")
+local F = require("./ResidenceFurniture").fitted
 local A = require("./Residence93EastDetails")
 local C = require("./Residence93EastCabinets")
 local Bath = require("./Residence93Bath")
@@ -45,23 +46,23 @@ local function rill(parent: Instance)
 	A.rounded(tray, 2, 2.8, FLOOR, 0.22, 0.08, P.BlackStone)
 	tray.panel("Liner", 0, 0, 1.84, 2.62, 0.22, 0.25, P.Fin, TRIM)
 	W.water(m, u - 0.92, v - 1.31, u + 0.92, v + 1.31, 0.31, WEST, false)
+	Form.rim(m, "StoneLip", u, v, 2, 2.8, 0.22, 0.35, 0, 0.08, 0.08, P.BlackStone, TRIM)
+	Form.rim(m, "RillReveal", u, v, 1.96, 2.76, 0.35, 0.36, 0, 0.06, SEAM / 2, P.Fin, TRIM)
 	for _, side in W.sides do
-		local y = 1.35 * side
-		tray.panel("Lip", 0, y, 1.84, 0.08, 0.22, 0.35, P.BlackStone)
-		tray.panel("Sill", side * 0.96, 0, 0.08, 2.62, 0.22, 0.35, P.BlackStone)
-		for _, corner in W.sides do
-			tray.round("Corner", corner * 0.92, side * 1.31, 0.22, 0.355, 0.08, P.Fin)
-		end
 		local x, z = u - side * 0.46, v + side * 0.89
 		N.cylinder(m, "Island", x, z, 0.25, 0.37, 0.34, P.BlackStone)
 		N.cylinder(m, "Moss", x, z, 0.37, 0.42, 0.31, P.Lawn, TRIM)
 		W.fern(m, x, z, 35, 0.42, 0.45)
 	end
 	local fall = u + 0.18
-	N.boxAt(m, "Spring", u - 0.13, v + 0.1, 0.74, 0.53, 0.78, 0.98, 3, P.BlackStone)
-	N.boxAt(m, "Crest", u - 0.04, v + 0.1, 1.265, 0.54, 0.68, 0.07, 0, P.PolishedBlack)
-	N.boxAt(m, "Cascade", fall, v + 0.1, 0.77, 0.031, 0.59, 0.92, 0, P.Glass, TRIM)
-	N.boxAt(m, "RiverStone", u + 0.02, v - 0.51, 0.41, 0.63, 0.33, 0.32, -17, P.BlackStone)
+	Form.rounded(m, "Spring", u - 0.13, v + 0.1, 0.53, 0.78, 0.25, 1.23, 3, 0.19, P.BlackStone)
+	Form.rounded(m, "Crest", u - 0.04, v + 0.1, 0.54, 0.68, 1.23, 1.30, 0, 0.08, P.PolishedBlack)
+	Form.rounded(m, "Cascade", fall, v + 0.1, 0.031, 0.59, 0.31, 1.23, 0, 0.015, P.Glass, TRIM)
+	Form.rounded(m, "RiverStone", u + 0.02, v - 0.51, 0.63, 0.33, 0.25, 0.57, -17, 0.165, P.BlackStone)
+	for i = 1, 5 do
+		local x, y = u - 0.62 + i * 0.14, v - 0.77 + math.cos(i) * SEAM
+		W.stone(m, "Pebble", x, y, 0.30, 0.057 + 0.01 * math.sin(i), P.Stone)
+	end
 	local lens = tray.panel("PoolWash", 0.78, 0, 0.06, 1.46, 0.25, 0.27, P.Glow, TRIM)
 	W.wash(lens, Enum.NormalId.Top, WEST)
 end
@@ -85,9 +86,18 @@ local function filter(m: Model, v: number)
 	N.tube(m, "Gauge", u + 0.69, v, 1.48, u + 0.79, v, 1.48, 0.14, P.Fin)
 	N.tube(m, "Face", u + 0.79, v, 1.48, u + 0.81, v, 1.48, 0.11, P.Ceramic, TRIM)
 	N.segment(m, "Needle", u + 0.818, v, 1.48, u + 0.818, v + 0.052, 1.55, 0.014, P.Hood, TRIM)
+	W.ring(m, "DialBezel", N.cf(u + 0.812, v, 1.48) * CFrame.Angles(0, 0, math.pi / 2), 0.14, 0.044, 0.03, P.Brass)
+	N.tube(m, "Pivot", u + 0.81, v, 1.48, u + 0.838, v, 1.48, 0.018, P.Fin, TRIM)
+	for i = 1, 8 do
+		local angle = i * math.pi / 4
+		local x, y = u + 0.61 * math.cos(angle), v + 0.61 * math.sin(angle)
+		N.cylinder(m, "CapBolt", x, y, h + 0.053, h + 0.096, 0.034, P.Stainless, TRIM)
+	end
 	local pipe = Structure.riser.radius
 	N.cylinder(m, "Branch", u, v, h + 0.26, 3.12, pipe, P.Stainless)
 	N.tube(m, "Inlet", u, v, 3.12, u - 1.03, v, 3.12, pipe, P.Stainless)
+	W.stone(m, "Elbow", u, v, 3.12, pipe, P.Stainless)
+	N.cylinder(m, "UnionNut", u, v, 2.81, 2.81 + SEAM * 2, pipe * 1.45, P.Fin, TRIM)
 end
 
 local function plant(parent: Instance)
@@ -111,7 +121,27 @@ local function plant(parent: Instance)
 	for i = 1, 4 do
 		local x = u + (i - 2.5) * valvePitch
 		N.tube(m, "Valve", x, v - 0.16, 0.84, x, v + 0.14, 0.84, riser.radius, P.Stainless)
-		N.tube(m, "Wheel", x, v + 0.14, 0.84, x, v + 0.19, 0.84, diameter, P.Brass)
+		local axle = v + 0.165
+		local front = N.cf(x, axle, 0.84) * CFrame.Angles(math.pi / 2, 0, 0)
+		W.ring(m, "Wheel", front, diameter, 0.05, SEAM, P.Brass)
+		N.tube(m, "Hub", x, v + 0.14, 0.84, x, v + 0.21, 0.84, riser.radius / 2, P.Fin, TRIM)
+		for ray = 1, 3 do
+			local angle = ray * math.pi * 2 / 3
+			local reach = diameter - SEAM / 2
+			N.tube(
+				m,
+				"Spoke",
+				x,
+				axle,
+				0.84,
+				x + reach * math.cos(angle),
+				axle,
+				0.84 + reach * math.sin(angle),
+				SEAM / 2,
+				P.Brass,
+				TRIM
+			)
+		end
 	end
 	-- Reserve a dry service gallery behind the filter bank to inspect
 	-- the rear ventilation cabinet without crossing the equipment face.
@@ -120,8 +150,12 @@ local function plant(parent: Instance)
 	for i = 1, 3 do
 		local y = -2.53 + (i - 1) * 2.01
 		N.boxAt(m, "Grille", grille + 0.79, y, 1.3, 0.06, 1.83, 1.94, 0, P.Grate, TRIM)
+		local face = N.cf(grille + 0.842, y, 1.3) * CFrame.Angles(0, 0, math.pi / 2)
+		Form.rimAt(m, "ServiceFrame", face, 1.94, 1.83, 0.044, 0.12, SEAM, P.Fin)
 		for j = 1, 8 do
-			N.boxAt(m, "Vane", grille + 0.85, y, 0.52 + 0.21 * (j - 1), 0.06, 1.77, 0.074, 0, P.Stainless, TRIM)
+			local fin =
+				N.boxAt(m, "Vane", grille + 0.86, y, 0.52 + 0.21 * (j - 1), 0.09, 1.70, 0.074, 0, P.Stainless, TRIM)
+			fin.CFrame *= CFrame.Angles(0, 0, -math.pi / 6)
 		end
 	end
 	local cabinetV = r.v1 - HALF - 0.40
@@ -144,6 +178,12 @@ local function changing(parent: Instance)
 	local strip =
 		N.box(m, "Recess", r.u0 + HALF, edge - Plan.typical - 0.04, 2.29, endU, edge - Plan.typical, 2.36, P.Glow, TRIM)
 	W.wash(strip, Enum.NormalId.Bottom, CHANGE)
+	local hookV = edge - Plan.typical
+	for i = 1, 3 do
+		local a = endU - i * 0.42
+		N.tube(m, "RobePin", a, hookV, 1.61, a, hookV - 0.092, 1.61, 0.025, P.Brass, TRIM)
+		W.stone(m, "RobeStop", a, hookV - 0.092, 1.61, 0.041, P.Fin)
+	end
 	C.case(m, -48.4, r.v1 - HALF - 0.33, 180, 2.40, 0.66, 2.15, C.Stock.Towels)
 	C.case(m, r.u1 - HALF - 0.32, -20.0, 90, 3.78, 0.64, 2.15, C.Stock.Coats)
 	A.bench(m, -51.39, -22.1, -90, 1.98, 0.73, 2, P.OatmealLinen)

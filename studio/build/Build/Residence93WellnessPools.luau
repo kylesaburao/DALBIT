@@ -3,6 +3,7 @@
 -- and depths. Stair origins are points on those faces, descending along +V
 -- in their own frames. Steps are fixed stone. Seats and fixtures stay editable.
 local N = require("./ResidenceNative")
+local Form = require("./Residence93Form")
 local F = require("./ResidenceFurniture")
 local R = require("./Residence93")
 local Plan = require("./Residence93StructurePlan")
@@ -36,9 +37,13 @@ local function steps(m: Model, b: Basin, u: number, v: number, yaw: number, widt
 		local h = W.floor - drop * i
 		N.boxAt(stone, "Tread", a, c, (h - b.depth) / 2, width, pitch, h + b.depth, yaw, P.Paving)
 		a, c = at(0, i * pitch - 0.05)
-		N.boxAt(stone, "Grip", a, c, h + 0.004, width - 0.06, 0.05, 0.008, yaw, P.Grate, TRIM)
+		Form.rounded(stone, "Grip", a, c, width - 0.06, 0.05, h, h + 0.008, yaw, 0.025, P.Grate, TRIM)
+		local noseU, noseV = at(0, i * pitch - 0.012)
+		Form.rounded(stone, "Nosing", noseU, noseV, width - 0.06, 0.016, h, h + 0.006, yaw, 0.008, P.Stainless, TRIM)
 		if i == 1 or i == n then
 			local x, y = at(0, i * pitch + 0.008)
+			local bezel = N.cf(x, y, h - drop / 2, yaw) * CFrame.Angles(math.pi / 2, 0, 0)
+			Form.rimAt(m, "StepBezel", bezel, width * 0.6 + 0.032, 0.067, 0.016, 0.016, 0.016, P.Stainless)
 			local lens = N.boxAt(m, "StepLight", x, y, h - drop / 2, width * 0.6, 0.016, 0.035, yaw, P.Glow, TRIM)
 			N.Kit.light(lens, STEP_GLOW, Enum.NormalId.Front)
 		end
@@ -48,15 +53,31 @@ local function steps(m: Model, b: Basin, u: number, v: number, yaw: number, widt
 	local endU, endV = at(side, run - pitch / 2)
 	local startH, endH = W.floor - drop, W.floor - n * drop
 	local height = 0.84
-	N.cylinder(m, "Post", startU, startV, startH, startH + height, RAIL, P.Stainless)
-	N.cylinder(m, "Post", endU, endV, endH, endH + height, RAIL, P.Stainless)
+	local function foot(x: number, y: number, z: number)
+		N.cylinder(m, "Post", x, y, z, z + height, RAIL, P.Stainless)
+		W.ring(m, "Socket", N.cf(x, y, z + RAIL / 2), RAIL * 2.5, RAIL, RAIL * 1.5, P.Stainless)
+		W.ring(m, "Ferrule", N.cf(x, y, z + RAIL * 2), RAIL * 1.5, RAIL * 2, RAIL / 2, P.Grate)
+		W.stone(m, "Elbow", x, y, z + height, RAIL, P.Stainless)
+	end
+	foot(startU, startV, startH)
+	foot(endU, endV, endH)
 	N.tube(m, "GripRail", startU, startV, startH + height, endU, endV, endH + height, RAIL, P.Stainless)
 end
 
 local function underwater(m: Model, u: number, v: number, h: number, yaw: number)
-	local a, b = F.offset(u, v, yaw, 0, 0.012)
-	N.boxAt(m, "Recess", a, b, h, 0.41, 0.024, 0.13, yaw, P.Stainless, TRIM)
-	a, b = F.offset(u, v, yaw, 0, 0.034)
+	local function bezel(distance: number)
+		local a, b = F.offset(u, v, yaw, 0, distance)
+		return N.cf(a, b, h, yaw) * CFrame.Angles(math.pi / 2, 0, 0)
+	end
+	Form.place(m, "Recess", bezel(0.012), 0.44, 0.15, 0.024, 0.052, P.Grate, TRIM)
+	Form.rimAt(m, "LensTrim", bezel(0.037), 0.44, 0.15, 0.026, 0.052, 0.026, P.Stainless)
+	Form.rimAt(m, "LensSeal", bezel(0.035), 0.388, 0.098, 0.022, 0.026, 0.01, P.Fin)
+	for _, sign in W.sides do
+		local a, b = F.offset(u, v, yaw, sign * 0.207, 0.05)
+		local x, y = F.offset(u, v, yaw, sign * 0.207, 0.054)
+		N.tube(m, "Bolt", a, b, h, x, y, h, 0.008, P.Fin, TRIM)
+	end
+	local a, b = F.offset(u, v, yaw, 0, 0.034)
 	local lens = N.boxAt(m, "SubmergedLens", a, b, h, 0.35, 0.02, 0.078, yaw, P.Glow, TRIM)
 	W.wash(lens, Enum.NormalId.Front, SPA)
 end
@@ -71,7 +92,20 @@ local function lapPool(parent: Instance)
 	local pitch = (b.u1 - b.u0) / 19
 	for i = 1, 19 do
 		local x = b.u0 + (i - 0.5) * pitch
-		N.boxAt(m, "LaneMark", x, middle, -b.depth + 0.004, pitch * 0.58, 0.08, 0.008, 0, P.BlackStone, TRIM)
+		Form.rounded(
+			m,
+			"LaneMark",
+			x,
+			middle,
+			pitch * 0.58,
+			0.08,
+			-b.depth,
+			-b.depth + 0.008,
+			0,
+			0.04,
+			P.BlackStone,
+			TRIM
+		)
 	end
 	for i = 1, 5 do
 		local u = b.u0 + (i - 0.5) * (b.u1 - b.u0) / 5
@@ -89,9 +123,10 @@ local function plunge(parent: Instance)
 	local u = b.u1 - 0.52
 	local v = b.v1 - 0.29
 	local h = -0.61
-	N.boxAt(m, "Foot", u, v, (h - b.depth) / 2, 0.68, 0.48, h + b.depth, 180, P.BlackStone)
+	Form.rounded(m, "Foot", u, v, 0.68, 0.48, -b.depth, h, 180, 0.12, P.BlackStone)
 	local seat = N.boxAt(m, "DipSeat", u, v, h + SEAM / 2, 0.88, 0.58, SEAM, 180, P.Stone, W.seat)
 	R.seat(seat, R.Pose.Soak)
+	W.pad(seat, 0.11, P.Stone)
 end
 
 -- Opposite banks face one another. The end positions have a pitched
@@ -116,47 +151,38 @@ local function jetSeat(
 	local r = 0.10
 	local seatU = x(0.67)
 	local ledge = h - SEAM
-	N.boxAt(
-		m,
-		"Pedestal",
-		x(BANK_DEPTH / 2),
-		v,
-		(ledge - b.depth) / 2,
-		width,
-		BANK_DEPTH,
-		b.depth + ledge,
-		yaw,
-		P.Paving
-	)
+	Form.rounded(m, "Pedestal", x(BANK_DEPTH / 2), v, width, BANK_DEPTH, -b.depth, ledge, yaw, 0.12, P.Paving)
 	local seat = N.boxAt(m, "SoakSeat", seatU, v, h - SEAM / 2, width - SEAM, 0.62, SEAM, yaw, P.Stone, W.seat)
 	R.seat(seat, if reclined then R.Pose.Recline else R.Pose.Soak)
+	W.pad(seat, 0.12, P.Stone)
 	local back = if reclined then 0.34 else 0.21
 	local high = W.floor + 0.055
 	local angle = math.atan((back - r) / (high - ledge))
-	local support = N.boxAt(
-		m,
-		"Shoulder",
-		x((back + r) / 2),
-		v,
-		(high + ledge) / 2,
-		0.74,
-		0.05,
-		(high - ledge) / math.cos(angle),
-		yaw,
-		P.Ceramic,
-		TRIM
-	)
-	support.CFrame *= CFrame.Angles(angle, 0, 0)
+	local cf = N.cf(x((back + r) / 2), v, (high + ledge) / 2, yaw) * CFrame.Angles(math.pi / 2 + angle, 0, 0)
+	Form.place(m, "Shoulder", cf, 0.74, (high - ledge) / math.cos(angle), 0.05, 0.136, P.Ceramic, TRIM)
+	for _, sign in W.sides do
+		local cap = N.cf(x(r), v + sign * 0.317, high) * CFrame.Angles(math.pi / 2, 0, 0)
+		W.ring(m, "NeckWelt", cap, r, 0.014, 0.022, P.Stainless)
+	end
 	N.tube(m, "NeckRoll", x(r), v - 0.31, high, x(r), v + 0.31, high, r, P.Fin, TRIM)
 	local switchV = v + side * 0.48
 	N.cylinder(m, "SwitchPost", x(0.26), switchV, ledge, W.floor, 0.078, P.Stainless, TRIM)
+	W.ring(m, "ButtonTrim", N.cf(x(0.26), switchV, W.floor + SEAM / 3), 0.078, SEAM * 2 / 3, 0.016, P.Fin)
 	local button = N.cylinder(m, "JetButton", x(0.26), switchV, W.floor, W.floor + SEAM, 0.062, P.Glow, TRIM)
 	local u = x(BANK_DEPTH - 0.1)
 	local offset = side * 0.21
-	N.cylinder(m, "JetRing", u, v + offset, ledge, h, 0.093, P.Stainless, TRIM)
-	N.cylinder(m, "IntakeRing", u, v - offset, ledge, h, 0.093, P.Stainless, TRIM)
-	N.cylinder(m, "Intake", u, v - offset, h, h + 0.012, 0.074, P.Grate, TRIM)
-	local nozzle = N.boxAt(m, "JetNozzle", u, v + offset, h + 0.006, 0.10, 0.10, 0.012, yaw, P.Grate, TRIM)
+	W.ring(m, "JetRing", N.cf(u, v + offset, (ledge + h) / 2), 0.093, SEAM, 0.02, P.Stainless)
+	W.ring(m, "IntakeRing", N.cf(u, v - offset, (ledge + h) / 2), 0.093, SEAM, 0.02, P.Stainless)
+	N.cylinder(m, "Intake", u, v - offset, ledge, h, 0.073, P.Grate, TRIM)
+	for i = -2, 2 do
+		local a = 0.024 * i
+		local length = 2 * math.sqrt(0.063 ^ 2 - a ^ 2)
+		Form.rounded(m, "Strainer", u + a, v - offset, 0.009, length, h, h + 0.008, 0, 0.0045, P.Stainless, TRIM)
+	end
+	N.cylinder(m, "JetWell", u, v + offset, ledge, h, 0.073, P.Fin, TRIM)
+	W.ring(m, "JetLip", N.cf(u, v + offset, h + 0.005), 0.063, 0.01, 0.008, P.Stainless)
+	-- Keep the emitter's local Y vertical and its top at the outlet face.
+	local nozzle = Form.rounded(m, "JetNozzle", u, v + offset, 0.10, 0.10, h, h + 0.012, yaw, 0.044, P.Grate, TRIM)
 	R.device(button, nozzle, R.Device.Jet, SPA)
 end
 
@@ -185,10 +211,25 @@ local function screen(parent: Instance)
 	local stride = (stop - start) / 28
 	for i = 1, 28 do
 		local u = start + (i - 0.5) * stride
-		N.boxAt(m, "Flute", u, back + 0.12, 1.53, 0.045, 0.04, 2.24, 0, P.Oak, TRIM)
+		N.cylinder(m, "Flute", u, back + 0.12, 0.41, 2.65, 0.02, P.Oak, TRIM)
 	end
-	N.box(m, "Trough", start, back + 0.1, W.floor, endBed, front, 0.37, P.BlackStone)
-	N.box(m, "Moss", start + SEAM, back + 0.13, 0.37, endBed - SEAM, front - SEAM, 0.41, P.Lawn, TRIM)
+	local width, depth = endBed - start, front - (back + 0.1)
+	local x, y = (start + endBed) / 2, front - depth / 2
+	Form.bowl(m, "Trough", x, y, width, depth, W.floor, 0.37, 0, 0.11, SEAM, P.BlackStone, {})
+	Form.rounded(
+		m,
+		"Moss",
+		x,
+		y,
+		width - 2 * SEAM,
+		depth - 2 * SEAM,
+		W.floor + SEAM,
+		0.41,
+		0,
+		0.11 - SEAM,
+		P.Lawn,
+		TRIM
+	)
 	for i = 1, 15 do
 		W.fern(m, start + (i - 0.5) * (endBed - start) / 15, front - 0.12, 0, 0.41, 0.21)
 	end
@@ -209,11 +250,25 @@ local function saunaBench(m: Model, v: number, h: number)
 		local x = u + (i - 2.5) * pitch
 		local seat = N.boxAt(m, "CedarSeat", x, v, h - 0.025, pitch - 0.012, depth, 0.05, 0, P.Oak, W.seat)
 		R.seat(seat, R.Pose.Sit)
+		W.pad(seat, 0.042, P.Oak)
+		for j = 1, 5 do
+			local y = v + (j - 3) * 0.12
+			Form.rounded(m, "Joint", x, y, pitch - 0.018, 0.009, h, h + 0.004, 0, 0.0045, P.Walnut, TRIM)
+		end
 	end
-	for i = 1, 5 do
-		local y = v + (i - 3) * 0.12
-		N.boxAt(m, "Joint", u, y, h + 0.002, width - 0.02, 0.009, 0.004, 0, P.Walnut, TRIM)
-	end
+	N.tube(
+		m,
+		"Bullnose",
+		u - width / 2,
+		v + depth / 2,
+		h - 0.025,
+		u + width / 2,
+		v + depth / 2,
+		h - 0.025,
+		0.025,
+		P.Oak,
+		TRIM
+	)
 	local y = v + depth / 2
 	local strip = N.boxAt(m, "ConcealedGlow", u, y - 0.043, low - 0.015, width, 0.036, 0.03, 0, P.Glow, TRIM)
 	W.wash(strip, Enum.NormalId.Bottom, SAUNA)
@@ -222,35 +277,47 @@ end
 local function heater(m: Model)
 	local u, v = -28.73, -39.5
 	N.cylinder(m, "Heater", u, v, W.floor, 0.73, 0.34, P.Grate)
-	N.cylinder(m, "Crown", u, v, 0.73, 0.76, 0.36, P.Stainless, TRIM)
+	W.ring(m, "Crown", N.cf(u, v, 0.745), 0.36, 0.03, 0.038, P.Stainless)
 	for i = 1, 7 do
 		local t = math.pi * 2 * i / 7
-		local x, y = u + 0.234 * math.sin(t), v + 0.234 * math.cos(t)
-		local stone = N.boxAt(m, "HeaterStone", x, y, 0.8, 0.17, 0.15, 0.13, i * 19, P.BlackStone, TRIM)
-		stone.CFrame *= CFrame.Angles(0, 0, t / 9)
+		local x, y = u + 0.223 * math.sin(t), v + 0.223 * math.cos(t)
+		local radius = 0.078 + (i % 3) * 0.006
+		W.stone(m, "HeaterStone", x, y, 0.73 + radius, radius, if i % 2 == 0 then P.BlackStone else P.Charcoal)
 	end
-	N.cylinder(m, "Capstone", u, v, 0.76, 0.93, 0.13, P.Charcoal, TRIM)
+	W.stone(m, "Capstone", u, v, 0.848, 0.118, P.BlackStone)
+	for i = 1, 3 do
+		W.ring(m, "HeaterBand", N.cf(u, v, 0.18 * i), 0.351, 0.019, 0.011, P.Stainless)
+	end
 	for _, side in W.sides do
 		local x = u + side * 0.47
 		for _, endSign in W.sides do
 			local y = v + endSign * 0.55
-			N.boxAt(m, "Post", x, y, (1 + W.floor) / 2, 0.08, 0.08, 1 - W.floor, 0, P.Oak)
+			Form.rounded(m, "Post", x, y, 0.08, 0.08, W.floor, 1, 0, 0.018, P.Oak)
 		end
 		for i = 1, 5 do
 			local h = i * 0.18
-			N.boxAt(m, "HeaterRail", x, v, h, 0.05, 1.02, 0.085, 0, P.Oak)
-			N.boxAt(m, "HeaterRail", u, v + side * 0.55, h, 0.86, 0.05, 0.085, 0, P.Oak)
+			N.tube(m, "HeaterRail", x, v - 0.51, h, x, v + 0.51, h, 0.033, P.Oak)
+			local y = v + side * 0.55
+			N.tube(m, "HeaterRail", u - 0.43, y, h, u + 0.43, y, h, 0.033, P.Oak)
 		end
 	end
 end
 
 local function bucket(m: Model)
 	local u, v = -31.72, -39.81
-	N.cylinder(m, "Pail", u, v, W.floor, 0.35, 0.2, P.Walnut)
-	N.cylinder(m, "Band", u, v, 0.315, 0.345, 0.207, P.Fin, TRIM)
-	N.cylinder(m, "Waterline", u, v, 0.35, 0.36, 0.18, P.Water, TRIM)
-	N.tube(m, "Ladle", u + 0.03, v, 0.352, u - 0.28, v, 0.65, 0.021, P.Oak, TRIM)
-	N.cylinder(m, "Cup", u + 0.08, v, 0.36, 0.43, 0.075, P.Oak, TRIM)
+	Form.bowl(m, "Pail", u, v, 0.4, 0.4, W.floor, 0.35, 0, 0.2, 0.02, P.Walnut, {})
+	for _, h in { 0.06, 0.325 } do
+		W.ring(m, "Band", N.cf(u, v, h), 0.207, 0.03, 0.007, P.Fin)
+	end
+	N.cylinder(m, "Waterline", u, v, W.floor + 0.02, 0.304, 0.18, P.Water, TRIM)
+	for _, side in W.sides do
+		N.tube(m, "Lug", u, v + side * 0.2, 0.282, u, v + side * 0.252, 0.282, 0.025, P.Fin, TRIM)
+	end
+	local handle = N.cf(u, v, 0.282) * CFrame.Angles(0, 0, math.pi / 2)
+	W.ring(m, "Bail", handle, 0.237, 0.022, 0.017, P.Brass)
+	N.tube(m, "Ladle", u + 0.02, v, 0.358, u - 0.28, v, 0.65, 0.021, P.Oak, TRIM)
+	Form.bowl(m, "Scoop", u + 0.085, v, 0.15, 0.15, 0.29, 0.371, 0, 0.075, 0.012, P.Oak, TRIM)
+	W.ring(m, "LadleRim", N.cf(u + 0.085, v, 0.377), 0.078, 0.012, 0.015, P.Fin)
 end
 
 local function sauna(parent: Instance)

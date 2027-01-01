@@ -2,6 +2,7 @@
 -- West wing fittings. Centres and heights above the residence floor in
 -- upper GUST metres. A panel's front faces +V before the specified yaw.
 local N = require("./ResidenceNative")
+local Form = require("./Residence93Form")
 local F = require("./ResidenceFurniture")
 local R = require("./Residence93")
 local floor = require("./ResidenceFloorsPlan").top
@@ -10,6 +11,8 @@ local Fit = require("./Residence93SuitesFit")
 local A = require("./Residence93EastDetails")
 local TRIM, BOTH = Fit.decor, Fit.sides
 local CASE = "CaseGlow"
+local BLADE = table.freeze({ decor = true, className = "WedgePart" })
+local SEAM = Kit.Detail.PANELLING_REVEAL * N.MetresPerStud
 local W = {
 	sides = BOTH,
 	trim = TRIM,
@@ -54,7 +57,32 @@ function W.water(
 	R.water(surface, room, steam)
 end
 
--- Rolled hand towel with contrasting selvedges, lying across the ledge.
+-- Keep the real Seat and its contact height under a radiused skin.
+-- Roblox Seats remain box shaped and own all pose and partner references.
+function W.pad(seat: BasePart, radius: number, finish: N.Finish)
+	local size = seat.Size * N.MetresPerStud
+	local parent = assert(seat.Parent, "seat needs a support")
+	local skin = Form.place(parent, "SeatCover", seat.CFrame, size.X, size.Z, size.Y, radius, finish, TRIM)
+	seat.Transparency = 1
+	seat.CastShadow = false
+	return skin
+end
+
+-- The bore faces along local Y. Turn the entire ring for valve handwheels,
+-- pipe unions, bearing races, and rolled textile ends.
+function W.ring(parent: Instance, name: string, cf: CFrame, r: number, depth: number, wall: number, finish: N.Finish)
+	return Form.rimAt(parent, name, cf, 2 * r, 2 * r, depth, r, wall, finish, TRIM)
+end
+
+function W.stone(parent: Instance, name: string, u: number, v: number, h: number, radius: number, finish: N.Finish)
+	local diameter = 2 * radius
+	local orb = N.boxAt(parent, name, u, v, h, diameter, diameter, diameter, 0, finish, TRIM)
+	assert(orb:IsA("Part"), "wellness stone needs a spherical part")
+	orb.Shape = Enum.PartType.Ball
+	return orb
+end
+
+-- Rolled hand towel with contrasting selvedges and an inset curl at each end.
 function W.towel(parent: Instance, u: number, v: number, yaw: number, h: number)
 	local function roll(name: string, x0: number, x1: number, finish: N.Finish)
 		local a, b = F.offset(u, v, yaw, x0, 0)
@@ -64,40 +92,64 @@ function W.towel(parent: Instance, u: number, v: number, yaw: number, h: number)
 	roll("Roll", -0.15, 0.15, P.OatmealLinen)
 	for _, side in BOTH do
 		roll("Selvedge", side * 0.15, side * 0.17, P.TealVelvet)
-		roll("Hem", side * 0.17, side * 0.21, P.OatmealLinen)
+		roll("Hem", side * 0.17, side * 0.20, P.OatmealLinen)
+		local a, b = F.offset(u, v, yaw, side * (0.20 + SEAM / 2), 0)
+		local cf = N.cf(a, b, h + 0.098, yaw) * CFrame.Angles(0, 0, math.pi / 2)
+		W.ring(parent, "Fold", cf, 0.098, SEAM, SEAM, P.Fabric)
+		W.ring(parent, "Curl", cf, 0.058, SEAM, SEAM, P.Fabric)
 	end
 end
 
 function W.carafe(parent: Instance, u: number, v: number, h: number)
-	N.cylinder(parent, "Coaster", u, v, h, h + 0.018, 0.13, P.Fin, TRIM)
-	N.cylinder(parent, "StillWater", u, v, h + 0.018, h + 0.27, 0.09, P.Glass, TRIM)
-	N.cylinder(parent, "Neck", u, v, h + 0.27, h + 0.34, 0.053, P.Glass, TRIM)
-	N.cylinder(parent, "Stopper", u, v, h + 0.34, h + 0.375, 0.058, P.Oak, TRIM)
+	local base = h + 0.018
+	N.cylinder(parent, "Coaster", u, v, h, base, 0.13, P.Fin, TRIM)
+	Form.bowl(parent, "StillWater", u, v, 0.18, 0.18, base, h + 0.27, 0, 0.09, SEAM, P.Crystal, TRIM)
+	N.cylinder(parent, "Fill", u, v, base + SEAM, h + 0.22, 0.09 - SEAM, P.Water, TRIM)
+	W.ring(parent, "Shoulder", N.cf(u, v, h + 0.27 + SEAM / 2), 0.09, SEAM, 0.05, P.Crystal)
+	Form.rim(parent, "Neck", u, v, 0.106, 0.106, h + 0.27 + SEAM, h + 0.34, 0, 0.053, 0.013, P.Crystal, TRIM)
+	N.cylinder(parent, "Seal", u, v, h + 0.34, h + 0.35, 0.053, P.Brass, TRIM)
+	N.cylinder(parent, "Stopper", u, v, h + 0.35, h + 0.375, 0.058, P.Oak, TRIM)
 end
 
--- Fronds fan out along the planter axis. Alternating lengths make the
--- buds visible without spreading across the narrow pool walk.
+-- An arching rachis carries paired tapering blades. Compress the spread
+-- across each trough to protect the walking line beside the pool.
 function W.fern(parent: Instance, u: number, v: number, yaw: number, h: number, radius: number)
-	N.cylinder(parent, "Root", u, v, h, h + radius / 3, radius / 3, P.Lawn, TRIM)
 	for i = 1, 7 do
-		local a = i * 360 / 7
-		local l = if i % 2 == 0 then radius else radius * 0.8
-		local x = l * math.cos(math.rad(a))
-		local y = l * math.sin(math.rad(a)) / 2
-		local b, c = F.offset(u, v, yaw, x, y)
-		N.tube(
-			parent,
-			"Frond",
-			u,
-			v,
-			h,
-			b,
-			c,
-			h + 2 * radius - l,
-			radius / 5,
-			if i % 2 == 0 then P.Lawn else P.Foliage,
-			TRIM
-		)
+		local angle = i * math.pi * 2 / 7
+		local reach = radius * (if i % 2 == 0 then 1 else 0.75)
+		local rise = 2 * radius - reach
+		local function point(t: number, lateral: number): (number, number, number)
+			local x = reach * t * math.cos(angle) - lateral * math.sin(angle)
+			local y = reach * t * math.sin(angle) + lateral * math.cos(angle)
+			local a, b = F.offset(u, v, yaw, x, y / 2)
+			return a, b, h + rise * (2 * t - t * t)
+		end
+		local x, y, z = u, v, h
+		for j = 1, 3 do
+			local t = j / 3
+			local a, b, c = point(t, 0)
+			N.tube(parent, "Frond", x, y, z, a, b, c, radius / 36, P.Foliage, TRIM)
+			for _, side in BOTH do
+				local p, q, top = point(t, side * radius * (1 - t / 2) / 3)
+				local length = math.sqrt((p - x) ^ 2 + (q - y) ^ 2)
+				local finish = if side > 0 then P.Foliage else P.Lawn
+				local leaf = N.boxAt(
+					parent,
+					"Leaflet",
+					(x + p) / 2,
+					(y + q) / 2,
+					(z + top) / 2,
+					radius / 5,
+					math.sqrt(length ^ 2 + (top - z) ^ 2),
+					radius / 16,
+					math.deg(math.atan2(q - y, p - x)) - 90,
+					finish,
+					BLADE
+				)
+				leaf.CFrame *= CFrame.Angles(math.atan2(top - z, length), 0, 0)
+			end
+			x, y, z = a, b, c
+		end
 	end
 end
 

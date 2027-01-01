@@ -3,8 +3,9 @@
 -- The floor package supplies the flush timber inlays. Reserve the gap
 -- between the daybeds, the pool edge and the full A1 collar walk.
 local N = require("./ResidenceNative")
-local F = require("./ResidenceFurniture")
-local Decor = require("./ResidenceSocialDecor")
+local Form = require("./Residence93Form")
+local F = require("./ResidenceFurniture").fitted
+local Decor = require("./ResidenceSocialDecor").fitted
 local R = require("./Residence93")
 local A = require("./Residence93EastDetails")
 local C = require("./Residence93EastCabinets")
@@ -47,7 +48,7 @@ local function daybed(parent: Instance, side: number)
 	local upholstered = if side < 0 then P.OatmealLinen else P.TealVelvet
 	local h = W.seatTop + 0.11
 	local rail = h - N.Kit.Detail.CUSHION_T * N.MetresPerStud
-	t.panel("RecessedToe", 0, 0, w - 2 * TOE, d - 2 * TOE, W.floor, rail - A.board, P.Fin)
+	Form.rounded(m, "RecessedToe", u, v, w - 2 * TOE, d - 2 * TOE, W.floor, rail - A.board, 0, 0.16, P.Fin)
 	A.rounded(t, w, d, rail - A.board, rail, 0.18, P.Walnut)
 	local places: { BasePart } = {}
 	for _, hand in W.sides do
@@ -57,41 +58,68 @@ local function daybed(parent: Instance, side: number)
 		local y, seatLength = -0.49, 0.78
 		local headEnd, footStart = y - seatLength / 2, y + seatLength / 2
 		local limit = d / 2 - 2 * GAP
-		t.panel("HeadCushion", x, (headEnd - limit) / 2, width, limit + headEnd, rail, h, upholstered)
-		t.panel("LegCushion", x, (footStart + limit) / 2, width, limit - footStart, rail, h, upholstered)
-		table.insert(places, t.panel("Rest", x, y, width, seatLength, rail, h, upholstered, W.seat))
-		t.panel("Pillow", x, -1.42, 1.09, 0.57, h, h + 0.18, P.OatmealLinen, TRIM)
-		t.panel("Piping", x, -1.42, 1.12, 0.60, h + 0.18, h + 0.199, P.CognacLeather, TRIM)
-		t.panel("PillowTop", x, -1.42, 1.07, 0.55, h + 0.199, h + 0.25, P.Fabric, TRIM)
-		N.tube(
+		local a = u + x
+		Form.rounded(
 			m,
-			"Bolster",
-			u + x - 0.55,
-			v - 0.96,
-			h + 0.13,
-			u + x + 0.55,
-			v - 0.96,
-			h + 0.13,
-			0.13,
-			P.OatmealLinen,
-			TRIM
+			"HeadCushion",
+			a,
+			v + (headEnd - limit) / 2,
+			width,
+			limit + headEnd,
+			rail,
+			h,
+			0,
+			0.11,
+			upholstered
 		)
+		Form.rounded(
+			m,
+			"LegCushion",
+			a,
+			v + (footStart + limit) / 2,
+			width,
+			limit - footStart,
+			rail,
+			h,
+			0,
+			0.11,
+			upholstered
+		)
+		local rest = t.panel("Rest", x, y, width, seatLength, rail, h, upholstered, W.seat)
+		W.pad(rest, 0.11, upholstered)
+		table.insert(places, rest)
+		-- Keep the neck cushion clear of the shoulders. The bolster sits
+		-- behind the pillow, beyond one metre from the paired hip line.
+		local pillow, roll = v - 1.325, v - 1.71
+		Form.rounded(m, "Pillow", a, pillow, 1.09, 0.46, h, h + 0.11, 0, 0.19, P.OatmealLinen, TRIM)
+		Form.rounded(m, "Piping", a, pillow, 1.12, 0.49, h + 0.11, h + 0.129, 0, 0.205, P.CognacLeather, TRIM)
+		Form.rounded(m, "PillowTop", a, pillow, 1.07, 0.44, h + 0.129, h + 0.16, 0, 0.18, P.Fabric, TRIM)
+		for _, endSign in W.sides do
+			local cf = N.cf(a + endSign * 0.556, roll, h + 0.13) * CFrame.Angles(0, 0, math.pi / 2)
+			W.ring(m, "BolsterWelt", cf, 0.13, 0.012, 0.028, P.CognacLeather)
+		end
+		N.tube(m, "Bolster", u + x - 0.55, roll, h + 0.13, u + x + 0.55, roll, h + 0.13, 0.13, P.OatmealLinen, TRIM)
 	end
 	R.pair(places[1], places[2], R.Pose.Recline)
-	t.panel("Throw", 0, 1.37, w - 0.12, 0.61, h, h + GAP, P.Fabric, TRIM)
+	Form.rounded(m, "Throw", u, v + 1.37, w - 0.12, 0.61, h, h + GAP, 0, 0.05, P.Fabric, TRIM)
+	for i = 1, 20 do
+		local a = u + (i - 10.5) * (w - 0.22) / 20
+		N.tube(m, "Tassel", a, v + 1.675, h + GAP / 2, a, v + 1.79, h + GAP / 2, GAP / 3, P.OatmealLinen, TRIM)
+	end
 	for _, shift in { 1.52, 1.6 } do
 		t.panel("Stripe", 0, shift, w - 0.12, GAP, h + GAP, h + GAP * 1.3, P.CognacLeather, TRIM)
 	end
 	local edge = side * (w / 2 + 0.27)
-	t.panel("SidePlinth", edge, 0, 0.38, 3.1, W.floor, h - A.board, P.BlackStone)
-	t.panel("Ledge", edge, 0, 0.54, 3.22, h - A.board, h, P.Oak)
+	Form.rounded(m, "SidePlinth", u + edge, v, 0.38, 3.1, W.floor, h - A.board, 0, 0.12, P.BlackStone)
+	Form.rounded(m, "Ledge", u + edge, v, 0.54, 3.22, h - A.board, h, 0, 0.16, P.Oak)
 	for i = 1, 3 do
 		W.towel(m, u + edge, v + 1.15 - (i - 1) * 0.36, 0, h)
 	end
 	W.carafe(m, u + edge, v - 0.39, h)
 	Decor.tumbler(m, u + edge, v - 0.71, h)
 	A.lamp(m, SPA, u + edge, v - 1.25, h, 0.57)
-	t.round("Bowl", edge, 1.44, h, h + 0.16, 0.16, P.Celadon)
+	Form.bowl(m, "Bowl", u + edge, v + 1.44, 0.32, 0.32, h, h + 0.16, 0, 0.16, GAP, P.Celadon, TRIM)
+	t.round("Moss", edge, 1.44, h + GAP, h + 0.16, 0.16 - GAP, P.Lawn)
 	W.fern(m, u + edge, v + 1.44, 0, h + 0.16, 0.2)
 	local light = t.panel("LowGlow", 0, -d / 2 + TOE / 2, w - 0.4, TOE, 0.1, 0.13, P.Glow, TRIM)
 	W.wash(light, Enum.NormalId.Back, SPA)
@@ -106,16 +134,19 @@ local function evening(parent: Instance)
 	local tray = A.table(m, u, v, 0, 2.08, 1.24)
 	tray.round("TeaTray", 0, 0, A.low, A.low + GAP, 0.56, P.Lacquer)
 	local base = A.low + GAP
-	tray.round("Pot", 0, 0, base, base + 0.17, 0.153, P.Celadon)
+	W.ring(m, "TrayLip", N.cf(u, v, base + GAP / 2), 0.56, GAP, GAP / 2, P.Brass)
+	tray.round("PotFoot", 0, 0, base, base + GAP, 0.115, P.Fin)
+	Form.bowl(m, "Teapot", u, v, 0.306, 0.306, base + GAP, base + 0.17, 0, 0.153, GAP / 2, P.Celadon, TRIM)
 	tray.round("Lid", 0, 0, base + 0.17, base + 0.21, 0.146, P.Ceramic)
-	tray.round("Finial", 0, 0, base + 0.21, base + 0.26, 0.035, P.Brass)
-	N.tube(m, "Spout", u + 0.1, v, base + 0.1, u + 0.26, v, base + 0.18, 0.035, P.Celadon, TRIM)
+	W.stone(m, "Finial", u, v, base + 0.24, 0.035, P.Brass)
+	local handle = N.cf(u - 0.16, v, base + 0.112) * CFrame.Angles(math.pi / 2, 0, 0)
+	W.ring(m, "PotHandle", handle, 0.084, 0.033, 0.021, P.Fin)
+	N.tube(m, "Spout", u + 0.12, v, base + 0.1, u + 0.26, v, base + 0.18, 0.035, P.Celadon, TRIM)
 	for _, s in W.sides do
 		for _, sign in W.sides do
 			local x, y = s * 0.32, sign * 0.24
-			tray.round("Saucer", x, y, base, base + 0.023, 0.105, P.Ceramic)
-			tray.round("Cup", x, y, base + 0.023, base + 0.11, 0.07, P.Celadon)
-			tray.round("Tea", x, y, base + 0.11, base + 0.12, 0.058, P.BrownGlass)
+			A.plate(tray, x, y, base, 0.105, GAP, P.Ceramic)
+			A.cup(tray, x, y, base + GAP / 2, 0.07, 0.11, P.Celadon)
 		end
 	end
 	local ledge = -48.36
@@ -132,9 +163,23 @@ local function fernBed(parent: Instance)
 	local m = N.model(parent, "FernBed")
 	local t = A.at(m, -51.49, -39.78, -45)
 	local width = 5.52
-	t.panel("Plinth", 0, 0, width - 0.10, 0.45, W.floor, 0.15, P.Fin)
-	t.panel("Tray", 0, 0, width, 0.63, 0.15, 0.43, P.Walnut)
-	t.panel("Moss", 0, 0, width - 0.06, 0.57, 0.43, 0.47, P.Lawn, TRIM)
+	local centreU, centreV = t.point(0, 0)
+	Form.rounded(m, "Plinth", centreU, centreV, width - 0.10, 0.45, W.floor, 0.15, t.yaw, 0.19, P.Fin)
+	Form.bowl(m, "Tray", centreU, centreV, width, 0.63, 0.15, 0.43, t.yaw, 0.25, GAP, P.Walnut, TRIM)
+	Form.rounded(
+		m,
+		"Moss",
+		centreU,
+		centreV,
+		width - 2 * GAP,
+		0.63 - 2 * GAP,
+		0.15 + GAP,
+		0.47,
+		t.yaw,
+		0.25 - GAP,
+		P.Lawn,
+		TRIM
+	)
 	for i = 1, 7 do
 		local a, b = t.point((i - 4) * width / 7, 0)
 		W.fern(m, a, b, t.yaw, 0.47, 0.39)

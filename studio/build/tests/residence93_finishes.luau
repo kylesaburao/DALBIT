@@ -38,6 +38,7 @@ for _, panel in schedule.panels do
 	layers[stock] = (layers[stock] or 0) + 1
 end
 for _, stock in Ceiling.stock do
+	assert(type(stock) == "string", "ceiling stock name")
 	assert(layers[stock] ~= nil, "missing ceiling material " .. stock)
 end
 local function collision(s: Ceiling.Light, why: string)
@@ -108,7 +109,8 @@ assert(
 		and roof.CanCollide
 		and roof.CanQuery ~= false
 		and roof.Locked
-		and roof:GetAttribute(Kit.STRUCTURAL)
+		and roof:GetAttribute(Kit.STRUCTURAL),
+	"solid sauna roof"
 )
 local function supports(u: number, v: number)
 	local p = roof.CFrame:PointToObjectSpace(N.cf(u, v, sauna.ceiling).Position)
@@ -128,7 +130,7 @@ end
 local count = 0
 for _, p in ceiling:GetChildren() do
 	if p.Name == Ceiling.stock.back then
-		assert(p:IsA("Part") and p.Locked and p.CanCollide and p:GetAttribute(Kit.STRUCTURAL))
+		assert(p:IsA("Part") and p.Locked and p.CanCollide and p:GetAttribute(Kit.STRUCTURAL), "solid lower roof")
 		count += 1
 	end
 end

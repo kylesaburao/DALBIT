@@ -131,6 +131,51 @@ local function checkChiller(m: Instance)
 	assert(checked, "chiller middle shelf")
 end
 
+-- In the offline fixture, UnionOperation records the actual choice of a
+-- rounded profile or a cut-through rim. Live CSG still owns the triangles.
+local function profiles(parent: Instance, expected: { [string]: number })
+	for _, p in parent:GetDescendants() do
+		local n = expected[p.Name]
+		if n then
+			assert(p:IsA("UnionOperation"), p:GetFullName())
+			expected[p.Name] = n - 1
+		end
+	end
+	for name, remaining in expected do
+		assert(remaining == 0, `{parent.Name}.{name} quantity off by {remaining}`)
+	end
+end
+
+local function textiles()
+	for _, key in { "FreeWeights", "TeaCourt", "EveningTea" } do
+		local rug = unique(unique(root, key), "BoundRug")
+		profiles(rug, { BoundEdge = 3, WovenField = 1 })
+		assert(#rug:GetChildren() == 4, "segmented rug")
+		local field = part(rug, "WovenField")
+		for _, edge in rug:GetChildren() do
+			assert(
+				edge:IsA("BasePart") and edge.CFrame == field.CFrame and edge.Size.Y == field.Size.Y,
+				"rug alignment"
+			)
+			near(edge.Size.X - field.Size.X, edge.Size.Z - field.Size.Z)
+		end
+	end
+	profiles(root, { Fold = 52, Curl = 52, StillWater = 4, SeatCover = 25 })
+	for _, skin in root:GetDescendants() do
+		if skin:IsA("BasePart") and skin.Name == "SeatCover" then
+			local match = false
+			for _, seat in assert(skin.Parent, "loose cover"):GetChildren() do
+				if seat:IsA("Seat") and seat.CFrame == skin.CFrame then
+					assert(seat.Transparency == 1 and not skin.CanCollide, "fabric over working seat")
+					near((skin.Size - seat.Size).Magnitude, 0)
+					match = true
+				end
+			end
+			assert(match, skin:GetFullName())
+		end
+	end
+end
+
 local function checkGym()
 	local gym = unique(root, room.Gym)
 	local weights = unique(gym, "FreeWeights")
@@ -152,9 +197,23 @@ local function checkGym()
 		local p = part(weights, name)
 		local x = position(p)
 		near(x, u)
-		near(origin:ToObjectSpace(p.CFrame).LookVector.Z, -1)
+		near(origin:ToObjectSpace(p.CFrame).LookVector.Z, 1)
 	end
 	assert(part(weights, "PressPad"):GetAttribute(attr.Kind) == Names.Pose.Lie, "press along pad axis")
+	local press, pilates = part(weights, "PressPad"), part(unique(gym, "Pilates"), "Pad")
+	assert(press.CFrame:PointToObjectSpace(bar.Position).Z > 0, "head toward rack")
+	assert(press.Size.Z * scale >= 2 and pilates.Size.Z * scale >= 2, "lying support length")
+	profiles(gym, {
+		MonitorBezel = 3,
+		FlywheelRim = 4,
+		BellRim = 16,
+		Stack = 20,
+		GlassFrame = 1,
+		Mat = 2,
+		Binding = 2,
+		CardioMat = 1,
+		HeelCup = 2,
+	})
 	assert(count(gym, "Mat") == 2, "parallel stretching space")
 	checkChiller(unique(gym, "TowelChiller"))
 	for _, key in { "Treadmill", "Rower", "Cycle", "CableCrossover", "Pilates" } do
@@ -173,6 +232,17 @@ local function checkDeck()
 			near(v, -35.16)
 			assert(count(m, "Roll") == 3 and count(m, "StillWater") == 1, "stocked towel ledge")
 			assert(tagged(m, tag.Seat, Names.Pose.Recline) == 2, "paired reclining pads")
+			profiles(m, { PillowTop = 2, Piping = 2, HeadCushion = 2, LegCushion = 2, BolsterWelt = 4 })
+			for _, p in m:GetChildren() do
+				if p:IsA("Seat") then
+					for _, pad in m:GetChildren() do
+						if pad:IsA("BasePart") and pad.Name == "Bolster" then
+							local offset = p.CFrame:PointToObjectSpace(pad.Position)
+							assert(offset.Z * scale - 0.13 > 1, "bolster behind head")
+						end
+					end
+				end
+			end
 			for _, p in m:GetDescendants() do
 				if p:IsA("Seat") then
 					local partner = target(p, ref.Partner)
@@ -186,12 +256,20 @@ local function checkDeck()
 	near(centres[1], -53.15)
 	near(centres[2], -48.23)
 	near(centres[2] - centres[1] - 2.76, 2.16)
-	assert(count(unique(spa, "EveningTea"), "Cup") == 4, "four-place tea service")
+	profiles(unique(spa, "EveningTea"), { Cup = 4, Dish = 4, PlateFoot = 4, GiltEdge = 4, Teapot = 1, PotHandle = 1 })
 	assert(count(unique(spa, "TeaCourt"), "Chair") == 2, "angled court chairs")
 end
 
 local function checkBasin(name: string, b: Structure.Basin, stairs: number, steam: boolean)
 	local group = unique(root, name)
+	profiles(group, {
+		Nosing = stairs,
+		Grip = stairs,
+		StepBezel = 2,
+		Socket = 2,
+		LensTrim = count(group, "SubmergedLens"),
+		LensSeal = count(group, "SubmergedLens"),
+	})
 	assert(count(group, "Tread") == stairs and count(group, "StepLight") == 2, "approach treads and independent lights")
 	local surface = part(group, "Water")
 	local u, v, h = position(surface)
@@ -216,6 +294,7 @@ end
 
 local function checkJets()
 	local tub = unique(root, "JetBath")
+	profiles(tub, { JetRing = 8, JetLip = 8, JetNozzle = 8, IntakeRing = 8, Strainer = 40, Shoulder = 8 })
 	local b = Structure.basins.hot
 	local centre = (b.u0 + b.u1) / 2
 	local seats = 0
@@ -301,6 +380,12 @@ end
 for _, name in { room.West, room.Plant, room.Gym, room.WC4, room.Changing, room.Sauna, room.Spa } do
 	assert(panels[name] == 1, name .. " scene/brightness control")
 end
+textiles()
+profiles(unique(root, "DryPlant"), { Wheel = 4, ServiceFrame = 3, DialBezel = 3 })
+profiles(unique(root, "WaterGarden"), { StoneLip = 1, RillReveal = 1, Cascade = 1 })
+profiles(unique(root, room.Sauna), { Scoop = 1, Pail = 1, Bail = 1, Crown = 1, HeaterBand = 3 })
+assert(count(root, "SubmergedLens") == 15, "light bays")
+assert(count(root, "Leaflet") == 26 * 7 * 6, "paired fern leaves")
 checkGym()
 checkDeck()
 checkBasin("LapPool", Structure.basins.lap, 6, false)
