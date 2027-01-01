@@ -179,3 +179,7 @@
 {"id":"b1:337","writer":"b1","seq":337,"t":"2027-01-01T21:41:26.095Z","task":"turn:b1brief93rooms","kind":"step","stage":"Theatre transfer verified 88179/286362845","n":3,"total":4}
 {"id":"b1:338","writer":"b1","seq":338,"t":"2027-01-01T21:44:34.526Z","task":"turn:b1brief93service","kind":"start","owner":"b1","title":"Verify station fits in Edit","expect_s":480,"cwd":"/private/tmp/dalbit93-four-build","branch":"r93-service-release","host_pid":83857}
 {"id":"b1:339","writer":"b1","seq":339,"t":"2027-01-01T21:51:32.781Z","task":"turn:b1brief93service","kind":"done","result":"pass","sha":"9399182b1"}
+{"id":"b1:340","writer":"b1","seq":340,"t":"2027-01-01T21:54:48.629Z","task":"turn:b1brief93rooms","kind":"step","stage":"Final Edit transfer verified","n":4,"total":4}
+{"id":"b1:341","writer":"b1","seq":341,"t":"2027-01-01T21:54:48.638Z","task":"turn:b1brief93rooms","kind":"done","result":"pass","sha":"5db513030"}
+{"id":"b1:342","writer":"b1","seq":342,"t":"2027-01-01T22:00:56.326Z","task":"turn:b1brief93suite","kind":"start","owner":"b1","title":"Verify window furniture alignment","expect_s":240,"cwd":"/private/tmp/dalbit93-extra-record","branch":"r93-suite-release","host_pid":40062}
+{"id":"b1:343","writer":"b1","seq":343,"t":"2027-01-01T22:01:37.009Z","task":"turn:b1brief93suite","kind":"done","result":"pass","sha":"d93b32ab9"}
