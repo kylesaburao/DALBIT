@@ -229,6 +229,8 @@ These updates govern the earlier interview answers and drawings.
 
 43. “The roof of the sauna is incorrectly no-collside” Ensure solid roof collision across the sauna footprint and perimeter. Verify overhead and edge support, interior clearance, access and nearby landing.
 
+44. “The karaoke room makes no sense - there's no TV. Rotate the seating 180” / “Place a TV on the wall far the door” Rotate the karaoke seating group 180° around its table. Mount the main working karaoke TV on the wall farthest from the door, facing the group. Confirm sightlines, controls and a clear entrance. Supersedes earlier east-only display positioning.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
