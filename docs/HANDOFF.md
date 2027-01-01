@@ -21,7 +21,7 @@ place's `Workspace.README`.
   The writer installed all sixteen [focused exchanges](builders/b1.md#installation-and-recovery-for-the-follow-up)
   and the [room and service changes](builders/b1.md#changes-after-the-sixteen-exchanges).
   MOONLIGHT Edit reached 88,143 world snapshot rows with checksum
-  364135349. Keep the thirty-three journals, matched
+  977428584 after the Suite 01 move. Keep all 34 journals, matched
   floors, installed lighting and pickup removal. The six house lifts
   serve **167 Private Residence 1**. Never repeat the
   [initial installation](detail-notes/93/install.md).

@@ -183,8 +183,9 @@ wall. See the [route and fit checks](builders/b1.md).
 
 - **Residence** in the latest Edit check held 87,486 anchored parts
   including 30,632 unions, with 26,667 locks, 379 seats and 657 lights.
-  The 88,143 world snapshot rows matched checksum 364135349. All 665
-  local references and 33 journals passed.
+  After the Suite 01 window grouping moved, the 88,143 world snapshot
+  rows matched checksum 977428584. All 665 local references and 34
+  journals passed.
   See [b1](builders/b1.md#residence-follow-up)
   for the starting survey, running checksums and recovery journals.
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
