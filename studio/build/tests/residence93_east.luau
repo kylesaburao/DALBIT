@@ -237,6 +237,7 @@ local actions: { [string]: number } = {}
 local scenes: { [string]: boolean } = {}
 local brightness: { [string]: boolean } = {}
 local lit: { [string]: boolean } = {}
+local wcSeats = 0
 local water = 0
 local named: { [string]: Instance } = {}
 for _, p in root:GetDescendants() do
@@ -244,7 +245,9 @@ for _, p in root:GetDescendants() do
 		named[p.Name] = p
 	end
 	local room = p:GetAttribute(Names.Attr.Room)
-	if p:HasTag(Names.Tag.Water) then
+	if p:HasTag(Names.Tag.Seat) and p:GetAttribute(Names.Attr.Kind) == Names.Pose.WC then
+		wcSeats += 1
+	elseif p:HasTag(Names.Tag.Water) then
 		assert(p:IsA("BasePart") and not p.CanCollide and room == Names.Room.Garden, p:GetFullName())
 		water += 1
 	elseif p:HasTag(Names.Tag.Light) then
@@ -470,7 +473,8 @@ drawerSweeps(named.NorthWalk, 4)
 drawerSweeps(named[Names.Room.Kitchen], 9)
 drawerSweeps(named[Names.Room.StudioA], 4)
 local device = Names.Device
-assert(actions[device.Laundry] == 4 and actions[device.Wok] == 2 and actions[device.Bidet] == 2, "appliance counts")
+assert(actions[device.Laundry] == 4 and actions[device.Wok] == 2, "appliance counts")
+assert(wcSeats == 2, "WC1 and WC2 seats")
 assert(actions[device.Glass] == 3 and actions[Names.Control.Central] == 2 and water == 1, "glass, controls and water")
 for room in lit do
 	assert(scenes[room] and brightness[room], "missing circuit control " .. room)

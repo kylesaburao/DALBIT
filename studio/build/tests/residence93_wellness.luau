@@ -309,7 +309,7 @@ assert(
 	tagged(root, tag.Device, Names.Device.Shower) == 3 and tagged(root, tag.Button, Names.Slide.ShowerDoor) == 3,
 	"enclosed showers with operable doors"
 )
-assert(tagged(root, tag.Device, Names.Device.Bidet) == 1 and tagged(root, tag.Mirror) == 1, "WC4 fittings")
+assert(tagged(root, tag.Seat, Names.Pose.WC) == 1 and tagged(root, tag.Mirror) == 1, "WC4 fittings")
 assert(tagged(unique(root, room.Sauna), tag.Seat) == 8, "tiered sauna")
 assert(count(root, "Filter") == 3 and count(root, "DrainConnection") == 1, "plant filters and drain")
 print(`PASS residence93_wellness {parts} parts {seats} seats {lights} lights. Nearest solid to a pier {nearest} m`)

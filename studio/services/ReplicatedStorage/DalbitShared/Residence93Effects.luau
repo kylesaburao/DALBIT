@@ -5,6 +5,7 @@
 local Kit = require("./Kit")
 local Scope = require("./Scope")
 local N = require("./Residence93Names")
+local Rules = require("./Residence93Rules")
 local M, A, D = Kit.Motion, N.Attr, N.Device
 local RAIN = Kit.Atmosphere.Rain.Streak
 local FIRE = "Fireplace"
@@ -81,14 +82,13 @@ local function spray(part: BasePart, scope: Scope.Scope, watch: Watch, kind: str
 		drops.Parent = part
 		scope:add(drops)
 	else
-		local jet = kind == D.Jet
 		drops.Texture = M.SteamTexture
 		drops.EmissionDirection = Enum.NormalId.Top
-		drops.Size = NumberSequence.new(EXTENT, if jet then EXTENT * 3 else EXTENT)
+		drops.Size = NumberSequence.new(EXTENT, EXTENT * 3)
 		drops.Speed = NumberRange.new(2, 3)
 		drops.SpreadAngle = Vector2.new(18, 18)
-		drops.Lifetime = NumberRange.new(if jet then 0.6 else 0.15)
-		drops.Rate = if jet then 36 else 12
+		drops.Lifetime = NumberRange.new(0.6)
+		drops.Rate = 36
 		drops.Transparency = NumberSequence.new(0.15, 0.9)
 		drops.Parent = source
 	end
@@ -169,7 +169,7 @@ end
 
 local function device(part: BasePart, scope: Scope.Scope, watch: Watch)
 	local kind = part:GetAttribute(A.Kind)
-	if type(kind) ~= "string" then
+	if type(kind) ~= "string" or Rules.Kinds.device[kind] == nil then
 		return
 	end
 	local running = Scope.new()
@@ -183,7 +183,7 @@ local function device(part: BasePart, scope: Scope.Scope, watch: Watch)
 		end
 		if kind == D.Fire then
 			fire(part, running, watch)
-		elseif kind == D.Jet or kind == D.Bidet or kind == D.Shower then
+		elseif kind == D.Jet or kind == D.Shower then
 			spray(part, running, watch, kind)
 		elseif kind == D.Wok then
 			steam(part, running, watch, false)

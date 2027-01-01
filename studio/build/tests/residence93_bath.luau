@@ -31,7 +31,10 @@ for i, yaw in { 0, 90, 180, -90 } do
 	local count = 1 + i % 2
 	local room = Names.Room.PrimaryBath
 	local wc = Bath.wc(root, room, 0, 0, yaw)
-	assert(#tagged(wc, T.Seat, Names.Pose.WC) == 1 and #tagged(wc, T.Device, Names.Device.Bidet) == 1, "seated bidet")
+	assert(
+		#tagged(wc, T.Seat, Names.Pose.WC) == 1 and #tagged(wc, T.Device) == 0 and #tagged(wc, T.Button) == 0,
+		"WC seating only"
+	)
 	local vanity = Bath.vanity(root, room, 0, 0, yaw, count * 1.7)
 	assert(#tagged(vanity, T.Mirror) == count and #tagged(vanity, T.Light) == count, "lit dressing mirrors")
 	assert(#tagged(vanity, T.Button, Names.Slide.Drawer) == count, "operable linen drawers")
@@ -55,4 +58,4 @@ for i, yaw in { 0, 90, 180, -90 } do
 		"leaf stacks clear of fixed pane"
 	)
 end
-print("PASS residence93 bath: bidets, mirrors, enclosed rain controls, sliding leaves and immersion")
+print("PASS residence93 bath: WC seats, mirrors, enclosed rain controls, sliding leaves and immersion")

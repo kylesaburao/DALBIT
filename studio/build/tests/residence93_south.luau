@@ -152,7 +152,7 @@ end
 devices(bar, Names.Device.Glass, 1)
 devices(bar, Names.Device.Mix, 1)
 devices(piano, Names.Device.Piano, 1)
-devices(powder, Names.Device.Bidet, 1)
+assert(#tagged(powder, T.Seat, Names.Pose.WC) == 1 and #tagged(powder, T.Device, nil) == 0, "WC3 seat")
 local function portable(room: Instance, kind: string, n: number, trim: string, button: string)
 	local seen: { [Instance]: boolean } = {}
 	for _, p in devices(room, kind, n) do

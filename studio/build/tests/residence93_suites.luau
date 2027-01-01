@@ -140,7 +140,7 @@ local function checkRoom(room: string, bath: string)
 		room .. " curtains"
 	)
 	assert(count(wet, Tag.Water) == 1 and count(wet, Tag.Seat, pose.Soak) == places, bath .. " bath")
-	assert(count(wet, Tag.Device, Names.Device.Bidet) == 1 and count(wet, Tag.Seat, pose.WC) == 1, bath .. " WC")
+	assert(count(wet, Tag.Seat, pose.WC) == 1, bath .. " WC")
 	assert(
 		count(wet, Tag.Device, Names.Device.Shower) == places and count(wet, Tag.Button, Names.Slide.ShowerDoor) == 1,
 		bath .. " shower"
