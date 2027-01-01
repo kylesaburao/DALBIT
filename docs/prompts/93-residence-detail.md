@@ -221,6 +221,8 @@ These updates govern the earlier interview answers and drawings.
 
 39. “Laying down to sit up animation doesn't exist and just immediately jumps” Animate both directions continuously from the currently displayed posture, including mid-transition reversals. Blend back into the seated animation without resetting the joints first.
 
+40. “Shower effect starts above the showerhead” Emit only under the spray face, within its footprint. Account for visible streak extent at both ends. Check single and paired heads in side view while running, dry when switched off.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
