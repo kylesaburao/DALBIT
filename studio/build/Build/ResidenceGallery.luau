@@ -1,6 +1,7 @@
 --!strict
 -- Outer gallery hang in residence metres. Build once into Detail.Gallery
 -- in construction space. The shell owns the substrate and window reveals.
+-- single mounts one named print and all its inlays on a new substrate.
 local N = require("./ResidenceNative")
 local Plan = require("./ResidenceGalleryPlan")
 local Edition = require("./ResidenceGalleryEdition")
@@ -245,21 +246,38 @@ local function rehang(parent: Instance, backup: Instance)
 	hang(parent, backup)
 end
 
+local function mountBay(parent: Instance, bay: Bay, index: number, includeInlays: boolean): Model
+	local m, flush = Kit.chunk(bay.name)
+	local p = { parent = m, origin = N.cf(bay.u, bay.v, 0, bay.yaw) }
+	lining(p, bay)
+	wash(p, bay)
+	for _, paper in Edition.papers(bay, index, REBATE) do
+		frame(p, bay, paper)
+		if includeInlays then
+			paint(surface(p, bay, paper), bay, paper)
+		end
+	end
+	return flush(parent)
+end
+
+local function single(parent: Instance, bay: Bay): Model
+	for index, original in Plan.bays do
+		if original.name == bay.name then
+			assert(bay.width <= bay.span and bay.medium == original.medium, bay.name)
+			return mountBay(parent, bay, index, true)
+		end
+	end
+	error(`ResidenceGallery: unknown print {bay.name}`)
+end
+
 local function build(parent: Instance)
 	for _, view in Shell.views() do
 		Plan.checkView(view.face, view.lo - Shell.jamb, view.hi + Shell.jamb)
 	end
 	for index, bay in Plan.bays do
-		local m, flush = Kit.chunk(bay.name)
-		local p = { parent = m, origin = N.cf(bay.u, bay.v, 0, bay.yaw) }
-		lining(p, bay)
-		wash(p, bay)
-		for _, paper in Edition.papers(bay, index, REBATE) do
-			frame(p, bay, paper)
-		end
-		flush(parent)
+		mountBay(parent, bay, index, false)
 	end
 	hang(parent, nil)
 end
 
-return table.freeze({ build = build, rehang = rehang, edition = EDITION })
+return table.freeze({ build = build, single = single, rehang = rehang, edition = EDITION })
