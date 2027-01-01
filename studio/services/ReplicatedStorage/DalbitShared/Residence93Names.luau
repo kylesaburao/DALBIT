@@ -17,6 +17,7 @@ export type Device =
 	| "Vinyl"
 	| "Piano"
 	| "Mic"
+	| "Sleeve"
 	| "Glass"
 	| "Mix"
 	| "Wagashi"
@@ -64,7 +65,12 @@ local Names = {
 		Occupant = "ResidenceUser",
 		Lean = "ResidenceLean",
 	}),
-	Ref = table.freeze({ Grip = "ResidenceGrip", Partner = "SeatPartner", Target = "ResidenceTarget" }),
+	Ref = table.freeze({
+		Grip = "ResidenceGrip",
+		Detail = "ResidencePropPart",
+		Partner = "SeatPartner",
+		Target = "ResidenceTarget",
+	}),
 	Room = table.freeze({
 		Cinema = "Cinema",
 		Karaoke = "Karaoke",
@@ -148,6 +154,7 @@ local Names = {
 		Vinyl = "Vinyl" :: "Vinyl",
 		Piano = "Piano" :: "Piano",
 		Mic = "Mic" :: "Mic",
+		Sleeve = "Sleeve" :: "Sleeve",
 		Glass = "Glass" :: "Glass",
 		Mix = "Mix" :: "Mix",
 		Wagashi = "Wagashi" :: "Wagashi",

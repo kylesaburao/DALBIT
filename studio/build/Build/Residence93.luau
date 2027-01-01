@@ -79,6 +79,15 @@ function R.device(button: BasePart, target: BasePart, kind: Device, room: string
 	stamp(target, Tag.Device, room)
 end
 
+-- A portable item may own distinct decorative parts. Only these travel
+-- with its body, never the shelf, support or rest beside it.
+function R.prop(body: BasePart, details: { BasePart })
+	for _, detail in details do
+		assert(detail ~= body, "Residence93: a portable detail cannot be the grip")
+		link(body, Ref.Detail, detail)
+	end
+end
+
 function R.water(surface: BasePart, room: string, steam: boolean)
 	surface.CanCollide = false
 	surface:SetAttribute(A.Steam, steam)
