@@ -25,7 +25,8 @@ local function scan()
 	local avatar = player.Character
 	local head = if avatar ~= nil then avatar:FindFirstChild(Kit.Food.Hand.Head) else nil
 	local ear = if head ~= nil and head:IsA("BasePart") then head.Position else nil
-	local meter = audio.update(ear, workspace:GetServerTimeNow())
+	local root = if avatar ~= nil then avatar.PrimaryPart else nil
+	local meter = audio.update(ear, workspace:GetServerTimeNow(), if root ~= nil then root.Position else nil)
 	screens.update(ear, meter)
 	glass.update(avatar, workspace.CurrentCamera)
 	if count > 0 then

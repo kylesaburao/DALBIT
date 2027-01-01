@@ -40,6 +40,8 @@ type Roll = { mode: Enum.DistanceAttenuationMode, near: number, far: number }
 type Effect = { key: string, roll: Roll, level: number }
 type Source = { kind: string, room: string, part: BasePart, fx: Effect, continuous: boolean }
 export type Meter = { player: AudioPlayer, analyzer: AudioAnalyzer }
+type Output = { emitter: AudioEmitter, fader: AudioFader, main: boolean, weight: number }
+type Speakers = { [BasePart]: string }
 type Channel = {
 	scope: Scope.Scope,
 	player: AudioPlayer,
@@ -50,14 +52,19 @@ type Channel = {
 	loop: boolean?,
 	readyBy: number,
 	meter: Meter?,
+	outputs: { [BasePart]: Output }?,
 }
 export type Controller = {
 	home: (Instance) -> (),
 	add: (string, BasePart) -> (),
 	remove: (string, BasePart) -> (),
-	update: (Vector3?, number) -> Meter?,
+	update: (Vector3?, number, Vector3?) -> Meter?,
 }
 local Audio = { Range = RANGE }
+
+local function deck(kind: string): boolean
+	return kind == D.Deck or kind == D.Vinyl
+end
 
 local function effect(kind: string, part: BasePart): Effect?
 	local effects: { [string]: Effect } = EFFECT
@@ -70,14 +77,59 @@ local function effect(kind: string, part: BasePart): Effect?
 	if key == nil then
 		return nil
 	end
-	return { key = key, roll = Z.Dining, level = 1 }
+	local roll = if deck(kind) or kind == D.Cinema then Z.Eclipse else Z.Dining
+	return { key = key, roll = roll, level = 1 }
 end
 
-local function deck(kind: string): boolean
-	return kind == D.Deck or kind == D.Vinyl
+-- Each driver owns its own branch. An arriving fill must not restart the
+-- recording or replace the graph playing through the other speakers.
+local function driver(part: BasePart, level: AudioFader, roll: Roll): Output
+	local emitter: AudioEmitter = AUDIO.emitter(part, roll)
+	-- Embedded drivers sit inside grilles and cabinets. The two moving
+	-- sound doors already control occlusion and filtering for the room.
+	emitter.AcousticSimulationEnabled = false
+	local fader = Instance.new("AudioFader")
+	fader.Volume = 0
+	fader.Parent = emitter
+	AUDIO.wire(emitter, level, fader)
+	AUDIO.wire(emitter, fader, emitter)
+	return { emitter = emitter, fader = fader, main = part:GetAttribute(A.MainSpeaker) == true, weight = 0 }
 end
 
-local function connect(source: Source, outputs: { [BasePart]: string }, now: number): Channel
+-- The stereo pair and the distributed fills each receive half the mix.
+-- Crossfade the fills continuously by distance. If only one bank is
+-- streamed in (including an unmarked pair), it carries the entire mix.
+local function distribute(channel: Channel, source: Source, speakers: Speakers, ear: Vector3)
+	local outputs = channel.outputs
+	if outputs == nil then
+		return
+	end
+	local mains, fills = 0, 0
+	for part, room in speakers do
+		if room ~= source.room then
+			continue
+		end
+		local output = outputs[part]
+		if output == nil then
+			output = driver(part, channel.level, source.fx.roll)
+			outputs[part] = output
+		end
+		if output.main then
+			output.weight = 1
+			mains += 1
+		else
+			local distance = (part.Position - ear).Magnitude / Z.Dining.near
+			output.weight = 1 / (1 + distance * distance)
+			fills += output.weight
+		end
+	end
+	local share = if mains > 0 and fills > 0 then 0.5 else 1
+	for _, output in outputs do
+		output.fader.Volume = share * output.weight / (if output.main then mains else fills)
+	end
+end
+
+local function connect(source: Source, now: number): Channel
 	local life = Scope.new()
 	local part, fx = source.part, source.fx
 	local player: AudioPlayer = life:add(AUDIO.player(part, fx.key, true, false))
@@ -100,18 +152,18 @@ local function connect(source: Source, outputs: { [BasePart]: string }, now: num
 		AUDIO.wire(player, player, analyzer)
 		meter = { player = player, analyzer = analyzer }
 	end
-	local function emit(at: BasePart)
-		local emitter = life:add(AUDIO.emitter(at, fx.roll))
-		AUDIO.wire(player, level, emitter)
-	end
+	local outputs: { [BasePart]: Output }? = nil
 	if deck(source.kind) then
-		for tower, room in outputs do
-			if room == source.room then
-				emit(tower)
+		local branches: { [BasePart]: Output } = {}
+		outputs = branches
+		life:add(function()
+			for _, output in branches do
+				output.emitter:Destroy()
 			end
-		end
+		end)
 	else
-		emit(part)
+		local emitter = life:add(AUDIO.emitter(part, fx.roll))
+		AUDIO.wire(player, level, emitter)
 	end
 	return {
 		scope = life,
@@ -121,6 +173,7 @@ local function connect(source: Source, outputs: { [BasePart]: string }, now: num
 		cut = cut,
 		readyBy = now + LOAD,
 		meter = meter,
+		outputs = outputs,
 	}
 end
 
@@ -159,7 +212,7 @@ end
 
 type Registry = {
 	doors: Acoustics.Doors,
-	speakers: { [BasePart]: string },
+	speakers: Speakers,
 	lamps: { [BasePart]: string },
 	controls: { [BasePart]: string },
 	sources: { [BasePart]: Source },
@@ -174,10 +227,13 @@ local function stop(reg: Registry, part: BasePart)
 	end
 end
 
-local function refreshPair(reg: Registry)
-	for part, source in reg.sources do
-		if deck(source.kind) then
-			stop(reg, part)
+local function dropSpeaker(reg: Registry, part: BasePart)
+	reg.speakers[part] = nil
+	for _, channel in reg.playing do
+		local outputs = channel.outputs
+		if outputs ~= nil and outputs[part] ~= nil then
+			outputs[part].emitter:Destroy()
+			outputs[part] = nil
 		end
 	end
 end
@@ -196,7 +252,6 @@ local function register(reg: Registry, tag: string, part: BasePart, say: SayOnce
 		reg.doors[part] = door
 	elseif tag == T.Speaker then
 		reg.speakers[part] = room
-		refreshPair(reg)
 	elseif tag == T.Button and part:GetAttribute(A.Kind) == N.Control.Volume then
 		reg.controls[part] = room
 	elseif tag == T.Glow then
@@ -267,14 +322,8 @@ local function settings(reg: Registry, source: Source): number
 		return 0
 	end
 	if deck(source.kind) then
-		local outputs = 0
-		for _, room in reg.speakers do
-			if room == source.room then
-				outputs += 1
-			end
-		end
 		local gain = part:GetAttribute(A.Gain)
-		return if outputs > 0 and type(gain) == "number" then volume * gain / outputs else 0
+		return if type(gain) == "number" then volume * gain else 0
 	elseif source.kind == D.Fire then
 		local level = part:GetAttribute(A.Level)
 		return if type(level) == "number" then volume * level else 0
@@ -282,26 +331,41 @@ local function settings(reg: Registry, source: Source): number
 	return volume
 end
 
+local function inRange(source: Source, speakers: Speakers, ear: Vector3): boolean
+	local far = source.fx.roll.far
+	if not deck(source.kind) then
+		return (source.part.Position - ear).Magnitude <= far
+	end
+	for part, room in speakers do
+		if room == source.room and (part.Position - ear).Magnitude <= far then
+			return true
+		end
+	end
+	return false
+end
+
 local function mix(
 	reg: Registry,
 	source: Source,
 	ear: Vector3,
+	root: Vector3?,
 	rays: RaycastParams,
 	now: number,
 	say: SayOnce.Say
 ): Meter?
 	local part = source.part
 	local volume = settings(reg, source)
-	local sound = Acoustics.gain(reg.doors, source.room, part, ear, rays)
+	local sound = Acoustics.gain(reg.doors, source.room, part, ear, rays, root)
 	if volume <= 0 or sound <= 0 then
 		stop(reg, part)
 		return nil
 	end
 	local channel = reg.playing[part]
 	if channel == nil then
-		channel = connect(source, reg.speakers, now)
+		channel = connect(source, now)
 		reg.playing[part] = channel
 	end
+	distribute(channel, source, reg.speakers, ear)
 	channel.level.Volume = source.fx.level * volume * sound
 	channel.filter.Frequency = if sound < 1 then math.min(THROUGH, channel.cut) else channel.cut
 	transport(channel, source, now, say)
@@ -318,8 +382,7 @@ function Audio.new(owner: Scope.Scope): Controller
 	local current: BasePart? = nil
 	local function remove(tag: string, part: BasePart)
 		if tag == T.Speaker then
-			reg.speakers[part] = nil
-			refreshPair(reg)
+			dropSpeaker(reg, part)
 		elseif tag == T.Door then
 			reg.doors[part] = nil
 		elseif tag == T.Button then
@@ -339,7 +402,7 @@ function Audio.new(owner: Scope.Scope): Controller
 		end
 	end
 	owner:add(halt)
-	local function update(ear: Vector3?, now: number): Meter?
+	local function update(ear: Vector3?, now: number, actor: Vector3?): Meter?
 		if ear == nil then
 			halt()
 			return nil
@@ -349,10 +412,10 @@ function Audio.new(owner: Scope.Scope): Controller
 		for part, source in reg.sources do
 			if
 				(source.continuous or part:GetAttribute(A.Active) == true)
-				and (part.Position - ear).Magnitude <= source.fx.roll.far
+				and inRange(source, reg.speakers, ear)
 				and (source.kind ~= D.Karaoke or meter == nil)
 			then
-				local analyzer = mix(reg, source, ear, rays, now, say)
+				local analyzer = mix(reg, source, ear, actor, rays, now, say)
 				if analyzer ~= nil then
 					meter = analyzer
 				end

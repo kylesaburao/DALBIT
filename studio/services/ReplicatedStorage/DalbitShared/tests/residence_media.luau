@@ -1,8 +1,8 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitShared/tests/residence_media.luau kit studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAcoustics.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAudio.luau
+-- python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitShared/tests/residence_media.luau kit studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAcoustics.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAudio.luau studio/build/Build/Residence93.luau
 -- Exercises the projection, actual room mixer and current library keys
 -- offline. Mock audio nodes hold graph properties only. No audio is loaded.
-local kitSrc, doorsSrc, audioSrc = ...
+local kitSrc, doorsSrc, audioSrc, bindingSrc = ...
 local Mock = require("../../../../context/tests/seoul_mock")
 local Kit = Mock.kit(kitSrc)
 local Rules = require("../ResidenceMediaRules")
@@ -59,6 +59,7 @@ local deps = {
 }
 deps.ResidenceMediaAcoustics = Mock.load(doorsSrc, "ResidenceMediaAcoustics", deps)
 local Audio = Mock.load(audioSrc, "ResidenceMediaAudio", deps)
+local Bind = Mock.load(bindingSrc, "Residence93", deps)
 local cf = Mock.load("return CFrame.new", "Fixture", {})
 local owner = Scope.new()
 local sound = Audio.new(owner)
@@ -121,6 +122,12 @@ publish()
 sound.update(position(-3), 100)
 local player = assert(node(deck, PLAYER), "manual start")
 assert(node(left, EMITTER) ~= nil and node(right, EMITTER) ~= nil and node(deck, EMITTER) == nil, "speaker outputs")
+local function channelLevel(p: any): number
+	local emitter = assert(node(p, EMITTER))
+	assert(emitter.AcousticSimulationEnabled == false, "cabinet occludes the sound path")
+	return node(emitter, FADER).Volume
+end
+assert(channelLevel(left) + channelLevel(right) == 1, "unmarked pair must receive the full mix")
 local function ready(p: any)
 	p.IsReady, p.TimeLength, p.TimePosition = true, 10 * cue, 0
 	p.Play = function()
@@ -166,11 +173,107 @@ sound.remove(T.Speaker, right)
 assert(node(right, EMITTER) == nil, "emitter retained on departed speaker")
 sound.update(position(-3), 109)
 assert(node(left, EMITTER) ~= nil, "remaining speaker")
+assert(channelLevel(left) == 1, "one unmarked speaker")
 Controls.press(state, N.Deck.Fader, 110, nil)
 publish()
 sound.update(position(-3), 110)
 assert(node(left, EMITTER) == nil, "fader mute")
 print("PASS residence manual deck transport, tower outputs, volume and door isolation")
+
+-- The two main speakers and a row of fills share one vinyl clock. Walk
+-- the room through the plane of every fill, then jump at the far end.
+sound.add(T.Door, outerDoor)
+inner(0)
+outer(0)
+sound.remove(T.Speaker, left)
+local record = part(R.Listening, -4)
+record:SetAttribute(A.Kind, D.Vinyl)
+record:SetAttribute(A.Start, 110)
+record:SetAttribute(A.Active, true)
+record:SetAttribute(A.Gain, 1)
+sound.add(T.Device, record)
+sound.update(position(-1), 110)
+assert(node(record, PLAYER) == nil, "no player before speakers stream in")
+local function install(speaker: any, main: boolean?)
+	Bind.speaker(speaker, R.Listening, main)
+	assert(speaker:HasTag(T.Speaker) and speaker:GetAttribute(A.MainSpeaker) == (main == true), "speaker wiring")
+	sound.add(T.Speaker, speaker)
+end
+install(left, true)
+sound.update(position(-1), 110)
+local vinyl = assert(node(record, PLAYER))
+ready(vinyl)
+local fills = {}
+for i = 1, 12 do
+	local fill = part(R.Listening, -(i - 1) * 10 / 11)
+	install(fill, nil)
+	table.insert(fills, fill)
+end
+install(right, true)
+local function verifyMix()
+	assert(node(record, PLAYER) == vinyl and vinyl.IsPlaying, "streaming reset the transport")
+	local total = channelLevel(left) + channelLevel(right)
+	assert(channelLevel(left) == 0.25 and channelLevel(right) == 0.25, "tower level")
+	for _, speaker in fills do
+		local share = channelLevel(speaker)
+		assert(share > 0, "silent fill")
+		total += share
+	end
+	assert(math.abs(total - 1) < 1e-6, "unnormalized outputs")
+end
+local last = 0
+for i = 1, 100 do
+	sound.update(position(-i / 10), 111)
+	verifyMix()
+	local rear = channelLevel(fills[#fills])
+	assert(rear >= last, "rear fill dropped while approaching")
+	last = rear
+end
+assert(vinyl.TimePosition == 1, "late speaker start")
+local high = cf(0, 5, -9).Position
+local body = cf(0, 3, -9).Position
+sound.update(high, 111, body)
+verifyMix()
+sound.remove(T.Speaker, left)
+sound.remove(T.Speaker, right)
+sound.update(high, 111, body)
+assert(node(record, PLAYER) == vinyl and node(left, EMITTER) == nil, "tower departure")
+local fillMix = 0
+for _, speaker in fills do
+	fillMix += channelLevel(speaker)
+end
+assert(math.abs(fillMix - 1) < 1e-6, "fill-only playback")
+sound.update(cf(5, 5, -9).Position, 111, body)
+assert(node(record, PLAYER) == nil, "horizontal wall crossing")
+sound.update(high, 111, high)
+assert(node(record, PLAYER) == nil, "listener above the room")
+sound.update(position(2), 111)
+assert(node(record, PLAYER) == nil, "inner door closed at vestibule")
+inner(Kit.Detail.JOINT_TOL / 4)
+sound.update(position(2), 111)
+assert(node(record, PLAYER) == nil, "closed leaf round-trip tolerance")
+for _, speaker in fills do
+	assert(node(speaker, EMITTER) == nil, "stale fill")
+end
+sound.remove(T.Device, record)
+print("PASS residence vinyl stream-in, normalized tower and fill levels, walking and jumping within sealed bounds")
+
+local reach = Kit.Sound.Zones.Dining.far
+local screenZ = -reach
+portal(R.Cinema, screenZ, reach)
+local screen = part(R.Cinema, screenZ)
+screen:SetAttribute(A.Kind, D.Cinema)
+screen:SetAttribute(A.Active, true)
+screen:SetAttribute(A.Start, 110)
+sound.add(T.Device, screen)
+sound.update(position(screenZ - reach), 111)
+local feature = assert(node(screen, PLAYER), "cinema rear")
+assert(node(screen, EMITTER).DistanceAttenuationBounds.Max > reach, "cinema rolls off to silence")
+sound.update(cf(0, 5, screenZ - reach).Position, 111, cf(0, 3, screenZ - reach).Position)
+assert(node(screen, PLAYER) == feature, "jump interrupts cinema")
+sound.update(position(screenZ + 1), 111)
+assert(node(screen, PLAYER) == nil, "closed cinema")
+sound.remove(T.Device, screen)
 
 local _, door = portal(R.Karaoke, 25, 8)
 local a, b = part(R.Karaoke, 19), part(R.Karaoke, 21)

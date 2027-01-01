@@ -56,14 +56,30 @@ local function outside(p: Portal, point: Vector3): number
 	return Proximity.boxDistance(pos.X, pos.Y, pos.Z, half.X, half.Y, half.Z)
 end
 
+-- The character is the listener. While jumping its head can cross the
+-- ceiling before its root. Keep that head in the room only if both points
+-- are horizontally inside and the root is still below the ceiling.
+local function inside(p: Portal, ear: Vector3, root: Vector3?): boolean
+	return outside(p, ear) == 0
+		or (
+			root ~= nil
+			and ear.Y > root.Y
+			and outside(p, root) == 0
+			and outside(p, Vector3.new(ear.X, root.Y, ear.Z)) == 0
+		)
+end
+
 local function stroke(p: Portal): number
 	local x = p.sensor.CFrame:PointToObjectSpace(p.leaf.Position).X
+	if math.abs(x - p.closed) <= Kit.Detail.JOINT_TOL then
+		return 0 -- round-trip error on a shut leaf cannot start a player
+	end
 	return Rules.opening(p.closed, x, p.travel)
 end
 
 -- Both sensors have the listening room key. The real sound source is in
 -- the main chamber, so the nearer *bounds* identify the inner portal.
-local function leak(doors: Doors, room: string, source: Vector3, ear: Vector3): number
+local function leak(doors: Doors, room: string, source: Vector3, ear: Vector3, root: Vector3?): number
 	local inner: Portal? = nil
 	local outer: Portal? = nil
 	for _, p in doors do
@@ -78,27 +94,34 @@ local function leak(doors: Doors, room: string, source: Vector3, ear: Vector3): 
 	if inner == nil then
 		return 0
 	end
-	if outside(inner, ear) == 0 and (Rules.Sealed[room] == 1 or outer ~= nil or outside(inner, source) == 0) then
+	if inside(inner, ear, root) and (Rules.Sealed[room] == 1 or outer ~= nil or outside(inner, source) == 0) then
 		return 1
 	end
 	if outer == nil and Rules.Sealed[room] > 1 then
 		return 0
 	end
-	if outer ~= nil and outside(outer, ear) > 0 then
+	if outer ~= nil and not inside(outer, ear, root) then
 		return Rules.spill(stroke(inner), stroke(outer), (ear - outer.sensor.Position).Magnitude, OPEN.reach, SPILL)
 	end
 	return Rules.spill(stroke(inner), nil, (ear - inner.sensor.Position).Magnitude, OPEN.reach, SPILL)
 end
 
-function Acoustics.gain(doors: Doors, room: string, part: BasePart, ear: Vector3, rays: RaycastParams): number
+function Acoustics.gain(
+	doors: Doors,
+	room: string,
+	part: BasePart,
+	ear: Vector3,
+	rays: RaycastParams,
+	root: Vector3?
+): number
 	for _, p in doors do
-		if p.room ~= room and outside(p, ear) == 0 then
+		if p.room ~= room and inside(p, ear, root) then
 			-- An adjacent gathering cannot spill through the common lining.
 			return 0
 		end
 	end
 	if Rules.Sealed[room] ~= nil then
-		return leak(doors, room, part.Position, ear)
+		return leak(doors, room, part.Position, ear, root)
 	end
 	local hit = workspace:Raycast(ear, part.Position - ear, rays)
 	return if hit ~= nil and hit.Instance ~= part then BEHIND_WALL else 1
