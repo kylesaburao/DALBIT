@@ -68,6 +68,7 @@ local Names = {
 		Pair = "ResidencePair",
 		Scene = "ResidenceScene",
 		Pose = "ResidencePose",
+		LongPad = "ResidenceLongPad", -- degrees of leg support above horizontal on recliners
 		Occupant = "ResidenceUser",
 		Lean = "ResidenceLean",
 	}),

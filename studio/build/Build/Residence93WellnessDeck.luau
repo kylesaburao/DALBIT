@@ -7,6 +7,7 @@ local Form = require("./Residence93Form")
 local F = require("./ResidenceFurniture").fitted
 local Decor = require("./ResidenceSocialDecor").fitted
 local R = require("./Residence93")
+local Attr = require("./Residence93Names").Attr
 local A = require("./Residence93EastDetails")
 local C = require("./Residence93EastCabinets")
 local W = require("./Residence93WellnessKit")
@@ -87,6 +88,7 @@ local function daybed(parent: Instance, side: number)
 		)
 		local rest = t.panel("Rest", x, y, width, seatLength, rail, h, upholstered, W.seat)
 		W.pad(rest, 0.11, upholstered)
+		rest:SetAttribute(Attr.LongPad, 0)
 		table.insert(places, rest)
 		-- Keep the neck cushion clear of the shoulders. The bolster sits
 		-- behind the pillow, beyond one metre from the paired hip line.

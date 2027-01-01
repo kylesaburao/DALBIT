@@ -7,6 +7,7 @@ local F = require("./ResidenceFurniture").fitted
 local D = require("./ResidenceSocialDecor").fitted
 local A = require("./Residence93EastDetails")
 local R = require("./Residence93")
+local Attr = require("./Residence93Names").Attr
 local Fit = require("./Residence93SouthFit")
 local Desk = require("./Residence93SouthDeck")
 local Plan = require("./Residence93Plan")
@@ -98,20 +99,19 @@ local function wave(parent: Instance)
 			N.tube(m, "TurnUnder", x, y, underside, x, y, h, 0.012, Fit.taupe, TRIM)
 		end
 	end
+	-- A straight leg reaches from the saddle to the tangent of the raised foot end.
+	local incline = 0
+	for _, point in points do
+		local run = point.at - length / 2
+		if run > 0 then
+			incline = math.max(incline, math.deg(math.atan2(underside + point.rise - centre, run)))
+		end
+	end
 	local function pad(s: number)
-		return N.boxAt(
-			m,
-			"Recline",
-			u + s * w / 4,
-			v,
-			centre - 0.014,
-			w / 2 - 0.06,
-			0.26,
-			0.03,
-			0,
-			P.Invisible,
-			Fit.seat
-		)
+		local seat =
+			N.boxAt(m, "Recline", u + s * w / 4, v, centre - 0.014, w / 2 - 0.06, 0.26, 0.03, 0, P.Invisible, Fit.seat)
+		seat:SetAttribute(Attr.LongPad, incline)
+		return seat
 	end
 	R.pair(pad(-1), pad(1), R.Pose.Recline)
 end

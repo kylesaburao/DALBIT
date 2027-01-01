@@ -10,6 +10,7 @@ local Bath = require("./Residence93Bath")
 local Fit = require("./Residence93SouthFit")
 local C = require("./Residence93EastCabinets")
 local R = require("./Residence93")
+local Attr = require("./Residence93Names").Attr
 local Plan = require("./Residence93Plan")
 local P, BOTH, TRIM = N.P, Fit.both, Fit.decor
 local CIN, KARA, REC = R.Room.Cinema, R.Room.Karaoke, R.Room.Records
@@ -104,6 +105,7 @@ local function recliner(parent: Instance, u: number, v: number, side: number)
 	Form.rounded(m, "Cushion", x, y, 0.926, 0.827, h - 0.206, h, 180, 0.128, Fit.taupe, TRIM)
 	Form.rim(m, "Piping", x, y, 0.935, 0.836, h - 0.037, h - 0.024, 180, 0.1325, 0.009, P.CognacLeather, TRIM)
 	local seat = t.panel("Seat", 0, -0.058, 0.926, 0.827, h - 0.024, h + 0.001, P.Invisible, Fit.seat)
+	seat:SetAttribute(Attr.LongPad, 0)
 	-- The tilted rear shell and the legrest both stay in the 1.90 m
 	-- deployed envelope. Head roll and lumbar welt face the user.
 	x, y = t.point(0, -0.68)
