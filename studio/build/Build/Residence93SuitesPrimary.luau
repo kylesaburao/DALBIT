@@ -117,14 +117,27 @@ local function bench(parent: Model)
 	S.light(p(NAME.lamp, 0, 0.388, 1.876, 0.073, 0.263, 0.297, P.Glow, D), WET, Enum.NormalId.Bottom)
 end
 
+-- The shower opens east into the dry aisle. Align both north edges to
+-- leave a full cross-aisle across the sliding towel fronts by the window.
+local function bathingPair(parent: Instance)
+	local room = Space.BathPrimary
+	local inset = HALF + 0.08 -- service gap behind each fixture
+	local north = 44.3
+	local showerWidth, showerDepth = 3.2, 2.3
+	local tubWidth, tubDepth = 2.8, 1.8
+	local west = room.u0 + inset + showerDepth / 2
+	local east = room.u1 - inset - tubWidth / 2
+	Bath.shower(parent, WET, west, north - showerWidth / 2, -90, showerWidth, showerDepth, 2)
+	Bath.bath(parent, WET, east, north - tubDepth / 2, 0, tubWidth, tubDepth, 2)
+end
+
 local function bathroom(parent: Instance)
 	local m = N.model(parent, WET)
 	Bath.vanity(m, WET, 32.9, 36.97, 180, 3.82)
 	Decor.rug(m, 32.9, 35.76, 0, 3.465, 0.743, P.OatmealLinen, P.CognacLeather)
 	Bath.wc(m, WET, 32.5, 37.97, 0)
 	bench(m)
-	Bath.shower(m, WET, 31.907, 42.876, 180, 3.2, 2.3, 2)
-	Bath.bath(m, WET, 35.303, 43.101, 0, 2.8, 1.8, 2)
+	bathingPair(m)
 	F.planter(m, 36.737, 41.459, 0, 0.362, 1.537)
 	F.planter(m, 30.651, 34.886, 0, 0.32, 1.279)
 	C.case(m, 33.46, 46.669, 180, 4.44, 0.516, 1.02, C.Stock.Towels)
@@ -279,4 +292,4 @@ local function build(parent: Instance)
 	sitting(m)
 	retreat(m)
 end
-return table.freeze({ build = build })
+return table.freeze({ build = build, bathingPair = bathingPair })
