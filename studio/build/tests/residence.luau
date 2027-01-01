@@ -23,7 +23,7 @@
 --     studio/build/Build/ResidenceSuites.luau studio/build/Build/ResidenceEntertaining.luau \
 --     studio/build/Build/ResidenceAmenities.luau studio/build/Build/ResidenceJoinery.luau \
 --     studio/build/Build/ResidenceEnsuite.luau studio/build/Build/ResidenceFacade.luau \
---     studio/build/Build/Residence93FitoutSurvey.luau
+--     studio/build/Build/Residence93FitoutSurvey.luau studio/build/Build/Residence93FitoutSwap.luau
 local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
@@ -102,6 +102,7 @@ for index, name in
 		"ResidenceEnsuite",
 		"ResidenceFacade",
 		"Residence93FitoutSurvey",
+		"Residence93FitoutSwap",
 	}
 do
 	modules[name] = Mock.load(sources[index], name, modules)
@@ -345,3 +346,56 @@ for _, edge in edges do
 end
 assert(math.abs(previous - endU) <= tol and math.abs(height) <= tol, "east foot")
 print("PASS continuous hall, stairs, balcony and arrival aisle")
+
+-- Exercise an actual archived floor and envelope, including a rejected
+-- postcheck and restoration through references alone. No cloned apartment.
+local Swap = modules.Residence93FitoutSwap :: typeof(require("../Build/Residence93FitoutSwap"))
+local replacement = Mock.new("Folder")
+local floor = Mock.new("Part")
+local ceiling = Mock.new("Model")
+local added = {
+	{ item = replacement, home = root },
+	{ item = floor, home = inspected.floor },
+	{ item = ceiling, home = inspected.envelope },
+}
+local saved: { [Instance]: Instance } = {}
+for _, item in root:GetDescendants() do
+	saved[item] = assert(item.Parent, item.Name)
+end
+local function unchanged()
+	for item, home in saved do
+		assert(item.Parent == home, item:GetFullName())
+	end
+	Survey.inspect(root, origin)
+end
+local function swapped(): string
+	for _, node in inspected.removed do
+		assert(not node:IsDescendantOf(root), node.Name)
+	end
+	for _, change in added do
+		assert(change.item.Parent == change.home, "missing replacement")
+	end
+	for _, node in Survey.west(inspected.floor, origin) do
+		assert(node and node.Parent == saved[node], "west infill moved")
+	end
+	return "checked"
+end
+local bad: Folder = Mock.new("Folder")
+local ok, reason = pcall(Swap.apply, root, bad, "before", inspected.removed, added, function(): string
+	swapped()
+	error("reject trial")
+end)
+assert(not ok and tostring(reason):find("reject trial"), "postcheck must roll back")
+unchanged()
+local backup: Folder = Mock.new("Folder")
+assert(Swap.apply(root, backup, "before", inspected.removed, added, swapped) == "checked", "swap")
+assert(not pcall(Swap.restore, stage, backup), "wrong target")
+assert(Swap.restore(root, backup) == "before", "restore")
+assert(not pcall(Swap.restore, root, backup), "repeated restore")
+unchanged()
+local item = assert(inspected.floor:FindFirstChild(Survey.names.pit))
+item.Name = "Changed"
+assert(not pcall(Survey.inspect, root, origin), "unrecognized infill accepted")
+item.Name = Survey.names.pit
+unchanged()
+print("PASS residence Edit journal", #inspected.removed, "originals restored twice")
