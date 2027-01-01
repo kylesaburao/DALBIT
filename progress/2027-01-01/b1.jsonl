@@ -31,3 +31,6 @@
 {"id":"b1:189","writer":"b1","seq":189,"t":"2027-01-01T06:06:51.022Z","task":"b1:brief93-motion","kind":"step","stage":"Checking item 49 gym poses and final gate","n":4,"total":4}
 {"id":"b1:190","writer":"b1","seq":190,"t":"2027-01-01T06:08:14.578Z","task":"b1:brief93-motion","kind":"done","result":"pass","sha":"6029cda25"}
 {"id":"b1:191","writer":"b1","seq":191,"t":"2027-01-01T06:09:00.848Z","task":"b1:brief93-sound","kind":"start","owner":"b1","title":"Silence outside atmosphere in Residence","expect_s":900,"cwd":"/private/tmp/dalbit93-motion","branch":"r93-residence-sound","host_pid":17539}
+{"id":"b1:192","writer":"b1","seq":192,"t":"2027-01-01T06:10:04.113Z","task":"b1:brief93-wellness","kind":"step","stage":"gate","n":4,"total":4}
+{"id":"b1:193","writer":"b1","seq":193,"t":"2027-01-01T06:10:48.792Z","task":"b1:brief93-wellness","kind":"done","result":"pass","sha":"d1ec67a53"}
+{"id":"b1:194","writer":"b1","seq":194,"t":"2027-01-01T06:12:08.983Z","task":"b1:brief93-suites-fidelity","kind":"step","stage":"gate","n":5,"total":5}
