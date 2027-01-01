@@ -139,6 +139,7 @@ local function guest(): (number, Opening)
 end
 
 return table.freeze({
+	leaves = leaves,
 	make = make,
 	guest = guest,
 	guestIndex = GUEST_INDEX,

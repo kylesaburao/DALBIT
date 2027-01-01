@@ -1,0 +1,114 @@
+--!strict
+-- luau studio/build/tests/residence93_plan.luau
+-- Check complete pocket reservations and every parked leaf against each
+-- opening as drawn. All lengths are upper GUST metres.
+local Plan = require("../Build/Residence93Plan")
+local Doors = require("../Build/ResidenceDoorsPlan")
+local Tower = require("../Build/DataCentreLayout")
+local tol = 1e-6
+local counts = { [0] = 0, [1] = 0, [2] = 0, [4] = 0 }
+local used: { [string]: Plan.Door } = {}
+local leaves = 0
+local minimum = math.huge
+local function checkDoor(d: Plan.Door, wall: Plan.Wall)
+	assert(not used[d.name], "duplicate door " .. d.name)
+	used[d.name] = d
+	counts[d.leaves] += 1
+	assert(d.head <= wall.top - wall.base + tol, d.name)
+	if d.leaves == 0 then
+		return
+	end
+	local lo, hi = Plan.recess(d)
+	local half = d.width / 2
+	local panels = Doors.leaves(d.width, d.centre - half - lo, hi - d.centre - half)
+	assert(#panels == d.leaves, d.name .. " mechanism")
+	for _, p in panels do
+		local start = d.centre + p.x
+		local finish = start + p.travel
+		local side = math.sign(p.travel)
+		assert(d.side == 0 or side == d.side, d.name .. " parks on wrong side")
+		assert(math.abs(p.x) + p.width / 2 <= half + tol, d.name .. " beyond aperture")
+		assert(math.abs(finish - d.centre) - p.width / 2 > half, d.name .. " doesn't clear")
+		assert(finish - p.width / 2 > lo and finish + p.width / 2 < hi, d.name .. " past pocket")
+		assert(2 * math.abs(p.offset) + p.depth < wall.depth, d.name .. " too deep")
+		leaves += 1
+	end
+end
+
+local function distance(w: Plan.Wall, u: number, v: number): number
+	local x, y = if w.alongV then v else u, if w.alongV then u else v
+	local a, b = math.max(0, w.lo - x, x - w.hi), math.max(0, math.abs(y - w.at) - w.depth / 2)
+	return math.sqrt(a * a + b * b)
+end
+
+for _, w in Plan.walls do
+	local cursor = w.lo
+	for _, d in w.doors do
+		local start, stop = Plan.recess(d)
+		assert(start >= cursor - tol and stop <= w.hi + tol, d.name .. " blocked pocket")
+		checkDoor(d, w)
+		cursor = stop
+	end
+	assert(w.hi > w.lo and w.depth > 0, w.name)
+	for _, pier in Tower.circles do
+		local u, v, radius = pier[1], pier[2], pier[3]
+		assert(type(u) == "number" and type(v) == "number" and type(radius) == "number", "invalid tower pier")
+		local gap = distance(w, u, v) - radius
+		assert(gap >= 1.8 - tol, w.name .. " clips pier reserve " .. tostring(pier[4]) .. " " .. gap)
+		minimum = math.min(minimum, gap)
+	end
+end
+print(
+	"PASS residence93 plan",
+	#Plan.walls,
+	"walls",
+	counts[0],
+	"open",
+	counts[1],
+	"single",
+	counts[2],
+	"pair",
+	counts[4],
+	"telescope",
+	leaves,
+	"leaves",
+	minimum,
+	"min pier gap"
+)
+
+-- Distance to a rectangle is convex on each ring segment. Its minimum
+-- occurs at an end, an edge crossing or a projection of a corner.
+local function gapAlong(w: Plan.Wall, a: { number }, b: { number }): number
+	local du, dv = b[1] - a[1], b[2] - a[2]
+	local closest = math.min(distance(w, a[1], a[2]), distance(w, b[1], b[2]))
+	local function sample(t: number)
+		if t >= 0 and t <= 1 then
+			closest = math.min(closest, distance(w, a[1] + du * t, a[2] + dv * t))
+		end
+	end
+	for _, x in { w.lo, w.hi } do
+		for _, y in { w.at - w.depth / 2, w.at + w.depth / 2 } do
+			local u, v = if w.alongV then y else x, if w.alongV then x else y
+			if du ~= 0 then
+				sample((u - a[1]) / du)
+			end
+			if dv ~= 0 then
+				sample((v - a[2]) / dv)
+			end
+			sample(((u - a[1]) * du + (v - a[2]) * dv) / (du * du + dv * dv))
+		end
+	end
+	return closest
+end
+local length, clearance = 0, math.huge
+for i, a in Plan.ring do
+	local b = Plan.ring[i % #Plan.ring + 1]
+	length += math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+	for _, w in Plan.walls do
+		local gap = gapAlong(w, a, b)
+		assert(gap + tol >= Plan.ringWidth / 2, w.name .. " at ring section " .. i .. " clearance " .. gap)
+		clearance = math.min(gap, clearance)
+	end
+end
+assert(math.round(length * 10) == 2518, "wrong circulation length")
+print("PASS residence93 ring", length, "m", clearance * 2, "m minimum")
