@@ -235,6 +235,8 @@ These updates govern the earlier interview answers and drawings.
 
 46. “music listening room vinyl is bugged. I don't hear the music in the pocket in the rear of the listening room” Restore continuous coverage for the existing vinyl playback through the rear pocket, both listening groups and the path between. Preserve isolation at the vestibule. Verify rear versus front and closed-door behavior.
 
+47. “Also, the roof of the listening room is also incorrectly no-collide. Player head can go above it and the music cuts out.” Restore continuous solid overhead collision in the listening room and check the other lowered roofs for the same defect. Test head and camera height, jumping, and uninterrupted in-room sound while preserving room isolation.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
