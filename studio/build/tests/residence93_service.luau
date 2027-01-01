@@ -13,6 +13,32 @@ local WIDTH, HEIGHT = 0.85, 1.85 -- reserve shoulder turns and head clearance in
 local walls: { [string]: string } = { Gardener = "PrepSouth", Housekeeper = "Ink", Technician = "Equipment" }
 local axis = Mock.load("return CFrame.new", "axis", {})
 
+-- Resolve the cabinet's outward normal in each wall part's own axes.
+-- Linen panels stand on edge. Their thickness runs along local Y.
+-- Keep the signed error so a buried back cannot pass as touching.
+local function faceGap(surface: Instance, point: Vector3, normal: Vector3): number
+	local closest = math.huge
+	for _, p in surface:GetChildren() do
+		if not p:IsA("BasePart") or (p.Name ~= "LinenPanel" and p.Name ~= "Lining" and p.Name ~= "Plinth") then
+			continue
+		end
+		local a, d = p.CFrame:PointToObjectSpace(point), p.CFrame:VectorToObjectSpace(normal)
+		local h = p.Size / 2
+		local gap = math.huge
+		if math.abs(d.X) > 0.99999 and math.abs(a.Y) <= h.Y and math.abs(a.Z) <= h.Z then
+			gap = a.X * math.sign(d.X) - h.X
+		elseif math.abs(d.Y) > 0.99999 and math.abs(a.X) <= h.X and math.abs(a.Z) <= h.Z then
+			gap = a.Y * math.sign(d.Y) - h.Y
+		elseif math.abs(d.Z) > 0.99999 and math.abs(a.X) <= h.X and math.abs(a.Y) <= h.Y then
+			gap = a.Z * math.sign(d.Z) - h.Z
+		end
+		if math.abs(gap) < math.abs(closest) then
+			closest = gap
+		end
+	end
+	return closest
+end
+
 -- Measure outer walnut, not the charging plate. Each cheek and the
 -- centre must land on permanent finished wall, clear of door pockets.
 local function bearing(root: Folder, folder: Instance, n: Native, c: Kit)
@@ -23,18 +49,16 @@ local function bearing(root: Folder, folder: Instance, n: Native, c: Kit)
 		local back = c.part(case, "WalnutBack")
 		local surface = c.one(architecture, wall)
 		local largest = 0
-		for _, x in { -0.48, 0, 0.48 } do
-			local point = (back.CFrame * axis(back.Size.X * x, 0, back.Size.Z / 2)).Position
-			local nearest = math.huge
-			for _, p in surface:GetChildren() do
-				if p:IsA("BasePart") and (p.Name == "LinenPanel" or p.Name == "Lining") then
-					local a = p.CFrame:PointToObjectSpace(point)
-					local u = math.max(0, math.abs(a.X) - p.Size.X / 2)
-					local v = math.max(0, math.abs(a.Z) - p.Size.Z / 2)
-					nearest = math.min(nearest, math.sqrt(u * u + v * v))
-				end
+		local normal = back.CFrame.LookVector
+		local offset = normal * (0.004 / scale)
+		local samples = { -0.48, 0, 0.48 }
+		for _, x in samples do
+			for _, y in samples do
+				local point = (back.CFrame * axis(back.Size.X * x, back.Size.Y * y, back.Size.Z / 2)).Position
+				largest = math.max(largest, math.abs(faceGap(surface, point, normal)))
+				assert(faceGap(surface, point + offset, normal) > n.Kit.Detail.JOINT_TOL, "missed gap " .. wall)
+				assert(faceGap(surface, point - offset, normal) < -n.Kit.Detail.JOINT_TOL, "missed intrusion " .. wall)
 			end
-			largest = math.max(largest, nearest)
 		end
 		assert(largest < n.Kit.Detail.JOINT_TOL, "unsupported back " .. wall)
 		local plate = c.part(case, "ChargingPlate")
