@@ -106,8 +106,8 @@ local function new(owner: Shared.Lifetime): Use
 		elseif take == nil or (Shared.Rules.loan(kind) and target:GetAttribute(A.Active) == true) then
 			return
 		end
-		local humanoid = body:FindFirstChildOfClass("Humanoid")
-		if humanoid == nil then
+		local humanoid = body:FindFirstChildOfClass(Shared.Humanoid)
+		if humanoid == nil or not humanoid:IsA("Humanoid") then
 			return
 		end
 		humanoid:UnequipTools()

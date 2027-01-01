@@ -11,7 +11,6 @@ local Kit, N, Rules = Shared.Kit, Shared.Names, Shared.Rules
 local A, Tag, S = N.Attr, N.Tag, Kit.Seats
 local K = Rules.Kinds
 local PROMPT = Tag.Prompt
-local CLASS = table.freeze({ Humanoid = "Humanoid" })
 local SLIDE = table.freeze({
 	[N.Slide.Sheer] = "SHEER",
 	[N.Slide.Blackout] = "BLACKOUT",
@@ -38,7 +37,7 @@ local function guard(root: Instance, scope: Shared.Lifetime): Shared.Measure
 		then
 			return nil
 		end
-		local h = body:FindFirstChildOfClass(CLASS.Humanoid)
+		local h = body:FindFirstChildOfClass(Shared.Humanoid)
 		local origin = body.PrimaryPart
 		if origin == nil or h == nil or not h:IsA("Humanoid") then
 			return nil

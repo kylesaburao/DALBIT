@@ -37,6 +37,7 @@ export type RoomState = typeof(Rules.room(""))
 export type Measure = (player: Player, prompt: ProximityPrompt, point: Attachment, excluded: Instance?) -> Humanoid?
 
 return table.freeze({
+	Humanoid = "Humanoid",
 	Kit = require(folder:WaitForChild(M.Kit)) :: Kit,
 	Names = N,
 	Rules = Rules,
