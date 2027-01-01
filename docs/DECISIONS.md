@@ -130,6 +130,16 @@ for furniture, including sheet 02 for the screened bar entrances.
 - **Item 55.** Silence thunder, including delayed strikes and active tails,
   for listeners in the residence and the data centre. Preserve other data
   centre audio and outdoor weather elsewhere.
+- **Items 57–58.** Keep the installed wardrobe lighting and all other
+  lighting unchanged. Reduce redundant prompt updates and reuse one
+  planter spray shape per fit-out. Consolidate only complete matching
+  dining staves and pier sectors. Keep individual tones, grain, joints,
+  borders and clipped pieces. These surfaces stay structurally locked.
+- **Item 59.** The owner authorized further worthwhile optimizations.
+  Skip repeated transforms for stationary scenery in the active mirror.
+  Exclude players beyond the vertical reach of all streamed residence
+  doors from approach checks. Reuse identical cuts within each crescent.
+  Construction savings alone do not require replacing installed furniture.
 - **Items 3, 21–22 and 56.** Use Astra 6.3 Extra High for implementation
   and review. Reviewers derive their own checklist from the brief and
   drawings, challenge completion claims with direct evidence and recheck
