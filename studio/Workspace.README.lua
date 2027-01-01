@@ -6202,8 +6202,8 @@ build makes no SkyGarden; JunctionAbove and JunctionMid hold the full
 storey's pieces, none colliding; the park's sound is built from the page's stand-in).
 
 
-25. HOUSE FLOORS AND LANDINGS (briefs 15, 66, 91)
--------------------------------------------------
+25. HOUSE FLOORS AND LANDINGS (briefs 15, 66, 91, 93)
+-----------------------------------------------------
 Kit.Lifts.Floors supplies the display names and lobby paths.
   G    거리 STREET       the street lobby, counted as GroundN and shown
                         as G. With Kit.Arrival set to Gust the lobby is
@@ -6214,6 +6214,11 @@ Kit.Lifts.Floors supplies the display names and lobby paths.
                         (Plan.Z_MAIN). Lobby: Core.CoreMain.LiftLobby.
   152  나래 NARAE        the suspended walk at Kit.DataCentre.WalkY.
                         Lobby: DataCentre.Lifts.NaraeCore.LiftLobby.
+  167  Private Residence 1
+                        The landing above the residential floor (section 37).
+                        Kit.Lifts.Residence counts the rise from MOONLIGHT
+                        to this landing in house storeys, rounded to the
+                        nearest floor. Both house banks serve it.
 Floor 181 (JunctionAbove) is a closed sky storey with no landing (section 24).
 A lobby path resolves under Workspace.Dalbit.Building, else under
 Workspace. At server start LiftBanks.moonFloors skips closed floors and
@@ -9786,7 +9791,7 @@ Frame       ResidenceLayout uses the R031 working plate and the existing
 Core        The two banks of three face each other across the arrival
             hall. The upper landing takes the house lift spacing, with
             house plate +x toward -V and +y toward +U. LiftBanks finds
-            stop 153, Private Residence 1, at Core.LiftLobby.LandingDoors
+            stop 167, Private Residence 1, at Core.LiftLobby.LandingDoors
             when Kit.Residence.Enabled is true. Keep all six pairs of
             leaves and their seams together. Both end portals stay open.
 Steps       A stone balcony with glass guards wraps around the oak core.

@@ -14,6 +14,8 @@ local LiftFields = require("../LiftFields")
 local LiftGeometry = require("../LiftGeometry")
 local LiftTowers = require("../LiftTowers")
 local LiftTowerRows = require("../LiftTowerRows")
+local LiftRead = require("../client/LiftRead")
+local Landing = require("../../build/FloorLanding")
 local Layout = require("../../build/Build/DataCentreLayout")
 local LiftFixture = require("./LiftFixture")
 
@@ -470,8 +472,22 @@ test("GUST: residence uses the six house cars and adds no static bank", function
 		eq(l.Residence, nil, "no residence stop")
 		return
 	end
-	eq(l.Residence, "153", "house figure")
-	eq(l.Floors[l.Residence].frame, KIT.FRAME.Residence, "residence landing")
+	local stop = l.Floors[l.Residence]
+	local main = Landing.height(Landing.of(KIT, l.MAIN))
+	local lower = Landing.height(Landing.of(KIT, l.LOWER))
+	local arrival = Landing.height(Landing.of(KIT, l.Residence))
+	near(arrival, KIT.Residence.GroundY + KIT.Residence.Arrival / KIT.DataCentre.MetresPerStud, "arrival height")
+	eq(stop.frame, KIT.FRAME.Residence, "residence landing")
+	local number = l.Floors[l.MAIN].n + math.round((arrival - main) / (main - lower))
+	eq(l.Residence, tostring(number), "house figure by elevation")
+	eq(stop.n, number, "residence counter")
+	local duration = LiftGeometry.ride(l, l.MAIN, l.Residence)
+	eq(duration, l.RideFar, "main to residence")
+	eq(LiftRead.rideNumber(l.Floors[l.MAIN].n, stop.n, 0, duration, duration), number, "counter on arrival")
+	if KIT.DataCentre.Enabled then
+		eq(LiftGeometry.ride(l, l.Narae, l.Residence), l.RideFar, "NARAE to residence")
+		eq(LiftGeometry.ride(l, l.MAIN, l.Narae), l.RideNear, "main to NARAE")
+	end
 	local cars = 0
 	for _, bank in LiftGeometry.banks(PLAN, l, { l.LOWER, l.MAIN, l.Residence }) do
 		eq(table.find(bank.floors, l.Residence) ~= nil, not bank.service, "passenger route only")

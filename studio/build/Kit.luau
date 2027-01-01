@@ -11572,9 +11572,13 @@ end
 -- door model is present under the installed residence.
 if Kit.Residence.Enabled then
 	local L, r = Kit.Lifts, Kit.Residence
-	L.Residence = "153"
+	-- The landing is on the upper grid. Count whole house storeys from MOONLIGHT in world Y.
+	local arrivalY = r.GroundY + r.Arrival / Kit.DataCentre.MetresPerStud
+	local mainY = Kit.Building.y0 + L.Floors[L.MAIN].z
+	local storeys = math.round((arrivalY - mainY) / (Plan.Z_MAIN - Plan.Z_LOWER))
+	L.Residence = tostring(tonumber(L.MAIN) + storeys)
 	L.Floors[L.Residence] = {
-		z = r.GroundY + r.Arrival / Kit.DataCentre.MetresPerStud,
+		z = arrivalY,
 		lobby = table.concat({ Kit.WorldRoots.Dalbit, r.Root, r.Core, r.Lobby, r.Doors }, "."),
 		ko = "개인 주거동 1",
 		en = "Private Residence 1",
