@@ -1,0 +1,184 @@
+--!strict
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93.luau kit \
+--     studio/build/Build/Facade.luau studio/build/Build/Common.luau \
+--     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau \
+--     studio/build/Build/Surfaces.luau studio/build/Build/ResidenceFrame.luau \
+--     studio/build/Build/Walls.luau studio/build/Build/ResidenceCore.luau \
+--     studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceWalls.luau \
+--     studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceSteps.luau \
+--     studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceArtCities.luau \
+--     studio/build/Build/ResidenceArtFigures.luau studio/build/Build/ResidenceArtTrees.luau \
+--     studio/build/Build/ResidenceArt.luau studio/build/Build/ResidencePlumbing.luau \
+--     studio/build/Build/ResidenceServicesWellness.luau studio/build/Build/ResidenceServices.luau \
+--     studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidenceUtility.luau \
+--     studio/build/Build/ResidenceCeilings.luau studio/build/Build/ResidenceLights.luau \
+--     studio/build/Build/ResidenceGallery.luau studio/build/Build/ResidenceFacade.luau \
+--     studio/build/Build/Residence93FitoutSurvey.luau studio/build/Build/Residence93Architecture.luau \
+--     studio/build/Build/Residence93.luau studio/build/Build/Residence93Doors.luau \
+--     studio/build/Build/Residence93StructureBasins.luau studio/build/Build/Residence93Structure.luau \
+--     studio/build/Build/Residence93Finishes.luau studio/build/Build/Residence93SuitesFit.luau \
+--     studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau \
+--     studio/build/Build/Residence93SuitesDetails.luau studio/build/Build/Residence93Bath.luau \
+--     studio/build/Build/Residence93SuitesDrapery.luau studio/build/Build/Residence93SuitesWest.luau \
+--     studio/build/Build/Residence93SuitesPrimary.luau studio/build/Build/Residence93Suites.luau \
+--     studio/build/Build/Residence93SouthFit.luau studio/build/Build/Residence93SouthBar.luau \
+--     studio/build/Build/Residence93SouthDeck.luau studio/build/Build/Residence93SouthListening.luau \
+--     studio/build/Build/Residence93SouthWest.luau studio/build/Build/Residence93SouthSalon.luau \
+--     studio/build/Build/Residence93South.luau studio/build/Build/Residence93WellnessKit.luau \
+--     studio/build/Build/Residence93WellnessGym.luau studio/build/Build/Residence93WellnessPools.luau \
+--     studio/build/Build/Residence93WellnessDeck.luau studio/build/Build/Residence93Wellness.luau \
+--     studio/build/Build/Residence93EastCollection.luau studio/build/Build/Residence93EastHall.luau \
+--     studio/build/Build/Residence93EastKitchen.luau studio/build/Build/Residence93EastSocial.luau \
+--     studio/build/Build/Residence93EastGarden.luau studio/build/Build/Residence93EastLibrary.luau \
+--     studio/build/Build/Residence93East.luau studio/build/Build/Residence93Fitout.luau \
+--     studio/build/Build/Residence.luau
+
+-- Build every owner together in construction coordinates.
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc = ...
+local Mock = require("../../context/tests/seoul_mock")
+local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local modules: { [string]: unknown } = {
+	["../Kit"] = Kit,
+	Kit = Kit,
+	BuildNames = require("../BuildNames"),
+	ResidenceNative = N,
+	Residence93StructurePlan = require("../Build/Residence93StructurePlan"),
+	ResidenceRooms = require("../Build/ResidenceRooms"),
+	ResidenceShellPlan = require("../Build/ResidenceShellPlan"),
+	ResidenceWallsPlan = require("../Build/ResidenceWallsPlan"),
+	ResidenceArtFiguresPlan = require("../Build/ResidenceArtFiguresPlan"),
+	ResidenceArtCitiesPlan = require("../Build/ResidenceArtCitiesPlan"),
+	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),
+	ResidenceUtilityPlan = require("../Build/ResidenceUtilityPlan"),
+	ResidenceCeilingsPlan = require("../Build/ResidenceCeilingsPlan"),
+	ResidenceSocialPlan = require("../Build/ResidenceSocialPlan"),
+	ResidencePrivatePlan = require("../Build/ResidencePrivatePlan"),
+	ResidenceLightPlan = require("../Build/ResidenceLightPlan"),
+	ResidenceGalleryPlan = require("../Build/ResidenceGalleryPlan"),
+	ResidenceGalleryEdition = require("../Build/ResidenceGalleryEdition"),
+	ResidenceFacadePlan = require("../Build/ResidenceFacadePlan"),
+	["../ResidenceDoor"] = require("../ResidenceDoor"),
+	Residence93Plan = require("../Build/Residence93Plan"),
+	ResidenceDoorsPlan = require("../Build/ResidenceDoorsPlan"),
+	Residence93Names = require("../Build/Residence93Names"),
+	Residence93FinishesPlan = require("../Build/Residence93FinishesPlan"),
+	Residence93FinishesCeiling = require("../Build/Residence93FinishesCeiling"),
+	Residence93FinishesCut = require("../Build/Residence93FinishesCut"),
+}
+local sources = { select(6, ...) }
+for index, name in
+	{
+		"Surfaces",
+		"ResidenceFrame",
+		"Walls",
+		"ResidenceCore",
+		"ResidenceShellSkin",
+		"ResidenceWalls",
+		"ResidenceShell",
+		"ResidenceSteps",
+		"ResidenceFurniture",
+		"ResidenceArtCities",
+		"ResidenceArtFigures",
+		"ResidenceArtTrees",
+		"ResidenceArt",
+		"ResidencePlumbing",
+		"ResidenceServicesWellness",
+		"ResidenceServices",
+		"ResidenceSocialDecor",
+		"ResidenceUtility",
+		"ResidenceCeilings",
+		"ResidenceLights",
+		"ResidenceGallery",
+		"ResidenceFacade",
+		"Residence93FitoutSurvey",
+		"Residence93Architecture",
+		"Residence93",
+		"Residence93Doors",
+		"Residence93StructureBasins",
+		"Residence93Structure",
+		"Residence93Finishes",
+		"Residence93SuitesFit",
+		"Residence93EastDetails",
+		"Residence93EastCabinets",
+		"Residence93SuitesDetails",
+		"Residence93Bath",
+		"Residence93SuitesDrapery",
+		"Residence93SuitesWest",
+		"Residence93SuitesPrimary",
+		"Residence93Suites",
+		"Residence93SouthFit",
+		"Residence93SouthBar",
+		"Residence93SouthDeck",
+		"Residence93SouthListening",
+		"Residence93SouthWest",
+		"Residence93SouthSalon",
+		"Residence93South",
+		"Residence93WellnessKit",
+		"Residence93WellnessGym",
+		"Residence93WellnessPools",
+		"Residence93WellnessDeck",
+		"Residence93Wellness",
+		"Residence93EastCollection",
+		"Residence93EastHall",
+		"Residence93EastKitchen",
+		"Residence93EastSocial",
+		"Residence93EastGarden",
+		"Residence93EastLibrary",
+		"Residence93East",
+		"Residence93Fitout",
+		"Residence",
+	}
+do
+	modules[name] = Mock.load(sources[index], name, modules)
+end
+
+-- seoul_mock keeps only the centres of fromMatrix and lookAt frames.
+-- Keep their column vectors for the actual mitres, pipes and rake rails.
+local env = Mock.load("return {cf=CFrame,v=Vector3}", "types", {})
+local function cross(a: Vector3, b: Vector3): Vector3
+	return env.v.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X)
+end
+local function frame(pos: Vector3, right: Vector3, up: Vector3, back: Vector3?): CFrame
+	local z = back or cross(right, up).Unit
+	local value = env.cf.new(pos)
+	value.R = { right.X, up.X, z.X, right.Y, up.Y, z.Y, right.Z, up.Z, z.Z }
+	return value
+end
+local function facing(pos: Vector3, target: Vector3, up: Vector3?): CFrame
+	local back = (pos - target).Unit
+	local side = cross(up or env.v.yAxis, back)
+	local right = if side.Magnitude == 0 then env.v.xAxis else side.Unit
+	return frame(pos, right, cross(back, right), back)
+end
+local Residence = modules.Residence :: typeof(require("../Build/Residence"))
+local Survey = modules.Residence93FitoutSurvey :: typeof(require("../Build/Residence93FitoutSurvey"))
+local stage = Mock.new("Folder")
+local look, matrix = env.cf.lookAt, env.cf.fromMatrix
+env.cf.lookAt, env.cf.fromMatrix = facing, frame
+local root = Residence.build(stage)
+env.cf.lookAt, env.cf.fromMatrix = look, matrix
+assert(root.Parent == stage and #stage:GetChildren() == 1 and root.Name == Kit.Residence.Root, "residence only")
+local fitout = assert(root:FindFirstChild(Survey.names.group))
+local function report(group: Instance)
+	local parts, locks, seats, lights = Survey.inventory(group)
+	print(group.Name, parts, locks, seats, lights)
+end
+print("Residence93 group / parts / locks / seats / lights")
+for _, group in root:GetChildren() do
+	report(group)
+end
+for _, group in fitout:GetChildren() do
+	report(group)
+end
+report(root)
+for _, item in root:GetDescendants() do
+	assert(
+		not item:IsA("LuaSourceContainer") and not item:IsA("TextLabel") and not item:IsA("SurfaceGui"),
+		item:GetFullName()
+	)
+	if item:IsA("ObjectValue") then
+		assert(item.Value and item.Value:IsDescendantOf(root), item:GetFullName())
+	end
+end
+assert(#root:GetChildren() == 9 and #fitout:GetChildren() == 8, "apartment owners")
+print("PASS residence93 complete assembly")
