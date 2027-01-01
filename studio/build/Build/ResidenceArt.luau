@@ -366,9 +366,8 @@ local function galleries(m: Model)
 	end
 end
 
-local function build(parent: Instance)
+local function collection(parent: Instance, m: Model)
 	local index = 0
-	local m, flush = K.chunk(PROMENADE)
 	for _, su in SIDES do
 		for _, sv in SIDES do
 			index += 1
@@ -378,7 +377,18 @@ local function build(parent: Instance)
 			niche(m, su, sv, index)
 		end
 	end
+end
+
+local function hall(parent: Instance)
+	local m, flush = K.chunk(PROMENADE)
+	collection(parent, m)
+	flush(parent)
+end
+
+local function build(parent: Instance)
+	local m, flush = K.chunk(PROMENADE)
+	collection(parent, m)
 	galleries(m)
 	flush(parent)
 end
-return table.freeze({ build = build, paintings = paintings, seasons = SEASONS })
+return table.freeze({ build = build, hall = hall, paintings = paintings, seasons = SEASONS, promenade = PROMENADE })

@@ -533,6 +533,9 @@ end
 
 return table.freeze({
 	build = build,
+	facade = facade,
+	chamber = CHAMBER,
+	frames = FRAMES,
 	views = views,
 	jamb = JAMB,
 	pierce = pierce,

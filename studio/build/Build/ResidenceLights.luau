@@ -33,13 +33,25 @@ local function fit(parent: Instance, s: Plan.Station)
 	light.Angle = Plan.angle
 end
 
-local function build(parent: Instance)
+local HALL = table.freeze({ Arrival = true, Balcony = true, GrandHall = true })
+local function groupLights(parent: Instance, group: Plan.Group)
+	local model, flush = Kit.chunk(group.name)
+	for _, station in group.stations do
+		fit(model, station)
+	end
+	flush(parent)
+end
+
+local function hall(parent: Instance)
 	for _, group in Plan.make(N.Plan, LINE, EDGE) do
-		local model, flush = Kit.chunk(group.name)
-		for _, station in group.stations do
-			fit(model, station)
+		if HALL[group.name] then
+			groupLights(parent, group)
 		end
-		flush(parent)
 	end
 end
-return table.freeze({ build = build })
+local function build(parent: Instance)
+	for _, group in Plan.make(N.Plan, LINE, EDGE) do
+		groupLights(parent, group)
+	end
+end
+return table.freeze({ build = build, hall = hall, retained = HALL })

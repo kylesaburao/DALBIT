@@ -317,6 +317,11 @@ local function plant(parent: Instance)
 	end
 end
 
+local function hoist(parent: Instance)
+	local id = R.H01.id
+	stock(N.Kit.folder(parent, id), Plan.shelves[id], P.Oak)
+end
+
 local function build(parent: Instance)
 	local function room(r: Rooms.Room): Folder
 		return N.Kit.folder(parent, r.id)
@@ -327,7 +332,7 @@ local function build(parent: Instance)
 	shower(room(R.W04))
 	sauna(room(R.W05))
 	rest(room(R.W06))
-	stock(room(R.H01), Plan.shelves[R.H01.id], P.Oak)
+	hoist(parent)
 	laundry(room(R.H02))
 	housekeeping(room(R.H03))
 	stock(room(R.H04), Plan.shelves[R.H04.id], P.OatmealLinen)
@@ -339,4 +344,4 @@ local function build(parent: Instance)
 	plant(room(R.H07))
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, hoist = hoist })

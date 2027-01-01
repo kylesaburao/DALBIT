@@ -23,7 +23,7 @@
 --     studio/build/Build/ResidenceSuites.luau studio/build/Build/ResidenceEntertaining.luau \
 --     studio/build/Build/ResidenceAmenities.luau studio/build/Build/ResidenceJoinery.luau \
 --     studio/build/Build/ResidenceEnsuite.luau studio/build/Build/ResidenceFacade.luau \
---     studio/build/Build/Residence.luau
+--     studio/build/Build/Residence93FitoutSurvey.luau
 local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
@@ -101,14 +101,39 @@ for index, name in
 		"ResidenceJoinery",
 		"ResidenceEnsuite",
 		"ResidenceFacade",
-		"Residence",
+		"Residence93FitoutSurvey",
 	}
 do
 	modules[name] = Mock.load(sources[index], name, modules)
 end
-local Residence = modules.Residence :: typeof(require("../Build/Residence"))
+-- Saved R031 fixture for the in-place interior change. Keep the old
+-- construction checks independent of the current Residence entry point.
+local Survey = modules.Residence93FitoutSurvey :: typeof(require("../Build/Residence93FitoutSurvey"))
 local stage = Mock.new("Folder")
-local root: Folder = Residence.build(stage)
+local root: Folder = Kit.folder(stage, Kit.Residence.Root)
+for _, name in
+	{
+		"Frame",
+		"Core",
+		"Steps",
+		"Shell",
+		"Art",
+		"Private",
+		"Ensuite",
+		"Social",
+		"Services",
+		"Detail",
+		"Doors",
+		"Joinery",
+		"Facade",
+	}
+do
+	local parent = if name == "Ensuite" then assert(root:FindFirstChild("Private")) else root
+	local owner = modules["Residence" .. name] :: { build: (Instance) -> () }
+	owner.build(Kit.folder(parent, if name == "Core" then Kit.Residence.Core else name))
+end
+local inspected = Survey.inspect(root, N.cf(0, 0, 0))
+assert(#inspected.removed > 0 and inspected.floor.Parent == root:FindFirstChild("Frame"), "structural survey")
 assert(root.Name == Kit.Residence.Root and root:IsA("Folder") and root.Parent == stage, "isolated residence")
 assert(#stage:GetChildren() == 1, "unexpected output beside residence")
 

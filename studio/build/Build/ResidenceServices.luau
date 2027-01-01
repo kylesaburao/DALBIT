@@ -293,11 +293,19 @@ local function wellnessLighting(parent: Instance, r: Rooms.Room)
 	end
 end
 
+local function setting(parent: Instance, r: Rooms.Room, fit: Fitout)
+	local m, flush = Kit.chunk("Fitout")
+	fit(m)
+	flush(Kit.folder(parent, r.id))
+end
+
+local function hoist(parent: Instance)
+	setting(parent, R.H01, receiving)
+end
+
 local function build(parent: Instance)
 	local function room(r: Rooms.Room, fit: Fitout)
-		local m, flush = Kit.chunk("Fitout")
-		fit(m)
-		flush(Kit.folder(parent, r.id))
+		setting(parent, r, fit)
 	end
 	local spaces: { [string]: Fitout } = Wellness
 	for id, fit in spaces do
@@ -307,7 +315,7 @@ local function build(parent: Instance)
 			wellnessLighting(m, r)
 		end)
 	end
-	room(R.H01, receiving)
+	hoist(parent)
 	room(R.H02, laundry)
 	local paired: { [string]: Fitout } = { H03 = housekeeping, H04 = stores }
 	for id, fit in paired do
@@ -330,4 +338,4 @@ local function build(parent: Instance)
 		end)
 	end
 end
-return table.freeze({ build = build })
+return table.freeze({ build = build, hoist = hoist })

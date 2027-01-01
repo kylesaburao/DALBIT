@@ -351,8 +351,9 @@ end
 -- Cross-shaped ceiling garden around the arrival core. The west and
 -- east fields end on the core returns. The north and south arms are
 -- narrower to leave the four tree lights and pier capitals exposed.
+local COFFERS = "HallCoffers"
 local function hall(parent: Instance)
-	local m, flush = Kit.chunk("HallCoffers")
+	local m, flush = Kit.chunk(COFFERS)
 	local function arm(u: number, v: number, yaw: number, w: number, d: number)
 		local b = bay(m, u, v, yaw, L.Ceiling)
 		local rail = L.HallWall / 2
@@ -398,4 +399,4 @@ local function build(parent: Instance)
 	hall(parent)
 end
 
-return table.freeze({ build = build })
+return table.freeze({ build = build, hall = hall, coffers = COFFERS })
