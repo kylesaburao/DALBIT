@@ -121,3 +121,5 @@
 {"id":"b1:279","writer":"b1","seq":279,"t":"2027-01-01T15:19:24.891Z","task":"b1:brief93d-core","kind":"step","stage":"Assembly and journal checks","n":3,"total":4}
 {"id":"b1:280","writer":"b1","seq":280,"t":"2027-01-01T15:20:07.539Z","task":"b1:brief93d-core","kind":"block","reason":"Waiting for b1 combined SHA to integrate all five scopes"}
 {"id":"b1:281","writer":"b1","seq":281,"t":"2027-01-01T15:20:08.792Z","task":"b1:brief93d-suites","kind":"done","result":"pass","sha":"120b5f151"}
+{"id":"b1:282","writer":"b1","seq":282,"t":"2027-01-01T15:20:41.542Z","task":"b1:brief93-r93d-east","kind":"step","stage":"checks","n":4,"total":4}
+{"id":"b1:283","writer":"b1","seq":283,"t":"2027-01-01T15:20:43.931Z","task":"b1:brief93d-spa","kind":"block","reason":"Waiting for b1 to release code_quality slot"}
