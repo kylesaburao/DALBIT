@@ -227,6 +227,8 @@ These updates govern the earlier interview answers and drawings.
 
 42. “This minor right jut out of the flooring section is awkward” Terminate the pictured gallery floor and walnut edge flush with the outside line of the adjoining ring. Check the other crossings for similar unintended overhangs. Keep the walking widths and thresholds.
 
+43. “The roof of the sauna is incorrectly no-collside” Ensure solid roof collision across the sauna footprint and perimeter. Verify overhead and edge support, interior clearance, access and nearby landing.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
