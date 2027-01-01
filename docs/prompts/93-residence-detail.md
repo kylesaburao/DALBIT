@@ -207,6 +207,8 @@ These updates govern the earlier interview answers and drawings.
 
 32. “Improve the detail and fidelity of **everything**” Extend the second pass to the entire residence, including architecture, surfaces, thresholds, doors, glazing, stairs, overheads, lighting fixtures, landscaping, spa, equipment, media, built-ins, accessories and props alongside item 31. Keep the approved plan, routes, working features, protected structural envelope and house systems. Document room and component coverage, visible improvements and verification gaps.
 
+33. “Furniture animation is extremely jittery. I'm assuming the implementor used manual cframing animation. Use better approaches like physics based movement + scripted enforcement on final pose” / “for example, opening cabinets is extremely bad looking” Prioritize cabinet opening and closing. Use guided physical movement and exact scripted endpoints for rigid fittings. Prevent server frame-by-frame pose replication, handle reversals and obstruction safely, and give deforming fabric smooth local motion. Verify in Play only after owner save.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
