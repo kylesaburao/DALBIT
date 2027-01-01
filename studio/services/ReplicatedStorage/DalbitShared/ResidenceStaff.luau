@@ -32,6 +32,8 @@ local Staff = {
 	Stride = 0.3, -- metres per step
 	Back = 0.213, -- terminal axis to the outer plane of the walnut panel
 }
+-- Tightest moving clearance in the fitted apartment is at the garden bank.
+Staff.Margin = math.min(0.475, Plan.ringWidth / 2 - Staff.Lane) - Staff.HalfWidth
 local HALF = math.pi / 2
 local BEAT = 0.36
 local function pose(u: number, v: number, yaw: number): Pose
