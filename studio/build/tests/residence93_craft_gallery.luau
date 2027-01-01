@@ -185,6 +185,110 @@ local function art(C: Kit, root: Instance, collection: Instance, tol: number)
 	print("Gallery prints, landscapes and portraits", count, landscapes, #Portraits.titles)
 end
 
+local function grand(C: Kit, steps: Instance, fixed: Instance, tol: number)
+	local flights, count = 0, 0
+	for _, stair in steps:GetChildren() do
+		if stair.Name == "Balcony" then
+			continue
+		end
+		local trim = C.one(fixed, stair.Name .. "Flights")
+		local centre = C.part(stair, "Pier")
+		local out = math.sign(centre.CFrame:PointToObjectSpace(C.part(stair, "Foot").Position).X)
+		local panels = C.parts(trim, "StringPanel")
+		for _, stone in C.parts(stair, "String") do
+			local sides: { [number]: boolean } = {}
+			for _, p in panels do
+				local q = stone.CFrame:ToObjectSpace(p.CFrame)
+				if math.abs(q.Position.X) > tol or math.abs(q.Position.Z) > tol then
+					continue
+				end
+				local hand = math.sign(q.Position.Y)
+				assert(not sides[hand] and math.abs(q.RightVector.X - 1) <= tol, "string alignment")
+				assert(math.abs(math.abs(q.Position.Y) - (stone.Size.Y + p.Size.Y) / 2) <= tol, "string seating")
+				assert(p.Size.X < stone.Size.X and p.Size.Z < stone.Size.Z, "plumb joint")
+				sides[hand] = true
+			end
+			assert(sides[-1] and sides[1], "both flight faces")
+			flights += 1
+		end
+		local plates, rises = C.parts(trim, "KickPlate"), C.parts(stair, "Riser")
+		assert(#plates == 2 * #rises and #rises == #C.parts(stair, "Tread"), "flight coverage")
+		for _, riser in rises do
+			local sides: { [number]: boolean } = {}
+			for _, p in plates do
+				local q = riser.CFrame:PointToObjectSpace(p.Position)
+				if math.abs(q.Y) > tol then
+					continue
+				end
+				local hand = math.sign(q.Z)
+				assert(not sides[hand] and p.Size.X < riser.Size.Y, "tread or nose")
+				assert(math.abs(out * q.X - (riser.Size.X + p.Size.Y) / 2) <= tol, "riser seating")
+				assert(math.abs(q.Z) + p.Size.Z / 2 < riser.Size.Z / 2, "heel plate end")
+				assert(math.abs(q.Z) - p.Size.Z / 2 > riser.Size.Z / 3, "central going")
+				sides[hand] = true
+			end
+			assert(sides[-1] and sides[1], "paired heel plates")
+			count += 1
+		end
+	end
+	assert(flights == 4, "two flights each side")
+	print("Grand hall stone flights and risers", flights, count)
+end
+
+local function benches(C: Kit, hall: Instance, collection: Instance, tol: number)
+	local bays, places = 0, 0
+	for _, bay in hall:GetChildren() do
+		if bay.Name ~= "Bench" then
+			continue
+		end
+		local cap = C.part(C.one(bay, "Marquetry"), "Cap")
+		local found = false
+		for _, trim in collection:GetChildren() do
+			if trim.Name ~= bay.Name then
+				continue
+			end
+			local apron = C.part(trim, "Apron")
+			local at = cap.CFrame:PointToObjectSpace(apron.Position)
+			if math.abs(at.X) > tol or math.abs(at.Z + (cap.Size.Z + apron.Size.Y) / 2) > tol then
+				continue
+			end
+			assert(not found and math.abs(at.Y) <= tol and apron.Size.Z < cap.Size.Y, "cap mounting")
+			found = true
+			local rail = C.part(trim, "BackRail")
+			local flutes = 0
+			for _, oak in C.parts(hall, "Fluting") do
+				local p = oak.CFrame:PointToObjectSpace(rail.Position)
+				if math.abs(p.X) < rail.Size.X / 2 and math.abs(p.Z + (oak.Size.Z + rail.Size.Y) / 2) <= tol then
+					assert(math.abs(p.Y) + rail.Size.Z / 2 < oak.Size.Y / 2, "board outside oak")
+					flutes += 1
+				end
+			end
+			assert(flutes > 1, "unsupported back")
+			local pads = C.parts(trim, "Lumbar")
+			assert(#pads == 3 and #pads == #C.parts(bay, "Seat"), "all three pads")
+			for _, seat in C.parts(bay, "Seat") do
+				local matches = 0
+				for _, pad in pads do
+					local q = seat.CFrame:PointToObjectSpace(pad.Position)
+					if math.abs(q.X) > tol then
+						continue
+					end
+					local contact = rail.CFrame:PointToObjectSpace(pad.Position)
+					assert(math.abs(contact.Y + (rail.Size.Y + pad.Size.Y) / 2) <= tol, "bolster backing")
+					assert(q.Z > 0 and q.Y - pad.Size.Z / 2 > seat.Size.Y / 2, "seat obstructed")
+					matches += 1
+				end
+				assert(matches == 1, "seat coverage")
+				places += 1
+			end
+		end
+		assert(found, "missing bench")
+		bays += 1
+	end
+	assert(bays == 4, "all promenade returns")
+	print("Promenade bays and seat backs", bays, places)
+end
+
 local function check(root: Instance, N: Native, C: Kit)
 	local gallery = C.one(C.one(root, "Craft"), "Gallery")
 	local fixed = C.one(gallery, "ArchitecturalInlay")
@@ -194,6 +298,8 @@ local function check(root: Instance, N: Native, C: Kit)
 	assert(#C.parts(fixed, "RollerSeat") == #C.parts(trim, "BlindBracket"), "blind rollers")
 	heads(C, C.one(root, "Fitout"), fixed, tol)
 	guards(C, C.one(root, "Steps"), fixed, tol)
+	grand(C, C.one(root, "Steps"), fixed, tol)
+	benches(C, C.one(C.one(root, "Art"), "Promenade"), C.one(gallery, "Collection"), tol)
 	strings(C, C.one(root, "Fitout"), fixed, tol)
 	art(C, root, C.one(gallery, "Collection"), tol)
 	local total, unions, locks = 0, 0, 0

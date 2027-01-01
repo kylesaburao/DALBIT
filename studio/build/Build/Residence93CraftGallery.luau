@@ -103,8 +103,50 @@ local function cheek(m: Model, cf: CFrame, size: Vector3, side: number, die: Bas
 	sky(m, C.offset(face, w * 0.73, h * 0.35, 0), -side, h * 0.39, die)
 end
 
+-- A plumb-cut string has its pitch on X, width on Y and depth on Z.
+-- Stop the lacquer short of the wedge joints at the ends of each stone.
+-- Keep the central going and every brass nosing clear. The short kick
+-- plates attach to the vertical risers, wholly below the tread surfaces.
+local function rakePanels(m: Model, hosts: Hosts, stair: Instance, die: BasePart)
+	for _, stone in C.parts(stair, "String") do
+		local s, cf = stone.Size * M, hosts.cf(stone)
+		local w, h = s.X - 2 * EDGE, s.Z - 2 * LINE
+		for _, side in BOTH do
+			local field = C.offset(cf, 0, side * (s.Y + GAP) / 2, 0)
+			C.solid(m, "StringPanel", field, w, h, GAP, h / 2, P.Lacquer)
+			local crest = C.offset(field, 0, side * (GAP + LEAF) / 2, 0)
+			C.rim(m, "StringBorder", crest, w - LINE, h - LINE, LEAF, (h - LINE) / 2, GAP, P.Brass)
+			local face = C.offset(field, 0, side * GAP / 2, 0) * FACE
+			sky(m, face, -side, h / 2, die)
+			for _, hand in BOTH do
+				local at = C.offset(crest, hand * (w - h) / 2, 0, 0)
+				C.rim(m, "EndBoss", at, h / 3, h / 3, LEAF, h / 6, GAP, P.Brass)
+				C.solid(m, "Agate", at, h / 6, h / 6, LEAF, h / 12, P.Celadon)
+			end
+		end
+	end
+	local centre = N.cf(0, 0, 0).Position
+	for _, riser in C.parts(stair, "Riser") do
+		local cf, s = hosts.cf(riser), riser.Size * M
+		local out = -math.sign(cf:PointToObjectSpace(centre).X)
+		local w, h = 3 * EDGE, s.Y - 2 * GAP
+		for _, hand in BOTH do
+			local z = hand * (s.Z / 2 - w / 2 - LINE)
+			local at = C.offset(cf, out * (s.X + LEAF) / 2, 0, z) * CFrame.Angles(0, 0, -out * math.pi / 2)
+			C.solid(m, "KickPlate", at, h, w, LEAF, h / 2, P.Brass)
+			local pad = C.offset(at, 0, LEAF, hand * GAP)
+			C.solid(m, "EnamelToe", pad, h - 2 * GAP, w - 3 * GAP, LEAF, (h - 2 * GAP) / 2, P.Lacquer)
+		end
+	end
+end
+
 local function flights(m: Model, hosts: Hosts)
 	local die = moonDie()
+	for _, stair in C.one(hosts.root, ROOT.steps):GetChildren() do
+		if stair.Name ~= NAME.balcony then
+			rakePanels(N.model(m, stair.Name .. "Flights"), hosts, stair, die)
+		end
+	end
 	local structure = C.one(hosts.fitout, NAME.structure)
 	for _, deck in structure:GetChildren() do
 		for _, stair in deck:GetChildren() do
@@ -327,6 +369,53 @@ local function treeRims(m: Model, hosts: Hosts, art: Instance)
 	end
 end
 
+-- The retained cap sits one glass thickness off the wall. Pick up the
+-- fluting immediately behind it and span the gaps with a continuous back.
+-- Use each seat's own frame so the lumbar pads stay centred on all returns.
+local function bench(m: Model, hosts: Hosts, hall: Instance, bay: Instance)
+	local fitted = C.one(bay, "Marquetry")
+	local cap = C.part(fitted, NAME.cap)
+	local cf, s = hosts.cf(cap), cap.Size * M
+	local back = 0
+	for _, flute in C.parts(hall, "Fluting") do
+		local q = cf:PointToObjectSpace(hosts.cf(flute).Position) * M
+		if math.abs(q.X) < s.X / 2 and q.Z > 0 and q.Z < s.Z then
+			back = q.Z - flute.Size.Z * M / 2
+			break
+		end
+	end
+	assert(back > s.Z / 2 - LEAF, "Residence93CraftGallery: missing oak backing")
+	local height = s.Z
+	local lift = s.Y / 2 + D.CUSHION_T * M + EDGE + height / 2
+	local base = C.offset(cf, 0, lift, back - GAP)
+	C.solid(m, "BackRail", base * FACE, s.X, height + 2 * LINE, LINE, EDGE, P.Walnut)
+	local band = C.offset(base, 0, 0, -GAP - LEAF / 2)
+	C.rim(m, "BackReveal", band * FACE, s.X - GAP, height + 2 * LINE - GAP, LEAF, EDGE, LEAF, P.Brass)
+	for _, seat in C.parts(bay, "Seat") do
+		local width = seat.Size.X * M - LINE
+		local face = C.offset(hosts.cf(seat), 0, seat.Size.Y * M / 2 + EDGE + height / 2, back - LINE)
+		local centre = C.offset(face, 0, 0, -GAP)
+		C.solid(m, "Lumbar", centre * FACE, width, height, LINE, EDGE, P.TealVelvet)
+		local show = C.offset(face, 0, 0, -LINE - LEAF / 2)
+		C.rim(m, "SaddleStitch", show * FACE, width - LINE, height - LINE, LEAF, EDGE - GAP, LEAF, P.OatmealLinen)
+		for _, hand in BOTH do
+			local eye = C.offset(show, hand * width / 4, 0, 0)
+			C.rim(m, "Tuft", eye * FACE, 2 * LINE, 2 * LINE, LEAF, LINE, LEAF, P.CharcoalWool)
+			local stud = C.offset(eye, 0, 0, -LEAF / 2)
+			C.solid(m, "Button", stud * FACE, LINE, LINE, 2 * LEAF, GAP, P.CognacLeather)
+		end
+	end
+	local lip = C.offset(cf, 0, 0, -(s.Z + LEAF) / 2)
+	C.solid(m, "Apron", lip * FACE, s.X - 2 * EDGE, s.Y - 2 * LEAF, LEAF, GAP, P.Brass)
+	for _, plinth in C.parts(fitted, "Plinth") do
+		local size = plinth.Size * M
+		local shoe = C.offset(hosts.cf(plinth), 0, 0, -(size.Z + LEAF) / 2)
+		local width, h = size.X / 2, size.Y - 2 * GAP
+		C.solid(m, "Sabot", shoe * FACE, width, h, LEAF, LINE, P.Walnut)
+		C.rim(m, "ShoeEdge", C.offset(shoe, 0, 0, -LEAF) * FACE, width - GAP, h - GAP, LEAF, LINE, LEAF, P.Brass)
+	end
+end
+
 local function shelves(m: Model, hosts: Hosts, hall: Instance)
 	local centre = N.cf(0, 0, 0).Position
 	for _, p in C.parts(hall, NAME.shelf) do
@@ -530,6 +619,11 @@ local function build(parent: Instance, hosts: Hosts)
 		portrait(N.model(decoration, title), hosts, C.one(art, title))
 	end
 	local hall = C.one(art, Art.promenade)
+	for _, bay in hall:GetChildren() do
+		if bay.Name == "Bench" then
+			bench(N.model(decoration, bay.Name), hosts, hall, bay)
+		end
+	end
 	shelves(decoration, hosts, hall)
 	scrolls(decoration, hosts, hall)
 	treeRims(decoration, hosts, art)
