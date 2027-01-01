@@ -65,8 +65,8 @@ for _, round in Staff.rounds do
 end
 assert(latest <= Service.Cycle - Service.Quiet, "all docked")
 assert(jobs.Skim == 4 and jobs.Dust == 4 and jobs.Dial == 3 and jobs.Valve == 2, "physical tasks")
--- A visitor hold can offset any pair of local phases. Bound each segment
--- by its whole plan rectangle and test every combination, including turns.
+-- Keep the paths physically separate regardless of scheduling. Bound each
+-- segment by its plan rectangle and test every combination, including turns.
 local function distance(a: number, b: number, c: number, d: number): number
 	return math.max(0, math.min(a, b) - math.max(c, d), math.min(c, d) - math.max(a, b))
 end

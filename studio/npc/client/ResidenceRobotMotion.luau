@@ -8,7 +8,6 @@ type Leg = typeof(require(game.ReplicatedStorage.DalbitShared.ResidenceStaff).ro
 export type Pose = { u: number, v: number, yaw: number }
 export type Task = "Skim" | "Dust" | "Dial" | "Valve"
 export type Target = { depth: number, height: number }
-export type Clock = { at: number, last: number, speed: number, stop: number? }
 export type Stroke = {
 	length: number,
 	pitch: number,
@@ -69,42 +68,10 @@ function Motion.gait(leg: Leg, t: number): (Pose, Pose, Pose, number, number)
 	return between(leg, at), planted, swing, side, lift
 end
 
--- Metres from the avatar edge to the waist axis. An extended tool
--- needs the same room on first sight as during an observed stroke.
-function Motion.clearance(leg: Leg?): number
-	return if leg and leg.task then 1.36 else 0.62
-end
-
--- Reserve one stride to set the raised boot down. Inside the hard
--- limit an unexpected arrival stops the rig immediately.
-local BRAKE = 0.42
-local RECOVERY = 1.15
-local MAX_STEP = 0.12
-function Motion.advance(clock: Clock, leg: Leg, t: number, now: number, gap: number)
-	local dt = math.max(0, now - clock.last)
-	clock.last = now
-	local limit = Motion.clearance(leg)
-	if gap <= limit then
-		clock.stop = clock.at
-	elseif gap <= limit + BRAKE and leg.count > 0 then
-		if not clock.stop then
-			local step = t * leg.count
-			clock.stop = clock.at + (math.ceil(step) - step) * leg.time / leg.count
-		end
-	else
-		clock.stop = nil
-	end
-	if clock.stop then
-		local remaining = clock.stop - clock.at
-		clock.speed = math.min(1, math.sqrt(math.max(0, remaining) * 6))
-		clock.at = math.min(clock.stop, clock.at + math.min(dt, MAX_STEP) * clock.speed)
-	else
-		local late = now - dt - clock.at > 1e-5 or clock.speed < 1
-		local speed = if late then RECOVERY else 1
-		clock.speed = math.min(speed, clock.speed + math.min(dt, MAX_STEP) * 2.5)
-		local step = if late or gap < math.huge then math.min(dt, MAX_STEP) else dt
-		clock.at = math.min(now, clock.at + step * clock.speed)
-	end
+-- Plan radius about the waist axis for route separation. A working
+-- attendant needs room for the extended tool as well as the shell.
+function Motion.clearance(leg: Leg): number
+	return if leg.task ~= nil then 1.36 else 0.62
 end
 
 local LENGTH = table.freeze({ Skim = 0.60, Dust = 0.695, Dial = 0.35, Valve = 0.35 })

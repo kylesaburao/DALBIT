@@ -70,6 +70,10 @@ function Rules.device(): Device
 	return { active = false, level = 0, start = 0, gain = DEFAULT_GAIN, loop = false, synced = false }
 end
 
+function Rules.autoplay(kind: N.Device, room: string): boolean
+	return (kind == D.Piano and room == N.Room.Piano) or (kind == D.Vinyl and room == N.Room.Listening)
+end
+
 -- A playing partner's epoch is supplied only for another deck in this room.
 function Rules.press(state: Device, action: N.Device | N.Deck, now: number, partner: number?)
 	if action == B.Fader then

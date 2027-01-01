@@ -147,9 +147,10 @@ local Vector2 = {new = function(x, y) return Vector3.new(x, y, 0) end}
 	})
 	local prompts = Mock.CollectionService:GetTagged(Tag.Prompt)
 	assert(
-		#prompts == 1 and prompts[1]:IsDescendantOf(play) and hub:GetAttribute(A.Active) == false,
+		#prompts == 1 and prompts[1]:IsDescendantOf(play) and prompts[1].ActionText == "VINYL OFF",
 		"only the fixed turntable binds"
 	)
+	assert(hub:GetAttribute(A.Active) == true and hub:GetAttribute(A.Start) == clock, "turntable starts on install")
 	for _, p in old do
 		assert(p:GetAttribute(A.Active) == nil and p:GetAttribute(A.Volume) == nil, "decorations have no output state")
 	end
@@ -216,10 +217,11 @@ assert(screenA:GetAttribute(A.Start) == clock and screenB:GetAttribute(A.Start) 
 assert(screenB:GetAttribute(A.Active) and not spindle:GetAttribute(A.Active), "independent rooms")
 clock += 1
 play()
-vinyl()
 assert(platter:GetAttribute(A.Active) and spindle:GetAttribute(A.Active), "vinyl works independently")
 vinyl()
 assert(not platter:GetAttribute(A.Active) and spindle:GetAttribute(A.Active), "vinyl stops independently")
+vinyl()
+assert(platter:GetAttribute(A.Active) and platter:GetAttribute(A.Start) == clock, "vinyl restarts on demand")
 local deckVolume = spindle:GetAttribute(A.Volume)
 volume()
 assert(master:GetAttribute(A.Volume) == screenA:GetAttribute(A.Volume), "ambient volume on wall key")

@@ -67,7 +67,7 @@ end
 local function garden(): Round
 	-- The blank bay between the ceramic cabinet and the prep portal.
 	-- Follow the west bank between the prep wall and the kerb. The
-	-- housekeeper has the east walk even when either clock is paused.
+	-- housekeeper has the east walk throughout the pond round.
 	local wall = Plan.rooms.Prep.v0 - Plan.typical / 2
 	local home = pose(29.44, wall - Staff.Back, math.pi)
 	local walk, turn, work, dock = draw("Gardener", "Skim", home, { 10, 186, 335 })

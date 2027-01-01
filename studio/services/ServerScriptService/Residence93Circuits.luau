@@ -299,6 +299,23 @@ local function new(scope: Shared.Lifetime): Circuits
 	return { room = room, switch = switch, output = output, start = start, blackouts = {} }
 end
 
+-- Fresh fittings have no power stamp. Rebinding a live residence keeps
+-- the player's switch position, transport epoch and phono fader.
+local function initial(target: BasePart, kind: Shared.Device, key: string): Shared.DeviceState
+	local state = Rules.device()
+	if Rules.autoplay(kind, key) then
+		local start = target:GetAttribute(A.Start)
+		if target:GetAttribute(A.Active) ~= false then
+			Rules.press(state, kind, if type(start) == "number" then start else workspace:GetServerTimeNow(), nil)
+		end
+		local gain = target:GetAttribute(A.Gain)
+		if kind == D.Vinyl and type(gain) == "number" then
+			state.gain = gain
+		end
+	end
+	return state
+end
+
 local function register(circuits: Circuits, inst: Instance, key: string)
 	local zone = circuits.room(key)
 	if inst:HasTag(N.Tag.Device) and inst:IsA("BasePart") then
@@ -308,7 +325,7 @@ local function register(circuits: Circuits, inst: Instance, key: string)
 		if kind == nil then
 			return
 		end
-		zone.outputs[inst] = { kind = kind, state = Rules.device(), controls = {} }
+		zone.outputs[inst] = { kind = kind, state = initial(inst, kind, key), controls = {} }
 		table.insert(zone.ambience, inst)
 	elseif inst:HasTag(N.Tag.Water) then
 		table.insert(zone.ambience, inst)

@@ -48,7 +48,12 @@ assert(level(bottles, 1) == level(bar, 1) and level(counter, 1) == level(bar, 1)
 R.control(bottles, C.Brightness)
 assert(bottles.manual ~= nil and counter.manual == nil and bar.manual == nil, "display and counter dim separately")
 local left, right = R.device(), R.device()
-assert(not left.active and not right.active, "no playback on arrival")
+assert(not left.active and not right.active, "DJ decks idle on arrival")
+for _, kind: N.Device in R.Kinds.device do
+	assert(R.autoplay(kind, N.Room.Piano) == (kind == D.Piano), "piano room default " .. kind)
+	assert(R.autoplay(kind, N.Room.Listening) == (kind == D.Vinyl), "listening room default " .. kind)
+	assert(not R.autoplay(kind, N.Room.Karaoke), "unrelated room default " .. kind)
+end
 R.press(left, D.Deck, 10, nil)
 R.press(right, D.Deck, 20, nil)
 R.press(left, B.Loop, 21, right.start)

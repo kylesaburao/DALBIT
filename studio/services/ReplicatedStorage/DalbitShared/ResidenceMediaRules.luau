@@ -16,7 +16,7 @@ local Rules = {
 }
 
 -- The two deck addresses survive independent stream-in. No advance, random
--- draws or shared playlist state. A device plays only after a manual start.
+-- draws or shared playlist state. The server owns power and start time.
 export type Library = { Dj: { string }, Dining: { string }, Umbra: { string }, Hwa: { string } }
 function Rules.record(library: Library, kind: string, track: number?): string?
 	if kind == D.Deck and track ~= nil then

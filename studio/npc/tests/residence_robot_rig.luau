@@ -132,6 +132,7 @@ local function world(p: BasePart): CFrame
 	return world(weld.Part0) * weld.C0
 end
 local tip = { Skim = "NetRim", Dust = "Tuft", Dial = "Probe" }
+local SKIM_HEIGHT = 0.252 -- centre of the rim just below the test tray surface
 local minimum = math.huge
 local function treadClearance(treads: { BasePart }, axis: Vector3)
 	local left, right = world(treads[1]), world(treads[2])
@@ -143,11 +144,17 @@ local function treadClearance(treads: { BasePart }, axis: Vector3)
 	minimum = math.min(minimum, clearance)
 	assert(clearance > 0, `overlapping treads {clearance} m at {now}`)
 end
+-- Each appliance bay is occupied when its worker first streams in.
+local avatar = group(watch, "Visitor")
+local root = part(avatar, "Root", 0, 1, 0, v(0.5, 0.5, 0.5))
+avatar.PrimaryPart = root
+roster[1] = { Character = avatar }
 for index, round in Staff.rounds do
 	local epoch = (index - 1) * Service.Cycle
 	local name, base = round.name, round.home
 	local dock = group(docks, name)
 	part(dock, "ChargingPlate", base.u, 0.006 + Staff.Terminal, base.v, v(0.1, 0.1, 0.1))
+	root.CFrame = at(base.u, 1, base.v)
 	watch.CurrentCamera = { CFrame = at(base.u, 2, base.v) }
 	now = epoch
 	run.Heartbeat.fire()
@@ -205,7 +212,7 @@ for index, round in Staff.rounds do
 			local tool = assert(worker:FindFirstChild(tip[round.tool]), name)
 			local contact = world(tool)
 			local measured = origin:PointToObjectSpace(contact.Position) * M
-			local h = if leg.task == "Skim" then 0.252 elseif leg.task == "Dust" then 0.4385 else 1.48
+			local h = if leg.task == "Skim" then SKIM_HEIGHT elseif leg.task == "Dust" then 0.4385 else 1.48
 			if leg.task == "Valve" then
 				h = 0.84 + tool.Size.X * M / 2 * math.cos(0.92)
 			end
@@ -223,9 +230,8 @@ for index, round in Staff.rounds do
 end
 print("Minimum sidestep tread gap in metres", minimum)
 
--- Acquire just before the housekeeper reaches a stationary visitor.
--- Hold across the nominal crossing, then resolve the first actual dust
--- stroke and the subsequent return to contacts on that same shell.
+-- The housekeeper crosses a stationary visitor on schedule, dusts
+-- the first table and returns to the contacts on the same shell.
 local function encounter(round: Staff.Round, inspect: (Staff.Segment) -> number?): number
 	for _, leg in round.route do
 		local t = inspect(leg)
@@ -240,10 +246,7 @@ local crossing = Service.Cycle * 3
 	+ encounter(cleaner, function(leg)
 		return if leg.a.u < -18 and leg.b.u > -18 and leg.a.v > 0 then (-18 - leg.a.u) / (leg.b.u - leg.a.u) else nil
 	end)
-local avatar = group(watch, "Visitor")
-local root = part(avatar, "Root", -18, 1, 22.52, v(0.5, 0.5, 0.5))
-avatar.PrimaryPart = root
-roster[1] = { Character = avatar }
+root.CFrame = at(-18, 1, 22.52)
 watch.CurrentCamera = { CFrame = at(-18, 2, 22.52) }
 local function tick(time: number)
 	now = time
@@ -253,33 +256,28 @@ local function tick(time: number)
 end
 local worker, start = tick(crossing - 4)
 local previous = start
-local closest = math.huge
+local witnessed: Vector3? = nil
 for step = -119, 60 do
 	local current, pos = tick(crossing + step / 30)
-	assert(current == worker, "replaced shell")
-	closest = math.min(closest, math.abs(pos.X + 18))
-	assert(pos.X < -18 - Kit.House.AgentRadius * M - 0.61, "occupied crossing")
-	if step > 0 then
-		assert((pos - previous).Magnitude < 1e-5, "moving while blocked")
+	assert(current == worker and pos.X > previous.X, "stopped for visitor")
+	if step == 0 then
+		local visitor = origin:PointToObjectSpace(root.Position) * M
+		assert(math.abs(pos.X - visitor.X) < 1e-5 and math.abs(pos.Z - visitor.Z) < Motion.Lift, "diverted crossing")
+		witnessed = pos
 	end
 	previous = pos
 end
-root.CFrame = at(-18, 1, 18)
 local touched = false
 local brush = assert(worker:FindFirstChild("Tuft"))
 for step = 61, 30 * 26 do
 	local current, pos = tick(crossing + step / 30)
-	assert(current == worker and (pos - previous).Magnitude <= 0.055, "snap after yielding")
-	if step == 61 then
-		assert((pos - previous).Magnitude < 0.006, "abrupt restart")
-	end
+	assert(current == worker and (pos - previous).Magnitude <= 0.055, "snap after crossing")
 	if math.abs((world(brush).Position.Y - Kit.Residence.GroundY) * M - 0.4385) < 1e-5 then
 		touched = true
 	end
 	previous = pos
 end
-assert(touched and previous.X > -18, "missed table after hold")
-print("Visitor clearance in metres", closest)
+assert(touched and previous.X > -18, "missed table after crossing")
 local due = Service.Cycle * 3 + cleaner.starts[1] + cleaner.length
 for step = 261, math.ceil((due - crossing + 1) * 10) do
 	watch.CurrentCamera = { CFrame = at(previous.X, 2, -previous.Z) }
@@ -296,12 +294,13 @@ present = false
 now += 1
 run.Heartbeat.fire()
 present = true
-root.CFrame = at(-18, 1, 22.52)
+watch.CurrentCamera = { CFrame = at(-18, 2, 22.52) }
 local _, acquired = tick(crossing + Service.Cycle)
-assert(acquired.X < -18 - Kit.House.AgentRadius * M - 0.61, "spawned on visitor")
+assert(witnessed ~= nil and (acquired - witnessed).Magnitude < 1e-5, "occupied crossing changed on stream-in")
+print("PASS occupied housekeeper crossing, stream-in and return")
 
--- Mid-skim acquisition. The visitor is clear of the waist and right
--- under the scheduled net. Check both actual rim bars through the hold.
+-- Mid-skim acquisition. A visitor under the net must not interrupt
+-- the stroke or delay the next scheduled return.
 root.CFrame = at(43.21, 1, 6.72)
 watch.CurrentCamera = { CFrame = at(43.21, 2, 6.72) }
 local cycle = Service.Cycle * 5
@@ -326,42 +325,29 @@ for _, child in gardener:GetChildren() do
 	end
 end
 assert(#rims == 2, "skimmer")
-local separation = math.huge
-for _ = 1, 61 do
-	for _, rim in rims do
-		local delta = world(rim).Position - root.Position
-		local d = math.sqrt(delta.X ^ 2 + delta.Z ^ 2) * M
-		separation = math.min(separation, d)
-		assert(d > (Kit.House.AgentRadius + rim.Size.X / 2) * M, `net on visitor at {d} m`)
-	end
-	gardenFrame()
+for _, rim in rims do
+	local h = (world(rim).Position.Y - Kit.Residence.GroundY) * M
+	assert(math.abs(h - SKIM_HEIGHT) < 1e-5, "missed water with visitor")
 end
-print("Skimmer rim distance to visitor in metres", separation)
-root.CFrame = at(43.21, 1, 4)
+local contact = world(rims[1]).Position
+gardenFrame()
+assert((world(rims[1]).Position - contact).Magnitude > 0, "net held for visitor")
 local finish = cycle + garden.starts[1] + garden.length
-local resumed = false
 for _ = 1, math.ceil((finish + 1 - now) * 30) do
 	gardenFrame()
-	local h = (world(rims[1]).Position.Y - Kit.Residence.GroundY) * M
-	if now < skim + 8 and math.abs(h - 0.252) < 1e-5 then
-		resumed = true
-	end
 end
-assert(resumed, "missed water after hold")
 local parked = origin:PointToObjectSpace(waist.Position) * M
 assert(math.abs(parked.X - garden.home.u) < 1e-5 and math.abs(parked.Z + garden.home.v) < 1e-5, "late garden dock")
 local plate = world(assert(gardener:FindFirstChild("Terminal")))
 assert(math.abs((plate.Position.Y - Kit.Residence.GroundY) * M - Staff.Terminal - 0.006) < 1e-5, "charger")
 
--- An east-bank visitor holds the housekeeper, then walks towards the
--- windows. Local yielding must never put another shell inside its swing.
+-- Staff stay in their own lanes as a visitor crosses the east walk.
 present = false
 now += 1
 run.Heartbeat.fire()
 present = true
 watch.CurrentCamera = { CFrame = at(48, 2, 6) }
 local passing = math.huge
-local held: Vector3? = nil
 for step = 188 * 30, 223 * 30 do
 	local elapsed = step / 30
 	now = Service.Cycle * 6 + elapsed
@@ -372,18 +358,11 @@ for step = 188 * 30, 223 * 30 do
 	local a = origin:PointToObjectSpace(cleanerRoot.Position) * M
 	local b = origin:PointToObjectSpace(gardenerRoot.Position) * M
 	passing = math.min(passing, math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2))
-	if elapsed == 200 then
-		held = a
-	elseif elapsed == 211 then
-		assert(held and (held - a).Magnitude < 1e-5, "did not yield on east walk")
-	elseif elapsed == 223 then
-		assert(held and (held - a).Magnitude > 2, "east walk stayed blocked")
-	end
 end
-assert(passing > Staff.Width, `attendant approach {passing} m after hold`)
-print("Closest waist distance after east walk hold", passing)
+assert(passing > Staff.Width, `attendant approach {passing} m`)
+print("Closest waist distance on the east walk", passing)
 destroy.fire()
 for _, round in Staff.rounds do
 	assert(watch:FindFirstChild(round.name) == nil, "orphaned attendant")
 end
-print("PASS three NARAE shells, tool contacts, charging registration and streaming cleanup")
+print("PASS three nonblocking NARAE shells, tool contacts, charging registration and streaming cleanup")

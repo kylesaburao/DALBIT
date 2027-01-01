@@ -1,7 +1,6 @@
 --!strict
--- Server-time rounds with local yielding to streamed avatars. A visible
--- worker keeps its own phase through a hold, tool stroke and return.
-local Players = game:GetService("Players")
+-- Nonblocking attendants follow the server clock through crossings,
+-- tool strokes and returns, even when first seen beside a player.
 local RunService = game:GetService("RunService")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
@@ -15,18 +14,14 @@ local SCALE, GROUND = Kit.DataCentre.MetresPerStud, Kit.Residence.GroundY
 local SITE = Kit.GroundHall
 local ORIGIN = CFrame.new(SITE.siteX, GROUND, -SITE.siteY) * Kit.yaw(SITE.yaw)
 local SCAN = Kit.ClientGate.Ambient.ScanInterval
-local LOOKBACK = 15
 local PROBE = Vector3.yAxis * M.Lift / SCALE
 local support = RaycastParams.new()
 support.FilterType = Enum.RaycastFilterType.Include
 support.RespectCanCollide = true
 local owner = Scope.new()
-local roots: { BasePart } = {}
-local RADIUS = Kit.House.AgentRadius * SCALE
 
 type Station = {
 	worker: Rig.Worker,
-	clock: Motion.Clock,
 	floor: CFrame,
 	leg: Staff.Segment?,
 	surface: BasePart?,
@@ -39,29 +34,6 @@ local function release(round: Staff.Round)
 	if station ~= nil then
 		visible[round] = nil
 		station.worker.body.model:Destroy()
-	end
-end
-
-local function gap(feet: Vector3): number
-	local best = math.huge
-	for _, root in roots do
-		local p = root.Position
-		if root.Parent and math.abs(p.Y - GROUND) <= Kit.Plan.AVATAR_H then
-			best = math.min(best, (p.X - feet.X) ^ 2 + (p.Z - feet.Z) ^ 2)
-		end
-	end
-	return math.sqrt(best) * SCALE - RADIUS
-end
-
-local function advance(station: Station, round: Staff.Round, now: number)
-	local clock = station.clock
-	local leg, t = Staff.sample(round, clock.at)
-	if leg then
-		Motion.advance(clock, leg, t, now, gap(station.worker.root.Position))
-	elseif clock.last == clock.at or Staff.sample(round, now) == nil then
-		-- A long obstruction may have consumed another departure.
-		-- Stay on the contacts until that window has closed.
-		clock.at, clock.last, clock.speed, clock.stop = now, now, 1, nil
 	end
 end
 
@@ -111,26 +83,9 @@ end
 
 local function scan(home: Instance, camera: Vector3, now: number, round: Staff.Round)
 	local station = visible[round]
-	local at = if station then station.clock.at else now
-	local leg, t = Staff.sample(round, at)
-	local pose = if leg and leg.count > 0 then Motion.gait(leg, t) elseif leg then leg.a else round.home
+	local leg, t = Staff.sample(round, now)
+	local pose = if leg == nil then round.home elseif leg.count > 0 then Motion.gait(leg, t) else leg.a
 	local feet = ORIGIN:PointToWorldSpace(Vector3.new(pose.u / SCALE, 0, -pose.v / SCALE))
-	if station == nil then
-		-- Streaming in midway through an occupied crossing must not
-		-- materialise a shell on top of the player. Acquire upstream.
-		while gap(feet) <= Motion.clearance(leg) do
-			if not leg then
-				return
-			end
-			at -= if leg.count > 0 then leg.time / leg.count else leg.time * t + SCAN
-			if now - at > LOOKBACK then
-				return
-			end
-			leg, t = Staff.sample(round, at)
-			pose = if leg and leg.count > 0 then Motion.gait(leg, t) elseif leg then leg.a else round.home
-			feet = ORIGIN:PointToWorldSpace(Vector3.new(pose.u / SCALE, 0, -pose.v / SCALE))
-		end
-	end
 	local keep, alpha = M.visibility((camera - feet).Magnitude * SCALE, camera.Y - GROUND, station ~= nil)
 	if not keep then
 		release(round)
@@ -154,12 +109,11 @@ local function scan(home: Instance, camera: Vector3, now: number, round: Staff.R
 	end
 	local floor = ORIGIN + Vector3.yAxis * (height - GROUND)
 	if station == nil then
-		local clock = { at = at, last = now, speed = if at == now then 1 else 0 }
-		station = { worker = Rig.make(Kit, round), clock = clock, floor = floor, parked = false }
+		station = { worker = Rig.make(Kit, round), floor = floor, parked = false }
 		visible[round] = station
 	end
 	station.floor = floor
-	if leg and leg.task then
+	if leg ~= nil and leg.task ~= nil then
 		station.surface, station.target = surface(home, floor, leg)
 	else
 		station.surface, station.target = nil, nil
@@ -169,7 +123,6 @@ local function scan(home: Instance, camera: Vector3, now: number, round: Staff.R
 end
 
 local function clear()
-	table.clear(roots)
 	for round in visible do
 		release(round)
 	end
@@ -178,8 +131,7 @@ owner:add(clear)
 local nextScan = 0
 owner:add(RunService.Heartbeat:Connect(function()
 	local now = workspace:GetServerTimeNow()
-	local due = now >= nextScan
-	if due then
+	if now >= nextScan then
 		nextScan = now + SCAN
 		local camera = workspace.CurrentCamera
 		local home = child(child(workspace, Kit.WorldRoots.Dalbit), Kit.Residence.Root)
@@ -188,27 +140,12 @@ owner:add(RunService.Heartbeat:Connect(function()
 			return
 		end
 		support.FilterDescendantsInstances = { home }
-		table.clear(roots)
-		for _, player in Players:GetPlayers() do
-			local character = player.Character
-			local root = if character then character.PrimaryPart else nil
-			if root and (root.Position - camera.CFrame.Position).Magnitude < Kit.Motion.Range then
-				table.insert(roots, root)
-			end
-		end
 		for _, round in Staff.rounds do
-			local station = visible[round]
-			if station then
-				advance(station, round, now)
-			end
 			scan(home, camera.CFrame.Position, now, round)
 		end
 	end
 	for round, station in visible do
-		if not due then
-			advance(station, round, now)
-		end
-		local leg, t = Staff.sample(round, station.clock.at)
+		local leg, t = Staff.sample(round, now)
 		if leg == nil and station.parked then
 			continue
 		end

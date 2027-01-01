@@ -1,8 +1,8 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitShared/tests/residence_media.luau kit studio/services/ReplicatedStorage/DalbitShared/ResidencePrivacyAudio.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAcoustics.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAudio.luau studio/build/Build/Residence93.luau
+-- python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitShared/tests/residence_media.luau kit studio/services/ReplicatedStorage/DalbitShared/ResidencePrivacyAudio.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAcoustics.luau studio/services/ReplicatedStorage/DalbitShared/ResidenceMediaAudio.luau studio/build/Build/Residence93.luau studio/services/ServerScriptService/Residence93Circuits.luau
 -- Exercises the projection, actual room mixer and current library keys
 -- offline. Mock audio nodes hold graph properties only. No audio is loaded.
-local kitSrc, privacySrc, doorsSrc, audioSrc, bindingSrc = ...
+local kitSrc, privacySrc, doorsSrc, audioSrc, bindingSrc, circuitsSrc = ...
 local Mock = require("../../../../context/tests/seoul_mock")
 local Kit = Mock.kit(kitSrc)
 local Rules = require("../ResidenceMediaRules")
@@ -125,7 +125,7 @@ deck:SetAttribute(A.Track, 1)
 sound.add(T.Device, deck)
 local PLAYER, EMITTER, FADER = "AudioPlayer", "AudioEmitter", "AudioFader"
 sound.update(position(-3), 90)
-assert(node(deck, PLAYER) == nil, "no music on arrival")
+assert(node(deck, PLAYER) == nil, "DJ decks idle on arrival")
 Controls.press(state, D.Deck, 100, nil)
 publish()
 sound.update(position(-3), 100)
@@ -195,11 +195,40 @@ sound.add(T.Door, outerDoor)
 inner(0)
 outer(0)
 sound.remove(T.Speaker, left)
-local record = part(R.Listening, -4)
-record:SetAttribute(A.Kind, D.Vinyl)
-record:SetAttribute(A.Start, 110)
-record:SetAttribute(A.Active, true)
-record:SetAttribute(A.Gain, 1)
+local record, piano = Mock.new("Part"), Mock.new("Part")
+record.CFrame, piano.CFrame = cf(0, 0, -4), cf(0, 0, 7)
+Bind.device(Mock.new("Part"), record, D.Vinyl, R.Listening)
+Bind.device(Mock.new("Part"), piano, D.Piano, R.Piano)
+local Circuits = Mock.load(circuitsSrc, "Residence93Circuits", { Residence93Shared = { Names = N, Rules = Controls } })
+local session = Scope.new()
+local installed = 110
+local now = installed
+Mock.workspace.GetServerTimeNow = function()
+	return now
+end
+Mock.workspace.Raycast = function()
+	return nil
+end
+local function bind()
+	local circuits = Circuits.new(session)
+	local function control(target: BasePart)
+		local room, kind = target:GetAttribute(A.Room), target:GetAttribute(A.Kind)
+		Circuits.register(circuits, target, room)
+		local prompt = Mock.new("ProximityPrompt")
+		local press = circuits.output(circuits.room(room), target, kind, prompt)
+		return { prompt = prompt, press = press }
+	end
+	local keys, phono = control(piano), control(record)
+	local fade = circuits.output(circuits.room(R.Listening), record, N.Deck.Fader, Mock.new("ProximityPrompt"))
+	circuits.start()
+	return keys, phono, fade
+end
+local keys, phono, fade = bind()
+assert(tostring(keys.prompt.ActionText) == "PIANO OFF" and tostring(phono.prompt.ActionText) == "VINYL OFF", "power")
+for _, target in { record, piano } do
+	assert(target:GetAttribute(A.Active) and target:GetAttribute(A.Start) == now, "server start time")
+	assert(target:GetAttribute(A.Volume) > 0 and target:GetAttribute(A.Level) > 0, "silent default")
+end
 sound.add(T.Device, record)
 sound.update(position(-1), 110)
 assert(node(record, PLAYER) == nil, "no player before speakers stream in")
@@ -267,6 +296,55 @@ end
 sound.remove(T.Device, record)
 print("PASS residence vinyl stream-in, normalized tower and fill levels, walking and jumping within sealed bounds")
 
+-- Re-entry rebuilds only the local audio graph. The server's existing
+-- epoch and the two switch positions survive streaming and re-binding.
+local function hear(target: BasePart, at: number)
+	sound.add(T.Device, target)
+	sound.update(target.Position, at)
+	local playing = assert(node(target, PLAYER), "active device silent")
+	ready(playing)
+	sound.update(target.Position, at)
+	assert(playing.IsPlaying and node(playing, FADER).Volume > 0, "silent playback")
+	local epoch = target:GetAttribute(A.Start)
+	assert(type(epoch) == "number" and playing.TimePosition == at - epoch, "late start lost epoch")
+end
+hear(piano, 112)
+now = 113
+keys.press()
+sound.update(piano.Position, now)
+assert(node(piano, PLAYER) == nil and keys.prompt.ActionText == "PIANO ON", "piano off")
+sound.remove(T.Device, piano)
+hear(record, now)
+fade()
+assert(record:GetAttribute(A.Gain) == 0, "phono mute")
+session:clean()
+now += 1
+keys, phono, fade = bind()
+assert(not piano:GetAttribute(A.Active) and keys.prompt.ActionText == "PIANO ON", "rebound piano")
+assert(record:GetAttribute(A.Start) == installed and record:GetAttribute(A.Gain) == 0, "rebound vinyl")
+fade()
+phono.press()
+sound.update(record.Position, now)
+assert(node(record, PLAYER) == nil and phono.prompt.ActionText == "VINYL ON", "vinyl off")
+sound.remove(T.Device, record)
+for _, target in { record, piano } do
+	sound.add(T.Device, target)
+	sound.update(target.Position, now)
+	assert(node(target, PLAYER) == nil, "stream-in overrode off")
+	sound.remove(T.Device, target)
+end
+now += 1
+keys.press()
+assert(not record:GetAttribute(A.Active), "piano restarted vinyl")
+phono.press()
+for _, target in { record, piano } do
+	assert(target:GetAttribute(A.Start) == now, "manual restart")
+	hear(target, now + 1)
+	sound.remove(T.Device, target)
+end
+session:clean()
+print("PASS independent piano and vinyl defaults, off controls, stream-in, rebind and restart")
+
 local reach = Kit.Sound.Zones.Dining.far
 local screenZ = -reach
 portal(R.Cinema, screenZ, reach)
@@ -308,9 +386,6 @@ print("PASS residence twin-screen routing, one-door spill and cleanup")
 -- takes no cues from lamps or water, even when a manual device is nearby.
 local quietOwner = Scope.new()
 local quiet = Audio.new(quietOwner)
-Mock.workspace.Raycast = function()
-	return nil
-end
 for _, room in { R.Spa, R.West, R.Garden, R.Listening, R.Primary } do
 	local light, pool = part(room, 0), part(room, 1)
 	quiet.add(T.Glow, light)
