@@ -195,6 +195,8 @@ These updates govern the earlier interview answers and drawings.
 
 26. “Connect it directly to bedroom 2, bringing that suite to 158.4 m².” This includes the adjoining planted study in the suite.
 
+27. “Defer all play testing until the end. Let me save the game first, then you can play test.” This supersedes the earlier no-Play instruction only after the full installation and the owner’s save confirmation. Use MOONLIGHT only. No publication.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
