@@ -30,11 +30,16 @@
 -- NPC footsteps), and a Wire whose ends change, and drops what it holds for an instance as that instance leaves the game
 -- (InstanceGone; its tables are strong, since a weak one loses a server-built player's fader while the player is still
 -- there). Nothing it makes or sets replicates. Its names: SettingsNames.
+-- ResidenceMix silences exterior sources at this client's final group
+-- faders. Entering or leaving reapplies the current sliders. The source
+-- transports, room faders, microphone and listener are untouched.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Mixer. Mirror of
 -- studio/player/client/Mixer.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
+local RunService = game:GetService("RunService")
+local ResidenceMix = require("./ResidenceMix")
 
 local folder = script.Parent
 local PlayerNames = require("./PlayerNames")
@@ -91,6 +96,7 @@ legacy.Parent = SoundService
 local muffle = TipsyMuffle.start(legacy)
 local MUFFLE_ROLE = TipsyMuffle.ROLE
 
+local apartment = ResidenceMix.new(legacy, inCharacter)
 local KIND = MixerGraph.KIND
 local graph = MixerGraph.new({
 	kind = function(inst: Instance): string
@@ -132,6 +138,7 @@ local graph = MixerGraph.new({
 	fader = function(source: Instance, group: string): (AudioFader, Wire)
 		local f = Instance.new("AudioFader")
 		f.Name = Names.FaderPrefix .. group
+		f.Volume = 0 -- set by the graph before this path reaches an output
 		f.Parent = source
 		local w = Instance.new("Wire")
 		w.SourceInstance = source
@@ -139,9 +146,7 @@ local graph = MixerGraph.new({
 		w.Parent = f
 		return f, w
 	end,
-	volume = function(f: AudioFader, v: number)
-		f.Volume = v
-	end,
+	volume = apartment.volume,
 	rename = function(f: AudioFader, group: string)
 		f.Name = Names.FaderPrefix .. group
 	end,
@@ -192,8 +197,8 @@ local function take(inst: Instance)
 		end
 		consider(inst)
 	elseif inst:IsA("Sound") then
-		if inst.SoundGroup == nil then
-			inst.SoundGroup = legacy
+		if inst.SoundGroup == nil or inst.SoundGroup == legacy then
+			apartment.legacy(inst)
 		end
 	end
 end
@@ -219,6 +224,22 @@ for name, kind in rules.kinds do
 	end
 end
 
+-- SoundService listens at the character. Hold its last position through
+-- respawn. On initial join a camera may already be inside the apartment.
+local function listen()
+	local body = player.Character
+	local root = if body ~= nil then body.PrimaryPart else nil
+	if root ~= nil then
+		apartment.move(root.Position)
+	end
+end
+local camera = workspace.CurrentCamera
+if camera ~= nil then
+	apartment.move(camera.CFrame.Position)
+end
+listen()
+local listening = RunService.PostSimulation:Connect(listen)
+
 for _, root: Instance in { workspace, SoundService } do
 	root.DescendantAdded:Connect(take) -- script-lifetime: the client's whole session
 	for _, inst in root:GetDescendants() do
@@ -242,5 +263,7 @@ stopping = script.Destroying:Connect(function()
 	if stopping ~= nil then
 		stopping:Disconnect()
 	end
+	listening:Disconnect()
+	apartment.restore()
 	muffle.stop()
 end)

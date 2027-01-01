@@ -12,6 +12,8 @@
 --   ThunderSound.start(deps) -> stop
 -- ModuleScript at ReplicatedStorage.DalbitSound.ThunderSound. Mirror of studio/sound/client/ThunderSound.luau in the
 -- project folder.
+local RunService = game:GetService("RunService")
+local TowerSound = require("../DalbitShared/TowerSound")
 local SkyNames = require("../DalbitSky/SkyNames")
 local Config = require("./WeatherSoundConfig")
 local N = require("./WeatherSoundNames")
@@ -69,8 +71,30 @@ function ThunderSound.start(deps: Deps): () -> ()
 		end
 	end
 
+	local pending: thread? = nil
+	local function silence()
+		if pending ~= nil then
+			task.cancel(pending)
+			pending = nil
+		end
+		near:Stop()
+		far:Stop()
+	end
+
+	-- A flash may be waiting on its travel delay, or either take may
+	-- already be rolling when the listener crosses into the tower.
+	local function sheltered(p: Vector3?): boolean
+		if p ~= nil and TowerSound.at(p).noThunder then
+			silence()
+			return true
+		end
+		return false
+	end
 	local function play(strength: number)
 		local p = deps.listener()
+		if sheltered(p) then
+			return
+		end
 		local area: string?, ready, roofed = nil, true, false
 		if p ~= nil then
 			area, ready = deps.areaAt(p)
@@ -95,8 +119,10 @@ function ThunderSound.start(deps: Deps): () -> ()
 		take:Play()
 	end
 
-	local pending: thread? = nil
 	local function onFlash()
+		if sheltered(deps.listener()) then
+			return
+		end
 		local at, strength = deps.sync:GetAttribute(SKY.FlashAt), deps.sync:GetAttribute(SKY.FlashStrength)
 		if at == nil then
 			return -- no flash yet (no storm): nothing to play
@@ -119,12 +145,15 @@ function ThunderSound.start(deps: Deps): () -> ()
 	end
 
 	local connection = deps.sync:GetAttributeChangedSignal(SKY.FlashAt):Connect(onFlash)
+	local crossing = RunService.PostSimulation:Connect(function()
+		if pending ~= nil or near.IsPlaying or far.IsPlaying then
+			sheltered(deps.listener())
+		end
+	end)
 	return function()
 		connection:Disconnect()
-		if pending ~= nil then
-			task.cancel(pending)
-			pending = nil
-		end
+		crossing:Disconnect()
+		silence()
 		near:Destroy()
 		far:Destroy()
 		filter:Destroy()
