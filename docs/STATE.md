@@ -46,9 +46,11 @@ entrances remain automatic. The partition between the conservatory
 and salon is solid oak. Elsewhere in the game the same seating change
 applies as in the apartment. Desktop and laptop players walk onto
 seats, while mobile players retain a Sit prompt.
-The writer verified each transfer against its detached trial in
-MOONLIGHT Edit. Use the [installation record and recovery order](builders/b1.md#installation-and-recovery-for-the-follow-up)
-for the sixteen journals from this pass.
+The gym glazing matches the pool. The primary fireplace faces
+the window sofa at the edge of its rug. Both cinema rows share
+the original floor. All seven service stations back onto permanent
+walls. The writer verified each transfer against its detached trial
+in MOONLIGHT Edit. Use the [installation record and recovery order](builders/b1.md#installation-and-recovery-for-the-follow-up).
 
 ## GUST data centre, 28 December 2026
 
@@ -179,10 +181,11 @@ wall. See the [route and fit checks](builders/b1.md).
 
 ## The live numbers
 
-- **Residence** after the sixteen Edit exchanges at `3910f2cb8` held
-  87,543 anchored parts with 26,667 locks, 379 seats and 657 lights.
-  The 88,200 world snapshot rows matched checksum 249272857. All 665
-  local references resolved. See [b1](builders/b1.md#residence-follow-up)
+- **Residence** in the latest Edit check held 87,486 anchored parts
+  including 30,632 unions, with 26,667 locks, 379 seats and 657 lights.
+  The 88,143 world snapshot rows matched checksum 364135349. All 665
+  local references and 33 journals passed.
+  See [b1](builders/b1.md#residence-follow-up)
   for the starting survey, running checksums and recovery journals.
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
   `Workspace.DalbitSeoul.Towers` holds 95,612 parts, all structural,
@@ -208,8 +211,8 @@ wall. See the [route and fit checks](builders/b1.md).
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place** after the sixteen exchanges at `3910f2cb8` measured
-  691,779 in `Stats.PrimitivesCount`, including stored models and
+- **Whole place** in the latest residence Edit check measured
+  692,028 in `Stats.PrimitivesCount`, including stored models and
   engine primitives. The item 60 baseline survey had 569,378 active
   parts across Dalbit (218,754), DalbitContext (22,356), DalbitDistrict
   (107,248) and DalbitSeoul (221,020). The nine residence recovery
