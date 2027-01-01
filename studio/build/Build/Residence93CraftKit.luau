@@ -45,6 +45,19 @@ local function offset(cf: CFrame, x: number, y: number, z: number): CFrame
 	return cf * CFrame.new(x / M, y / M, z / M)
 end
 
+-- A cut profile keeps the local origin it had when the solid was made.
+local function stamp(parent: Instance, die: BasePart, frame: CFrame, finish: N.Finish): BasePart
+	assert(die:IsA("UnionOperation"), "Residence93Craft: missing die " .. die.Name)
+	local piece = die:Clone()
+	piece.Name = die.Name
+	piece.CFrame = frame * die.CFrame
+	N.Kit.finish(piece, finish, DECOR)
+	piece.UsePartColor = true
+	piece.CanQuery = false
+	piece.Parent = parent
+	return piece
+end
+
 local function solid(
 	parent: Instance,
 	name: string,
@@ -83,6 +96,7 @@ return table.freeze({
 	part = part,
 	parts = parts,
 	offset = offset,
+	stamp = stamp,
 	solid = solid,
 	rim = rim,
 })
