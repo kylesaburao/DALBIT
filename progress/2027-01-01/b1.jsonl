@@ -68,3 +68,9 @@
 {"id":"b1:226","writer":"b1","seq":226,"t":"2027-01-01T07:16:56.542Z","task":"b1:brief93-views","kind":"step","stage":"entertainment","n":6,"total":7}
 {"id":"b1:227","writer":"b1","seq":227,"t":"2027-01-01T07:17:34.269Z","task":"b1:brief93-foliage","kind":"step","stage":"checked","n":4,"total":4}
 {"id":"b1:228","writer":"b1","seq":228,"t":"2027-01-01T07:17:34.285Z","task":"b1:brief93-foliage","kind":"done","result":"pass","sha":"2ec4cbee0"}
+{"id":"b1:229","writer":"b1","seq":229,"t":"2027-01-01T07:19:30.574Z","task":"b1:brief93-water","kind":"start","owner":"b1","title":"Clarify spa pool surfaces at Changing and Sauna","cwd":"/private/tmp/dalbit93-water","branch":"r93-water","host_pid":51901}
+{"id":"b1:230","writer":"b1","seq":230,"t":"2027-01-01T07:19:41.860Z","task":"b1:brief93-views","kind":"step","stage":"complete","n":7,"total":7}
+{"id":"b1:231","writer":"b1","seq":231,"t":"2027-01-01T07:19:41.872Z","task":"b1:brief93-views","kind":"done","result":"pass","sha":"ff52596a7"}
+{"id":"b1:232","writer":"b1","seq":232,"t":"2027-01-01T07:25:26.141Z","task":"b1:brief93-water","kind":"step","stage":"focus","n":1,"total":2}
+{"id":"b1:233","writer":"b1","seq":233,"t":"2027-01-01T07:25:54.621Z","task":"b1:brief93-water","kind":"step","stage":"verified","n":2,"total":2}
+{"id":"b1:234","writer":"b1","seq":234,"t":"2027-01-01T07:25:54.637Z","task":"b1:brief93-water","kind":"done","result":"pass","sha":"a6359b1e8"}
