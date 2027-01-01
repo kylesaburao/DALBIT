@@ -2,6 +2,11 @@
 
 ## Private Residence 1, 1 January 2027
 
+Items 60–61 start from the published floor revision below. The director
+holds MOONLIGHT. The residence builder coordinates the third detail pass
+and pickup removal. Keep fixed equipment controls, the wardrobe and all
+lighting unchanged. The independent HUD change is [brief 88 item 15](prompts/88-hud.md).
+
 [Brief 93](prompts/93-residence-detail.md) is installed in MOONLIGHT Edit.
 The second pass at `559339382` matched 86,472 snapshot rows and checksum
 35864597 before the separate receiving-room insert. Preserve every

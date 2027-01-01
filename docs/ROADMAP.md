@@ -2,6 +2,10 @@
 
 ## Brief 93, Private Residence 1
 
+Items 60–61 cover the third residence detail pass and removal of apartment
+pickups. [Brief 88 item 15](prompts/88-hud.md) keeps a fixed margin between
+visible controls on the right side of the HUD.
+
 [Brief 93](prompts/93-residence-detail.md) is installed in MOONLIGHT Edit.
 Four galleries and a continuous 4 m route connect the five suites, east
 winter garden, library, spa, dining and screened entertainment rooms.
