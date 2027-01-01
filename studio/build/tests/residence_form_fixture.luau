@@ -12,6 +12,8 @@ export type Operation = { stock: BasePart, others: { BasePart }, subtract: boole
 local function solid(cf: CFrame, size: Vector3)
 	local result = Mock.new("UnionOperation")
 	result.CFrame, result.Size = cf, size
+	-- Raw operation bounds only. Later CFrame and Size assignments do not move these mock extents.
+	result.ExtentsCFrame, result.ExtentsSize = cf, size
 	result.Clone = function()
 		return solid(result.CFrame, result.Size)
 	end

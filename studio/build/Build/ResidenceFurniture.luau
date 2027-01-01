@@ -45,8 +45,221 @@ local FRONT_RADIUS: { [string]: number } = table.freeze({
 	Veneer = 0.032,
 	Pull = 0.012,
 })
+local TREE = table.freeze({
+	pot = "Pot",
+	moss = "Moss",
+	trunk = "Trunk",
+	leader = "Leader",
+	branch = "Branch",
+	leaf = "Leaf",
+})
+local BUD_DROP = 0.25 -- leader tip below the highest leaf, in pot radii
+local GOLDEN_ANGLE = 137.5 -- degrees between successive shoots
+
+-- A compound cut's pivot need not be at the centre of its bounds. Measure
+-- both the joint and the pivot in the raw cut's extent axes before resizing.
+export type Spray = { shape: UnionOperation, joint: Vector3, pivot: Vector3, scale: Vector3 }
+local function measure(shape: UnionOperation, joint: Vector3): Spray
+	local box, size = shape.ExtentsCFrame, shape.ExtentsSize
+	local function fraction(v: Vector3): Vector3
+		return Vector3.new(v.X / size.X, v.Y / size.Y, v.Z / size.Z)
+	end
+	local right = (box.RightVector - shape.CFrame.RightVector).Magnitude
+	local up = (box.UpVector - shape.CFrame.UpVector).Magnitude
+	assert(math.max(right, up) < D.JOINT_TOL, "Planter spray axes")
+	return table.freeze({
+		shape = shape,
+		joint = fraction(box:PointToObjectSpace(joint)),
+		pivot = fraction(box:PointToObjectSpace(shape.Position)),
+		scale = fraction(shape.Size),
+	})
+end
+
+local function scaled(fraction: Vector3, size: Vector3): Vector3
+	return Vector3.new(fraction.X * size.X, fraction.Y * size.Y, fraction.Z * size.Z)
+end
+
+local function mount(part: UnionOperation, spray: Spray, joint: CFrame, size: Vector3)
+	part.Size = scaled(spray.scale, size)
+	part.CFrame = joint * CFrame.new(scaled(spray.pivot - spray.joint, size))
+end
+
+-- A single hollow die makes both tapering sides and the arched upper surface.
+-- The concentric bore hollows the underside. Cut at a generous working scale
+-- so the narrow ends retain thickness even on a small specimen.
+local function blade(): Spray
+	local half = 10 -- half chord in working studs
+	local round = 1.35 * half
+	local wall = half * 0.075
+	local span = 2 * (round + half) + half / 2 -- enclose even the opposite corner of the sheet after offsetting
+	local function blank(x: number, y: number, z: number): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CFrame = CFrame.new()
+		p.Size = Vector3.new(x, y, z)
+		return p
+	end
+	local function drill(radius: number): Part
+		local bore = blank(span * 1.2, 2 * radius, 2 * radius)
+		bore.Shape = Enum.PartType.Cylinder
+		return bore
+	end
+	local jig = Instance.new("Folder")
+	local block = blank(span, span, span)
+	local die = Form.combine(jig, TREE.leaf, { block }, { drill(round) }, P.Foliage, DECOR)
+	local tools: { BasePart } = {}
+	for _, side in BOTH do
+		local edge = die:Clone()
+		edge.CFrame = CFrame.new(0, 0, side * (round - half / 2)) * CFrame.Angles(0, 0, math.pi / 2)
+		table.insert(tools, edge)
+	end
+	local bore = drill(round - wall)
+	die.CFrame = CFrame.new(0, -round, 0) * CFrame.Angles(0, math.pi / 2, 0)
+	bore.CFrame = die.CFrame
+	table.insert(tools, die)
+	table.insert(tools, bore)
+	local sheet = blank(2 * half, 2 * half, 2 * half)
+	local cut = Form.combine(jig, TREE.leaf, { sheet }, tools, P.Foliage, DECOR)
+	assert(cut:IsA("UnionOperation"), "Planter blade")
+	cut.Parent = nil
+	jig:Destroy()
+	-- Sink the petiole through the middle of the arched skin, just inside its end.
+	local x = -0.98 * half
+	local y = math.sqrt((round - wall / 2) ^ 2 - x ^ 2) - round
+	return measure(cut, Vector3.new(x, y, 0))
+end
+
+-- A central blade and two shorter, drooping side blades meet at the
+-- petiole. Keep that common point in the finished union's own size units
+-- so the joint stays on the stem as a spray changes aspect and roll.
+local function trifoliate(): Spray
+	local centre = blade()
+	local parts: { BasePart } = {}
+	local unit = centre.shape.ExtentsSize.X
+	local function add(p: UnionOperation, turn: CFrame, length: number)
+		mount(p, centre, turn, Vector3.new(1, 0.17, 0.5) * (length * unit))
+		table.insert(parts, p)
+	end
+	add(centre.shape, CFrame.new(), 1)
+	for _, side in BOTH do
+		local angle = CFrame.Angles(0, math.rad(side * 38), 0)
+		add(
+			centre.shape:Clone(),
+			angle * CFrame.Angles(math.rad(side * 13), 0, math.rad(-12 + side * 3)),
+			0.82 + side * 0.04
+		)
+	end
+	local jig = Instance.new("Folder")
+	local shape = Form.combine(jig, TREE.leaf, parts, {}, P.Foliage, DECOR)
+	assert(shape:IsA("UnionOperation"), "Planter spray")
+	shape.Parent = nil
+	jig:Destroy()
+	return measure(shape, Vector3.new())
+end
+
+-- Intersect each corner ray with the pot's upright cylinder and the upper
+-- and lower limits of the crown. This bounds the whole blade before placement,
+-- including its roll and camber, even on a branch near the rim.
+local function reach(root: Vector3, turn: CFrame, size: Vector3, offset: Vector3, radius: number, top: number): number
+	local room = radius ^ 2 - root.X ^ 2 - root.Z ^ 2
+	assert(room > 0 and root.Y > 0 and root.Y < top, "Planter branch outside crown")
+	local limit = math.huge
+	for _, i in BOTH do
+		for _, j in BOTH do
+			for _, k in BOTH do
+				local d = turn * (offset + Vector3.new(i * size.X, j * size.Y, k * size.Z) / 2)
+				local a = d.X ^ 2 + d.Z ^ 2
+				local b = root.X * d.X + root.Z * d.Z
+				if a > 0 then
+					limit = math.min(limit, (math.sqrt(b * b + a * room) - b) / a)
+				end
+				if d.Y > 0 then
+					limit = math.min(limit, (top - root.Y) / d.Y)
+				elseif d.Y < 0 then
+					limit = math.min(limit, -root.Y / d.Y)
+				end
+			end
+		end
+	end
+	return limit
+end
+
+local function stockPart(plant: Model, name: string): Part
+	local p = plant:FindFirstChild(name)
+	assert(p and p:IsA("Part") and p.Shape == Enum.PartType.Cylinder, "Planter missing " .. name)
+	return p
+end
+
+-- Read the actual stock in the moss plane, in studs. Midpoints recover
+-- the two ends of each tube without assuming a bearing or a floor level.
+local function framework(plant: Model)
+	local moss = stockPart(plant, TREE.moss)
+	local plane = moss.CFrame * CFrame.new(moss.Size.X / 2, 0, 0) * CFrame.Angles(0, 0, -math.pi / 2)
+	local radius = stockPart(plant, TREE.pot).Size.Z / 2
+	local fork = plane:PointToObjectSpace(stockPart(plant, TREE.trunk).Position) * 2
+	local bud = plane:PointToObjectSpace(stockPart(plant, TREE.leader).Position) * 2 - fork
+	local branches: { Vector3 } = {}
+	for _, p in plant:GetChildren() do
+		if p.Name == TREE.branch then
+			assert(p:IsA("Part") and p.Shape == Enum.PartType.Cylinder, "Planter branch")
+			table.insert(branches, plane:PointToObjectSpace(p.Position))
+		end
+	end
+	assert(#branches == D.PLANTER_TREE_STEMS, "Planter branch count")
+	table.sort(branches, function(a, b)
+		return a.Y < b.Y
+	end)
+	return plane, radius, fork, bud, branches
+end
+
+-- Append just the leaves to detached stock. For a series of planters, pass
+-- back the returned spray to stamp every crown from the same carving.
+local function canopy(destination: Instance, plant: Model, source: Spray?): Spray
+	assert(not destination:IsDescendantOf(game), "Planter canopy requires a detached destination")
+	local plane, radius, fork, bud, branches = framework(plant)
+	local top = bud.Y + radius * BUD_DROP
+	local axis = math.atan2(-fork.Z, fork.X)
+	local phase = axis * 3 + bud.Y / radius
+	local mould = source or trifoliate()
+	local first = source == nil
+	local function spray(start: Vector3, tip: Vector3, turn: number, count: number, lift: number)
+		for i = 1, count do
+			local t = (i - 1) / (count - 1)
+			local root = tip + (start - tip) * t
+			local bearing = turn + math.rad((i - 1) * GOLDEN_ANGLE)
+			local wave = phase + bearing
+			local yaw = bearing + math.sin(wave) * 0.23
+			local pitch = math.rad(lift - 51 * t + 9 * math.cos(2 * wave))
+			local roll = math.rad(22 * math.sin(3 * wave))
+			local pose = CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, pitch) * CFrame.Angles(roll, 0, 0)
+			local size = Vector3.new(1, 0.41 + math.sin(wave) * 0.08, 1.28 + math.cos(wave) * 0.17)
+			local offset = scaled(mould.joint, size) * -1
+			local span = reach(root, pose, size, offset, radius, top)
+			local length = math.min(0.985 * span, radius * (0.98 + 0.16 * math.sin(2 * wave)))
+			local leaf = if first then mould.shape else mould.shape:Clone()
+			first = false
+			leaf.Name = TREE.leaf
+			leaf.UsePartColor = true
+			mount(leaf, mould, plane * CFrame.new(root) * pose, size * length)
+			local finish = if i == 1 then P.Greens elseif i % 3 == 0 then P.Foliage else P.Lawn
+			N.Kit.finish(leaf, finish, DECOR)
+			leaf.Parent = destination
+		end
+	end
+	local rise = (bud - fork) / (#branches + 1)
+	for i, centre in branches do
+		local base = fork + rise * (i - 1)
+		local tip = centre * 2 - base
+		local turn = math.atan2(-tip.Z, tip.X)
+		spray(base + (tip - base) * 0.48, tip, turn, 3, 28)
+		spray(base, base + rise * 0.72, turn + math.pi, 2, 13)
+	end
+	spray(bud - rise, bud, axis, 5, 17)
+	return mould
+end
+
 local function collection(fitted: boolean)
-	local F = {}
+	local F = { canopy = canopy }
 
 	function F.offset(u: number, v: number, yaw: number, du: number, dv: number): (number, number)
 		local c, s = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
@@ -380,46 +593,25 @@ local function collection(fitted: boolean)
 			local width = 2 * radius
 			local mouth = pot - rim
 			N.cylinder(model, "Foot", u, v, 0, rim, radius * 0.82, P.Fin)
-			N.cylinder(model, "Pot", u, v, rim, mouth, radius, P.Stone)
+			N.cylinder(model, TREE.pot, u, v, rim, mouth, radius, P.Stone)
 			Form.rim(model, "Glaze", u, v, width, width, mouth, pot, yaw, radius, rim, P.Celadon)
 			Form.rim(model, "Lip", u, v, width, width, pot, soil, yaw, radius, rim, P.Brass)
-			N.cylinder(model, "Moss", u, v, mouth, pot, radius - rim, P.Lawn, DECOR)
-			-- An open fan of arching, paired leaves. Every twig terminates
-			-- inside the crown while the outside leaves stay over the pot.
+			N.cylinder(model, TREE.moss, u, v, mouth, pot, radius - rim, P.Lawn, DECOR)
 			local kink = pot + 0.35 * (height - pot)
 			local axe = yaw + math.floor(u * 17 + v * 23) % 360
 			local a, b = F.offset(u, v, axe, radius * 0.12, 0)
-			local bud = height - radius * 0.25
-			N.tube(model, "Trunk", u, v, pot, a, b, kink, rim * 0.62, P.Bark, DECOR)
-			N.tube(model, "Leader", a, b, kink, u, v, bud, rim * 0.48, P.Bark, DECOR)
-			local function spray(x: number, y: number, z: number, angle: number)
-				for j = -2, 2 do
-					local turn = angle + j * 54
-					local c, e = F.offset(x, y, turn, radius * 0.19, 0)
-					local pitch = math.rad(8 + 13 * math.abs(j))
-					local cf = N.cf(c, e, z + math.sin(pitch) * radius * 0.19, turn) * CFrame.Angles(0, 0, pitch)
-					Form.place(
-						model,
-						"Leaf",
-						cf,
-						0.46 * radius,
-						0.19 * radius,
-						0.035 * radius,
-						0.095 * radius,
-						if j == 0 then P.Lawn else P.Foliage,
-						DECOR
-					)
-				end
-			end
+			local bud = height - radius * BUD_DROP
+			N.tube(model, TREE.trunk, u, v, pot, a, b, kink, rim * 0.62, P.Bark, DECOR)
+			N.tube(model, TREE.leader, a, b, kink, u, v, bud, rim * 0.48, P.Bark, DECOR)
 			local stems = D.PLANTER_TREE_STEMS
 			for i = 1, stems do
-				local turn = axe + i * 137.5
+				local turn = axe + i * GOLDEN_ANGLE
 				local tip = kink + (bud - kink) * i / (stems + 1)
 				local c, e = F.offset(u, v, turn, radius * (if i % 2 == 0 then 0.38 else 0.54), 0)
 				local fraction = (i - 1) / (stems + 1)
 				N.tube(
 					model,
-					"Branch",
+					TREE.branch,
 					a + (u - a) * fraction,
 					b + (v - b) * fraction,
 					kink + (bud - kink) * fraction,
@@ -430,9 +622,8 @@ local function collection(fitted: boolean)
 					P.Bark,
 					DECOR
 				)
-				spray(c, e, tip, turn)
 			end
-			spray(u, v, bud, axe)
+			canopy(model, model, nil)
 			return model
 		end
 		N.cylinder(model, "Foot", u, v, 0, rim, radius - rim, P.Fin)
