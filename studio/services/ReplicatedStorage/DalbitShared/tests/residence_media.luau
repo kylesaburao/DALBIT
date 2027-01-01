@@ -18,8 +18,10 @@ assert(fov ~= nil and math.round(fov) == 90 and x == 0.25 and y == 0.25, "off-ax
 assert(w == 1.5 and h == 1.5 and x + w / 2 == 1 and y + h / 2 == 1, "aperture crop")
 assert(Rules.projection(4, 6, 0, 0, -3) == nil, "behind the glass")
 assert(Rules.projection(4, 6, 0, 0, 0) == nil, "eye on the glass")
-assert(Rules.projection(4, 6, 0, 0, 1) == nil, "unrepresentable FOV")
-assert(Rules.projection(4, 6, 5, 0, 8) == nil, "extreme oblique overscan")
+local close, _, _, _, _, eye = Rules.projection(4, 6, 0, 0, 1)
+assert(close ~= nil and eye > 1 and math.round(eye * math.tan(math.rad(close / 2))) == 3, "near aperture")
+local side, centre, _, width, _, range = Rules.projection(4, 6, 5, 0, 8)
+assert(side ~= nil and range == 8 and centre + width / 2 == 1, "oblique eye still covers the glass")
 for i = -1, 1 do
 	local px, py, pz = Rules.reflect(i, 2, -3)
 	assert(px == i and py == 2 and pz == 3, "moving hand behind the glass")

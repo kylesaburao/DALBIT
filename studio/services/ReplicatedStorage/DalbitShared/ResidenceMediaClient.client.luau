@@ -19,7 +19,7 @@ local audio = Audio.new(owner)
 local ambience = Ambience.new(owner, TweenInfo.new(Kit.Sound.Rooms.interval, Enum.EasingStyle.Linear))
 local residence: Instance? = nil
 local screens = Displays.new(owner)
-local glass = Mirror.new(owner)
+local glass = Mirror.new(owner, player)
 local timer: thread? = nil
 local count = 0
 

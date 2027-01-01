@@ -59,27 +59,30 @@ function Rules.spill(inner: number, outer: number?, distance: number, reach: num
 	return transmission * math.clamp(1 - distance / reach, 0, 1)
 end
 
--- Coordinates in the mirror's front frame. Viewing a vertical mirror through
--- the glass centre needs an off-axis crop. Use a larger, centred frustum and
--- show only the physical aperture. Keep the implied camera within Roblox's
--- vertical FOV range and bound the overscan at oblique angles.
+-- The lens looks straight through the front face. Shift its optical centre
+-- to the eye's projection on the pane and crop to the physical aperture.
+-- When very close, back up only enough to fit Roblox's widest vertical
+-- lens. The crop and the reflected scene must use that same virtual eye.
+local MAX_FOV = 120
+local MAX_SLOPE = math.tan(math.rad(MAX_FOV / 2))
 function Rules.projection(
 	width: number,
 	height: number,
 	x: number,
 	y: number,
 	depth: number
-): (number?, number, number, number, number)
-	local halfHeight = height / 2 + math.abs(y)
-	if depth <= 0 or math.abs(x) > width or math.abs(y) > height then
-		return nil, 0, 0, 0, 0
+): (number?, number, number, number, number, number)
+	if depth <= 0 then
+		return nil, 0, 0, 0, 0, 0
 	end
-	local fov = math.deg(2 * math.atan(halfHeight / depth))
-	if fov > 120 or fov < 1 then
-		return nil, 0, 0, 0, 0
+	local halfHeight = height / 2 + math.abs(y)
+	local distance = math.max(depth, halfHeight / MAX_SLOPE)
+	local fov = math.deg(2 * math.atan(halfHeight / distance))
+	if fov < 1 then -- below Roblox's narrowest lens
+		return nil, 0, 0, 0, 0, 0
 	end
 	-- SurfaceGui Front's screen-right is local -X and down is -Y.
-	return fov, 0.5 - x / width, 0.5 - y / height, 1 + 2 * math.abs(x) / width, 2 * halfHeight / height
+	return fov, 0.5 - x / width, 0.5 - y / height, 1 + 2 * math.abs(x) / width, 2 * halfHeight / height, distance
 end
 
 -- Reflect a point or a direction through the local glass plane.

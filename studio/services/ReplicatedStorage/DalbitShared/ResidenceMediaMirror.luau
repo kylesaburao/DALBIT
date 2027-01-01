@@ -1,10 +1,11 @@
 --!strict
--- One nearby, unobstructed vanity or dressing glass per client. A reflected
+-- One nearby, unobstructed vanity or full-length glass per client. A reflected
 -- camera crop shows the local avatar and a bounded sample of actual fittings
 -- visible from the dry side. Never clone a whole room, character or other
 -- player's avatar. The viewport, render connection and replicas die together.
 local RunService = game:GetService("RunService")
 local Fusion = require("../Packages/Fusion")
+local Roblox = require("../DalbitPlayer/PlayerNames").Roblox
 local Kit = require("./Kit")
 local Names = require("./Residence93Names")
 local Rules = require("./ResidenceMediaRules")
@@ -13,10 +14,11 @@ local SayOnce = require("./SayOnce")
 
 local RANGE = 2 * Kit.Plan.AVATAR_H -- within two body lengths of the glass
 local DEPTH = RANGE
+local GRID = 3 -- sample the centre of each third of the pane in both directions
 local FRONT = Enum.NormalId.Front
 local PIXELS = 72 -- mirror pixels per stud, before the off-axis crop
+local MAX_SCALE = 3 -- bound each render axis to a pane and one pane of overscan per side
 local HEAD = Kit.Food.Hand.Head
-local HUMANOID = "Humanoid"
 local NAME = table.freeze({ GUI = "Reflection", Body = "Dressing", Room = "Room" })
 local Mirror = {}
 
@@ -41,8 +43,8 @@ local function pose(frame: CFrame, source: CFrame): CFrame
 	return CFrame.fromMatrix(reflect(cf.Position), -reflect(cf.RightVector), reflect(cf.UpVector))
 end
 
-local function exposed(g: Glass, point: Vector3): boolean
-	local toward = g.frame.Position - point
+local function exposed(g: Glass, point: Vector3, target: Vector3): boolean
+	local toward = target - point
 	if toward:Dot(g.frame.LookVector) >= 0 then
 		return false
 	end
@@ -50,18 +52,41 @@ local function exposed(g: Glass, point: Vector3): boolean
 	return hit == nil or hit.Instance == g.part
 end
 
+-- At close range the camera can see just the upper portion of a tall
+-- mirror. Try the point nearest the player's aim if the centre is out of
+-- view. Both the head and the camera must see the same point on the pane.
+local function visiblePoint(g: Glass, camera: Camera, eye: Vector3): Vector3?
+	local _, onScreen = camera:WorldToViewportPoint(g.frame.Position)
+	if onScreen then
+		return g.frame.Position
+	end
+	local direction = g.frame:VectorToObjectSpace(camera.CFrame.LookVector)
+	if direction.Z <= 0 then
+		return nil
+	end
+	local at = eye - direction * (eye.Z / direction.Z)
+	local half = g.part.Size / 2
+	local point = g.frame * Vector3.new(math.clamp(at.X, -half.X, half.X), math.clamp(at.Y, -half.Y, half.Y), 0)
+	local _, visible = camera:WorldToViewportPoint(point)
+	return if visible then point else nil
+end
+
 local function candidate(g: Glass, head: Vector3, camera: Camera): number?
 	local dist = (head - g.frame.Position).Magnitude
 	if dist > RANGE then
 		return nil
 	end
-	local _, onScreen = camera:WorldToViewportPoint(g.frame.Position)
 	local eye = g.frame:PointToObjectSpace(camera.CFrame.Position)
 	local size = g.part.Size
-	if not onScreen or Rules.projection(size.X, size.Y, eye.X, eye.Y, -eye.Z) == nil then
+	if Rules.projection(size.X, size.Y, eye.X, eye.Y, -eye.Z) == nil then
 		return nil
 	end
-	return if exposed(g, head) and exposed(g, camera.CFrame.Position) then dist else nil
+	local target = visiblePoint(g, camera, eye)
+	return if target ~= nil
+			and exposed(g, head, target)
+			and exposed(g, camera.CFrame.Position, target)
+		then dist
+		else nil
 end
 
 -- Keep the actual CSG surface. Strip interaction state while still
@@ -92,18 +117,57 @@ local function inFront(g: Glass, part: BasePart): boolean
 	return (part.Position - g.frame.Position):Dot(g.frame.LookVector) > 0
 end
 
--- Only anchored, opaque residence parts in front of the dry face can be
--- scenery. A wall or return between the mirror and the fitting excludes it.
-local function sample(g: Glass, parent: Instance): Scenery
+local function eligible(g: Glass, part: BasePart): boolean
+	return part ~= g.part and part.Anchored and part.Transparency == 0 and inFront(g, part)
+end
+
+-- Trace the reflected view first. A capped broad-phase query can fill up
+-- with the vanity's small fittings before reaching the wall behind the
+-- viewer. Only the first surface hit by each dry-side ray can contribute.
+local function throughPane(g: Glass, eye: Vector3, add: (BasePart) -> ())
+	local virtual = g.frame * reflect(eye)
+	local size = g.part.Size
+	local offset = g.frame.LookVector * Kit.Detail.JOINT_TOL
+	for i = 1, GRID do
+		for j = 1, GRID do
+			local x = ((i - 0.5) / GRID - 0.5) * size.X
+			local y = ((j - 0.5) / GRID - 0.5) * size.Y
+			local point = g.frame * Vector3.new(x, y, 0)
+			local hit = workspace:Raycast(point + offset, (point - virtual).Unit * DEPTH, g.rays)
+			if hit ~= nil and eligible(g, hit.Instance) then
+				add(hit.Instance)
+			end
+		end
+	end
+end
+
+-- Fill the remaining places with nearby visible fittings for parallax.
+local function sample(g: Glass, parent: Instance, eye: Vector3): Scenery
+	local copies: Scenery = {}
+	local count = 0
+	local function add(part: BasePart)
+		if copies[part] ~= nil or count >= Rules.RoomParts then
+			return
+		end
+		local proxy = fitting(part)
+		if proxy == nil then
+			return
+		end
+		local source = part.CFrame
+		proxy.Anchored = true
+		proxy.CFrame = pose(g.frame, source)
+		proxy.Parent = parent
+		copies[part] = { proxy = proxy, source = source }
+		count += 1
+	end
+	throughPane(g, eye, add)
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
 	overlap.FilterDescendantsInstances = { g.root }
-	overlap.MaxParts = Rules.RoomParts * 4 -- leave room for hidden and edge-on fittings
+	overlap.MaxParts = Rules.RoomParts * 4 - GRID * GRID -- one shared ray budget, including hidden fittings
 	local centre = g.frame * CFrame.new(0, 0, -DEPTH / 2)
 	local nearby = workspace:GetPartBoundsInBox(centre, Vector3.new(2 * DEPTH, DEPTH, DEPTH), overlap)
 	local origin = g.frame.Position + g.frame.LookVector * g.part.Size.Z
-	local copies: Scenery = {}
-	local count = 0
 	-- Prefer the room envelope and larger furniture before the small fittings.
 	table.sort(nearby, function(a, b)
 		return a.Size.Magnitude > b.Size.Magnitude
@@ -112,7 +176,7 @@ local function sample(g: Glass, parent: Instance): Scenery
 		if count >= Rules.RoomParts then
 			break
 		end
-		if part == g.part or not part.Anchored or part.Transparency > 0 or not inFront(g, part) then
+		if copies[part] ~= nil or not eligible(g, part) then
 			continue
 		end
 		-- Query the centre of a union directly. Its collision hull need
@@ -126,16 +190,7 @@ local function sample(g: Glass, parent: Instance): Scenery
 		if hit ~= nil and hit.Instance ~= part then
 			continue
 		end
-		local proxy = fitting(part)
-		if proxy == nil then
-			continue
-		end
-		local source = part.CFrame
-		proxy.Anchored = true
-		proxy.CFrame = pose(g.frame, source)
-		proxy.Parent = parent
-		copies[part] = { proxy = proxy, source = source }
-		count += 1
+		add(part)
 	end
 	return copies
 end
@@ -173,6 +228,9 @@ local function replica(part: BasePart): BasePart
 	end
 	for _, child in proxy:GetChildren() do
 		if child:IsA("DataModelMesh") or child:IsA("Decal") or child:IsA("SurfaceAppearance") then
+			if child:IsA("Decal") then
+				child.LocalTransparencyModifier = 0
+			end
 			child:ClearAllChildren()
 		else
 			child:Destroy()
@@ -198,7 +256,7 @@ local function dressed(avatar: Model, frame: CFrame, parent: Instance): Copies
 		end
 	end
 	-- Body before accessories, even when the accessory array fills the budget.
-	local human = avatar:FindFirstChildOfClass(HUMANOID) :: Humanoid?
+	local human = avatar:FindFirstChildOfClass(Roblox.Humanoid) :: Humanoid?
 	if human ~= nil then
 		local poseRig = Instance.new("Humanoid")
 		poseRig.RigType = human.RigType
@@ -230,20 +288,21 @@ local function dressed(avatar: Model, frame: CFrame, parent: Instance): Copies
 	return copies
 end
 
-local function lens(g: Glass, camera: Camera, view: ViewportFrame, eye: Vector3): boolean
+local function lens(g: Glass, gui: SurfaceGui, camera: Camera, view: ViewportFrame, eye: Vector3): boolean
 	local size = g.part.Size
-	local fov, x, y, width, height = Rules.projection(size.X, size.Y, eye.X, eye.Y, -eye.Z)
+	local fov, x, y, width, height, depth = Rules.projection(size.X, size.Y, eye.X, eye.Y, -eye.Z)
 	if fov == nil then
 		return false
 	end
 	camera.FieldOfView = fov
-	camera.CFrame = CFrame.fromMatrix(eye, -Vector3.xAxis, Vector3.yAxis)
+	camera.CFrame = CFrame.fromMatrix(Vector3.new(eye.X, eye.Y, -depth), -Vector3.xAxis, Vector3.yAxis)
+	gui.PixelsPerStud = PIXELS * math.min(1, MAX_SCALE / math.max(width, height))
 	view.Size = UDim2.fromScale(width, height)
 	view.Position = UDim2.fromScale(x, y)
 	return true
 end
 
-local function mount(g: Glass, avatar: Model): Scene
+local function mount(g: Glass, avatar: Model, host: PlayerGui, currentCamera: Camera): Scene
 	local scope = Scope.new()
 	local life = Fusion.scoped(Fusion)
 	scope:add(function()
@@ -258,12 +317,13 @@ local function mount(g: Glass, avatar: Model): Scene
 		AlwaysOnTop = false,
 		ClipsDescendants = true,
 		LightInfluence = 0,
-		Parent = g.part,
+		ResetOnSpawn = false,
+		Enabled = false,
+		Parent = host,
 	}) :: SurfaceGui
 	local camera = life:New("Camera")({}) :: Camera
 	local view = life:New("ViewportFrame")({
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		CurrentCamera = camera,
 		BackgroundColor3 = g.part.Color,
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
@@ -273,8 +333,11 @@ local function mount(g: Glass, avatar: Model): Scene
 		Parent = gui,
 	}) :: ViewportFrame
 	camera.Parent = view
+	view.CurrentCamera = camera
+	local eye = g.frame:PointToObjectSpace(currentCamera.CFrame.Position)
+	gui.Enabled = lens(g, gui, camera, view, eye)
 	local world = life:New("WorldModel")({ Name = NAME.Room, Parent = view }) :: WorldModel
-	local scenery = sample(g, world)
+	local scenery = sample(g, world, camera.CFrame.Position)
 	local copies = dressed(avatar, g.frame, world)
 	scope:add(RunService.RenderStepped:Connect(function()
 		local current = workspace.CurrentCamera
@@ -282,7 +345,11 @@ local function mount(g: Glass, avatar: Model): Scene
 			gui.Enabled = false
 			return
 		end
-		gui.Enabled = lens(g, camera, view, g.frame:PointToObjectSpace(current.CFrame.Position))
+		local nextEye = g.frame:PointToObjectSpace(current.CFrame.Position)
+		if not gui.Enabled or eye ~= nextEye then
+			eye = nextEye
+			gui.Enabled = lens(g, gui, camera, view, eye)
+		end
 		if gui.Enabled then
 			for part, proxy in copies do
 				proxy.CFrame = pose(g.frame, part.CFrame)
@@ -293,7 +360,7 @@ local function mount(g: Glass, avatar: Model): Scene
 	return { glass = g, avatar = avatar, scope = scope }
 end
 
-function Mirror.new(owner: Scope.Scope): Controller
+function Mirror.new(owner: Scope.Scope, player: Player): Controller
 	local mirrors: { [BasePart]: Glass } = {}
 	local scene: Scene? = nil
 	local say = SayOnce.new(warn)
@@ -340,7 +407,12 @@ function Mirror.new(owner: Scope.Scope): Controller
 			clear()
 		end
 		if scene == nil and chosen ~= nil then
-			local mounted = mount(chosen, avatar)
+			local host = player:FindFirstChildOfClass(Roblox.PlayerGui) :: PlayerGui?
+			if host == nil then
+				say(Roblox.PlayerGui, "ResidenceMediaMirror: awaiting PlayerGui for the visible mirror")
+				return
+			end
+			local mounted = mount(chosen, avatar, host, camera)
 			scene = mounted
 			mounted.scope:add(avatar.ChildAdded:Connect(clear))
 			mounted.scope:add(avatar.ChildRemoved:Connect(clear))
