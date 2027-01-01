@@ -63,7 +63,8 @@ end
 
 local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 	local animation = Scope.new()
-	local pad = Pose.pad(seat:GetAttribute(A.Kind), seat:GetAttribute(A.LongPad))
+	local seatKind = seat:GetAttribute(A.Kind)
+	local pad = Pose.pad(seatKind, seat:GetAttribute(A.LongPad))
 	local bones: Bones = {}
 	local links: Support.Links = {}
 	local displayed: Support.Frames = {}
@@ -135,7 +136,7 @@ local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 			changed = false
 			local lean = seat:GetAttribute(A.Lean)
 			local thickness = links.Root.size.Z
-			posture = Pose.targets(kind, if type(lean) == "number" then lean else 0, thickness, pad)
+			posture = Pose.targets(kind, if type(lean) == "number" then lean else 0, thickness, pad, seatKind)
 			started = now
 			initial = weight
 			local short = pad == nil and posture ~= nil and not posture.flat and weight == 1
@@ -143,7 +144,7 @@ local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 			-- Enter a long pad with supported legs even when its first action
 			-- is Lie. All subsequent changes start at the last rendered frame.
 			if pad ~= nil and next(displayed) == nil then
-				local seated = assert(Pose.targets(N.Pose.Sit, 0, thickness, pad))
+				local seated = assert(Pose.targets(N.Pose.Sit, 0, thickness, pad, seatKind))
 				Support.target(links, relative, top, seated, live, from)
 			else
 				from = table.clone(displayed)

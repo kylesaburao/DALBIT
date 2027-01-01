@@ -1,10 +1,11 @@
 --!strict
 -- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_support.luau \
---     studio/services/ReplicatedStorage/DalbitShared/Residence93Support.luau
+--     studio/services/ReplicatedStorage/DalbitShared/Residence93Support.luau kit
 -- Sample the actual seat-space solve at different scales and weld heights.
 -- The stand-in interpolates pitch alone for the unpaired (sagittal) poses.
-local source = ...
+local source, kitSource = ...
 local Mock = require("../../context/tests/seoul_mock")
+local scaleM = Mock.kit(kitSource).DataCentre.MetresPerStud
 local Pose = require("../../services/ReplicatedStorage/DalbitShared/Residence93Pose")
 local P = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names").Pose
 local prelude = [[
@@ -115,6 +116,48 @@ local function sample(scale: number, segmented: boolean, kind: string)
 	assert(finish.Root == live.Root, "returns to current Animator pose")
 end
 
+-- Measured in the occupied seat frame. The cinema arm pad and gym bar
+-- are separate parts with no public offset in the runtime seat contract.
+local ARMREST = TOP + 0.211 / scaleM
+local BAR = size(0, TOP + 0.938 / scaleM, 0.98 / scaleM)
+local BAR_RADIUS = 0.038 / scaleM
+local function clearance(links: { [string]: any }, pose: any, relative: any, kind: string)
+	local function child(parent: any, key: string)
+		local link = links[key]
+		return if link == nil then parent else parent * link.base * pose[key] * link.tip:Inverse()
+	end
+	local chest = child(child(relative, "Root"), "Waist")
+	local function obstacle(frame: any, key: string)
+		local half = links[key].size / 2
+		if kind == P.Lie then
+			local d = frame:PointToObjectSpace(BAR)
+			local y, z = math.max(0, math.abs(d.Y) - half.Y), math.max(0, math.abs(d.Z) - half.Z)
+			assert(y * y + z * z > BAR_RADIUS * BAR_RADIUS, `{key} at press bar`)
+		elseif kind == P.Recline then
+			local h = math.abs(frame.UpVector.Y) * half.Y + math.abs(frame.LookVector.Y) * half.Z
+			assert(frame.Position.Y - h >= ARMREST, `{key} at cinema armrest`)
+		end
+	end
+	if kind == P.Lie then
+		obstacle(child(chest, "Neck"), "Neck")
+	end
+	for _, side in { "Left", "Right" } do
+		local upper = child(chest, side .. "Shoulder")
+		local forearm = child(upper, side .. "Elbow")
+		local hand = child(forearm, side .. "Wrist")
+		obstacle(upper, side .. "Shoulder")
+		local palm = upper * size(0, -links[side .. "Shoulder"].size.Y / 2, 0)
+		if links[side .. "Wrist"] ~= nil then
+			obstacle(forearm, side .. "Elbow")
+			obstacle(hand, side .. "Wrist")
+			palm = hand.Position
+		end
+		if kind == P.Sleep or kind == P.Lie then
+			assert(palm.Y <= TOP + links.Root.size.Z, `{kind} {side} hand raised above the body`)
+		end
+	end
+end
+
 -- The Animator's dangling feet are appropriate only on a short chair.
 -- Replay one full turn each way, then reverse each direction partway.
 local function sweep(scale: number, segmented: boolean, kind: string, incline: number)
@@ -122,9 +165,9 @@ local function sweep(scale: number, segmented: boolean, kind: string, incline: n
 	local live = animator(links)
 	local pad = assert(Pose.pad(kind, incline))
 	local relative = cf(0, TOP + 1.5 * scale, 0)
-	local upright = assert(Pose.targets(P.Sit, 0, scale, pad))
+	local upright = assert(Pose.targets(P.Sit, 0, scale, pad, kind))
 	local sit = Support.target(links, relative, TOP, upright, live)
-	local goal = Support.target(links, relative, TOP, assert(Pose.targets(kind, 0, scale, pad)), live)
+	local goal = Support.target(links, relative, TOP, assert(Pose.targets(kind, 0, scale, pad, kind)), live)
 	assert(sit.LeftHip ~= nil and sit.Root ~= goal.Root, "supported sit and distinct rest")
 	local function turn(first: any, last: any)
 		local interrupt
@@ -143,6 +186,7 @@ local function sweep(scale: number, segmented: boolean, kind: string, incline: n
 			-- independently. Lifting a seated body by its toes fails here.
 			near(Support.bounds(links, pose, relative, true), TOP)
 			near(Support.bounds(links, pose, relative, false), TOP)
+			clearance(links, pose, relative, kind)
 		end
 		return assert(interrupt, "sampled interrupted turn")
 	end

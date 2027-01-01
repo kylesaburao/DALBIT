@@ -102,8 +102,8 @@ function Support.target(
 		turn(name .. "Knee", -t.knee, 0, 0)
 		turn(name .. "Ankle", 0, 0, 0)
 		-- A one-piece arm has to clear the arms of the chair at its shoulder.
-		local rigid = t.pad ~= nil and not t.flat and links[name .. "Elbow"] == nil
-		turn(name .. "Shoulder", if rigid then 55 else t.arm, 0, if t.inside == side then side * t.reach else 0)
+		local arm = if links[name .. "Elbow"] == nil then t.rigidArm else t.arm
+		turn(name .. "Shoulder", arm, 0, if t.inside == side then side * t.reach else 0)
 		turn(name .. "Elbow", t.elbow, 0, 0)
 		turn(name .. "Wrist", 0, 0, 0)
 	end
