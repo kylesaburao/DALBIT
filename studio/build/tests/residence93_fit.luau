@@ -3,6 +3,7 @@
 -- The combined construction-frame fixture catches clearances lost when the
 -- separate furniture, portal, ceiling, structure and retained packages meet.
 local Plan = require("../Build/Residence93Plan")
+local Floor = require("../Build/ResidenceFloorsPlan")
 local Upper = require("../Build/Residence93StructurePlan")
 local Names = require("../Build/Residence93Names")
 local Door = require("../ResidenceDoor")
@@ -350,6 +351,32 @@ local function entrances(scene: Scene)
 		end
 	end
 	print(count, "doorways, both approaches")
+	local v = Plan.rooms.Garden.v1
+	local depth = Door.Depth * scene.N.MetresPerStud / 2
+	rect(scene, "breakfast to garden", 52, v - depth, 57, v + depth)
+	local finishes = assert(scene.fit:FindFirstChild("Finishes"))
+	local floors = assert(finishes:FindFirstChild("Floors"))
+	for _, group in { "Daily", "Garden" } do
+		local field = assert(floors:FindFirstChild(group))
+		local found = false
+		local u, station = 54.5, v + (if group == "Daily" then 1 else -1) * Plan.typical / 4
+		for _, p in field:GetDescendants() do
+			if p:IsA("BasePart") then
+				local b = measured(scene, p)
+				if point(b, u, station) <= Floor.joint and math.abs(b.hi - Floor.top) <= scene.tol then
+					found = true
+					break
+				end
+			end
+		end
+		assert(found, group .. " missing floor in open crossing")
+	end
+	local sills = assert(floors:FindFirstChild("Thresholds"))
+	for _, p in sills:GetDescendants() do
+		if p:IsA("BasePart") then
+			assert(gap(measured(scene, p), { 52, v }, { 57, v }) >= Plan.typical / 2, "orphaned breakfast sill")
+		end
+	end
 end
 
 local function stairs(scene: Scene)

@@ -182,7 +182,6 @@ local k = K.Residence
 local stops: { [string]: { number } } = {
 	DrawingEast = { 30, 0.2, k.NorthSill, k.ViewHead },
 	PrimaryEntry = { 21.5, 0.2, k.EastSill, k.EastHead },
-	BreakfastView = { 10.2, 0.08, k.EastSill, k.EastHead },
 	SalonView = { -10.2, 0.08, k.EastSill, k.EastHead },
 	Hearth = { 31.45, 0.1, k.EastSill, k.ViewHead },
 }
@@ -215,6 +214,8 @@ for _, w in Plan.walls do
 	end
 end
 assert(next(stops) == nil, "missing glazing seal")
+assert(not moving:FindFirstChild("Breakfast"), "garden sensor or moving leaves")
+assert(not walls:FindFirstChild("BreakfastView") and not walls:FindFirstChild("BreakfastTrack"), "garden returns")
 local function checkSeals()
 	local group = assert(walls:FindFirstChild("RoofJunctions"))
 	local count: { [string]: number } = {}

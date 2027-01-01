@@ -178,7 +178,11 @@ assert(used.FernStudy.leaves == 1 and used.FernStudy.side == 1 and used.FernStud
 assert(used.Piano.leaves == 0 and used.Lounge == nil and used.Records.side == -1, "bar lobby")
 assert(used.Concealed.concealed and used.Concealed.side == 1 and used.Listening.leaves == 2, "acoustic vestibule")
 assert(used.UpperReading.glazed and used.UpperReading.leaves == 2, "library enclosure")
-for _, d in { used.Spa, used.Breakfast, used.Salon, used.Dining, used.Dinner } do
+assert(used.Breakfast == nil, "garden to breakfast remains open")
+for _, w in Plan.walls do
+	assert(gapAlong(w, { 50.15, r.Garden.v1 }, { Plan.faceU, r.Garden.v1 }) > tol, w.name .. " screens breakfast")
+end
+for _, d in { used.Spa, used.Salon, used.Dining, used.Dinner } do
 	assert(d.leaves == 4 and d.side == 0, d.name .. " telescope")
 end
 print("PASS residence93 wall contacts, 6m gallery bands and threshold classes")

@@ -374,13 +374,9 @@ local function hall()
 end
 
 local function east()
-	local garden = r.Garden
-	local function threshold(id: string, station: number)
-		wall(id .. "Track", false, station, 50.15, 58.5, "Oak", { stack(id, 54.5, 5, 1.4, true) })
-		wall(id .. "View", false, station, 58.5, faceU, "Glass", nil, thin)
-	end
-	threshold("Breakfast", garden.v1)
-	threshold("Salon", garden.v0)
+	local station = r.Garden.v0
+	wall("SalonTrack", false, station, 50.15, 58.5, "Oak", { stack("Salon", 54.5, 5, 1.4, true) })
+	wall("SalonView", false, station, 58.5, faceU, "Glass", nil, thin)
 	local pantry, dining = r.Pantry, r.Dining
 	wall("Plating", false, dining.v1, dining.u0 - half, faceU, "Oak", { stack("Dining", 48, 5.4, 1.6, false) })
 	wall("DiningWest", true, dining.u0, -faceV, dining.v1 - half, "Oak", {
