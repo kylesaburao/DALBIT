@@ -433,10 +433,14 @@ local function west()
 	)
 	local glassAt = -37.2
 	wall("PoolEntrance", false, gym.v1, gym.u1, glassAt + thin / 2, "Glass", { stack("Spa", -40.6, 4, 1.15, true) })
-	wall("PoolView", true, glassAt, r.Bathhouse.v1, gym.v1 - half, "Glass", nil, thin)
+	local high = Shell.byId.W01
+	wall("PoolView", true, glassAt, high.v1, gym.v1 - half, "Glass", nil, thin)
+	wall("PoolReturn", true, glassAt, r.Bathhouse.v1, high.v1, "Glass", nil, thin, high.ceiling)
 	-- Put the full four-centimetre corner on the wet side. The coping
 	-- shoulder and the ring then both retain their clear widths.
-	wall("PoolCorner", false, r.Bathhouse.v1 - thin / 4, glassAt - thin / 2, r.Bathhouse.u1, "Glass", nil, thin / 2)
+	local corner = r.Bathhouse.v1 - thin / 4
+	wall("PoolCorner", false, corner, glassAt - thin / 2, high.u1, "Glass", nil, thin / 2, high.ceiling)
+	wall("PoolEnd", false, corner, high.u1, r.Bathhouse.u1, "Glass", nil, thin / 2)
 	wall("TrainingEast", true, gym.u1, gym.v0 + half, gym.v1 - half, "Stone")
 	wall("Shoulder", false, gym.v0 - 2, -faceU, change.u0 - half, "Stone")
 	wall("RinseWest", true, change.u0, change.v0 + half, change.v1 - half, "Stone")

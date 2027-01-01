@@ -13,6 +13,11 @@ local SOUND = table.freeze({
 	[Plan.sound.Karaoke] = Bind.Room.Karaoke,
 	[Plan.sound.Listening] = Bind.Room.Listening,
 })
+local ROOMS: { [string]: Plan.Room } = table.freeze({
+	[Bind.Room.Cinema] = Plan.rooms.Cinema,
+	[Bind.Room.Karaoke] = Plan.rooms.Karaoke,
+	[Bind.Room.Listening] = Plan.rooms.Listening,
+})
 local BOTH = table.freeze({ -1, 1 })
 local DECOR = table.freeze({ decor = true })
 local GAP = Motion.gap
@@ -140,7 +145,15 @@ local function portal(parent: Instance, w: Wall, d: Doorway)
 	end
 	if d.sound ~= nil then
 		local room = assert(SOUND[d.sound], "Residence93Doors: unbound sound door")
-		Bind.door(sensor, room)
+		local bounds = if d.concealed then Plan.rooms.Vestibule else ROOMS[room]
+		local a = sensor.CFrame:PointToObjectSpace(N.cf(bounds.u0, math.max(bounds.v0, -Plan.faceV), 0).Position)
+		local b = sensor.CFrame:PointToObjectSpace(N.cf(bounds.u1, bounds.v1, bounds.ceiling).Position)
+		Bind.door(
+			sensor,
+			room,
+			Vector3.new(math.min(a.X, b.X), a.Y, math.min(a.Z, b.Z)),
+			Vector3.new(math.max(a.X, b.X), b.Y, math.max(a.Z, b.Z))
+		)
 	end
 	m:AddTag(Door.Tag)
 	flush(parent)

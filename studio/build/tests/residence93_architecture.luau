@@ -83,6 +83,19 @@ local function check(w: Plan.Wall, d: Plan.Door, parts: { Instance })
 	assert(math.abs(sensor.Size.Z - Door.Depth) < tol, d.name .. " approach")
 	if d.sound ~= nil then
 		assert(sensor:HasTag(Names.Tag.Door) and sensor:GetAttribute(Names.Attr.Room) ~= nil, d.name .. " audio")
+		local a = sensor:GetAttribute(Names.Attr.Corner0) :: Vector3
+		local b = sensor:GetAttribute(Names.Attr.Corner1) :: Vector3
+		local room = if d.concealed
+			then Plan.rooms.Vestibule
+			elseif d.sound == Plan.sound.Cinema then Plan.rooms.Cinema
+			elseif d.sound == Plan.sound.Karaoke then Plan.rooms.Karaoke
+			else Plan.rooms.Listening
+		local south = math.max(room.v0, -Plan.faceV)
+		local centre = N.cf((room.u0 + room.u1) / 2, (south + room.v1) / 2, room.ceiling / 2)
+		assert(a.X < b.X and a.Y < b.Y and a.Z < b.Z, d.name .. " bounds order")
+		assert((sensor.CFrame * ((a + b) / 2) - centre.Position).Magnitude <= tol, d.name .. " room centre")
+		local volume = (b.X - a.X) * (b.Y - a.Y) * (b.Z - a.Z) * scale ^ 3
+		assert(math.abs(volume - (room.u1 - room.u0) * (room.v1 - south) * room.ceiling) <= tol, d.name .. " room size")
 		attenuated += 1
 	end
 	local lo, hi = Plan.recess(d)
