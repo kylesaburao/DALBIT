@@ -6,6 +6,7 @@ local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, furnitureSrc, 
 local Mock = require("../../context/tests/seoul_mock")
 local Names = require("../Build/Residence93Names")
 local Plan = require("../Build/Residence93Plan")
+local Rooms = require("../Build/ResidenceRooms")
 local Structure = require("../Build/Residence93StructurePlan")
 local Floors = require("../Build/ResidenceFloorsPlan")
 local Ground = require("../Build/Residence93FinishesPlan")
@@ -31,7 +32,7 @@ local schedule = Ceiling.make(N.Plan, line, gap)
 local layers: { [string]: number } = {}
 for _, panel in schedule.panels do
 	local stock = panel.stock
-	if stock ~= Ceiling.stock.back then
+	if stock ~= Ceiling.stock.back and stock ~= Ceiling.stock.roof then
 		assert(math.abs(panel.top - panel.bottom - line / 2) < Floors.joint, "ceiling leaf depth")
 	end
 	layers[stock] = (layers[stock] or 0) + 1
@@ -96,6 +97,32 @@ local parts, lights, locked, coves = 0, 0, 0, 0
 local bezels, baffles, endcaps = 0, 0, 0
 local circuits: { [string]: boolean } = {}
 local floor = assert(root:FindFirstChild(package.names.floor), "missing floor")
+-- A single solid panel spans both wall faces. Test the actual built
+-- support against all four outer faces and the adjacent open landing.
+local sauna = Plan.rooms.Sauna
+local half = Plan.typical / 2
+local ceiling = assert(root:FindFirstChild(package.names.ceiling))
+local roof = assert(ceiling:FindFirstChild(Ceiling.stock.roof))
+assert(
+	roof:IsA("Part")
+		and roof.CanCollide
+		and roof.CanQuery ~= false
+		and roof.Locked
+		and roof:GetAttribute(Kit.STRUCTURAL)
+)
+local function supports(u: number, v: number)
+	local p = roof.CFrame:PointToObjectSpace(N.cf(u, v, sauna.ceiling).Position)
+	local size = roof.Size / 2
+	assert(math.abs((size.Y - p.Y) * N.MetresPerStud - Rooms.wall) < Floors.joint, "roof height")
+	assert(math.abs((-size.Y - p.Y) * N.MetresPerStud - line) < Floors.joint, "interior clearance")
+	return math.abs(p.X) <= size.X + 1e-4 and math.abs(p.Z) <= size.Z + 1e-4
+end
+for _, u in { sauna.u0, (sauna.u0 + sauna.u1) / 2, sauna.u1, -30.7 } do
+	for _, v in { sauna.v0 - half, (sauna.v0 + sauna.v1) / 2, sauna.v1 + half } do
+		assert(supports(u, v) and Ceiling.height(u, v, line) == sauna.ceiling, "unsupported sauna")
+	end
+	assert(not supports(u, sauna.v1 + half + Floors.joint), "roof overhangs landing")
+end
 local stage = Mock.new("Folder")
 local replacement = package.buildSalon(stage)
 local salon = assert(floor:FindFirstChild(Ground.names.salon), "missing salon floor")
@@ -123,7 +150,9 @@ for _, child in root:GetDescendants() do
 			endcaps += 1
 		end
 		assert(
-			child.Anchored and not child.CanCollide and math.min(child.Size.X, child.Size.Y, child.Size.Z) > 0,
+			child.Anchored
+				and child.CanCollide == (child == roof)
+				and math.min(child.Size.X, child.Size.Y, child.Size.Z) >= 0.001,
 			child:GetFullName()
 		)
 		if child:IsDescendantOf(floor) then

@@ -17,6 +17,7 @@ local TRIM = K.Detail.BRASS_LINE * M
 local GAP = K.Detail.PANELLING_REVEAL * M
 local GOLDEN = math.pi * (3 - math.sqrt(5)) -- break up repeated board and stone tones
 local HARDWARE: N.Options = table.freeze({ decor = true })
+local ROOF: N.Options = table.freeze({ CanCollide = true })
 local NAME = table.freeze({
 	floor = "Floors",
 	ceiling = "Ceilings",
@@ -68,6 +69,7 @@ local FINISH: { [string]: N.Finish } = table.freeze({
 	[H.smoke] = P.Walnut,
 	[H.wet] = P.Stone,
 	[H.back] = P.Charcoal,
+	[H.roof] = P.Charcoal,
 	[H.channel] = P.Fin,
 	[H.casing] = P.Oak,
 })
@@ -230,8 +232,9 @@ local function build(parent: Instance)
 	local schedule = Overhead.make(N.Plan, LINE, GAP)
 	local m, flush = K.chunk(NAME.ceiling)
 	for _, p in schedule.panels do
-		local panel = sheet(m, p.part, p.stock, p.bottom, p.top, HARDWARE)
-		if p.stock == H.back then
+		local roof = p.stock == H.roof
+		local panel = sheet(m, p.part, p.stock, p.bottom, p.top, if roof then ROOF else HARDWARE)
+		if roof or p.stock == H.back then
 			K.structural(panel)
 		end
 	end

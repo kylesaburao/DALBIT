@@ -21,12 +21,14 @@ local STOCK = table.freeze({
 	wet = "StonePanel",
 	smoke = "SmokedOak",
 	back = "Backing",
+	roof = "SaunaRoof",
 	channel = "ShadowChannel",
 	casing = "OakCasing",
 })
 local UPPER = Structure.cuts
 local POOL = Rooms.byId.W01
-local DROP = table.freeze({ R.Cinema, R.Karaoke, R.Listening, R.Sauna, R.Hoist })
+-- The lower roof owns the shared sauna / cinema edge.
+local DROP = table.freeze({ R.Sauna, R.Cinema, R.Karaoke, R.Listening, R.Hoist })
 local PITCH = 3.6 -- removable ceiling panel
 local RADIUS = 0.16 -- recessed opal
 type Path = Cut.Path
@@ -334,9 +336,19 @@ local function contains(poly: Path, u: number, v: number): boolean
 	return true
 end
 
+-- The sauna plan stops on the front and rear wall axes. Support the
+-- outer half of each wall too, up to the face beside the landing.
+local function dropSpan(r: Rect): Rect
+	if r == R.Sauna then
+		local half = Plan.typical / 2
+		return rect(r.u0, r.v0 - half, r.u1, r.v1 + half)
+	end
+	return Ground.extend(r)
+end
+
 local function height(u: number, v: number, lining: number): number
 	for _, r in DROP do
-		local b = Ground.extend(r)
+		local b = dropSpan(r)
 		if u >= b.u0 and u <= b.u1 and v >= b.v0 and v <= b.v1 then
 			return r.ceiling
 		end
@@ -398,11 +410,11 @@ local function panels(l: Layout.Layout, lining: number, gap: number): { Panel }
 		end
 	end
 	for _, r in DROP do
-		local span = Ground.extend(r)
+		local span = dropSpan(r)
 		local stock = if r == R.Sauna then STOCK.smoke elseif r == R.Hoist then STOCK.wet else STOCK.dark
 		table.insert(out, {
 			part = Cut.parts(box(span), 0)[1],
-			stock = STOCK.back,
+			stock = if r == R.Sauna then STOCK.roof else STOCK.back,
 			bottom = r.ceiling + lining,
 			top = r.ceiling + Rooms.wall,
 		})
