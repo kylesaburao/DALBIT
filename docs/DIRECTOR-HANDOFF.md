@@ -2,54 +2,13 @@
 
 ## Private Residence 1, 1 January 2027
 
-### Apartment blackout curtains
+### Apartment controls and service routes
 
-**Pending — [Brief 93, item 117](prompts/93-residence-detail.md).** Extend blackout coverage to every exterior apartment window. From inside the room, verify the black sheer is closest to the room and the blackout curtain sits **behind it**, between the sheer and the glass. Check each opening against the sheer inventory, including narrow sidelights and both conservatory levels. Verify that the two layers operate independently.
+[Brief 93 items 117–125](prompts/93-residence-detail.md) follow the owner-confirmed publication through item 116. The window order is room → black sheer → independent blackout → glass. Keep the level cinema rows, seven wall stations and Suite 01 carpet. Both attendants and vacuums pass through players. Vacuums follow the scheduled route without reacting to obstacles.
 
-### Apartment playback defaults
+Use the [player checklist](builders/b1.md#player-checks-for-the-follow-up) for Play evidence. Judge the visible avatar and room in the mirror. Check the door motor and catch, manual easing, privacy, piano and vinyl startup and both off switches.
 
-**Pending — Brief 93.** The owner requested “Set default ON for: Piano, listening room vinyl music”.
-In a future session, set the piano and the listening room vinyl player to
-start on. Keep both controls available so players can switch them off.
-The owner requested documentation only for this session.
-
-### Apartment mirrors
-
-**Open — Brief 93, item 11.** The owner reported “Also, mirrors don’t actually reflect anything.”
-The affected locations and cause are unconfirmed. An earlier check found
-that an avatar replica moved, but that alone does not establish what the
-player could see in the glass.
-
-In the next Play session, stand in front of a vanity, dressing mirror and
-the full-height mirror near the lift. Move sideways and check whether the
-avatar and nearby surroundings appear and move correctly from the player’s
-view. Record which mirrors are blank and any limits of the simulation.
-
-### Manual door opening
-
-**Open — Brief 93, items 96 and 106.** The owner reported “open manual door looks janky. It jump animates to full speed instead of having some sort of animation tween or ramp”
-
-In the next Play session, use the Open prompt on a fully closed private
-door. Watch the first movement. The door should accelerate smoothly from
-rest to its normal travel speed. The cause has not been verified.
-
-### Apartment door audio
-
-**Open — Brief 93, item 65.** The owner clarified “I noticed door audio but its extremely quiet. I have to use max OS volume to hear it.”
-Playback is confirmed by the owner. The cause of the low volume is unknown.
-
-In the next Play session, keep OS volume at a normal listening level.
-Check whether the motor and latch are clearly audible over room ambience
-from a normal doorway approach. Compare the Effects mix, door gains,
-distance attenuation and privacy filtering before adjusting levels.
-Verify that closed partitions still muffle sounds from other rooms.
-
-### Apartment attendant movement
-
-The owner said “Also dont bother with robot collision with players, just let them move through and walk through.”
-Keep the three attendants nonblocking and let them continue through players
-without pausing or detouring. The published version still yields to players.
-Apply this change in the next session. Preserve docking and obstacle clearance.
+The blackout installation at `b2cf1a26e` reached 88,754 rows with checksum 614481774. Preserve `Residence93_PreBlackouts_b2cf1a26e` and its 35 predecessors. The writer confirmed all 689 local references, 379 seats and 657 lights. See the [window review](reviews/93-blackout-review.md), [controls review](reviews/93-controls-review.md) and [wall review](reviews/93-wall-review.md).
 
 ### Apartment installation and rack comparison
 
@@ -76,17 +35,9 @@ At close the writer confirmed Edit, 88,143 rows, checksum 858873125,
 35 journals and 14,533 preserved references. The final delivery at
 `fbacbcc66` passed 25 selected suites and the quality gate. The director
 sent a new save notification.
-The owner said “Defer playtest to later session”. Minor follow-ups are also deferred.
+The owner confirmed saving and publishing this revision.
 
-
-[Brief 91 item 43](prompts/91-data-centre.md) has
-[comparison modules](reviews/91-rack-distance.md) only on main.
-Automatic startup `d54df3344` remains separate. No live timing yet.
-Use a fresh playtester with the three scratch chunks compare.luau,
-warm.luau and cancel.luau in /private/tmp/narae91-probe.TWqXX9.
-Measure fixed and moving cameras at 152 with the controller off, on
-and off again. Discard mismatched views or streamed populations.
-Check cleanup and console logs. No changes to HttpEnabled or HTTP code.
+[Brief 91 item 43](reviews/91-rack-play.md) passed the fixed and moving Play comparison with all 3,388 fittings present. Enable only the optical groups. The [offline review](reviews/91-rack-rendering.md) covers separate geometry options for Edit.
 
 ### Installed work before this pass
 Items 60–61 start from the published floor revision below. The director

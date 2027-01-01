@@ -16,22 +16,8 @@ place's `Workspace.README`.
 
 ## Current state
 
-- **Pending — [apartment blackout curtains](DIRECTOR-HANDOFF.md#apartment-blackout-curtains).**
-  Place the blackout curtain **behind the black sheer**, between the sheer and the glass, at every exterior apartment window.
-
-- **Pending — [apartment playback defaults](DIRECTOR-HANDOFF.md#apartment-playback-defaults).**
-  The piano and listening room vinyl player should both start on.
-
-- **Open issue — [apartment mirrors](DIRECTOR-HANDOFF.md#apartment-mirrors).**
-  The owner reports no visible reflections. Check the player’s view in Play.
-
-- **Open issue — [manual door opening](DIRECTOR-HANDOFF.md#manual-door-opening).**
-  The owner reports that doors jump straight to full speed when opened
-  with the prompt. They should ease into motion.
-
-- **Open issue — apartment door sounds (Brief 93, item 65).** The owner
-  can hear the effects only at maximum OS volume. See the [next Play check](DIRECTOR-HANDOFF.md#apartment-door-audio).
-
+- [Brief 93 items 117–125](DIRECTOR-HANDOFF.md#apartment-controls-and-service-routes) cover blackouts behind every exterior sheer, manual door motion and audio, visible mirror images, cleaning routes and the piano and vinyl defaults.
+- [Brief 91 item 43](reviews/91-rack-play.md) compares rack fitting detail in Play. The [rendering review](reviews/91-rack-rendering.md) covers Edit options.
 - [Brief 93](prompts/93-residence-detail.md#latest-owner-direction)
   continues with the [residence follow-up](builders/b1.md#residence-follow-up).
   The writer installed all sixteen [focused exchanges](builders/b1.md#installation-and-recovery-for-the-follow-up)
@@ -44,7 +30,7 @@ place's `Workspace.README`.
   The first Play and 108 original threshold views predate these changes.
   Check the [game-wide walk-on change](DECISIONS.md) on desktop and
   mobile as well as the apartment's two-sided private door controls.
-  The owner confirmed saving and publishing. Play was deferred to a later session.
+  The owner confirmed saving and publishing through item 116.
 - [Brief 91](prompts/91-data-centre.md) adds the GUST data centre as a
   Building system. The [builder record](builders/b1.md) tracks the candidate
   and verification. The [passenger checklist](detail-notes/91-lifts-play.md)
