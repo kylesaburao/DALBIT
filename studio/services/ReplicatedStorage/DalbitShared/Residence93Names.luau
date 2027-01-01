@@ -57,6 +57,7 @@ local Names = {
 		Volume = "ResidenceVolume",
 		Gain = "DeckGain",
 		Track = "DeckTrack",
+		MainSpeaker = "ResidenceMainSpeaker",
 		Corner0 = "ResidenceCorner0",
 		Corner1 = "ResidenceCorner1",
 		Loop = "DeckLoop",

@@ -131,7 +131,9 @@ function R.deck(button: BasePart, target: BasePart, kind: Deck, room: string)
 	button:SetAttribute(A.Room, room)
 end
 
-function R.speaker(part: BasePart, room: string)
+-- The main stereo pair shares a feed with the distributed fill speakers.
+function R.speaker(part: BasePart, room: string, main: boolean?)
+	part:SetAttribute(A.MainSpeaker, main == true)
 	stamp(part, Tag.Speaker, room)
 end
 
