@@ -173,6 +173,13 @@ local powder = seating(rooms.WC3, 1)
 -- The operation log checks the custom cuts that ordinary OBB tests
 -- cannot distinguish from the original stock.
 local function profiles()
+	local grand = find(piano, "ConcertGrand")
+	local board = named(grand, "Soundboard")
+	assert(board.CanCollide and board.CanTouch and board.CanQuery ~= false, board:GetFullName())
+	for _, name in { "BentRim", "Lid", "Underside" } do
+		local trim = named(grand, name)
+		assert(not trim.CanCollide and not trim.CanTouch and trim.CanQuery ~= false, trim:GetFullName())
+	end
 	local deck = { "JogWheel", "ScopeBezel", "Faceplate", "Slider", "TrackGuide" }
 	local required: { [string]: { string } } = {
 		ConcertGrand = { "BentRim", "Lid", "Soundboard", "Underside" },

@@ -33,7 +33,10 @@ local function merge(first: BasePart, others: { BasePart }): BasePart
 		lo = types.v.new(math.min(lo.X, a.X), math.min(lo.Y, a.Y), math.min(lo.Z, a.Z))
 		hi = types.v.new(math.max(hi.X, b.X), math.max(hi.Y, b.Y), math.max(hi.Z, b.Z))
 	end
-	return solid(first.CFrame * types.cf.new((lo + hi) / 2), hi - lo)
+	-- Studio can carry a decorative blank's collision flag into the union.
+	local result = solid(first.CFrame * types.cf.new((lo + hi) / 2), hi - lo)
+	result.CanCollide = first.CanCollide
+	return result
 end
 
 local function load(src: string, native: Native): (Form, { Operation }, typeof(Mock.new("GeometryService")))
