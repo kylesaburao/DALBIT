@@ -220,6 +220,7 @@ local function check(root: Folder, n: Native, modules: { [string]: unknown }, op
 	require("./residence93_seat_keys").check(root, n, modules, fresh)
 	require("./residence93_hearth").check(root, n, modules, fresh)
 	require("./residence93_salon").check(root, n, modules)
+	require("./residence93_studio").check(root, n, modules)
 	require("./residence93_sheers").check(root, n, modules)
 	require("./residence93_privacy").check(root, n, modules)
 	require("./residence93_pool_seats").check(root, n, modules)

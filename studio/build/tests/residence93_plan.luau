@@ -140,6 +140,20 @@ end
 assert(math.abs(front.y - side.v) <= tol and math.abs(side.y - back.v) <= tol, "open washroom corner")
 assert(math.abs(side.x - Plan.rooms.ArrivalWC.u0) <= tol, "washroom finish misses wall")
 assert(math.abs(side.x - byName.ArrivalReturn.u) <= tol, "gap behind privacy screen")
+-- Check finished courses at both corners, the opening between the rooms,
+-- and the passage beside the writing room.
+local ink, rear, west = byName.Ink, byName.InkRear, byName.InkWest
+local snug, stop = byName.ReadingSide, byName.ReadingEnd
+for _, wall in { ink, rear, west, stop } do
+	assert(math.abs(wall.u - snug.u) <= tol, wall.name .. " steps out of the snug plane")
+end
+assert(
+	math.abs(west.x - snug.x) <= tol and math.abs(ink.y - west.v) <= tol and math.abs(west.y - rear.v) <= tol,
+	"open studio return"
+)
+assert(math.abs(stop.y - snug.v) <= tol and stop.v - rear.y >= 1.8 - tol, "studio cross passage")
+assert(snug.u - byName.WritingEnd.x >= 2.3 - tol, "writing passage narrowed")
+assert(used.StudioA.centre == -24 and used.Snug.centre == 40, "studio or snug threshold displaced")
 table.sort(boxes, function(a, b)
 	return a.u < b.u
 end)

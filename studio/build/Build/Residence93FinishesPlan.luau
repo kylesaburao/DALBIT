@@ -1,6 +1,7 @@
 --!strict
 -- Ground schedule in upper GUST metres. The structural oak is the grouted
 -- bed. All inlays, boards, stone and thresholds finish on Floors.top.
+-- Pass a surveyed studio footprint to compare both sides of its floor joint.
 local Floors = require("./ResidenceFloorsPlan")
 local Rooms = require("./ResidenceRooms")
 local Layout = require("./ResidenceLayout")
@@ -517,7 +518,7 @@ local function circulation(state: State, l: Layout.Layout)
 	band(edge, half, S.Border)
 end
 
-local function bedrooms(state: State)
+local function bedrooms(state: State, studio: Rect)
 	local west = rect(R.Fern.u0, R.Fern.v0, R.Fern.u1, R.Primary.v1)
 	local fern = extend(west)
 	local lay = field(state, NAME.fern, box(fern))
@@ -543,7 +544,7 @@ local function bedrooms(state: State)
 			Writing = R.Writing,
 			Suite04 = R.Suite04,
 			Reading = R.Reading,
-			StudioA = R.StudioA,
+			StudioA = studio,
 			StudioB = R.StudioB,
 			Library = R.Library,
 		} :: { [string]: Rect }
@@ -604,7 +605,7 @@ local function entertaining(state: State)
 	parquet(field(state, "Daily", box(daily)), daily, S.Parquet, Floors.stave)
 end
 
-local function make(l: Layout.Layout): Schedule
+local function make(l: Layout.Layout, studio: Rect?): Schedule
 	local state: State = { masks = { Cut.mask(l.Hall) }, groups = {}, patterns = {} }
 	for _, basin in Structure.basins do
 		local rim = Structure.rim(basin)
@@ -619,7 +620,7 @@ local function make(l: Layout.Layout): Schedule
 	bathing(state)
 	entertainment(state)
 	circulation(state, l)
-	bedrooms(state)
+	bedrooms(state, studio or R.StudioA)
 	entertaining(state)
 	-- Open lounges, recessed seats beside the hall, and every unpartitioned
 	-- transition carry staggered wide oak boards all the way to the reveals.

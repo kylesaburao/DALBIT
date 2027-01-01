@@ -2,14 +2,23 @@
 -- Apartment setting out, upper GUST metres. Wall ends are FINISHED ends,
 -- including corner ownership. Door centres and pockets run along +U unless
 -- alongV. Resolve the shared footprint in Studio and on disk in Luau.
+-- A detached DalbitBuild can carry a fresh DalbitShared beside Build.
 local Shell = require("./ResidenceRooms")
 local Upper = require("./Residence93StructurePlan")
 type Api = typeof(require(game.ReplicatedStorage.DalbitShared.Residence93Plan))
-local Footprint = require(
-	if script
-		then require("../KitForward").shared(script.Name)
-		else "../../services/ReplicatedStorage/DalbitShared/Residence93Plan"
-) :: Api
+local function sharedPlan(): ModuleScript
+	if not script:IsDescendantOf(game) then
+		local shared = script.Parent.Parent:FindFirstChild(require("../PlaceNames").Shared)
+		if shared then
+			local plan = shared:FindFirstChild(script.Name)
+			assert(plan and plan:IsA("ModuleScript"), "Residence93: missing detached apartment plan")
+			return plan
+		end
+	end
+	return require("../KitForward").shared(script.Name)
+end
+local Footprint =
+	require(if script then sharedPlan() else "../../services/ReplicatedStorage/DalbitShared/Residence93Plan") :: Api
 local Sound = table.freeze({ Cinema = "Screen", Karaoke = "Microphones", Listening = "Decks" })
 local glass = Shell.innerGlass
 local faceU, faceV = Footprint.faceU, Footprint.faceV

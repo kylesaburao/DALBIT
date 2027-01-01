@@ -31,6 +31,7 @@ for _, point in ring do
 	table.freeze(point)
 end
 local westWalk = ring[1][1] + ringWidth / 2
+local studioAndSnugWest = -36.5
 
 export type Room = { u0: number, v0: number, u1: number, v1: number, ceiling: number }
 local function room(u0: number, v0: number, u1: number, v1: number, top: number?): Room
@@ -49,11 +50,11 @@ local rooms = table.freeze({
 	Writing = room(-46.6, 40.6, -39, upperV),
 	Bath03 = room(-54, 30.5, -49.6, 35.8),
 	Walk03 = room(-49.6, 30.5, -46.6, 33.1),
-	Reading = room(-36.5, 34, -28.5, upperV),
+	Reading = room(studioAndSnugWest, 34, -28.5, upperV),
 	Suite04 = room(-28.3, 34.4, -18.6, upperV),
 	Bath04 = room(-23.2, 34.4, -18.6, 39.4),
 	Walk04 = room(-21.8, 39.4, -18.6, 42.4),
-	StudioA = room(-37, 27, -18.5, 32),
+	StudioA = room(studioAndSnugWest, 27, -18.5, 32),
 	Library = room(-18, 27, 18, upperV),
 	StudioB = room(18.5, 27, 30, upperV),
 	Primary = room(30, 27, upperU, upperV),

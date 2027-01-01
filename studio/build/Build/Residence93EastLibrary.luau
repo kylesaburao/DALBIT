@@ -64,10 +64,19 @@ local function desk(parent: Instance, u: number, v: number, w: number, d: number
 	N.cylinder(m, "Ink", x, y, work + 0.031, work + 0.036, 0.08, P.Lacquer, trim)
 end
 
+-- Fit the paper bays between the west lining and the tea and paper
+-- returns. Leave room for the projecting pulls at both ends of travel.
+local function paperBays(parent: Instance): Model
+	local r = Plan.rooms.StudioA
+	local depth = 0.4
+	local u = r.u0 + Plan.typical / 2 + 0.01 + depth / 2
+	return C.case(parent, u, r.v0 + 2.54, -90, 4.25, depth, 1.38, C.Stock.Paper)
+end
+
 local function ink(parent: Instance)
 	local m = N.model(parent, Room.StudioA)
 	local r = Plan.rooms.StudioA
-	local shift = r.u0 + 18.5
+	local shift = r.u1
 	local floorShift = r.v0 - 15
 	screen(m, shift - 5.5, floorShift + 17.19, 3.62)
 	Art.books(m, shift - 5.5, floorShift + 19.54, 0, 3.61, 0.61, 1.68)
@@ -75,7 +84,7 @@ local function ink(parent: Instance)
 	desk(m, shift - 12.05, floorShift + 18.99, 4.8, 1.27, Room.StudioA)
 	A.chair(m, shift - 12.14, floorShift + 17.65, 0, 1.36, 1.16, P.CognacLeather)
 	A.chair(m, shift - 10.28, floorShift + 17.7, 0, 1.09, 0.97, P.OatmealLinen)
-	C.case(m, shift - 17.96, floorShift + 17.54, -90, 4.25, 0.72, 1.38, C.Stock.Paper)
+	paperBays(m)
 	C.case(m, shift - 16.23, floorShift + 19.45, 180, 2.36, 0.78, 0.88, C.Stock.Paper)
 	local t = A.at(N.model(m, "Archive"), shift - 8.39, floorShift + 19.54, 180)
 	local board = A.board
@@ -491,4 +500,4 @@ local function build(parent: Instance)
 	ink(parent)
 	drawing(parent)
 end
-return table.freeze({ build = build, study = study, studyName = STUDY })
+return table.freeze({ build = build, study = study, studyName = STUDY, paperBays = paperBays })

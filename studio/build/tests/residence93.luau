@@ -55,6 +55,7 @@
 --     studio/build/Build/Residence93HearthMove.luau \
 --     studio/build/Build/Residence93NightLights.luau \
 --     studio/build/Build/Residence93SalonSwap.luau \
+--     studio/build/Build/Residence93StudioSwap.luau \
 --     studio/build/Build/Residence.luau
 
 -- Build every owner together in construction coordinates.
@@ -198,6 +199,7 @@ for index, name in
 		"Residence93HearthMove",
 		"Residence93NightLights",
 		"Residence93SalonSwap",
+		"Residence93StudioSwap",
 		"Residence",
 	}
 do

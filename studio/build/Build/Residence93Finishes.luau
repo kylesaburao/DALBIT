@@ -2,6 +2,7 @@
 -- Edit-only surface and general lighting package outside the grand hall.
 -- Floors and backing rafts are fixed architecture. Fittings remain editable.
 -- buildMatchedFloors stages only the Dining and Piers models in construction coordinates.
+-- floorGroup lays a selected schedule with its original grain and tone indices.
 local N = require("./ResidenceNative")
 local F = require("./ResidenceFurniture")
 local Form = require("./Residence93Form")
@@ -319,6 +320,7 @@ end
 
 return table.freeze({
 	build = build,
+	floorGroup = floorGroup,
 	buildSalon = buildSalon,
 	buildFern = buildFern,
 	buildMatchedFloors = buildMatchedFloors,
