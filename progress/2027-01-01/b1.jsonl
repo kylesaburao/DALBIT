@@ -8,3 +8,7 @@
 {"id":"b1:166","writer":"b1","seq":166,"t":"2027-01-01T05:37:05.806Z","task":"b1:brief93-ensuite","kind":"step","stage":"layout","n":1,"total":4}
 {"id":"b1:167","writer":"b1","seq":167,"t":"2027-01-01T05:37:31.608Z","task":"b1:brief93-ensuite","kind":"step","stage":"construction","n":2,"total":4}
 {"id":"b1:168","writer":"b1","seq":168,"t":"2027-01-01T05:37:42.009Z","task":"b1:brief93-salon","kind":"step","stage":"geometry","n":1,"total":3}
+{"id":"b1:169","writer":"b1","seq":169,"t":"2027-01-01T05:38:59.067Z","task":"b1:brief93-ensuite","kind":"step","stage":"regression","n":3,"total":4}
+{"id":"b1:170","writer":"b1","seq":170,"t":"2027-01-01T05:40:42.536Z","task":"b1:brief93-salon","kind":"step","stage":"tests","n":2,"total":3}
+{"id":"b1:171","writer":"b1","seq":171,"t":"2027-01-01T05:40:59.098Z","task":"b1:brief93-ensuite","kind":"step","stage":"verify","n":4,"total":4}
+{"id":"b1:172","writer":"b1","seq":172,"t":"2027-01-01T05:41:08.153Z","task":"b1:brief93-salon","kind":"step","stage":"gate","n":3,"total":3}
