@@ -217,6 +217,8 @@ These updates govern the earlier interview answers and drawings.
 
 37. “Remove \"SCENE\" from the lighting control UI” Show the local preset name alone, without the SCENE prefix. Preserve the modes, central control and brightness behavior.
 
+38. “Laying down animation is totally broken” The screenshot shows a submerged torso and head with hands and shoes breaking through the cushion and SIT UP showing. Correct body alignment and transitions for lying, sleeping and reclining across residence seating. Verify actual avatar support, head clearance, orientation, toggles and exit in Play.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
