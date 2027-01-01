@@ -1,0 +1,232 @@
+--!strict
+-- Furnishing 03 sheets 04 and 05. The salon leaves the ring on the
+-- open side of D2. All twelve supper places share one diagonal datum.
+local N = require("./ResidenceNative")
+local F = require("./ResidenceFurniture")
+local D = require("./ResidenceSocialDecor")
+local floor = require("./ResidenceFloorsPlan").top
+local R = require("./Residence93")
+local Plan = require("./Residence93Plan")
+local C = require("./Residence93EastCabinets")
+local A = require("./Residence93EastDetails")
+local Art = require("./Residence93EastCollection")
+local P, Room = N.P, R.Room
+local stock, trim = C.Stock, A.trim
+local dinner = table.freeze({ u = 51, v = -33.4, yaw = 45, w = 6.6, d = 1.96 })
+local h = A.dining
+local function breakfast(parent: Instance)
+	local m = N.model(parent, "Breakfast")
+	local u, v = 51.84, 14.56
+	local t = A.at(m, u, v, 90)
+	A.rug(m, u, v, 4.2, 4.67)
+	t.round("Foot", 0, 0, 0, 0.06, 0.64, P.Fin)
+	t.round("Tulip", 0, 0, 0.06, h - 0.08, 0.29, P.Walnut)
+	A.rounded(t, 2.94, 1.88, h - 0.08, h, 0.92, P.Oak)
+	for _, s in A.sides do
+		A.chair(m, u, v + 1.94 * s, if s == 1 then 180 else 0, 1.08, 0.89, P.TealVelvet)
+		t.round("Plate", 1.045 * s, 0, h, h + 0.022, 0.21, P.Ceramic)
+		for _, j in A.sides do
+			local yaw = -s * (90 + 13 * j)
+			A.chair(m, u + s * 1.495, v + j * 0.62, yaw, 0.98, 0.92, P.TealVelvet)
+			t.round("Plate", j * 0.55, s * 0.521, h, h + 0.022, 0.21, P.Ceramic)
+			C.glass(t, j * 0.33, s * 0.755, h)
+		end
+	end
+	t.round("FruitBowl", 0, 0, h, h + 0.123, 0.265, P.Celadon)
+	for i = 0, 4 do
+		local angle = math.rad(i * 72)
+		local fruit = t.round(
+			"Pear",
+			math.sin(angle) * 0.14,
+			math.cos(angle) * 0.14,
+			h + 0.098,
+			h + 0.252,
+			0.079,
+			if i == 1 then P.Oak else P.Greens
+		)
+		fruit.Shape = Enum.PartType.Ball
+	end
+end
+
+local function living(parent: Instance)
+	local m = N.model(parent, Room.Everyday)
+	breakfast(m)
+	C.case(m, 51.07, 20.85, 180, 2.96, 0.91, 0.92, stock.Tea)
+	local t = A.at(m, 50.69, 20.87, 180)
+	t.panel("Espresso", 0, -0.16, 1.37, 0.33, 0.92, 1.45, P.Lacquer)
+	t.panel("Crown", 0, 0.08, 1.37, 0.65, 1.45, 1.52, P.Stainless)
+	for i = -1, 1 do
+		t.round("Portafilter", 0.41 * i, 0.146, 1.36, 1.45, 0.086, P.Brass)
+		local cup = t.round("Cup", 0.41 * i, 0.146, 0.92, 1.059, 0.093, P.Ceramic)
+		if i == 0 then
+			R.device(cup, cup, R.Device.Glass, Room.Everyday)
+		end
+	end
+	A.panel(m, 48.71, Plan.rooms.Sitting.v0 - Plan.typical / 2 - 0.014, 180, Room.Everyday)
+	A.lamp(m, Room.Everyday, 52.19, 20.85, 0.92, 0.55)
+	F.planter(m, 49.83, 19.57, 0, 0.41, 1.72)
+	A.rug(m, 57.53, 16.19, 4.31, 8.16)
+	A.sofa(m, 56.43, 16.13, -90, 4.46, 1.43, 4, P.TealVelvet)
+	A.sofa(m, 58.02, 12.91, 0, 2.75, 1.36, 2, P.OatmealLinen)
+	A.chair(m, 58.61, 18.89, 140, 1.56, 1.46, P.CognacLeather)
+	A.books(m, 58.08, 16.29, 90, 2.33, 1.21)
+	A.tea(A.drum(m, 58.65, 14.35, 0.456), 0, 0, A.low)
+	A.lamp(m, Room.Everyday, 56.54, 19.04, A.low, 0.47)
+	A.drum(m, 56.54, 19.04, 0.448)
+	F.planter(m, 55.95, 12.76, 0, 0.34, 1.15)
+	F.planter(m, 59.09, 20.53, 0, 0.41, 1.62)
+end
+
+-- Woven strips keep the southeast corner of the quiet group off the ring.
+local function salonRug(parent: Instance)
+	local m = N.model(parent, "BoundRug")
+	local a, b = Plan.ring[6], Plan.ring[7]
+	local gradient = (a[2] - b[2]) / (a[1] - b[1])
+	local shift = Plan.ringWidth / 2 * math.sqrt(1 + gradient ^ 2)
+	local width, step = 6, 0.125
+	local north, south = -16.27, -19
+	for i = 1, width / step do
+		local edge = 38 + i * step
+		local lo = math.max(south, b[2] + (edge - b[1]) * gradient + shift)
+		local u = edge - step / 2
+		local function band(v0: number, v1: number, finish: N.Finish)
+			F.surface(m, u, (v0 + v1) / 2, 0, step, v1 - v0, floor, D.rugTop, finish)
+		end
+		if i == 1 or i == width / step then
+			band(lo, north, P.CharcoalWool)
+		else
+			band(lo, lo + step, P.CharcoalWool)
+			band(lo + step, north - step, if i % 4 == 0 then P.Fabric else P.OatmealLinen)
+			band(north - step, north, P.CharcoalWool)
+		end
+	end
+end
+
+local function salon(parent: Instance)
+	local m = N.model(parent, Room.Salon)
+	A.rug(m, 54.6, -18.12, 9.5, 10.15)
+	A.sofa(m, 51.1, -18.72, -90, 5.35, 1.49, 5, P.TealVelvet)
+	A.sofa(m, 55.45, -14.17, 180, 4.62, 1.49, 4, P.OatmealLinen)
+	A.sofa(m, 54.1, -22.43, 0, 3.4, 1.3, 3, P.CognacLeather)
+	A.chair(m, 57.42, -20.52, 50, 1.7, 1.64, P.TealVelvet)
+	A.chair(m, 58.02, -17.37, 102, 1.7, 1.64, P.CharcoalWool)
+	A.books(m, 54.45, -18.35, 90, 3.66, 1.6)
+	A.tea(A.drum(m, 55.73, -20.57, 0.69), 0, 0, A.low)
+	A.lamp(m, Room.Salon, 58.56, -18.88, 0, 1.27)
+	A.lamp(m, Room.Salon, 51.35, -22.11, 0, 1.21)
+	F.planter(m, 58.89, -13.55, 0, 0.47, 2.16)
+	F.planter(m, 51.32, -13.91, 0, 0.41, 1.25)
+	C.case(m, 55.34, -24.85, 0, 5.33, 0.75, 0.94, stock.Glass)
+	A.lamp(m, Room.Salon, 57.6, -24.85, 0.94, 0.51)
+	A.panel(m, 58.7, Plan.rooms.Salon.v0 + Plan.typical / 2 + 0.014, 0, Room.Salon)
+	Art.hang(m, Room.Salon, "Pendulum", 55.34, Plan.rooms.Salon.v0 + Plan.typical / 2, 0, 2.19)
+	local s = N.model(m, "QuieterEdge")
+	salonRug(s)
+	A.sofa(s, 41, -17.05, 180, 3.95, 1.21, 3, P.CognacLeather)
+	A.books(s, 41, -18.44, 0, 2.15, 0.7)
+	F.planter(s, 38.27, -17.2, 0, 0.37, 1.69)
+	F.planter(s, 35.29, -18.92, 0, 0.45, 1.99)
+end
+
+local function setting(parent: Instance, x: number, y: number, yaw: number, head: boolean)
+	local u, v = F.offset(dinner.u, dinner.v, dinner.yaw, x, y)
+	local angle = dinner.yaw + yaw
+	local t = A.at(N.model(parent, "Cover"), u, v, angle)
+	local a, b = t.point(0, if head then -0.55 else -0.57)
+	A.chair(
+		t.model,
+		a,
+		b,
+		angle,
+		if head then 1 else 0.88,
+		if head then 0.95 else 0.9,
+		if head then P.CognacLeather else P.TealVelvet
+	)
+	t.panel("Placemat", 0, 0.355, 0.81, 0.59, h, h + 0.009, P.OatmealLinen, trim)
+	t.round("Charger", 0, 0.32, h + 0.009, h + 0.023, 0.221, P.Brass)
+	t.round("DinnerPlate", 0, 0.32, h + 0.023, h + 0.047, 0.208, P.Ceramic)
+	t.round("Celadon", 0, 0.32, h + 0.047, h + 0.089, 0.124, P.Celadon)
+	t.panel("Napkin", -0.304, 0.32, 0.122, 0.41, h + 0.009, h + 0.03, P.CharcoalWool, trim)
+	t.panel("Band", -0.304, 0.32, 0.133, 0.058, h + 0.03, h + 0.042, P.Brass, trim)
+	t.panel("Rest", 0.285, 0.32, 0.124, 0.052, h + 0.009, h + 0.033, P.Fin, trim)
+	for i = 1, 2 do
+		t.panel("Chopstick", 0.236 + i * 0.033, 0.32, 0.013, 0.34, h + 0.033, h + 0.046, P.Stainless, trim)
+	end
+	C.glass(t, 0.311, 0.559, h + 0.009)
+end
+
+local function lantern(t: A.Frame, x: number)
+	local m = N.model(t.model, "PendantLantern")
+	local u, v = t.point(x, 0)
+	local z = 2.32
+	local top = Plan.rooms.Dining.ceiling
+	N.cylinder(m, "Suspension", u, v, top - 0.07, top, 0.15, P.Walnut, trim)
+	N.cylinder(m, "Drop", u, v, z + 0.74, top - 0.07, 0.018, P.Brass, trim)
+	N.cylinder(m, "Crown", u, v, z + 0.68, z + 0.74, 0.372, P.Fin, trim)
+	local paper = N.cylinder(m, "Shade", u, v, z + 0.034, z + 0.68, 0.407, N.Kit.Finish.Screen, trim)
+	for i = 0, 11 do
+		local a, b = F.offset(u, v, i * 30, 0.407, 0)
+		N.cylinder(m, "Rib", a, b, z + 0.034, z + 0.68, 0.012, P.Oak, trim)
+	end
+	N.cylinder(m, "Rim", u, v, z, z + 0.034, 0.42, P.Brass, trim)
+	N.cylinder(m, "Pool", u, v, z - 0.017, z, 0.375, P.Glow, trim)
+	R.light(N.Kit.light(paper, "Chandelier"), Room.Dining)
+end
+
+local function tableForTwelve(parent: Instance)
+	local m = N.model(parent, "SupperForTwelve")
+	local t = A.at(m, dinner.u, dinner.v, dinner.yaw)
+	D.rug(m, dinner.u, dinner.v, dinner.yaw, 8.86, 4.78, P.OatmealLinen, P.TealVelvet)
+	for _, s in A.sides do
+		t.panel("Foot", s * 1.88, 0, 0.78, 1.31, 0, 0.045, P.Fin)
+		t.panel("Pedestal", s * 1.88, 0, 0.48, 0.97, 0.045, h - 0.15, P.Walnut)
+		lantern(t, s * 1.72)
+		for i = -2, 2 do
+			setting(m, i * 1.08, s * dinner.d / 2, if s == 1 then 180 else 0, false)
+		end
+		setting(m, s * dinner.w / 2, 0, 90 * s, true)
+	end
+	t.panel("Apron", 0, 0, 5.94, 1.29, h - 0.15, h - 0.115, P.Oak)
+	A.rounded(t, 6.27, 1.66, h - 0.115, h - 0.073, 0.48, P.Brass)
+	A.rounded(t, dinner.w, dinner.d, h - 0.073, h, 0.59, P.Walnut)
+	t.panel("Runner", 0, 0, 5.3, 0.44, h, h + 0.009, P.OatmealLinen, trim)
+	Art.jar(m, dinner.u, dinner.v, h + 0.009, 0.163, P.Celadon)
+end
+
+local function dinnerService(parent: Instance)
+	local m = N.model(parent, Room.Dining)
+	tableForTwelve(m)
+	C.case(m, 40.25, -26.18, 180, 5.6, 0.86, 0.94, stock.China)
+	for _, x in { 38.04, 42.46 } do
+		A.lamp(m, Room.Dining, x, -26.18, 0.94, 0.57)
+	end
+	A.panel(m, Plan.rooms.Dining.u0 + Plan.typical / 2 + 0.014, -27.57, -90, Room.Dining)
+	Art.hang(m, Room.Dining, "Fulcrum", 40.25, Plan.rooms.Dining.v1 - Plan.typical / 2, 180, 2.32)
+	F.desk(m, 41.1, -29, 0, 3.8, 1.42, 0.93, P.Stone)
+	A.tea(A.at(m, 41.1, -29, 0), 0.75, 0, 0.93)
+	D.book(m, 40.43, -29, 5, 0.93, P.Walnut)
+	F.planter(m, 44.07, -28.16, 0, 0.51, 2.05)
+	C.case(m, 37.62, -41.48, -90, 4.2, 0.78, 1.22, stock.Supply)
+	A.rug(m, 43.25, -42.05, 7.4, 3.55)
+	A.sofa(m, 43.3, -43.13, 0, 4.8, 1.08, 4, P.CognacLeather)
+	A.books(m, 43.2, -41.52, 0, 2.5, 0.91)
+	A.chair(m, 40.35, -41.8, -118, 1.15, 1.1, P.TealVelvet)
+	A.chair(m, 46.24, -41.8, 132, 1.15, 1.1, P.TealVelvet)
+	F.planter(m, 38.83, -43.26, 0, 0.39, 1.59)
+	F.planter(m, 47.89, -43.32, 0, 0.41, 2.24)
+	A.lamp(m, Room.Dining, 46.48, -43.03, 0, 1.38)
+	C.case(m, 55.78, -26.18, 180, 5.53, 0.83, 0.95, stock.Tea)
+	A.lamp(m, Room.Dining, 57.88, -26.18, 0.95, 0.48)
+	A.rug(m, 57.59, -29.62, 3.98, 4.28)
+	A.chair(m, 56.34, -28.4, -135, 1.42, 1.35, P.TealVelvet)
+	A.chair(m, 58.58, -30.4, 45, 1.42, 1.35, P.TealVelvet)
+	A.tea(A.drum(m, 57.48, -29.39, 0.44), 0, 0, A.low)
+	F.planter(m, 58.96, -28.26, 0, 0.38, 1.46)
+end
+
+local function build(parent: Instance)
+	living(parent)
+	salon(parent)
+	dinnerService(parent)
+end
+return table.freeze({ build = build })
