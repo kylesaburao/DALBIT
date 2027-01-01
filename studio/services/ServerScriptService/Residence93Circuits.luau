@@ -208,6 +208,14 @@ local function movie(circuits: Circuits, panel: BasePart, prompt: ProximityPromp
 	return function()
 		local prior = power
 		if prior == nil then
+			-- The sheer key owns the room for both courses in a pocket.
+			-- The bedroom model also contains the sitting room's east pocket.
+			for sheet in room.sheers do
+				local pocket = assert(sheet.Parent, "Residence93: detached bedroom sheer")
+				local blind = assert(pocket:FindFirstChild(N.Slide.Blackout), "Residence93: missing bedroom blackout")
+				assert(circuits.blackouts[blind] ~= nil, "Residence93: unbound bedroom blackout")
+				curtains[blind] = blind:GetAttribute(A.Stroke) > 0
+			end
 			power = device.state.active
 			for _, lamp in room.lamps do
 				if lamp:IsDescendantOf(bed) then
@@ -216,11 +224,6 @@ local function movie(circuits: Circuits, panel: BasePart, prompt: ProximityPromp
 					assert(type(scene) == "string", "Residence93: uninitialised bedside lamp")
 					lamps[lamp] = { level = level, scene = scene }
 					lamp:SetAttribute(A.Level, math.min(night, Rules.level(scene, level, 1) / 2))
-				end
-			end
-			for blind in circuits.blackouts do
-				if blind:IsDescendantOf(chamber) then
-					curtains[blind] = blind:GetAttribute(A.Stroke) > 0
 				end
 			end
 			prompt.ActionText = "CINEMA OFF"
