@@ -86,6 +86,10 @@ function R.water(surface: BasePart, room: string, steam: boolean)
 end
 
 function R.light(light: Light, room: string)
+	local base = light:GetAttribute(A.Full)
+	local full = if type(base) == "number" then base else light.Brightness
+	light:SetAttribute(A.Full, full)
+	light.Brightness = full * Names.Lighting.authored(room)
 	stamp(light, Tag.Light, room)
 end
 
@@ -103,6 +107,11 @@ function R.door(sensor: BasePart, room: string, corner0: Vector3?, corner1: Vect
 end
 
 function R.glow(part: BasePart, room: string)
+	local base = part:GetAttribute(A.Full)
+	local full = if typeof(base) == "Color3" then base else part.Color
+	local level = Names.Lighting.authored(room)
+	part:SetAttribute(A.Full, full)
+	part.Color = Color3.new(full.R * level, full.G * level, full.B * level)
 	stamp(part, Tag.Glow, room)
 end
 

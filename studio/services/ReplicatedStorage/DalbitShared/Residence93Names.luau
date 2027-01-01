@@ -49,6 +49,7 @@ local Names = {
 		Side = "SeatSide",
 		Active = "ResidenceActive",
 		Level = "ResidenceLevel",
+		Full = "ResidenceFull",
 		Volume = "ResidenceVolume",
 		Gain = "DeckGain",
 		Track = "DeckTrack",
@@ -160,4 +161,31 @@ local Names = {
 		Fader = "Fader" :: "Fader",
 	}),
 }
+-- Both Edit and the first Play scene use the rated output of each lamp.
+local SCENE = table.freeze({ Auto = "AUTO", Evening = "EVENING", Read = "READ", Night = "NIGHT" })
+local SCENE_LEVEL = table.freeze({ [SCENE.Evening] = 0.55, [SCENE.Read] = 1, [SCENE.Night] = 0.18 })
+
+local function initial(room: string): string
+	local scene = if room == Names.Room.Karaoke
+		then SCENE.Night
+		elseif
+			room == Names.Room.Listening
+			or room == Names.Room.Cinema
+			or room == Names.Room.Bar
+			or room == Names.Room.Spa
+			or room == Names.Room.Primary
+		then SCENE.Evening
+		else SCENE.Auto
+	return scene
+end
+
+local function level(scene: string, manual: number?, auto: number): number
+	return manual or SCENE_LEVEL[scene] or auto
+end
+
+local function authored(room: string): number
+	return level(initial(room), nil, 1)
+end
+
+Names.Lighting = table.freeze({ Scene = SCENE, initial = initial, level = level, authored = authored })
 return table.freeze(Names)
