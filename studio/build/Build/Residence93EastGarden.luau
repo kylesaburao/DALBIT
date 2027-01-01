@@ -90,31 +90,121 @@ local function pine(parent: Instance, u: number, v: number, z: number, scale: nu
 	end
 end
 
-local function tray(parent: Instance)
-	local t = A.at(N.model(parent, "ReflectingTray"), 41.85, 5.35, 0)
-	A.rounded(t, 7.53, 4.17, 0, 0.153, 1.44, P.BlackStone)
-	A.rounded(t, 7.36, 4.03, 0.153, 0.225, 1.33, P.Lawn)
-	local water = A.at(t.model, 42.26, 5.51, 0)
-	Form.rim(t.model, "Shore", 42.26, 5.51, 6.35, 3.4, 0.225, 0.289, 0, 1.32, 0.052, P.Paving)
-	A.rounded(water, 6.246, 3.296, 0.225, 0.261, 1.268, P.Water)
-	-- One emitter serves the middle of the pool. The small stones interrupt
-	-- the reflection across it without cutting into the tower slab.
-	local surface = N.cylinder(t.model, "Ripple", 44.25, 5.52, 0.261, 0.268, 0.64, P.Water, trim)
+-- All tray elevations are above the uncut tower slab. The off-centre
+-- opening leaves a wider bank for the tree on the west.
+local TRAY = table.freeze({ u = 41.85, v = 5.35, width = 7.53, depth = 4.17, corner = 1.44, base = 0.029 })
+local POOL = table.freeze({
+	u = 42.26,
+	v = 5.51,
+	width = 6.35,
+	depth = 3.4,
+	corner = 1.32,
+	jamb = 0.052,
+	bed = 0.041,
+	waterline = 0.261,
+	coping = 0.289,
+})
+local tower = N.Kit.SeoulTowers.Finish
+
+local function retainingBank(m: Model)
+	local t, p, scale = TRAY, POOL, N.MetresPerStud
+	Form.rounded(m, "Foundation", t.u, t.v, t.width, t.depth, 0, t.base, 0, t.corner, P.BlackStone)
+	-- Cut the stone and turf to one aperture. The footing, submerged
+	-- bed and stepping stones carry feet. A hull across the void would
+	-- make an avatar stand above the water.
+	local mould = Instance.new("Model")
+	local shift = CFrame.new((p.u - t.u) / scale, 0, (t.v - p.v) / scale)
+	local function apron(name: string, w: number, d: number, r: number, lo: number, hi: number, finish: N.Finish)
+		local stock = Form.place(mould, name, CFrame.new(), w, d, 1, r, finish, trim)
+		local cavity = Form.place(mould, "Recess", shift, p.width, p.depth, 2, p.corner, P.BlackStone, trim)
+		local pierced = Form.combine(m, name, { stock }, { cavity }, finish, trim)
+		pierced.Size = Vector3.new(pierced.Size.X, (hi - lo) / scale, pierced.Size.Z)
+		pierced.CFrame = N.cf(t.u, t.v, (hi + lo) / 2)
+	end
+	apron("Kerb", t.width, t.depth, t.corner, t.base, 0.153, P.BlackStone)
+	apron("Bank", 7.36, 4.03, 1.33, 0.153, 0.225, P.Lawn)
+	mould:Destroy()
+end
+
+local function wetSection(m: Model)
+	local p = POOL
+	local w, d, r = p.width - 2 * p.jamb, p.depth - 2 * p.jamb, p.corner - p.jamb
+	Form.rounded(
+		m,
+		"StreamBed",
+		p.u,
+		p.v,
+		w,
+		d,
+		TRAY.base,
+		p.bed,
+		0,
+		r,
+		P.BlackStone,
+		{ color = tower.TowerGuardGlass[2] }
+	)
+	Form.rim(m, "Liner", p.u, p.v, p.width, p.depth, TRAY.base, p.waterline - 0.032, 0, p.corner, p.jamb, P.BlackStone)
+	Form.rim(m, "Watermark", p.u, p.v, p.width, p.depth, p.waterline - 0.032, p.waterline, 0, p.corner, p.jamb, P.Fin)
+	Form.rim(m, "Shore", p.u, p.v, p.width, p.depth, p.waterline, p.coping, 0, p.corner, p.jamb, P.Paving)
+	local surface = Form.rounded(m, "StillWater", p.u, p.v, w, d, p.bed, p.waterline, 0, r, tower.TowerWater, {
+		decor = true,
+		Transparency = tower.TowerGuardGlass.Transparency,
+		Reflectance = P.SmokedBronze.Reflectance,
+		CastShadow = false,
+	})
 	R.water(surface, room, false)
+end
+
+-- Small, irregular shingle fans leave the middle clear and give a
+-- submerged depth reference from both sides of the garden.
+local function shingle(m: Model)
+	local rocks = { P.Paving, tower.TowerRock, P.BlackStone, tower.TowerGiwa }
+	for i, bank in
+		{
+			{ 41.48, 6.67 },
+			{ 42.78, 6.51 },
+			{ 44.21, 6.24 },
+			{ 44.69, 5.48 },
+			{ 44.25, 4.7 },
+			{ 43.68, 4.38 },
+			{
+				42.29,
+				4.39,
+			},
+		}
+	do
+		for j = 1, 9 do
+			local angle = i * 29 + j * 137.5
+			local x, y = F.offset(bank[1], bank[2], angle, 0.128 * math.sqrt(j - 1), 0)
+			local r = 0.044 + 0.009 * ((i + 3 * j) % 6)
+			stone(m, "Pebble", x, y, POOL.bed + r * 0.9, 2 * r, 2 * r, 2 * r, angle, rocks[1 + (i + j) % #rocks])
+		end
+	end
 	for i = 1, 4 do
-		stone(
-			t.model,
+		local x, y = 41.64 + 0.47 * i, 5.24 + 0.14 * math.sin(i)
+		local angle = 84 + 9 * i
+		Form.rounded(m, "Footing", x, y, 0.36, 0.268, POOL.bed, POOL.waterline - 0.014, angle, 0.134, P.BlackStone)
+		Form.rounded(
+			m,
 			"SteppingStone",
-			41.64 + 0.47 * i,
-			5.24 + 0.14 * math.sin(i),
-			0.282,
-			0.69,
-			0.426,
-			0.229,
-			110 + i * 13,
-			P.Paving
+			x,
+			y,
+			0.513,
+			0.379,
+			POOL.waterline - 0.014,
+			POOL.waterline + 0.084,
+			angle,
+			0.177,
+			tower.TowerRock
 		)
 	end
+end
+
+local function tray(parent: Instance)
+	local m = N.model(parent, "ReflectingTray")
+	retainingBank(m)
+	wetSection(m)
+	shingle(m)
 	for i, spot in
 		{
 			{ 39.8, 5.41, 1.213 },
@@ -130,17 +220,18 @@ local function tray(parent: Instance)
 		}
 	do
 		local x, y, r = spot[1], spot[2], spot[3]
-		stone(t.model, "Island", x, y, 0.289, 2 * r, 1.94 * r, 0.38, 17 * i, P.Lawn)
+		local crest = 0.479
+		stone(m, "Island", x, y, (POOL.bed + crest) / 2, 2 * r, 1.94 * r, crest - POOL.bed, 17 * i, P.Lawn)
 		for j = 1, 5 do
 			local a, b = F.offset(x, y, 72 * j, r * 0.44, 0)
-			stone(t.model, "Moss", a, b, 0.445, 0.95 * r, 0.71 * r, 0.38 * r, 72 * j, P.Foliage)
+			stone(m, "Moss", a, b, 0.445, 0.95 * r, 0.71 * r, 0.38 * r, 72 * j, P.Foliage)
 		end
 	end
-	pine(t.model, 39.8, 5.41, 0.414, 1.03, 12)
+	pine(m, 39.8, 5.41, 0.414, 1.03, 12)
 	for _, u in { 39.22, 40.65 } do
-		N.cylinder(t.model, "Well", u, 4.47, 0.261, 0.514, 0.086, P.Fin, trim)
-		Form.rim(t.model, "Lip", u, 4.47, 0.19, 0.19, 0.514, 0.565, 0, 0.095, 0.016, P.Brass)
-		local glow = N.cylinder(t.model, "WellLight", u, 4.47, 0.514, 0.565, 0.079, P.Glow, trim)
+		N.cylinder(m, "Well", u, 4.47, POOL.bed, 0.514, 0.086, P.Fin, trim)
+		Form.rim(m, "Lip", u, 4.47, 0.19, 0.19, 0.514, 0.565, 0, 0.095, 0.016, P.Brass)
+		local glow = N.cylinder(m, "WellLight", u, 4.47, 0.514, 0.565, 0.079, P.Glow, trim)
 		R.light(N.Kit.light(glow, "Lamp"), room)
 	end
 end
@@ -216,6 +307,7 @@ local function build(parent: Instance)
 	A.drum(m, 44.56, -6.66, 0.35)
 	A.lamp(m, room, 44.56, -6.66, A.low, 0.43)
 	F.planter(m, 39.03, -6.65, 0, 0.49, 1.53)
-	A.panel(m, 50.37, Plan.rooms.Garden.v1 - Plan.typical / 2 - 0.014, 180, room)
+	-- The solid prep return faces the garden between the pond and ovens.
+	A.panel(m, Plan.rooms.Prep.u1 + Plan.typical / 2 + 0.014, 8.3, -90, room)
 end
 return table.freeze({ build = build })
