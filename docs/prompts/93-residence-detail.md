@@ -297,12 +297,13 @@ The owner said “Take these recommendations.” The accepted additions are:
 92. **Acoustic privacy.** Muffle nearby water, cleaning machines and door drives through closed partitions. Open the sound progressively with the door. Keep the upstairs study especially quiet.
 93. **Botanical workbench.** Fit the Suite 02 Fern Study with a shallow specimen drawer, magnifier, pressed leaves, book cradle, deep reading chair and footrest.
 94. **Grand hall landscape.** Carry one landscape across a series of panels, with overlapping carved foregrounds, softer distant ridges and small scenes revealed from the stair landing. Use the existing collection and leave the floor clear.
+95. “Request to japanese grand hall art. Convert outfit to modern/contemporary japanese salary woman office outfit. Use a short skirt. Do not modify hair/face. Still maintain the general high-end design language.” Change only the Tokyo portrait clothing to a tailored contemporary office suit with a short straight skirt, fine lapels, silk blouse and discreet detailing. Keep all hair and facial pieces unchanged and check their identity against the original. Preserve the background and pose.
 
 Keep established controls and avoid new screen UI. Apply items 88–94 within the relevant work above. No changes to global Lighting, Palette or Finish.
 
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–94 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–95 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
