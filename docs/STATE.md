@@ -148,10 +148,10 @@ wall. See the [route and fit checks](builders/b1.md).
 
 ## The live numbers
 
-- **Residence** in MOONLIGHT Edit at `932b7abf0` holds 74,231 anchored
-  parts, 30,383 locks, 371 seats and 606 lights. A second read matched
-  the 74,837 world rows and checksum 492667256. See [b1](builders/b1.md)
-  for group totals, the recovery journal and TexturePack warnings.
+- **Residence** in MOONLIGHT Edit after item 41 holds 71,889 anchored
+  parts, 28,107 locks, 371 seats and 606 lights. A second read matched
+  the 72,495 world rows and checksum 331157135. See [b1](builders/b1.md)
+  for group totals, the recovery journals and TexturePack warnings.
 - **Seoul** at `ec2ed46f3` in MOONLIGHT Edit holds 221,023 parts.
   `Workspace.DalbitSeoul.Towers` holds 95,612 parts, all structural,
   locked and anchored, with 380 lights and 269 seats. GUST accounts for
@@ -176,9 +176,9 @@ wall. See the [route and fit checks](builders/b1.md).
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place** after the Brief 93 installation projects to 569,763
-  active parts. Adding 29,929 archived parts matches the observed
-  `Stats.PrimitivesCount` of 599,692. Only the apartment had an exact
+- **Whole place** after the Brief 93 washroom changes projects to 567,421
+  active parts. Adding 33,814 archived parts matches the observed
+  `Stats.PrimitivesCount` of 601,235. Only the apartment had an exact
   BasePart census in this turn.
   MOONLIGHT Edit after the Brief 91 Building graft measured 487,408
   Workspace parts excluding Terrain. This matches the

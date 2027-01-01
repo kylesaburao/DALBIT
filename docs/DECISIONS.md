@@ -56,6 +56,54 @@ for furniture, including sheet 02 for the screened bar entrances.
   Keep the rider and view steady relative to the cabin while preserving
   player input. Count floor intervals from MOONLIGHT to the existing
   landing, rounded to the nearest floor. All six cars serve **167**.
+- **Items 28–29.** Lay wide oak boards with one clean border along the
+  salon perimeter. Keep the pier collar intact. Extend the enclosed
+  west arrival washroom to the inner edge of the circulation inlay.
+  Preserve the walk and privacy screen.
+- **Standing art rule for MOONLIGHT.** The owner bans chart-like “data
+  science” art throughout the experience. See [Brief 93, item 30](prompts/93-residence-detail.md#latest-owner-direction).
+  Check each work from the approach and at viewing distance. A row of
+  bars whose heights suggest a chart or a plotted curve fails visual
+  review, including when the work is described as a landscape. Compose
+  the subject with deliberate contours, depth and negative space.
+- **Items 31–32.** Give every residence furnishing and artwork, including
+  retained pieces, a second geometry pass. Review each installed instance.
+  Use continuous contours, unions, cuts and shaped primitives as the form
+  requires. Carry the review through architectural details, thresholds,
+  stairs, glass, fixtures, landscaping, equipment and accessories. Keep
+  the approved plan, routes, materials, functions and structural envelope.
+- **Items 33–34.** Guide rigid cabinet motion physically and enforce exact
+  end positions. Animate fabric locally. Give pocket doors one constant
+  travel speed and preserve it through reversals. Keep the existing
+  proximity and hold behavior.
+- **Items 35 and 38–39.** Separate seat and sleep choices. Support the
+  body on the cushion through sleep, lie and recline, keeping the head
+  clear of nearby rolls and furniture. Blend both ways from the current
+  pose, including interrupted transitions. Verify visible prompts over
+  repeated sitting, sleeping, waking, exiting and re-entry after the
+  owner's save confirmation.
+- **Items 36 and 42.** Keep true diagonal rug edges, continuous curved
+  profiles and uniform binding widths. Finish short gallery parquet runs
+  flush with the outer walnut border. Keep through routes to rooms and
+  glazing continuous.
+- **Item 37.** Show AUTO, EVENING, READ or NIGHT alone on local lighting
+  controls. Keep the central control and brightness adjustment.
+- **Items 40–41.** Shower spray starts under the nozzle face and stops at
+  the tray. Check both single and paired heads in side view. Retain the
+  toilets as ordinary seats. Remove all bidet controls, effects and UI.
+  This overrides earlier requests for those interactions.
+- **Items 43 and 47.** Give the sauna and all other lowered ceilings solid
+  support at the centre and edges. Preserve interior height and access.
+  Check head and camera heights while jumping and listening indoors.
+- **Item 44.** Rotate the karaoke group half a turn around its low table.
+  The working screen faces east on the west wall opposite the entrance.
+  Keep a clear route behind the group and through to the controls.
+- **Item 45.** Close the redundant Lounge pocket doorway in the walnut
+  art wall. Keep the open piano arch, entry screen, records route and
+  concealed listening room approach.
+- **Item 46.** Cover the whole listening room with the existing playback,
+  including the rear pocket and both seating groups. Keep the vestibule
+  acoustically isolated when either door closes.
 - **Items 3, 21–22 and 27.** Use Astra 6.3 Extra High for implementation
   and review. Reviewers derive their own checklist from the brief and
   drawings, challenge completion claims with direct evidence and recheck
