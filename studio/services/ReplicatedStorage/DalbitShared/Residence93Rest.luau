@@ -53,7 +53,9 @@ end
 
 local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 	local pose = Scope.new()
-	scope:add(pose)
+	scope:add(function()
+		pose:clean()
+	end)
 	local function rest()
 		pose:clean()
 		local root, kind = body.PrimaryPart, seat:GetAttribute(A.Pose)
@@ -116,7 +118,9 @@ end
 
 local function bind(scope: Scope.Scope, seat: Seat)
 	local owner = Scope.new()
-	scope:add(owner)
+	scope:add(function()
+		owner:clean()
+	end)
 	local function refresh()
 		owner:clean()
 		local id = seat:GetAttribute(A.Occupant)
@@ -125,7 +129,9 @@ local function bind(scope: Scope.Scope, seat: Seat)
 			return
 		end
 		local avatar = Scope.new()
-		owner:add(avatar)
+		owner:add(function()
+			avatar:clean()
+		end)
 		local function attach(body: Model)
 			avatar:clean()
 			rig(avatar, seat, body)

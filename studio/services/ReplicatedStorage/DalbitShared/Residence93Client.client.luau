@@ -2,7 +2,6 @@
 -- One client lifetime per streamed tag. Motion only steps near the camera.
 -- Screen-space aim disambiguates small adjacent buttons while retaining the
 -- house prompt system for keyboard, touch and gamepad activation.
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
@@ -11,6 +10,7 @@ local Scope = require("./Scope")
 local N = require("./Residence93Names")
 local Rules = require("./Residence93Rules")
 local Effects = require("./Residence93Effects")
+local Stream = require("./Residence93Stream")
 local Rest = require("./Residence93Rest")
 local Gate = require("./ProximityGate")
 local Kit = require("./Kit")
@@ -20,7 +20,6 @@ local PLAYER = Players.LocalPlayer
 local SCAN = Kit.ClientGate.Ambient.ScanInterval
 local REACH, RANGE = Kit.Seats.Distance, Kit.Motion.Range
 local owner = Scope.new()
-type Bind = (scope: Scope.Scope, inst: Instance) -> ()
 type Effect = { part: BasePart, awake: boolean?, wake: (boolean) -> (), step: ((number) -> ())? }
 local effects: { [Effect]: boolean } = {}
 local moving: { [Effect]: boolean } = {}
@@ -28,42 +27,6 @@ local buttons: { [ProximityPrompt]: Attachment } = {}
 local nearby: { [ProximityPrompt]: Attachment } = {}
 local lights: { [Instance]: () -> () } = {}
 local daylight = Rules.daylight(Lighting:GetSunDirection().Y)
-
-local function active(inst: Instance): boolean
-	local world = workspace:FindFirstChild(Kit.WorldRoots.Dalbit)
-	local home = if world ~= nil then world:FindFirstChild(Kit.Residence.Root) else nil
-	return home ~= nil and inst:IsDescendantOf(home)
-end
-
-local function stream(tag: string, bind: Bind)
-	local live: { [Instance]: () -> () } = {}
-	local function add(inst: Instance)
-		if live[inst] == nil and active(inst) then
-			local scope = Scope.new()
-			live[inst] = function()
-				scope:clean()
-			end
-			bind(scope, inst)
-		end
-	end
-	local function remove(inst: Instance)
-		local clean = live[inst]
-		if clean ~= nil then
-			live[inst] = nil
-			clean()
-		end
-	end
-	owner:add(function()
-		for inst in live do
-			remove(inst)
-		end
-	end)
-	owner:add(CollectionService:GetInstanceRemovedSignal(tag):Connect(remove))
-	owner:add(CollectionService:GetInstanceAddedSignal(tag):Connect(add))
-	for _, inst in CollectionService:GetTagged(tag) do
-		add(inst)
-	end
-end
 
 local function dimmer(scope: Scope.Scope, inst: Instance)
 	local set: (level: number) -> ()
@@ -118,22 +81,6 @@ local watch: Effects.Watch = function(scope, part, wake, step)
 	end)
 end
 
--- A streamed grip can arrive ahead of its target. Only controls with
--- local circuits are operable without a loaded target.
-local function available(point: Attachment): boolean
-	local button = point.Parent
-	if button == nil or not active(button) then
-		return false
-	end
-	local kind = button:GetAttribute(A.Kind)
-	if type(kind) == "string" and Rules.Kinds.control[kind] ~= nil then
-		return true
-	end
-	local ref = button:FindFirstChild(N.Ref.Target)
-	local target = if ref ~= nil and ref:IsA("ObjectValue") then ref.Value else nil
-	return target ~= nil and active(target)
-end
-
 local function scan(camera: Camera)
 	table.clear(nearby)
 	local body = PLAYER.Character
@@ -174,7 +121,7 @@ local function focus(camera: Camera)
 	local best, selected = math.huge, nil :: ProximityPrompt?
 	for p, point in nearby do
 		local delta = point.WorldPosition - root.Position
-		if p.Enabled and delta.Magnitude <= REACH and available(point) then
+		if p.Enabled and delta.Magnitude <= REACH and Stream.available(point) then
 			local pixel, visible = camera:WorldToViewportPoint(point.WorldPosition)
 			local score = (Vector2.new(pixel.X, pixel.Y) - cursor).Magnitude
 			if visible and score < best then
@@ -190,33 +137,25 @@ local function focus(camera: Camera)
 	end
 end
 
-stream(Tag.Light, dimmer)
-stream(Tag.Glow, dimmer)
-stream(Tag.Water, function(scope, inst)
+Stream.bind(owner, Tag.Light, dimmer)
+Stream.bind(owner, Tag.Glow, dimmer)
+Stream.bind(owner, Tag.Water, function(scope, inst)
 	if inst:IsA("BasePart") then
 		Effects.water(inst, scope, watch)
 	end
 end)
-stream(Tag.Device, function(scope, inst)
+Stream.bind(owner, Tag.Device, function(scope, inst)
 	if inst:IsA("BasePart") then
 		Effects.device(inst, scope, watch)
 	end
 end)
-stream(Tag.Rest, function(scope, inst)
+Stream.bind(owner, Tag.Rest, function(scope, inst)
 	if inst:IsA("Seat") then
 		Rest.bind(scope, inst)
 	end
 end)
-stream(Tag.Choice, function(scope, inst)
-	if inst:IsA("ProximityPrompt") then
-		local function refresh()
-			inst.MaxActivationDistance = if inst:GetAttribute(A.Occupant) == PLAYER.UserId then REACH else 0
-		end
-		scope:add(inst:GetAttributeChangedSignal(A.Occupant):Connect(refresh))
-		refresh()
-	end
-end)
-stream(Tag.Prompt, function(scope, inst)
+Stream.bind(owner, Tag.Choice, Stream.choice)
+Stream.bind(owner, Tag.Prompt, function(scope, inst)
 	local point = inst.Parent
 	if inst:IsA("ProximityPrompt") and point ~= nil and point:IsA("Attachment") then
 		buttons[inst] = point

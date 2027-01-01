@@ -148,7 +148,9 @@ local function bind(scope: Shared.Lifetime, seat: Seat, pose: Shared.Pose, check
 			seat:Sit(humanoid)
 		end
 	end))
-	scope:add(sitting)
+	scope:add(function()
+		sitting:clean()
+	end)
 	scope:add(seat:GetPropertyChangedSignal(PROP.Disabled):Connect(refresh))
 	scope:add(seat:GetPropertyChangedSignal(PROP.Occupant):Connect(occupant))
 	occupant()

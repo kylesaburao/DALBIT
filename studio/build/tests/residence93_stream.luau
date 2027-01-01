@@ -1,0 +1,103 @@
+--!strict
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_stream.luau \
+--     studio/services/ReplicatedStorage/DalbitShared/Residence93Stream.luau \
+--     studio/services/ReplicatedStorage/DalbitShared/Residence93Rest.luau
+-- Execute tag admission and a real occupied-seat binding, tracking the
+-- animation lifetime without simulating an engine pose or a render frame.
+local streamSrc, restSrc = ...
+local Mock = require("../../context/tests/seoul_mock")
+local shared = {
+	Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope"),
+	Residence93Pose = require("../../services/ReplicatedStorage/DalbitShared/Residence93Pose"),
+	Residence93Names = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names"),
+	Residence93Rules = require("../../services/ReplicatedStorage/DalbitShared/Residence93Rules"),
+	Kit = { WorldRoots = { Dalbit = "World" }, Residence = { Root = "Home" }, Seats = { Distance = 5 } },
+}
+local N, Scope = shared.Residence93Names, shared.Scope
+local count = 0
+local function signal()
+	return {
+		Connect = function()
+			count += 1
+			return {
+				Disconnect = function()
+					count -= 1
+				end,
+			}
+		end,
+	}
+end
+local function child(parent: Instance, class: string, name: string)
+	local object = Mock.new(class)
+	object.Name = name
+	object.Parent = parent
+	object.GetAttributeChangedSignal = signal
+	object.GetPropertyChangedSignal = signal
+	return object
+end
+
+local players = child(Mock.game, "Players", "Players")
+local run = child(Mock.game, "RunService", "RunService")
+run.PreSimulation = signal()
+local body = child(Mock.workspace, "Model", "Character")
+body.DescendantAdded, body.DescendantRemoving = signal(), signal()
+body.PrimaryPart = child(body, "Part", "Root")
+local player = { UserId = 101, Character = body, CharacterAdded = signal(), CharacterRemoving = signal() }
+players.LocalPlayer = player
+players.GetPlayerByUserId = function(_, serial)
+	return if serial == player.UserId then player else nil
+end
+local world = child(Mock.workspace, "Folder", shared.Kit.WorldRoots.Dalbit)
+local home = child(world, "Model", shared.Kit.Residence.Root)
+local staged = child(world, "Model", "Trial")
+local function grip(parent: Instance, id: number)
+	local item = child(parent, "Part", N.Ref.Grip)
+	local p = child(item, "ProximityPrompt", N.Tag.Choice)
+	p:SetAttribute(N.Attr.Occupant, id)
+	return p
+end
+local mine = grip(body, player.UserId)
+local other = grip(child(Mock.workspace, "Model", "Other"), -1)
+local archived = grip(Mock.ServerStorage, player.UserId)
+local installed = child(home, "Part", "Lamp")
+local trial = child(staged, "Part", "OtherLamp")
+Mock.CollectionService.GetInstanceAddedSignal = signal
+Mock.CollectionService.GetInstanceRemovedSignal = signal
+Mock.CollectionService.GetTagged = function(_, tag)
+	return if tag == N.Tag.Choice then { mine, other, archived } else { installed, trial }
+end
+local stream = Mock.load(streamSrc, "Residence93Stream", shared)
+local session = Scope.new()
+stream.bind(session, N.Tag.Choice, stream.choice)
+assert(mine.MaxActivationDistance == shared.Kit.Seats.Distance, "holder can put the item away")
+assert(other.MaxActivationDistance == 0, "no bystander action on another character's grip")
+assert(archived.MaxActivationDistance == nil, "ignore rollback copies")
+local bound = 0
+stream.bind(session, N.Tag.Glow, function(_, item: Instance)
+	assert(item == installed, "exclude the trial")
+	bound += 1
+end)
+assert(bound == 1, "one installed lamp")
+local button = child(home, "Part", "Button")
+button:SetAttribute(N.Attr.Kind, N.Device.TV)
+local point = child(button, "Attachment", "Position")
+local ref = child(button, "ObjectValue", N.Ref.Target)
+assert(not stream.available(point), "target absent")
+ref.Value = installed
+assert(stream.available(point), "target streamed")
+ref.Value = trial
+assert(not stream.available(point), "staged target rejected")
+session:clean()
+assert(count == 0, "stream disconnects all listeners")
+
+local seat = child(home, "Seat", "Bed")
+seat.CFrame = Mock.load("return CFrame.new(0,0,0)", "Frame", {})
+seat:SetAttribute(N.Attr.Pose, N.Pose.Lie)
+seat:SetAttribute(N.Attr.Occupant, player.UserId)
+local rest = Mock.load(restSrc, "Residence93Rest", shared)
+local occupied = Scope.new()
+rest.bind(occupied, seat)
+assert(count > 1, "occupant rig installed")
+occupied:clean()
+assert(count == 0, "vacating releases every character, joint and PreSimulation listener")
+print("PASS residence93 streamed prompts, held item ownership and occupied seat teardown")

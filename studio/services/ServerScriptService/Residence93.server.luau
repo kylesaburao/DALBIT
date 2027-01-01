@@ -149,7 +149,9 @@ local function refresh()
 		install(root, home)
 	end
 end
-session:add(home)
+session:add(function()
+	home:clean()
+end)
 session:add(world.ChildAdded:Connect(refresh))
 session:add(world.ChildRemoved:Connect(refresh))
 session:add(script.Destroying:Connect(function()

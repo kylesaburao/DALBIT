@@ -173,7 +173,9 @@ local function device(part: BasePart, scope: Scope.Scope, watch: Watch)
 		return
 	end
 	local running = Scope.new()
-	scope:add(running)
+	scope:add(function()
+		running:clean()
+	end)
 	local function power()
 		running:clean()
 		if part:GetAttribute(A.Active) ~= true then
