@@ -193,6 +193,8 @@ These updates govern the earlier interview answers and drawings.
 - Give the intimate music room a highly detailed CDJ setup. See sheets 01–02
   of [study 03](../detail-notes/93/furnishing-03.pdf) for the equipment and room.
 
+26. “Connect it directly to bedroom 2, bringing that suite to 158.4 m².” This includes the adjoining planted study in the suite.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
