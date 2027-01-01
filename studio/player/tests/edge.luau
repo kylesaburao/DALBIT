@@ -186,8 +186,7 @@ local CASES = { true, false }
 
 -- on screen inside ScreenMargin (clear of the topbar; across, inside the safe insets and ScreenMargin from the screen's
 -- edges, EdgeSlot.margin; on touch, `jumpTop` given, ScreenMargin
--- over the jump button's top), apart from each other, each column centred on the middle (on touch, on the edge
--- column's middle), and in order as one path
+-- over the jump button's top), apart from each other, following one path with level turns between columns
 local function check(
 	order: string,
 	staff: boolean,
@@ -201,7 +200,7 @@ local function check(
 	local discs, h, k = placeAll(order, staff, w, viewH, s, inset, jumpTop)
 	local where = w .. "x" .. viewH .. (if staff then " staff" else "")
 	local margin, size = P.ScreenMargin * k, P.ButtonSize * k
-	local columns = {}
+	local lowest, highest = math.huge, -math.huge
 	for i, d in discs do
 		truthy(d.top >= TOPBAR + margin - 1e-9, d.name .. " ScreenMargin clear of the topbar at " .. where)
 		truthy(d.bottom <= TOPBAR + h - margin + 1e-9, d.name .. " ScreenMargin over the bottom at " .. where)
@@ -211,9 +210,8 @@ local function check(
 		local across = EdgeSlot.margin(inset.side, margin)
 		truthy(d.left >= across - 1e-9 and d.right <= w - across + 1e-9, d.name .. " inside the width at " .. where)
 		near(d.slot.size, size, d.name .. "'s size at " .. where)
-		local c = d.slot.column
-		columns[c] = columns[c] or {}
-		table.insert(columns[c], d.slot.rise)
+		lowest = math.min(lowest, d.slot.rise)
+		highest = math.max(highest, d.slot.rise)
 		for j = i + 1, #discs do
 			local o = discs[j]
 			local apart = d.right <= o.left + 1e-9
@@ -229,22 +227,13 @@ local function check(
 			local up = a.column % 2 == 1
 			local next = if b.column == a.column
 				then (if up then b.rise > a.rise else b.rise < a.rise)
-				else b.column == a.column + 1 and b.inset > a.inset
+				else b.column == a.column + 1 and b.inset > a.inset and a.rise == b.rise
 			truthy(next, n.name .. " follows " .. d.name .. " at " .. where)
 		end
 	end
-	-- each column centred on the middle (on touch, on the edge column's middle): its rises average to it
-	local function middle(rises: { number }): number
-		local sum = 0
-		for _, r in rises do
-			sum += r
-		end
-		return sum / #rises
-	end
-	local centre = if jumpTop ~= nil then middle(columns[1]) else 0
-	for c, rises in columns do
-		near(middle(rises), centre, "column " .. c .. " centred at " .. where)
-	end
+	local halfHeight = (highest - lowest + size) / 2
+	local lift = if jumpTop ~= nil then math.max(0, h / 2 + halfHeight + margin - jumpTop) else 0
+	near((lowest + highest) / 2, lift, "group centred clear of jump at " .. where)
 	return discs, h, k
 end
 
@@ -741,8 +730,8 @@ test(
 )
 
 -- shorter than any supported screen, or a longer list: the edge column fills at the tightened gap (RowGap where it keeps
--- TargetSpacing, as at 1024x768), the rest one column in, each column centred
-test("past one column (667x375, a longer list): the overflow in a second column, each centred", function()
+-- TargetSpacing, as at 1024x768), the rest one column in, starting at the same height
+test("past one column (667x375, a longer list): the overflow continues from the top row", function()
 	for _, case in { { EDGE, 667, 375 }, { LONG, PHONE[1], PHONE[2] }, { LONG, 1024, 768 } } do
 		local order, w, viewH = case[1], case[2], case[3]
 		local discs, h, s = placeAll(order, true, w, viewH)
@@ -760,8 +749,7 @@ test("past one column (667x375, a longer list): the overflow in a second column,
 			elseif i <= rows + second then
 				local j = i - rows
 				near(d.slot.inset, P.ScreenMargin * s + pitch, d.name .. " one column in at " .. where)
-				-- the second column runs downward from its top, centred
-				near(d.slot.rise, ((second + 1) / 2 - j) * pitch, d.name .. " in the second at " .. where)
+				near(d.slot.rise, ((rows + 1) / 2 - j) * pitch, d.name .. " in the second at " .. where)
 			end
 		end
 		check(order, true, w, viewH)

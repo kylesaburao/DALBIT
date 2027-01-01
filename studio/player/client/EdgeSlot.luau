@@ -11,30 +11,11 @@
 -- each disc's client holds an EdgeSlot.panel that opens, closes and toggles its own and follows that attribute, so
 -- opening one closes the other; a disc that stops being present (Kit.Display.EdgePresence) closes its panel. It touches
 -- a Player only through GetAttribute, SetAttribute and GetAttributeChangedSignal.
--- The present discs stand in rows ButtonSize + ButtonGap apart (a pitch), the edge column's right edge flush to the
--- device's safe inset on the right, or ScreenMargin in from the screen's right edge where the inset is smaller
--- (EdgeSlot.margin; Kit.Display's spacing system, whole Units, at the HUD scale; the phone boards' discs stand flush to
--- the notch's inset), in EdgeButtons' order upward from the lowest, the
--- column centred on the screen's vertical middle. A column holds the rows whose discs stay ScreenMargin inside the
--- screen's top and its floor (at least one): ScreenMargin over the bottom, and on a touch screen ScreenMargin over the
--- touch jump button's top, the edge column lifted from the middle just enough to stand on that floor where centred it
--- would cross it (on a landscape phone it stands on the floor). When the present discs don't fit one column at
--- ButtonGap, the gap tightens to RowGap (the spacing system's gap between buttons in a row) only where RowGap at the
--- HUD scale keeps Kit.Display.TargetSpacing device px (ui-loop metric 6), else it stays ButtonGap; when they still don't fit, the edge column fills and the rest continue in the next column in (a pitch to
--- the left), downward from its top, then upward in the one after, and so on, each column centred on the edge column's
--- middle on its own (a shorter column stands half a pitch off the edge column's rows when their counts differ by an
--- odd number; half a pitch is whole Units). With all eight discs up: one column at 1366x768, 1024x768, 1510x855 and
--- 1920x1080; two (7 + 1, at ButtonGap) at 1280x600 and 1000x585; three (3, 3, 2) on a touch phone at 844x390 and
--- 667x375. So every disc keeps a pitch from its neighbours (none overlaps another, and none is nearer another than
--- TargetSpacing), stays inside the screen's margins and over the jump button, the first present disc in EdgeButtons is
--- the lowest, and the order reads as one path.
--- Every disc's client passes the same inputs, so all discs agree on one layout: its ScreenGui's height in screen px,
--- the HUD scale (SettingsRules.scale of the viewport's height; a client drawing under a UIScale divides the slot by
--- it), and on touch the jump button's top in its GUI's px: the box the Sprint client publishes in the LocalPlayer
--- attribute Kit.Display.EdgeJumpAttribute (a Rect in absolute GUI px, measured from PlayerGui.TouchGui's JumpButton,
--- else EdgeSlot.jumpRule's, nil off touch), read with EdgeBox.read against the GUI's AbsolutePosition. A client watches
--- that attribute with EdgeSlot.watch's `jump`. Each passes too the device's safe inset at its GUI's right
--- (HudViewport.safeRight of that GUI, which keeps to the safe insets).
+-- HudRailLayout supplies the rendered diameter as ButtonSize and a fixed ScreenGap as both ButtonGap and RowGap,
+-- all in device pixels. Panel reservations use the scaled Kit.Display grid instead. The edge column stands at the
+-- larger of the safe inset and ScreenMargin, centred vertically and lifted as needed to clear the jump button.
+-- Visible controls run upward in EdgeButtons order. Overflow steps left on the same row, then runs down the next
+-- column, up the one after, and so on. All columns share the first column's rows, even when the last is partial.
 -- A panel that covers the rail (on a phone, the hall DJ panel, the DJ LINE panel and the MOON panel while open; brief 61
 -- items 158, 165.4 and 186.1) keeps one disc there: the LocalPlayer attribute Kit.Display.EdgeCoverAttribute (set locally
 -- by that panel's client, nil while nothing covers the rail) names the disc that keeps showing, and every other disc hides
@@ -80,7 +61,7 @@ local EdgeSlot = {}
 
 -- A disc's place, in the units of the screen size given (screen px at scale s): `inset` from its GUI's right edge (the
 -- safe area's, as every disc's GUI keeps to the device's safe insets) to the disc's right edge, `rise` from the screen's middle up to the disc's centre, `size` its diameter; `column`
--- (1 the edge column) and `row` (1 the column's lowest) on the grid. With AnchorPoint (1, 0.5) its Position is
+-- (1 the edge column) and `row` (1 the grid's lowest) on the grid. With AnchorPoint (1, 0.5) its Position is
 -- UDim2.new(1, -inset, 0.5, -rise).
 export type Slot = { inset: number, rise: number, size: number, column: number, row: number }
 
@@ -346,23 +327,21 @@ function EdgeSlot.place(
 		return nil
 	end
 	local grid = EdgeSlot.grid(n, screenH, s, p, jumpTop)
-	local rows = grid.rows
+	local rows = math.min(grid.rows, n)
 	local column, along = (i - 1) // rows + 1, (i - 1) % rows + 1
-	local held = math.min(rows, n - (column - 1) * rows) -- the discs in this column
-	-- odd columns run upward, even ones downward from their top row
-	local row = if column % 2 == 1 then along else held + 1 - along
+	-- Every turn stays level with the last disc in the preceding column.
+	local row = if column % 2 == 1 then along else rows + 1 - along
 	local size, pitch = p.ButtonSize * s, (p.ButtonSize + grid.gap) * s
 	-- the edge column's middle, risen from the screen's: on touch, lifted just enough that its lowest disc clears the
 	-- floor (centred where it already does)
 	local middle = 0
 	if jumpTop ~= nil then
-		local edgeHeld = math.min(rows, n)
-		local bottom = screenH / 2 + (size + (edgeHeld - 1) * pitch) / 2 -- the centred edge column's lowest edge
+		local bottom = screenH / 2 + (size + (rows - 1) * pitch) / 2 -- the centred edge column's lowest edge
 		middle = math.max(0, bottom - floorOf(screenH, s, p, jumpTop))
 	end
 	return {
 		inset = edgeIn(s, p, safeRight) + (column - 1) * pitch,
-		rise = middle + (row - (held + 1) / 2) * pitch,
+		rise = middle + (row - (rows + 1) / 2) * pitch,
 		size = size,
 		column = column,
 		row = row,

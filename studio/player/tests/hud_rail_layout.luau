@@ -68,6 +68,7 @@ local function check(device: Matrix.Screen)
 						local step = if upward then last.y - box.y else box.y - last.y
 						assert(step - diameter == D.ScreenGap, where .. " row gap " .. (step - diameter))
 					else
+						assert(last.y == box.y, where .. " wrap must stay on the same row")
 						assert(last.x - box.x - diameter == D.ScreenGap, where .. " column gap")
 						upward = not upward
 					end
