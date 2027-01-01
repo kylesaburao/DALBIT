@@ -6,9 +6,16 @@ local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, wallsSrc, coreSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local House = require("../../lifts/LiftGeometry")
 local Frame = require("../BuildingFrame")
+local Door = require("../ResidenceDoor")
+local Motion = require("../Build/ResidenceDoorsPlan")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
 local walls = Mock.load(wallsSrc, "Walls", { Kit = Kit, BuildNames = require("../BuildNames") })
-local core = Mock.load(coreSrc, "ResidenceCore", { ResidenceNative = N, Walls = walls })
+local core = Mock.load(coreSrc, "ResidenceCore", {
+	ResidenceNative = N,
+	Walls = walls,
+	ResidenceDoorsPlan = Motion,
+	["../ResidenceDoor"] = Door,
+})
 local root = Mock.new("Folder")
 core.build(root)
 
@@ -16,7 +23,7 @@ local plan, lifts, layout = Kit.Plan, Kit.Lifts, N.Plan
 local C, scale = layout.Core, N.MetresPerStud
 local tol = Kit.Detail.JOINT_TOL
 local doors = House.doors(plan)
-local lobby = assert(root:FindFirstChild("LiftLobby"))
+local lobby = assert(root:FindFirstChild(Kit.Residence.Lobby))
 local shell = assert(lobby:FindFirstChild("CoreShell"))
 local frame: Frame.Frame = table.clone(Kit.GroundHall)
 frame.plateX, frame.plateY = C.originX, C.originY
@@ -55,6 +62,69 @@ end
 
 local opening = C.portalHalfV / scale
 local aisle = { C.originX - opening, C.originY - C.halfU / scale, C.originX + opening, C.originY + C.halfU / scale }
+local moving = assert(lobby:FindFirstChild(core.portals))
+local sensors: { [BasePart]: boolean } = {}
+local travel: { [BasePart]: number } = {}
+local ends: { [number]: boolean } = {}
+local atomic = Mock.load("return Enum.ModelStreamingMode.Atomic", "Atomic", {})
+local origin = N.cf(0, 0, layout.Arrival)
+local height = (C.portalTop - layout.Arrival) / scale
+local outer, inner = C.portalLeafOuterU / scale, C.portalLeafInnerU / scale
+for _, portal in moving:GetChildren() do
+	assert(portal:IsA("Model") and portal:HasTag(Door.Tag) and portal.ModelStreamingMode == atomic, portal.Name)
+	local sensor = assert(portal.PrimaryPart, "missing sensor")
+	sensors[sensor] = true
+	assert(not sensor.CanQuery and sensor.Transparency == 1, sensor.Name)
+	assert(
+		near(sensor.Size.X, 2 * opening) and near(sensor.Size.Y, height) and near(sensor.Size.Z, Door.Depth),
+		"sensor aperture"
+	)
+	local offset = origin:ToObjectSpace(sensor.CFrame)
+	local centre = offset.Position
+	assert(
+		near(math.abs(centre.X), (inner + outer) / 2) and near(centre.Y, height / 2) and near(centre.Z, 0),
+		"sensor position"
+	)
+	assert(near(offset.RightVector.Z, -1) and near(offset.UpVector.Y, 1), "sensor X must follow V")
+	local hand = math.sign(centre.X)
+	assert(not ends[hand], "duplicate corridor end")
+	ends[hand] = true
+	local sides: { [number]: boolean } = {}
+	for _, leaf in portal:GetChildren() do
+		if not leaf:IsA("Model") then
+			continue
+		end
+		local rootPart = assert(leaf.PrimaryPart, "missing leaf pivot")
+		local stroke = leaf:GetAttribute(Door.Travel)
+		local relative = sensor.CFrame:ToObjectSpace(rootPart.CFrame)
+		assert(leaf:GetAttribute(Door.Closed) == relative and type(stroke) == "number", "client leaf contract")
+		local side = math.sign(relative.Position.X)
+		assert(not sides[side] and near(stroke, side * opening), "opposed full stroke")
+		sides[side] = true
+		local first, last = math.huge, -math.huge
+		local bosses: { [number]: boolean } = {}
+		for _, p in leaf:GetDescendants() do
+			assert(p:IsA("BasePart"), "portal hardware only")
+			local b = bounds(p)
+			local a, z = side * (C.originX - b.x1), side * (C.originX - b.x0)
+			first, last = math.min(first, a, z), math.max(last, a, z)
+			local u = hand * ((b.y0 + b.y1) / 2 - C.originY)
+			local half = (b.y1 - b.y0) / 2
+			assert(u - half >= inner - tol and u + half <= outer + tol, p.Name .. " outside pocket section")
+			assert(b.z0 > 0 and b.z1 < height, p.Name .. " hits track or threshold")
+			if p.Name == core.stile then
+				assert(near(2 * half, outer - inner), "lost thick meeting stile")
+			elseif p.Name == "Boss" then
+				bosses[math.sign(u - (inner + outer) / 2)] = true
+			end
+			travel[p] = stroke
+		end
+		assert(bosses[-1] and bosses[1], "both faces finished")
+		assert(near(first, 0) and near(last, opening - Motion.gap / scale), "closed seal or pocket stop")
+	end
+	assert(sides[-1] and sides[1], "paired leaves")
+end
+assert(ends[-1] and ends[1], "two automatic ends")
 local spans: { Box } = {}
 local parts: { [BasePart]: Box } = {}
 local count, leaves, seams, panels = 0, 0, 0, 0
@@ -63,7 +133,20 @@ for _, p in lobby:GetDescendants() do
 		continue
 	end
 	count += 1
+	if p:IsDescendantOf(moving) then
+		assert(p.Anchored and not p.Locked and not p.CanCollide and not p.CanTouch, p.Name)
+		if sensors[p] then
+			continue -- the invisible trigger spans the approach on each side
+		end
+	end
 	local b = bounds(p)
+	local stroke = travel[p]
+	if stroke ~= nil then
+		-- The housing and landing are convex along the whole stroke.
+		-- Reproject the fully open position onto the house's -V axis.
+		b.x0 -= stroke
+		b.x1 -= stroke
+	end
 	parts[p] = b
 	local fixed = p:IsDescendantOf(shell)
 	assert(p.Anchored and p.Locked == fixed and (p:GetAttribute(Kit.STRUCTURAL) == true) == fixed, p.Name .. " lock")
@@ -84,8 +167,9 @@ for _, p in lobby:GetDescendants() do
 	elseif p.Name == lifts.Seam.name then
 		assert(not p.CanCollide and not fixed, "decorative seam")
 		seams += 1
-	elseif p.Name == "PortalStile" then
-		assert(near(b.x1, aisle[1]) or near(b.x0, aisle[3]), "portal edge offset")
+	elseif p.Name == core.stile then
+		local gasket = Motion.gap / scale
+		assert(near(b.x1, aisle[1] - gasket) or near(b.x0, aisle[3] + gasket), "portal edge offset")
 		panels += 1
 	end
 end
@@ -132,3 +216,4 @@ for i, door in doors do
 	assert(left == 1 and right == 1 and seam == 1, "leaf pair or seam " .. i)
 end
 print("PASS residence core", count, "parts", #doors, "house openings, clear wells and axial passage")
+print("PASS automatic portals", #moving:GetDescendants(), "descendants", panels, "thick leaves")

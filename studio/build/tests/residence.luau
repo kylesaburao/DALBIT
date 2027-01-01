@@ -23,7 +23,8 @@
 --     studio/build/Build/ResidenceSuites.luau studio/build/Build/ResidenceEntertaining.luau \
 --     studio/build/Build/ResidenceAmenities.luau studio/build/Build/ResidenceJoinery.luau \
 --     studio/build/Build/ResidenceEnsuite.luau studio/build/Build/ResidenceFacade.luau \
---     studio/build/Build/Residence93FitoutSurvey.luau studio/build/Build/Residence93FitoutSwap.luau
+--     studio/build/Build/Residence93FitoutSurvey.luau studio/build/Build/Residence93FitoutSwap.luau \
+--     studio/build/BuildingFrame.luau studio/build/Build/OnFrame.luau studio/build/Build/Residence93PortalSwap.luau
 local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
@@ -36,6 +37,7 @@ local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc,
 local Form = require("./residence_form_fixture").load(formSrc, N)
 local modules: { [string]: unknown } = {
 	["../Kit"] = Kit,
+	["../BuildNames"] = require("../BuildNames"),
 	["../ResidenceDoor"] = Door,
 	["../Snapshot"] = require("../Snapshot"),
 	Kit = Kit,
@@ -107,6 +109,9 @@ for index, name in
 		"ResidenceFacade",
 		"Residence93FitoutSurvey",
 		"Residence93FitoutSwap",
+		"../BuildingFrame",
+		"OnFrame",
+		"Residence93PortalSwap",
 	}
 do
 	modules[name] = Mock.load(sources[index], name, modules)
@@ -136,6 +141,27 @@ do
 	local parent = if name == "Ensuite" then assert(root:FindFirstChild("Private")) else root
 	local owner = modules["Residence" .. name] :: { build: (Instance) -> () }
 	owner.build(Kit.folder(parent, if name == "Core" then Kit.Residence.Core else name))
+end
+-- Stage the current construction independently. The first journal's
+-- preflight expects four bare pairs of parked slabs and brass edges.
+local Core = modules.ResidenceCore :: typeof(require("../Build/ResidenceCore"))
+local coreGroup = Survey.one(root, Kit.Residence.Core)
+local lobby = Survey.one(coreGroup, Kit.Residence.Lobby)
+local fresh = Survey.one(lobby, Core.portals)
+fresh.Parent = nil
+local parked = N.model(lobby, Core.portals)
+local section, trim = N.Plan.Core, Kit.Detail.LIFT_FRAME_W * N.MetresPerStud
+for _, hand in { -1, 1 } do
+	local inner, outer = hand * section.portalLeafInnerU, hand * section.portalLeafOuterU
+	for _, side in { -1, 1 } do
+		local edge = side * section.portalHalfV
+		local stile = edge + side * trim
+		local function slab(name: string, a: number, b: number, finish: typeof(N.P.Brass))
+			N.box(parked, name, inner, a, N.Plan.Arrival, outer, b, section.portalTop, finish).CanQuery = true
+		end
+		slab(Core.stile, edge, stile, N.P.Brass)
+		slab(Core.leaf, stile, 2 * edge, N.P.Fin)
+	end
 end
 local inspected = Survey.inspect(root, N.cf(0, 0, 0))
 assert(not pcall(Survey.signature, root), "construction-space fixture passed world-space checks")
@@ -424,3 +450,51 @@ assert(not pcall(Survey.inspect, root, origin), "unrecognized infill accepted")
 item.Name = Survey.names.pit
 unchanged()
 print("PASS residence Edit journal", #inspected.removed, "originals restored twice")
+
+-- Test the focused exchange on the landing in world space. The mock
+-- needs model pivots and Edit state for OnFrame.set and Survey.storage.
+local Snapshot = require("../Snapshot")
+local OnFrame = modules.OnFrame :: typeof(require("../Build/OnFrame"))
+local Portals = modules.Residence93PortalSwap :: typeof(require("../Build/Residence93PortalSwap"))
+local run = Mock.new("RunService")
+run.Parent = Mock.game
+run.IsStudio = function()
+	return true
+end
+local running = false
+run.IsRunning = function()
+	return running
+end
+rawset(getmetatable(Mock.new("Model")), "GetPivot", function(model: Model)
+	return if model.PrimaryPart ~= nil then model.PrimaryPart.CFrame else origin
+end)
+local live = Kit.folder(Kit.folder(Mock.workspace, Kit.WorldRoots.Dalbit), Kit.Residence.Root)
+OnFrame.set(coreGroup, Kit.Building, Kit.Y0)
+OnFrame.set(fresh, Kit.Building, Kit.Y0)
+coreGroup.Parent = live
+local landing = Survey.one(lobby, Kit.Residence.Doors)
+local signature = Snapshot.take(landing)
+local baseline = Snapshot.rows(live, false)
+local before = Survey.total(baseline)
+assert(not pcall(Portals.prepare, live, "stale"), "stale survey")
+local prepared = Portals.prepare(live, before)
+assert(prepared.rows == Snapshot.rows(fresh, true), "fresh and staged portals differ")
+assert(prepared.pages[1] == Snapshot.diffPages(parked, fresh, false)[1], "world diff")
+assert(parked.Parent == lobby and Snapshot.rows(live, false) == baseline, "trial changed landing")
+local journal: Folder = Mock.new("Folder")
+assert(not pcall(prepared.install, journal), "detached backup")
+journal.Parent = Mock.ServerStorage
+running = true
+assert(not pcall(prepared.install, journal), "running install")
+running = false
+landing.Parent = nil
+assert(not pcall(prepared.install, journal), "stale identity")
+landing.Parent = lobby
+assert(Survey.total(prepared.install(journal)) == prepared.after, "installed forecast")
+local installed = Survey.one(lobby, Core.portals)
+assert(Snapshot.take(installed) == Snapshot.take(fresh) and parked:IsDescendantOf(journal), "wrong portal exchange")
+assert(Survey.one(lobby, Kit.Residence.Doors) == landing and Snapshot.take(landing) == signature, "landing changed")
+assert(not pcall(Portals.prepare, live, prepared.after), "repeated install")
+assert(Portals.restore(live, journal) == baseline and parked.Parent == lobby, "portal recovery")
+assert(installed:IsDescendantOf(journal) and not pcall(Portals.restore, live, journal), "repeated recovery")
+print("PASS residence sliding portal trial, focused install and restore")

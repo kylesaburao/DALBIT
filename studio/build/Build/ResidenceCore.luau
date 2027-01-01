@@ -3,15 +3,23 @@
 -- construction space. House plate +y follows +U, +x follows -V. Keep
 -- the six car wells open behind the landing leaves. LiftBanks finds
 -- their model on installation, tags the leaves and fits the controls.
+-- buildPortals(stage) builds only the two automatic end doors in the
+-- same construction frame. The pocket linings and tracks stay in CoreShell.
 local N = require("./ResidenceNative")
 local Walls = require("./Walls")
+local Motion = require("./ResidenceDoorsPlan")
+local Door = require("../ResidenceDoor")
 
 local Kit, P, L = N.Kit, N.P, N.Plan
 local C, S = L.Core, N.MetresPerStud
 local Plan, D, F = Kit.Plan, Kit.Detail, Kit.Finish
 local DECOR = table.freeze({ decor = true })
 local HANDS = table.freeze({ -1, 1 })
-local Core = {}
+local Core = {
+	portals = "SlidingPortals",
+	stile = "PortalStile",
+	leaf = "PortalLeaf",
+}
 
 -- The portal section sets the depth of the outer oak skin. Carry the
 -- vertical rhythm past the balcony, breaking only over the sliding leaves.
@@ -19,6 +27,7 @@ local SKIN = C.halfU - C.portalLeafOuterU
 local U, V = C.halfU - SKIN, C.halfV - SKIN
 local GAP = D.SEAM_W * S / 2
 local POCKET = C.portalHalfV * 2
+local RAIL = (C.portalTop + C.corridorTop) / 2
 local FACE = C.corridorHalfV
 local BACK = FACE + Plan.LOBBY_WALL * S
 local HEAD = L.Arrival + Plan.LIFT_DOOR_H * S
@@ -56,23 +65,130 @@ local function cladding(shell: Instance, hand: number)
 	end
 end
 
--- Paired sliding panels park in the returns. Each bronze leading edge
--- stops at the clear line. The guide sits inside the bronze header.
-local function portal(shell: Instance, moving: Instance, hand: number)
+-- The guide sits inside the bronze header. Leave the pocket's mouth
+-- open at the end of each lining for the brass jamb.
+local function portal(shell: Instance, hand: number)
 	local inner, outer = hand * C.portalLeafInnerU, hand * C.portalLeafOuterU
 	local wall = hand * C.portalInnerU
 	for _, side in HANDS do
 		local edge, stop = side * C.portalHalfV, side * POCKET
 		local stile = edge + side * FRAME
-		N.box(moving, "PortalStile", inner, edge, L.Arrival, outer, stile, C.portalTop, P.Brass)
-		N.box(moving, "PortalLeaf", inner, stile, L.Arrival, outer, stop, C.portalTop, P.Fin)
 		N.box(shell, "PocketReturn", wall, stop, L.Arrival, outer, side * FACE, C.corridorTop, P.Charcoal)
 		N.box(shell, "PocketLining", wall, stile, L.Arrival, inner, stop, C.portalTop, P.Oak)
 	end
-	local rail = (C.portalTop + C.corridorTop) / 2
-	N.box(shell, "PortalTrack", wall, -POCKET, C.portalTop, outer, POCKET, rail, P.Fin)
-	N.box(shell, "PortalHead", wall, -POCKET, rail, hand * C.halfU, POCKET, C.corridorTop, P.Brass)
+	N.box(shell, "PortalTrack", wall, -POCKET, C.portalTop, outer, POCKET, RAIL, P.Fin)
+	N.box(shell, "PortalHead", wall, -POCKET, RAIL, hand * C.halfU, POCKET, C.corridorTop, P.Brass)
 	N.box(shell, "Threshold", wall, -POCKET, L.Ring.bottom, hand * C.halfU, POCKET, L.Arrival, P.Stone)
+end
+
+-- Reserve the original full stroke and section first. Only the brass
+-- noses use the whole guide depth. The relief lives inside both skins.
+local CLEAR = Motion.gap
+local WIDTH = C.portalHalfV
+local MID = (C.portalLeafInnerU + C.portalLeafOuterU) / 2
+local DEPTH = (C.portalLeafOuterU - C.portalLeafInnerU) / 2
+local BED = DEPTH - SKIN
+local LOW, HIGH = L.Arrival + CLEAR, C.portalTop - CLEAR
+local BAND = L.Arrival + Plan.COUNTER_Z * S
+local LIP = D.WELT_D * S
+local END = WIDTH - CLEAR
+local TRIM = table.freeze({ decor = true, CastShadow = false })
+
+-- Two oak fields separated by a walnut lock rail. Its ceramic boss
+-- seats in a stepped bronze bezel, with the same profile facing the hall.
+local function finishFace(model: Model, u: number, side: number, normal: number)
+	local function panel(name: string, v0: number, v1: number, lo: number, hi: number, depth: number, finish: N.Finish)
+		local seat, front = u + normal * BED, u + normal * (BED + depth)
+		N.box(model, name, seat, side * v0, lo, front, side * v1, hi, finish, TRIM)
+	end
+	local first, last = FRAME + GAP, END - FRAME
+	local toe, cap = LOW + 2 * FRAME, HIGH - FRAME
+	local rail = C.stripPitch / 2
+	local lo, hi = BAND - rail, BAND + rail
+	local count = math.round((last - first) / C.stripPitch)
+	local pitch = (last - first) / count
+	for i = 1, count do
+		local a, b = first + (i - 1) * pitch + GAP / 2, first + i * pitch - GAP / 2
+		panel(OAK, a, b, toe + GAP, lo - GAP, 2 * LIP, P.Oak)
+		panel(OAK, a, b, hi + GAP, cap - GAP, 2 * LIP, P.Oak)
+	end
+	panel("Heel", last, END, LOW, HIGH, 2 * LIP, P.Walnut)
+	panel("Shoe", first, last, LOW, toe, 2 * LIP, P.Fin)
+	panel("CapRail", first, last, cap, HIGH, 2 * LIP, P.Walnut)
+	panel("CrossRail", first, last, lo + GAP, hi - GAP, LIP, P.Walnut)
+	panel("LowerFillet", first, last, lo, lo + GAP, 2 * LIP, P.Brass)
+	panel("UpperFillet", first, last, hi - GAP, hi, 2 * LIP, P.Brass)
+	local v = side * (first + pitch / 2)
+	local function disc(name: string, step: number, radius: number, finish: N.Finish)
+		local start = u + normal * (BED + step * LIP)
+		N.tube(model, name, start, v, BAND, start + normal * LIP, v, BAND, radius, finish, TRIM)
+	end
+	disc("Bezel", 1, FRAME, P.Brass)
+	disc("Recess", 2, FRAME - GAP, P.Fin)
+	disc("Boss", 3, FRAME - 2 * GAP, P.Celadon)
+end
+
+local function slidingLeaf(door: Model, sensor: BasePart, hand: number, side: number)
+	local m = N.model(door, if side < 0 then "Left" else "Right")
+	local u = hand * MID
+	local root = N.box(m, Core.leaf, u - BED, side * FRAME, LOW, u + BED, side * END, HIGH, P.Fin, DECOR)
+	N.box(m, Core.stile, u - DEPTH, side * CLEAR, LOW, u + DEPTH, side * FRAME, HIGH, P.Brass, DECOR)
+	N.box(m, "Seal", u - BED, 0, LOW, u + BED, side * CLEAR, HIGH, P.Charcoal, TRIM)
+	for _, normal in HANDS do
+		finishFace(m, u, side, normal)
+	end
+	m.PrimaryPart = root
+	m:SetAttribute(Door.Closed, sensor.CFrame:ToObjectSpace(root.CFrame))
+	m:SetAttribute(Door.Travel, side * WIDTH / S)
+end
+
+-- Continue the oak cladding over the outside of the empty pocket.
+-- The inner jamb closes the reveal even when the stile is at the seam.
+local function cheek(door: Model, hand: number, side: number)
+	local wall, inner = hand * C.portalInnerU, hand * C.portalLeafInnerU
+	local edge = side * WIDTH
+	N.box(door, "PocketJamb", wall, edge, L.Arrival, inner, edge + side * FRAME, C.portalTop, P.Brass, TRIM)
+	local start, finish = hand * (C.portalLeafOuterU + CLEAR), hand * C.halfU
+	local count = math.round(WIDTH / C.stripPitch)
+	for i = 1, count do
+		local a = edge + side * (i - 1) * C.stripPitch
+		local b = edge + side * (i * C.stripPitch - GAP / 2)
+		N.box(door, OAK, start, if i == 1 then a else a + side * GAP / 2, L.Arrival, finish, b, RAIL, P.Oak, TRIM)
+	end
+end
+
+function Core.buildPortals(stage: Instance): Model
+	assert(
+		not stage:IsDescendantOf(game) and not stage:FindFirstChild(Core.portals),
+		"ResidenceCore: detached stage required"
+	)
+	local moving, flush = Kit.chunk(Core.portals)
+	local height = C.portalTop - L.Arrival
+	for _, hand in HANDS do
+		local door = N.model(moving, if hand < 0 then "West" else "East")
+		local sensor = N.boxAt(
+			door,
+			"Sensor",
+			hand * MID,
+			0,
+			L.Arrival + height / 2,
+			2 * WIDTH,
+			Door.Depth * S,
+			height,
+			90,
+			P.Invisible,
+			DECOR
+		)
+		sensor.CanQuery = false
+		door.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		door.PrimaryPart = sensor
+		for _, side in HANDS do
+			cheek(door, hand, side)
+			slidingLeaf(door, sensor, hand, side)
+		end
+		door:AddTag(Door.Tag)
+	end
+	return flush(stage)
 end
 
 -- The wells start below the cab floors and rise through the arrival
@@ -199,7 +315,7 @@ function Core.build(parent: Instance)
 	local doors = N.model(lobby, Kit.Residence.Doors)
 	local shell = N.model(lobby, "CoreShell")
 	local fittings = N.model(lobby, "Diffusers")
-	local moving = N.model(lobby, "SlidingPortals")
+	Core.buildPortals(lobby)
 	N.box(shell, "Plinth", -C.halfU, -C.halfV, 0, C.halfU, C.halfV, C.baseTop, P.BlackStone)
 	N.box(shell, "PlinthReveal", -C.halfU, -C.halfV, C.baseTop, C.halfU, C.halfV, C.stripBottom, P.Fin)
 	N.box(shell, "SolidBase", -U, -V, C.stripBottom, U, V, L.Ring.bottom, P.Charcoal)
@@ -208,7 +324,7 @@ function Core.build(parent: Instance)
 	passage(shell, fittings)
 	for _, side in HANDS do
 		cladding(shell, side)
-		portal(shell, moving, side)
+		portal(shell, side)
 		shafts(shell, side)
 		returns(shell, side)
 		for _, u in C.bankU do

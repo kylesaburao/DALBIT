@@ -104,7 +104,12 @@ assert(table.find(prior, L.Residence) == nil and not offered(prior), "unfitted f
 assert(#Banks.towers() == known and #warnings == 0, "unexpected bank before fitting the landing")
 bare:Destroy()
 local walls = Mock.load(wallsSrc, "Walls", { Kit = Kit, BuildNames = require("../BuildNames") })
-local core = Mock.load(coreSrc, "ResidenceCore", { ResidenceNative = N, Walls = walls })
+local core = Mock.load(coreSrc, "ResidenceCore", {
+	ResidenceNative = N,
+	Walls = walls,
+	ResidenceDoorsPlan = require("../Build/ResidenceDoorsPlan"),
+	["../ResidenceDoor"] = require("../ResidenceDoor"),
+})
 core.build(house)
 local active, lobbies = Banks.moonFloors()
 assert(#active == #prior + 1 and active[#active] == L.Residence and offered(active), "house stop unavailable")
