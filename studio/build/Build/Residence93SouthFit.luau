@@ -270,12 +270,38 @@ function Fit.crescent(parent: Instance, arc: Arc, finish: N.Finish)
 	local mid = (outer + inner - back) / 2 - outer * (1 - math.cos(half))
 	local seats: { BasePart } = {}
 	local top = SEAT_TOP
+	local function bearing(i: number)
+		return arc.start + 90 + (i - 0.5) * step
+	end
+	-- Cut each profile once in its own tangent frame. Keep the cut's
+	-- local offset before installing the first section as the clone source.
+	local jig = Instance.new("Folder")
+	local function section(
+		name: string,
+		ri: number,
+		ro: number,
+		h: number,
+		rise: number,
+		stock: N.Finish,
+		angle: number
+	)
+		local shape = Fit.arc(jig, name, CFrame.new(), ri, ro, angle, rise, stock)
+		assert(shape:IsA("UnionOperation"), name)
+		local offset = shape.CFrame
+		return function(i: number)
+			local piece = if i == 1 then shape else shape:Clone()
+			piece.Name = name
+			piece.UsePartColor = true
+			Kit.finish(piece, stock, DECOR)
+			piece.CanQuery = false
+			piece.CFrame = N.cf(arc.u, arc.v, h, bearing(i)) * offset
+			piece.Parent = model
+		end
+	end
 	local function sweep(name: string, ri: number, ro: number, h: number, rise: number, stock: N.Finish)
-		local segments = arc.count
-		local angle = arc.span / segments
-		for section = 1, segments do
-			local yaw = arc.start + 90 + (section - 0.5) * angle
-			Fit.arc(model, name, N.cf(arc.u, arc.v, h, yaw), ri, ro, angle, rise, stock)
+		local place = section(name, ri, ro, h, rise, stock, step)
+		for i = 1, arc.count do
+			place(i)
 		end
 	end
 	sweep("RecessedToe", inner + 0.092, outer - 0.074, 0.065, 0.13, P.Fin)
@@ -283,15 +309,14 @@ function Fit.crescent(parent: Instance, arc: Arc, finish: N.Finish)
 	sweep("Inlay", outer - back, outer, 0.924, 0.008, P.Brass)
 	sweep("Crown", outer - back - 0.027, outer + 0.006, 0.956, 0.056, finish)
 	sweep("SeatWelt", inner - 0.003, inner + 0.026, top - 0.039, 0.017, P.CognacLeather)
+	local angle = step - math.deg(JOINT / mid)
+	local pad = section("Pad", inner, outer - back, (0.13 + top) / 2, top - 0.13, finish, angle)
+	local lumbar = section("Lumbar", outer - back - 0.098, outer - back, (0.925 + top) / 2, 0.925 - top, finish, angle)
 	local width = 2 * math.sin(half) * inner - JOINT
 	for i = 1, arc.count do
-		local yaw = arc.start + 90 + (i - 0.5) * step
-		local seam = math.deg(JOINT / mid)
-		local function radial(name: string, ri: number, ro: number, h: number, rise: number, stock: N.Finish)
-			Fit.arc(model, name, N.cf(arc.u, arc.v, h, yaw), ri, ro, step - seam, rise, stock)
-		end
-		radial("Pad", inner, outer - back, (0.13 + top) / 2, top - 0.13, finish)
-		radial("Lumbar", outer - back - 0.098, outer - back, (0.925 + top) / 2, 0.925 - top, finish)
+		local yaw = bearing(i)
+		pad(i)
+		lumbar(i)
 		local x, y = F.offset(arc.u, arc.v, yaw, 0, -mid)
 		local depth = 2 * math.min(mid - inner, (outer - back) * math.cos(half) - mid)
 		N.boxAt(model, "Support", x, y, top / 2 - 0.025, width, depth, top - 0.05, yaw, P.Invisible)
@@ -300,14 +325,14 @@ function Fit.crescent(parent: Instance, arc: Arc, finish: N.Finish)
 		local view = arc.screenU
 		-- Stagger the last three places slightly so a seated neighbour
 		-- clears even the near vertical edge of the display.
-		if view then
+		if view ~= nil then
 			local place = if arc.start < 0 then arc.count + 1 - i else i
 			local shift = if place == 5 then 0.13 elseif place == 4 then -0.035 elseif place == 3 then -0.055 else 0
 			x, y = F.offset(x, y, yaw, 0, -shift)
 		end
-		local aim = if view then 90 + math.deg(math.atan2(y - arc.v, x - view)) else yaw
-		local seatWidth = if view then math.min(width, depth) * 0.81 else width
-		local seatDepth = if view then seatWidth else depth
+		local aim = if view ~= nil then 90 + math.deg(math.atan2(y - arc.v, x - view)) else yaw
+		local seatWidth = if view ~= nil then math.min(width, depth) * 0.81 else width
+		local seatDepth = if view ~= nil then seatWidth else depth
 		table.insert(
 			seats,
 			N.boxAt(model, "Place", x, y, top - 0.019, seatWidth, seatDepth, 0.04, aim, P.Invisible, SEAT)
@@ -327,13 +352,14 @@ function Fit.crescent(parent: Instance, arc: Arc, finish: N.Finish)
 			Fit.taupe,
 			DECOR
 		)
-		if i % 2 == 1 and (not view or i == 3) then
+		if i % 2 == 1 and (view == nil or i == 3) then
 			u, v = F.offset(arc.u, arc.v, yaw, 0.173, -post + 0.12)
 			local frame = N.cf(u, v, top + 0.203, yaw) * CFrame.Angles(-0.15, 0, 0.104)
 			Fit.face(model, "Silk", frame, 0.384, 0.406, 0.143, 0.073, P.OatmealLinen)
 			Fit.bezel(model, "SilkCord", frame, 0.395, 0.417, 0.021, 0.078, 0.015, P.CognacLeather)
 		end
 	end
+	jig:Destroy()
 	for i = 1, arc.count, 2 do
 		if i < arc.count then
 			R.pair(seats[i], seats[i + 1], R.Pose.Sit)

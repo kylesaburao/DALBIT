@@ -169,6 +169,61 @@ local piano = seating(rooms.Piano, 5)
 local tasting = seating(rooms.Wagashi, 6)
 local quiet = seating(rooms.Alcove, 12)
 local powder = seating(rooms.WC3, 1)
+local CRESCENT_LAYERS = table.freeze({ "RecessedToe", "Spine", "Inlay", "Crown", "SeatWelt", "Pad", "Lumbar" })
+-- The rug supplies the centre and the supports supply each bearing.
+-- A cut retains the tangent blank's local offset in the CSG fixture.
+local function crescent(wing: Instance)
+	local room = assert(wing.Parent, "crescent room")
+	local centre = named(room, if room == booth then "DeepPile" else "SagePile").Position
+	local supports: { BasePart } = {}
+	local children = wing:GetChildren()
+	for _, child in children do
+		if child.Name == "Support" then
+			table.insert(supports, part(child))
+		end
+	end
+	local seats = tagged(wing, T.Seat, Names.Pose.Sit)
+	assert(#supports == #seats, "crescent seat supports")
+	for i, seat in seats do
+		local link = seat:FindFirstChild(Names.Ref.Partner)
+		local partner = if i % 2 == 1 then i + 1 else i - 1
+		if partner > #seats then
+			assert(link == nil, "single crescent seat")
+		else
+			assert(link ~= nil and link:IsA("ObjectValue") and link.Value == seats[partner], "crescent pair order")
+		end
+	end
+	local blanks: { [string]: BasePart? } = {}
+	for i, op in operations do
+		local name = op.output.Name
+		if op.output.Parent == wing and table.find(CRESCENT_LAYERS, name) ~= nil then
+			local outside = operations[i - 1]
+			assert(op.subtract and outside.subtract and op.others[2] == outside.output, name .. " radial cuts")
+			assert(blanks[name] == nil, name .. " recut within one crescent")
+			blanks[name] = op.stock
+		end
+	end
+	for _, name in CRESCENT_LAYERS do
+		local blank = assert(blanks[name], name .. " missing local stock")
+		local first = named(wing, name)
+		local i = 0
+		for _, p in children do
+			if p.Name ~= name then
+				continue
+			end
+			i += 1
+			assert(p:IsA("UnionOperation") and p.UsePartColor and p.CanQuery == false, name .. " decorative union")
+			assert(not p.CanCollide and not p.CanTouch and p.Size == blank.Size, name .. " stock")
+			assert(p.Color == blank.Color and p.Material == blank.Material, name .. " finish")
+			assert(p.CFrame.LookVector == supports[i].CFrame.LookVector, name .. " bearing")
+			local pivot = p.CFrame:PointToObjectSpace(centre)
+			same(pivot.X * M, 0, name .. " centreline")
+			same(-pivot.Z * M, blank.Position.Z * M, name .. " tangent offset")
+			same(p.Position.Y * M, first.Position.Y * M, name .. " level")
+		end
+		assert(i == #supports, name .. " sections")
+	end
+end
 -- Cover the actual fitted pieces, not a sample built in isolation.
 -- The operation log checks the custom cuts that ordinary OBB tests
 -- cannot distinguish from the original stock.
@@ -202,7 +257,7 @@ local function profiles()
 		Projection = { "Pelmet", "SwitchBead", "Speaker" },
 		KaraokeDisplay = { "Bezel", "Soundbar", "Edge" },
 		AcousticLining = { "Baffle", "AcousticTextile" },
-		Crescent = { "Crown", "Pad", "Spine", "Lumbar" },
+		Crescent = CRESCENT_LAYERS,
 		RecordIsland = { "Carcass", "BackInlay" },
 		Swivel = { "Channel", "Welt", "Lumbar" },
 		WaveChaise = { "Upholstery", "FloatingFoot" },
@@ -221,6 +276,9 @@ local function profiles()
 	for _, item in root:GetDescendants() do
 		if item:IsA("Model") and required[item.Name] then
 			seen[item.Name] = (seen[item.Name] or 0) + 1
+			if item.Name == "Crescent" then
+				crescent(item)
+			end
 			for _, label in required[item.Name] do
 				local shape = named(item, label)
 				assert(shape:IsA("UnionOperation"), shape:GetFullName())
