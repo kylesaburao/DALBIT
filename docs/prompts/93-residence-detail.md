@@ -199,6 +199,10 @@ These updates govern the earlier interview answers and drawings.
 
 28. “This flooring is a visual mess” / “Wide oak planks with a single clean perimeter border.” Replace the salon Versailles pattern only. Carry the uninterrupted planks to the pier trim and finish the actual boundary with one border.
 
+29. “I really don't like this wasted space between circulation walkway marking and wall. I think this wall is for an isolated room segment. Just make the room larger to bridge the gap” Extend the enclosed room to the inside edge of the circulation marking. Keep the walkway clear.
+
+30. “Also, I had enforced a ban on \"Data science\" art” / “Recreate it” Remake EveningOverHan without chart-like bars. Apply the ban across the fit-out, including other reliefs.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
