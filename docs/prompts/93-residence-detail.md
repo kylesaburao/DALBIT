@@ -225,6 +225,8 @@ These updates govern the earlier interview answers and drawings.
 
 41. “Remove the Bidet interaction/UI - that is crude and unwanted” Remove all bidet actions, prompts, control bindings and effects. Keep the fixtures and ordinary seating. Supersedes previous bidet requirements.
 
+42. “This minor right jut out of the flooring section is awkward” Terminate the pictured gallery floor and walnut edge flush with the outside line of the adjoining ring. Check the other crossings for similar unintended overhangs. Keep the walking widths and thresholds.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
