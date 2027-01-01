@@ -75,57 +75,60 @@ local function available(point: Attachment, body: Model, origin: Vector3, delta:
 	return target ~= nil and active(target) and Sight.clear(body, origin, delta, button, target)
 end
 
-local function choice(scope: Scope.Scope, inst: Instance)
-	if inst:IsA("ProximityPrompt") then
-		local function refresh()
-			inst.MaxActivationDistance = if inst:GetAttribute(A.Occupant) == PLAYER.UserId then REACH else 0
-		end
-		scope:add(inst:GetAttributeChangedSignal(A.Occupant):Connect(refresh))
-		refresh()
+local function setReach(prompt: ProximityPrompt, shown: boolean)
+	local distance = if shown then REACH else 0
+	if prompt.MaxActivationDistance ~= distance then
+		prompt.MaxActivationDistance = distance
 	end
 end
 
--- Use one local seat state for both vacant-seat offers and occupied
--- choices. Never show an adjacent seat during a rest or touch-seat entry.
-local function seating(owner: Scope.Scope)
-	local offers: { [ProximityPrompt]: boolean } = {}
-	local choices: { [ProximityPrompt]: Seat } = {}
-	local avatar = Scope.new()
+local function watchOwner(scope: Scope.Scope, prompt: ProximityPrompt, update: (boolean) -> ())
+	local function refresh()
+		update(prompt:GetAttribute(A.Occupant) == PLAYER.UserId)
+	end
+	scope:add(prompt:GetAttributeChangedSignal(A.Occupant):Connect(refresh))
+	refresh()
+end
+
+local function choice(scope: Scope.Scope, inst: Instance)
+	if inst:IsA("ProximityPrompt") then
+		watchOwner(scope, inst, function(mine)
+			setReach(inst, mine)
+		end)
+	end
+end
+
+local function watchAvatar(owner: Scope.Scope, update: (Humanoid?) -> ())
+	local avatar, signals = Scope.new(), Scope.new()
 	local current: Humanoid? = nil
 	local function refresh()
-		local human = current
-		local seated = if human ~= nil then human.SeatPart else nil
-		local standing = human ~= nil and human.Health > 0 and not human.Sit and seated == nil
-		for p in offers do
-			p.MaxActivationDistance = if standing then REACH else 0
-		end
-		for p, seat in choices do
-			p.MaxActivationDistance = if seated == seat and p:GetAttribute(A.Occupant) == PLAYER.UserId
-				then REACH
-				else 0
-		end
+		update(current)
+	end
+	local function detach()
+		signals:clean()
+		current = nil
+		refresh()
 	end
 	local function clear()
 		avatar:clean()
-		current = nil
-		refresh()
+		detach()
 	end
 	local function attach(body: Model)
 		clear()
 		local function add(child: Instance)
 			if child:IsA("Humanoid") and current ~= child then
+				signals:clean()
 				current = child
-				avatar:add(child:GetPropertyChangedSignal("SeatPart"):Connect(refresh))
-				avatar:add(child:GetPropertyChangedSignal("Sit"):Connect(refresh))
-				avatar:add(child.Died:Connect(refresh))
+				signals:add(child:GetPropertyChangedSignal("SeatPart"):Connect(refresh))
+				signals:add(child:GetPropertyChangedSignal("Sit"):Connect(refresh))
+				signals:add(child.Died:Connect(refresh))
 				refresh()
 			end
 		end
 		avatar:add(body.ChildAdded:Connect(add))
 		avatar:add(body.ChildRemoved:Connect(function(child)
 			if current == child then
-				current = nil
-				refresh()
+				detach()
 			end
 		end))
 		for _, child in body:GetChildren() do
@@ -138,19 +141,39 @@ local function seating(owner: Scope.Scope)
 	if PLAYER.Character ~= nil then
 		attach(PLAYER.Character)
 	end
+end
+
+-- Sit can arrive before SeatPart during touch seating. Either suppresses
+-- all vacant-seat offers. Only locally owned choices follow seat changes.
+local function seating(owner: Scope.Scope)
+	local offers: { [ProximityPrompt]: boolean } = {}
+	local choices: { [ProximityPrompt]: Seat } = {}
+	local standing = false
+	local seated: BasePart? = nil
+	watchAvatar(owner, function(current)
+		local human = if current ~= nil and current.Health > 0 then current else nil
+		local seat = if human ~= nil then human.SeatPart else nil
+		local canSit = human ~= nil and not human.Sit and seat == nil
+		if standing ~= canSit then
+			standing = canSit
+			for p in offers do
+				setReach(p, standing)
+			end
+		end
+		if seated ~= seat then
+			seated = seat
+			for p, target in choices do
+				setReach(p, seated == target)
+			end
+		end
+	end)
 	stream(owner, Tag.Offer, function(scope, inst)
 		if inst:IsA("ProximityPrompt") then
 			offers[inst] = true
 			scope:add(function()
 				offers[inst] = nil
 			end)
-			local h = current
-			inst.MaxActivationDistance = if h ~= nil
-					and h.Health > 0
-					and h.SeatPart == nil
-					and not h.Sit
-				then REACH
-				else 0
+			setReach(inst, standing)
 		end
 	end)
 	stream(owner, Tag.Choice, function(scope, inst)
@@ -160,12 +183,17 @@ local function seating(owner: Scope.Scope)
 		local point = inst.Parent
 		local seat = if point ~= nil and point:IsA("Attachment") then point.Parent else nil
 		if seat ~= nil and seat:IsA("Seat") then
-			choices[inst] = seat
 			scope:add(function()
 				choices[inst] = nil
 			end)
-			scope:add(inst:GetAttributeChangedSignal(A.Occupant):Connect(refresh))
-			refresh()
+			watchOwner(scope, inst, function(mine)
+				if mine then
+					choices[inst] = seat
+				else
+					choices[inst] = nil
+				end
+				setReach(inst, mine and seated == seat)
+			end)
 		else
 			choice(scope, inst)
 		end

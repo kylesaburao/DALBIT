@@ -20,12 +20,14 @@ local A, Tag = N.Attr, N.Tag
 local PLAYER = Players.LocalPlayer
 local SCAN = Kit.ClientGate.Ambient.ScanInterval
 local REACH, RANGE = Kit.Seats.Distance, Kit.Motion.Range
+local SCAN_REACH = REACH + Kit.Seats.Reach
 local owner = Scope.new()
 type Effect = { part: BasePart, awake: boolean?, wake: (boolean) -> (), step: ((number) -> ())? }
 local effects: { [Effect]: boolean } = {}
 local moving: { [Effect]: boolean } = {}
 local buttons: { [ProximityPrompt]: Attachment } = {}
 local nearby: { [ProximityPrompt]: Attachment } = {}
+local focused: ProximityPrompt? = nil
 local lights: { [Instance]: () -> () } = {}
 local daylight = Rules.daylight(Lighting:GetSunDirection().Y)
 
@@ -87,11 +89,10 @@ local function scan(camera: Camera)
 	local body = PLAYER.Character
 	local root = if body ~= nil then body.PrimaryPart else nil
 	if root ~= nil then
+		local origin = root.Position
 		for prompt, point in buttons do
-			if (point.WorldPosition - root.Position).Magnitude <= REACH + Kit.Seats.Reach then
+			if (point.WorldPosition - origin).Magnitude <= SCAN_REACH then
 				nearby[prompt] = point
-			else
-				prompt.MaxActivationDistance = 0
 			end
 		end
 	end
@@ -110,31 +111,43 @@ local function scan(camera: Camera)
 	end
 end
 
-local function focus(camera: Camera)
+local function focus(camera: Camera): ProximityPrompt?
 	local body = PLAYER.Character
 	local root = if body ~= nil then body.PrimaryPart else nil
 	if body == nil or root == nil then
-		return
+		return nil
 	end
+	local origin = root.Position
 	local cursor = if Input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 		then Input:GetMouseLocation()
 		else camera.ViewportSize / 2
 	local best, selected = math.huge, nil :: ProximityPrompt?
 	for p, point in nearby do
-		local delta = point.WorldPosition - root.Position
+		local position = point.WorldPosition
+		local delta = position - origin
 		if p.Enabled and delta.Magnitude <= REACH then
-			local pixel, visible = camera:WorldToViewportPoint(point.WorldPosition)
+			local pixel, visible = camera:WorldToViewportPoint(position)
 			local score = (Vector2.new(pixel.X, pixel.Y) - cursor).Magnitude
-			if visible and score < best and Stream.available(point, body, root.Position, delta) then
+			if visible and score < best and Stream.available(point, body, origin, delta) then
 				best, selected = score, p
 			end
 		end
 	end
-	for p in nearby do
-		local distance = if p == selected then REACH else 0
-		if p.MaxActivationDistance ~= distance then
-			p.MaxActivationDistance = distance
-		end
+	return selected
+end
+
+-- Controls bind hidden. Only the selected control has any reach, even
+-- when a scan drops the last nearby point or the character disappears.
+local function setFocus(selected: ProximityPrompt?)
+	if selected == focused then
+		return
+	end
+	if focused ~= nil then
+		focused.MaxActivationDistance = 0
+	end
+	focused = selected
+	if selected ~= nil then
+		selected.MaxActivationDistance = REACH
 	end
 end
 
@@ -164,7 +177,11 @@ Stream.bind(owner, Tag.Prompt, function(scope, inst)
 		inst.MaxActivationDistance = 0
 		scope:add(function()
 			buttons[inst], nearby[inst] = nil, nil
-			inst.MaxActivationDistance = REACH
+			if focused == inst then
+				focused = nil
+			else
+				inst.MaxActivationDistance = REACH
+			end
 		end)
 	end
 end)
@@ -173,6 +190,7 @@ local last = -math.huge
 owner:add(RunService.Heartbeat:Connect(function()
 	local camera = workspace.CurrentCamera
 	if camera == nil then
+		setFocus(nil)
 		return
 	end
 	local now = os.clock()
@@ -187,9 +205,7 @@ owner:add(RunService.Heartbeat:Connect(function()
 			end
 		end
 	end
-	if next(nearby) ~= nil then
-		focus(camera)
-	end
+	setFocus(if next(nearby) ~= nil then focus(camera) else nil)
 	for effect in moving do
 		if effect.step ~= nil then
 			effect.step(now)

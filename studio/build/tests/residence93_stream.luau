@@ -3,10 +3,11 @@
 --     studio/services/ReplicatedStorage/DalbitShared/Residence93Stream.luau \
 --     studio/services/ReplicatedStorage/DalbitShared/Residence93Rest.luau \
 --     studio/services/ServerScriptService/Residence93Seats.luau \
---     studio/services/ReplicatedStorage/DalbitShared/Residence93Sight.luau
--- Execute tag admission and a real occupied-seat binding, tracking the
--- animation lifetime without simulating an engine pose or a render frame.
-local streamSrc, restSrc, seatsSrc, sightSrc = ...
+--     studio/services/ReplicatedStorage/DalbitShared/Residence93Sight.luau \
+--     studio/services/ReplicatedStorage/DalbitShared/Residence93Client.client.luau kit
+-- Drive tag admission, client prompt selection and a real occupied-seat
+-- binding. The harness supplies heartbeat events, visibility and ray hits.
+local streamSrc, restSrc, seatsSrc, sightSrc, clientSrc, kitSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local shared = {
 	Residence93Sight = Mock.load(sightSrc, "Residence93Sight", {}),
@@ -15,7 +16,7 @@ local shared = {
 	Residence93Pose = require("../../services/ReplicatedStorage/DalbitShared/Residence93Pose"),
 	Residence93Names = require("../../services/ReplicatedStorage/DalbitShared/Residence93Names"),
 	Residence93Rules = require("../../services/ReplicatedStorage/DalbitShared/Residence93Rules"),
-	Kit = { WorldRoots = { Dalbit = "World" }, Residence = { Root = "Home" }, Seats = { Distance = 5 } },
+	Kit = Mock.kit(kitSrc),
 }
 local N, Scope = shared.Residence93Names, shared.Scope
 local count = 0
@@ -186,3 +187,214 @@ retained[1]:AddTag(N.Tag.Seat)
 child(retained[2], "Attachment", "Point")
 assert(#seats.retained(home) == #retained - 2, "do not bind an existing seat twice")
 print("PASS residence93 streamed prompts, held item ownership, retained seats and occupied seat teardown")
+
+-- Count even assignments of the value a prompt already holds. A changed
+-- signal alone would miss those. Keep the mock's normal instance behavior.
+local function prompt(parent: Instance, tag: string)
+	local p = child(parent, "ProximityPrompt", tag)
+	p.Enabled = true
+	p.MaxActivationDistance = shared.Kit.Seats.Distance
+	p.changed = signal()
+	p.GetAttributeChangedSignal = function(_, attr: string)
+		assert(attr == N.Attr.Occupant, "watch prompt owner")
+		return p.changed
+	end
+	local calls = { reads = 0, writes = 0 }
+	p.calls = calls
+	local meta: { [string]: any } = table.clone(getmetatable(p))
+	local read, write = meta.__index, meta.__newindex
+	meta.__index = function(self, key)
+		if key == "MaxActivationDistance" then
+			calls.reads += 1
+		end
+		return read(self, key)
+	end
+	meta.__newindex = function(self, key, value)
+		if key == "MaxActivationDistance" then
+			calls.writes += 1
+		end
+		write(self, key, value)
+	end
+	return setmetatable(p, meta)
+end
+
+local Tag, S = N.Tag, shared.Kit.Seats
+local function tagSignals()
+	local signals: { [string]: typeof(signal()) } = {}
+	return signals, function(_, tag: string)
+		local event = signal()
+		signals[tag] = event
+		return event
+	end
+end
+local arriving, onAdded = tagSignals()
+local leaving, onRemoved = tagSignals()
+Mock.CollectionService.GetInstanceAddedSignal = onAdded
+Mock.CollectionService.GetInstanceRemovedSignal = onRemoved
+local near = prompt(point, Tag.Prompt)
+local farPoint = child(button, "Attachment", "Far")
+local far = prompt(farPoint, Tag.Prompt)
+point.WorldPosition = direction * S.Distance
+farPoint.WorldPosition = direction * (S.Distance + S.Reach + 1)
+button:SetAttribute(N.Attr.Kind, N.Device.Shower)
+obstacle = nil
+local bed = child(seat, "Attachment", S.PointName)
+local adjacent = child(partner, "Attachment", S.PointName)
+local offer, neighbor = prompt(bed, Tag.Offer), prompt(adjacent, Tag.Offer)
+Mock.CollectionService.GetTagged = function(_, tag)
+	if tag == Tag.Prompt then
+		return { near, far }
+	elseif tag == Tag.Offer then
+		return { offer, neighbor }
+	end
+	return {}
+end
+local function humanoid(parent: Instance)
+	local h = child(parent, "Humanoid", "Humanoid")
+	h.Sit, h.Health, h.Died = false, 100, signal()
+	h.sitting, h.seated = signal(), signal()
+	h.GetPropertyChangedSignal = function(_, key: string)
+		return if key == "Sit" then h.sitting else h.seated
+	end
+	return h
+end
+body.ChildAdded, body.ChildRemoved = signal(), signal()
+local human = humanoid(body)
+local sun = child(Mock.game, "Lighting", "Lighting")
+sun.GetSunDirection = function()
+	return direction
+end
+child(Mock.game, "UserInputService", "UserInputService")
+local camera = child(Mock.workspace, "Camera", "Camera")
+camera.ViewportSize = direction * 0
+camera.WorldToViewportPoint = function(_, position)
+	return position, true
+end
+Mock.workspace.CurrentCamera = camera
+local now = 0
+Mock.workspace.GetServerTimeNow = function()
+	return now
+end
+local stop = signal()
+run.Heartbeat = signal()
+local function scan()
+	now += shared.Kit.ClientGate.Ambient.ScanInterval
+	run.Heartbeat.Fire(run)
+end
+local init = [[
+local script = {Destroying = require("./Stopping")}
+local os = {clock = function() return workspace:GetServerTimeNow() end}
+local Vector2 = {new = function(x, y) return Vector3.new(x, y, 0) end}
+]]
+Mock.load(init .. clientSrc, "Residence93Client", {
+	Stopping = stop,
+	Scope = Scope,
+	Kit = shared.Kit,
+	Residence93Names = N,
+	Residence93Rules = shared.Residence93Rules,
+	Residence93Stream = stream,
+	Residence93Effects = {},
+	Residence93Fabric = {},
+	Residence93Rest = rest,
+	ProximityGate = require("../../services/ReplicatedStorage/DalbitShared/ProximityGate"),
+})
+assert(near.MaxActivationDistance == 0 and far.MaxActivationDistance == 0, "hidden before first scan")
+local farWrites = far.calls.writes
+scan()
+assert(near.MaxActivationDistance == 0, "no target yet")
+ref.Value = installed
+run.Heartbeat.Fire(run)
+assert(near.MaxActivationDistance == S.Distance, "late target at exact reach")
+obstacle = wall
+run.Heartbeat.Fire(run)
+assert(near.MaxActivationDistance == 0, "fresh line of sight between scans")
+obstacle = nil
+scan()
+local writes = near.calls.writes
+scan()
+assert(near.MaxActivationDistance == S.Distance and near.calls.writes == writes, "stable focus")
+body.PrimaryPart.Position = direction * -(S.Reach + 1)
+scan()
+assert(near.MaxActivationDistance == 0 and near.calls.writes == writes + 1, "last control leaves reach")
+scan()
+assert(near.calls.writes == writes + 1 and far.calls.writes == farWrites, "no repeated distant writes")
+body.PrimaryPart.Position = direction * 0
+scan()
+assert(near.MaxActivationDistance == S.Distance, "re-enter reach")
+farPoint.WorldPosition = point.WorldPosition / 2
+scan()
+assert(far.MaxActivationDistance == S.Distance and near.MaxActivationDistance == 0, "closer aim takes focus")
+far.Enabled = false
+run.Heartbeat.Fire(run)
+assert(far.MaxActivationDistance == 0 and near.MaxActivationDistance == S.Distance, "disabled control yields focus")
+leaving[Tag.Prompt].Fire(near)
+scan()
+assert(near.MaxActivationDistance == S.Distance, "stream-out restores native reach")
+arriving[Tag.Prompt].Fire(near)
+assert(near.MaxActivationDistance == 0, "rebind starts hidden")
+scan()
+local root = body.PrimaryPart
+body.PrimaryPart = nil
+run.Heartbeat.Fire(run)
+assert(near.MaxActivationDistance == 0, "losing the character root clears focus")
+body.PrimaryPart = root
+print("PASS residence93 control focus, fresh sight, stream return and idle distance writes")
+
+assert(offer.MaxActivationDistance == S.Distance and neighbor.MaxActivationDistance == S.Distance, "standing")
+local function accesses(p: typeof(offer)): number
+	return p.calls.reads + p.calls.writes
+end
+local before = accesses(offer) + accesses(neighbor)
+local remote = prompt(adjacent, Tag.Choice)
+remote:SetAttribute(N.Attr.Occupant, other:GetAttribute(N.Attr.Occupant))
+arriving[Tag.Choice].Fire(remote)
+assert(remote.MaxActivationDistance == 0, "remote choice hidden")
+local remoteBefore = accesses(remote)
+local lie = prompt(bed, Tag.Choice)
+arriving[Tag.Choice].Fire(lie)
+assert(accesses(offer) + accesses(neighbor) == before, "choice arrivals leave offers untouched")
+human.Sit = true
+human.sitting.Fire(human)
+assert(offer.MaxActivationDistance == 0 and neighbor.MaxActivationDistance == 0, "touch seating")
+local late = prompt(adjacent, Tag.Offer)
+arriving[Tag.Offer].Fire(late)
+assert(late.MaxActivationDistance == 0, "newly streamed offer suppressed while seated")
+before = accesses(offer) + accesses(neighbor)
+human.SeatPart = seat
+human.seated.Fire(human)
+assert(lie.MaxActivationDistance == 0, "no choice before owner replicates")
+lie:SetAttribute(N.Attr.Occupant, player.UserId)
+lie.changed.Fire(lie)
+assert(lie.MaxActivationDistance == S.Distance, "late owner enables the seated choice")
+assert(accesses(remote) == remoteBefore, "local change leaves bystander choice untouched")
+assert(accesses(offer) + accesses(neighbor) == before, "no repeat work while seated")
+remote:SetAttribute(N.Attr.Occupant, player.UserId)
+remote.changed.Fire(remote)
+assert(remote.MaxActivationDistance == 0, "owner alone cannot activate another seat")
+human.SeatPart = partner
+human.seated.Fire(human)
+assert(lie.MaxActivationDistance == 0 and remote.MaxActivationDistance == S.Distance, "seat switch")
+remote:SetAttribute(N.Attr.Occupant, nil)
+remote.changed.Fire(remote)
+assert(remote.MaxActivationDistance == 0, "loss of ownership hides the choice")
+leaving[Tag.Choice].Fire(lie)
+leaving[Tag.Offer].Fire(offer)
+human.Sit, human.SeatPart = false, nil
+human.seated.Fire(human)
+assert(neighbor.MaxActivationDistance == S.Distance and offer.MaxActivationDistance == 0, "only live offers restore")
+assert(late.MaxActivationDistance == S.Distance, "late offer follows standing")
+human.Health = 0
+human.Died.Fire(human)
+assert(neighbor.MaxActivationDistance == 0, "dead avatar")
+player.CharacterRemoving.Fire(body)
+local replacement = child(Mock.workspace, "Model", "Replacement")
+replacement.ChildAdded, replacement.ChildRemoved = signal(), signal()
+player.Character = replacement
+player.CharacterAdded.Fire(replacement)
+assert(neighbor.MaxActivationDistance == 0, "wait for new humanoid")
+local nextHuman = humanoid(replacement)
+replacement.ChildAdded.Fire(nextHuman)
+assert(neighbor.MaxActivationDistance == S.Distance, "respawn")
+stop.Fire(run)
+assert(count == 0 and far.MaxActivationDistance == S.Distance, "release listeners and restore controls")
+print("PASS residence93 seat eligibility, isolated owner events, seat changes, death and respawn")
