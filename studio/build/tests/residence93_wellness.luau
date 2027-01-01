@@ -1,5 +1,5 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_wellness.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceGallery.luau studio/build/Build/Residence93WellnessKit.luau studio/build/Build/Residence93WellnessGym.luau studio/build/Build/Residence93WellnessDeck.luau studio/build/Build/Residence93WellnessPools.luau studio/build/Build/Residence93Wellness.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_wellness.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceGallery.luau studio/build/Build/Residence93WellnessKit.luau studio/build/Build/Residence93WellnessGym.luau studio/build/Build/Residence93WellnessDeck.luau studio/build/Build/Residence93WellnessPools.luau studio/build/Build/Residence93Wellness.luau
 -- Fit sheet 09 with the real shared constructors, checking positions and
 -- bindings in the saved building frame. Live player motion is outside this test.
 local sources = { ... }
@@ -10,6 +10,7 @@ local Plan = require("../Build/Residence93Plan")
 local Structure = require("../Build/Residence93StructurePlan")
 local deps: { [string]: unknown } = {
 	ResidenceNative = N,
+	Residence93FinishesCut = require("../Build/Residence93FinishesCut"),
 	Residence93Names = Names,
 	Residence93Plan = Plan,
 	Residence93StructurePlan = Structure,
@@ -21,6 +22,7 @@ local deps: { [string]: unknown } = {
 	ResidenceShellPlan = require("../Build/ResidenceShellPlan"),
 }
 local modules = {
+	"Residence93Relief",
 	"ResidenceFurniture",
 	"ResidencePlumbing",
 	"ResidenceSocialDecor",

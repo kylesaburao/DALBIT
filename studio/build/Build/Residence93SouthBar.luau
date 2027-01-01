@@ -22,33 +22,19 @@ local WORK = FRONT + 0.04 + 1.81
 local V = WORK + DEPTH / 2
 local RAIL = 0.207
 
--- A dark, scalloped inlay of ridges and a ceramic disc in a deep frame.
--- All layers are on the hall side and stop short of the four-metre ring.
+-- The illuminated frame faces the south gallery across the ring.
 local function art(parent: Instance)
+	local Relief = require("./Residence93Relief")
 	local m = N.model(parent, "EveningOverHan")
 	local y = GALLERY.at + GALLERY.depth / 2
 	local w, h, z = 5.32, 2.614, 1.978
-	local function field(name: string, inset: number, start: number, d: number, finish: N.Finish)
-		N.boxAt(m, name, 0, y + start + d / 2, z, w - inset, d, h - inset, 0, finish, TRIM)
+	local function field(name: string, inset: number, start: number, d: number, finish: N.Finish): BasePart
+		return N.boxAt(m, name, 0, y + start + d / 2, z, w - inset, d, h - inset, 0, finish, TRIM)
 	end
 	field("Shadow", 0, 0, 0.038, P.Fin)
 	field("Fillet", 0.036, 0.038, 0.012, P.Brass)
-	field("Ground", 0.112, 0.05, 0.019, Fit.ink)
-	N.tube(m, "Halo", 0.72, y + 0.069, z + 0.334, 0.72, y + 0.081, z + 0.334, 0.713, P.Brass, TRIM)
-	N.tube(m, "Moon", 0.72, y + 0.081, z + 0.334, 0.72, y + 0.093, z + 0.334, 0.672, P.Ceramic, TRIM)
-	local count = 76
-	local pitch = (w - 0.272) / count
-	for i = 1, count do
-		local x = (i - (count + 1) / 2) * pitch
-		local a = 0.492 + 0.44 * (0.5 + 0.5 * math.sin(x * 3)) + 0.24 * math.cos(x * 4.3)
-		local b = 0.26 + 0.175 * math.cos(2.22 * x) + 0.081 * math.sin(8 * x)
-		local low = z - h / 2 + 0.14
-		N.boxAt(m, "InkPeak", x, y + 0.104, low + a / 2, pitch - 0.012, 0.022, a, 0, Fit.moss, TRIM)
-		N.boxAt(m, "CopperWater", x, y + 0.123, low + b / 2, pitch - 0.016, 0.016, b, 0, P.Brass, TRIM)
-		if i % 3 == 0 then
-			N.boxAt(m, "Gilding", x, y + 0.104, low + a + 0.021, pitch - 0.012, 0.022, 0.042, 0, P.Oak, TRIM)
-		end
-	end
+	local ground = field("Ground", 0.112, 0.05, 0.019, Fit.ink)
+	Relief.han(ground).Parent = m
 	local rail = z + h / 2 + 0.133
 	for _, s in BOTH do
 		N.tube(m, "Arm", s * 1.49, y, rail, s * 1.49, y + 0.28, rail, 0.018, P.Brass, TRIM)

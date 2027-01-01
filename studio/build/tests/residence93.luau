@@ -1,7 +1,7 @@
 --!strict
 -- python3 studio/gates/luau_bundle.py studio/build/tests/residence93.luau kit \
 --     studio/build/Build/Facade.luau studio/build/Build/Common.luau \
---     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau \
+--     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Relief.luau \
 --     studio/build/Build/Surfaces.luau studio/build/Build/ResidenceFrame.luau \
 --     studio/build/Build/Walls.luau studio/build/Build/ResidenceCore.luau \
 --     studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceWalls.luau \
@@ -70,6 +70,7 @@ local modules: { [string]: unknown } = {
 local sources = { select(6, ...) }
 for index, name in
 	{
+		"Residence93Relief",
 		"Surfaces",
 		"ResidenceFrame",
 		"Walls",

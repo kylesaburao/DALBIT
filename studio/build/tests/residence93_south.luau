@@ -1,17 +1,19 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_south.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93SouthFit.luau studio/build/Build/Residence93SouthDeck.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93SouthListening.luau studio/build/Build/Residence93SouthWest.luau studio/build/Build/Residence93SouthBar.luau studio/build/Build/Residence93SouthSalon.luau studio/build/Build/Residence93South.luau
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furnitureSrc, plumbingSrc, bindingSrc, fitSrc, bathSrc, decorSrc, southFitSrc, deckSrc, eastSrc, cabinetSrc, listeningSrc, westSrc, barSrc, salonSrc, southSrc =
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_south.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93SouthFit.luau studio/build/Build/Residence93SouthDeck.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93SouthListening.luau studio/build/Build/Residence93SouthWest.luau studio/build/Build/Residence93SouthBar.luau studio/build/Build/Residence93SouthSalon.luau studio/build/Build/Residence93South.luau
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, reliefSrc, furnitureSrc, plumbingSrc, bindingSrc, fitSrc, bathSrc, decorSrc, southFitSrc, deckSrc, eastSrc, cabinetSrc, listeningSrc, westSrc, barSrc, salonSrc, southSrc =
 	...
 local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
 local Names = require("../Build/Residence93Names")
 local deps = {
 	ResidenceNative = N,
+	Residence93FinishesCut = require("../Build/Residence93FinishesCut"),
 	Residence93Names = Names,
 	ResidenceRooms = require("../Build/ResidenceRooms"),
 	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),
 	ResidencePrivatePlan = require("../Build/ResidencePrivatePlan"),
 }
+deps.Residence93Relief = Mock.load(reliefSrc, "Residence93Relief", deps)
 deps.ResidenceFurniture = Mock.load(furnitureSrc, "ResidenceFurniture", deps)
 deps.ResidencePlumbing = Mock.load(plumbingSrc, "ResidencePlumbing", deps)
 deps.Residence93 = Mock.load(bindingSrc, "Residence93", deps)

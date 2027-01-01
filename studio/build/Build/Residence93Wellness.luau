@@ -29,7 +29,9 @@ local function printOnPlant(m: Model)
 		if bay.name == HARVEST then
 			local hang = table.clone(bay)
 			hang.u, hang.v, hang.span = ROOMS.Plant.u1 + HALF, 3.5, 4.8
-			W.lights(Gallery.single(m, hang), WEST)
+			local printModel = Gallery.single(m, hang)
+			require("./Residence93Relief").remount(printModel)
+			W.lights(printModel, WEST)
 			return
 		end
 	end

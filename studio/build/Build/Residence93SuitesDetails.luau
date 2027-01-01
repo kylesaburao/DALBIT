@@ -23,7 +23,6 @@ local NAME = table.freeze({
 	light = "Wash",
 	trim = "Edge",
 	seam = "Stitch",
-	moon = "Moon",
 	base = "Foot",
 	glass = "DressingMirror",
 	side = "Return",
@@ -188,8 +187,7 @@ function S.mirror(parent: Instance, room: string, u: number, v: number, yaw: num
 	R.mirror(mirror, Enum.NormalId.Front)
 end
 
--- A framed moon over stepped foothills. The offset slats form a continuous
--- silhouette at corridor distance and three distinct reliefs close up.
+-- Wall lamps and lacquer borders are sized to the individual scroll.
 function S.moon(
 	parent: Instance,
 	room: string,
@@ -202,23 +200,9 @@ function S.moon(
 )
 	local t = A.at(N.model(parent, "InkHills"), u, v, yaw)
 	t.panel("LacquerFrame", 0, 0, w, 0.055, 0.83, 2.64, P.Lacquer, D)
-	t.panel("Paper", 0, 0.036, w - 0.09, 0.017, 0.875, 2.595, P.OatmealLinen, D)
-	local x = 0.219 * w * math.cos(phase)
-	local a, b = t.point(x, 0.045)
-	local c, d = t.point(x, 0.065)
-	N.tube(t.model, NAME.moon, a, b, 2.26, c, d, 2.26, 0.221, P.Brass, D)
-	local span = w - 0.14
-	local count = math.ceil(span / 0.095)
-	for layer, tone in { wood, P.Fin, P.BlackStone } do
-		for i = 1, count do
-			local step = (i - 0.5) / count
-			local crest = 1.97
-				- layer * 0.232
-				+ 0.23 * math.sin(step * 7 + layer + phase)
-				+ 0.077 * math.sin(step * 19 + phase)
-			t.panel("Ridge", span * (step - 0.5), 0.058 + 0.013 * layer, span / count, 0.013, 0.9, crest, tone, D)
-		end
-	end
+	local Relief = require("./Residence93Relief")
+	local paper = t.panel("Paper", 0, 0.036, w - 0.09, 0.017, 0.875, 2.595, P.OatmealLinen, D)
+	Relief.hills(paper, phase).Parent = t.model
 	t.panel("Canopy", 0, 0.109, w, 0.163, 2.64, 2.68, wood, D)
 	S.light(t.panel(NAME.light, 0, 0.16, w - 0.2, 0.041, 2.621, 2.64, P.Glow, D), room, Enum.NormalId.Bottom)
 end

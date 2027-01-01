@@ -32,25 +32,9 @@ local function desk(parent: Instance, u: number, v: number, w: number, d: number
 	local t = A.at(m, u, v, 0)
 	A.lamp(m, room, u - w / 2 + 0.37, v, work, 0.51)
 	D.book(m, u - w / 2 + 0.93, v, 6, work, P.OatmealLinen)
-	t.panel("Paper", 0, 0, 1.38, 0.96, work, work + 0.008, P.Ceramic, trim)
-	local x, y = u - 0.54, v - 0.259
-	for i = 1, 9 do
-		local a, b = u - 0.54 + i * 0.12, v + 0.216 * math.sin(i * 1.31) + 0.063 * math.sin(i * 5)
-		N.tube(
-			m,
-			"InkStroke",
-			x,
-			y,
-			work + 0.014,
-			a,
-			b,
-			work + 0.014,
-			0.006,
-			if i % 2 == 0 then P.Lacquer else P.Fin,
-			trim
-		)
-		x, y = a, b
-	end
+	local Relief = require("./Residence93Relief")
+	local paper = t.panel("Paper", 0, 0, 1.38, 0.96, work, work + 0.008, P.Ceramic, trim)
+	Relief.study(paper, room).Parent = m
 	t.round("BrushPot", w / 2 - 0.42, 0.166, work, work + 0.214, 0.078, P.Celadon)
 	for i = -1, 1 do
 		t.round("Brush", w / 2 - 0.42 + i * 0.034, 0.166, work + 0.214, work + 0.36 + 0.054 * i, 0.011, P.Walnut)

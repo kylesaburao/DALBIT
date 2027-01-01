@@ -1,5 +1,5 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_suites.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/Residence93SuitesDetails.luau studio/build/Build/Residence93SuitesDrapery.luau studio/build/Build/Residence93SuitesWest.luau studio/build/Build/Residence93SuitesPrimary.luau studio/build/Build/Surfaces.luau studio/build/Build/Residence93StructureBasins.luau studio/build/Build/Residence93Structure.luau studio/build/Build/Residence93Suites.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_suites.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/Residence93SuitesDetails.luau studio/build/Build/Residence93SuitesDrapery.luau studio/build/Build/Residence93SuitesWest.luau studio/build/Build/Residence93SuitesPrimary.luau studio/build/Build/Surfaces.luau studio/build/Build/Residence93StructureBasins.luau studio/build/Build/Residence93Structure.luau studio/build/Build/Residence93Suites.luau
 -- Build the actual suites and project their panels into upper GUST.
 -- Check both elevations independently and use the whole fitted solid,
 -- including non-colliding decorative channels on the backs of sofas.
@@ -38,6 +38,7 @@ end
 record.tube = capture
 local modules: { [string]: unknown } = {
 	ResidenceNative = record,
+	Residence93FinishesCut = require("../Build/Residence93FinishesCut"),
 	Kit = Kit,
 	Residence93Names = Names,
 	ResidenceRooms = Rooms,
@@ -48,6 +49,7 @@ local modules: { [string]: unknown } = {
 }
 for i, name in
 	{
+		"Residence93Relief",
 		"ResidenceFurniture",
 		"ResidenceSocialDecor",
 		"ResidencePlumbing",

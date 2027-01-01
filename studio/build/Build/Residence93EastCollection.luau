@@ -23,6 +23,9 @@ function Collection.hang(parent: Instance, room: string, name: string, u: number
 	bay.u, bay.v, bay.yaw, bay.centre = u, v, yaw + 180, z
 	bay.span = bay.width + 2 * B
 	local printModel = GalleryBuilder.single(parent, bay)
+	if bay.medium == "moon" then
+		require("./Residence93Relief").remount(printModel)
+	end
 	for _, light in printModel:GetDescendants() do
 		if light:IsA("Light") then
 			R.light(light, room)
