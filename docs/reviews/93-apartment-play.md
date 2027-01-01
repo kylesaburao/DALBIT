@@ -21,3 +21,7 @@ No second player, loose buoyant assembly, lightning or touch device was availabl
 The owner confirmed publication after the Studio A exchange. The Suite 02 dressing mirror appeared blank in first person after the rig change. The client reported an attempt to assign RBXRefinementScale requiring CoreScript permission, without a trace. Investigate attribute cleanup before changing projection. The owner explicitly accepted publication with the mirror open.
 
 The final check covered the mirror only. Native walking and vacuum paths, per-window controls, OLED travel and lighting still lack full player verification in this revision.
+
+## Mirror patch
+
+After publication, `ccddeb3d4` preserved engine attributes on reflected objects. A fresh first-person check in Suite 02 showed intact sleeves, trousers, hands and feet. The floor, door and side panels appeared. A large grey area remained behind the avatar. No game script error appeared. Play stopped in Edit. Publication of this patch awaits owner confirmation.

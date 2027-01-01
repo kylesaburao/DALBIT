@@ -16,7 +16,7 @@ place's `Workspace.README`.
 
 ## Current state
 
-The owner published through item 126. The [blank mirror](reviews/93-apartment-play.md#published-follow-up) remains open.
+The owner published through item 126. The [mirror patch](reviews/93-apartment-play.md#mirror-patch) restored the avatar in Edit. The background remains incomplete.
 
 - [Brief 93 items 117–126](DIRECTOR-HANDOFF.md#apartment-controls-and-service-routes) cover blackouts behind every exterior sheer, manual door motion and audio, visible mirror images, cleaning routes and the piano and vinyl defaults.
 - [Brief 91 item 43](reviews/91-rack-play.md) enabled distance control for fibre IDs and strain relief in Play after a controlled comparison. The [rendering review](reviews/91-rack-rendering.md) covers Edit options.

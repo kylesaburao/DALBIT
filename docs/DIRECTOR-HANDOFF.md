@@ -6,7 +6,7 @@
 
 [Brief 93 items 117–126](prompts/93-residence-detail.md) were published by the owner. The window order is room → black sheer → independent blackout → glass. Keep the level cinema rows, seven wall stations and Suite 01 carpet. Both attendants and vacuums pass through players. Vacuums follow the scheduled route without reacting to obstacles.
 
-See [Play results and remaining limits](reviews/93-apartment-play.md). Keep the existing journal names even where their suffixes differ from current commit IDs. The owner confirmed publication through item 126. The blank dressing mirror remains open.
+See [Play results and remaining limits](reviews/93-apartment-play.md). Keep the existing journal names even where their suffixes differ from current commit IDs. The owner confirmed publication through item 126. In Edit, the dressed avatar now renders. The background remains incomplete.
 
 The blackout installation at `70cc5f637` reached 88,754 rows with checksum 614481774. Preserve `Residence93_PreBlackouts_b2cf1a26e` and its 35 predecessors. The writer confirmed all 689 local references, 379 seats and 657 lights. See the [window review](reviews/93-blackout-review.md), [controls review](reviews/93-controls-review.md) and [wall review](reviews/93-wall-review.md).
 
