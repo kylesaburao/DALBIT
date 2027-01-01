@@ -2,6 +2,18 @@
 
 ## Private Residence 1, 1 January 2027
 
+### Apartment mirrors
+
+**Open — Brief 93, item 11.** The owner reported “Also, mirrors don’t actually reflect anything.”
+The affected locations and cause are unconfirmed. An earlier check found
+that an avatar replica moved, but that alone does not establish what the
+player could see in the glass.
+
+In the next Play session, stand in front of a vanity, dressing mirror and
+the full-height mirror near the lift. Move sideways and check whether the
+avatar and nearby surroundings appear and move correctly from the player’s
+view. Record which mirrors are blank and any limits of the simulation.
+
 ### Manual door opening
 
 **Open — Brief 93, items 96 and 106.** The owner reported “open manual door looks janky. It jump animates to full speed instead of having some sort of animation tween or ramp”

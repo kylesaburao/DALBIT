@@ -16,6 +16,9 @@ place's `Workspace.README`.
 
 ## Current state
 
+- **Open issue — [apartment mirrors](DIRECTOR-HANDOFF.md#apartment-mirrors).**
+  The owner reports no visible reflections. Check the player’s view in Play.
+
 - **Open issue — [manual door opening](DIRECTOR-HANDOFF.md#manual-door-opening).**
   The owner reports that doors jump straight to full speed when opened
   with the prompt. They should ease into motion.
