@@ -1,16 +1,18 @@
 --!strict
 -- Run from root:
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence_services.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceServicesWellness.luau studio/build/Build/ResidenceServices.luau
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furniture, plumbing, wellness, services = ...
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence_services.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceServicesWellness.luau studio/build/Build/ResidenceServices.luau
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, furniture, plumbing, wellness, services = ...
 local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local Rooms = require("../Build/ResidenceRooms")
 local R = Rooms.byId
 local modules: { [string]: unknown } = {
 	ResidenceNative = N,
+	Residence93Form = Form,
 	ResidenceRooms = Rooms,
-	ResidenceFurniture = Mock.load(furniture, "ResidenceFurniture", { ResidenceNative = N }),
-	ResidencePlumbing = Mock.load(plumbing, "ResidencePlumbing", { ResidenceNative = N }),
+	ResidenceFurniture = Mock.load(furniture, "ResidenceFurniture", { ResidenceNative = N, Residence93Form = Form }),
+	ResidencePlumbing = Mock.load(plumbing, "ResidencePlumbing", { ResidenceNative = N, Residence93Form = Form }),
 }
 modules.ResidenceServicesWellness = Mock.load(wellness, "ResidenceServicesWellness", modules)
 local Services: typeof(require("../Build/ResidenceServices")) = Mock.load(services, "ResidenceServices", modules)

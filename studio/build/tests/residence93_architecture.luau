@@ -1,15 +1,17 @@
 --!strict
 -- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_architecture.luau kit \
 --     studio/build/Build/Facade.luau studio/build/Build/Common.luau \
---     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau \
+--     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau \
 --     studio/build/Build/ResidenceFurniture.luau studio/build/Build/Residence93.luau \
 --     studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau \
 --     studio/build/Build/Residence93Architecture.luau studio/build/Build/Residence93Doors.luau
 -- Project each leaf part onto its sensor. The swept box must fit between
 -- the actual cheeks, under the lintel, and disappear beyond the opening.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furniture, binding, skin, shell, architecture, doors = ...
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, furniture, binding, skin, shell, architecture, doors =
+	...
 local Mock = require("../../context/tests/seoul_mock")
 local K, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local Plan = require("../Build/Residence93Plan")
 local Door = require("../ResidenceDoor")
 local Names = require("../Build/Residence93Names")
@@ -18,6 +20,7 @@ local Floors = require("../Build/ResidenceFloorsPlan")
 local Rooms = require("../Build/ResidenceRooms")
 local modules: { [string]: unknown } = {
 	ResidenceNative = N,
+	Residence93Form = Form,
 	Residence93Plan = Plan,
 	Residence93Names = Names,
 	ResidenceDoorsPlan = Motion,

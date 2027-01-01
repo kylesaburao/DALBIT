@@ -1,19 +1,21 @@
 --!strict
 -- python3 studio/gates/luau_bundle.py studio/build/tests/residence_art.luau kit \
 --     studio/build/Build/Facade.luau studio/build/Build/Common.luau \
---     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau \
+--     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau \
 --     studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceArtCities.luau \
 --     studio/build/Build/ResidenceArtFigures.luau studio/build/Build/ResidenceArtTrees.luau \
 --     studio/build/Build/ResidenceArt.luau
 -- Inspect mounted art and plantings in upper-grid coordinates against
 -- the hall axes and actual column collars, before the final building move.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furniture, cities, figures, trees, art = ...
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, furniture, cities, figures, trees, art = ...
 local Mock = require("../../context/tests/seoul_mock")
 local K, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local Rooms = require("../Build/ResidenceRooms")
 local Drawing = require("../Build/ResidenceArtFiguresPlan")
 local modules: { [string]: unknown } = {
 	ResidenceNative = N,
+	Residence93Form = Form,
 	ResidenceRooms = Rooms,
 	ResidenceArtFiguresPlan = Drawing,
 	ResidenceArtCitiesPlan = require("../Build/ResidenceArtCitiesPlan"),

@@ -1,24 +1,27 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence_social.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidenceSocial.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence_social.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidenceSocial.luau
 -- Check built pieces, including the rotated dining setting and the two
 -- non-rectangular guest rooms, in the same upper-GUST metres as R031.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furnitureSrc, plumbingSrc, decorSrc, socialSrc = ...
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, furnitureSrc, plumbingSrc, decorSrc, socialSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local Rooms = require("../Build/ResidenceRooms")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
-local furniture = Mock.load(furnitureSrc, "ResidenceFurniture", { ResidenceNative = N })
+local Form = require("./residence_form_fixture").load(formSrc, N)
+local furniture = Mock.load(furnitureSrc, "ResidenceFurniture", { ResidenceNative = N, Residence93Form = Form })
 local decor = Mock.load(decorSrc, "ResidenceSocialDecor", {
 	ResidenceNative = N,
+	Residence93Form = Form,
 	ResidenceFurniture = furniture,
 	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),
 })
 local social: typeof(require("../Build/ResidenceSocial")) = Mock.load(socialSrc, "ResidenceSocial", {
 	ResidenceNative = N,
+	Residence93Form = Form,
 	ResidenceRooms = Rooms,
 	ResidenceFurniture = furniture,
 	ResidenceSocialDecor = decor,
 	ResidenceSocialPlan = require("../Build/ResidenceSocialPlan"),
-	ResidencePlumbing = Mock.load(plumbingSrc, "ResidencePlumbing", { ResidenceNative = N }),
+	ResidencePlumbing = Mock.load(plumbingSrc, "ResidencePlumbing", { ResidenceNative = N, Residence93Form = Form }),
 })
 local root: Folder = Mock.new("Folder")
 social.build(root)

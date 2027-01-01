@@ -1,15 +1,18 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_wellness.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceGallery.luau studio/build/Build/Residence93WellnessKit.luau studio/build/Build/Residence93WellnessGym.luau studio/build/Build/Residence93WellnessDeck.luau studio/build/Build/Residence93WellnessPools.luau studio/build/Build/Residence93Wellness.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_wellness.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceGallery.luau studio/build/Build/Residence93WellnessKit.luau studio/build/Build/Residence93WellnessGym.luau studio/build/Build/Residence93WellnessDeck.luau studio/build/Build/Residence93WellnessPools.luau studio/build/Build/Residence93Wellness.luau
 -- Fit sheet 09 with the real shared constructors, checking positions and
 -- bindings in the saved building frame. Live player motion is outside this test.
 local sources = { ... }
+local formSrc = sources[6]
 local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(sources[1], sources[2], sources[3], sources[4], sources[5])
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local Names = require("../Build/Residence93Names")
 local Plan = require("../Build/Residence93Plan")
 local Structure = require("../Build/Residence93StructurePlan")
 local deps: { [string]: unknown } = {
 	ResidenceNative = N,
+	Residence93Form = Form,
 	Residence93FinishesCut = require("../Build/Residence93FinishesCut"),
 	Residence93Names = Names,
 	Residence93Plan = Plan,
@@ -41,7 +44,7 @@ local modules = {
 	"Residence93Wellness",
 }
 for i, name in modules do
-	deps[name] = Mock.load(sources[5 + i], name, deps)
+	deps[name] = Mock.load(sources[6 + i], name, deps)
 end
 local Wellness = deps.Residence93Wellness :: typeof(require("../Build/Residence93Wellness"))
 local root = Mock.new("Folder")

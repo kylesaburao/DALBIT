@@ -2,7 +2,7 @@
 -- Run from the root:
 -- python3 studio/gates/luau_bundle.py studio/build/tests/residence.luau kit \
 --     studio/build/Build/Facade.luau studio/build/Build/Common.luau \
---     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau \
+--     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau \
 --     studio/build/Build/Surfaces.luau studio/build/Build/Walls.luau \
 --     studio/build/Build/ResidenceFrame.luau studio/build/Build/ResidenceCore.luau \
 --     studio/build/Build/ResidenceSteps.luau studio/build/Build/ResidenceShellSkin.luau \
@@ -24,7 +24,7 @@
 --     studio/build/Build/ResidenceAmenities.luau studio/build/Build/ResidenceJoinery.luau \
 --     studio/build/Build/ResidenceEnsuite.luau studio/build/Build/ResidenceFacade.luau \
 --     studio/build/Build/Residence93FitoutSurvey.luau studio/build/Build/Residence93FitoutSwap.luau
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc = ...
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local BuildingFrame = require("../BuildingFrame")
 local Door = require("../../services/ReplicatedStorage/DalbitShared/ResidenceDoor")
@@ -33,6 +33,7 @@ local Drawing = require("../Build/ResidenceArtFiguresPlan")
 local Cities = require("../Build/ResidenceArtCitiesPlan")
 local GalleryPlan = require("../Build/ResidenceGalleryPlan")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local modules: { [string]: unknown } = {
 	["../Kit"] = Kit,
 	["../ResidenceDoor"] = Door,
@@ -63,8 +64,9 @@ local modules: { [string]: unknown } = {
 	ResidenceUtilityPlan = require("../Build/ResidenceUtilityPlan"),
 	ResidenceLightPlan = require("../Build/ResidenceLightPlan"),
 	ResidenceNative = N,
+	Residence93Form = Form,
 }
-local sources = { select(6, ...) }
+local sources = { select(7, ...) }
 for index, name in
 	{
 		"Surfaces",

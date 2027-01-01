@@ -1,11 +1,12 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence_plumbing.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidencePlumbing.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence_plumbing.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/ResidencePlumbing.luau
 -- Check the shared fittings turn into the room, stand at their mounting
 -- level and leave the wall behind the shower clear.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, plumbingSrc = ...
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, plumbingSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
-local plumbing = Mock.load(plumbingSrc, "ResidencePlumbing", { ResidenceNative = N })
+local Form = require("./residence_form_fixture").load(formSrc, N)
+local plumbing = Mock.load(plumbingSrc, "ResidencePlumbing", { ResidenceNative = N, Residence93Form = Form })
 local root = Mock.new("Folder")
 local scale, tol = N.MetresPerStud, Kit.Detail.JOINT_TOL
 local function part(model: Model, key: string): BasePart

@@ -1,13 +1,15 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_east.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceGallery.luau studio/build/Build/Residence93EastCollection.luau studio/build/Build/Residence93EastHall.luau studio/build/Build/Residence93EastKitchen.luau studio/build/Build/Residence93EastSocial.luau studio/build/Build/Residence93EastGarden.luau studio/build/Build/Residence93EastLibrary.luau studio/build/Build/Residence93East.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_east.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93Bath.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceShell.luau studio/build/Build/ResidenceGallery.luau studio/build/Build/Residence93EastCollection.luau studio/build/Build/Residence93EastHall.luau studio/build/Build/Residence93EastKitchen.luau studio/build/Build/Residence93EastSocial.luau studio/build/Build/Residence93EastGarden.luau studio/build/Build/Residence93EastLibrary.luau studio/build/Build/Residence93East.luau
 -- Check fitted furniture and bindings in the offline construction frame.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, reliefSrc, furnitureSrc, decorSrc, actionSrc, detailSrc, caseSrc, fitSrc, plumbingSrc, bathSrc, skinSrc, shellSrc, gallerySrc, collectionSrc, hallSrc, kitchenSrc, socialSrc, gardenSrc, librarySrc, eastSrc =
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, reliefSrc, furnitureSrc, decorSrc, actionSrc, detailSrc, caseSrc, fitSrc, plumbingSrc, bathSrc, skinSrc, shellSrc, gallerySrc, collectionSrc, hallSrc, kitchenSrc, socialSrc, gardenSrc, librarySrc, eastSrc =
 	...
 local Mock = require("../../context/tests/seoul_mock")
 local Names = require("../Build/Residence93Names")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local modules: { [string]: unknown } = {
 	ResidenceNative = N,
+	Residence93Form = Form,
 	Residence93FinishesCut = require("../Build/Residence93FinishesCut"),
 	Residence93Names = Names,
 	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),

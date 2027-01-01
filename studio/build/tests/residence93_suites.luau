@@ -1,11 +1,13 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_suites.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/Residence93SuitesDetails.luau studio/build/Build/Residence93SuitesDrapery.luau studio/build/Build/Residence93SuitesWest.luau studio/build/Build/Residence93SuitesPrimary.luau studio/build/Build/Surfaces.luau studio/build/Build/Residence93StructureBasins.luau studio/build/Build/Residence93Structure.luau studio/build/Build/Residence93Suites.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_suites.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/Residence93Relief.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93EastDetails.luau studio/build/Build/Residence93EastCabinets.luau studio/build/Build/Residence93Bath.luau studio/build/Build/Residence93SuitesDetails.luau studio/build/Build/Residence93SuitesDrapery.luau studio/build/Build/Residence93SuitesWest.luau studio/build/Build/Residence93SuitesPrimary.luau studio/build/Build/Surfaces.luau studio/build/Build/Residence93StructureBasins.luau studio/build/Build/Residence93Structure.luau studio/build/Build/Residence93Suites.luau
 -- Build the actual suites and project their panels into upper GUST.
 -- Check both elevations independently and use the whole fitted solid,
 -- including non-colliding decorative channels on the backs of sofas.
 local sources: { string } = { ... }
+local formSrc = sources[6]
 local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(sources[1], sources[2], sources[3], sources[4], sources[5])
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local Plan = require("../Build/Residence93Plan")
 local Upper = require("../Build/Residence93StructurePlan")
 local Door = require("../ResidenceDoor")
@@ -38,6 +40,7 @@ end
 record.tube = capture
 local modules: { [string]: unknown } = {
 	ResidenceNative = record,
+	Residence93Form = Form,
 	Residence93FinishesCut = require("../Build/Residence93FinishesCut"),
 	Kit = Kit,
 	Residence93Names = Names,
@@ -66,7 +69,7 @@ for i, name in
 		"Residence93StructureBasins",
 	}
 do
-	modules[name] = Mock.load(sources[5 + i], name, modules)
+	modules[name] = Mock.load(sources[6 + i], name, modules)
 end
 local Decor: typeof(require("../Build/ResidenceSocialDecor")) =
 	modules.ResidenceSocialDecor :: typeof(require("../Build/ResidenceSocialDecor"))

@@ -20,19 +20,10 @@ function A.at(parent: Instance, u: number, v: number, yaw: number)
 end
 export type Frame = typeof(A.at(Instance.new("Model"), 0, 0, 0))
 
--- Contour follows a quarter ellipse at each corner. Butt the strips
--- edge-to-edge to avoid overlapping grain on exposed top and underside.
-function A.rounded(t: Frame, w: number, d: number, lo: number, hi: number, r: number, finish: N.Finish)
-	local count = math.ceil(r / 0.04)
-	local step = r / count
-	t.panel("Centre", 0, 0, w - 2 * r, d, lo, hi, finish)
-	for i = 1, count do
-		local x = step * (i - 0.5)
-		local span = d - 2 * r + 2 * math.sqrt(r * r - x * x)
-		for _, s in SIDES do
-			t.panel("Return", s * (w / 2 - r + x), 0, step, span, lo, hi, finish)
-		end
-	end
+-- Keep the centred support and its curved corners in one finished slab.
+function A.rounded(t: Frame, w: number, d: number, lo: number, hi: number, r: number, finish: N.Finish): BasePart
+	local u, v = t.point(0, 0)
+	return Form.rounded(t.model, "Centre", u, v, w, d, lo, hi, t.yaw, r, finish)
 end
 
 -- The furniture constructor emits pads from the sitter's left to right.

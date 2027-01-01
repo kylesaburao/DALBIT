@@ -1,7 +1,7 @@
 --!strict
 -- python3 studio/gates/luau_bundle.py studio/build/tests/residence93.luau kit \
 --     studio/build/Build/Facade.luau studio/build/Build/Common.luau \
---     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Relief.luau \
+--     studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/Residence93Relief.luau \
 --     studio/build/Build/Surfaces.luau studio/build/Build/ResidenceFrame.luau \
 --     studio/build/Build/Walls.luau studio/build/Build/ResidenceCore.luau \
 --     studio/build/Build/ResidenceShellSkin.luau studio/build/Build/ResidenceWalls.luau \
@@ -35,15 +35,17 @@
 --     studio/build/Build/Residence.luau
 
 -- Build every owner together in construction coordinates.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc = ...
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local modules: { [string]: unknown } = {
 	["../Kit"] = Kit,
 	["../Snapshot"] = require("../Snapshot"),
 	Kit = Kit,
 	BuildNames = require("../BuildNames"),
 	ResidenceNative = N,
+	Residence93Form = Form,
 	Residence93StructurePlan = require("../Build/Residence93StructurePlan"),
 	ResidenceRooms = require("../Build/ResidenceRooms"),
 	ResidenceShellPlan = require("../Build/ResidenceShellPlan"),
@@ -67,7 +69,7 @@ local modules: { [string]: unknown } = {
 	Residence93FinishesCeiling = require("../Build/Residence93FinishesCeiling"),
 	Residence93FinishesCut = require("../Build/Residence93FinishesCut"),
 }
-local sources = { select(6, ...) }
+local sources = { select(7, ...) }
 for index, name in
 	{
 		"Residence93Relief",

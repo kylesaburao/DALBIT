@@ -1,13 +1,15 @@
 --!strict
 -- Run from the root:
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_structure.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Surfaces.luau studio/build/Build/ResidenceFrame.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/Residence93StructureBasins.luau studio/build/Build/Residence93Structure.luau
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, surfaceSrc, frameSrc, skinSrc, basinSrc, structureSrc = ...
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_structure.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/Surfaces.luau studio/build/Build/ResidenceFrame.luau studio/build/Build/ResidenceShellSkin.luau studio/build/Build/Residence93StructureBasins.luau studio/build/Build/Residence93Structure.luau
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, surfaceSrc, frameSrc, skinSrc, basinSrc, structureSrc =
+	...
 local Mock = require("../../context/tests/seoul_mock")
 local Fixture = require("./residence_fixture")
 local Plan = require("../Build/Residence93StructurePlan")
 local Rooms = require("../Build/ResidenceRooms")
 local Floors = require("../Build/ResidenceFloorsPlan")
 local Kit, N = Fixture.load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local L, M, J = N.Plan, N.MetresPerStud, Kit.Joint
 local tol = Kit.Detail.JOINT_TOL * M
 local origin = N.cf(0, 0, 0)
@@ -43,6 +45,7 @@ end
 
 local deps = {
 	ResidenceNative = native,
+	Residence93Form = Form,
 	Surfaces = Mock.load(surfaceSrc, "Surfaces", { Kit = Kit }),
 	ResidenceRooms = Rooms,
 	ResidenceShellPlan = require("../Build/ResidenceShellPlan"),

@@ -1,8 +1,8 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_finishes.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93Finishes.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_finishes.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93Finishes.luau
 -- Instantiate the installed courses offline; verify the actual bindings and
 -- the local ceilings against all three cuts, the survey and door walls.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furnitureSrc, actionSrc, buildSrc = ...
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, furnitureSrc, actionSrc, buildSrc = ...
 local Mock = require("../../context/tests/seoul_mock")
 local Names = require("../Build/Residence93Names")
 local Plan = require("../Build/Residence93Plan")
@@ -12,9 +12,11 @@ local Ground = require("../Build/Residence93FinishesPlan")
 local Cut = require("../Build/Residence93FinishesCut")
 local Ceiling = require("../Build/Residence93FinishesCeiling")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local package: typeof(require("../Build/Residence93Finishes")) = Mock.load(buildSrc, "Residence93Finishes", {
 	ResidenceNative = N,
-	ResidenceFurniture = Mock.load(furnitureSrc, "ResidenceFurniture", { ResidenceNative = N }),
+	Residence93Form = Form,
+	ResidenceFurniture = Mock.load(furnitureSrc, "ResidenceFurniture", { ResidenceNative = N, Residence93Form = Form }),
 	ResidenceFloorsPlan = Floors,
 	Residence93FinishesCut = Cut,
 	Residence93FinishesPlan = Ground,

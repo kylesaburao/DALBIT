@@ -1,11 +1,14 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_bath.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93Bath.luau
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furnitureSrc, plumbingSrc, bindingSrc, fitSrc, bathSrc = ...
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence93_bath.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/Residence93.luau studio/build/Build/Residence93SuitesFit.luau studio/build/Build/Residence93Bath.luau
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, furnitureSrc, plumbingSrc, bindingSrc, fitSrc, bathSrc =
+	...
 local Mock = require("../../context/tests/seoul_mock")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local Names = require("../Build/Residence93Names")
 local deps = {
 	ResidenceNative = N,
+	Residence93Form = Form,
 	Residence93Names = Names,
 	ResidenceRooms = require("../Build/ResidenceRooms"),
 	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),

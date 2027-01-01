@@ -1,20 +1,22 @@
 --!strict
--- python3 studio/gates/luau_bundle.py studio/build/tests/residence_private.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidencePrivateDetails.luau studio/build/Build/ResidencePrivate.luau
+-- python3 studio/gates/luau_bundle.py studio/build/tests/residence_private.luau kit studio/build/Build/Facade.luau studio/build/Build/Common.luau studio/build/Build/DataCentreNative.luau studio/build/Build/ResidenceNative.luau studio/build/Build/Residence93Form.luau studio/build/Build/ResidenceFurniture.luau studio/build/Build/ResidencePlumbing.luau studio/build/Build/ResidenceSocialDecor.luau studio/build/Build/ResidencePrivateDetails.luau studio/build/Build/ResidencePrivate.luau
 -- Check the furnished R031 rooms in their own frames. The measured tower
 -- glass and the R031 setting-out line have separate positions.
-local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, furnitureSrc, plumbingSrc, decorSrc, detailsSrc, privateSrc =
+local kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc, formSrc, furnitureSrc, plumbingSrc, decorSrc, detailsSrc, privateSrc =
 	...
 local Mock = require("../../context/tests/seoul_mock")
 local Rooms = require("../Build/ResidenceRooms")
 local Kit, N = require("./residence_fixture").load(kitSrc, facadeSrc, commonSrc, upperSrc, nativeSrc)
+local Form = require("./residence_form_fixture").load(formSrc, N)
 local Plan = require("../Build/ResidencePrivatePlan")
 local modules: { [string]: unknown } = {
 	ResidencePrivatePlan = Plan,
 	ResidenceFloorsPlan = require("../Build/ResidenceFloorsPlan"),
 	ResidenceRooms = Rooms,
 	ResidenceNative = N,
-	ResidenceFurniture = Mock.load(furnitureSrc, "ResidenceFurniture", { ResidenceNative = N }),
-	ResidencePlumbing = Mock.load(plumbingSrc, "ResidencePlumbing", { ResidenceNative = N }),
+	Residence93Form = Form,
+	ResidenceFurniture = Mock.load(furnitureSrc, "ResidenceFurniture", { ResidenceNative = N, Residence93Form = Form }),
+	ResidencePlumbing = Mock.load(plumbingSrc, "ResidencePlumbing", { ResidenceNative = N, Residence93Form = Form }),
 }
 modules.ResidenceSocialDecor = Mock.load(decorSrc, "ResidenceSocialDecor", modules)
 modules.ResidencePrivateDetails = Mock.load(detailsSrc, "ResidencePrivateDetails", modules)
