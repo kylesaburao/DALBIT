@@ -87,7 +87,15 @@ local function drawer(parent: Model, u: number, v: number, yaw: number, width: n
 	R.slide(handle, m, R.Slide.Drawer, f.move(0, 0.38))
 end
 
-function Bath.vanity(parent: Instance, room: string, u: number, v: number, yaw: number, width: number): Model
+function Bath.vanity(
+	parent: Instance,
+	room: string,
+	u: number,
+	v: number,
+	yaw: number,
+	width: number,
+	frameWidth: number?
+): Model
 	local m = N.model(parent, "LitVanity")
 	local f = Fit.at(m, u, v, yaw)
 	local p = f.panel
@@ -106,7 +114,7 @@ function Bath.vanity(parent: Instance, room: string, u: number, v: number, yaw: 
 		drawer(m, a, b, yaw, bay - 0.016)
 		a, b = f.point(x, 0.045)
 		Wet.basin(m, a, b, top, yaw)
-		local w = math.min(bay - 0.1, 1.4)
+		local w = math.min(bay - 0.1, frameWidth or 1.4)
 		p("Bezel", x, -0.309, w, 0.042, 1.12, 2.24, P.Fin, D)
 		local light = p(NAME.diffuser, x, -0.279, w - 0.04, 0.018, 1.14, 2.22, P.Glow, D)
 		R.light(N.Kit.light(light, TASK, FRONT), room)

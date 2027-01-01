@@ -257,3 +257,78 @@ print(
 	stairGap,
 	"primary stair"
 )
+
+-- Each return separates the dry and wet sides. Project the full opening
+-- against every footprint corner, then unfold each reflected view across
+-- the actual mirror plane. Opposite jambs bound the direct sight cone.
+local function privacy(room: string, wet: string, entry: string, screen: string)
+	local group = assert(suites:FindFirstChild(room))
+	local bath = assert(group:FindFirstChild(wet))
+	local door, shield = wall(entry), wall(screen)
+	local d = door.doors[1]
+	local mirrors: { Bounds } = {}
+	for _, p in bath:GetDescendants() do
+		if p:IsA("BasePart") and p:HasTag(Tag.Mirror) then
+			table.insert(mirrors, box(p))
+		end
+	end
+	local function shielded(u: number, v: number, x: number, y: number): boolean
+		local face = shield.at + math.sign(v - shield.at) * shield.depth / 2
+		local across = u + (x - u) * (face - v) / (y - v)
+		return across >= shield.lo - tol and across <= shield.hi + tol
+	end
+	local function verify(u: number, v: number, x: number, y: number, fixture: string)
+		assert(shielded(u, v, x, y), fixture .. " visible directly through " .. entry)
+		if not door.alongV then
+			-- Both primary mirrors face south on the opaque return.
+			for _, b in mirrors do
+				assert(
+					b.v1 <= shield.at - shield.depth / 2 + tol and b.u0 >= shield.lo and b.u1 <= shield.hi,
+					room .. " unbacked mirror"
+				)
+			end
+			return
+		end
+		for _, b in mirrors do
+			local glass = if door.at < b.u0 then b.u0 else b.u1
+			if (glass - u) * (glass - x) <= 0 then
+				continue
+			end
+			local bounce = v + (y - v) * (glass - u) / (2 * glass - u - x)
+			if (y < shield.at and bounce >= b.v0) or (y > shield.at and bounce <= b.v1) then
+				error(fixture .. " reaches " .. entry .. " via mirror at " .. bounce)
+			end
+		end
+	end
+	for _, m in bath:GetChildren() do
+		if
+			not (m.Name == "RainEnclosure" or m.Name == "ElectronicBidet" or m.Name == "Bath" or m.Name == "Jacuzzi")
+		then
+			continue
+		end
+		for _, p in m:GetDescendants() do
+			if not p:IsA("BasePart") then
+				continue
+			end
+			local b = box(p)
+			for _, sign in { -1, 1 } do
+				local at = d.centre + sign * d.width / 2
+				for _, x in { b.u0, b.u1 } do
+					for _, y in { b.v0, b.v1 } do
+						if door.alongV then
+							verify(door.at + math.sign(x - door.at) * door.depth / 2, at, x, y, p:GetFullName())
+						else
+							verify(at, door.at + math.sign(y - door.at) * door.depth / 2, x, y, p:GetFullName())
+						end
+					end
+				end
+			end
+		end
+	end
+end
+privacy(Room.Suite01, Room.Suite01Bath, "Basin01", "Return01")
+privacy(Room.Suite02, Room.Suite02Bath, "Basin02", "Return02")
+privacy(Room.Suite03, Room.Suite03Bath, "Basin03", "Return03")
+privacy(Room.Suite04, Room.Suite04Bath, "Basin04", "Return04")
+privacy(Room.Primary, Room.PrimaryBath, "PrimaryWet", "PrimaryReturn")
+print("PASS five opaque returns, direct jambs and reflected corner sightlines")
