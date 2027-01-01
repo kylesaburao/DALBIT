@@ -113,4 +113,10 @@ function R.speaker(part: BasePart, room: string)
 	stamp(part, Tag.Speaker, room)
 end
 
+-- Deck identity is authored, so either player can stream in first.
+function R.track(target: BasePart, index: number)
+	assert(index == 1 or index == 2, "Residence93: expected deck A or B")
+	target:SetAttribute(A.Track, index)
+end
+
 return table.freeze(R)

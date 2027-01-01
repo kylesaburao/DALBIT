@@ -51,6 +51,7 @@ local Names = {
 		Level = "ResidenceLevel",
 		Volume = "ResidenceVolume",
 		Gain = "DeckGain",
+		Track = "DeckTrack",
 		Loop = "DeckLoop",
 		Start = "MediaStart",
 		Synced = "DeckSynced",
