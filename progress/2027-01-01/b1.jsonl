@@ -12,3 +12,9 @@
 {"id":"b1:170","writer":"b1","seq":170,"t":"2027-01-01T05:40:42.536Z","task":"b1:brief93-salon","kind":"step","stage":"tests","n":2,"total":3}
 {"id":"b1:171","writer":"b1","seq":171,"t":"2027-01-01T05:40:59.098Z","task":"b1:brief93-ensuite","kind":"step","stage":"verify","n":4,"total":4}
 {"id":"b1:172","writer":"b1","seq":172,"t":"2027-01-01T05:41:08.153Z","task":"b1:brief93-salon","kind":"step","stage":"gate","n":3,"total":3}
+{"id":"b1:173","writer":"b1","seq":173,"t":"2027-01-01T05:42:48.480Z","task":"b1:brief93-salon","kind":"done","result":"pass","sha":"97d9182cf"}
+{"id":"b1:174","writer":"b1","seq":174,"t":"2027-01-01T05:42:48.491Z","task":"b1:brief93-wellness","kind":"start","owner":"b1","title":"Detailed surfaces, lighting, spa, gym and plant","cwd":"/private/tmp/dalbit93-salon","branch":"r93-salon","host_pid":87881}
+{"id":"b1:175","writer":"b1","seq":175,"t":"2027-01-01T05:43:08.151Z","task":"b1:brief93-ensuite","kind":"done","result":"pass","sha":"c9d0506e1"}
+{"id":"b1:176","writer":"b1","seq":176,"t":"2027-01-01T05:43:08.167Z","task":"b1:brief93-suites-fidelity","kind":"start","owner":"b1","title":"Sculpt all suites and shared bath fittings","cwd":"/private/tmp/dalbit93-ensuite","branch":"r93-ensuite","host_pid":90567}
+{"id":"b1:177","writer":"b1","seq":177,"t":"2027-01-01T05:44:28.276Z","task":"b1:brief93-wellness","kind":"step","stage":"finishes","n":1,"total":4}
+{"id":"b1:178","writer":"b1","seq":178,"t":"2027-01-01T05:44:31.950Z","task":"b1:brief93-suites-fidelity","kind":"step","stage":"wet","n":1,"total":5}
