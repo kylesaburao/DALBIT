@@ -6,6 +6,7 @@ local N = require("./ResidenceNative")
 local Form = require("./Residence93Form")
 local P = N.P
 local Plumbing = {}
+local INSERT = "JetInsert"
 local DECOR = table.freeze({ decor = true })
 local SIDES = table.freeze({ -1, 1 })
 local VESSEL = table.freeze({
@@ -107,7 +108,7 @@ local function shower(parent: Instance, u: number, v: number, yaw: number, detai
 		for i = 1, jets do
 			local angle = math.pi * 2 * i / jets
 			local a, b = point(0.105 * math.cos(angle), reach + 0.105 * math.sin(angle))
-			N.cylinder(model, "JetInsert", a, b, bottom - 0.006, bottom, 0.007, P.Fin, DECOR)
+			N.cylinder(model, INSERT, a, b, bottom - 0.006, bottom, 0.007, P.Fin, DECOR)
 		end
 	end
 	return model
@@ -146,5 +147,5 @@ local function rain(parent: Instance, u: number, v: number, yaw: number): Model
 	return shower(parent, u, v, yaw, true)
 end
 
-Plumbing.fitted = table.freeze({ basin = vessel, shower = rain })
+Plumbing.fitted = table.freeze({ basin = vessel, shower = rain, insert = INSERT })
 return table.freeze(Plumbing)

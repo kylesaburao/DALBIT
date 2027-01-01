@@ -7,6 +7,8 @@ local Wet = require("./ResidencePlumbing").fitted
 local Form = require("./Residence93Form")
 local Fit = require("./Residence93SuitesFit")
 local R = require("./Residence93")
+local Names = require("./Residence93Names")
+local TRAY = Names.ShowerTray
 local floor = require("./ResidenceFloorsPlan").top
 local Rooms = require("./ResidenceRooms")
 local vanityTop = require("./ResidencePrivatePlan").vanityTop
@@ -44,8 +46,7 @@ local function bidet(f: Fit.Plane)
 	Form.rim(f.model, "Bowl", a, b, w, d, 0.304, lower, yaw, r, rim, P.Ceramic, D)
 	Form.rounded(f.model, "Pool", a, b, w - 2 * rim, d - 2 * rim, 0.304, 0.315, yaw, r - rim, P.Water, D)
 	Form.rim(f.model, "HeatedRing", a, b, w, d, lower, top, yaw, r, 0.067, P.Stone, D)
-	local seat = f.panel("HeatedSeat", 0, centre, w, d, lower, top, P.Stone, Fit.seat)
-	seat.Transparency = 1
+	local seat = f.panel("HeatedSeat", 0, centre, w, d, lower, top, P.Stone, Fit.support)
 	R.seat(seat, R.Pose.WC)
 	Fit.pad(f, "Heater", 0, -0.219, w, 0.242, 0.304, 0.5, 0.045, P.Ceramic)
 	Fit.face(f, "RaisedLid", 0, -0.205, 0.42, 0.038, 0.5, 0.984, 0.16, P.Ceramic)
@@ -136,14 +137,30 @@ function Bath.vanity(
 	return m
 end
 
+-- Each insert's bottom cap gives a stream origin. Store these in the
+-- plate frame so they rotate and stream with their individual output.
+local function outlets(rain: Model, plate: BasePart, tray: BasePart)
+	local floorY = tray.Position.Y + tray.Size.Y / 2
+	for _, insert in rain:GetChildren() do
+		if insert.Name == Wet.insert and insert:IsA("BasePart") then
+			local face = insert.CFrame * CFrame.new(-insert.Size.X / 2, 0, 0)
+			local source = Instance.new("Attachment")
+			source.Name = R.Device.Shower
+			source.CFrame = plate.CFrame:ToObjectSpace(face)
+			source:SetAttribute(Names.Attr.Fall, face.Position.Y - floorY)
+			source.Parent = plate
+		end
+	end
+end
+
 -- The rear chase is hollow at its centre. The product niche is inset
 -- between projecting stone cheeks, with the valves on the cheeks.
 local function chase(m: Model, f: Fit.Plane, w: number, d: number, yaw: number, heads: number, room: string)
 	local p = f.panel
 	local y = -d / 2 + 0.22
 	local lo, hi = 1.27, 1.76
-	p("Back", 0, y - 0.2, w, 0.04, 0.05, Rooms.doorHead, P.BlackStone)
-	p("Spandrel", 0, y - 0.09, w, 0.18, 0.05, lo, P.Stone)
+	p("Back", 0, y - 0.2, w, 0.04, TRAY, Rooms.doorHead, P.BlackStone)
+	p("Spandrel", 0, y - 0.09, w, 0.18, TRAY, lo, P.Stone)
 	p("UpperSlab", 0, y - 0.09, w, 0.18, hi, Rooms.doorHead, P.Stone)
 	for _, side in SIDES do
 		p("Cheek", side * (w + 0.56) / 4, y - 0.09, (w - 0.56) / 2, 0.18, lo, hi, P.Stone)
@@ -151,6 +168,8 @@ local function chase(m: Model, f: Fit.Plane, w: number, d: number, yaw: number, 
 	cosmetics(f, 0, y - 0.082, lo)
 	local glow = p("NicheLight", 0, y - 0.02, 0.52, 0.04, hi - 0.018, hi, P.Glow, D)
 	R.light(N.Kit.light(glow, TASK, Enum.NormalId.Bottom), room)
+	local tray = assert(m:FindFirstChild(NAME.tray))
+	assert(tray:IsA("BasePart"), "Missing shower tray")
 	for i = 1, heads do
 		local x = (i - (heads + 1) / 2) * w / heads
 		local a, b = f.point(x, y)
@@ -158,9 +177,10 @@ local function chase(m: Model, f: Fit.Plane, w: number, d: number, yaw: number, 
 		local plate = assert(rain:FindFirstChild(NAME.plate))
 		local dial = assert(rain:FindFirstChild(NAME.dial))
 		assert(plate:IsA("BasePart") and dial:IsA("BasePart"), "Missing rain controls")
+		outlets(rain, plate, tray)
 		R.device(dial, plate, R.Device.Shower, room)
 		local span = w / heads * 0.65
-		Fit.pad(f, "Drain", x, y + 0.4, span, 0.088, 0.05, 0.058, 0.035, P.Grate, D)
+		Fit.pad(f, "Drain", x, y + 0.4, span, 0.088, TRAY, 0.058, 0.035, P.Grate, D)
 		local slots = 7
 		for j = 1, slots do
 			local at = x + span * ((j - 0.5) / slots - 0.5)
@@ -179,17 +199,17 @@ local function enclosure(m: Model, u: number, v: number, yaw: number, w: number,
 	local span = w - 2 * edge
 	local half = span / 2
 	local offset = GLASS + 0.044
-	Fit.pad(f, NAME.tray, 0, 0, w, d, floor, 0.05, edge / 2, P.Ceramic)
+	Fit.pad(f, NAME.tray, 0, 0, w, d, floor, TRAY, edge / 2, P.Ceramic)
 	for _, side in SIDES do
 		local x = side * (w - edge) / 2
 		local back = -front + 0.22
 		local depth = front - back - 0.12
-		p(NAME.seal, x, back + depth / 2, edge, depth, 0.05, 0.075, P.Fin, D)
+		p(NAME.seal, x, back + depth / 2, edge, depth, TRAY, 0.075, P.Fin, D)
 		p("SideGlass", x, back + depth / 2, GLASS, depth, 0.075, top - 0.04, P.Glass)
 		p(NAME.jamb, x, back + depth / 2, edge, depth, top - 0.04, top, P.Brass, D)
-		p(NAME.stile, x, front - 0.06, edge, 0.12, 0.05, top, P.Fin)
+		p(NAME.stile, x, front - 0.06, edge, 0.12, TRAY, top, P.Fin)
 	end
-	p("Track", 0, front - 0.06, span, 0.12, 0.05, 0.078, P.Fin)
+	p("Track", 0, front - 0.06, span, 0.12, TRAY, 0.078, P.Fin)
 	p("Lintel", 0, front - 0.06, span, 0.12, top - 0.05, top, P.Brass)
 	p("Fixed", half / 2, y, half, GLASS, 0.078, top - 0.05, P.Glass)
 	local leaf = N.model(m, "SlidingGlass")

@@ -59,41 +59,104 @@ local function wet(part: BasePart, scope: Scope.Scope, watch: Watch)
 	end
 end
 
-local function spray(part: BasePart, scope: Scope.Scope, watch: Watch, kind: string)
-	local rain = kind == D.Shower
-	local source = scope:add(Instance.new("Attachment"))
-	source.CFrame = part.CFrame.Rotation:Inverse()
-	source.Parent = part
+local function water(): ParticleEmitter
 	local drops = Instance.new("ParticleEmitter")
 	drops.Name = EFFECT.Water
 	drops.Enabled = false
 	drops.Color = ColorSequence.new(RAIN.Color)
 	drops.LightInfluence = RAIN.LightInfluence
-	if rain then
-		drops.Texture = RAIN.Texture
-		drops.EmissionDirection = Enum.NormalId.Left -- Kit shower plate's local X is up
-		drops.Orientation = Enum.ParticleOrientation.VelocityParallel
-		drops.Squash = NumberSequence.new(RAIN.squash)
-		drops.Size = NumberSequence.new(RAIN.size.min / 2)
-		drops.Speed = NumberRange.new(RAIN_SPEED)
-		drops.Lifetime = NumberRange.new((part.Position.Y - Kit.Residence.GroundY) / RAIN_SPEED)
-		drops.Rate = 140
-		drops.Transparency = NumberSequence.new(RAIN.Transparency / 2, RAIN.Transparency)
-		drops.Parent = part
-		scope:add(drops)
-	else
-		drops.Texture = M.SteamTexture
-		drops.EmissionDirection = Enum.NormalId.Top
-		drops.Size = NumberSequence.new(EXTENT, EXTENT * 3)
-		drops.Speed = NumberRange.new(2, 3)
-		drops.SpreadAngle = Vector2.new(18, 18)
-		drops.Lifetime = NumberRange.new(0.6)
-		drops.Rate = 36
-		drops.Transparency = NumberSequence.new(0.15, 0.9)
-		drops.Parent = source
-	end
+	return drops
+end
+
+local function jet(part: BasePart, scope: Scope.Scope, watch: Watch)
+	local source = scope:add(Instance.new("Attachment"))
+	source.CFrame = part.CFrame.Rotation:Inverse()
+	source.Parent = part
+	local drops = water()
+	drops.Texture = M.SteamTexture
+	drops.EmissionDirection = Enum.NormalId.Top
+	drops.Size = NumberSequence.new(EXTENT, EXTENT * 3)
+	drops.Speed = NumberRange.new(2, 3)
+	drops.SpreadAngle = Vector2.new(18, 18)
+	drops.Lifetime = NumberRange.new(0.6)
+	drops.Rate = 36
+	drops.Transparency = NumberSequence.new(0.15, 0.9)
+	drops.Parent = source
 	watch(scope, part, function(near)
 		drops.Enabled = near
+	end, nil)
+end
+
+-- A faint, straight stream joins the nozzle to the tray. Bright drops
+-- use an unstretched square, so its full visible length is known. Both
+-- ends of the centre path stop half a drop inside the stream.
+local DROP = 0.04 -- studs, narrower than a single port
+local FLOW = 140 -- drops per second shared by all ports on one plate
+
+local function spray(part: BasePart, scope: Scope.Scope, watch: Watch)
+	local streams: { Beam } = {}
+	local particles: { ParticleEmitter } = {}
+	local function point(frame: CFrame): Attachment
+		local source = scope:add(Instance.new("Attachment"))
+		source.CFrame = frame
+		source.Parent = part
+		return source
+	end
+	local function stream(port: Attachment, distance: number)
+		local face = port.CFrame
+		local thread = scope:add(Instance.new("Beam"))
+		thread.Name = EFFECT.Water
+		thread.Enabled = false
+		thread.Attachment0 = port
+		thread.Attachment1 = point(face * CFrame.new(-distance, 0, 0))
+		thread.Segments = 1
+		thread.Width0, thread.Width1 = DROP / 2, DROP / 4
+		thread.FaceCamera = true
+		thread.Color = ColorSequence.new(RAIN.Color)
+		thread.Transparency = NumberSequence.new(RAIN.Transparency, 1)
+		thread.Parent = part
+		table.insert(streams, thread)
+		local drops = water()
+		drops.Texture = RAIN.Texture
+		drops.EmissionDirection = Enum.NormalId.Left -- cylinder X points up
+		drops.Orientation = Enum.ParticleOrientation.VelocityParallel
+		drops.Size = NumberSequence.new(DROP)
+		drops.Speed = NumberRange.new(RAIN_SPEED)
+		drops.Lifetime = NumberRange.new((distance - DROP) / RAIN_SPEED)
+		drops.Transparency = NumberSequence.new(RAIN.Transparency / 2, RAIN.Transparency)
+		drops.Parent = point(face * CFrame.new(-DROP / 2, 0, 0))
+		table.insert(particles, drops)
+	end
+	for _, child in part:GetChildren() do
+		local distance = child:GetAttribute(A.Fall)
+		if child:IsA("Attachment") and type(distance) == "number" and distance > DROP then
+			stream(child, distance)
+		end
+	end
+	if #particles == 0 then
+		-- Plain saved plates have no inset ports. Fit a ring to the
+		-- underside, leaving a radial margin inside the circular face.
+		local x = -part.Size.X / 2
+		local radius = math.min(part.Size.Y, part.Size.Z) / 3
+		local tray = Kit.Residence.GroundY + N.ShowerTray / Kit.DataCentre.MetresPerStud
+		local distance = part.Position.Y + x - tray
+		if distance <= DROP then
+			return
+		end
+		local ports = 8
+		for i = 1, ports do
+			local angle = i * 2 * math.pi / ports
+			stream(point(CFrame.new(x, radius * math.cos(angle), radius * math.sin(angle))), distance)
+		end
+	end
+	for _, drops in particles do
+		drops.Rate = FLOW / #particles
+	end
+	watch(scope, part, function(near)
+		for i, thread in streams do
+			thread.Enabled = near
+			particles[i].Enabled = near
+		end
 	end, nil)
 end
 
@@ -183,8 +246,10 @@ local function device(part: BasePart, scope: Scope.Scope, watch: Watch)
 		end
 		if kind == D.Fire then
 			fire(part, running, watch)
-		elseif kind == D.Jet or kind == D.Shower then
-			spray(part, running, watch, kind)
+		elseif kind == D.Shower then
+			spray(part, running, watch)
+		elseif kind == D.Jet then
+			jet(part, running, watch)
 		elseif kind == D.Wok then
 			steam(part, running, watch, false)
 			running:add(Kit.light(part, "EmberLight"))
