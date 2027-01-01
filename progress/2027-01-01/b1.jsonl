@@ -222,3 +222,4 @@
 {"id":"b1:380","writer":"b1","seq":380,"t":"2027-01-01T22:52:15.332Z","task":"b1:brief93-next","kind":"done","result":"pass","sha":"b2cf1a26e"}
 {"id":"b1:381","writer":"b1","seq":381,"t":"2027-01-01T22:52:15.342Z","task":"b1:brief93-walk","kind":"start","owner":"b1","title":"Brief 93 walking routes, vacuum turns and Studio A junction","expect_s":1800,"cwd":"/private/tmp/ml-next93-integrate","branch":"next93-integrate","host_pid":40062}
 {"id":"b1:382","writer":"b1","seq":382,"t":"2027-01-01T22:53:08.892Z","task":"b1:brief93-walk","kind":"step","stage":"Active route and Studio A alignment, confirmed 0.50 m step","n":1,"total":4}
+{"id":"b1:383","writer":"b1","seq":383,"t":"2027-01-01T22:54:01.506Z","task":"b1:brief93-next-vacuums","kind":"done","result":"pass","sha":"850f2649e"}
