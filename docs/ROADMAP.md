@@ -1,5 +1,14 @@
 # Roadmap
 
+## Next brief
+
+[Brief 93](prompts/93-residence-detail.md) redesigns Private Residence 1
+around four primary galleries and a continuous internal ring. The [six drawings](detail-notes/93/study-02.pdf)
+identify pending ceiling and wet-area changes. See [study 03](detail-notes/93/furnishing.md) for furniture and self-service use. Use GPT-6.3 Astra
+Extra High for all implementation agents, design and independent review.
+Separately, correct the elevator camera and rider orientation so the
+ride from MOONLIGHT to Private Residence 1 has no visible rotation or shift.
+
 ## Brief 92, Private Residence 1
 
 MOONLIGHT Edit contains the furnished residence in GUST’s third upper

@@ -2,6 +2,14 @@
 
 ## Private Residence 1, 30 December 2026
 
+The owner confirmed the latest MOONLIGHT save. [Brief 93](prompts/93-residence-detail.md)
+now records the complete redesign and 76 interview decisions (31 December).
+Use [study 02](detail-notes/93/study-02.pdf) and [furnishing study 03](detail-notes/93/furnishing.md) with the saved interior.
+The residence is self-service throughout. Piano and sweets are proposals.
+Brief 93 items 21–23 cover implementation. b1 coordinates offline, MOONLIGHT only.
+Include all three upper areas and wet recesses subject to verified fit before release. Use GPT-6.3 Astra
+Extra High for every implementation agent, design and independent review.
+
 The owner confirmed the oak floor save at `5d2a00145`. [Brief 92 items
 21–26](prompts/92-residence.md#detail-pass) landed at `8b2ba1cec`.
 All 128 selected suites and the gate passed. In MOONLIGHT Edit inspect
