@@ -241,6 +241,10 @@ These updates govern the earlier interview answers and drawings.
 
 49. “Sitting Orientation on gym rack is incorrect.” Orient the bench press user along the pad with head by the bar, feet toward the open end and upright seating facing away from the rack. Check other gym seats against their equipment. Verify the avatar in both poses.
 
+50. “MOONLIGHT BBQ atmospheric audio and outside audio can be heard inside the apartment. I'm hearing occasional background hum/wind pop in and out. I don't want to hear any of that.” Silence restaurant, exterior, wind, hum and generic ambient beds throughout the residence. Preserve deliberately activated in-room devices and playback. Restore normal atmosphere outside. Verify transitions and idle quiet.
+
+51. “Skylight leaking through the roof of apartment at the interface between wall and ceiling” Seal the wall-to-roof junction against daylight around the apartment. Preserve the windows, views, ceiling clearances and global Lighting. Inspect affected seams in daytime.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
