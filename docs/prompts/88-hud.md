@@ -66,4 +66,9 @@ In the screenshot the Dance and Staff circles are narrower and farther right tha
 "[Image #1] Strange icon spacing
 Icons should populate in a continuous sequence without any gaps"
 The reference shows empty space after Dance and after Staff. Pack only currently visible controls in their existing order and keep normal gaps equal.
+
+15. Consistent control spacing
+“Also look at an issue where the right side UI control buttons seem to scale and space weirdly on different displays. They should all be next to each other and should not dynamically change distance.”
+“Don't bother with display size change, just drop the incorrect spacing.”
+Keep current button sizes and display scaling. Pack visible controls with the same gap. Never change HttpEnabled or load code over HTTP.
 ```
