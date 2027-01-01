@@ -94,7 +94,11 @@ function R.mirror(glass: BasePart, face: Enum.NormalId)
 	glass:AddTag(Tag.Mirror)
 end
 
-function R.door(sensor: BasePart, room: string)
+-- Interior bounds are sensor-local studs, ordered low and high.
+function R.door(sensor: BasePart, room: string, corner0: Vector3?, corner1: Vector3?)
+	assert((corner0 == nil) == (corner1 == nil), "Residence93: door needs both room corners")
+	sensor:SetAttribute(A.Corner0, corner0)
+	sensor:SetAttribute(A.Corner1, corner1)
 	stamp(sensor, Tag.Door, room)
 end
 
