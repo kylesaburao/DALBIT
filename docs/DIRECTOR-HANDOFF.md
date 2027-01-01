@@ -2,6 +2,10 @@
 
 ## Private Residence 1, 1 January 2027
 
+### Apartment blackout curtains
+
+**Pending — [Brief 93, item 117](prompts/93-residence-detail.md).** Extend blackout coverage to every exterior apartment window. Check each opening against the sheer inventory, including narrow sidelights and both conservatory levels. Verify that the two layers operate independently.
+
 ### Apartment playback defaults
 
 **Pending — Brief 93.** The owner requested “Set default ON for: Piano, listening room vinyl music”.
