@@ -70,6 +70,7 @@ local function signal()
 end
 local run = Mock.new("RunService")
 run.RenderStepped = signal()
+run.PreSimulation = signal()
 run.Parent = Mock.game
 local Mirror = Mock.load(prelude .. source, "ResidenceMediaMirror", {
 	["../DalbitPlayer/PlayerNames"] = PlayerNames,
@@ -105,12 +106,34 @@ end
 glass:SetAttribute(N.Attr.Face, axes.front)
 local avatar = Mock.new("Model")
 avatar.ChildAdded, avatar.ChildRemoved = signal(), signal()
-avatar.FindFirstChildOfClass = function()
-	return nil
+avatar.Archivable = false
+-- Stand in for a single Model clone, including its internal references.
+avatar.Clone = function()
+	assert(avatar.Archivable, "local character was not available for cloning")
+	local map: { [any]: any } = { [avatar] = Mock.new("Model") }
+	for _, item in avatar:GetDescendants() do
+		map[item] = Mock.new(item.ClassName)
+	end
+	for item, copy in map do
+		copy.Name, copy.Parent = item.Name, map[item.Parent]
+		for _, key in { "Size", "CFrame", "LocalTransparencyModifier", "Transparency", "Value", "Enabled", "Transform" } do
+			if item[key] ~= nil then
+				copy[key] = item[key]
+			end
+		end
+		for _, key in { "Part0", "Part1", "Attachment0", "Attachment1" } do
+			copy[key] = map[item[key]]
+		end
+		for _, tag in item:GetTags() do
+			copy:AddTag(tag)
+		end
+	end
+	return map[avatar]
 end
 local head = Mock.new("Part")
-head.Name, head.CFrame, head.Archivable = Kit.Food.Hand.Head, cf(0, 0, -3), false
+head.Name, head.CFrame = Kit.Food.Hand.Head, cf(0, 0, -3)
 head.Parent = avatar
+avatar.PrimaryPart = head
 local centreVisible = true
 local paneFrame = cf()
 local camera = {
@@ -249,34 +272,42 @@ local function project(part: any, point: any, eye: any): number
 	return x
 end
 
-local function clearChildren(self: any)
-	for _, item in self:GetChildren() do
-		item:Destroy()
-	end
+local function add(parent: any, class: string, name: string?)
+	local item = Mock.new(class)
+	item.Name, item.Parent = name or class, parent
+	return item
 end
 
--- First-person hiding applies to face decals as well as body parts.
-head.Archivable = true
+-- A scaled avatar with wrapped clothing, both generations of joints,
+-- and a server-hidden shoe. Only first-person hiding should be reversed.
 head.LocalTransparencyModifier = 1
-head.Clone = function()
-	local copy = Mock.new("Part")
-	copy.Name, copy.LocalTransparencyModifier = head.Name, head.LocalTransparencyModifier
-	local decal = Mock.new("Decal")
-	decal.LocalTransparencyModifier, decal.ClearAllChildren, decal.Parent = 1, clearChildren, copy
-	Mock.new("Attachment").Parent = copy
-	return copy
-end
-local shirt = Mock.new("ShirtGraphic")
-shirt.Archivable, shirt.Parent = true, avatar
-shirt.Clone = function()
-	local copy = Mock.new(shirt.ClassName)
-	copy.ClearAllChildren = clearChildren
-	return copy
-end
-local accessory = Mock.new("Accessory")
-accessory.Parent = avatar
-local handle = Mock.new("Part")
-handle.Name, handle.Archivable, handle.Parent = "Handle", false, accessory
+add(head, "Decal").LocalTransparencyModifier = 1
+local mount = add(head, "Attachment")
+local human = add(avatar, "Humanoid")
+local scale = add(human, "NumberValue", "BodyHeightScale")
+scale.Value = 1.1
+local shirt = add(avatar, "ShirtGraphic")
+local handle = add(add(avatar, "Accessory", "Hoodie"), "Part", "Handle")
+add(handle, "WrapLayer").Enabled = true
+add(handle, "SurfaceAppearance")
+local rigid = add(handle, "RigidConstraint")
+rigid.Attachment0, rigid.Attachment1 = mount, add(handle, "Attachment")
+local shoe = add(add(avatar, "Accessory", "Shoe"), "Part", handle.Name)
+shoe.Transparency = 1
+add(shoe, "WrapLayer").Enabled = false
+local left = add(avatar, "Part", "LeftUpperArm")
+local right = add(avatar, "Part", "RightUpperArm")
+right.Size = v(0.7, 1.3, 0.6)
+add(right, "WrapTarget")
+local shoulder = add(add(left, "Folder"), "AnimationConstraint", "LeftShoulder")
+shoulder.Attachment0, shoulder.Attachment1, shoulder.Transform = mount, add(left, "Attachment"), cf()
+local arm = add(right, "AnimationConstraint", "RightShoulder")
+arm.Attachment0, arm.Attachment1, arm.Transform = mount, add(right, "Attachment"), cf()
+local neck = add(head, "Motor6D", "Neck")
+neck.Part0, neck.Part1, neck.Transform = left, head, cf()
+add(avatar, "Tool")
+add(head, "LocalScript")
+handle:AddTag(N.Tag.Device)
 local facing = axes.angles(0, math.pi, 0)
 local blocked: any = nil
 nearby = {} -- the room surface is discoverable only through the optical rays
@@ -314,8 +345,27 @@ local function checkPane(w: number, h: number, yaw: number)
 	local image = body:FindFirstChild(head.Name)
 	local decal = image:FindFirstChild("Decal")
 	assert(image.LocalTransparencyModifier == 0 and decal.LocalTransparencyModifier == 0, "first-person face")
-	assert(#image:GetChildren() == 1 and head.LocalTransparencyModifier == 1, "no attachments or source mutation")
-	assert(body:FindFirstChild(shirt.Name) and body:FindFirstChild(handle.Name), "shirt and accessory")
+	assert(not avatar.Archivable and head.LocalTransparencyModifier == 1, "local avatar unchanged")
+	assert(not body:FindFirstChild("Tool") and not image:FindFirstChild("LocalScript"), "no gameplay copies")
+	local cloth = body:FindFirstChild("Hoodie"):FindFirstChild(handle.Name)
+	assert(body:FindFirstChild(shirt.Name) and cloth:FindFirstChild("WrapLayer").Enabled, "layered clothing")
+	assert(#cloth:GetTags() == 0 and cloth:FindFirstChild("SurfaceAppearance"), "surface only")
+	assert(cloth:FindFirstChild(rigid.Name).Attachment0 == image:FindFirstChild(mount.Name), "internal attachment")
+	local foot = body:FindFirstChild("Shoe"):FindFirstChild(handle.Name)
+	assert(foot.Transparency == 1 and not foot:FindFirstChild("WrapLayer").Enabled, "shoe remains hidden")
+	assert(body:FindFirstChild(human.Name):FindFirstChild(scale.Name).Value == scale.Value, "body scaling")
+	local limb = body:FindFirstChild(right.Name)
+	assert(limb:FindFirstChild("WrapTarget") and limb.Size == right.Size and not limb.Anchored, "articulated cage")
+	shoulder.Transform = cf(0.25, 1, 0) * axes.angles(0, 0, math.pi / 2)
+	neck.Transform = cf(-0.25, 0, 0)
+	run.PreSimulation.render()
+	local raised = limb:FindFirstChild(arm.Name).Transform
+	assert(raised.Position.X == -0.25 and raised.RightVector.Y < 0, "wave exchanges shoulders and rotation")
+	assert(image:FindFirstChild(neck.Name).Transform.Position.X == 0.25, "motor follows mirrored motion")
+	assert(
+		body:FindFirstChild(left.Name):FindFirstChild("Folder"):FindFirstChild(shoulder.Name).Transform == cf(),
+		"resting shoulder"
+	)
 	assert(image.CFrame.LookVector.Z < 0, "looking toward the viewer")
 	local middle = project(image, start, start)
 	local original = project(room[1], fitting, start)
@@ -359,7 +409,10 @@ assert(world == nil and #host:GetChildren() == 0 and avatar.ChildAdded.render ==
 mirror.update(avatar, camera)
 assert(world ~= nil and #host:GetChildren() == 1, "one local mirror after return")
 owner:clean()
-assert(world == nil and run.RenderStepped.render == nil and #host:GetChildren() == 0, "owner cleaned")
+assert(
+	world == nil and run.PreSimulation.render == nil and run.RenderStepped.render == nil and #host:GetChildren() == 0,
+	"owner cleaned"
+)
 print(
 	`PASS residence93 front aperture, moving dressed avatar, room, privacy, teardown and {Rules.RoomParts} static poses`
 )

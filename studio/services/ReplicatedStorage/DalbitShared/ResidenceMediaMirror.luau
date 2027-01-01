@@ -1,8 +1,8 @@
 --!strict
 -- One nearby, unobstructed vanity or full-length glass per client. A reflected
 -- camera crop shows the local avatar and a bounded sample of actual fittings
--- visible from the dry side. Never clone a whole room, character or other
--- player's avatar. The viewport, render connection and replicas die together.
+-- visible from the dry side. Only the local rig enters the viewport, with
+-- clothing and joints intact. Its connections and replicas die together.
 local RunService = game:GetService("RunService")
 local Fusion = require("../Packages/Fusion")
 local Roblox = require("../DalbitPlayer/PlayerNames").Roblox
@@ -20,9 +20,11 @@ local PIXELS = 72 -- mirror pixels per stud, before the off-axis crop
 local MAX_SCALE = 3 -- bound each render axis to a pane and one pane of overscan per side
 local HEAD = Kit.Food.Hand.Head
 local NAME = table.freeze({ GUI = "Reflection", Body = "Dressing", Room = "Room" })
+local LEFT, RIGHT = "Left", "Right"
+local PROP = table.freeze({ Transparency = "Transparency", Enabled = "Enabled" })
 local Mirror = {}
 
-type Copies = { [BasePart]: BasePart }
+type Joint = Motor6D | AnimationConstraint
 type Scenery = { [BasePart]: { proxy: BasePart, source: CFrame } }
 type Glass = { part: BasePart, frame: CFrame, root: Instance, rays: RaycastParams }
 type Scene = { glass: Glass, avatar: Model, scope: Scope.Scope }
@@ -212,80 +214,188 @@ local function updateScenery(g: Glass, scenery: Scenery)
 	end
 end
 
--- Use individual body mesh and accessory handles. No gameplay descendants,
--- scripts, attachments, sounds, tools, prompts or interaction tags enter the
--- viewport. First-person LocalTransparencyModifier must not hide the face.
-local function replica(part: BasePart): BasePart
-	local proxy: BasePart = if part.Archivable then part:Clone() else Instance.new("Part")
-	if not part.Archivable then
-		proxy.Name = part.Name
-		proxy.Size = part.Size
-		proxy.Color = part.Color
-		proxy.Transparency = part.Transparency
+-- The wrapping solver needs the actual connected body, its scale values,
+-- cages and complete accessories. Keep only appearance and rig descendants
+-- before the copy enters PlayerGui. Reject joints to tools or the live world.
+local function internal(body: Model, a: Instance?, b: Instance?): boolean
+	return a ~= nil and b ~= nil and a:IsDescendantOf(body) and b:IsDescendantOf(body)
+end
+
+local function visual(body: Model, item: Instance): boolean
+	if item:IsA("AnimationConstraint") or item:IsA("RigidConstraint") then
+		return internal(body, item.Attachment0, item.Attachment1)
+	elseif item:IsA("Motor6D") or item:IsA("Weld") or item:IsA("WeldConstraint") then
+		return internal(body, item.Part0, item.Part1)
 	end
-	for _, tag in proxy:GetTags() do
-		proxy:RemoveTag(tag)
+	return item:IsA("Attachment")
+		or item:IsA("Bone")
+		or item:IsA("WrapLayer")
+		or item:IsA("WrapTarget")
+		or item:IsA("SurfaceAppearance")
+		or item:IsA("DataModelMesh")
+		or item:IsA("FaceControls")
+		or item:IsA("BodyColors")
+		or item:IsA("Clothing")
+		or item:IsA("ShirtGraphic")
+		or item:IsA("CharacterMesh")
+		or item:IsA("NumberValue")
+		or item:IsA("StringValue")
+		or item:IsA("Vector3Value")
+		or item:IsA("Accessory")
+		or item:IsA("Folder")
+end
+
+local function strip(item: Instance)
+	for _, tag in item:GetTags() do
+		item:RemoveTag(tag)
 	end
-	for _, child in proxy:GetChildren() do
-		if child:IsA("DataModelMesh") or child:IsA("Decal") or child:IsA("SurfaceAppearance") then
-			if child:IsA("Decal") then
-				child.LocalTransparencyModifier = 0
-			end
-			child:ClearAllChildren()
-		else
+	for key in item:GetAttributes() do
+		item:SetAttribute(key, nil)
+	end
+end
+
+local function prepare(body: Model, root: BasePart)
+	strip(body)
+	local count = 0
+	for _, child in body:GetChildren() do
+		if child:IsA("BasePart") then
+			count += 1
+		elseif not (child:IsA("Humanoid") or visual(body, child)) then
 			child:Destroy()
 		end
 	end
-	proxy.Anchored = true
-	proxy.LocalTransparencyModifier = 0
-	return proxy
+	for _, d in body:GetDescendants() do
+		if not d:IsDescendantOf(body) then
+			continue
+		end
+		strip(d)
+		if d:IsA("BasePart") then
+			if d.Parent ~= body then
+				count += 1
+				local parent = d.Parent
+				if count > Rules.BodyParts or parent == nil or not parent:IsA("Accessory") then
+					d:Destroy()
+					continue
+				end
+			end
+			d.Anchored = d == root
+			d.CanCollide = false
+			d.LocalTransparencyModifier = 0
+		elseif d:IsA("Decal") then
+			d.LocalTransparencyModifier = 0
+		elseif d:IsA("Humanoid") then
+			d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			d.RequiresNeck = false
+			d.EvaluateStateMachine = false
+		elseif not visual(body, d) then
+			d:Destroy()
+		end
+	end
 end
 
-local function dressed(avatar: Model, frame: CFrame, parent: Instance): Copies
-	local body = Instance.new("Model")
+-- The reflected root reverses local X. Exchange anatomical sides and
+-- conjugate each joint's motion by that same reversal. Native joint mounts
+-- keep the avatar's proportions and move its skinned garments together.
+local function opposite(name: string): string
+	if string.sub(name, 1, #LEFT) == LEFT then
+		return RIGHT .. string.sub(name, #LEFT + 1)
+	elseif string.sub(name, 1, #RIGHT) == RIGHT then
+		return LEFT .. string.sub(name, #RIGHT + 1)
+	end
+	return name
+end
+
+local function flipX(v: Vector3): Vector3
+	return Vector3.new(-v.X, v.Y, v.Z)
+end
+
+local function animate(avatar: Model, body: Model, scope: Scope.Scope)
+	local source: { [string]: Joint } = {}
+	for _, joint in avatar:GetDescendants() do
+		if joint:IsA("Motor6D") or joint:IsA("AnimationConstraint") then
+			source[joint.Name] = joint
+		end
+	end
+	local links: { [Joint]: Joint } = {}
+	for _, joint in body:GetDescendants() do
+		if joint:IsA("Motor6D") or joint:IsA("AnimationConstraint") then
+			links[joint] = source[opposite(joint.Name)] or source[joint.Name]
+		end
+	end
+	local function apply()
+		for joint, live in links do
+			local t = live.Transform
+			local transform = CFrame.fromMatrix(flipX(t.Position), -flipX(t.RightVector), flipX(t.UpVector))
+			if joint:IsA("Motor6D") then
+				joint.Transform = transform
+			else
+				(joint :: AnimationConstraint).Transform = transform
+			end
+		end
+	end
+	apply()
+	scope:add(RunService.PreSimulation:Connect(apply))
+end
+
+local function dressed(
+	avatar: Model,
+	frame: CFrame,
+	parent: WorldModel,
+	scope: Scope.Scope,
+	say: SayOnce.Say
+): (() -> ())?
+	local origin = avatar:FindFirstChild(Roblox.HumanoidRootPart) or avatar.PrimaryPart
+	if origin == nil or not origin:IsA("BasePart") then
+		say(HEAD, "ResidenceMediaMirror: waiting for character root")
+		return nil
+	end
+	local archivable = avatar.Archivable
+	avatar.Archivable = true
+	local ok, body = pcall(function(): Model?
+		return avatar:Clone()
+	end)
+	avatar.Archivable = archivable
+	if not ok or body == nil then
+		say(NAME.Body, "ResidenceMediaMirror: could not copy local avatar")
+		return nil
+	end
+	local root = body:FindFirstChild(origin.Name)
+	if root == nil or not root:IsA("BasePart") then
+		say(Roblox.HumanoidRootPart, "ResidenceMediaMirror: no copied root")
+		body:Destroy()
+		return nil
+	end
 	body.Name = NAME.Body
-	local copies: Copies = {}
-	local count = 0
-	local function add(part: BasePart)
-		if part.Transparency < 1 and count < Rules.BodyParts then
-			local proxy = replica(part)
-			proxy.CFrame = pose(frame, part.CFrame)
-			proxy.Parent = body
-			copies[part] = proxy
-			count += 1
-		end
+	prepare(body, root)
+	animate(avatar, body, scope)
+	local function follow()
+		root.CFrame = pose(frame, origin.CFrame)
 	end
-	-- Body before accessories, even when the accessory array fills the budget.
-	local human = avatar:FindFirstChildOfClass(Roblox.Humanoid) :: Humanoid?
-	if human ~= nil then
-		local poseRig = Instance.new("Humanoid")
-		poseRig.RigType = human.RigType
-		poseRig.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-		poseRig.RequiresNeck = false
-		poseRig.Parent = body
-	end
-	for _, child in avatar:GetChildren() do
-		if child:IsA("BasePart") then
-			add(child)
-		elseif
-			child.Archivable and (child:IsA("Clothing") or child:IsA("ShirtGraphic") or child:IsA("CharacterMesh"))
+	body.Parent = parent
+	follow()
+	return follow
+end
+
+-- The server hides separate shoes in place. Their wrap must stop masking
+-- the foot even if the player crosses the threshold with this pane active.
+local function footwear(avatar: Model, scope: Scope.Scope, clear: () -> ())
+	for _, item in avatar:GetChildren() do
+		if
+			item:IsA("Accessory")
+			and (
+				item.AccessoryType == Enum.AccessoryType.LeftShoe
+				or item.AccessoryType == Enum.AccessoryType.RightShoe
+			)
 		then
-			local garment: Instance = child:Clone()
-			garment:ClearAllChildren()
-			garment.Parent = body
-		end
-	end
-	for _, accessory in avatar:GetChildren() do
-		if accessory:IsA("Accessory") then
-			for _, handle in accessory:GetChildren() do
-				if handle:IsA("BasePart") then
-					add(handle)
+			for _, part in item:GetDescendants() do
+				if part:IsA("BasePart") then
+					scope:add(part:GetPropertyChangedSignal(PROP.Transparency):Connect(clear))
+				elseif part:IsA("WrapLayer") then
+					scope:add(part:GetPropertyChangedSignal(PROP.Enabled):Connect(clear))
 				end
 			end
 		end
 	end
-	body.Parent = parent
-	return copies
 end
 
 local function lens(g: Glass, gui: SurfaceGui, camera: Camera, view: ViewportFrame, eye: Vector3): boolean
@@ -302,7 +412,7 @@ local function lens(g: Glass, gui: SurfaceGui, camera: Camera, view: ViewportFra
 	return true
 end
 
-local function mount(g: Glass, avatar: Model, host: PlayerGui, currentCamera: Camera): Scene
+local function mount(g: Glass, avatar: Model, host: PlayerGui, currentCamera: Camera, say: SayOnce.Say): Scene?
 	local scope = Scope.new()
 	local life = Fusion.scoped(Fusion)
 	scope:add(function()
@@ -337,8 +447,12 @@ local function mount(g: Glass, avatar: Model, host: PlayerGui, currentCamera: Ca
 	local eye = g.frame:PointToObjectSpace(currentCamera.CFrame.Position)
 	gui.Enabled = lens(g, gui, camera, view, eye)
 	local world = life:New("WorldModel")({ Name = NAME.Room, Parent = view }) :: WorldModel
+	local follow = dressed(avatar, g.frame, world, scope, say)
+	if follow == nil then
+		scope:clean()
+		return nil
+	end
 	local scenery = sample(g, world, camera.CFrame.Position)
-	local copies = dressed(avatar, g.frame, world)
 	scope:add(RunService.RenderStepped:Connect(function()
 		local current = workspace.CurrentCamera
 		if current == nil then
@@ -351,9 +465,7 @@ local function mount(g: Glass, avatar: Model, host: PlayerGui, currentCamera: Ca
 			gui.Enabled = lens(g, gui, camera, view, eye)
 		end
 		if gui.Enabled then
-			for part, proxy in copies do
-				proxy.CFrame = pose(g.frame, part.CFrame)
-			end
+			follow()
 			updateScenery(g, scenery)
 		end
 	end))
@@ -412,8 +524,12 @@ function Mirror.new(owner: Scope.Scope, player: Player): Controller
 				say(Roblox.PlayerGui, "ResidenceMediaMirror: awaiting PlayerGui for the visible mirror")
 				return
 			end
-			local mounted = mount(chosen, avatar, host, camera)
+			local mounted = mount(chosen, avatar, host, camera, say)
+			if mounted == nil then
+				return
+			end
 			scene = mounted
+			footwear(avatar, mounted.scope, clear)
 			mounted.scope:add(avatar.ChildAdded:Connect(clear))
 			mounted.scope:add(avatar.ChildRemoved:Connect(clear))
 		end
