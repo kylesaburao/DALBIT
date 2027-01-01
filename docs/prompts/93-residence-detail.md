@@ -256,6 +256,7 @@ These updates govern the earlier interview answers and drawings.
 56. “Autonomously proceed to play testing when ready.” Supersedes item 27's wait for a separate save confirmation. Start Play in MOONLIGHT once the installation and Edit checks are ready. Stop Play afterward. No assistant save or publication.
 
 57. “don't overdo the wardrobe - it's fine” Accept the installed wardrobe lighting and stop further adjustments. The owner requested an efficiency review, including additional unions and lighting costs, and asked to close the session. Keep optimization proposals separate from this installation.
+58. “Optimize prompts, reuse planter shapes and consolidate matching floor pieces. Keep lighting unchanged.” See the [efficiency review](../reviews/93-efficiency.md), findings 2 (matching floor pieces only), 4 and 5. Never change `HttpEnabled` or load code over HTTP.
 
 ## Owner decisions
 
