@@ -2,6 +2,13 @@
 
 ## Private Residence 1, 1 January 2027
 
+### Apartment playback defaults
+
+**Pending — Brief 93.** The owner requested “Set default ON for: Piano, listening room vinyl music”.
+In a future session, set the piano and the listening room vinyl player to
+start on. Keep both controls available so players can switch them off.
+The owner requested documentation only for this session.
+
 ### Apartment mirrors
 
 **Open — Brief 93, item 11.** The owner reported “Also, mirrors don’t actually reflect anything.”

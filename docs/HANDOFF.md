@@ -16,6 +16,9 @@ place's `Workspace.README`.
 
 ## Current state
 
+- **Pending — [apartment playback defaults](DIRECTOR-HANDOFF.md#apartment-playback-defaults).**
+  The piano and listening room vinyl player should both start on.
+
 - **Open issue — [apartment mirrors](DIRECTOR-HANDOFF.md#apartment-mirrors).**
   The owner reports no visible reflections. Check the player’s view in Play.
 
