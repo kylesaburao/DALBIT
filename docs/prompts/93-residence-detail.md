@@ -317,12 +317,13 @@ The owner said “Take these recommendations.” The accepted additions are:
 109. “You should’ve made the gym wall glass darker too, matching the pool.” Match the gym enclosure to the pool tint, including the glazed entrance. Keep the glass translucent and retain framing, door operation and lighting. This extends item 71 to the gym.
 110. “Master bedroom fireplace placement is wrong.” / “It should be in front of the cluster of the bottom of the image, not in the middle of nowhere.” Bring the entire hearth to the open front edge of the main bedroom lounge, centred on and facing the main sofa. Preserve seating, reach, circulation and the independent OLED.
 111. “Updated theatre has impractical geometry” / “I never asked to raise row 2” Restore the original rear row elevation, floor, screen size and drop. Remove the added stair bank and preserve the seated controls and both rows’ access. Supersedes the elevation change under item 104.
+112. “The housekeeper stations are in awkward positions. Put them against the primary walls, not out in the middle of nowhere.” Back each service cupboard against a permanent wall and correct free-standing vacuum bases too. Keep charge contacts aligned, provide clear approaches and update paths to match.
 
 Keep established controls and avoid new screen UI. Apply items 88–94 within the relevant work above. No changes to global Lighting, Palette or Finish.
 
 “All implementors are extra-high” / “Astra 6.3”. Use GPT-6.3 Astra with explicit Extra High effort throughout implementation.
 
-For items 64–111 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
+For items 64–112 follow [Builder](../BUILDER.md), [rules](../ops/rules.md) and the [report format](../ops/merge-and-record.md).
 The owner confirmed “No test places” and “Push to github is approved.”
 The director holds MOONLIGHT. b1 coordinates offline work and focused reversible previews against installed groups.
 Preserve prior journals. A separate writer release is required. Keep item 63 for Play.
