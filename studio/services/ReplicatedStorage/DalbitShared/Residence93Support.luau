@@ -62,37 +62,69 @@ local function shift(links: Links, frames: Frames, relative: CFrame, y: number, 
 	frames.Root = motor(root, relative, CFrame.new(0, y, z) * frame)
 end
 
-function Support.target(links: Links, relative: CFrame, top: number, t: Pose.Targets): Frames
-	local frames: Frames = {}
-	local function turn(key: string, x: number, y: number, z: number)
+function Support.target(
+	links: Links,
+	relative: CFrame,
+	top: number,
+	t: Pose.Targets,
+	live: Frames?,
+	output: Frames?
+): Frames
+	local frames: Frames = output or {}
+	table.clear(frames)
+	local function turn(key: string, x: number, y: number, z: number, counter: CFrame?)
 		local joint = links[key]
 		if joint ~= nil then
 			local basis = joint.base.Rotation
-			frames[key] = basis:Inverse() * rotation(x, y, z) * basis
+			frames[key] = basis:Inverse() * (counter or CFrame.identity) * rotation(x, y, z) * basis
 		end
 	end
 	local root = links.Root
 	local rest = (root.base * root.tip:Inverse()).Rotation
-	local pelvis = CFrame.new(t.offset, top, -t.forward) * rotation(t.pitch, 0, 0) * rest
+	local orientation = rotation(t.pitch, 0, 0) * rest
+	local counter: CFrame? = nil
+	if t.animated and live ~= nil then
+		-- Let the Animator carry the upper body. Cancel its pelvis rotation
+		-- at the hips so neither knee follows the torso through the cushion.
+		orientation = child(relative, root, live.Root).Rotation
+		counter = orientation:Inverse() * rest
+		frames.Waist = live.Waist
+		frames.Neck = live.Neck
+	else
+		turn("Waist", -t.bend, -t.turn / 3, -t.tilt)
+		turn("Neck", -t.head, -t.turn, t.tilt / 2)
+	end
+	local pelvis = CFrame.new(t.offset, top, -t.forward) * orientation
 	frames.Root = motor(root, relative, pelvis)
-	turn("Waist", -t.bend, -t.turn / 3, -t.tilt)
-	turn("Neck", -t.head, -t.turn, t.tilt / 2)
 	for index, name in SIDES do
 		local side = if index == 1 then -1 else 1
-		turn(name .. "Hip", t.hip, 0, 0)
+		turn(name .. "Hip", t.hip, 0, 0, counter)
 		turn(name .. "Knee", -t.knee, 0, 0)
 		turn(name .. "Ankle", 0, 0, 0)
-		turn(name .. "Shoulder", t.arm, 0, if t.inside == side then side * t.reach else 0)
+		-- A one-piece arm has to clear the arms of the chair at its shoulder.
+		local rigid = t.pad ~= nil and not t.flat and links[name .. "Elbow"] == nil
+		turn(name .. "Shoulder", if rigid then 55 else t.arm, 0, if t.inside == side then side * t.reach else 0)
 		turn(name .. "Elbow", t.elbow, 0, 0)
 		turn(name .. "Wrist", 0, 0, 0)
 	end
-	local low, rear, front = Support.bounds(links, frames, relative, t.flat)
-	shift(links, frames, relative, top - low, if t.flat then -(rear + front) / 2 else 0)
+	local low, rear, front = Support.bounds(links, frames, relative, t.pad ~= nil)
+	local z = if t.flat then -(rear + front) / 2 else 0
+	if not t.flat and t.pad ~= nil and t.pad > 0 then
+		-- Plant the underside of the thigh at the start of the incline.
+		-- Its depth and the hip mount both move this point as the back turns.
+		local leg = links.LeftHip or links.RightHip
+		local hip = frames.LeftHip or frames.RightHip
+		if leg ~= nil then
+			local thigh = child(pelvis, leg, hip)
+			z = -thigh.Position.Z - thigh.UpVector.Z * leg.size.Y / 2 + thigh.LookVector.Z * leg.size.Z / 2
+		end
+	end
+	shift(links, frames, relative, top - low, z)
 	return frames
 end
 
--- At a half turn the torso's corner can extend below either endpoint.
--- Lift the blended frame by any excess, retaining the Animator exactly at rest.
+-- A long cushion supports the entire chain throughout the turn. Short
+-- seats leave the legs hanging and fade all the way to the live Animator.
 function Support.blend(
 	links: Links,
 	relative: CFrame,
@@ -100,16 +132,21 @@ function Support.blend(
 	from: Frames,
 	target: Frames,
 	alpha: number,
-	weight: number
+	weight: number,
+	pad: number?,
+	output: Frames?
 ): Frames
-	local result: Frames = {}
+	local result: Frames = output or {}
+	table.clear(result)
 	for name, to in target do
 		local start = from[name] or to
 		result[name] = if alpha >= 1 then to elseif alpha <= 0 then start else start:Lerp(to, alpha)
 	end
 	if weight > 0 and alpha > 0 and alpha < 1 and result.Root then
-		local bottom = Support.bounds(links, result, relative, false)
-		if bottom < top then
+		local bottom = Support.bounds(links, result, relative, pad ~= nil)
+		if pad ~= nil then
+			shift(links, result, relative, top - bottom, 0)
+		elseif bottom < top then
 			shift(links, result, relative, (top - bottom) * math.min(1, weight * 4), 0)
 		end
 	end

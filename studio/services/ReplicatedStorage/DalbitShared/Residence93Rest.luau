@@ -63,11 +63,14 @@ end
 
 local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 	local animation = Scope.new()
+	local pad = Pose.pad(seat:GetAttribute(A.Kind), seat:GetAttribute(A.LongPad))
 	local bones: Bones = {}
 	local links: Support.Links = {}
 	local displayed: Support.Frames = {}
 	local live: Support.Frames = {}
 	local from: Support.Frames = {}
+	local goal: Support.Frames = {}
+	local posture: Pose.Targets? = nil
 	local weight, initial = 0, 0
 	local started, duration = 0, 0
 	local dirty, changed = true, true
@@ -123,18 +126,28 @@ local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 		if last == nil or (started == 0 and (relative.Position - last.Position).Magnitude > Kit.Detail.JOINT_TOL) then
 			return
 		end
-		local lean = seat:GetAttribute(A.Lean)
-		local request = Pose.targets(kind, if type(lean) == "number" then lean else 0, links.Root.size.Z)
 		for name, bone in bones do
 			live[name] = bone.joint.Transform
 		end
+		local top = seat.Size.Y / 2
 		local now = os.clock()
 		if changed then
 			changed = false
+			local lean = seat:GetAttribute(A.Lean)
+			local thickness = links.Root.size.Z
+			posture = Pose.targets(kind, if type(lean) == "number" then lean else 0, thickness, pad)
 			started = now
 			initial = weight
-			duration = Kit.Emotes.FadeTime * (if request ~= nil and not request.flat and weight == 1 then 1 else 3)
-			from = table.clone(displayed)
+			local short = pad == nil and posture ~= nil and not posture.flat and weight == 1
+			duration = Kit.Emotes.FadeTime * (if short then 1 else 3)
+			-- Enter a long pad with supported legs even when its first action
+			-- is Lie. All subsequent changes start at the last rendered frame.
+			if pad ~= nil and next(displayed) == nil then
+				local seated = assert(Pose.targets(N.Pose.Sit, 0, thickness, pad))
+				Support.target(links, relative, top, seated, live, from)
+			else
+				from = table.clone(displayed)
+			end
 			for name, frame in live do
 				if not from[name] then
 					from[name] = frame
@@ -142,10 +155,10 @@ local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 			end
 		end
 		local alpha = Pose.blend(now - started, duration)
+		local request = posture
 		weight = initial + ((if request ~= nil then 1 else 0) - initial) * alpha
-		local top = seat.Size.Y / 2
-		local goal = if request == nil then live else Support.target(links, relative, top, request)
-		displayed = Support.blend(links, relative, top, from, goal, alpha, weight)
+		local target = if request == nil then live else Support.target(links, relative, top, request, live, goal)
+		Support.blend(links, relative, top, from, target, alpha, weight, pad, displayed)
 		local held = body:FindFirstChildOfClass(CLASS.Tool) ~= nil or body:FindFirstChild(N.Ref.Grip) ~= nil
 		for name, bone in bones do
 			if bone.hand and held then
@@ -168,7 +181,7 @@ local function rig(scope: Scope.Scope, seat: Seat, body: Model)
 		if animation:size() == 0 then
 			local lean = seat:GetAttribute(A.Lean)
 			local kind = seat:GetAttribute(A.Pose)
-			if kind == N.Pose.WC or (kind == N.Pose.Sit and (lean == nil or lean == 0)) then
+			if kind == N.Pose.WC or (pad == nil and kind == N.Pose.Sit and (lean == nil or lean == 0)) then
 				return
 			end
 			dirty = true

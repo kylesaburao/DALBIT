@@ -63,14 +63,19 @@ local function rig(scale: number, segmented: boolean)
 	return links
 end
 
-local function sample(scale: number, segmented: boolean, kind: string)
-	local links = rig(scale, segmented)
-	local t = assert(Pose.targets(kind, 0, scale))
+local function animator(links: { [string]: any })
 	local live: { [string]: any } = {}
 	for name in links do
 		local degrees = if string.find(name, "Hip") then 90 elseif string.find(name, "Knee") then -90 else 0
 		live[name] = angle(math.rad(degrees), 0, 0)
 	end
+	return live
+end
+
+local function sample(scale: number, segmented: boolean, kind: string)
+	local links = rig(scale, segmented)
+	local t = assert(Pose.targets(kind, 0, scale))
+	local live = animator(links)
 	local relative = cf(0, TOP + 1.6 * scale, 0)
 	local goal = Support.target(links, relative, TOP, t)
 	local bottom, head, feet = Support.bounds(links, goal, relative, t.flat)
@@ -93,6 +98,9 @@ local function sample(scale: number, segmented: boolean, kind: string)
 	local settled = cf(0, TOP + 1.42 * scale, 0)
 	local shifted = Support.target(links, settled, TOP, t)
 	near(Support.bounds(links, shifted, settled, t.flat), TOP)
+	if t.flat then
+		return
+	end
 	local start = Support.blend(links, relative, TOP, live, goal, 0, 0)
 	local half = Support.blend(links, relative, TOP, live, goal, 0.5, 0.5)
 	assert(start.Root == live.Root and half.Root ~= live.Root and half.Root ~= goal.Root, "lie down interpolates")
@@ -106,11 +114,61 @@ local function sample(scale: number, segmented: boolean, kind: string)
 	local finish = Support.blend(links, relative, TOP, up, live, 1, 0)
 	assert(finish.Root == live.Root, "returns to current Animator pose")
 end
+
+-- The Animator's dangling feet are appropriate only on a short chair.
+-- Replay one full turn each way, then reverse each direction partway.
+local function sweep(scale: number, segmented: boolean, kind: string, incline: number)
+	local links = rig(scale, segmented)
+	local live = animator(links)
+	local pad = assert(Pose.pad(kind, incline))
+	local relative = cf(0, TOP + 1.5 * scale, 0)
+	local upright = assert(Pose.targets(P.Sit, 0, scale, pad))
+	local sit = Support.target(links, relative, TOP, upright, live)
+	local goal = Support.target(links, relative, TOP, assert(Pose.targets(kind, 0, scale, pad)), live)
+	assert(sit.LeftHip ~= nil and sit.Root ~= goal.Root, "supported sit and distinct rest")
+	local function turn(first: any, last: any)
+		local interrupt
+		for n = 0, 100 do
+			local a = Pose.blend(n, 100)
+			local pose = Support.blend(links, relative, TOP, first, last, a, 1, pad)
+			if n == 0 or n == 100 then
+				for joint, frame in if n == 0 then first else last do
+					assert(pose[joint] == frame, `discontinuity at {kind} {joint}`)
+				end
+			elseif n == 40 then
+				interrupt = pose
+				assert(pose.Root ~= first.Root and pose.Root ~= last.Root, "mid-turn pose")
+			end
+			-- Check full hands and feet, then require support at the body
+			-- independently. Lifting a seated body by its toes fails here.
+			near(Support.bounds(links, pose, relative, true), TOP)
+			near(Support.bounds(links, pose, relative, false), TOP)
+		end
+		return assert(interrupt, "sampled interrupted turn")
+	end
+	local down = turn(sit, goal)
+	local up = turn(goal, sit)
+	turn(down, sit)
+	turn(up, goal)
+	live.Root = angle(math.rad(3), 0, 0)
+	live.Neck = angle(math.rad(-5), 0, 0)
+	local settled = Support.target(links, relative, TOP, upright, live)
+	assert(settled.Neck == live.Neck and settled.Root ~= sit.Root, "follows seated Animator")
+	near(Support.bounds(links, settled, relative, true), TOP)
+end
+assert(Pose.pad(P.Recline, nil) == nil and Pose.pad(P.Sit, 0) == nil, "short seats unaffected")
+assert(Pose.pad(P.Recline, 0) == 0, "level leg rest")
 for _, segmented in { false, true } do
 	for _, scale in { 0.85, 1, 1.1 } do
 		for _, kind in { P.Lie, P.Sleep, P.Recline, P.Soak } :: { string } do
 			sample(scale, segmented, kind)
 		end
 	end
+	for _, scale in { 0.85, 1, 1.1, 1.2 } do
+		sweep(scale, segmented, P.Lie, 0)
+		sweep(scale, segmented, P.Sleep, 0)
+		sweep(scale, segmented, P.Recline, 0)
+		sweep(scale, segmented, P.Recline, 20) -- exercise a rising leg support
+	end
 end
-print("PASS residence93 R6 and R15 seat support, weld height, orientation, both directions and reversal")
+print("PASS residence93 R6 and R15 full-limb contact, seat direction, Animator return and 101-sample reversals")

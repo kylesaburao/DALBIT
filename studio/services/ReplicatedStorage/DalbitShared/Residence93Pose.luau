@@ -8,6 +8,8 @@ local Pose = {}
 export type Targets = {
 	pitch: number,
 	flat: boolean,
+	pad: number?,
+	animated: boolean,
 	forward: number,
 	turn: number,
 	bend: number,
@@ -23,8 +25,8 @@ export type Targets = {
 }
 
 local POSTURE = table.freeze({
-	[P.Lie] = table.freeze({ pitch = 90, hip = 0, knee = 0, arm = 8, elbow = 10, bend = 0, head = 4 }),
-	[P.Sleep] = table.freeze({ pitch = 80, hip = 19, knee = 14, arm = 16, elbow = 50, bend = 0, head = 8 }),
+	[P.Lie] = table.freeze({ pitch = 90, hip = 0, knee = 0, arm = 3, elbow = 2, bend = 4, head = 0 }),
+	[P.Sleep] = table.freeze({ pitch = 79, hip = 19, knee = 6, arm = 16, elbow = 35, bend = 0, head = 0 }),
 	[P.Soak] = table.freeze({ pitch = 16, hip = 77, knee = 72, arm = 32, elbow = 25, bend = 0, head = 12 }),
 	[P.Recline] = table.freeze({ pitch = 27, hip = 69, knee = 29, arm = 24, elbow = 31, bend = 5, head = 17 }),
 	[P.Sit] = table.freeze({ pitch = 0, hip = 90, knee = 90, arm = 24, elbow = 30, bend = 0, head = 0 }),
@@ -36,25 +38,49 @@ function Pose.blend(elapsed: number, duration: number): number
 	return t * t * (3 - 2 * t)
 end
 
-function Pose.targets(kind: string, lean: number, thickness: number): Targets?
+-- The seat retains its authored support while Pose toggles back to Sit.
+-- A bed has a folded coverlet below the calves. A recliner may have an
+-- extended footrest, a curved leg support, or no support beyond its seat.
+function Pose.pad(kind: unknown, incline: unknown): number?
+	if kind == P.Sleep then
+		local sleep = POSTURE[P.Sleep]
+		return sleep.pitch + sleep.hip - 90
+	elseif kind == P.Lie then
+		return 0
+	elseif kind == P.Recline and type(incline) == "number" then
+		return incline
+	end
+	return nil
+end
+
+function Pose.targets(kind: string, lean: number, thickness: number, pad: number?): Targets?
 	local pose = POSTURE[kind]
-	if pose == nil or (kind == P.Sit and lean == 0) then
+	if pose == nil or (kind == P.Sit and lean == 0 and pad == nil) then
 		return nil
 	end
+	local flat = kind == P.Lie or kind == P.Sleep
+	local support = if flat then Pose.pad(kind, nil) else pad
+	local propped = support ~= nil and not flat
 	local fraction = math.sin(math.rad(pose.pitch))
 	return {
 		pitch = pose.pitch,
-		flat = kind == P.Lie or kind == P.Sleep,
-		forward = if kind == P.Recline then thickness * 0.23 else 0,
-		hip = pose.hip,
-		knee = pose.knee,
-		arm = pose.arm,
-		elbow = pose.elbow,
+		flat = flat,
+		pad = support,
+		animated = kind == P.Sit and lean == 0,
+		-- Start the turn over the thighs, leaving room for the head's arc.
+		forward = if kind == P.Sit and support == 0
+			then thickness / 3
+			elseif kind == P.Recline and support == nil then thickness * 0.23
+			else 0,
+		hip = if support ~= nil then 90 - pose.pitch + support else pose.hip,
+		knee = if propped then 0 else pose.knee,
+		arm = if propped then 42 else pose.arm,
+		elbow = if propped then 53 else pose.elbow,
 		bend = pose.bend,
 		head = pose.head,
-		offset = lean * thickness * 0.34,
+		offset = lean * thickness * (if propped then 0.23 else 0.34),
 		tilt = lean * 10,
-		turn = lean * 22,
+		turn = if flat then 0 else lean * 22,
 		inside = lean,
 		reach = if fraction > 0.9 then 34 else 61,
 	}
