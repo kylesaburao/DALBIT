@@ -24,8 +24,6 @@ local BORDER = Floors.stave
 local OVERSIZE = Floors.stave * 2
 local STOCK = table.freeze({
 	chevron = "FrenchChevron",
-	parquet = "Versailles",
-	parquetCross = "VersaillesCross",
 	mosaic = "Mosaic",
 	chip = "StoneChip",
 	gravel = "Aggregate",
@@ -43,7 +41,13 @@ local STOCK = table.freeze({
 	pierEdge = "CollarEdging",
 	pierKey = "Keystone",
 })
-local NAME = table.freeze({ ring = "Ring", axis = "Gallery", threshold = "Thresholds", piers = "Piers" })
+local NAME = table.freeze({
+	ring = "Ring",
+	axis = "Gallery",
+	threshold = "Thresholds",
+	piers = "Piers",
+	salon = "Salon",
+})
 
 local function field(state: State, name: string, region: Path): Lay
 	local trim = Cut.claim(state.masks, OUTLINE, region)
@@ -189,52 +193,48 @@ local function chevron(lay: Lay, fieldRect: Rect)
 	end
 end
 
--- French panels. Each oak frame holds a woven diagonal lattice. Alternate
--- which rail runs over the other at each joint, with quarter-cut oak infill.
-local function versailles(lay: Lay, r: Rect)
-	local size = Floors.stave * 10
-	local rail = Floors.stave / 2
-	local pitch = (size - 2 * rail) / math.sqrt(2) / 2
-	for u = r.u0, r.u1 - JOINT, size do
-		for v = r.v0, r.v1 - JOINT, size do
-			local panel = rect(u, v, u + size, v + size)
-			local core = frame(lay, inside(panel, JOINT / 2), rail, STOCK.parquet)
-			local bounds = box(core)
-			local x, y = u + size / 2, v + size / 2
-			local function slat(a: number, b: number, w: number, d: number, yaw: number, stock: string)
-				local p = rect(x + a - w / 2, y + b - d / 2, x + a + w / 2, y + b + d / 2)
-				local shape = Cut.clip(Cut.turn(box(inside(p, JOINT / 2)), 45, x, y), bounds)
-				if #shape > 0 then
-					lay(stock, shape, yaw)
-				end
-			end
-			for i = -2, 1 do
-				for j = -2, 1 do
-					local a, b = i * pitch, j * pitch
-					if math.abs(i + 0.5) + math.abs(j + 0.5) <= 2 then
-						slat(
-							a + pitch / 2,
-							b + pitch / 2,
-							pitch - rail,
-							pitch - rail,
-							if (i + j) % 2 == 0 then 45 else -45,
-							S.Oak
-						)
-					end
-				end
-			end
-			for i = -2, 2 do
-				for j = -2, 2 do
-					if math.abs(i) + math.abs(j) <= 2 then
-						local w, d =
-							if (i + j) % 2 == 0 then 2 * pitch - rail else rail,
-							if (i + j) % 2 == 0 then rail else 2 * pitch - rail
-						slat(i * pitch, j * pitch, w, d, if w > d then 45 else -45, STOCK.parquetCross)
-					end
-				end
-			end
+-- The ring separates two bays. Mitre a single border on each side of
+-- the walk before the threshold and pier masks cut into the boards.
+local function salonBay(lay: Lay, rim: Path, inset: number)
+	local core = Cut.offset(rim, inset)
+	local stations: { number } = {}
+	for i, p in rim do
+		local j = i % #rim + 1
+		local q = rim[j]
+		lay(S.Border, { p, q, core[j], core[i] }, math.deg(math.atan2(q[2] - p[2], q[1] - p[1])))
+		table.insert(stations, core[i][2])
+	end
+
+	-- Set a joint at each turn of the ring. Between turns a full course
+	-- has a straight cut at either end even in the concave eastern bay.
+	table.sort(stations)
+	local r = Cut.bounds(core)
+	for i = 2, #stations do
+		local a, b = stations[i - 1], stations[i]
+		local count = math.round((b - a) / Floors.board)
+		for j = 1, count do
+			local lo, hi = a + (b - a) * (j - 1) / count, a + (b - a) * j / count
+			local course = rect(r.u0, lo + JOINT / 2, r.u1, hi - JOINT / 2)
+			lay(S.Oak, Cut.clip(core, box(course)))
 		end
 	end
+end
+
+local function salon(state: State, r: Rect)
+	local bounds = box(r)
+	local lay = field(state, NAME.salon, bounds)
+	local half = Plan.ringWidth / 2
+	local west = Cut.clip(Cut.offset(Plan.ring, -half), bounds)
+	local east = Cut.clip(Cut.offset(Plan.ring, half), bounds)
+	-- Both clips enclose the west side. Close the outer ring edge against
+	-- the reveal instead, reversing the winding of that bay.
+	for _, p in east do
+		if p[1] == r.u0 then
+			p[1] = r.u1
+		end
+	end
+	salonBay(lay, west, -BORDER)
+	salonBay(lay, east, BORDER)
 end
 
 -- Circumscribe each plinth. Radial staves and brass strings sit flush with
@@ -525,8 +525,7 @@ end
 local function entertaining(state: State)
 	local dining = extend(R.Dining)
 	chevron(field(state, "Dining", box(dining)), dining)
-	local salon = extend(rect(R.PantryLink.u1, R.Salon.v0, R.Salon.u1, R.Salon.v1))
-	versailles(field(state, "Salon", box(salon)), salon)
+	salon(state, extend(rect(R.PantryLink.u1, R.Salon.v0, R.Salon.u1, R.Salon.v1)))
 	local garden = extend(rect(R.Prep.u1, R.Garden.v0, R.Garden.u1, R.Garden.v1))
 	local lay = field(state, "Garden", box(garden))
 	aggregate(lay, garden)

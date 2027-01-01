@@ -82,6 +82,19 @@ package.build(root)
 local parts, lights, locked, coves = 0, 0, 0, 0
 local circuits: { [string]: boolean } = {}
 local floor = assert(root:FindFirstChild(package.names.floor), "missing floor")
+local stage = Mock.new("Folder")
+local replacement = package.buildSalon(stage)
+local salon = assert(floor:FindFirstChild(Ground.names.salon), "missing salon floor")
+local installed = salon:GetChildren()
+assert(#stage:GetChildren() == 1 and replacement.Parent == stage and replacement.Name == salon.Name, "salon only")
+assert(#installed == #replacement:GetChildren() and #installed > 0, "salon install count")
+for i, p in replacement:GetChildren() do
+	local q = installed[i]
+	assert(p:IsA("BasePart") and q:IsA("BasePart") and p.ClassName == q.ClassName, "salon shape")
+	assert(p.Name == q.Name and p.CFrame == q.CFrame and p.Size == q.Size, "salon geometry")
+	assert(p.Color == q.Color and p.Material == q.Material, "salon finish")
+	assert(p.Anchored and p.Locked and p:GetAttribute(Kit.STRUCTURAL) and not p.CanCollide, "salon structure")
+end
 for _, child in root:GetDescendants() do
 	if child:IsA("BasePart") then
 		parts += 1

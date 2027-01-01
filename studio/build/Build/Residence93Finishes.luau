@@ -40,8 +40,6 @@ local FINISH: { [string]: N.Finish } = table.freeze({
 	[S.Tile] = P.Ceramic,
 	[S.Sill] = P.Fin,
 	[S.Paver] = P.Paving,
-	[G.parquet] = P.Oak,
-	[G.parquetCross] = P.Walnut,
 	[G.chevron] = P.Oak,
 	[G.dark] = P.Walnut,
 	[G.primary] = P.Oak,
@@ -84,21 +82,26 @@ local function sheet(parent: Instance, p: Cut.Part, stock: string, lo: number, h
 	return wedge
 end
 
-local function floors(parent: Instance)
-	for name, group in Ground.make(N.Plan) do
-		local m, flush = K.chunk(name)
-		for _, piece in group do
-			local finish = FINISH[piece.stock]
-			local opts: N.Options = { decor = true, CastShadow = false }
-			local timber = finish == P.Oak or finish == P.Walnut
-			if timber or finish == P.Stone or finish == P.Paving or finish == P.Ceramic then
-				local shade = K.Detail.TILE_TONE * (if timber then 3 else 1)
-				opts.color = K.tone(finish[2], math.round(shade * math.sin(GOLDEN * piece.index)))
-			end
-			sheet(m, piece.part, piece.stock, 0, Floors.top, opts)
+local function floorGroup(parent: Instance, name: string, group: { Ground.Panel }): Model
+	local m, flush = K.chunk(name)
+	for _, piece in group do
+		local finish = FINISH[piece.stock]
+		local opts: N.Options = { decor = true, CastShadow = false }
+		local timber = finish == P.Oak or finish == P.Walnut
+		if timber or finish == P.Stone or finish == P.Paving or finish == P.Ceramic then
+			local shade = K.Detail.TILE_TONE * (if timber then 3 else 1)
+			opts.color = K.tone(finish[2], math.round(shade * math.sin(GOLDEN * piece.index)))
 		end
-		K.structural(flush(parent))
+		sheet(m, piece.part, piece.stock, 0, Floors.top, opts)
 	end
+	return K.structural(flush(parent))
+end
+
+-- Use the full schedule for earlier claims, but construct only the single
+-- unframed replacement model in the writer's detached staging folder.
+local function buildSalon(parent: Instance): Model
+	local name = Ground.names.salon
+	return floorGroup(parent, name, Ground.make(N.Plan)[name])
 end
 
 local function expose(part: BasePart, s: Overhead.Light, preset: string, face: Enum.NormalId)
@@ -179,7 +182,10 @@ local function cove(parent: Instance, s: Overhead.Light)
 end
 
 local function build(parent: Instance)
-	floors(K.folder(parent, NAME.floor))
+	local floors = K.folder(parent, NAME.floor)
+	for name, group in Ground.make(N.Plan) do
+		floorGroup(floors, name, group)
+	end
 	local schedule = Overhead.make(N.Plan, LINE, GAP)
 	local m, flush = K.chunk(NAME.ceiling)
 	for _, p in schedule.panels do
@@ -200,4 +206,4 @@ local function build(parent: Instance)
 	install(parent)
 end
 
-return table.freeze({ build = build, names = NAME })
+return table.freeze({ build = build, buildSalon = buildSalon, names = NAME })

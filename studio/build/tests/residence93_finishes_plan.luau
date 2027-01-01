@@ -154,14 +154,59 @@ for _, name in { "Bath01", "Bath02", "Bath03", "Bath04", "BathPrimary", "Arrival
 	end
 	assert(mosaic and stone, `missing stone field or mosaic {name}`)
 end
-local railA, railB = false, false
-for _, piece in groups.Salon do
-	if piece.stock == G.parquetCross and piece.part.hand == 0 then
-		railA = railA or piece.part.yaw == 45
-		railB = railB or piece.part.yaw == -45
+-- Each side of the walk has one mitred rim and uninterrupted U courses.
+-- The collar trims the oak directly, with no second border around the pier.
+local salon = Ground.names.salon
+local room = Plan.rooms.Salon
+local west, east = Plan.rooms.PantryLink.u1, Plan.faceU
+local mid = (room.v0 + room.v1) / 2
+local border = Floors.stave
+local boards, rims = 0, 0
+for _, piece in groups[salon] do
+	local p = piece.part
+	if piece.stock == S.Oak then
+		boards += 1
+		assert(p.hand ~= 0 or p.yaw == 0, "crossed salon grain")
+	else
+		assert(piece.stock == S.Border, "unexpected salon inlay")
+		rims += 1
+	end
+	for _, q in shape(p) do
+		assert(q[1] >= west - JOINT and q[1] <= east + JOINT, "salon past pantry or reveal")
+		assert(q[2] >= room.v0 - JOINT and q[2] <= room.v1 + JOINT, "salon past dining or garden")
 	end
 end
-assert(railA and railB, "woven diagonal rails on Versailles panels")
+at(salon, S.Border, west + border / 2, mid)
+at(salon, S.Border, east - border / 2, mid)
+at(salon, S.Border, east - Floors.board, room.v0 + border / 2)
+at(salon, S.Border, east - Floors.board, room.v1 - border / 2)
+for _, sign in { -1, 1 } do
+	-- Probe the slanted and steep sections of each ring edge from its
+	-- centre line, a half-border in, and again on the adjoining oak.
+	for _, offset in { border / 2, border + Floors.board / 2 } do
+		local path = Cut.offset(Plan.ring, sign * (Plan.ringWidth / 2 + offset))
+		for i, a in path do
+			local b = path[i % #path + 1]
+			local u, v = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
+			if u > west and v > room.v0 and v < room.v1 then
+				at(salon, if offset < border then S.Border else S.Oak, u, v)
+			end
+		end
+	end
+end
+for _, pier in l.Piers do
+	if pier.u > west and pier.v > room.v0 and pier.v < room.v1 then
+		local trim = math.huge
+		for _, piece in groups[Ground.names.piers] do
+			local b = Cut.bounds(shape(piece.part))
+			if b.u0 <= pier.u and b.u1 >= pier.u and b.v1 <= pier.v and piece.stock == S.String then
+				trim = math.min(trim, pier.v - b.v0)
+			end
+		end
+		at(salon, S.Oak, pier.u, pier.v - trim - JOINT)
+	end
+end
+print("Salon", boards, "oak", rims, "border", count - #groups[salon], "other floor pieces")
 print(
 	"PASS residence93_finishes_plan",
 	count,
