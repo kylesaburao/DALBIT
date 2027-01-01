@@ -245,6 +245,10 @@ These updates govern the earlier interview answers and drawings.
 
 51. “Skylight leaking through the roof of apartment at the interface between wall and ceiling” Seal the wall-to-roof junction against daylight around the apartment. Preserve the windows, views, ceiling clearances and global Lighting. Inspect affected seams in daytime.
 
+52. “Sliding glass door in open area is stupid. Remove it” Remove the pictured freestanding Breakfast threshold assembly between the daily table and winter garden, including its sliding panels, sensor, track, returns and redundant floor marker. Leave the passage open and preserve exterior glazing and stair protection.
+
+53. “I don't understand what this moving disc is supposed to be” The garden reflecting tray has a visibly detached moving water cylinder. Remove that artifact under item 32. Keep the reflecting surface continuous and check other water surfaces for incorrect motion axes.
+
 ## Owner decisions
 
 The numbers below follow the ten numbered rounds. Before Round 1 the owner
