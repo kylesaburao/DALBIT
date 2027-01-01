@@ -16,6 +16,7 @@ local Drapes = require("./Residence93SuitesDrapery")
 local Decor = require("./ResidenceSocialDecor").fitted
 local Home = require("./ResidencePrivatePlan")
 local Fit = require("./Residence93SuitesFit")
+local Form = require("./Residence93Form")
 local P, ROOM, WET = N.P, R.Room.Primary, R.Room.PrimaryBath
 local B, D, SIDES = A.board, A.trim, A.sides
 local Space = Plan.rooms
@@ -81,9 +82,9 @@ local function windowLibrary(m: Model)
 		end
 	end
 	for _, side in SIDES do
-		local a, b = t.point(side * 1.628, -0.392)
-		local c, e = t.point(side * 1.628, 0.012)
-		N.tube(divan, "Bolster", a, b, seat + 0.12, c, e, seat + 0.12, 0.12, P.CognacLeather, D)
+		local a, b = t.point(side * 1.79, -0.392)
+		local c, e = t.point(side * 1.79, 0.012)
+		N.tube(divan, "Bolster", a, b, seat + 0.096, c, e, seat + 0.096, 0.096, P.CognacLeather, D)
 	end
 	for i = 1, 13 do
 		t.panel("Quilt", 0.282 * (i - 7), 0.419, 0.012, 0.14, seat, seat + 0.007, P.CognacLeather, D)
@@ -201,20 +202,7 @@ local function dressing(parent: Instance)
 	end
 	local top = folding + 3 * 0.047
 	local collarU, collarV = t.point(-0.723, -0.116)
-	require("./Residence93Form").rim(
-		m,
-		"Collar",
-		collarU,
-		collarV,
-		0.184,
-		0.147,
-		top,
-		top + 0.034,
-		0,
-		0.071,
-		0.017,
-		P.Fabric
-	)
+	Form.rim(m, "Collar", collarU, collarV, 0.184, 0.147, top, top + 0.034, 0, 0.071, 0.017, P.Fabric)
 	for i = 1, 3 do
 		t.round("Button", -0.723, 0.057 * i, top, top + 0.008, 0.009, P.Stone)
 	end
@@ -277,32 +265,33 @@ end
 local function retreat(parent: Instance)
 	local m = N.model(parent, "Retreat")
 	local h = Upper.level
-	local deck = Upper.decks.retreat
-	local u = Upper.void[3] + 1.041
-	local v = (Upper.void[2] + deck[4]) / 2
+	-- Keep the rear rail out of the stair guard. A shallow backrest
+	-- leaves a full lying surface and a clear east approach to both pads.
+	local w, d = 3.407, 2.155
+	local u = Upper.void[3] + 0.315 + d / 2
+	local v = Upper.void[2] + w / 2 + 0.14
 	local t = A.at(m, u, v, -90)
 	local p = t.panel
-	local w, d = 3.407, 1.452
 	Fit.pad(t, "Reveal", 0, 0, w - 0.164, d - 0.189, h, h + 0.143, 0.144, P.Fin)
 	A.rounded(t, w, d, h + 0.143, h + 0.226, 0.163, P.Oak)
-	p("Spine", 0, -d / 2 + 0.059, w, 0.118, h + 0.226, h + 0.957, P.Walnut)
+	p("Spine", 0, -d / 2 + 0.029, w, 0.058, h + 0.226, h + 0.957, P.Walnut)
 	local seats: { BasePart } = {}
 	for _, side in SIDES do
 		local x = side * 0.773
-		Fit.pad(t, "QuiltedPad", x, 0.062, 1.53, d - 0.135, h + 0.226, h + 0.398, 0.087, P.OatmealLinen)
-		local spot = p("Divan", x, 0.071, 1.528, d - 0.175, h + 0.398, h + 0.421, P.OatmealLinen, Fit.seat)
+		Fit.pad(t, "QuiltedPad", x, 0.03, 1.53, d - 0.07, h + 0.226, h + 0.421, 0.087, P.OatmealLinen, D)
+		local spot = p("Divan", x, 0.103, 1.528, d - 0.22, h + 0.398, h + 0.421, P.OatmealLinen, Fit.support)
 		table.insert(seats, spot)
-		Fit.face(t, "Roll", x, 0.22 - d / 2, 1.515, 0.189, h + 0.421, h + 0.917, 0.119, P.CognacLeather)
+		Fit.face(t, "Roll", x, 0.1075 - d / 2, 1.515, 0.095, h + 0.421, h + 0.917, 0.119, P.CognacLeather)
 		Fit.pad(t, "Arm", side * 1.627, 0.063, 0.131, d - 0.126, h + 0.226, h + 0.615, 0.06, P.Oak)
 	end
 	R.pair(seats[1], seats[2], R.Pose.Lie)
-	local tableU = 55.88
-	N.cylinder(m, "Foot", tableU, v, h, h + 0.032, 0.353, P.BlackStone)
-	N.cylinder(m, "Stand", tableU, v, h + 0.032, h + 0.301, 0.233, P.Walnut)
-	N.cylinder(m, "Neck", tableU, v, h + 0.301, h + 0.321, 0.29, P.Brass)
-	N.cylinder(m, "RoundTop", tableU, v, h + 0.321, h + 0.369, 0.554, P.Oak)
-	A.tea(A.at(m, tableU, v, 0), 0, 0, h + 0.369)
-	A.lamp(m, ROOM, u, 28.992, h, 1.347)
+	local tableU, tableV = 54.246, 28.731
+	N.cylinder(m, "Foot", tableU, tableV, h, h + 0.032, 0.353, P.BlackStone)
+	N.cylinder(m, "Stand", tableU, tableV, h + 0.032, h + 0.301, 0.233, P.Walnut)
+	N.cylinder(m, "Neck", tableU, tableV, h + 0.301, h + 0.321, 0.29, P.Brass)
+	N.cylinder(m, "RoundTop", tableU, tableV, h + 0.321, h + 0.369, 0.451, P.Oak)
+	A.tea(A.at(m, tableU, tableV, 0), 0, 0, h + 0.369)
+	A.lamp(m, ROOM, 53.18, 28.855, h, 1.347)
 	local shelves = A.at(m, 50.487, 29.14, 180)
 	shelves.panel("Case", 0, 0, 3.354, 0.324, h, h + 0.406, P.Walnut)
 	Fit.pad(shelves, "Ledge", 0, 0, 3.47, 0.374, h + 0.406, h + 0.451, 0.071, P.Oak)

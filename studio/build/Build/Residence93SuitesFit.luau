@@ -6,7 +6,9 @@ local F = require("./ResidenceFurniture")
 local Form = require("./Residence93Form")
 local DECOR: N.Options = table.freeze({ decor = true })
 local SEAT: N.Options = table.freeze({ className = "Seat" })
-local Fit = { decor = DECOR, sides = table.freeze({ -1, 1 }), seat = SEAT }
+-- A shaped cushion supplies the visible surface, its seat supplies contact.
+local SUPPORT: N.Options = table.freeze({ className = "Seat", Transparency = 1, CastShadow = false })
+local Fit = { decor = DECOR, sides = table.freeze({ -1, 1 }), seat = SEAT, support = SUPPORT }
 
 function Fit.at(parent: Instance, u: number, v: number, yaw: number)
 	local function point(x: number, y: number): (number, number)

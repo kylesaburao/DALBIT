@@ -40,7 +40,7 @@ local function layer(
 	-- Alternating folds retain a flat overlapping depth at each seam.
 	-- Width alone expands, so both courses close without slits.
 	local stagger, radius = 0.018, pitch * 0.36
-	local depth = stagger + 2 * radius + N.Kit.Detail.SEAM_W * N.MetresPerStud
+	local depth = stagger + 2 * radius + N.Kit.Detail.WELT_D * N.MetresPerStud
 	for i = 1, count do
 		local at = sign * (w / 2 - (i - 0.5) * pitch)
 		Fit.pad(f, LABEL.pleat, at, y + (i % 2) * stagger, pitch, depth, CLEAR, DROP, radius, finish, options)

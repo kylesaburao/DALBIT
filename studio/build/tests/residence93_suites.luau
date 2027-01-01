@@ -160,6 +160,47 @@ assert(count(primary, Tag.Device, Names.Device.Laundry) == 2, "washer and dryer"
 assert(count(primary, Tag.Device, Names.Device.Jet) == 4, "jacuzzi")
 local retreat = assert(primary:FindFirstChild("Retreat"))
 assert(count(retreat, Tag.Seat, Names.Pose.Lie) == 2, "upper divan")
+-- At rest the visible cushion must carry the body on the same plane as
+-- the seat. Match each occupant to its own pad along the local X axis.
+local support = { Divan = "QuiltedPad", Rest = "Duvet", DayCushion = "DayPad" }
+local function cushion(seat: BasePart, name: string): BasePart
+	for _, p in assert(seat.Parent):GetChildren() do
+		if p.Name == name and p:IsA("BasePart") and math.abs(seat.CFrame:PointToObjectSpace(p.Position).X) < tol then
+			assert(p:IsA("UnionOperation"), name .. " shaped surface")
+			return p
+		end
+	end
+	error("missing " .. name)
+end
+local halfHeight = Kit.Plan.AVATAR_H * scale / 2
+local headroom, footroom = math.huge, math.huge
+for _, seat in suites:GetDescendants() do
+	if not seat:IsA("Seat") then
+		continue
+	end
+	local face = support[seat.Name]
+	if not face then
+		continue
+	end
+	local pad = box(cushion(seat, face))
+	assert(seat.Transparency == 1 and math.abs(pad.hi - box(seat).hi) < tol, seat:GetFullName())
+	if seat:IsDescendantOf(retreat) then
+		local roll = box(cushion(seat, "Roll"))
+		local u = ground:PointToObjectSpace(seat.Position).X * scale
+		assert(ground:ToObjectSpace(seat.CFrame).LookVector.X >= 1 - tol, "divan faces east")
+		headroom = math.min(headroom, u - roll.u1)
+		footroom = math.min(footroom, pad.u1 - u)
+	end
+end
+assert(headroom < math.huge and math.min(headroom, footroom) >= halfHeight, "clear lying surface")
+local aisle = math.huge
+for _, piece in retreat:GetDescendants() do
+	if piece:IsA("BasePart") then
+		aisle = math.min(aisle, Upper.decks.retreat[3] - Upper.guard - box(piece).u1)
+	end
+end
+assert(aisle >= Rooms.doorMin - tol, "east approach")
+print("PASS divan", headroom, "head", footroom, "foot", aisle, "east")
 -- Include the actual column and its shoe beyond the landing, even if a
 -- new support changes the projection. Reserve that width for the whole run.
 local rearU, rearV = -math.huge, -math.huge
@@ -283,7 +324,7 @@ for _, p in suites:GetDescendants() do
 	assert(ref:IsA("ObjectValue") and ref.Value ~= nil and ref.Value:IsA("Model"), "curtain link")
 	local span = 0
 	for _, pleat in ref.Value:GetChildren() do
-		assert(pleat:IsA("BasePart") and not pleat.CanCollide, "curtain pleat")
+		assert(pleat:IsA("UnionOperation") and not pleat.CanCollide, "curtain pleat")
 		span += pleat.Size.X
 	end
 	local stroke = p:GetAttribute(A.Travel) :: Vector3

@@ -107,7 +107,9 @@ function S.bed(parent: Instance, u: number, v: number, yaw: number, w: number, d
 	local sheet = top + 0.038
 	headboard(t, w, d, scheme)
 	local seats: { BasePart } = {}
-	local spread = sheet + 0.084
+	-- Locate the hips from the pillow end on every mattress length.
+	local rest = 1.198 - d / 2
+	local spread = sheet + 0.084 + WELT
 	local endY = d / 2 - 0.41
 	local piping, sham = S.woven(scheme.wood), S.woven(scheme.cloth)
 	for _, side in SIDES do
@@ -120,7 +122,7 @@ function S.bed(parent: Instance, u: number, v: number, yaw: number, w: number, d
 		local a0, b0 = t.point(x - w / 4 + WELT, 0.672 - d / 2)
 		local a1, b1 = t.point(x + w / 4 - WELT, 0.672 - d / 2)
 		N.tube(t.model, "Fold", a0, b0, spread, a1, b1, spread, 0.046, LINEN, D)
-		local seat = t.panel("Rest", x, 0.048, w / 2 - 0.024, 0.595, spread, spread + WELT, P.OatmealLinen, Fit.seat)
+		local seat = t.panel("Rest", x, rest, w / 2 - 0.024, 0.595, spread - WELT, spread, P.OatmealLinen, Fit.support)
 		table.insert(seats, seat)
 		t.panel("Drop", side * (w + WELT) / 2, endY, WELT, 0.504, 0.225, spread + 0.037, scheme.accent, D)
 		t.panel("Hem", side * (w + WELT) / 2, endY, WELT, 0.504, 0.205, 0.225, piping, D)

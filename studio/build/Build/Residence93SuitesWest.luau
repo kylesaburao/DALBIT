@@ -119,7 +119,8 @@ local function daybed(parent: Instance)
 	A.rounded(t, w, d, 0.14, 0.22, 0.136, SAGE.wood)
 	A.rounded(t, w - 0.03, d - 0.03, 0.22, top - welt, 0.122, SAGE.cloth)
 	Fit.pad(t, "Welt", 0, 0, w - 0.03, d - 0.03, top - welt, top, 0.122, SAGE.accent, D)
-	local pad = t.panel("DayCushion", 0, 0, w - 0.06, d - 0.29, top, top + 0.043, SAGE.accent, Fit.seat)
+	Fit.pad(t, "DayPad", 0, 0, w - 0.06, d - 0.29, top, top + 0.043, 0.111, SAGE.accent, D)
+	local pad = t.panel("DayCushion", 0, 0, w - 0.06, d - 0.29, top, top + 0.043, SAGE.accent, Fit.support)
 	R.seat(pad, R.Pose.Lie)
 	Fit.pad(t, "Headrest", 0, -1.012, w - 0.17, 0.328, top + 0.043, top + 0.173, 0.137, SAGE.cloth, D)
 	local a, b = t.point(-0.55, -1.322)
@@ -264,12 +265,13 @@ local function board(parent: Instance, u: number, v: number, h: number)
 			},
 		}
 	do
+		local base = h + (if pos[1] % 6 == 0 and pos[2] % 6 == 0 then 0.094 else 0.091)
 		t.round(
 			"Stone",
 			pos[1] * pitch,
 			pos[2] * pitch,
-			h + 0.091,
-			h + 0.113,
+			base,
+			base + 0.022,
 			0.022,
 			if i % 2 == 0 then P.Ceramic else P.Lacquer
 		)
