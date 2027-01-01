@@ -56,8 +56,9 @@ local function field(state: State, name: string, region: Path): Lay
 	local index = #list
 	return function(stock, path, yaw)
 		index += 1
+		local inlay = stock == S.String or stock == STOCK.pierEdge or stock == STOCK.binding
 		for _, cut in trim(path) do
-			for _, part in Cut.parts(cut, yaw or 0) do
+			for _, part in Cut.parts(cut, yaw or 0, inlay) do
 				table.insert(list, { stock = stock, part = part, index = index })
 			end
 		end
@@ -431,12 +432,24 @@ end
 
 local function circulation(state: State, l: Layout.Layout)
 	local w = l.AxisWidth / 2
-	-- Continuous principal bays until each destination. Their open crossings
-	-- interrupt the ring string so the six-metre view reads first.
+	local half = Plan.ringWidth / 2
+	-- The short galleries end on the outside walnut line, leaving the
+	-- oak field uninterrupted to the library and bar. The longer east and
+	-- west walks pass through the ring to the glass and the plant wall.
+	local outer = Cut.offset(Plan.ring, half)
+	local function endLine(side: number)
+		for i, a in outer do
+			local b = outer[i % #outer + 1]
+			if a[2] * side > 0 and a[2] == b[2] and math.min(a[1], b[1]) <= -w and math.max(a[1], b[1]) >= w then
+				return a[2]
+			end
+		end
+		error("no straight ring crossing")
+	end
 	for _, r in
 		{
-			rect(-w, l.Hall[5][2], w, R.Library.v0),
-			rect(-w, R.Bar.v1, w, l.Hall[1][2]),
+			rect(-w, l.Hall[5][2], w, endLine(1)),
+			rect(-w, endLine(-1), w, l.Hall[1][2]),
 			rect(l.Hall[3][1], -w, Plan.faceU, w),
 			rect(R.Plant.u1, -w, l.Hall[7][1], w),
 		}
@@ -447,7 +460,6 @@ local function circulation(state: State, l: Layout.Layout)
 
 	-- Clockwise ring, left normal points out. Each pair of offsets shares
 	-- the same corner bisectors, including the changes of bearing by H01.
-	local half = Plan.ringWidth / 2
 	local function band(lo: number, hi: number, stock: string)
 		local a, b = Cut.offset(Plan.ring, lo), Cut.offset(Plan.ring, hi)
 		for i, p in a do

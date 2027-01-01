@@ -135,6 +135,74 @@ for _, pier in l.Piers do
 		at(Ground.names.piers, G.pierKey, pier.u + pier.r + Floors.stave / 2, pier.v)
 	end
 end
+-- A full thin string needs two small wedges at every shallow bend.
+-- Check the exact finished corners, including both hands of each mitre.
+local function completeMitres(group: string, stock: string, path: Path)
+	local hits = table.create(#path, 0)
+	for _, piece in groups[group] do
+		if piece.stock == stock then
+			for _, p in shape(piece.part) do
+				for i, corner in path do
+					if math.abs(corner[1] - p[1]) + math.abs(corner[2] - p[2]) < 1e-7 then
+						hits[i] += 1
+					end
+				end
+			end
+		end
+	end
+	for i, n in hits do
+		assert(n >= 2, `open {stock} mitre at {path[i][1]}, {path[i][2]}`)
+	end
+end
+for _, pier in l.Piers do
+	if math.abs(pier.u) > l.Hall[3][1] or math.abs(pier.v) > l.Hall[5][2] then
+		local stringWidth = JOINT * 4
+		completeMitres(Ground.names.piers, G.pierEdge, Ground.socket(pier, pier.r + stringWidth))
+		completeMitres(Ground.names.piers, S.String, Ground.socket(pier, pier.r + Floors.stave + 2 * stringWidth))
+	end
+end
+for _, side in { -1, 1 } do
+	for _, inset in { 0, JOINT * 4 } do
+		local distance = side * (Plan.ringWidth / 2 - Floors.stave / 2 - inset)
+		completeMitres(Ground.names.ring, S.String, Cut.offset(Plan.ring, distance))
+	end
+end
+-- Measure both end lines over the full six metres. The former overhangs
+-- are finished in the surrounding oak, allowing just the board joints.
+local function endLine(side: number, v: number, stop: number)
+	local halfWidth = l.AxisWidth / 2
+	local area, edge = 0, 0
+	for _, piece in groups[Ground.names.axis] do
+		for _, p in shape(piece.part) do
+			assert((p[2] - v) * side <= 1e-7, "projecting gallery")
+		end
+		if piece.stock == S.Border then
+			local path = shape(piece.part)
+			for i, a in path do
+				local b = path[i % #path + 1]
+				if math.abs(a[2] - v) + math.abs(b[2] - v) < 1e-7 then
+					edge += math.abs(b[1] - a[1])
+				end
+			end
+		end
+	end
+	for _, piece in groups.OpenOak do
+		local p = piece.part
+		if math.abs(p.u) < halfWidth + p.w / 2 and math.abs(p.v - (v + stop) / 2) < (math.abs(stop - v) + p.d) / 2 then
+			assert(piece.stock == S.Oak and p.yaw == 0 and p.hand == 0, "interrupted crossing")
+			local w, d = (p.w + JOINT) / 2, (p.d + JOINT) / 2
+			local span = math.min(p.u + w, halfWidth) - math.max(p.u - w, -halfWidth)
+			local depth = math.min(p.v + d, math.max(v, stop)) - math.max(p.v - d, math.min(v, stop))
+			area += span * depth
+		end
+	end
+	assert(math.abs(edge - l.AxisWidth) < 1e-7, "short gallery end")
+	assert(math.abs(area - l.AxisWidth * math.abs(stop - v)) < 1e-7, `exposed substrate {area}`)
+end
+endLine(1, 26, Plan.rooms.Library.v0)
+endLine(-1, -23.5, Plan.rooms.Bar.v1)
+at(Ground.names.axis, S.Parquet, Plan.faceU - Floors.board, 0)
+at(Ground.names.axis, S.Parquet, Plan.rooms.Plant.u1 + Floors.board, 0)
 at("Daily", S.Parquet, 55, 15)
 at("Dining", G.chevron, 51, -33.4)
 at("Primary", G.primary, 51.6, 35.8)

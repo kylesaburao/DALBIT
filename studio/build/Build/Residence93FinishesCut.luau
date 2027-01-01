@@ -175,11 +175,11 @@ end
 
 -- A right triangle points from the toe A to the square end B, with C
 -- directly over B. Its hand chooses which side of the base rises to C.
-local function wedge(out: { Part }, a: Point, b: Point, c: Point)
+local function wedge(out: { Part }, a: Point, b: Point, c: Point, minimum: number)
 	local x, y = b[1] - a[1], b[2] - a[2]
 	local dx, dy = c[1] - b[1], c[2] - b[2]
 	local width, depth = math.sqrt(x * x + y * y), math.sqrt(dx * dx + dy * dy)
-	if math.min(width, depth) >= KERF then
+	if math.min(width, depth) >= minimum then
 		table.insert(out, {
 			u = (a[1] + c[1]) / 2,
 			v = (a[2] + c[2]) / 2,
@@ -209,13 +209,13 @@ local function triangle(out: { Part }, a: Point, b: Point, c: Point)
 	local x, y = unit(a, b)
 	local t = (c[1] - a[1]) * x + (c[2] - a[2]) * y
 	local foot = { a[1] + t * x, a[2] + t * y }
-	wedge(out, a, foot, c)
-	wedge(out, b, foot, c)
+	wedge(out, a, foot, c, KERF)
+	wedge(out, b, foot, c, KERF)
 end
 
 -- For the common straight stave or trapezoid, cut end wedges and keep
 -- the long middle in a single timber. Only complex corners need a fan.
-function Cut.parts(path: Path, yaw: number): { Part }
+function Cut.parts(path: Path, yaw: number, inlay: boolean?): { Part }
 	local output: { Part } = {}
 	local straight = Cut.turn(path, -yaw, 0, 0)
 	local r = Cut.bounds(straight)
@@ -244,12 +244,15 @@ function Cut.parts(path: Path, yaw: number): { Part }
 		local centre = Cut.turn({ { (lo + hi) / 2, (bottom + top) / 2 } }, yaw, 0, 0)[1]
 		table.insert(output, { u = centre[1], v = centre[2], w = hi - lo, d = top - bottom, yaw = yaw, hand = 0 })
 	end
+	-- Thin strings turn through shallow angles. Their mitre tips finish
+	-- an unbroken inlay, even when narrower than a board joint.
+	local minimum = if inlay then EPS else KERF
 	for _, pair in { left, right } do
-		if math.abs(pair[2] - pair[1]) >= KERF then
+		if math.abs(pair[2] - pair[1]) >= minimum then
 			local edge = if pair == left then lo else hi
 			local v = if pair[1] == edge then top else bottom
 			local p = Cut.turn({ { pair[1] + pair[2] - edge, v }, { edge, v }, { edge, top + bottom - v } }, yaw, 0, 0)
-			wedge(output, p[1], p[2], p[3])
+			wedge(output, p[1], p[2], p[3], minimum)
 		end
 	end
 	return output
